@@ -161,6 +161,12 @@ export type SaveScopeProps = {
   onActiveSaveChange: (id: number) => void;
   onBackToHome: () => void;
   onOpenSettings?: () => void;
+  /** Deep-link intent from a tapped push notification: switch to the
+   *  matches tab and open the edit sheet for this match id, then invoke
+   *  onMatchNavConsumed so the parent can clear the pending intent. Null
+   *  when there's nothing pending. */
+  initialMatchNav?: { saveId: number; matchId: number; seasonId?: number } | null;
+  onMatchNavConsumed?: () => void;
 };
 
 export function SaveScope({
@@ -169,6 +175,8 @@ export function SaveScope({
   onActiveSaveChange,
   onBackToHome,
   onOpenSettings,
+  initialMatchNav,
+  onMatchNavConsumed,
 }: SaveScopeProps) {
   // Subscribe to team-colour override changes at the root of the in-save
   // shell so every descendant (matches list, dashboard, KPIs, medallions)
@@ -338,6 +346,24 @@ export function SaveScope({
     selectedMatchId != null
       ? stats?.matches.find((m) => m.id === selectedMatchId) ?? null
       : null;
+
+  // Consume a push-notification-tap deep-link: switch to the season the
+  // match belongs to (if we know it), switch to the Matches tab, and open
+  // the match's detail sheet. Runs once per (matchId) change so the same
+  // notification can't re-open the sheet after the user closes it.
+  const consumedTapRef = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    if (!initialMatchNav) return;
+    if (consumedTapRef.current === initialMatchNav.matchId) return;
+    if (initialMatchNav.seasonId && initialMatchNav.seasonId !== activeSeasonId) {
+      setActiveSeasonId(initialMatchNav.seasonId);
+    }
+    setTab('matches');
+    setSelectedMatchId(initialMatchNav.matchId);
+    consumedTapRef.current = initialMatchNav.matchId;
+    onMatchNavConsumed?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialMatchNav?.matchId, initialMatchNav?.seasonId]);
 
   // Selected player for the profile sheet. Stored as the squad row so the
   // sheet can render position / shirt-number / active-season fallbacks

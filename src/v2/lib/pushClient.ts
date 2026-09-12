@@ -47,6 +47,10 @@ interface PushNotificationsPlugin {
     eventName: 'pushNotificationReceived',
     listener: (notif: PushNotificationReceivedPayload) => void,
   ): Promise<{ remove: () => Promise<void> }> | { remove: () => Promise<void> };
+  addListener(
+    eventName: 'pushNotificationActionPerformed',
+    listener: (event: PushNotificationActionEvent) => void,
+  ): Promise<{ remove: () => Promise<void> }> | { remove: () => Promise<void> };
 }
 
 interface PushNotificationReceivedPayload {
@@ -54,6 +58,17 @@ interface PushNotificationReceivedPayload {
   body?: string;
   data?: Record<string, string>;
   id?: string;
+}
+
+interface PushNotificationActionEvent {
+  actionId?: string;
+  inputValue?: string;
+  notification?: {
+    title?: string;
+    body?: string;
+    data?: Record<string, string>;
+    id?: string;
+  };
 }
 
 interface LocalNotificationInput {
@@ -220,6 +235,22 @@ export async function registerForPush(): Promise<void> {
             },
           }));
         } catch { /* server-side / SSR — nothing to do */ }
+      });
+
+      // Tap handler — fires when the user opens the app by tapping a
+      // notification in the system tray. Data comes from the intent
+      // extras our FMMessagingService writes when it builds the tap
+      // PendingIntent. Dispatched as `fm-push-tap` for AppV2 to route on.
+      await plugin.addListener('pushNotificationActionPerformed', (event) => {
+        const data = event?.notification?.data ?? {};
+        try {
+          window.dispatchEvent(new CustomEvent('fm-push-tap', {
+            detail: {
+              data,
+              at: Date.now(),
+            },
+          }));
+        } catch { /* SSR — nothing to do */ }
       });
     }
 

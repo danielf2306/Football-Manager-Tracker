@@ -72,6 +72,14 @@ export default function AppV2() {
   React.useEffect(() => {
     void registerForPush();
   }, []);
+
+  // Deep-link intent from a tapped push notification. Consumed by
+  // SaveScope's initialMatchId prop the moment the correct save mounts.
+  const [pendingMatchNav, setPendingMatchNav] = React.useState<{
+    saveId: number;
+    matchId: number;
+    seasonId?: number;
+  } | null>(null);
   const [activeSaveId, setActiveSaveId] = React.useState<number | null>(readStoredSaveId);
   // "Entered" is intentionally NOT persisted — a hard refresh on any
   // in-save tab returns the user to the SaveLanding splash for the active
@@ -144,6 +152,37 @@ export default function AppV2() {
   // exactly the #310 "rendered more hooks" error.
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const openSettings = React.useCallback(() => setSettingsOpen(true), []);
+
+  // Listen for push notification taps — pushClient dispatches an
+  // `fm-push-tap` window event with the FCM data payload; if it carries a
+  // matchId + saveId we switch to that save, drop the user into the scope,
+  // and cache the matchId so SaveScope opens its edit sheet on mount.
+  React.useEffect(() => {
+    const handler = (evt: Event) => {
+      const detail = (evt as CustomEvent).detail as {
+        data?: Record<string, string>;
+      } | undefined;
+      const data = detail?.data ?? {};
+      const matchId = Number(data.matchId);
+      const saveId = Number(data.saveId);
+      if (!Number.isFinite(matchId) || matchId <= 0) return;
+      if (!Number.isFinite(saveId) || saveId <= 0) return;
+
+      // Activate the save + drop into the scope so SaveScope mounts.
+      setActiveSaveId(saveId);
+      setEntered(true);
+      setShowingSavesGrid(false);
+      persistActiveSave(saveId);
+      persistEntered(saveId);
+      setPendingMatchNav({
+        saveId,
+        matchId,
+        seasonId: Number(data.seasonId) || undefined,
+      });
+    };
+    window.addEventListener('fm-push-tap', handler);
+    return () => window.removeEventListener('fm-push-tap', handler);
+  }, [persistActiveSave, persistEntered]);
 
   if (loading) {
     return (
@@ -233,6 +272,12 @@ export default function AppV2() {
             onActiveSaveChange={switchSaveInScope}
             onBackToHome={goToLanding}
             onOpenSettings={openSettings}
+            initialMatchNav={
+              pendingMatchNav && pendingMatchNav.saveId === explicit.id
+                ? pendingMatchNav
+                : null
+            }
+            onMatchNavConsumed={() => setPendingMatchNav(null)}
           />
         )}
 
