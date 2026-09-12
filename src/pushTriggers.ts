@@ -642,3 +642,68 @@ export async function checkHistoricalComparisonAndPush(db: Db, seasonId: number)
     console.error('[pushTriggers] checkHistoricalComparisonAndPush failed:', err);
   }
 }
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/* stale_data_reminder                                                        */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+interface StaleSaveRow {
+  save_id: number;
+  save_name: string | null;
+  team_name: string | null;
+  team_color: string | null;
+  last_match: string | null;
+}
+
+const STALE_THRESHOLD_DAYS = 14;
+
+/** Nudge saves that haven't logged a match in a while. Meant to be run
+ *  by a scheduled job — see the push-stale-tick workflow. Fires at most
+ *  one push per (save, last-match-date) pair, so daily cron re-runs
+ *  don't re-fire, but a fresh silence period after a new upload will.
+ */
+export async function checkStaleDataAndPush(db: Db): Promise<{ checked: number; fired: number }> {
+  let checked = 0;
+  let fired = 0;
+  try {
+    const rows = (await db.all(
+      `SELECT s.id AS save_id, s.name AS save_name,
+              t.team_name, t.team_color,
+              MAX(COALESCE(m.match_date, m.created_at)) AS last_match
+       FROM saves s
+       LEFT JOIN tenures t ON t.id = s.current_tenure_id
+       LEFT JOIN tenures t2 ON t2.save_id = s.id
+       LEFT JOIN seasons se ON se.tenure_id = t2.id
+       LEFT JOIN matches m ON m.season_id = se.id
+       WHERE s.is_archived = 0
+       GROUP BY s.id, s.name, t.team_name, t.team_color`,
+    )) as StaleSaveRow[];
+
+    const now = Date.now();
+    for (const row of rows) {
+      checked++;
+      if (!row.last_match) continue; // brand-new save with zero matches — no nudge yet
+      const ts = Date.parse(String(row.last_match).replace(' ', 'T'));
+      if (!Number.isFinite(ts)) continue;
+      const days = Math.floor((now - ts) / 86_400_000);
+      if (days < STALE_THRESHOLD_DAYS) continue;
+
+      const club = row.team_name ?? row.save_name ?? 'Your save';
+      const out = await sendPush(db, {
+        eventKey: `stale_data:save:${row.save_id}:since:${String(row.last_match).slice(0, 10)}`,
+        category: 'stale_data_reminder',
+        title: `⏰ Missing you`,
+        body: `No new matches for ${club} in ${days} days. Log the latest game to keep the season sharp.`,
+        data: {
+          saveId: String(row.save_id),
+          days: String(days),
+        },
+        teamColor: row.team_color ?? undefined,
+      });
+      if (out.delivered || out.reason === 'no devices registered') fired++;
+    }
+  } catch (err) {
+    console.error('[pushTriggers] checkStaleDataAndPush failed:', err);
+  }
+  return { checked, fired };
+}
