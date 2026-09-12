@@ -1217,6 +1217,8 @@ interface MissingFormationRow {
   goals_against: number | null;
   team_name: string | null;
   team_color: string | null;
+  save_id: number | null;
+  season_id: number | null;
 }
 
 /** For every match in a list, fire ONE critical push per match whose
@@ -1232,8 +1234,8 @@ export async function checkMissingOpponentFormationAndPush(
     const ph = matchIds.map(() => '?').join(',');
     const rows = (await db.all(
       `SELECT m.id, m.opponent, m.competition, m.match_date,
-              m.goals_for, m.goals_against,
-              s.team_name, t.team_color
+              m.goals_for, m.goals_against, m.season_id,
+              s.team_name, t.team_color, t.save_id
        FROM matches m
        JOIN seasons s ON s.id = m.season_id
        LEFT JOIN tenures t ON t.id = s.tenure_id
@@ -1241,25 +1243,60 @@ export async function checkMissingOpponentFormationAndPush(
          AND (m.opponent_formation IS NULL OR TRIM(m.opponent_formation) = '')`,
       ...matchIds,
     )) as MissingFormationRow[];
-
-    for (const m of rows) {
-      const scoreline = `${m.goals_for ?? 0}-${m.goals_against ?? 0}`;
-      const dateBit = m.match_date ? ` (${m.match_date})` : '';
-      await sendPush(db, {
-        eventKey: `missing_opponent_formation:match:${m.id}`,
-        category: 'missing_opponent_formation',
-        title: `⚠️ Missing opponent formation`,
-        body: `${scoreline} v ${m.opponent ?? 'the opposition'}${m.competition ? ` (${m.competition})` : ''}${dateBit} — add the formation to clear this.`,
-        data: {
-          matchId: String(m.id),
-          opponent: m.opponent ?? '',
-          competition: m.competition ?? '',
-        },
-        teamColor: m.team_color ?? undefined,
-      });
-    }
+    await fireMissingFormationPushes(db, rows);
   } catch (err) {
     console.error('[pushTriggers] checkMissingOpponentFormationAndPush failed:', err);
+  }
+}
+
+async function fireMissingFormationPushes(db: Db, rows: MissingFormationRow[]): Promise<void> {
+  for (const m of rows) {
+    const scoreline = `${m.goals_for ?? 0}-${m.goals_against ?? 0}`;
+    const dateBit = m.match_date ? ` (${m.match_date})` : '';
+    await sendPush(db, {
+      eventKey: `missing_opponent_formation:match:${m.id}`,
+      category: 'missing_opponent_formation',
+      title: `⚠️ Missing opponent formation`,
+      body: `${scoreline} v ${m.opponent ?? 'the opposition'}${m.competition ? ` (${m.competition})` : ''}${dateBit} — add the formation to clear this.`,
+      // The `matchId` + `saveId` + `seasonId` fields drive the tap-to-open
+      // flow on the client: FMMessagingService copies them into the tap
+      // PendingIntent's extras, pushClient turns that into an fm-push-tap
+      // window event, and AppV2 navigates to the match's edit sheet.
+      data: {
+        matchId: String(m.id),
+        saveId: m.save_id != null ? String(m.save_id) : '',
+        seasonId: m.season_id != null ? String(m.season_id) : '',
+        opponent: m.opponent ?? '',
+        competition: m.competition ?? '',
+      },
+      teamColor: m.team_color ?? undefined,
+    });
+  }
+}
+
+/** One-shot / periodic sweep — fires the sticky push for every existing
+ *  match across every non-archived save that's still missing an
+ *  opponent_formation. Each sendPush call dedupes on the per-match
+ *  eventKey, so running this daily is safe and cheap (an existing row
+ *  short-circuits before we hit FCM). */
+export async function sweepMissingOpponentFormationAndPush(db: Db): Promise<{ found: number }> {
+  try {
+    const rows = (await db.all(
+      `SELECT m.id, m.opponent, m.competition, m.match_date,
+              m.goals_for, m.goals_against, m.season_id,
+              s.team_name, t.team_color, t.save_id
+       FROM matches m
+       JOIN seasons s ON s.id = m.season_id
+       LEFT JOIN tenures t ON t.id = s.tenure_id
+       LEFT JOIN saves sv ON sv.id = t.save_id
+       WHERE (m.opponent_formation IS NULL OR TRIM(m.opponent_formation) = '')
+         AND (sv.is_archived IS NULL OR sv.is_archived = 0)`,
+    )) as MissingFormationRow[];
+    await fireMissingFormationPushes(db, rows);
+    return { found: rows.length };
+  } catch (err) {
+    console.error('[pushTriggers] sweepMissingOpponentFormationAndPush failed:', err);
+    return { found: 0 };
   }
 }
 

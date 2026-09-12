@@ -85,9 +85,23 @@ public class FMMessagingService extends MessagingService {
         Intent launchIntent = getPackageManager().getLaunchIntentForPackage(getPackageName());
         PendingIntent contentIntent = null;
         if (launchIntent != null) {
+            // Copy every FCM data field into the intent extras so the
+            // Capacitor push plugin picks them up on tap and fires the
+            // pushNotificationActionPerformed event with the same data
+            // map. pushClient.ts listens for that event and dispatches an
+            // in-app `fm-push-tap` window event that AppV2 turns into a
+            // real navigation.
+            launchIntent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            for (java.util.Map.Entry<String, String> entry : remoteMessage.getData().entrySet()) {
+                launchIntent.putExtra(entry.getKey(), entry.getValue());
+            }
+            // A per-notification request code keeps the intent unique so
+            // FLAG_UPDATE_CURRENT actually refreshes extras when two
+            // pushes fire in quick succession.
+            int requestCode = (int) (System.currentTimeMillis() & 0x7fffffff);
             contentIntent = PendingIntent.getActivity(
                     this,
-                    0,
+                    requestCode,
                     launchIntent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         }

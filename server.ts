@@ -269,12 +269,17 @@ app.post('/push-tick-stale-reminders', async (req, res) => {
       checkStaleDataAndPush,
       checkSaveAnniversariesAndPush,
       sweepResolvedFormationPushes,
+      sweepMissingOpponentFormationAndPush,
     } = await import('./src/pushTriggers.js');
     const stale = await checkStaleDataAndPush(db);
     const anniv = await checkSaveAnniversariesAndPush(db);
     const resolvedFormation = await sweepResolvedFormationPushes(db);
-    console.log('[push] daily-tick result: stale=', stale, ' anniversaries=', anniv, ' resolvedFormation=', resolvedFormation);
-    res.json({ ok: true, stale, anniversaries: anniv, resolvedFormation });
+    // Backfill sticky push per outstanding missing-formation match across
+    // every save. Each fire dedupes on match id so the first run picks up
+    // everything and every subsequent run is a no-op for known matches.
+    const missingFormation = await sweepMissingOpponentFormationAndPush(db);
+    console.log('[push] daily-tick result: stale=', stale, ' anniversaries=', anniv, ' resolvedFormation=', resolvedFormation, ' missingFormation=', missingFormation);
+    res.json({ ok: true, stale, anniversaries: anniv, resolvedFormation, missingFormation });
   } catch (e: any) {
     console.error('[push] stale-tick failed:', e);
     res.status(500).json({ error: e.message });
