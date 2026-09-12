@@ -155,7 +155,11 @@ function PushRow({ item, onNavigate }: { item: PushHistoryItem; onNavigate: () =
   const canNavigate =
     (Number.isFinite(matchId) && matchId > 0)
     || (Number.isFinite(seasonId) && seasonId > 0)
-    || !!playerName;
+    || !!playerName
+    // Save-only categories (stale_data_reminder, save_anniversary)
+    // still deserve a tap target — dropping the user on the save home is
+    // more useful than a dead row.
+    || (Number.isFinite(saveId) && saveId > 0);
 
   const handleClick = () => {
     if (!canNavigate) return;
