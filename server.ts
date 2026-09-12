@@ -7801,6 +7801,17 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     } catch (e) { console.error('[milestones] Error:', e); }
 
+    // Fire a push per newly-crossed milestone — first goal, first assist,
+    // 10/25/50/100 goals, debut, appearances, clean sheets. Dedupe is per
+    // (season, player, type, value) so a re-upload of the same match can't
+    // spam the feed.
+    try {
+      const { checkPlayerMilestonesAndPush } = await import('./src/pushTriggers.js');
+      await checkPlayerMilestonesAndPush(db, seasonId, milestones);
+    } catch (err) {
+      console.warn('[push] milestone trigger failed for season', seasonId, err);
+    }
+
     // Send response immediately — propagation runs in background
     res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition, duplicateMatches, skippedRetiredPlayers: skippedRetiredNames, milestones });
 
