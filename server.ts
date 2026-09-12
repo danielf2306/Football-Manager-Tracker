@@ -8537,6 +8537,17 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
       console.warn('[league-table] Failed to auto-create championship trophy:', e);
     }
 
+    // Rival table-crossing check — compares the new snapshot against
+    // the previous one in the same season and fires rival_milestone
+    // pushes when a configured rival's position crossed ours, or when
+    // the rival hit a "C" (champion) or "R" (relegated) marker.
+    try {
+      const { checkRivalTableCrossingAndPush } = await import('./src/pushTriggers.js');
+      await checkRivalTableCrossingAndPush(db, seasonId, snapshotId);
+    } catch (err) {
+      console.warn('[push] rival table-crossing trigger failed', err);
+    }
+
     const saved: any[] = await db.all(
       'SELECT * FROM league_table_entries WHERE snapshot_id = ? ORDER BY position ASC',
       snapshotId
