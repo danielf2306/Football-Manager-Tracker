@@ -7932,6 +7932,38 @@ app.post('/api/upload-stats', async (req, res) => {
       console.warn('[push] historical_comparison trigger failed for season', seasonId, err);
     }
 
+    // Reverse-pull opponent_formation for freshly-inserted matches BEFORE
+    // the missing-formation check fires. If the OCR extracted the
+    // opponent manager but not the formation (a common failure mode
+    // for zoomed-in screenshots), the same-manager reverse-pull below
+    // fills the formation in from a previous match with that manager.
+    // Running it inline here — instead of in the background propagate
+    // loop after res.json — means the missing-formation trigger sees
+    // the already-filled state and doesn't fire a false alarm.
+    try {
+      for (const { matchId: insertedMatchId, data } of insertedMatchData) {
+        if (data?.opponent_manager && !data?.opponent_formation) {
+          const existingFormation = await db.get(
+            `SELECT opponent_formation FROM matches
+             WHERE opponent_manager = ? AND id != ?
+               AND opponent_formation IS NOT NULL AND opponent_formation != ''
+             LIMIT 1`,
+            data.opponent_manager, insertedMatchId) as { opponent_formation: string } | undefined;
+          if (existingFormation?.opponent_formation) {
+            await db.run(
+              'UPDATE matches SET opponent_formation = ? WHERE id = ?',
+              existingFormation.opponent_formation, insertedMatchId);
+            // Mirror the update back into the in-memory record so the
+            // downstream background propagate loop skips the pull step
+            // (it already ran).
+            data.opponent_formation = existingFormation.opponent_formation;
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[upload-stats] inline formation reverse-pull failed:', err);
+    }
+
     // Extra streak / match triggers — clean sheets, unbeaten, goal fests,
     // scoring streaks, club goal milestones, youth debuts, and the sticky
     // "missing opponent formation" nudge. All best-effort, all dedupe per
