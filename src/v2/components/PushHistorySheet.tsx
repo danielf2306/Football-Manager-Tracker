@@ -168,6 +168,13 @@ function PushRow({ item, onNavigate }: { item: PushHistoryItem; onNavigate: () =
     if (Number.isFinite(seasonId) && seasonId > 0) payload.seasonId = String(seasonId);
     if (Number.isFinite(saveId) && saveId > 0) payload.saveId = String(saveId);
     if (playerName) payload.playerName = playerName;
+    // Category is what tells AppV2 whether a season-scoped push should
+    // land on Matches (default), Records (streaks, trophies, club
+    // records) or Stats (club-goal milestones). The native tap path
+    // already stamps `pushCategory` into the FCM data field (see
+    // src/push.ts fcmSend), so match that key here for parity between
+    // the in-app row tap and the tray tap.
+    if (item.category) payload.pushCategory = item.category;
     try {
       window.dispatchEvent(new CustomEvent('fm-push-tap', {
         detail: { data: payload, at: Date.now() },
