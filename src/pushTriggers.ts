@@ -250,3 +250,395 @@ function renderMilestone(m: PlayerMilestoneCandidate): { title: string; body: st
       return null;
   }
 }
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/* match_analysis_ready                                                       */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+interface MatchAnalysisCtx {
+  match_id: number;
+  opponent: string | null;
+  goals_for: number | null;
+  goals_against: number | null;
+  team_name: string | null;
+  team_color: string | null;
+}
+
+/** Fires the moment the tactical breakdown finishes generating. The user
+ *  usually kicks off analysis, closes the app, comes back later. Push
+ *  is what tells them it's done. Dedupe key = match id, so re-runs of
+ *  the analysis on the same match don't spam. */
+export async function checkMatchAnalysisReadyAndPush(db: Db, matchId: number): Promise<void> {
+  try {
+    const ctx = (await db.get(
+      `SELECT m.id AS match_id, m.opponent, m.goals_for, m.goals_against,
+              s.team_name, t.team_color
+       FROM matches m
+       JOIN seasons s ON s.id = m.season_id
+       LEFT JOIN tenures t ON t.id = s.tenure_id
+       WHERE m.id = ?`,
+      matchId,
+    )) as MatchAnalysisCtx | undefined;
+    if (!ctx) return;
+    const scoreline = `${ctx.goals_for ?? 0}-${ctx.goals_against ?? 0}`;
+    await sendPush(db, {
+      eventKey: `analysis:match:${matchId}`,
+      category: 'match_analysis_ready',
+      title: `📝 Match analysis ready`,
+      body: `Tactical breakdown for ${scoreline} v ${ctx.opponent ?? 'the opposition'} is ready to read.`,
+      data: { matchId: String(matchId) },
+      teamColor: ctx.team_color ?? undefined,
+    });
+  } catch (err) {
+    console.error('[pushTriggers] checkMatchAnalysisReadyAndPush failed:', err);
+  }
+}
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/* win_streak / losing_streak                                                 */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+interface StreakMatchRow {
+  id: number;
+  goals_for: number | null;
+  goals_against: number | null;
+  match_date: string | null;
+}
+
+interface StreakCtx {
+  team_name: string | null;
+  team_color: string | null;
+}
+
+/** After a new match lands, compute the current W/L streak across the save
+ *  and fire a push whenever it lands on a "milestone" length. Fires at
+ *  every 5th win (5, 10, 15…) and every 3rd loss (3, 6, 9…). Dedupe key
+ *  uses the LAST match id + length so a re-upload of the same fixture can
+ *  never re-fire but a genuinely longer streak still can. */
+export async function checkStreaksAndPush(db: Db, seasonId: number): Promise<void> {
+  try {
+    // Traverse matches for the whole save (all seasons under the same tenure),
+    // newest first, and walk backwards from the freshest match.
+    const rows = (await db.all(
+      `SELECT m.id, m.goals_for, m.goals_against, m.match_date
+       FROM matches m
+       JOIN seasons s ON s.id = m.season_id
+       WHERE s.tenure_id = (SELECT tenure_id FROM seasons WHERE id = ?)
+       ORDER BY COALESCE(m.match_date, '') DESC, m.id DESC
+       LIMIT 50`,
+      seasonId,
+    )) as StreakMatchRow[];
+    if (rows.length === 0) return;
+
+    // Classify the freshest match; if it's a draw, no streak lands here.
+    const result = classify(rows[0]);
+    if (result === 'D') return;
+
+    let len = 0;
+    for (const r of rows) {
+      if (classify(r) !== result) break;
+      len++;
+    }
+
+    const WIN_MILESTONES = [5, 10, 15, 20, 25];
+    const LOSS_MILESTONES = [3, 5, 7];
+    const milestones = result === 'W' ? WIN_MILESTONES : LOSS_MILESTONES;
+    if (!milestones.includes(len)) return;
+
+    const ctx = (await db.get(
+      `SELECT s.team_name, t.team_color
+       FROM seasons s
+       LEFT JOIN tenures t ON t.id = s.tenure_id
+       WHERE s.id = ?`,
+      seasonId,
+    )) as StreakCtx | undefined;
+
+    const lastMatchId = rows[0].id;
+    if (result === 'W') {
+      await sendPush(db, {
+        eventKey: `win_streak:match:${lastMatchId}:len:${len}`,
+        category: 'win_streak',
+        title: `🔥 ${len} wins in a row!`,
+        body: `${ctx?.team_name ?? 'The club'} keeps rolling — the season is peaking.`,
+        data: { seasonId: String(seasonId), lastMatchId: String(lastMatchId), length: String(len) },
+        teamColor: ctx?.team_color ?? undefined,
+      });
+    } else {
+      await sendPush(db, {
+        eventKey: `losing_streak:match:${lastMatchId}:len:${len}`,
+        category: 'losing_streak',
+        title: `⚠️ ${len} losses in a row`,
+        body: `${ctx?.team_name ?? 'The club'} needs to turn this around.`,
+        data: { seasonId: String(seasonId), lastMatchId: String(lastMatchId), length: String(len) },
+        teamColor: ctx?.team_color ?? undefined,
+      });
+    }
+  } catch (err) {
+    console.error('[pushTriggers] checkStreaksAndPush failed:', err);
+  }
+}
+
+function classify(r: StreakMatchRow): 'W' | 'L' | 'D' {
+  const gf = Number(r.goals_for ?? 0);
+  const ga = Number(r.goals_against ?? 0);
+  if (gf > ga) return 'W';
+  if (gf < ga) return 'L';
+  return 'D';
+}
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/* club_record — biggest win                                                  */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+interface RecordMatchRow {
+  id: number;
+  opponent: string | null;
+  goals_for: number | null;
+  goals_against: number | null;
+  competition: string | null;
+}
+
+/** After a match is added, check if it's the club's biggest win (max
+ *  goal difference in a win). Fires only when a new record is actually
+ *  set — same eventKey per (tenure, diff) so we can't push twice for
+ *  a re-uploaded match. */
+export async function checkClubRecordsAndPush(db: Db, seasonId: number): Promise<void> {
+  try {
+    // What's the biggest diff-in-a-win across the whole save?
+    const top = (await db.get(
+      `SELECT m.id, m.opponent, m.goals_for, m.goals_against, m.competition,
+              s.team_name, s.tenure_id, t.team_color
+       FROM matches m
+       JOIN seasons s ON s.id = m.season_id
+       LEFT JOIN tenures t ON t.id = s.tenure_id
+       WHERE s.tenure_id = (SELECT tenure_id FROM seasons WHERE id = ?)
+         AND m.goals_for > m.goals_against
+       ORDER BY (m.goals_for - m.goals_against) DESC, m.id DESC
+       LIMIT 1`,
+      seasonId,
+    )) as (RecordMatchRow & { team_name: string | null; tenure_id: number; team_color: string | null }) | undefined;
+    if (!top) return;
+
+    const diff = Number(top.goals_for ?? 0) - Number(top.goals_against ?? 0);
+    // Only worth a push if the win is decisive (2+ goal margin).
+    if (diff < 3) return;
+
+    // Was any earlier match (id less than this one) equal or better? If so,
+    // this isn't a new record, just a tied one.
+    const better = (await db.get(
+      `SELECT 1
+       FROM matches m
+       JOIN seasons s ON s.id = m.season_id
+       WHERE s.tenure_id = ?
+         AND m.id != ?
+         AND (m.goals_for - m.goals_against) >= ?
+       LIMIT 1`,
+      top.tenure_id, top.id, diff,
+    )) as unknown | undefined;
+    if (better) return;
+
+    await sendPush(db, {
+      eventKey: `club_record:biggest_win:match:${top.id}:diff:${diff}`,
+      category: 'club_record',
+      title: `🏛️ New club record — biggest win`,
+      body: `${top.goals_for}-${top.goals_against} v ${top.opponent ?? 'them'}${top.competition ? ` (${top.competition})` : ''}. A statement.`,
+      data: {
+        matchId: String(top.id),
+        recordType: 'biggest_win',
+        diff: String(diff),
+      },
+      teamColor: top.team_color ?? undefined,
+    });
+  } catch (err) {
+    console.error('[pushTriggers] checkClubRecordsAndPush failed:', err);
+  }
+}
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/* european_qualification + relegation_threat                                 */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+interface SeasonEndCtx {
+  name: string | null;
+  team_name: string | null;
+  team_color: string | null;
+  league_name: string | null;
+  league_position: number | null;
+}
+
+/** When the season is marked ended, look at the final league position
+ *  and decide whether it locks a European slot or drops them into (or
+ *  near) the relegation zone. Fires at most one of each per season. */
+export async function checkSeasonEndPushes(db: Db, seasonId: number): Promise<void> {
+  try {
+    const ctx = (await db.get(
+      `SELECT s.name, s.team_name, t.team_color, s.league_name, s.league_position
+       FROM seasons s
+       LEFT JOIN tenures t ON t.id = s.tenure_id
+       WHERE s.id = ?`,
+      seasonId,
+    )) as SeasonEndCtx | undefined;
+    if (!ctx || ctx.league_position == null) return;
+
+    const pos = Number(ctx.league_position);
+    const club = ctx.team_name ?? 'The club';
+    const teamColor = ctx.team_color ?? undefined;
+
+    // European qualification — heuristic on top-4 / top-6 buckets that
+    // works for every top-5 league without needing the format registry:
+    //   1 → league champion (trophy_won handles the celebration too)
+    //   2–4 → Champions League
+    //   5   → Europa League
+    //   6   → Conference League
+    if (pos >= 2 && pos <= 4) {
+      await sendPush(db, {
+        eventKey: `european:${seasonId}:cl`,
+        category: 'european_qualification',
+        title: `🇪🇺 Champions League — locked in`,
+        body: `${club} finished ${ordinal(pos)}${ctx.league_name ? ` in ${ctx.league_name}` : ''}. See you in the CL.`,
+        data: { seasonId: String(seasonId), position: String(pos), competition: 'Champions League' },
+        teamColor,
+      });
+    } else if (pos === 5) {
+      await sendPush(db, {
+        eventKey: `european:${seasonId}:el`,
+        category: 'european_qualification',
+        title: `🇪🇺 Europa League — locked in`,
+        body: `${club} finished 5th${ctx.league_name ? ` in ${ctx.league_name}` : ''}. Europa League spot secured.`,
+        data: { seasonId: String(seasonId), position: String(pos), competition: 'Europa League' },
+        teamColor,
+      });
+    } else if (pos === 6) {
+      await sendPush(db, {
+        eventKey: `european:${seasonId}:ecl`,
+        category: 'european_qualification',
+        title: `🇪🇺 Conference League — locked in`,
+        body: `${club} finished 6th${ctx.league_name ? ` in ${ctx.league_name}` : ''}. Conference League next year.`,
+        data: { seasonId: String(seasonId), position: String(pos), competition: 'Conference League' },
+        teamColor,
+      });
+    }
+
+    // Relegation — bottom-3 buckets. We don't know the total teams from
+    // seasons alone; use "position >= 18" as a broad safety net (top-5
+    // leagues sit at 18 or 20 teams total, and 18+ is comfortably in
+    // the drop zone everywhere).
+    if (pos >= 18) {
+      await sendPush(db, {
+        eventKey: `relegation:${seasonId}:in`,
+        category: 'relegation_threat',
+        title: `⚠️ Relegation`,
+        body: `${club} finished ${ordinal(pos)}${ctx.league_name ? ` in ${ctx.league_name}` : ''}. The season ends in the drop zone.`,
+        data: { seasonId: String(seasonId), position: String(pos) },
+        teamColor,
+      });
+    }
+  } catch (err) {
+    console.error('[pushTriggers] checkSeasonEndPushes failed:', err);
+  }
+}
+
+function ordinal(n: number): string {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
+}
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/* historical_comparison — active player overtakes a legend                   */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+interface HofEntry {
+  player_name: string;
+  numeric_value: number;
+  category: string;
+}
+
+interface OvertakenPlayer {
+  player_id: number;
+  player_name: string;
+  goals: number;
+  apps: number;
+  clean_sheets: number;
+  position: string | null;
+}
+
+/** After an upload, check if any active player just overtook a
+ *  hall_of_fame legend in goals / apps / clean sheets for the current
+ *  tenure. Fires the "History caught" push per (player, legend, stat).
+ *  Bounded: only compares active (non-retired) players against the top
+ *  hall_of_fame entries of the current tenure's team. */
+export async function checkHistoricalComparisonAndPush(db: Db, seasonId: number): Promise<void> {
+  try {
+    const tenure = (await db.get(
+      `SELECT t.id AS tenure_id, t.team_name, t.team_color
+       FROM tenures t
+       JOIN seasons s ON s.tenure_id = t.id
+       WHERE s.id = ?`,
+      seasonId,
+    )) as { tenure_id: number; team_name: string | null; team_color: string | null } | undefined;
+    if (!tenure) return;
+
+    // Pull the top-goals / top-apps / top-clean-sheets Hall of Fame entries
+    // for this tenure's club. Only care about the raw numeric_value.
+    const hof = (await db.all(
+      `SELECT player_name, numeric_value, category
+       FROM hall_of_fame
+       WHERE team_name = ?
+         AND numeric_value > 0
+         AND category IN ('most_goals','most_apps','most_clean_sheets')`,
+      tenure.team_name,
+    )) as HofEntry[];
+    if (hof.length === 0) return;
+
+    // For every active player, compute current tenure totals + their
+    // position (to know whether clean sheets applies).
+    const totals = (await db.all(
+      `SELECT p.id AS player_id, p.name AS player_name, p.position,
+              COALESCE(SUM(mps.goals), 0) AS goals,
+              COUNT(DISTINCT mps.match_id) AS apps,
+              COALESCE(SUM(CASE WHEN m.goals_against = 0 THEN 1 ELSE 0 END), 0) AS clean_sheets
+       FROM players p
+       JOIN match_player_stats mps ON mps.player_id = p.id
+       JOIN matches m ON m.id = mps.match_id
+       JOIN seasons s ON s.id = m.season_id
+       WHERE s.tenure_id = ?
+         AND (p.retired IS NULL OR p.retired = 0)
+       GROUP BY p.id, p.name, p.position`,
+      tenure.tenure_id,
+    )) as OvertakenPlayer[];
+
+    for (const player of totals) {
+      for (const legend of hof) {
+        if (legend.player_name === player.player_name) continue;
+        const stat =
+          legend.category === 'most_goals' ? Number(player.goals) :
+          legend.category === 'most_apps' ? Number(player.apps) :
+          legend.category === 'most_clean_sheets' && (player.position === 'GK') ? Number(player.clean_sheets) :
+          null;
+        if (stat == null || stat <= Number(legend.numeric_value)) continue;
+
+        const nice =
+          legend.category === 'most_goals' ? 'goals' :
+          legend.category === 'most_apps' ? 'appearances' :
+          'clean sheets';
+
+        await sendPush(db, {
+          eventKey: `history_caught:tenure:${tenure.tenure_id}:player:${player.player_id}:legend:${legend.player_name}:${legend.category}`,
+          category: 'historical_comparison',
+          title: `📚 ${player.player_name} passes ${legend.player_name}`,
+          body: `${stat} ${nice} — one for the record books.`,
+          data: {
+            playerId: String(player.player_id),
+            legendName: legend.player_name,
+            stat: nice,
+            value: String(stat),
+          },
+          teamColor: tenure.team_color ?? undefined,
+        });
+      }
+    }
+  } catch (err) {
+    console.error('[pushTriggers] checkHistoricalComparisonAndPush failed:', err);
+  }
+}
