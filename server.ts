@@ -5872,6 +5872,18 @@ app.put('/api/matches/:id', async (req, res) => {
         await syncSeasonCompetitionsAfterReclassify(priorMatch.season_id, priorMatch.competition, nextComp);
       }
     }
+    // Sweep every sticky missing_opponent_formation push whose match now
+    // carries a formation — the propagate path above fills the formation
+    // in on sibling matches without going through the match-edit endpoint,
+    // so the per-match resolve at line ~5740 only catches the one the user
+    // actively edited. Cheap because the WHERE clause only touches rows
+    // still marked unresolved.
+    try {
+      const p = await import('./src/pushTriggers.js');
+      await p.sweepResolvedFormationPushes(db);
+    } catch (err) {
+      console.warn('[push] sweepResolvedFormationPushes failed after match edit', matchId, err);
+    }
     res.json({ success: true, propagated: propagatedMatches });
   } catch (error) {
     console.error('Error updating match:', error);

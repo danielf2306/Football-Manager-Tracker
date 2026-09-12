@@ -14,13 +14,22 @@ export function PushHistorySheet({ open, onClose }: Props) {
   const { items, loading } = usePushCenter();
   const [tab, setTab] = React.useState<Tab>('critical');
 
-  const critical = React.useMemo(
-    () => items.filter((it) => it.severity === 'critical'),
+  // A resolved sticky row (missing_opponent_formation whose match now has
+  // a formation filled in) drops out of both feeds entirely — the user's
+  // fix is the acknowledgement; leaving a "✓ Resolved" row behind reads
+  // as "the notification stayed". Non-sticky rows never resolve, so they
+  // remain regardless.
+  const visible = React.useMemo(
+    () => items.filter((it) => !(it.sticky && it.resolvedAt)),
     [items],
   );
+  const critical = React.useMemo(
+    () => visible.filter((it) => it.severity === 'critical'),
+    [visible],
+  );
   const regular = React.useMemo(
-    () => items.filter((it) => it.severity !== 'critical'),
-    [items],
+    () => visible.filter((it) => it.severity !== 'critical'),
+    [visible],
   );
 
   // If the tab the user last picked is empty but the other one has rows,
