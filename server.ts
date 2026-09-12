@@ -5748,6 +5748,17 @@ app.put('/api/matches/:id', async (req, res) => {
       console.warn('[push] opponent-formation resolve failed for match', matchId, err);
     }
 
+    // Rival derby check — safe on edit because sendPush dedupes on the
+    // per-match eventKey (`rival_derby:match:<id>`). If the user edited
+    // the opponent name or the opponent_manager and the new value now
+    // matches a configured rival, this is the first time it can fire.
+    try {
+      const { checkRivalDerbyAndPush } = await import('./src/pushTriggers.js');
+      await checkRivalDerbyAndPush(db, [matchId as number]);
+    } catch (err) {
+      console.warn('[push] rival derby trigger failed for match', matchId, err);
+    }
+
     // Auto-propagate opponent_manager and opponent_formation
     const propagatedMatches: { id: number; opponent: string; match_date: string | null; goals_for: number; goals_against: number; updated_fields: string[] }[] = [];
     if (opponent_manager || opponent_formation) {
@@ -7977,6 +7988,7 @@ app.post('/api/upload-stats', async (req, res) => {
       await p.checkPlayerScoringStreakAndPush(db, seasonId, freshMatchIds);
       await p.checkYouthPromotionAndPush(db, seasonId, freshMatchIds);
       await p.checkMissingOpponentFormationAndPush(db, freshMatchIds);
+      await p.checkRivalDerbyAndPush(db, freshMatchIds);
       for (const mid of freshMatchIds) {
         await p.checkGoalFestMatchAndPush(db, mid);
       }
@@ -9180,6 +9192,89 @@ app.put('/api/push/preferences/:category', async (req, res) => {
     res.json({ category, enabled });
   } catch (e: any) {
     console.error('push preferences put:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ── Save rivals — clubs / managers you want a derby heads-up for ────────
+// Rows are save-scoped; either club_name or manager_name (or both) must
+// be present. The rival_milestone trigger reads these on every match
+// upload (derby detection) and on every league table snapshot (position
+// crossings) — see checkRivalDerbyAndPush in src/pushTriggers.ts.
+app.get('/api/saves/:saveId/rivals', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  if (!Number.isFinite(saveId)) return res.status(400).json({ error: 'invalid saveId' });
+  try {
+    const rows = await db.all(
+      `SELECT id, save_id, club_name, manager_name, created_at
+       FROM save_rivals
+       WHERE save_id = ?
+       ORDER BY id ASC`,
+      saveId,
+    );
+    res.json({ rivals: rows });
+  } catch (e: any) {
+    console.error('rivals list:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post('/api/saves/:saveId/rivals', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  if (!Number.isFinite(saveId)) return res.status(400).json({ error: 'invalid saveId' });
+  const clubRaw = typeof req.body?.club_name === 'string' ? req.body.club_name.trim() : '';
+  const managerRaw = typeof req.body?.manager_name === 'string' ? req.body.manager_name.trim() : '';
+  const club = clubRaw.length > 0 ? clubRaw : null;
+  const manager = managerRaw.length > 0 ? managerRaw : null;
+  if (!club && !manager) {
+    return res.status(400).json({ error: 'club_name or manager_name is required' });
+  }
+  try {
+    // Idempotent: an exact (save_id, club_name, manager_name) match
+    // returns the existing row instead of stacking duplicates. Handy
+    // when the UI double-submits after a slow network.
+    const existing = await db.get(
+      `SELECT id, save_id, club_name, manager_name, created_at
+       FROM save_rivals
+       WHERE save_id = ?
+         AND ((club_name IS NULL AND ? IS NULL) OR club_name = ?)
+         AND ((manager_name IS NULL AND ? IS NULL) OR manager_name = ?)`,
+      saveId, club, club, manager, manager,
+    );
+    if (existing) return res.json({ rival: existing });
+    const result = await db.run(
+      `INSERT INTO save_rivals (save_id, club_name, manager_name)
+       VALUES (?, ?, ?)`,
+      saveId, club, manager,
+    );
+    const newId = (result as { lastID?: number }).lastID
+      ?? (await db.get(
+        `SELECT id FROM save_rivals
+         WHERE save_id = ?
+           AND ((club_name IS NULL AND ? IS NULL) OR club_name = ?)
+           AND ((manager_name IS NULL AND ? IS NULL) OR manager_name = ?)
+         ORDER BY id DESC LIMIT 1`,
+        saveId, club, club, manager, manager,
+      ) as { id: number } | undefined)?.id;
+    const row = await db.get(
+      `SELECT id, save_id, club_name, manager_name, created_at FROM save_rivals WHERE id = ?`,
+      newId,
+    );
+    res.status(201).json({ rival: row });
+  } catch (e: any) {
+    console.error('rivals create:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete('/api/rivals/:id', async (req, res) => {
+  const rivalId = Number(req.params.id);
+  if (!Number.isFinite(rivalId)) return res.status(400).json({ error: 'invalid rivalId' });
+  try {
+    await db.run('DELETE FROM save_rivals WHERE id = ?', rivalId);
+    res.json({ ok: true });
+  } catch (e: any) {
+    console.error('rivals delete:', e);
     res.status(500).json({ error: e.message });
   }
 });
