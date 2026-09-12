@@ -6163,6 +6163,15 @@ app.put('/api/seasons/:id/end', async (req, res) => {
       league_position ?? null, req.params.id);
     const season = await db.get('SELECT * FROM seasons WHERE id = ?', req.params.id);
     if (!season) return res.status(404).json({ error: 'Season not found' });
+    // European qualification / relegation-threat pushes, based on final
+    // league position. Dedupe per (season, kind) so a manual "end season"
+    // click twice doesn't fire twice.
+    try {
+      const { checkSeasonEndPushes } = await import('./src/pushTriggers.js');
+      await checkSeasonEndPushes(db, Number(req.params.id));
+    } catch (err) {
+      console.warn('[push] season-end trigger failed for season', req.params.id, err);
+    }
     res.json(season);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -6362,6 +6371,13 @@ app.post('/api/matches/:id/analysis', async (req, res) => {
     if (!analysis) return res.status(500).json({ error: 'Empty response from Claude' });
 
     await db.run('UPDATE matches SET tactical_analysis = ? WHERE id = ?', analysis, matchId);
+    // Best-effort push — dedupes on match id so re-runs don't spam.
+    try {
+      const { checkMatchAnalysisReadyAndPush } = await import('./src/pushTriggers.js');
+      await checkMatchAnalysisReadyAndPush(db, Number(matchId));
+    } catch (err) {
+      console.warn('[push] analysis trigger failed for match', matchId, err);
+    }
     res.json({ analysis });
   } catch (e: any) {
     console.error('analysis post:', e);
@@ -7810,6 +7826,34 @@ app.post('/api/upload-stats', async (req, res) => {
       await checkPlayerMilestonesAndPush(db, seasonId, milestones);
     } catch (err) {
       console.warn('[push] milestone trigger failed for season', seasonId, err);
+    }
+
+    // Streaks (win/losing) — after every match. Fires only at length
+    // milestones (5/10/15 wins, 3/5/7 losses) and dedupes on the last
+    // match id in the streak.
+    try {
+      const { checkStreaksAndPush } = await import('./src/pushTriggers.js');
+      await checkStreaksAndPush(db, seasonId);
+    } catch (err) {
+      console.warn('[push] streak trigger failed for season', seasonId, err);
+    }
+
+    // Club records — biggest win so far. Only fires when the newest match
+    // is the highest-margin win in the tenure's history (and margin >= 3).
+    try {
+      const { checkClubRecordsAndPush } = await import('./src/pushTriggers.js');
+      await checkClubRecordsAndPush(db, seasonId);
+    } catch (err) {
+      console.warn('[push] club_record trigger failed for season', seasonId, err);
+    }
+
+    // Historical comparison — active player passes a Hall of Fame legend
+    // in goals / apps / clean sheets. Dedupes per (player, legend, stat).
+    try {
+      const { checkHistoricalComparisonAndPush } = await import('./src/pushTriggers.js');
+      await checkHistoricalComparisonAndPush(db, seasonId);
+    } catch (err) {
+      console.warn('[push] historical_comparison trigger failed for season', seasonId, err);
     }
 
     // Send response immediately — propagation runs in background
