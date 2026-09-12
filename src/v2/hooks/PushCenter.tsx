@@ -140,6 +140,15 @@ export function PushCenterProvider({ children }: { children: React.ReactNode }) 
     return () => window.removeEventListener('fm-push-received', handler);
   }, [refresh]);
 
+  // A match save can resolve a sticky missing_opponent_formation push on
+  // the server (and its propagated siblings). Refetch history immediately
+  // so the bell + sheet drop those rows instead of waiting for the poll.
+  React.useEffect(() => {
+    const handler = () => { void refresh(); };
+    window.addEventListener('fm-match-updated', handler);
+    return () => window.removeEventListener('fm-match-updated', handler);
+  }, [refresh]);
+
   const value: PushCenterCtx = React.useMemo(
     () => ({ items, unread, loading, refresh, markAllSeen, pops, dismissPop }),
     [items, unread, loading, refresh, markAllSeen, pops, dismissPop],

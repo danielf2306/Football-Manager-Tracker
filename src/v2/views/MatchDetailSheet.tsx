@@ -1144,6 +1144,15 @@ function EditMatchForm({
         const j = await res.json().catch(() => ({}));
         throw new Error(j.error || `HTTP ${res.status}`);
       }
+      // Nudge PushCenter to refetch — a match save can resolve a sticky
+      // missing_opponent_formation push (and its propagated siblings) on
+      // the server side, and we want the bell + sheet to drop those rows
+      // immediately rather than waiting for the 60s poll.
+      try {
+        window.dispatchEvent(new CustomEvent('fm-match-updated', {
+          detail: { matchId: match.id },
+        }));
+      } catch { /* SSR — nothing to do */ }
       onSaved();
     } catch (e: any) {
       setError(e.message || 'Failed to save');
