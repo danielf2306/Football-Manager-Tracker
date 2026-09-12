@@ -265,10 +265,11 @@ app.post('/push-tick-stale-reminders', async (req, res) => {
       ?? (typeof req.query.token === 'string' ? req.query.token : ''),
     );
     if (provided !== expected) return res.status(401).json({ error: 'unauthorised' });
-    const { checkStaleDataAndPush } = await import('./src/pushTriggers.js');
-    const out = await checkStaleDataAndPush(db);
-    console.log('[push] stale-tick result:', out);
-    res.json({ ok: true, ...out });
+    const { checkStaleDataAndPush, checkSaveAnniversariesAndPush } = await import('./src/pushTriggers.js');
+    const stale = await checkStaleDataAndPush(db);
+    const anniv = await checkSaveAnniversariesAndPush(db);
+    console.log('[push] daily-tick result: stale=', stale, ' anniversaries=', anniv);
+    res.json({ ok: true, stale, anniversaries: anniv });
   } catch (e: any) {
     console.error('[push] stale-tick failed:', e);
     res.status(500).json({ error: e.message });
@@ -3855,6 +3856,17 @@ app.post('/api/player-rename', async (req, res) => {
         await tx.run('UPDATE hall_of_fame SET shirt_number = ? WHERE player_name = ?', shirtNumber, finalName);
       }
     });
+
+    // If the caller flipped `retired` on, celebrate. Dedupes per player id
+    // so an accidental un-retire → re-retire won't fire twice.
+    if (retired === true) {
+      try {
+        const { checkPlayerRetirementAndPush } = await import('./src/pushTriggers.js');
+        await checkPlayerRetirementAndPush(db, player.id);
+      } catch (err) {
+        console.warn('[push] retirement trigger failed for player', player.id, err);
+      }
+    }
 
     res.json({ success: true });
   } catch (error: any) {
@@ -7881,6 +7893,24 @@ app.post('/api/upload-stats', async (req, res) => {
       console.warn('[push] historical_comparison trigger failed for season', seasonId, err);
     }
 
+    // Extra streak / match triggers — clean sheets, unbeaten, goal fests,
+    // scoring streaks, club goal milestones, and youth debuts. All best-
+    // effort, all dedupe per their own event keys.
+    try {
+      const p = await import('./src/pushTriggers.js');
+      const freshMatchIds = insertedMatchData.map((m: any) => m.matchId as number);
+      await p.checkCleanSheetStreakAndPush(db, seasonId);
+      await p.checkUnbeatenRunAndPush(db, seasonId);
+      await p.checkClubGoalsMilestoneAndPush(db, seasonId);
+      await p.checkPlayerScoringStreakAndPush(db, seasonId, freshMatchIds);
+      await p.checkYouthPromotionAndPush(db, seasonId, freshMatchIds);
+      for (const mid of freshMatchIds) {
+        await p.checkGoalFestMatchAndPush(db, mid);
+      }
+    } catch (err) {
+      console.warn('[push] extra match/season triggers failed for season', seasonId, err);
+    }
+
     // Send response immediately — propagation runs in background
     res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition, duplicateMatches, skippedRetiredPlayers: skippedRetiredNames, milestones });
 
@@ -8409,8 +8439,9 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
             );
             // Auto-championship trophy — deserves a push too.
             try {
-              const { checkTrophyWonAndPush } = await import('./src/pushTriggers.js');
+              const { checkTrophyWonAndPush, checkTrophyDoubleTrebleAndPush } = await import('./src/pushTriggers.js');
               await checkTrophyWonAndPush(db, seasonId, leagueComp, 'winner');
+              await checkTrophyDoubleTrebleAndPush(db, seasonId);
             } catch (err) {
               console.warn('[push] auto-championship trophy trigger failed', err);
             }
@@ -8725,8 +8756,9 @@ app.post('/api/seasons/:id/trophies', async (req, res) => {
     // Best-effort push — the eventKey encodes season/competition/result so
     // an update or a re-add won't double-fire.
     try {
-      const { checkTrophyWonAndPush } = await import('./src/pushTriggers.js');
+      const { checkTrophyWonAndPush, checkTrophyDoubleTrebleAndPush } = await import('./src/pushTriggers.js');
       await checkTrophyWonAndPush(db, Number(req.params.id), competition, result);
+      await checkTrophyDoubleTrebleAndPush(db, Number(req.params.id));
     } catch (err) {
       console.warn('[push] trophy trigger failed for season', req.params.id, err);
     }
@@ -8804,8 +8836,9 @@ app.post('/api/trophies', async (req, res) => {
         competition, result, details || null, seasonLabel);
     }
     try {
-      const { checkTrophyWonAndPush } = await import('./src/pushTriggers.js');
+      const { checkTrophyWonAndPush, checkTrophyDoubleTrebleAndPush } = await import('./src/pushTriggers.js');
       await checkTrophyWonAndPush(db, seasonId ?? null, competition, result);
+      if (seasonId) await checkTrophyDoubleTrebleAndPush(db, seasonId);
     } catch (err) {
       console.warn('[push] trophy trigger failed for standalone trophy', err);
     }
@@ -10673,6 +10706,16 @@ app.put('/api/players/:id', async (req, res) => {
       const finalNum = Number.isFinite(num) ? num : null;
       await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE player_name = ?', finalNum, name).catch(() => {});
     }
+    // Retirement push — the eventKey dedupes per player id so a re-toggle
+    // (retire → unretire → retire) still only fires once.
+    if (retired) {
+      try {
+        const { checkPlayerRetirementAndPush } = await import('./src/pushTriggers.js');
+        await checkPlayerRetirementAndPush(db, playerId);
+      } catch (err) {
+        console.warn('[push] retirement trigger failed for player', playerId, err);
+      }
+    }
     res.json({ success: true });
   } catch (error: any) {
     console.error('Error updating player:', error);
@@ -10807,6 +10850,13 @@ app.post('/api/players/:id/transfers', async (req, res) => {
           club
         );
       } catch {}
+    }
+    // Fire the transfer push — dedupes on the transfer id itself.
+    try {
+      const { checkTransferAndPush } = await import('./src/pushTriggers.js');
+      await checkTransferAndPush(db, Number(result.lastInsertRowid));
+    } catch (err) {
+      console.warn('[push] transfer trigger failed', err);
     }
     res.json({ success: true, id: result.lastInsertRowid });
   } catch (error: any) {
