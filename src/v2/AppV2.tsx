@@ -186,9 +186,14 @@ export default function AppV2() {
       const hasMatch = Number.isFinite(matchId) && matchId > 0;
       const hasPlayer = !!playerName;
       const hasSeason = Number.isFinite(seasonId) && seasonId > 0;
-      // Nothing to route to — bail so we don't yank the user across the
-      // app for a notification that carries no useful target.
-      if (!hasMatch && !hasPlayer && !hasSeason) return;
+      const hasExplicitSave = Number.isFinite(saveIdFromPayload) && saveIdFromPayload > 0;
+      // Save-only pushes (stale_data_reminder, save_anniversary) still
+      // deserve a landing: drop the user on the save home. Reject only
+      // when there's literally nothing to point at — no match, no
+      // player, no season, and no explicit save in the payload either
+      // (falling back to active save alone would activate the save the
+      // user is already on and do nothing visible).
+      if (!hasMatch && !hasPlayer && !hasSeason && !hasExplicitSave) return;
 
       // Activate the save + drop into the scope so SaveScope mounts.
       setActiveSaveId(saveId);
@@ -201,10 +206,12 @@ export default function AppV2() {
         matchId: hasMatch ? matchId : undefined,
         seasonId: hasSeason ? seasonId : undefined,
         playerName: hasPlayer ? playerName : undefined,
-        // If there's no match/player target but we do have a seasonId,
-        // Matches tab is the natural landing (streaks, unbeaten runs,
-        // clean-sheet runs all belong there).
-        tab: !hasMatch && !hasPlayer && hasSeason ? 'matches' : undefined,
+        // Fall back to a sensible tab when there's no match/player
+        // target: seasonId lands on Matches (streaks, unbeaten runs, and
+        // clean-sheet runs live there), save-only lands on Home.
+        tab: !hasMatch && !hasPlayer
+          ? (hasSeason ? 'matches' : 'home')
+          : undefined,
       });
     };
     window.addEventListener('fm-push-tap', handler);

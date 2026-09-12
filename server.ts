@@ -9232,20 +9232,58 @@ app.get('/api/push/history', async (req, res) => {
       seen_at: string | null; resolved_at: string | null; sent_at: string;
     }>;
     const { isStickyCategory } = await import('./src/push.js');
-    const items = rows.map((r) => ({
-      id: r.id,
-      eventKey: r.event_key,
-      category: r.category,
-      title: r.title,
-      body: r.body,
-      data: r.data_json ? safeJson(r.data_json) : null,
-      teamColor: r.team_color,
-      severity: (r.severity as 'critical' | 'regular' | null) ?? 'regular',
-      seenAt: r.seen_at,
-      resolvedAt: r.resolved_at,
-      sentAt: r.sent_at,
-      sticky: isStickyCategory(r.category as never),
-    }));
+    // Player-shaped triggers historically encoded only `playerId` in the
+    // data payload; the client needs a `playerName` to open the profile
+    // sheet. Enrich the response — never mutate the stored row — by
+    // joining outstanding playerIds against the players table so old
+    // pushes light up as deep-links too.
+    const missingNamePlayerIds = new Set<number>();
+    const parsedData = rows.map((r) => {
+      const d = r.data_json ? safeJson(r.data_json) : null;
+      if (d && typeof d === 'object') {
+        const obj = d as Record<string, unknown>;
+        const hasName = typeof obj.playerName === 'string' && obj.playerName.trim().length > 0;
+        const pid = Number(obj.playerId);
+        if (!hasName && Number.isFinite(pid) && pid > 0) missingNamePlayerIds.add(pid);
+      }
+      return d;
+    });
+    const playerNameById = new Map<number, string>();
+    if (missingNamePlayerIds.size > 0) {
+      const ids = Array.from(missingNamePlayerIds);
+      const ph = ids.map(() => '?').join(',');
+      const nameRows = (await db.all(
+        `SELECT id, name FROM players WHERE id IN (${ph})`,
+        ...ids,
+      )) as Array<{ id: number; name: string }>;
+      for (const nr of nameRows) playerNameById.set(Number(nr.id), nr.name);
+    }
+    const items = rows.map((r, idx) => {
+      let data = parsedData[idx];
+      if (data && typeof data === 'object') {
+        const obj = data as Record<string, unknown>;
+        const hasName = typeof obj.playerName === 'string' && obj.playerName.trim().length > 0;
+        const pid = Number(obj.playerId);
+        if (!hasName && Number.isFinite(pid) && pid > 0) {
+          const nm = playerNameById.get(pid);
+          if (nm) data = { ...obj, playerName: nm };
+        }
+      }
+      return {
+        id: r.id,
+        eventKey: r.event_key,
+        category: r.category,
+        title: r.title,
+        body: r.body,
+        data,
+        teamColor: r.team_color,
+        severity: (r.severity as 'critical' | 'regular' | null) ?? 'regular',
+        seenAt: r.seen_at,
+        resolvedAt: r.resolved_at,
+        sentAt: r.sent_at,
+        sticky: isStickyCategory(r.category as never),
+      };
+    });
     // Unread pill: a normal row clears once `seen_at` is set; a sticky
     // row (missing_opponent_formation) stays counted until the underlying
     // data is fixed, regardless of whether the user has opened the bell.
