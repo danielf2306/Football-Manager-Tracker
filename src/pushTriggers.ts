@@ -30,6 +30,12 @@ interface PlayerGoalCount {
   goals: number;
 }
 
+interface TrophyContext {
+  season_name: string | null;
+  team_name: string | null;
+  team_color: string | null;
+}
+
 /** After a match is created (or edited) with N players' goals, fire a push
  *  per player who scored 3+ goals in that match. Own-goals don't count.
  *  Safe to call on every match write — the eventKey `hattrick:match:X:player:Y`
@@ -90,4 +96,75 @@ export async function checkHattrickAndPush(db: Db, matchId: number): Promise<voi
   } catch (err) {
     console.error('[pushTriggers] checkHattrickAndPush failed:', err);
   }
+}
+
+/** A trophy row landed on a season. Fires the celebratory push. Called
+ *  from POST /api/seasons/:id/trophies, POST /api/trophies, and the
+ *  auto-trophy that season-end awards to a first-place league finish.
+ *
+ *  `result` is the raw string the endpoints store — 'winner',
+ *  'runner-up', 'position-1', 'position-2', 'semi-final', etc. We only
+ *  push for "you actually won it" results (winner, position-1). Runner-
+ *  up / semi-final rows are worth logging but not an app-wakes-you push.
+ */
+export async function checkTrophyWonAndPush(
+  db: Db,
+  seasonId: number | null,
+  competition: string,
+  result: string,
+): Promise<void> {
+  try {
+    if (!isWinningResult(result)) return;
+    if (!competition) return;
+
+    let ctx: TrophyContext | undefined;
+    if (seasonId != null) {
+      ctx = (await db.get(
+        `SELECT s.name AS season_name, s.team_name, t.team_color
+         FROM seasons s
+         LEFT JOIN tenures t ON t.id = s.tenure_id
+         WHERE s.id = ?`,
+        seasonId,
+      )) as TrophyContext | undefined;
+    }
+    // Season-less trophies (career achievements from the standalone
+    // /api/trophies endpoint) still deserve a push — fall back to the
+    // most recent tenure so team_color still lights up the pop-up.
+    if (!ctx) {
+      ctx = (await db.get(
+        `SELECT NULL AS season_name, t.team_name, t.team_color
+         FROM saves
+         JOIN tenures t ON t.id = saves.current_tenure_id
+         WHERE saves.is_archived = 0
+         ORDER BY saves.id DESC
+         LIMIT 1`,
+      )) as TrophyContext | undefined;
+    }
+
+    const clubName = ctx?.team_name ?? 'Your club';
+    const seasonBit = ctx?.season_name ? ` (${ctx.season_name})` : '';
+
+    await sendPush(db, {
+      // seasonId is the primary dedupe key; a NULL seasonId collapses to
+      // the empty string so a standalone trophy re-insert still dedupes
+      // on the competition/result combo.
+      eventKey: `trophy:${seasonId ?? 'none'}:${competition}:${result}`,
+      category: 'trophy_won',
+      title: `🏆 ${competition} — winners!`,
+      body: `${clubName} lifted the ${competition}${seasonBit}. Silverware in the cabinet.`,
+      data: {
+        seasonId: String(seasonId ?? ''),
+        competition,
+        result,
+      },
+      teamColor: ctx?.team_color ?? undefined,
+    });
+  } catch (err) {
+    console.error('[pushTriggers] checkTrophyWonAndPush failed:', err);
+  }
+}
+
+function isWinningResult(result: string): boolean {
+  const r = result.trim().toLowerCase();
+  return r === 'winner' || r === 'winners' || r === 'position-1' || r === '1st';
 }
