@@ -423,41 +423,32 @@ async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResul
           lightOffDurationMillis: 1000,
         };
       }
-      // Build a public URL that renders a team-colour PNG for the banner
-      // image. Samsung's One UI 7+ strips the accent tint from the small
-      // icon, but shows `notification.image` in FULL colour dead-centre of
-      // the notification card — the workaround we need for the message to
-      // read as "your club" at a glance. Skip the image when we don't
-      // have a colour (falls back to icon-only rendering).
-      let imageUrl: string | undefined;
-      if (teamColor) {
-        // Cascade of fallbacks so this works on Render, Cloud Run and
-        // AI Studio without extra config: explicit APP_URL wins, then
-        // RENDER_EXTERNAL_URL (Render injects it), then the known
-        // Render domain for this project.
-        const publicBase = (
-          process.env.APP_URL
-          || process.env.RENDER_EXTERNAL_URL
-          || 'https://football-manager-tracker.onrender.com'
-        ).replace(/\/+$/, '');
-        const qs = new URLSearchParams({
-          color: teamColor,
-          title: message.title,
-          body: message.body,
-        }).toString();
-        imageUrl = `${publicBase}/push-image.png?${qs}`;
-      }
-      if (imageUrl) {
-        androidNotification.imageUrl = imageUrl;
-      }
-
+      // Deliberately NOT setting `notification.image` any more. When it's
+      // set, FCM has to fetch the URL before delivering the message, and
+      // on Render's free-tier cold start that can add 30+ seconds — the
+      // whole reason Samsung "delayed until you open the app". Samsung
+      // One UI 8.5 doesn't render the accent tint from `notification.image`
+      // for third-party apps anyway (we confirmed that empirically), so
+      // dropping it costs us nothing visible and gets us real-time
+      // delivery back.
       const singleMessage: Record<string, unknown> = {
         token,
-        notification: imageUrl
-          ? { title: message.title, body: message.body, imageUrl }
-          : { title: message.title, body: message.body },
+        notification: { title: message.title, body: message.body },
         android: {
+          // FCM message priority — the ONE flag Google uses to decide
+          // whether to wake the device from doze mode. 'high' forces
+          // real-time delivery; 'normal' (default) is best-effort and
+          // Samsung's aggressive battery management delays it.
           priority: 'high' as const,
+          // Allow delivery while the device is booted-locked (before the
+          // user unlocks after a reboot). Costs nothing when the phone is
+          // already unlocked and helps first push after a restart.
+          directBootOk: true,
+          // Cap message freshness at ~24h. Notifications that couldn't be
+          // delivered inside a day are almost certainly stale anyway, and
+          // capping the TTL means Samsung's queue doesn't hold onto old
+          // messages for the full 4-week FCM default.
+          ttl: 86_400_000,
           notification: androidNotification,
         },
       };
