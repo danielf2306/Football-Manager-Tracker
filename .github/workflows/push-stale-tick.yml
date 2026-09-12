@@ -1,0 +1,45 @@
+name: Push stale-data reminders
+
+# Daily cron that hits the stale-data-reminder endpoint on Render, which
+# checks every save for 14+ days of silence and fires a push per stale save.
+# The endpoint itself dedupes on the last-match date so re-running the cron
+# multiple times a day (or after a manual dispatch) never re-notifies.
+#
+# Timing: 06:00 UTC — that's 09:00 Israel Standard Time in winter and 08:00
+# during Israeli DST (summer). Close enough to "start of the day" either way.
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  # Also runs on demand from the Actions tab, so you can test without
+  # waiting for tomorrow morning.
+  workflow_dispatch:
+
+# One tick at a time — a manual dispatch shouldn't overlap with the scheduled
+# run when the previous one hasn't finished, and every extra run is harmless
+# but wastes an FCM request slot.
+concurrency:
+  group: push-stale-tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping the stale-data endpoint
+        env:
+          BASE_URL: ${{ vars.APP_URL || 'https://football-manager-tracker.onrender.com' }}
+          TOKEN: ${{ secrets.PUSH_TICK_SECRET }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::PUSH_TICK_SECRET is not set. Add it under Settings → Secrets and re-run."
+            exit 1
+          fi
+          # `--fail-with-body` so a 4xx/5xx surfaces the endpoint's own error
+          # message (unauthorised / disabled / crashed) instead of a bare
+          # HTTP code with no context. --show-error prints the transport
+          # error on --silent when the URL itself fails to open.
+          curl --fail-with-body --silent --show-error \
+            -X POST \
+            -H "X-Tick-Token: $TOKEN" \
+            "$BASE_URL/push-tick-stale-reminders"
+          echo ""

@@ -250,6 +250,31 @@ app.use('/api/upload-stats', uploadLimit);
 app.use('/api/auth', createAuthRouter());
 app.use('/api', authRequired);
 
+// ── Scheduled tick: stale-data reminders (called by GitHub Actions) ─────
+// Runs outside /api so the daily cron doesn't need the APP_PASSWORD cookie;
+// authenticated instead by the PUSH_TICK_SECRET env var. When the secret is
+// unset the endpoint refuses every request — the only way to accidentally
+// open it is a misconfigured deploy, and even then the trigger is safe
+// (idempotent, best-effort).
+app.post('/push-tick-stale-reminders', async (req, res) => {
+  try {
+    const expected = process.env.PUSH_TICK_SECRET;
+    if (!expected) return res.status(503).json({ error: 'push tick disabled' });
+    const provided = String(
+      req.headers['x-tick-token']
+      ?? (typeof req.query.token === 'string' ? req.query.token : ''),
+    );
+    if (provided !== expected) return res.status(401).json({ error: 'unauthorised' });
+    const { checkStaleDataAndPush } = await import('./src/pushTriggers.js');
+    const out = await checkStaleDataAndPush(db);
+    console.log('[push] stale-tick result:', out);
+    res.json({ ok: true, ...out });
+  } catch (e: any) {
+    console.error('[push] stale-tick failed:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ── Push notification image (public — FCM fetches it) ────────────────────
 // Google's FCM servers pull the URL in `notification.image` and cache it,
 // so this endpoint has to be reachable without APP_PASSWORD. It takes only
