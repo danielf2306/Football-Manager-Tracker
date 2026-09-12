@@ -6,6 +6,7 @@ import { HomeHero } from './HomeHero';
 import { CareerSummaryView } from './CareerSummaryView';
 import { Dashboard, type DashboardProps } from './Dashboard';
 import { FabStack } from './MatchesList';
+import { RivalsHomeSection } from '../components/RivalsHomeSection';
 
 /* ──────────────────────────────────────────────────────────────────────────
    HomeView — the Home tab shell. Wraps the existing Dashboard with a
@@ -47,6 +48,12 @@ export type HomeViewProps = DashboardProps & {
   onUpload?: () => void;
   /** Opens the manual add-match sheet from the Home FAB. */
   onAddManually?: () => void;
+  /** Opens the manager profile sheet — used by the Rivals card so a
+   *  manager-only rival is tappable too. */
+  onSelectManager?: (name: string) => void;
+  /** Opens the Settings sheet — used by the Rivals card's "Manage" +
+   *  empty-state CTA so the user can jump straight to the list editor. */
+  onOpenSettings?: () => void;
 };
 
 export function HomeView(props: HomeViewProps) {
@@ -60,6 +67,8 @@ export function HomeView(props: HomeViewProps) {
     onGoToMatchesTab,
     onUpload,
     onAddManually,
+    onSelectManager,
+    onOpenSettings,
   } = props;
   const [mode, setMode] = useHomeMode(activeSave.id);
 
@@ -97,6 +106,14 @@ export function HomeView(props: HomeViewProps) {
         allStatsSub={allStatsSub}
         mode={mode}
         onModeChange={setMode}
+      />
+
+      <RivalsHomeSection
+        saveId={activeSave.id}
+        clubName={activeSave.team_name ?? null}
+        onSelectTeam={onSelectTeam}
+        onSelectManager={onSelectManager}
+        onOpenSettings={onOpenSettings}
       />
 
       {mode === 'season' ? (

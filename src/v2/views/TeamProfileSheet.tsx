@@ -11,6 +11,7 @@ import {
 } from '../lib/clubColorOverrides';
 import { parseColorInput, readableForeground } from '../lib/colorNames';
 import { useToast } from '../hooks/ToastProvider';
+import { RivalToggleButton } from '../components/RivalToggleButton';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -78,7 +79,7 @@ export function TeamProfileSheet({
   return (
     <Sheet open={open} onClose={onClose} desktopWidth={460} ariaLabel="Team profile">
       {teamName && (
-        <Body teamName={teamName} matches={vs} isSelf={isSelf} h2h={h2h ?? null} onClose={onClose} onSelectMatch={onSelectMatch} onColourSaved={onClose} />
+        <Body teamName={teamName} matches={vs} isSelf={isSelf} saveId={saveId} h2h={h2h ?? null} onClose={onClose} onSelectMatch={onSelectMatch} onColourSaved={onClose} />
       )}
     </Sheet>
   );
@@ -88,6 +89,7 @@ function Body({
   teamName,
   matches,
   isSelf,
+  saveId,
   h2h,
   onClose,
   onSelectMatch,
@@ -96,6 +98,7 @@ function Body({
   teamName: string;
   matches: FullMatch[];
   isSelf: boolean;
+  saveId?: number;
   h2h: H2HResponse | null;
   onClose: () => void;
   onSelectMatch?: (matchId: number) => void;
@@ -170,6 +173,11 @@ function Body({
           <div className="rs" style={{ color: heroInk, opacity: 0.85 }}>
             {isSelf ? 'This is your club' : `${primary.total} ${primary.total === 1 ? 'meeting' : 'meetings'}`}
           </div>
+          {!isSelf && (
+            <div style={{ marginTop: 8 }}>
+              <RivalToggleButton saveId={saveId} clubName={teamName} tone={heroInk} />
+            </div>
+          )}
         </div>
       </div>
 

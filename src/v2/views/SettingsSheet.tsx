@@ -921,6 +921,15 @@ function RivalsPanel({ saveId }: { saveId: number }) {
   const [error, setError] = React.useState<string | null>(null);
   const { showToast } = useToast();
 
+  // Rival toggles fired from the club / manager profile sheets emit
+  // `fm-rivals-updated`; refetch the list so this panel stays in sync
+  // without the user closing and reopening Settings.
+  React.useEffect(() => {
+    const handler = () => { void refetch(); };
+    window.addEventListener('fm-rivals-updated', handler);
+    return () => window.removeEventListener('fm-rivals-updated', handler);
+  }, [refetch]);
+
   const add = async () => {
     const clubTrim = club.trim();
     const managerTrim = manager.trim();
@@ -943,6 +952,7 @@ function RivalsPanel({ saveId }: { saveId: number }) {
       setClub('');
       setManager('');
       await refetch();
+      try { window.dispatchEvent(new CustomEvent('fm-rivals-updated')); } catch { /* SSR */ }
       showToast({ tone: 'success', message: 'Rival added' });
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Failed to add rival';
@@ -957,6 +967,7 @@ function RivalsPanel({ saveId }: { saveId: number }) {
     try {
       await fetch(`/api/rivals/${rivalId}`, { method: 'DELETE' });
       await refetch();
+      try { window.dispatchEvent(new CustomEvent('fm-rivals-updated')); } catch { /* SSR */ }
     } finally {
       setBusy(false);
     }

@@ -599,6 +599,8 @@ export function SaveScope({
             onGoToMatchesTab={handleGoToMatchesTab}
             onUpload={() => setUploadOpen(true)}
             onAddManually={() => setAddMatchOpen(true)}
+            onSelectManager={handleSelectManager}
+            onOpenSettings={onOpenSettings}
           />
         )}
         {tab === 'matches' && (

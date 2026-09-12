@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Sheet } from '@/src/components/ui/Sheet';
 import { useFetch } from '../hooks/useFetch';
+import { RivalToggleButton } from '../components/RivalToggleButton';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -64,7 +65,7 @@ export function ManagerProfileSheet({
   return (
     <Sheet open={open} onClose={onClose} desktopWidth={460} ariaLabel="Manager profile">
       {managerName && (
-        <Body data={data ?? null} managerName={managerName} onClose={onClose} onSelectMatch={onSelectMatch} onSelectTeam={onSelectTeam} />
+        <Body data={data ?? null} managerName={managerName} saveId={saveId} onClose={onClose} onSelectMatch={onSelectMatch} onSelectTeam={onSelectTeam} />
       )}
     </Sheet>
   );
@@ -73,12 +74,14 @@ export function ManagerProfileSheet({
 function Body({
   data,
   managerName,
+  saveId,
   onClose,
   onSelectMatch,
   onSelectTeam,
 }: {
   data: MgrResponse | null;
   managerName: string;
+  saveId?: number;
   onClose: () => void;
   onSelectMatch?: (matchId: number) => void;
   onSelectTeam?: (name: string) => void;
@@ -103,6 +106,9 @@ function Body({
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="rt">{managerName}</div>
           <div className="rs">{total} {total === 1 ? 'meeting' : 'meetings'}</div>
+          <div style={{ marginTop: 8 }}>
+            <RivalToggleButton saveId={saveId} managerName={managerName} />
+          </div>
         </div>
       </div>
 
