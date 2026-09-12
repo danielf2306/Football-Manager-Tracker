@@ -78,7 +78,7 @@ export function PushHistorySheet({ open, onClose }: Props) {
           <ul className="space-y-2">
             {list.map((it) => (
               <li key={it.id}>
-                <PushRow item={it} />
+                <PushRow item={it} onNavigate={onClose} />
               </li>
             ))}
           </ul>
@@ -122,17 +122,56 @@ function TabButton({
   );
 }
 
-function PushRow({ item }: { item: PushHistoryItem }) {
+function PushRow({ item, onNavigate }: { item: PushHistoryItem; onNavigate: () => void }) {
   const tint = item.teamColor && /^#[0-9a-fA-F]{6}$/.test(item.teamColor)
     ? item.teamColor
     : 'var(--team, #2563eb)';
   const isCritical = item.severity === 'critical';
+
+  // Extract deep-link target from the FCM data payload (server encodes
+  // matchId + saveId as strings there). If both are present the row acts
+  // like the system-tray tap: dispatch the same `fm-push-tap` event AppV2
+  // listens for, and close the sheet so the user sees the navigation land.
+  const data = (item.data && typeof item.data === 'object')
+    ? item.data as Record<string, unknown>
+    : null;
+  const matchIdRaw = data?.matchId;
+  const saveIdRaw = data?.saveId;
+  const matchId = Number(matchIdRaw);
+  const saveId = Number(saveIdRaw);
+  const canNavigate = Number.isFinite(matchId) && matchId > 0
+    && Number.isFinite(saveId) && saveId > 0;
+
+  const handleClick = () => {
+    if (!canNavigate) return;
+    try {
+      window.dispatchEvent(new CustomEvent('fm-push-tap', {
+        detail: {
+          data: {
+            matchId: String(matchId),
+            saveId: String(saveId),
+            seasonId: data?.seasonId != null ? String(data.seasonId) : '',
+          },
+          at: Date.now(),
+        },
+      }));
+    } catch { /* SSR — nothing to do */ }
+    onNavigate();
+  };
+
   return (
     <div
       className="rounded-lg p-3 relative overflow-hidden"
+      role={canNavigate ? 'button' : undefined}
+      tabIndex={canNavigate ? 0 : undefined}
+      onClick={canNavigate ? handleClick : undefined}
+      onKeyDown={canNavigate ? (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleClick(); }
+      } : undefined}
       style={{
         background: 'var(--surface-2, var(--surface))',
         border: '1px solid var(--line-soft)',
+        cursor: canNavigate ? 'pointer' : 'default',
       }}
     >
       {/* Team-colour edge stripe on the left; matches the phone's Edge
