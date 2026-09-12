@@ -168,3 +168,85 @@ function isWinningResult(result: string): boolean {
   const r = result.trim().toLowerCase();
   return r === 'winner' || r === 'winners' || r === 'position-1' || r === '1st';
 }
+
+interface PlayerMilestoneCandidate {
+  playerName: string;
+  type: string;
+  value: number;
+}
+
+interface PlayerMilestoneContext {
+  team_name: string | null;
+  team_color: string | null;
+}
+
+/** Fire a push per newly-crossed player milestone. The upload-stats
+ *  endpoint already computes `milestones` — an array of
+ *  `{ playerName, type, value }` where `type` is 'first_goal' /
+ *  'goals' / 'first_assist' / 'assists' / 'debut' / 'appearances' /
+ *  'first_clean_sheet' / 'clean_sheets'. We just render + dedupe. */
+export async function checkPlayerMilestonesAndPush(
+  db: Db,
+  seasonId: number,
+  milestones: PlayerMilestoneCandidate[],
+): Promise<void> {
+  try {
+    if (!milestones || milestones.length === 0) return;
+
+    const ctx = (await db.get(
+      `SELECT s.team_name, t.team_color
+       FROM seasons s
+       LEFT JOIN tenures t ON t.id = s.tenure_id
+       WHERE s.id = ?`,
+      seasonId,
+    )) as PlayerMilestoneContext | undefined;
+    const teamColor = ctx?.team_color ?? undefined;
+
+    for (const m of milestones) {
+      const rendered = renderMilestone(m);
+      if (!rendered) continue;
+      await sendPush(db, {
+        // seasonId + player + type + value guarantees a re-upload of the
+        // same match can't fire the same milestone twice; a different
+        // milestone (e.g. crosses 50 goals later) still fires.
+        eventKey: `milestone:${seasonId}:${m.playerName}:${m.type}:${m.value}`,
+        category: 'player_milestone',
+        title: rendered.title,
+        body: rendered.body,
+        data: {
+          seasonId: String(seasonId),
+          playerName: m.playerName,
+          type: m.type,
+          value: String(m.value),
+        },
+        teamColor,
+      });
+    }
+  } catch (err) {
+    console.error('[pushTriggers] checkPlayerMilestonesAndPush failed:', err);
+  }
+}
+
+function renderMilestone(m: PlayerMilestoneCandidate): { title: string; body: string } | null {
+  const { playerName: p, type, value } = m;
+  switch (type) {
+    case 'first_goal':
+      return { title: `⚽ ${p} — first goal!`, body: 'Off the mark for the club.' };
+    case 'goals':
+      return { title: `🎯 ${p} — ${value} goals!`, body: `Career mark hit at ${value} goals for the club.` };
+    case 'first_assist':
+      return { title: `🅰 ${p} — first assist!`, body: 'Set one up for the first time.' };
+    case 'assists':
+      return { title: `🅰 ${p} — ${value} assists!`, body: `Racks up ${value} assists for the club.` };
+    case 'debut':
+      return { title: `🎬 ${p} — debut!`, body: 'First appearance for the club.' };
+    case 'appearances':
+      return { title: `📆 ${p} — ${value} apps!`, body: `Reaches ${value} appearances for the club.` };
+    case 'first_clean_sheet':
+      return { title: `🧤 ${p} — first clean sheet!`, body: 'Kept a clean sheet for the first time.' };
+    case 'clean_sheets':
+      return { title: `🧤 ${p} — ${value} clean sheets!`, body: `${value} clean sheets logged.` };
+    default:
+      return null;
+  }
+}
