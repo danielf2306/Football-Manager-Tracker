@@ -137,32 +137,36 @@ function PushRow({ item, onNavigate }: { item: PushHistoryItem; onNavigate: () =
     : 'var(--team, #2563eb)';
   const isCritical = item.severity === 'critical';
 
-  // Extract deep-link target from the FCM data payload (server encodes
-  // matchId + saveId as strings there). If both are present the row acts
-  // like the system-tray tap: dispatch the same `fm-push-tap` event AppV2
-  // listens for, and close the sheet so the user sees the navigation land.
+  // Extract deep-link target from the FCM data payload. Every server-side
+  // trigger encodes something navigable — a matchId, a playerName, a
+  // seasonId — into `data`. AppV2's fm-push-tap listener resolves the
+  // target and falls back to the active save when the payload has no
+  // explicit saveId, so a row is clickable whenever it carries any one of
+  // those fields.
   const data = (item.data && typeof item.data === 'object')
     ? item.data as Record<string, unknown>
     : null;
-  const matchIdRaw = data?.matchId;
-  const saveIdRaw = data?.saveId;
-  const matchId = Number(matchIdRaw);
-  const saveId = Number(saveIdRaw);
-  const canNavigate = Number.isFinite(matchId) && matchId > 0
-    && Number.isFinite(saveId) && saveId > 0;
+  const matchId = Number(data?.matchId);
+  const seasonId = Number(data?.seasonId);
+  const saveId = Number(data?.saveId);
+  const playerName = typeof data?.playerName === 'string' && data.playerName.trim().length > 0
+    ? data.playerName.trim()
+    : null;
+  const canNavigate =
+    (Number.isFinite(matchId) && matchId > 0)
+    || (Number.isFinite(seasonId) && seasonId > 0)
+    || !!playerName;
 
   const handleClick = () => {
     if (!canNavigate) return;
+    const payload: Record<string, string> = {};
+    if (Number.isFinite(matchId) && matchId > 0) payload.matchId = String(matchId);
+    if (Number.isFinite(seasonId) && seasonId > 0) payload.seasonId = String(seasonId);
+    if (Number.isFinite(saveId) && saveId > 0) payload.saveId = String(saveId);
+    if (playerName) payload.playerName = playerName;
     try {
       window.dispatchEvent(new CustomEvent('fm-push-tap', {
-        detail: {
-          data: {
-            matchId: String(matchId),
-            saveId: String(saveId),
-            seasonId: data?.seasonId != null ? String(data.seasonId) : '',
-          },
-          at: Date.now(),
-        },
+        detail: { data: payload, at: Date.now() },
       }));
     } catch { /* SSR — nothing to do */ }
     onNavigate();

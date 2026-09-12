@@ -74,11 +74,15 @@ export default function AppV2() {
   }, []);
 
   // Deep-link intent from a tapped push notification. Consumed by
-  // SaveScope's initialMatchId prop the moment the correct save mounts.
-  const [pendingMatchNav, setPendingMatchNav] = React.useState<{
+  // SaveScope the moment the correct save mounts — either a specific
+  // match, a specific player (opens the profile sheet), a specific
+  // season (drops into the Matches tab), or just a tab hint.
+  const [pendingPushNav, setPendingPushNav] = React.useState<{
     saveId: number;
-    matchId: number;
+    matchId?: number;
     seasonId?: number;
+    playerName?: string;
+    tab?: 'home' | 'matches' | 'squad' | 'stats' | 'records';
   } | null>(null);
   const [activeSaveId, setActiveSaveId] = React.useState<number | null>(readStoredSaveId);
   // "Entered" is intentionally NOT persisted — a hard refresh on any
@@ -154,9 +158,14 @@ export default function AppV2() {
   const openSettings = React.useCallback(() => setSettingsOpen(true), []);
 
   // Listen for push notification taps — pushClient dispatches an
-  // `fm-push-tap` window event with the FCM data payload; if it carries a
-  // matchId + saveId we switch to that save, drop the user into the scope,
-  // and cache the matchId so SaveScope opens its edit sheet on mount.
+  // `fm-push-tap` window event with the FCM data payload. Route based on
+  // whatever the payload carries: matchId → match detail sheet,
+  // playerName → player profile sheet, seasonId → Matches tab focused on
+  // that season. If no saveId is in the payload the tap is assumed to be
+  // for the currently-active save (which is the common case: pushes are
+  // written per-save, and the app is usually already open on it).
+  const activeSaveIdRef = React.useRef(activeSaveId);
+  React.useEffect(() => { activeSaveIdRef.current = activeSaveId; }, [activeSaveId]);
   React.useEffect(() => {
     const handler = (evt: Event) => {
       const detail = (evt as CustomEvent).detail as {
@@ -164,9 +173,22 @@ export default function AppV2() {
       } | undefined;
       const data = detail?.data ?? {};
       const matchId = Number(data.matchId);
-      const saveId = Number(data.saveId);
-      if (!Number.isFinite(matchId) || matchId <= 0) return;
-      if (!Number.isFinite(saveId) || saveId <= 0) return;
+      const seasonId = Number(data.seasonId);
+      const playerName = typeof data.playerName === 'string' && data.playerName.trim().length > 0
+        ? data.playerName.trim()
+        : undefined;
+      const saveIdFromPayload = Number(data.saveId);
+      const saveId = Number.isFinite(saveIdFromPayload) && saveIdFromPayload > 0
+        ? saveIdFromPayload
+        : activeSaveIdRef.current ?? 0;
+      if (!saveId || saveId <= 0) return;
+
+      const hasMatch = Number.isFinite(matchId) && matchId > 0;
+      const hasPlayer = !!playerName;
+      const hasSeason = Number.isFinite(seasonId) && seasonId > 0;
+      // Nothing to route to — bail so we don't yank the user across the
+      // app for a notification that carries no useful target.
+      if (!hasMatch && !hasPlayer && !hasSeason) return;
 
       // Activate the save + drop into the scope so SaveScope mounts.
       setActiveSaveId(saveId);
@@ -174,10 +196,15 @@ export default function AppV2() {
       setShowingSavesGrid(false);
       persistActiveSave(saveId);
       persistEntered(saveId);
-      setPendingMatchNav({
+      setPendingPushNav({
         saveId,
-        matchId,
-        seasonId: Number(data.seasonId) || undefined,
+        matchId: hasMatch ? matchId : undefined,
+        seasonId: hasSeason ? seasonId : undefined,
+        playerName: hasPlayer ? playerName : undefined,
+        // If there's no match/player target but we do have a seasonId,
+        // Matches tab is the natural landing (streaks, unbeaten runs,
+        // clean-sheet runs all belong there).
+        tab: !hasMatch && !hasPlayer && hasSeason ? 'matches' : undefined,
       });
     };
     window.addEventListener('fm-push-tap', handler);
@@ -272,12 +299,12 @@ export default function AppV2() {
             onActiveSaveChange={switchSaveInScope}
             onBackToHome={goToLanding}
             onOpenSettings={openSettings}
-            initialMatchNav={
-              pendingMatchNav && pendingMatchNav.saveId === explicit.id
-                ? pendingMatchNav
+            initialPushNav={
+              pendingPushNav && pendingPushNav.saveId === explicit.id
+                ? pendingPushNav
                 : null
             }
-            onMatchNavConsumed={() => setPendingMatchNav(null)}
+            onPushNavConsumed={() => setPendingPushNav(null)}
           />
         )}
 

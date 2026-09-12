@@ -161,12 +161,19 @@ export type SaveScopeProps = {
   onActiveSaveChange: (id: number) => void;
   onBackToHome: () => void;
   onOpenSettings?: () => void;
-  /** Deep-link intent from a tapped push notification: switch to the
-   *  matches tab and open the edit sheet for this match id, then invoke
-   *  onMatchNavConsumed so the parent can clear the pending intent. Null
-   *  when there's nothing pending. */
-  initialMatchNav?: { saveId: number; matchId: number; seasonId?: number } | null;
-  onMatchNavConsumed?: () => void;
+  /** Deep-link intent from a tapped push notification. Consumed the
+   *  moment SaveScope mounts for the target save: opens the match detail
+   *  sheet (matchId), or the player profile sheet (playerName), or drops
+   *  the user into the tab that best fits the notification's context.
+   *  onPushNavConsumed clears the parent's pending intent. */
+  initialPushNav?: {
+    saveId: number;
+    matchId?: number;
+    seasonId?: number;
+    playerName?: string;
+    tab?: NavTab;
+  } | null;
+  onPushNavConsumed?: () => void;
 };
 
 export function SaveScope({
@@ -175,8 +182,8 @@ export function SaveScope({
   onActiveSaveChange,
   onBackToHome,
   onOpenSettings,
-  initialMatchNav,
-  onMatchNavConsumed,
+  initialPushNav,
+  onPushNavConsumed,
 }: SaveScopeProps) {
   // Subscribe to team-colour override changes at the root of the in-save
   // shell so every descendant (matches list, dashboard, KPIs, medallions)
@@ -347,22 +354,8 @@ export function SaveScope({
       ? stats?.matches.find((m) => m.id === selectedMatchId) ?? null
       : null;
 
-  // Consume a push-notification-tap deep-link: switch to the season the
-  // match belongs to (if we know it), switch to the Matches tab, and open
-  // the match's detail sheet. The parent clears `initialMatchNav` via
-  // onMatchNavConsumed as soon as we've handled it, so re-tapping the same
-  // notification (after the sheet was closed) will drop a fresh non-null
-  // value in and re-open the sheet.
-  React.useEffect(() => {
-    if (!initialMatchNav) return;
-    if (initialMatchNav.seasonId && initialMatchNav.seasonId !== activeSeasonId) {
-      setActiveSeasonId(initialMatchNav.seasonId);
-    }
-    setTab('matches');
-    setSelectedMatchId(initialMatchNav.matchId);
-    onMatchNavConsumed?.();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialMatchNav?.matchId, initialMatchNav?.seasonId]);
+  // Deep-link consumption is set up further down (after handleSelectPlayerByName
+  // is declared), so this section only holds the selectedMatchId state above.
 
   // Selected player for the profile sheet. Stored as the squad row so the
   // sheet can render position / shirt-number / active-season fallbacks
@@ -423,6 +416,38 @@ export function SaveScope({
     },
     [shirtByName],
   );
+
+  // Consume a push-notification-tap deep-link. The parent clears
+  // `initialPushNav` via onPushNavConsumed as soon as we've handled it,
+  // so re-tapping the same notification (after the sheet was closed)
+  // drops a fresh non-null value in and re-runs this effect.
+  //
+  // Routing order:
+  //   1. matchId → Matches tab, activate the season (if known), open the
+  //      match detail sheet.
+  //   2. playerName → open the player profile sheet with just the name;
+  //      PlayerProfileSheet fills the rest from /api/players/:name/seasons.
+  //   3. seasonId only → Matches tab focused on that season.
+  //   4. tab hint → switch tabs.
+  React.useEffect(() => {
+    if (!initialPushNav) return;
+    const { matchId, seasonId, playerName, tab: tabHint } = initialPushNav;
+
+    if (matchId && matchId > 0) {
+      if (seasonId && seasonId !== activeSeasonId) setActiveSeasonId(seasonId);
+      setTab('matches');
+      setSelectedMatchId(matchId);
+    } else if (playerName) {
+      handleSelectPlayerByName(playerName);
+    } else if (seasonId && seasonId > 0) {
+      if (seasonId !== activeSeasonId) setActiveSeasonId(seasonId);
+      setTab('matches');
+    } else if (tabHint) {
+      setTab(tabHint);
+    }
+    onPushNavConsumed?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPushNav?.matchId, initialPushNav?.seasonId, initialPushNav?.playerName, initialPushNav?.tab]);
 
   // Career Summary entry points — Season card / PPM row jump straight to
   // the per-season Dashboard (Season mode), and the competition row jumps
