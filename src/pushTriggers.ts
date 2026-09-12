@@ -97,6 +97,7 @@ export async function checkHattrickAndPush(db: Db, matchId: number): Promise<voi
         data: {
           matchId: String(matchId),
           playerId: String(row.player_id),
+          playerName: row.player_name,
           goals: String(goals),
         },
         teamColor,
@@ -639,6 +640,7 @@ export async function checkHistoricalComparisonAndPush(db: Db, seasonId: number)
           body: `${stat} ${nice} — one for the record books.`,
           data: {
             playerId: String(player.player_id),
+            playerName: player.player_name,
             legendName: legend.player_name,
             stat: nice,
             value: String(stat),
@@ -945,6 +947,7 @@ export async function checkPlayerScoringStreakAndPush(
         body: `Red hot right now — a goal in every match for the last ${len}.`,
         data: {
           playerId: String(p.player_id),
+          playerName: p.player_name,
           lastMatchId: String(lastMatchId),
           length: String(len),
         },
@@ -1051,6 +1054,7 @@ export async function checkTransferAndPush(db: Db, transferId: number): Promise<
       data: {
         transferId: String(transferId),
         playerId: String(t.player_id),
+        playerName: t.player_name,
         type,
         direction: isOut ? 'out' : 'in',
       },
@@ -1111,7 +1115,7 @@ export async function checkYouthPromotionAndPush(
         category: 'youth_promotion',
         title: `🎓 ${p.player_name} — senior debut`,
         body: 'A youth-team graduate takes the pitch for the first time.',
-        data: { playerId: String(p.player_id) },
+        data: { playerId: String(p.player_id), playerName: p.player_name },
         teamColor: ctx.team_color ?? undefined,
       });
     }
@@ -1147,7 +1151,7 @@ export async function checkPlayerRetirementAndPush(db: Db, playerId: number): Pr
       category: 'player_retirement',
       title: `🏁 ${p.name} — hangs up the boots`,
       body: 'End of an era for a servant of the club.',
-      data: { playerId: String(p.id) },
+      data: { playerId: String(p.id), playerName: p.name },
       teamColor: p.team_color ?? undefined,
     });
   } catch (err) {
