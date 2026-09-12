@@ -147,7 +147,18 @@ function PushRow({ item }: { item: PushHistoryItem }) {
           <p className="text-[13px] font-semibold text-[color:var(--ink)] leading-snug flex-1">
             {item.title}
           </p>
-          {!item.seenAt && (
+          {item.sticky && !item.resolvedAt ? (
+            <span
+              className="mt-0.5 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded"
+              style={{
+                background: 'color-mix(in srgb, var(--neg, #ef4444) 18%, transparent)',
+                color: 'var(--neg, #ef4444)',
+                border: '1px solid color-mix(in srgb, var(--neg, #ef4444) 45%, transparent)',
+              }}
+            >
+              Action
+            </span>
+          ) : !item.seenAt && (
             <span
               className="mt-1 rounded-full"
               style={{
@@ -170,6 +181,12 @@ function PushRow({ item }: { item: PushHistoryItem }) {
           <span className="text-[10px] text-[color:var(--ink-3)]">
             {formatWhen(item.sentAt)}
           </span>
+          {item.sticky && item.resolvedAt && (
+            <>
+              <span className="text-[10px] text-[color:var(--ink-3)]">·</span>
+              <span className="text-[10px] text-[color:var(--pos, #10b981)] font-semibold">✓ Resolved</span>
+            </>
+          )}
         </div>
       </div>
     </div>
