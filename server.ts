@@ -5731,18 +5731,21 @@ app.put('/api/matches/:id', async (req, res) => {
       console.warn('[push] hattrick trigger failed for edited match', matchId, err);
     }
     // Auto-resolve the missing-opponent-formation sticky push if the edit
-    // finally filled the formation in. Otherwise (formation still missing
-    // or newly cleared) fire the sticky trigger — sendPush dedupes on
-    // event_key so we won't double-notify.
+    // finally filled the formation in. Match edits never *fire* this
+    // trigger — the upload path (POST /api/upload-stats) and the daily
+    // sweep are the only sources that originate it. Firing again from
+    // the edit path risks a duplicate FCM push whenever the user re-saves
+    // a match: if dedupe races (rare), if the push_events row was
+    // somehow lost, or if the client sends an empty formation while the
+    // eventKey lookup misses. Skipping the check-branch entirely means
+    // saving a match can only ever CLEAR the notification, never re-emit it.
     try {
       const p = await import('./src/pushTriggers.js');
       if (opponent_formation && String(opponent_formation).trim().length > 0) {
         await p.resolveOpponentFormationPush(db, matchId as number);
-      } else {
-        await p.checkMissingOpponentFormationAndPush(db, [matchId as number]);
       }
     } catch (err) {
-      console.warn('[push] opponent-formation resolve/fire failed for match', matchId, err);
+      console.warn('[push] opponent-formation resolve failed for match', matchId, err);
     }
 
     // Auto-propagate opponent_manager and opponent_formation
