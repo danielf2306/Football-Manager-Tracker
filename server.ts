@@ -25,6 +25,7 @@ import { initDb, initPgDb, normalizeClubName, KNOWN_CLUBS_SEED, type Db } from '
 import { canonicalClubName, setCanonicalClubs } from './src/clubNames.ts';
 import { authRequired, createAuthRouter, isAuthEnabled } from './src/auth.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
+import { importWikipediaCrests } from './src/crestImporter.ts';
 import { securityHeaders } from './src/securityHeaders.ts';
 
 /** Canonical opponent name: existing curated/Hebrew map first, then the
@@ -10142,6 +10143,19 @@ app.delete('/api/teams/:teamName/logo', async (req, res) => {
   }
 });
 
+// Re-runs the Wikipedia bulk crest import on demand. Same idempotent
+// logic as the boot-time trigger — skips teams that already have a
+// logo, and teams not in this DB. Handy after adding new opponents.
+app.post('/api/admin/import-crests', async (_req, res) => {
+  try {
+    const result = await importWikipediaCrests(db, (msg) => console.log(msg));
+    res.json(result);
+  } catch (e: any) {
+    console.error('crest import:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // Mid-length "display name" — the label shown BESIDE the crest tile.
 // Distinct from short_name (which drives the 3-5-char tile letters).
 // A club like Bnei Sakhnin might have short_name="BNS" and
@@ -13377,6 +13391,15 @@ async function startServer() {
   // splitting the same club across OCR spellings).
   setCanonicalClubs(KNOWN_CLUBS_SEED.map((c) => c.name));
   await migrateOpponentNames(db);
+
+  // Fire-and-forget: bulk-import Wikipedia crests 15s after boot so it
+  // doesn't extend startup. Skips teams that already have a logo, so
+  // subsequent boots are near-free.
+  setTimeout(() => {
+    void importWikipediaCrests(db, startupLog).catch((err) =>
+      console.error('[crest-import] fatal:', err),
+    );
+  }, 15_000);
 
   // Determine if we should run in production mode:
   // - NODE_ENV=production, or
