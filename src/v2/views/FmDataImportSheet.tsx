@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Sheet, SheetTitle, SheetDescription } from '@/src/components/ui/Sheet';
 import { useToast } from '../hooks/ToastProvider';
-import { upsertPlayerPhoto } from '../lib/playerPhotos';
+import { upsertPlayerPhoto, setAllPlayerPhotos } from '../lib/playerPhotos';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -50,6 +50,7 @@ export function FmDataImportSheet({ open, onClose }: { open: boolean; onClose: (
         <SortedSheetPanel />
         <IdMapperPanel />
         <PhotoUploaderPanel />
+        <PhotoSearchPromptPanel />
       </div>
     </Sheet>
   );
@@ -555,6 +556,251 @@ function PhotoUploaderPanel() {
                 <ul style={{ marginTop: 6, paddingLeft: 18, color: 'var(--ink-3)' }}>
                   {result.failed.slice(0, 30).map((f, i) => (
                     <li key={i}>#{f.fm_id} — {f.reason}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ── Step 3 ─ LLM-assisted photo search (real players only) ─────────── */
+const PHOTO_SEARCH_PROMPT = `You are helping enrich a Football Manager save with real-world player headshots.
+
+For every row in the PLAYERS list below, find one square (or squarish) headshot photograph of that real footballer on the open web and return it as a URL.
+
+Rules — read carefully:
+- The URL must be a **direct link to an image file** (.jpg / .jpeg / .png / .webp / .gif). Never link to a page — only the raw image.
+- Prefer Wikipedia Commons, the player's club official site, or a well-known football database. Avoid social-media hotlinks (they expire), avoid low-resolution thumbnails, avoid images larger than ~1 MB.
+- Portraits / head-and-shoulders are best; a cropped action shot is fine as long as the face is clear.
+- If you cannot find a confident match for a row, **skip it** — do not guess. It is better to return nothing than to attach a wrong face.
+- Never invent URLs. Every URL you emit must be a real one you can cite.
+
+Output **only** valid JSON — an array of objects, no prose, no code fences:
+
+[
+  { "player_id": 123, "image_url": "https://..." },
+  { "player_id": 415, "image_url": "https://..." }
+]
+
+Every "player_id" must match one from the list. Rows you skip simply don't appear.
+
+PLAYERS (id → name and context):
+`;
+
+type PhotoImportResult = {
+  imported: number[];
+  skipped_existing: number[];
+  failed: Array<{ player_id: number; reason: string }>;
+};
+
+function PhotoSearchPromptPanel() {
+  const { showToast } = useToast();
+  const [context, setContext] = React.useState('');
+  const [loadingContext, setLoadingContext] = React.useState(false);
+  const [json, setJson] = React.useState('');
+  const [importing, setImporting] = React.useState(false);
+  const [result, setResult] = React.useState<PhotoImportResult | null>(null);
+
+  const loadContext = async () => {
+    setLoadingContext(true);
+    try {
+      const res = await fetch('/api/player-photo-context');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = await res.text();
+      setContext(body.trim());
+      if (!body.trim()) {
+        showToast({ tone: 'success', message: 'All players already have photos — nothing to search for.' });
+      }
+    } catch (err: unknown) {
+      showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Failed to load' });
+    } finally {
+      setLoadingContext(false);
+    }
+  };
+
+  const copyPrompt = async () => {
+    if (!context) {
+      showToast({ tone: 'error', message: 'Load the player list first' });
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(PHOTO_SEARCH_PROMPT + context);
+      showToast({ tone: 'success', message: 'Prompt copied — paste it into your LLM' });
+    } catch {
+      showToast({ tone: 'error', message: 'Clipboard blocked — select the textarea manually' });
+    }
+  };
+
+  const importPhotos = async () => {
+    let parsed: unknown;
+    try {
+      // The LLM sometimes wraps in ```json ... ``` or adds a leading
+      // sentence. Strip common junk before parsing.
+      const cleaned = json
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```\s*$/i, '')
+        .trim();
+      parsed = JSON.parse(cleaned);
+    } catch (e) {
+      showToast({ tone: 'error', message: 'Response is not valid JSON' });
+      return;
+    }
+    if (!Array.isArray(parsed)) {
+      showToast({ tone: 'error', message: 'Expected a JSON array of {player_id, image_url}' });
+      return;
+    }
+    const photos = (parsed as Array<Record<string, unknown>>)
+      .map((r) => ({
+        player_id: Number(r?.player_id),
+        image_url: String(r?.image_url ?? '').trim(),
+      }))
+      .filter((r) => Number.isFinite(r.player_id) && r.player_id > 0 && /^https?:\/\//i.test(r.image_url));
+    if (photos.length === 0) {
+      showToast({ tone: 'error', message: 'No valid rows found in the response' });
+      return;
+    }
+    setImporting(true);
+    setResult(null);
+    try {
+      const res = await fetch('/api/admin/import-player-photos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ photos }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Import failed');
+      const j = (await res.json()) as PhotoImportResult;
+      setResult(j);
+      // Refresh the client-side photo cache so avatar tiles update
+      // without a page reload.
+      if (j.imported.length > 0) {
+        fetch('/api/player-photos')
+          .then((r) => (r.ok ? r.json() : null))
+          .then((all) => {
+            if (Array.isArray(all?.photos)) setAllPlayerPhotos(all.photos);
+          })
+          .catch(() => { /* stale cache is fine — refreshes next boot */ });
+      }
+      showToast({
+        tone: 'success',
+        message: `${j.imported.length} imported, ${j.skipped_existing.length} kept, ${j.failed.length} failed`,
+      });
+    } catch (err: unknown) {
+      showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Import failed' });
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const fullPrompt = context ? PHOTO_SEARCH_PROMPT + context : '';
+
+  return (
+    <div className="panel" style={{ marginTop: 12 }}>
+      <div className="ph"><span className="pt">Step 3<span className="ct">photo search prompt</span></span></div>
+      <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4 }}>
+          Loads the list of real players (non-regen) who still need a photo,
+          bundles it with the search instructions, and lets you copy the
+          whole prompt to your LLM (Claude, Gemini, ChatGPT with web
+          browsing). Paste the JSON response back and hit Import.
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={loadContext}
+            disabled={loadingContext}
+            style={{
+              height: 36, padding: '0 12px', borderRadius: 10,
+              border: '1px solid var(--line)', background: 'var(--surface-2)',
+              color: 'var(--ink)', fontWeight: 700,
+              cursor: loadingContext ? 'not-allowed' : 'pointer',
+              opacity: loadingContext ? 0.5 : 1,
+            }}
+          >
+            {loadingContext ? 'Loading…' : (context ? 'Reload player list' : '1. Load player list')}
+          </button>
+          <button
+            type="button"
+            onClick={copyPrompt}
+            disabled={!context}
+            style={{
+              height: 36, padding: '0 12px', borderRadius: 10,
+              border: 'none', background: 'var(--team, #2563eb)',
+              color: '#fff', fontWeight: 700,
+              cursor: context ? 'pointer' : 'not-allowed',
+              opacity: context ? 1 : 0.5,
+            }}
+          >
+            2. Copy full prompt
+          </button>
+        </div>
+        {fullPrompt && (
+          <details>
+            <summary style={{ fontSize: 11, color: 'var(--ink-3)', cursor: 'pointer' }}>
+              Preview the prompt ({context.split('\n').filter(Boolean).length} players)
+            </summary>
+            <textarea
+              value={fullPrompt}
+              readOnly
+              rows={10}
+              onFocus={(e) => e.currentTarget.select()}
+              style={{
+                width: '100%', marginTop: 6, padding: 10, borderRadius: 10,
+                border: '1px solid var(--line)', background: 'var(--field, var(--surface-2))',
+                color: 'var(--ink)', font: '12px/1.4 var(--font-mono, monospace)',
+                resize: 'vertical',
+              }}
+            />
+          </details>
+        )}
+        <div style={{ height: 1, background: 'var(--line-soft)', margin: '4px 0' }} />
+        <div style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4 }}>
+          Paste the LLM's JSON response below. Each URL is downloaded
+          server-side, size-capped, and stored as a player photo.
+          Existing photos are never overwritten.
+        </div>
+        <textarea
+          value={json}
+          onChange={(e) => setJson(e.target.value)}
+          placeholder={`[
+  { "player_id": 123, "image_url": "https://..." },
+  { "player_id": 415, "image_url": "https://..." }
+]`}
+          rows={8}
+          style={{
+            width: '100%', padding: 10, borderRadius: 10,
+            border: '1px solid var(--line)', background: 'var(--field, var(--surface-2))',
+            color: 'var(--ink)', font: '13px/1.4 var(--font-mono, monospace)',
+            resize: 'vertical',
+          }}
+        />
+        <button
+          type="button"
+          onClick={importPhotos}
+          disabled={importing || !json.trim()}
+          style={{
+            height: 38, padding: '0 12px', borderRadius: 10,
+            border: 'none', background: 'var(--team, #2563eb)',
+            color: '#fff', fontWeight: 700,
+            cursor: importing ? 'not-allowed' : 'pointer',
+            opacity: importing || !json.trim() ? 0.5 : 1,
+          }}
+        >
+          {importing ? 'Importing…' : '3. Import photos'}
+        </button>
+        {result && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+            <div style={{ color: 'var(--pos)' }}>Imported: {result.imported.length}</div>
+            <div style={{ color: 'var(--ink-3)' }}>Kept existing: {result.skipped_existing.length}</div>
+            {result.failed.length > 0 && (
+              <details style={{ color: 'var(--neg)' }}>
+                <summary>Failed: {result.failed.length}</summary>
+                <ul style={{ marginTop: 6, paddingLeft: 18, color: 'var(--ink-3)' }}>
+                  {result.failed.slice(0, 30).map((f, i) => (
+                    <li key={i}>#{f.player_id} — {f.reason}</li>
                   ))}
                 </ul>
               </details>
