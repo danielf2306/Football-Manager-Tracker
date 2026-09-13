@@ -18,6 +18,7 @@ import { Records } from './Records';
 import { TeamProfileSheet } from './TeamProfileSheet';
 import { StadiumDetailSheet } from './StadiumDetailSheet';
 import { ManagerProfileSheet } from './ManagerProfileSheet';
+import { RivalStatsSheet } from './RivalStatsSheet';
 import { UploadStatsSheet } from './UploadStatsSheet';
 import { AddMatchSheet } from './AddMatchSheet';
 import { UploadLeagueTableSheet } from './UploadLeagueTableSheet';
@@ -471,6 +472,7 @@ export function SaveScope({
   const [selectedTeam, setSelectedTeam] = React.useState<string | null>(null);
   const [selectedStadium, setSelectedStadium] = React.useState<string | null>(null);
   const [selectedManager, setSelectedManager] = React.useState<string | null>(null);
+  const [selectedRivalStatsId, setSelectedRivalStatsId] = React.useState<number | null>(null);
   const handleSelectStadium = React.useCallback((name: string) => setSelectedStadium(name), []);
   const handleSelectManager = React.useCallback((name: string) => setSelectedManager(name), []);
   const handleSelectTeam = React.useCallback(
@@ -601,6 +603,7 @@ export function SaveScope({
             onAddManually={() => setAddMatchOpen(true)}
             onSelectManager={handleSelectManager}
             onOpenSettings={onOpenSettings}
+            onOpenRivalStats={(rivalId) => setSelectedRivalStatsId(rivalId)}
           />
         )}
         {tab === 'matches' && (
@@ -672,6 +675,20 @@ export function SaveScope({
           // season aggregates — refetch the stats payload so SquadList,
           // Top Scorers, Records etc. all repaint.
           refetchStats();
+        }}
+      />
+
+      <RivalStatsSheet
+        saveId={activeSave.id}
+        rivalId={selectedRivalStatsId}
+        onClose={() => setSelectedRivalStatsId(null)}
+        onSelectMatch={(id) => {
+          setSelectedRivalStatsId(null);
+          setSelectedMatchId(id);
+        }}
+        onSelectPlayerByName={(name) => {
+          setSelectedRivalStatsId(null);
+          handleSelectPlayerByName(name);
         }}
       />
 
