@@ -1,0 +1,991 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Career Universe — All-Saves Summary (concept)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Archivo+Expanded:wght@600;700;800&display=swap" rel="stylesheet" />
+<style>
+/* ══════════════════════════════════════════════════════════════════════════
+   Career Universe — a cross-save summary screen.
+
+   Every token and every class below is copied VERBATIM from the live app:
+     · tokens            → src/index.css        (the V10 --surface/--ink/--accent ramp)
+     · .fmsaves kit      → src/v2/styles/saves.css   (stage, crest, lower-third, glass)
+     · .fmstats kit      → src/v2/styles/stats.css   (sc, ring, hbars, rank, tiles, …)
+   Nothing here is a new visual language — the screen is assembled out of
+   pieces that already ship. The only additions are three row/grid layouts
+   marked "NEW" at the bottom of the stylesheet.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── tokens (src/index.css) ─── */
+:root, [data-theme='dark'] {
+  --bg: #0a0e14;
+  --surface: #111722; --surface-2: #18202e; --surface-3: #202a3a;
+  --line: #29354a; --line-soft: #1d2737; --field: #0c1019; --purple: #a78bfa;
+  --ink: #f3f6fc; --ink-2: #aab6c9; --ink-3: #6b7993; --ink-4: #47536b;
+  --team: #3b6ff5; --team-soft: rgba(59,111,245,.16);
+  --accent: var(--team);
+  --accent-deep: color-mix(in srgb, var(--team) 78%, #000);
+  --accent-soft: var(--team-soft);
+  --accent-strong: color-mix(in srgb, var(--team) 55%, var(--ink) 45%);
+  --on-accent: #ffffff;
+  --pos: #34d399; --neg: #f4607a; --warn: #f5b945; --gold: #f5c451; --sky: #5aa9ff;
+  --pos-soft: rgba(52,211,153,.13); --neg-soft: rgba(244,96,122,.13);
+  --gold-soft: rgba(245,196,81,.14); --sky-soft: rgba(90,169,255,.13);
+  --r-s: 10px; --r-m: 16px; --r-l: 22px;
+  --fmx-shadow: 0 10px 30px -12px rgba(0,0,0,.7);
+  --font-exp: 'Archivo Expanded','Archivo',system-ui,sans-serif;
+  --font-sans: 'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --card-op: 65;
+  --card-bg:
+    linear-gradient(125deg, rgba(255,255,255, calc((100 - var(--card-op)) * .0018)) 0%, rgba(255,255,255,0) 46%),
+    linear-gradient(125deg,
+      color-mix(in srgb, var(--surface) calc(var(--card-op) * 1%), transparent) 0%,
+      color-mix(in srgb, var(--surface) calc(var(--card-op) * .84%), transparent) 100%);
+  --card-blur: blur(calc((100 - var(--card-op)) * .18px + 3px)) saturate(1.08);
+}
+[data-theme='light'] {
+  --bg: #eef1f7; --purple: #7c5cf0;
+  --surface: #ffffff; --surface-2: #f4f6fb; --surface-3: #e9edf5;
+  --line: #dbe1ec; --line-soft: #e7ebf2; --field: #eef1f7;
+  --ink: #0f1622; --ink-2: #44506a; --ink-3: #7c889c; --ink-4: #aab2c2;
+  --fmx-shadow: 0 12px 28px -16px rgba(20,30,50,.28);
+}
+.fmx-glass { background: var(--card-bg); -webkit-backdrop-filter: var(--card-blur); backdrop-filter: var(--card-blur); }
+.fmx-num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
+.fmx-bar { height: 7px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.fmx-bar > i { display: block; height: 100%; border-radius: 999px; background: var(--accent-strong); }
+
+/* ─── the doc chrome (mockup only — not part of the app) ─── */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-sans); font-size: 14px; line-height: 1.5;
+  padding: 30px 16px 70px; min-height: 100vh;
+}
+h1, h2, h3, p { margin: 0; }
+.doc { max-width: 1260px; margin: 0 auto; }
+.doc-head { max-width: 680px; margin: 0 auto 12px; text-align: center; }
+.doc-head h1 { font-family: var(--font-exp); font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
+.doc-head .he { direction: rtl; color: var(--ink-2); font-size: 14px; margin-top: 8px; line-height: 1.7; }
+.doc-head .tag {
+  display: inline-block; margin-top: 12px; padding: 4px 11px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent-strong); font-size: 10px;
+  text-transform: uppercase; letter-spacing: .18em; font-weight: 800;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+}
+.themebar { display: flex; justify-content: center; gap: 6px; margin: 18px 0 34px; }
+.themebar button {
+  height: 30px; padding: 0 14px; border-radius: 999px; cursor: pointer;
+  font-family: inherit; font-size: 11.5px; font-weight: 700;
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2);
+}
+.themebar button.on { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+.frame-label {
+  display: flex; align-items: center; gap: 10px; max-width: 1180px; margin: 40px auto 12px;
+  font-size: 10.5px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3);
+}
+.frame-label::after { content: ''; flex: 1; height: 1px; background: var(--line-soft); }
+.phone {
+  max-width: 420px; margin: 0 auto; border-radius: 30px; overflow: hidden;
+  border: 1px solid var(--line); box-shadow: 0 40px 90px -30px rgba(0,0,0,.8);
+}
+.desk {
+  max-width: 1180px; margin: 0 auto; border-radius: 18px; overflow: hidden;
+  border: 1px solid var(--line); box-shadow: 0 40px 90px -30px rgba(0,0,0,.8);
+}
+/* the fixed stage has to stay inside the mockup frame */
+.phone.fmsaves, .desk.fmsaves { min-height: 0; }
+.phone .stage, .desk .stage { position: absolute; }
+.phone .scr, .desk .scr { min-height: 0; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   .fmsaves — src/v2/styles/saves.css (the "outside the save" kit)
+   ══════════════════════════════════════════════════════════════════════════ */
+.fmsaves { position: relative; }
+.fmsaves .exp { font-family: var(--font-exp); letter-spacing: -.01em; }
+.fmsaves .num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
+.fmsaves .stage {
+  inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  background:
+    radial-gradient(120% 80% at 50% -10%, color-mix(in srgb, var(--stage-accent, var(--accent)) 22%, transparent), transparent 60%),
+    radial-gradient(90% 60% at 50% 120%, rgba(8,40,22,.85), transparent 70%),
+    linear-gradient(180deg, #060a10 0%, #0a1410 55%, #081c12 100%);
+}
+[data-theme='light'] .fmsaves .stage {
+  background:
+    radial-gradient(120% 80% at 50% -10%, color-mix(in srgb, var(--stage-accent, var(--accent)) 18%, transparent), transparent 62%),
+    linear-gradient(180deg, #eef2f7 0%, #e7eef0 60%, #dfeae2 100%);
+}
+.fmsaves .stage::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 88%, transparent 0 15.5%, rgba(255,255,255,.10) 15.5% 16.2%, transparent 16.4%),
+    linear-gradient(rgba(255,255,255,.10), rgba(255,255,255,.10)),
+    repeating-linear-gradient(90deg, rgba(46,170,90,.10) 0 8%, rgba(20,90,48,.10) 8% 16%);
+  background-size: 100% 100%, 78% 1.2px, 100% 100%;
+  background-position: 0 0, 50% 78%, 0 0;
+  background-repeat: no-repeat, no-repeat, repeat;
+  -webkit-mask-image: linear-gradient(180deg, transparent 28%, #000 86%);
+  mask-image: linear-gradient(180deg, transparent 28%, #000 86%);
+  opacity: .9;
+}
+.fmsaves .stage::after {
+  content: ''; position: absolute; inset: -20%; pointer-events: none;
+  background:
+    radial-gradient(40% 55% at 18% 0%, rgba(255,255,255,.06), transparent 70%),
+    radial-gradient(40% 55% at 82% 0%, rgba(255,255,255,.05), transparent 70%);
+  animation: fmsaves-beam 14s ease-in-out infinite alternate;
+}
+@keyframes fmsaves-beam { from { transform: translateX(-2%); } to { transform: translateX(2%); } }
+.fmsaves .scr { position: relative; z-index: 1; display: flex; flex-direction: column; }
+.fmsaves .crest {
+  display: grid; place-items: center; flex: none; position: relative; overflow: hidden;
+  font-family: var(--font-exp); font-weight: 800; color: #fff; border-radius: 20px;
+  background: linear-gradient(150deg, var(--c, var(--accent)), color-mix(in srgb, var(--c, var(--accent)) 62%, #000));
+}
+.fmsaves .crest::after {
+  content: ''; position: absolute; top: 0; left: -120%; width: 60%; height: 100%;
+  background: linear-gradient(105deg, transparent, rgba(255,255,255,.5), transparent);
+  transform: skewX(-18deg); animation: fmsaves-shine 6.5s ease-in-out 1s infinite;
+}
+@keyframes fmsaves-shine { 0%,14% { left: -120%; } 26%,100% { left: 220%; } }
+.fmsaves .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
+.fmsaves .iconbtn {
+  width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--surface) 50%, transparent); backdrop-filter: blur(8px);
+  border: 1px solid var(--line-soft); color: var(--ink-2); cursor: pointer; flex: none; font-size: 15px;
+}
+.fmsaves .sv-top { padding: 16px 20px 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.fmsaves .sv-top .ttl { font-size: 22px; font-weight: 800; letter-spacing: -.01em; }
+.fmsaves .sv-top .sub { font-size: 12px; color: var(--ink-3); font-weight: 600; margin-top: 2px; }
+.fmsaves .lower {
+  border-radius: 16px; overflow: hidden; border: 1px solid var(--line-soft);
+  background: linear-gradient(125deg, color-mix(in srgb, var(--surface) 74%, transparent), color-mix(in srgb, var(--surface) 50%, transparent));
+  backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1);
+}
+.fmsaves .lower .accentbar { height: 4px; background: linear-gradient(90deg, var(--c, var(--accent)), color-mix(in srgb, var(--c, var(--accent)) 40%, var(--gold))); }
+.fmsaves .lower .bar { display: flex; align-items: stretch; }
+.fmsaves .lower .seg { flex: 1; padding: 13px 15px; min-width: 0; }
+.fmsaves .lower .seg + .seg { border-left: 1px solid var(--line-soft); }
+.fmsaves .lower .seg .k { font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.fmsaves .lower .seg .big { font-size: 23px; font-weight: 800; font-family: var(--font-exp); margin-top: 5px; line-height: 1; }
+.fmsaves .lower-sub { display: flex; gap: 16px; flex-wrap: wrap; padding: 10px 15px; border-top: 1px solid var(--line-soft); font-size: 11.5px; color: var(--ink-2); font-weight: 600; }
+.fmsaves .lower-sub b { color: var(--ink); }
+.fmsaves .btn-primary {
+  display: flex; align-items: center; justify-content: center; gap: 8px; border: none; border-radius: 14px;
+  background: var(--c, var(--accent)); color: var(--on-c, #fff); font-family: inherit; font-weight: 800;
+  font-size: 15px; cursor: pointer; box-shadow: 0 14px 34px -12px var(--c, var(--accent));
+}
+.fmsaves .btn-ghost {
+  display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--line);
+  border-radius: 14px; background: color-mix(in srgb, var(--surface) 50%, transparent); backdrop-filter: blur(8px);
+  color: var(--ink-2); font-family: inherit; font-weight: 700; font-size: 14.5px; cursor: pointer;
+}
+.fmsaves .rise > * { animation: fmsaves-rise .55s cubic-bezier(.2,.7,.3,1) backwards; }
+.fmsaves .rise > *:nth-child(1) { animation-delay: .04s; } .fmsaves .rise > *:nth-child(2) { animation-delay: .1s; }
+.fmsaves .rise > *:nth-child(3) { animation-delay: .16s; } .fmsaves .rise > *:nth-child(4) { animation-delay: .22s; }
+.fmsaves .rise > *:nth-child(5) { animation-delay: .28s; } .fmsaves .rise > *:nth-child(6) { animation-delay: .34s; }
+.fmsaves .rise > *:nth-child(7) { animation-delay: .40s; } .fmsaves .rise > *:nth-child(8) { animation-delay: .46s; }
+@keyframes fmsaves-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   .fmstats — src/v2/styles/stats.css (the section-card kit)
+   ══════════════════════════════════════════════════════════════════════════ */
+.fmstats .sc { padding: 15px; }
+.fmstats .card { border-radius: var(--r-m); border: 1px solid var(--line-soft); }
+.fmstats .sc-head { display: flex; align-items: baseline; gap: 9px; margin-bottom: 12px; flex-wrap: wrap; }
+.fmstats .sc-title { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
+.fmstats .sc-meta { font-size: 10.5px; color: var(--ink-3); font-weight: 600; white-space: nowrap; margin-left: auto; }
+.fmstats .exp { font-family: var(--font-exp); letter-spacing: -.01em; }
+.fmstats .num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; }
+
+.fmstats .ring { border-radius: 50%; flex: none; position: relative;
+  background: conic-gradient(var(--rc, var(--accent-strong)) calc(var(--p,0) * 1%), var(--surface-3) 0); }
+.fmstats .ring::after { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: var(--surface); }
+.fmstats .ring-lbl { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; z-index: 1; }
+.fmstats .ring-lbl b { font-family: var(--font-exp); font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+.fmstats .ring-lbl small { display: block; font-size: 8px; font-weight: 800; letter-spacing: .1em; color: var(--ink-3); margin-top: 2px; }
+
+.fmstats .hbars { display: flex; flex-direction: column; gap: 8px; }
+.fmstats .hbar { display: grid; align-items: center; gap: 9px; font-size: 11.5px; grid-template-columns: 118px 1fr auto; }
+.fmstats .hbar-l { color: var(--ink-3); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fmstats .hbar-t { height: 8px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.fmstats .hbar-t > i { display: block; height: 100%; border-radius: 999px; animation: fmstatBarGrow .8s cubic-bezier(.2,.8,.3,1) backwards; animation-delay: calc(var(--bi,0)*60ms); }
+.fmstats .hbar-v { font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; min-width: 34px; }
+
+.fmstats .rank { display: flex; flex-direction: column; gap: 11px; }
+.fmstats .rank-row { display: flex; gap: 11px; align-items: flex-start; }
+.fmstats .rank-rk { width: 16px; flex: none; text-align: center; font-family: var(--font-exp); font-weight: 800; font-size: 12px; color: var(--ink-4); padding-top: 1px; }
+.fmstats .rank-mid { flex: 1; min-width: 0; }
+.fmstats .rank-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.fmstats .rank-name { font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fmstats .rank-top b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fmstats .rank-bar { height: 7px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin-top: 5px; }
+.fmstats .rank-bar > i { display: block; height: 100%; border-radius: 999px; animation: fmstatBarGrow .8s cubic-bezier(.2,.8,.3,1) backwards; animation-delay: calc(var(--bi,0)*55ms); }
+.fmstats .rank-sub { font-size: 10.5px; color: var(--ink-3); margin-top: 3px; }
+
+.fmstats .wdlbar { display: flex; gap: 2px; border-radius: 6px; overflow: hidden; height: 22px; }
+.fmstats .wdlbar > span { display: grid; place-items: center; color: #fff; font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 0; }
+
+.fmstats .rsplit { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fmstats .rsplit-c { background: var(--surface-2); border-radius: 12px; padding: 11px; }
+.fmstats .rsplit-l { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.fmstats .rsplit-v { font-size: 19px; font-weight: 800; margin: 3px 0 5px; letter-spacing: -.01em; }
+.fmstats .rsplit-meta { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; margin-bottom: 7px; }
+
+.fmstats .histo { display: flex; align-items: flex-end; gap: 5px; }
+.fmstats .histo-col { flex: 1; height: 100%; display: flex; align-items: flex-end; position: relative; }
+.fmstats .histo-col > i { width: 100%; border-radius: 4px 4px 0 0; animation: fmstatBarRise .7s cubic-bezier(.2,.8,.3,1) backwards; animation-delay: calc(var(--bi,0)*45ms); }
+.fmstats .histo-tag { position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 800; color: var(--pos); }
+.fmstats .histo-x { display: flex; margin-top: 7px; }
+.fmstats .histo-x > span { flex: 1; text-align: center; font-size: 9px; color: var(--ink-4); font-weight: 600; }
+
+.fmstats .tiles { display: grid; gap: 8px; }
+.fmstats .tile { background: var(--surface-2); border-radius: 11px; padding: 11px 8px; text-align: center; position: relative; }
+.fmstats .tile.tap::after { content: '›'; position: absolute; top: 5px; right: 8px; font-size: 12px; line-height: 1; color: var(--ink-4); }
+.fmstats .tile-v { font-weight: 800; font-size: 18px; letter-spacing: -.01em; }
+.fmstats .tile-l { font-size: 8.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; margin-top: 3px; font-weight: 700; }
+
+.fmstats .pill { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
+.fmstats .pill-w { background: var(--pos-soft); color: var(--pos); }
+.fmstats .pill-d { background: var(--surface-3); color: var(--ink-2); }
+.fmstats .pill-l { background: var(--neg-soft); color: var(--neg); }
+.fmstats .pill-accent { background: var(--accent-soft); color: var(--accent-strong); }
+.fmstats .pill-gold { background: var(--gold-soft); color: var(--gold); }
+.fmstats .pill-sky { background: var(--sky-soft); color: var(--sky); }
+.fmstats .pill-pos { background: var(--pos-soft); color: var(--pos); }
+.fmstats .pill-neg { background: var(--neg-soft); color: var(--neg); }
+
+.fmstats .verdict { display: flex; gap: 15px; align-items: center; }
+.fmstats .verdict-r { flex: 1; min-width: 0; }
+.fmstats .verdict-rec { font-size: 27px; font-weight: 800; letter-spacing: -.02em; margin: 3px 0 8px; white-space: nowrap; }
+.fmstats .verdict-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.fmstats .st-lab { font-size: 10px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3); }
+.fmstats .bar { height: 8px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.fmstats .bar > i { display: block; height: 100%; border-radius: 999px; background: var(--accent-strong); animation: fmstatBarGrow .9s cubic-bezier(.2,.8,.3,1) backwards; }
+.fmstats .crest2 { border-radius: 9px; flex: none; display: grid; place-items: center; font-family: var(--font-exp); font-weight: 800; background: var(--surface-3); border: 1px solid var(--line); }
+
+/* sticky category index */
+.fmstats .st-index {
+  position: sticky; top: 0; z-index: 18; background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 9px 0; margin-bottom: 4px;
+  display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none;
+}
+.fmstats .st-index::-webkit-scrollbar { display: none; }
+.fmstats .st-index .chip {
+  flex: none; cursor: pointer; height: 30px; padding: 0 12px; display: inline-flex; align-items: center; gap: 5px;
+  border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font-family: inherit;
+}
+.fmstats .st-index .chip.on { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+
+/* desktop shell */
+.fmstats .st-desktop { display: grid; grid-template-columns: 210px 1fr; gap: 24px; align-items: start; }
+.fmstats .st-side { border: 1px solid var(--line-soft); border-radius: var(--r-m); background: var(--card-bg); backdrop-filter: var(--card-blur); padding: 14px 11px; }
+.fmstats .st-sidenav { display: flex; flex-direction: column; gap: 3px; }
+.fmstats .st-sidenav button {
+  display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 10px; border: none; background: transparent;
+  color: var(--ink-2); font-family: inherit; font-weight: 600; font-size: 13px; cursor: pointer; text-align: left; width: 100%;
+}
+.fmstats .st-sidenav button.on { background: var(--accent-soft); color: var(--accent-strong); font-weight: 700; }
+.fmstats .st-sidenav button .ct { margin-left: auto; font-size: 10px; color: var(--ink-4); }
+.fmstats .st-masonry { columns: 2; column-gap: 12px; }
+.fmstats .st-masonry > section { break-inside: avoid; margin-bottom: 12px; display: inline-block; width: 100%; }
+@media (max-width: 720px) { .fmstats .st-masonry { columns: 1; } }
+
+@keyframes fmstatBarGrow { from { width: 0 !important; } }
+@keyframes fmstatBarRise { from { height: 0 !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .fmstats .histo-col > i, .fmstats .hbar-t > i, .fmstats .rank-bar > i,
+  .fmsaves .stage::after, .fmsaves .crest::after, .fmsaves .rise > * { animation: none; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   NEW — the only three layouts this screen adds. Both are built from the
+   same tokens; neither introduces a new colour, radius or type size.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* 1 · saveline — one row per save in the ladder. Carries its own club colour
+   in --c exactly like .savecard does on Saves Home. */
+.fmstats .saveline { display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 12px;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--c, var(--accent)) 13%, transparent), transparent 72%);
+  border: 1px solid color-mix(in srgb, var(--c, var(--accent)) 24%, var(--line-soft)); }
+.fmstats .saveline + .saveline { margin-top: 8px; }
+.fmstats .saveline .crest { width: 34px; height: 34px; border-radius: 10px; font-size: 10.5px; }
+.fmstats .saveline .sl-mid { flex: 1; min-width: 0; }
+.fmstats .saveline .sl-n { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fmstats .saveline .sl-s { font-size: 10px; color: var(--ink-3); font-weight: 600; margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fmstats .saveline .sl-r { text-align: right; flex: none; }
+.fmstats .saveline .sl-r .v { font-family: var(--font-exp); font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; }
+.fmstats .saveline .sl-r .l { font-size: 9px; color: var(--ink-3); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; margin-top: 2px; }
+.fmstats .saveline.arch { opacity: .55; }
+
+/* 2 · srcdot — the little club swatch that tags a cross-save leaderboard row
+   back to the save it came from. */
+.fmstats .srcdot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none;
+  background: var(--c, var(--accent)); margin-right: 5px; vertical-align: 1px; }
+
+/* 3 · kv — a plain label/value line for the record cards. */
+.fmstats .kv { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 7px 0; }
+.fmstats .kv + .kv { border-top: 1px solid var(--line-soft); }
+.fmstats .kv .k { font-size: 11.5px; color: var(--ink-3); font-weight: 600; }
+.fmstats .kv .v { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.fmstats .kv .v small { display: block; font-size: 10px; color: var(--ink-3); font-weight: 600; margin-top: 1px; }
+
+/* mockup-only stack helpers */
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.notes { max-width: 1180px; margin: 48px auto 0; }
+.notes h2 { font-family: var(--font-exp); font-size: 15px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 12px; }
+.notes table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.notes th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .12em; color: var(--ink-3); font-weight: 800; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.notes td { padding: 9px 10px; border-bottom: 1px solid var(--line-soft); color: var(--ink-2); vertical-align: top; }
+.notes td:first-child { color: var(--ink); font-weight: 700; white-space: nowrap; }
+.notes code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--accent-strong); background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }
+.notes .ok { color: var(--pos); font-weight: 700; }
+.notes .new { color: var(--gold); font-weight: 700; }
+.notes .he { direction: rtl; text-align: right; }
+.notes .hebox { background: var(--card-bg); border: 1px solid var(--line-soft); border-radius: var(--r-m); padding: 16px 18px; margin-bottom: 22px; direction: rtl; color: var(--ink-2); line-height: 1.8; font-size: 13.5px; }
+.notes .hebox b { color: var(--ink); }
+.notes .hebox ul { margin: 8px 0 0; padding-right: 20px; padding-left: 0; }
+</style>
+</head>
+<body>
+<div class="doc">
+
+  <div class="doc-head">
+    <h1>Career Universe</h1>
+    <p class="he">
+      מסך אחד שמסכם את <b>כל השמירות</b> ביחד — שחקנים, איצטדיונים, מאזנים, משחקים ונתונים.
+      יושב ברמת «My Saves» (מחוץ לשמירה), ובנוי כולו מאבני הבניין הקיימות של V10:
+      הבמה של Saves Home, ה-lower-third של Save Landing, וכרטיסי הסטטיסטיקה של Statistics.
+    </p>
+    <span class="tag">Concept · V10 Broadcast</span>
+  </div>
+
+  <div class="themebar">
+    <button type="button" data-theme-btn="dark" class="on">Dark</button>
+    <button type="button" data-theme-btn="light">Light</button>
+  </div>
+
+  <div class="frame-label">Mobile · the screen</div>
+  <div class="phone fmsaves">
+    <div class="stage" aria-hidden="true"></div>
+    <div class="scr">
+
+      <div class="sv-top">
+        <div style="min-width:0">
+          <div class="eyebrow" style="margin-bottom:6px">← My Saves</div>
+          <div class="ttl">Career Universe</div>
+          <div class="sub">Everything you've ever managed</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="iconbtn" title="Compare saves">⚖</button>
+          <button type="button" class="iconbtn" title="Export">⤓</button>
+        </div>
+      </div>
+
+      <div style="padding:14px 20px 0" class="rise">
+        <div class="lower">
+          <div class="accentbar"></div>
+          <div class="bar">
+            <div class="seg"><div class="k">Saves</div><div class="big num">5</div></div>
+            <div class="seg"><div class="k">Seasons</div><div class="big num">17</div></div>
+            <div class="seg"><div class="k">Matches</div><div class="big num">878</div></div>
+            <div class="seg"><div class="k">Trophies</div><div class="big num" style="color:var(--gold)">18</div></div>
+          </div>
+          <div class="lower-sub">
+            <span><b class="num">490</b>W · <b class="num">204</b>D · <b class="num">184</b>L</span>
+            <span>GD <b class="num" style="color:var(--pos)">+716</b></span>
+            <span><b class="num">1.91</b> PPM</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- The stats kit is a container inside the screen, exactly as StatsShell
+           renders it — so `.fmstats` and `.fmsaves` never share a root and their
+           generic class names (.bar, .pill, .crest) can't collide. -->
+      <div class="fmstats">
+      <div style="padding:6px 20px 0">
+        <div class="st-index">
+          <button type="button" class="chip on">Overview</button>
+          <button type="button" class="chip">⚖ Balance</button>
+          <button type="button" class="chip">👤 Players</button>
+          <button type="button" class="chip">🏟 Grounds</button>
+          <button type="button" class="chip">⚽ Matches</button>
+          <button type="button" class="chip">📊 Data</button>
+        </div>
+      </div>
+
+      <div class="stack" id="feed-mobile" style="padding:8px 20px 22px"></div>
+      </div>
+
+      <div style="padding:0 20px 26px;display:flex;gap:11px">
+        <button type="button" class="btn-primary" style="flex:2;height:50px">⚖ Compare saves</button>
+        <button type="button" class="btn-ghost" style="flex:1;height:50px">Export</button>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="frame-label">Desktop · same screen, StatsShell sidebar layout</div>
+  <div class="desk fmsaves">
+    <div class="stage" aria-hidden="true"></div>
+    <div class="scr" style="padding:20px 24px 28px">
+
+      <div class="sv-top" style="padding:0 0 16px">
+        <div style="min-width:0">
+          <div class="eyebrow" style="margin-bottom:6px">← My Saves</div>
+          <div class="ttl">Career Universe</div>
+          <div class="sub">5 saves · 17 seasons · 2024/25 → 2040/41</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="iconbtn" title="Compare saves">⚖</button>
+          <button type="button" class="iconbtn" title="Export">⤓</button>
+        </div>
+      </div>
+
+      <div class="lower" style="margin-bottom:16px">
+        <div class="accentbar"></div>
+        <div class="bar">
+          <div class="seg"><div class="k">Saves</div><div class="big num">5</div></div>
+          <div class="seg"><div class="k">Seasons</div><div class="big num">17</div></div>
+          <div class="seg"><div class="k">Matches</div><div class="big num">878</div></div>
+          <div class="seg"><div class="k">Goals</div><div class="big num">1,639</div></div>
+          <div class="seg"><div class="k">Players</div><div class="big num">412</div></div>
+          <div class="seg"><div class="k">Trophies</div><div class="big num" style="color:var(--gold)">18</div></div>
+        </div>
+        <div class="lower-sub">
+          <span><b class="num">490</b>W · <b class="num">204</b>D · <b class="num">184</b>L</span>
+          <span>GD <b class="num" style="color:var(--pos)">+716</b></span>
+          <span><b class="num">1.91</b> PPM</span>
+          <span><b class="num">292</b> clean sheets</span>
+          <span><b class="num">96</b> grounds visited</span>
+        </div>
+      </div>
+
+      <div class="fmstats">
+      <div class="st-desktop">
+        <aside class="st-side">
+          <div class="st-lab" style="padding:0 11px 9px">Career Universe</div>
+          <nav class="st-sidenav">
+            <button type="button" class="on">🌍 Overview <span class="ct">12</span></button>
+            <button type="button">⚖ Balance <span class="ct">14</span></button>
+            <button type="button">👤 Players <span class="ct">21</span></button>
+            <button type="button">🏟 Grounds <span class="ct">9</span></button>
+            <button type="button">⚽ Matches <span class="ct">16</span></button>
+            <button type="button">📊 Data <span class="ct">18</span></button>
+          </nav>
+          <div style="border-top:1px solid var(--line-soft);margin:12px 0 0;padding:12px 11px 0">
+            <div class="st-lab" style="margin-bottom:7px">All-time</div>
+            <div style="font-family:var(--font-exp);font-size:26px;font-weight:800;letter-spacing:-.02em">55.8%</div>
+            <div style="font-size:10.5px;color:var(--ink-3);font-weight:600;margin-top:3px">win rate · 878 matches</div>
+          </div>
+        </aside>
+
+        <div style="min-width:0">
+          <div class="st-masonry" id="feed-desktop"></div>
+        </div>
+      </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       The section feed — authored once, rendered into both frames.
+       ══════════════════════════════════════════════════════════════════════ -->
+  <template id="feed">
+
+    <!-- ── 1 · SAVES LADDER ─────────────────────────────────────────── -->
+    <section class="sc card fmx-glass">
+      <div class="sc-head">
+        <div class="sc-title">The saves</div>
+        <span class="sc-meta">by win rate</span>
+      </div>
+
+      <div class="saveline" style="--c:#16a34a">
+        <div class="crest">MHA</div>
+        <div class="sl-mid">
+          <div class="sl-n">Maccabi Haifa</div>
+          <div class="sl-s"><bdi>ליגת העל</bdi> · 6 seasons · 312 matches</div>
+        </div>
+        <div class="sl-r"><div class="v">61.5%</div><div class="l">192-63-57</div></div>
+      </div>
+
+      <div class="saveline" style="--c:#2f3a4d">
+        <div class="crest">NEW</div>
+        <div class="sl-mid">
+          <div class="sl-n">Newcastle United</div>
+          <div class="sl-s">Premier League · 4 seasons · 214 matches</div>
+        </div>
+        <div class="sl-r"><div class="v">55.1%</div><div class="l">118-52-44</div></div>
+      </div>
+
+      <div class="saveline" style="--c:#5aa9ff">
+        <div class="crest">LAZ</div>
+        <div class="sl-mid">
+          <div class="sl-n">Lazio</div>
+          <div class="sl-s">Serie A · 2 seasons · 104 matches</div>
+        </div>
+        <div class="sl-r"><div class="v">54.8%</div><div class="l">57-24-23</div></div>
+      </div>
+
+      <div class="saveline" style="--c:#ee2523">
+        <div class="crest">ATH</div>
+        <div class="sl-mid">
+          <div class="sl-n">Athletic Club</div>
+          <div class="sl-s">La Liga · 3 seasons · 152 matches</div>
+        </div>
+        <div class="sl-r"><div class="v">52.0%</div><div class="l">79-38-35</div></div>
+      </div>
+
+      <div class="saveline arch" style="--c:#f5c451">
+        <div class="crest">LEN</div>
+        <div class="sl-mid">
+          <div class="sl-n">RC Lens</div>
+          <div class="sl-s">Ligue 1 · 2 seasons · Archived</div>
+        </div>
+        <div class="sl-r"><div class="v">45.8%</div><div class="l">44-27-25</div></div>
+      </div>
+    </section>
+
+    <!-- ── 2 · ALL-TIME BALANCE ─────────────────────────────────────── -->
+    <section class="sc card fmx-glass">
+      <div class="sc-head">
+        <div class="sc-title">All-time balance</div>
+        <span class="sc-meta">878 matches</span>
+      </div>
+
+      <div class="verdict" style="margin-bottom:13px">
+        <div class="ring" style="--p:55.8;--rc:var(--pos);width:84px;height:84px">
+          <div class="ring-lbl"><b style="font-size:20px">55.8%</b><small>WIN</small></div>
+        </div>
+        <div class="verdict-r">
+          <div class="st-lab">Career record</div>
+          <div class="verdict-rec exp num">490-204-184</div>
+          <div class="verdict-pills">
+            <span class="pill pill-pos">+716 GD</span>
+            <span class="pill pill-accent">1.91 PPM</span>
+            <span class="pill pill-gold">18 trophies</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="wdlbar" style="margin-bottom:13px">
+        <span style="background:var(--pos);flex:490">490</span>
+        <span style="background:var(--surface-3);color:var(--ink-2);flex:204">204</span>
+        <span style="background:var(--neg);flex:184">184</span>
+      </div>
+
+      <div class="rsplit">
+        <div class="rsplit-c">
+          <div class="rsplit-l">Home</div>
+          <div class="rsplit-v exp num">66.3%</div>
+          <div class="rsplit-meta"><span class="num">291-89-59</span><span class="num" style="color:var(--ink-3)">439</span></div>
+          <div class="bar"><i style="width:66.3%;background:var(--pos)"></i></div>
+        </div>
+        <div class="rsplit-c">
+          <div class="rsplit-l">Away</div>
+          <div class="rsplit-v exp num">45.3%</div>
+          <div class="rsplit-meta"><span class="num">199-115-125</span><span class="num" style="color:var(--ink-3)">439</span></div>
+          <div class="bar"><i style="width:45.3%;background:var(--sky)"></i></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 3 · BY COMPETITION ───────────────────────────────────────── -->
+    <section class="sc card fmx-glass">
+      <div class="sc-head">
+        <div class="sc-title">By competition</div>
+        <span class="sc-meta">win % · 24 competitions</span>
+      </div>
+      <div class="hbars">
+        <div class="hbar"><span class="hbar-l"><bdi>גביע המדינה</bdi></span><span class="hbar-t"><i style="width:71%;background:var(--pos);--bi:0"></i></span><span class="hbar-v">71%</span></div>
+        <div class="hbar"><span class="hbar-l"><bdi>ליגת העל</bdi></span><span class="hbar-t"><i style="width:62%;background:var(--pos);--bi:1"></i></span><span class="hbar-v">62%</span></div>
+        <div class="hbar"><span class="hbar-l">Europa League</span><span class="hbar-t"><i style="width:55%;background:var(--accent-strong);--bi:2"></i></span><span class="hbar-v">55%</span></div>
+        <div class="hbar"><span class="hbar-l">Premier League</span><span class="hbar-t"><i style="width:51%;background:var(--accent-strong);--bi:3"></i></span><span class="hbar-v">51%</span></div>
+        <div class="hbar"><span class="hbar-l">La Liga</span><span class="hbar-t"><i style="width:50%;background:var(--accent-strong);--bi:4"></i></span><span class="hbar-v">50%</span></div>
+        <div class="hbar"><span class="hbar-l">Serie A</span><span class="hbar-t"><i style="width:49%;background:var(--accent-strong);--bi:5"></i></span><span class="hbar-v">49%</span></div>
+        <div class="hbar"><span class="hbar-l"><bdi>ליגת האלופות</bdi></span><span class="hbar-t"><i style="width:43%;background:var(--warn);--bi:6"></i></span><span class="hbar-v">43%</span></div>
+        <div class="hbar"><span class="hbar-l">Ligue 1</span><span class="hbar-t"><i style="width:41%;background:var(--warn);--bi:7"></i></span><span class="hbar-v">41%</span></div>
+      </div>
+    </section>
+
+    <!-- ── 4 · ALL-TIME SCORERS ─────────────────────────────────────── -->
+    <section class="sc card fmx-glass">
+      <div class="sc-head">
+        <div class="sc-title">All-time scorers</div>
+        <span class="sc-meta">every save</span>
+      </div>
+      <div class="rank">
+        <div class="rank-row">
+          <span class="rank-rk">1</span>
+          <div class="rank-mid">
+            <div class="rank-top"><span class="rank-name">Dean David</span><b>128</b></div>
+            <div class="rank-bar"><i style="width:100%;background:var(--accent-strong);--bi:0"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#16a34a"></i>Maccabi Haifa · 214 apps · 0.60/game</div>
+          </div>
+        </div>
+        <div class="rank-row">
+          <span class="rank-rk">2</span>
+          <div class="rank-mid">
+            <div class="rank-top"><span class="rank-name">Alexander Isak</span><b>97</b></div>
+            <div class="rank-bar"><i style="width:76%;background:var(--accent-strong);--bi:1"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#2f3a4d"></i>Newcastle United · 176 apps · 0.55/game</div>
+          </div>
+        </div>
+        <div class="rank-row">
+          <span class="rank-rk">3</span>
+          <div class="rank-mid">
+            <div class="rank-top"><span class="rank-name">Iñaki Williams</span><b>71</b></div>
+            <div class="rank-bar"><i style="width:55%;background:var(--accent-strong);--bi:2"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#ee2523"></i>Athletic Club · 148 apps · 0.48/game</div>
+          </div>
+        </div>
+        <div class="rank-row">
+          <span class="rank-rk">4</span>
+          <div class="rank-mid">
+            <div class="rank-top"><span class="rank-name">Anthony Gordon <span class="pill pill-gold" style="height:16px;font-size:9px;padding:0 6px;margin-left:4px">2 saves</span></span><b>66</b></div>
+            <div class="rank-bar"><i style="width:52%;background:var(--gold);--bi:3"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#2f3a4d"></i>Newcastle 49 · <i class="srcdot" style="--c:#f5c451"></i>Lens 17</div>
+          </div>
+        </div>
+        <div class="rank-row">
+          <span class="rank-rk">5</span>
+          <div class="rank-mid">
+            <div class="rank-top"><span class="rank-name">Frantzdy Pierrot</span><b>64</b></div>
+            <div class="rank-bar"><i style="width:50%;background:var(--accent-strong);--bi:4"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#16a34a"></i>Maccabi Haifa · 132 apps · 0.48/game</div>
+          </div>
+        </div>
+        <div class="rank-row">
+          <span class="rank-rk">6</span>
+          <div class="rank-mid">
+            <div class="rank-top"><span class="rank-name">Ciro Immobile</span><b>58</b></div>
+            <div class="rank-bar"><i style="width:45%;background:var(--accent-strong);--bi:5"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#5aa9ff"></i>Lazio · 96 apps · 0.60/game</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 5 · THE REGULARS ─────────────────────────────────────────── -->
+    <section class="sc card fmx-glass">
+      <div class="sc-head">
+        <div class="sc-title">The regulars</div>
+        <span class="sc-meta">412 players tracked</span>
+      </div>
+      <div class="tiles" style="grid-template-columns:repeat(3,1fr);margin-bottom:13px">
+        <div class="tile"><div class="tile-v exp num">412</div><div class="tile-l">Players</div></div>
+        <div class="tile"><div class="tile-v exp num">31</div><div class="tile-l">In 2+ saves</div></div>
+        <div class="tile"><div class="tile-v exp num" style="color:var(--gold)">14</div><div class="tile-l">Hall of fame</div></div>
+      </div>
+      <div class="st-lab" style="margin-bottom:9px">Most appearances</div>
+      <div class="rank">
+        <div class="rank-row">
+          <span class="rank-rk">1</span>
+          <div class="rank-mid">
+            <div class="rank-top"><span class="rank-name">Dean David</span><b>214</b></div>
+            <div class="rank-bar"><i style="width:100%;background:var(--sky);--bi:0"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#16a34a"></i>Maccabi Haifa · 6 seasons</div>
+          </div>
+        </div>
+        <div class="rank-row">
+          <span class="rank-rk">2</span>
+          <div class="rank-mid">
+            <div class="rank-top"><span class="rank-name">Ali Mohamed</span><b>198</b></div>
+            <div class="rank-bar"><i style="width:92%;background:var(--sky);--bi:1"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#16a34a"></i>Maccabi Haifa · 6 seasons</div>
+          </div>
+        </div>
+        <div class="rank-row">
+          <span class="rank-rk">3</span>
+          <div class="rank-mid">
+            <div class="rank-top"><span class="rank-name">Sven Botman</span><b>181</b></div>
+            <div class="rank-bar"><i style="width:85%;background:var(--sky);--bi:2"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#2f3a4d"></i>Newcastle United · 4 seasons</div>
+          </div>
+        </div>
+        <div class="rank-row">
+          <span class="rank-rk">4</span>
+          <div class="rank-mid">
+            <div class="rank-top"><span class="rank-name">Anthony Gordon</span><b>178</b></div>
+            <div class="rank-bar"><i style="width:83%;background:var(--gold);--bi:3"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#2f3a4d"></i>Newcastle 138 · <i class="srcdot" style="--c:#f5c451"></i>Lens 40</div>
+          </div>
+        </div>
+      </div>
+      <div class="st-lab" style="margin:15px 0 9px">Best average rating <span style="color:var(--ink-4);letter-spacing:0;text-transform:none">· min 40 apps</span></div>
+      <div class="hbars">
+        <div class="hbar" style="grid-template-columns:132px 1fr auto"><span class="hbar-l"><i class="srcdot" style="--c:#2f3a4d"></i>Alexander Isak</span><span class="hbar-t"><i style="width:96%;background:var(--gold);--bi:0"></i></span><span class="hbar-v">7.62</span></div>
+        <div class="hbar" style="grid-template-columns:132px 1fr auto"><span class="hbar-l"><i class="srcdot" style="--c:#16a34a"></i>Dean David</span><span class="hbar-t"><i style="width:90%;background:var(--gold);--bi:1"></i></span><span class="hbar-v">7.48</span></div>
+        <div class="hbar" style="grid-template-columns:132px 1fr auto"><span class="hbar-l"><i class="srcdot" style="--c:#5aa9ff"></i>Ciro Immobile</span><span class="hbar-t"><i style="width:87%;background:var(--gold);--bi:2"></i></span><span class="hbar-v">7.41</span></div>
+        <div class="hbar" style="grid-template-columns:132px 1fr auto"><span class="hbar-l"><i class="srcdot" style="--c:#2f3a4d"></i>Bruno Guimarães</span><span class="hbar-t"><i style="width:86%;background:var(--gold);--bi:3"></i></span><span class="hbar-v">7.39</span></div>
+        <div class="hbar" style="grid-template-columns:132px 1fr auto"><span class="hbar-l"><i class="srcdot" style="--c:#ee2523"></i>Nico Williams</span><span class="hbar-t"><i style="width:83%;background:var(--gold);--bi:4"></i></span><span class="hbar-v">7.33</span></div>
+      </div>
+    </section>
+
+    <!-- ── 6 · GROUNDS ──────────────────────────────────────────────── -->
+    <section class="sc card fmx-glass">
+      <div class="sc-head">
+        <div class="sc-title">Grounds</div>
+        <span class="sc-meta">96 visited · 12 countries</span>
+      </div>
+      <div class="rank" style="margin-bottom:13px">
+        <div class="rank-row">
+          <span class="rank-rk">1</span>
+          <div class="rank-mid">
+            <div class="rank-top"><span class="rank-name">Sammy Ofer Stadium</span><b>148</b></div>
+            <div class="rank-bar"><i style="width:100%;background:var(--accent-strong);--bi:0"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#16a34a"></i>104-24-20 · 70.3% win</div>
+          </div>
+        </div>
+        <div class="rank-row">
+          <span class="rank-rk">2</span>
+          <div class="rank-mid">
+            <div class="rank-top"><span class="rank-name">St. James' Park</span><b>102</b></div>
+            <div class="rank-bar"><i style="width:69%;background:var(--accent-strong);--bi:1"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#2f3a4d"></i>71-19-12 · 69.6% win</div>
+          </div>
+        </div>
+        <div class="rank-row">
+          <span class="rank-rk">3</span>
+          <div class="rank-mid">
+            <div class="rank-top"><span class="rank-name">San Mamés</span><b>74</b></div>
+            <div class="rank-bar"><i style="width:50%;background:var(--accent-strong);--bi:2"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#ee2523"></i>48-16-10 · 64.9% win</div>
+          </div>
+        </div>
+      </div>
+      <div class="rsplit">
+        <div class="rsplit-c" style="border:1px solid color-mix(in srgb, var(--pos) 26%, transparent)">
+          <div class="rsplit-l" style="color:var(--pos)">Fortress</div>
+          <div class="rsplit-v exp">Sammy Ofer</div>
+          <div class="rsplit-meta"><span class="num">104-24-20</span><span class="num" style="color:var(--pos)">70.3%</span></div>
+          <div class="bar"><i style="width:70.3%;background:var(--pos)"></i></div>
+        </div>
+        <div class="rsplit-c" style="border:1px solid color-mix(in srgb, var(--neg) 26%, transparent)">
+          <div class="rsplit-l" style="color:var(--neg)">Graveyard</div>
+          <div class="rsplit-v exp">Bernabéu</div>
+          <div class="rsplit-meta"><span class="num">0-1-5</span><span class="num" style="color:var(--neg)">0%</span></div>
+          <div class="bar"><i style="width:4%;background:var(--neg)"></i></div>
+        </div>
+      </div>
+      <div class="kv" style="margin-top:11px">
+        <span class="k">Biggest crowd</span>
+        <span class="v num">83,142<small>Camp Nou · 2031 CL semi</small></span>
+      </div>
+      <div class="kv">
+        <span class="k">Never lost at</span>
+        <span class="v">11 grounds<small>min 3 visits</small></span>
+      </div>
+    </section>
+
+    <!-- ── 7 · MATCH RECORDS ────────────────────────────────────────── -->
+    <section class="sc card fmx-glass">
+      <div class="sc-head">
+        <div class="sc-title">Match records</div>
+        <span class="sc-meta">all-time</span>
+      </div>
+      <div class="rsplit" style="margin-bottom:13px">
+        <div class="rsplit-c">
+          <div class="rsplit-l" style="color:var(--pos)">Biggest win</div>
+          <div class="rsplit-v exp num">9–0</div>
+          <div class="rsplit-meta"><span style="color:var(--ink-2);font-weight:600"><bdi>הפועל ירושלים</bdi></span></div>
+          <div class="rank-sub" style="margin:0"><i class="srcdot" style="--c:#16a34a"></i><bdi>ליגת העל</bdi> · Mar 2029</div>
+        </div>
+        <div class="rsplit-c">
+          <div class="rsplit-l" style="color:var(--neg)">Heaviest defeat</div>
+          <div class="rsplit-v exp num">0–5</div>
+          <div class="rsplit-meta"><span style="color:var(--ink-2);font-weight:600">Manchester City</span></div>
+          <div class="rank-sub" style="margin:0"><i class="srcdot" style="--c:#2f3a4d"></i>Premier League · Nov 2026</div>
+        </div>
+      </div>
+      <div class="tiles" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">
+        <div class="tile tap"><div class="tile-v exp num" style="color:var(--pos)">18</div><div class="tile-l">Win streak</div></div>
+        <div class="tile tap"><div class="tile-v exp num">31</div><div class="tile-l">Unbeaten</div></div>
+        <div class="tile tap"><div class="tile-v exp num">9</div><div class="tile-l">CS streak</div></div>
+        <div class="tile tap"><div class="tile-v exp num">10</div><div class="tile-l">Goal fest</div></div>
+      </div>
+      <div class="st-lab" style="margin-bottom:20px">Goals scored per match</div>
+      <div class="histo" style="height:74px">
+        <div class="histo-col"><i style="height:34%;background:var(--surface-3);--bi:0"></i></div>
+        <div class="histo-col"><i style="height:62%;background:var(--accent-deep);--bi:1"></i></div>
+        <div class="histo-col"><span class="histo-tag">241</span><i style="height:100%;background:var(--accent-strong);--bi:2"></i></div>
+        <div class="histo-col"><i style="height:71%;background:var(--accent-strong);--bi:3"></i></div>
+        <div class="histo-col"><i style="height:38%;background:var(--accent-deep);--bi:4"></i></div>
+        <div class="histo-col"><i style="height:17%;background:var(--accent-deep);--bi:5"></i></div>
+        <div class="histo-col"><i style="height:8%;background:var(--accent-deep);--bi:6"></i></div>
+      </div>
+      <div class="histo-x"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6+</span></div>
+    </section>
+
+    <!-- ── 8 · TROPHY CABINET ───────────────────────────────────────── -->
+    <section class="sc card fmx-glass">
+      <div class="sc-head">
+        <div class="sc-title">Trophy cabinet</div>
+        <span class="sc-meta">18 across 4 clubs</span>
+      </div>
+      <div class="kv">
+        <span class="k"><i class="srcdot" style="--c:#16a34a"></i><bdi>ליגת העל</bdi></span>
+        <span class="v" style="color:var(--gold)">×5<small>2026, 27, 28, 30, 31</small></span>
+      </div>
+      <div class="kv">
+        <span class="k"><i class="srcdot" style="--c:#16a34a"></i><bdi>גביע המדינה</bdi></span>
+        <span class="v" style="color:var(--gold)">×4<small>2027, 29, 30, 31</small></span>
+      </div>
+      <div class="kv">
+        <span class="k"><i class="srcdot" style="--c:#2f3a4d"></i>Premier League</span>
+        <span class="v" style="color:var(--gold)">×2<small>2035, 2037</small></span>
+      </div>
+      <div class="kv">
+        <span class="k"><i class="srcdot" style="--c:#2f3a4d"></i>Champions League</span>
+        <span class="v" style="color:var(--gold)">×1<small>2036</small></span>
+      </div>
+      <div class="kv">
+        <span class="k"><i class="srcdot" style="--c:#ee2523"></i>Copa del Rey</span>
+        <span class="v" style="color:var(--gold)">×2<small>2039, 2040</small></span>
+      </div>
+      <div class="kv">
+        <span class="k" style="color:var(--ink-4)">+ 4 more</span>
+        <span class="v" style="color:var(--ink-3)">Super cups, Toto</span>
+      </div>
+    </section>
+
+    <!-- ── 9 · THE DATA ─────────────────────────────────────────────── -->
+    <section class="sc card fmx-glass">
+      <div class="sc-head">
+        <div class="sc-title">The data</div>
+        <span class="sc-meta">career averages</span>
+      </div>
+      <div class="tiles" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">
+        <div class="tile"><div class="tile-v exp num">58.4%</div><div class="tile-l">Possession</div></div>
+        <div class="tile"><div class="tile-v exp num">1.94</div><div class="tile-l">xG</div></div>
+        <div class="tile"><div class="tile-v exp num">84.7%</div><div class="tile-l">Pass acc.</div></div>
+        <div class="tile"><div class="tile-v exp num">15.2</div><div class="tile-l">Shots</div></div>
+        <div class="tile"><div class="tile-v exp num">41.3%</div><div class="tile-l">On target</div></div>
+        <div class="tile"><div class="tile-v exp num">12.8%</div><div class="tile-l">Conversion</div></div>
+      </div>
+      <div class="st-lab" style="margin-bottom:9px">Coverage <span style="color:var(--ink-4);letter-spacing:0;text-transform:none">· how complete the tracking is</span></div>
+      <div class="hbars">
+        <div class="hbar" style="grid-template-columns:104px 1fr auto"><span class="hbar-l">Player stats</span><span class="hbar-t"><i style="width:91.8%;background:var(--pos);--bi:0"></i></span><span class="hbar-v">92%</span></div>
+        <div class="hbar" style="grid-template-columns:104px 1fr auto"><span class="hbar-l">Advanced</span><span class="hbar-t"><i style="width:69.7%;background:var(--warn);--bi:1"></i></span><span class="hbar-v">70%</span></div>
+        <div class="hbar" style="grid-template-columns:104px 1fr auto"><span class="hbar-l">Stadium</span><span class="hbar-t"><i style="width:64.2%;background:var(--warn);--bi:2"></i></span><span class="hbar-v">64%</span></div>
+        <div class="hbar" style="grid-template-columns:104px 1fr auto"><span class="hbar-l">League tables</span><span class="hbar-t"><i style="width:38.8%;background:var(--neg);--bi:3"></i></span><span class="hbar-v">39%</span></div>
+      </div>
+      <div class="kv" style="margin-top:10px">
+        <span class="k">Matches missing data</span>
+        <span class="v" style="color:var(--warn)">266<small>tap to fix in bulk</small></span>
+      </div>
+    </section>
+
+  </template>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       Notes
+       ══════════════════════════════════════════════════════════════════════ -->
+  <div class="notes">
+    <h2>מה קורה כאן</h2>
+    <div class="hebox">
+      <b>איפה זה יושב:</b> ברמת «My Saves» — כפתור חדש ליד ⚖ ו-⚙, או כרטיס בראש הרשת.
+      זה המסך היחיד באפליקציה שמסתכל על <b>כל</b> השמירות ביחד, ולכן הוא שייך לרמה שמחוץ לשמירה.
+      <br /><br />
+      <b>למה זה נראה ככה:</b> לא המצאתי כאן שום שפה חדשה. המסך מורכב משלושה קיטים שכבר קיימים בקוד —
+      <ul>
+        <li>הבמה (<b>.fmsaves .stage</b>) וה-crest מ-<b>Saves Home</b>;</li>
+        <li>ה-lower-third השידורי (<b>.lower</b>) מ-<b>Save Landing</b>, רק עם מספרים גלובליים;</li>
+        <li>כרטיסי הסטטיסטיקה (<b>.sc</b>, <b>ring</b>, <b>hbars</b>, <b>rank</b>, <b>tiles</b>, <b>rsplit</b>, <b>histo</b>) מ-<b>Statistics / Career Summary</b>, כולל ה-chips למעלה וה-sidebar בדסקטופ.</li>
+      </ul>
+      <b>צבע:</b> מסך גלובלי לא שייך למועדון אחד, ולכן ה-<b>--accent</b> שלו הוא הכחול הנייטרלי של האפליקציה.
+      כל שמירה מביאה את הצבע שלה רק ברמת השורה (<b>--c</b>), בדיוק כמו ב-Saves Home — וכך גם נקודת המקור
+      הקטנה שמצמידה כל שיא לשמירה שממנה הוא הגיע. הכול עובד ב-Dark וב-Light (כפתור למעלה).
+      <br /><br />
+      <b>שחקן בכמה שמירות:</b> טבלת <b>players</b> גלובלית ומפתחה שם ייחודי, ולכן שחקן שהופיע בשתי שמירות
+      מוצג כשורה אחת עם תג «2 saves» ופירוק לפי מועדון (ראה Anthony Gordon). זו התובנה שאי אפשר לקבל בשום מסך קיים.
+    </div>
+
+    <h2>Data sources</h2>
+    <table>
+      <thead>
+        <tr><th>Block</th><th>Where the numbers come from</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Header totals</td>
+          <td><code>/api/saves</code> + <code>/api/saves/:id/stats</code> per save, summed client-side (same trick <code>CompareSavesSheet</code> already uses)</td>
+          <td class="ok">exists</td>
+        </tr>
+        <tr>
+          <td>The saves ladder</td>
+          <td><code>/api/saves</code> (name, colour, league, season_count) + <code>/api/saves/:id/stats</code></td>
+          <td class="ok">exists</td>
+        </tr>
+        <tr>
+          <td>All-time balance</td>
+          <td>Summed from the same per-save stats. Home/away split is <b>not</b> in the payload yet</td>
+          <td class="new">needs venue split</td>
+        </tr>
+        <tr>
+          <td>By competition</td>
+          <td>Per-save by-competition rows exist inside the career payload; needs merging across saves</td>
+          <td class="new">new route</td>
+        </tr>
+        <tr>
+          <td>Players</td>
+          <td><code>players</code> is global (unique name), so one <code>GROUP BY player_id</code> over <code>match_player_stats</code> with no save filter gives every leaderboard at once</td>
+          <td class="new">new route</td>
+        </tr>
+        <tr>
+          <td>Grounds</td>
+          <td><code>/api/stadiums/used</code> already aggregates every distinct stadium across all matches — no save filter in the query</td>
+          <td class="ok">exists</td>
+        </tr>
+        <tr>
+          <td>Match records</td>
+          <td>Per-save records live in <code>/api/saves/:id/career-records</code>; the cross-save max is a merge of those</td>
+          <td class="new">merge</td>
+        </tr>
+        <tr>
+          <td>Trophy cabinet</td>
+          <td><code>season_trophies</code> joined through <code>seasons → tenures</code>, grouped by competition instead of by save</td>
+          <td class="new">new route</td>
+        </tr>
+        <tr>
+          <td>The data / coverage</td>
+          <td>Advanced averages come from the same career payload; coverage % is a count of non-null advanced columns over total matches</td>
+          <td class="new">new route</td>
+        </tr>
+      </tbody>
+    </table>
+    <p style="margin-top:16px;font-size:12.5px;color:var(--ink-3);line-height:1.7">
+      Suggested shape: one new endpoint — <code>GET /api/career/universe</code> — that returns the whole payload in a single
+      round trip, mirroring how <code>/api/seasons/:id/stats</code> serves the season screen. Everything it needs is already
+      reachable in SQL without a save filter, since <code>players</code>, <code>stadiums</code> and <code>matches</code> are
+      global tables joined through <code>tenures</code>.
+    </p>
+  </div>
+
+</div>
+
+<script>
+  // Author the feed once, render it into both frames.
+  const tpl = document.getElementById('feed');
+  for (const id of ['feed-mobile', 'feed-desktop']) {
+    document.getElementById(id).appendChild(tpl.content.cloneNode(true));
+  }
+  // Theme toggle — same data-theme switch the app uses on <html>.
+  for (const btn of document.querySelectorAll('[data-theme-btn]')) {
+    btn.addEventListener('click', () => {
+      document.documentElement.dataset.theme = btn.dataset.themeBtn;
+      for (const b of document.querySelectorAll('[data-theme-btn]')) b.classList.toggle('on', b === btn);
+    });
+  }
+</script>
+</body>
+</html>
