@@ -12,6 +12,7 @@ import {
 import { parseColorInput, readableForeground } from '../lib/colorNames';
 import { useToast } from '../hooks/ToastProvider';
 import { RivalToggleButton } from '../components/RivalToggleButton';
+import { POSITIONS } from './EditPlayerSheet';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -1152,11 +1153,16 @@ function OppositionSquadPanel({ teamName }: { teamName: string }) {
                   </div>
                   {isEditing && p.id != null && (
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <input
-                        type="text" value={editPos} onChange={(e) => setEditPos(e.target.value)}
-                        placeholder="Position (ST, AM, CB…)"
+                      <select
+                        value={editPos}
+                        onChange={(e) => setEditPos(e.target.value)}
                         style={{ ...inputStyle, flex: '1 1 120px' }}
-                      />
+                      >
+                        <option value="">Position…</option>
+                        {POSITIONS.map((p) => (
+                          <option key={p} value={p}>{p}</option>
+                        ))}
+                      </select>
                       <input
                         type="text" value={editNote} onChange={(e) => setEditNote(e.target.value)}
                         placeholder="Note (danger from set pieces…)"
@@ -1196,11 +1202,16 @@ function OppositionSquadPanel({ teamName }: { teamName: string }) {
             placeholder="Player name"
             style={{ ...inputStyle, flex: '1 1 160px' }}
           />
-          <input
-            type="text" value={position} onChange={(e) => setPosition(e.target.value)}
-            placeholder="Position"
+          <select
+            value={position}
+            onChange={(e) => setPosition(e.target.value)}
             style={{ ...inputStyle, flex: '1 1 100px' }}
-          />
+          >
+            <option value="">Position…</option>
+            {POSITIONS.map((p) => (
+              <option key={p} value={p}>{p}</option>
+            ))}
+          </select>
           <input
             type="text" value={note} onChange={(e) => setNote(e.target.value)}
             placeholder="Note (optional)"
