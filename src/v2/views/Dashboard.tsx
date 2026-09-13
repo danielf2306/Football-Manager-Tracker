@@ -6,6 +6,7 @@ import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { CountUp, Ring } from '../components/motion';
 import { clubAccent } from '../lib/clubColor';
 import { ClubCrest } from '../components/ClubCrest';
+import { clubDisplayName, useMetaVersion } from '../lib/clubMetaOverrides';
 import { useOpenPlayer } from '../hooks/PlayerNav';
 import type { Save } from '../types/api';
 import {
@@ -391,18 +392,6 @@ function sortMatchesByDateDesc(matches: Match[]): Match[] {
  *   with spaces stripped ("Real Madrid" → "REA", "Manchester United" →
  *   "MAN", "AC Milan" → "ACM", "Bayern Munich" → "BAY")
  */
-function clubInitials(name: string): string {
-  const trimmed = name.trim();
-  if (!trimmed) return '';
-  const words = trimmed.split(/\s+/).filter(Boolean);
-  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
-  const initials = words.map((w) => w[0]).join('').toUpperCase();
-  if (initials.length >= 3) return initials.slice(0, 3);
-  return trimmed.replace(/\s+/g, '').slice(0, 3).toUpperCase();
-}
-function firstWord(name: string): string {
-  return name.trim().split(/\s+/)[0] ?? name;
-}
 
 function LastMatchBroadcast({
   match,
@@ -414,6 +403,7 @@ function LastMatchBroadcast({
   onClick?: () => void;
 }) {
   const openPlayer = useOpenPlayer();
+  useMetaVersion(); // re-render when short-name overrides change
   const res = match.goals_for > match.goals_against ? 'WIN' : match.goals_for < match.goals_against ? 'LOSS' : 'DRAW';
   const resCls = match.goals_for > match.goals_against ? 'bc-win' : match.goals_for < match.goals_against ? 'bc-loss' : 'bc-draw';
   const club = clubName ?? 'You';
@@ -454,7 +444,7 @@ function LastMatchBroadcast({
         <div className="bc-main">
           <div className="bc-team">
             <ClubCrest name={club} size={46} radius={14} fontSize={15} className="fmx-exp" />
-            <div className="bc-tn" style={{ color: 'var(--ink)' }}>{firstWord(club)}</div>
+            <div className="bc-tn" style={{ color: 'var(--ink)' }}>{clubDisplayName(club)}</div>
           </div>
           <div className="bc-score">
             {match.goals_for}
@@ -463,7 +453,7 @@ function LastMatchBroadcast({
           </div>
           <div className="bc-team">
             <ClubCrest name={match.opponent} size={46} radius={14} fontSize={15} className="fmx-exp" />
-            <div className="bc-tn fmx-club-name" style={{ ['--club-h' as never]: accent.h, ['--club-s' as never]: accent.s }}>{firstWord(match.opponent)}</div>
+            <div className="bc-tn fmx-club-name" style={{ ['--club-h' as never]: accent.h, ['--club-s' as never]: accent.s }}>{clubDisplayName(match.opponent)}</div>
           </div>
         </div>
         <div className={'bc-result ' + resCls}>FULL TIME · {res}</div>

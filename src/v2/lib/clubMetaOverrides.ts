@@ -126,3 +126,15 @@ export function clubShortLabel(name: string | null | undefined): string {
   if (override && override.trim().length > 0) return override.trim();
   return autoInitials(name);
 }
+
+/** Resolve the display name shown next to a crest tile in cards (e.g.
+ *  under the last-match tile). Prefers the user's short-name override
+ *  if set, otherwise falls back to the first word of the full name so
+ *  long names like "Maccabi Haifa" compress to "Maccabi". */
+export function clubDisplayName(name: string | null | undefined): string {
+  if (!name) return '';
+  const override = getClubShortNameOverride(name);
+  if (override && override.trim().length > 0) return override.trim();
+  const first = name.trim().split(/\s+/)[0];
+  return first ?? name;
+}
