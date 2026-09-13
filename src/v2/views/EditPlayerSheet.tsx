@@ -62,6 +62,9 @@ export type EditablePlayer = {
   is_youth?: number;
   birth_date: string | null;
   shirt_number: number | null;
+  /** Real full name (e.g. "Yair Mordechai"). Nullable — the DB row
+   *  still keeps players.name = the OCR-captured last name. */
+  full_name?: string | null;
   /** Football Manager's Unique ID for this player — used to bulk-import
    *  photos from an FM facepack (files named `<fm_id>.png`). */
   fm_id?: number | null;
@@ -208,6 +211,8 @@ export function EditPlayerSheet({
   const [isYouth, setIsYouth] = React.useState(false);
   const [birthDate, setBirthDate] = React.useState('');
   const [shirtNumber, setShirtNumber] = React.useState('');
+  const [fullName, setFullName] = React.useState('');
+  const [savingFullName, setSavingFullName] = React.useState(false);
   const [fmId, setFmId] = React.useState('');
   const [savingFmId, setSavingFmId] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
@@ -382,6 +387,7 @@ export function EditPlayerSheet({
       setIsYouth(player.is_youth === 1);
       setBirthDate(isoToDisplay(player.birth_date));
       setShirtNumber(player.shirt_number != null ? String(player.shirt_number) : '');
+      setFullName(player.full_name ?? '');
       setFmId(player.fm_id != null ? String(player.fm_id) : '');
       setRwGoals(player.realWorld && player.realWorld.goals > 0 ? String(player.realWorld.goals) : '');
       setRwAssists(player.realWorld && player.realWorld.assists > 0 ? String(player.realWorld.assists) : '');
@@ -668,6 +674,54 @@ export function EditPlayerSheet({
                   </label>
                 </div>
                 <div className="hint">Renaming to an existing player asks you to merge. Shirt # propagates to every Hall-of-Fame row; use 0 for no number.</div>
+                <label className="uin" style={{ marginTop: 6 }}>
+                  <span className="ul">Full name</span>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <input
+                      type="text"
+                      className="field"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder={`e.g. Yair ${player.name}`}
+                      spellCheck={false}
+                      style={{ flex: 1 }}
+                    />
+                    <button
+                      type="button"
+                      disabled={savingFullName}
+                      onClick={async () => {
+                        setSavingFullName(true);
+                        try {
+                          const trimmed = fullName.trim();
+                          const payload = trimmed === '' ? { full_name: null } : { full_name: trimmed };
+                          const res = await fetch(`/api/players/${player.id}/full-name`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload),
+                          });
+                          if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Save failed');
+                          showToast({ tone: 'success', message: 'Full name saved' });
+                        } catch (err: unknown) {
+                          showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Save failed' });
+                        } finally {
+                          setSavingFullName(false);
+                        }
+                      }}
+                      style={{
+                        padding: '0 12px', borderRadius: 8, border: 'none',
+                        background: 'var(--team, #2563eb)', color: '#fff', fontWeight: 700,
+                        cursor: savingFullName ? 'not-allowed' : 'pointer', opacity: savingFullName ? 0.5 : 1,
+                      }}
+                    >
+                      {savingFullName ? '…' : 'Save'}
+                    </button>
+                  </div>
+                </label>
+                <div className="hint" style={{ marginTop: 4 }}>
+                  Real world / FM name in full. Match reports still key on
+                  "{player.name}" (the OCR value) — this is display-only.
+                  Leave empty to show the last name.
+                </div>
                 <label className="uin" style={{ marginTop: 6 }}>
                   <span className="ul">FM Unique ID</span>
                   <div style={{ display: 'flex', gap: 6 }}>
