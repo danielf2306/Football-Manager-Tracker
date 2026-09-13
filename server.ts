@@ -10553,6 +10553,31 @@ app.post('/api/admin/import-player-full-names', async (req, res) => {
   res.json({ matched, unmatched });
 });
 
+// Which FM Unique IDs still need a photo? Returned so a local
+// facepack uploader script (a user's 15 GB facepack folder is way
+// too big to upload wholesale — we only want the files that map
+// to a tracker player) can scan its folder for just these UIDs.
+// Includes only players who already have fm_id set, don't have a
+// photo yet, and aren't marked as a regen (regens are FM-generated
+// and won't have a facepack file).
+app.get('/api/admin/facepack-targets', async (_req, res) => {
+  try {
+    const rows = (await db.all(
+      `SELECT p.fm_id, p.id, p.name, p.full_name
+       FROM players p
+       LEFT JOIN player_photos pp ON pp.player_id = p.id
+       WHERE p.fm_id IS NOT NULL
+         AND pp.player_id IS NULL
+         AND (p.is_regen IS NULL OR p.is_regen = 0)
+       ORDER BY p.fm_id`,
+    )) as Array<{ fm_id: number; id: number; name: string; full_name: string | null }>;
+    res.json({ count: rows.length, targets: rows });
+  } catch (e: any) {
+    console.error('facepack-targets:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // Bulk-upload player photos keyed by FM Unique ID. Body:
 //   { photos: [{ fm_id: 19012345, photo_data_url: "data:image/webp;base64,..." }, ...] }
 // The client is expected to have downsized each photo already
