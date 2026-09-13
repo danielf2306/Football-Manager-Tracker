@@ -10304,6 +10304,28 @@ app.delete('/api/players/:id/photo', async (req, res) => {
   }
 });
 
+// Real full name for a single player (e.g. "Yair Mordechai" for the
+// row OCR captured as "Mordechai"). Nullable — display falls back to
+// players.name whenever it's clear.
+app.put('/api/players/:id/full-name', async (req, res) => {
+  const playerId = Number(req.params.id);
+  if (!Number.isFinite(playerId) || playerId <= 0) return res.status(400).json({ error: 'invalid player id' });
+  const raw = req.body?.full_name;
+  const value = raw == null || String(raw).trim() === '' ? null : String(raw).trim();
+  if (value != null && value.length > 200) {
+    return res.status(400).json({ error: 'full_name must be 200 chars or fewer' });
+  }
+  try {
+    const player = await db.get('SELECT id FROM players WHERE id = ?', playerId);
+    if (!player) return res.status(404).json({ error: 'player not found' });
+    await db.run('UPDATE players SET full_name = ? WHERE id = ?', value, playerId);
+    res.json({ player_id: playerId, full_name: value });
+  } catch (e: any) {
+    console.error('player full-name set:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // FM Unique ID — the ID Football Manager assigns to each player in
 // its database. Stable across saves for real players, so lets us
 // match a facepack (files named `<fm_id>.png`) to our tracker rows
