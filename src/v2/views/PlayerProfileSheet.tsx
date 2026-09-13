@@ -8,6 +8,8 @@ import {
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
+import { PlayerAvatar } from '../components/PlayerAvatar';
+import { getPlayerPhoto, usePlayerPhotoVersion } from '../lib/playerPhotos';
 import { useFetch } from '../hooks/useFetch';
 import { CountUp } from '../components/motion';
 import { EditPlayerSheet, type EditablePlayer } from './EditPlayerSheet';
@@ -131,6 +133,7 @@ export function PlayerProfileSheet({
   onClose,
   onPlayerUpdated,
 }: PlayerProfileSheetProps) {
+  usePlayerPhotoVersion();
   const open = player !== null;
   const url = player
     ? `/api/players/${encodeURIComponent(player.name)}/seasons?saveId=${saveId}`
@@ -226,9 +229,18 @@ export function PlayerProfileSheet({
                     player.shirtNumber ??
                     (data?.shirt_number != null ? data.shirt_number : undefined);
                   const resolvedPosition = player.position ?? data?.position ?? null;
+                  const photo = data?.playerId ? getPlayerPhoto(data.playerId) : null;
                   return (
                     <>
-                      {resolvedShirt != null ? (
+                      {photo ? (
+                        <PlayerAvatar
+                          playerId={data?.playerId ?? null}
+                          name={player.name}
+                          shirtNumber={resolvedShirt}
+                          size={44}
+                          radius={22}
+                        />
+                      ) : resolvedShirt != null ? (
                         <ShirtNumber number={resolvedShirt} size="md" tone="team" />
                       ) : (
                         <span className="shrink-0 w-[26px] h-[26px] rounded-md bg-[color:var(--surface-3)] text-[10px] text-[color:var(--ink-2)] font-bold flex items-center justify-center">

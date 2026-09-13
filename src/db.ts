@@ -343,6 +343,15 @@ const PG_SCHEMA = `
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
+  -- Optional headshot/photo per player, stored as a data URL (base64
+  -- inline). Same 300 KB API cap as team_logos so avatar tiles stay
+  -- cheap. Keyed on players.id so a rename doesn't break the join.
+  CREATE TABLE IF NOT EXISTS player_photos (
+    player_id INTEGER PRIMARY KEY,
+    photo_data_url TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
   -- Temporary / alternate stadiums a team occasionally plays at
   -- (e.g. a season opener held at a shared regional ground while the
   -- main stadium is being renovated). The team's primary ground still
@@ -735,6 +744,14 @@ const SQLITE_MIGRATIONS = [
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
     label: 'team_display_names',
+  },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS player_photos (
+      player_id INTEGER PRIMARY KEY,
+      photo_data_url TEXT NOT NULL,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'player_photos',
   },
 ];
 

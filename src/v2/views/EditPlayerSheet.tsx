@@ -11,6 +11,13 @@ import { KpiTile } from '@/src/components/ui/KpiTile';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { Toggle } from '../components/Toggle';
 import { useToast } from '../hooks/ToastProvider';
+import { PlayerAvatar } from '../components/PlayerAvatar';
+import {
+  getPlayerPhoto,
+  upsertPlayerPhoto,
+  removePlayerPhoto,
+  usePlayerPhotoVersion,
+} from '../lib/playerPhotos';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -657,6 +664,9 @@ export function EditPlayerSheet({
                 <div className="hint">Renaming to an existing player asks you to merge. Shirt # propagates to every Hall-of-Fame row; use 0 for no number.</div>
               </div>
             </div>
+
+            {/* Photo */}
+            <PlayerPhotoPanel playerId={player.id} playerName={player.name} />
 
             {/* 02 · Hall of Fame (club context) */}
             {teamName && (
@@ -1315,4 +1325,140 @@ function ClubCombobox({
       )}
     </div>
   );
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   PlayerPhotoPanel — upload a small headshot for this player. Same
+   client-side downsize as the club LogoPanel (≤128 px WEBP, ~10-20 KiB
+   payload). Photo is keyed on players.id so a rename doesn't drop it.
+*/
+function PlayerPhotoPanel({ playerId, playerName }: { playerId: number; playerName: string }) {
+  usePlayerPhotoVersion();
+  const currentPhoto = getPlayerPhoto(playerId);
+  const [busy, setBusy] = React.useState(false);
+  const [previewErr, setPreviewErr] = React.useState<string | null>(null);
+  const fileRef = React.useRef<HTMLInputElement | null>(null);
+  const { showToast } = useToast();
+
+  const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPreviewErr(null);
+    setBusy(true);
+    try {
+      const dataUrl = await downsizeImage(file, 128);
+      const res = await fetch(`/api/players/${playerId}/photo`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ photo_data_url: dataUrl }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Upload failed');
+      upsertPlayerPhoto(playerId, dataUrl);
+      showToast({ tone: 'success', message: 'Photo saved' });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Upload failed';
+      setPreviewErr(msg);
+      showToast({ tone: 'error', message: msg });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clear = async () => {
+    if (!currentPhoto) return;
+    setBusy(true);
+    try {
+      await fetch(`/api/players/${playerId}/photo`, { method: 'DELETE' });
+      removePlayerPhoto(playerId);
+      showToast({ tone: 'success', message: 'Photo cleared' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="panel">
+      <div className="ph"><span className="pt">Photo<span className="ct">headshot</span></span></div>
+      <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
+          Shown next to {playerName} everywhere the app renders their avatar.
+          Downsized to 128 px WEBP on save — pick a square-ish shot for
+          the best result.
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <PlayerAvatar playerId={playerId} name={playerName} size={64} radius={32} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              disabled={busy}
+              style={{
+                height: 36, padding: '0 12px', borderRadius: 10,
+                border: 'none', background: 'var(--team, #2563eb)',
+                color: '#fff', fontWeight: 700,
+                cursor: busy ? 'not-allowed' : 'pointer',
+                opacity: busy ? 0.5 : 1,
+              }}
+            >
+              {busy ? 'Saving…' : currentPhoto ? 'Replace photo' : 'Upload photo'}
+            </button>
+            {currentPhoto && (
+              <button
+                type="button"
+                onClick={clear}
+                disabled={busy}
+                style={{
+                  height: 32, padding: '0 12px', borderRadius: 10,
+                  border: '1px solid var(--line)', background: 'transparent',
+                  color: 'var(--ink-3)', fontWeight: 600,
+                  cursor: busy ? 'not-allowed' : 'pointer',
+                  opacity: busy ? 0.5 : 1,
+                }}
+              >
+                Remove
+              </button>
+            )}
+            {previewErr && <div style={{ fontSize: 11, color: 'var(--neg)' }}>{previewErr}</div>}
+          </div>
+        </div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          onChange={onPick}
+          style={{ display: 'none' }}
+        />
+      </div>
+    </div>
+  );
+}
+
+async function downsizeImage(file: File, maxDim: number): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('could not decode image'));
+      el.src = url;
+    });
+    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('canvas 2d unavailable');
+    ctx.drawImage(img, 0, 0, w, h);
+    const dataUrl = canvas.toDataURL('image/webp', 0.82);
+    if (!dataUrl.startsWith('data:image/webp')) {
+      // Safari fallback — WEBP not supported; fall back to JPEG.
+      return canvas.toDataURL('image/jpeg', 0.82);
+    }
+    return dataUrl;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
