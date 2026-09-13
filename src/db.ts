@@ -313,6 +313,25 @@ const PG_SCHEMA = `
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
+  -- Short-name override per team (e.g. "BEI" for Beitar Jerusalem).
+  -- clubShortName() returns this when set, otherwise falls back to the
+  -- auto-derived initials from the full name. Used by every place that
+  -- shows the compact crest — SavesHome tiles, HomeHero, RivalsHomeSection.
+  CREATE TABLE IF NOT EXISTS team_short_names (
+    team_name TEXT PRIMARY KEY,
+    short_name TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
+  -- Optional logo/crest per team, stored as a data URL (base64
+  -- inline). Capped at a small size in the API so we don't turn
+  -- crest tiles into megabyte-sized img tags.
+  CREATE TABLE IF NOT EXISTS team_logos (
+    team_name TEXT PRIMARY KEY,
+    logo_data_url TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
   -- Temporary / alternate stadiums a team occasionally plays at
   -- (e.g. a season opener held at a shared regional ground while the
   -- main stadium is being renovated). The team's primary ground still
@@ -682,6 +701,22 @@ const SQLITE_MIGRATIONS = [
     label: 'opposition_players',
   },
   { sql: 'CREATE INDEX IF NOT EXISTS idx_opposition_players_team ON opposition_players(team_name)', label: 'opposition_players_idx' },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS team_short_names (
+      team_name TEXT PRIMARY KEY,
+      short_name TEXT NOT NULL,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'team_short_names',
+  },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS team_logos (
+      team_name TEXT PRIMARY KEY,
+      logo_data_url TEXT NOT NULL,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'team_logos',
+  },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)

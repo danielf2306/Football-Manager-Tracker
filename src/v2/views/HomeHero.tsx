@@ -1,5 +1,6 @@
 import * as React from 'react';
 import type { HomeMode } from '../hooks/useHomeMode';
+import { ClubCrest } from '../components/ClubCrest';
 
 /* ──────────────────────────────────────────────────────────────────────────
    HomeHero — sits at the top of the Home tab, above both the Season
@@ -32,16 +33,16 @@ export function HomeHero({
   return (
     <section className="mb-4" style={{ fontFamily: 'var(--font-sans)' }}>
       <div className="flex items-center gap-3">
-        <div
-          className="fmx-exp shrink-0 w-[38px] h-[38px] md:w-[42px] md:h-[42px] rounded-xl grid place-items-center text-[13px] font-extrabold"
+        <ClubCrest
+          name={clubName}
+          size={42}
+          radius={12}
+          fontSize={13}
+          className="fmx-exp"
           style={{
-            background: 'linear-gradient(150deg, var(--accent), var(--accent-deep))',
-            color: 'var(--on-accent)',
             boxShadow: '0 6px 16px -6px var(--accent)',
           }}
-        >
-          {initials}
-        </div>
+        />
         <div className="flex-1 min-w-0">
           <h2 className="text-[16px] font-bold truncate leading-tight" style={{ color: 'var(--ink)' }}>
             {clubName}
