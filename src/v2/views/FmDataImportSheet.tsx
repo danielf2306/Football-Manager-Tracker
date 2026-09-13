@@ -509,6 +509,28 @@ function PhotoUploaderPanel() {
           downsized to 128 px WEBP before upload; existing photos are
           preserved.
         </div>
+        <details style={{ fontSize: 11, color: 'var(--ink-3)' }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+            Big facepack? Use the local script instead.
+          </summary>
+          <div style={{ marginTop: 6, lineHeight: 1.5 }}>
+            A full 15 GB facepack is too big for the browser picker.
+            Run <code>scripts/upload_facepack.py</code> on the machine
+            that has the facepack — it asks the app for the list of
+            UIDs still missing a photo, matches only those files,
+            downsizes them, and uploads. Missing UIDs are printed at
+            the end so you can add them by hand from the Edit Player
+            sheet.
+            <pre style={{
+              marginTop: 6, padding: 8, borderRadius: 6,
+              background: 'var(--surface-3)', color: 'var(--ink-2)',
+              overflowX: 'auto', fontSize: 10.5, lineHeight: 1.4,
+            }}>{`pip install requests Pillow
+python scripts/upload_facepack.py \\
+  --facepack-dir "/path/to/facepack" \\
+  --api-url ${typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'}`}</pre>
+          </div>
+        </details>
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
