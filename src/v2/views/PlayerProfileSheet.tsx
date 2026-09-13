@@ -88,6 +88,7 @@ type PlayerSeasonsResponse = {
   birth_date: string | null;
   shirt_number: number | null;
   full_name?: string | null;
+  is_regen?: number;
   fm_id?: number | null;
   debut?: MatchRef | null;
   lastMatch?: MatchRef | null;
@@ -200,6 +201,7 @@ export function PlayerProfileSheet({
             birth_date: data.birth_date,
             shirt_number: data.shirt_number,
             full_name: data.full_name ?? null,
+            is_regen: data.is_regen ?? 0,
             fm_id: data.fm_id ?? null,
             realWorld: data.realWorld ?? { goals: 0, assists: 0, apps: 0 },
             is_legend: data.is_legend ?? 0,

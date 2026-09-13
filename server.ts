@@ -10326,6 +10326,51 @@ app.put('/api/players/:id/full-name', async (req, res) => {
   }
 });
 
+// Flip the "is a regen" flag for a single player. Regens are excluded
+// from photo-search prompts because their crest / face doesn't exist
+// in the real world.
+app.put('/api/players/:id/regen', async (req, res) => {
+  const playerId = Number(req.params.id);
+  if (!Number.isFinite(playerId) || playerId <= 0) return res.status(400).json({ error: 'invalid player id' });
+  const value = req.body?.is_regen ? 1 : 0;
+  try {
+    const player = await db.get('SELECT id FROM players WHERE id = ?', playerId);
+    if (!player) return res.status(404).json({ error: 'player not found' });
+    await db.run('UPDATE players SET is_regen = ? WHERE id = ?', value, playerId);
+    res.json({ player_id: playerId, is_regen: value });
+  } catch (e: any) {
+    console.error('player regen set:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Bulk-apply the curated player sheet: for each row, upsert full_name
+// (or clear it) and flip is_regen based on status. Body:
+//   { rows: [{ id, full_name, status: 'REAL' | 'REGEN' }, ...] }
+// Ids not found are surfaced in `not_found` so the user can hand-fix.
+app.post('/api/admin/update-players-from-sheet', async (req, res) => {
+  const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
+  if (!rows) return res.status(400).json({ error: 'body must be { rows: [{id, full_name, status}, ...] }' });
+  const updated: number[] = [];
+  const not_found: number[] = [];
+  for (const row of rows) {
+    const id = Number(row?.id);
+    if (!Number.isFinite(id) || id <= 0) continue;
+    const player = await db.get('SELECT id FROM players WHERE id = ?', id);
+    if (!player) { not_found.push(id); continue; }
+    const status = String(row?.status ?? '').trim().toUpperCase();
+    const isRegen = status === 'REGEN' ? 1 : 0;
+    const rawFullName = row?.full_name == null ? '' : String(row.full_name).trim();
+    const fullName = rawFullName === '' ? null : rawFullName.slice(0, 200);
+    await db.run(
+      'UPDATE players SET full_name = ?, is_regen = ? WHERE id = ?',
+      fullName, isRegen, id,
+    );
+    updated.push(id);
+  }
+  res.json({ updated: updated.length, not_found });
+});
+
 // FM Unique ID — the ID Football Manager assigns to each player in
 // its database. Stable across saves for real players, so lets us
 // match a facepack (files named `<fm_id>.png`) to our tracker rows
@@ -10619,7 +10664,7 @@ app.get('/api/player-photo-context', async (req, res) => {
     if (!includeRetired) whereParts.push('p.retired = 0');
     const whereClause = 'WHERE ' + whereParts.join(' AND ');
     const rows = await db.all(
-      `SELECT p.id, p.name, p.full_name, p.position, p.shirt_number, p.retired,
+      `SELECT p.id, p.name, p.full_name, p.position, p.shirt_number, p.retired, p.is_regen,
               (SELECT t.team_name
                FROM matches m
                JOIN seasons s ON m.season_id = s.id
@@ -10657,7 +10702,7 @@ app.get('/api/player-photo-context', async (req, res) => {
     //    and hand the enriched rows back through Step 0.
     const lines: string[] = [];
     if (includeAll) {
-      lines.push(['id', 'ocr_name', 'full_name', 'position', 'shirt', 'main_team', 'seasons', 'has_photo'].join('\t'));
+      lines.push(['id', 'ocr_name', 'full_name', 'is_regen', 'position', 'shirt', 'main_team', 'seasons', 'has_photo'].join('\t'));
       for (const r of rows as Array<any>) {
         const years = r.first_year && r.last_year
           ? (r.first_year === r.last_year ? String(r.first_year) : `${r.first_year}-${r.last_year}`)
@@ -10666,6 +10711,7 @@ app.get('/api/player-photo-context', async (req, res) => {
           r.id,
           r.name ?? '',
           r.full_name ?? '',
+          r.is_regen ? 'REGEN' : 'REAL',
           r.position ?? '',
           r.shirt_number ?? '',
           r.main_team ?? '',
@@ -10677,6 +10723,10 @@ app.get('/api/player-photo-context', async (req, res) => {
       for (const r of rows as Array<any>) {
         if (r.has_photo) continue;
         if (!r.main_team) continue;
+        // Regens are FM-generated players who don't exist IRL — there
+        // is no real photo to find. Skip them so the LLM's turns land
+        // on candidates that can actually resolve.
+        if (r.is_regen) continue;
         const years = r.first_year && r.last_year
           ? (r.first_year === r.last_year ? r.first_year : `${r.first_year}-${r.last_year}`)
           : '';
@@ -12097,7 +12147,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
   try {
-    const playerCols = 'SELECT id, position, secondary_positions, retired, birth_date, shirt_number, is_youth, alerts_muted, signed_from, transfer_type, transfer_fee, left_to, departure_type, departure_fee, fm_id FROM players WHERE name = ?';
+    const playerCols = 'SELECT id, position, secondary_positions, retired, birth_date, shirt_number, is_youth, alerts_muted, signed_from, transfer_type, transfer_fee, left_to, departure_type, departure_fee, fm_id, full_name, is_regen FROM players WHERE name = ?';
     let player = await db.get(playerCols, playerName) as any;
     if (!player) {
       // Hall-of-Fame-only legends (real-world entries, no tracked matches) have
@@ -12345,6 +12395,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       departure_type: player.departure_type ?? null,
       departure_fee: player.departure_fee ?? null,
       fm_id: player.fm_id ?? null,
+      is_regen: Number(player.is_regen) > 0 ? 1 : 0,
       debut,
       lastMatch,
       milestones,

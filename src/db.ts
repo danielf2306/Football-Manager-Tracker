@@ -366,6 +366,12 @@ const PG_SCHEMA = `
   -- search LLM prompt has an unambiguous identifier.
   ALTER TABLE players ADD COLUMN IF NOT EXISTS full_name TEXT;
 
+  -- FM "newgen" / regen marker. Set to 1 for AI-generated youth players
+  -- who don't exist in real life. Excluded from the photo-search LLM
+  -- prompt so we don't waste turns looking for photos that can't
+  -- possibly exist.
+  ALTER TABLE players ADD COLUMN IF NOT EXISTS is_regen INTEGER DEFAULT 0;
+
   -- Temporary / alternate stadiums a team occasionally plays at
   -- (e.g. a season opener held at a shared regional ground while the
   -- main stadium is being renovated). The team's primary ground still
@@ -770,6 +776,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE players ADD COLUMN fm_id INTEGER', label: 'fm_id' },
   { sql: 'CREATE INDEX IF NOT EXISTS idx_players_fm_id ON players(fm_id)', label: 'idx_players_fm_id' },
   { sql: 'ALTER TABLE players ADD COLUMN full_name TEXT', label: 'full_name' },
+  { sql: 'ALTER TABLE players ADD COLUMN is_regen INTEGER DEFAULT 0', label: 'is_regen' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
