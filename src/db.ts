@@ -313,6 +313,22 @@ const PG_SCHEMA = `
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
+  -- Opposition scorers — one row per goal our OPPONENT scored against
+  -- us in a specific match. Only populated for matches against clubs
+  -- currently marked as rivals in save_rivals (see /api/upload-stats
+  -- and PUT /api/matches/:id), so the OCR pipeline only spends the
+  -- tokens where the user actually cares. Feeds the "top scorer
+  -- against you" line in the Rivals card enrichment.
+  CREATE TABLE IF NOT EXISTS match_opposition_goals (
+    id SERIAL PRIMARY KEY,
+    match_id INTEGER NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+    scorer_name TEXT NOT NULL,
+    minute INTEGER,
+    is_penalty INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE INDEX IF NOT EXISTS idx_match_opposition_goals_match ON match_opposition_goals(match_id);
+
   CREATE TABLE IF NOT EXISTS player_name_resolutions (
     ocr_name TEXT PRIMARY KEY,
     resolved_name TEXT NOT NULL,
@@ -599,6 +615,18 @@ const SQLITE_MIGRATIONS = [
     )`,
     label: 'team_home_stadiums',
   },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS match_opposition_goals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      match_id INTEGER NOT NULL,
+      scorer_name TEXT NOT NULL,
+      minute INTEGER,
+      is_penalty INTEGER NOT NULL DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'match_opposition_goals',
+  },
+  { sql: 'CREATE INDEX IF NOT EXISTS idx_match_opposition_goals_match ON match_opposition_goals(match_id)', label: 'match_opposition_goals_idx' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)

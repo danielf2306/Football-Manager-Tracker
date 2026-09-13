@@ -36,6 +36,7 @@ type EnrichedRival = {
   record_at_stadium?: Record | null;
   top_formation?: string | null;
   top_manager?: string | null;
+  top_opposition_scorer?: { name: string; goals: number } | null;
 };
 
 export function RivalsHomeSection({
@@ -304,11 +305,23 @@ function RivalCard({
               </DetailRow>
             )}
 
-            <DetailRow label="Note">
-              <span className="text-[color:var(--ink-3)] text-[11px] italic">
-                Opposition goal scorers aren't tracked yet, so &ldquo;their player who hurt me most&rdquo; can't be shown here.
-              </span>
-            </DetailRow>
+            {rival.top_opposition_scorer ? (
+              <DetailRow label="Hurt you most">
+                <span className="text-[color:var(--ink)] font-semibold">
+                  {rival.top_opposition_scorer.name}
+                </span>
+                <span className="text-[color:var(--ink-3)] text-[11px]">
+                  {' · '}{rival.top_opposition_scorer.goals}{' '}
+                  {rival.top_opposition_scorer.goals === 1 ? 'goal' : 'goals'} against you
+                </span>
+              </DetailRow>
+            ) : clubName && h2h && h2h.totalMatches > 0 ? (
+              <DetailRow label="Hurt you most">
+                <span className="text-[color:var(--ink-3)] text-[11px] italic">
+                  No opposition scorers stored yet — upload a new match against them and Claude will pull the scorers off the timeline.
+                </span>
+              </DetailRow>
+            ) : null}
 
             {openProfile && (
               <div className="pt-1">
