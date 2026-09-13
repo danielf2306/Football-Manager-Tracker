@@ -2972,20 +2972,11 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
         let total = 0;
         let hasFees = false;
         const matchIds = allMatches.map(m => m.id);
-        if (matchIds.length > 0) {
-          const mph = matchIds.map(() => '?').join(',');
-          const playerFees = await db.all(`
-            SELECT DISTINCT p.id, p.transfer_fee
-            FROM players p
-            JOIN match_player_stats mps ON mps.player_id = p.id
-            WHERE mps.match_id IN (${mph})
-          `, ...matchIds) as any[];
-          for (const p of playerFees) {
-            const v = parseTransferFee(p.transfer_fee);
-            if (v !== null && v > 0) { total += v; hasFees = true; }
-          }
-        }
+        const playerIdsCoveredByTransfers = new Set<number>();
         try {
+          // Prefer player_transfers.fee (the more complete source — the user
+          // can log every individual signing here) and only fall back to
+          // players.transfer_fee for players who have NO player_transfers row.
           // Two paths into player_transfers:
           //  (a) rows attached to this save's seasons via season_id
           //  (b) rows whose player_id has any appearance in this save's
@@ -2994,7 +2985,7 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
           // Dedupe by pt.id so a row covered by both paths isn't counted twice.
           const seen = new Set<number>();
           const seasonScoped = await db.all(`
-            SELECT pt.id, pt.fee, pt.transfer_type
+            SELECT pt.id, pt.player_id, pt.fee, pt.transfer_type
             FROM player_transfers pt
             WHERE pt.season_id IN (${ph})
               AND pt.fee IS NOT NULL AND pt.fee != ''
@@ -3010,7 +3001,7 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
           if (matchIdsForPlayers.length > 0) {
             const mph2 = matchIdsForPlayers.map(() => '?').join(',');
             playerScoped = await db.all(`
-              SELECT pt.id, pt.fee, pt.transfer_type
+              SELECT pt.id, pt.player_id, pt.fee, pt.transfer_type
               FROM player_transfers pt
               WHERE pt.season_id IS NULL
                 AND pt.player_id IN (
@@ -3025,9 +3016,26 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
             if (!isIncomingPaidTransfer(t.transfer_type)) continue;
             const v = parseTransferFee(t.fee);
             if (v !== null && v > 0) { total += v; hasFees = true; }
+            if (t.player_id) playerIdsCoveredByTransfers.add(t.player_id);
           }
         } catch (e: any) {
           console.error('[compare-summary] player_transfers total scan error:', e.message);
+        }
+        // Fallback: players.transfer_fee for players NOT already counted via
+        // the player_transfers table above, avoiding double-counting.
+        if (matchIds.length > 0) {
+          const mph = matchIds.map(() => '?').join(',');
+          const playerFees = await db.all(`
+            SELECT DISTINCT p.id, p.transfer_fee
+            FROM players p
+            JOIN match_player_stats mps ON mps.player_id = p.id
+            WHERE mps.match_id IN (${mph})
+          `, ...matchIds) as any[];
+          for (const p of playerFees) {
+            if (playerIdsCoveredByTransfers.has(p.id)) continue;
+            const v = parseTransferFee(p.transfer_fee);
+            if (v !== null && v > 0) { total += v; hasFees = true; }
+          }
         }
         management.total_spend_eur = hasFees ? total : null;
 

@@ -247,7 +247,7 @@ export function Pill({ children, tone = 'accent', title }: { children: React.Rea
 }
 
 export function Crest({ name, size = 34, color = 'var(--ink-2)' }: { name: string; size?: number; color?: string }) {
-  const init = name.split(' ').map((w) => w[0]).join('').slice(0, 3).toUpperCase();
+  const init = (name || '?').split(' ').filter(Boolean).map((w) => w[0]).join('').slice(0, 3).toUpperCase() || '?';
   return (
     <div className="crest2" style={{ width: size, height: size, fontSize: size * 0.32, color, borderColor: `color-mix(in srgb, ${color} 40%, var(--line))` }}>
       {init}
