@@ -237,6 +237,7 @@ function Body({
           <ColorEditorPanel teamName={teamName} onSaved={onColourSaved} />
           <HomeStadiumPanel teamName={teamName} onSaved={onColourSaved} />
           <AlternateStadiumsPanel teamName={teamName} />
+          <OppositionSquadPanel teamName={teamName} />
           <RenameTeamPanel teamName={teamName} onRenamed={onColourSaved ? () => onColourSaved() : () => {}} />
 
           <div className="panel">
@@ -924,6 +925,299 @@ function AlternateStadiumsPanel({ teamName }: { teamName: string }) {
           }}
         >
           {busy ? 'Adding…' : 'Add alternate ground'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   OppositionSquadPanel — the "their players" list. Two kinds of rows:
+     - manual: added by the user, keeps id / position / note.
+     - discovered: pulled from match_opposition_goals aggregated by
+       scorer_name, shows the count of goals they've scored against us.
+   A discovered-only row gets an "Add to squad" affordance that
+   promotes it into a manual row so the user can attach a position or
+   a note. Every mutation dispatches fm-rivals-updated so the Home
+   Rivals card refetches.
+*/
+type OppPlayerDto = {
+  id: number | null;
+  player_name: string;
+  position: string | null;
+  note: string | null;
+  goals_against_us: number;
+  source: 'manual' | 'discovered' | 'both';
+};
+
+function OppositionSquadPanel({ teamName }: { teamName: string }) {
+  const [players, setPlayers] = React.useState<OppPlayerDto[]>([]);
+  const [name, setName] = React.useState('');
+  const [position, setPosition] = React.useState('');
+  const [note, setNote] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const [editingId, setEditingId] = React.useState<number | null>(null);
+  const [editPos, setEditPos] = React.useState('');
+  const [editNote, setEditNote] = React.useState('');
+  const { showToast } = useToast();
+
+  const load = React.useCallback(async () => {
+    try {
+      const res = await fetch(`/api/teams/${encodeURIComponent(teamName)}/opposition-players`);
+      if (!res.ok) return;
+      const j = (await res.json()) as { players: OppPlayerDto[] };
+      setPlayers(j.players ?? []);
+    } catch { /* offline */ }
+  }, [teamName]);
+
+  React.useEffect(() => {
+    setPlayers([]);
+    setName(''); setPosition(''); setNote('');
+    setEditingId(null); setEditPos(''); setEditNote('');
+    void load();
+  }, [load]);
+
+  const add = async (initialName?: string) => {
+    const finalName = (initialName ?? name).trim();
+    if (!finalName) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/teams/${encodeURIComponent(teamName)}/opposition-players`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          player_name: finalName,
+          position: initialName ? null : position.trim() || null,
+          note: initialName ? null : note.trim() || null,
+        }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Add failed');
+      if (!initialName) { setName(''); setPosition(''); setNote(''); }
+      try { window.dispatchEvent(new CustomEvent('fm-rivals-updated')); } catch { /* SSR */ }
+      showToast({ tone: 'success', message: 'Added to squad' });
+      await load();
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Add failed';
+      showToast({ tone: 'error', message: msg });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const save = async (id: number) => {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/opposition-players/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ position: editPos.trim() || null, note: editNote.trim() || null }),
+      });
+      if (!res.ok) throw new Error('Save failed');
+      setEditingId(null); setEditPos(''); setEditNote('');
+      try { window.dispatchEvent(new CustomEvent('fm-rivals-updated')); } catch { /* SSR */ }
+      await load();
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Save failed';
+      showToast({ tone: 'error', message: msg });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (id: number) => {
+    setBusy(true);
+    try {
+      await fetch(`/api/opposition-players/${id}`, { method: 'DELETE' });
+      try { window.dispatchEvent(new CustomEvent('fm-rivals-updated')); } catch { /* SSR */ }
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startEdit = (p: OppPlayerDto) => {
+    if (p.id == null) return;
+    setEditingId(p.id);
+    setEditPos(p.position ?? '');
+    setEditNote(p.note ?? '');
+  };
+
+  const inputStyle: React.CSSProperties = {
+    height: 34, background: 'var(--field, var(--surface-2))',
+    border: '1px solid var(--line)', borderRadius: 8,
+    color: 'var(--ink)', padding: '0 10px', font: 'inherit', fontSize: 12,
+  };
+
+  return (
+    <div className="panel">
+      <div className="ph"><span className="pt">Their squad<span className="ct">{players.length}</span></span></div>
+      <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
+          Manually add their key players (attackers, dead-ball takers, danger men). Anyone who scored against you in an uploaded match is listed automatically with their goal count.
+        </div>
+
+        {players.length > 0 && (
+          <ul style={{ display: 'flex', flexDirection: 'column', gap: 6, margin: 0, padding: 0, listStyle: 'none' }}>
+            {players.map((p) => {
+              const k = p.id != null ? `m${p.id}` : `d-${p.player_name}`;
+              const isEditing = p.id != null && editingId === p.id;
+              return (
+                <li
+                  key={k}
+                  style={{
+                    display: 'flex', flexDirection: 'column', gap: 4,
+                    background: 'var(--surface-2, var(--surface))',
+                    border: '1px solid var(--line-soft)',
+                    borderRadius: 8, padding: '6px 10px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span>{p.player_name}</span>
+                        {p.position && (
+                          <span style={{
+                            fontSize: 10, fontWeight: 700, letterSpacing: '.04em',
+                            padding: '1px 6px', borderRadius: 5,
+                            background: 'color-mix(in srgb, var(--team, #2563eb) 15%, var(--surface))',
+                            border: '1px solid color-mix(in srgb, var(--team, #2563eb) 35%, transparent)',
+                            color: 'var(--ink-2)',
+                          }}>{p.position}</span>
+                        )}
+                        {p.goals_against_us > 0 && (
+                          <span style={{
+                            fontSize: 10, fontWeight: 700,
+                            padding: '1px 6px', borderRadius: 5,
+                            background: 'color-mix(in srgb, var(--neg, #ef4444) 12%, transparent)',
+                            border: '1px solid color-mix(in srgb, var(--neg, #ef4444) 30%, transparent)',
+                            color: 'var(--neg, #ef4444)',
+                          }}>{p.goals_against_us} vs you</span>
+                        )}
+                      </div>
+                      {p.note && !isEditing && (
+                        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>{p.note}</div>
+                      )}
+                    </div>
+                    {p.source === 'discovered' ? (
+                      <button
+                        type="button"
+                        onClick={() => void add(p.player_name)}
+                        disabled={busy}
+                        style={{
+                          fontSize: 11, fontWeight: 600,
+                          padding: '3px 8px', borderRadius: 8,
+                          border: '1px solid var(--line)',
+                          background: 'var(--surface, var(--surface-2))',
+                          color: 'var(--ink)',
+                          cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.5 : 1,
+                        }}
+                      >
+                        Add to squad
+                      </button>
+                    ) : (
+                      <>
+                        {!isEditing && (
+                          <button
+                            type="button"
+                            onClick={() => startEdit(p)}
+                            style={{
+                              fontSize: 11, fontWeight: 600,
+                              padding: '3px 8px', borderRadius: 8,
+                              border: '1px solid var(--line)',
+                              background: 'transparent',
+                              color: 'var(--ink-2)',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Edit
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => p.id != null && remove(p.id)}
+                          disabled={busy}
+                          style={{
+                            fontSize: 11, fontWeight: 600,
+                            padding: '3px 8px', borderRadius: 8,
+                            border: '1px solid color-mix(in srgb, var(--neg, #ef4444) 30%, transparent)',
+                            background: 'color-mix(in srgb, var(--neg, #ef4444) 12%, transparent)',
+                            color: 'var(--neg, #ef4444)',
+                            cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.5 : 1,
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  {isEditing && p.id != null && (
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <input
+                        type="text" value={editPos} onChange={(e) => setEditPos(e.target.value)}
+                        placeholder="Position (ST, AM, CB…)"
+                        style={{ ...inputStyle, flex: '1 1 120px' }}
+                      />
+                      <input
+                        type="text" value={editNote} onChange={(e) => setEditNote(e.target.value)}
+                        placeholder="Note (danger from set pieces…)"
+                        style={{ ...inputStyle, flex: '1 1 160px' }}
+                      />
+                      <button
+                        type="button" onClick={() => save(p.id!)} disabled={busy}
+                        style={{
+                          fontSize: 11, fontWeight: 700, padding: '0 12px', height: 34, borderRadius: 8,
+                          border: 'none', background: 'var(--team, #2563eb)', color: '#fff',
+                          cursor: busy ? 'not-allowed' : 'pointer',
+                        }}
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button" onClick={() => { setEditingId(null); setEditPos(''); setEditNote(''); }}
+                        style={{
+                          fontSize: 11, fontWeight: 600, padding: '0 12px', height: 34, borderRadius: 8,
+                          border: '1px solid var(--line)', background: 'transparent', color: 'var(--ink-3)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <input
+            type="text" value={name} onChange={(e) => setName(e.target.value)}
+            placeholder="Player name"
+            style={{ ...inputStyle, flex: '1 1 160px' }}
+          />
+          <input
+            type="text" value={position} onChange={(e) => setPosition(e.target.value)}
+            placeholder="Position"
+            style={{ ...inputStyle, flex: '1 1 100px' }}
+          />
+          <input
+            type="text" value={note} onChange={(e) => setNote(e.target.value)}
+            placeholder="Note (optional)"
+            style={{ ...inputStyle, flex: '1 1 180px' }}
+          />
+        </div>
+        <button
+          type="button" onClick={() => void add()}
+          disabled={busy || !name.trim()}
+          style={{
+            height: 36, padding: '0 12px', borderRadius: 10,
+            border: 'none', background: 'var(--team, #2563eb)', color: '#fff', fontWeight: 700,
+            cursor: busy || !name.trim() ? 'not-allowed' : 'pointer',
+            opacity: busy || !name.trim() ? 0.5 : 1,
+          }}
+        >
+          {busy ? 'Adding…' : 'Add player'}
         </button>
       </div>
     </div>
