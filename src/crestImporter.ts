@@ -21,7 +21,41 @@
 
 import type { Db } from './db-wrapper';
 import { WIKIPEDIA_ARTICLES, type CrestArticle } from './wikipediaCrests';
-import { BUILTIN_CRESTS } from './builtinCrests';
+import { BUILTIN_CRESTS, BUILTIN_CRESTS_FORCE_REPLACE } from './builtinCrests';
+
+/** One-time cleanup on the very first boot after builtin crests have
+ *  been (re-)curated: delete any pre-existing team_logos row for a
+ *  team we now ship a hand-picked crest for, so the ordinary
+ *  INSERT-OR-IGNORE builtin pass fills the row in fresh. Tracked via
+ *  app_config so subsequent boots are a no-op — the user's own
+ *  uploads that happen AFTER this pass are safe. */
+async function cleanupSuperseded(db: Db, log: (msg: string) => void): Promise<void> {
+  const FLAG = 'crest_cleanup_v2_ran';
+  try {
+    const row = (await db.get('SELECT value FROM app_config WHERE key = ?', FLAG)) as { value: string } | undefined;
+    if (row?.value === '1') return;
+    const targets = Array.from(BUILTIN_CRESTS_FORCE_REPLACE);
+    if (targets.length === 0) return;
+    const placeholders = targets.map(() => '?').join(',');
+    await db.run(`DELETE FROM team_logos WHERE team_name IN (${placeholders})`, ...targets);
+    if (db.isPg) {
+      await db.run(
+        `INSERT INTO app_config (key, value) VALUES (?, ?)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+        FLAG, '1',
+      );
+    } else {
+      await db.run(
+        `INSERT INTO app_config (key, value) VALUES (?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+        FLAG, '1',
+      );
+    }
+    log(`[crest-import] one-time cleanup: cleared logos for ${targets.length} superseded teams`);
+  } catch (e: any) {
+    log(`[crest-import] cleanup skipped: ${e?.message ?? e}`);
+  }
+}
 
 const USER_AGENT =
   'FMStatsTracker-CrestImporter/1.0 (https://github.com/danielf2306/football-manager-tracker)';
@@ -164,6 +198,16 @@ export async function importWikipediaCrests(
   const existingLogosRows = (await db.all('SELECT team_name FROM team_logos')) as Array<{ team_name: string }>;
   const hasLogo = new Set(existingLogosRows.map((r) => r.team_name));
 
+  // One-time cleanup so hand-picked builtin crests supersede any
+  // pre-existing (typically wrong) Wikipedia-imported ones. Runs
+  // exactly once — tracked via app_config — so a user's later manual
+  // override survives future boots.
+  await cleanupSuperseded(db, log);
+  // Refresh the "already has a logo" snapshot in case the cleanup
+  // above just removed a few rows.
+  const refreshedRows = (await db.all('SELECT team_name FROM team_logos')) as Array<{ team_name: string }>;
+  const stillHasLogo = new Set(refreshedRows.map((r) => r.team_name));
+
   // First: seed built-in crests for the small Israeli lower-division
   // clubs Wikipedia's pageimages doesn't cover. These are pre-encoded
   // WEBP data URLs in src/builtinCrests.ts, so no fetch is needed.
@@ -172,7 +216,7 @@ export async function importWikipediaCrests(
       result.skipped_not_in_db.push(teamName);
       continue;
     }
-    if (hasLogo.has(teamName)) {
+    if (stillHasLogo.has(teamName)) {
       result.skipped_existing.push(teamName);
       continue;
     }
@@ -192,6 +236,7 @@ export async function importWikipediaCrests(
           dataUrl,
         );
       }
+      stillHasLogo.add(teamName);
       hasLogo.add(teamName);
       result.imported.push(teamName);
       log(`[crest-import] ${teamName} → ${(dataUrl.length / 1024).toFixed(1)} KiB (builtin)`);
