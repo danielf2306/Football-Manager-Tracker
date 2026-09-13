@@ -59,35 +59,59 @@ export default function AppV2() {
   // static registry, so overrides flow through every rendering site.
   React.useEffect(() => {
     let cancelled = false;
-    fetch('/api/team-colors')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => {
-        if (cancelled || !j?.overrides) return;
-        setAllOverrides(j.overrides);
-      })
-      .catch(() => { /* offline / first-boot before schema — no overrides yet */ });
-    fetch('/api/team-short-names')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => {
-        if (cancelled || !j?.overrides) return;
-        setAllShortNames(j.overrides);
-      })
-      .catch(() => { /* first boot before migration — no rows yet */ });
-    fetch('/api/team-logos')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => {
-        if (cancelled || !j?.overrides) return;
-        setAllLogos(j.overrides);
-      })
-      .catch(() => { /* first boot before migration — no rows yet */ });
-    fetch('/api/team-display-names')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => {
-        if (cancelled || !j?.overrides) return;
-        setAllDisplayNames(j.overrides);
-      })
-      .catch(() => { /* first boot before migration — no rows yet */ });
-    return () => { cancelled = true; };
+    const loadColours = () =>
+      fetch('/api/team-colors')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (cancelled || !j?.overrides) return;
+          setAllOverrides(j.overrides);
+        })
+        .catch(() => { /* offline / first-boot before schema — no overrides yet */ });
+    const loadShortNames = () =>
+      fetch('/api/team-short-names')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (cancelled || !j?.overrides) return;
+          setAllShortNames(j.overrides);
+        })
+        .catch(() => { /* first boot before migration — no rows yet */ });
+    const loadLogos = () =>
+      fetch('/api/team-logos')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (cancelled || !j?.overrides) return;
+          setAllLogos(j.overrides);
+        })
+        .catch(() => { /* first boot before migration — no rows yet */ });
+    const loadDisplayNames = () =>
+      fetch('/api/team-display-names')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (cancelled || !j?.overrides) return;
+          setAllDisplayNames(j.overrides);
+        })
+        .catch(() => { /* first boot before migration — no rows yet */ });
+    void loadColours();
+    void loadShortNames();
+    void loadLogos();
+    void loadDisplayNames();
+    // The server-side Wikipedia crest importer runs in the background
+    // after boot, so /api/team-logos grows for the first ~60 seconds
+    // after a fresh Render deploy. Poll every 30 s for the first
+    // ten minutes so the UI picks new crests up without the user
+    // having to force-close and reopen the app.
+    const started = Date.now();
+    const poll = window.setInterval(() => {
+      if (Date.now() - started > 10 * 60 * 1000) {
+        window.clearInterval(poll);
+        return;
+      }
+      void loadLogos();
+    }, 30_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(poll);
+    };
   }, []);
 
   // Mobile-only: register with FCM for push notifications. No-ops on web.
