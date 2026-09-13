@@ -10664,6 +10664,56 @@ app.post('/api/admin/create-missing-players', async (req, res) => {
 // into the target row (only fields the target is missing), then hands
 // off to the existing /api/player-merge which moves match_player_stats,
 // goals, and transfers before deleting the source.
+// Scan for duplicate player rows created by the pre-enrichment version
+// of /api/admin/create-missing-players. Pattern: one row whose `name`
+// is a multi-token full name ending with the exact `name` of another
+// row (e.g. "Kerim Alajbegović" and "Alajbegović"). Returns a list of
+// {source, target} pairs. Default response is TSV plain text so it can
+// paste straight into the Merge textarea; ?format=json returns objects.
+app.get('/api/admin/find-duplicates', async (req, res) => {
+  try {
+    const norm = (s: string): string =>
+      s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+    const players = (await db.all('SELECT id, name FROM players')) as Array<{ id: number; name: string }>;
+    const byNormName = new Map<string, Array<{ id: number; name: string }>>();
+    for (const p of players) {
+      const key = norm(p.name ?? '');
+      if (!key) continue;
+      const arr = byNormName.get(key) ?? [];
+      arr.push(p);
+      byNormName.set(key, arr);
+    }
+
+    const pairs: Array<{ source: string; target: string; source_id: number; target_id: number }> = [];
+    for (const p of players) {
+      const clean = (p.name ?? '').trim();
+      const tokens = clean.split(/\s+/);
+      if (tokens.length < 2) continue;
+      const lastKey = norm(tokens.slice(-1).join(' '));
+      const candidates = (byNormName.get(lastKey) ?? []).filter((c) => c.id !== p.id);
+      for (const c of candidates) {
+        // Guard: the "target" candidate should be a single-token row —
+        // this catches the "Kerim Alajbegović" (source) → "Alajbegović"
+        // (target) pattern and skips genuinely distinct people with a
+        // shared last name.
+        const cTokens = c.name.trim().split(/\s+/);
+        if (cTokens.length !== 1) continue;
+        pairs.push({ source: clean, target: c.name.trim(), source_id: p.id, target_id: c.id });
+      }
+    }
+    if (String(req.query.format || '').toLowerCase() === 'json') {
+      res.json({ count: pairs.length, pairs });
+      return;
+    }
+    const lines = pairs.map((p) => `${p.source}\t${p.target}`);
+    res.type('text/plain; charset=utf-8').send(lines.join('\n'));
+  } catch (e: any) {
+    console.error('find-duplicates:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 app.post('/api/admin/merge-duplicate-rows', async (req, res) => {
   const pairs = Array.isArray(req.body?.pairs) ? req.body.pairs : null;
   if (!pairs) return res.status(400).json({ error: 'body must be { pairs: [{source, target}, ...] }' });
