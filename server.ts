@@ -935,9 +935,11 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       }
     }
     let teamPlacements: any[] = [];
+    let playerTransfers: any[] = [];
     if (seasonIds.length) {
       const ph = seasonIds.map(() => '?').join(',');
       teamPlacements = await db.all(`SELECT * FROM team_historical_placements WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      playerTransfers = await db.all(`SELECT * FROM player_transfers WHERE season_id IN (${ph}) OR save_id = ?`, ...seasonIds, saveId) as any[];
     }
     const hofEntries = tenures.length > 0
       ? await db.all(
@@ -952,7 +954,7 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       match_goals: matchGoals, season_competitions: seasonComps,
       season_trophies: seasonTrophies, hall_of_fame: hofEntries,
       league_table_snapshots: leagueTableSnapshots, league_table_entries: leagueTableEntries,
-      team_historical_placements: teamPlacements,
+      team_historical_placements: teamPlacements, player_transfers: playerTransfers,
     };
     const safeName = save.name.replace(/[^a-zA-Z0-9_\-. ]/g, '').replace(/\s+/g, '_');
     res.setHeader('Content-Disposition', `attachment; filename="fm_save_${safeName}_${new Date().toISOString().slice(0, 10)}.json"`);
@@ -1049,8 +1051,16 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
       }
     }
     for (const p of newPlayers) {
-      const pRes = await tx.run('INSERT INTO players (name, position, retired) VALUES (?, ?, ?)',
-        p.name, p.position || null, p.retired || 0);
+      const pRes = await tx.run(
+        `INSERT INTO players (name, position, retired, birth_date, secondary_positions, shirt_number,
+          is_youth, signed_from, transfer_type, transfer_fee, signed_season_id,
+          left_to, departure_type, departure_fee, alerts_muted)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        p.name, p.position || null, p.retired || 0,
+        p.birth_date || null, p.secondary_positions || null, p.shirt_number ?? null,
+        p.is_youth || 0, p.signed_from || null, p.transfer_type || null, p.transfer_fee || null,
+        p.signed_season_id || null, p.left_to || null, p.departure_type || null,
+        p.departure_fee || null, p.alerts_muted || 0);
       playerIdMap[p.id] = pRes.lastInsertRowid;
       existingPlayerMap.set(p.name, pRes.lastInsertRowid);
     }
@@ -1071,14 +1081,14 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
         shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls,
         crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork,
         final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation,
-        has_advanced_stats, stadium)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        has_advanced_stats, stadium, tactical_analysis)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         newSeasonId, m.created_at, m.opponent, m.competition,
         m.goals_for??0, m.goals_against??0, m.possession??0, m.xg??0, m.oppda??0, m.shot_conversion??0, m.match_date??null,
         m.shots_on_target??0, m.total_shots??0, m.penalties_won??0, m.penalties_scored??0, m.corners??0, m.fouls??0,
         m.crosses_completed??0, m.crosses_total??0, m.clear_cut_chances??0, m.pass_accuracy??0, m.woodwork??0,
         m.final_third_passes??0, m.offsides??0, m.own_goals??0, m.venue??'home', m.opponent_manager??null, m.opponent_formation??null,
-        m.has_advanced_stats ?? 1, m.stadium??null);
+        m.has_advanced_stats ?? 1, m.stadium??null, m.tactical_analysis??null);
       matchIdMap[m.id] = mRes.lastInsertRowid;
     }
 
@@ -1152,6 +1162,17 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
       .map((p: any) => { const nId = seasonIdMap[p.season_id]; return nId ? [nId, p.team_name, p.division||null, p.position||null, p.notes||null] : null; })
       .filter(Boolean) as any[][];
     await batchInsert(thpRows, 'INSERT INTO team_historical_placements (season_id, team_name, division, position, notes)', 5);
+
+    for (const pt of (data.player_transfers || [])) {
+      const nPlayerId = pt.player_id ? (playerIdMap[pt.player_id] ?? null) : null;
+      const nSeasonId = pt.season_id ? (seasonIdMap[pt.season_id] ?? null) : null;
+      if (!nPlayerId || !pt.transfer_type) continue;
+      await tx.run(
+        `INSERT INTO player_transfers (player_id, season_id, season_label, transfer_type, club, fee, save_id)
+         VALUES (?,?,?,?,?,?,?)`,
+        nPlayerId, nSeasonId, pt.season_label || null,
+        pt.transfer_type, pt.club || null, pt.fee || null, newSaveId);
+    }
   });
 
   return { saveId: newSaveId, seasons: Object.keys(seasonIdMap).length, matches: Object.keys(matchIdMap).length };
