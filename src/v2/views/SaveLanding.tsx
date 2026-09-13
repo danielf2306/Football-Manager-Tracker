@@ -6,6 +6,9 @@ import { ClubFormSheet } from './ClubFormSheet';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { useToast } from '../hooks/ToastProvider';
 import { ClubCrest } from '../components/ClubCrest';
+import { Sheet } from '@/src/components/ui/Sheet';
+import { ShortNamePanel, DisplayNamePanel, LogoPanel } from './TeamProfileSheet';
+import '../styles/sheets.css';
 import '../styles/saves.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -49,6 +52,7 @@ export function SaveLanding({
   const L = stats?.landing ?? null;
   const initials = clubInitials(save.team_name ?? save.name);
   const [switching, setSwitching] = React.useState(false);
+  const [customizing, setCustomizing] = React.useState(false);
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [exporting, setExporting] = React.useState(false);
@@ -201,6 +205,8 @@ export function SaveLanding({
         </div>
 
         <div className="ld-foot">
+          <button type="button" onClick={() => setCustomizing(true)}>Edit crest →</button>
+          <span aria-hidden>·</span>
           <button type="button" onClick={() => setSwitching(true)}>Switch club →</button>
           <span aria-hidden>·</span>
           <button type="button" onClick={handleExport} disabled={exporting}>{exporting ? 'Exporting…' : 'Export save'}</button>
@@ -224,6 +230,31 @@ export function SaveLanding({
           showToast({ tone: 'success', message: 'Club switched' });
         }}
       />
+
+      <Sheet
+        open={customizing}
+        onClose={() => setCustomizing(false)}
+        ariaLabel="Edit crest"
+        header={
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <ClubCrest name={save.team_name ?? save.name} size={32} radius={9} fontSize={12} />
+            <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+              <span style={{ fontWeight: 800, fontSize: 15, lineHeight: 1.1, color: 'var(--ink)' }}>
+                Edit crest
+              </span>
+              <span style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.2 }}>
+                {save.team_name ?? save.name}
+              </span>
+            </div>
+          </div>
+        }
+      >
+        <div className="bcast" style={{ padding: '10px 0' }}>
+          {save.team_name && <LogoPanel teamName={save.team_name} />}
+          {save.team_name && <DisplayNamePanel teamName={save.team_name} />}
+          {save.team_name && <ShortNamePanel teamName={save.team_name} />}
+        </div>
+      </Sheet>
 
       <ConfirmDialog
         open={confirmingDelete}
