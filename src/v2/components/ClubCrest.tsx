@@ -75,13 +75,12 @@ export function ClubCrest({
   const ink = readableForeground(primary);
   const gradient = `linear-gradient(135deg, ${primary}, ${secondary})`;
 
-  // Base font is proportional to tile size; long user labels (e.g.
-  // "B. Sakhnin", 10 chars) get shrunk further so they still fit inside
-  // the tile instead of clipping.
+  // Tile letters — 3-5 chars typical, so a single font size works.
+  // Longer labels only appear when the user picks something unusual
+  // as the short name; we shrink slightly instead of clipping.
   const baseFont = fontSize ?? Math.max(10, Math.round(size * 0.35));
   const chars = label.length;
-  const scale = chars <= 4 ? 1 : chars <= 6 ? 0.78 : chars <= 8 ? 0.62 : 0.5;
-  const resolvedFont = Math.max(8, Math.round(baseFont * scale));
+  const resolvedFont = chars <= 5 ? baseFont : Math.max(8, Math.round(baseFont * 0.78));
 
   return (
     <span
@@ -92,8 +91,7 @@ export function ClubCrest({
         color: ink,
         fontWeight: 800,
         fontSize: resolvedFont,
-        letterSpacing: chars <= 4 ? '.03em' : '.01em',
-        padding: chars > 4 ? '0 4px' : 0,
+        letterSpacing: '.03em',
         textAlign: 'center',
         lineHeight: 1,
       }}
