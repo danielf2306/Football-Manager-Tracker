@@ -581,7 +581,11 @@ function HomeStadiumPanel({ teamName, onSaved }: { teamName: string; onSaved?: (
       setCurrent(stadiumName);
       try { window.dispatchEvent(new CustomEvent('fm-rivals-updated')); } catch { /* SSR */ }
       showToast({ tone: 'success', message: 'Home stadium saved' });
-      onSaved?.();
+      // Deliberately NOT calling onSaved?.() here — the parent wires
+      // onSaved to onClose so the sheet would boot the user out, and
+      // they usually want to keep editing (colour, alt grounds, squad)
+      // after fixing the home ground. The toast + local state update
+      // are enough feedback.
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Save failed';
       showToast({ tone: 'error', message: msg });
@@ -598,7 +602,7 @@ function HomeStadiumPanel({ teamName, onSaved }: { teamName: string; onSaved?: (
       setValue('');
       try { window.dispatchEvent(new CustomEvent('fm-rivals-updated')); } catch { /* SSR */ }
       showToast({ tone: 'success', message: 'Override cleared' });
-      onSaved?.();
+      // See save() — keep the sheet open, don't invoke onSaved.
     } finally {
       setBusy(false);
     }
