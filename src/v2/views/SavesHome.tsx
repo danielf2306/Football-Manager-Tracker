@@ -27,13 +27,16 @@ export type SavesHomeProps = {
   /** Called after a save is archived, restored, or deleted so the parent can
    *  refetch its active-saves list (the grid + landing). */
   onSavesChanged?: () => void;
+  /** Opens Career Universe — the cross-save summary. Omitted when there's
+   *  nothing to summarise yet. */
+  onOpenUniverse?: () => void;
 };
 
 type SortKey = 'recent' | 'name' | 'position';
 const SORT_LABELS: Record<SortKey, string> = { recent: 'Recent', name: 'Name', position: 'Position' };
 const SORT_ORDER: SortKey[] = ['recent', 'name', 'position'];
 
-export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onSavesChanged }: SavesHomeProps) {
+export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUniverse, onSavesChanged }: SavesHomeProps) {
   const [creating, setCreating] = React.useState(false);
   const [comparing, setComparing] = React.useState(false);
   const [importing, setImporting] = React.useState(false);
@@ -170,6 +173,9 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onSavesCh
             <div className="sub">{saves.length} {saves.length === 1 ? 'save' : 'saves'} tracked</div>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
+            {onOpenUniverse && (
+              <button type="button" className="iconbtn" onClick={onOpenUniverse} aria-label="Career Universe" title="Career Universe — every save at once">🌍</button>
+            )}
             {saves.length >= 2 && (
               <button type="button" className="iconbtn" onClick={() => setComparing(true)} aria-label="Compare saves" title="Compare saves">⚖</button>
             )}
