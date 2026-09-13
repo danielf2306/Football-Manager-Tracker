@@ -340,6 +340,7 @@ export function Dashboard({
             displayPoints={displayPoints}
             winRate={winRate}
             played={agg.played}
+            aggPoints={agg.points}
             ladder={ladder}
             leagueName={leagueName}
           />
@@ -510,6 +511,7 @@ function LeaguePulse({
   displayPoints,
   winRate,
   played,
+  aggPoints,
   ladder,
   leagueName,
 }: {
@@ -517,13 +519,20 @@ function LeaguePulse({
   displayPoints: number;
   winRate: number;
   played: number;
+  /** Points the user actually earned in league matches they've uploaded.
+   *  Used for PPG so the ratio stays consistent with `played`; the
+   *  standing.points headline can be stale relative to individually-
+   *  uploaded reports and mixing the two gives a nonsense average
+   *  (e.g. 33 snapshot pts ÷ 12 measured matches = 2.75 even when the
+   *  user has 12 wins and no losses). */
+  aggPoints: number;
   ladder: LeagueEntry[];
   leagueName: string | null;
 }) {
   const totalMd = standing
     ? (leagueName && LEAGUE_FORMATS[leagueName]?.totalMatches) || (standing.totalTeams - 1) * 2
     : null;
-  const ppg = played > 0 ? (displayPoints / played).toFixed(2) : '0.00';
+  const ppg = played > 0 ? (aggPoints / played).toFixed(2) : '0.00';
   const clear =
     standing && standing.position === 1 && ladder.length >= 2
       ? (ladder[0].points ?? 0) - (ladder[1].points ?? 0)
@@ -601,7 +610,12 @@ function LeaguePulse({
 type Agg = { played: number; won: number; drawn: number; lost: number; gf: number; ga: number; gd: number; points: number };
 
 function StatBoard({ agg, displayPoints }: { agg: Agg; displayPoints: number }) {
-  const ppg = agg.played > 0 ? (displayPoints / agg.played).toFixed(2) : '0.00';
+  // PPG divides measured points by measured played matches so the ratio
+  // matches the wins/draws/losses shown below. `displayPoints` (from a
+  // league snapshot) can lag behind the individually-uploaded match
+  // reports, and mixing the two would give a ratio that doesn't line up
+  // with the W/D/L strip.
+  const ppg = agg.played > 0 ? (agg.points / agg.played).toFixed(2) : '0.00';
   return (
     <section className="mt-3" style={{ fontFamily: 'var(--font-sans)' }}>
       <div className="sb rounded-2xl border" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
