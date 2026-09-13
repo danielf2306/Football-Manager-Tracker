@@ -46,12 +46,14 @@ export function RivalsHomeSection({
   onSelectTeam,
   onSelectManager,
   onOpenSettings,
+  onOpenRivalStats,
 }: {
   saveId: number;
   clubName: string | null;
   onSelectTeam?: (teamName: string) => void;
   onSelectManager?: (managerName: string) => void;
   onOpenSettings?: () => void;
+  onOpenRivalStats?: (rivalId: number) => void;
 }) {
   const [rivals, setRivals] = React.useState<EnrichedRival[] | null>(null);
   const [expandedId, setExpandedId] = React.useState<number | null>(null);
@@ -116,6 +118,7 @@ export function RivalsHomeSection({
                 onSelectTeam={onSelectTeam}
                 onSelectManager={onSelectManager}
                 userClubName={clubName}
+                onOpenStats={onOpenRivalStats}
               />
             </li>
           ))}
@@ -145,7 +148,7 @@ function EmptyState({ onOpenSettings }: { onOpenSettings?: () => void }) {
 }
 
 function RivalCard({
-  rival, expanded, onToggleExpand, onSelectTeam, onSelectManager, userClubName,
+  rival, expanded, onToggleExpand, onSelectTeam, onSelectManager, userClubName, onOpenStats,
 }: {
   rival: EnrichedRival;
   expanded: boolean;
@@ -153,6 +156,7 @@ function RivalCard({
   onSelectTeam?: (name: string) => void;
   onSelectManager?: (name: string) => void;
   userClubName: string | null;
+  onOpenStats?: (rivalId: number) => void;
 }) {
   const clubName = rival.club_name;
   const managerName = rival.manager_name;
@@ -342,8 +346,8 @@ function RivalCard({
               </DetailRow>
             ) : null}
 
-            {openProfile && (
-              <div className="pt-1">
+            <div className="pt-1 flex flex-wrap gap-1.5">
+              {openProfile && (
                 <button
                   type="button"
                   onClick={openProfile}
@@ -356,8 +360,22 @@ function RivalCard({
                 >
                   Open full profile →
                 </button>
-              </div>
-            )}
+              )}
+              {onOpenStats && (
+                <button
+                  type="button"
+                  onClick={() => onOpenStats(rival.id)}
+                  className="text-[11px] font-semibold rounded-md px-2.5 py-1"
+                  style={{
+                    background: `linear-gradient(135deg, ${primary}, ${secondary})`,
+                    border: `1px solid color-mix(in srgb, ${primary} 55%, transparent)`,
+                    color: ink,
+                  }}
+                >
+                  Deep stats →
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>

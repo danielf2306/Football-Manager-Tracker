@@ -9485,6 +9485,228 @@ app.delete('/api/rivals/:id', async (req, res) => {
   }
 });
 
+// Deep stats about a single rival — everything the dedicated RivalStatsSheet
+// needs in one round-trip. Aggregations are read-only over matches +
+// match_player_stats + match_goals + match_opposition_goals, joined back
+// through seasons/tenures on the save so cross-save meetings never leak in.
+app.get('/api/saves/:saveId/rivals/:rivalId/stats', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  const rivalId = Number(req.params.rivalId);
+  if (!Number.isFinite(saveId) || !Number.isFinite(rivalId)) {
+    return res.status(400).json({ error: 'invalid ids' });
+  }
+  try {
+    const rival = await db.get(
+      'SELECT id, save_id, club_name, manager_name FROM save_rivals WHERE id = ? AND save_id = ?',
+      rivalId, saveId,
+    ) as { id: number; save_id: number; club_name: string | null; manager_name: string | null } | undefined;
+    if (!rival) return res.status(404).json({ error: 'rival not found' });
+
+    // Meeting rows — filter on club_name OR manager_name so both rival
+    // shapes land the same aggregate. season_name comes along for the
+    // by-season group. Ordered oldest → newest so streak scans read
+    // naturally.
+    const matches = (await db.all(
+      `SELECT m.id, m.season_id, s.name AS season_name,
+              m.competition, m.match_date, m.venue, m.stadium,
+              m.goals_for, m.goals_against,
+              m.opponent, m.opponent_manager
+       FROM matches m
+       JOIN seasons s ON s.id = m.season_id
+       JOIN tenures t ON t.id = s.tenure_id
+       WHERE t.save_id = ?
+         AND ((? IS NOT NULL AND m.opponent = ?)
+              OR (? IS NOT NULL AND m.opponent_manager = ?))
+       ORDER BY COALESCE(m.match_date, '') ASC, m.id ASC`,
+      saveId,
+      rival.club_name, rival.club_name,
+      rival.manager_name, rival.manager_name,
+    )) as Array<{
+      id: number; season_id: number; season_name: string;
+      competition: string | null; match_date: string | null;
+      venue: string | null; stadium: string | null;
+      goals_for: number; goals_against: number;
+      opponent: string | null; opponent_manager: string | null;
+    }>;
+
+    const resultOf = (gf: number, ga: number): 'W' | 'D' | 'L' => (gf > ga ? 'W' : gf < ga ? 'L' : 'D');
+
+    const overall = { wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, totalMatches: matches.length };
+    for (const m of matches) {
+      const r = resultOf(Number(m.goals_for), Number(m.goals_against));
+      if (r === 'W') overall.wins += 1;
+      else if (r === 'L') overall.losses += 1;
+      else overall.draws += 1;
+      overall.goalsFor += Number(m.goals_for);
+      overall.goalsAgainst += Number(m.goals_against);
+    }
+
+    // By season / competition / venue / manager — each is a keyed reduce.
+    const bucket = <K extends string>(
+      keyFn: (m: typeof matches[number]) => K | null,
+    ): Array<{ key: K; played: number; wins: number; draws: number; losses: number; gf: number; ga: number }> => {
+      const map = new Map<K, { key: K; played: number; wins: number; draws: number; losses: number; gf: number; ga: number }>();
+      for (const m of matches) {
+        const k = keyFn(m);
+        if (k == null) continue;
+        const slot = map.get(k) ?? { key: k, played: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0 };
+        slot.played += 1;
+        const r = resultOf(Number(m.goals_for), Number(m.goals_against));
+        if (r === 'W') slot.wins += 1;
+        else if (r === 'L') slot.losses += 1;
+        else slot.draws += 1;
+        slot.gf += Number(m.goals_for);
+        slot.ga += Number(m.goals_against);
+        map.set(k, slot);
+      }
+      return Array.from(map.values()).sort((a, b) => b.played - a.played);
+    };
+
+    const bySeason = bucket((m) => (m.season_name ? `${m.season_id}:${m.season_name}` : null))
+      .map((s) => {
+        const [idStr, ...rest] = s.key.split(':');
+        return { season_id: Number(idStr), season_name: rest.join(':'), played: s.played, wins: s.wins, draws: s.draws, losses: s.losses, gf: s.gf, ga: s.ga };
+      });
+    const byCompetition = bucket((m) => (m.competition && m.competition.trim() ? m.competition : null))
+      .map((s) => ({ competition: s.key, played: s.played, wins: s.wins, draws: s.draws, losses: s.losses, gf: s.gf, ga: s.ga }));
+    const byVenue = bucket((m) => (m.venue ? m.venue : null))
+      .map((s) => ({ venue: s.key, played: s.played, wins: s.wins, draws: s.draws, losses: s.losses, gf: s.gf, ga: s.ga }));
+    const byManager = bucket((m) => (m.opponent_manager && m.opponent_manager.trim() ? m.opponent_manager : null))
+      .map((s) => ({ manager_name: s.key, played: s.played, wins: s.wins, draws: s.draws, losses: s.losses, gf: s.gf, ga: s.ga }));
+
+    // Form (newest → oldest, up to 10).
+    const form = [...matches]
+      .reverse()
+      .slice(0, 10)
+      .map((m) => resultOf(Number(m.goals_for), Number(m.goals_against)));
+
+    // Notable meetings — largest margins + first/last.
+    const withMargin = matches.map((m) => ({ ...m, margin: Number(m.goals_for) - Number(m.goals_against), total: Number(m.goals_for) + Number(m.goals_against) }));
+    const biggestWin = withMargin.filter((m) => m.margin > 0).sort((a, b) => b.margin - a.margin || (a.match_date ?? '').localeCompare(b.match_date ?? ''))[0] ?? null;
+    const worstLoss = withMargin.filter((m) => m.margin < 0).sort((a, b) => a.margin - b.margin || (a.match_date ?? '').localeCompare(b.match_date ?? ''))[0] ?? null;
+    const highestScoring = withMargin.length > 0
+      ? [...withMargin].sort((a, b) => b.total - a.total || (a.match_date ?? '').localeCompare(b.match_date ?? ''))[0]
+      : null;
+    const first = matches[0] ?? null;
+    const last = matches[matches.length - 1] ?? null;
+    const pickNotable = (m: typeof matches[number] | null) => m && ({
+      id: m.id, season_name: m.season_name, competition: m.competition,
+      match_date: m.match_date, venue: m.venue,
+      goals_for: m.goals_for, goals_against: m.goals_against,
+    });
+    const notable = {
+      biggest_win: pickNotable(biggestWin),
+      worst_loss: pickNotable(worstLoss),
+      highest_scoring: pickNotable(highestScoring),
+      first_meeting: pickNotable(first),
+      last_meeting: pickNotable(last),
+    };
+
+    // Our top scorers vs this rival — aggregate goals from
+    // match_player_stats over the meeting match ids.
+    const matchIds = matches.map((m) => m.id);
+    let ourScorers: Array<{ player_id: number; player_name: string; goals: number; assists: number; matches_played: number }> = [];
+    let theirScorers: Array<{ scorer_name: string; goals: number }> = [];
+    if (matchIds.length > 0) {
+      const ph = matchIds.map(() => '?').join(',');
+      const oursRows = (await db.all(
+        `SELECT p.id AS player_id, p.name AS player_name,
+                SUM(mps.goals) AS goals,
+                SUM(mps.assists) AS assists,
+                COUNT(*) AS matches_played
+         FROM match_player_stats mps
+         JOIN players p ON p.id = mps.player_id
+         WHERE mps.match_id IN (${ph})
+         GROUP BY p.id, p.name
+         HAVING SUM(mps.goals) > 0 OR SUM(mps.assists) > 0
+         ORDER BY SUM(mps.goals) DESC, SUM(mps.assists) DESC, p.name ASC
+         LIMIT 10`,
+        ...matchIds,
+      )) as Array<{ player_id: number; player_name: string; goals: number | string; assists: number | string; matches_played: number | string }>;
+      ourScorers = oursRows.map((r) => ({
+        player_id: Number(r.player_id),
+        player_name: r.player_name,
+        goals: Number(r.goals) || 0,
+        assists: Number(r.assists) || 0,
+        matches_played: Number(r.matches_played) || 0,
+      }));
+
+      const theirsRows = (await db.all(
+        `SELECT g.scorer_name, COUNT(*) AS goals
+         FROM match_opposition_goals g
+         WHERE g.match_id IN (${ph})
+         GROUP BY g.scorer_name
+         ORDER BY COUNT(*) DESC, MAX(g.match_id) DESC
+         LIMIT 10`,
+        ...matchIds,
+      )) as Array<{ scorer_name: string; goals: number | string }>;
+      theirScorers = theirsRows.map((r) => ({ scorer_name: r.scorer_name, goals: Number(r.goals) || 0 }));
+    }
+
+    // Streaks — scan chronologically. Current is the tail run of one
+    // outcome; longest is the max over the whole history.
+    let longestWin = 0, longestUnbeaten = 0, longestLose = 0, longestWinless = 0;
+    let curWin = 0, curUnbeaten = 0, curLose = 0, curWinless = 0;
+    let currentKind: 'W' | 'D' | 'L' | null = null;
+    let currentLen = 0;
+    for (const m of matches) {
+      const r = resultOf(Number(m.goals_for), Number(m.goals_against));
+      if (r === 'W') { curWin += 1; curLose = 0; curUnbeaten += 1; curWinless = 0; }
+      else if (r === 'D') { curWin = 0; curLose = 0; curUnbeaten += 1; curWinless += 1; }
+      else { curWin = 0; curLose += 1; curUnbeaten = 0; curWinless += 1; }
+      if (curWin > longestWin) longestWin = curWin;
+      if (curUnbeaten > longestUnbeaten) longestUnbeaten = curUnbeaten;
+      if (curLose > longestLose) longestLose = curLose;
+      if (curWinless > longestWinless) longestWinless = curWinless;
+      if (currentKind === r) currentLen += 1;
+      else { currentKind = r; currentLen = 1; }
+    }
+
+    // Per-season list of meetings (for the "By season" section's expand).
+    const perSeasonMeetings = bySeason.map((s) => ({
+      season_id: s.season_id,
+      season_name: s.season_name,
+      played: s.played,
+      wins: s.wins,
+      draws: s.draws,
+      losses: s.losses,
+      gf: s.gf,
+      ga: s.ga,
+      meetings: matches
+        .filter((m) => m.season_id === s.season_id)
+        .map((m) => ({
+          id: m.id, competition: m.competition, match_date: m.match_date,
+          venue: m.venue, stadium: m.stadium,
+          goals_for: m.goals_for, goals_against: m.goals_against,
+          opponent_manager: m.opponent_manager,
+        })),
+    }));
+
+    res.json({
+      rival,
+      overall,
+      form,
+      notable,
+      by_season: perSeasonMeetings,
+      by_competition: byCompetition,
+      by_venue: byVenue,
+      by_manager: byManager,
+      our_scorers: ourScorers,
+      their_scorers: theirScorers,
+      streaks: {
+        current: matches.length > 0 ? { kind: currentKind, length: currentLen } : { kind: null, length: 0 },
+        longest_win: longestWin,
+        longest_unbeaten: longestUnbeaten,
+        longest_losing: longestLose,
+        longest_winless: longestWinless,
+      },
+    });
+  } catch (e: any) {
+    console.error('rival stats:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // Fires a test push at every registered device — used from the Settings
 // sheet or a manual curl to verify the FCM pipeline end-to-end before
 // wiring real triggers. A random suffix on the event_key keeps the dedupe

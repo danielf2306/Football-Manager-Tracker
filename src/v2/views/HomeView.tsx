@@ -55,6 +55,8 @@ export type HomeViewProps = DashboardProps & {
    *  empty-state CTA so the user can jump straight to the list editor.
    *  The optional focus target scrolls Settings to that section. */
   onOpenSettings?: (focus?: string) => void;
+  /** Opens the deep RivalStatsSheet for one rival. */
+  onOpenRivalStats?: (rivalId: number) => void;
 };
 
 export function HomeView(props: HomeViewProps) {
@@ -70,6 +72,7 @@ export function HomeView(props: HomeViewProps) {
     onAddManually,
     onSelectManager,
     onOpenSettings,
+    onOpenRivalStats,
   } = props;
   const [mode, setMode] = useHomeMode(activeSave.id);
 
@@ -131,6 +134,7 @@ export function HomeView(props: HomeViewProps) {
         onSelectTeam={onSelectTeam}
         onSelectManager={onSelectManager}
         onOpenSettings={onOpenSettings ? () => onOpenSettings('rivals') : undefined}
+        onOpenRivalStats={onOpenRivalStats}
       />
 
       <FabStack onUpload={onUpload} onAddManually={onAddManually} />
