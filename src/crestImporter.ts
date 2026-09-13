@@ -1,30 +1,36 @@
 /* ──────────────────────────────────────────────────────────────────────────
-   crestImporter — bulk-import team crests from the WIKIPEDIA_CRESTS map.
+   crestImporter — bulk-import team crests from the WIKIPEDIA_ARTICLES map.
 
-   Called once, 15s after the server finishes booting. For each entry in
-   WIKIPEDIA_CRESTS whose team_name lives in this DB and doesn't already
-   have a logo, we fetch the Wikimedia thumbnail (?width=256), verify the
-   Content-Type, base-64-encode the response, and INSERT it into
-   team_logos. Existing rows are always left alone.
+   Called 15 s after boot and re-triggerable via /api/admin/import-crests.
+   For each entry whose team lives in this DB and doesn't already have a
+   logo:
 
-   Also exposed manually via POST /api/admin/import-crests so the user
-   can re-trigger after adding new teams to the DB.
+     1. Hit the Wikipedia API for the article's `pageimages/thumbnail`
+        at width=256. This asks Wikipedia to hand us the actual crest
+        file the article uses (not a filename we guessed) and to
+        rasterise SVGs to PNG at that size.
+     2. If the preferred wiki (usually en) has no page, retry on the
+        other wiki (he) — small Israeli clubs live on he.wikipedia
+        only.
+     3. Fetch the resolved image URL, verify content-type, base-64
+        encode, and INSERT it into team_logos.
+
+   Existing user-uploaded logos are always left alone (ON CONFLICT DO
+   NOTHING).
    ────────────────────────────────────────────────────────────────────── */
 
 import type { Db } from './db-wrapper';
-import { WIKIPEDIA_CRESTS } from './wikipediaCrests';
+import { WIKIPEDIA_ARTICLES, type CrestArticle } from './wikipediaCrests';
 
 const USER_AGENT =
   'FMStatsTracker-CrestImporter/1.0 (https://github.com/danielf2306/football-manager-tracker)';
-// The team_logos.logo_data_url cap is 300 KB on the encoded string.
-// Base-64 adds ~33% overhead, so raw bytes must stay under ~225 KB.
+// team_logos.logo_data_url cap is 300 KB on the encoded string. Base-64
+// adds ~33% overhead, so raw bytes must stay under ~225 KB.
 const MAX_RAW_BYTES = 220 * 1024;
 const REQUEST_TIMEOUT_MS = 15_000;
 const DELAY_BETWEEN_MS = 200;
+const THUMB_WIDTH = 256;
 
-/** Maps a servable image Content-Type to the tag we stash inside the
- *  data URL. Anything not on this list is rejected so the /api/team-logo
- *  regex accepts what we insert. */
 const CONTENT_TYPE_TO_TAG: Record<string, string> = {
   'image/png': 'png',
   'image/jpeg': 'jpeg',
@@ -40,6 +46,48 @@ export type CrestImportResult = {
   skipped_not_in_db: string[];
   failed: Array<{ team: string; reason: string }>;
 };
+
+/** Ask the Wikipedia API for the article's lead image URL, rasterised
+ *  to `THUMB_WIDTH` px so SVGs come back as small PNGs and raster
+ *  originals come back scaled down. Returns `null` if the article is
+ *  missing on that wiki or if it has no usable lead image. */
+async function resolveLeadImageUrl(article: string, wiki: 'en' | 'he'): Promise<string | null> {
+  const params = new URLSearchParams({
+    format: 'json',
+    formatversion: '2',
+    action: 'query',
+    titles: article,
+    prop: 'pageimages',
+    piprop: 'thumbnail|original',
+    pithumbsize: String(THUMB_WIDTH),
+    redirects: '1',
+  });
+  const url = `https://${wiki}.wikipedia.org/w/api.php?${params}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': USER_AGENT, 'Accept': 'application/json' },
+      redirect: 'follow',
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const data: any = await res.json();
+    const page = data?.query?.pages?.[0];
+    if (!page || page.missing) return null;
+    // Prefer the rasterised thumbnail (bounded to THUMB_WIDTH). Fall
+    // back to the original if the wiki couldn't render a thumbnail.
+    const src: string | undefined =
+      page.thumbnail?.source ?? page.original?.source;
+    if (!src) return null;
+    if (!/\.(png|svg|jpe?g|webp|gif)(\?|$)/i.test(src)) return null;
+    return src;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function fetchImageAsDataUrl(rawUrl: string): Promise<{ dataUrl: string | null; reason?: string }> {
   const controller = new AbortController();
@@ -64,6 +112,16 @@ async function fetchImageAsDataUrl(rawUrl: string): Promise<{ dataUrl: string | 
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Resolve an image URL on the preferred wiki, then fall back to the
+ *  other wiki if the preferred one has no page or no lead image. */
+async function resolveCrestUrl(entry: CrestArticle): Promise<string | null> {
+  const primary = entry.wiki ?? 'en';
+  const secondary = primary === 'en' ? 'he' : 'en';
+  const found = await resolveLeadImageUrl(entry.article, primary);
+  if (found) return found;
+  return await resolveLeadImageUrl(entry.article, secondary);
 }
 
 async function allKnownTeamNames(db: Db): Promise<Set<string>> {
@@ -101,8 +159,8 @@ export async function importWikipediaCrests(
   const existingLogosRows = (await db.all('SELECT team_name FROM team_logos')) as Array<{ team_name: string }>;
   const hasLogo = new Set(existingLogosRows.map((r) => r.team_name));
 
-  const entries = Object.entries(WIKIPEDIA_CRESTS);
-  for (const [teamName, url] of entries) {
+  const entries = Object.entries(WIKIPEDIA_ARTICLES);
+  for (const [teamName, entry] of entries) {
     if (!knownTeams.has(teamName)) {
       result.skipped_not_in_db.push(teamName);
       continue;
@@ -113,7 +171,13 @@ export async function importWikipediaCrests(
     }
 
     try {
-      const { dataUrl, reason } = await fetchImageAsDataUrl(url);
+      const imageUrl = await resolveCrestUrl(entry);
+      if (!imageUrl) {
+        result.failed.push({ team: teamName, reason: `no wikipedia lead image for "${entry.article}"` });
+        log(`[crest-import] ${teamName} FAILED: no wikipedia lead image for "${entry.article}"`);
+        continue;
+      }
+      const { dataUrl, reason } = await fetchImageAsDataUrl(imageUrl);
       if (!dataUrl) {
         result.failed.push({ team: teamName, reason: reason ?? 'unknown' });
         log(`[crest-import] ${teamName} FAILED: ${reason ?? 'unknown'}`);
