@@ -10370,6 +10370,62 @@ app.post('/api/admin/import-fm-ids', async (req, res) => {
   res.json({ matched, unmatched });
 });
 
+// Bulk-import players' real full names from an FM Squad HTML export.
+// Body:
+//   { rows: [{ full_name: "Cédric Don" }, ...] }
+// The last word of each full name is expected to match players.name
+// (that's how OCR usually captures scorers). We match by the last
+// token, case-insensitive; ties (multiple tracker players share the
+// same last name) are surfaced in `unmatched` so the user can hand-
+// pick — we won't guess which "Levi" you meant.
+app.post('/api/admin/import-player-full-names', async (req, res) => {
+  const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
+  if (!rows) return res.status(400).json({ error: 'body must be { rows: [{full_name}, ...] }' });
+
+  const players = (await db.all('SELECT id, name FROM players')) as Array<{ id: number; name: string }>;
+  const byLastName = new Map<string, number[]>();
+  const byExactName = new Map<string, number[]>();
+  for (const p of players) {
+    const clean = (p.name ?? '').trim();
+    if (!clean) continue;
+    const lastKey = clean.split(/\s+/).slice(-1)[0].toLowerCase();
+    (byLastName.get(lastKey) ?? byLastName.set(lastKey, []).get(lastKey)!).push(p.id);
+    (byExactName.get(clean.toLowerCase()) ?? byExactName.set(clean.toLowerCase(), []).get(clean.toLowerCase())!).push(p.id);
+  }
+
+  const matched: Array<{ full_name: string; player_id: number }> = [];
+  const unmatched: Array<{ full_name: string; reason: string }> = [];
+
+  for (const row of rows) {
+    const fullName = String(row?.full_name ?? '').trim();
+    if (!fullName) {
+      unmatched.push({ full_name: '', reason: 'empty full_name' });
+      continue;
+    }
+    // Prefer an exact match on the tracker's stored name (handles the
+    // case where OCR already had the full name), otherwise fall back
+    // to matching on the last token.
+    let hits = byExactName.get(fullName.toLowerCase()) ?? [];
+    let method = 'exact';
+    if (hits.length === 0) {
+      const lastToken = fullName.split(/\s+/).slice(-1)[0].toLowerCase();
+      hits = byLastName.get(lastToken) ?? [];
+      method = 'last-token';
+    }
+    if (hits.length === 0) {
+      unmatched.push({ full_name: fullName, reason: 'no tracker player matches by name or last name' });
+      continue;
+    }
+    if (hits.length > 1) {
+      unmatched.push({ full_name: fullName, reason: `${hits.length} tracker players share this ${method === 'exact' ? 'name' : 'last name'} — set full_name manually` });
+      continue;
+    }
+    await db.run('UPDATE players SET full_name = ? WHERE id = ?', fullName, hits[0]);
+    matched.push({ full_name: fullName, player_id: hits[0] });
+  }
+  res.json({ matched, unmatched });
+});
+
 // Bulk-upload player photos keyed by FM Unique ID. Body:
 //   { photos: [{ fm_id: 19012345, photo_data_url: "data:image/webp;base64,..." }, ...] }
 // The client is expected to have downsized each photo already
@@ -10531,7 +10587,7 @@ app.post('/api/admin/import-player-photos', async (req, res) => {
 app.get('/api/player-photo-context', async (req, res) => {
   try {
     const rows = await db.all(
-      `SELECT p.id, p.name, p.position, p.shirt_number,
+      `SELECT p.id, p.name, p.full_name, p.position, p.shirt_number,
               (SELECT t.team_name
                FROM matches m
                JOIN seasons s ON m.season_id = s.id
@@ -10570,7 +10626,11 @@ app.get('/api/player-photo-context', async (req, res) => {
       const pos = r.position ? ` · ${r.position}` : '';
       const shirt = r.shirt_number ? ` · #${r.shirt_number}` : '';
       const seasons = years ? ` · ${years}` : '';
-      lines.push(`${r.id}\t${r.name} (${r.main_team}${pos}${shirt}${seasons})`);
+      // Prefer the enriched full name (from FM Squad HTML import) so
+      // the LLM prompt has an unambiguous identifier; fall back to the
+      // last-name-only value OCR captured.
+      const display = r.full_name && String(r.full_name).trim() ? r.full_name : r.name;
+      lines.push(`${r.id}\t${display} (${r.main_team}${pos}${shirt}${seasons})`);
     }
     res.type('text/plain; charset=utf-8').send(lines.join('\n'));
   } catch (e: any) {

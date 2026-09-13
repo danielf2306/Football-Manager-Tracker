@@ -360,6 +360,12 @@ const PG_SCHEMA = `
   ALTER TABLE players ADD COLUMN IF NOT EXISTS fm_id INTEGER;
   CREATE INDEX IF NOT EXISTS idx_players_fm_id ON players(fm_id);
 
+  -- The player's real full name (e.g. "Cédric Don") — often only the
+  -- last name lives in players.name because that's how the OCR reads
+  -- match reports. Populated from FM's Squad HTML export so the photo-
+  -- search LLM prompt has an unambiguous identifier.
+  ALTER TABLE players ADD COLUMN IF NOT EXISTS full_name TEXT;
+
   -- Temporary / alternate stadiums a team occasionally plays at
   -- (e.g. a season opener held at a shared regional ground while the
   -- main stadium is being renovated). The team's primary ground still
@@ -763,6 +769,7 @@ const SQLITE_MIGRATIONS = [
   },
   { sql: 'ALTER TABLE players ADD COLUMN fm_id INTEGER', label: 'fm_id' },
   { sql: 'CREATE INDEX IF NOT EXISTS idx_players_fm_id ON players(fm_id)', label: 'idx_players_fm_id' },
+  { sql: 'ALTER TABLE players ADD COLUMN full_name TEXT', label: 'full_name' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
