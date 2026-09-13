@@ -6,6 +6,7 @@ import {
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
 import { useFetch } from '../hooks/useFetch';
+import { playerDisplayName } from '../lib/playerDisplay';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -163,12 +164,12 @@ function ComparisonGrid({ seasons }: { seasons: ComparedSeason[] }) {
 
       <div className="rl">Top scorer</div>
       {seasons.map((s) => (
-        <div className="cc" key={s.id}>{s.topScorer ? `${s.topScorer.name} ${s.topScorer.goals}G` : '—'}</div>
+        <div className="cc" key={s.id}>{s.topScorer ? `${playerDisplayName(s.topScorer.name)} ${s.topScorer.goals}G` : '—'}</div>
       ))}
 
       <div className="rl">Top assister</div>
       {seasons.map((s) => (
-        <div className="cc" key={s.id}>{s.topAssister ? `${s.topAssister.name} ${s.topAssister.assists}A` : '—'}</div>
+        <div className="cc" key={s.id}>{s.topAssister ? `${playerDisplayName(s.topAssister.name)} ${s.topAssister.assists}A` : '—'}</div>
       ))}
 
       {hasTrophies && (

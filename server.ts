@@ -10647,6 +10647,23 @@ app.post('/api/admin/import-player-photos', async (req, res) => {
   res.json(result);
 });
 
+// Bulk map of players.name → players.full_name for every player with
+// an enriched full name. Called once at boot by the client so every
+// name-rendering site (scorer chips, squad lists, player profile
+// headers) can lift last-name-only values to the full name without
+// per-response SQL changes.
+app.get('/api/player-full-names', async (_req, res) => {
+  try {
+    const rows = await db.all(
+      "SELECT name, full_name FROM players WHERE full_name IS NOT NULL AND TRIM(full_name) <> ''",
+    );
+    res.json({ overrides: rows });
+  } catch (e: any) {
+    console.error('player-full-names list:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // Player list with team + season context, meant for pasting into the
 // crest-import LLM prompt. Returns plain text by default so long-press
 // → Select all → Copy works cleanly on a phone. ?format=json for

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { useFetch } from '../hooks/useFetch';
 import { Toggle } from './Toggle';
+import { playerDisplayName } from '../lib/playerDisplay';
 
 /* ──────────────────────────────────────────────────────────────────────────
    MissingDataBadge — V9-style top-bar alert.
@@ -148,7 +149,7 @@ export function MissingDataBadge({
                         (p.muted ? 'line-through decoration-[color:var(--ink-4)]' : '')
                       }
                     >
-                      {p.name}
+                      {playerDisplayName(p.name)}
                     </p>
                     <p className="text-[10px] text-[color:var(--ink-3)] tabular-nums">
                       {p.apps} apps · {p.goals}G {p.assists}A

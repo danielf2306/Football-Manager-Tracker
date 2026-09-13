@@ -9,6 +9,7 @@ import { Ring } from '../components/motion';
 import { clubAccent } from '../lib/clubColor';
 import { competitionAccent } from '../lib/competitionColor';
 import { ClubCrest } from '../components/ClubCrest';
+import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 
 /* ──────────────────────────────────────────────────────────────────────────
    MatchDetailSheet — slides up (mobile) / in (desktop) when a match is
@@ -711,10 +712,10 @@ function GoalMoment({
           <div className={nameCls} style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--ink)' }}>
             {scorerTap ? (
               <button type="button" onClick={scorerTap} className="bg-transparent p-0 text-inherit font-inherit">
-                {event.player_name}
+                {playerDisplayName(event.player_name)}
               </button>
             ) : (
-              event.player_name
+              playerDisplayName(event.player_name)
             )}
             {event.is_penalty && <span style={{ color: 'var(--warn)', marginLeft: 4, fontSize: 11, fontWeight: 600 }}>(pen)</span>}
             {event.is_own_goal && <span style={{ color: 'var(--neg)', marginLeft: 4, fontSize: 11, fontWeight: 600 }}>(OG)</span>}

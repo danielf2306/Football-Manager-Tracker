@@ -12,6 +12,7 @@ import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { Toggle } from '../components/Toggle';
 import { useToast } from '../hooks/ToastProvider';
 import { PlayerAvatar } from '../components/PlayerAvatar';
+import { upsertPlayerFullName, removePlayerFullName } from '../lib/playerDisplay';
 import {
   getPlayerPhoto,
   upsertPlayerPhoto,
@@ -706,6 +707,8 @@ export function EditPlayerSheet({
                             body: JSON.stringify(payload),
                           });
                           if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Save failed');
+                          if (trimmed === '') removePlayerFullName(player.name);
+                          else upsertPlayerFullName(player.name, trimmed);
                           showToast({ tone: 'success', message: 'Full name saved' });
                         } catch (err: unknown) {
                           showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Save failed' });

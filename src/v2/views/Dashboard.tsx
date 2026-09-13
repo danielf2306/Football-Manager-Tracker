@@ -7,6 +7,7 @@ import { CountUp, Ring } from '../components/motion';
 import { clubAccent } from '../lib/clubColor';
 import { ClubCrest } from '../components/ClubCrest';
 import { clubDisplayName, useMetaVersion } from '../lib/clubMetaOverrides';
+import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 import { useOpenPlayer } from '../hooks/PlayerNav';
 import type { Save } from '../types/api';
 import {
@@ -404,6 +405,7 @@ function LastMatchBroadcast({
 }) {
   const openPlayer = useOpenPlayer();
   useMetaVersion(); // re-render when short-name overrides change
+  usePlayerFullNameVersion(); // re-render when a player's full_name is saved
   const res = match.goals_for > match.goals_against ? 'WIN' : match.goals_for < match.goals_against ? 'LOSS' : 'DRAW';
   const resCls = match.goals_for > match.goals_against ? 'bc-win' : match.goals_for < match.goals_against ? 'bc-loss' : 'bc-draw';
   const club = clubName ?? 'You';
@@ -464,7 +466,7 @@ function LastMatchBroadcast({
               const Tag: any = tap ? 'button' : 'span';
               return (
                 <Tag key={i} type={tap ? 'button' : undefined} onClick={tap} className={'bc-chip' + (tap ? ' fmx-press' : '')}>
-                  <b>{s.name}</b> {s.mins.join(', ')}
+                  <b>{playerDisplayName(s.name)}</b> {s.mins.join(', ')}
                 </Tag>
               );
             })}
@@ -764,6 +766,7 @@ function TopScorersSection({
   players: Player[];
   shirtByName: Record<string, number>;
 }) {
+  usePlayerFullNameVersion();
   const openPlayer = useOpenPlayer();
   const top = React.useMemo(
     () =>
@@ -800,7 +803,7 @@ function TopScorersSection({
                   </span>
                 ) : null}
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm text-[color:var(--ink)] truncate">{p.name}</p>
+                  <p className="text-sm text-[color:var(--ink)] truncate">{playerDisplayName(p.name)}</p>
                   <p className="text-[10px] text-[color:var(--ink-3)]">
                     {p.matches_played} {p.matches_played === 1 ? 'app' : 'apps'} · {p.assists}{' '}
                     {p.assists === 1 ? 'assist' : 'assists'}

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
+import { playerDisplayName } from '../lib/playerDisplay';
 
 /* ──────────────────────────────────────────────────────────────────────────
    GoalPartnershipsSection — assister → scorer pairings for the season.
@@ -135,7 +136,7 @@ function PartnershipRow({
     <li className="grid grid-cols-[1fr_auto_1fr_auto] md:grid-cols-[1fr_auto_1fr_60px] gap-3 px-3 py-2.5 items-center">
       <div className="flex items-center gap-2 min-w-0">
         <ShirtNumber number={assisterShirt} size="sm" tone="muted" />
-        <span className="text-sm text-[color:var(--ink)] truncate">{pair.assister}</span>
+        <span className="text-sm text-[color:var(--ink)] truncate">{playerDisplayName(pair.assister)}</span>
       </div>
 
       <span aria-hidden="true" className="text-[color:var(--ink-4)] text-sm">
@@ -144,7 +145,7 @@ function PartnershipRow({
 
       <div className="flex items-center gap-2 min-w-0">
         <ShirtNumber number={scorerShirt} size="sm" tone="team" />
-        <span className="text-sm text-[color:var(--ink)] truncate">{pair.scorer}</span>
+        <span className="text-sm text-[color:var(--ink)] truncate">{playerDisplayName(pair.scorer)}</span>
       </div>
 
       <span className="text-right text-sm font-bold tabular-nums team-text shrink-0">

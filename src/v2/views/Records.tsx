@@ -9,6 +9,7 @@ import { usePreferences } from '../hooks/PreferencesProvider';
 import { PlayingStyleCard } from '../components/PlayingStyleCard';
 import { HofManagerSheet } from './HofManagerSheet';
 import { PlayerProfileSheet } from './PlayerProfileSheet';
+import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Records — the all-time view of a save. Career hero, trophy cabinet,
@@ -241,7 +242,7 @@ function LuxeRecordHolders({ records }: { records: LuxeRec[] }) {
             <div className="rec-ic" style={{ fontSize: 15 }}>{r.icon}</div>
             <div className="rec-v" style={{ marginTop: 10 }}>{r.v}</div>
             <div className="rec-t">{r.t}</div>
-            <div className="rec-name">{r.name}</div>
+            <div className="rec-name">{typeof r.name === 'string' ? playerDisplayName(r.name) : r.name}</div>
           </div>
         ))}
       </div>
@@ -333,6 +334,7 @@ export type RecordsProps = {
 };
 
 export function Records({ saveId, teamName }: RecordsProps) {
+  usePlayerFullNameVersion();
   const { data: career } = useFetch<CareerStats>(`/api/saves/${saveId}/stats`);
   const { data: comparison, loading } = useFetch<CompareSummary>(
     `/api/saves/${saveId}/compare-summary`
@@ -1090,7 +1092,7 @@ function LuxeLegendCard({
           <div className="leg-shirt">{p.shirtNumber != null ? p.shirtNumber : '★'}</div>
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="leg-name" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div>
+          <div className="leg-name" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{playerDisplayName(p.name)}</div>
           {p.detail && <div className="leg-meta" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.detail}</div>}
         </div>
       </div>
@@ -1173,7 +1175,7 @@ function MilestonesSection({
                   <span className="w-6 text-center text-sm">
                     {i < 3 ? medals[i] : <span className="text-[11px] text-[color:var(--ink-3)] tabular-nums">{i + 1}</span>}
                   </span>
-                  <p className="flex-1 min-w-0 text-sm text-[color:var(--ink)] font-semibold truncate">{r.name}</p>
+                  <p className="flex-1 min-w-0 text-sm text-[color:var(--ink)] font-semibold truncate">{playerDisplayName(r.name)}</p>
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-300 font-bold tabular-nums shrink-0">
                     {clubOf(r.value)}+ club
                   </span>
@@ -1254,7 +1256,7 @@ function GoldenGenSection({
                 onClick={() => onSelect(p.name)}
                 className="text-[11px] px-2 py-0.5 rounded-full bg-[#12121c] border border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] transition-colors"
               >
-                {p.name} <span className="team-text font-bold tabular-nums">{p.goals}G</span> {p.assists}A
+                {playerDisplayName(p.name)} <span className="team-text font-bold tabular-nums">{p.goals}G</span> {p.assists}A
               </button>
             ))}
           </div>

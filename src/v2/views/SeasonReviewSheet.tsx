@@ -6,6 +6,7 @@ import {
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
 import { useFetch } from '../hooks/useFetch';
+import { playerDisplayName } from '../lib/playerDisplay';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -133,9 +134,9 @@ export function SeasonReviewSheet({
               <div className="grp">
                 <span className="lab">Season awards</span>
                 <div className="awards">
-                  {current.topScorer && <Award role="Top scorer" tint="gold" name={current.topScorer.name} value={current.topScorer.goals} unit="G" onClick={onSelectPlayer ? () => onSelectPlayer(current.topScorer!.name) : undefined} />}
-                  {current.topAssister && <Award role="Top assister" tint="blue" name={current.topAssister.name} value={current.topAssister.assists} unit="A" onClick={onSelectPlayer ? () => onSelectPlayer(current.topAssister!.name) : undefined} />}
-                  {current.topRated && <Award role="Top rated" tint="purple" name={current.topRated.name} value={current.topRated.avgRating.toFixed(2)} onClick={onSelectPlayer ? () => onSelectPlayer(current.topRated!.name) : undefined} />}
+                  {current.topScorer && <Award role="Top scorer" tint="gold" name={playerDisplayName(current.topScorer.name)} value={current.topScorer.goals} unit="G" onClick={onSelectPlayer ? () => onSelectPlayer(current.topScorer!.name) : undefined} />}
+                  {current.topAssister && <Award role="Top assister" tint="blue" name={playerDisplayName(current.topAssister.name)} value={current.topAssister.assists} unit="A" onClick={onSelectPlayer ? () => onSelectPlayer(current.topAssister!.name) : undefined} />}
+                  {current.topRated && <Award role="Top rated" tint="purple" name={playerDisplayName(current.topRated.name)} value={current.topRated.avgRating.toFixed(2)} onClick={onSelectPlayer ? () => onSelectPlayer(current.topRated!.name) : undefined} />}
                 </div>
               </div>
             )}

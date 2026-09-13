@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Sheet } from '@/src/components/ui/Sheet';
 import { clubBrandColors } from '../lib/clubColor';
 import { readableForeground } from '../lib/colorNames';
+import { playerDisplayName } from '../lib/playerDisplay';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -191,7 +192,7 @@ function Body({
                   style={{ cursor: onSelectPlayerByName ? 'pointer' : 'default' }}
                 >
                   <div className="rmain">
-                    <div className="a">{p.player_name}</div>
+                    <div className="a">{playerDisplayName(p.player_name)}</div>
                     <div className="b">{p.matches_played} played · {p.assists} assist{p.assists === 1 ? '' : 's'}</div>
                   </div>
                   <span className="rval" style={{ color: 'var(--pos)' }}>{p.goals}</span>
@@ -206,7 +207,7 @@ function Body({
               {data.their_scorers.map((s, i) => (
                 <div key={s.scorer_name + i} className="rrow">
                   <div className="rmain">
-                    <div className="a">{s.scorer_name}</div>
+                    <div className="a">{playerDisplayName(s.scorer_name)}</div>
                     <div className="b">Detected from match-report OCR</div>
                   </div>
                   <span className="rval" style={{ color: 'var(--neg)' }}>{s.goals}</span>

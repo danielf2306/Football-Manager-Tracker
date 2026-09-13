@@ -3,6 +3,7 @@ import { RIVALS_EVENT } from './RivalToggleButton';
 import { clubBrandColors } from '../lib/clubColor';
 import { readableForeground } from '../lib/colorNames';
 import { ClubCrest } from './ClubCrest';
+import { playerDisplayName } from '../lib/playerDisplay';
 
 /* ──────────────────────────────────────────────────────────────────────────
    RivalsHomeSection — a summary card at the bottom of the Home tab that
@@ -326,7 +327,7 @@ function RivalCard({
             {rival.top_opposition_scorer ? (
               <DetailRow label="Hurt you most">
                 <span className="text-[color:var(--ink)] font-semibold">
-                  {rival.top_opposition_scorer.name}
+                  {playerDisplayName(rival.top_opposition_scorer.name)}
                 </span>
                 <span className="text-[color:var(--ink-3)] text-[11px]">
                   {' · '}{rival.top_opposition_scorer.goals}{' '}

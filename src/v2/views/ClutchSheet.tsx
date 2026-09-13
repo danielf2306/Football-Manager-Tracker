@@ -6,6 +6,7 @@ import {
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
 import { useFetch } from '../hooks/useFetch';
+import { playerDisplayName } from '../lib/playerDisplay';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -115,7 +116,7 @@ export function ClutchSheet({ open, teamName, seasonId, seasonName, onClose, onS
                 <Tag key={r.name} type={onSelectPlayer ? 'button' : undefined} className="rrow" onClick={onSelectPlayer ? () => onSelectPlayer(r.name) : undefined}>
                   <span className="rk">{i + 1}</span>
                   <div className="rmain">
-                    <div className="a">{r.name}</div>
+                    <div className="a">{playerDisplayName(r.name)}</div>
                     <div className="b">{r.main}</div>
                   </div>
                   <span className="rval">{r.val}</span>

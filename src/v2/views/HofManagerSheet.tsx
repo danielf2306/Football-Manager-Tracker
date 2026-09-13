@@ -12,6 +12,7 @@ import { useToast } from '../hooks/ToastProvider';
 import { COUNTRIES } from '@/src/leagues';
 import { EditPlayerSheet, type EditablePlayer } from './EditPlayerSheet';
 import { PlayerProfileSheet } from './PlayerProfileSheet';
+import { playerDisplayName } from '../lib/playerDisplay';
 
 /* Country-aware trophy list — mirrors the V9 "Add Trophy" dropdown so the
    slug we store matches the seed / FM-import convention the server groups by. */
@@ -435,7 +436,7 @@ export function HofManagerSheet({
                                 (hasFm ? 'team-text' : 'text-[color:var(--ink)]')
                               }
                             >
-                              {item.name}
+                              {playerDisplayName(item.name)}
                               {hasFm && <span className="team-text" title="Includes stats from the save"> ★</span>}
                               {item.shirt != null && (
                                 <span className="ml-1.5 text-[10px] text-[color:var(--ink-3)] font-normal">#{item.shirt}</span>
@@ -525,7 +526,7 @@ export function HofManagerSheet({
                             aria-label={`Open ${e.player_name}`}
                           >
                             <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
-                              {e.player_name}
+                              {playerDisplayName(e.player_name)}
                               {e.shirt_number != null && (
                                 <span className="ml-1.5 text-[10px] text-[color:var(--ink-3)] font-normal">#{e.shirt_number}</span>
                               )}
@@ -538,7 +539,7 @@ export function HofManagerSheet({
                         ) : (
                           <div className="flex-1 min-w-0">
                             <p className="text-sm text-[color:var(--ink)] font-semibold truncate">
-                              {e.player_name ?? e.value ?? '—'}
+                              {e.player_name ? playerDisplayName(e.player_name) : (e.value ?? '—')}
                               {e.shirt_number != null && (
                                 <span className="ml-1.5 text-[10px] text-[color:var(--ink-3)]">#{e.shirt_number}</span>
                               )}
