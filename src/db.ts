@@ -313,6 +313,21 @@ const PG_SCHEMA = `
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
+  -- Temporary / alternate stadiums a team occasionally plays at
+  -- (e.g. a season opener held at a shared regional ground while the
+  -- main stadium is being renovated). The team's primary ground still
+  -- lives in team_home_stadiums; this table just lists the extras so
+  -- the Rivals card can surface them as context, and the match-detail
+  -- stadium picker can suggest them for matches against that team.
+  CREATE TABLE IF NOT EXISTS team_alternate_stadiums (
+    id SERIAL PRIMARY KEY,
+    team_name TEXT NOT NULL,
+    stadium_name TEXT NOT NULL,
+    note TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE INDEX IF NOT EXISTS idx_team_alt_stadiums_team ON team_alternate_stadiums(team_name);
+
   -- Opposition scorers — one row per goal our OPPONENT scored against
   -- us in a specific match. Only populated for matches against clubs
   -- currently marked as rivals in save_rivals (see /api/upload-stats
@@ -627,6 +642,17 @@ const SQLITE_MIGRATIONS = [
     label: 'match_opposition_goals',
   },
   { sql: 'CREATE INDEX IF NOT EXISTS idx_match_opposition_goals_match ON match_opposition_goals(match_id)', label: 'match_opposition_goals_idx' },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS team_alternate_stadiums (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      team_name TEXT NOT NULL,
+      stadium_name TEXT NOT NULL,
+      note TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'team_alternate_stadiums',
+  },
+  { sql: 'CREATE INDEX IF NOT EXISTS idx_team_alt_stadiums_team ON team_alternate_stadiums(team_name)', label: 'team_alternate_stadiums_idx' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
