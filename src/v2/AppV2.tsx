@@ -10,7 +10,7 @@ import { ToastProvider } from './hooks/ToastProvider';
 import { PreferencesProvider, BallController, applyStoredPreferences } from './hooks/PreferencesProvider';
 import { AmbientBackground } from './components/motion';
 import { setAllOverrides } from './lib/clubColorOverrides';
-import { setAllShortNames, setAllLogos } from './lib/clubMetaOverrides';
+import { setAllShortNames, setAllLogos, setAllDisplayNames } from './lib/clubMetaOverrides';
 import { registerForPush } from './lib/pushClient';
 import { PushCenterProvider } from './hooks/PushCenter';
 import { PushPopStack } from './components/PushPopStack';
@@ -78,6 +78,13 @@ export default function AppV2() {
       .then((j) => {
         if (cancelled || !j?.overrides) return;
         setAllLogos(j.overrides);
+      })
+      .catch(() => { /* first boot before migration — no rows yet */ });
+    fetch('/api/team-display-names')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (cancelled || !j?.overrides) return;
+        setAllDisplayNames(j.overrides);
       })
       .catch(() => { /* first boot before migration — no rows yet */ });
     return () => { cancelled = true; };

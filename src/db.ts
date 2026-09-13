@@ -332,6 +332,17 @@ const PG_SCHEMA = `
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
+  -- Mid-length "display name" per team ("B. Sakhnin" for Bnei Sakhnin,
+  -- "M. Haifa" for Maccabi Haifa). Distinct from team_short_names —
+  -- that one drives the 3-5-char tile label. This one drives the
+  -- text shown beside the tile in match cards, hero cards, etc. Falls
+  -- back to the first word of the full name when unset.
+  CREATE TABLE IF NOT EXISTS team_display_names (
+    team_name TEXT PRIMARY KEY,
+    display_name TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
   -- Temporary / alternate stadiums a team occasionally plays at
   -- (e.g. a season opener held at a shared regional ground while the
   -- main stadium is being renovated). The team's primary ground still
@@ -716,6 +727,14 @@ const SQLITE_MIGRATIONS = [
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
     label: 'team_logos',
+  },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS team_display_names (
+      team_name TEXT PRIMARY KEY,
+      display_name TEXT NOT NULL,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'team_display_names',
   },
 ];
 

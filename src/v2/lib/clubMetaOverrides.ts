@@ -31,6 +31,8 @@ const shorts = new Map<string, string>();
 const shortsTight = new Map<string, string>();
 const logos = new Map<string, string>();
 const logosTight = new Map<string, string>();
+const displays = new Map<string, string>();
+const displaysTight = new Map<string, string>();
 const listeners = new Set<() => void>();
 let version = 0;
 
@@ -53,6 +55,13 @@ export function getClubLogoOverride(name: string | null | undefined): string | n
   if (strict != null) return strict;
   return logosTight.get(tightKey(name)) ?? null;
 }
+export function getClubDisplayNameOverride(name: string | null | undefined): string | null {
+  if (!name) return null;
+  const key = normalize(name);
+  const strict = displays.get(key);
+  if (strict != null) return strict;
+  return displaysTight.get(tightKey(name)) ?? null;
+}
 
 export function setAllShortNames(rows: Array<{ team_name: string; short_name: string }>): void {
   shorts.clear();
@@ -69,6 +78,15 @@ export function setAllLogos(rows: Array<{ team_name: string; logo_data_url: stri
   for (const r of rows) {
     logos.set(normalize(r.team_name), r.logo_data_url);
     logosTight.set(tightKey(r.team_name), r.logo_data_url);
+  }
+  notify();
+}
+export function setAllDisplayNames(rows: Array<{ team_name: string; display_name: string }>): void {
+  displays.clear();
+  displaysTight.clear();
+  for (const r of rows) {
+    displays.set(normalize(r.team_name), r.display_name);
+    displaysTight.set(tightKey(r.team_name), r.display_name);
   }
   notify();
 }
@@ -91,6 +109,16 @@ export function upsertLogo(name: string, dataUrl: string): void {
 export function removeLogo(name: string): void {
   logos.delete(normalize(name));
   logosTight.delete(tightKey(name));
+  notify();
+}
+export function upsertDisplayName(name: string, display: string): void {
+  displays.set(normalize(name), display);
+  displaysTight.set(tightKey(name), display);
+  notify();
+}
+export function removeDisplayName(name: string): void {
+  displays.delete(normalize(name));
+  displaysTight.delete(tightKey(name));
   notify();
 }
 
@@ -117,23 +145,23 @@ export function autoInitials(name: string | null | undefined): string {
   return words.map((w) => w[0] ?? '').join('').slice(0, 4).toUpperCase();
 }
 
-/** Resolve the label shown on a crest tile: the user's short-name
- *  override if set (preserved exactly as typed — mixed case + punctuation
- *  are intentional so labels like "B. Sakhnin" survive round-trip),
- *  otherwise the auto-derived initials (uppercase). */
+/** Resolve the 3-5-char label shown on a crest tile — the user's
+ *  short-name override if set, otherwise auto-derived initials. Both
+ *  paths uppercase so tiles read consistently ("BNS", "MAC", "BS"). */
 export function clubShortLabel(name: string | null | undefined): string {
   const override = getClubShortNameOverride(name);
-  if (override && override.trim().length > 0) return override.trim();
+  if (override && override.trim().length > 0) return override.trim().toUpperCase();
   return autoInitials(name);
 }
 
-/** Resolve the display name shown next to a crest tile in cards (e.g.
- *  under the last-match tile). Prefers the user's short-name override
- *  if set, otherwise falls back to the first word of the full name so
- *  long names like "Maccabi Haifa" compress to "Maccabi". */
+/** Resolve the mid-length display name shown BESIDE the crest tile in
+ *  match cards, hero cards, etc. Prefers the user's display-name
+ *  override (verbatim — mixed case + punctuation like "B. Sakhnin"),
+ *  otherwise falls back to the first word of the full name so long
+ *  names like "Maccabi Haifa" compress to "Maccabi". */
 export function clubDisplayName(name: string | null | undefined): string {
   if (!name) return '';
-  const override = getClubShortNameOverride(name);
+  const override = getClubDisplayNameOverride(name);
   if (override && override.trim().length > 0) return override.trim();
   const first = name.trim().split(/\s+/)[0];
   return first ?? name;

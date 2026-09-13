@@ -10108,6 +10108,67 @@ app.delete('/api/teams/:teamName/logo', async (req, res) => {
   }
 });
 
+// Mid-length "display name" — the label shown BESIDE the crest tile.
+// Distinct from short_name (which drives the 3-5-char tile letters).
+// A club like Bnei Sakhnin might have short_name="BNS" and
+// display_name="B. Sakhnin".
+app.get('/api/team-display-names', async (_req, res) => {
+  try {
+    const rows = await db.all('SELECT team_name, display_name FROM team_display_names');
+    res.json({ overrides: rows });
+  } catch (e: any) {
+    console.error('team-display-names list:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.put('/api/teams/:teamName/display-name', async (req, res) => {
+  const teamName = String(req.params.teamName || '').trim();
+  if (!teamName) return res.status(400).json({ error: 'teamName required' });
+  const displayName = String(req.body?.display_name || '').trim();
+  if (!displayName) return res.status(400).json({ error: 'display_name required' });
+  if (displayName.length > 24) {
+    return res.status(400).json({ error: 'display_name must be 24 chars or fewer' });
+  }
+  try {
+    if (db.isPg) {
+      await db.run(
+        `INSERT INTO team_display_names (team_name, display_name, updated_at)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT (team_name) DO UPDATE SET
+           display_name = EXCLUDED.display_name,
+           updated_at = CURRENT_TIMESTAMP`,
+        teamName, displayName,
+      );
+    } else {
+      await db.run(
+        `INSERT INTO team_display_names (team_name, display_name, updated_at)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT(team_name) DO UPDATE SET
+           display_name = excluded.display_name,
+           updated_at = CURRENT_TIMESTAMP`,
+        teamName, displayName,
+      );
+    }
+    res.json({ team_name: teamName, display_name: displayName });
+  } catch (e: any) {
+    console.error('team display-name set:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete('/api/teams/:teamName/display-name', async (req, res) => {
+  const teamName = String(req.params.teamName || '').trim();
+  if (!teamName) return res.status(400).json({ error: 'teamName required' });
+  try {
+    await db.run('DELETE FROM team_display_names WHERE team_name = ?', teamName);
+    res.json({ ok: true });
+  } catch (e: any) {
+    console.error('team display-name clear:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 app.put('/api/teams/:teamName/home-stadium', async (req, res) => {
   const teamName = String(req.params.teamName || '').trim();
   if (!teamName) return res.status(400).json({ error: 'teamName required' });
@@ -10484,6 +10545,17 @@ app.post('/api/teams/:teamName/rename', async (req, res) => {
         const targetExists = await tx.get('SELECT 1 FROM team_logos WHERE team_name = ?', newName);
         if (!targetExists) {
           await tx.run('INSERT INTO team_logos (team_name, logo_data_url) VALUES (?, ?)', newName, oldLogo.logo_data_url);
+        }
+      }
+      const oldDisplay = (await tx.get(
+        'SELECT display_name FROM team_display_names WHERE team_name = ?',
+        teamName,
+      )) as { display_name: string } | undefined;
+      if (oldDisplay) {
+        await tx.run('DELETE FROM team_display_names WHERE team_name = ?', teamName);
+        const targetExists = await tx.get('SELECT 1 FROM team_display_names WHERE team_name = ?', newName);
+        if (!targetExists) {
+          await tx.run('INSERT INTO team_display_names (team_name, display_name) VALUES (?, ?)', newName, oldDisplay.display_name);
         }
       }
       // Opposition players — UNIQUE(team, player) so if the target

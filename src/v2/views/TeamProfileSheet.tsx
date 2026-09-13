@@ -17,11 +17,15 @@ import { StadiumSuggestInput } from '../components/StadiumSuggestInput';
 import {
   getClubShortNameOverride,
   getClubLogoOverride,
+  getClubDisplayNameOverride,
   upsertShortName,
   removeShortName,
   upsertLogo,
   removeLogo,
+  upsertDisplayName,
+  removeDisplayName,
   useMetaVersion,
+  clubDisplayName,
 } from '../lib/clubMetaOverrides';
 import { POSITIONS } from './EditPlayerSheet';
 import '../styles/sheets.css';
@@ -248,6 +252,7 @@ function Body({
 
           <ColorEditorPanel teamName={teamName} onSaved={onColourSaved} />
           <ShortNamePanel teamName={teamName} />
+          <DisplayNamePanel teamName={teamName} />
           <LogoPanel teamName={teamName} />
           <HomeStadiumPanel teamName={teamName} onSaved={onColourSaved} />
           <AlternateStadiumsPanel teamName={teamName} />
@@ -1231,9 +1236,11 @@ function OppositionSquadPanel({ teamName }: { teamName: string }) {
 }
 
 /* ────────────────────────────────────────────────────────────────────────
-   ShortNamePanel — override the tile label (default "MAC" from Maccabi
-   Haifa's initials, but you can force "MAH" or "HAI"). Fed back through
-   the clubMetaOverrides cache so ClubCrest picks it up instantly.
+   ShortNamePanel — override the 3-5-char TILE label ("MAC" from Maccabi
+   Haifa's initials, but you can force "MAH" or "HAI" or "BNS"). Fed back
+   through the clubMetaOverrides cache so ClubCrest picks it up instantly.
+   Distinct from DisplayNamePanel below — that one drives the mid-length
+   text shown BESIDE the tile ("B. Sakhnin").
 */
 function ShortNamePanel({ teamName }: { teamName: string }) {
   useMetaVersion();
@@ -1246,8 +1253,8 @@ function ShortNamePanel({ teamName }: { teamName: string }) {
   const save = async () => {
     const trimmed = value.trim();
     if (!trimmed) return;
-    if (trimmed.length > 16) {
-      showToast({ tone: 'error', message: 'Short name must be 16 chars or fewer' });
+    if (trimmed.length > 5) {
+      showToast({ tone: 'error', message: 'Tile label must be 5 chars or fewer' });
       return;
     }
     setBusy(true);
@@ -1259,7 +1266,7 @@ function ShortNamePanel({ teamName }: { teamName: string }) {
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Save failed');
       upsertShortName(teamName, trimmed);
-      showToast({ tone: 'success', message: 'Short name saved' });
+      showToast({ tone: 'success', message: 'Tile label saved' });
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Save failed';
       showToast({ tone: 'error', message: msg });
@@ -1282,25 +1289,25 @@ function ShortNamePanel({ teamName }: { teamName: string }) {
 
   return (
     <div className="panel">
-      <div className="ph"><span className="pt">Short name<span className="ct">tile label</span></span></div>
+      <div className="ph"><span className="pt">Tile label<span className="ct">3–5 letters</span></span></div>
       <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
-          The tile shows this abbreviation everywhere the club is referred to
-          in short form. Leave empty and we auto-derive from the full name.
+          These letters appear on the small crest tile everywhere the club
+          shows up. Leave empty and we auto-derive from the full name.
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <ClubCrest name={teamName} size={40} radius={10} fontSize={13} />
           <input
             type="text" value={value}
-            onChange={(e) => setValue(e.target.value.slice(0, 16))}
-            placeholder="e.g. B. Sakhnin"
+            onChange={(e) => setValue(e.target.value.toUpperCase().slice(0, 5))}
+            placeholder="e.g. BNS"
             spellCheck={false}
             style={{
               flex: 1, height: 38,
               background: 'var(--field, var(--surface-2))',
               border: '1px solid var(--line)', borderRadius: 10,
               color: 'var(--ink)', padding: '0 12px', font: 'inherit',
-              letterSpacing: '.02em',
+              textTransform: 'uppercase', letterSpacing: '.05em',
             }}
           />
         </div>
@@ -1329,7 +1336,123 @@ function ShortNamePanel({ teamName }: { teamName: string }) {
               opacity: busy || !value.trim() ? 0.5 : 1,
             }}
           >
-            {busy ? 'Saving…' : 'Save short name'}
+            {busy ? 'Saving…' : 'Save tile label'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   DisplayNamePanel — override the mid-length club label shown BESIDE the
+   crest tile ("B. Sakhnin" for Bnei Sakhnin, "M. Haifa" for Maccabi
+   Haifa). Free-form: mixed case, punctuation, spaces all preserved.
+   Falls back to the first word of the full name when unset.
+*/
+function DisplayNamePanel({ teamName }: { teamName: string }) {
+  useMetaVersion();
+  const current = getClubDisplayNameOverride(teamName) ?? '';
+  const [value, setValue] = React.useState(current);
+  const [busy, setBusy] = React.useState(false);
+  const { showToast } = useToast();
+  React.useEffect(() => { setValue(getClubDisplayNameOverride(teamName) ?? ''); }, [teamName]);
+
+  const save = async () => {
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    if (trimmed.length > 24) {
+      showToast({ tone: 'error', message: 'Display name must be 24 chars or fewer' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/teams/${encodeURIComponent(teamName)}/display-name`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ display_name: trimmed }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Save failed');
+      upsertDisplayName(teamName, trimmed);
+      showToast({ tone: 'success', message: 'Display name saved' });
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Save failed';
+      showToast({ tone: 'error', message: msg });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clear = async () => {
+    setBusy(true);
+    try {
+      await fetch(`/api/teams/${encodeURIComponent(teamName)}/display-name`, { method: 'DELETE' });
+      removeDisplayName(teamName);
+      setValue('');
+      showToast({ tone: 'success', message: 'Override cleared' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const preview = value.trim() || clubDisplayName(teamName);
+
+  return (
+    <div className="panel">
+      <div className="ph"><span className="pt">Display name<span className="ct">under the tile</span></span></div>
+      <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
+          The label shown beside the tile in match cards, hero cards, and
+          rival rows. Example: "B. Sakhnin" for Bnei Sakhnin. Leave empty
+          to fall back to the first word of the full name.
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <ClubCrest name={teamName} size={40} radius={10} fontSize={13} />
+          <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
+            <input
+              type="text" value={value}
+              onChange={(e) => setValue(e.target.value.slice(0, 24))}
+              placeholder="e.g. B. Sakhnin"
+              spellCheck={false}
+              style={{
+                height: 38,
+                background: 'var(--field, var(--surface-2))',
+                border: '1px solid var(--line)', borderRadius: 10,
+                color: 'var(--ink)', padding: '0 12px', font: 'inherit',
+                letterSpacing: '.02em',
+              }}
+            />
+            <div style={{ fontSize: 10, color: 'var(--ink-3)', marginTop: 4 }}>
+              Preview beside tile: <b style={{ color: 'var(--ink-2)' }}>{preview}</b>
+            </div>
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button
+            type="button" onClick={clear}
+            disabled={busy || !current}
+            style={{
+              height: 36, padding: '0 12px', borderRadius: 10,
+              border: '1px solid var(--line)', background: 'transparent',
+              color: 'var(--ink-3)', fontWeight: 600,
+              cursor: busy || !current ? 'not-allowed' : 'pointer',
+              opacity: busy || !current ? 0.5 : 1,
+            }}
+          >
+            Reset to default
+          </button>
+          <button
+            type="button" onClick={save}
+            disabled={busy || !value.trim() || value.trim() === current}
+            style={{
+              flex: 1, height: 36, padding: '0 12px', borderRadius: 10,
+              border: 'none', background: 'var(--team, #2563eb)',
+              color: '#fff', fontWeight: 700,
+              cursor: busy || !value.trim() ? 'not-allowed' : 'pointer',
+              opacity: busy || !value.trim() ? 0.5 : 1,
+            }}
+          >
+            {busy ? 'Saving…' : 'Save display name'}
           </button>
         </div>
       </div>
