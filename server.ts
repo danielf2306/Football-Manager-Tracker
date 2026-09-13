@@ -10304,6 +10304,144 @@ app.delete('/api/players/:id/photo', async (req, res) => {
   }
 });
 
+// FM Unique ID — the ID Football Manager assigns to each player in
+// its database. Stable across saves for real players, so lets us
+// match a facepack (files named `<fm_id>.png`) to our tracker rows
+// in bulk. Nullable — only players the user maps get one.
+app.put('/api/players/:id/fm-id', async (req, res) => {
+  const playerId = Number(req.params.id);
+  if (!Number.isFinite(playerId) || playerId <= 0) return res.status(400).json({ error: 'invalid player id' });
+  const raw = req.body?.fm_id;
+  const fmId = raw == null || raw === '' ? null : Number(raw);
+  if (fmId != null && (!Number.isInteger(fmId) || fmId <= 0)) {
+    return res.status(400).json({ error: 'fm_id must be a positive integer or null' });
+  }
+  try {
+    const player = await db.get('SELECT id FROM players WHERE id = ?', playerId);
+    if (!player) return res.status(404).json({ error: 'player not found' });
+    await db.run('UPDATE players SET fm_id = ? WHERE id = ?', fmId, playerId);
+    res.json({ player_id: playerId, fm_id: fmId });
+  } catch (e: any) {
+    console.error('player fm-id set:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Bulk-map player names → FM Unique IDs. Body:
+//   { rows: [{ name: "Yildiz", fm_id: 19012345 }, ...] }
+// For each row, exact-match on players.name (case-insensitive), set
+// players.fm_id. Returns matched/unmatched/duplicates so the user can
+// hand-fix the ones the name-match couldn't resolve.
+app.post('/api/admin/import-fm-ids', async (req, res) => {
+  const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
+  if (!rows) return res.status(400).json({ error: 'body must be { rows: [{name, fm_id}, ...] }' });
+
+  const players = (await db.all('SELECT id, name FROM players')) as Array<{ id: number; name: string }>;
+  const byLower = new Map<string, number[]>();
+  for (const p of players) {
+    const key = (p.name ?? '').trim().toLowerCase();
+    if (!key) continue;
+    (byLower.get(key) ?? byLower.set(key, []).get(key)!).push(p.id);
+  }
+
+  const matched: Array<{ name: string; fm_id: number; player_id: number }> = [];
+  const unmatched: Array<{ name: string; fm_id: number; reason: string }> = [];
+
+  for (const row of rows) {
+    const name = String(row?.name ?? '').trim();
+    const fmId = Number(row?.fm_id);
+    if (!name || !Number.isInteger(fmId) || fmId <= 0) {
+      unmatched.push({ name, fm_id: fmId, reason: 'invalid row' });
+      continue;
+    }
+    const key = name.toLowerCase();
+    const hits = byLower.get(key) ?? [];
+    if (hits.length === 0) {
+      unmatched.push({ name, fm_id: fmId, reason: 'no player with that name in the tracker' });
+      continue;
+    }
+    if (hits.length > 1) {
+      unmatched.push({ name, fm_id: fmId, reason: `${hits.length} tracker players share this name — set fm_id manually` });
+      continue;
+    }
+    await db.run('UPDATE players SET fm_id = ? WHERE id = ?', fmId, hits[0]);
+    matched.push({ name, fm_id: fmId, player_id: hits[0] });
+  }
+  res.json({ matched, unmatched });
+});
+
+// Bulk-upload player photos keyed by FM Unique ID. Body:
+//   { photos: [{ fm_id: 19012345, photo_data_url: "data:image/webp;base64,..." }, ...] }
+// The client is expected to have downsized each photo already
+// (canvas → 128 px WEBP is what EditPlayerSheet does). For each row,
+// find the tracker player whose fm_id matches, INSERT ... ON CONFLICT
+// DO NOTHING so existing uploads are preserved. Returns
+// { imported, skipped_existing, unmapped, failed }.
+app.post('/api/admin/import-photos-by-fm-id', async (req, res) => {
+  const photos = Array.isArray(req.body?.photos) ? req.body.photos : null;
+  if (!photos) return res.status(400).json({ error: 'body must be { photos: [{fm_id, photo_data_url}, ...] }' });
+
+  const mapped = (await db.all(
+    'SELECT id, fm_id FROM players WHERE fm_id IS NOT NULL',
+  )) as Array<{ id: number; fm_id: number }>;
+  const byFmId = new Map(mapped.map((r) => [r.fm_id, r.id]));
+
+  const existing = (await db.all('SELECT player_id FROM player_photos')) as Array<{ player_id: number }>;
+  const hasPhoto = new Set(existing.map((r) => r.player_id));
+
+  const result = {
+    imported: [] as number[],
+    skipped_existing: [] as number[],
+    unmapped: [] as number[],
+    failed: [] as Array<{ fm_id: number; reason: string }>,
+  };
+
+  for (const row of photos) {
+    const fmId = Number(row?.fm_id);
+    const dataUrl = String(row?.photo_data_url ?? '').trim();
+    if (!Number.isInteger(fmId) || fmId <= 0 || !dataUrl) {
+      result.failed.push({ fm_id: fmId || 0, reason: 'invalid row' });
+      continue;
+    }
+    if (!/^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,/i.test(dataUrl)) {
+      result.failed.push({ fm_id: fmId, reason: 'photo_data_url must be a base64 data: image URL' });
+      continue;
+    }
+    if (dataUrl.length > 300 * 1024) {
+      result.failed.push({ fm_id: fmId, reason: `too large (${(dataUrl.length / 1024).toFixed(0)} KiB)` });
+      continue;
+    }
+    const playerId = byFmId.get(fmId);
+    if (!playerId) {
+      result.unmapped.push(fmId);
+      continue;
+    }
+    if (hasPhoto.has(playerId)) {
+      result.skipped_existing.push(playerId);
+      continue;
+    }
+    try {
+      if (db.isPg) {
+        await db.run(
+          `INSERT INTO player_photos (player_id, photo_data_url, updated_at)
+           VALUES (?, ?, CURRENT_TIMESTAMP)
+           ON CONFLICT (player_id) DO NOTHING`,
+          playerId, dataUrl,
+        );
+      } else {
+        await db.run(
+          'INSERT OR IGNORE INTO player_photos (player_id, photo_data_url) VALUES (?, ?)',
+          playerId, dataUrl,
+        );
+      }
+      result.imported.push(playerId);
+    } catch (e: any) {
+      result.failed.push({ fm_id: fmId, reason: e?.message ?? String(e) });
+    }
+  }
+  res.json(result);
+});
+
 // Bulk import player photos from an LLM's JSON output. Body:
 //   { photos: [{ player_id: 42, image_url: "https://..." }, ...] }
 // Downloads each URL server-side, verifies image content-type, caps at
@@ -11841,7 +11979,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
   try {
-    const playerCols = 'SELECT id, position, secondary_positions, retired, birth_date, shirt_number, is_youth, alerts_muted, signed_from, transfer_type, transfer_fee, left_to, departure_type, departure_fee FROM players WHERE name = ?';
+    const playerCols = 'SELECT id, position, secondary_positions, retired, birth_date, shirt_number, is_youth, alerts_muted, signed_from, transfer_type, transfer_fee, left_to, departure_type, departure_fee, fm_id FROM players WHERE name = ?';
     let player = await db.get(playerCols, playerName) as any;
     if (!player) {
       // Hall-of-Fame-only legends (real-world entries, no tracked matches) have
@@ -12088,6 +12226,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       left_to: player.left_to ?? null,
       departure_type: player.departure_type ?? null,
       departure_fee: player.departure_fee ?? null,
+      fm_id: player.fm_id ?? null,
       debut,
       lastMatch,
       milestones,

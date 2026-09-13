@@ -352,6 +352,14 @@ const PG_SCHEMA = `
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
+  -- FM save-game Unique ID per player. Stable across saves for real
+  -- players — the same Yildiz has the same fm_id no matter what club
+  -- he was transferred to in the save. Lets us match a facepack
+  -- (files named <fm_id>.png) to our tracker rows in bulk. Nullable
+  -- because we don't require it — only players the user maps get it.
+  ALTER TABLE players ADD COLUMN IF NOT EXISTS fm_id INTEGER;
+  CREATE INDEX IF NOT EXISTS idx_players_fm_id ON players(fm_id);
+
   -- Temporary / alternate stadiums a team occasionally plays at
   -- (e.g. a season opener held at a shared regional ground while the
   -- main stadium is being renovated). The team's primary ground still
@@ -753,6 +761,8 @@ const SQLITE_MIGRATIONS = [
     )`,
     label: 'player_photos',
   },
+  { sql: 'ALTER TABLE players ADD COLUMN fm_id INTEGER', label: 'fm_id' },
+  { sql: 'CREATE INDEX IF NOT EXISTS idx_players_fm_id ON players(fm_id)', label: 'idx_players_fm_id' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)

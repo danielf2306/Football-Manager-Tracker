@@ -62,6 +62,9 @@ export type EditablePlayer = {
   is_youth?: number;
   birth_date: string | null;
   shirt_number: number | null;
+  /** Football Manager's Unique ID for this player — used to bulk-import
+   *  photos from an FM facepack (files named `<fm_id>.png`). */
+  fm_id?: number | null;
   /** Real-world Hall-of-Fame totals (added on top of FM stats). */
   realWorld?: { goals: number; assists: number; apps: number };
   is_legend?: number;
@@ -205,6 +208,8 @@ export function EditPlayerSheet({
   const [isYouth, setIsYouth] = React.useState(false);
   const [birthDate, setBirthDate] = React.useState('');
   const [shirtNumber, setShirtNumber] = React.useState('');
+  const [fmId, setFmId] = React.useState('');
+  const [savingFmId, setSavingFmId] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [conflict, setConflict] = React.useState<ConflictState | null>(null);
@@ -377,6 +382,7 @@ export function EditPlayerSheet({
       setIsYouth(player.is_youth === 1);
       setBirthDate(isoToDisplay(player.birth_date));
       setShirtNumber(player.shirt_number != null ? String(player.shirt_number) : '');
+      setFmId(player.fm_id != null ? String(player.fm_id) : '');
       setRwGoals(player.realWorld && player.realWorld.goals > 0 ? String(player.realWorld.goals) : '');
       setRwAssists(player.realWorld && player.realWorld.assists > 0 ? String(player.realWorld.assists) : '');
       setRwApps(player.realWorld && player.realWorld.apps > 0 ? String(player.realWorld.apps) : '');
@@ -662,6 +668,54 @@ export function EditPlayerSheet({
                   </label>
                 </div>
                 <div className="hint">Renaming to an existing player asks you to merge. Shirt # propagates to every Hall-of-Fame row; use 0 for no number.</div>
+                <label className="uin" style={{ marginTop: 6 }}>
+                  <span className="ul">FM Unique ID</span>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      className="field num"
+                      value={fmId}
+                      onChange={(e) => setFmId(e.target.value)}
+                      placeholder="e.g. 19012345"
+                      style={{ flex: 1 }}
+                    />
+                    <button
+                      type="button"
+                      disabled={savingFmId}
+                      onClick={async () => {
+                        setSavingFmId(true);
+                        try {
+                          const trimmed = fmId.trim();
+                          const payload = trimmed === '' ? { fm_id: null } : { fm_id: Number(trimmed) };
+                          const res = await fetch(`/api/players/${player.id}/fm-id`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload),
+                          });
+                          if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Save failed');
+                          showToast({ tone: 'success', message: 'FM ID saved' });
+                        } catch (err: unknown) {
+                          showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Save failed' });
+                        } finally {
+                          setSavingFmId(false);
+                        }
+                      }}
+                      style={{
+                        padding: '0 12px', borderRadius: 8, border: 'none',
+                        background: 'var(--team, #2563eb)', color: '#fff', fontWeight: 700,
+                        cursor: savingFmId ? 'not-allowed' : 'pointer', opacity: savingFmId ? 0.5 : 1,
+                      }}
+                    >
+                      {savingFmId ? '…' : 'Save'}
+                    </button>
+                  </div>
+                </label>
+                <div className="hint" style={{ marginTop: 4 }}>
+                  The FM database ID. In FM: add a "Unique ID" column to any squad view.
+                  Used to bulk-import photos from your facepack.
+                </div>
               </div>
             </div>
 

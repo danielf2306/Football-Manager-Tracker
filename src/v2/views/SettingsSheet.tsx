@@ -12,6 +12,7 @@ import { usePreferences, type Density, type Pitch, type Ball } from '../hooks/Pr
 import { useFetch } from '../hooks/useFetch';
 import { useToast } from '../hooks/ToastProvider';
 import { persistLocal } from '../lib/persist';
+import { FmDataImportSheet } from './FmDataImportSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SettingsSheet — app-wide preferences and maintenance actions for V10.
@@ -68,6 +69,7 @@ export function SettingsSheet({
   const [cleared, setCleared] = React.useState(false);
   const [authGated, setAuthGated] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
+  const [fmImportOpen, setFmImportOpen] = React.useState(false);
   const { density, pitch, advanced, ball, cardOp, bgTint, setPref } = usePreferences();
 
   const rivalsSectionRef = React.useRef<HTMLElement | null>(null);
@@ -309,6 +311,27 @@ export function SettingsSheet({
         )}
 
         <section>
+          <LabelTiny className="mb-2">Import from FM</LabelTiny>
+          <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm text-[color:var(--ink)] font-semibold">Player IDs + facepack photos</p>
+              <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
+                Paste a Squad export with the Unique ID column, then pick your{' '}
+                graphics/pictures/players/ folder — headshots land on the matching players.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFmImportOpen(true)}
+              className="shrink-0 px-3 py-1.5 rounded-md text-[11px] font-semibold border"
+              style={{ background: 'var(--surface-2)', borderColor: 'var(--line)', color: 'var(--ink)' }}
+            >
+              Open
+            </button>
+          </div>
+        </section>
+
+        <section>
           <LabelTiny className="mb-2">Data</LabelTiny>
           <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
@@ -429,6 +452,7 @@ export function SettingsSheet({
           </div>
         </section>
       </div>
+      <FmDataImportSheet open={fmImportOpen} onClose={() => setFmImportOpen(false)} />
     </Sheet>
   );
 }
