@@ -570,6 +570,9 @@ function UnmatchedCleanupPanel() {
           generated. Paste the corresponding block below and click.
         </div>
 
+        {/* Coverage check */}
+        <CoverageCheckSubsection />
+
         {/* Create as new players */}
         <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-2)' }}>Create as new players (real)</div>
         <textarea
@@ -692,6 +695,83 @@ type MergeResult = {
   merged: Array<{ source: string; target: string; target_id: number }>;
   failed: Array<{ source: string; target: string; reason: string }>;
 };
+
+function CoverageCheckSubsection() {
+  const { showToast } = useToast();
+  const [busy, setBusy] = React.useState(false);
+  const [tsv, setTsv] = React.useState<string | null>(null);
+  const [count, setCount] = React.useState<number | null>(null);
+
+  const run = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch('/api/admin/players-missing-fm-id');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = (await res.text()).trim();
+      const lines = body.split(/\n/);
+      // First line is a header; every data line means one player who
+      // still needs an fm_id.
+      const rows = lines.length > 0 && lines[0].startsWith('name\t') ? lines.slice(1) : lines;
+      const n = rows.filter(Boolean).length;
+      setTsv(body);
+      setCount(n);
+      showToast({
+        tone: n === 0 ? 'success' : 'success',
+        message: n === 0 ? 'Every real player has an fm_id. 🎉' : `${n} real players are still missing fm_id`,
+      });
+    } catch (err: unknown) {
+      showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Coverage check failed' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-2)' }}>Coverage check</div>
+      <div style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4 }}>
+        Lists real (non-regen, non-retired) players who still have no
+        fm_id — the ones who won't get a photo through Step 2. Legend-
+        only rows with zero apps are hidden.
+      </div>
+      <button
+        type="button"
+        onClick={run}
+        disabled={busy}
+        style={{
+          height: 36, padding: '0 12px', borderRadius: 10,
+          border: '1px solid var(--line)', background: 'var(--surface-2)',
+          color: 'var(--ink)', fontWeight: 700,
+          cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.5 : 1,
+        }}
+      >
+        {busy ? 'Checking…' : 'Check coverage'}
+      </button>
+      {tsv !== null && (
+        <details open={count !== null && count > 0}>
+          <summary style={{ fontSize: 12, color: count === 0 ? 'var(--pos)' : 'var(--ink-2)', cursor: 'pointer' }}>
+            {count === 0 ? 'All real players have an fm_id.' : `${count} players missing fm_id`}
+          </summary>
+          {count && count > 0 ? (
+            <textarea
+              value={tsv}
+              readOnly
+              rows={Math.min(12, Math.max(4, count + 1))}
+              onFocus={(e) => e.currentTarget.select()}
+              style={{
+                width: '100%', marginTop: 6, padding: 10, borderRadius: 10,
+                border: '1px solid var(--line)', background: 'var(--field, var(--surface-2))',
+                color: 'var(--ink)', font: '12px/1.4 var(--font-mono, monospace)',
+                resize: 'vertical',
+              }}
+            />
+          ) : null}
+        </details>
+      )}
+      <div style={{ height: 1, background: 'var(--line-soft)', margin: '4px 0' }} />
+    </>
+  );
+}
 
 function MergeDuplicatesSubsection() {
   const { showToast } = useToast();

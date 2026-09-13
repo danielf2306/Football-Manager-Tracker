@@ -11126,6 +11126,56 @@ app.get('/api/admin/facepack-targets', async (_req, res) => {
   }
 });
 
+// Coverage check: real players (not regen, not retired) whose fm_id
+// is still NULL. These are the players who never made it through Step
+// 1 / Step 1.5 — either an ambiguous match, or the player didn't
+// appear in the FMRTE dump the user pasted. Returned as TSV by
+// default so it can be dropped straight into Step 1's textarea after
+// hand-editing the missing UIDs in.
+app.get('/api/admin/players-missing-fm-id', async (req, res) => {
+  try {
+    const rows = (await db.all(
+      `SELECT p.id, p.name, p.full_name, p.position,
+              (SELECT COUNT(*) FROM match_player_stats WHERE player_id = p.id) AS apps,
+              (SELECT t.team_name
+               FROM matches m
+               JOIN seasons s ON m.season_id = s.id
+               JOIN tenures t ON s.tenure_id = t.id
+               JOIN match_player_stats mps ON mps.match_id = m.id
+               WHERE mps.player_id = p.id
+               GROUP BY t.team_name
+               ORDER BY COUNT(*) DESC
+               LIMIT 1) AS main_team
+       FROM players p
+       WHERE p.fm_id IS NULL
+         AND (p.is_regen IS NULL OR p.is_regen = 0)
+         AND (p.retired IS NULL OR p.retired = 0)
+       ORDER BY LOWER(p.name)`,
+    )) as Array<{ id: number; name: string; full_name: string | null; position: string | null; apps: number; main_team: string | null }>;
+    if (String(req.query.format || '').toLowerCase() === 'json') {
+      res.json({ count: rows.length, players: rows });
+      return;
+    }
+    // Skip HoF-only legend rows (no matches played) — they can't get a
+    // photo through the facepack anyway and would just clutter the list.
+    const lines = ['name\tfull_name\tposition\tmain_team\tapps'];
+    for (const r of rows) {
+      if (!r.apps) continue;
+      lines.push([
+        r.name,
+        r.full_name ?? '',
+        r.position ?? '',
+        r.main_team ?? '',
+        String(r.apps),
+      ].join('\t'));
+    }
+    res.type('text/plain; charset=utf-8').send(lines.join('\n'));
+  } catch (e: any) {
+    console.error('players-missing-fm-id:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // Bulk-upload player photos keyed by FM Unique ID. Body:
 //   { photos: [{ fm_id: 19012345, photo_data_url: "data:image/webp;base64,..." }, ...] }
 // The client is expected to have downsized each photo already
