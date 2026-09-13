@@ -10,6 +10,7 @@ import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { PlayerAvatar } from '../components/PlayerAvatar';
 import { getPlayerPhoto, usePlayerPhotoVersion } from '../lib/playerPhotos';
+import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 import { useFetch } from '../hooks/useFetch';
 import { CountUp } from '../components/motion';
 import { EditPlayerSheet, type EditablePlayer } from './EditPlayerSheet';
@@ -137,6 +138,7 @@ export function PlayerProfileSheet({
   onPlayerUpdated,
 }: PlayerProfileSheetProps) {
   usePlayerPhotoVersion();
+  usePlayerFullNameVersion();
   const open = player !== null;
   const url = player
     ? `/api/players/${encodeURIComponent(player.name)}/seasons?saveId=${saveId}`
@@ -254,7 +256,7 @@ export function PlayerProfileSheet({
                         </span>
                       )}
                       <div className="min-w-0">
-                        <SheetTitle>{player.name}</SheetTitle>
+                        <SheetTitle>{(data?.full_name && data.full_name.trim()) || playerDisplayName(player.name)}</SheetTitle>
                         <SheetDescription>
                           {resolvedPosition ?? 'Position unknown'}
                         </SheetDescription>
