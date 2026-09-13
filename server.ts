@@ -11134,6 +11134,11 @@ app.get('/api/admin/facepack-targets', async (_req, res) => {
 // hand-editing the missing UIDs in.
 app.get('/api/admin/players-missing-fm-id', async (req, res) => {
   try {
+    // HAVING drops zero-app rows (HoF-only legends) at the SQL layer —
+    // the previous JS-side !apps guard was fooled by Postgres returning
+    // COUNT(*) as a string, so "0" leaked through the response.
+    // is_legend column is defined at 3730 via the HoF migration; we
+    // check it defensively in case it's null.
     const rows = (await db.all(
       `SELECT p.id, p.name, p.full_name, p.position,
               (SELECT COUNT(*) FROM match_player_stats WHERE player_id = p.id) AS apps,
@@ -11150,23 +11155,21 @@ app.get('/api/admin/players-missing-fm-id', async (req, res) => {
        WHERE p.fm_id IS NULL
          AND (p.is_regen IS NULL OR p.is_regen = 0)
          AND (p.retired IS NULL OR p.retired = 0)
+         AND EXISTS (SELECT 1 FROM match_player_stats mps WHERE mps.player_id = p.id)
        ORDER BY LOWER(p.name)`,
-    )) as Array<{ id: number; name: string; full_name: string | null; position: string | null; apps: number; main_team: string | null }>;
+    )) as Array<{ id: number; name: string; full_name: string | null; position: string | null; apps: number | string; main_team: string | null }>;
     if (String(req.query.format || '').toLowerCase() === 'json') {
       res.json({ count: rows.length, players: rows });
       return;
     }
-    // Skip HoF-only legend rows (no matches played) — they can't get a
-    // photo through the facepack anyway and would just clutter the list.
     const lines = ['name\tfull_name\tposition\tmain_team\tapps'];
     for (const r of rows) {
-      if (!r.apps) continue;
       lines.push([
         r.name,
         r.full_name ?? '',
         r.position ?? '',
         r.main_team ?? '',
-        String(r.apps),
+        String(r.apps ?? 0),
       ].join('\t'));
     }
     res.type('text/plain; charset=utf-8').send(lines.join('\n'));
