@@ -9285,7 +9285,12 @@ app.get('/api/saves/:saveId/rivals', async (req, res) => {
         }
         return best;
       };
-      const homeStadium = pickTop(awayStadiums);
+      // Explicit override wins over the auto-detected most-common one.
+      const overrideRow = (await db.get(
+        'SELECT stadium_name FROM team_home_stadiums WHERE team_name = ?',
+        r.club_name,
+      )) as { stadium_name: string } | undefined;
+      const homeStadium = overrideRow?.stadium_name ?? pickTop(awayStadiums);
       let recordAtStadium: H2H | null = null;
       if (homeStadium) {
         const rec = emptyH2H();
@@ -9617,6 +9622,139 @@ app.delete('/api/team-colors/:teamName', async (req, res) => {
     res.json({ ok: true });
   } catch (e: any) {
     console.error('team-colors delete:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ── Team meta — home stadium override + rename ─────────────────────────
+// GET  /api/teams/:teamName/meta       → { home_stadium, has_color_override }
+// PUT  /api/teams/:teamName/home-stadium { stadium_name } → upsert override
+// DEL  /api/teams/:teamName/home-stadium → clear override
+// POST /api/teams/:teamName/rename     { new_name } → rename across matches,
+//                                                    save_rivals, and every
+//                                                    per-team meta table.
+app.get('/api/teams/:teamName/meta', async (req, res) => {
+  const teamName = String(req.params.teamName || '').trim();
+  if (!teamName) return res.status(400).json({ error: 'teamName required' });
+  try {
+    const stadium = (await db.get(
+      'SELECT stadium_name FROM team_home_stadiums WHERE team_name = ?',
+      teamName,
+    )) as { stadium_name: string } | undefined;
+    const colour = (await db.get(
+      'SELECT primary_hex, secondary_hex FROM team_color_overrides WHERE team_name = ?',
+      teamName,
+    )) as { primary_hex: string; secondary_hex: string | null } | undefined;
+    res.json({
+      team_name: teamName,
+      home_stadium: stadium?.stadium_name ?? null,
+      color_override: colour
+        ? { primary_hex: colour.primary_hex, secondary_hex: colour.secondary_hex }
+        : null,
+    });
+  } catch (e: any) {
+    console.error('team meta:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.put('/api/teams/:teamName/home-stadium', async (req, res) => {
+  const teamName = String(req.params.teamName || '').trim();
+  if (!teamName) return res.status(400).json({ error: 'teamName required' });
+  const stadiumName = String(req.body?.stadium_name || '').trim();
+  if (!stadiumName) return res.status(400).json({ error: 'stadium_name required' });
+  try {
+    if (db.isPg) {
+      await db.run(
+        `INSERT INTO team_home_stadiums (team_name, stadium_name, updated_at)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT (team_name) DO UPDATE SET
+           stadium_name = EXCLUDED.stadium_name,
+           updated_at = CURRENT_TIMESTAMP`,
+        teamName, stadiumName,
+      );
+    } else {
+      await db.run(
+        `INSERT INTO team_home_stadiums (team_name, stadium_name, updated_at)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT(team_name) DO UPDATE SET
+           stadium_name = excluded.stadium_name,
+           updated_at = CURRENT_TIMESTAMP`,
+        teamName, stadiumName,
+      );
+    }
+    // Auto-add to the stadiums roster so it shows in pickers going forward.
+    try {
+      const existing = await db.get('SELECT id FROM stadiums WHERE name = ?', stadiumName);
+      if (!existing) await db.run('INSERT INTO stadiums (name, is_active) VALUES (?, 1)', stadiumName);
+    } catch { /* stadiums table may not exist yet in edge cases — ignore */ }
+    res.json({ team_name: teamName, home_stadium: stadiumName });
+  } catch (e: any) {
+    console.error('team home-stadium set:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete('/api/teams/:teamName/home-stadium', async (req, res) => {
+  const teamName = String(req.params.teamName || '').trim();
+  if (!teamName) return res.status(400).json({ error: 'teamName required' });
+  try {
+    await db.run('DELETE FROM team_home_stadiums WHERE team_name = ?', teamName);
+    res.json({ ok: true });
+  } catch (e: any) {
+    console.error('team home-stadium clear:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post('/api/teams/:teamName/rename', async (req, res) => {
+  const teamName = String(req.params.teamName || '').trim();
+  const newName = String(req.body?.new_name || '').trim();
+  if (!teamName) return res.status(400).json({ error: 'teamName required' });
+  if (!newName) return res.status(400).json({ error: 'new_name required' });
+  if (newName === teamName) return res.json({ team_name: newName, changed: 0 });
+  try {
+    let changed = 0;
+    await db.transaction(async (tx) => {
+      const r1 = await tx.run('UPDATE matches SET opponent = ? WHERE opponent = ?', newName, teamName);
+      changed += Number((r1 as { changes?: number }).changes ?? 0);
+      await tx.run('UPDATE save_rivals SET club_name = ? WHERE club_name = ?', newName, teamName);
+      // Move colour and stadium override to the new key — merging into any
+      // existing row for the new name (in case the user renamed to a target
+      // that already had overrides). Delete-then-insert avoids UNIQUE
+      // clashes on team_color_overrides.
+      const oldColour = (await tx.get(
+        'SELECT primary_hex, secondary_hex FROM team_color_overrides WHERE team_name = ?',
+        teamName,
+      )) as { primary_hex: string; secondary_hex: string | null } | undefined;
+      if (oldColour) {
+        await tx.run('DELETE FROM team_color_overrides WHERE team_name = ?', teamName);
+        const targetExists = await tx.get('SELECT 1 FROM team_color_overrides WHERE team_name = ?', newName);
+        if (!targetExists) {
+          await tx.run(
+            'INSERT INTO team_color_overrides (team_name, primary_hex, secondary_hex) VALUES (?, ?, ?)',
+            newName, oldColour.primary_hex, oldColour.secondary_hex,
+          );
+        }
+      }
+      const oldStadium = (await tx.get(
+        'SELECT stadium_name FROM team_home_stadiums WHERE team_name = ?',
+        teamName,
+      )) as { stadium_name: string } | undefined;
+      if (oldStadium) {
+        await tx.run('DELETE FROM team_home_stadiums WHERE team_name = ?', teamName);
+        const targetExists = await tx.get('SELECT 1 FROM team_home_stadiums WHERE team_name = ?', newName);
+        if (!targetExists) {
+          await tx.run(
+            'INSERT INTO team_home_stadiums (team_name, stadium_name) VALUES (?, ?)',
+            newName, oldStadium.stadium_name,
+          );
+        }
+      }
+    });
+    res.json({ team_name: newName, from: teamName, changed });
+  } catch (e: any) {
+    console.error('team rename:', e);
     res.status(500).json({ error: e.message });
   }
 });
