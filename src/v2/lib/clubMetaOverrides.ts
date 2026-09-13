@@ -118,9 +118,11 @@ export function autoInitials(name: string | null | undefined): string {
 }
 
 /** Resolve the label shown on a crest tile: the user's short-name
- *  override if set, otherwise the auto-derived initials. */
+ *  override if set (preserved exactly as typed — mixed case + punctuation
+ *  are intentional so labels like "B. Sakhnin" survive round-trip),
+ *  otherwise the auto-derived initials (uppercase). */
 export function clubShortLabel(name: string | null | undefined): string {
   const override = getClubShortNameOverride(name);
-  if (override && override.trim().length > 0) return override.trim().toUpperCase();
+  if (override && override.trim().length > 0) return override.trim();
   return autoInitials(name);
 }
