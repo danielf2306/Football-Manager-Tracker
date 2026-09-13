@@ -15,7 +15,9 @@ import { PlayerProfileSheet } from './PlayerProfileSheet';
 import { SquadList } from './SquadList';
 import { Statistics } from './Statistics';
 import { Records } from './Records';
-import { TeamProfileSheet } from './TeamProfileSheet';
+import { TeamProfileSheet, ShortNamePanel, DisplayNamePanel, LogoPanel } from './TeamProfileSheet';
+import { Sheet } from '@/src/components/ui/Sheet';
+import { ClubCrest } from '../components/ClubCrest';
 import { StadiumDetailSheet } from './StadiumDetailSheet';
 import { ManagerProfileSheet } from './ManagerProfileSheet';
 import { RivalStatsSheet } from './RivalStatsSheet';
@@ -221,6 +223,10 @@ export function SaveScope({
   const [whatIfOpen, setWhatIfOpen] = React.useState(false);
   const [monthlyOpen, setMonthlyOpen] = React.useState(false);
   const [clutchOpen, setClutchOpen] = React.useState(false);
+  // Small sheet that opens when the user taps the crest lockup — same
+  // three panels as SaveLanding's "Edit crest" but reachable from every
+  // in-save screen via the NavShell header.
+  const [editingClub, setEditingClub] = React.useState(false);
   const csvInputRef = React.useRef<HTMLInputElement>(null);
   const [activeSeasonId, setActiveSeasonId] = React.useState<number | null>(() =>
     readStoredSeason(activeSave.id)
@@ -560,6 +566,7 @@ export function SaveScope({
         onTabChange={switchTab}
         onBackToHome={onBackToHome}
         onOpenSettings={onOpenSettings}
+        onEditClub={activeSave.team_name ? () => setEditingClub(true) : undefined}
         headerActions={
           <>
             <MatchCountAnomalyBadge />
@@ -645,6 +652,33 @@ export function SaveScope({
           <Records saveId={activeSave.id} teamName={activeSave.team_name ?? null} />
         )}
       </NavShell>
+
+      {activeSave.team_name && (
+        <Sheet
+          open={editingClub}
+          onClose={() => setEditingClub(false)}
+          ariaLabel="Edit crest"
+          header={
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <ClubCrest name={activeSave.team_name} size={32} radius={9} fontSize={12} />
+              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                <span style={{ fontWeight: 800, fontSize: 15, lineHeight: 1.1, color: 'var(--ink)' }}>
+                  Edit crest
+                </span>
+                <span style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.2 }}>
+                  {activeSave.team_name}
+                </span>
+              </div>
+            </div>
+          }
+        >
+          <div className="bcast" style={{ padding: '10px 0' }}>
+            <LogoPanel teamName={activeSave.team_name} />
+            <DisplayNamePanel teamName={activeSave.team_name} />
+            <ShortNamePanel teamName={activeSave.team_name} />
+          </div>
+        </Sheet>
+      )}
 
       <MatchDetailSheet
         match={selectedMatch}

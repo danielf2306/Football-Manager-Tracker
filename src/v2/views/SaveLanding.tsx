@@ -128,13 +128,20 @@ export function SaveLanding({
         </div>
 
         <div className="ld-wrap rise">
-          <div className="ident">
+          <button
+            type="button"
+            className="ident ident-edit"
+            onClick={() => setCustomizing(true)}
+            aria-label="Edit crest, tile label and display name"
+            title="Edit crest"
+          >
             <ClubCrest name={save.team_name ?? save.name} size={74} radius={18} fontSize={20} />
             <div className="min-w-0">
               <div className="nm">{save.team_name ?? save.name}</div>
               <div className="sb">{leagueLine}</div>
             </div>
-          </div>
+            <span aria-hidden className="ident-pencil">✎</span>
+          </button>
 
           <div className="lower">
             <div className="accentbar" />

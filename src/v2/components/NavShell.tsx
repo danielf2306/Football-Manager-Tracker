@@ -45,6 +45,10 @@ export type NavShellProps = {
   /** Optional buttons rendered in the header just before the Settings cog
    *  (e.g. missing-data badge, match-count anomaly badge). */
   headerActions?: React.ReactNode;
+  /** Optional: when set, the club crest + name lockup in the header and
+   *  sidebar becomes a button that fires this — for opening the Edit
+   *  crest sheet on the user's own club. */
+  onEditClub?: () => void;
   children: React.ReactNode;
 };
 
@@ -101,6 +105,7 @@ export function NavShell({
   onBackToHome,
   onOpenSettings,
   headerActions,
+  onEditClub,
   children,
 }: NavShellProps) {
   const screenTitle = NAV_TABS.find((t) => t.value === active)?.label ?? saveTitle;
@@ -115,15 +120,34 @@ export function NavShell({
         {/* Vertical ribbon at the sidebar's left edge. */}
         <span aria-hidden className="absolute left-0 top-0 bottom-0" style={{ width: 3, background: RIBBON_V }} />
 
-        <div className="flex items-center gap-3 px-2 pt-1 pb-5">
-          <Crest name={saveTitle} size={36} ring="var(--surface)" />
-          <div className="min-w-0">
-            <div className="text-[14px] font-bold truncate leading-tight" style={{ color: 'var(--ink)' }}>{saveTitle}</div>
-            {seasonName && (
-              <div className="text-[11px] font-medium truncate leading-tight" style={{ color: 'var(--ink-3)' }}>{seasonName}</div>
-            )}
+        {onEditClub ? (
+          <button
+            type="button"
+            onClick={onEditClub}
+            className="flex items-center gap-3 px-2 pt-1 pb-5 w-full text-left rounded-lg hover:bg-[color:var(--surface-2)] transition-colors"
+            aria-label="Edit crest"
+            title="Edit crest"
+          >
+            <Crest name={saveTitle} size={36} ring="var(--surface)" />
+            <div className="min-w-0">
+              <div className="text-[14px] font-bold truncate leading-tight" style={{ color: 'var(--ink)' }}>{saveTitle}</div>
+              {seasonName && (
+                <div className="text-[11px] font-medium truncate leading-tight" style={{ color: 'var(--ink-3)' }}>{seasonName}</div>
+              )}
+            </div>
+            <span aria-hidden className="text-[11px]" style={{ color: 'var(--ink-3)' }}>✎</span>
+          </button>
+        ) : (
+          <div className="flex items-center gap-3 px-2 pt-1 pb-5">
+            <Crest name={saveTitle} size={36} ring="var(--surface)" />
+            <div className="min-w-0">
+              <div className="text-[14px] font-bold truncate leading-tight" style={{ color: 'var(--ink)' }}>{saveTitle}</div>
+              {seasonName && (
+                <div className="text-[11px] font-medium truncate leading-tight" style={{ color: 'var(--ink-3)' }}>{seasonName}</div>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         {NAV_TABS.map((t) => (
           <SideNavItem key={t.value} icon={t.emoji} label={t.label} active={t.value === active} onClick={() => onTabChange(t.value)} />
@@ -158,19 +182,42 @@ export function NavShell({
             >
               ←
             </button>
-            <div className="flex items-center gap-3 flex-1 min-w-0" style={{ padding: '11px 14px' }}>
-              <Crest name={saveTitle} size={42} ring="var(--bg)" />
-              <div className="min-w-0 flex-1">
-                <div className="exp truncate" style={{ fontSize: 17, fontWeight: 800, lineHeight: 1 }}>{saveTitle}</div>
-                <div className="flex items-center gap-1.5" style={{ fontSize: 10, color: 'var(--ink-3)', fontWeight: 700, marginTop: 4 }}>
-                  <span className="flex items-center gap-1" style={{ color: 'var(--pos)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.08em' }}>
-                    <i className="block" style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--pos)' }} />
-                    Live
-                  </span>
-                  {seasonName && <span className="truncate">· {seasonName}</span>}
+            {onEditClub ? (
+              <button
+                type="button"
+                onClick={onEditClub}
+                className="flex items-center gap-3 flex-1 min-w-0 text-left"
+                style={{ padding: '11px 14px', background: 'transparent', border: 0, color: 'inherit', font: 'inherit' }}
+                aria-label="Edit crest"
+                title="Edit crest"
+              >
+                <Crest name={saveTitle} size={42} ring="var(--bg)" />
+                <div className="min-w-0 flex-1">
+                  <div className="exp truncate" style={{ fontSize: 17, fontWeight: 800, lineHeight: 1, color: 'var(--ink)' }}>{saveTitle}</div>
+                  <div className="flex items-center gap-1.5" style={{ fontSize: 10, color: 'var(--ink-3)', fontWeight: 700, marginTop: 4 }}>
+                    <span className="flex items-center gap-1" style={{ color: 'var(--pos)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.08em' }}>
+                      <i className="block" style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--pos)' }} />
+                      Live
+                    </span>
+                    {seasonName && <span className="truncate">· {seasonName}</span>}
+                  </div>
+                </div>
+              </button>
+            ) : (
+              <div className="flex items-center gap-3 flex-1 min-w-0" style={{ padding: '11px 14px' }}>
+                <Crest name={saveTitle} size={42} ring="var(--bg)" />
+                <div className="min-w-0 flex-1">
+                  <div className="exp truncate" style={{ fontSize: 17, fontWeight: 800, lineHeight: 1 }}>{saveTitle}</div>
+                  <div className="flex items-center gap-1.5" style={{ fontSize: 10, color: 'var(--ink-3)', fontWeight: 700, marginTop: 4 }}>
+                    <span className="flex items-center gap-1" style={{ color: 'var(--pos)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '.08em' }}>
+                      <i className="block" style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--pos)' }} />
+                      Live
+                    </span>
+                    {seasonName && <span className="truncate">· {seasonName}</span>}
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
             <div className="flex items-center gap-2 shrink-0" style={{ padding: '0 13px', borderLeft: '1px solid var(--line-soft)' }}>
               {headerActions}
               {onOpenSettings && (
