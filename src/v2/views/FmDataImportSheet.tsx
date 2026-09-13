@@ -49,6 +49,7 @@ export function FmDataImportSheet({ open, onClose }: { open: boolean; onClose: (
         <FullNamePanel />
         <SortedSheetPanel />
         <IdMapperPanel />
+        <UnmatchedCleanupPanel />
         <PhotoUploaderPanel />
         <PhotoSearchPromptPanel />
       </div>
@@ -429,6 +430,219 @@ function IdMapperPanel() {
                     <li key={i}>{u.name} — {u.reason}</li>
                   ))}
                   {result.unmatched.length > 30 && <li>…and {result.unmatched.length - 30} more.</li>}
+                </ul>
+              </details>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ── Step 1.5 ─ Handle Unmatched rows: create as new players or mark as regen ── */
+type CreateResult = {
+  created: Array<{ name: string; full_name: string; fm_id: number; player_id: number }>;
+  skipped_existing: Array<{ full_name: string; reason: string }>;
+  failed: Array<{ full_name: string; reason: string }>;
+};
+type MarkRegenResult = {
+  marked: Array<{ name: string; player_id: number }>;
+  unmatched: Array<{ name: string; reason: string }>;
+};
+
+function UnmatchedCleanupPanel() {
+  const { showToast } = useToast();
+  const [createText, setCreateText] = React.useState('');
+  const [regenText, setRegenText] = React.useState('');
+  const [busyCreate, setBusyCreate] = React.useState(false);
+  const [busyRegen, setBusyRegen] = React.useState(false);
+  const [createResult, setCreateResult] = React.useState<CreateResult | null>(null);
+  const [regenResult, setRegenResult] = React.useState<MarkRegenResult | null>(null);
+
+  // Same parser as Step 1 — grabs a name-like cell and a numeric UID
+  // per row, plus an optional third cell as the FM position.
+  const parseCreateRows = (raw: string): Array<{ full_name: string; fm_id: number; position?: string }> => {
+    const rows: Array<{ full_name: string; fm_id: number; position?: string }> = [];
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      const parts = /\t/.test(trimmed)
+        ? trimmed.split('\t').map((s) => s.trim()).filter(Boolean)
+        : trimmed.includes(',')
+          ? trimmed.split(',').map((s) => s.trim()).filter(Boolean)
+          : trimmed.split(/\s{2,}/).map((s) => s.trim()).filter(Boolean);
+      if (parts.length < 2) continue;
+      const numericIdx = parts.findIndex((p) => /^\d{4,}$/.test(p));
+      if (numericIdx < 0) continue;
+      const fmId = Number(parts[numericIdx]);
+      const nameCandidates = parts.filter((_, i) => i !== numericIdx);
+      const fullName = nameCandidates
+        .filter((p) => !/^\d+$/.test(p))
+        .sort((a, b) => b.length - a.length)[0];
+      if (!fullName) continue;
+      // Position: pick a cell that looks like an FM position code (letters + / + spaces + RLC), not a number.
+      const position = parts.find(
+        (p) => p !== fullName && !/^\d+$/.test(p) && /^[A-Z/AMDLCRSGKTWFB\s]+$/.test(p) && p.length <= 20,
+      );
+      rows.push(position ? { full_name: fullName, fm_id: fmId, position } : { full_name: fullName, fm_id: fmId });
+    }
+    return rows;
+  };
+
+  const runCreate = async () => {
+    const rows = parseCreateRows(createText);
+    if (rows.length === 0) {
+      showToast({ tone: 'error', message: 'No rows parsed — paste Name<TAB>UID rows (position optional)' });
+      return;
+    }
+    setBusyCreate(true);
+    setCreateResult(null);
+    try {
+      const res = await fetch('/api/admin/create-missing-players', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rows }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Create failed');
+      const j = (await res.json()) as CreateResult;
+      setCreateResult(j);
+      showToast({ tone: 'success', message: `${j.created.length} created, ${j.skipped_existing.length} kept, ${j.failed.length} failed` });
+    } catch (err: unknown) {
+      showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Create failed' });
+    } finally {
+      setBusyCreate(false);
+    }
+  };
+
+  const runRegen = async () => {
+    const names = regenText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (names.length === 0) {
+      showToast({ tone: 'error', message: 'Paste one name per line' });
+      return;
+    }
+    setBusyRegen(true);
+    setRegenResult(null);
+    try {
+      const res = await fetch('/api/admin/bulk-mark-regen', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ names }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Mark failed');
+      const j = (await res.json()) as MarkRegenResult;
+      setRegenResult(j);
+      showToast({ tone: 'success', message: `${j.marked.length} marked, ${j.unmatched.length} unmatched` });
+    } catch (err: unknown) {
+      showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Mark failed' });
+    } finally {
+      setBusyRegen(false);
+    }
+  };
+
+  return (
+    <div className="panel" style={{ marginTop: 12 }}>
+      <div className="ph"><span className="pt">Step 1.5<span className="ct">unmatched cleanup</span></span></div>
+      <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4 }}>
+          When Step 1 leaves rows Unmatched, they're usually one of two things:
+          real players who haven't played a captured match yet, or regens FM
+          generated. Paste the corresponding block below and click.
+        </div>
+
+        {/* Create as new players */}
+        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-2)' }}>Create as new players (real)</div>
+        <textarea
+          value={createText}
+          onChange={(e) => setCreateText(e.target.value)}
+          placeholder={`Adam Grimberg\t2002047449\tST\nAdi Zur\t2000332868\tDM/M C\n…`}
+          rows={6}
+          style={{
+            width: '100%', padding: 10, borderRadius: 10,
+            border: '1px solid var(--line)', background: 'var(--field, var(--surface-2))',
+            color: 'var(--ink)', font: '13px/1.4 var(--font-mono, monospace)',
+            resize: 'vertical',
+          }}
+        />
+        <button
+          type="button"
+          onClick={runCreate}
+          disabled={busyCreate || !createText.trim()}
+          style={{
+            height: 36, padding: '0 12px', borderRadius: 10, border: 'none',
+            background: 'var(--team, #2563eb)', color: '#fff', fontWeight: 700,
+            cursor: busyCreate ? 'not-allowed' : 'pointer', opacity: busyCreate || !createText.trim() ? 0.5 : 1,
+          }}
+        >
+          {busyCreate ? 'Creating…' : 'Create these players'}
+        </button>
+        {createResult && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+            <div style={{ color: 'var(--pos)' }}>Created: {createResult.created.length}</div>
+            {createResult.skipped_existing.length > 0 && (
+              <details style={{ color: 'var(--ink-3)' }}>
+                <summary>Kept existing: {createResult.skipped_existing.length}</summary>
+                <ul style={{ marginTop: 6, paddingLeft: 18 }}>
+                  {createResult.skipped_existing.map((s, i) => (
+                    <li key={i}>{s.full_name} — {s.reason}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {createResult.failed.length > 0 && (
+              <details style={{ color: 'var(--neg)' }}>
+                <summary>Failed: {createResult.failed.length}</summary>
+                <ul style={{ marginTop: 6, paddingLeft: 18 }}>
+                  {createResult.failed.map((f, i) => (
+                    <li key={i}>{f.full_name} — {f.reason}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+        )}
+
+        <div style={{ height: 1, background: 'var(--line-soft)', margin: '4px 0' }} />
+
+        {/* Mark as regens */}
+        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-2)' }}>Mark as regens</div>
+        <textarea
+          value={regenText}
+          onChange={(e) => setRegenText(e.target.value)}
+          placeholder={`Álvaro Cohen\nBen Klinger\nBohdan Ivanenko\n…`}
+          rows={5}
+          style={{
+            width: '100%', padding: 10, borderRadius: 10,
+            border: '1px solid var(--line)', background: 'var(--field, var(--surface-2))',
+            color: 'var(--ink)', font: '13px/1.4 var(--font-mono, monospace)',
+            resize: 'vertical',
+          }}
+        />
+        <button
+          type="button"
+          onClick={runRegen}
+          disabled={busyRegen || !regenText.trim()}
+          style={{
+            height: 36, padding: '0 12px', borderRadius: 10, border: 'none',
+            background: 'var(--team, #2563eb)', color: '#fff', fontWeight: 700,
+            cursor: busyRegen ? 'not-allowed' : 'pointer', opacity: busyRegen || !regenText.trim() ? 0.5 : 1,
+          }}
+        >
+          {busyRegen ? 'Marking…' : 'Mark these as regens'}
+        </button>
+        {regenResult && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+            <div style={{ color: 'var(--pos)' }}>Marked: {regenResult.marked.length}</div>
+            {regenResult.unmatched.length > 0 && (
+              <details style={{ color: 'var(--neg)' }}>
+                <summary>Not found: {regenResult.unmatched.length}</summary>
+                <ul style={{ marginTop: 6, paddingLeft: 18, color: 'var(--ink-3)' }}>
+                  {regenResult.unmatched.map((u, i) => (
+                    <li key={i}>{u.name} — {u.reason}</li>
+                  ))}
                 </ul>
               </details>
             )}
