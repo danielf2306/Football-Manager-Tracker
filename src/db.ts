@@ -328,6 +328,22 @@ const PG_SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS idx_team_alt_stadiums_team ON team_alternate_stadiums(team_name);
 
+  -- Known opposition squad — manually added or auto-discovered from
+  -- opposition scorer rows. Feeds the "their squad" panel on the team
+  -- profile and lets the UI enrich scorer names with position / notes
+  -- when a match report surfaces one of them. Global by team name
+  -- (same pattern as team_home_stadiums and team_color_overrides).
+  CREATE TABLE IF NOT EXISTS opposition_players (
+    id SERIAL PRIMARY KEY,
+    team_name TEXT NOT NULL,
+    player_name TEXT NOT NULL,
+    position TEXT,
+    note TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(team_name, player_name)
+  );
+  CREATE INDEX IF NOT EXISTS idx_opposition_players_team ON opposition_players(team_name);
+
   -- Opposition scorers — one row per goal our OPPONENT scored against
   -- us in a specific match. Only populated for matches against clubs
   -- currently marked as rivals in save_rivals (see /api/upload-stats
@@ -653,6 +669,19 @@ const SQLITE_MIGRATIONS = [
     label: 'team_alternate_stadiums',
   },
   { sql: 'CREATE INDEX IF NOT EXISTS idx_team_alt_stadiums_team ON team_alternate_stadiums(team_name)', label: 'team_alternate_stadiums_idx' },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS opposition_players (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      team_name TEXT NOT NULL,
+      player_name TEXT NOT NULL,
+      position TEXT,
+      note TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(team_name, player_name)
+    )`,
+    label: 'opposition_players',
+  },
+  { sql: 'CREATE INDEX IF NOT EXISTS idx_opposition_players_team ON opposition_players(team_name)', label: 'opposition_players_idx' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)

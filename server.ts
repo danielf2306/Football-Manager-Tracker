@@ -9886,6 +9886,181 @@ app.delete('/api/alternate-stadiums/:id', async (req, res) => {
   }
 });
 
+// ── Opposition squad per team ──────────────────────────────────────────
+// GET  /api/teams/:teamName/opposition-players    → manual entries + auto-
+//                                                   discovered scorers from
+//                                                   match_opposition_goals
+// POST /api/teams/:teamName/opposition-players    { player_name, position?, note? }
+// PUT  /api/opposition-players/:id                → edit position/note
+// DEL  /api/opposition-players/:id                → remove
+app.get('/api/teams/:teamName/opposition-players', async (req, res) => {
+  const teamName = String(req.params.teamName || '').trim();
+  if (!teamName) return res.status(400).json({ error: 'teamName required' });
+  try {
+    const manual = (await db.all(
+      `SELECT id, team_name, player_name, position, note, created_at
+       FROM opposition_players
+       WHERE team_name = ?
+       ORDER BY player_name ASC`,
+      teamName,
+    )) as Array<{ id: number; team_name: string; player_name: string; position: string | null; note: string | null; created_at: string | null }>;
+
+    // Auto-discovered scorers — pull every opposition scorer we've
+    // stored across matches against this team, with a goals count.
+    // Merged into the response as `discovered` so the UI can mark
+    // rows that came from OCR vs. manually added.
+    const discovered = (await db.all(
+      `SELECT g.scorer_name AS player_name,
+              COUNT(*) AS goals_against_us
+       FROM match_opposition_goals g
+       JOIN matches m ON m.id = g.match_id
+       WHERE m.opponent = ?
+       GROUP BY g.scorer_name
+       ORDER BY COUNT(*) DESC`,
+      teamName,
+    )) as Array<{ player_name: string; goals_against_us: number | string }>;
+
+    // Union — every discovered scorer becomes a lightweight row if not
+    // already in the manual list. Manual rows keep their id / position /
+    // note; discovered-only rows have id: null so the UI can render an
+    // "add to squad" affordance.
+    const manualByName = new Map<string, typeof manual[number]>();
+    for (const p of manual) manualByName.set(p.player_name.trim().toLowerCase(), p);
+    const goalsByName = new Map<string, number>();
+    for (const d of discovered) {
+      goalsByName.set(d.player_name.trim().toLowerCase(), Number(d.goals_against_us) || 0);
+    }
+
+    const players: Array<{
+      id: number | null;
+      player_name: string;
+      position: string | null;
+      note: string | null;
+      goals_against_us: number;
+      source: 'manual' | 'discovered' | 'both';
+    }> = [];
+
+    for (const p of manual) {
+      const key = p.player_name.trim().toLowerCase();
+      const goals = goalsByName.get(key) ?? 0;
+      players.push({
+        id: p.id,
+        player_name: p.player_name,
+        position: p.position,
+        note: p.note,
+        goals_against_us: goals,
+        source: goals > 0 ? 'both' : 'manual',
+      });
+    }
+    for (const d of discovered) {
+      const key = d.player_name.trim().toLowerCase();
+      if (manualByName.has(key)) continue;
+      players.push({
+        id: null,
+        player_name: d.player_name,
+        position: null,
+        note: null,
+        goals_against_us: Number(d.goals_against_us) || 0,
+        source: 'discovered',
+      });
+    }
+
+    // Sort: manual first (alphabetical), discovered second (by goals desc).
+    players.sort((a, b) => {
+      const sourceOrder = { manual: 0, both: 0, discovered: 1 } as const;
+      const so = sourceOrder[a.source] - sourceOrder[b.source];
+      if (so !== 0) return so;
+      if (a.source === 'discovered') return b.goals_against_us - a.goals_against_us;
+      return a.player_name.localeCompare(b.player_name);
+    });
+
+    res.json({ players });
+  } catch (e: any) {
+    console.error('opposition players list:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post('/api/teams/:teamName/opposition-players', async (req, res) => {
+  const teamName = String(req.params.teamName || '').trim();
+  if (!teamName) return res.status(400).json({ error: 'teamName required' });
+  const playerName = String(req.body?.player_name || '').trim();
+  if (!playerName) return res.status(400).json({ error: 'player_name required' });
+  const positionRaw = typeof req.body?.position === 'string' ? req.body.position.trim() : '';
+  const noteRaw = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
+  const position = positionRaw.length > 0 ? positionRaw : null;
+  const note = noteRaw.length > 0 ? noteRaw : null;
+  try {
+    // UNIQUE(team, player) — an existing row for the same pair returns
+    // itself (idempotent add). Updates go through PUT.
+    const existing = await db.get(
+      'SELECT id, team_name, player_name, position, note, created_at FROM opposition_players WHERE team_name = ? AND player_name = ?',
+      teamName, playerName,
+    );
+    if (existing) return res.json({ player: existing });
+    const result = await db.run(
+      'INSERT INTO opposition_players (team_name, player_name, position, note) VALUES (?, ?, ?, ?)',
+      teamName, playerName, position, note,
+    );
+    const newId = (result as { lastID?: number }).lastID
+      ?? (await db.get(
+        'SELECT id FROM opposition_players WHERE team_name = ? AND player_name = ?',
+        teamName, playerName,
+      ) as { id: number } | undefined)?.id;
+    const row = await db.get(
+      'SELECT id, team_name, player_name, position, note, created_at FROM opposition_players WHERE id = ?',
+      newId,
+    );
+    res.status(201).json({ player: row });
+  } catch (e: any) {
+    console.error('opposition players create:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.put('/api/opposition-players/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isFinite(id)) return res.status(400).json({ error: 'invalid id' });
+  const positionRaw = typeof req.body?.position === 'string' ? req.body.position.trim() : '';
+  const noteRaw = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
+  const nameRaw = typeof req.body?.player_name === 'string' ? req.body.player_name.trim() : '';
+  const position = positionRaw.length > 0 ? positionRaw : null;
+  const note = noteRaw.length > 0 ? noteRaw : null;
+  try {
+    if (nameRaw) {
+      await db.run(
+        'UPDATE opposition_players SET player_name = ?, position = ?, note = ? WHERE id = ?',
+        nameRaw, position, note, id,
+      );
+    } else {
+      await db.run(
+        'UPDATE opposition_players SET position = ?, note = ? WHERE id = ?',
+        position, note, id,
+      );
+    }
+    const row = await db.get(
+      'SELECT id, team_name, player_name, position, note, created_at FROM opposition_players WHERE id = ?',
+      id,
+    );
+    res.json({ player: row });
+  } catch (e: any) {
+    console.error('opposition players update:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete('/api/opposition-players/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isFinite(id)) return res.status(400).json({ error: 'invalid id' });
+  try {
+    await db.run('DELETE FROM opposition_players WHERE id = ?', id);
+    res.json({ ok: true });
+  } catch (e: any) {
+    console.error('opposition players delete:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 app.post('/api/teams/:teamName/rename', async (req, res) => {
   const teamName = String(req.params.teamName || '').trim();
   const newName = String(req.body?.new_name || '').trim();
@@ -9933,6 +10108,23 @@ app.post('/api/teams/:teamName/rename', async (req, res) => {
       // Alt stadiums move over too — no unique constraint so the update
       // just switches the team_name in place.
       await tx.run('UPDATE team_alternate_stadiums SET team_name = ? WHERE team_name = ?', newName, teamName);
+      // Opposition players — UNIQUE(team, player) so if the target
+      // already has an entry for the same player name we drop the old
+      // one instead of failing the transaction. The remaining rows are
+      // simply retargeted.
+      const clashing = (await tx.all(
+        `SELECT op.id FROM opposition_players op
+         WHERE op.team_name = ?
+           AND EXISTS (
+             SELECT 1 FROM opposition_players op2
+             WHERE op2.team_name = ? AND op2.player_name = op.player_name
+           )`,
+        teamName, newName,
+      )) as Array<{ id: number }>;
+      for (const c of clashing) {
+        await tx.run('DELETE FROM opposition_players WHERE id = ?', c.id);
+      }
+      await tx.run('UPDATE opposition_players SET team_name = ? WHERE team_name = ?', newName, teamName);
     });
     res.json({ team_name: newName, from: teamName, changed });
   } catch (e: any) {
