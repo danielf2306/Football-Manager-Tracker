@@ -695,9 +695,31 @@ type MergeResult = {
 
 function MergeDuplicatesSubsection() {
   const { showToast } = useToast();
-  const [text, setText] = React.useState('Kerim Alajbegović\tAlajbegović');
+  const [text, setText] = React.useState('');
   const [busy, setBusy] = React.useState(false);
+  const [scanning, setScanning] = React.useState(false);
   const [result, setResult] = React.useState<MergeResult | null>(null);
+
+  const scan = async () => {
+    setScanning(true);
+    try {
+      const res = await fetch('/api/admin/find-duplicates');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = (await res.text()).trim();
+      if (!body) {
+        showToast({ tone: 'success', message: 'No duplicate rows found — nothing to merge.' });
+        setText('');
+        return;
+      }
+      setText(body);
+      const count = body.split(/\n/).length;
+      showToast({ tone: 'success', message: `Loaded ${count} duplicate pair${count === 1 ? '' : 's'}` });
+    } catch (err: unknown) {
+      showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Scan failed' });
+    } finally {
+      setScanning(false);
+    }
+  };
 
   const run = async () => {
     const pairs: Array<{ source: string; target: string }> = [];
@@ -752,18 +774,33 @@ function MergeDuplicatesSubsection() {
           resize: 'vertical',
         }}
       />
-      <button
-        type="button"
-        onClick={run}
-        disabled={busy || !text.trim()}
-        style={{
-          height: 36, padding: '0 12px', borderRadius: 10, border: 'none',
-          background: 'var(--team, #2563eb)', color: '#fff', fontWeight: 700,
-          cursor: busy ? 'not-allowed' : 'pointer', opacity: busy || !text.trim() ? 0.5 : 1,
-        }}
-      >
-        {busy ? 'Merging…' : 'Merge these pairs'}
-      </button>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={scan}
+          disabled={scanning}
+          style={{
+            height: 36, padding: '0 12px', borderRadius: 10,
+            border: '1px solid var(--line)', background: 'var(--surface-2)',
+            color: 'var(--ink)', fontWeight: 700,
+            cursor: scanning ? 'not-allowed' : 'pointer', opacity: scanning ? 0.5 : 1,
+          }}
+        >
+          {scanning ? 'Scanning…' : '1. Find duplicates'}
+        </button>
+        <button
+          type="button"
+          onClick={run}
+          disabled={busy || !text.trim()}
+          style={{
+            height: 36, padding: '0 12px', borderRadius: 10, border: 'none',
+            background: 'var(--team, #2563eb)', color: '#fff', fontWeight: 700,
+            cursor: busy ? 'not-allowed' : 'pointer', opacity: busy || !text.trim() ? 0.5 : 1,
+          }}
+        >
+          {busy ? 'Merging…' : '2. Merge these pairs'}
+        </button>
+      </div>
       {result && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
           <div style={{ color: 'var(--pos)' }}>Merged: {result.merged.length}</div>
