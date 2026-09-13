@@ -13,6 +13,7 @@ import { parseColorInput, readableForeground } from '../lib/colorNames';
 import { useToast } from '../hooks/ToastProvider';
 import { RivalToggleButton } from '../components/RivalToggleButton';
 import { ClubCrest } from '../components/ClubCrest';
+import { StadiumSuggestInput } from '../components/StadiumSuggestInput';
 import {
   getClubShortNameOverride,
   getClubLogoOverride,
@@ -620,8 +621,6 @@ function HomeStadiumPanel({ teamName, onSaved }: { teamName: string; onSaved?: (
     }
   };
 
-  const suggestions = candidates.filter((s) => s.toLowerCase().includes(value.trim().toLowerCase())).slice(0, 6);
-
   return (
     <div className="panel">
       <div className="ph"><span className="pt">Home ground</span></div>
@@ -631,25 +630,12 @@ function HomeStadiumPanel({ teamName, onSaved }: { teamName: string; onSaved?: (
             ? <>Currently set to <span style={{ color: 'var(--ink)', fontWeight: 600 }}>{current}</span> (override).</>
             : 'No override — the Rivals card auto-detects the most-common-away-stadium.'}
         </div>
-        <input
-          type="text"
+        <StadiumSuggestInput
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={setValue}
+          candidates={candidates}
           placeholder="Stadium name"
-          list={`stadium-suggest-${teamName}`}
-          style={{
-            height: 38,
-            background: 'var(--field, var(--surface-2))',
-            border: '1px solid var(--line)',
-            borderRadius: 10,
-            color: 'var(--ink)',
-            padding: '0 12px',
-            font: 'inherit',
-          }}
         />
-        <datalist id={`stadium-suggest-${teamName}`}>
-          {suggestions.map((s) => <option key={s} value={s} />)}
-        </datalist>
         <div style={{ display: 'flex', gap: 8 }}>
           <button
             type="button"
@@ -900,22 +886,15 @@ function AlternateStadiumsPanel({ teamName }: { teamName: string }) {
         )}
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <input
-            type="text"
-            value={stadium}
-            onChange={(e) => setStadium(e.target.value)}
-            placeholder="Stadium name"
-            list={`alt-stadium-suggest-${teamName}`}
-            style={{
-              flex: '1 1 160px', minWidth: 0,
-              height: 36, background: 'var(--field, var(--surface-2))',
-              border: '1px solid var(--line)', borderRadius: 10,
-              color: 'var(--ink)', padding: '0 12px', font: 'inherit',
-            }}
-          />
-          <datalist id={`alt-stadium-suggest-${teamName}`}>
-            {candidates.map((c) => <option key={c} value={c} />)}
-          </datalist>
+          <div style={{ flex: '1 1 160px', minWidth: 0 }}>
+            <StadiumSuggestInput
+              value={stadium}
+              onChange={setStadium}
+              candidates={candidates}
+              placeholder="Stadium name"
+              style={{ height: 36 }}
+            />
+          </div>
           <input
             type="text"
             value={note}
