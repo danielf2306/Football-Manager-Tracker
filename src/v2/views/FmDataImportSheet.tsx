@@ -678,8 +678,108 @@ function UnmatchedCleanupPanel() {
             )}
           </div>
         )}
+
+        <div style={{ height: 1, background: 'var(--line-soft)', margin: '4px 0' }} />
+
+        {/* Merge duplicate rows */}
+        <MergeDuplicatesSubsection />
       </div>
     </div>
+  );
+}
+
+type MergeResult = {
+  merged: Array<{ source: string; target: string; target_id: number }>;
+  failed: Array<{ source: string; target: string; reason: string }>;
+};
+
+function MergeDuplicatesSubsection() {
+  const { showToast } = useToast();
+  const [text, setText] = React.useState('Kerim Alajbegović\tAlajbegović');
+  const [busy, setBusy] = React.useState(false);
+  const [result, setResult] = React.useState<MergeResult | null>(null);
+
+  const run = async () => {
+    const pairs: Array<{ source: string; target: string }> = [];
+    for (const line of text.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      const parts = trimmed.split(/\t|,|→|->/).map((s) => s.trim()).filter(Boolean);
+      if (parts.length < 2) continue;
+      pairs.push({ source: parts[0], target: parts[1] });
+    }
+    if (pairs.length === 0) {
+      showToast({ tone: 'error', message: 'Paste one pair per line: source<TAB>target' });
+      return;
+    }
+    setBusy(true);
+    setResult(null);
+    try {
+      const res = await fetch('/api/admin/merge-duplicate-rows', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pairs }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Merge failed');
+      const j = (await res.json()) as MergeResult;
+      setResult(j);
+      showToast({ tone: 'success', message: `${j.merged.length} merged, ${j.failed.length} failed` });
+    } catch (err: unknown) {
+      showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Merge failed' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-2)' }}>Merge duplicate rows</div>
+      <div style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4 }}>
+        Cleanup for duplicates created before the enrichment fix.
+        Each line pairs the extra row with the original one. The extra
+        row's fm_id / full_name / position / is_regen is carried over,
+        its match stats & goals are moved, then the extra row is deleted.
+      </div>
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder={`Kerim Alajbegović\tAlajbegović\n…`}
+        rows={3}
+        style={{
+          width: '100%', padding: 10, borderRadius: 10,
+          border: '1px solid var(--line)', background: 'var(--field, var(--surface-2))',
+          color: 'var(--ink)', font: '13px/1.4 var(--font-mono, monospace)',
+          resize: 'vertical',
+        }}
+      />
+      <button
+        type="button"
+        onClick={run}
+        disabled={busy || !text.trim()}
+        style={{
+          height: 36, padding: '0 12px', borderRadius: 10, border: 'none',
+          background: 'var(--team, #2563eb)', color: '#fff', fontWeight: 700,
+          cursor: busy ? 'not-allowed' : 'pointer', opacity: busy || !text.trim() ? 0.5 : 1,
+        }}
+      >
+        {busy ? 'Merging…' : 'Merge these pairs'}
+      </button>
+      {result && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+          <div style={{ color: 'var(--pos)' }}>Merged: {result.merged.length}</div>
+          {result.failed.length > 0 && (
+            <details style={{ color: 'var(--neg)' }}>
+              <summary>Failed: {result.failed.length}</summary>
+              <ul style={{ marginTop: 6, paddingLeft: 18, color: 'var(--ink-3)' }}>
+                {result.failed.map((f, i) => (
+                  <li key={i}>{f.source} → {f.target} — {f.reason}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
+    </>
   );
 }
 
