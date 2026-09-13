@@ -10455,20 +10455,35 @@ app.put('/api/players/:id/fm-id', async (req, res) => {
 });
 
 // Bulk-map player names → FM Unique IDs. Body:
-//   { rows: [{ name: "Yildiz", fm_id: 19012345 }, ...] }
-// For each row, exact-match on players.name (case-insensitive), set
-// players.fm_id. Returns matched/unmatched/duplicates so the user can
-// hand-fix the ones the name-match couldn't resolve.
+//   { rows: [{ name: "Adam Grimberg", fm_id: 2002047449 }, ...] }
+// Tries three tiers of match against players (case-insensitive):
+//   1. exact players.full_name  (works when FM's Squad HTML enriched it)
+//   2. exact players.name       (works when OCR captured the full name)
+//   3. last token of the row's name → players.name
+//      (the OCR default — DB stores just the last name, FMRTE gives
+//      "First Last"; strip to the last token and match.)
+// Ties (multiple tracker players share the same last name) are surfaced
+// in `unmatched` so the user can hand-pick.
 app.post('/api/admin/import-fm-ids', async (req, res) => {
   const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
   if (!rows) return res.status(400).json({ error: 'body must be { rows: [{name, fm_id}, ...] }' });
 
-  const players = (await db.all('SELECT id, name FROM players')) as Array<{ id: number; name: string }>;
-  const byLower = new Map<string, number[]>();
+  const players = (await db.all('SELECT id, name, full_name FROM players')) as Array<{ id: number; name: string; full_name: string | null }>;
+  const byExactName = new Map<string, number[]>();
+  const byExactFullName = new Map<string, number[]>();
+  const byLastToken = new Map<string, number[]>();
+  const push = (m: Map<string, number[]>, k: string, id: number) => {
+    (m.get(k) ?? m.set(k, []).get(k)!).push(id);
+  };
   for (const p of players) {
-    const key = (p.name ?? '').trim().toLowerCase();
-    if (!key) continue;
-    (byLower.get(key) ?? byLower.set(key, []).get(key)!).push(p.id);
+    const clean = (p.name ?? '').trim();
+    if (clean) {
+      push(byExactName, clean.toLowerCase(), p.id);
+      const last = clean.split(/\s+/).slice(-1)[0].toLowerCase();
+      push(byLastToken, last, p.id);
+    }
+    const full = (p.full_name ?? '').trim();
+    if (full) push(byExactFullName, full.toLowerCase(), p.id);
   }
 
   const matched: Array<{ name: string; fm_id: number; player_id: number }> = [];
@@ -10481,14 +10496,24 @@ app.post('/api/admin/import-fm-ids', async (req, res) => {
       unmatched.push({ name, fm_id: fmId, reason: 'invalid row' });
       continue;
     }
-    const key = name.toLowerCase();
-    const hits = byLower.get(key) ?? [];
+    const lower = name.toLowerCase();
+    let hits = byExactFullName.get(lower) ?? [];
+    let method = 'full name';
     if (hits.length === 0) {
-      unmatched.push({ name, fm_id: fmId, reason: 'no player with that name in the tracker' });
+      hits = byExactName.get(lower) ?? [];
+      method = 'exact name';
+    }
+    if (hits.length === 0) {
+      const lastToken = name.split(/\s+/).slice(-1)[0].toLowerCase();
+      hits = byLastToken.get(lastToken) ?? [];
+      method = 'last name';
+    }
+    if (hits.length === 0) {
+      unmatched.push({ name, fm_id: fmId, reason: 'no player matches by full name, exact name, or last name' });
       continue;
     }
     if (hits.length > 1) {
-      unmatched.push({ name, fm_id: fmId, reason: `${hits.length} tracker players share this name — set fm_id manually` });
+      unmatched.push({ name, fm_id: fmId, reason: `${hits.length} tracker players share this ${method} — set fm_id manually` });
       continue;
     }
     await db.run('UPDATE players SET fm_id = ? WHERE id = ?', fmId, hits[0]);
