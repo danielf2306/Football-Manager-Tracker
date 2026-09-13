@@ -10304,6 +10304,88 @@ app.delete('/api/players/:id/photo', async (req, res) => {
   }
 });
 
+// Bulk import player photos from an LLM's JSON output. Body:
+//   { photos: [{ player_id: 42, image_url: "https://..." }, ...] }
+// Downloads each URL server-side, verifies image content-type, caps at
+// 220 KiB raw (~300 KiB base64), and INSERT ... ON CONFLICT DO NOTHING
+// so existing user uploads are preserved. Returns an { imported,
+// skipped_existing, failed } summary just like the crest importer.
+app.post('/api/admin/import-player-photos', async (req, res) => {
+  const rows = Array.isArray(req.body?.photos) ? req.body.photos : null;
+  if (!rows) return res.status(400).json({ error: 'body must be { photos: [{player_id, image_url}, ...] }' });
+
+  const USER_AGENT = 'FMStatsTracker-PhotoImporter/1.0 (https://github.com/danielf2306/football-manager-tracker)';
+  const MAX_RAW_BYTES = 220 * 1024;
+  const CT_MAP: Record<string, string> = {
+    'image/png': 'png', 'image/jpeg': 'jpeg', 'image/jpg': 'jpeg',
+    'image/webp': 'webp', 'image/gif': 'gif',
+  };
+
+  const existing = (await db.all('SELECT player_id FROM player_photos')) as Array<{ player_id: number }>;
+  const hasPhoto = new Set(existing.map((r) => r.player_id));
+
+  const result = { imported: [] as number[], skipped_existing: [] as number[], failed: [] as Array<{ player_id: number; reason: string }> };
+
+  for (const row of rows) {
+    const pid = Number(row?.player_id);
+    const url = String(row?.image_url ?? '').trim();
+    if (!Number.isFinite(pid) || pid <= 0 || !url || !/^https?:\/\//i.test(url)) {
+      result.failed.push({ player_id: pid || 0, reason: 'invalid row (need player_id and https URL)' });
+      continue;
+    }
+    if (hasPhoto.has(pid)) { result.skipped_existing.push(pid); continue; }
+
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15_000);
+      let dataUrl: string | null = null;
+      let reason = '';
+      try {
+        const r = await fetch(url, {
+          headers: { 'User-Agent': USER_AGENT, 'Accept': 'image/*' },
+          redirect: 'follow',
+          signal: controller.signal,
+        });
+        if (!r.ok) { reason = `http ${r.status}`; }
+        else {
+          const ct = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+          const tag = CT_MAP[ct];
+          if (!tag) reason = `unsupported content-type: ${ct || 'none'}`;
+          else {
+            const buf = Buffer.from(await r.arrayBuffer());
+            if (buf.length === 0) reason = 'empty body';
+            else if (buf.length > MAX_RAW_BYTES) reason = `too large (${(buf.length / 1024).toFixed(0)} KiB)`;
+            else dataUrl = `data:image/${tag};base64,${buf.toString('base64')}`;
+          }
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+      if (!dataUrl) { result.failed.push({ player_id: pid, reason: reason || 'fetch failed' }); continue; }
+
+      if (db.isPg) {
+        await db.run(
+          `INSERT INTO player_photos (player_id, photo_data_url, updated_at)
+           VALUES (?, ?, CURRENT_TIMESTAMP)
+           ON CONFLICT (player_id) DO NOTHING`,
+          pid, dataUrl,
+        );
+      } else {
+        await db.run(
+          'INSERT OR IGNORE INTO player_photos (player_id, photo_data_url) VALUES (?, ?)',
+          pid, dataUrl,
+        );
+      }
+      result.imported.push(pid);
+      await new Promise((r) => setTimeout(r, 150));
+    } catch (e: any) {
+      result.failed.push({ player_id: pid, reason: e?.message ?? String(e) });
+    }
+  }
+
+  res.json(result);
+});
+
 // Player list with team + season context, meant for pasting into the
 // crest-import LLM prompt. Returns plain text by default so long-press
 // → Select all → Copy works cleanly on a phone. ?format=json for
