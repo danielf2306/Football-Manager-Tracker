@@ -580,6 +580,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
           await tx.run(`DELETE FROM seasons WHERE id IN (${ph})`, ...seasonIds);
         }
         await tx.run('DELETE FROM player_transfers WHERE save_id = ?', saveId);
+        await tx.run('DELETE FROM player_save_full_names WHERE save_id = ?', saveId);
         // Null out current_tenure_id before deleting tenures (circular FK in PostgreSQL)
         await tx.run('UPDATE saves SET current_tenure_id = NULL WHERE id = ?', saveId);
         await tx.run(`DELETE FROM tenures WHERE id IN (${tenureIds.map(() => '?').join(',')})`, ...tenureIds);
@@ -10322,6 +10323,65 @@ app.put('/api/players/:id/full-name', async (req, res) => {
     res.json({ player_id: playerId, full_name: value });
   } catch (e: any) {
     console.error('player full-name set:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Per-save override for a single player's full_name. The same OCR
+// last name can point to different real players across saves (e.g.
+// "Khalaili" is Anan in one save and Iyad in another). Nullable —
+// clearing falls back to the global players.full_name.
+app.put('/api/saves/:saveId/players/:name/full-name', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  const playerName = String(req.params.name || '').trim();
+  if (!Number.isFinite(saveId) || saveId <= 0) return res.status(400).json({ error: 'invalid save id' });
+  if (!playerName) return res.status(400).json({ error: 'player name required' });
+  const raw = req.body?.full_name;
+  const value = raw == null || String(raw).trim() === '' ? null : String(raw).trim();
+  if (value != null && value.length > 200) {
+    return res.status(400).json({ error: 'full_name must be 200 chars or fewer' });
+  }
+  try {
+    const save = await db.get('SELECT id FROM saves WHERE id = ?', saveId);
+    if (!save) return res.status(404).json({ error: 'save not found' });
+    if (value == null) {
+      await db.run('DELETE FROM player_save_full_names WHERE save_id = ? AND player_name = ?', saveId, playerName);
+    } else if (db.isPg) {
+      await db.run(
+        `INSERT INTO player_save_full_names (save_id, player_name, full_name)
+         VALUES (?, ?, ?)
+         ON CONFLICT (save_id, player_name) DO UPDATE SET full_name = EXCLUDED.full_name, updated_at = CURRENT_TIMESTAMP`,
+        saveId, playerName, value,
+      );
+    } else {
+      await db.run(
+        `INSERT INTO player_save_full_names (save_id, player_name, full_name)
+         VALUES (?, ?, ?)
+         ON CONFLICT(save_id, player_name) DO UPDATE SET full_name = excluded.full_name, updated_at = CURRENT_TIMESTAMP`,
+        saveId, playerName, value,
+      );
+    }
+    res.json({ save_id: saveId, player_name: playerName, full_name: value });
+  } catch (e: any) {
+    console.error('per-save full-name set:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Bulk map of players.name → per-save full_name for the given save.
+// Boot-loaded when the user opens a save so the display cache can
+// apply the override before rendering.
+app.get('/api/saves/:saveId/player-full-names', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  if (!Number.isFinite(saveId) || saveId <= 0) return res.status(400).json({ error: 'invalid save id' });
+  try {
+    const rows = await db.all(
+      "SELECT player_name AS name, full_name FROM player_save_full_names WHERE save_id = ? AND TRIM(full_name) <> ''",
+      saveId,
+    );
+    res.json({ overrides: rows });
+  } catch (e: any) {
+    console.error('per-save full-names list:', e);
     res.status(500).json({ error: e.message });
   }
 });

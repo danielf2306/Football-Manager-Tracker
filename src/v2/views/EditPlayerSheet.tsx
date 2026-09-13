@@ -12,7 +12,13 @@ import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { Toggle } from '../components/Toggle';
 import { useToast } from '../hooks/ToastProvider';
 import { PlayerAvatar } from '../components/PlayerAvatar';
-import { upsertPlayerFullName, removePlayerFullName } from '../lib/playerDisplay';
+import {
+  upsertPlayerFullName,
+  removePlayerFullName,
+  upsertPlayerFullNameForSave,
+  removePlayerFullNameForSave,
+  playerSaveFullNameOrNull,
+} from '../lib/playerDisplay';
 import {
   getPlayerPhoto,
   upsertPlayerPhoto,
@@ -217,6 +223,8 @@ export function EditPlayerSheet({
   const [shirtNumber, setShirtNumber] = React.useState('');
   const [fullName, setFullName] = React.useState('');
   const [savingFullName, setSavingFullName] = React.useState(false);
+  const [saveFullName, setSaveFullName] = React.useState('');
+  const [savingSaveFullName, setSavingSaveFullName] = React.useState(false);
   const [isRegen, setIsRegen] = React.useState(false);
   const [savingRegen, setSavingRegen] = React.useState(false);
   const [fmId, setFmId] = React.useState('');
@@ -394,6 +402,7 @@ export function EditPlayerSheet({
       setBirthDate(isoToDisplay(player.birth_date));
       setShirtNumber(player.shirt_number != null ? String(player.shirt_number) : '');
       setFullName(player.full_name ?? '');
+      setSaveFullName(playerSaveFullNameOrNull(player.name) ?? '');
       setIsRegen(player.is_regen === 1);
       setFmId(player.fm_id != null ? String(player.fm_id) : '');
       setRwGoals(player.realWorld && player.realWorld.goals > 0 ? String(player.realWorld.goals) : '');
@@ -730,6 +739,60 @@ export function EditPlayerSheet({
                   Real world / FM name in full. Match reports still key on
                   "{player.name}" (the OCR value) — this is display-only.
                   Leave empty to show the last name.
+                </div>
+                <label className="uin" style={{ marginTop: 6 }}>
+                  <span className="ul">Full name in this save (overrides global)</span>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <input
+                      type="text"
+                      className="field"
+                      value={saveFullName}
+                      onChange={(e) => setSaveFullName(e.target.value)}
+                      placeholder={fullName ? `Global: ${fullName}` : `e.g. Iyad ${player.name}`}
+                      spellCheck={false}
+                      style={{ flex: 1 }}
+                    />
+                    <button
+                      type="button"
+                      disabled={savingSaveFullName}
+                      onClick={async () => {
+                        setSavingSaveFullName(true);
+                        try {
+                          const trimmed = saveFullName.trim();
+                          const payload = trimmed === '' ? { full_name: null } : { full_name: trimmed };
+                          const res = await fetch(
+                            `/api/saves/${saveId}/players/${encodeURIComponent(player.name)}/full-name`,
+                            {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify(payload),
+                            },
+                          );
+                          if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Save failed');
+                          if (trimmed === '') removePlayerFullNameForSave(player.name);
+                          else upsertPlayerFullNameForSave(player.name, trimmed);
+                          showToast({ tone: 'success', message: 'Save-specific name saved' });
+                        } catch (err: unknown) {
+                          showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Save failed' });
+                        } finally {
+                          setSavingSaveFullName(false);
+                        }
+                      }}
+                      style={{
+                        padding: '0 12px', borderRadius: 8, border: 'none',
+                        background: 'var(--team, #2563eb)', color: '#fff', fontWeight: 700,
+                        cursor: savingSaveFullName ? 'not-allowed' : 'pointer', opacity: savingSaveFullName ? 0.5 : 1,
+                      }}
+                    >
+                      {savingSaveFullName ? '…' : 'Save'}
+                    </button>
+                  </div>
+                </label>
+                <div className="hint" style={{ marginTop: 4 }}>
+                  Use this when the same OCR last name belongs to different
+                  real players across saves (e.g. Khalaili = Iyad here, but
+                  Anan in another save). Overrides the global full name for
+                  this save only. Leave empty to fall back to the global.
                 </div>
                 <label className="uin" style={{ marginTop: 6 }}>
                   <span className="ul">FM newgen / regen</span>
