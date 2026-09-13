@@ -446,9 +446,10 @@ type CreateResult = {
   skipped_existing: Array<{ full_name: string; reason: string }>;
   failed: Array<{ full_name: string; reason: string }>;
 };
-type MarkRegenResult = {
-  marked: Array<{ name: string; player_id: number }>;
-  unmatched: Array<{ name: string; reason: string }>;
+type ApplyRegensResult = {
+  marked: Array<{ full_name: string; player_id: number }>;
+  created: Array<{ name: string; full_name: string; fm_id: number; player_id: number }>;
+  unmatched: Array<{ full_name: string; reason: string }>;
 };
 
 function UnmatchedCleanupPanel() {
@@ -458,7 +459,7 @@ function UnmatchedCleanupPanel() {
   const [busyCreate, setBusyCreate] = React.useState(false);
   const [busyRegen, setBusyRegen] = React.useState(false);
   const [createResult, setCreateResult] = React.useState<CreateResult | null>(null);
-  const [regenResult, setRegenResult] = React.useState<MarkRegenResult | null>(null);
+  const [regenResult, setRegenResult] = React.useState<ApplyRegensResult | null>(null);
 
   // Same parser as Step 1 — grabs a name-like cell and a numeric UID
   // per row, plus an optional third cell as the FM position.
@@ -516,26 +517,38 @@ function UnmatchedCleanupPanel() {
   };
 
   const runRegen = async () => {
-    const names = regenText
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (names.length === 0) {
-      showToast({ tone: 'error', message: 'Paste one name per line' });
+    // Rich rows first (name<TAB>UID<TAB>position); fall back to a plain
+    // list of names so the panel still supports the old flow.
+    const rich = parseCreateRows(regenText);
+    let rows: Array<{ full_name: string; fm_id?: number; position?: string }> = [];
+    if (rich.length > 0) {
+      rows = rich;
+    } else {
+      rows = regenText
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .map((full_name) => ({ full_name }));
+    }
+    if (rows.length === 0) {
+      showToast({ tone: 'error', message: 'Paste Name<TAB>UID<TAB>Position rows (or one name per line)' });
       return;
     }
     setBusyRegen(true);
     setRegenResult(null);
     try {
-      const res = await fetch('/api/admin/bulk-mark-regen', {
+      const res = await fetch('/api/admin/apply-regens', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ names }),
+        body: JSON.stringify({ rows }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Mark failed');
-      const j = (await res.json()) as MarkRegenResult;
+      const j = (await res.json()) as ApplyRegensResult;
       setRegenResult(j);
-      showToast({ tone: 'success', message: `${j.marked.length} marked, ${j.unmatched.length} unmatched` });
+      showToast({
+        tone: 'success',
+        message: `${j.marked.length} marked, ${j.created.length} created, ${j.unmatched.length} unmatched`,
+      });
     } catch (err: unknown) {
       showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Mark failed' });
     } finally {
@@ -612,7 +625,7 @@ function UnmatchedCleanupPanel() {
         <textarea
           value={regenText}
           onChange={(e) => setRegenText(e.target.value)}
-          placeholder={`Álvaro Cohen\nBen Klinger\nBohdan Ivanenko\n…`}
+          placeholder={`Bohdan Ivanenko\t2000000001\tD C\nEmil Bertelmann\t2000000002\tAM L\n…`}
           rows={5}
           style={{
             width: '100%', padding: 10, borderRadius: 10,
@@ -636,12 +649,15 @@ function UnmatchedCleanupPanel() {
         {regenResult && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
             <div style={{ color: 'var(--pos)' }}>Marked: {regenResult.marked.length}</div>
+            {regenResult.created.length > 0 && (
+              <div style={{ color: 'var(--pos)' }}>Created: {regenResult.created.length}</div>
+            )}
             {regenResult.unmatched.length > 0 && (
               <details style={{ color: 'var(--neg)' }}>
                 <summary>Not found: {regenResult.unmatched.length}</summary>
                 <ul style={{ marginTop: 6, paddingLeft: 18, color: 'var(--ink-3)' }}>
                   {regenResult.unmatched.map((u, i) => (
-                    <li key={i}>{u.name} — {u.reason}</li>
+                    <li key={i}>{u.full_name} — {u.reason}</li>
                   ))}
                 </ul>
               </details>
