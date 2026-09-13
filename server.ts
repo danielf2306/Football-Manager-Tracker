@@ -7023,6 +7023,18 @@ app.post('/api/upload-stats', async (req, res) => {
             },
           },
         },
+        opposition_goal_events: {
+          type: 'array' as const,
+          description: 'OPTIONAL: opposition scorers — one entry per goal the opponent scored against us in this match. Use the same match-timeline reading rules as goal_events (scorer name is closest to the ball icon). Include a minute when visible; is_penalty when marked. DO NOT include own goals here (those already live in goal_events with is_own_goal=true).',
+          items: {
+            type: 'object' as const,
+            properties: {
+              scorer_name: { type: 'string' as const, description: 'The OPPOSITION player who scored this goal. Transcribe exactly as shown, no autocorrect.' },
+              minute: { type: 'integer' as const, description: 'Minute the goal was scored (0 if not visible).' },
+              is_penalty: { type: 'boolean' as const, description: 'True if scored from a penalty.' },
+            },
+          },
+        },
       },
       required: ['opponent', 'competition', 'goals_for', 'goals_against'],
     };
@@ -7669,6 +7681,36 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     }
 
+    // Load this save's rival club names once — opposition scorer rows
+    // are only stored for matches against a currently-marked rival so
+    // the OCR pipeline doesn't spend tokens on scorers the user won't
+    // see. Falls back to the empty set on any error so a broken rivals
+    // fetch never blocks the upload path.
+    let saveIdForRivals: number | null = null;
+    const rivalClubs = new Set<string>();
+    try {
+      const seasonRow = await db.get(
+        `SELECT t.save_id FROM seasons s
+         JOIN tenures t ON t.id = s.tenure_id
+         WHERE s.id = ?`,
+        seasonId,
+      ) as { save_id: number | null } | undefined;
+      if (seasonRow?.save_id != null) {
+        saveIdForRivals = seasonRow.save_id;
+        const rows = await db.all(
+          `SELECT club_name FROM save_rivals
+           WHERE save_id = ? AND club_name IS NOT NULL`,
+          seasonRow.save_id,
+        ) as { club_name: string }[];
+        for (const r of rows) {
+          if (r.club_name) rivalClubs.add(r.club_name.trim().toLowerCase());
+        }
+      }
+    } catch (err) {
+      console.warn('[upload-stats] rival lookup for opposition scorers failed:', err);
+    }
+    void saveIdForRivals;
+
     await db.transaction(async (tx) => {
       for (const data of matchesArray) {
         // Skip duplicate matches that already exist in the DB
@@ -7799,6 +7841,26 @@ app.post('/api/upload-stats', async (req, res) => {
                 insertedPlayerStatIds.add(pid);
               }
             }
+          }
+        }
+
+        // Opposition scorers — only stored when this match's opponent
+        // is on the save's rivals list (see rivalClubs above). Skips
+        // rows without a scorer_name so a Claude misfire on a garbled
+        // timeline can't insert empty records.
+        if (
+          data.opposition_goal_events
+          && Array.isArray(data.opposition_goal_events)
+          && rivalClubs.has(String(data.opponent ?? '').trim().toLowerCase())
+        ) {
+          for (const ev of data.opposition_goal_events) {
+            const name = typeof ev.scorer_name === 'string' ? ev.scorer_name.trim() : '';
+            if (!name) continue;
+            await tx.run(
+              `INSERT INTO match_opposition_goals (match_id, scorer_name, minute, is_penalty)
+               VALUES (?, ?, ?, ?)`,
+              matchId, name, ev.minute || null, ev.is_penalty ? 1 : 0,
+            );
           }
         }
       }
@@ -9307,6 +9369,30 @@ app.get('/api/saves/:saveId/rivals', async (req, res) => {
         }
         recordAtStadium = rec;
       }
+      // Top opposition scorer against us — aggregated from
+      // match_opposition_goals, which is only populated for matches
+      // against clubs currently on the rivals list. Ties break on
+      // "seen more recently" via MAX(match_id) so the more current
+      // player wins if two share the same count.
+      let topOppositionScorer: { name: string; goals: number } | null = null;
+      try {
+        const scorer = (await db.get(
+          `SELECT g.scorer_name AS name, COUNT(*) AS goals
+           FROM match_opposition_goals g
+           JOIN matches m ON m.id = g.match_id
+           JOIN seasons s ON s.id = m.season_id
+           JOIN tenures t ON t.id = s.tenure_id
+           WHERE t.save_id = ? AND m.opponent = ?
+           GROUP BY g.scorer_name
+           ORDER BY COUNT(*) DESC, MAX(g.match_id) DESC
+           LIMIT 1`,
+          saveId, r.club_name,
+        )) as { name: string; goals: number | string } | undefined;
+        if (scorer?.name) {
+          topOppositionScorer = { name: scorer.name, goals: Number(scorer.goals) || 0 };
+        }
+      } catch { /* opposition table missing on old prod deployments — ignore */ }
+
       return {
         ...r,
         h2h,
@@ -9314,6 +9400,7 @@ app.get('/api/saves/:saveId/rivals', async (req, res) => {
         record_at_stadium: recordAtStadium,
         top_formation: pickTop(formations),
         top_manager: pickTop(managers),
+        top_opposition_scorer: topOppositionScorer,
       };
     }));
 
