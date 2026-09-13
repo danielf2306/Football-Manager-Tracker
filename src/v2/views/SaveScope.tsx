@@ -160,7 +160,7 @@ export type SaveScopeProps = {
   activeSave: Save;
   onActiveSaveChange: (id: number) => void;
   onBackToHome: () => void;
-  onOpenSettings?: () => void;
+  onOpenSettings?: (focus?: string) => void;
   /** Deep-link intent from a tapped push notification. Consumed the
    *  moment SaveScope mounts for the target save: opens the match detail
    *  sheet (matchId), or the player profile sheet (playerName), or drops

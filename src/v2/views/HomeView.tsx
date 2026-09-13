@@ -52,8 +52,9 @@ export type HomeViewProps = DashboardProps & {
    *  manager-only rival is tappable too. */
   onSelectManager?: (name: string) => void;
   /** Opens the Settings sheet — used by the Rivals card's "Manage" +
-   *  empty-state CTA so the user can jump straight to the list editor. */
-  onOpenSettings?: () => void;
+   *  empty-state CTA so the user can jump straight to the list editor.
+   *  The optional focus target scrolls Settings to that section. */
+  onOpenSettings?: (focus?: string) => void;
 };
 
 export function HomeView(props: HomeViewProps) {
@@ -129,7 +130,7 @@ export function HomeView(props: HomeViewProps) {
         clubName={activeSave.team_name ?? null}
         onSelectTeam={onSelectTeam}
         onSelectManager={onSelectManager}
-        onOpenSettings={onOpenSettings}
+        onOpenSettings={onOpenSettings ? () => onOpenSettings('rivals') : undefined}
       />
 
       <FabStack onUpload={onUpload} onAddManually={onAddManually} />

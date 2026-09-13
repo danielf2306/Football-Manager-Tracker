@@ -51,6 +51,10 @@ export type SettingsSheetProps = {
    *  since it's intrinsically season-scoped. */
   activeSaveId?: number | null;
   activeSaveName?: string | null;
+  /** When the sheet is opened from a specific card ("Manage" on the
+   *  Rivals card, for example), scroll straight to that section
+   *  instead of dumping the user at the top. */
+  focusSection?: string | null;
 };
 
 export function SettingsSheet({
@@ -58,6 +62,7 @@ export function SettingsSheet({
   onClose,
   activeSaveId,
   activeSaveName,
+  focusSection,
 }: SettingsSheetProps) {
   const [theme, setTheme] = React.useState<Theme>(() => readTheme());
   const [cleared, setCleared] = React.useState(false);
@@ -65,9 +70,28 @@ export function SettingsSheet({
   const [signingOut, setSigningOut] = React.useState(false);
   const { density, pitch, advanced, ball, cardOp, bgTint, setPref } = usePreferences();
 
+  const rivalsSectionRef = React.useRef<HTMLElement | null>(null);
+
   React.useEffect(() => {
     if (!open) setCleared(false);
   }, [open]);
+
+  // Scroll straight to the requested section when the sheet opens with
+  // a focus target — Manage on the Home Rivals card asks for 'rivals'.
+  // The Sheet primitive animates the panel in, so we let a couple of
+  // frames pass before scrolling to avoid landing at the wrong offset
+  // mid-animation.
+  React.useEffect(() => {
+    if (!open || !focusSection) return;
+    const target = focusSection === 'rivals' ? rivalsSectionRef.current : null;
+    if (!target) return;
+    const t = window.setTimeout(() => {
+      try {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch { /* older browser — no-op */ }
+    }, 120);
+    return () => window.clearTimeout(t);
+  }, [open, focusSection]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -278,7 +302,7 @@ export function SettingsSheet({
         </section>
 
         {activeSaveId != null && (
-          <section>
+          <section ref={rivalsSectionRef} data-section="rivals">
             <LabelTiny className="mb-2">Rivals · {activeSaveName ?? 'this save'}</LabelTiny>
             <RivalsPanel saveId={activeSaveId} />
           </section>

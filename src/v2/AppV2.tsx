@@ -155,7 +155,14 @@ export default function AppV2() {
   // different number of hooks on the first vs second render, which is
   // exactly the #310 "rendered more hooks" error.
   const [settingsOpen, setSettingsOpen] = React.useState(false);
-  const openSettings = React.useCallback(() => setSettingsOpen(true), []);
+  // Optional section id to focus once the sheet mounts — the Home tab's
+  // Rivals card passes 'rivals' so Manage lands directly on the editor
+  // instead of the top of Settings.
+  const [settingsFocus, setSettingsFocus] = React.useState<string | null>(null);
+  const openSettings = React.useCallback((focus?: string) => {
+    setSettingsFocus(focus ?? null);
+    setSettingsOpen(true);
+  }, []);
 
   // Listen for push notification taps — pushClient dispatches an
   // `fm-push-tap` window event with the FCM data payload. Route based on
@@ -337,9 +344,10 @@ export default function AppV2() {
 
           <SettingsSheet
             open={settingsOpen}
-            onClose={() => setSettingsOpen(false)}
+            onClose={() => { setSettingsOpen(false); setSettingsFocus(null); }}
             activeSaveId={landingSave?.id ?? null}
             activeSaveName={landingSave?.team_name ?? landingSave?.name ?? null}
+            focusSection={settingsFocus}
           />
         </div>
       </PushCenterProvider>
