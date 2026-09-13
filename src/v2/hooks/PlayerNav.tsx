@@ -13,15 +13,18 @@ import * as React from 'react';
    ────────────────────────────────────────────────────────────────────── */
 
 export type OpenFn = (name: string) => void;
+/** Opens a browse sheet that takes no subject. */
+export type OpenListFn = () => void;
 
 type NavCtx = {
   openPlayer: OpenFn | null;
   openTeam: OpenFn | null;
   openStadium: OpenFn | null;
+  openStadiumList: OpenListFn | null;
   openManager: OpenFn | null;
 };
 
-const EMPTY: NavCtx = { openPlayer: null, openTeam: null, openStadium: null, openManager: null };
+const EMPTY: NavCtx = { openPlayer: null, openTeam: null, openStadium: null, openStadiumList: null, openManager: null };
 
 const PlayerNavContext = React.createContext<NavCtx>(EMPTY);
 
@@ -29,12 +32,14 @@ export function PlayerNavProvider({
   openPlayer,
   openTeam,
   openStadium,
+  openStadiumList,
   openManager,
   children,
 }: {
   openPlayer?: OpenFn;
   openTeam?: OpenFn;
   openStadium?: OpenFn;
+  openStadiumList?: OpenListFn;
   openManager?: OpenFn;
   children: React.ReactNode;
 }) {
@@ -43,9 +48,10 @@ export function PlayerNavProvider({
       openPlayer: openPlayer ?? null,
       openTeam: openTeam ?? null,
       openStadium: openStadium ?? null,
+      openStadiumList: openStadiumList ?? null,
       openManager: openManager ?? null,
     }),
-    [openPlayer, openTeam, openStadium, openManager],
+    [openPlayer, openTeam, openStadium, openStadiumList, openManager],
   );
   return <PlayerNavContext.Provider value={value}>{children}</PlayerNavContext.Provider>;
 }
@@ -63,6 +69,11 @@ export function useOpenTeam(): OpenFn | null {
 /** Open the stadium detail sheet by stadium name. */
 export function useOpenStadium(): OpenFn | null {
   return React.useContext(PlayerNavContext).openStadium;
+}
+
+/** Open the browsable list of every ground played at. */
+export function useOpenStadiumList(): OpenListFn | null {
+  return React.useContext(PlayerNavContext).openStadiumList;
 }
 
 /** Open the rival-manager profile sheet by manager name. */

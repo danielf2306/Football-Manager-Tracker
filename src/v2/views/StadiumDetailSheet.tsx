@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Sheet } from '@/src/components/ui/Sheet';
 import { useFetch } from '../hooks/useFetch';
 import { useToast } from '../hooks/ToastProvider';
+import { fitImageToBudget } from '../lib/fitImage';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -54,6 +55,7 @@ type Response = {
     team_name: string | null;
   };
   scope?: { saveId: number | null; teamName: string | null; kind: 'save' | 'team' | 'all' };
+  image?: { hasImage: boolean; updatedAt: string | null; credit: string | null };
   fm: { all: Aggregate; home: Aggregate; away: Aggregate; neutral: Aggregate };
   realWorld: Aggregate & { notes?: string };
   combined: Aggregate;
@@ -107,6 +109,9 @@ export function StadiumDetailSheet({
   return (
     <Sheet open={open} onClose={onClose} desktopWidth={480} ariaLabel="Stadium details">
       <div className="bcast">
+        {data?.image?.hasImage && stadiumName && (
+          <StadiumPhoto name={stadiumName} version={data.image.updatedAt} credit={data.image.credit} />
+        )}
         <div className="rhero blue">
           <button type="button" className="bc-x" style={{ position: 'absolute', top: 12, right: 12 }} onClick={onClose} aria-label="Close">✕</button>
           <div className="emblem" aria-hidden>🏟️</div>
@@ -128,6 +133,15 @@ export function StadiumDetailSheet({
               onToggleEdit={() => setEditing((v) => !v)}
               onSaved={refetch}
             />
+
+            {editing && stadiumName && (
+              <PhotoPanel
+                stadiumName={stadiumName}
+                hasImage={!!data.image?.hasImage}
+                credit={data.image?.credit ?? null}
+                onSaved={refetch}
+              />
+            )}
 
             {editing && (
               <RealWorldPanel
@@ -183,6 +197,147 @@ export function StadiumDetailSheet({
         )}
       </div>
     </Sheet>
+  );
+}
+
+/* ── The ground's photo ─────────────────────────────────────────────────── */
+
+/** Image bytes come from their own endpoint, keyed by the upload timestamp so
+ *  a new photo busts the cache instead of showing the old one. */
+function stadiumImageSrc(name: string, version: string | null): string {
+  const v = version ? `?v=${encodeURIComponent(version)}` : '';
+  return `/api/stadiums/by-name/${encodeURIComponent(name)}/image${v}`;
+}
+
+function StadiumPhoto({ name, version, credit }: { name: string; version: string | null; credit: string | null }) {
+  const [failed, setFailed] = React.useState(false);
+  React.useEffect(() => { setFailed(false); }, [name, version]);
+  if (failed) return null;
+  return (
+    <figure style={{ margin: 0, borderRadius: 12, overflow: 'hidden', border: '1px solid var(--line)', background: 'var(--surface-2)' }}>
+      <img
+        src={stadiumImageSrc(name, version)}
+        alt={`${name}`}
+        onError={() => setFailed(true)}
+        style={{ display: 'block', width: '100%', aspectRatio: '16 / 9', objectFit: 'cover' }}
+      />
+      {credit && (
+        <figcaption className="hint" style={{ padding: '7px 11px', borderTop: '1px solid var(--line-soft)' }}>{credit}</figcaption>
+      )}
+    </figure>
+  );
+}
+
+function PhotoPanel({
+  stadiumName,
+  hasImage,
+  credit,
+  onSaved,
+}: {
+  stadiumName: string;
+  hasImage: boolean;
+  credit: string | null;
+  onSaved: () => void;
+}) {
+  const { showToast } = useToast();
+  const [busy, setBusy] = React.useState(false);
+  const [creditText, setCreditText] = React.useState(credit ?? '');
+  const fileRef = React.useRef<HTMLInputElement | null>(null);
+
+  React.useEffect(() => { setCreditText(credit ?? ''); }, [stadiumName, credit]);
+
+  const upload = async (file: File) => {
+    setBusy(true);
+    try {
+      const dataUrl = await fitImageToBudget(file, { maxDim: 1600, maxBytes: 600 * 1024 });
+      const res = await fetch(`/api/stadiums/by-name/${encodeURIComponent(stadiumName)}/image`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image_data_url: dataUrl, credit: creditText }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body?.error || 'Upload failed');
+      showToast({ tone: 'success', message: 'Stadium photo saved' });
+      onSaved();
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e?.message || 'Upload failed' });
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const saveCredit = async () => {
+    setBusy(true);
+    try {
+      // Sending no image_data_url updates just the caption, leaving the
+      // stored bytes where they are.
+      const res = await fetch(`/api/stadiums/by-name/${encodeURIComponent(stadiumName)}/image`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credit: creditText }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body?.error || 'Save failed');
+      showToast({ tone: 'success', message: 'Caption saved' });
+      onSaved();
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e?.message || 'Save failed' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/stadiums/by-name/${encodeURIComponent(stadiumName)}/image`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Remove failed');
+      showToast({ tone: 'success', message: 'Photo removed' });
+      onSaved();
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e?.message || 'Remove failed' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="panel">
+      <div className="ph"><span className="pt">Photo</span></div>
+      <div style={{ padding: 13, display: 'flex', flexDirection: 'column', gap: 11 }}>
+        <div className="note info">
+          <span className="i">&#8505;&#65038;</span>
+          <span>Pick a picture of the ground. It is resized and compressed here before upload, so a phone photo is fine.</span>
+        </div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); }}
+        />
+        <div className="grp">
+          <span className="gl">Caption<span className="opt">optional</span></span>
+          <input
+            className="field"
+            value={creditText}
+            onChange={(e) => setCreditText(e.target.value)}
+            placeholder="e.g. Sammy Ofer Stadium, 2025"
+            maxLength={300}
+          />
+        </div>
+        <button type="button" className="btn btn-pri btn-sm" onClick={() => fileRef.current?.click()} disabled={busy}>
+          {busy ? 'Working…' : hasImage ? 'Replace photo' : 'Upload photo'}
+        </button>
+        {hasImage && (
+          <>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={saveCredit} disabled={busy}>Save caption</button>
+            <button type="button" className="btn btn-danger btn-sm" onClick={remove} disabled={busy}>Remove photo</button>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 

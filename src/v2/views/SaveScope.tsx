@@ -19,6 +19,7 @@ import { TeamProfileSheet, ShortNamePanel, DisplayNamePanel, LogoPanel } from '.
 import { Sheet } from '@/src/components/ui/Sheet';
 import { ClubCrest } from '../components/ClubCrest';
 import { StadiumDetailSheet } from './StadiumDetailSheet';
+import { StadiumsListSheet } from './StadiumsListSheet';
 import { ManagerProfileSheet } from './ManagerProfileSheet';
 import { RivalStatsSheet } from './RivalStatsSheet';
 import { UploadStatsSheet } from './UploadStatsSheet';
@@ -479,7 +480,9 @@ export function SaveScope({
   const [selectedStadium, setSelectedStadium] = React.useState<string | null>(null);
   const [selectedManager, setSelectedManager] = React.useState<string | null>(null);
   const [selectedRivalStatsId, setSelectedRivalStatsId] = React.useState<number | null>(null);
+  const [stadiumListOpen, setStadiumListOpen] = React.useState(false);
   const handleSelectStadium = React.useCallback((name: string) => setSelectedStadium(name), []);
+  const handleOpenStadiumList = React.useCallback(() => setStadiumListOpen(true), []);
   const handleSelectManager = React.useCallback((name: string) => setSelectedManager(name), []);
   const handleSelectTeam = React.useCallback(
     (name: string) => setSelectedTeam(name),
@@ -525,6 +528,7 @@ export function SaveScope({
       openPlayer={handleSelectPlayerByName}
       openTeam={handleSelectTeam}
       openStadium={handleSelectStadium}
+      openStadiumList={handleOpenStadiumList}
       openManager={handleSelectManager}
     >
       <NavShell
@@ -735,6 +739,17 @@ export function SaveScope({
         onSelectMatch={(id) => {
           setSelectedTeam(null);
           setSelectedMatchId(id);
+        }}
+      />
+
+      <StadiumsListSheet
+        open={stadiumListOpen}
+        saveId={activeSave.id}
+        teamName={activeSave.team_name}
+        onClose={() => setStadiumListOpen(false)}
+        onSelectStadium={(name) => {
+          setStadiumListOpen(false);
+          setSelectedStadium(name);
         }}
       />
 

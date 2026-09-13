@@ -353,6 +353,17 @@ const PG_SCHEMA = `
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
+  -- Optional photo of the ground, stored as a data URL (base64 inline),
+  -- keyed on the stadium name the way matches.stadium records it. Served
+  -- by its own endpoint rather than inlined into the stadium payload, so
+  -- the JSON (and its localStorage mirror) stays small.
+  CREATE TABLE IF NOT EXISTS stadium_images (
+    stadium_name TEXT PRIMARY KEY,
+    image_data_url TEXT NOT NULL,
+    credit TEXT,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
   -- FM save-game Unique ID per player. Stable across saves for real
   -- players — the same Yildiz has the same fm_id no matter what club
   -- he was transferred to in the save. Lets us match a facepack
@@ -788,6 +799,15 @@ const SQLITE_MIGRATIONS = [
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
     label: 'player_photos',
+  },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS stadium_images (
+      stadium_name TEXT PRIMARY KEY,
+      image_data_url TEXT NOT NULL,
+      credit TEXT,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'stadium_images',
   },
   { sql: 'ALTER TABLE players ADD COLUMN fm_id INTEGER', label: 'fm_id' },
   { sql: 'CREATE INDEX IF NOT EXISTS idx_players_fm_id ON players(fm_id)', label: 'idx_players_fm_id' },
