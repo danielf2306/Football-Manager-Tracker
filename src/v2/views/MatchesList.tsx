@@ -4,6 +4,7 @@ import { EmptyState } from '@/src/components/ui/EmptyState';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { clubAccent } from '@/src/v2/lib/clubColor';
 import { competitionAccent } from '@/src/v2/lib/competitionColor';
+import { ClubCrest } from '@/src/v2/components/ClubCrest';
 import { useToast } from '../hooks/ToastProvider';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -416,23 +417,15 @@ function ResultRow({
           ✓
         </span>
       )}
-      {/* Opponent initials badge (margin clears the strip). */}
-      <span
-        aria-hidden
-        className="fmx-exp shrink-0 grid place-items-center"
-        style={{
-          width: 34,
-          height: 34,
-          borderRadius: 10,
-          marginLeft: 4,
-          background: 'var(--surface-3)',
-          color: 'var(--ink-2)',
-          fontWeight: 800,
-          fontSize: 12,
-        }}
-      >
-        {initials(match.opponent)}
-      </span>
+      {/* Opponent crest tile (uploaded logo or gradient letters). */}
+      <ClubCrest
+        name={match.opponent}
+        size={34}
+        radius={10}
+        fontSize={12}
+        className="fmx-exp"
+        style={{ marginLeft: 4 }}
+      />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="fmx-exp shrink-0" style={{ fontSize: 9.5, fontWeight: 800, color: rc, letterSpacing: '0.04em' }}>
@@ -477,17 +470,6 @@ function monthRecord(items: MatchRow[]): { w: number; d: number; l: number; gd: 
   return { w, d, l, gd };
 }
 
-/** First letters of the first two words, e.g. "Charlton Athletic" → "CA". */
-function initials(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((wd) => wd[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase() || '??';
-}
 
 /** Shorten the English second tier; everything else shows in full. */
 function compShort(c: string): string {
