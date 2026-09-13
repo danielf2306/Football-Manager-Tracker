@@ -302,6 +302,17 @@ const PG_SCHEMA = `
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
+  -- Explicit home-stadium override per opponent. When set, the rival
+  -- enrichment endpoint uses this instead of the auto-detected
+  -- most-common-away-stadium (which is wrong when we've only played
+  -- them at neutral cup venues, or when the ground name in our
+  -- matches is inconsistent).
+  CREATE TABLE IF NOT EXISTS team_home_stadiums (
+    team_name TEXT PRIMARY KEY,
+    stadium_name TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
   CREATE TABLE IF NOT EXISTS player_name_resolutions (
     ocr_name TEXT PRIMARY KEY,
     resolved_name TEXT NOT NULL,
@@ -580,6 +591,14 @@ const SQLITE_MIGRATIONS = [
     label: 'save_rivals',
   },
   { sql: 'CREATE INDEX IF NOT EXISTS idx_save_rivals_save ON save_rivals(save_id)', label: 'save_rivals_idx' },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS team_home_stadiums (
+      team_name TEXT PRIMARY KEY,
+      stadium_name TEXT NOT NULL,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'team_home_stadiums',
+  },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)

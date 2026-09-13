@@ -235,6 +235,8 @@ function Body({
           )}
 
           <ColorEditorPanel teamName={teamName} onSaved={onColourSaved} />
+          <HomeStadiumPanel teamName={teamName} onSaved={onColourSaved} />
+          <RenameTeamPanel teamName={teamName} onRenamed={onColourSaved ? () => onColourSaved() : () => {}} />
 
           <div className="panel">
             <div className="ph"><span className="pt">Every meeting<span className="ct">{projectedMatches.length}</span></span></div>
@@ -519,6 +521,230 @@ function ColorEditorPanel({ teamName, onSaved }: { teamName: string; onSaved?: (
           }}
         >
           {busy ? 'Saving…' : 'Save colour'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   HomeStadiumPanel — override the auto-detected home ground for a club.
+   The Rivals card uses this override before falling back to the most-
+   common-stadium-when-we-played-them-away detection.
+*/
+function HomeStadiumPanel({ teamName, onSaved }: { teamName: string; onSaved?: () => void }) {
+  const [current, setCurrent] = React.useState<string | null>(null);
+  const [candidates, setCandidates] = React.useState<string[]>([]);
+  const [value, setValue] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const { showToast } = useToast();
+
+  const loadMeta = React.useCallback(async () => {
+    try {
+      const [metaRes, stadiumsRes] = await Promise.all([
+        fetch(`/api/teams/${encodeURIComponent(teamName)}/meta`),
+        fetch('/api/stadiums'),
+      ]);
+      if (metaRes.ok) {
+        const j = (await metaRes.json()) as { home_stadium: string | null };
+        setCurrent(j.home_stadium ?? null);
+        setValue(j.home_stadium ?? '');
+      }
+      if (stadiumsRes.ok) {
+        const j = (await stadiumsRes.json()) as Array<{ name: string }> | { stadiums?: Array<{ name: string }> };
+        const list = Array.isArray(j) ? j : (j.stadiums ?? []);
+        setCandidates(list.map((s) => s.name).filter(Boolean));
+      }
+    } catch { /* offline */ }
+  }, [teamName]);
+
+  React.useEffect(() => {
+    setCurrent(null);
+    setValue('');
+    void loadMeta();
+  }, [loadMeta]);
+
+  const save = async () => {
+    const stadiumName = value.trim();
+    if (!stadiumName) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/teams/${encodeURIComponent(teamName)}/home-stadium`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ stadium_name: stadiumName }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Save failed');
+      setCurrent(stadiumName);
+      try { window.dispatchEvent(new CustomEvent('fm-rivals-updated')); } catch { /* SSR */ }
+      showToast({ tone: 'success', message: 'Home stadium saved' });
+      onSaved?.();
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Save failed';
+      showToast({ tone: 'error', message: msg });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clear = async () => {
+    setBusy(true);
+    try {
+      await fetch(`/api/teams/${encodeURIComponent(teamName)}/home-stadium`, { method: 'DELETE' });
+      setCurrent(null);
+      setValue('');
+      try { window.dispatchEvent(new CustomEvent('fm-rivals-updated')); } catch { /* SSR */ }
+      showToast({ tone: 'success', message: 'Override cleared' });
+      onSaved?.();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const suggestions = candidates.filter((s) => s.toLowerCase().includes(value.trim().toLowerCase())).slice(0, 6);
+
+  return (
+    <div className="panel">
+      <div className="ph"><span className="pt">Home ground</span></div>
+      <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
+          {current
+            ? <>Currently set to <span style={{ color: 'var(--ink)', fontWeight: 600 }}>{current}</span> (override).</>
+            : 'No override — the Rivals card auto-detects the most-common-away-stadium.'}
+        </div>
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="Stadium name"
+          list={`stadium-suggest-${teamName}`}
+          style={{
+            height: 38,
+            background: 'var(--field, var(--surface-2))',
+            border: '1px solid var(--line)',
+            borderRadius: 10,
+            color: 'var(--ink)',
+            padding: '0 12px',
+            font: 'inherit',
+          }}
+        />
+        <datalist id={`stadium-suggest-${teamName}`}>
+          {suggestions.map((s) => <option key={s} value={s} />)}
+        </datalist>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button
+            type="button"
+            onClick={clear}
+            disabled={busy || !current}
+            style={{
+              height: 36, padding: '0 12px', borderRadius: 10,
+              border: '1px solid var(--line)',
+              background: 'transparent',
+              color: 'var(--ink-3)',
+              cursor: busy || !current ? 'not-allowed' : 'pointer',
+              opacity: busy || !current ? 0.5 : 1,
+              fontWeight: 600,
+            }}
+          >
+            Clear override
+          </button>
+          <button
+            type="button"
+            onClick={save}
+            disabled={busy || !value.trim() || value.trim() === current}
+            style={{
+              flex: 1, height: 36, padding: '0 12px', borderRadius: 10,
+              border: 'none',
+              background: 'var(--team, #2563eb)',
+              color: '#fff',
+              cursor: busy || !value.trim() ? 'not-allowed' : 'pointer',
+              opacity: busy || !value.trim() ? 0.5 : 1,
+              fontWeight: 700,
+            }}
+          >
+            {busy ? 'Saving…' : 'Save ground'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   RenameTeamPanel — global rename. Updates matches.opponent,
+   save_rivals.club_name, and both meta tables (color + home stadium)
+   for this team in a single transaction on the server.
+*/
+function RenameTeamPanel({ teamName, onRenamed }: { teamName: string; onRenamed: (newName: string) => void }) {
+  const [value, setValue] = React.useState(teamName);
+  const [busy, setBusy] = React.useState(false);
+  const { showToast } = useToast();
+  React.useEffect(() => { setValue(teamName); }, [teamName]);
+
+  const submit = async () => {
+    const next = value.trim();
+    if (!next || next === teamName) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/teams/${encodeURIComponent(teamName)}/rename`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ new_name: next }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Rename failed');
+      const j = (await res.json()) as { changed: number };
+      try { window.dispatchEvent(new CustomEvent('fm-rivals-updated')); } catch { /* SSR */ }
+      try { window.dispatchEvent(new CustomEvent('fm-match-updated', { detail: { source: 'team-rename' } })); } catch { /* SSR */ }
+      showToast({ tone: 'success', message: `Renamed on ${j.changed} match${j.changed === 1 ? '' : 'es'}` });
+      onRenamed(next);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Rename failed';
+      showToast({ tone: 'error', message: msg });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const canSave = !!value.trim() && value.trim() !== teamName;
+
+  return (
+    <div className="panel">
+      <div className="ph"><span className="pt">Rename club</span></div>
+      <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
+          Fixes an OCR typo across every match, rival tag, and stored colour
+          / stadium meta in one go. Case matters.
+        </div>
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          spellCheck={false}
+          style={{
+            height: 38,
+            background: 'var(--field, var(--surface-2))',
+            border: '1px solid var(--line)',
+            borderRadius: 10,
+            color: 'var(--ink)',
+            padding: '0 12px',
+            font: 'inherit',
+          }}
+        />
+        <button
+          type="button"
+          onClick={submit}
+          disabled={!canSave || busy}
+          style={{
+            height: 36, padding: '0 12px', borderRadius: 10,
+            border: 'none',
+            background: 'var(--team, #2563eb)',
+            color: '#fff',
+            cursor: canSave && !busy ? 'pointer' : 'not-allowed',
+            opacity: canSave && !busy ? 1 : 0.5,
+            fontWeight: 700,
+          }}
+        >
+          {busy ? 'Renaming…' : `Rename to "${value.trim() || '…'}"`}
         </button>
       </div>
     </div>
