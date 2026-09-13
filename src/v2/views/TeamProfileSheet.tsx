@@ -1246,8 +1246,8 @@ function ShortNamePanel({ teamName }: { teamName: string }) {
   const save = async () => {
     const trimmed = value.trim();
     if (!trimmed) return;
-    if (trimmed.length > 8) {
-      showToast({ tone: 'error', message: 'Short name must be 8 chars or fewer' });
+    if (trimmed.length > 16) {
+      showToast({ tone: 'error', message: 'Short name must be 16 chars or fewer' });
       return;
     }
     setBusy(true);
@@ -1292,15 +1292,15 @@ function ShortNamePanel({ teamName }: { teamName: string }) {
           <ClubCrest name={teamName} size={40} radius={10} fontSize={13} />
           <input
             type="text" value={value}
-            onChange={(e) => setValue(e.target.value.toUpperCase().slice(0, 8))}
-            placeholder="e.g. BEI"
+            onChange={(e) => setValue(e.target.value.slice(0, 16))}
+            placeholder="e.g. B. Sakhnin"
             spellCheck={false}
             style={{
               flex: 1, height: 38,
               background: 'var(--field, var(--surface-2))',
               border: '1px solid var(--line)', borderRadius: 10,
               color: 'var(--ink)', padding: '0 12px', font: 'inherit',
-              textTransform: 'uppercase', letterSpacing: '.05em',
+              letterSpacing: '.02em',
             }}
           />
         </div>

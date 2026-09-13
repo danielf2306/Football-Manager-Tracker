@@ -75,6 +75,14 @@ export function ClubCrest({
   const ink = readableForeground(primary);
   const gradient = `linear-gradient(135deg, ${primary}, ${secondary})`;
 
+  // Base font is proportional to tile size; long user labels (e.g.
+  // "B. Sakhnin", 10 chars) get shrunk further so they still fit inside
+  // the tile instead of clipping.
+  const baseFont = fontSize ?? Math.max(10, Math.round(size * 0.35));
+  const chars = label.length;
+  const scale = chars <= 4 ? 1 : chars <= 6 ? 0.78 : chars <= 8 ? 0.62 : 0.5;
+  const resolvedFont = Math.max(8, Math.round(baseFont * scale));
+
   return (
     <span
       className={className}
@@ -83,8 +91,11 @@ export function ClubCrest({
         background: gradient,
         color: ink,
         fontWeight: 800,
-        fontSize: fontSize ?? Math.max(10, Math.round(size * 0.35)),
-        letterSpacing: '.03em',
+        fontSize: resolvedFont,
+        letterSpacing: chars <= 4 ? '.03em' : '.01em',
+        padding: chars > 4 ? '0 4px' : 0,
+        textAlign: 'center',
+        lineHeight: 1,
       }}
       aria-hidden
     >
