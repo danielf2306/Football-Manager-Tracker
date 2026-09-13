@@ -1,0 +1,158 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   crestImporter — bulk-import team crests from the WIKIPEDIA_CRESTS map.
+
+   Called once, 15s after the server finishes booting. For each entry in
+   WIKIPEDIA_CRESTS whose team_name lives in this DB and doesn't already
+   have a logo, we fetch the Wikimedia thumbnail (?width=256), verify the
+   Content-Type, base-64-encode the response, and INSERT it into
+   team_logos. Existing rows are always left alone.
+
+   Also exposed manually via POST /api/admin/import-crests so the user
+   can re-trigger after adding new teams to the DB.
+   ────────────────────────────────────────────────────────────────────── */
+
+import type { Db } from './db-wrapper';
+import { WIKIPEDIA_CRESTS } from './wikipediaCrests';
+
+const USER_AGENT =
+  'FMStatsTracker-CrestImporter/1.0 (https://github.com/danielf2306/football-manager-tracker)';
+// The team_logos.logo_data_url cap is 300 KB on the encoded string.
+// Base-64 adds ~33% overhead, so raw bytes must stay under ~225 KB.
+const MAX_RAW_BYTES = 220 * 1024;
+const REQUEST_TIMEOUT_MS = 15_000;
+const DELAY_BETWEEN_MS = 200;
+
+/** Maps a servable image Content-Type to the tag we stash inside the
+ *  data URL. Anything not on this list is rejected so the /api/team-logo
+ *  regex accepts what we insert. */
+const CONTENT_TYPE_TO_TAG: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpeg',
+  'image/jpg': 'jpeg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/svg+xml': 'svg+xml',
+};
+
+export type CrestImportResult = {
+  imported: string[];
+  skipped_existing: string[];
+  skipped_not_in_db: string[];
+  failed: Array<{ team: string; reason: string }>;
+};
+
+async function fetchImageAsDataUrl(rawUrl: string): Promise<string | null> {
+  // ?width=256 tells Wikimedia to serve a rasterised 256px-wide thumbnail
+  // for SVGs (as PNG) and a scaled version for raster originals. Keeps the
+  // payload well below our 300 KB cap without any server-side image lib.
+  const url = rawUrl + (rawUrl.includes('?') ? '&' : '?') + 'width=256';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': USER_AGENT, 'Accept': 'image/*' },
+      redirect: 'follow',
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const ct = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    const tag = CONTENT_TYPE_TO_TAG[ct];
+    if (!tag) return null;
+    const arrayBuf = await res.arrayBuffer();
+    const buf = Buffer.from(arrayBuf);
+    if (buf.length === 0 || buf.length > MAX_RAW_BYTES) return null;
+    return `data:image/${tag};base64,${buf.toString('base64')}`;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function allKnownTeamNames(db: Db): Promise<Set<string>> {
+  const rowsets = await Promise.all([
+    db.all("SELECT DISTINCT opponent AS name FROM matches WHERE opponent IS NOT NULL AND TRIM(opponent) <> ''"),
+    db.all("SELECT DISTINCT team_name AS name FROM tenures WHERE team_name IS NOT NULL AND TRIM(team_name) <> ''"),
+    db.all('SELECT team_name AS name FROM team_short_names'),
+    db.all('SELECT team_name AS name FROM team_display_names'),
+    db.all('SELECT team_name AS name FROM team_home_stadiums'),
+  ]);
+  const seen = new Set<string>();
+  for (const rows of rowsets) {
+    for (const r of rows as Array<{ name: string }>) {
+      const trimmed = (r.name ?? '').trim();
+      if (trimmed) seen.add(trimmed);
+    }
+  }
+  return seen;
+}
+
+/** Run the import pass. Idempotent — subsequent runs skip teams that
+ *  already have a logo, so it's safe to call on every boot. */
+export async function importWikipediaCrests(
+  db: Db,
+  log: (msg: string) => void = () => {},
+): Promise<CrestImportResult> {
+  const result: CrestImportResult = {
+    imported: [],
+    skipped_existing: [],
+    skipped_not_in_db: [],
+    failed: [],
+  };
+
+  const knownTeams = await allKnownTeamNames(db);
+  const existingLogosRows = (await db.all('SELECT team_name FROM team_logos')) as Array<{ team_name: string }>;
+  const hasLogo = new Set(existingLogosRows.map((r) => r.team_name));
+
+  const entries = Object.entries(WIKIPEDIA_CRESTS);
+  for (const [teamName, url] of entries) {
+    if (!knownTeams.has(teamName)) {
+      result.skipped_not_in_db.push(teamName);
+      continue;
+    }
+    if (hasLogo.has(teamName)) {
+      result.skipped_existing.push(teamName);
+      continue;
+    }
+
+    try {
+      const dataUrl = await fetchImageAsDataUrl(url);
+      if (!dataUrl) {
+        result.failed.push({ team: teamName, reason: 'fetch or decode failed' });
+        continue;
+      }
+      if (db.isPg) {
+        await db.run(
+          `INSERT INTO team_logos (team_name, logo_data_url, updated_at)
+           VALUES (?, ?, CURRENT_TIMESTAMP)
+           ON CONFLICT (team_name) DO NOTHING`,
+          teamName,
+          dataUrl,
+        );
+      } else {
+        await db.run(
+          'INSERT OR IGNORE INTO team_logos (team_name, logo_data_url) VALUES (?, ?)',
+          teamName,
+          dataUrl,
+        );
+      }
+      result.imported.push(teamName);
+      log(`[crest-import] ${teamName} → ${(dataUrl.length / 1024).toFixed(1)} KiB`);
+    } catch (e: any) {
+      result.failed.push({ team: teamName, reason: e?.message ?? String(e) });
+    }
+
+    // Pace requests so we don't hammer Wikimedia on a fresh boot.
+    if (DELAY_BETWEEN_MS > 0) {
+      await new Promise((resolve) => setTimeout(resolve, DELAY_BETWEEN_MS));
+    }
+  }
+
+  log(
+    `[crest-import] done: ${result.imported.length} imported, ` +
+      `${result.skipped_existing.length} skipped (existing), ` +
+      `${result.skipped_not_in_db.length} skipped (not in DB), ` +
+      `${result.failed.length} failed`,
+  );
+  return result;
+}
