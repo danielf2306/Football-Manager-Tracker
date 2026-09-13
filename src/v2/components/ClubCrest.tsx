@@ -58,9 +58,9 @@ export function ClubCrest({
 
   if (logo) {
     // objectFit: contain shows the whole crest without cropping (Wikipedia
-    // crests bleed to the edges — cover was eating those edges). A slight
-    // scale-up lifts the crest back to using most of the tile since the
-    // fetched thumbnails often carry a bit of transparent padding.
+    // crests bleed to the edges — cover was eating those edges). No scale
+    // transform any more: the 1.1x we had was still clipping the tips of
+    // shields whose crest touches the file edge. Whole image, no crop.
     return (
       <span className={className} style={cover} aria-hidden>
         <img
@@ -70,7 +70,6 @@ export function ClubCrest({
             width: '100%',
             height: '100%',
             objectFit: 'contain',
-            transform: 'scale(1.1)',
           }}
           draggable={false}
         />
