@@ -10456,34 +10456,42 @@ app.put('/api/players/:id/fm-id', async (req, res) => {
 
 // Bulk-map player names → FM Unique IDs. Body:
 //   { rows: [{ name: "Adam Grimberg", fm_id: 2002047449 }, ...] }
-// Tries three tiers of match against players (case-insensitive):
+// Tries four tiers of match against players (diacritic- and
+// case-insensitive so a browser paste that mangled UTF-8 to "Ãlvaro"
+// / "OuÃ©draogo" / "Alajbegovןć" still resolves):
 //   1. exact players.full_name  (works when FM's Squad HTML enriched it)
 //   2. exact players.name       (works when OCR captured the full name)
-//   3. last token of the row's name → players.name
-//      (the OCR default — DB stores just the last name, FMRTE gives
-//      "First Last"; strip to the last token and match.)
-// Ties (multiple tracker players share the same last name) are surfaced
-// in `unmatched` so the user can hand-pick.
+//   3. last token → players.name   (default: DB stores last names only)
+//   4. last TWO tokens → players.name  ("Abu Farchi", "De Cat", "Di
+//      Gregorio" — the OCR occasionally captures a two-word surname)
+// Ties surface in `unmatched` so the user can hand-pick.
 app.post('/api/admin/import-fm-ids', async (req, res) => {
   const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
   if (!rows) return res.status(400).json({ error: 'body must be { rows: [{name, fm_id}, ...] }' });
 
+  // Strip diacritics + lowercase so mojibake and encoding mismatches
+  // ("Ãlvaro" vs "Álvaro", "Alajbegović" vs "Alajbegovic") still match.
+  const norm = (s: string): string =>
+    s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
   const players = (await db.all('SELECT id, name, full_name FROM players')) as Array<{ id: number; name: string; full_name: string | null }>;
   const byExactName = new Map<string, number[]>();
   const byExactFullName = new Map<string, number[]>();
-  const byLastToken = new Map<string, number[]>();
+  const byLast1 = new Map<string, number[]>();
+  const byLast2 = new Map<string, number[]>();
   const push = (m: Map<string, number[]>, k: string, id: number) => {
     (m.get(k) ?? m.set(k, []).get(k)!).push(id);
   };
   for (const p of players) {
     const clean = (p.name ?? '').trim();
     if (clean) {
-      push(byExactName, clean.toLowerCase(), p.id);
-      const last = clean.split(/\s+/).slice(-1)[0].toLowerCase();
-      push(byLastToken, last, p.id);
+      push(byExactName, norm(clean), p.id);
+      const tokens = clean.split(/\s+/);
+      push(byLast1, norm(tokens.slice(-1).join(' ')), p.id);
+      if (tokens.length >= 2) push(byLast2, norm(tokens.slice(-2).join(' ')), p.id);
     }
     const full = (p.full_name ?? '').trim();
-    if (full) push(byExactFullName, full.toLowerCase(), p.id);
+    if (full) push(byExactFullName, norm(full), p.id);
   }
 
   const matched: Array<{ name: string; fm_id: number; player_id: number }> = [];
@@ -10496,17 +10504,21 @@ app.post('/api/admin/import-fm-ids', async (req, res) => {
       unmatched.push({ name, fm_id: fmId, reason: 'invalid row' });
       continue;
     }
-    const lower = name.toLowerCase();
-    let hits = byExactFullName.get(lower) ?? [];
+    const key = norm(name);
+    const tokens = name.split(/\s+/);
+    let hits = byExactFullName.get(key) ?? [];
     let method = 'full name';
     if (hits.length === 0) {
-      hits = byExactName.get(lower) ?? [];
+      hits = byExactName.get(key) ?? [];
       method = 'exact name';
     }
     if (hits.length === 0) {
-      const lastToken = name.split(/\s+/).slice(-1)[0].toLowerCase();
-      hits = byLastToken.get(lastToken) ?? [];
+      hits = byLast1.get(norm(tokens.slice(-1).join(' '))) ?? [];
       method = 'last name';
+    }
+    if (hits.length === 0 && tokens.length >= 2) {
+      hits = byLast2.get(norm(tokens.slice(-2).join(' '))) ?? [];
+      method = 'last two names';
     }
     if (hits.length === 0) {
       unmatched.push({ name, fm_id: fmId, reason: 'no player matches by full name, exact name, or last name' });
