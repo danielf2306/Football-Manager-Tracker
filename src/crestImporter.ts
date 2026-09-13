@@ -21,6 +21,7 @@
 
 import type { Db } from './db-wrapper';
 import { WIKIPEDIA_ARTICLES, type CrestArticle } from './wikipediaCrests';
+import { BUILTIN_CRESTS } from './builtinCrests';
 
 const USER_AGENT =
   'FMStatsTracker-CrestImporter/1.0 (https://github.com/danielf2306/football-manager-tracker)';
@@ -162,6 +163,43 @@ export async function importWikipediaCrests(
   const knownTeams = await allKnownTeamNames(db);
   const existingLogosRows = (await db.all('SELECT team_name FROM team_logos')) as Array<{ team_name: string }>;
   const hasLogo = new Set(existingLogosRows.map((r) => r.team_name));
+
+  // First: seed built-in crests for the small Israeli lower-division
+  // clubs Wikipedia's pageimages doesn't cover. These are pre-encoded
+  // WEBP data URLs in src/builtinCrests.ts, so no fetch is needed.
+  for (const [teamName, dataUrl] of Object.entries(BUILTIN_CRESTS)) {
+    if (!knownTeams.has(teamName)) {
+      result.skipped_not_in_db.push(teamName);
+      continue;
+    }
+    if (hasLogo.has(teamName)) {
+      result.skipped_existing.push(teamName);
+      continue;
+    }
+    try {
+      if (db.isPg) {
+        await db.run(
+          `INSERT INTO team_logos (team_name, logo_data_url, updated_at)
+           VALUES (?, ?, CURRENT_TIMESTAMP)
+           ON CONFLICT (team_name) DO NOTHING`,
+          teamName,
+          dataUrl,
+        );
+      } else {
+        await db.run(
+          'INSERT OR IGNORE INTO team_logos (team_name, logo_data_url) VALUES (?, ?)',
+          teamName,
+          dataUrl,
+        );
+      }
+      hasLogo.add(teamName);
+      result.imported.push(teamName);
+      log(`[crest-import] ${teamName} → ${(dataUrl.length / 1024).toFixed(1)} KiB (builtin)`);
+    } catch (e: any) {
+      result.failed.push({ team: teamName, reason: e?.message ?? String(e) });
+      log(`[crest-import] ${teamName} threw (builtin): ${e?.message ?? String(e)}`);
+    }
+  }
 
   const entries = Object.entries(WIKIPEDIA_ARTICLES);
   for (const [teamName, entry] of entries) {
