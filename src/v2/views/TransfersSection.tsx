@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { useFetch } from '../hooks/useFetch';
+import { playerDisplayName } from '../lib/playerDisplay';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -135,7 +136,7 @@ function TransferColumn({
           <div className="rrow" key={t.id}>
             <ShirtNumber number={shirtByName[t.name] ?? null} size="sm" tone={direction === 'in' ? 'team' : 'muted'} />
             <div className="rmain">
-              <div className="a">{t.name}{t.position ? <span style={{ color: 'var(--ink-3)', fontWeight: 400 }}> · {t.position}</span> : null}</div>
+              <div className="a">{playerDisplayName(t.name)}{t.position ? <span style={{ color: 'var(--ink-3)', fontWeight: 400 }}> · {t.position}</span> : null}</div>
               <div className="b">{t.transfer_type}{t.club ? ` ${connector} ${t.club}` : ''}{t.fee ? ` · ${t.fee}` : ''}</div>
             </div>
             {hasPL && (

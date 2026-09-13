@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { LINE, lineOf } from '../lib/squadPositions';
 import { swapRank, APP_GATE, type Slot, type XIPlayer } from '../lib/bestXI';
 import { ShirtBadge, RatingChip, U21Badge } from './SquadBits';
+import { playerDisplayName } from '../lib/playerDisplay';
 
 /* ──────────────────────────────────────────────────────────────────────────
    BestXISwap — the "Change Player" sheet for a selected pitch slot. Lists every
@@ -90,7 +91,7 @@ export function SwapCard({
               <ShirtBadge shirt={p.shirt} line={pLine} size={30} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center" style={{ gap: 6 }}>
-                  <span style={{ fontWeight: 700, fontSize: 13.5 }}>{p.name}</span>
+                  <span style={{ fontWeight: 700, fontSize: 13.5 }}>{playerDisplayName(p.name)}</span>
                   {p.youth && <U21Badge />}
                   {tag && (
                     <span className="inline-grid place-items-center font-bold" style={{ height: 16, padding: '0 6px', fontSize: 9, borderRadius: 999, ...tagCol }}>

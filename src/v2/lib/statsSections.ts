@@ -12,6 +12,8 @@
    endpoint in server.ts), so these functions read the real fields directly.
    ────────────────────────────────────────────────────────────────────── */
 
+import { playerDisplayName } from './playerDisplay';
+
 export type Result = 'W' | 'D' | 'L';
 
 export type SPlayerStat = {
@@ -208,7 +210,7 @@ export function summaryStandouts(matches: SMatch[], players: SPlayer[]): Standou
   const out: Standout[] = [];
   const scorer = topScorer(players);
   if (scorer) {
-    out.push({ cat: 'Players · Goals', to: 'playersCat', tint: 'var(--gold)', big: String(scorer.goals), sub: `${scorer.name} goals — top scorer` });
+    out.push({ cat: 'Players · Goals', to: 'playersCat', tint: 'var(--gold)', big: String(scorer.goals), sub: `${playerDisplayName(scorer.name)} goals — top scorer` });
   }
   const home = recordOf(matches.filter((m) => m.venue === 'home'));
   if (home.p > 0) {

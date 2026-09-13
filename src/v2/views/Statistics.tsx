@@ -7,6 +7,7 @@ import { usePreferences } from '../hooks/PreferencesProvider';
 import { useOpenPlayer, useOpenTeam, useOpenStadium, useOpenManager } from '../hooks/PlayerNav';
 import { PlayingStyleCard } from '../components/PlayingStyleCard';
 import { clubAccent } from '../lib/clubColor';
+import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 import {
   StatsShell,
   VerdictHero,
@@ -381,6 +382,7 @@ export function Statistics({
   leagueSnapshots,
   teamName,
 }: StatisticsProps) {
+  usePlayerFullNameVersion();
   const { advanced } = usePreferences();
 
   if (!teamStats || teamStats.matches_played === 0) {
@@ -868,7 +870,7 @@ function previewFor(
       const sc = topScorer(players);
       const total = players.reduce((s, p) => s + (p.goals ?? 0), 0);
       return {
-        el: sc ? <Pill tone="gold">⚽ {sc.name} {sc.goals}</Pill> : statEl(total),
+        el: sc ? <Pill tone="gold">⚽ {playerDisplayName(sc.name)} {sc.goals}</Pill> : statEl(total),
         note: `${total} scored total`,
       };
     }
@@ -901,7 +903,7 @@ function previewFor(
     case 'lineupCat': {
       const top = [...players].sort((a, b) => (b.matches_played ?? 0) - (a.matches_played ?? 0))[0];
       return {
-        el: top && (top.matches_played ?? 0) > 0 ? <Pill tone="accent">{top.name} {top.matches_played}</Pill> : statEl(players.length),
+        el: top && (top.matches_played ?? 0) > 0 ? <Pill tone="accent">{playerDisplayName(top.name)} {top.matches_played}</Pill> : statEl(players.length),
         note: 'most appearances',
       };
     }
@@ -2736,7 +2738,7 @@ function TopScorerPaceSection({
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <Crest name={top.name} size={38} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 14 }}>{top.name}</div>
+          <div style={{ fontWeight: 700, fontSize: 14 }}>{playerDisplayName(top.name)}</div>
           <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>{top.goals}G in {apps} apps</div>
         </div>
         <div style={{ textAlign: 'right' }}>
@@ -3068,7 +3070,7 @@ function SeasonMilestonesSection({
       items.push({
         key: 'leadingScorer',
         label: 'Leading scorer',
-        detail: `${topScorer.name} · ${topScorer.goals} goals`,
+        detail: `${playerDisplayName(topScorer.name)} · ${topScorer.goals} goals`,
         achieved: true,
       });
     }

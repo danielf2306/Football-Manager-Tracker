@@ -8,6 +8,8 @@
    season payload the rest of V10 already has (matches + teamStats + scorer).
    ────────────────────────────────────────────────────────────────────── */
 
+import { playerDisplayName } from './playerDisplay';
+
 export type SeasonCardData = {
   teamName: string;
   seasonName: string;
@@ -108,7 +110,7 @@ export function downloadSeasonCard(data: SeasonCardData): boolean {
     ctx.fillText('TOP SCORER', 540, 775);
     ctx.fillStyle = '#10b981';
     ctx.font = 'bold 36px system-ui, sans-serif';
-    ctx.fillText(`${data.topScorer.name} — ${data.topScorer.goals} goals`, 540, 825);
+    ctx.fillText(`${playerDisplayName(data.topScorer.name)} — ${data.topScorer.goals} goals`, 540, 825);
   }
 
   // Footer

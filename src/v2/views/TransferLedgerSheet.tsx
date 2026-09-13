@@ -5,6 +5,7 @@ import {
   SheetDescription,
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
+import { playerDisplayName } from '../lib/playerDisplay';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -127,7 +128,7 @@ function TxList({
             return (
               <Tag key={`${item.player_id ?? 'np'}-${i}`} type={tap ? 'button' : undefined} className="drow" onClick={tap}>
                 <div style={{ minWidth: 0 }}>
-                  <div className="dn">{item.player_name}</div>
+                  <div className="dn">{playerDisplayName(item.player_name)}</div>
                   <div className="ds">
                     {[item.club, item.season_name, item.transfer_type].filter(Boolean).join(' · ')}
                   </div>

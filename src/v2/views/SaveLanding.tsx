@@ -8,6 +8,7 @@ import { useToast } from '../hooks/ToastProvider';
 import { ClubCrest } from '../components/ClubCrest';
 import { Sheet } from '@/src/components/ui/Sheet';
 import { ShortNamePanel, DisplayNamePanel, LogoPanel } from './TeamProfileSheet';
+import { playerDisplayName } from '../lib/playerDisplay';
 import '../styles/sheets.css';
 import '../styles/saves.css';
 
@@ -193,7 +194,7 @@ export function SaveLanding({
               <div className="sh">{L.top_scorer.shirt != null ? L.top_scorer.shirt : '★'}</div>
               <div className="info">
                 <div className="r">Top scorer</div>
-                <div className="n">{L.top_scorer.name}</div>
+                <div className="n">{playerDisplayName(L.top_scorer.name)}</div>
               </div>
               <div className="num2">
                 <div className="g num">{L.top_scorer.goals}</div>

@@ -3,6 +3,7 @@ import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { clubAccent } from '../lib/clubColor';
+import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 import { useFetch } from '../hooks/useFetch';
 import {
   AdvancedStatPerSeasonSheet,
@@ -310,6 +311,7 @@ export function CareerSummaryView({
   onGoToMatches,
   onSelectMatch,
 }: CareerSummaryViewProps) {
+  usePlayerFullNameVersion();
   const [headlineKey, setHeadlineKey] = React.useState<HeadlineKey | null>(null);
   const [streakKey, setStreakKey] = React.useState<StreakKey | null>(null);
   const [trophyKey, setTrophyKey] = React.useState<string | null>(null);
@@ -1108,8 +1110,8 @@ function GoalInvolvementSection({
         color="var(--gold)"
         rows={rows.slice(0, 6).map((p) => ({
           name: onSelectPlayer ? (
-            <button type="button" className="text-left hover:underline" onClick={() => onSelectPlayer(p.name)}>{p.name}</button>
-          ) : p.name,
+            <button type="button" className="text-left hover:underline" onClick={() => onSelectPlayer(p.name)}>{playerDisplayName(p.name)}</button>
+          ) : playerDisplayName(p.name),
           value: p.ga,
           sub: `${p.goals}G · ${p.assists}A`,
         }))}
@@ -1334,7 +1336,7 @@ function PlayerSearch({
                       {p.position ?? '–'}
                     </span>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm text-[color:var(--ink)] truncate">{p.name}</p>
+                      <p className="text-sm text-[color:var(--ink)] truncate">{playerDisplayName(p.name)}</p>
                       {(p.apps != null || p.goals != null) && (
                         <p className="text-[10px] text-[color:var(--ink-3)]">
                           {p.apps != null ? `${p.apps} apps` : null}
@@ -1597,7 +1599,7 @@ function LeaderboardsSection({
               <span className="rank-rk" style={i === 0 ? { color: 'var(--gold)' } : undefined}>{i + 1}</span>
               <div className="rank-mid">
                 <div className="rank-top">
-                  <button type="button" className="rank-name text-left hover:underline" onClick={() => onSelectPlayer?.(p.name)}>{p.name}</button>
+                  <button type="button" className="rank-name text-left hover:underline" onClick={() => onSelectPlayer?.(p.name)}>{playerDisplayName(p.name)}</button>
                   <b className="fmx-num" style={{ color: 'var(--accent-strong, var(--accent))' }}>{formatLeaderboardValue(p, valueKey)}</b>
                 </div>
                 <div className="rank-bar"><i style={{ width: `${(num(p) / mx) * 100}%`, background: i === 0 ? 'var(--gold)' : 'var(--accent-strong, var(--accent))', ['--bi' as never]: i }} /></div>
@@ -1661,7 +1663,7 @@ function TransfersSection({
                 {dir === 'out' ? 'OUT' : 'IN'}
               </span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="truncate" style={{ fontWeight: 700, fontSize: 13 }}>{it.player_name}</div>
+                <div className="truncate" style={{ fontWeight: 700, fontSize: 13 }}>{playerDisplayName(it.player_name)}</div>
                 <div className="fmx-num truncate" style={{ fontSize: 10.5, color: 'var(--ink-3)' }}>
                   {it.club}{it.club && it.season_name ? ' · ' : ''}{it.season_name}
                 </div>
@@ -1914,7 +1916,7 @@ function ClutchSection({
             <span className="rank-rk">{i + 1}</span>
             <div className="rank-mid">
               <div className="rank-top">
-                <button type="button" className="rank-name text-left hover:underline" onClick={() => onSelectPlayer?.(r.name)}>{r.name}</button>
+                <button type="button" className="rank-name text-left hover:underline" onClick={() => onSelectPlayer?.(r.name)}>{playerDisplayName(r.name)}</button>
                 <b className="exp fmx-num" style={{ fontSize: 15 }}>{r.score}</b>
               </div>
               <div className="rank-sub">

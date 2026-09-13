@@ -28,6 +28,7 @@ import {
   clubDisplayName,
 } from '../lib/clubMetaOverrides';
 import { POSITIONS } from './EditPlayerSheet';
+import { playerDisplayName } from '../lib/playerDisplay';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -1075,7 +1076,7 @@ function OppositionSquadPanel({ teamName }: { teamName: string }) {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
                       <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <span>{p.player_name}</span>
+                        <span>{playerDisplayName(p.player_name)}</span>
                         {p.position && (
                           <span style={{
                             fontSize: 10, fontWeight: 700, letterSpacing: '.04em',

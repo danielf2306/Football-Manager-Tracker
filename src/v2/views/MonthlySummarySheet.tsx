@@ -6,6 +6,7 @@ import {
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
 import { competitionAccent } from '../lib/competitionColor';
+import { playerDisplayName } from '../lib/playerDisplay';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -120,9 +121,9 @@ export function MonthlySummarySheet({ open, matches, seasonName, onClose, onSele
                   <div className="grp">
                     <span className="lab">Standouts</span>
                     <div className="awards">
-                      {data.potm && <Award role="Player of the month" tint="gold" name={data.potm.name} value={data.potm.avgRating ?? `${data.potm.goals}G`} onClick={onSelectPlayer ? () => onSelectPlayer(data.potm!.name) : undefined} />}
-                      {data.topScorer && <Award role="Top scorer" tint="blue" name={data.topScorer.name} value={data.topScorer.goals} unit="G" onClick={onSelectPlayer ? () => onSelectPlayer(data.topScorer!.name) : undefined} />}
-                      {data.topAssister && <Award role="Top assister" tint="purple" name={data.topAssister.name} value={data.topAssister.assists} unit="A" onClick={onSelectPlayer ? () => onSelectPlayer(data.topAssister!.name) : undefined} />}
+                      {data.potm && <Award role="Player of the month" tint="gold" name={playerDisplayName(data.potm.name)} value={data.potm.avgRating ?? `${data.potm.goals}G`} onClick={onSelectPlayer ? () => onSelectPlayer(data.potm!.name) : undefined} />}
+                      {data.topScorer && <Award role="Top scorer" tint="blue" name={playerDisplayName(data.topScorer.name)} value={data.topScorer.goals} unit="G" onClick={onSelectPlayer ? () => onSelectPlayer(data.topScorer!.name) : undefined} />}
+                      {data.topAssister && <Award role="Top assister" tint="purple" name={playerDisplayName(data.topAssister.name)} value={data.topAssister.assists} unit="A" onClick={onSelectPlayer ? () => onSelectPlayer(data.topAssister!.name) : undefined} />}
                     </div>
                   </div>
                 )}

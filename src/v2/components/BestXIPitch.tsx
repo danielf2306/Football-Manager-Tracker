@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { LINE } from '../lib/squadPositions';
 import { FORM_KEYS, isValidFormation, parseBands, type Slot } from '../lib/bestXI';
+import { playerDisplayName } from '../lib/playerDisplay';
 import type { UseLineup } from '../hooks/useLineup';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -66,7 +67,7 @@ function PitchToken({
         className="truncate"
         style={{ fontSize: 10.5, fontWeight: 700, color: '#fff', marginTop: 3, textShadow: '0 1px 3px rgba(0,0,0,.65)' }}
       >
-        {p.name}
+        {playerDisplayName(p.name)}
       </div>
       <div className="fmx-num" style={{ fontSize: 9.5, fontWeight: 800, color: '#ffe8a3', textShadow: '0 1px 2px rgba(0,0,0,.65)' }}>
         {p.rating.toFixed(2)}

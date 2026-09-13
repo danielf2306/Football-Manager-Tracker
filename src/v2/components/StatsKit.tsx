@@ -1,5 +1,6 @@
 import * as React from 'react';
 import '../styles/stats.css';
+import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 
 /* ──────────────────────────────────────────────────────────────────────────
    StatsKit — the shared visual primitives for the redesigned Statistics screen,
@@ -106,6 +107,7 @@ export type RankRow = {
 /** Ranked list with bar fills. A row becomes tappable when either
  *  `row.onClick` (per-row) or `onRowClick(index)` (list-wide) is set. */
 export function RankBars({ rows, unit = '', color = 'var(--accent-strong, var(--accent))', max, onRowClick }: { rows: RankRow[]; unit?: string; color?: string; max?: number; onRowClick?: (index: number) => void }) {
+  usePlayerFullNameVersion();
   const mx = max || Math.max(...rows.map((r) => r.value), 1);
   return (
     <div className="rank">
@@ -122,7 +124,7 @@ export function RankBars({ rows, unit = '', color = 'var(--accent-strong, var(--
             <span className="rank-rk">{i + 1}</span>
             <div className="rank-mid">
               <div className="rank-top">
-                <span className="rank-name">{r.name}</span>
+                <span className="rank-name">{typeof r.name === 'string' ? playerDisplayName(r.name) : r.name}</span>
                 <b className="fmx-num">{r.value}{unit}</b>
               </div>
               <div className="rank-bar">

@@ -766,6 +766,7 @@ function TopScorersSection({
   players: Player[];
   shirtByName: Record<string, number>;
 }) {
+  usePlayerFullNameVersion();
   const openPlayer = useOpenPlayer();
   const top = React.useMemo(
     () =>
@@ -802,7 +803,7 @@ function TopScorersSection({
                   </span>
                 ) : null}
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm text-[color:var(--ink)] truncate">{p.name}</p>
+                  <p className="text-sm text-[color:var(--ink)] truncate">{playerDisplayName(p.name)}</p>
                   <p className="text-[10px] text-[color:var(--ink-3)]">
                     {p.matches_played} {p.matches_played === 1 ? 'app' : 'apps'} · {p.assists}{' '}
                     {p.assists === 1 ? 'assist' : 'assists'}
