@@ -10586,8 +10586,11 @@ app.post('/api/admin/import-player-photos', async (req, res) => {
 // scripts.
 app.get('/api/player-photo-context', async (req, res) => {
   try {
+    const includeAll = req.query.all === '1' || req.query.all === 'true';
+    const includeRetired = includeAll || req.query.retired === '1';
+    const retiredClause = includeRetired ? '' : 'WHERE p.retired = 0';
     const rows = await db.all(
-      `SELECT p.id, p.name, p.full_name, p.position, p.shirt_number,
+      `SELECT p.id, p.name, p.full_name, p.position, p.shirt_number, p.retired,
               (SELECT t.team_name
                FROM matches m
                JOIN seasons s ON m.season_id = s.id
@@ -10609,28 +10612,54 @@ app.get('/api/player-photo-context', async (req, res) => {
               CASE WHEN pp.player_id IS NULL THEN 0 ELSE 1 END AS has_photo
        FROM players p
        LEFT JOIN player_photos pp ON pp.player_id = p.id
-       WHERE p.retired = 0
+       ${retiredClause}
        ORDER BY LOWER(p.name)`,
     );
     if (String(req.query.format || '').toLowerCase() === 'json') {
       res.json({ players: rows });
       return;
     }
+    // Two modes:
+    //  * default (photo-search prompt): rows without photo AND with a
+    //    team; single line, LLM-friendly.
+    //  * ?all=1 (enrichment): every player, tab-separated columns
+    //    (id, OCR name, current full_name, context) so the user can
+    //    paste to a spreadsheet, fill in missing full names + positions,
+    //    and hand the enriched rows back through Step 0.
     const lines: string[] = [];
-    for (const r of rows as Array<any>) {
-      if (r.has_photo) continue;
-      if (!r.main_team) continue;
-      const years = r.first_year && r.last_year
-        ? (r.first_year === r.last_year ? r.first_year : `${r.first_year}-${r.last_year}`)
-        : '';
-      const pos = r.position ? ` · ${r.position}` : '';
-      const shirt = r.shirt_number ? ` · #${r.shirt_number}` : '';
-      const seasons = years ? ` · ${years}` : '';
-      // Prefer the enriched full name (from FM Squad HTML import) so
-      // the LLM prompt has an unambiguous identifier; fall back to the
-      // last-name-only value OCR captured.
-      const display = r.full_name && String(r.full_name).trim() ? r.full_name : r.name;
-      lines.push(`${r.id}\t${display} (${r.main_team}${pos}${shirt}${seasons})`);
+    if (includeAll) {
+      lines.push(['id', 'ocr_name', 'full_name', 'position', 'shirt', 'main_team', 'seasons', 'has_photo'].join('\t'));
+      for (const r of rows as Array<any>) {
+        const years = r.first_year && r.last_year
+          ? (r.first_year === r.last_year ? String(r.first_year) : `${r.first_year}-${r.last_year}`)
+          : '';
+        lines.push([
+          r.id,
+          r.name ?? '',
+          r.full_name ?? '',
+          r.position ?? '',
+          r.shirt_number ?? '',
+          r.main_team ?? '',
+          years,
+          r.has_photo ? 'yes' : 'no',
+        ].join('\t'));
+      }
+    } else {
+      for (const r of rows as Array<any>) {
+        if (r.has_photo) continue;
+        if (!r.main_team) continue;
+        const years = r.first_year && r.last_year
+          ? (r.first_year === r.last_year ? r.first_year : `${r.first_year}-${r.last_year}`)
+          : '';
+        const pos = r.position ? ` · ${r.position}` : '';
+        const shirt = r.shirt_number ? ` · #${r.shirt_number}` : '';
+        const seasons = years ? ` · ${years}` : '';
+        // Prefer the enriched full name (from FM Squad HTML import) so
+        // the LLM prompt has an unambiguous identifier; fall back to
+        // the last-name-only value OCR captured.
+        const display = r.full_name && String(r.full_name).trim() ? r.full_name : r.name;
+        lines.push(`${r.id}\t${display} (${r.main_team}${pos}${shirt}${seasons})`);
+      }
     }
     res.type('text/plain; charset=utf-8').send(lines.join('\n'));
   } catch (e: any) {
