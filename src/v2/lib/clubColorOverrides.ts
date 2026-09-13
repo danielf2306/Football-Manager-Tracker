@@ -30,7 +30,14 @@ function normalize(s: string): string {
     .trim();
 }
 
+/** Whitespace-stripped fallback key so "Bnei Sakhnin" and "BneiSakhnin"
+ *  resolve to the same override. Only consulted when the strict lookup misses. */
+function tightKey(s: string): string {
+  return normalize(s).replace(/\s+/g, '');
+}
+
 const store = new Map<string, ColorOverride>();
+const storeTight = new Map<string, ColorOverride>();
 const listeners = new Set<() => void>();
 let version = 0;
 
@@ -42,7 +49,9 @@ function notify() {
 /** Lookup: returns the override for a club name, or null if none. */
 export function getOverrideFor(name: string | null | undefined): ColorOverride | null {
   if (!name) return null;
-  return store.get(normalize(name)) ?? null;
+  const strict = store.get(normalize(name));
+  if (strict != null) return strict;
+  return storeTight.get(tightKey(name)) ?? null;
 }
 
 /** Bulk-set (called once at app boot from GET /api/team-colors). */
@@ -50,24 +59,30 @@ export function setAllOverrides(
   rows: Array<{ team_name: string; primary_hex: string; secondary_hex: string | null }>,
 ): void {
   store.clear();
+  storeTight.clear();
   for (const r of rows) {
-    store.set(normalize(r.team_name), {
+    const value = {
       primary: r.primary_hex,
       secondary: r.secondary_hex ?? null,
-    });
+    };
+    store.set(normalize(r.team_name), value);
+    storeTight.set(tightKey(r.team_name), value);
   }
   notify();
 }
 
 /** Upsert a single override (after a successful PUT /api/team-colors/:name). */
 export function upsertOverride(name: string, primary: string, secondary: string | null): void {
-  store.set(normalize(name), { primary, secondary });
+  const value = { primary, secondary };
+  store.set(normalize(name), value);
+  storeTight.set(tightKey(name), value);
   notify();
 }
 
 /** Remove a single override (after a successful DELETE). */
 export function removeOverride(name: string): void {
   store.delete(normalize(name));
+  storeTight.delete(tightKey(name));
   notify();
 }
 
