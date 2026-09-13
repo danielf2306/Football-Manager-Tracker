@@ -338,6 +338,21 @@ h1, h2, h3, p { margin: 0; }
 .fmstats .kv .v { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
 .fmstats .kv .v small { display: block; font-size: 10px; color: var(--ink-3); font-weight: 600; margin-top: 1px; }
 
+/* ── the screen adopts one club's accent ──
+   Career Universe belongs to no single club, so it borrows the accent of the
+   save with the most matches (here Maccabi Haifa, 312). Same ramp the
+   ThemeProvider derives on <html>; re-declared here because custom properties
+   resolve at the element that declares them. --ink is inherited, so
+   --accent-strong still recomputes when the theme flips. */
+.club-accent {
+  --accent: var(--team);
+  --accent-deep: color-mix(in srgb, var(--team) 78%, #000);
+  --accent-soft: color-mix(in srgb, var(--team) 16%, transparent);
+  --accent-strong: color-mix(in srgb, var(--team) 55%, var(--ink) 45%);
+  --stage-accent: var(--team);
+  --c: var(--team);
+}
+
 /* mockup-only stack helpers */
 .stack { display: flex; flex-direction: column; gap: 12px; }
 .notes { max-width: 1180px; margin: 48px auto 0; }
@@ -374,7 +389,7 @@ h1, h2, h3, p { margin: 0; }
   </div>
 
   <div class="frame-label">Mobile · the screen</div>
-  <div class="phone fmsaves">
+  <div class="phone fmsaves club-accent" style="--team:#16a34a">
     <div class="stage" aria-hidden="true"></div>
     <div class="scr">
 
@@ -434,7 +449,7 @@ h1, h2, h3, p { margin: 0; }
   </div>
 
   <div class="frame-label">Desktop · same screen, StatsShell sidebar layout</div>
-  <div class="desk fmsaves">
+  <div class="desk fmsaves club-accent" style="--team:#16a34a">
     <div class="stage" aria-hidden="true"></div>
     <div class="scr" style="padding:20px 24px 28px">
 
@@ -617,11 +632,17 @@ h1, h2, h3, p { margin: 0; }
       </div>
     </section>
 
-    <!-- ── 4 · ALL-TIME SCORERS ─────────────────────────────────────── -->
+    <!-- ── 4 · ALL-TIME SCORERS ─────────────────────────────────────
+         Totals are MERGED per player across every save. `players` is a global
+         table keyed by a unique name, so a player who turned out for two of
+         your clubs is already one row — the leaderboard just stops filtering
+         by save. The club dots say which saves fed the total; the merge can
+         change the order (Chery outranks Williams only once both spells
+         count). ──────────────────────────────────────────────────────── -->
     <section class="sc card fmx-glass">
       <div class="sc-head">
         <div class="sc-title">All-time scorers</div>
-        <span class="sc-meta">every save</span>
+        <span class="sc-meta">merged across saves</span>
       </div>
       <div class="rank">
         <div class="rank-row">
@@ -643,35 +664,39 @@ h1, h2, h3, p { margin: 0; }
         <div class="rank-row">
           <span class="rank-rk">3</span>
           <div class="rank-mid">
-            <div class="rank-top"><span class="rank-name">Iñaki Williams</span><b>71</b></div>
-            <div class="rank-bar"><i style="width:55%;background:var(--accent-strong);--bi:2"></i></div>
-            <div class="rank-sub"><i class="srcdot" style="--c:#ee2523"></i>Athletic Club · 148 apps · 0.48/game</div>
+            <div class="rank-top"><span class="rank-name">Tjaronn Chery <span class="pill pill-gold" style="height:16px;font-size:9px;padding:0 6px;margin-left:4px">2 saves</span></span><b>73</b></div>
+            <div class="rank-bar"><i style="width:57%;background:var(--gold);--bi:2"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#16a34a"></i><i class="srcdot" style="--c:#5aa9ff"></i>Haifa + Lazio · 209 apps · 0.35/game</div>
           </div>
         </div>
         <div class="rank-row">
           <span class="rank-rk">4</span>
           <div class="rank-mid">
-            <div class="rank-top"><span class="rank-name">Anthony Gordon <span class="pill pill-gold" style="height:16px;font-size:9px;padding:0 6px;margin-left:4px">2 saves</span></span><b>66</b></div>
-            <div class="rank-bar"><i style="width:52%;background:var(--gold);--bi:3"></i></div>
-            <div class="rank-sub"><i class="srcdot" style="--c:#2f3a4d"></i>Newcastle 49 · <i class="srcdot" style="--c:#f5c451"></i>Lens 17</div>
+            <div class="rank-top"><span class="rank-name">I&#241;aki Williams</span><b>71</b></div>
+            <div class="rank-bar"><i style="width:55%;background:var(--accent-strong);--bi:3"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#ee2523"></i>Athletic Club · 148 apps · 0.48/game</div>
           </div>
         </div>
         <div class="rank-row">
           <span class="rank-rk">5</span>
           <div class="rank-mid">
-            <div class="rank-top"><span class="rank-name">Frantzdy Pierrot</span><b>64</b></div>
-            <div class="rank-bar"><i style="width:50%;background:var(--accent-strong);--bi:4"></i></div>
-            <div class="rank-sub"><i class="srcdot" style="--c:#16a34a"></i>Maccabi Haifa · 132 apps · 0.48/game</div>
+            <div class="rank-top"><span class="rank-name">Anthony Gordon <span class="pill pill-gold" style="height:16px;font-size:9px;padding:0 6px;margin-left:4px">2 saves</span></span><b>66</b></div>
+            <div class="rank-bar"><i style="width:52%;background:var(--gold);--bi:4"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#2f3a4d"></i><i class="srcdot" style="--c:#f5c451"></i>Newcastle + Lens · 178 apps · 0.37/game</div>
           </div>
         </div>
         <div class="rank-row">
           <span class="rank-rk">6</span>
           <div class="rank-mid">
-            <div class="rank-top"><span class="rank-name">Ciro Immobile</span><b>58</b></div>
-            <div class="rank-bar"><i style="width:45%;background:var(--accent-strong);--bi:5"></i></div>
-            <div class="rank-sub"><i class="srcdot" style="--c:#5aa9ff"></i>Lazio · 96 apps · 0.60/game</div>
+            <div class="rank-top"><span class="rank-name">Frantzdy Pierrot</span><b>64</b></div>
+            <div class="rank-bar"><i style="width:50%;background:var(--accent-strong);--bi:5"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#16a34a"></i>Maccabi Haifa · 132 apps · 0.48/game</div>
           </div>
         </div>
+      </div>
+      <div class="kv" style="margin-top:11px">
+        <span class="k">Tap a merged player</span>
+        <span class="v" style="color:var(--gold)">2 saves<small>opens the per-save split</small></span>
       </div>
     </section>
 
@@ -683,7 +708,7 @@ h1, h2, h3, p { margin: 0; }
       </div>
       <div class="tiles" style="grid-template-columns:repeat(3,1fr);margin-bottom:13px">
         <div class="tile"><div class="tile-v exp num">412</div><div class="tile-l">Players</div></div>
-        <div class="tile"><div class="tile-v exp num">31</div><div class="tile-l">In 2+ saves</div></div>
+        <div class="tile"><div class="tile-v exp num" style="color:var(--gold)">31</div><div class="tile-l">In 2+ saves</div></div>
         <div class="tile"><div class="tile-v exp num" style="color:var(--gold)">14</div><div class="tile-l">Hall of fame</div></div>
       </div>
       <div class="st-lab" style="margin-bottom:9px">Most appearances</div>
@@ -699,34 +724,42 @@ h1, h2, h3, p { margin: 0; }
         <div class="rank-row">
           <span class="rank-rk">2</span>
           <div class="rank-mid">
-            <div class="rank-top"><span class="rank-name">Ali Mohamed</span><b>198</b></div>
-            <div class="rank-bar"><i style="width:92%;background:var(--sky);--bi:1"></i></div>
-            <div class="rank-sub"><i class="srcdot" style="--c:#16a34a"></i>Maccabi Haifa · 6 seasons</div>
+            <div class="rank-top"><span class="rank-name">Tjaronn Chery <span class="pill pill-gold" style="height:16px;font-size:9px;padding:0 6px;margin-left:4px">2 saves</span></span><b>209</b></div>
+            <div class="rank-bar"><i style="width:98%;background:var(--gold);--bi:1"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#16a34a"></i><i class="srcdot" style="--c:#5aa9ff"></i>Haifa + Lazio · 5 seasons</div>
           </div>
         </div>
         <div class="rank-row">
           <span class="rank-rk">3</span>
           <div class="rank-mid">
-            <div class="rank-top"><span class="rank-name">Sven Botman</span><b>181</b></div>
-            <div class="rank-bar"><i style="width:85%;background:var(--sky);--bi:2"></i></div>
-            <div class="rank-sub"><i class="srcdot" style="--c:#2f3a4d"></i>Newcastle United · 4 seasons</div>
+            <div class="rank-top"><span class="rank-name">Ali Mohamed</span><b>198</b></div>
+            <div class="rank-bar"><i style="width:93%;background:var(--sky);--bi:2"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#16a34a"></i>Maccabi Haifa · 6 seasons</div>
           </div>
         </div>
         <div class="rank-row">
           <span class="rank-rk">4</span>
           <div class="rank-mid">
-            <div class="rank-top"><span class="rank-name">Anthony Gordon</span><b>178</b></div>
-            <div class="rank-bar"><i style="width:83%;background:var(--gold);--bi:3"></i></div>
-            <div class="rank-sub"><i class="srcdot" style="--c:#2f3a4d"></i>Newcastle 138 · <i class="srcdot" style="--c:#f5c451"></i>Lens 40</div>
+            <div class="rank-top"><span class="rank-name">Sven Botman</span><b>181</b></div>
+            <div class="rank-bar"><i style="width:85%;background:var(--sky);--bi:3"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#2f3a4d"></i>Newcastle United · 4 seasons</div>
+          </div>
+        </div>
+        <div class="rank-row">
+          <span class="rank-rk">5</span>
+          <div class="rank-mid">
+            <div class="rank-top"><span class="rank-name">Anthony Gordon <span class="pill pill-gold" style="height:16px;font-size:9px;padding:0 6px;margin-left:4px">2 saves</span></span><b>178</b></div>
+            <div class="rank-bar"><i style="width:83%;background:var(--gold);--bi:4"></i></div>
+            <div class="rank-sub"><i class="srcdot" style="--c:#2f3a4d"></i><i class="srcdot" style="--c:#f5c451"></i>Newcastle + Lens · 6 seasons</div>
           </div>
         </div>
       </div>
-      <div class="st-lab" style="margin:15px 0 9px">Best average rating <span style="color:var(--ink-4);letter-spacing:0;text-transform:none">· min 40 apps</span></div>
+      <div class="st-lab" style="margin:15px 0 9px">Best average rating <span style="color:var(--ink-4);letter-spacing:0;text-transform:none">· min 40 apps, weighted</span></div>
       <div class="hbars">
         <div class="hbar" style="grid-template-columns:132px 1fr auto"><span class="hbar-l"><i class="srcdot" style="--c:#2f3a4d"></i>Alexander Isak</span><span class="hbar-t"><i style="width:96%;background:var(--gold);--bi:0"></i></span><span class="hbar-v">7.62</span></div>
         <div class="hbar" style="grid-template-columns:132px 1fr auto"><span class="hbar-l"><i class="srcdot" style="--c:#16a34a"></i>Dean David</span><span class="hbar-t"><i style="width:90%;background:var(--gold);--bi:1"></i></span><span class="hbar-v">7.48</span></div>
         <div class="hbar" style="grid-template-columns:132px 1fr auto"><span class="hbar-l"><i class="srcdot" style="--c:#5aa9ff"></i>Ciro Immobile</span><span class="hbar-t"><i style="width:87%;background:var(--gold);--bi:2"></i></span><span class="hbar-v">7.41</span></div>
-        <div class="hbar" style="grid-template-columns:132px 1fr auto"><span class="hbar-l"><i class="srcdot" style="--c:#2f3a4d"></i>Bruno Guimarães</span><span class="hbar-t"><i style="width:86%;background:var(--gold);--bi:3"></i></span><span class="hbar-v">7.39</span></div>
+        <div class="hbar" style="grid-template-columns:132px 1fr auto"><span class="hbar-l"><i class="srcdot" style="--c:#16a34a"></i><i class="srcdot" style="--c:#5aa9ff"></i>T. Chery</span><span class="hbar-t"><i style="width:85%;background:var(--gold);--bi:3"></i></span><span class="hbar-v">7.36</span></div>
         <div class="hbar" style="grid-template-columns:132px 1fr auto"><span class="hbar-l"><i class="srcdot" style="--c:#ee2523"></i>Nico Williams</span><span class="hbar-t"><i style="width:83%;background:var(--gold);--bi:4"></i></span><span class="hbar-v">7.33</span></div>
       </div>
     </section>
@@ -902,12 +935,25 @@ h1, h2, h3, p { margin: 0; }
         <li>ה-lower-third השידורי (<b>.lower</b>) מ-<b>Save Landing</b>, רק עם מספרים גלובליים;</li>
         <li>כרטיסי הסטטיסטיקה (<b>.sc</b>, <b>ring</b>, <b>hbars</b>, <b>rank</b>, <b>tiles</b>, <b>rsplit</b>, <b>histo</b>) מ-<b>Statistics / Career Summary</b>, כולל ה-chips למעלה וה-sidebar בדסקטופ.</li>
       </ul>
-      <b>צבע:</b> מסך גלובלי לא שייך למועדון אחד, ולכן ה-<b>--accent</b> שלו הוא הכחול הנייטרלי של האפליקציה.
-      כל שמירה מביאה את הצבע שלה רק ברמת השורה (<b>--c</b>), בדיוק כמו ב-Saves Home — וכך גם נקודת המקור
-      הקטנה שמצמידה כל שיא לשמירה שממנה הוא הגיע. הכול עובד ב-Dark וב-Light (כפתור למעלה).
+      <b>צבע:</b> המסך מאמץ את הצבע של <b>השמירה עם הכי הרבה משחקים</b> — כאן מכבי חיפה (312 משחקים),
+      ולכן כל ה-<b>--accent</b> של המסך ירוק: הזוהר של הבמה, ה-chips, העמודות, וכפתור ה-CTA.
+      זו אותה נגזרת בדיוק שה-ThemeProvider מייצר על <b>&lt;html&gt;</b> לפי המועדון הפעיל, רק שכאן היא נקבעת
+      פעם אחת לכל המסך. כל שמירה עדיין מביאה את הצבע שלה ברמת השורה (<b>--c</b>) ובנקודת המקור הקטנה,
+      כך שאפשר להמשיך לזהות מאיפה כל שיא הגיע. משנים שמירה מובילה — המסך משנה צבע לבד.
       <br /><br />
-      <b>שחקן בכמה שמירות:</b> טבלת <b>players</b> גלובלית ומפתחה שם ייחודי, ולכן שחקן שהופיע בשתי שמירות
-      מוצג כשורה אחת עם תג «2 saves» ופירוק לפי מועדון (ראה Anthony Gordon). זו התובנה שאי אפשר לקבל בשום מסך קיים.
+      <b>שחקן בכמה שמירות — מאחדים:</b> כל שורה בלוח היא <b>הסך הכול של השחקן בכל השמירות ביחד</b>.
+      זה יוצא כמעט בחינם: טבלת <b>players</b> גלובלית ומפתחה שם ייחודי, אז שחקן ששיחק בשתי שמירות הוא
+      ממילא שורה אחת — הלוח פשוט מפסיק לסנן לפי שמירה.
+      <ul>
+        <li>התג «2 saves» ושתי נקודות הצבע מראים אילו שמירות הרכיבו את הסכום;</li>
+        <li>ההופעות והיחס לכל משחק מחושבים על הסכום המאוחד (Chery: 41+32 = 73 שערים ב-209 הופעות);</li>
+        <li>האיחוד משנה את הדירוג — Chery עוקף את Iñaki Williams רק כששתי התקופות נספרות ביחד. זו בדיוק התובנה שאין באף מסך קיים;</li>
+        <li>ממוצע הציון הוא ממוצע משוקלל לפי מספר ההופעות בכל שמירה, לא ממוצע של ממוצעים;</li>
+        <li>הקשה על שורה מאוחדת פותחת את הפירוק לפי שמירה — הסכום הוא ברירת המחדל, הפירוק הוא צעד אחד פנימה.</li>
+      </ul>
+      <b>שווה לדעת:</b> בגלל שהשם הוא המפתח הייחודי, שני שחקנים שונים עם אותו שם כבר היום מתמזגים לשורה אחת.
+      זה לא רגרסיה של המסך הזה — אבל המסך הופך את זה לגלוי יותר, ולכן כדאי שהפירוק לפי שמירה יהיה נגיש
+      מהשורה, ושכלי ה-<b>split</b> הקיים ב-Edit Player יישאר הדרך לתקן.
     </div>
 
     <h2>Data sources</h2>
@@ -938,8 +984,13 @@ h1, h2, h3, p { margin: 0; }
         </tr>
         <tr>
           <td>Players</td>
-          <td><code>players</code> is global (unique name), so one <code>GROUP BY player_id</code> over <code>match_player_stats</code> with no save filter gives every leaderboard at once</td>
+          <td><code>players</code> is global (unique name), so one <code>GROUP BY player_id</code> over <code>match_player_stats</code> with no save filter already returns the merged career total. The per-save split is the same query with <code>tenures.save_id</code> added to the GROUP BY</td>
           <td class="new">new route</td>
+        </tr>
+        <tr>
+          <td>Screen accent</td>
+          <td>The save with the highest <code>total_matches</code> from the same per-save stats; its <code>team_color</code> becomes <code>--team</code> for the screen</td>
+          <td class="ok">exists</td>
         </tr>
         <tr>
           <td>Grounds</td>
