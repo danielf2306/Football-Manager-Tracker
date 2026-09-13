@@ -3,6 +3,7 @@ import { ThemeProvider } from '@/src/lib/ThemeProvider';
 import { useFetch } from './hooks/useFetch';
 import type { Save } from './types/api';
 import { SavesHome } from './views/SavesHome';
+import { CareerUniverse } from './views/CareerUniverse';
 import { SaveLanding } from './views/SaveLanding';
 import { SaveScope } from './views/SaveScope';
 import { SettingsSheet, applyStoredTheme } from './views/SettingsSheet';
@@ -34,6 +35,10 @@ applyStoredPreferences();
    2. **SavesHome**   — grid of every save, reached via "My Saves".
    3. **SaveScope**   — the in-save tabs, reached via "Open dashboard".
 
+   **CareerUniverse** hangs off SavesHome rather than sitting in the ladder:
+   it's the one screen that summarises every save at once, so it belongs
+   beside the grid, not inside a save.
+
    Each level is reachable from the back action of the next:
    SaveScope → SaveLanding → SavesHome.
 
@@ -42,7 +47,7 @@ applyStoredPreferences();
 
 const ACTIVE_SAVE_KEY = 'fm-v10-active-save';
 
-type Level = 'savesHome' | 'landing' | 'scope';
+type Level = 'savesHome' | 'universe' | 'landing' | 'scope';
 
 function readStoredSaveId(): number | null {
   try {
@@ -159,6 +164,9 @@ export default function AppV2() {
   // True only after the user explicitly taps "My Saves". Reset by picking
   // a save or by entering the dashboard — landing is the default state.
   const [showingSavesGrid, setShowingSavesGrid] = React.useState(false);
+  // Career Universe — the cross-save summary, opened from Saves Home. Not
+  // persisted: it's a place you visit, not a place you live.
+  const [showingUniverse, setShowingUniverse] = React.useState(false);
 
   const persistActiveSave = React.useCallback((id: number | null) => {
     try {
@@ -181,6 +189,7 @@ export default function AppV2() {
       setActiveSaveId(id);
       setEntered(false);
       setShowingSavesGrid(false);
+      setShowingUniverse(false);
       persistActiveSave(id);
       persistEntered(null);
     },
@@ -211,6 +220,7 @@ export default function AppV2() {
     if (activeSaveId === null) return;
     setEntered(true);
     setShowingSavesGrid(false);
+    setShowingUniverse(false);
     persistEntered(activeSaveId);
   }, [activeSaveId, persistEntered]);
 
@@ -221,6 +231,7 @@ export default function AppV2() {
   const goToLanding = React.useCallback(() => {
     setEntered(false);
     setShowingSavesGrid(false);
+    setShowingUniverse(false);
     persistEntered(null);
   }, [persistEntered]);
 
@@ -229,6 +240,7 @@ export default function AppV2() {
       setActiveSaveId(id);
       setEntered(true);
       setShowingSavesGrid(false);
+      setShowingUniverse(false);
       persistActiveSave(id);
       persistEntered(id);
     },
@@ -311,6 +323,7 @@ export default function AppV2() {
       setActiveSaveId(saveId);
       setEntered(true);
       setShowingSavesGrid(false);
+      setShowingUniverse(false);
       persistActiveSave(saveId);
       persistEntered(saveId);
       setPendingPushNav({
@@ -357,11 +370,13 @@ export default function AppV2() {
   const level: Level =
     allSaves.length === 0
       ? 'savesHome'
-      : showingSavesGrid
-        ? 'savesHome'
-        : entered && explicit
-          ? 'scope'
-          : 'landing';
+      : showingUniverse
+        ? 'universe'
+        : showingSavesGrid
+          ? 'savesHome'
+          : entered && explicit
+            ? 'scope'
+            : 'landing';
 
   return (
     <ThemeProvider primaryColor={landingSave?.team_color ?? null}>
@@ -381,7 +396,17 @@ export default function AppV2() {
             }}
             onBack={landingSave ? () => setShowingSavesGrid(false) : undefined}
             onOpenSettings={openSettings}
+            onOpenUniverse={allSaves.length > 0 ? () => setShowingUniverse(true) : undefined}
             onSavesChanged={refetchSaves}
+          />
+        )}
+        {level === 'universe' && (
+          <CareerUniverse
+            onBack={() => setShowingUniverse(false)}
+            onOpenSave={(id) => {
+              refetchSaves();
+              pickSave(id);
+            }}
           />
         )}
         {level === 'landing' && landingSave && (

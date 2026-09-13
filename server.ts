@@ -23,6 +23,15 @@ import path from 'path';
 import fs from 'fs';
 import { initDb, initPgDb, normalizeClubName, KNOWN_CLUBS_SEED, type Db } from './src/db.ts';
 import { canonicalClubName, setCanonicalClubs } from './src/clubNames.ts';
+import {
+  mergePlayers,
+  ratingMinApps,
+  scanMatches,
+  pickFortress,
+  pickGraveyard,
+  neverLostCount,
+  FORTRESS_MIN,
+} from './src/careerUniverse.ts';
 import { authRequired, createAuthRouter, isAuthEnabled } from './src/auth.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
 import { importWikipediaCrests } from './src/crestImporter.ts';
@@ -1351,6 +1360,325 @@ app.get('/api/saves/summaries', async (_req, res) => {
     res.json(out);
   } catch (err: any) {
     console.error('[saves] summaries error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ──────────────────────────────────────────────────────────────────────────
+// GET /api/career/universe
+//
+// The Career Universe screen — one payload summarising EVERY save at once.
+// Almost nothing here is a new kind of aggregation: `players`, `stadiums` and
+// `matches` are global tables reached through `tenures`, so most of these are
+// the per-save queries with the `save_id` filter dropped and a GROUP BY moved
+// one level out.
+//
+// Two decisions worth knowing about:
+//   · Archived saves are INCLUDED. The screen is a career record, and hiding
+//     a finished save would silently change every all-time total. Each save
+//     row carries `is_archived` so the UI can mark it instead.
+//   · Player rows are MERGED across saves. `players` is global and keyed by a
+//     unique name, so a player who turned out for two of your clubs is
+//     already one row — the leaderboard just stops filtering by save. The
+//     per-save split rides along on each row so the UI can break it back out.
+// ──────────────────────────────────────────────────────────────────────────
+app.get('/api/career/universe', async (_req, res) => {
+  try {
+    // ── 1 · Per-save aggregates ─────────────────────────────────────────
+    // `t` is the save's CURRENT tenure (one row — used for the club identity);
+    // `ta` fans out over every tenure so the match counts cover the whole save
+    // including clubs the user has since left.
+    const saveRows = await db.all(`
+      SELECT
+        s.id, s.name, s.created_at,
+        COALESCE(s.is_archived, 0) as is_archived,
+        t.team_name, t.team_color, t.team_color_2,
+        (
+          SELECT se3.league_name FROM seasons se3
+          JOIN tenures tt3 ON se3.tenure_id = tt3.id
+          WHERE tt3.save_id = s.id AND se3.league_name IS NOT NULL
+          ORDER BY se3.created_at DESC, se3.id DESC
+          LIMIT 1
+        ) as league_name,
+        CAST(COUNT(DISTINCT se.id) AS INTEGER) as seasons,
+        CAST(COUNT(m.id) AS INTEGER) as matches,
+        CAST(COALESCE(SUM(CASE WHEN m.goals_for > m.goals_against THEN 1 ELSE 0 END), 0) AS INTEGER) as wins,
+        CAST(COALESCE(SUM(CASE WHEN m.goals_for = m.goals_against THEN 1 ELSE 0 END), 0) AS INTEGER) as draws,
+        CAST(COALESCE(SUM(CASE WHEN m.goals_for < m.goals_against THEN 1 ELSE 0 END), 0) AS INTEGER) as losses,
+        CAST(COALESCE(SUM(m.goals_for), 0) AS INTEGER) as goals_for,
+        CAST(COALESCE(SUM(m.goals_against), 0) AS INTEGER) as goals_against,
+        CAST(COALESCE(SUM(CASE WHEN m.goals_against = 0 THEN 1 ELSE 0 END), 0) AS INTEGER) as clean_sheets
+      FROM saves s
+      LEFT JOIN tenures t ON t.id = s.current_tenure_id
+      LEFT JOIN tenures ta ON ta.save_id = s.id
+      LEFT JOIN seasons se ON se.tenure_id = ta.id
+      LEFT JOIN matches m ON m.season_id = se.id
+      GROUP BY s.id, s.name, s.created_at, s.is_archived, t.team_name, t.team_color, t.team_color_2
+      ORDER BY COUNT(m.id) DESC, s.created_at DESC
+    `) as any[];
+
+    const saves = saveRows.map((r: any) => {
+      const matches = Number(r.matches) || 0;
+      const wins = Number(r.wins) || 0;
+      return {
+        id: Number(r.id),
+        name: r.name,
+        team_name: r.team_name ?? null,
+        team_color: r.team_color ?? null,
+        team_color_2: r.team_color_2 ?? null,
+        league_name: r.league_name ?? null,
+        is_archived: Number(r.is_archived) === 1 ? 1 : 0,
+        seasons: Number(r.seasons) || 0,
+        matches,
+        wins,
+        draws: Number(r.draws) || 0,
+        losses: Number(r.losses) || 0,
+        goals_for: Number(r.goals_for) || 0,
+        goals_against: Number(r.goals_against) || 0,
+        clean_sheets: Number(r.clean_sheets) || 0,
+        win_rate: matches > 0 ? Number(((wins / matches) * 100).toFixed(1)) : 0,
+      };
+    });
+
+    const sum = (pick: (s: typeof saves[number]) => number) => saves.reduce((a, s) => a + pick(s), 0);
+    const totalMatches = sum((s) => s.matches);
+    const totalWins = sum((s) => s.wins);
+    const totalDraws = sum((s) => s.draws);
+
+    // The screen adopts the accent of the save with the most matches — the
+    // rows are already ordered by match count, so it's the first one with
+    // any matches at all.
+    const accentSave = saves.find((s) => s.matches > 0) ?? saves[0] ?? null;
+
+    // ── 2 · Trophies, grouped by competition ────────────────────────────
+    let trophyRows: any[] = [];
+    try {
+      trophyRows = await db.all(`
+        SELECT st.competition, se.name as season_name, t.save_id
+        FROM season_trophies st
+        JOIN seasons se ON se.id = st.season_id
+        JOIN tenures t ON t.id = se.tenure_id
+        WHERE (st.result = 'winner' OR st.result = 'position-1')
+        ORDER BY se.created_at ASC, se.id ASC
+      `) as any[];
+    } catch (e: any) {
+      console.warn('[universe] trophies failed:', e.message);
+    }
+    const trophyMap = new Map<string, { competition: string; count: number; seasons: string[]; save_ids: number[] }>();
+    for (const r of trophyRows) {
+      const key = r.competition || '—';
+      const row = trophyMap.get(key) ?? { competition: key, count: 0, seasons: [], save_ids: [] };
+      row.count += 1;
+      if (r.season_name) row.seasons.push(String(r.season_name));
+      const sid = Number(r.save_id);
+      if (Number.isFinite(sid) && !row.save_ids.includes(sid)) row.save_ids.push(sid);
+      trophyMap.set(key, row);
+    }
+    const trophies = Array.from(trophyMap.values()).sort(
+      (a, b) => b.count - a.count || a.competition.localeCompare(b.competition),
+    );
+    const totalTrophies = trophyRows.length;
+
+    // ── 3 · Players, grouped per (player, save) then merged ─────────────
+    // The GROUP BY keeps the save dimension so the UI can show "49 at
+    // Newcastle, 17 at Lens" behind a merged total. `rated_apps` is carried
+    // so the merged rating is weighted by appearances rather than being an
+    // average of averages.
+    const playerRows = await db.all(`
+      SELECT p.id, p.name, t.save_id,
+        CAST(COUNT(DISTINCT mps.match_id) AS INTEGER) as apps,
+        CAST(COALESCE(SUM(mps.goals), 0) AS INTEGER) as goals,
+        CAST(COALESCE(SUM(mps.assists), 0) AS INTEGER) as assists,
+        AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as rating,
+        CAST(COALESCE(SUM(CASE WHEN mps.rating > 0 THEN 1 ELSE 0 END), 0) AS INTEGER) as rated_apps
+      FROM players p
+      JOIN match_player_stats mps ON mps.player_id = p.id
+      JOIN matches m ON m.id = mps.match_id
+      JOIN seasons se ON se.id = m.season_id
+      JOIN tenures t ON t.id = se.tenure_id
+      GROUP BY p.id, p.name, t.save_id
+    `) as any[];
+
+    const merged = mergePlayers(playerRows);
+    const RATING_MIN_APPS = ratingMinApps(merged);
+    const players = {
+      total: merged.length,
+      multi_save: merged.filter((p) => p.save_ids.length > 1).length,
+      with_goals: merged.filter((p) => p.goals > 0).length,
+      scorers: merged
+        .filter((p) => p.goals > 0)
+        .sort((a, b) => b.goals - a.goals || b.apps - a.apps || a.name.localeCompare(b.name))
+        .slice(0, 10),
+      appearances: merged
+        .slice()
+        .sort((a, b) => b.apps - a.apps || b.goals - a.goals || a.name.localeCompare(b.name))
+        .slice(0, 10),
+      assists: merged
+        .filter((p) => p.assists > 0)
+        .sort((a, b) => b.assists - a.assists || b.apps - a.apps || a.name.localeCompare(b.name))
+        .slice(0, 10),
+      ratings: merged
+        .filter((p) => p.rating != null && p.apps >= RATING_MIN_APPS)
+        .sort((a, b) => (b.rating as number) - (a.rating as number) || b.apps - a.apps)
+        .slice(0, 10),
+      rating_min_apps: RATING_MIN_APPS,
+    };
+
+    // ── 4 · Grounds ─────────────────────────────────────────────────────
+    const groundRows = await db.all(`
+      SELECT m.stadium as stadium,
+        CAST(COUNT(*) AS INTEGER) as matches,
+        CAST(COALESCE(SUM(CASE WHEN m.goals_for > m.goals_against THEN 1 ELSE 0 END), 0) AS INTEGER) as wins,
+        CAST(COALESCE(SUM(CASE WHEN m.goals_for = m.goals_against THEN 1 ELSE 0 END), 0) AS INTEGER) as draws,
+        CAST(COALESCE(SUM(CASE WHEN m.goals_for < m.goals_against THEN 1 ELSE 0 END), 0) AS INTEGER) as losses,
+        CAST(COALESCE(SUM(m.goals_for), 0) AS INTEGER) as goals_for,
+        CAST(COALESCE(SUM(m.goals_against), 0) AS INTEGER) as goals_against
+      FROM matches m
+      JOIN seasons se ON se.id = m.season_id
+      JOIN tenures t ON t.id = se.tenure_id
+      WHERE m.stadium IS NOT NULL AND m.stadium != ''
+      GROUP BY m.stadium
+      ORDER BY COUNT(*) DESC, m.stadium ASC
+    `) as any[];
+    const groundList = groundRows.map((r: any) => {
+      const matches = Number(r.matches) || 0;
+      const wins = Number(r.wins) || 0;
+      return {
+        stadium: String(r.stadium),
+        matches,
+        wins,
+        draws: Number(r.draws) || 0,
+        losses: Number(r.losses) || 0,
+        goals_for: Number(r.goals_for) || 0,
+        goals_against: Number(r.goals_against) || 0,
+        win_rate: matches > 0 ? Number(((wins / matches) * 100).toFixed(1)) : 0,
+      };
+    });
+    const fortress = pickFortress(groundList);
+    const graveyard = pickGraveyard(groundList);
+    const neverLost = neverLostCount(groundList);
+    const grounds = {
+      total: groundList.length,
+      top: groundList.slice(0, 6),
+      fortress,
+      graveyard,
+      never_lost: neverLost,
+      fortress_min: FORTRESS_MIN,
+    };
+
+    // ── 5 · Advanced averages + tracking coverage ───────────────────────
+    let advanced: any = null;
+    let coverage: any = null;
+    try {
+      const adv = await db.get(`
+        SELECT
+          AVG(CASE WHEN m.possession > 0 THEN m.possession ELSE NULL END) as avg_possession,
+          AVG(CASE WHEN m.xg > 0 THEN m.xg ELSE NULL END) as avg_xg,
+          AVG(CASE WHEN m.pass_accuracy > 0 THEN m.pass_accuracy ELSE NULL END) as avg_pass_accuracy,
+          AVG(CASE WHEN m.total_shots > 0 THEN m.total_shots ELSE NULL END) as avg_shots,
+          AVG(CASE WHEN m.shot_conversion > 0 THEN m.shot_conversion ELSE NULL END) as avg_shot_conversion,
+          CAST(COALESCE(SUM(m.total_shots), 0) AS INTEGER) as total_shots,
+          CAST(COALESCE(SUM(m.shots_on_target), 0) AS INTEGER) as total_shots_on_target,
+          CAST(COUNT(m.id) AS INTEGER) as total,
+          CAST(COALESCE(SUM(CASE WHEN m.possession > 0 OR m.xg > 0 OR m.total_shots > 0 THEN 1 ELSE 0 END), 0) AS INTEGER) as with_advanced,
+          CAST(COALESCE(SUM(CASE WHEN m.stadium IS NOT NULL AND m.stadium != '' THEN 1 ELSE 0 END), 0) AS INTEGER) as with_stadium
+        FROM matches m
+        JOIN seasons se ON se.id = m.season_id
+        JOIN tenures t ON t.id = se.tenure_id
+      `) as any;
+      if (adv) {
+        const shotsOnTargetPct = Number(adv.total_shots) > 0
+          ? (Number(adv.total_shots_on_target) / Number(adv.total_shots)) * 100
+          : null;
+        advanced = {
+          avg_possession: adv.avg_possession != null ? Number(Number(adv.avg_possession).toFixed(1)) : null,
+          avg_xg: adv.avg_xg != null ? Number(Number(adv.avg_xg).toFixed(2)) : null,
+          avg_pass_accuracy: adv.avg_pass_accuracy != null ? Number(Number(adv.avg_pass_accuracy).toFixed(1)) : null,
+          avg_shots: adv.avg_shots != null ? Number(Number(adv.avg_shots).toFixed(1)) : null,
+          avg_shot_conversion: adv.avg_shot_conversion != null ? Number(Number(adv.avg_shot_conversion).toFixed(1)) : null,
+          shots_on_target_pct: shotsOnTargetPct != null ? Number(shotsOnTargetPct.toFixed(1)) : null,
+        };
+        const withPlayerStats = await db.get(`
+          SELECT CAST(COUNT(DISTINCT mps.match_id) AS INTEGER) as cnt
+          FROM match_player_stats mps
+          JOIN matches m ON m.id = mps.match_id
+          JOIN seasons se ON se.id = m.season_id
+          JOIN tenures t ON t.id = se.tenure_id
+        `) as any;
+        const total = Number(adv.total) || 0;
+        const pct = (n: number) => (total > 0 ? Number(((n / total) * 100).toFixed(1)) : 0);
+        coverage = {
+          matches: total,
+          player_stats: pct(Number(withPlayerStats?.cnt) || 0),
+          advanced: pct(Number(adv.with_advanced) || 0),
+          stadium: pct(Number(adv.with_stadium) || 0),
+          missing: total - Math.min(total, Number(adv.with_advanced) || 0),
+        };
+      }
+    } catch (e: any) {
+      // Legacy DBs predating the advanced columns — the rest of the payload
+      // is still perfectly good, so degrade instead of failing the screen.
+      console.warn('[universe] advanced failed:', e.message);
+    }
+
+    // ── 6 · One chronological scan → venue split, competitions, records,
+    //        goal distribution and streaks ──────────────────────────────
+    const matchRows = await db.all(`
+      SELECT m.id, m.match_date, m.competition, m.opponent, m.venue,
+        m.goals_for, m.goals_against, t.save_id, se.name as season_name
+      FROM matches m
+      JOIN seasons se ON se.id = m.season_id
+      JOIN tenures t ON t.id = se.tenure_id
+      ORDER BY t.save_id ASC, COALESCE(m.match_date, '9999-12-31') ASC, m.id ASC
+    `) as any[];
+
+    const scan = scanMatches(matchRows as any);
+
+    res.json({
+      totals: {
+        saves: saves.length,
+        seasons: sum((s) => s.seasons),
+        matches: totalMatches,
+        wins: totalWins,
+        draws: totalDraws,
+        losses: sum((s) => s.losses),
+        goals_for: sum((s) => s.goals_for),
+        goals_against: sum((s) => s.goals_against),
+        clean_sheets: sum((s) => s.clean_sheets),
+        trophies: totalTrophies,
+        players: players.total,
+        grounds: grounds.total,
+        points: totalWins * 3 + totalDraws,
+        win_rate: totalMatches > 0 ? Number(((totalWins / totalMatches) * 100).toFixed(1)) : 0,
+        ppm: totalMatches > 0 ? Number(((totalWins * 3 + totalDraws) / totalMatches).toFixed(2)) : 0,
+      },
+      accent: accentSave
+        ? {
+            save_id: accentSave.id,
+            team_name: accentSave.team_name,
+            team_color: accentSave.team_color,
+            team_color_2: accentSave.team_color_2,
+            matches: accentSave.matches,
+          }
+        : null,
+      saves,
+      balance: scan.venue,
+      competitions: scan.competitions,
+      players,
+      grounds,
+      records: {
+        biggest_win: scan.biggest_win,
+        heaviest_defeat: scan.heaviest_defeat,
+        highest_scoring: scan.highest_scoring,
+        distribution: scan.distribution,
+        streaks: scan.streaks,
+      },
+      trophies,
+      advanced,
+      coverage,
+    });
+  } catch (err: any) {
+    console.error('[universe] error:', err.message);
     res.status(500).json({ error: err.message });
   }
 });

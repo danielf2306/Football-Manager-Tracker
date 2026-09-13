@@ -238,3 +238,37 @@
 @media (max-width: 1100px) { .fmstats .dgrid3 { columns: 2; } }
 .fmstats .st-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
 .fmstats .st-toolbar .grow { flex: 1; }
+
+/* ════════ CAREER UNIVERSE ════════
+   Three layouts the cross-save screen adds on top of the kit above. Tokens
+   only — no new colour, radius or type size.
+
+   · saveline — one row per save in the ladder, carrying its own club colour
+                in --c exactly like .savecard does on Saves Home.
+   · srcdot   — the club swatch that tags a MERGED leaderboard row back to the
+                saves that fed its total.
+   · kv       — a plain label/value line for the records + trophy cards.       */
+
+.fmstats .saveline { display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 12px;
+  width: 100%; text-align: left; color: var(--ink); font: inherit; cursor: pointer;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--c, var(--accent)) 13%, transparent), transparent 72%);
+  border: 1px solid color-mix(in srgb, var(--c, var(--accent)) 24%, var(--line-soft)); }
+.fmstats .saveline:hover { border-color: color-mix(in srgb, var(--c, var(--accent)) 45%, var(--line-soft)); }
+.fmstats .saveline + .saveline { margin-top: 8px; }
+.fmstats .saveline .sl-mid { flex: 1; min-width: 0; }
+.fmstats .saveline .sl-n { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fmstats .saveline .sl-s { font-size: 10px; color: var(--ink-3); font-weight: 600; margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fmstats .saveline .sl-r { text-align: right; flex: none; }
+.fmstats .saveline .sl-r .v { font-family: var(--font-exp); font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; }
+.fmstats .saveline .sl-r .l { font-size: 9px; color: var(--ink-3); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; margin-top: 2px; }
+.fmstats .saveline.arch { opacity: .55; }
+
+.fmstats .srcdot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none;
+  background: var(--c, var(--accent)); margin-right: 5px; vertical-align: 1px; }
+
+.fmstats .kv { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 7px 0; }
+.fmstats .kv + .kv { border-top: 1px solid var(--line-soft); }
+.fmstats .kv .k { font-size: 11.5px; color: var(--ink-3); font-weight: 600; min-width: 0; }
+.fmstats .kv .v { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; flex: none; }
+.fmstats .kv .v small { display: block; font-size: 10px; color: var(--ink-3); font-weight: 600; margin-top: 1px; }

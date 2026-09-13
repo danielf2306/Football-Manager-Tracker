@@ -402,6 +402,22 @@ html[data-bg='custom'] body {
   --pitch-stripe-w: 56px;
 }
 
+/* Re-point the whole accent ramp at one club, below <html>.
+   ThemeProvider sets --team on the root for the ACTIVE save, and every
+   --accent token above derives from it. A screen that belongs to no single
+   save (Career Universe, which adopts the accent of the save with the most
+   matches) has to re-declare those derivations at its own root, because a
+   custom property resolves where it is DECLARED, not where it is used —
+   overriding --team alone would leave --accent pointing at the old value.
+   --ink is still inherited, so --accent-strong recomputes on a theme flip. */
+.fmx-club-accent {
+  --accent: var(--team);
+  --accent-deep: color-mix(in srgb, var(--team) 78%, #000);
+  --accent-soft: color-mix(in srgb, var(--team) 16%, transparent);
+  --accent-strong: color-mix(in srgb, var(--team) 55%, var(--ink) 45%);
+  --stage-accent: var(--team);
+}
+
 /* The shared glass card surface, scaled live by --card-op. */
 .fmx-glass {
   background: var(--card-bg);
