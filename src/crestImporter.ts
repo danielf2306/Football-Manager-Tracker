@@ -60,6 +60,10 @@ async function resolveLeadImageUrl(article: string, wiki: 'en' | 'he'): Promise<
     prop: 'pageimages',
     piprop: 'thumbnail|original',
     pithumbsize: String(THUMB_WIDTH),
+    // Club crests are fair-use / copyrighted, and pageimages defaults
+    // to license=free which silently hides them. Ask for any license so
+    // the infobox crest actually comes through.
+    pilicense: 'any',
     redirects: '1',
   });
   const url = `https://${wiki}.wikipedia.org/w/api.php?${params}`;
