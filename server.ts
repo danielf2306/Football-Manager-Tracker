@@ -25,6 +25,7 @@ import { initDb, initPgDb, normalizeClubName, KNOWN_CLUBS_SEED, type Db } from '
 import { canonicalClubName, setCanonicalClubs } from './src/clubNames.ts';
 import { authRequired, createAuthRouter, isAuthEnabled } from './src/auth.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
+import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
 import { importWikipediaCrests } from './src/crestImporter.ts';
 import { securityHeaders } from './src/securityHeaders.ts';
 
@@ -240,10 +241,18 @@ const uploadLimit = createRateLimiter({
   max: 12,
   message: 'Upload throttle — wait a moment before sending more screenshots.',
 });
+// The photo importer fans out to Wikimedia, so it gets its own tight bucket
+// on top of the global /api one.
+const imageImportLimit = createRateLimiter({
+  windowMs: 60_000,
+  max: 6,
+  message: 'Import throttle — wait a moment before sending another batch.',
+});
 
 app.use('/api', globalApiLimit);
 app.use('/api/auth/login', loginLimit);
 app.use('/api/upload-stats', uploadLimit);
+app.use('/api/stadiums/images/import', imageImportLimit);
 
 // Single-password gate. APP_PASSWORD is read from the environment; when
 // unset (Electron, local dev) auth is disabled. /api/auth/* is mounted
@@ -13759,6 +13768,178 @@ app.get('/api/stadiums/by-name/:name/details', async (req, res) => {
     });
   } catch (error: any) { res.status(500).json({ error: error.message }); }
 });
+// Grounds with no photo yet — the gap list to go back to a search with.
+// `?saveId=`/`?team=` narrows it to grounds actually played at; without
+// either, it reports the whole catalogue.
+app.get('/api/stadiums/images/missing', async (req, res) => {
+  try {
+    const teamName = (req.query.team as string) || null;
+    const rawSaveId = req.query.saveId;
+    const saveId = rawSaveId !== undefined && rawSaveId !== null && String(rawSaveId).trim() !== ''
+      ? Number(rawSaveId)
+      : null;
+    if (saveId !== null && !Number.isFinite(saveId)) {
+      return res.status(400).json({ error: 'saveId must be a number' });
+    }
+
+    const withImage = new Set((await db.all('SELECT stadium_name FROM stadium_images') as any[])
+      .map((r: any) => r.stadium_name));
+
+    let names: string[];
+    let scope: string;
+    if (saveId !== null || teamName) {
+      const where: string[] = ["m.stadium IS NOT NULL", "m.stadium != ''"];
+      const params: any[] = [];
+      if (saveId !== null) { where.push('t.save_id = ?'); params.push(saveId); }
+      else { where.push('COALESCE(se.team_name, t.team_name) = ?'); params.push(teamName); }
+      const rows = await db.all(
+        `SELECT DISTINCT m.stadium AS stadium
+           FROM matches m
+           LEFT JOIN seasons se ON se.id = m.season_id
+           LEFT JOIN tenures t ON t.id = se.tenure_id
+          WHERE ${where.join(' AND ')}`, ...params) as any[];
+      names = rows.map((r: any) => r.stadium);
+      scope = saveId !== null ? 'save' : 'team';
+    } else {
+      const rows = await db.all('SELECT name FROM stadiums ORDER BY name') as any[];
+      names = rows.map((r: any) => r.name);
+      scope = 'catalogue';
+    }
+
+    const meta = await db.all('SELECT name, city, country, capacity, team_name FROM stadiums') as any[];
+    const metaByName = new Map(meta.map((r: any) => [r.name, r]));
+    const missing = names
+      .filter((n) => !withImage.has(n))
+      .map((n) => {
+        const m = metaByName.get(n);
+        return {
+          stadium: n,
+          city: m?.city ?? null,
+          country: m?.country ?? null,
+          capacity: m?.capacity ?? null,
+          team_name: m?.team_name ?? null,
+        };
+      })
+      .sort((a, b) => a.stadium.localeCompare(b.stadium));
+
+    res.json({ scope, total: names.length, withImage: names.length - missing.length, missingCount: missing.length, missing });
+  } catch (error: any) {
+    console.error('[stadiums/images/missing]', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ── Bulk stadium-photo import ─────────────────────────────────────────
+// Takes the CSV an LLM produced (stadium + a Wikimedia Commons link, plus the
+// licence fields) and fills in the photos in one call, because doing 400-odd
+// grounds by hand through the sheet is not a plan.
+//
+// Only Wikimedia is ever contacted, and only via a URL this server rebuilds
+// from the file name — see src/stadiumImageImport.ts for why that matters.
+const IMPORT_MAX_ITEMS = 50;
+const IMPORT_CONCURRENCY = 3;
+
+app.post('/api/stadiums/images/import', async (req, res) => {
+  try {
+    const items = req.body?.items;
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ error: 'body must be { items: [{ stadium, image_url, ... }] }' });
+    }
+    if (items.length > IMPORT_MAX_ITEMS) {
+      return res.status(400).json({ error: `at most ${IMPORT_MAX_ITEMS} items per request — send the list in batches` });
+    }
+    const overwrite = req.body?.overwrite === true;
+    const dryRun = req.body?.dryRun === true;
+
+    // Which grounds already have a photo, so a re-run is cheap and safe.
+    const existingRows = await db.all('SELECT stadium_name FROM stadium_images') as any[];
+    const existing = new Set(existingRows.map((r: any) => r.stadium_name));
+    // Known ground names, so a typo in the CSV is reported rather than
+    // silently creating a photo nothing will ever display.
+    const knownRows = await db.all('SELECT name FROM stadiums') as any[];
+    const known = new Set(knownRows.map((r: any) => r.name));
+
+    const imported: any[] = [];
+    const skipped: any[] = [];
+    const failed: any[] = [];
+
+    // Sequential within each worker, a few workers in parallel — enough to
+    // get through a batch quickly without hammering Commons.
+    let cursor = 0;
+    const worker = async () => {
+      while (true) {
+        const index = cursor++;
+        if (index >= items.length) return;
+        const item = items[index] ?? {};
+        const stadium = String(item.stadium ?? item.name ?? '').trim();
+        const reference = String(item.image_url ?? item.url ?? '').trim();
+        try {
+          if (!stadium) throw new Error('missing stadium name');
+          if (!reference || /^not found$/i.test(reference)) {
+            skipped.push({ stadium, reason: 'no image supplied' });
+            continue;
+          }
+          if (!overwrite && existing.has(stadium)) {
+            skipped.push({ stadium, reason: 'already has a photo' });
+            continue;
+          }
+
+          const fetched = await fetchStadiumImage(reference, STADIUM_IMAGE_MAX_BYTES);
+          const credit = buildCredit(item);
+
+          if (!dryRun) {
+            if (db.isPg) {
+              await db.run(
+                `INSERT INTO stadium_images (stadium_name, image_data_url, credit, updated_at)
+                 VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+                 ON CONFLICT (stadium_name) DO UPDATE SET
+                   image_data_url = EXCLUDED.image_data_url,
+                   credit = EXCLUDED.credit,
+                   updated_at = CURRENT_TIMESTAMP`,
+                stadium, fetched.dataUrl, credit);
+            } else {
+              await db.run(
+                `INSERT INTO stadium_images (stadium_name, image_data_url, credit, updated_at)
+                 VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+                 ON CONFLICT (stadium_name) DO UPDATE SET
+                   image_data_url = excluded.image_data_url,
+                   credit = excluded.credit,
+                   updated_at = CURRENT_TIMESTAMP`,
+                stadium, fetched.dataUrl, credit);
+            }
+            existing.add(stadium);
+          }
+
+          imported.push({
+            stadium,
+            kb: Math.round(fetched.bytes / 1024),
+            width: fetched.width,
+            credit,
+            unknownStadium: !known.has(stadium) || undefined,
+          });
+        } catch (e: any) {
+          failed.push({ stadium: stadium || `item ${index + 1}`, reason: e?.message || 'import failed' });
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(IMPORT_CONCURRENCY, items.length) }, worker));
+
+    res.json({
+      dryRun,
+      requested: items.length,
+      importedCount: imported.length,
+      skippedCount: skipped.length,
+      failedCount: failed.length,
+      imported,
+      skipped,
+      failed,
+    });
+  } catch (error: any) {
+    console.error('[stadium image import]', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // ── Stadium photo ─────────────────────────────────────────────────────
 // Same rules as team logos / player photos: a base-64 data URL, capped so a
 // ground photo can't balloon the database. Stored in its own table and served
