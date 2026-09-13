@@ -1,29 +1,41 @@
 import * as React from 'react';
 import { RIVALS_EVENT } from './RivalToggleButton';
+import { clubBrandColors } from '../lib/clubColor';
+import { readableForeground } from '../lib/colorNames';
 
 /* ──────────────────────────────────────────────────────────────────────────
-   RivalsHomeSection — a compact card at the top of the Home tab that
-   surfaces the save's configured rivals. Each row shows the club or
-   manager the user picked, and (when it's a club we've played) our
-   head-to-head record against them. An empty list nudges to Settings
-   with a one-tap link.
+   RivalsHomeSection — a summary card at the bottom of the Home tab that
+   surfaces the save's configured rivals in the rival's own colours,
+   with a per-row expandable detail panel: goal balance, their home
+   stadium, our record there, their most-used formation vs us, and the
+   manager who's been coaching them most.
 
-   Listens for `fm-rivals-updated` so the list stays in sync with the
-   toggle buttons on the club / manager profile sheets.
+   Data comes from /api/saves/:saveId/rivals (enriched inline on the
+   server). The card listens for `fm-rivals-updated` so a toggle from
+   the club/manager profile sheet or from Settings refetches without
+   the user closing anything.
    ────────────────────────────────────────────────────────────────────── */
 
-type RivalDto = {
+type Record = {
+  wins: number;
+  draws: number;
+  losses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  totalMatches: number;
+};
+
+type EnrichedRival = {
   id: number;
   save_id: number;
   club_name: string | null;
   manager_name: string | null;
-};
-
-type H2HRecord = {
-  totalMatches: number;
-  wins: number;
-  draws: number;
-  losses: number;
+  created_at: string | null;
+  h2h?: Record | null;
+  home_stadium?: string | null;
+  record_at_stadium?: Record | null;
+  top_formation?: string | null;
+  top_manager?: string | null;
 };
 
 export function RivalsHomeSection({
@@ -39,14 +51,14 @@ export function RivalsHomeSection({
   onSelectManager?: (managerName: string) => void;
   onOpenSettings?: () => void;
 }) {
-  const [rivals, setRivals] = React.useState<RivalDto[] | null>(null);
-  const [records, setRecords] = React.useState<Map<string, H2HRecord>>(new Map());
+  const [rivals, setRivals] = React.useState<EnrichedRival[] | null>(null);
+  const [expandedId, setExpandedId] = React.useState<number | null>(null);
 
   const load = React.useCallback(async () => {
     try {
       const res = await fetch(`/api/saves/${saveId}/rivals`);
       if (!res.ok) return;
-      const j = (await res.json()) as { rivals: RivalDto[] };
+      const j = (await res.json()) as { rivals: EnrichedRival[] };
       setRivals(j.rivals ?? []);
     } catch { /* offline — keep prior */ }
   }, [saveId]);
@@ -55,36 +67,14 @@ export function RivalsHomeSection({
     void load();
     const handler = () => { void load(); };
     window.addEventListener(RIVALS_EVENT, handler);
-    return () => window.removeEventListener(RIVALS_EVENT, handler);
+    // Also refresh after a match upload/edit — a new match against a
+    // rival changes the balance and possibly reveals the home stadium.
+    window.addEventListener('fm-match-updated', handler);
+    return () => {
+      window.removeEventListener(RIVALS_EVENT, handler);
+      window.removeEventListener('fm-match-updated', handler);
+    };
   }, [load]);
-
-  // Best-effort H2H fetch per club rival — the endpoint is scoped to the
-  // active save so we only see meetings in this timeline. Fire-and-
-  // forget; a rival with no matches shows a "No meetings yet" hint.
-  React.useEffect(() => {
-    if (!rivals || !clubName) return;
-    let cancelled = false;
-    const nextRecords = new Map(records);
-    (async () => {
-      for (const r of rivals) {
-        if (!r.club_name) continue;
-        const key = `club:${r.club_name}`;
-        if (nextRecords.has(key)) continue;
-        try {
-          const url = `/api/teams/${encodeURIComponent(clubName)}/opponents/${encodeURIComponent(r.club_name)}?saveId=${saveId}`;
-          const res = await fetch(url);
-          if (!res.ok) continue;
-          const j = (await res.json()) as { record?: H2HRecord };
-          if (j.record) {
-            nextRecords.set(key, j.record);
-            if (!cancelled) setRecords(new Map(nextRecords));
-          }
-        } catch { /* offline */ }
-      }
-    })();
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rivals, clubName, saveId]);
 
   if (rivals == null) return null;
 
@@ -112,78 +102,259 @@ export function RivalsHomeSection({
       </div>
 
       {rivals.length === 0 ? (
-        <p className="text-[12px] text-[color:var(--ink-3)] leading-snug">
-          Tag a club or manager as a rival to get derby heads-ups after every
-          match against them, plus league-table crossings.{' '}
-          {onOpenSettings && (
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className="text-[color:var(--ink)] font-semibold underline"
-            >
-              Add one in Settings
-            </button>
-          )}
-          {' '}or tap the ⚔️ profile of any opponent.
-        </p>
+        <EmptyState onOpenSettings={onOpenSettings} />
       ) : (
-        <ul className="space-y-1.5">
-          {rivals.map((r) => {
-            const clubKey = r.club_name ? `club:${r.club_name}` : null;
-            const rec = clubKey ? records.get(clubKey) ?? null : null;
-            const targetClub = r.club_name;
-            const targetManager = r.manager_name;
-            const onTap = targetClub && onSelectTeam
-              ? () => onSelectTeam(targetClub)
-              : targetManager && onSelectManager
-                ? () => onSelectManager(targetManager)
-                : undefined;
-            return (
-              <li key={r.id}>
-                <button
-                  type="button"
-                  onClick={onTap}
-                  disabled={!onTap}
-                  className="w-full flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors"
-                  style={{
-                    background: 'color-mix(in srgb, var(--team, #2563eb) 6%, transparent)',
-                    border: '1px solid color-mix(in srgb, var(--team, #2563eb) 22%, transparent)',
-                    cursor: onTap ? 'pointer' : 'default',
-                  }}
-                >
-                  <span className="text-[14px]" aria-hidden>⚔️</span>
-                  <div className="min-w-0 flex-1 leading-tight">
-                    <p className="text-[13px] font-semibold text-[color:var(--ink)] truncate">
-                      {targetClub ?? targetManager}
-                    </p>
-                    {targetClub && targetManager && (
-                      <p className="text-[10px] text-[color:var(--ink-3)] truncate">
-                        Manager: {targetManager}
-                      </p>
-                    )}
-                  </div>
-                  {rec ? (
-                    <span
-                      className="shrink-0 text-[10px] font-semibold tabular-nums px-1.5 py-0.5 rounded"
-                      style={{
-                        background: 'var(--surface)',
-                        border: '1px solid var(--line)',
-                        color: 'var(--ink-2)',
-                      }}
-                    >
-                      {rec.wins}W · {rec.draws}D · {rec.losses}L
-                    </span>
-                  ) : targetClub ? (
-                    <span className="shrink-0 text-[10px] text-[color:var(--ink-3)] italic">
-                      No meetings
-                    </span>
-                  ) : null}
-                </button>
-              </li>
-            );
-          })}
+        <ul className="space-y-2">
+          {rivals.map((r) => (
+            <li key={r.id}>
+              <RivalCard
+                rival={r}
+                expanded={expandedId === r.id}
+                onToggleExpand={() => setExpandedId((prev) => (prev === r.id ? null : r.id))}
+                onSelectTeam={onSelectTeam}
+                onSelectManager={onSelectManager}
+                userClubName={clubName}
+              />
+            </li>
+          ))}
         </ul>
       )}
     </section>
   );
+}
+
+function EmptyState({ onOpenSettings }: { onOpenSettings?: () => void }) {
+  return (
+    <p className="text-[12px] text-[color:var(--ink-3)] leading-snug">
+      Tag a club or manager as a rival to get derby heads-ups after every
+      match against them, plus league-table crossings.{' '}
+      {onOpenSettings && (
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          className="text-[color:var(--ink)] font-semibold underline"
+        >
+          Add one in Settings
+        </button>
+      )}
+      {' '}or tap the ⚔️ profile of any opponent.
+    </p>
+  );
+}
+
+function RivalCard({
+  rival, expanded, onToggleExpand, onSelectTeam, onSelectManager, userClubName,
+}: {
+  rival: EnrichedRival;
+  expanded: boolean;
+  onToggleExpand: () => void;
+  onSelectTeam?: (name: string) => void;
+  onSelectManager?: (name: string) => void;
+  userClubName: string | null;
+}) {
+  const clubName = rival.club_name;
+  const managerName = rival.manager_name;
+  const displayName = clubName ?? managerName ?? 'Unknown rival';
+  const clubColours = clubName ? clubBrandColors(clubName) : null;
+  const primary = clubColours?.primary ?? '#606060';
+  const secondary = clubColours?.secondary ?? readableForeground(primary);
+  const ink = readableForeground(primary);
+  const h2h = rival.h2h ?? null;
+  const record = h2h && h2h.totalMatches > 0
+    ? `${h2h.wins}W · ${h2h.draws}D · ${h2h.losses}L`
+    : null;
+
+  const openProfile = clubName && onSelectTeam
+    ? () => onSelectTeam(clubName)
+    : managerName && onSelectManager
+      ? () => onSelectManager(managerName)
+      : null;
+
+  return (
+    <>
+      <div
+        className="rounded-lg overflow-hidden"
+        style={{
+          border: `1px solid color-mix(in srgb, ${primary} 40%, var(--line))`,
+          background: 'var(--surface, #fff)',
+        }}
+      >
+        {/* Header row — always visible, coloured stripe + name + record */}
+        <button
+          type="button"
+          onClick={onToggleExpand}
+          className="w-full flex items-stretch text-left"
+          style={{ cursor: 'pointer' }}
+          aria-expanded={expanded}
+        >
+          <span
+            aria-hidden
+            style={{
+              width: 6,
+              background: `linear-gradient(180deg, ${primary} 0%, ${secondary} 100%)`,
+              flexShrink: 0,
+            }}
+          />
+          <div className="flex-1 flex items-center gap-2 px-2.5 py-2 min-w-0">
+            <span
+              aria-hidden
+              className="shrink-0 inline-flex items-center justify-center rounded-md text-[11px] font-bold"
+              style={{
+                width: 26, height: 26,
+                background: `linear-gradient(135deg, ${primary}, ${secondary})`,
+                color: ink,
+              }}
+            >
+              {clubInitials(displayName)}
+            </span>
+            <div className="min-w-0 flex-1 leading-tight">
+              <p className="text-[13px] font-semibold truncate" style={{ color: 'var(--ink)' }}>
+                {displayName}
+              </p>
+              {clubName && managerName && (
+                <p className="text-[10px] text-[color:var(--ink-3)] truncate">
+                  Manager: {managerName}
+                </p>
+              )}
+              {!clubName && managerName && (
+                <p className="text-[10px] text-[color:var(--ink-3)] truncate">
+                  Manager-shaped rival
+                </p>
+              )}
+            </div>
+            {record ? (
+              <span
+                className="shrink-0 text-[10px] font-semibold tabular-nums px-1.5 py-0.5 rounded"
+                style={{
+                  background: `color-mix(in srgb, ${primary} 14%, var(--surface))`,
+                  border: `1px solid color-mix(in srgb, ${primary} 35%, transparent)`,
+                  color: 'var(--ink)',
+                }}
+              >
+                {record}
+              </span>
+            ) : clubName ? (
+              <span className="shrink-0 text-[10px] text-[color:var(--ink-3)] italic">No meetings yet</span>
+            ) : null}
+            <span
+              aria-hidden
+              className="shrink-0 text-[color:var(--ink-3)] transition-transform"
+              style={{
+                transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                fontSize: 10,
+              }}
+            >
+              ▼
+            </span>
+          </div>
+        </button>
+
+        {expanded && (
+          <div
+            className="px-3 pb-3 pt-1 space-y-2"
+            style={{
+              borderTop: `1px solid color-mix(in srgb, ${primary} 20%, var(--line-soft))`,
+              background: `color-mix(in srgb, ${primary} 4%, var(--surface))`,
+            }}
+          >
+            {h2h && h2h.totalMatches > 0 && (
+              <DetailRow label="Goal balance">
+                <span className="tabular-nums text-[color:var(--ink)] font-semibold">
+                  {h2h.goalsFor}<span className="text-[color:var(--ink-3)]"> – </span>{h2h.goalsAgainst}
+                </span>
+                {' '}
+                <span className="text-[color:var(--ink-3)] text-[11px]">
+                  · {h2h.totalMatches} {h2h.totalMatches === 1 ? 'match' : 'matches'}
+                </span>
+              </DetailRow>
+            )}
+
+            <DetailRow label="Home stadium">
+              {rival.home_stadium ? (
+                <span className="text-[color:var(--ink)]">{rival.home_stadium}</span>
+              ) : clubName ? (
+                <span className="text-[color:var(--ink-3)] italic">
+                  Not detected yet — play at their ground and set the stadium on the match.
+                </span>
+              ) : (
+                <span className="text-[color:var(--ink-3)] italic">Add the club name to detect their ground.</span>
+              )}
+            </DetailRow>
+
+            {rival.home_stadium && rival.record_at_stadium && rival.record_at_stadium.totalMatches > 0 && (
+              <DetailRow label={`Record at ${rival.home_stadium}`}>
+                <span className="tabular-nums text-[color:var(--ink)] font-semibold">
+                  {rival.record_at_stadium.wins}W · {rival.record_at_stadium.draws}D · {rival.record_at_stadium.losses}L
+                </span>
+                <span className="text-[color:var(--ink-3)] text-[11px]">
+                  {' · '}{rival.record_at_stadium.goalsFor}–{rival.record_at_stadium.goalsAgainst}
+                </span>
+              </DetailRow>
+            )}
+
+            {rival.top_formation && (
+              <DetailRow label="Favourite shape vs you">
+                <span className="text-[color:var(--ink)]">{rival.top_formation}</span>
+              </DetailRow>
+            )}
+
+            {rival.top_manager && rival.top_manager !== managerName && (
+              <DetailRow label="Most-often coached by">
+                <span className="text-[color:var(--ink)]">{rival.top_manager}</span>
+              </DetailRow>
+            )}
+
+            <DetailRow label="Note">
+              <span className="text-[color:var(--ink-3)] text-[11px] italic">
+                Opposition goal scorers aren't tracked yet, so &ldquo;their player who hurt me most&rdquo; can't be shown here.
+              </span>
+            </DetailRow>
+
+            {openProfile && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={openProfile}
+                  className="text-[11px] font-semibold rounded-md px-2.5 py-1"
+                  style={{
+                    background: `color-mix(in srgb, ${primary} 18%, var(--surface))`,
+                    border: `1px solid color-mix(in srgb, ${primary} 40%, transparent)`,
+                    color: 'var(--ink)',
+                  }}
+                >
+                  Open full profile →
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      {userClubName && userClubName === rival.club_name && (
+        <p className="text-[10px] text-[color:var(--ink-3)] mt-1 italic">
+          That's your own club — the enrichment will look strange.
+        </p>
+      )}
+    </>
+  );
+}
+
+function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-2 text-[12px]">
+      <span
+        className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-[color:var(--ink-3)]"
+        style={{ minWidth: 88 }}
+      >
+        {label}
+      </span>
+      <span className="flex-1 min-w-0 leading-snug">{children}</span>
+    </div>
+  );
+}
+
+function clubInitials(name: string | null | undefined): string {
+  if (!name) return '?';
+  const words = name.split(/\s+/).filter(Boolean);
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return words.map((w) => w[0]).join('').slice(0, 3).toUpperCase();
 }

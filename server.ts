@@ -9216,14 +9216,103 @@ app.get('/api/saves/:saveId/rivals', async (req, res) => {
   const saveId = Number(req.params.saveId);
   if (!Number.isFinite(saveId)) return res.status(400).json({ error: 'invalid saveId' });
   try {
-    const rows = await db.all(
+    const rows = (await db.all(
       `SELECT id, save_id, club_name, manager_name, created_at
        FROM save_rivals
        WHERE save_id = ?
        ORDER BY id ASC`,
       saveId,
-    );
-    res.json({ rivals: rows });
+    )) as Array<{
+      id: number; save_id: number; club_name: string | null;
+      manager_name: string | null; created_at: string | null;
+    }>;
+
+    // Enrichment — for every club-shaped rival, aggregate the H2H record
+    // across all matches in this save's tenures. The Rivals card on the
+    // Home tab renders every field, and skips the ones we can't detect
+    // (unplayed rival → no h2h; only home meetings → no home_stadium).
+    type H2H = { wins: number; draws: number; losses: number; goalsFor: number; goalsAgainst: number; totalMatches: number };
+    const emptyH2H = (): H2H => ({ wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, totalMatches: 0 });
+    const enriched = await Promise.all(rows.map(async (r) => {
+      if (!r.club_name) return { ...r, h2h: null, home_stadium: null, record_at_stadium: null, top_formation: null, top_manager: null };
+      const matches = (await db.all(
+        `SELECT m.venue, m.goals_for, m.goals_against, m.stadium,
+                m.opponent_formation, m.opponent_manager
+         FROM matches m
+         JOIN seasons s ON s.id = m.season_id
+         JOIN tenures t ON t.id = s.tenure_id
+         WHERE t.save_id = ? AND m.opponent = ?`,
+        saveId, r.club_name,
+      )) as Array<{
+        venue: string | null;
+        goals_for: number | null;
+        goals_against: number | null;
+        stadium: string | null;
+        opponent_formation: string | null;
+        opponent_manager: string | null;
+      }>;
+      if (matches.length === 0) {
+        return { ...r, h2h: null, home_stadium: null, record_at_stadium: null, top_formation: null, top_manager: null };
+      }
+      const h2h = emptyH2H();
+      const awayStadiums = new Map<string, number>();
+      const formations = new Map<string, number>();
+      const managers = new Map<string, number>();
+      const bump = (m: Map<string, number>, key: string | null) => {
+        if (!key) return;
+        const k = key.trim();
+        if (!k) return;
+        m.set(k, (m.get(k) ?? 0) + 1);
+      };
+      for (const m of matches) {
+        const gf = Number(m.goals_for ?? 0);
+        const ga = Number(m.goals_against ?? 0);
+        h2h.totalMatches += 1;
+        h2h.goalsFor += gf;
+        h2h.goalsAgainst += ga;
+        if (gf > ga) h2h.wins += 1;
+        else if (gf < ga) h2h.losses += 1;
+        else h2h.draws += 1;
+        if (m.venue === 'away') bump(awayStadiums, m.stadium);
+        bump(formations, m.opponent_formation);
+        bump(managers, m.opponent_manager);
+      }
+      const pickTop = (m: Map<string, number>): string | null => {
+        let best: string | null = null;
+        let bestCount = 0;
+        for (const [k, c] of m) {
+          if (c > bestCount) { best = k; bestCount = c; }
+        }
+        return best;
+      };
+      const homeStadium = pickTop(awayStadiums);
+      let recordAtStadium: H2H | null = null;
+      if (homeStadium) {
+        const rec = emptyH2H();
+        for (const m of matches) {
+          if (m.stadium !== homeStadium) continue;
+          const gf = Number(m.goals_for ?? 0);
+          const ga = Number(m.goals_against ?? 0);
+          rec.totalMatches += 1;
+          rec.goalsFor += gf;
+          rec.goalsAgainst += ga;
+          if (gf > ga) rec.wins += 1;
+          else if (gf < ga) rec.losses += 1;
+          else rec.draws += 1;
+        }
+        recordAtStadium = rec;
+      }
+      return {
+        ...r,
+        h2h,
+        home_stadium: homeStadium,
+        record_at_stadium: recordAtStadium,
+        top_formation: pickTop(formations),
+        top_manager: pickTop(managers),
+      };
+    }));
+
+    res.json({ rivals: enriched });
   } catch (e: any) {
     console.error('rivals list:', e);
     res.status(500).json({ error: e.message });
