@@ -141,7 +141,7 @@ export function autoInitials(name: string | null | undefined): string {
   if (!name) return '?';
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return '?';
-  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+  if (words.length === 1) return words[0].slice(0, 4).toUpperCase();
   return words.map((w) => w[0] ?? '').join('').slice(0, 4).toUpperCase();
 }
 

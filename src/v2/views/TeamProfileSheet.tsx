@@ -1236,11 +1236,11 @@ function OppositionSquadPanel({ teamName }: { teamName: string }) {
 }
 
 /* ────────────────────────────────────────────────────────────────────────
-   ShortNamePanel — override the 3-5-char TILE label ("MAC" from Maccabi
-   Haifa's initials, but you can force "MAH" or "HAI" or "BNS"). Fed back
-   through the clubMetaOverrides cache so ClubCrest picks it up instantly.
-   Distinct from DisplayNamePanel below — that one drives the mid-length
-   text shown BESIDE the tile ("B. Sakhnin").
+   ShortNamePanel — override the up-to-4-char TILE label ("MACH" from
+   Maccabi Haifa's initials, but you can force "MAH" or "HAI" or "BNS").
+   Fed back through the clubMetaOverrides cache so ClubCrest picks it up
+   instantly. Distinct from DisplayNamePanel below — that one drives the
+   mid-length text shown BESIDE the tile ("B. Sakhnin").
 */
 export function ShortNamePanel({ teamName }: { teamName: string }) {
   useMetaVersion();
@@ -1253,8 +1253,8 @@ export function ShortNamePanel({ teamName }: { teamName: string }) {
   const save = async () => {
     const trimmed = value.trim();
     if (!trimmed) return;
-    if (trimmed.length > 5) {
-      showToast({ tone: 'error', message: 'Tile label must be 5 chars or fewer' });
+    if (trimmed.length > 4) {
+      showToast({ tone: 'error', message: 'Tile label must be 4 chars or fewer' });
       return;
     }
     setBusy(true);
@@ -1289,7 +1289,7 @@ export function ShortNamePanel({ teamName }: { teamName: string }) {
 
   return (
     <div className="panel">
-      <div className="ph"><span className="pt">Tile label<span className="ct">3–5 letters</span></span></div>
+      <div className="ph"><span className="pt">Tile label<span className="ct">up to 4 letters</span></span></div>
       <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
           These letters appear on the small crest tile everywhere the club
@@ -1299,7 +1299,7 @@ export function ShortNamePanel({ teamName }: { teamName: string }) {
           <ClubCrest name={teamName} size={40} radius={10} fontSize={13} />
           <input
             type="text" value={value}
-            onChange={(e) => setValue(e.target.value.toUpperCase().slice(0, 5))}
+            onChange={(e) => setValue(e.target.value.toUpperCase().slice(0, 4))}
             placeholder="e.g. BNS"
             spellCheck={false}
             style={{
