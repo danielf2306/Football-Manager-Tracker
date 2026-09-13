@@ -9986,6 +9986,40 @@ app.get('/api/teams/:teamName/meta', async (req, res) => {
   }
 });
 
+// Every team the DB has ever heard about — the union of match opponents,
+// tenure team names, and every meta-override table. Sorted, deduped, plain
+// text (one team per line) so it's trivial to grab from a phone browser and
+// paste into an LLM prompt. Query param ?format=json returns a JSON array
+// instead, for scripts.
+app.get('/api/known-team-names', async (req, res) => {
+  try {
+    const rowsets = await Promise.all([
+      db.all("SELECT DISTINCT opponent AS name FROM matches WHERE opponent IS NOT NULL AND TRIM(opponent) <> ''"),
+      db.all("SELECT DISTINCT team_name AS name FROM tenures WHERE team_name IS NOT NULL AND TRIM(team_name) <> ''"),
+      db.all('SELECT team_name AS name FROM team_short_names'),
+      db.all('SELECT team_name AS name FROM team_display_names'),
+      db.all('SELECT team_name AS name FROM team_logos'),
+      db.all('SELECT team_name AS name FROM team_home_stadiums'),
+    ]);
+    const seen = new Set<string>();
+    for (const rows of rowsets) {
+      for (const r of rows as Array<{ name: string }>) {
+        const trimmed = (r.name ?? '').trim();
+        if (trimmed) seen.add(trimmed);
+      }
+    }
+    const teams = Array.from(seen).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+    if (String(req.query.format || '').toLowerCase() === 'json') {
+      res.json({ teams });
+      return;
+    }
+    res.type('text/plain; charset=utf-8').send(teams.join('\n'));
+  } catch (e: any) {
+    console.error('known-team-names:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // ── Team short-name & logo overrides ──────────────────────────────────
 // These live in their own tiny tables so the boot-time bulk fetches
 // (/api/team-short-names, /api/team-logos) stay cheap and cache-friendly.
