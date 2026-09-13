@@ -10143,6 +10143,22 @@ app.delete('/api/teams/:teamName/logo', async (req, res) => {
   }
 });
 
+// Live counter of stored team logos. Handy right after a Render deploy
+// when the boot-time Wikipedia import is still running — open this in a
+// phone browser and refresh to watch the number climb.
+app.get('/api/crest-import-status', async (_req, res) => {
+  try {
+    const row = (await db.get('SELECT COUNT(*) AS n FROM team_logos')) as { n: number };
+    const count = Number(row?.n ?? 0);
+    res
+      .type('text/plain; charset=utf-8')
+      .send(`stored crests: ${count}\ncheck again in a minute — the boot importer adds them in the background.`);
+  } catch (e: any) {
+    console.error('crest-import-status:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // Re-runs the Wikipedia bulk crest import on demand. Same idempotent
 // logic as the boot-time trigger — skips teams that already have a
 // logo, and teams not in this DB. Handy after adding new opponents.
