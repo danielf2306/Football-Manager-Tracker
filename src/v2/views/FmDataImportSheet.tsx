@@ -46,10 +46,156 @@ export function FmDataImportSheet({ open, onClose }: { open: boolean; onClose: (
         <SheetDescription>
           One-time setup so photos from your Football Manager facepack land on the right players.
         </SheetDescription>
+        <FullNamePanel />
         <IdMapperPanel />
         <PhotoUploaderPanel />
       </div>
     </Sheet>
+  );
+}
+
+/* ── Step 0 ─ Paste an FM Squad HTML export to enrich full names ────── */
+function FullNamePanel() {
+  const { showToast } = useToast();
+  const [text, setText] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const [result, setResult] = React.useState<{
+    matched: Array<{ full_name: string; player_id: number }>;
+    unmatched: Array<{ full_name: string; reason: string }>;
+  } | null>(null);
+
+  const parseFullNames = (raw: string): string[] => {
+    // FM's Squad HTML export lays each player out as one <tr> with a
+    // fixed set of <td> cells; the "Player" cell (the third) holds
+    // the full name. We accept either the raw HTML (paste the file
+    // contents), or a plain-text list (one full name per line).
+    const stripped: string[] = [];
+    if (/<tr[\s>]/i.test(raw)) {
+      // HTML mode — walk each <tr>, take the "Player" cell.
+      const trRe = /<tr[\s\S]*?<\/tr>/gi;
+      const tdRe = /<td[^>]*>([\s\S]*?)<\/td>/gi;
+      const rows = raw.match(trRe) ?? [];
+      // First row is usually the header; detect and skip.
+      for (const trHtml of rows) {
+        const cells: string[] = [];
+        for (const m of trHtml.matchAll(tdRe)) {
+          const inner = m[1]
+            .replace(/<br\s*\/?>/gi, ' ')
+            .replace(/<[^>]+>/g, '')
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/&amp;/gi, '&')
+            .replace(/&#39;/gi, "'")
+            .replace(/&quot;/gi, '"')
+            .replace(/&lt;/gi, '<')
+            .replace(/&gt;/gi, '>')
+            .replace(/\s+/g, ' ')
+            .trim();
+          cells.push(inner);
+        }
+        if (cells.length === 0) continue;
+        // The FM Squad export has columns roughly:
+        // Picked | Inf | Player | Position | ... — but every export
+        // is customisable, so pick the FIRST cell that reads like a
+        // real full name (two or more words, mostly letters).
+        const nameCell = cells.find((c) =>
+          /^[\p{L}][\p{L}\p{M}'.\- ]{1,}\s+[\p{L}][\p{L}\p{M}'.\- ]{1,}$/u.test(c)
+        );
+        if (nameCell) stripped.push(nameCell);
+      }
+    } else {
+      for (const line of raw.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        // Ignore lines that clearly aren't a name (header, "S1", etc.)
+        if (/^[A-Za-z]{1,4}\s*\(?\d*\)?$/.test(trimmed)) continue;
+        stripped.push(trimmed);
+      }
+    }
+    return Array.from(new Set(stripped));
+  };
+
+  const run = async () => {
+    const names = parseFullNames(text);
+    if (names.length === 0) {
+      showToast({ tone: 'error', message: 'No full names found — paste the FM Squad HTML export' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch('/api/admin/import-player-full-names', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rows: names.map((n) => ({ full_name: n })) }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Import failed');
+      const j = (await res.json()) as typeof result;
+      setResult(j);
+      showToast({
+        tone: 'success',
+        message: `${j!.matched.length} matched, ${j!.unmatched.length} skipped`,
+      });
+    } catch (err: unknown) {
+      showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Import failed' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="panel" style={{ marginTop: 12 }}>
+      <div className="ph"><span className="pt">Step 0<span className="ct">full names</span></span></div>
+      <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4 }}>
+          Open the FM Squad HTML you exported and paste its contents
+          below. Each player's full name (e.g. "Cédric Don") replaces
+          the last-name-only value OCR captured, so photo-search LLM
+          prompts get a much cleaner identifier. Plain-text mode is
+          fine too — one full name per line.
+        </div>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Paste the FM Squad export HTML here, or one full name per line."
+          rows={8}
+          style={{
+            width: '100%', padding: 10, borderRadius: 10,
+            border: '1px solid var(--line)', background: 'var(--field, var(--surface-2))',
+            color: 'var(--ink)', font: '13px/1.4 var(--font-mono, monospace)',
+            resize: 'vertical',
+          }}
+        />
+        <button
+          type="button"
+          onClick={run}
+          disabled={busy || !text.trim()}
+          style={{
+            height: 38, padding: '0 12px', borderRadius: 10,
+            border: 'none', background: 'var(--team, #2563eb)',
+            color: '#fff', fontWeight: 700,
+            cursor: busy ? 'not-allowed' : 'pointer',
+            opacity: busy || !text.trim() ? 0.5 : 1,
+          }}
+        >
+          {busy ? 'Matching…' : 'Match and save full names'}
+        </button>
+        {result && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+            <div style={{ color: 'var(--pos)' }}>Matched: {result.matched.length}</div>
+            {result.unmatched.length > 0 && (
+              <details style={{ color: 'var(--neg)' }}>
+                <summary>Unmatched: {result.unmatched.length}</summary>
+                <ul style={{ marginTop: 6, paddingLeft: 18, color: 'var(--ink-3)' }}>
+                  {result.unmatched.slice(0, 30).map((u, i) => (
+                    <li key={i}>{u.full_name} — {u.reason}</li>
+                  ))}
+                  {result.unmatched.length > 30 && <li>…and {result.unmatched.length - 30} more.</li>}
+                </ul>
+              </details>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
