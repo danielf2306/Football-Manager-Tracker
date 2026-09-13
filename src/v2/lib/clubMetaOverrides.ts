@@ -21,8 +21,16 @@ function normalize(s: string): string {
     .trim();
 }
 
+/** Whitespace-stripped fallback key so "Bnei Sakhnin" and "BneiSakhnin"
+ *  resolve to the same override. Used only when a strict lookup misses. */
+function tightKey(s: string): string {
+  return normalize(s).replace(/\s+/g, '');
+}
+
 const shorts = new Map<string, string>();
+const shortsTight = new Map<string, string>();
 const logos = new Map<string, string>();
+const logosTight = new Map<string, string>();
 const listeners = new Set<() => void>();
 let version = 0;
 
@@ -33,38 +41,56 @@ function notify() {
 
 export function getClubShortNameOverride(name: string | null | undefined): string | null {
   if (!name) return null;
-  return shorts.get(normalize(name)) ?? null;
+  const key = normalize(name);
+  const strict = shorts.get(key);
+  if (strict != null) return strict;
+  return shortsTight.get(tightKey(name)) ?? null;
 }
 export function getClubLogoOverride(name: string | null | undefined): string | null {
   if (!name) return null;
-  return logos.get(normalize(name)) ?? null;
+  const key = normalize(name);
+  const strict = logos.get(key);
+  if (strict != null) return strict;
+  return logosTight.get(tightKey(name)) ?? null;
 }
 
 export function setAllShortNames(rows: Array<{ team_name: string; short_name: string }>): void {
   shorts.clear();
-  for (const r of rows) shorts.set(normalize(r.team_name), r.short_name);
+  shortsTight.clear();
+  for (const r of rows) {
+    shorts.set(normalize(r.team_name), r.short_name);
+    shortsTight.set(tightKey(r.team_name), r.short_name);
+  }
   notify();
 }
 export function setAllLogos(rows: Array<{ team_name: string; logo_data_url: string }>): void {
   logos.clear();
-  for (const r of rows) logos.set(normalize(r.team_name), r.logo_data_url);
+  logosTight.clear();
+  for (const r of rows) {
+    logos.set(normalize(r.team_name), r.logo_data_url);
+    logosTight.set(tightKey(r.team_name), r.logo_data_url);
+  }
   notify();
 }
 
 export function upsertShortName(name: string, short: string): void {
   shorts.set(normalize(name), short);
+  shortsTight.set(tightKey(name), short);
   notify();
 }
 export function removeShortName(name: string): void {
   shorts.delete(normalize(name));
+  shortsTight.delete(tightKey(name));
   notify();
 }
 export function upsertLogo(name: string, dataUrl: string): void {
   logos.set(normalize(name), dataUrl);
+  logosTight.set(tightKey(name), dataUrl);
   notify();
 }
 export function removeLogo(name: string): void {
   logos.delete(normalize(name));
+  logosTight.delete(tightKey(name));
   notify();
 }
 
