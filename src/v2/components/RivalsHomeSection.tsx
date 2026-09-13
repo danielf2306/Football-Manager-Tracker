@@ -37,6 +37,7 @@ type EnrichedRival = {
   top_formation?: string | null;
   top_manager?: string | null;
   top_opposition_scorer?: { name: string; goals: number } | null;
+  alternate_stadiums?: Array<{ id: number; stadium_name: string; note: string | null }>;
 };
 
 export function RivalsHomeSection({
@@ -289,6 +290,24 @@ function RivalCard({
                 </span>
                 <span className="text-[color:var(--ink-3)] text-[11px]">
                   {' · '}{rival.record_at_stadium.goalsFor}–{rival.record_at_stadium.goalsAgainst}
+                </span>
+              </DetailRow>
+            )}
+
+            {rival.alternate_stadiums && rival.alternate_stadiums.length > 0 && (
+              <DetailRow label="Also plays at">
+                <span className="flex flex-wrap gap-x-2 gap-y-0.5">
+                  {rival.alternate_stadiums.map((alt, i) => (
+                    <span key={alt.id} className="text-[color:var(--ink)]">
+                      {alt.stadium_name}
+                      {alt.note && (
+                        <span className="text-[color:var(--ink-3)] text-[11px]">
+                          {' ('}{alt.note}{')'}
+                        </span>
+                      )}
+                      {i < rival.alternate_stadiums!.length - 1 && <span className="text-[color:var(--ink-3)]">,</span>}
+                    </span>
+                  ))}
                 </span>
               </DetailRow>
             )}

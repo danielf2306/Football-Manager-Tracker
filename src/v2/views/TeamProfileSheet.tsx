@@ -236,6 +236,7 @@ function Body({
 
           <ColorEditorPanel teamName={teamName} onSaved={onColourSaved} />
           <HomeStadiumPanel teamName={teamName} onSaved={onColourSaved} />
+          <AlternateStadiumsPanel teamName={teamName} />
           <RenameTeamPanel teamName={teamName} onRenamed={onColourSaved ? () => onColourSaved() : () => {}} />
 
           <div className="panel">
@@ -745,6 +746,184 @@ function RenameTeamPanel({ teamName, onRenamed }: { teamName: string; onRenamed:
           }}
         >
           {busy ? 'Renaming…' : `Rename to "${value.trim() || '…'}"`}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   AlternateStadiumsPanel — list of temporary / alternate grounds this
+   team also plays at (e.g. a season opener held at a shared regional
+   stadium while the main ground is being renovated). Each row keeps
+   an optional note ("Season opener", "Under repair", …). Doesn't
+   change the club's primary home stadium — that's what HomeStadiumPanel
+   is for.
+*/
+type AltStadiumDto = {
+  id: number;
+  team_name: string;
+  stadium_name: string;
+  note: string | null;
+  created_at: string | null;
+};
+
+function AlternateStadiumsPanel({ teamName }: { teamName: string }) {
+  const [rows, setRows] = React.useState<AltStadiumDto[]>([]);
+  const [candidates, setCandidates] = React.useState<string[]>([]);
+  const [stadium, setStadium] = React.useState('');
+  const [note, setNote] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const { showToast } = useToast();
+
+  const load = React.useCallback(async () => {
+    try {
+      const [listRes, stadiumsRes] = await Promise.all([
+        fetch(`/api/teams/${encodeURIComponent(teamName)}/alternate-stadiums`),
+        fetch('/api/stadiums'),
+      ]);
+      if (listRes.ok) {
+        const j = (await listRes.json()) as { stadiums: AltStadiumDto[] };
+        setRows(j.stadiums ?? []);
+      }
+      if (stadiumsRes.ok) {
+        const j = (await stadiumsRes.json()) as Array<{ name: string }> | { stadiums?: Array<{ name: string }> };
+        const list = Array.isArray(j) ? j : (j.stadiums ?? []);
+        setCandidates(list.map((s) => s.name).filter(Boolean));
+      }
+    } catch { /* offline */ }
+  }, [teamName]);
+
+  React.useEffect(() => {
+    setRows([]);
+    setStadium('');
+    setNote('');
+    void load();
+  }, [load]);
+
+  const add = async () => {
+    const stadiumTrim = stadium.trim();
+    if (!stadiumTrim) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/teams/${encodeURIComponent(teamName)}/alternate-stadiums`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ stadium_name: stadiumTrim, note: note.trim() || null }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Add failed');
+      setStadium('');
+      setNote('');
+      try { window.dispatchEvent(new CustomEvent('fm-rivals-updated')); } catch { /* SSR */ }
+      showToast({ tone: 'success', message: 'Alternate stadium added' });
+      await load();
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Add failed';
+      showToast({ tone: 'error', message: msg });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (id: number) => {
+    setBusy(true);
+    try {
+      await fetch(`/api/alternate-stadiums/${id}`, { method: 'DELETE' });
+      try { window.dispatchEvent(new CustomEvent('fm-rivals-updated')); } catch { /* SSR */ }
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="panel">
+      <div className="ph"><span className="pt">Alternate grounds<span className="ct">{rows.length}</span></span></div>
+      <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
+          Temporary or occasional grounds this team also plays at — e.g.
+          &ldquo;Season opener at HaMoshava&rdquo; even though the club's home is Teddy.
+        </div>
+
+        {rows.length > 0 && (
+          <ul style={{ display: 'flex', flexDirection: 'column', gap: 6, margin: 0, padding: 0, listStyle: 'none' }}>
+            {rows.map((r) => (
+              <li
+                key={r.id}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 8,
+                  background: 'var(--surface-2, var(--surface))',
+                  border: '1px solid var(--line-soft)',
+                  borderRadius: 8, padding: '6px 10px',
+                }}
+              >
+                <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>{r.stadium_name}</div>
+                  {r.note && <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>{r.note}</div>}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => remove(r.id)}
+                  disabled={busy}
+                  style={{
+                    fontSize: 11, fontWeight: 600,
+                    padding: '3px 8px', borderRadius: 8,
+                    border: '1px solid color-mix(in srgb, var(--neg, #ef4444) 30%, transparent)',
+                    background: 'color-mix(in srgb, var(--neg, #ef4444) 12%, transparent)',
+                    color: 'var(--neg, #ef4444)',
+                    cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.5 : 1,
+                  }}
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <input
+            type="text"
+            value={stadium}
+            onChange={(e) => setStadium(e.target.value)}
+            placeholder="Stadium name"
+            list={`alt-stadium-suggest-${teamName}`}
+            style={{
+              flex: '1 1 160px', minWidth: 0,
+              height: 36, background: 'var(--field, var(--surface-2))',
+              border: '1px solid var(--line)', borderRadius: 10,
+              color: 'var(--ink)', padding: '0 12px', font: 'inherit',
+            }}
+          />
+          <datalist id={`alt-stadium-suggest-${teamName}`}>
+            {candidates.map((c) => <option key={c} value={c} />)}
+          </datalist>
+          <input
+            type="text"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Note (optional)"
+            style={{
+              flex: '1 1 140px', minWidth: 0,
+              height: 36, background: 'var(--field, var(--surface-2))',
+              border: '1px solid var(--line)', borderRadius: 10,
+              color: 'var(--ink)', padding: '0 12px', font: 'inherit',
+            }}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={add}
+          disabled={busy || !stadium.trim()}
+          style={{
+            height: 36, padding: '0 12px', borderRadius: 10,
+            border: 'none', background: 'var(--team, #2563eb)',
+            color: '#fff', fontWeight: 700,
+            cursor: busy || !stadium.trim() ? 'not-allowed' : 'pointer',
+            opacity: busy || !stadium.trim() ? 0.5 : 1,
+          }}
+        >
+          {busy ? 'Adding…' : 'Add alternate ground'}
         </button>
       </div>
     </div>

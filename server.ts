@@ -9296,7 +9296,14 @@ app.get('/api/saves/:saveId/rivals', async (req, res) => {
     type H2H = { wins: number; draws: number; losses: number; goalsFor: number; goalsAgainst: number; totalMatches: number };
     const emptyH2H = (): H2H => ({ wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, totalMatches: 0 });
     const enriched = await Promise.all(rows.map(async (r) => {
-      if (!r.club_name) return { ...r, h2h: null, home_stadium: null, record_at_stadium: null, top_formation: null, top_manager: null };
+      if (!r.club_name) return { ...r, h2h: null, home_stadium: null, record_at_stadium: null, top_formation: null, top_manager: null, alternate_stadiums: [] };
+      // Alt stadiums are keyed on club name alone — fetch them even
+      // when we haven't played the rival yet so the panel isn't empty.
+      const altStadiumsEarly = (await db.all(
+        `SELECT id, stadium_name, note FROM team_alternate_stadiums
+         WHERE team_name = ? ORDER BY id ASC`,
+        r.club_name,
+      )) as Array<{ id: number; stadium_name: string; note: string | null }>;
       const matches = (await db.all(
         `SELECT m.venue, m.goals_for, m.goals_against, m.stadium,
                 m.opponent_formation, m.opponent_manager
@@ -9314,7 +9321,7 @@ app.get('/api/saves/:saveId/rivals', async (req, res) => {
         opponent_manager: string | null;
       }>;
       if (matches.length === 0) {
-        return { ...r, h2h: null, home_stadium: null, record_at_stadium: null, top_formation: null, top_manager: null };
+        return { ...r, h2h: null, home_stadium: null, record_at_stadium: null, top_formation: null, top_manager: null, alternate_stadiums: altStadiumsEarly };
       }
       const h2h = emptyH2H();
       const awayStadiums = new Map<string, number>();
@@ -9353,6 +9360,7 @@ app.get('/api/saves/:saveId/rivals', async (req, res) => {
         r.club_name,
       )) as { stadium_name: string } | undefined;
       const homeStadium = overrideRow?.stadium_name ?? pickTop(awayStadiums);
+      const altStadiumRows = altStadiumsEarly;
       let recordAtStadium: H2H | null = null;
       if (homeStadium) {
         const rec = emptyH2H();
@@ -9401,6 +9409,7 @@ app.get('/api/saves/:saveId/rivals', async (req, res) => {
         top_formation: pickTop(formations),
         top_manager: pickTop(managers),
         top_opposition_scorer: topOppositionScorer,
+        alternate_stadiums: altStadiumRows,
       };
     }));
 
@@ -9794,6 +9803,89 @@ app.delete('/api/teams/:teamName/home-stadium', async (req, res) => {
   }
 });
 
+// ── Temporary / alternate stadiums per team ────────────────────────────
+// GET  /api/teams/:teamName/alternate-stadiums   → list
+// POST /api/teams/:teamName/alternate-stadiums   { stadium_name, note? }
+// DEL  /api/alternate-stadiums/:id               → remove one
+app.get('/api/teams/:teamName/alternate-stadiums', async (req, res) => {
+  const teamName = String(req.params.teamName || '').trim();
+  if (!teamName) return res.status(400).json({ error: 'teamName required' });
+  try {
+    const rows = await db.all(
+      `SELECT id, team_name, stadium_name, note, created_at
+       FROM team_alternate_stadiums
+       WHERE team_name = ?
+       ORDER BY id ASC`,
+      teamName,
+    );
+    res.json({ stadiums: rows });
+  } catch (e: any) {
+    console.error('team alt stadiums list:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post('/api/teams/:teamName/alternate-stadiums', async (req, res) => {
+  const teamName = String(req.params.teamName || '').trim();
+  if (!teamName) return res.status(400).json({ error: 'teamName required' });
+  const stadiumName = String(req.body?.stadium_name || '').trim();
+  const noteRaw = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
+  const note = noteRaw.length > 0 ? noteRaw : null;
+  if (!stadiumName) return res.status(400).json({ error: 'stadium_name required' });
+  try {
+    // Idempotent per (team, stadium, note): a repeat submit with the
+    // same triple returns the existing row. Two "temporary at HaMoshava"
+    // entries with different notes still stack.
+    const existing = await db.get(
+      `SELECT id, team_name, stadium_name, note, created_at
+       FROM team_alternate_stadiums
+       WHERE team_name = ? AND stadium_name = ?
+         AND COALESCE(note, '') = COALESCE(?, '')`,
+      teamName, stadiumName, note,
+    );
+    if (existing) return res.json({ stadium: existing });
+    const result = await db.run(
+      `INSERT INTO team_alternate_stadiums (team_name, stadium_name, note)
+       VALUES (?, ?, ?)`,
+      teamName, stadiumName, note,
+    );
+    const newId = (result as { lastID?: number }).lastID
+      ?? (await db.get(
+        `SELECT id FROM team_alternate_stadiums
+         WHERE team_name = ? AND stadium_name = ?
+           AND COALESCE(note, '') = COALESCE(?, '')
+         ORDER BY id DESC LIMIT 1`,
+        teamName, stadiumName, note,
+      ) as { id: number } | undefined)?.id;
+    // Auto-add to the stadiums roster so it shows in match pickers.
+    try {
+      const existingRoster = await db.get('SELECT id FROM stadiums WHERE name = ?', stadiumName);
+      if (!existingRoster) await db.run('INSERT INTO stadiums (name, is_active) VALUES (?, 1)', stadiumName);
+    } catch { /* ignore */ }
+    const row = await db.get(
+      `SELECT id, team_name, stadium_name, note, created_at
+       FROM team_alternate_stadiums WHERE id = ?`,
+      newId,
+    );
+    res.status(201).json({ stadium: row });
+  } catch (e: any) {
+    console.error('team alt stadiums create:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete('/api/alternate-stadiums/:id', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isFinite(id)) return res.status(400).json({ error: 'invalid id' });
+  try {
+    await db.run('DELETE FROM team_alternate_stadiums WHERE id = ?', id);
+    res.json({ ok: true });
+  } catch (e: any) {
+    console.error('team alt stadiums delete:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 app.post('/api/teams/:teamName/rename', async (req, res) => {
   const teamName = String(req.params.teamName || '').trim();
   const newName = String(req.body?.new_name || '').trim();
@@ -9838,6 +9930,9 @@ app.post('/api/teams/:teamName/rename', async (req, res) => {
           );
         }
       }
+      // Alt stadiums move over too — no unique constraint so the update
+      // just switches the team_name in place.
+      await tx.run('UPDATE team_alternate_stadiums SET team_name = ? WHERE team_name = ?', newName, teamName);
     });
     res.json({ team_name: newName, from: teamName, changed });
   } catch (e: any) {
