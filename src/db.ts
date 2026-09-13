@@ -291,6 +291,7 @@ const PG_SCHEMA = `
     rw_goals_for INTEGER DEFAULT 0,
     rw_goals_against INTEGER DEFAULT 0,
     rw_notes TEXT,
+    is_user_edited INTEGER DEFAULT 0,
     UNIQUE(name, city)
   );
 
@@ -652,6 +653,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE stadiums ADD COLUMN rw_goals_for INTEGER DEFAULT 0', label: 'rw_goals_for' },
   { sql: 'ALTER TABLE stadiums ADD COLUMN rw_goals_against INTEGER DEFAULT 0', label: 'rw_goals_against' },
   { sql: 'ALTER TABLE stadiums ADD COLUMN rw_notes TEXT', label: 'rw_notes' },
+  { sql: 'ALTER TABLE stadiums ADD COLUMN is_user_edited INTEGER DEFAULT 0', label: 'stadium_is_user_edited' },
   { sql: 'ALTER TABLE tenures ADD COLUMN team_color_2 TEXT', label: 'tenure_team_color_2' },
   { sql: 'ALTER TABLE seasons ADD COLUMN team_color_2 TEXT', label: 'season_team_color_2' },
   { sql: 'ALTER TABLE matches ADD COLUMN tactical_analysis TEXT', label: 'tactical_analysis' },
@@ -2197,7 +2199,7 @@ export async function initPgDb(): Promise<Db> {
   }
 
   // Add real-world stat columns to stadiums
-  for (const col of ['rw_wins INTEGER DEFAULT 0', 'rw_draws INTEGER DEFAULT 0', 'rw_losses INTEGER DEFAULT 0', 'rw_goals_for INTEGER DEFAULT 0', 'rw_goals_against INTEGER DEFAULT 0', 'rw_notes TEXT']) {
+  for (const col of ['rw_wins INTEGER DEFAULT 0', 'rw_draws INTEGER DEFAULT 0', 'rw_losses INTEGER DEFAULT 0', 'rw_goals_for INTEGER DEFAULT 0', 'rw_goals_against INTEGER DEFAULT 0', 'rw_notes TEXT', 'is_user_edited INTEGER DEFAULT 0']) {
     try {
       await db.run(`ALTER TABLE stadiums ADD COLUMN IF NOT EXISTS ${col}`);
     } catch (e: any) {
@@ -2429,9 +2431,11 @@ async function runDataMigrations(db: Db): Promise<void> {
   // legacy rows persisted because the seed inserter uses INSERT OR IGNORE.
   // For each canonical seed entry, drop any row sharing the same name but a
   // different city, and force-update the canonical row's metadata.
+  // Rows the user edited by hand (is_user_edited = 1) are left alone — this
+  // resync exists to repair stale seed data, not to undo deliberate edits.
   for (const s of STADIUMS_SEED) {
-    try { await db.run('DELETE FROM stadiums WHERE name = ? AND (city IS NULL OR city != ?)', s.name, s.city); } catch (_) {}
-    try { await db.run('UPDATE stadiums SET country = ?, capacity = ?, team_name = ? WHERE name = ? AND city = ?', s.country, s.capacity, s.team_name, s.name, s.city); } catch (_) {}
+    try { await db.run('DELETE FROM stadiums WHERE name = ? AND (city IS NULL OR city != ?) AND COALESCE(is_user_edited, 0) = 0', s.name, s.city); } catch (_) {}
+    try { await db.run('UPDATE stadiums SET country = ?, capacity = ?, team_name = ? WHERE name = ? AND city = ? AND COALESCE(is_user_edited, 0) = 0', s.country, s.capacity, s.team_name, s.name, s.city); } catch (_) {}
   }
 
   // Netanya stadium: unify "Netanya Stadium" / "Miriam Stadium" / "Miriam Stadium (Netanya)" → "Netanya Stadium (Miriam)"

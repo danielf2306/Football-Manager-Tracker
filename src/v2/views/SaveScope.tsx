@@ -742,6 +742,7 @@ export function SaveScope({
         open={selectedStadium !== null}
         stadiumName={selectedStadium}
         teamName={activeSave.team_name}
+        saveId={activeSave.id}
         onClose={() => setSelectedStadium(null)}
         onSelectMatch={(id) => {
           setSelectedStadium(null);

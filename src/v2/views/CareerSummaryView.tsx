@@ -598,6 +598,7 @@ export function CareerSummaryView({
         open={stadiumName !== null}
         stadiumName={stadiumName}
         teamName={teamName}
+        saveId={saveId}
         onClose={() => setStadiumName(null)}
         onSelectMatch={onSelectMatch}
       />

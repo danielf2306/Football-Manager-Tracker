@@ -1,13 +1,22 @@
 import * as React from 'react';
 import { Sheet } from '@/src/components/ui/Sheet';
 import { useFetch } from '../hooks/useFetch';
+import { useToast } from '../hooks/ToastProvider';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
    StadiumDetailSheet — a venue's full record in the Broadcast layout: a blue
-   record hero, the FM / home / away / real-world / combined aggregates as KPI
-   blocks, then the match list (each row drills into MatchDetailSheet). Same
-   props + the same /api/stadiums/by-name/:name/details fetch.
+   record hero, the FM / home / away / neutral / real-world / combined
+   aggregates as KPI blocks, first + last visit, the best and worst result at
+   the ground, a per-competition split, then the match list (each row drills
+   into MatchDetailSheet).
+
+   The request is scoped by `saveId` when the caller knows it, so the numbers
+   here line up with the stadium rows on the Records tab; `teamName` is the
+   wider fallback (every save managed at that club).
+
+   Both the ground's own details (city / country / capacity / home club) and
+   its manually-entered real-world record are editable from the Edit panel.
    ────────────────────────────────────────────────────────────────────── */
 
 type Aggregate = {
@@ -33,6 +42,8 @@ type StadiumMatch = {
   season_name: string | null;
 };
 
+type CompetitionSplit = Aggregate & { competition: string };
+
 type Response = {
   stadium: {
     id: number;
@@ -42,17 +53,24 @@ type Response = {
     capacity: number | null;
     team_name: string | null;
   };
+  scope?: { saveId: number | null; teamName: string | null; kind: 'save' | 'team' | 'all' };
   fm: { all: Aggregate; home: Aggregate; away: Aggregate; neutral: Aggregate };
   realWorld: Aggregate & { notes?: string };
   combined: Aggregate;
+  byCompetition?: CompetitionSplit[];
+  timeline?: { firstVisit: string | null; lastVisit: string | null; seasons: string[] };
+  extremes?: { biggestWin: StadiumMatch | null; heaviestDefeat: StadiumMatch | null };
+  perMatch?: { goalsFor: number; goalsAgainst: number };
   matches: StadiumMatch[];
 };
 
 export type StadiumDetailSheetProps = {
   open: boolean;
   stadiumName: string | null;
-  /** Optional — used to scope the request to the active team when set. */
+  /** Optional — scopes the record to the active club when set. */
   teamName?: string | null;
+  /** Optional — scopes the record to a single save. Takes precedence over teamName. */
+  saveId?: number | null;
   onClose: () => void;
   onSelectMatch?: (id: number) => void;
 };
@@ -61,18 +79,28 @@ export function StadiumDetailSheet({
   open,
   stadiumName,
   teamName,
+  saveId,
   onClose,
   onSelectMatch,
 }: StadiumDetailSheetProps) {
-  const url =
-    open && stadiumName
-      ? `/api/stadiums/by-name/${encodeURIComponent(stadiumName)}/details${teamName ? `?team=${encodeURIComponent(teamName)}` : ''}`
-      : null;
-  const { data, loading } = useFetch<Response>(url, { persistKey: url ?? undefined });
+  const url = React.useMemo(() => {
+    if (!open || !stadiumName) return null;
+    const qs = new URLSearchParams();
+    if (saveId !== null && saveId !== undefined) qs.set('saveId', String(saveId));
+    else if (teamName) qs.set('team', teamName);
+    const suffix = qs.toString();
+    return `/api/stadiums/by-name/${encodeURIComponent(stadiumName)}/details${suffix ? `?${suffix}` : ''}`;
+  }, [open, stadiumName, teamName, saveId]);
+
+  const { data, loading, refetch } = useFetch<Response>(url, { persistKey: url ?? undefined });
+  const [editing, setEditing] = React.useState(false);
+
+  // Close the editor whenever a different ground is opened.
+  React.useEffect(() => { setEditing(false); }, [stadiumName, open]);
 
   const location = data?.stadium?.city
     ? `${data.stadium.city}${data.stadium.country ? `, ${data.stadium.country}` : ''}`
-    : null;
+    : data?.stadium?.country ?? null;
   const cap = data?.stadium?.capacity ? `${data.stadium.capacity.toLocaleString()} cap` : null;
   const sub = [location, cap].filter(Boolean).join(' · ') || (data ? `${data.matches?.length ?? 0} matches` : '');
 
@@ -94,11 +122,33 @@ export function StadiumDetailSheet({
           <div className="hint" style={{ textAlign: 'center', padding: 18 }}>Couldn't load this stadium's records.</div>
         ) : (
           <>
-            <AggBlock label="FM record" agg={data.fm.all} />
+            <IdentityPanel
+              stadium={data.stadium}
+              editing={editing}
+              onToggleEdit={() => setEditing((v) => !v)}
+              onSaved={refetch}
+            />
+
+            {editing && (
+              <RealWorldPanel
+                stadiumName={data.stadium.name}
+                realWorld={data.realWorld}
+                onSaved={refetch}
+              />
+            )}
+
+            <AggBlock label="FM record" hint={scopeHint(data.scope)} agg={data.fm.all} />
             {data.fm.home.matches > 0 && <AggBlock label="Home venue" agg={data.fm.home} />}
             {data.fm.away.matches > 0 && <AggBlock label="Away venue" agg={data.fm.away} />}
+            {data.fm.neutral.matches > 0 && <AggBlock label="Neutral venue" agg={data.fm.neutral} />}
             {data.realWorld.matches > 0 && <AggBlock label="Real world" agg={data.realWorld} />}
             {data.realWorld.matches > 0 && data.fm.all.matches > 0 && <AggBlock label="Combined" agg={data.combined} />}
+
+            <VisitsBlock timeline={data.timeline} perMatch={data.perMatch} fm={data.fm.all} />
+
+            <ExtremesBlock extremes={data.extremes} onSelectMatch={onSelectMatch} />
+
+            <CompetitionsPanel rows={data.byCompetition} />
 
             <div className="panel">
               <div className="ph"><span className="pt">Matches<span className="ct">{data.matches.length}</span></span></div>
@@ -120,6 +170,9 @@ export function StadiumDetailSheet({
                   </Tag>
                 );
               })}
+              {data.matches.length === 0 && (
+                <div className="hint" style={{ padding: '14px 13px', textAlign: 'center' }}>No matches recorded at this ground yet.</div>
+              )}
               {data.matches.length > 50 && (
                 <div className="hint" style={{ padding: '10px 13px', borderTop: '1px solid var(--line-soft)', textAlign: 'center' }}>
                   + {data.matches.length - 50} earlier matches
@@ -133,10 +186,335 @@ export function StadiumDetailSheet({
   );
 }
 
-function AggBlock({ label, agg }: { label: string; agg: Aggregate }) {
+/* ── The ground's own details, with an inline editor ────────────────────── */
+
+function IdentityPanel({
+  stadium,
+  editing,
+  onToggleEdit,
+  onSaved,
+}: {
+  stadium: Response['stadium'];
+  editing: boolean;
+  onToggleEdit: () => void;
+  onSaved: () => void;
+}) {
+  const { showToast } = useToast();
+  const [city, setCity] = React.useState(stadium.city ?? '');
+  const [country, setCountry] = React.useState(stadium.country ?? '');
+  const [capacity, setCapacity] = React.useState(stadium.capacity != null ? String(stadium.capacity) : '');
+  const [club, setClub] = React.useState(stadium.team_name ?? '');
+  const [saving, setSaving] = React.useState(false);
+
+  // Re-seed the form whenever the underlying row changes (another ground, or
+  // a refetch after a save).
+  React.useEffect(() => {
+    setCity(stadium.city ?? '');
+    setCountry(stadium.country ?? '');
+    setCapacity(stadium.capacity != null ? String(stadium.capacity) : '');
+    setClub(stadium.team_name ?? '');
+  }, [stadium.id, stadium.city, stadium.country, stadium.capacity, stadium.team_name]);
+
+  const save = async () => {
+    const trimmed = capacity.trim();
+    if (trimmed !== '' && (!/^\d+$/.test(trimmed) || Number(trimmed) < 0)) {
+      showToast({ tone: 'error', message: 'Capacity must be a whole number' });
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/stadiums/by-name/${encodeURIComponent(stadium.name)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ city, country, capacity: trimmed, team_name: club }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body?.error || 'Save failed');
+      showToast({ tone: 'success', message: 'Stadium details saved' });
+      onSaved();
+      onToggleEdit();
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e?.message || 'Save failed' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="panel">
+      <div className="ph">
+        <span className="pt">Ground</span>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          style={{ width: 'auto', padding: '0 12px', marginLeft: 'auto' }}
+          onClick={onToggleEdit}
+        >
+          {editing ? 'Done' : 'Edit'}
+        </button>
+      </div>
+
+      {!editing ? (
+        <div className="list">
+          <div className="li"><span className="k">City</span><span className="v">{stadium.city || '—'}</span></div>
+          <div className="li"><span className="k">Country</span><span className="v">{stadium.country || '—'}</span></div>
+          <div className="li">
+            <span className="k">Capacity</span>
+            <span className="v">{stadium.capacity != null ? stadium.capacity.toLocaleString() : '—'}</span>
+          </div>
+          <div className="li"><span className="k">Home club</span><span className="v">{stadium.team_name || '—'}</span></div>
+        </div>
+      ) : (
+        <div style={{ padding: 13, display: 'flex', flexDirection: 'column', gap: 11 }}>
+          <div className="grp">
+            <span className="gl">City</span>
+            <input className="field" value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g. Haifa" />
+          </div>
+          <div className="grp">
+            <span className="gl">Country</span>
+            <input className="field" value={country} onChange={(e) => setCountry(e.target.value)} placeholder="e.g. Israel" />
+          </div>
+          <div className="grp">
+            <span className="gl">Capacity<span className="opt">seats</span></span>
+            <input
+              className="field"
+              value={capacity}
+              onChange={(e) => setCapacity(e.target.value.replace(/[^\d]/g, ''))}
+              inputMode="numeric"
+              placeholder="e.g. 30870"
+            />
+          </div>
+          <div className="grp">
+            <span className="gl">Home club</span>
+            <input className="field" value={club} onChange={(e) => setClub(e.target.value)} placeholder="e.g. Maccabi Haifa" />
+          </div>
+          <button type="button" className="btn btn-pri btn-sm" onClick={save} disabled={saving}>
+            {saving ? 'Saving…' : 'Save ground details'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── Manually-entered real-world record ────────────────────────────────── */
+
+function RealWorldPanel({
+  stadiumName,
+  realWorld,
+  onSaved,
+}: {
+  stadiumName: string;
+  realWorld: Response['realWorld'];
+  onSaved: () => void;
+}) {
+  const { showToast } = useToast();
+  const num = (v: number | undefined) => (v ? String(v) : '');
+  const [wins, setWins] = React.useState(num(realWorld.wins));
+  const [draws, setDraws] = React.useState(num(realWorld.draws));
+  const [losses, setLosses] = React.useState(num(realWorld.losses));
+  const [gf, setGf] = React.useState(num(realWorld.goalsFor));
+  const [ga, setGa] = React.useState(num(realWorld.goalsAgainst));
+  const [notes, setNotes] = React.useState(realWorld.notes ?? '');
+  const [saving, setSaving] = React.useState(false);
+
+  React.useEffect(() => {
+    setWins(num(realWorld.wins));
+    setDraws(num(realWorld.draws));
+    setLosses(num(realWorld.losses));
+    setGf(num(realWorld.goalsFor));
+    setGa(num(realWorld.goalsAgainst));
+    setNotes(realWorld.notes ?? '');
+  }, [stadiumName, realWorld.wins, realWorld.draws, realWorld.losses, realWorld.goalsFor, realWorld.goalsAgainst, realWorld.notes]);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/stadiums/by-name/${encodeURIComponent(stadiumName)}/real-world`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          wins: Number(wins) || 0,
+          draws: Number(draws) || 0,
+          losses: Number(losses) || 0,
+          goalsFor: Number(gf) || 0,
+          goalsAgainst: Number(ga) || 0,
+          notes,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body?.error || 'Save failed');
+      showToast({ tone: 'success', message: 'Real-world record saved' });
+      onSaved();
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e?.message || 'Save failed' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const digits = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    set(e.target.value.replace(/[^\d]/g, ''));
+
+  return (
+    <div className="panel">
+      <div className="ph"><span className="pt">Real-world record</span></div>
+      <div style={{ padding: 13, display: 'flex', flexDirection: 'column', gap: 11 }}>
+        <div className="note info">
+          <span className="i">ℹ︎</span>
+          <span>Results you played at this ground outside the save. Added on top of the FM record in the Combined block.</span>
+        </div>
+        <div className="kpis c3">
+          <div className="grp">
+            <span className="gl">Wins</span>
+            <input className="field" value={wins} onChange={digits(setWins)} inputMode="numeric" placeholder="0" />
+          </div>
+          <div className="grp">
+            <span className="gl">Draws</span>
+            <input className="field" value={draws} onChange={digits(setDraws)} inputMode="numeric" placeholder="0" />
+          </div>
+          <div className="grp">
+            <span className="gl">Losses</span>
+            <input className="field" value={losses} onChange={digits(setLosses)} inputMode="numeric" placeholder="0" />
+          </div>
+        </div>
+        <div className="kpis two">
+          <div className="grp">
+            <span className="gl">Goals for</span>
+            <input className="field" value={gf} onChange={digits(setGf)} inputMode="numeric" placeholder="0" />
+          </div>
+          <div className="grp">
+            <span className="gl">Goals against</span>
+            <input className="field" value={ga} onChange={digits(setGa)} inputMode="numeric" placeholder="0" />
+          </div>
+        </div>
+        <div className="grp">
+          <span className="gl">Notes<span className="opt">optional</span></span>
+          <textarea className="field" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Anything worth remembering about this ground" />
+        </div>
+        <button type="button" className="btn btn-pri btn-sm" onClick={save} disabled={saving}>
+          {saving ? 'Saving…' : 'Save real-world record'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ── First / last visit + scoring rate ──────────────────────────────────── */
+
+function VisitsBlock({
+  timeline,
+  perMatch,
+  fm,
+}: {
+  timeline: Response['timeline'];
+  perMatch: Response['perMatch'];
+  fm: Aggregate;
+}) {
+  if (!timeline || fm.matches === 0) return null;
+  const seasons = timeline.seasons ?? [];
   return (
     <div className="grp">
-      <span className="gl">{label}</span>
+      <span className="gl">Visits</span>
+      <div className="list">
+        <div className="li">
+          <span className="k">First visit</span>
+          <span className="v">{timeline.firstVisit ? formatDate(timeline.firstVisit) : '—'}</span>
+        </div>
+        <div className="li">
+          <span className="k">Last visit</span>
+          <span className="v">{timeline.lastVisit ? formatDate(timeline.lastVisit) : '—'}</span>
+        </div>
+        {seasons.length > 0 && (
+          <div className="li">
+            <span className="k">Seasons</span>
+            <span className="v">{seasons.length === 1 ? seasons[0] : `${seasons.length} seasons`}</span>
+          </div>
+        )}
+        {perMatch && (
+          <div className="li">
+            <span className="k">Goals per match</span>
+            <span className="v">{perMatch.goalsFor} scored · {perMatch.goalsAgainst} conceded</span>
+          </div>
+        )}
+        {typeof fm.cleanSheets === 'number' && (
+          <div className="li">
+            <span className="k">Clean sheets</span>
+            <span className="v">{fm.cleanSheets}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ── Best and worst result at the ground ───────────────────────────────── */
+
+function ExtremesBlock({
+  extremes,
+  onSelectMatch,
+}: {
+  extremes: Response['extremes'];
+  onSelectMatch?: (id: number) => void;
+}) {
+  if (!extremes) return null;
+  const { biggestWin, heaviestDefeat } = extremes;
+  if (!biggestWin && !heaviestDefeat) return null;
+
+  const row = (label: string, m: StadiumMatch | null, tone: 'w' | 'l') => {
+    if (!m) return null;
+    const tap = onSelectMatch ? () => onSelectMatch(m.id) : undefined;
+    const Tag: any = tap ? 'button' : 'div';
+    return (
+      <Tag type={tap ? 'button' : undefined} className="rrow" onClick={tap}>
+        <div className="rmain">
+          <div className="a">{label}</div>
+          <div className="b">
+            {m.venue === 'home' ? 'vs' : m.venue === 'neutral' ? 'v' : '@'} {m.opponent}
+            {m.match_date && ` · ${formatDate(m.match_date)}`}
+          </div>
+        </div>
+        <span className={`score-pill ${tone}`}>{m.goals_for}–{m.goals_against}</span>
+      </Tag>
+    );
+  };
+
+  return (
+    <div className="panel">
+      <div className="ph"><span className="pt">Best &amp; worst</span></div>
+      {row('Biggest win', biggestWin, 'w')}
+      {row('Heaviest defeat', heaviestDefeat, 'l')}
+    </div>
+  );
+}
+
+/* ── Per-competition split ─────────────────────────────────────────────── */
+
+function CompetitionsPanel({ rows }: { rows: CompetitionSplit[] | undefined }) {
+  if (!rows || rows.length < 2) return null;
+  return (
+    <div className="panel">
+      <div className="ph"><span className="pt">By competition<span className="ct">{rows.length}</span></span></div>
+      <div className="list">
+        {rows.map((r) => (
+          <div className="li" key={r.competition}>
+            <span className="k" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {r.competition}
+            </span>
+            <span className="v" style={{ fontVariantNumeric: 'tabular-nums' }}>
+              {r.matches} · {r.wins}-{r.draws}-{r.losses} · {r.winRate}%
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AggBlock({ label, hint, agg }: { label: string; hint?: string; agg: Aggregate }) {
+  return (
+    <div className="grp">
+      <span className="gl">{label}{hint && <span className="opt">{hint}</span>}</span>
       <div className="kpis four">
         <div className="kpi"><div className="v">{agg.matches}</div><div className="l">Played</div></div>
         <div className="kpi"><div className="v">{agg.wins}–{agg.draws}–{agg.losses}</div><div className="l">W–D–L</div></div>
@@ -145,6 +523,15 @@ function AggBlock({ label, agg }: { label: string; agg: Aggregate }) {
       </div>
     </div>
   );
+}
+
+/** What the FM aggregates actually cover, so a sheet opened from a
+ *  season-scoped table doesn't read as a mismatch. */
+function scopeHint(scope: Response['scope']): string {
+  if (!scope) return 'all seasons';
+  if (scope.kind === 'save') return 'all seasons in this save';
+  if (scope.kind === 'team' && scope.teamName) return `all seasons at ${scope.teamName}`;
+  return 'every save';
 }
 
 function formatDate(iso: string): string {

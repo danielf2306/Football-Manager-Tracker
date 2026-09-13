@@ -13512,10 +13512,21 @@ app.post('/api/stadiums', async (req, res) => {
 });
 
 // Stadium card: aggregated FM stats from matches + real-world stats + matches list.
+// Scope: `?saveId=` restricts the record to one save (matches the Records tab's
+// stadium rows), `?team=` restricts it to the seasons played under that club.
+// With neither, the whole database is aggregated (every save, every club).
 app.get('/api/stadiums/by-name/:name/details', async (req, res) => {
   try {
     const stadiumName = decodeURIComponent(req.params.name);
     const teamName = (req.query.team as string) || null;
+    const rawSaveId = req.query.saveId;
+    const saveId = rawSaveId !== undefined && rawSaveId !== null && String(rawSaveId).trim() !== ''
+      ? Number(rawSaveId)
+      : null;
+    if (saveId !== null && !Number.isFinite(saveId)) {
+      return res.status(400).json({ error: 'saveId must be a number' });
+    }
+
     let stadium = await db.get('SELECT * FROM stadiums WHERE name = ?', stadiumName) as any;
     if (!stadium) {
       // Auto-create a placeholder so real-world data can still be attached.
@@ -13526,7 +13537,27 @@ app.get('/api/stadiums/by-name/:name/details', async (req, res) => {
       }
       stadium = await db.get('SELECT * FROM stadiums WHERE name = ?', stadiumName);
     }
-    const matchesRows = await db.all('SELECT m.id, m.opponent, m.competition, m.match_date, m.goals_for, m.goals_against, m.venue, m.season_id, s.name AS season_name FROM matches m LEFT JOIN seasons s ON s.id = m.season_id WHERE m.stadium = ? ORDER BY (m.match_date IS NULL), m.match_date DESC, m.id DESC', stadiumName) as any[];
+
+    // Scope the match set. saveId wins over team when both are supplied: it is
+    // the narrower of the two (a club can be managed in more than one save).
+    const where: string[] = ['m.stadium = ?'];
+    const params: any[] = [stadiumName];
+    if (saveId !== null) {
+      where.push('t.save_id = ?');
+      params.push(saveId);
+    } else if (teamName) {
+      where.push('COALESCE(s.team_name, t.team_name) = ?');
+      params.push(teamName);
+    }
+    const matchesRows = await db.all(
+      `SELECT m.id, m.opponent, m.competition, m.match_date, m.goals_for, m.goals_against,
+              m.venue, m.season_id, s.name AS season_name
+         FROM matches m
+         LEFT JOIN seasons s ON s.id = m.season_id
+         LEFT JOIN tenures t ON t.id = s.tenure_id
+        WHERE ${where.join(' AND ')}
+        ORDER BY (m.match_date IS NULL), m.match_date DESC, m.id DESC`,
+      ...params) as any[];
 
     const aggregate = (rows: any[]) => {
       const total = rows.length;
@@ -13542,6 +13573,52 @@ app.get('/api/stadiums/by-name/:name/details', async (req, res) => {
     const fmHome = aggregate(matchesRows.filter(m => m.venue === 'home'));
     const fmAway = aggregate(matchesRows.filter(m => m.venue === 'away'));
     const fmNeutral = aggregate(matchesRows.filter(m => m.venue === 'neutral'));
+
+    // Per-competition split, busiest first.
+    const compMap = new Map<string, any[]>();
+    for (const m of matchesRows) {
+      const key = m.competition || 'Unknown';
+      if (!compMap.has(key)) compMap.set(key, []);
+      compMap.get(key)!.push(m);
+    }
+    const byCompetition = [...compMap.entries()]
+      .map(([competition, rows]) => ({ competition, ...aggregate(rows) }))
+      .sort((a, b) => b.matches - a.matches || a.competition.localeCompare(b.competition));
+
+    // First / last visit + the seasons this ground appears in. match_date is a
+    // plain ISO string, so a lexical min/max is also the chronological one.
+    const dated = matchesRows.filter(m => m.match_date);
+    const dates = dated.map(m => String(m.match_date)).sort();
+    const seasonNames: string[] = [];
+    for (const m of matchesRows) {
+      if (m.season_name && !seasonNames.includes(m.season_name)) seasonNames.push(m.season_name);
+    }
+    const brief = (m: any) => m ? {
+      id: m.id, opponent: m.opponent, competition: m.competition,
+      match_date: m.match_date, goals_for: m.goals_for, goals_against: m.goals_against,
+      venue: m.venue, season_name: m.season_name,
+    } : null;
+    const timeline = {
+      firstVisit: dates.length > 0 ? dates[0] : null,
+      lastVisit: dates.length > 0 ? dates[dates.length - 1] : null,
+      seasons: seasonNames,
+    };
+
+    // Best / worst result at the ground: widest margin, goals scored breaking a tie.
+    const margin = (m: any) => (m.goals_for || 0) - (m.goals_against || 0);
+    const wins = matchesRows.filter(m => m.goals_for > m.goals_against);
+    const losses = matchesRows.filter(m => m.goals_for < m.goals_against);
+    const biggestWin = wins.length > 0
+      ? wins.reduce((best, m) => (margin(m) > margin(best) || (margin(m) === margin(best) && m.goals_for > best.goals_for)) ? m : best, wins[0])
+      : null;
+    const heaviestDefeat = losses.length > 0
+      ? losses.reduce((worst, m) => (margin(m) < margin(worst) || (margin(m) === margin(worst) && m.goals_against > worst.goals_against)) ? m : worst, losses[0])
+      : null;
+
+    const perMatch = {
+      goalsFor: fmAll.matches > 0 ? Number((fmAll.goalsFor / fmAll.matches).toFixed(2)) : 0,
+      goalsAgainst: fmAll.matches > 0 ? Number((fmAll.goalsAgainst / fmAll.matches).toFixed(2)) : 0,
+    };
 
     const realWorld = {
       wins: stadium.rw_wins || 0,
@@ -13573,11 +13650,63 @@ app.get('/api/stadiums/by-name/:name/details', async (req, res) => {
         team_name: stadium.team_name,
       },
       teamName,
+      scope: { saveId, teamName, kind: saveId !== null ? 'save' : teamName ? 'team' : 'all' },
       fm: { all: fmAll, home: fmHome, away: fmAway, neutral: fmNeutral },
       realWorld: { ...realWorld, matches: rwTotal, winRate: rwTotal > 0 ? Number(((realWorld.wins / rwTotal) * 100).toFixed(1)) : 0 },
       combined,
+      byCompetition,
+      timeline,
+      extremes: { biggestWin: brief(biggestWin), heaviestDefeat: brief(heaviestDefeat) },
+      perMatch,
       matches: matchesRows,
     });
+  } catch (error: any) { res.status(500).json({ error: error.message }); }
+});
+// Update a stadium's own details — city / country / capacity / home club.
+// Auto-creates the row so a ground that only ever appeared on a match can be
+// filled in from the stadium sheet. Blank strings clear a field; an omitted
+// field is left untouched.
+app.put('/api/stadiums/by-name/:name', async (req, res) => {
+  try {
+    const stadiumName = decodeURIComponent(req.params.name);
+    const { city, country, capacity, team_name } = req.body ?? {};
+
+    let parsedCapacity: number | null | undefined;
+    if (capacity !== undefined) {
+      if (capacity === null || String(capacity).trim() === '') {
+        parsedCapacity = null;
+      } else {
+        const n = Number(capacity);
+        if (!Number.isFinite(n) || n < 0) return res.status(400).json({ error: 'capacity must be a non-negative number' });
+        parsedCapacity = Math.round(n);
+      }
+    }
+    const text = (v: any) => (v === null || String(v).trim() === '' ? null : String(v).trim());
+
+    const existing = await db.get('SELECT id FROM stadiums WHERE name = ?', stadiumName) as any;
+    if (!existing) {
+      await db.run('INSERT INTO stadiums (name, is_active, city, country, capacity, team_name, is_user_edited) VALUES (?, 1, ?, ?, ?, ?, 1)',
+        stadiumName,
+        city === undefined ? null : text(city),
+        country === undefined ? null : text(country),
+        parsedCapacity === undefined ? null : parsedCapacity,
+        team_name === undefined ? null : text(team_name));
+    } else {
+      const sets: string[] = [];
+      const params: any[] = [];
+      if (city !== undefined) { sets.push('city = ?'); params.push(text(city)); }
+      if (country !== undefined) { sets.push('country = ?'); params.push(text(country)); }
+      if (parsedCapacity !== undefined) { sets.push('capacity = ?'); params.push(parsedCapacity); }
+      if (team_name !== undefined) { sets.push('team_name = ?'); params.push(text(team_name)); }
+      if (sets.length === 0) return res.status(400).json({ error: 'Nothing to update' });
+      // Mark the row as hand-edited so the startup seed resync stops
+      // force-overwriting it back to the shipped values.
+      sets.push('is_user_edited = 1');
+      params.push(existing.id);
+      await db.run(`UPDATE stadiums SET ${sets.join(', ')} WHERE id = ?`, ...params);
+    }
+    const row = await db.get('SELECT id, name, city, country, capacity, team_name FROM stadiums WHERE name = ?', stadiumName);
+    res.json({ success: true, stadium: row });
   } catch (error: any) { res.status(500).json({ error: error.message }); }
 });
 

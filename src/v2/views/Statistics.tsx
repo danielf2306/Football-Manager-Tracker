@@ -1551,7 +1551,7 @@ function HighlightCard({
         <span className="text-lg">{icon}</span>
         <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] font-semibold">{label}</p>
       </div>
-      <p className="text-sm font-semibold text-[color:var(--ink)] truncate">{stadium}</p>
+      <p className="text-sm font-semibold text-[color:var(--ink)] truncate" data-stadium-open={stadium}>{stadium}</p>
       <p
         className={
           'text-xl font-bold tabular-nums mt-1 ' +
@@ -1607,9 +1607,9 @@ function StadiumRowItem({
 
   return (
     <li className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_60px_80px_80px_60px] gap-2 px-4 py-2.5 items-center hover:bg-white/[0.02]">
-      {/* Stadium name */}
+      {/* Stadium name — taps through to StadiumDetailSheet via the delegator. */}
       <div className="min-w-0">
-        <p className="text-sm text-[color:var(--ink)] truncate">
+        <p className="text-sm text-[color:var(--ink)] truncate" data-stadium-open={stadium.stadium}>
           {isFortress && <span className="mr-1">🏰</span>}
           {stadium.stadium}
         </p>
