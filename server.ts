@@ -10588,7 +10588,14 @@ app.get('/api/player-photo-context', async (req, res) => {
   try {
     const includeAll = req.query.all === '1' || req.query.all === 'true';
     const includeRetired = includeAll || req.query.retired === '1';
-    const retiredClause = includeRetired ? '' : 'WHERE p.retired = 0';
+    // Two guards: (1) hide retired players unless ?all=1 / ?retired=1,
+    // (2) always drop hall-of-fame-only legends — they were materialised
+    // as an empty players row so their profile is viewable, but they
+    // never actually played a match in a save. Those aren't the ones
+    // we want to enrich here.
+    const whereParts: string[] = ['EXISTS (SELECT 1 FROM match_player_stats mps2 WHERE mps2.player_id = p.id)'];
+    if (!includeRetired) whereParts.push('p.retired = 0');
+    const whereClause = 'WHERE ' + whereParts.join(' AND ');
     const rows = await db.all(
       `SELECT p.id, p.name, p.full_name, p.position, p.shirt_number, p.retired,
               (SELECT t.team_name
@@ -10612,7 +10619,7 @@ app.get('/api/player-photo-context', async (req, res) => {
               CASE WHEN pp.player_id IS NULL THEN 0 ELSE 1 END AS has_photo
        FROM players p
        LEFT JOIN player_photos pp ON pp.player_id = p.id
-       ${retiredClause}
+       ${whereClause}
        ORDER BY LOWER(p.name)`,
     );
     if (String(req.query.format || '').toLowerCase() === 'json') {
