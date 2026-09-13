@@ -10537,18 +10537,43 @@ app.post('/api/admin/import-fm-ids', async (req, res) => {
 // Create players who exist in the current FM save but haven't played
 // a match yet (so OCR never inserted them into `players`). Body:
 //   { rows: [{ full_name, fm_id, position? }] }
-// For each row, insert a new row with name = last token of full_name.
-// If that name already exists in the DB, retry with name = full_name to
-// avoid collisions (e.g. two "Cohen"s across saves). Rows we can't
-// place (both attempts collide) are returned in `skipped_existing`.
+// For each row, tries first to find an existing row via the same
+// four-tier resolution as import-fm-ids (full_name / exact / last-1 /
+// last-2, diacritic-insensitive) — matches get their fm_id, full_name
+// and position enriched instead of creating a duplicate row. Only rows
+// that don't match anything trigger an INSERT.
 app.post('/api/admin/create-missing-players', async (req, res) => {
   const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
   if (!rows) return res.status(400).json({ error: 'body must be { rows: [{full_name, fm_id, position?}, ...] }' });
 
-  const existing = (await db.all('SELECT LOWER(name) AS n FROM players')) as Array<{ n: string }>;
-  const taken = new Set(existing.map((r) => r.n));
+  const norm = (s: string): string =>
+    s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+  const players = (await db.all('SELECT id, name, full_name, position, fm_id FROM players')) as Array<{ id: number; name: string; full_name: string | null; position: string | null; fm_id: number | null }>;
+  const byId = new Map(players.map((p) => [p.id, p] as const));
+  const byExactName = new Map<string, number[]>();
+  const byExactFullName = new Map<string, number[]>();
+  const byLast1 = new Map<string, number[]>();
+  const byLast2 = new Map<string, number[]>();
+  const taken = new Set<string>();
+  const push = (m: Map<string, number[]>, k: string, id: number) => {
+    (m.get(k) ?? m.set(k, []).get(k)!).push(id);
+  };
+  for (const p of players) {
+    const clean = (p.name ?? '').trim();
+    if (clean) {
+      taken.add(clean.toLowerCase());
+      push(byExactName, norm(clean), p.id);
+      const tokens = clean.split(/\s+/);
+      push(byLast1, norm(tokens.slice(-1).join(' ')), p.id);
+      if (tokens.length >= 2) push(byLast2, norm(tokens.slice(-2).join(' ')), p.id);
+    }
+    const full = (p.full_name ?? '').trim();
+    if (full) push(byExactFullName, norm(full), p.id);
+  }
 
   const created: Array<{ name: string; full_name: string; fm_id: number; player_id: number }> = [];
+  const enriched: Array<{ full_name: string; player_id: number; method: string }> = [];
   const skipped_existing: Array<{ full_name: string; reason: string }> = [];
   const failed: Array<{ full_name: string; reason: string }> = [];
 
@@ -10560,10 +10585,44 @@ app.post('/api/admin/create-missing-players', async (req, res) => {
       failed.push({ full_name: fullName, reason: 'invalid row (need full_name + fm_id)' });
       continue;
     }
-    const lastToken = fullName.split(/\s+/).slice(-1)[0];
+
+    // 1. Try to enrich an existing row instead of creating a duplicate.
+    const key = norm(fullName);
+    const tokens = fullName.split(/\s+/);
+    let hits = byExactFullName.get(key) ?? [];
+    let method = 'full name';
+    if (hits.length === 0) {
+      hits = byExactName.get(key) ?? [];
+      method = 'exact name';
+    }
+    if (hits.length === 0) {
+      hits = byLast1.get(norm(tokens.slice(-1).join(' '))) ?? [];
+      method = 'last name';
+    }
+    if (hits.length === 0 && tokens.length >= 2) {
+      hits = byLast2.get(norm(tokens.slice(-2).join(' '))) ?? [];
+      method = 'last two names';
+    }
+    if (hits.length === 1) {
+      const target = byId.get(hits[0])!;
+      const nextFullName = target.full_name && target.full_name.trim() ? target.full_name : fullName;
+      const nextPosition = target.position && target.position.trim() ? target.position : position;
+      await db.run(
+        'UPDATE players SET fm_id = ?, full_name = ?, position = ? WHERE id = ?',
+        fmId, nextFullName, nextPosition, target.id,
+      );
+      enriched.push({ full_name: fullName, player_id: target.id, method });
+      continue;
+    }
+    if (hits.length > 1) {
+      skipped_existing.push({ full_name: fullName, reason: `${hits.length} players share this ${method} — set fm_id manually` });
+      continue;
+    }
+
+    // 2. No match — insert a new row.
+    const lastToken = tokens.slice(-1)[0];
     let name = lastToken;
     if (taken.has(name.toLowerCase())) {
-      // fall back to the whole full name as a distinct name value
       if (taken.has(fullName.toLowerCase())) {
         skipped_existing.push({ full_name: fullName, reason: `both "${lastToken}" and "${fullName}" already exist` });
         continue;
@@ -10594,7 +10653,184 @@ app.post('/api/admin/create-missing-players', async (req, res) => {
       failed.push({ full_name: fullName, reason: e?.message ?? String(e) });
     }
   }
-  res.json({ created, skipped_existing, failed });
+  res.json({ created, enriched, skipped_existing, failed });
+});
+
+// One-off cleanup: merge duplicate rows created by an earlier version
+// of /api/admin/create-missing-players that inserted a new row instead
+// of enriching the existing one. Body:
+//   { pairs: [{ source: "Kerim Alajbegović", target: "Alajbegović" }] }
+// Copies fm_id / full_name / position / is_regen from the source row
+// into the target row (only fields the target is missing), then hands
+// off to the existing /api/player-merge which moves match_player_stats,
+// goals, and transfers before deleting the source.
+app.post('/api/admin/merge-duplicate-rows', async (req, res) => {
+  const pairs = Array.isArray(req.body?.pairs) ? req.body.pairs : null;
+  if (!pairs) return res.status(400).json({ error: 'body must be { pairs: [{source, target}, ...] }' });
+
+  const merged: Array<{ source: string; target: string; target_id: number }> = [];
+  const failed: Array<{ source: string; target: string; reason: string }> = [];
+
+  for (const pair of pairs) {
+    const source = String(pair?.source ?? '').trim();
+    const target = String(pair?.target ?? '').trim();
+    if (!source || !target) {
+      failed.push({ source, target, reason: 'missing source or target' });
+      continue;
+    }
+    try {
+      const src = (await db.get('SELECT id, name, full_name, position, fm_id, is_regen FROM players WHERE name = ?', source)) as any;
+      const tgt = (await db.get('SELECT id, name, full_name, position, fm_id, is_regen FROM players WHERE name = ?', target)) as any;
+      if (!src) { failed.push({ source, target, reason: 'source not found' }); continue; }
+      if (!tgt) { failed.push({ source, target, reason: 'target not found' }); continue; }
+      if (src.id === tgt.id) { failed.push({ source, target, reason: 'same row' }); continue; }
+
+      // Carry over any field the source has and the target lacks.
+      const nextFullName = tgt.full_name && String(tgt.full_name).trim() ? tgt.full_name : src.full_name;
+      const nextPosition = tgt.position && String(tgt.position).trim() ? tgt.position : src.position;
+      const nextFmId = tgt.fm_id ?? src.fm_id;
+      const nextRegen = tgt.is_regen === 1 || src.is_regen === 1 ? 1 : 0;
+      await db.run(
+        'UPDATE players SET full_name = ?, position = ?, fm_id = ?, is_regen = ? WHERE id = ?',
+        nextFullName, nextPosition, nextFmId, nextRegen, tgt.id,
+      );
+
+      // Move dependent rows off the source, then drop it. Wraps the same
+      // steps /api/player-merge does inline.
+      await db.transaction(async (tx) => {
+        const sourceStats = (await tx.all('SELECT * FROM match_player_stats WHERE player_id = ?', src.id)) as any[];
+        for (const ss of sourceStats) {
+          const targetStat = (await tx.get('SELECT * FROM match_player_stats WHERE player_id = ? AND match_id = ?', tgt.id, ss.match_id)) as any;
+          if (targetStat) {
+            await tx.run(
+              `UPDATE match_player_stats SET goals = goals + ?, assists = assists + ?,
+               rating = CASE WHEN rating > 0 THEN rating ELSE ? END,
+               yellow_cards = yellow_cards + ?, red_cards = red_cards + ? WHERE id = ?`,
+              ss.goals, ss.assists, ss.rating, ss.yellow_cards, ss.red_cards, targetStat.id,
+            );
+            await tx.run('DELETE FROM match_player_stats WHERE id = ?', ss.id);
+          } else {
+            await tx.run('UPDATE match_player_stats SET player_id = ? WHERE id = ?', tgt.id, ss.id);
+          }
+        }
+        await tx.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', tgt.id, src.id);
+        await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', tgt.id, src.id);
+        await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', tgt.id, src.id);
+        // Also carry any per-save full-name overrides for the source row.
+        await tx.run('DELETE FROM player_save_full_names WHERE save_id IN (SELECT save_id FROM player_save_full_names WHERE player_name = ?) AND player_name = ?', src.name, src.name);
+        // Delete the source itself.
+        await tx.run('DELETE FROM players WHERE id = ?', src.id);
+      });
+      merged.push({ source, target, target_id: tgt.id });
+    } catch (e: any) {
+      failed.push({ source, target, reason: e?.message ?? String(e) });
+    }
+  }
+  res.json({ merged, failed });
+});
+
+// Apply the regens list end-to-end. Body:
+//   { rows: [{ full_name, fm_id, position? }, ...] }
+// For each row:
+//   1. Match existing (four tiers: full_name / exact / last-1 / last-2,
+//      diacritic-insensitive) → UPDATE is_regen=1  (marked)
+//   2. Not found + has fm_id → INSERT new row is_regen=1  (created)
+//   3. Ambiguous match → surface as unmatched (user picks manually)
+// This closes the loop for regens who never played and don't have a
+// tracker row at all.
+app.post('/api/admin/apply-regens', async (req, res) => {
+  const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
+  if (!rows) return res.status(400).json({ error: 'body must be { rows: [{full_name, fm_id, position?}, ...] }' });
+
+  const norm = (s: string): string =>
+    s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+  const players = (await db.all('SELECT id, name, full_name FROM players')) as Array<{ id: number; name: string; full_name: string | null }>;
+  const byExactName = new Map<string, number[]>();
+  const byExactFullName = new Map<string, number[]>();
+  const byLast1 = new Map<string, number[]>();
+  const byLast2 = new Map<string, number[]>();
+  const taken = new Set<string>();
+  const push = (m: Map<string, number[]>, k: string, id: number) => {
+    (m.get(k) ?? m.set(k, []).get(k)!).push(id);
+  };
+  for (const p of players) {
+    const clean = (p.name ?? '').trim();
+    if (clean) {
+      taken.add(clean.toLowerCase());
+      push(byExactName, norm(clean), p.id);
+      const tokens = clean.split(/\s+/);
+      push(byLast1, norm(tokens.slice(-1).join(' ')), p.id);
+      if (tokens.length >= 2) push(byLast2, norm(tokens.slice(-2).join(' ')), p.id);
+    }
+    const full = (p.full_name ?? '').trim();
+    if (full) push(byExactFullName, norm(full), p.id);
+  }
+
+  const marked: Array<{ full_name: string; player_id: number }> = [];
+  const created: Array<{ name: string; full_name: string; fm_id: number; player_id: number }> = [];
+  const unmatched: Array<{ full_name: string; reason: string }> = [];
+
+  for (const row of rows) {
+    const fullName = String(row?.full_name ?? '').trim();
+    if (!fullName) continue;
+    const fmId = Number(row?.fm_id);
+    const position = row?.position ? String(row.position).trim() || null : null;
+    const key = norm(fullName);
+    const tokens = fullName.split(/\s+/);
+    let hits = byExactFullName.get(key) ?? [];
+    if (hits.length === 0) hits = byExactName.get(key) ?? [];
+    if (hits.length === 0) hits = byLast1.get(norm(tokens.slice(-1).join(' '))) ?? [];
+    if (hits.length === 0 && tokens.length >= 2) hits = byLast2.get(norm(tokens.slice(-2).join(' '))) ?? [];
+
+    if (hits.length === 1) {
+      await db.run('UPDATE players SET is_regen = 1 WHERE id = ?', hits[0]);
+      marked.push({ full_name: fullName, player_id: hits[0] });
+      continue;
+    }
+    if (hits.length > 1) {
+      unmatched.push({ full_name: fullName, reason: `${hits.length} players share this name — mark manually` });
+      continue;
+    }
+    // No match — create a new regen row when we have an fm_id.
+    if (!Number.isInteger(fmId) || fmId <= 0) {
+      unmatched.push({ full_name: fullName, reason: 'no match and no fm_id — cannot create' });
+      continue;
+    }
+    const lastToken = fullName.split(/\s+/).slice(-1)[0];
+    let name = lastToken;
+    if (taken.has(name.toLowerCase())) {
+      if (taken.has(fullName.toLowerCase())) {
+        unmatched.push({ full_name: fullName, reason: `both "${lastToken}" and "${fullName}" already exist` });
+        continue;
+      }
+      name = fullName;
+    }
+    try {
+      let playerId: number;
+      if (db.isPg) {
+        const inserted = (await db.get(
+          `INSERT INTO players (name, full_name, fm_id, position, retired, is_regen)
+           VALUES (?, ?, ?, ?, 0, 1)
+           RETURNING id`,
+          name, fullName, fmId, position,
+        )) as { id: number };
+        playerId = inserted.id;
+      } else {
+        const inserted = (await db.run(
+          `INSERT INTO players (name, full_name, fm_id, position, retired, is_regen)
+           VALUES (?, ?, ?, ?, 0, 1)`,
+          name, fullName, fmId, position,
+        )) as any;
+        playerId = inserted.lastInsertRowid ?? inserted.lastID ?? 0;
+      }
+      taken.add(name.toLowerCase());
+      created.push({ name, full_name: fullName, fm_id: fmId, player_id: playerId });
+    } catch (e: any) {
+      unmatched.push({ full_name: fullName, reason: e?.message ?? String(e) });
+    }
+  }
+  res.json({ marked, created, unmatched });
 });
 
 // Apply the regens list end-to-end. Body:

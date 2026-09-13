@@ -443,6 +443,7 @@ function IdMapperPanel() {
 /* ── Step 1.5 ─ Handle Unmatched rows: create as new players or mark as regen ── */
 type CreateResult = {
   created: Array<{ name: string; full_name: string; fm_id: number; player_id: number }>;
+  enriched: Array<{ full_name: string; player_id: number; method: string }>;
   skipped_existing: Array<{ full_name: string; reason: string }>;
   failed: Array<{ full_name: string; reason: string }>;
 };
@@ -508,7 +509,10 @@ function UnmatchedCleanupPanel() {
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Create failed');
       const j = (await res.json()) as CreateResult;
       setCreateResult(j);
-      showToast({ tone: 'success', message: `${j.created.length} created, ${j.skipped_existing.length} kept, ${j.failed.length} failed` });
+      showToast({
+        tone: 'success',
+        message: `${j.created.length} created, ${j.enriched?.length ?? 0} enriched, ${j.skipped_existing.length} kept, ${j.failed.length} failed`,
+      });
     } catch (err: unknown) {
       showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Create failed' });
     } finally {
@@ -595,6 +599,16 @@ function UnmatchedCleanupPanel() {
         {createResult && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
             <div style={{ color: 'var(--pos)' }}>Created: {createResult.created.length}</div>
+            {createResult.enriched && createResult.enriched.length > 0 && (
+              <details style={{ color: 'var(--pos)' }}>
+                <summary>Enriched existing: {createResult.enriched.length}</summary>
+                <ul style={{ marginTop: 6, paddingLeft: 18, color: 'var(--ink-3)' }}>
+                  {createResult.enriched.map((e, i) => (
+                    <li key={i}>{e.full_name} — matched by {e.method}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
             {createResult.skipped_existing.length > 0 && (
               <details style={{ color: 'var(--ink-3)' }}>
                 <summary>Kept existing: {createResult.skipped_existing.length}</summary>
