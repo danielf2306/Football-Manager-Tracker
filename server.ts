@@ -10237,6 +10237,128 @@ app.delete('/api/teams/:teamName/display-name', async (req, res) => {
   }
 });
 
+// ── Player headshot overrides ────────────────────────────────────────
+// Same rules as team logos: a base-64 data URL capped at 300 KB. The
+// client keeps a module-level cache so PlayerAvatar re-renders every
+// site the moment a photo is saved. Keyed on players.id so renames
+// don't lose the pin.
+app.get('/api/player-photos', async (_req, res) => {
+  try {
+    const rows = await db.all('SELECT player_id, photo_data_url FROM player_photos');
+    res.json({ photos: rows });
+  } catch (e: any) {
+    console.error('player-photos list:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.put('/api/players/:id/photo', async (req, res) => {
+  const playerId = Number(req.params.id);
+  if (!Number.isFinite(playerId) || playerId <= 0) return res.status(400).json({ error: 'invalid player id' });
+  const dataUrl = String(req.body?.photo_data_url || '').trim();
+  if (!dataUrl) return res.status(400).json({ error: 'photo_data_url required' });
+  if (!/^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,/i.test(dataUrl)) {
+    return res.status(400).json({ error: 'photo_data_url must be a base64 data: image URL' });
+  }
+  if (dataUrl.length > 300 * 1024) {
+    return res.status(413).json({ error: 'photo must be 300 KB or smaller (data URL length)' });
+  }
+  try {
+    const player = await db.get('SELECT id FROM players WHERE id = ?', playerId);
+    if (!player) return res.status(404).json({ error: 'player not found' });
+    if (db.isPg) {
+      await db.run(
+        `INSERT INTO player_photos (player_id, photo_data_url, updated_at)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT (player_id) DO UPDATE SET
+           photo_data_url = EXCLUDED.photo_data_url,
+           updated_at = CURRENT_TIMESTAMP`,
+        playerId, dataUrl,
+      );
+    } else {
+      await db.run(
+        `INSERT INTO player_photos (player_id, photo_data_url, updated_at)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT(player_id) DO UPDATE SET
+           photo_data_url = excluded.photo_data_url,
+           updated_at = CURRENT_TIMESTAMP`,
+        playerId, dataUrl,
+      );
+    }
+    res.json({ player_id: playerId });
+  } catch (e: any) {
+    console.error('player photo set:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete('/api/players/:id/photo', async (req, res) => {
+  const playerId = Number(req.params.id);
+  if (!Number.isFinite(playerId) || playerId <= 0) return res.status(400).json({ error: 'invalid player id' });
+  try {
+    await db.run('DELETE FROM player_photos WHERE player_id = ?', playerId);
+    res.json({ ok: true });
+  } catch (e: any) {
+    console.error('player photo clear:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Player list with team + season context, meant for pasting into the
+// crest-import LLM prompt. Returns plain text by default so long-press
+// → Select all → Copy works cleanly on a phone. ?format=json for
+// scripts.
+app.get('/api/player-photo-context', async (req, res) => {
+  try {
+    const rows = await db.all(
+      `SELECT p.id, p.name, p.position, p.shirt_number,
+              (SELECT t.team_name
+               FROM matches m
+               JOIN seasons s ON m.season_id = s.id
+               JOIN tenures t ON s.tenure_id = t.id
+               JOIN match_player_stats mps ON mps.match_id = m.id
+               WHERE mps.player_id = p.id
+               GROUP BY t.team_name
+               ORDER BY COUNT(*) DESC
+               LIMIT 1) AS main_team,
+              (SELECT MIN(SUBSTR(m.match_date, 1, 4))
+               FROM matches m
+               JOIN match_player_stats mps ON mps.match_id = m.id
+               WHERE mps.player_id = p.id AND m.match_date IS NOT NULL) AS first_year,
+              (SELECT MAX(SUBSTR(m.match_date, 1, 4))
+               FROM matches m
+               JOIN match_player_stats mps ON mps.match_id = m.id
+               WHERE mps.player_id = p.id AND m.match_date IS NOT NULL) AS last_year,
+              (SELECT COUNT(*) FROM match_player_stats WHERE player_id = p.id) AS apps,
+              CASE WHEN pp.player_id IS NULL THEN 0 ELSE 1 END AS has_photo
+       FROM players p
+       LEFT JOIN player_photos pp ON pp.player_id = p.id
+       WHERE p.retired = 0
+       ORDER BY LOWER(p.name)`,
+    );
+    if (String(req.query.format || '').toLowerCase() === 'json') {
+      res.json({ players: rows });
+      return;
+    }
+    const lines: string[] = [];
+    for (const r of rows as Array<any>) {
+      if (r.has_photo) continue;
+      if (!r.main_team) continue;
+      const years = r.first_year && r.last_year
+        ? (r.first_year === r.last_year ? r.first_year : `${r.first_year}-${r.last_year}`)
+        : '';
+      const pos = r.position ? ` · ${r.position}` : '';
+      const shirt = r.shirt_number ? ` · #${r.shirt_number}` : '';
+      const seasons = years ? ` · ${years}` : '';
+      lines.push(`${r.id}\t${r.name} (${r.main_team}${pos}${shirt}${seasons})`);
+    }
+    res.type('text/plain; charset=utf-8').send(lines.join('\n'));
+  } catch (e: any) {
+    console.error('player-photo-context:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 app.put('/api/teams/:teamName/home-stadium', async (req, res) => {
   const teamName = String(req.params.teamName || '').trim();
   if (!teamName) return res.status(400).json({ error: 'teamName required' });

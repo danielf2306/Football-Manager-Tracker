@@ -11,6 +11,7 @@ import { PreferencesProvider, BallController, applyStoredPreferences } from './h
 import { AmbientBackground } from './components/motion';
 import { setAllOverrides } from './lib/clubColorOverrides';
 import { setAllShortNames, setAllLogos, setAllDisplayNames } from './lib/clubMetaOverrides';
+import { setAllPlayerPhotos } from './lib/playerPhotos';
 import { registerForPush } from './lib/pushClient';
 import { PushCenterProvider } from './hooks/PushCenter';
 import { PushPopStack } from './components/PushPopStack';
@@ -91,10 +92,19 @@ export default function AppV2() {
           setAllDisplayNames(j.overrides);
         })
         .catch(() => { /* first boot before migration — no rows yet */ });
+    const loadPlayerPhotos = () =>
+      fetch('/api/player-photos')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (cancelled || !j?.photos) return;
+          setAllPlayerPhotos(j.photos);
+        })
+        .catch(() => { /* first boot before migration — no rows yet */ });
     void loadColours();
     void loadShortNames();
     void loadLogos();
     void loadDisplayNames();
+    void loadPlayerPhotos();
     // The server-side Wikipedia crest importer runs in the background
     // after boot, so /api/team-logos grows for the first ~60 seconds
     // after a fresh Render deploy. Poll every 30 s for the first
