@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Sheet } from '@/src/components/ui/Sheet';
+import { useOpenStadium } from '../hooks/PlayerNav';
 import { useFetch } from '../hooks/useFetch';
 import type { FullMatch } from './MatchDetailSheet';
 import { clubBrandColors } from '../lib/clubColor';
@@ -240,7 +241,7 @@ function Body({
           {stadiumSplits.length > 0 && (
             <div className="panel">
               <div className="ph"><span className="pt">Stadium splits</span></div>
-              {stadiumSplits.map((s) => <SplitRow key={s.label} row={s} />)}
+              {stadiumSplits.map((s) => <SplitRow key={s.label} row={s} openStadium />)}
             </div>
           )}
 
@@ -296,15 +297,26 @@ function Body({
   );
 }
 
-function SplitRow({ row }: { row: { label: string; played: number; wins: number; draws: number; losses: number; gf: number; ga: number; winRate: number }; key?: React.Key }) {
+function SplitRow({
+  row,
+  openStadium: asStadium,
+}: {
+  row: { label: string; played: number; wins: number; draws: number; losses: number; gf: number; ga: number; winRate: number };
+  /** When set, the row's label is a ground and taps through to its page. */
+  openStadium?: boolean;
+  key?: React.Key;
+}) {
+  const open = useOpenStadium();
+  const tap = asStadium && open ? () => open(row.label) : undefined;
+  const Tag: any = tap ? 'button' : 'div';
   return (
-    <div className="rrow">
+    <Tag type={tap ? 'button' : undefined} className="rrow" onClick={tap}>
       <div className="rmain">
         <div className="a">{row.label}</div>
         <div className="b">{row.played}P · {row.wins}W {row.draws}D {row.losses}L · {row.gf}–{row.ga}</div>
       </div>
       <span className="rval">{row.winRate.toFixed(0)}%</span>
-    </div>
+    </Tag>
   );
 }
 

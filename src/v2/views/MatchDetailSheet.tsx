@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Sheet, SheetTitle, SheetDescription, SheetCloseButton } from '@/src/components/ui/Sheet';
+import { useOpenStadium } from '../hooks/PlayerNav';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { Select } from '@/src/components/ui/Select';
@@ -307,6 +308,7 @@ function MatchDetailBody({
         </div>
         <div className="text-[12.5px] font-semibold" style={{ color: 'var(--ink-3)', marginTop: 6 }}>
           {buildSubline(match, squad)}
+          <StadiumLink name={matchStadiumName(match)} />
         </div>
       </div>
 
@@ -447,6 +449,33 @@ function nameInitials(name: string): string {
 }
 
 /** Auto subline: result descriptor · standout feat · venue. */
+/** The ground as recorded on the match, or null when it only has a venue. */
+function matchStadiumName(match: FullMatch): string | null {
+  const name = match.stadium?.trim();
+  return name ? name : null;
+}
+
+/** Renders " · <ground>" as a tap target into the stadium page. Falls back to
+ *  plain text outside a save scope, where no sheet can be opened. */
+function StadiumLink({ name }: { name: string | null }) {
+  const openStadium = useOpenStadium();
+  if (!name) return null;
+  if (!openStadium) return <> · {name}</>;
+  return (
+    <>
+      {' · '}
+      <button
+        type="button"
+        onClick={() => openStadium(name)}
+        className="underline decoration-dotted underline-offset-2 hover:text-[color:var(--ink)]"
+        style={{ background: 'none', border: 0, padding: 0, font: 'inherit', color: 'inherit', cursor: 'pointer' }}
+      >
+        {name}
+      </button>
+    </>
+  );
+}
+
 function buildSubline(match: FullMatch, squad: MatchPlayerStat[]): string {
   const gf = match.goals_for;
   const ga = match.goals_against;
@@ -462,7 +491,11 @@ function buildSubline(match: FullMatch, squad: MatchPlayerStat[]): string {
     const g = topScorer.goals;
     parts.push(`${topScorer.name} ${g === 2 ? 'brace' : g === 3 ? 'hat-trick' : `${g} goals`}`);
   }
-  parts.push(match.stadium?.trim() || (match.venue === 'home' ? 'Home' : match.venue === 'neutral' ? 'Neutral' : 'Away'));
+  // The ground is rendered separately by the caller so it can be tapped
+  // through to the stadium page; only fall back to the venue word here.
+  if (!matchStadiumName(match)) {
+    parts.push(match.venue === 'home' ? 'Home' : match.venue === 'neutral' ? 'Neutral' : 'Away');
+  }
   return parts.join(' · ');
 }
 

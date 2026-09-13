@@ -4,7 +4,7 @@ import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { Select } from '@/src/components/ui/Select';
 import { usePreferences } from '../hooks/PreferencesProvider';
-import { useOpenPlayer, useOpenTeam, useOpenStadium, useOpenManager } from '../hooks/PlayerNav';
+import { useOpenPlayer, useOpenTeam, useOpenStadium, useOpenStadiumList, useOpenManager } from '../hooks/PlayerNav';
 import { PlayingStyleCard } from '../components/PlayingStyleCard';
 import { clubAccent } from '../lib/clubColor';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
@@ -1426,6 +1426,7 @@ function StadiumsSection({
 }) {
   const [sort, setSort] = React.useState<'matches' | 'winRate' | 'goalsFor'>('matches');
   const [showAll, setShowAll] = React.useState(false);
+  const openStadiumList = useOpenStadiumList();
 
   // Default: only stadiums visited ≥ 2 times (drops one-off cup ties).
   // The "Show all" toggle brings the long tail back. Skipped automatically
@@ -1490,6 +1491,15 @@ function StadiumsSection({
         <StadiumSortTab label="Matches" value="matches" active={sort} onChange={setSort} />
         <StadiumSortTab label="Win %" value="winRate" active={sort} onChange={setSort} />
         <StadiumSortTab label="Goals" value="goalsFor" active={sort} onChange={setSort} />
+        {openStadiumList && (
+          <button
+            type="button"
+            onClick={openStadiumList}
+            className="ml-auto team-text hover:opacity-80 normal-case tracking-normal text-[10px]"
+          >
+            Browse grounds →
+          </button>
+        )}
         {hiddenCount > 0 && (
           <button
             type="button"
@@ -1551,7 +1561,7 @@ function HighlightCard({
         <span className="text-lg">{icon}</span>
         <p className="text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] font-semibold">{label}</p>
       </div>
-      <p className="text-sm font-semibold text-[color:var(--ink)] truncate">{stadium}</p>
+      <p className="text-sm font-semibold text-[color:var(--ink)] truncate" data-stadium-open={stadium}>{stadium}</p>
       <p
         className={
           'text-xl font-bold tabular-nums mt-1 ' +
@@ -1607,9 +1617,9 @@ function StadiumRowItem({
 
   return (
     <li className="grid grid-cols-[1fr_auto] md:grid-cols-[1fr_60px_80px_80px_60px] gap-2 px-4 py-2.5 items-center hover:bg-white/[0.02]">
-      {/* Stadium name */}
+      {/* Stadium name — taps through to StadiumDetailSheet via the delegator. */}
       <div className="min-w-0">
-        <p className="text-sm text-[color:var(--ink)] truncate">
+        <p className="text-sm text-[color:var(--ink)] truncate" data-stadium-open={stadium.stadium}>
           {isFortress && <span className="mr-1">🏰</span>}
           {stadium.stadium}
         </p>

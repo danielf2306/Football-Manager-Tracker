@@ -15,6 +15,7 @@ import {
 } from './StatPerSeasonSheet';
 import { StreakMatchesSheet, type StreakMatch } from './StreakMatchesSheet';
 import { TrophyDetailSheet } from './TrophyDetailSheet';
+import { useOpenStadiumList } from '../hooks/PlayerNav';
 import { StadiumDetailSheet } from './StadiumDetailSheet';
 import {
   TransferLedgerSheet,
@@ -598,6 +599,7 @@ export function CareerSummaryView({
         open={stadiumName !== null}
         stadiumName={stadiumName}
         teamName={teamName}
+        saveId={saveId}
         onClose={() => setStadiumName(null)}
         onSelectMatch={onSelectMatch}
       />
@@ -1971,6 +1973,7 @@ function StadiumsSection({
   onSelectStadium?: (name: string) => void;
 }) {
   const [sort, setSort] = React.useState<StadiumSort>('played');
+  const openStadiumList = useOpenStadiumList();
   const [showAll, setShowAll] = React.useState(false);
 
   const sorted = React.useMemo(() => {
@@ -2016,15 +2019,26 @@ function StadiumsSection({
           );
         })}
       </div>
-      {sorted.length > 5 && (
-        <button
-          type="button"
-          onClick={() => setShowAll((v) => !v)}
-          className="mt-2 text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
-        >
-          {showAll ? 'Show top 5 only' : `View all ${sorted.length} stadiums ▾`}
-        </button>
-      )}
+      <div className="flex items-center gap-4 mt-2 flex-wrap">
+        {sorted.length > 5 && (
+          <button
+            type="button"
+            onClick={() => setShowAll((v) => !v)}
+            className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
+          >
+            {showAll ? 'Show top 5 only' : `View all ${sorted.length} stadiums ▾`}
+          </button>
+        )}
+        {openStadiumList && (
+          <button
+            type="button"
+            onClick={openStadiumList}
+            className="ml-auto text-[10px] uppercase tracking-widest font-semibold team-text hover:opacity-80"
+          >
+            Browse grounds →
+          </button>
+        )}
+      </div>
     </SectionCard>
   );
 }

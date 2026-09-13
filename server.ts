@@ -13511,11 +13511,108 @@ app.post('/api/stadiums', async (req, res) => {
   } catch (error: any) { res.status(500).json({ error: error.message }); }
 });
 
+// Every ground played at, with its record — one GROUP BY rather than the
+// per-stadium follow-up queries /api/stadiums/used runs, because this one
+// backs a browsable list. Scoped the same way as the stadium card.
+app.get('/api/stadiums/overview', async (req, res) => {
+  try {
+    const teamName = (req.query.team as string) || null;
+    const rawSaveId = req.query.saveId;
+    const saveId = rawSaveId !== undefined && rawSaveId !== null && String(rawSaveId).trim() !== ''
+      ? Number(rawSaveId)
+      : null;
+    if (saveId !== null && !Number.isFinite(saveId)) {
+      return res.status(400).json({ error: 'saveId must be a number' });
+    }
+
+    const where: string[] = ["m.stadium IS NOT NULL", "m.stadium != ''"];
+    const params: any[] = [];
+    if (saveId !== null) {
+      where.push('t.save_id = ?');
+      params.push(saveId);
+    } else if (teamName) {
+      where.push('COALESCE(se.team_name, t.team_name) = ?');
+      params.push(teamName);
+    }
+
+    const rows = await db.all(
+      `SELECT m.stadium AS stadium,
+              CAST(COUNT(*) AS INTEGER) AS matches,
+              CAST(SUM(CASE WHEN m.goals_for > m.goals_against THEN 1 ELSE 0 END) AS INTEGER) AS wins,
+              CAST(SUM(CASE WHEN m.goals_for = m.goals_against THEN 1 ELSE 0 END) AS INTEGER) AS draws,
+              CAST(SUM(CASE WHEN m.goals_for < m.goals_against THEN 1 ELSE 0 END) AS INTEGER) AS losses,
+              CAST(COALESCE(SUM(m.goals_for), 0) AS INTEGER) AS goals_for,
+              CAST(COALESCE(SUM(m.goals_against), 0) AS INTEGER) AS goals_against,
+              CAST(SUM(CASE WHEN m.goals_against = 0 THEN 1 ELSE 0 END) AS INTEGER) AS clean_sheets,
+              CAST(SUM(CASE WHEN m.venue = 'home' THEN 1 ELSE 0 END) AS INTEGER) AS home_matches,
+              MIN(m.match_date) AS first_visit,
+              MAX(m.match_date) AS last_visit
+         FROM matches m
+         LEFT JOIN seasons se ON se.id = m.season_id
+         LEFT JOIN tenures t ON t.id = se.tenure_id
+        WHERE ${where.join(' AND ')}
+        GROUP BY m.stadium`,
+      ...params) as any[];
+
+    // Two small lookups instead of one per ground.
+    const meta = await db.all('SELECT name, city, country, capacity, team_name FROM stadiums') as any[];
+    const metaByName = new Map(meta.map((r: any) => [r.name, r]));
+    let imageNames = new Set<string>();
+    try {
+      const imgs = await db.all('SELECT stadium_name FROM stadium_images') as any[];
+      imageNames = new Set(imgs.map((r: any) => r.stadium_name));
+    } catch (_) {
+      // Table not migrated in yet.
+    }
+
+    const stadiums = rows.map((r: any) => {
+      const matches = Number(r.matches) || 0;
+      const wins = Number(r.wins) || 0;
+      const m = metaByName.get(r.stadium);
+      return {
+        stadium: r.stadium,
+        city: m?.city ?? null,
+        country: m?.country ?? null,
+        capacity: m?.capacity ?? null,
+        teamName: m?.team_name ?? null,
+        matches,
+        wins,
+        draws: Number(r.draws) || 0,
+        losses: Number(r.losses) || 0,
+        goalsFor: Number(r.goals_for) || 0,
+        goalsAgainst: Number(r.goals_against) || 0,
+        cleanSheets: Number(r.clean_sheets) || 0,
+        homeMatches: Number(r.home_matches) || 0,
+        firstVisit: r.first_visit || null,
+        lastVisit: r.last_visit || null,
+        winRate: matches > 0 ? Number(((wins / matches) * 100).toFixed(1)) : 0,
+        hasImage: imageNames.has(r.stadium),
+      };
+    }).sort((a, b) => b.matches - a.matches || a.stadium.localeCompare(b.stadium));
+
+    res.json({ count: stadiums.length, scope: { saveId, teamName }, stadiums });
+  } catch (error: any) {
+    console.error('[stadiums/overview]', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Stadium card: aggregated FM stats from matches + real-world stats + matches list.
+// Scope: `?saveId=` restricts the record to one save (matches the Records tab's
+// stadium rows), `?team=` restricts it to the seasons played under that club.
+// With neither, the whole database is aggregated (every save, every club).
 app.get('/api/stadiums/by-name/:name/details', async (req, res) => {
   try {
     const stadiumName = decodeURIComponent(req.params.name);
     const teamName = (req.query.team as string) || null;
+    const rawSaveId = req.query.saveId;
+    const saveId = rawSaveId !== undefined && rawSaveId !== null && String(rawSaveId).trim() !== ''
+      ? Number(rawSaveId)
+      : null;
+    if (saveId !== null && !Number.isFinite(saveId)) {
+      return res.status(400).json({ error: 'saveId must be a number' });
+    }
+
     let stadium = await db.get('SELECT * FROM stadiums WHERE name = ?', stadiumName) as any;
     if (!stadium) {
       // Auto-create a placeholder so real-world data can still be attached.
@@ -13526,7 +13623,27 @@ app.get('/api/stadiums/by-name/:name/details', async (req, res) => {
       }
       stadium = await db.get('SELECT * FROM stadiums WHERE name = ?', stadiumName);
     }
-    const matchesRows = await db.all('SELECT m.id, m.opponent, m.competition, m.match_date, m.goals_for, m.goals_against, m.venue, m.season_id, s.name AS season_name FROM matches m LEFT JOIN seasons s ON s.id = m.season_id WHERE m.stadium = ? ORDER BY (m.match_date IS NULL), m.match_date DESC, m.id DESC', stadiumName) as any[];
+
+    // Scope the match set. saveId wins over team when both are supplied: it is
+    // the narrower of the two (a club can be managed in more than one save).
+    const where: string[] = ['m.stadium = ?'];
+    const params: any[] = [stadiumName];
+    if (saveId !== null) {
+      where.push('t.save_id = ?');
+      params.push(saveId);
+    } else if (teamName) {
+      where.push('COALESCE(s.team_name, t.team_name) = ?');
+      params.push(teamName);
+    }
+    const matchesRows = await db.all(
+      `SELECT m.id, m.opponent, m.competition, m.match_date, m.goals_for, m.goals_against,
+              m.venue, m.season_id, s.name AS season_name
+         FROM matches m
+         LEFT JOIN seasons s ON s.id = m.season_id
+         LEFT JOIN tenures t ON t.id = s.tenure_id
+        WHERE ${where.join(' AND ')}
+        ORDER BY (m.match_date IS NULL), m.match_date DESC, m.id DESC`,
+      ...params) as any[];
 
     const aggregate = (rows: any[]) => {
       const total = rows.length;
@@ -13542,6 +13659,62 @@ app.get('/api/stadiums/by-name/:name/details', async (req, res) => {
     const fmHome = aggregate(matchesRows.filter(m => m.venue === 'home'));
     const fmAway = aggregate(matchesRows.filter(m => m.venue === 'away'));
     const fmNeutral = aggregate(matchesRows.filter(m => m.venue === 'neutral'));
+
+    // Per-competition split, busiest first.
+    const compMap = new Map<string, any[]>();
+    for (const m of matchesRows) {
+      const key = m.competition || 'Unknown';
+      if (!compMap.has(key)) compMap.set(key, []);
+      compMap.get(key)!.push(m);
+    }
+    const byCompetition = [...compMap.entries()]
+      .map(([competition, rows]) => ({ competition, ...aggregate(rows) }))
+      .sort((a, b) => b.matches - a.matches || a.competition.localeCompare(b.competition));
+
+    // First / last visit + the seasons this ground appears in. match_date is a
+    // plain ISO string, so a lexical min/max is also the chronological one.
+    const dated = matchesRows.filter(m => m.match_date);
+    const dates = dated.map(m => String(m.match_date)).sort();
+    const seasonNames: string[] = [];
+    for (const m of matchesRows) {
+      if (m.season_name && !seasonNames.includes(m.season_name)) seasonNames.push(m.season_name);
+    }
+    const brief = (m: any) => m ? {
+      id: m.id, opponent: m.opponent, competition: m.competition,
+      match_date: m.match_date, goals_for: m.goals_for, goals_against: m.goals_against,
+      venue: m.venue, season_name: m.season_name,
+    } : null;
+    const timeline = {
+      firstVisit: dates.length > 0 ? dates[0] : null,
+      lastVisit: dates.length > 0 ? dates[dates.length - 1] : null,
+      seasons: seasonNames,
+    };
+
+    // Best / worst result at the ground: widest margin, goals scored breaking a tie.
+    const margin = (m: any) => (m.goals_for || 0) - (m.goals_against || 0);
+    const wins = matchesRows.filter(m => m.goals_for > m.goals_against);
+    const losses = matchesRows.filter(m => m.goals_for < m.goals_against);
+    const biggestWin = wins.length > 0
+      ? wins.reduce((best, m) => (margin(m) > margin(best) || (margin(m) === margin(best) && m.goals_for > best.goals_for)) ? m : best, wins[0])
+      : null;
+    const heaviestDefeat = losses.length > 0
+      ? losses.reduce((worst, m) => (margin(m) < margin(worst) || (margin(m) === margin(worst) && m.goals_against > worst.goals_against)) ? m : worst, losses[0])
+      : null;
+
+    const perMatch = {
+      goalsFor: fmAll.matches > 0 ? Number((fmAll.goalsFor / fmAll.matches).toFixed(2)) : 0,
+      goalsAgainst: fmAll.matches > 0 ? Number((fmAll.goalsAgainst / fmAll.matches).toFixed(2)) : 0,
+    };
+
+    // Image metadata only — the bytes are served by the /image endpoint so this
+    // payload (and its localStorage mirror) stays small.
+    let image: { hasImage: boolean; updatedAt: string | null; credit: string | null } = { hasImage: false, updatedAt: null, credit: null };
+    try {
+      const imgRow = await db.get('SELECT updated_at, credit FROM stadium_images WHERE stadium_name = ?', stadiumName) as any;
+      if (imgRow) image = { hasImage: true, updatedAt: imgRow.updated_at ?? null, credit: imgRow.credit ?? null };
+    } catch (_) {
+      // Table not migrated in yet — treat as "no photo".
+    }
 
     const realWorld = {
       wins: stadium.rw_wins || 0,
@@ -13573,11 +13746,153 @@ app.get('/api/stadiums/by-name/:name/details', async (req, res) => {
         team_name: stadium.team_name,
       },
       teamName,
+      scope: { saveId, teamName, kind: saveId !== null ? 'save' : teamName ? 'team' : 'all' },
+      image,
       fm: { all: fmAll, home: fmHome, away: fmAway, neutral: fmNeutral },
       realWorld: { ...realWorld, matches: rwTotal, winRate: rwTotal > 0 ? Number(((realWorld.wins / rwTotal) * 100).toFixed(1)) : 0 },
       combined,
+      byCompetition,
+      timeline,
+      extremes: { biggestWin: brief(biggestWin), heaviestDefeat: brief(heaviestDefeat) },
+      perMatch,
       matches: matchesRows,
     });
+  } catch (error: any) { res.status(500).json({ error: error.message }); }
+});
+// ── Stadium photo ─────────────────────────────────────────────────────
+// Same rules as team logos / player photos: a base-64 data URL, capped so a
+// ground photo can't balloon the database. Stored in its own table and served
+// by its own endpoint (below) so the stadium JSON — which the client mirrors
+// into localStorage — never carries the image bytes.
+const STADIUM_IMAGE_MAX_BYTES = 600 * 1024;
+
+app.put('/api/stadiums/by-name/:name/image', async (req, res) => {
+  try {
+    const stadiumName = decodeURIComponent(req.params.name);
+    const dataUrl = String(req.body?.image_data_url || '').trim();
+    const credit = req.body?.credit === undefined || req.body?.credit === null
+      ? null
+      : String(req.body.credit).trim().slice(0, 300) || null;
+    // Caption-only update: keep the stored bytes rather than making the client
+    // re-upload the whole photo just to change a line of text.
+    if (!dataUrl) {
+      const existing = await db.get('SELECT stadium_name FROM stadium_images WHERE stadium_name = ?', stadiumName) as any;
+      if (!existing) return res.status(400).json({ error: 'image_data_url required' });
+      await db.run('UPDATE stadium_images SET credit = ?, updated_at = CURRENT_TIMESTAMP WHERE stadium_name = ?', credit, stadiumName);
+      const updated = await db.get('SELECT updated_at FROM stadium_images WHERE stadium_name = ?', stadiumName) as any;
+      return res.json({ success: true, updatedAt: updated?.updated_at ?? null });
+    }
+    if (!/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(dataUrl)) {
+      return res.status(400).json({ error: 'image_data_url must be a base64 data: image URL' });
+    }
+    if (dataUrl.length > STADIUM_IMAGE_MAX_BYTES) {
+      return res.status(413).json({ error: 'image must be 600 KB or smaller (data URL length)' });
+    }
+    if (db.isPg) {
+      await db.run(
+        `INSERT INTO stadium_images (stadium_name, image_data_url, credit, updated_at)
+         VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT (stadium_name) DO UPDATE SET
+           image_data_url = EXCLUDED.image_data_url,
+           credit = EXCLUDED.credit,
+           updated_at = CURRENT_TIMESTAMP`,
+        stadiumName, dataUrl, credit);
+    } else {
+      await db.run(
+        `INSERT INTO stadium_images (stadium_name, image_data_url, credit, updated_at)
+         VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT (stadium_name) DO UPDATE SET
+           image_data_url = excluded.image_data_url,
+           credit = excluded.credit,
+           updated_at = CURRENT_TIMESTAMP`,
+        stadiumName, dataUrl, credit);
+    }
+    const row = await db.get('SELECT updated_at FROM stadium_images WHERE stadium_name = ?', stadiumName) as any;
+    res.json({ success: true, updatedAt: row?.updated_at ?? null });
+  } catch (error: any) {
+    console.error('stadium image set:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.delete('/api/stadiums/by-name/:name/image', async (req, res) => {
+  try {
+    const stadiumName = decodeURIComponent(req.params.name);
+    await db.run('DELETE FROM stadium_images WHERE stadium_name = ?', stadiumName);
+    res.json({ success: true });
+  } catch (error: any) {
+    console.error('stadium image clear:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Serves the stored photo as real image bytes so <img src> can point straight
+// at it and the browser can cache it. 404 when the ground has no photo.
+app.get('/api/stadiums/by-name/:name/image', async (req, res) => {
+  try {
+    const stadiumName = decodeURIComponent(req.params.name);
+    const row = await db.get('SELECT image_data_url, updated_at FROM stadium_images WHERE stadium_name = ?', stadiumName) as any;
+    if (!row?.image_data_url) return res.status(404).json({ error: 'No image for this stadium' });
+    const match = /^data:(image\/[a-z+]+);base64,(.*)$/i.exec(row.image_data_url);
+    if (!match) return res.status(500).json({ error: 'Stored image is malformed' });
+    const buf = Buffer.from(match[2], 'base64');
+    res.setHeader('Content-Type', match[1]);
+    res.setHeader('Content-Length', String(buf.length));
+    // Immutable per version: callers append ?v=<updated_at>, so a new upload
+    // is a new URL and the old one can be cached hard.
+    res.setHeader('Cache-Control', req.query.v ? 'private, max-age=31536000, immutable' : 'private, max-age=60');
+    res.end(buf);
+  } catch (error: any) {
+    console.error('stadium image get:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Update a stadium's own details — city / country / capacity / home club.
+// Auto-creates the row so a ground that only ever appeared on a match can be
+// filled in from the stadium sheet. Blank strings clear a field; an omitted
+// field is left untouched.
+app.put('/api/stadiums/by-name/:name', async (req, res) => {
+  try {
+    const stadiumName = decodeURIComponent(req.params.name);
+    const { city, country, capacity, team_name } = req.body ?? {};
+
+    let parsedCapacity: number | null | undefined;
+    if (capacity !== undefined) {
+      if (capacity === null || String(capacity).trim() === '') {
+        parsedCapacity = null;
+      } else {
+        const n = Number(capacity);
+        if (!Number.isFinite(n) || n < 0) return res.status(400).json({ error: 'capacity must be a non-negative number' });
+        parsedCapacity = Math.round(n);
+      }
+    }
+    const text = (v: any) => (v === null || String(v).trim() === '' ? null : String(v).trim());
+
+    const existing = await db.get('SELECT id FROM stadiums WHERE name = ?', stadiumName) as any;
+    if (!existing) {
+      await db.run('INSERT INTO stadiums (name, is_active, city, country, capacity, team_name, is_user_edited) VALUES (?, 1, ?, ?, ?, ?, 1)',
+        stadiumName,
+        city === undefined ? null : text(city),
+        country === undefined ? null : text(country),
+        parsedCapacity === undefined ? null : parsedCapacity,
+        team_name === undefined ? null : text(team_name));
+    } else {
+      const sets: string[] = [];
+      const params: any[] = [];
+      if (city !== undefined) { sets.push('city = ?'); params.push(text(city)); }
+      if (country !== undefined) { sets.push('country = ?'); params.push(text(country)); }
+      if (parsedCapacity !== undefined) { sets.push('capacity = ?'); params.push(parsedCapacity); }
+      if (team_name !== undefined) { sets.push('team_name = ?'); params.push(text(team_name)); }
+      if (sets.length === 0) return res.status(400).json({ error: 'Nothing to update' });
+      // Mark the row as hand-edited so the startup seed resync stops
+      // force-overwriting it back to the shipped values.
+      sets.push('is_user_edited = 1');
+      params.push(existing.id);
+      await db.run(`UPDATE stadiums SET ${sets.join(', ')} WHERE id = ?`, ...params);
+    }
+    const row = await db.get('SELECT id, name, city, country, capacity, team_name FROM stadiums WHERE name = ?', stadiumName);
+    res.json({ success: true, stadium: row });
   } catch (error: any) { res.status(500).json({ error: error.message }); }
 });
 
