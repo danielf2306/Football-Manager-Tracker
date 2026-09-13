@@ -2,6 +2,7 @@ import * as React from 'react';
 import { RIVALS_EVENT } from './RivalToggleButton';
 import { clubBrandColors } from '../lib/clubColor';
 import { readableForeground } from '../lib/colorNames';
+import { ClubCrest } from './ClubCrest';
 
 /* ──────────────────────────────────────────────────────────────────────────
    RivalsHomeSection — a summary card at the bottom of the Home tab that
@@ -202,17 +203,11 @@ function RivalCard({
             }}
           />
           <div className="flex-1 flex items-center gap-2 px-2.5 py-2 min-w-0">
-            <span
-              aria-hidden
-              className="shrink-0 inline-flex items-center justify-center rounded-md text-[11px] font-bold"
-              style={{
-                width: 26, height: 26,
-                background: `linear-gradient(135deg, ${primary}, ${secondary})`,
-                color: ink,
-              }}
-            >
-              {clubInitials(displayName)}
-            </span>
+            <ClubCrest
+              name={clubName ?? displayName}
+              size={26}
+              radius={6}
+            />
             <div className="min-w-0 flex-1 leading-tight">
               <p className="text-[13px] font-semibold truncate" style={{ color: 'var(--ink)' }}>
                 {displayName}

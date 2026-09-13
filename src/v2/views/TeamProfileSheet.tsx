@@ -12,6 +12,16 @@ import {
 import { parseColorInput, readableForeground } from '../lib/colorNames';
 import { useToast } from '../hooks/ToastProvider';
 import { RivalToggleButton } from '../components/RivalToggleButton';
+import { ClubCrest } from '../components/ClubCrest';
+import {
+  getClubShortNameOverride,
+  getClubLogoOverride,
+  upsertShortName,
+  removeShortName,
+  upsertLogo,
+  removeLogo,
+  useMetaVersion,
+} from '../lib/clubMetaOverrides';
 import { POSITIONS } from './EditPlayerSheet';
 import '../styles/sheets.css';
 
@@ -236,6 +246,8 @@ function Body({
           )}
 
           <ColorEditorPanel teamName={teamName} onSaved={onColourSaved} />
+          <ShortNamePanel teamName={teamName} />
+          <LogoPanel teamName={teamName} />
           <HomeStadiumPanel teamName={teamName} onSaved={onColourSaved} />
           <AlternateStadiumsPanel teamName={teamName} />
           <OppositionSquadPanel teamName={teamName} />
@@ -1237,4 +1249,258 @@ function OppositionSquadPanel({ teamName }: { teamName: string }) {
       </div>
     </div>
   );
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   ShortNamePanel — override the tile label (default "MAC" from Maccabi
+   Haifa's initials, but you can force "MAH" or "HAI"). Fed back through
+   the clubMetaOverrides cache so ClubCrest picks it up instantly.
+*/
+function ShortNamePanel({ teamName }: { teamName: string }) {
+  useMetaVersion();
+  const current = getClubShortNameOverride(teamName) ?? '';
+  const [value, setValue] = React.useState(current);
+  const [busy, setBusy] = React.useState(false);
+  const { showToast } = useToast();
+  React.useEffect(() => { setValue(getClubShortNameOverride(teamName) ?? ''); }, [teamName]);
+
+  const save = async () => {
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    if (trimmed.length > 8) {
+      showToast({ tone: 'error', message: 'Short name must be 8 chars or fewer' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/teams/${encodeURIComponent(teamName)}/short-name`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ short_name: trimmed }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Save failed');
+      upsertShortName(teamName, trimmed);
+      showToast({ tone: 'success', message: 'Short name saved' });
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Save failed';
+      showToast({ tone: 'error', message: msg });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const clear = async () => {
+    setBusy(true);
+    try {
+      await fetch(`/api/teams/${encodeURIComponent(teamName)}/short-name`, { method: 'DELETE' });
+      removeShortName(teamName);
+      setValue('');
+      showToast({ tone: 'success', message: 'Override cleared' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="panel">
+      <div className="ph"><span className="pt">Short name<span className="ct">tile label</span></span></div>
+      <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
+          The tile shows this abbreviation everywhere the club is referred to
+          in short form. Leave empty and we auto-derive from the full name.
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <ClubCrest name={teamName} size={40} radius={10} fontSize={13} />
+          <input
+            type="text" value={value}
+            onChange={(e) => setValue(e.target.value.toUpperCase().slice(0, 8))}
+            placeholder="e.g. BEI"
+            spellCheck={false}
+            style={{
+              flex: 1, height: 38,
+              background: 'var(--field, var(--surface-2))',
+              border: '1px solid var(--line)', borderRadius: 10,
+              color: 'var(--ink)', padding: '0 12px', font: 'inherit',
+              textTransform: 'uppercase', letterSpacing: '.05em',
+            }}
+          />
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button
+            type="button" onClick={clear}
+            disabled={busy || !current}
+            style={{
+              height: 36, padding: '0 12px', borderRadius: 10,
+              border: '1px solid var(--line)', background: 'transparent',
+              color: 'var(--ink-3)', fontWeight: 600,
+              cursor: busy || !current ? 'not-allowed' : 'pointer',
+              opacity: busy || !current ? 0.5 : 1,
+            }}
+          >
+            Reset to default
+          </button>
+          <button
+            type="button" onClick={save}
+            disabled={busy || !value.trim() || value.trim() === current}
+            style={{
+              flex: 1, height: 36, padding: '0 12px', borderRadius: 10,
+              border: 'none', background: 'var(--team, #2563eb)',
+              color: '#fff', fontWeight: 700,
+              cursor: busy || !value.trim() ? 'not-allowed' : 'pointer',
+              opacity: busy || !value.trim() ? 0.5 : 1,
+            }}
+          >
+            {busy ? 'Saving…' : 'Save short name'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   LogoPanel — upload a small crest image for this club. Client-side
+   downsizes the picked file to ≤128px before base64-encoding so the
+   payload stays well under the server's 300 KB cap.
+*/
+function LogoPanel({ teamName }: { teamName: string }) {
+  useMetaVersion();
+  const currentLogo = getClubLogoOverride(teamName);
+  const [busy, setBusy] = React.useState(false);
+  const [previewErr, setPreviewErr] = React.useState<string | null>(null);
+  const fileRef = React.useRef<HTMLInputElement | null>(null);
+  const { showToast } = useToast();
+
+  const pick = () => fileRef.current?.click();
+
+  const handleFile = async (file: File | null) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setPreviewErr('Pick an image file (PNG, JPG, WEBP, SVG).');
+      return;
+    }
+    setBusy(true);
+    setPreviewErr(null);
+    try {
+      const dataUrl = await downscaleImage(file, 128);
+      const res = await fetch(`/api/teams/${encodeURIComponent(teamName)}/logo`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ logo_data_url: dataUrl }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Upload failed');
+      upsertLogo(teamName, dataUrl);
+      showToast({ tone: 'success', message: 'Crest updated' });
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Upload failed';
+      setPreviewErr(msg);
+      showToast({ tone: 'error', message: msg });
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const clear = async () => {
+    setBusy(true);
+    try {
+      await fetch(`/api/teams/${encodeURIComponent(teamName)}/logo`, { method: 'DELETE' });
+      removeLogo(teamName);
+      showToast({ tone: 'success', message: 'Crest cleared' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="panel">
+      <div className="ph"><span className="pt">Crest image<span className="ct">optional</span></span></div>
+      <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
+          Upload a small logo (PNG, JPG, WEBP, SVG). Downscaled to 128px on
+          your device before upload — nothing goes over the wire full-size.
+          Empty means the tile falls back to the coloured initials.
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <ClubCrest name={teamName} size={56} radius={12} />
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button" onClick={pick} disabled={busy}
+              style={{
+                height: 36, padding: '0 12px', borderRadius: 10,
+                border: 'none', background: 'var(--team, #2563eb)',
+                color: '#fff', fontWeight: 700,
+                cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.5 : 1,
+              }}
+            >
+              {busy ? 'Uploading…' : currentLogo ? 'Replace crest' : 'Upload crest'}
+            </button>
+            {currentLogo && (
+              <button
+                type="button" onClick={clear} disabled={busy}
+                style={{
+                  height: 36, padding: '0 12px', borderRadius: 10,
+                  border: '1px solid color-mix(in srgb, var(--neg, #ef4444) 30%, transparent)',
+                  background: 'color-mix(in srgb, var(--neg, #ef4444) 12%, transparent)',
+                  color: 'var(--neg, #ef4444)', fontWeight: 700,
+                  cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.5 : 1,
+                }}
+              >
+                Remove crest
+              </button>
+            )}
+          </div>
+        </div>
+        <input
+          ref={fileRef} type="file" accept="image/*"
+          onChange={(e) => void handleFile(e.target.files?.[0] ?? null)}
+          style={{ display: 'none' }}
+        />
+        {previewErr && (
+          <p style={{ fontSize: 11, color: 'var(--neg, #ef4444)' }}>{previewErr}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Draw the picked image onto a square canvas of the given max side,
+ *  preserving aspect ratio and returning a base64 data URL. WEBP where
+ *  the browser supports it (much smaller than PNG for photos), PNG
+ *  otherwise. */
+async function downscaleImage(file: File, maxSide: number): Promise<string> {
+  // SVGs don't benefit from canvas downsizing — pass them through as a
+  // data URL directly (they scale losslessly on the client).
+  if (file.type === 'image/svg+xml') {
+    const text = await file.text();
+    const encoded = typeof btoa === 'function' ? btoa(unescape(encodeURIComponent(text))) : '';
+    return `data:image/svg+xml;base64,${encoded}`;
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = () => reject(new Error('image load failed'));
+      i.src = url;
+    });
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    if (!w || !h) throw new Error('image has no dimensions');
+    const scale = Math.min(1, maxSide / Math.max(w, h));
+    const dw = Math.max(1, Math.round(w * scale));
+    const dh = Math.max(1, Math.round(h * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = dw;
+    canvas.height = dh;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('canvas 2d unavailable');
+    ctx.drawImage(img, 0, 0, dw, dh);
+    // Try webp for size, fall back to png (canvas.toDataURL('image/webp')
+    // silently degrades to PNG on browsers that don't support it, so the
+    // result is always safe to POST).
+    return canvas.toDataURL('image/webp', 0.9);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

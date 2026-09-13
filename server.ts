@@ -9963,15 +9963,147 @@ app.get('/api/teams/:teamName/meta', async (req, res) => {
       'SELECT primary_hex, secondary_hex FROM team_color_overrides WHERE team_name = ?',
       teamName,
     )) as { primary_hex: string; secondary_hex: string | null } | undefined;
+    const shortRow = (await db.get(
+      'SELECT short_name FROM team_short_names WHERE team_name = ?',
+      teamName,
+    )) as { short_name: string } | undefined;
+    const logoRow = (await db.get(
+      'SELECT logo_data_url FROM team_logos WHERE team_name = ?',
+      teamName,
+    )) as { logo_data_url: string } | undefined;
     res.json({
       team_name: teamName,
       home_stadium: stadium?.stadium_name ?? null,
       color_override: colour
         ? { primary_hex: colour.primary_hex, secondary_hex: colour.secondary_hex }
         : null,
+      short_name: shortRow?.short_name ?? null,
+      logo_data_url: logoRow?.logo_data_url ?? null,
     });
   } catch (e: any) {
     console.error('team meta:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// ── Team short-name & logo overrides ──────────────────────────────────
+// These live in their own tiny tables so the boot-time bulk fetches
+// (/api/team-short-names, /api/team-logos) stay cheap and cache-friendly.
+// The frontend keeps in-memory maps mirroring both (see
+// src/v2/lib/clubMetaOverrides.ts).
+app.get('/api/team-short-names', async (_req, res) => {
+  try {
+    const rows = await db.all('SELECT team_name, short_name FROM team_short_names');
+    res.json({ overrides: rows });
+  } catch (e: any) {
+    console.error('team-short-names list:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.put('/api/teams/:teamName/short-name', async (req, res) => {
+  const teamName = String(req.params.teamName || '').trim();
+  if (!teamName) return res.status(400).json({ error: 'teamName required' });
+  const shortName = String(req.body?.short_name || '').trim();
+  if (!shortName) return res.status(400).json({ error: 'short_name required' });
+  if (shortName.length > 8) return res.status(400).json({ error: 'short_name must be 8 chars or fewer' });
+  try {
+    if (db.isPg) {
+      await db.run(
+        `INSERT INTO team_short_names (team_name, short_name, updated_at)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT (team_name) DO UPDATE SET
+           short_name = EXCLUDED.short_name,
+           updated_at = CURRENT_TIMESTAMP`,
+        teamName, shortName,
+      );
+    } else {
+      await db.run(
+        `INSERT INTO team_short_names (team_name, short_name, updated_at)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT(team_name) DO UPDATE SET
+           short_name = excluded.short_name,
+           updated_at = CURRENT_TIMESTAMP`,
+        teamName, shortName,
+      );
+    }
+    res.json({ team_name: teamName, short_name: shortName });
+  } catch (e: any) {
+    console.error('team short-name set:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete('/api/teams/:teamName/short-name', async (req, res) => {
+  const teamName = String(req.params.teamName || '').trim();
+  if (!teamName) return res.status(400).json({ error: 'teamName required' });
+  try {
+    await db.run('DELETE FROM team_short_names WHERE team_name = ?', teamName);
+    res.json({ ok: true });
+  } catch (e: any) {
+    console.error('team short-name clear:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.get('/api/team-logos', async (_req, res) => {
+  try {
+    const rows = await db.all('SELECT team_name, logo_data_url FROM team_logos');
+    res.json({ overrides: rows });
+  } catch (e: any) {
+    console.error('team-logos list:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.put('/api/teams/:teamName/logo', async (req, res) => {
+  const teamName = String(req.params.teamName || '').trim();
+  if (!teamName) return res.status(400).json({ error: 'teamName required' });
+  const dataUrl = String(req.body?.logo_data_url || '').trim();
+  if (!dataUrl) return res.status(400).json({ error: 'logo_data_url required' });
+  if (!/^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,/i.test(dataUrl)) {
+    return res.status(400).json({ error: 'logo_data_url must be a base64 data: image URL' });
+  }
+  // 300 KiB cap on the encoded string — a compressed PNG/WEBP crest fits
+  // comfortably below this. Anything bigger belongs in a proper CDN.
+  if (dataUrl.length > 300 * 1024) {
+    return res.status(413).json({ error: 'logo must be 300 KB or smaller (data URL length)' });
+  }
+  try {
+    if (db.isPg) {
+      await db.run(
+        `INSERT INTO team_logos (team_name, logo_data_url, updated_at)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT (team_name) DO UPDATE SET
+           logo_data_url = EXCLUDED.logo_data_url,
+           updated_at = CURRENT_TIMESTAMP`,
+        teamName, dataUrl,
+      );
+    } else {
+      await db.run(
+        `INSERT INTO team_logos (team_name, logo_data_url, updated_at)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT(team_name) DO UPDATE SET
+           logo_data_url = excluded.logo_data_url,
+           updated_at = CURRENT_TIMESTAMP`,
+        teamName, dataUrl,
+      );
+    }
+    res.json({ team_name: teamName });
+  } catch (e: any) {
+    console.error('team logo set:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete('/api/teams/:teamName/logo', async (req, res) => {
+  const teamName = String(req.params.teamName || '').trim();
+  if (!teamName) return res.status(400).json({ error: 'teamName required' });
+  try {
+    await db.run('DELETE FROM team_logos WHERE team_name = ?', teamName);
+    res.json({ ok: true });
+  } catch (e: any) {
+    console.error('team logo clear:', e);
     res.status(500).json({ error: e.message });
   }
 });
@@ -10330,6 +10462,30 @@ app.post('/api/teams/:teamName/rename', async (req, res) => {
       // Alt stadiums move over too — no unique constraint so the update
       // just switches the team_name in place.
       await tx.run('UPDATE team_alternate_stadiums SET team_name = ? WHERE team_name = ?', newName, teamName);
+      // Short name + logo — PK-on-team_name, so drop-and-insert to avoid
+      // a UNIQUE clash if the new name already has its own overrides.
+      const oldShort = (await tx.get(
+        'SELECT short_name FROM team_short_names WHERE team_name = ?',
+        teamName,
+      )) as { short_name: string } | undefined;
+      if (oldShort) {
+        await tx.run('DELETE FROM team_short_names WHERE team_name = ?', teamName);
+        const targetExists = await tx.get('SELECT 1 FROM team_short_names WHERE team_name = ?', newName);
+        if (!targetExists) {
+          await tx.run('INSERT INTO team_short_names (team_name, short_name) VALUES (?, ?)', newName, oldShort.short_name);
+        }
+      }
+      const oldLogo = (await tx.get(
+        'SELECT logo_data_url FROM team_logos WHERE team_name = ?',
+        teamName,
+      )) as { logo_data_url: string } | undefined;
+      if (oldLogo) {
+        await tx.run('DELETE FROM team_logos WHERE team_name = ?', teamName);
+        const targetExists = await tx.get('SELECT 1 FROM team_logos WHERE team_name = ?', newName);
+        if (!targetExists) {
+          await tx.run('INSERT INTO team_logos (team_name, logo_data_url) VALUES (?, ?)', newName, oldLogo.logo_data_url);
+        }
+      }
       // Opposition players — UNIQUE(team, player) so if the target
       // already has an entry for the same player name we drop the old
       // one instead of failing the transaction. The remaining rows are
