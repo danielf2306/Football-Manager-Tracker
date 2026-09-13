@@ -8,6 +8,7 @@ import { useToast } from '../hooks/ToastProvider';
 import { Ring } from '../components/motion';
 import { clubAccent } from '../lib/clubColor';
 import { competitionAccent } from '../lib/competitionColor';
+import { ClubCrest } from '../components/ClubCrest';
 
 /* ──────────────────────────────────────────────────────────────────────────
    MatchDetailSheet — slides up (mobile) / in (desktop) when a match is
@@ -265,12 +266,14 @@ function MatchDetailBody({
         </div>
         <div
           className="fmx-exp"
-          style={{ fontSize: 23, fontWeight: 800, lineHeight: 1.15, marginTop: 8, letterSpacing: '-0.01em', color: 'var(--ink)' }}
+          style={{ fontSize: 23, fontWeight: 800, lineHeight: 1.15, marginTop: 8, letterSpacing: '-0.01em', color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
         >
-          <span style={{ color: 'var(--accent-strong, var(--accent))' }}>{us}</span>{' '}
+          <ClubCrest name={us} size={28} radius={8} fontSize={11} />
+          <span style={{ color: 'var(--accent-strong, var(--accent))' }}>{us}</span>
           <span className="fmx-num">
             {match.goals_for}–{match.goals_against}
-          </span>{' '}
+          </span>
+          <ClubCrest name={match.opponent} size={28} radius={8} fontSize={11} />
           {onSelectTeam ? (
             <button
               type="button"
