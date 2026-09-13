@@ -28,7 +28,7 @@ import '../styles/sheets.css';
      08 Danger zone (delete)
    ────────────────────────────────────────────────────────────────────── */
 
-const POSITIONS = [
+export const POSITIONS = [
   'GK',
   'CB',
   'LB',
