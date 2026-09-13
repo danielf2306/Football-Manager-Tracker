@@ -1242,7 +1242,7 @@ function OppositionSquadPanel({ teamName }: { teamName: string }) {
    Distinct from DisplayNamePanel below — that one drives the mid-length
    text shown BESIDE the tile ("B. Sakhnin").
 */
-function ShortNamePanel({ teamName }: { teamName: string }) {
+export function ShortNamePanel({ teamName }: { teamName: string }) {
   useMetaVersion();
   const current = getClubShortNameOverride(teamName) ?? '';
   const [value, setValue] = React.useState(current);
@@ -1350,7 +1350,7 @@ function ShortNamePanel({ teamName }: { teamName: string }) {
    Haifa). Free-form: mixed case, punctuation, spaces all preserved.
    Falls back to the first word of the full name when unset.
 */
-function DisplayNamePanel({ teamName }: { teamName: string }) {
+export function DisplayNamePanel({ teamName }: { teamName: string }) {
   useMetaVersion();
   const current = getClubDisplayNameOverride(teamName) ?? '';
   const [value, setValue] = React.useState(current);
@@ -1465,7 +1465,7 @@ function DisplayNamePanel({ teamName }: { teamName: string }) {
    downsizes the picked file to ≤128px before base64-encoding so the
    payload stays well under the server's 300 KB cap.
 */
-function LogoPanel({ teamName }: { teamName: string }) {
+export function LogoPanel({ teamName }: { teamName: string }) {
   useMetaVersion();
   const currentLogo = getClubLogoOverride(teamName);
   const [busy, setBusy] = React.useState(false);
