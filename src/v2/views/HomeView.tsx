@@ -108,14 +108,6 @@ export function HomeView(props: HomeViewProps) {
         onModeChange={setMode}
       />
 
-      <RivalsHomeSection
-        saveId={activeSave.id}
-        clubName={activeSave.team_name ?? null}
-        onSelectTeam={onSelectTeam}
-        onSelectManager={onSelectManager}
-        onOpenSettings={onOpenSettings}
-      />
-
       {mode === 'season' ? (
         <Dashboard {...props} chromeless />
       ) : (
@@ -131,6 +123,14 @@ export function HomeView(props: HomeViewProps) {
           onSelectMatch={props.onSelectMatch}
         />
       )}
+
+      <RivalsHomeSection
+        saveId={activeSave.id}
+        clubName={activeSave.team_name ?? null}
+        onSelectTeam={onSelectTeam}
+        onSelectManager={onSelectManager}
+        onOpenSettings={onOpenSettings}
+      />
 
       <FabStack onUpload={onUpload} onAddManually={onAddManually} />
     </div>
