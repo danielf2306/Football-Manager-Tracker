@@ -47,10 +47,130 @@ export function FmDataImportSheet({ open, onClose }: { open: boolean; onClose: (
           One-time setup so photos from your Football Manager facepack land on the right players.
         </SheetDescription>
         <FullNamePanel />
+        <SortedSheetPanel />
         <IdMapperPanel />
         <PhotoUploaderPanel />
       </div>
     </Sheet>
+  );
+}
+
+/* ── Step 0.5 ─ Paste the sorted TSV (id/full_name/status) ──────────── */
+function SortedSheetPanel() {
+  const { showToast } = useToast();
+  const [text, setText] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const [result, setResult] = React.useState<{ updated: number; not_found: number[] } | null>(null);
+
+  const parseRows = (raw: string): Array<{ id: number; full_name: string; status: string }> => {
+    const rows: Array<{ id: number; full_name: string; status: string }> = [];
+    const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    for (const line of lines) {
+      const parts = line.split(/\t|\s{2,}|,(?=\s|"|[A-Z])/).map((s) => s.trim());
+      if (parts.length < 2) continue;
+      // First cell is the id (numeric); skip header row.
+      const id = Number(parts[0]);
+      if (!Number.isInteger(id) || id <= 0) continue;
+      // Sorted export from the analysis script has columns
+      //   id  ocr_name  full_name  status  main_team  note
+      // but we're forgiving: pull the status token from any cell that
+      // matches REAL/REGEN (case-insensitive), and use the last
+      // non-status text-like cell before it as the full name.
+      let status = '';
+      let statusIdx = -1;
+      for (let i = 0; i < parts.length; i += 1) {
+        if (/^(real|regen)$/i.test(parts[i])) { status = parts[i].toUpperCase(); statusIdx = i; break; }
+      }
+      // Best full-name guess: cell before the status token (columns 2 in
+      // the sorted export). If the status token is missing, take the
+      // third cell (idx 2) if present.
+      let fullName = '';
+      if (statusIdx > 1) fullName = parts[statusIdx - 1];
+      else if (parts.length >= 3) fullName = parts[2];
+      rows.push({ id, full_name: fullName, status });
+    }
+    return rows;
+  };
+
+  const run = async () => {
+    const rows = parseRows(text);
+    if (rows.length === 0) {
+      showToast({ tone: 'error', message: 'No rows parsed — paste the sorted TSV (id + full_name + status)' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch('/api/admin/update-players-from-sheet', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rows }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Update failed');
+      const j = (await res.json()) as { updated: number; not_found: number[] };
+      setResult(j);
+      showToast({ tone: 'success', message: `${j.updated} players updated` });
+    } catch (err: unknown) {
+      showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Update failed' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="panel" style={{ marginTop: 12 }}>
+      <div className="ph"><span className="pt">Step 0.5<span className="ct">apply sorted sheet</span></span></div>
+      <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4 }}>
+          Paste the sorted spreadsheet (columns: id, ocr_name, full_name,
+          status, main_team, note). Every row updates the player at that
+          exact id — full_name is set, and status = REGEN flips is_regen
+          so the player is excluded from the photo-search prompt on
+          the next pass.
+        </div>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="123	Borgersen	Aleksander Borgersen	REAL	Maccabi Haifa
+415	Dappa	Daniel Dappa	REAL	Maccabi Haifa
+7	Antonio		REGEN	Maccabi Haifa
+…"
+          rows={10}
+          style={{
+            width: '100%', padding: 10, borderRadius: 10,
+            border: '1px solid var(--line)', background: 'var(--field, var(--surface-2))',
+            color: 'var(--ink)', font: '13px/1.4 var(--font-mono, monospace)',
+            resize: 'vertical',
+          }}
+        />
+        <button
+          type="button"
+          onClick={run}
+          disabled={busy || !text.trim()}
+          style={{
+            height: 38, padding: '0 12px', borderRadius: 10,
+            border: 'none', background: 'var(--team, #2563eb)',
+            color: '#fff', fontWeight: 700,
+            cursor: busy ? 'not-allowed' : 'pointer',
+            opacity: busy || !text.trim() ? 0.5 : 1,
+          }}
+        >
+          {busy ? 'Applying…' : 'Apply sheet'}
+        </button>
+        {result && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+            <div style={{ color: 'var(--pos)' }}>Updated: {result.updated}</div>
+            {result.not_found.length > 0 && (
+              <details style={{ color: 'var(--neg)' }}>
+                <summary>Not found (ids no longer in DB): {result.not_found.length}</summary>
+                <div style={{ marginTop: 6, color: 'var(--ink-3)', fontFamily: 'var(--font-mono, monospace)' }}>
+                  {result.not_found.join(', ')}
+                </div>
+              </details>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 

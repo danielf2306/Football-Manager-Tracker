@@ -65,6 +65,9 @@ export type EditablePlayer = {
   /** Real full name (e.g. "Yair Mordechai"). Nullable — the DB row
    *  still keeps players.name = the OCR-captured last name. */
   full_name?: string | null;
+  /** True (=1) for FM newgens / regens. Excluded from the photo-search
+   *  LLM prompt because their face doesn't exist IRL. */
+  is_regen?: number;
   /** Football Manager's Unique ID for this player — used to bulk-import
    *  photos from an FM facepack (files named `<fm_id>.png`). */
   fm_id?: number | null;
@@ -213,6 +216,8 @@ export function EditPlayerSheet({
   const [shirtNumber, setShirtNumber] = React.useState('');
   const [fullName, setFullName] = React.useState('');
   const [savingFullName, setSavingFullName] = React.useState(false);
+  const [isRegen, setIsRegen] = React.useState(false);
+  const [savingRegen, setSavingRegen] = React.useState(false);
   const [fmId, setFmId] = React.useState('');
   const [savingFmId, setSavingFmId] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
@@ -388,6 +393,7 @@ export function EditPlayerSheet({
       setBirthDate(isoToDisplay(player.birth_date));
       setShirtNumber(player.shirt_number != null ? String(player.shirt_number) : '');
       setFullName(player.full_name ?? '');
+      setIsRegen(player.is_regen === 1);
       setFmId(player.fm_id != null ? String(player.fm_id) : '');
       setRwGoals(player.realWorld && player.realWorld.goals > 0 ? String(player.realWorld.goals) : '');
       setRwAssists(player.realWorld && player.realWorld.assists > 0 ? String(player.realWorld.assists) : '');
@@ -721,6 +727,41 @@ export function EditPlayerSheet({
                   Real world / FM name in full. Match reports still key on
                   "{player.name}" (the OCR value) — this is display-only.
                   Leave empty to show the last name.
+                </div>
+                <label className="uin" style={{ marginTop: 6 }}>
+                  <span className="ul">FM newgen / regen</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <Toggle
+                      checked={isRegen}
+                      onChange={async (v) => {
+                        setIsRegen(v);
+                        setSavingRegen(true);
+                        try {
+                          const res = await fetch(`/api/players/${player.id}/regen`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ is_regen: v }),
+                          });
+                          if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Save failed');
+                          showToast({ tone: 'success', message: v ? 'Marked as regen' : 'Marked as real player' });
+                        } catch (err: unknown) {
+                          setIsRegen(!v);
+                          showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Save failed' });
+                        } finally {
+                          setSavingRegen(false);
+                        }
+                      }}
+                      disabled={savingRegen}
+                    />
+                    <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>
+                      {isRegen ? 'Excluded from photo search' : 'Real-world player'}
+                    </span>
+                  </div>
+                </label>
+                <div className="hint" style={{ marginTop: 4 }}>
+                  Mark a player as a regen when they're an FM-generated
+                  youth without a real-world identity. They're then
+                  skipped by the bulk photo importer.
                 </div>
                 <label className="uin" style={{ marginTop: 6 }}>
                   <span className="ul">FM Unique ID</span>
