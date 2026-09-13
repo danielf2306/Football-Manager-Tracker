@@ -5,6 +5,7 @@ import { EmptyState } from '@/src/components/ui/EmptyState';
 import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { CountUp, Ring } from '../components/motion';
 import { clubAccent } from '../lib/clubColor';
+import { ClubCrest } from '../components/ClubCrest';
 import { useOpenPlayer } from '../hooks/PlayerNav';
 import type { Save } from '../types/api';
 import {
@@ -452,25 +453,7 @@ function LastMatchBroadcast({
         </div>
         <div className="bc-main">
           <div className="bc-team">
-            <span
-              className="fmx-exp grid place-items-center"
-              style={{
-                width: 46,
-                height: 46,
-                borderRadius: 14,
-                // Solid team colour for the crest — the previous soft tint
-                // rendered near-invisible for teams with a dark accent
-                // (Juventus grey on grey). --on-team is the readable
-                // foreground ThemeProvider derives from the primary, so
-                // contrast holds on both dark and light brand colours.
-                background: 'var(--accent-strong, var(--accent))',
-                color: 'var(--on-team, #fff)',
-                fontSize: 15,
-                fontWeight: 800,
-              }}
-            >
-              {clubInitials(club)}
-            </span>
+            <ClubCrest name={club} size={46} radius={14} fontSize={15} className="fmx-exp" />
             <div className="bc-tn" style={{ color: 'var(--ink)' }}>{firstWord(club)}</div>
           </div>
           <div className="bc-score">
@@ -479,9 +462,7 @@ function LastMatchBroadcast({
             {match.goals_against}
           </div>
           <div className="bc-team">
-            <span className="fmx-exp grid place-items-center" style={{ width: 46, height: 46, borderRadius: 14, background: 'var(--surface-3)', color: 'var(--ink-2)', fontSize: 15, fontWeight: 800 }}>
-              {clubInitials(match.opponent)}
-            </span>
+            <ClubCrest name={match.opponent} size={46} radius={14} fontSize={15} className="fmx-exp" />
             <div className="bc-tn fmx-club-name" style={{ ['--club-h' as never]: accent.h, ['--club-s' as never]: accent.s }}>{firstWord(match.opponent)}</div>
           </div>
         </div>

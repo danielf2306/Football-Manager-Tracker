@@ -5,6 +5,7 @@ import type { Save, SaveLandingSummary } from '../types/api';
 import { ClubFormSheet } from './ClubFormSheet';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { useToast } from '../hooks/ToastProvider';
+import { ClubCrest } from '../components/ClubCrest';
 import '../styles/saves.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -124,7 +125,7 @@ export function SaveLanding({
 
         <div className="ld-wrap rise">
           <div className="ident">
-            <div className="crest" style={{ width: 74, height: 74 }}>{initials}</div>
+            <ClubCrest name={save.team_name ?? save.name} size={74} radius={18} fontSize={20} />
             <div className="min-w-0">
               <div className="nm">{save.team_name ?? save.name}</div>
               <div className="sb">{leagueLine}</div>
