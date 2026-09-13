@@ -9244,13 +9244,18 @@ app.post('/api/saves/:saveId/rivals', async (req, res) => {
     // Idempotent: an exact (save_id, club_name, manager_name) match
     // returns the existing row instead of stacking duplicates. Handy
     // when the UI double-submits after a slow network.
+    //
+    // COALESCE-to-empty-string avoids Postgres' "could not determine
+    // data type of parameter" — a bare `?` bound to NULL has no type
+    // context in `? IS NULL`, but inside COALESCE(?, '') the text
+    // literal locks the parameter to text.
     const existing = await db.get(
       `SELECT id, save_id, club_name, manager_name, created_at
        FROM save_rivals
        WHERE save_id = ?
-         AND ((club_name IS NULL AND ? IS NULL) OR club_name = ?)
-         AND ((manager_name IS NULL AND ? IS NULL) OR manager_name = ?)`,
-      saveId, club, club, manager, manager,
+         AND COALESCE(club_name, '') = COALESCE(?, '')
+         AND COALESCE(manager_name, '') = COALESCE(?, '')`,
+      saveId, club, manager,
     );
     if (existing) return res.json({ rival: existing });
     const result = await db.run(
@@ -9262,10 +9267,10 @@ app.post('/api/saves/:saveId/rivals', async (req, res) => {
       ?? (await db.get(
         `SELECT id FROM save_rivals
          WHERE save_id = ?
-           AND ((club_name IS NULL AND ? IS NULL) OR club_name = ?)
-           AND ((manager_name IS NULL AND ? IS NULL) OR manager_name = ?)
+           AND COALESCE(club_name, '') = COALESCE(?, '')
+           AND COALESCE(manager_name, '') = COALESCE(?, '')
          ORDER BY id DESC LIMIT 1`,
-        saveId, club, club, manager, manager,
+        saveId, club, manager,
       ) as { id: number } | undefined)?.id;
     const row = await db.get(
       `SELECT id, save_id, club_name, manager_name, created_at FROM save_rivals WHERE id = ?`,
