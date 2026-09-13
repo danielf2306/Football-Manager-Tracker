@@ -3,6 +3,7 @@ import { EmptyState } from '@/src/components/ui/EmptyState';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { clubColorVars } from '@/src/lib/theme';
 import { useFetch } from '../hooks/useFetch';
+import { ClubCrest } from '../components/ClubCrest';
 import type { Save, SaveLandingSummary } from '../types/api';
 import { ClubFormSheet } from './ClubFormSheet';
 import { CompareSavesSheet } from './CompareSavesSheet';
@@ -258,9 +259,7 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onSavesCh
               <div className="archlist">
                 {archived.map((s) => (
                   <div className="archrow" key={s.id}>
-                    <div className="crest" style={{ ...clubColorVars(s.team_color, s.team_color_2), width: 36, height: 36, borderRadius: 10, fontSize: 12 }}>
-                      {clubInitials(s.team_name ?? s.name)}
-                    </div>
+                    <ClubCrest name={s.team_name ?? s.name} size={36} radius={10} fontSize={12} />
                     <div className="min-w-0">
                       <div className="an">{s.team_name ?? s.name}</div>
                       <div className="as">{s.league_name ?? s.name} · {s.season_count} {s.season_count === 1 ? 'season' : 'seasons'}</div>
@@ -342,7 +341,7 @@ function SaveCard({ save, summary, onOpen, onArchive, busy }: { save: Save; summ
       </button>
       <button type="button" className="bigsave" onClick={onOpen}>
       <div className="crow">
-        <div className="crest" style={{ width: 54, height: 54 }}>{initials}</div>
+        <ClubCrest name={save.team_name ?? save.name} size={54} radius={14} fontSize={16} />
         <div className="min-w-0">
           <div className="nm">{save.team_name ?? save.name}</div>
           <div className="lg">{leagueLine}</div>

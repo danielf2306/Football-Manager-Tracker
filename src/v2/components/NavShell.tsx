@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { ClubCrest } from './ClubCrest';
 
 /* ──────────────────────────────────────────────────────────────────────────
    NavShell — the chrome that wraps every in-save screen, in the "Broadcast
@@ -58,22 +59,18 @@ const CREST_BG = 'linear-gradient(150deg, var(--team), color-mix(in srgb, var(--
 
 /* Club crest with a gold "medal" corner notch. `ring` is the colour the medal
    halo sits on (page bg in the header, surface in the sidebar). */
-function Crest({ initials, size, ring }: { initials: string; size: number; ring: string }) {
+function Crest({ name, size, ring }: { name: string; size: number; ring: string }) {
   const r = Math.round(size * 0.26);
   return (
     <div
-      className="relative grid place-items-center shrink-0 text-white exp"
+      className="relative grid place-items-center shrink-0 exp"
       style={{
         width: size,
         height: size,
-        borderRadius: r,
-        fontWeight: 800,
-        fontSize: size * 0.34,
-        background: CREST_BG,
         boxShadow: '0 8px 18px -8px var(--team)',
       }}
     >
-      {initials}
+      <ClubCrest name={name} size={size} radius={r} fontSize={Math.round(size * 0.34)} />
       <span
         aria-hidden
         className="absolute grid place-items-center"
@@ -106,7 +103,6 @@ export function NavShell({
   headerActions,
   children,
 }: NavShellProps) {
-  const initials = clubInitials(saveTitle);
   const screenTitle = NAV_TABS.find((t) => t.value === active)?.label ?? saveTitle;
 
   return (
@@ -120,7 +116,7 @@ export function NavShell({
         <span aria-hidden className="absolute left-0 top-0 bottom-0" style={{ width: 3, background: RIBBON_V }} />
 
         <div className="flex items-center gap-3 px-2 pt-1 pb-5">
-          <Crest initials={initials} size={36} ring="var(--surface)" />
+          <Crest name={saveTitle} size={36} ring="var(--surface)" />
           <div className="min-w-0">
             <div className="text-[14px] font-bold truncate leading-tight" style={{ color: 'var(--ink)' }}>{saveTitle}</div>
             {seasonName && (
@@ -163,7 +159,7 @@ export function NavShell({
               ←
             </button>
             <div className="flex items-center gap-3 flex-1 min-w-0" style={{ padding: '11px 14px' }}>
-              <Crest initials={initials} size={42} ring="var(--bg)" />
+              <Crest name={saveTitle} size={42} ring="var(--bg)" />
               <div className="min-w-0 flex-1">
                 <div className="exp truncate" style={{ fontSize: 17, fontWeight: 800, lineHeight: 1 }}>{saveTitle}</div>
                 <div className="flex items-center gap-1.5" style={{ fontSize: 10, color: 'var(--ink-3)', fontWeight: 700, marginTop: 4 }}>
