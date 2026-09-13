@@ -372,6 +372,20 @@ const PG_SCHEMA = `
   -- possibly exist.
   ALTER TABLE players ADD COLUMN IF NOT EXISTS is_regen INTEGER DEFAULT 0;
 
+  -- Per-save override on top of players.full_name. Same OCR last-name
+  -- can be different real players in different saves (e.g. "Khalaili"
+  -- is Anan in one save and Iyad in another). The display layer prefers
+  -- the per-save value over the global full_name when the active save
+  -- has an entry here.
+  CREATE TABLE IF NOT EXISTS player_save_full_names (
+    save_id INTEGER NOT NULL,
+    player_name TEXT NOT NULL,
+    full_name TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (save_id, player_name)
+  );
+  CREATE INDEX IF NOT EXISTS idx_player_save_full_names_save ON player_save_full_names(save_id);
+
   -- Temporary / alternate stadiums a team occasionally plays at
   -- (e.g. a season opener held at a shared regional ground while the
   -- main stadium is being renovated). The team's primary ground still
@@ -777,6 +791,20 @@ const SQLITE_MIGRATIONS = [
   { sql: 'CREATE INDEX IF NOT EXISTS idx_players_fm_id ON players(fm_id)', label: 'idx_players_fm_id' },
   { sql: 'ALTER TABLE players ADD COLUMN full_name TEXT', label: 'full_name' },
   { sql: 'ALTER TABLE players ADD COLUMN is_regen INTEGER DEFAULT 0', label: 'is_regen' },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS player_save_full_names (
+      save_id INTEGER NOT NULL,
+      player_name TEXT NOT NULL,
+      full_name TEXT NOT NULL,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (save_id, player_name)
+    )`,
+    label: 'player_save_full_names',
+  },
+  {
+    sql: 'CREATE INDEX IF NOT EXISTS idx_player_save_full_names_save ON player_save_full_names(save_id)',
+    label: 'idx_player_save_full_names_save',
+  },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)

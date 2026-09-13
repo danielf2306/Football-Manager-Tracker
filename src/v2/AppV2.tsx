@@ -12,7 +12,7 @@ import { AmbientBackground } from './components/motion';
 import { setAllOverrides } from './lib/clubColorOverrides';
 import { setAllShortNames, setAllLogos, setAllDisplayNames } from './lib/clubMetaOverrides';
 import { setAllPlayerPhotos } from './lib/playerPhotos';
-import { setAllPlayerFullNames } from './lib/playerDisplay';
+import { setAllPlayerFullNames, setAllPlayerFullNamesForSave } from './lib/playerDisplay';
 import { registerForPush } from './lib/pushClient';
 import { PushCenterProvider } from './hooks/PushCenter';
 import { PushPopStack } from './components/PushPopStack';
@@ -186,6 +186,26 @@ export default function AppV2() {
     },
     [persistActiveSave, persistEntered]
   );
+
+  // Per-save full_name overrides: replace the save-scoped layer of the
+  // playerDisplay cache when the active save changes. Cleared when no
+  // save is open so a stale override from the previous save never
+  // leaks into a global-only screen.
+  React.useEffect(() => {
+    if (activeSaveId == null) {
+      setAllPlayerFullNamesForSave([]);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/saves/${activeSaveId}/player-full-names`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (cancelled) return;
+        setAllPlayerFullNamesForSave(Array.isArray(j?.overrides) ? j.overrides : []);
+      })
+      .catch(() => { /* first boot before migration — no rows yet */ });
+    return () => { cancelled = true; };
+  }, [activeSaveId]);
 
   const enterDashboard = React.useCallback(() => {
     if (activeSaveId === null) return;
