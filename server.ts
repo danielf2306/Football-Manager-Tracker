@@ -10162,7 +10162,9 @@ app.get('/api/crest-import-status', async (_req, res) => {
 // Re-runs the Wikipedia bulk crest import on demand. Same idempotent
 // logic as the boot-time trigger — skips teams that already have a
 // logo, and teams not in this DB. Handy after adding new opponents.
-app.post('/api/admin/import-crests', async (_req, res) => {
+// Both verbs so it can be triggered from a phone browser URL bar,
+// not just a scripted POST.
+const runCrestImport = async (_req: any, res: any) => {
   try {
     const result = await importWikipediaCrests(db, (msg) => console.log(msg));
     res.json(result);
@@ -10170,7 +10172,9 @@ app.post('/api/admin/import-crests', async (_req, res) => {
     console.error('crest import:', e);
     res.status(500).json({ error: e.message });
   }
-});
+};
+app.post('/api/admin/import-crests', runCrestImport);
+app.get('/api/admin/import-crests', runCrestImport);
 
 // Mid-length "display name" — the label shown BESIDE the crest tile.
 // Distinct from short_name (which drives the 3-5-char tile letters).

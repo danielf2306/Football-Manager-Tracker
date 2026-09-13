@@ -41,29 +41,26 @@ export type CrestImportResult = {
   failed: Array<{ team: string; reason: string }>;
 };
 
-async function fetchImageAsDataUrl(rawUrl: string): Promise<string | null> {
-  // ?width=256 tells Wikimedia to serve a rasterised 256px-wide thumbnail
-  // for SVGs (as PNG) and a scaled version for raster originals. Keeps the
-  // payload well below our 300 KB cap without any server-side image lib.
-  const url = rawUrl + (rawUrl.includes('?') ? '&' : '?') + 'width=256';
+async function fetchImageAsDataUrl(rawUrl: string): Promise<{ dataUrl: string | null; reason?: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const res = await fetch(url, {
+    const res = await fetch(rawUrl, {
       headers: { 'User-Agent': USER_AGENT, 'Accept': 'image/*' },
       redirect: 'follow',
       signal: controller.signal,
     });
-    if (!res.ok) return null;
+    if (!res.ok) return { dataUrl: null, reason: `http ${res.status}` };
     const ct = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
     const tag = CONTENT_TYPE_TO_TAG[ct];
-    if (!tag) return null;
+    if (!tag) return { dataUrl: null, reason: `unsupported content-type: ${ct || 'none'}` };
     const arrayBuf = await res.arrayBuffer();
     const buf = Buffer.from(arrayBuf);
-    if (buf.length === 0 || buf.length > MAX_RAW_BYTES) return null;
-    return `data:image/${tag};base64,${buf.toString('base64')}`;
-  } catch {
-    return null;
+    if (buf.length === 0) return { dataUrl: null, reason: 'empty body' };
+    if (buf.length > MAX_RAW_BYTES) return { dataUrl: null, reason: `too large (${(buf.length / 1024).toFixed(0)} KiB)` };
+    return { dataUrl: `data:image/${tag};base64,${buf.toString('base64')}` };
+  } catch (e: any) {
+    return { dataUrl: null, reason: `fetch failed: ${e?.message ?? String(e)}` };
   } finally {
     clearTimeout(timer);
   }
@@ -116,9 +113,10 @@ export async function importWikipediaCrests(
     }
 
     try {
-      const dataUrl = await fetchImageAsDataUrl(url);
+      const { dataUrl, reason } = await fetchImageAsDataUrl(url);
       if (!dataUrl) {
-        result.failed.push({ team: teamName, reason: 'fetch or decode failed' });
+        result.failed.push({ team: teamName, reason: reason ?? 'unknown' });
+        log(`[crest-import] ${teamName} FAILED: ${reason ?? 'unknown'}`);
         continue;
       }
       if (db.isPg) {
@@ -140,6 +138,7 @@ export async function importWikipediaCrests(
       log(`[crest-import] ${teamName} → ${(dataUrl.length / 1024).toFixed(1)} KiB`);
     } catch (e: any) {
       result.failed.push({ team: teamName, reason: e?.message ?? String(e) });
+      log(`[crest-import] ${teamName} threw: ${e?.message ?? String(e)}`);
     }
 
     // Pace requests so we don't hammer Wikimedia on a fresh boot.
