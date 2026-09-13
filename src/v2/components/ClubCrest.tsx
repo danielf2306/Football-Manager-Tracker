@@ -75,12 +75,12 @@ export function ClubCrest({
   const ink = readableForeground(primary);
   const gradient = `linear-gradient(135deg, ${primary}, ${secondary})`;
 
-  // Tile letters — 3-5 chars typical, so a single font size works.
-  // Longer labels only appear when the user picks something unusual
-  // as the short name; we shrink slightly instead of clipping.
+  // Tile letters — up to 4 chars. A 4-char label is a touch tighter
+  // than 2-3 chars, so shrink slightly at that boundary so it still
+  // reads cleanly inside the tile.
   const baseFont = fontSize ?? Math.max(10, Math.round(size * 0.35));
   const chars = label.length;
-  const resolvedFont = chars <= 5 ? baseFont : Math.max(8, Math.round(baseFont * 0.78));
+  const resolvedFont = chars <= 3 ? baseFont : Math.max(8, Math.round(baseFont * 0.85));
 
   return (
     <span
