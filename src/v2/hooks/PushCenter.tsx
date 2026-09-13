@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { isNativeApp } from '../lib/pushClient';
 
 /* ──────────────────────────────────────────────────────────────────────────
    PushCenter — the app-side home for push notifications.
@@ -70,13 +71,55 @@ export function PushCenterProvider({ children }: { children: React.ReactNode }) 
   const [loading, setLoading] = React.useState(true);
   const [pops, setPops] = React.useState<PushPop[]>([]);
 
+  // Highest push_events row id we've already surfaced. New rows above
+  // this line get an in-app pop banner on the next refresh — that's how
+  // the web build gets "live" pops without an FCM channel of its own.
+  // The initial fetch just seeds the mark so we don't blast a banner
+  // for every historical row on mount.
+  const highWaterIdRef = React.useRef<number>(-1);
+  const seededRef = React.useRef<boolean>(false);
+
   const refresh = React.useCallback(async () => {
     try {
       const res = await fetch('/api/push/history?limit=100');
       if (!res.ok) return;
       const j = (await res.json()) as PushHistoryResponse;
-      setItems(j.items ?? []);
+      const items = j.items ?? [];
+      setItems(items);
       setUnread(j.unread ?? 0);
+
+      // Pop-generation from history is the WEB path — native builds get
+      // their pops from the fm-push-received handler below when FCM
+      // hands the notification to the JS layer. Skipping native here
+      // avoids showing the same push twice on the phone.
+      const maxId = items.reduce((m, it) => (it.id > m ? it.id : m), -1);
+      if (!seededRef.current) {
+        highWaterIdRef.current = maxId;
+        seededRef.current = true;
+      } else if (!isNativeApp() && maxId > highWaterIdRef.current) {
+        // Fire pops for every row above the mark, in ascending id order
+        // so the newest lands on top. The MAX_POPS cap on setPops handles
+        // the case where a large batch (say a bulk upload firing several
+        // triggers) lands between refreshes.
+        const fresh = items
+          .filter((it) => it.id > highWaterIdRef.current)
+          .sort((a, b) => a.id - b.id);
+        if (fresh.length > 0) {
+          const now = Date.now();
+          const nextPops: PushPop[] = fresh.map((it, i) => ({
+            id: now + i,
+            title: it.title,
+            body: it.body,
+            teamColor: it.teamColor,
+          }));
+          setPops((prev) => [...prev, ...nextPops].slice(-MAX_POPS));
+        }
+        highWaterIdRef.current = maxId;
+      } else if (maxId > highWaterIdRef.current) {
+        // Native path — still advance the mark so a later web-only run
+        // (unlikely, but possible in a shared browser) doesn't re-pop.
+        highWaterIdRef.current = maxId;
+      }
     } catch { /* offline — keep prior feed */ }
     finally {
       setLoading(false);

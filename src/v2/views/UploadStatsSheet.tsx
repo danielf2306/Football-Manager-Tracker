@@ -168,6 +168,15 @@ export function UploadStatsSheet({
       });
       setStage('done');
       if ((Number(json.matchesInserted) || 0) > 0) {
+        // Nudge PushCenter to refetch immediately — a fresh upload can
+        // fire hattrick / streak / goal_fest / rival_derby /
+        // missing_opponent_formation pushes on the server, and on web
+        // (no FCM) that refresh is the only path to a live pop banner.
+        try {
+          window.dispatchEvent(new CustomEvent('fm-match-updated', {
+            detail: { source: 'upload-stats' },
+          }));
+        } catch { /* SSR — nothing to do */ }
         onUploaded();
       }
     } catch (e: any) {
@@ -484,6 +493,13 @@ function AmbiguousPanel({
       if (json.needsResolution) {
         // Shouldn't usually happen, but guard against new ambiguity.
         throw new Error('Server still reports ambiguous names — try again.');
+      }
+      if ((Number(json.matchesInserted) || 0) > 0) {
+        try {
+          window.dispatchEvent(new CustomEvent('fm-match-updated', {
+            detail: { source: 'upload-stats-resolved' },
+          }));
+        } catch { /* SSR */ }
       }
       onResolved({
         matchesInserted: Number(json.matchesInserted) || 0,
