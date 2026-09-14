@@ -364,6 +364,32 @@ const PG_SCHEMA = `
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
+  -- A user's ruling on a pair of stadium names the duplicate scan flagged.
+  -- Only 'separate' rulings need storing: a merge rewrites the rows, so the
+  -- pair can never come back, but "these really are two different grounds"
+  -- has to stick or the scan nags about it on every run. Keyed on the
+  -- normalised names, lowest first, so the pair matches whichever order the
+  -- caller supplies.
+  CREATE TABLE IF NOT EXISTS stadium_merge_decisions (
+    id SERIAL PRIMARY KEY,
+    pair_key TEXT NOT NULL UNIQUE,
+    name_a TEXT NOT NULL,
+    name_b TEXT NOT NULL,
+    decided_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
+  -- Names the user has merged away, and what they were merged into. Applied
+  -- at INGEST, not just to existing rows: without this, re-uploading a
+  -- screenshot that OCRs as the old name silently recreates the duplicate
+  -- the user just resolved. The alias column is the retired name, canonical
+  -- the surviving one; both stored as written so the stadium reads back
+  -- exactly as the user chose.
+  CREATE TABLE IF NOT EXISTS stadium_aliases (
+    alias TEXT PRIMARY KEY,
+    canonical TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
   -- FM save-game Unique ID per player. Stable across saves for real
   -- players — the same Yildiz has the same fm_id no matter what club
   -- he was transferred to in the save. Lets us match a facepack
@@ -808,6 +834,24 @@ const SQLITE_MIGRATIONS = [
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
     label: 'stadium_images',
+  },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS stadium_merge_decisions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      pair_key TEXT NOT NULL UNIQUE,
+      name_a TEXT NOT NULL,
+      name_b TEXT NOT NULL,
+      decided_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'stadium_merge_decisions',
+  },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS stadium_aliases (
+      alias TEXT PRIMARY KEY,
+      canonical TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'stadium_aliases',
   },
   { sql: 'ALTER TABLE players ADD COLUMN fm_id INTEGER', label: 'fm_id' },
   { sql: 'CREATE INDEX IF NOT EXISTS idx_players_fm_id ON players(fm_id)', label: 'idx_players_fm_id' },
