@@ -204,6 +204,35 @@ Competitions are defined in **`src/leagues.ts`** (the single source of truth —
 - `מוקדמות ליגת האלופות` (CL qualifiers)
 - `אלוף האלופים` (Super Cup)
 
+### Stadium name de-duplication
+
+`matches.stadium` is free OCR text, so one ground drifts into several
+spellings — and sometimes two genuinely different names ("Sammy Ofer Stadium"
+/ "Haifa International Stadium") are the same place.
+
+- **Detection** lives in `src/stadiumNames.ts`. Two signals: the name
+  (normalised — case, accents, punctuation, "Stadium"/"Arena" — plus edit
+  distance) and *behaviour* — one club playing HOME matches at both. The
+  behavioural signal is the only thing that catches a pair sharing no words,
+  so don't remove it. Candidates are clustered, but a member reachable only
+  by the behavioural link is marked `nameLinked: false` and never pre-ticked:
+  transitive clustering over that signal would swallow real, distinct grounds.
+- **The report** is `GET /api/stadiums/duplicates` (HTML page or JSON — see
+  Live URLs). It only ever *reports*; a club can legitimately have two home
+  grounds, so every merge is the user's explicit decision.
+- **Merging** goes through `mergeStadiumNames()` in `server.ts`. Both
+  `/api/stadiums/merge` and the older `/api/stadium-merge` (Settings → Data
+  Tools) call it — keep it that way, and keep `matches.stadium` rewritten in
+  exactly one place. `src/stadiumMergePaths.test.ts` enforces this.
+- **A merge is durable.** The retired name is recorded in `stadium_aliases`
+  and applied at *ingest* by `normalizeStadium()` in `server.ts`, so a later
+  upload that OCRs the old name lands on the survivor instead of recreating
+  the duplicate. Reads and writes both key on `normalizeStadium()` from
+  `src/stadiumNames.ts` — an exact-string match would miss the very OCR jitter
+  the alias exists for.
+- **Not retroactive**: merges made before this shipped left no record. Those
+  names simply reappear in the report if the OCR reads them again.
+
 ### Image Upload / Stat Entry
 
 - The `POST /api/upload-stats` body accepts `{ seasonId, text?, images? }`. At least one of `text` or `images` is required.
@@ -221,6 +250,25 @@ When reading match screenshots that show goal events with scorer and assister:
 - **Away matches**: the **scorer** is on the **right** side, the **assister** is on the **left** side.
 
 This is critical for correctly attributing goals and assists from Football Manager screenshots.
+
+## Live URLs
+
+The deployed app is **https://football-manager-tracker.onrender.com** (Render,
+auto-deploys from `main`).
+
+| What | URL |
+|---|---|
+| The app | https://football-manager-tracker.onrender.com |
+| **Duplicate grounds report** | **https://football-manager-tracker.onrender.com/api/stadiums/duplicates** |
+
+**When the user asks for "the duplicates report", "the stadiums report", or
+anything about finding grounds saved under more than one name, give them that
+URL directly — don't make them ask for it twice.**
+
+The report opens in a browser as an HTML page and takes the decisions inline
+(merge, or "not the same"); the same URL returns JSON to `fetch`, and
+`?format=html` / `?format=json` forces either. See **Stadium name
+de-duplication** under Key Conventions for how it works.
 
 ## Environment Variables
 
