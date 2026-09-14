@@ -170,6 +170,10 @@ async function allKnownTeamNames(db: Db): Promise<Set<string>> {
     db.all('SELECT team_name AS name FROM team_short_names'),
     db.all('SELECT team_name AS name FROM team_display_names'),
     db.all('SELECT team_name AS name FROM team_home_stadiums'),
+    // Teams the user has only ever seen in an uploaded league table
+    // (never played, but shown alongside their squad) still deserve a
+    // crest — otherwise every league table has a couple of blank tiles.
+    db.all("SELECT DISTINCT team_name AS name FROM league_table_entries WHERE team_name IS NOT NULL AND TRIM(team_name) <> ''"),
   ]);
   const seen = new Set<string>();
   for (const rows of rowsets) {
