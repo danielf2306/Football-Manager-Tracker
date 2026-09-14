@@ -25,6 +25,7 @@ import { initDb, initPgDb, normalizeClubName, KNOWN_CLUBS_SEED, type Db } from '
 import { canonicalClubName, setCanonicalClubs } from './src/clubNames.ts';
 import { renderDuplicatesPage, DUPLICATES_PAGE_SCRIPT } from './src/stadiumDuplicatesPage.ts';
 import { renderMissingPhotosPage, MISSING_PHOTOS_PAGE_SCRIPT } from './src/playerPhotosPage.ts';
+import { fetchImageFromUntrustedUrl } from './src/safeImageFetch.ts';
 import {
   findStadiumDuplicates,
   clusterDuplicates,
@@ -12116,10 +12117,6 @@ app.post('/api/admin/import-player-photos', async (req, res) => {
 
   const USER_AGENT = 'FMStatsTracker-PhotoImporter/1.0 (https://github.com/danielf2306/football-manager-tracker)';
   const MAX_RAW_BYTES = 220 * 1024;
-  const CT_MAP: Record<string, string> = {
-    'image/png': 'png', 'image/jpeg': 'jpeg', 'image/jpg': 'jpeg',
-    'image/webp': 'webp', 'image/gif': 'gif',
-  };
 
   const existing = (await db.all('SELECT player_id FROM player_photos')) as Array<{ player_id: number }>;
   const hasPhoto = new Set(existing.map((r) => r.player_id));
@@ -12136,32 +12133,21 @@ app.post('/api/admin/import-player-photos', async (req, res) => {
     if (hasPhoto.has(pid)) { result.skipped_existing.push(pid); continue; }
 
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 15_000);
+      // These URLs come out of an LLM's web search, so the server must not
+      // just fetch whatever they say — see src/safeImageFetch.ts. That
+      // module validates the URL, blocks every reserved address range at
+      // connect time, re-checks each redirect hop and caps the body.
       let dataUrl: string | null = null;
-      let reason = '';
       try {
-        const r = await fetch(url, {
-          headers: { 'User-Agent': USER_AGENT, 'Accept': 'image/*' },
-          redirect: 'follow',
-          signal: controller.signal,
+        const img = await fetchImageFromUntrustedUrl(url, {
+          maxBytes: MAX_RAW_BYTES,
+          userAgent: USER_AGENT,
         });
-        if (!r.ok) { reason = `http ${r.status}`; }
-        else {
-          const ct = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-          const tag = CT_MAP[ct];
-          if (!tag) reason = `unsupported content-type: ${ct || 'none'}`;
-          else {
-            const buf = Buffer.from(await r.arrayBuffer());
-            if (buf.length === 0) reason = 'empty body';
-            else if (buf.length > MAX_RAW_BYTES) reason = `too large (${(buf.length / 1024).toFixed(0)} KiB)`;
-            else dataUrl = `data:image/${tag};base64,${buf.toString('base64')}`;
-          }
-        }
-      } finally {
-        clearTimeout(timer);
+        dataUrl = img.dataUrl;
+      } catch (e: any) {
+        result.failed.push({ player_id: pid, reason: e?.message || 'fetch failed' });
+        continue;
       }
-      if (!dataUrl) { result.failed.push({ player_id: pid, reason: reason || 'fetch failed' }); continue; }
 
       if (db.isPg) {
         await db.run(
