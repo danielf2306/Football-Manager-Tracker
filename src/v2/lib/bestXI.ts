@@ -17,6 +17,9 @@ import { type Line, POS_GROUP, lineOf } from './squadPositions';
 
 /** Minimal player shape the engine needs (mapped from SquadPlayer upstream). */
 export interface XIPlayer {
+  /** players.id — only carried so the UI can show a headshot. The engine
+   *  never reads it and keys on `name`, so it stays optional. */
+  id?: number | null;
   name: string;
   /** Primary position (FM role abbreviation), or null if unknown. */
   pos: string | null;

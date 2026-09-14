@@ -2,6 +2,7 @@ import * as React from 'react';
 import { LINE } from '../lib/squadPositions';
 import { FORM_KEYS, isValidFormation, parseBands, type Slot } from '../lib/bestXI';
 import { playerDisplayName } from '../lib/playerDisplay';
+import { usePlayerPhotoSrc } from '../lib/playerPhotos';
 import type { UseLineup } from '../hooks/useLineup';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -25,6 +26,12 @@ function PitchToken({
 }) {
   const line = LINE[slot.line];
   const p = slot.player as NonNullable<Slot['player']>;
+  const { photo, onError } = usePlayerPhotoSrc(p.id);
+  const TOKEN = 34;
+  // The number moves to a badge on the rim when there's a face to show. It
+  // sits OUTSIDE the clipping circle, so the round crop doesn't eat its
+  // corner the way it would if it were inside.
+  const badge = 13;
   return (
     <button
       type="button"
@@ -45,23 +52,65 @@ function PitchToken({
         fontFamily: 'inherit',
       }}
     >
-      <div
-        className="fmx-exp fmx-num grid place-items-center mx-auto"
-        style={{
-          width: 34,
-          height: 34,
-          borderRadius: '50%',
-          background: line.c,
-          color: '#fff',
-          fontWeight: 800,
-          fontSize: 13,
-          border: '2px solid rgba(255,255,255,.8)',
-          boxShadow: active
-            ? `0 0 0 3px ${line.c}, 0 0 0 5px rgba(255,255,255,.85)`
-            : '0 3px 8px rgba(0,0,0,.32)',
-        }}
-      >
-        {p.shirt != null ? p.shirt : '–'}
+      <div className="relative mx-auto" style={{ width: TOKEN, height: TOKEN }}>
+        <div
+          className="fmx-exp fmx-num grid place-items-center"
+          style={{
+            width: TOKEN,
+            height: TOKEN,
+            borderRadius: '50%',
+            overflow: 'hidden',
+            // Behind a photo this is just the rim colour the crop can't cover;
+            // with no photo it's the token itself, exactly as before.
+            background: line.c,
+            color: '#fff',
+            fontWeight: 800,
+            fontSize: 13,
+            border: '2px solid rgba(255,255,255,.8)',
+            boxShadow: active
+              ? `0 0 0 3px ${line.c}, 0 0 0 5px rgba(255,255,255,.85)`
+              : '0 3px 8px rgba(0,0,0,.32)',
+          }}
+        >
+          {photo ? (
+            <img
+              src={photo}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              onError={onError}
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            />
+          ) : p.shirt != null ? (
+            p.shirt
+          ) : (
+            '–'
+          )}
+        </div>
+        {photo && p.shirt != null && (
+          <span
+            className="fmx-exp fmx-num"
+            style={{
+              position: 'absolute',
+              right: -2,
+              bottom: -1,
+              minWidth: badge,
+              height: badge,
+              padding: '0 2px',
+              display: 'grid',
+              placeItems: 'center',
+              borderRadius: 999,
+              background: line.c,
+              color: '#fff',
+              fontSize: 8.5,
+              fontWeight: 800,
+              lineHeight: 1,
+              border: '1.5px solid rgba(255,255,255,.9)',
+            }}
+          >
+            {p.shirt}
+          </span>
+        )}
       </div>
       <div
         className="truncate"

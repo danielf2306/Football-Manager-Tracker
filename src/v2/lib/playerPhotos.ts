@@ -71,3 +71,23 @@ export function usePlayerPhotoVersion(): number {
     () => version,
   );
 }
+
+/** The headshot to draw for a player, plus the onError to hand the <img>.
+ *
+ *  Subscribes to the cache, so a photo saved elsewhere appears immediately.
+ *  A broken image is remembered by its src rather than by a boolean: a
+ *  boolean would null the photo, which would change the value a reset effect
+ *  watches, which would clear the boolean and retry the same broken image
+ *  forever. Keyed on the src, a replaced photo retries by itself and a
+ *  genuinely broken one stays down. */
+export function usePlayerPhotoSrc(playerId: number | null | undefined): {
+  photo: string | null;
+  onError: () => void;
+} {
+  usePlayerPhotoVersion();
+  const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
+  const stored = playerId ? getPlayerPhoto(playerId) : null;
+  const photo = stored && stored !== failedSrc ? stored : null;
+  const onError = React.useCallback(() => setFailedSrc(stored), [stored]);
+  return { photo, onError };
+}
