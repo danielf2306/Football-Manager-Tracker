@@ -35,6 +35,7 @@ import {
 import { authRequired, createAuthRouter, isAuthEnabled } from './src/auth.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
+import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
 import { importWikipediaCrests } from './src/crestImporter.ts';
 import { securityHeaders } from './src/securityHeaders.ts';
 
@@ -14153,6 +14154,92 @@ app.get('/api/stadiums/images/missing', async (req, res) => {
     res.json({ scope, total: names.length, withImage: names.length - missing.length, missingCount: missing.length, missing });
   } catch (error: any) {
     console.error('[stadiums/images/missing]', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Bulk stadium photos from picked files, the counterpart to
+// /api/admin/import-photos-by-fm-id. Player facepack files are named by UID
+// so the key is exact; we store no UID for a ground, so these are matched on
+// the file's *name* — see src/stadiumNameMatch.ts for the folding rules.
+// Body: { photos: [{ stadium, image_data_url }, ...] }
+// Like the player importer, an existing photo is kept unless `overwrite`.
+app.post('/api/admin/import-stadium-photos', async (req, res) => {
+  try {
+    const rows = Array.isArray(req.body?.photos) ? req.body.photos : null;
+    if (!rows) return res.status(400).json({ error: 'body must be { photos: [{stadium, image_data_url}, ...] }' });
+    if (rows.length > 60) return res.status(400).json({ error: 'at most 60 photos per request — send them in batches' });
+    const overwrite = req.body?.overwrite === true;
+
+    // Everything we could reasonably call a known ground: the catalogue plus
+    // any name that has actually appeared on a match.
+    const catalogue = (await db.all('SELECT name FROM stadiums') as any[]).map((r: any) => r.name);
+    const played = (await db.all("SELECT DISTINCT stadium FROM matches WHERE stadium IS NOT NULL AND stadium != ''") as any[])
+      .map((r: any) => r.stadium);
+    const index = buildStadiumIndex([...catalogue, ...played]);
+
+    const existing = new Set((await db.all('SELECT stadium_name FROM stadium_images') as any[])
+      .map((r: any) => r.stadium_name));
+
+    const result = {
+      imported: [] as string[],
+      skipped_existing: [] as string[],
+      unmapped: [] as string[],
+      ambiguous: [] as string[],
+      failed: [] as Array<{ stadium: string; reason: string }>,
+    };
+
+    for (const row of rows) {
+      const supplied = String(row?.stadium ?? row?.file ?? '').trim();
+      const dataUrl = String(row?.image_data_url ?? '').trim();
+      try {
+        if (!supplied) { result.failed.push({ stadium: '(unnamed file)', reason: 'no file name' }); continue; }
+
+        const match = matchStadiumFile(supplied, index);
+        if (match.status === 'ambiguous') { result.ambiguous.push(supplied); continue; }
+        if (match.status === 'unmatched') { result.unmapped.push(supplied); continue; }
+        const stadium = match.stadium;
+
+        if (!overwrite && existing.has(stadium)) { result.skipped_existing.push(stadium); continue; }
+
+        if (!dataUrl) { result.failed.push({ stadium, reason: 'no image data' }); continue; }
+        if (!/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(dataUrl)) {
+          result.failed.push({ stadium, reason: 'not a base64 data: image URL' }); continue;
+        }
+        if (dataUrl.length > STADIUM_IMAGE_MAX_BYTES) {
+          result.failed.push({ stadium, reason: `too large (${Math.round(dataUrl.length / 1024)} KB)` }); continue;
+        }
+
+        const credit = row?.credit ? String(row.credit).trim().slice(0, 300) || null : null;
+        if (db.isPg) {
+          await db.run(
+            `INSERT INTO stadium_images (stadium_name, image_data_url, credit, updated_at)
+             VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+             ON CONFLICT (stadium_name) DO UPDATE SET
+               image_data_url = EXCLUDED.image_data_url,
+               credit = EXCLUDED.credit,
+               updated_at = CURRENT_TIMESTAMP`,
+            stadium, dataUrl, credit);
+        } else {
+          await db.run(
+            `INSERT INTO stadium_images (stadium_name, image_data_url, credit, updated_at)
+             VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+             ON CONFLICT (stadium_name) DO UPDATE SET
+               image_data_url = excluded.image_data_url,
+               credit = excluded.credit,
+               updated_at = CURRENT_TIMESTAMP`,
+            stadium, dataUrl, credit);
+        }
+        existing.add(stadium);
+        result.imported.push(stadium);
+      } catch (e: any) {
+        result.failed.push({ stadium: supplied || '(unnamed file)', reason: e?.message ?? String(e) });
+      }
+    }
+
+    res.json(result);
+  } catch (error: any) {
+    console.error('[import-stadium-photos]', error);
     res.status(500).json({ error: error.message });
   }
 });
