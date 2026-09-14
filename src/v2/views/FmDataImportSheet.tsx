@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Sheet, SheetTitle, SheetDescription } from '@/src/components/ui/Sheet';
 import { useToast } from '../hooks/ToastProvider';
 import { upsertPlayerPhoto, setAllPlayerPhotos } from '../lib/playerPhotos';
+import { fitImageToBudget } from '../lib/fitImage';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -15,6 +16,10 @@ import '../styles/sheets.css';
       with the Unique ID column visible). We POST them to
       /api/admin/import-fm-ids, which name-matches to our players
       and stores each fm_id.
+
+   3. Stadium photos — same idea for grounds, but a stadium has no UID
+      in this app, so those files are matched on their *name*
+      ("Old Trafford.jpg") via src/stadiumNameMatch.ts.
 
    2. Photos — user picks multiple image files off a facepack folder.
       Each file is expected to be named "<fm_id>.png" (or .jpg / .webp).
@@ -52,6 +57,7 @@ export function FmDataImportSheet({ open, onClose }: { open: boolean; onClose: (
         <UnmatchedCleanupPanel />
         <PhotoUploaderPanel />
         <PhotoSearchPromptPanel />
+        <StadiumPhotoUploaderPanel />
       </div>
     </Sheet>
   );
@@ -1079,6 +1085,216 @@ type PhotoImportResult = {
   skipped_existing: number[];
   failed: Array<{ player_id: number; reason: string }>;
 };
+
+type StadiumPhotoResult = {
+  imported: string[];
+  skipped_existing: string[];
+  unmapped: string[];
+  ambiguous: string[];
+  failed: Array<{ stadium: string; reason: string }>;
+};
+
+/* ── Stadium grounds ─ pick photos named after the ground ──────────── */
+function StadiumPhotoUploaderPanel() {
+  const { showToast } = useToast();
+  const [busy, setBusy] = React.useState(false);
+  const [progress, setProgress] = React.useState<{ done: number; total: number } | null>(null);
+  const [result, setResult] = React.useState<StadiumPhotoResult | null>(null);
+  const [overwrite, setOverwrite] = React.useState(false);
+  const [missing, setMissing] = React.useState<string[] | null>(null);
+  const fileRef = React.useRef<HTMLInputElement | null>(null);
+
+  const loadMissing = async () => {
+    try {
+      const res = await fetch('/api/stadiums/images/missing');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = await res.json();
+      const names = (body.missing ?? []).map((m: any) => m.stadium as string);
+      setMissing(names);
+      if (names.length === 0) showToast({ tone: 'success', message: 'Every ground already has a photo.' });
+    } catch (err: unknown) {
+      showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Failed to load' });
+    }
+  };
+
+  const copyMissing = async () => {
+    if (!missing || missing.length === 0) return;
+    try {
+      await navigator.clipboard.writeText(missing.join('\n'));
+      showToast({ tone: 'success', message: `${missing.length} ground names copied` });
+    } catch {
+      showToast({ tone: 'error', message: 'Clipboard blocked — select the list manually' });
+    }
+  };
+
+  const run = async (files: File[]) => {
+    if (files.length === 0) return;
+    setResult(null);
+    setBusy(true);
+    setProgress({ done: 0, total: files.length });
+
+    // Encode first — a ground photo is a wide shot, so this uses the
+    // budget-targeting encoder rather than the 128 px avatar one.
+    const photos: Array<{ stadium: string; image_data_url: string }> = [];
+    const unreadable: Array<{ stadium: string; reason: string }> = [];
+    for (const [i, file] of files.entries()) {
+      setProgress({ done: i, total: files.length });
+      try {
+        const dataUrl = await fitImageToBudget(file, { maxDim: 1600, maxBytes: 600 * 1024 });
+        photos.push({ stadium: file.name, image_data_url: dataUrl });
+      } catch (err: unknown) {
+        unreadable.push({ stadium: file.name, reason: err instanceof Error ? err.message : 'could not read' });
+      }
+    }
+    setProgress({ done: files.length, total: files.length });
+
+    const BATCH = 20;
+    const combined: StadiumPhotoResult = {
+      imported: [], skipped_existing: [], unmapped: [], ambiguous: [], failed: [...unreadable],
+    };
+    try {
+      for (let i = 0; i < photos.length; i += BATCH) {
+        const slice = photos.slice(i, i + BATCH);
+        const res = await fetch('/api/admin/import-stadium-photos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ photos: slice, overwrite }),
+        });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Batch failed');
+        const j = (await res.json()) as StadiumPhotoResult;
+        combined.imported.push(...j.imported);
+        combined.skipped_existing.push(...j.skipped_existing);
+        combined.unmapped.push(...j.unmapped);
+        combined.ambiguous.push(...(j.ambiguous ?? []));
+        combined.failed.push(...j.failed);
+      }
+      setResult(combined);
+      showToast({
+        tone: combined.imported.length > 0 ? 'success' : 'info',
+        message: `${combined.imported.length} imported, ${combined.skipped_existing.length} kept, ${combined.unmapped.length} unmatched`,
+      });
+      if (combined.imported.length > 0) void loadMissing();
+    } catch (err: unknown) {
+      showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Upload failed' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="panel" style={{ marginTop: 12 }}>
+      <div className="ph"><span className="pt">Stadiums<span className="ct">ground photos</span></span></div>
+      <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4 }}>
+          Pick photos of your grounds. Unlike facepack headshots, a stadium has no
+          UID here — so each file must be <strong>named after the ground</strong>,
+          e.g. <code>Old Trafford.jpg</code>. Case, underscores, accents and a
+          trailing <code>(1)</code> are all forgiven. Each photo is resized and
+          compressed here before upload.
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => void loadMissing()}
+            style={{
+              height: 32, padding: '0 10px', borderRadius: 8, fontSize: 11, fontWeight: 700,
+              background: 'var(--surface-2)', border: '1px solid var(--line)', color: 'var(--ink-2)', cursor: 'pointer',
+            }}
+          >
+            {missing === null ? 'Show grounds without a photo' : `Refresh (${missing.length} left)`}
+          </button>
+          {missing !== null && missing.length > 0 && (
+            <button
+              type="button"
+              onClick={() => void copyMissing()}
+              style={{
+                height: 32, padding: '0 10px', borderRadius: 8, fontSize: 11, fontWeight: 700,
+                background: 'var(--surface-2)', border: '1px solid var(--line)', color: 'var(--ink-2)', cursor: 'pointer',
+              }}
+            >
+              Copy the names
+            </button>
+          )}
+        </div>
+
+        {missing !== null && missing.length > 0 && (
+          <details style={{ fontSize: 11, color: 'var(--ink-3)' }}>
+            <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
+              {missing.length} ground{missing.length === 1 ? '' : 's'} still without a photo
+            </summary>
+            <div style={{ marginTop: 6, maxHeight: 180, overflowY: 'auto', lineHeight: 1.6 }}>
+              {missing.join(' · ')}
+            </div>
+          </details>
+        )}
+
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--ink-3)' }}>
+          <input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} />
+          Replace photos that are already set
+        </label>
+
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          disabled={busy}
+          style={{
+            height: 38, padding: '0 12px', borderRadius: 10,
+            border: 'none', background: 'var(--team, #2563eb)',
+            color: '#fff', fontWeight: 700,
+            cursor: busy ? 'not-allowed' : 'pointer',
+            opacity: busy ? 0.5 : 1,
+          }}
+        >
+          {busy
+            ? `Uploading… ${progress ? `${progress.done}/${progress.total}` : ''}`
+            : 'Choose stadium photos'}
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          multiple
+          onChange={(e) => {
+            const files: File[] = e.target.files ? Array.from(e.target.files) : [];
+            e.target.value = '';
+            void run(files);
+          }}
+          style={{ display: 'none' }}
+        />
+
+        {result && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+            <div style={{ color: 'var(--pos)' }}>Imported: {result.imported.length}</div>
+            <div style={{ color: 'var(--ink-3)' }}>Kept existing: {result.skipped_existing.length}</div>
+            {result.unmapped.length > 0 && (
+              <details style={{ color: 'var(--ink-3)' }}>
+                <summary>No ground with that name: {result.unmapped.length} — rename and retry</summary>
+                <div style={{ marginTop: 6, lineHeight: 1.6 }}>{result.unmapped.join(' · ')}</div>
+              </details>
+            )}
+            {result.ambiguous.length > 0 && (
+              <details style={{ color: 'var(--gold)' }}>
+                <summary>Matched more than one ground: {result.ambiguous.length}</summary>
+                <div style={{ marginTop: 6, lineHeight: 1.6 }}>
+                  {result.ambiguous.join(' · ')} — add the city to tell them apart in the stadium sheet.
+                </div>
+              </details>
+            )}
+            {result.failed.length > 0 && (
+              <details style={{ color: 'var(--neg)' }}>
+                <summary>Failed: {result.failed.length}</summary>
+                <div style={{ marginTop: 6, lineHeight: 1.6 }}>
+                  {result.failed.map((f) => `${f.stadium}: ${f.reason}`).join(' · ')}
+                </div>
+              </details>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function PhotoSearchPromptPanel() {
   const { showToast } = useToast();

@@ -314,10 +314,11 @@ export function SettingsSheet({
           <LabelTiny className="mb-2">Import from FM</LabelTiny>
           <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm text-[color:var(--ink)] font-semibold">Player IDs + facepack photos</p>
+              <p className="text-sm text-[color:var(--ink)] font-semibold">Player IDs, photos + stadium photos</p>
               <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
                 Paste a Squad export with the Unique ID column, then pick your{' '}
                 graphics/pictures/players/ folder — headshots land on the matching players.
+                Ground photos named after the stadium land the same way.
               </p>
             </div>
             <button
