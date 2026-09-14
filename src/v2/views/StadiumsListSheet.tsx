@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Sheet } from '@/src/components/ui/Sheet';
 import { useFetch } from '../hooks/useFetch';
+import { StadiumDuplicatesSheet } from './StadiumDuplicatesSheet';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -68,11 +69,12 @@ export function StadiumsListSheet({
     return `/api/stadiums/overview${suffix ? `?${suffix}` : ''}`;
   }, [open, saveId, teamName]);
 
-  const { data, loading } = useFetch<Response>(url, { persistKey: url ?? undefined });
+  const { data, loading, refetch } = useFetch<Response>(url, { persistKey: url ?? undefined });
   const [query, setQuery] = React.useState('');
   const [sort, setSort] = React.useState<Sort>('matches');
+  const [dupesOpen, setDupesOpen] = React.useState(false);
 
-  React.useEffect(() => { if (open) { setQuery(''); setSort('matches'); } }, [open]);
+  React.useEffect(() => { if (open) { setQuery(''); setSort('matches'); setDupesOpen(false); } }, [open]);
 
   const rows = data?.stadiums ?? [];
   const visible = React.useMemo(() => {
@@ -124,7 +126,7 @@ export function StadiumsListSheet({
           />
         </div>
 
-        <div className="chips">
+        <div className="chips" style={{ alignItems: 'center' }}>
           {SORTS.map((s) => (
             <button
               key={s.id}
@@ -135,6 +137,17 @@ export function StadiumsListSheet({
               {s.label}
             </button>
           ))}
+          {/* The same ground drifts into several spellings because
+              matches.stadium is free OCR text. This opens the review. */}
+          <button
+            type="button"
+            className="chip gold"
+            style={{ marginLeft: 'auto' }}
+            onClick={() => setDupesOpen(true)}
+            title="Find grounds recorded under more than one name"
+          >
+            🔎 Duplicates
+          </button>
         </div>
 
         {loading && !data ? (
@@ -163,6 +176,12 @@ export function StadiumsListSheet({
           </div>
         )}
       </div>
+
+      <StadiumDuplicatesSheet
+        open={dupesOpen}
+        onClose={() => setDupesOpen(false)}
+        onChanged={refetch}
+      />
     </Sheet>
   );
 }

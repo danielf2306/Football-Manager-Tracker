@@ -24,6 +24,14 @@ import fs from 'fs';
 import { initDb, initPgDb, normalizeClubName, KNOWN_CLUBS_SEED, type Db } from './src/db.ts';
 import { canonicalClubName, setCanonicalClubs } from './src/clubNames.ts';
 import {
+  findStadiumDuplicates,
+  clusterDuplicates,
+  normalizeStadium as stadiumCompareKey,
+  pairKey,
+  REASON_LABELS,
+  type StadiumEntry,
+} from './src/stadiumNames.ts';
+import {
   mergePlayers,
   ratingMinApps,
   scanMatches,
@@ -164,6 +172,22 @@ function normalizeVenue(venue: string): string {
   return VENUE_NAME_MAP[venue] || venue;
 }
 
+/** Stadium names the user has merged away, keyed by the retired name in
+ *  lower case → the surviving name. Loaded at boot and refreshed whenever a
+ *  merge lands, so the hot ingest path is a Map lookup rather than a query.
+ *  See loadStadiumAliases(). */
+let STADIUM_ALIASES = new Map<string, string>();
+
+async function loadStadiumAliases(): Promise<void> {
+  try {
+    const rows = (await db.all('SELECT alias, canonical FROM stadium_aliases')) as any[];
+    STADIUM_ALIASES = new Map(rows.map((r: any) => [String(r.alias).trim().toLowerCase(), String(r.canonical)]));
+  } catch (_) {
+    // Table not migrated in yet — no aliases to apply.
+    STADIUM_ALIASES = new Map();
+  }
+}
+
 function normalizeStadium(stadium: string | null | undefined): string | null {
   if (!stadium) return stadium ?? null;
   const trimmed = stadium.trim();
@@ -177,6 +201,10 @@ function normalizeStadium(stadium: string | null | undefined): string | null {
   ) {
     return 'Netanya Stadium (Miriam)';
   }
+  // A name the user has already merged away comes back as the survivor, so
+  // re-uploading an old screenshot can't resurrect a resolved duplicate.
+  const alias = STADIUM_ALIASES.get(lower);
+  if (alias) return alias;
   return trimmed;
 }
 
@@ -13934,6 +13962,298 @@ app.get('/api/stadiums/overview', async (req, res) => {
   }
 });
 
+// ──────────────────────────────────────────────────────────────────────────
+// GET /api/stadiums/duplicates
+//
+// Grounds that are probably the same place under two names. See
+// src/stadiumNames.ts for the signals — the important one is that a ground
+// whose two names share no words at all ("Sammy Ofer Stadium" / "Haifa
+// International Stadium") is only reachable by noticing that one club played
+// HOME matches at both. This route only ever REPORTS; merging is a separate,
+// explicit call, because a club can legitimately have two home grounds.
+//
+// ?includeDismissed=true replays pairs the user has already ruled apart.
+// ──────────────────────────────────────────────────────────────────────────
+app.get('/api/stadiums/duplicates', async (req, res) => {
+  try {
+    // One grouped pass: per ground, per club, per save, split by venue. That
+    // gives both the totals and the home spells the co-location signal needs.
+    const rows = await db.all(`
+      SELECT m.stadium AS stadium,
+             COALESCE(se.team_name, t.team_name) AS club,
+             t.save_id AS save_id,
+             m.venue AS venue,
+             CAST(COUNT(*) AS INTEGER) AS matches,
+             MIN(m.match_date) AS first_visit,
+             MAX(m.match_date) AS last_visit
+        FROM matches m
+        LEFT JOIN seasons se ON se.id = m.season_id
+        LEFT JOIN tenures t ON t.id = se.tenure_id
+       WHERE m.stadium IS NOT NULL AND m.stadium != ''
+       GROUP BY m.stadium, COALESCE(se.team_name, t.team_name), t.save_id, m.venue
+    `) as any[];
+
+    const meta = await db.all('SELECT name, city, country, team_name FROM stadiums') as any[];
+    const metaByName = new Map(meta.map((r: any) => [r.name, r]));
+
+    const byStadium = new Map<string, StadiumEntry>();
+    for (const r of rows) {
+      const name = String(r.stadium);
+      const m = metaByName.get(name);
+      const entry = byStadium.get(name) ?? {
+        name,
+        matches: 0,
+        homeMatches: 0,
+        homeSpells: [],
+        clubs: [],
+        saveIds: [],
+        firstVisit: null,
+        lastVisit: null,
+        city: m?.city ?? null,
+        country: m?.country ?? null,
+        teamName: m?.team_name ?? null,
+        knownGround: metaByName.has(name),
+      };
+      const matches = Number(r.matches) || 0;
+      entry.matches += matches;
+      if (r.club && !entry.clubs.includes(r.club)) entry.clubs.push(r.club);
+      const saveId = r.save_id != null ? Number(r.save_id) : null;
+      if (saveId != null && !entry.saveIds.includes(saveId)) entry.saveIds.push(saveId);
+      entry.firstVisit = minDate(entry.firstVisit, r.first_visit);
+      entry.lastVisit = maxDate(entry.lastVisit, r.last_visit);
+      if (r.venue === 'home') {
+        entry.homeMatches += matches;
+        entry.homeSpells.push({
+          club: r.club ?? '',
+          saveId,
+          matches,
+          first: r.first_visit ?? null,
+          last: r.last_visit ?? null,
+        });
+      }
+      byStadium.set(name, entry);
+    }
+
+    let dismissed = new Set<string>();
+    let dismissedRows: any[] = [];
+    try {
+      dismissedRows = await db.all('SELECT pair_key, name_a, name_b, decided_at FROM stadium_merge_decisions') as any[];
+      if (String(req.query.includeDismissed || '') !== 'true') {
+        dismissed = new Set(dismissedRows.map((r: any) => String(r.pair_key)));
+      }
+    } catch (_) {
+      // Table not migrated in yet — every pair is simply unruled.
+    }
+
+    const entries = Array.from(byStadium.values());
+    const candidates = findStadiumDuplicates(entries, dismissed);
+    // Four spellings of one ground are six pairwise rows but a single
+    // decision, so the UI reads `groups`; `candidates` stays on the payload
+    // as the evidence behind each group.
+    const groups = clusterDuplicates(candidates);
+
+    res.json({
+      scanned: entries.length,
+      count: candidates.length,
+      groupCount: groups.length,
+      dismissed: dismissedRows.length,
+      reasonLabels: REASON_LABELS,
+      groups: groups.map((g) => ({
+        suggested: g.suggested,
+        confidence: g.confidence,
+        members: g.members.map(summariseEntry),
+        reasons: Array.from(new Set(g.pairs.flatMap((p) => p.reasons))),
+        pairs: g.pairs.map((p) => ({
+          pairKey: pairKey(p.a.name, p.b.name),
+          a: p.a.name,
+          b: p.b.name,
+          confidence: p.confidence,
+          reasons: p.reasons,
+          nameSimilarity: p.nameSimilarity,
+          sharedHomeClubs: p.sharedHomeClubs,
+          homeSpellsOverlap: p.homeSpellsOverlap,
+        })),
+      })),
+      candidates: candidates.map((c) => ({
+        pairKey: pairKey(c.a.name, c.b.name),
+        confidence: c.confidence,
+        reasons: c.reasons,
+        nameSimilarity: c.nameSimilarity,
+        sharedHomeClubs: c.sharedHomeClubs,
+        homeSpellsOverlap: c.homeSpellsOverlap,
+        a: summariseEntry(c.a),
+        b: summariseEntry(c.b),
+      })),
+    });
+  } catch (error: any) {
+    console.error('[stadiums/duplicates]', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+function summariseEntry(e: StadiumEntry) {
+  return {
+    name: e.name,
+    matches: e.matches,
+    homeMatches: e.homeMatches,
+    clubs: e.clubs,
+    saveIds: e.saveIds,
+    firstVisit: e.firstVisit,
+    lastVisit: e.lastVisit,
+    city: e.city,
+    country: e.country,
+    teamName: e.teamName,
+  };
+}
+
+function minDate(cur: string | null, next: any): string | null {
+  const v = next ? String(next) : null;
+  if (!v) return cur;
+  return cur === null || v < cur ? v : cur;
+}
+
+function maxDate(cur: string | null, next: any): string | null {
+  const v = next ? String(next) : null;
+  if (!v) return cur;
+  return cur === null || v > cur ? v : cur;
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// POST /api/stadiums/duplicates/dismiss   { a, b }
+// "These really are two different grounds." Remembered so the scan stops
+// asking. DELETE the same route to undo.
+// ──────────────────────────────────────────────────────────────────────────
+app.post('/api/stadiums/duplicates/dismiss', async (req, res) => {
+  const a = typeof req.body?.a === 'string' ? req.body.a.trim() : '';
+  const b = typeof req.body?.b === 'string' ? req.body.b.trim() : '';
+  if (!a || !b) return res.status(400).json({ error: 'body must be { a, b } with two stadium names' });
+  if (stadiumCompareKey(a) === stadiumCompareKey(b)) {
+    return res.status(400).json({ error: 'a and b are the same name' });
+  }
+  try {
+    const key = pairKey(a, b);
+    const existing = await db.get('SELECT id FROM stadium_merge_decisions WHERE pair_key = ?', key) as any;
+    if (!existing) {
+      await db.run(
+        'INSERT INTO stadium_merge_decisions (pair_key, name_a, name_b) VALUES (?, ?, ?)',
+        key, a, b);
+    }
+    res.json({ success: true, pairKey: key });
+  } catch (error: any) {
+    console.error('[stadiums/duplicates/dismiss]', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.delete('/api/stadiums/duplicates/dismiss', async (req, res) => {
+  const a = typeof req.body?.a === 'string' ? req.body.a.trim() : '';
+  const b = typeof req.body?.b === 'string' ? req.body.b.trim() : '';
+  if (!a || !b) return res.status(400).json({ error: 'body must be { a, b } with two stadium names' });
+  try {
+    const key = pairKey(a, b);
+    const r = await db.run('DELETE FROM stadium_merge_decisions WHERE pair_key = ?', key);
+    res.json({ success: true, removed: r.changes ?? 0 });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ──────────────────────────────────────────────────────────────────────────
+// POST /api/stadiums/merge   { from, into }
+//
+// Rewrites every match recorded at `from` to `into`, then folds the losing
+// `stadiums` row into the survivor: the survivor keeps any field it already
+// has and inherits the ones it's missing, and picks up the photo if it had
+// none. The `from` row is removed so the name can't come back.
+//
+// The direction is the caller's choice — the UI asks which name survives —
+// because the better name is a judgement only the user can make.
+// ──────────────────────────────────────────────────────────────────────────
+app.post('/api/stadiums/merge', async (req, res) => {
+  const from = typeof req.body?.from === 'string' ? req.body.from.trim() : '';
+  const into = typeof req.body?.into === 'string' ? req.body.into.trim() : '';
+  if (!from || !into) return res.status(400).json({ error: 'body must be { from, into } with two stadium names' });
+  if (from === into) return res.status(400).json({ error: 'from and into are the same name' });
+
+  try {
+    const affected = await db.get(
+      'SELECT CAST(COUNT(*) AS INTEGER) AS c FROM matches WHERE stadium = ?', from) as any;
+    const matchesMoved = Number(affected?.c) || 0;
+
+    await db.transaction(async (tx) => {
+      await tx.run('UPDATE matches SET stadium = ? WHERE stadium = ?', into, from);
+
+      const src = await tx.get('SELECT * FROM stadiums WHERE name = ?', from) as any;
+      const dst = await tx.get('SELECT * FROM stadiums WHERE name = ?', into) as any;
+
+      if (src && dst) {
+        // Fill only the survivor's gaps — never overwrite a value the user
+        // may have typed on the row they chose to keep.
+        const fields = ['city', 'country', 'capacity', 'team_name', 'rw_notes'];
+        const sets: string[] = [];
+        const params: any[] = [];
+        for (const f of fields) {
+          const dstVal = dst[f];
+          const srcVal = src[f];
+          const dstEmpty = dstVal === null || dstVal === undefined || String(dstVal).trim() === '';
+          const srcHas = srcVal !== null && srcVal !== undefined && String(srcVal).trim() !== '';
+          if (dstEmpty && srcHas) { sets.push(`${f} = ?`); params.push(srcVal); }
+        }
+        if (sets.length > 0) {
+          params.push(dst.id);
+          await tx.run(`UPDATE stadiums SET ${sets.join(', ')} WHERE id = ?`, ...params);
+        }
+        await tx.run('DELETE FROM stadiums WHERE id = ?', src.id);
+      } else if (src && !dst) {
+        // The survivor has no metadata row of its own — rename the loser's
+        // rather than dropping the city/capacity the user already entered.
+        await tx.run('UPDATE stadiums SET name = ? WHERE id = ?', into, src.id);
+      }
+
+      // Photos: keep the survivor's, inherit the loser's only if it has none.
+      try {
+        const dstImg = await tx.get('SELECT stadium_name FROM stadium_images WHERE stadium_name = ?', into) as any;
+        if (dstImg) {
+          await tx.run('DELETE FROM stadium_images WHERE stadium_name = ?', from);
+        } else {
+          await tx.run('UPDATE stadium_images SET stadium_name = ? WHERE stadium_name = ?', into, from);
+        }
+      } catch (_) {
+        // stadium_images not migrated in yet.
+      }
+
+      // Any ruling about this pair is now moot — the names are one.
+      try {
+        await tx.run('DELETE FROM stadium_merge_decisions WHERE pair_key = ?', pairKey(from, into));
+      } catch (_) { /* table not migrated in yet */ }
+
+      // Remember the retired name so a future upload that OCRs as `from`
+      // lands on `into` instead of recreating the duplicate. Any alias that
+      // previously pointed AT `from` is re-pointed too, so a chain of merges
+      // (A→B then B→C) collapses to the current survivor rather than
+      // resolving to a name that no longer exists.
+      try {
+        await tx.run('UPDATE stadium_aliases SET canonical = ? WHERE canonical = ?', into, from);
+        await tx.run('DELETE FROM stadium_aliases WHERE alias = ?', into);
+        const existing = await tx.get('SELECT alias FROM stadium_aliases WHERE alias = ?', from) as any;
+        if (existing) {
+          await tx.run('UPDATE stadium_aliases SET canonical = ? WHERE alias = ?', into, from);
+        } else {
+          await tx.run('INSERT INTO stadium_aliases (alias, canonical) VALUES (?, ?)', from, into);
+        }
+      } catch (e: any) {
+        console.warn('[stadiums/merge] alias not recorded:', e.message);
+      }
+    });
+
+    await loadStadiumAliases();
+    res.json({ success: true, from, into, matchesMoved });
+  } catch (error: any) {
+    console.error('[stadiums/merge]', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Stadium card: aggregated FM stats from matches + real-world stats + matches list.
 // Scope: `?saveId=` restricts the record to one save (matches the Records tab's
 // stadium rows), `?team=` restricts it to the seasons played under that club.
@@ -15450,6 +15770,10 @@ async function startServer() {
   // splitting the same club across OCR spellings).
   setCanonicalClubs(KNOWN_CLUBS_SEED.map((c) => c.name));
   await migrateOpponentNames(db);
+
+  // Stadium names the user has merged away, so ingest can fold an old OCR
+  // spelling straight into the surviving name.
+  await loadStadiumAliases();
 
   // Fire-and-forget: bulk-import Wikipedia crests 15s after boot so it
   // doesn't extend startup. Skips teams that already have a logo, so
