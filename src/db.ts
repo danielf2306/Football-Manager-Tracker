@@ -530,7 +530,11 @@ const PG_SCHEMA = `
     CHECK (club_name IS NOT NULL OR manager_name IS NOT NULL)
   );
   CREATE INDEX IF NOT EXISTS idx_save_rivals_save ON save_rivals(save_id);
-  CREATE INDEX IF NOT EXISTS idx_save_rivals_team ON save_rivals(team_name);
+  -- NOTE: the team_name index is NOT here. PG_SCHEMA runs against existing
+  -- databases too, where CREATE TABLE IF NOT EXISTS is a no-op and the
+  -- column therefore does not exist yet — indexing it here aborts the whole
+  -- schema exec and the server never boots. It is created in initPgDb()
+  -- after the matching ALTER TABLE, with the other PG column migrations.
 
   -- De-duplication log — every push we've delivered has a stable event_key
   -- (e.g. "hattrick:match:123:player:5") so the same trigger never fires
@@ -2189,6 +2193,18 @@ export async function initPgDb(): Promise<Db> {
   // Add assist_player_id to match_goals if missing (for existing PG databases)
   try {
     await db.run(`ALTER TABLE match_goals ADD COLUMN IF NOT EXISTS assist_player_id INTEGER`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+
+  // Add team_name to save_rivals (for existing PG databases). Rivalries are
+  // looked up by the club being managed, not by save, so this column has to
+  // exist before the rivals routes run. Its index follows the ALTER — putting
+  // it in PG_SCHEMA would reference a column that an existing database does
+  // not have yet and take the whole boot down with it.
+  try {
+    await db.run(`ALTER TABLE save_rivals ADD COLUMN IF NOT EXISTS team_name TEXT`);
+    await db.run(`CREATE INDEX IF NOT EXISTS idx_save_rivals_team ON save_rivals(team_name)`);
   } catch (e: any) {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
   }
