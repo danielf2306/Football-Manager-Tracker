@@ -248,13 +248,46 @@ function FormationChips({ form, setForm }: { form: string; setForm: (f: string) 
   );
 }
 
-export function BestXICard({ form, changeForm, lineup, picking, setPicking, avg }: UseLineup & { avg: string }) {
+export function BestXICard({
+  form, changeForm, lineup, picking, setPicking, avg, pickCount, resetPicks,
+}: UseLineup & { avg: string }) {
   return (
     <div className="rounded-2xl border" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)', padding: 12 }}>
       <div className="flex items-start justify-between" style={{ margin: '2px 4px 11px' }}>
         <div>
-          <div style={{ fontSize: 9.5, fontWeight: 800, letterSpacing: '0.13em', color: 'var(--ink-3)' }}>BEST XI</div>
-          <div style={{ fontSize: 11, color: 'var(--ink-3)', fontWeight: 600, marginTop: 2 }}>Tap a number to swap a player</div>
+          <div className="flex items-center" style={{ gap: 7 }}>
+            <span style={{ fontSize: 9.5, fontWeight: 800, letterSpacing: '0.13em', color: 'var(--ink-3)' }}>BEST XI</span>
+            {pickCount > 0 && (
+              <span
+                className="fmx-num"
+                style={{
+                  fontSize: 9, fontWeight: 800, letterSpacing: '.04em', padding: '1px 6px',
+                  borderRadius: 999, background: 'var(--surface-3)', color: 'var(--ink-3)',
+                }}
+              >
+                {pickCount} PICKED
+              </span>
+            )}
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--ink-3)', fontWeight: 600, marginTop: 2 }}>
+            {pickCount > 0 ? (
+              <>
+                Your picks are saved.{' '}
+                <button
+                  type="button"
+                  onClick={resetPicks}
+                  style={{
+                    background: 'none', border: 'none', padding: 0, font: 'inherit',
+                    color: 'var(--accent)', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline',
+                  }}
+                >
+                  Reset to auto
+                </button>
+              </>
+            ) : (
+              'Tap a number to swap a player'
+            )}
+          </div>
         </div>
         <div className="text-right">
           <div style={{ fontSize: 9.5, fontWeight: 800, letterSpacing: '0.1em', color: 'var(--ink-3)' }}>AVG RATING</div>
