@@ -24,11 +24,11 @@ export const WIKIPEDIA_STADIUMS: Record<string, StadiumArticle> = {
   'Sammy Ofer Stadium': { article: 'Sammy Ofer Stadium' },
   'Bloomfield Stadium': { article: 'Bloomfield Stadium' },
   'Turner Stadium': { article: 'Turner Stadium' },
-  'Netanya Stadium (Miriam)': { article: 'Netanya Stadium' },
-  'HaMoshava Stadium': { article: 'HaMoshava Stadium' },
-  'Doha Stadium': { article: 'Doha Stadium' },
+  'Netanya Stadium (Miriam)': { article: 'אצטדיון מרים', wiki: 'he' },
+  'HaMoshava Stadium': { article: 'אצטדיון המושבה', wiki: 'he' },
+  'Doha Stadium': { article: 'אצטדיון דוחה', wiki: 'he' },
   'Ramat Gan Stadium': { article: 'Ramat Gan Stadium' },
-  'Winter Stadium': { article: 'Winter Stadium' },
+  'Winter Stadium': { article: 'אצטדיון וינטר', wiki: 'he' },
   'Acre Municipal Stadium': { article: 'Acre Municipal Stadium' },
   'Hebrew University Stadium': { article: 'Hebrew University Stadium' },
 
@@ -197,4 +197,150 @@ export const WIKIPEDIA_STADIUMS: Record<string, StadiumArticle> = {
   'De Adelaarshorst': { article: 'De Adelaarshorst' },
   'Rat Verlegh Stadion': { article: 'Rat Verlegh Stadion' },
   'Fortuna Sittard Stadion': { article: 'Fortuna Sittard Stadion' },
+
+  // ── Israel, verified against he.wikipedia ──────────────────────────
+  'Herzliya Stadium': { article: 'האצטדיון העירוני הרצליה', wiki: 'he' },
+  'Yud-Alef Stadium': { article: 'אצטדיון הי"א באשדוד', wiki: 'he' },
+  'Haberfeld Stadium': { article: 'אצטדיון הברפלד', wiki: 'he' },
+  'Levita Stadium': { article: 'אצטדיון לויטה', wiki: 'he' },
+  'Sala Stadium': { article: 'אצטדיון סלה', wiki: 'he' },
+  // Renamed from אצטדיון גרין in December 2025.
+  'Green Stadium': { article: 'אצטדיון בראל', wiki: 'he' },
+  'HaShalom Stadium': { article: 'אצטדיון השלום', wiki: 'he' },
+  'Ilut Stadium': { article: 'אצטדיון עילוט', wiki: 'he' },
+  'Grundman Stadium': { article: 'אצטדיון גרונדמן', wiki: 'he' },
+  'Tiberias Municipal Stadium': { article: 'אצטדיון עירוני טבריה', wiki: 'he' },
+  'Ness Ziona Stadium': { article: 'האצטדיון העירוני נס ציונה', wiki: 'he' },
+  'Hatikva Neighborhood Stadium': { article: 'אצטדיון שכונת התקווה', wiki: 'he' },
+  'Kiryat Shmona Stadium': { article: 'אצטדיון עירוני קריית שמונה', wiki: 'he' },
+  'Maccabi Field Stadium': { article: 'האצטדיון העירוני כפר קאסם', wiki: 'he' },
+
+  // ── Belgium ────────────────────────────────────────────────────────
+  'Jan Breydel Stadium': { article: 'Jan Breydel Stadium' },
+  'Stade Maurice Dufrasne': { article: 'Stade Maurice Dufrasne' },
+  'Cegeka Arena': { article: 'Cegeka Arena' },
+  'Lotto Park': { article: 'Lotto Park' },
+  'Planet Group Arena': { article: 'Planet Group Arena' },
+  'Bosuilstadion': { article: 'Bosuilstadion' },
+  'Stade du Pays de Charleroi': { article: 'Stade du Pays de Charleroi' },
+  'AFAS-stadion Achter de Kazerne': { article: 'Achter de Kazerne' },
+
+  // ── Switzerland ────────────────────────────────────────────────────
+  'St. Jakob-Park': { article: 'St. Jakob-Park' },
+  'Wankdorf Stadium': { article: 'Stadion Wankdorf' },
+  'Stade de Geneve': { article: 'Stade de Genève' },
+  'Letzigrund': { article: 'Letzigrund' },
+  'Kybunpark': { article: 'Kybunpark' },
+  'Swissporarena': { article: 'Swissporarena' },
+  'Stade de Tourbillon': { article: 'Stade Tourbillon' },
+  'Stade de la Tuiliere': { article: 'Stade de la Tuilière' },
+
+  // ── Poland ─────────────────────────────────────────────────────────
+  'Stadion Slaski': { article: 'Silesian Stadium' },
+  'Enea Stadion': { article: 'Stadion Poznań' },
+  'Tarczynski Arena': { article: 'Stadion Wrocław' },
+  'Stadion Miejski Krakow': { article: 'Stadion Miejski im. Henryka Reymana' },
+  'Stadion Wojska Polskiego': { article: 'Polish Army Stadium' },
+  'Arena Zabrze': { article: 'Arena Zabrze' },
+  'Stadion Miejski Bialystok': { article: 'Stadion Miejski (Białystok)' },
+  'Stadion Pogoni': { article: 'Stadion Floriana Krygiera' },
+
+  // ── Denmark ────────────────────────────────────────────────────────
+  'Parken Stadium': { article: 'Parken Stadium' },
+  'Brondby Stadion': { article: 'Brøndby Stadion' },
+  'Ceres Park': { article: 'Ceres Park' },
+  'Blue Water Arena': { article: 'Blue Water Arena' },
+  'Nature Energy Park': { article: 'Odense Stadion' },
+  'Aalborg Portland Park': { article: 'Aalborg Stadion' },
+  'MCH Arena': { article: 'MCH Arena' },
+  'Lyngby Stadion': { article: 'Lyngby Stadion' },
+
+  // ── Sweden ─────────────────────────────────────────────────────────
+  'Strawberry Arena': { article: 'Strawberry Arena' },
+  '3Arena': { article: 'Tele2 Arena' },
+  'Eleda Stadion': { article: 'Eleda Stadion' },
+  'Gamla Ullevi': { article: 'Gamla Ullevi' },
+  'PlatinumCars Arena': { article: 'Östgötaporten' },
+  'Boras Arena': { article: 'Borås Arena' },
+  'Behrn Arena': { article: 'Behrn Arena' },
+
+  // ── Hungary ────────────────────────────────────────────────────────
+  'Puskas Arena': { article: 'Puskás Aréna' },
+  'Groupama Arena': { article: 'Groupama Aréna' },
+  'Nagyerdei Stadion': { article: 'Nagyerdei Stadion' },
+  'ETO Park': { article: 'ETO Park' },
+  'DVTK Stadion': { article: 'DVTK Stadion' },
+  'MOL Arena Sostoi': { article: 'MOL Aréna Sóstó' },
+  'Szusza Ferenc Stadion': { article: 'Szusza Ferenc Stadion' },
+  'ZTE Arena': { article: 'ZTE Aréna' },
+
+  // ── Turkey ─────────────────────────────────────────────────────────
+  'Ataturk Olympic Stadium': { article: 'Atatürk Olympic Stadium' },
+  'Turk Telekom Stadium': { article: 'Rams Park' },
+  'Sukru Saracoglu Stadium': { article: 'Şükrü Saracoğlu Stadium' },
+  'Tupras Stadyumu': { article: 'Tüpraş Stadyumu' },
+  'Senol Gunes Stadium': { article: 'Şenol Güneş Stadium' },
+  'Samsun 19 Mayis Stadium': { article: 'Samsun New 19 Mayıs Stadium' },
+  'Gursel Aksel Stadium': { article: 'Gürsel Aksel Stadium' },
+  'Basaksehir Fatih Terim Stadium': { article: 'Başakşehir Fatih Terim Stadium' },
+
+  // ── Greece ─────────────────────────────────────────────────────────
+  'Athens Olympic Stadium': { article: 'Olympic Stadium (Athens)' },
+  'Karaiskakis Stadium': { article: 'Karaiskakis Stadium' },
+  'OPAP Arena': { article: 'Agia Sophia Stadium' },
+  'Toumba Stadium': { article: 'Toumba Stadium' },
+  'Kleanthis Vikelidis Stadium': { article: 'Kleanthis Vikelidis Stadium' },
+  'Apostolos Nikolaidis Stadium': { article: 'Apostolos Nikolaidis Stadium' },
+
+  // ── Austria ────────────────────────────────────────────────────────
+  'Ernst Happel Stadion': { article: 'Ernst-Happel-Stadion' },
+  'Red Bull Arena Salzburg': { article: 'Red Bull Arena (Wals-Siezenheim)' },
+  'Allianz Stadion': { article: 'Allianz Stadion' },
+  'Generali Arena': { article: 'Generali Arena (Vienna)' },
+  'Merkur Arena': { article: 'Merkur Arena' },
+
+  // ── Norway ─────────────────────────────────────────────────────────
+  'Lerkendal Stadion': { article: 'Lerkendal Stadion' },
+  'Brann Stadion': { article: 'Brann Stadion' },
+  'SR-Bank Arena': { article: 'Viking Stadion' },
+  'Aker Stadion': { article: 'Aker Stadion' },
+  'Aspmyra Stadion': { article: 'Aspmyra Stadion' },
+
+  // ── Croatia ────────────────────────────────────────────────────────
+  'Poljud Stadium': { article: 'Stadion Poljud' },
+  'Maksimir Stadium': { article: 'Stadion Maksimir' },
+  'Stadion Rujevica': { article: 'Stadion Rujevica' },
+
+  // ── Serbia ─────────────────────────────────────────────────────────
+  'Rajko Mitic Stadium': { article: 'Rajko Mitić Stadium' },
+  'Partizan Stadium': { article: 'Partizan Stadium' },
+  'Karadjordje Stadium': { article: 'Karađorđe Stadium' },
+  'TSC Arena': { article: 'TSC Arena' },
+  'Cukaricki Stadium': { article: 'Čukarički Stadium' },
+
+  // ── Ukraine ────────────────────────────────────────────────────────
+  'Olimpiyskiy National Sports Complex': { article: 'Olimpiyskiy National Sports Complex' },
+  'Arena Lviv': { article: 'Arena Lviv' },
+  'OSC Metalist': { article: 'Metalist Oblast Sports Complex' },
+
+  // ── Czechia ────────────────────────────────────────────────────────
+  'Eden Arena': { article: 'Eden Arena' },
+  'Letna Stadium': { article: 'Letná Stadium' },
+  'Doosan Arena': { article: 'Doosan Arena' },
+  'Andruv Stadion': { article: 'Andrův stadion' },
+  'Mestsky Stadion Vitkovice': { article: 'Městský stadion (Ostrava)' },
+
+  // ── Romania ────────────────────────────────────────────────────────
+  'Arena Nationala': { article: 'Arena Națională' },
+  'Steaua Stadium': { article: 'Stadionul Steaua' },
+  'Ion Oblemenco Stadium': { article: 'Stadionul Ion Oblemenco' },
+  'Stadionul Dr. Constantin Radulescu': { article: 'Stadionul Dr. Constantin Rădulescu' },
+  'Stadionul Rapid': { article: 'Stadionul Rapid-Giulești' },
+
+  // ── Portugal, remaining ────────────────────────────────────────────
+  'Estadio Municipal de Famalicao': { article: 'Estádio Municipal de Famalicão' },
+  'Estadio Antonio Coimbra da Mota': { article: 'Estádio António Coimbra da Mota' },
+  'Estadio Municipal de Arouca': { article: 'Estádio Municipal de Arouca' },
+  'Estadio de Sao Miguel': { article: 'Estádio de São Miguel' },
+  'Estadio Municipal de Rio Maior': { article: 'Estádio Municipal de Rio Maior' },
 };
