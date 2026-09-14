@@ -23,6 +23,7 @@ import path from 'path';
 import fs from 'fs';
 import { initDb, initPgDb, normalizeClubName, KNOWN_CLUBS_SEED, type Db } from './src/db.ts';
 import { canonicalClubName, setCanonicalClubs } from './src/clubNames.ts';
+import { renderDuplicatesPage } from './src/stadiumDuplicatesPage.ts';
 import {
   findStadiumDuplicates,
   clusterDuplicates,
@@ -13972,6 +13973,11 @@ app.get('/api/stadiums/overview', async (req, res) => {
 // HOME matches at both. This route only ever REPORTS; merging is a separate,
 // explicit call, because a club can legitimately have two home grounds.
 //
+// Opened in a browser it renders a self-contained HTML report with the two
+// decisions on it (merge / not the same), the way /api/stadiums/used is meant
+// to be hit by hand; called with fetch it returns JSON. `?format=html|json`
+// overrides the negotiation either way.
+//
 // ?includeDismissed=true replays pairs the user has already ruled apart.
 // ──────────────────────────────────────────────────────────────────────────
 app.get('/api/stadiums/duplicates', async (req, res) => {
@@ -14052,7 +14058,7 @@ app.get('/api/stadiums/duplicates', async (req, res) => {
     // as the evidence behind each group.
     const groups = clusterDuplicates(candidates);
 
-    res.json({
+    const payload = {
       scanned: entries.length,
       count: candidates.length,
       groupCount: groups.length,
@@ -14061,7 +14067,7 @@ app.get('/api/stadiums/duplicates', async (req, res) => {
       groups: groups.map((g) => ({
         suggested: g.suggested,
         confidence: g.confidence,
-        members: g.members.map(summariseEntry),
+        members: g.members.map((m) => ({ ...summariseEntry(m), nameLinked: m.nameLinked })),
         reasons: Array.from(new Set(g.pairs.flatMap((p) => p.reasons))),
         pairs: g.pairs.map((p) => ({
           pairKey: pairKey(p.a.name, p.b.name),
@@ -14084,7 +14090,17 @@ app.get('/api/stadiums/duplicates', async (req, res) => {
         a: summariseEntry(c.a),
         b: summariseEntry(c.b),
       })),
-    });
+    };
+
+    // A browser sends `Accept: text/html,…` and gets the report; fetch sends
+    // `*/*`, matches the first entry, and gets JSON. `?format=` wins over both.
+    const forced = String(req.query.format || '').toLowerCase();
+    const wantsHtml = forced === 'html' || (forced !== 'json' && req.accepts(['json', 'html']) === 'html');
+    if (wantsHtml) {
+      res.type('text/html; charset=utf-8').send(renderDuplicatesPage(payload as any));
+      return;
+    }
+    res.json(payload);
   } catch (error: any) {
     console.error('[stadiums/duplicates]', error);
     res.status(500).json({ error: error.message });

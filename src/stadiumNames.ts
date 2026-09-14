@@ -299,9 +299,25 @@ export const REASON_LABELS: Record<DuplicateReason, string> = {
 
 /* ── clustering ──────────────────────────────────────────────────────── */
 
+/** Reasons that are about the STRING. These are safely transitive: if A and B
+ *  are spellings of one name and B and C are too, so are A and C. */
+const NAME_REASONS = new Set<DuplicateReason>([
+  'identical-name', 'same-identity', 'contained-name', 'near-spelling',
+]);
+
+export type GroupMember = StadiumEntry & {
+  /** True when this name reaches the suggested survivor through name
+   *  similarity alone. False means the only thing tying it to the group is
+   *  behaviour — one club played home at both — which is a hypothesis about
+   *  two specific grounds, not a fact about a family of spellings. The UI
+   *  ticks these members OFF by default so a careless merge can't swallow a
+   *  genuinely different ground. */
+  nameLinked: boolean;
+};
+
 export type DuplicateGroup = {
   /** Every name in the cluster, most-recorded first. */
-  members: StadiumEntry[];
+  members: GroupMember[];
   /** The name we'd keep if the user just says yes. */
   suggested: string;
   /** The WEAKEST link in the cluster. A group is only as trustworthy as the
@@ -355,6 +371,26 @@ export function clusterDuplicates(candidates: Candidate[]): DuplicateGroup[] {
     byRoot.set(root, g);
   }
 
+  // A second pass over NAME edges only. Behaviour ("one club played home at
+  // both") is deliberately excluded: a club with home matches at four
+  // differently-named grounds would otherwise chain all four into one family
+  // and invite a merge that destroys real, distinct grounds.
+  const nameParent = new Map<string, string>();
+  const nameFind = (x: string): string => {
+    let root = x;
+    while (nameParent.get(root) !== root) root = nameParent.get(root) ?? root;
+    return root;
+  };
+  for (const c of candidates) {
+    for (const n of [c.a.name, c.b.name]) if (!nameParent.has(n)) nameParent.set(n, n);
+    if (!c.reasons.some((r) => NAME_REASONS.has(r))) continue;
+    const ra = nameFind(c.a.name);
+    const rb = nameFind(c.b.name);
+    if (ra !== rb) nameParent.set(ra, rb);
+  }
+  const nameComponent = new Map<string, string>();
+  for (const n of nameParent.keys()) nameComponent.set(n, nameFind(n));
+
   const rank = { high: 0, medium: 1, low: 2 } as const;
   const groups: DuplicateGroup[] = [];
   for (const g of byRoot.values()) {
@@ -362,7 +398,7 @@ export function clusterDuplicates(candidates: Candidate[]): DuplicateGroup[] {
     // real spelling recorded once, so a name the `stadiums` table knows wins
     // before match count is even considered. Rows moved is not a cost worth
     // optimising — the name the user is left with is.
-    const members = Array.from(g.entries.values()).sort(
+    const ranked = Array.from(g.entries.values()).sort(
       (a, b) =>
         Number(b.knownGround ?? false) - Number(a.knownGround ?? false) ||
         b.matches - a.matches ||
@@ -372,9 +408,15 @@ export function clusterDuplicates(candidates: Candidate[]): DuplicateGroup[] {
       (worst, p) => (rank[p.confidence] > rank[worst] ? p.confidence : worst),
       'high',
     );
+    const suggested = ranked[0]?.name ?? '';
+    const nameRoot = nameComponent.get(suggested);
+    const members: GroupMember[] = ranked.map((m) => ({
+      ...m,
+      nameLinked: m.name === suggested || (nameRoot !== undefined && nameComponent.get(m.name) === nameRoot),
+    }));
     groups.push({
       members,
-      suggested: members[0]?.name ?? '',
+      suggested,
       confidence: weakest,
       pairs: g.pairs,
     });

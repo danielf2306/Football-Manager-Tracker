@@ -335,3 +335,59 @@ describe('pairKey separator', () => {
     expect(pairKey('a b', 'c')).not.toBe(pairKey('a', 'b c'));
   });
 });
+
+describe('clusterDuplicates — behaviour links are opt-in, never transitive', () => {
+  const home = (club: string) => [spell({ club })];
+
+  it('marks a name variant as nameLinked', () => {
+    const groups = clusterDuplicates(
+      findStadiumDuplicates([
+        S('Sammy Ofer Stadium', { matches: 9, knownGround: true, homeSpells: home('Maccabi Haifa') }),
+        S('Sammy Ofer', { matches: 3, homeSpells: home('Maccabi Haifa') }),
+      ]),
+    );
+    expect(groups[0].members.every((m) => m.nameLinked)).toBe(true);
+  });
+
+  it('marks a behaviour-only member as NOT nameLinked', () => {
+    // Same club plays home at both, but the names share nothing.
+    const groups = clusterDuplicates(
+      findStadiumDuplicates([
+        S('Sammy Ofer Stadium', { matches: 9, homeSpells: home('Maccabi Haifa') }),
+        S('Haifa International Stadium', { matches: 4, homeSpells: home('Maccabi Haifa') }),
+      ]),
+    );
+    const weak = groups[0].members.find((m) => m.name === 'Haifa International Stadium');
+    expect(weak?.nameLinked).toBe(false);
+  });
+
+  it('does not let a shared home club chain a genuinely different ground in', () => {
+    // The bug this guards: a club with home matches at several grounds used
+    // to pull Anfield into the Sammy Ofer family, pre-ticked for merging.
+    const groups = clusterDuplicates(
+      findStadiumDuplicates([
+        S('Sammy Ofer Stadium', { matches: 9, homeSpells: home('Maccabi Haifa') }),
+        S('sammy ofer stadium', { matches: 2, homeSpells: home('Maccabi Haifa') }),
+        S('Anfield', { matches: 1, homeSpells: home('Maccabi Haifa') }),
+      ]),
+    );
+    const anfield = groups[0].members.find((m) => m.name === 'Anfield');
+    expect(anfield).toBeDefined();
+    // It may still be SHOWN — the shared home club is real evidence — but it
+    // must not be treated as part of the name family.
+    expect(anfield?.nameLinked).toBe(false);
+    const variants = groups[0].members.filter((m) => m.name.toLowerCase() === 'sammy ofer stadium');
+    expect(variants.every((m) => m.nameLinked)).toBe(true);
+  });
+
+  it('keeps nameLinked true across a chain of name variants', () => {
+    const groups = clusterDuplicates(
+      findStadiumDuplicates([
+        S('Sammy Ofer Stadium', { matches: 9 }),
+        S('sammy ofer stadium', { matches: 4 }),
+        S('Sammy Ofer', { matches: 2 }),
+      ]),
+    );
+    expect(groups[0].members.every((m) => m.nameLinked)).toBe(true);
+  });
+});
