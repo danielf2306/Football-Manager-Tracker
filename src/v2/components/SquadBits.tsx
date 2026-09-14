@@ -62,6 +62,11 @@ export function ShirtBadge({
   const stored = playerId ? getPlayerPhoto(playerId) : null;
   const photo = stored && stored !== failedSrc ? stored : null;
 
+  // ~28% of the tile. At the roster's 36px that is 10px — down from the 15x14
+  // it was, which covered most of a shoulder and read as the point of the
+  // tile rather than a footnote on it.
+  const pill = Math.max(9, Math.round(size * 0.28));
+
   const box: React.CSSProperties = {
     width: size,
     height: size,
@@ -94,12 +99,15 @@ export function ShirtBadge({
         <span
           className="fmx-exp fmx-num"
           style={{
-            position: 'absolute', right: -1, bottom: -1,
-            minWidth: 15, height: 14, padding: '0 3px',
+            position: 'absolute', right: 0, bottom: 0,
+            // Scales with the tile so it stays a corner mark rather than a
+            // badge sitting on the player's face. Two digits still fit: the
+            // pill grows sideways from minWidth, it doesn't clip.
+            minWidth: pill, height: pill, padding: '0 2px',
             display: 'grid', placeItems: 'center',
-            borderRadius: 5, background: l.c, color: '#fff',
-            fontSize: 9, fontWeight: 800, lineHeight: 1,
-            boxShadow: '0 0 0 1.5px var(--surface)',
+            borderRadius: Math.round(pill / 3), background: l.c, color: '#fff',
+            fontSize: Math.max(7, Math.round(size * 0.2)), fontWeight: 800, lineHeight: 1,
+            boxShadow: '0 0 0 1px var(--surface)',
           }}
         >
           {shirt}

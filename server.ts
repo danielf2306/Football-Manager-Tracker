@@ -5449,12 +5449,70 @@ app.post('/api/seasons', async (req, res) => {
 });
 
 // Get stats for a specific season
+/* ──────────────────────────────────────────────────────────────────────────
+   GET /api/seasons/:id/lineups
+
+   The per-match XIs, split out of /api/seasons/:id/stats so the first paint
+   of a save doesn't carry them. Returns a { matchId: rows[] } map rather
+   than a list, because every caller merges it back onto a match it already
+   has. Same row shape the stats route embedded, so the merge is a straight
+   assignment.
+
+   Deliberately NOT competition-filtered: it's a lookup table keyed by match
+   id, so a caller that filtered its matches just finds fewer keys.
+   ────────────────────────────────────────────────────────────────────── */
+app.get('/api/seasons/:id/lineups', async (req, res) => {
+  try {
+    const seasonId = Number(req.params.id);
+    if (!Number.isFinite(seasonId)) return res.status(400).json({ error: 'invalid seasonId' });
+
+    const rows = await db.all(
+      `SELECT mps.match_id, mps.player_id, p.name, mps.goals, mps.assists,
+              mps.rating, mps.yellow_cards, mps.red_cards
+       FROM match_player_stats mps
+       JOIN players p ON mps.player_id = p.id
+       JOIN matches m ON mps.match_id = m.id
+       WHERE m.season_id = ?`,
+      seasonId,
+    ) as any[];
+
+    const lineups: Record<number, any[]> = {};
+    for (const r of rows) {
+      (lineups[r.match_id] ??= []).push({
+        player_id: r.player_id,
+        name: r.name,
+        goals: r.goals,
+        assists: r.assists,
+        rating: r.rating || 0,
+        yellow_cards: r.yellow_cards || 0,
+        red_cards: r.red_cards || 0,
+      });
+    }
+    res.json({ lineups });
+  } catch (e: any) {
+    console.error('season lineups:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 app.get('/api/seasons/:id/stats', async (req, res) => {
   try {
   const seasonId = Number(req.params.id);
   if (!Number.isFinite(seasonId)) return res.status(400).json({ error: 'invalid seasonId' });
   const competition = req.query.competition as string;
-  console.log(`[stats] Fetching stats for season=${seasonId}, competition=${competition || 'All'}`);
+  // The per-match lineups (matches[].player_stats) are by far the biggest
+  // thing this route returns — the full XI repeated for every match, which
+  // outgrows the rest of the payload as a season fills up. The Dashboard,
+  // the match list and the squad never read them; the Stats tab, the match
+  // sheet and the Monthly Summary do. They come from
+  // GET /api/seasons/:id/lineups now, so the first paint doesn't wait on
+  // them. ?include=lineups keeps the old single-request shape for anything
+  // that wants it (the CSV export, a curl, a future caller).
+  const wantLineups = String(req.query.include ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .includes('lineups');
+  console.log(`[stats] Fetching stats for season=${seasonId}, competition=${competition || 'All'}, lineups=${wantLineups}`);
 
   let matchesQuery = 'SELECT * FROM matches WHERE season_id = ?';
   let matchParams: any[] = [seasonId];
@@ -5928,6 +5986,8 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
       yellow_cards: mps.yellow_cards || 0,
       red_cards: mps.red_cards || 0,
     }));
+    // `scorers` is only the players who scored — a fraction of the XI, and
+    // the match cards on the Dashboard need it, so it always ships.
     const scorers = player_stats.filter((p: any) => p.goals > 0);
     const goal_events = (goalsByMatch.get(match.id) ?? [])
       .map((ge: any) => ({
@@ -5939,7 +5999,9 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
         assist_player_id: ge.assist_player_id || null,
         assist_player_name: ge.assist_player_name || null,
       }));
-    return { ...match, scorers, player_stats, goal_events };
+    return wantLineups
+      ? { ...match, scorers, player_stats, goal_events }
+      : { ...match, scorers, goal_events };
   });
 
   const lastMatchData = matchesWithScorers.length > 0 ? matchesWithScorers[matchesWithScorers.length - 1] : null;
