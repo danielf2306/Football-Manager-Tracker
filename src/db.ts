@@ -1233,7 +1233,7 @@ export const KNOWN_CLUBS_SEED: { name: string; league: string; country: string }
   ...['Vaduz'].map(n => ({ name: n, league: 'Liechtenstein Cup League', country: 'Liechtenstein' })),
 ];
 
-const STADIUMS_SEED: { name: string; city: string; country: string; capacity: number; team_name: string | null }[] = [
+export const STADIUMS_SEED: { name: string; city: string; country: string; capacity: number; team_name: string | null }[] = [
   // ===== ENGLAND - Premier League =====
   { name: 'Old Trafford', city: 'Manchester', country: 'England', capacity: 74310, team_name: 'Manchester United' },
   { name: 'Anfield', city: 'Liverpool', country: 'England', capacity: 61276, team_name: 'Liverpool' },

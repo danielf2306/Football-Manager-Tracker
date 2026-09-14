@@ -169,6 +169,24 @@ describe('WIKIPEDIA_STADIUMS', () => {
     }
   });
 
+  it('only names grounds that are actually in the catalogue', async () => {
+    // A key that doesn't match a seeded ground can never match anything, so
+    // the entry would sit there looking mapped and quietly do nothing.
+    const { STADIUMS_SEED } = await import('./db');
+    const known = new Set(STADIUMS_SEED.map((s) => s.name));
+    const orphans = Object.keys(WIKIPEDIA_STADIUMS).filter((name) => !known.has(name));
+    expect(orphans).toEqual([]);
+  });
+
+  it('sends Hebrew article titles to the Hebrew wiki', () => {
+    // The importer's fallback retries the *same* title on the other wiki, so
+    // a Hebrew title left on the default (en) wiki would miss twice.
+    const misrouted = Object.entries(WIKIPEDIA_STADIUMS)
+      .filter(([, e]) => /[\u0590-\u05FF]/.test(e.article) && e.wiki !== 'he')
+      .map(([name]) => name);
+    expect(misrouted).toEqual([]);
+  });
+
   it('does not map two grounds to the same article', () => {
     const seen = new Map<string, string>();
     const clashes: string[] = [];
