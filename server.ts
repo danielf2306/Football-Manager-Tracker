@@ -14433,7 +14433,7 @@ async function mergeTeamNames(from: string, into: string): Promise<{
     { table: 'league_table_entries', column: 'team_name', countInto: 'leagueEntries' },
     { table: 'team_historical_placements', column: 'team_name' },
     { table: 'team_season_qualifications', column: 'team_name' },
-    { table: 'known_clubs', column: 'team_name' },
+    { table: 'known_clubs', column: 'name' },
     { table: 'team_alternate_stadiums', column: 'team_name' },
     { table: 'hall_of_fame', column: 'team_name' },
     { table: 'stadiums', column: 'team_name' },
@@ -14556,7 +14556,7 @@ const TEAM_NAME_SOURCES: Array<{ table: string; column: string }> = [
   { table: 'team_alternate_stadiums', column: 'team_name' },
   { table: 'team_historical_placements', column: 'team_name' },
   { table: 'team_season_qualifications', column: 'team_name' },
-  { table: 'known_clubs', column: 'team_name' },
+  { table: 'known_clubs', column: 'name' },
   { table: 'hall_of_fame', column: 'team_name' },
   { table: 'stadiums', column: 'team_name' },
 ];
