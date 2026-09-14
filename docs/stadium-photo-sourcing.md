@@ -1,9 +1,32 @@
 # Import stadium photos — LLM prompt + bulk import
 
 The app ships a catalogue of ~480 grounds (`STADIUMS_SEED` in `src/db.ts`).
-Adding a photo to each by hand through the stadium sheet's Photo panel is not
-a plan, so there is a bulk path:
 
+## The automatic path (nothing to do)
+
+Most grounds fill themselves in. `src/stadiumPhotoImporter.ts` runs 45 s after
+boot and walks `src/wikipediaStadiums.ts` — a curated stadium → Wikipedia
+*article* map — asking the Wikipedia API for each article's lead image. Same
+mechanism as the team crests (`crestImporter.ts`), with three differences:
+the thumbnail is 1280 px rather than 256, only freely licensed images are
+taken (these are photographs we re-host and show large, not fair-use logos),
+and every imported photo is credited `Wikipedia · <article>` so a mapping that
+points at the wrong building is visible on the page rather than silently wrong.
+
+It is idempotent and never overwrites — a ground that already has a photo,
+including one you uploaded, is skipped. Re-run it on demand at
+`/api/admin/import-stadium-photos-wikipedia` (GET works, so a phone browser
+will do).
+
+A ground that isn't in the map is left alone rather than guessed at. The two
+manual paths below are for those.
+
+## The manual paths
+
+If a ground has no photo after the automatic pass:
+
+0. Try the Photo panel on the stadium page, or the bulk file picker in
+   Settings → Import from FM, if you already have images.
 1. Export the grounds that still need a photo.
 2. Feed that list to an LLM with web search, using the prompt below.
 3. Feed the CSV it returns to `scripts/import_stadium_photos.py`.

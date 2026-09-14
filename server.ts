@@ -46,6 +46,7 @@ import { createRateLimiter } from './src/rateLimit.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
 import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
 import { importWikipediaCrests } from './src/crestImporter.ts';
+import { importWikipediaStadiumPhotos } from './src/stadiumPhotoImporter.ts';
 import { securityHeaders } from './src/securityHeaders.ts';
 
 /** Canonical opponent name: existing curated/Hebrew map first, then the
@@ -10544,6 +10545,21 @@ const runCrestImport = async (_req: any, res: any) => {
 app.post('/api/admin/import-crests', runCrestImport);
 app.get('/api/admin/import-crests', runCrestImport);
 
+// Same again for ground photos. Idempotent — skips grounds that already have
+// a photo (a user upload included) and grounds not in this DB. Both verbs so
+// it can be kicked off from a phone browser URL bar.
+const runStadiumPhotoImport = async (_req: any, res: any) => {
+  try {
+    const result = await importWikipediaStadiumPhotos(db, (msg) => console.log(msg));
+    res.json(result);
+  } catch (e: any) {
+    console.error('stadium photo import:', e);
+    res.status(500).json({ error: e.message });
+  }
+};
+app.post('/api/admin/import-stadium-photos-wikipedia', runStadiumPhotoImport);
+app.get('/api/admin/import-stadium-photos-wikipedia', runStadiumPhotoImport);
+
 // Mid-length "display name" — the label shown BESIDE the crest tile.
 // Distinct from short_name (which drives the 3-5-char tile letters).
 // A club like Bnei Sakhnin might have short_name="BNS" and
@@ -15886,6 +15902,14 @@ async function startServer() {
       console.error('[crest-import] fatal:', err),
     );
   }, 15_000);
+
+  // Same for ground photos, staggered behind the crests so the two passes
+  // don't compete for the network on a cold boot. Also idempotent.
+  setTimeout(() => {
+    void importWikipediaStadiumPhotos(db, startupLog).catch((err) =>
+      console.error('[stadium-photos] fatal:', err),
+    );
+  }, 45_000);
 
   // Determine if we should run in production mode:
   // - NODE_ENV=production, or
