@@ -14404,8 +14404,17 @@ async function mergeTeamNames(from: string, into: string): Promise<{
   leagueEntries: number;
   tenures: number;
   seasons: number;
+  errors: Array<{ table: string; message: string }>;
+  swept: Array<{ table: string; scanned: number; matched: number }>;
 }> {
-  const summary = { matches: 0, leagueEntries: 0, tenures: 0, seasons: 0 };
+  const summary = {
+    matches: 0,
+    leagueEntries: 0,
+    tenures: 0,
+    seasons: 0,
+    errors: [] as Array<{ table: string; message: string }>,
+    swept: [] as Array<{ table: string; scanned: number; matched: number }>,
+  };
 
   // Match ANY value whose comparison key equals `from`'s. The exact-
   // string version silently missed rows whose apostrophe or hyphen was
@@ -14416,7 +14425,8 @@ async function mergeTeamNames(from: string, into: string): Promise<{
 
   // (table, column) pairs — sweep each one for values matching `fromKey`
   // and rewrite them.
-  const targets: Array<{ table: string; column: string; countInto?: keyof typeof summary }> = [
+  type CountKey = 'matches' | 'leagueEntries' | 'tenures' | 'seasons';
+  const targets: Array<{ table: string; column: string; countInto?: CountKey }> = [
     { table: 'matches', column: 'opponent', countInto: 'matches' },
     { table: 'tenures', column: 'team_name', countInto: 'tenures' },
     { table: 'seasons', column: 'team_name', countInto: 'seasons' },
@@ -14429,92 +14439,105 @@ async function mergeTeamNames(from: string, into: string): Promise<{
     { table: 'stadiums', column: 'team_name' },
   ];
 
-  await db.transaction(async (tx) => {
-    for (const t of targets) {
-      try {
-        const rows = (await tx.all(
-          `SELECT DISTINCT ${t.column} AS v FROM ${t.table} WHERE ${t.column} IS NOT NULL AND TRIM(${t.column}) <> ''`,
-        )) as Array<{ v: string }>;
-        for (const r of rows) {
-          const raw = String(r.v ?? '');           // exact value as stored
-          const trimmed = raw.trim();
-          if (!trimmed || raw === into) continue;
-          if (teamCompareKey(trimmed) !== fromKey) continue;
-          // Match on the raw value so a trailing space or other invisible
-          // whitespace the SELECT trimmed out still resolves.
-          await tx.run(`UPDATE ${t.table} SET ${t.column} = ? WHERE ${t.column} = ?`, into, raw);
-        }
-        if (t.countInto) {
-          const c = (await tx.get(
-            `SELECT CAST(COUNT(*) AS INTEGER) AS c FROM ${t.table} WHERE ${t.column} = ?`,
-            into,
-          )) as any;
-          summary[t.countInto] = Number(c?.c) || 0;
-        }
-      } catch (_) { /* table or column missing on this deploy */ }
+  // Don't wrap the sweep in db.transaction — in Postgres, one aborted
+  // statement (e.g. a table that doesn't exist on this deploy) marks
+  // the whole transaction unusable, so silently caught failures silently
+  // sink every UPDATE that follows. Loose statements each commit on
+  // their own; per-pair merges are already independent.
+  const tx = db;
+  const scanTable = async (
+    table: string,
+    column: string,
+  ): Promise<{ scanned: number; matched: number }> => {
+    const rows = (await tx.all(
+      `SELECT DISTINCT ${column} AS v FROM ${table} WHERE ${column} IS NOT NULL AND TRIM(${column}) <> ''`,
+    )) as Array<{ v: string }>;
+    let matched = 0;
+    for (const r of rows) {
+      const raw = String(r.v ?? '');
+      const trimmed = raw.trim();
+      if (!trimmed || raw === into) continue;
+      if (teamCompareKey(trimmed) !== fromKey) continue;
+      await tx.run(`UPDATE ${table} SET ${column} = ? WHERE ${column} = ?`, into, raw);
+      matched += 1;
     }
+    return { scanned: rows.length, matched };
+  };
 
-    // Overrides / one-row-per-team tables: same key sweep, then apply
-    // the same collision policy as the exact-match version (keep the
-    // survivor's row on collision).
-    const singleRow: Array<{ table: string }> = [
-      { table: 'team_home_stadiums' },
-      { table: 'team_logos' },
-      { table: 'team_short_names' },
-      { table: 'team_display_names' },
-      { table: 'team_color_overrides' },
-    ];
-    for (const t of singleRow) {
-      try {
-        const rows = (await tx.all(`SELECT team_name FROM ${t.table}`)) as Array<{ team_name: string }>;
-        const dstExists = rows.some((r) => r.team_name === into);
-        for (const r of rows) {
-          const raw = String(r.team_name ?? '');
-          const trimmed = raw.trim();
-          if (!trimmed || raw === into) continue;
-          if (teamCompareKey(trimmed) !== fromKey) continue;
-          // Match on the exact stored value (not trimmed) so an entry
-          // with an invisible trailing space still resolves.
-          if (dstExists) {
-            await tx.run(`DELETE FROM ${t.table} WHERE team_name = ?`, raw);
-          } else {
-            await tx.run(`UPDATE ${t.table} SET team_name = ? WHERE team_name = ?`, into, raw);
-          }
-        }
-      } catch (_) { /* table missing */ }
-    }
-
-    // Remember the retired name so future ingest lands on the survivor.
+  for (const t of targets) {
     try {
-      const fromKey = teamCompareKey(from);
-      const intoKey = teamCompareKey(into);
-      const rows = (await tx.all('SELECT alias, canonical FROM team_aliases')) as Array<{ alias: string; canonical: string }>;
-
-      // Chain collapse: if any existing alias resolves to `from`, point
-      // it at the current survivor instead so nothing dangles.
-      for (const r of rows) {
-        if (teamCompareKey(r.canonical) === fromKey) {
-          await tx.run('UPDATE team_aliases SET canonical = ? WHERE alias = ?', into, r.alias);
-        }
-      }
-      // Purge self-pointing rows on the survivor.
-      for (const r of rows) {
-        if (r.alias === into) {
-          await tx.run('DELETE FROM team_aliases WHERE alias = ?', r.alias);
-        } else if (teamCompareKey(r.alias) === intoKey) {
-          await tx.run('UPDATE team_aliases SET canonical = ? WHERE alias = ?', into, r.alias);
-        }
-      }
-      const existing = rows.find((r) => teamCompareKey(r.alias) === fromKey);
-      if (existing) {
-        await tx.run('UPDATE team_aliases SET canonical = ?, alias = ? WHERE alias = ?', into, from, existing.alias);
-      } else {
-        await tx.run('INSERT INTO team_aliases (alias, canonical) VALUES (?, ?)', from, into);
+      const { scanned, matched } = await scanTable(t.table, t.column);
+      summary.swept.push({ table: t.table, scanned, matched });
+      if (t.countInto) {
+        const c = (await tx.get(
+          `SELECT CAST(COUNT(*) AS INTEGER) AS c FROM ${t.table} WHERE ${t.column} = ?`,
+          into,
+        )) as any;
+        summary[t.countInto] = Number(c?.c) || 0;
       }
     } catch (e: any) {
-      console.warn('[teams/merge] alias not recorded:', e.message);
+      summary.errors.push({ table: t.table, message: e?.message ?? String(e) });
     }
-  });
+  }
+
+  // Overrides / one-row-per-team tables: same key sweep, then apply
+  // the same collision policy as the exact-match version (keep the
+  // survivor's row on collision).
+  const singleRow: Array<{ table: string }> = [
+    { table: 'team_home_stadiums' },
+    { table: 'team_logos' },
+    { table: 'team_short_names' },
+    { table: 'team_display_names' },
+    { table: 'team_color_overrides' },
+  ];
+  for (const t of singleRow) {
+    try {
+      const rows = (await tx.all(`SELECT team_name FROM ${t.table}`)) as Array<{ team_name: string }>;
+      const dstExists = rows.some((r) => r.team_name === into);
+      let matched = 0;
+      for (const r of rows) {
+        const raw = String(r.team_name ?? '');
+        const trimmed = raw.trim();
+        if (!trimmed || raw === into) continue;
+        if (teamCompareKey(trimmed) !== fromKey) continue;
+        if (dstExists) {
+          await tx.run(`DELETE FROM ${t.table} WHERE team_name = ?`, raw);
+        } else {
+          await tx.run(`UPDATE ${t.table} SET team_name = ? WHERE team_name = ?`, into, raw);
+        }
+        matched += 1;
+      }
+      summary.swept.push({ table: t.table, scanned: rows.length, matched });
+    } catch (e: any) {
+      summary.errors.push({ table: t.table, message: e?.message ?? String(e) });
+    }
+  }
+
+  // Remember the retired name so future ingest lands on the survivor.
+  try {
+    const intoKey = teamCompareKey(into);
+    const rows = (await tx.all('SELECT alias, canonical FROM team_aliases')) as Array<{ alias: string; canonical: string }>;
+    for (const r of rows) {
+      if (teamCompareKey(r.canonical) === fromKey) {
+        await tx.run('UPDATE team_aliases SET canonical = ? WHERE alias = ?', into, r.alias);
+      }
+    }
+    for (const r of rows) {
+      if (r.alias === into) {
+        await tx.run('DELETE FROM team_aliases WHERE alias = ?', r.alias);
+      } else if (teamCompareKey(r.alias) === intoKey) {
+        await tx.run('UPDATE team_aliases SET canonical = ? WHERE alias = ?', into, r.alias);
+      }
+    }
+    const existing = rows.find((r) => teamCompareKey(r.alias) === fromKey);
+    if (existing) {
+      await tx.run('UPDATE team_aliases SET canonical = ?, alias = ? WHERE alias = ?', into, from, existing.alias);
+    } else {
+      await tx.run('INSERT INTO team_aliases (alias, canonical) VALUES (?, ?)', from, into);
+    }
+  } catch (e: any) {
+    summary.errors.push({ table: 'team_aliases', message: e?.message ?? String(e) });
+  }
 
   return summary;
 }
