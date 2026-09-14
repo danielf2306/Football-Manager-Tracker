@@ -14407,62 +14407,71 @@ async function mergeTeamNames(from: string, into: string): Promise<{
 }> {
   const summary = { matches: 0, leagueEntries: 0, tenures: 0, seasons: 0 };
 
+  // Match ANY value whose comparison key equals `from`'s. The exact-
+  // string version silently missed rows whose apostrophe or hyphen was
+  // a Unicode variant of what the caller sent — the whole reason we
+  // normalize keys in the report to begin with. Every distinct value
+  // that keys to `fromKey` gets rewritten to `into`.
+  const fromKey = teamCompareKey(from);
+
+  // (table, column) pairs — sweep each one for values matching `fromKey`
+  // and rewrite them.
+  const targets: Array<{ table: string; column: string; countInto?: keyof typeof summary }> = [
+    { table: 'matches', column: 'opponent', countInto: 'matches' },
+    { table: 'tenures', column: 'team_name', countInto: 'tenures' },
+    { table: 'seasons', column: 'team_name', countInto: 'seasons' },
+    { table: 'league_table_entries', column: 'team_name', countInto: 'leagueEntries' },
+    { table: 'team_historical_placements', column: 'team_name' },
+    { table: 'team_season_qualifications', column: 'team_name' },
+    { table: 'known_clubs', column: 'team_name' },
+    { table: 'team_alternate_stadiums', column: 'team_name' },
+  ];
+
   await db.transaction(async (tx) => {
-    // Wide fan-out of every table that stores a team name in the
-    // clear. Overrides have team_name as PRIMARY KEY, so on a collision
-    // we keep the survivor's row and drop the loser's (the user's most
-    // recent entry wins).
-    const straightForwardRenames: string[] = [
-      'matches SET opponent = ? WHERE opponent = ?',
-      'tenures SET team_name = ? WHERE team_name = ?',
-      'seasons SET team_name = ? WHERE team_name = ?',
-      'league_table_entries SET team_name = ? WHERE team_name = ?',
-      'team_historical_placements SET team_name = ? WHERE team_name = ?',
-      'team_season_qualifications SET team_name = ? WHERE team_name = ?',
-      'known_clubs SET team_name = ? WHERE team_name = ?',
-    ];
-    for (const sql of straightForwardRenames) {
-      try { await tx.run(`UPDATE ${sql}`, into, from); } catch (_) { /* table missing on some deploys */ }
-    }
-    try {
-      const r = (await tx.get('SELECT CAST(COUNT(*) AS INTEGER) AS c FROM matches WHERE opponent = ?', into)) as any;
-      summary.matches = Number(r?.c) || 0;
-    } catch (_) { /* ignore */ }
-    try {
-      const r = (await tx.get('SELECT CAST(COUNT(*) AS INTEGER) AS c FROM league_table_entries WHERE team_name = ?', into)) as any;
-      summary.leagueEntries = Number(r?.c) || 0;
-    } catch (_) { /* ignore */ }
-    try {
-      const r = (await tx.get('SELECT CAST(COUNT(*) AS INTEGER) AS c FROM tenures WHERE team_name = ?', into)) as any;
-      summary.tenures = Number(r?.c) || 0;
-    } catch (_) { /* ignore */ }
-    try {
-      const r = (await tx.get('SELECT CAST(COUNT(*) AS INTEGER) AS c FROM seasons WHERE team_name = ?', into)) as any;
-      summary.seasons = Number(r?.c) || 0;
-    } catch (_) { /* ignore */ }
-
-    // Home stadiums are a one-row-per-team join. On collision keep the
-    // survivor's stadium.
-    try {
-      const dst = (await tx.get('SELECT team_name FROM team_home_stadiums WHERE team_name = ?', into)) as any;
-      if (dst) {
-        await tx.run('DELETE FROM team_home_stadiums WHERE team_name = ?', from);
-      } else {
-        await tx.run('UPDATE team_home_stadiums SET team_name = ? WHERE team_name = ?', into, from);
-      }
-    } catch (_) { /* ignore */ }
-    try {
-      await tx.run('UPDATE team_alternate_stadiums SET team_name = ? WHERE team_name = ?', into, from);
-    } catch (_) { /* ignore */ }
-
-    // Overrides tables — all keyed by team_name PK.
-    for (const table of ['team_logos', 'team_short_names', 'team_display_names', 'team_color_overrides']) {
+    for (const t of targets) {
       try {
-        const dst = (await tx.get(`SELECT team_name FROM ${table} WHERE team_name = ?`, into)) as any;
-        if (dst) {
-          await tx.run(`DELETE FROM ${table} WHERE team_name = ?`, from);
-        } else {
-          await tx.run(`UPDATE ${table} SET team_name = ? WHERE team_name = ?`, into, from);
+        const rows = (await tx.all(
+          `SELECT DISTINCT ${t.column} AS v FROM ${t.table} WHERE ${t.column} IS NOT NULL AND TRIM(${t.column}) <> ''`,
+        )) as Array<{ v: string }>;
+        for (const r of rows) {
+          const v = String(r.v ?? '').trim();
+          if (!v || v === into) continue;
+          if (teamCompareKey(v) !== fromKey) continue;
+          await tx.run(`UPDATE ${t.table} SET ${t.column} = ? WHERE ${t.column} = ?`, into, v);
+        }
+        if (t.countInto) {
+          const c = (await tx.get(
+            `SELECT CAST(COUNT(*) AS INTEGER) AS c FROM ${t.table} WHERE ${t.column} = ?`,
+            into,
+          )) as any;
+          summary[t.countInto] = Number(c?.c) || 0;
+        }
+      } catch (_) { /* table or column missing on this deploy */ }
+    }
+
+    // Overrides / one-row-per-team tables: same key sweep, then apply
+    // the same collision policy as the exact-match version (keep the
+    // survivor's row on collision).
+    const singleRow: Array<{ table: string }> = [
+      { table: 'team_home_stadiums' },
+      { table: 'team_logos' },
+      { table: 'team_short_names' },
+      { table: 'team_display_names' },
+      { table: 'team_color_overrides' },
+    ];
+    for (const t of singleRow) {
+      try {
+        const rows = (await tx.all(`SELECT team_name FROM ${t.table}`)) as Array<{ team_name: string }>;
+        const dstExists = rows.some((r) => r.team_name === into);
+        for (const r of rows) {
+          const v = String(r.team_name ?? '').trim();
+          if (!v || v === into) continue;
+          if (teamCompareKey(v) !== fromKey) continue;
+          if (dstExists) {
+            await tx.run(`DELETE FROM ${t.table} WHERE team_name = ?`, v);
+          } else {
+            await tx.run(`UPDATE ${t.table} SET team_name = ? WHERE team_name = ?`, into, v);
+          }
         }
       } catch (_) { /* table missing */ }
     }
