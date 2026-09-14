@@ -3627,6 +3627,20 @@ app.post('/api/seasons/:id/players/:playerId/reset', async (req, res) => {
 app.get('/api/hall-of-fame/:teamName', async (req, res) => {
   const teamName = req.params.teamName;
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
+  // Two blocks of this payload are expensive and nothing in the app reads
+  // them: `milestones` replays every match_player_stats row the club has ever
+  // recorded, and `allPlayers`/`goldenGeneration` build a full career row per
+  // player. Together they were ~85% of the response on every app open. They
+  // stay available behind ?include= so a future caller can ask, but the keys
+  // are always present (empty) so the response shape never changes.
+  const include = new Set(
+    String(req.query.include ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+  );
+  const wantMilestones = include.has('milestones') || include.has('all');
+  const wantAllPlayers = include.has('allPlayers') || include.has('all');
   try {
     // Get historical seed data
     const historical = await db.all('SELECT * FROM hall_of_fame WHERE team_name = ? ORDER BY category, sort_order', teamName) as any[];
@@ -3968,6 +3982,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
       })(),
       // Debut/retirement ages per player
       ...await (async () => {
+        if (!wantAllPlayers) return { allPlayers: [], goldenGeneration: [] };
         const debutRetireData: Record<string, { debutAge: number | null; debutDate: string | null; debutOpponent: string | null; lastMatchAge: number | null; lastMatchDate: string | null }> = {};
         try {
           if (seasonIds.length > 0) {
@@ -4051,7 +4066,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
         return { allPlayers, goldenGeneration };
       })(),
       milestones: await (async () => {
-        if (seasonIds.length === 0) return [];
+        if (!wantMilestones || seasonIds.length === 0) return [];
         const ph2 = seasonIds.map(() => '?').join(',');
         const matchStats = await db.all(
           `SELECT p.name, p.id as player_id, m.opponent, m.match_date, m.goals_for, m.goals_against,
