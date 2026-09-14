@@ -14284,16 +14284,43 @@ app.post('/api/stadiums/merge', async (req, res) => {
       } catch (_) { /* table not migrated in yet */ }
 
       // Remember the retired name so a future upload that OCRs as `from`
-      // lands on `into` instead of recreating the duplicate. Any alias that
-      // previously pointed AT `from` is re-pointed too, so a chain of merges
-      // (A→B then B→C) collapses to the current survivor rather than
-      // resolving to a name that no longer exists.
+      // lands on `into` instead of recreating the duplicate.
+      //
+      // Matched on the comparison key throughout, because that is what the
+      // lookup uses. Matching the raw string here instead would let two rows
+      // that differ only in spacing or punctuation — "Sammy Ofer" and
+      // "Sammy  Ofer" — sit in the table pointing at DIFFERENT survivors,
+      // and which one won would come down to row order.
       try {
-        await tx.run('UPDATE stadium_aliases SET canonical = ? WHERE canonical = ?', into, from);
-        await tx.run('DELETE FROM stadium_aliases WHERE alias = ?', into);
-        const existing = await tx.get('SELECT alias FROM stadium_aliases WHERE alias = ?', from) as any;
+        const fromKey = stadiumCompareKey(from);
+        const intoKey = stadiumCompareKey(into);
+        const rows = (await tx.all('SELECT alias, canonical FROM stadium_aliases')) as any[];
+
+        for (const r of rows) {
+          // A chain (A→B then B→C) collapses to the current survivor, rather
+          // than leaving A resolving to a name that no longer exists.
+          if (stadiumCompareKey(String(r.canonical)) === fromKey) {
+            await tx.run('UPDATE stadium_aliases SET canonical = ? WHERE alias = ?', into, r.alias);
+          }
+        }
+
+        // The survivor must never resolve to something else. A row whose
+        // alias is EXACTLY the survivor is a pure no-op and goes; one that
+        // merely differs in case or spacing is kept and re-pointed, because
+        // it still does real work — `matches.stadium` groups on the exact
+        // string, so folding "sammy ofer stadium" onto "Sammy Ofer Stadium"
+        // is what stops that spelling splitting off as its own ground.
+        for (const r of rows) {
+          if (String(r.alias) === into) {
+            await tx.run('DELETE FROM stadium_aliases WHERE alias = ?', r.alias);
+          } else if (stadiumCompareKey(String(r.alias)) === intoKey) {
+            await tx.run('UPDATE stadium_aliases SET canonical = ? WHERE alias = ?', into, r.alias);
+          }
+        }
+
+        const existing = rows.find((r: any) => stadiumCompareKey(String(r.alias)) === fromKey);
         if (existing) {
-          await tx.run('UPDATE stadium_aliases SET canonical = ? WHERE alias = ?', into, from);
+          await tx.run('UPDATE stadium_aliases SET canonical = ?, alias = ? WHERE alias = ?', into, from, existing.alias);
         } else {
           await tx.run('INSERT INTO stadium_aliases (alias, canonical) VALUES (?, ?)', from, into);
         }
