@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { getPlayerPhoto, usePlayerPhotoVersion } from '../lib/playerPhotos';
 import { type Line, LINE } from '../lib/squadPositions';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -35,22 +36,75 @@ export function RatingChip({ r, big = false }: { r: number | null; big?: boolean
   );
 }
 
-export function ShirtBadge({ shirt, line, size = 34 }: { shirt: number | null; line: Line; size?: number }) {
+/** The tile to the left of a player's name. Shows their headshot when one
+ *  has been uploaded, and the shirt number when not — with the number kept
+ *  as a corner pill over the photo, so having a picture never costs you the
+ *  number. Callers without a player id (the Best XI swap list) just get the
+ *  number tile. */
+export function ShirtBadge({
+  shirt,
+  line,
+  size = 34,
+  playerId,
+}: {
+  shirt: number | null;
+  line: Line;
+  size?: number;
+  playerId?: number | null;
+}) {
   const l = LINE[line];
+  usePlayerPhotoVersion();
+  // Remember which src failed rather than a boolean: a boolean would null the
+  // photo, which would change the value the reset effect watches, which would
+  // clear the boolean and retry the same broken image forever. Keyed on the
+  // src, a replaced photo retries by itself and a broken one stays down.
+  const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
+  const stored = playerId ? getPlayerPhoto(playerId) : null;
+  const photo = stored && stored !== failedSrc ? stored : null;
+
+  const box: React.CSSProperties = {
+    width: size,
+    height: size,
+    borderRadius: 10,
+    background: l.soft,
+    color: l.c,
+    fontWeight: 800,
+    fontSize: size > 30 ? 13 : 11,
+  };
+
+  if (!photo) {
+    return (
+      <div className="fmx-exp fmx-num grid place-items-center shrink-0" style={box}>
+        {shirt != null ? shirt : '–'}
+      </div>
+    );
+  }
+
   return (
-    <div
-      className="fmx-exp fmx-num grid place-items-center shrink-0"
-      style={{
-        width: size,
-        height: size,
-        borderRadius: 10,
-        background: l.soft,
-        color: l.c,
-        fontWeight: 800,
-        fontSize: size > 30 ? 13 : 11,
-      }}
-    >
-      {shirt != null ? shirt : '–'}
+    <div className="shrink-0" style={{ ...box, position: 'relative', overflow: 'hidden' }}>
+      <img
+        src={photo}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailedSrc(photo)}
+        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+      />
+      {shirt != null && (
+        <span
+          className="fmx-exp fmx-num"
+          style={{
+            position: 'absolute', right: -1, bottom: -1,
+            minWidth: 15, height: 14, padding: '0 3px',
+            display: 'grid', placeItems: 'center',
+            borderRadius: 5, background: l.c, color: '#fff',
+            fontSize: 9, fontWeight: 800, lineHeight: 1,
+            boxShadow: '0 0 0 1.5px var(--surface)',
+          }}
+        >
+          {shirt}
+        </span>
+      )}
     </div>
   );
 }

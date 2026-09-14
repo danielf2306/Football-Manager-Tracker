@@ -49,7 +49,7 @@ function CardA({
       style={{ gap: 10, padding: '11px 12px 11px 13px', background: 'var(--surface)', borderColor: 'var(--line-soft)' }}
     >
       <i className="absolute left-0 top-0 bottom-0" style={{ width: 3, background: l.c }} />
-      <ShirtBadge shirt={shirt} line={line} size={36} />
+      <ShirtBadge shirt={shirt} line={line} size={36} playerId={p.id} />
       <div className="flex-1 min-w-0">
         <div className="flex items-center min-w-0" style={{ gap: 6 }}>
           <span className="truncate" style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--ink)' }}>{playerDisplayName(p.name)}</span>
