@@ -600,6 +600,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
         }
         await tx.run('DELETE FROM player_transfers WHERE save_id = ?', saveId);
         await tx.run('DELETE FROM player_save_full_names WHERE save_id = ?', saveId);
+        try { await tx.run('DELETE FROM save_rivals WHERE save_id = ?', saveId); } catch { /* table may not exist */ }
         // Null out current_tenure_id before deleting tenures (circular FK in PostgreSQL)
         await tx.run('UPDATE saves SET current_tenure_id = NULL WHERE id = ?', saveId);
         await tx.run(`DELETE FROM tenures WHERE id IN (${tenureIds.map(() => '?').join(',')})`, ...tenureIds);
@@ -6851,7 +6852,7 @@ app.delete('/api/matches/:id', async (req, res) => {
   }
 });
 
-const ALLOWED_MATCH_COLS = new Set(['id','season_id','created_at','opponent','competition','goals_for','goals_against','possession','xg','oppda','shot_conversion','match_date','shots_on_target','total_shots','penalties_won','penalties_scored','corners','fouls','crosses_completed','crosses_total','clear_cut_chances','pass_accuracy','woodwork','final_third_passes','offsides','own_goals','venue','opponent_manager','opponent_formation','has_advanced_stats','stadium']);
+const ALLOWED_MATCH_COLS = new Set(['id','season_id','created_at','opponent','competition','goals_for','goals_against','possession','xg','oppda','shot_conversion','match_date','shots_on_target','total_shots','penalties_won','penalties_scored','corners','fouls','crosses_completed','crosses_total','clear_cut_chances','pass_accuracy','woodwork','final_third_passes','offsides','own_goals','venue','opponent_manager','opponent_formation','has_advanced_stats','stadium','tactical_analysis']);
 const ALLOWED_PS_COLS = new Set(['id','match_id','player_id','goals','assists','rating','yellow_cards','red_cards','position']);
 const ALLOWED_GE_COLS = new Set(['id','match_id','player_id','minute','is_own_goal','is_penalty','og_player_name','assist_player_id']);
 
@@ -14701,14 +14702,15 @@ app.post('/api/import', async (req, res) => {
           await tx.run(`INSERT INTO matches (id, season_id, created_at, opponent, competition, goals_for, goals_against,
             possession, xg, oppda, shot_conversion, match_date, shots_on_target, total_shots, penalties_won, penalties_scored,
             corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes,
-            offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats, stadium) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats, stadium, tactical_analysis)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             m.id, m.season_id, m.created_at, m.opponent, normalizeCompetition(m.competition),
             m.goals_for || 0, m.goals_against || 0, m.possession || 0, m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
             m.match_date || null, m.shots_on_target || 0, m.total_shots || 0, m.penalties_won || 0, m.penalties_scored || 0,
             m.corners || 0, m.fouls || 0, m.crosses_completed || 0, m.crosses_total || 0, m.clear_cut_chances || 0,
             m.pass_accuracy || 0, m.woodwork || 0, m.final_third_passes || 0, m.offsides || 0, m.own_goals || 0,
             normalizeVenue(m.venue || 'home'), m.opponent_manager || null, m.opponent_formation || null,
-            m.has_advanced_stats || 0, m.stadium || null);
+            m.has_advanced_stats || 0, m.stadium || null, m.tactical_analysis || null);
         }
       }
 
@@ -14750,6 +14752,15 @@ app.post('/api/import', async (req, res) => {
         }
       }
     });
+
+    // Resync PG sequences after explicit-id inserts
+    if (db.isPg) {
+      for (const table of ['seasons', 'players', 'matches', 'match_player_stats', 'match_goals', 'season_competitions', 'season_trophies']) {
+        try {
+          await db.run(`SELECT setval(pg_get_serial_sequence('${table}', 'id'), GREATEST((SELECT COALESCE(MAX(id), 0) FROM ${table}), 1))`);
+        } catch { /* best-effort */ }
+      }
+    }
 
     const matchCount = await db.get('SELECT COUNT(*) as count FROM matches') as any;
     const seasonCount = await db.get('SELECT COUNT(*) as count FROM seasons') as any;
