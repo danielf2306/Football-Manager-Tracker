@@ -4157,7 +4157,11 @@ app.post('/api/player-merge', async (req, res) => {
   }
 });
 
-// Merge two stadiums: rewrite matches.stadium from source → target, then drop the source row.
+// Merge two stadiums, from the Settings data tool. Delegates to the same
+// implementation as /api/stadiums/merge so a merge made here is recorded as
+// an alias too — without that, the OCR reading the old name simply recreated
+// the ground the user had just folded away. Response shape is unchanged, the
+// Settings UI reads `matchesUpdated`.
 app.post('/api/stadium-merge', async (req, res) => {
   try {
     const { sourceStadiumName, targetStadiumName } = req.body;
@@ -4170,13 +4174,8 @@ app.post('/api/stadium-merge', async (req, res) => {
       return res.status(404).json({ error: `Stadium "${sourceStadiumName}" not found` });
     }
 
-    await db.transaction(async (tx) => {
-      await tx.run('UPDATE matches SET stadium = ? WHERE stadium = ?', targetStadiumName, sourceStadiumName);
-      // Delete every row whose name matches the source — covers duplicates created over time.
-      await tx.run('DELETE FROM stadiums WHERE name = ?', sourceStadiumName);
-    });
-
-    res.json({ success: true, matchesUpdated: Number(matchCount?.c) || 0 });
+    const matchesUpdated = await mergeStadiumNames(String(sourceStadiumName), String(targetStadiumName));
+    res.json({ success: true, matchesUpdated });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -14225,6 +14224,119 @@ app.delete('/api/stadiums/duplicates/dismiss', async (req, res) => {
 // The direction is the caller's choice — the UI asks which name survives —
 // because the better name is a judgement only the user can make.
 // ──────────────────────────────────────────────────────────────────────────
+/**
+ * Fold one stadium name into another: rewrite every match, merge the metadata
+ * rows, carry the photo across, and record the retired name so a later upload
+ * that OCRs it lands on the survivor instead of recreating the duplicate.
+ *
+ * Shared by BOTH merge endpoints. /api/stadium-merge (the Settings data tool)
+ * predates the duplicate scan and used to do only the first half — so a
+ * stadium merged there stayed merged until the OCR read the old name again,
+ * and then quietly came back. Having one implementation is what stops the two
+ * drifting apart a second time.
+ */
+async function mergeStadiumNames(from: string, into: string): Promise<number> {
+  const affected = await db.get(
+    'SELECT CAST(COUNT(*) AS INTEGER) AS c FROM matches WHERE stadium = ?', from) as any;
+  const matchesMoved = Number(affected?.c) || 0;
+
+  await db.transaction(async (tx) => {
+    await tx.run('UPDATE matches SET stadium = ? WHERE stadium = ?', into, from);
+
+    const src = await tx.get('SELECT * FROM stadiums WHERE name = ?', from) as any;
+    const dst = await tx.get('SELECT * FROM stadiums WHERE name = ?', into) as any;
+
+    if (src && dst) {
+      // Fill only the survivor's gaps — never overwrite a value the user
+      // may have typed on the row they chose to keep.
+      const fields = ['city', 'country', 'capacity', 'team_name', 'rw_notes'];
+      const sets: string[] = [];
+      const params: any[] = [];
+      for (const f of fields) {
+        const dstVal = dst[f];
+        const srcVal = src[f];
+        const dstEmpty = dstVal === null || dstVal === undefined || String(dstVal).trim() === '';
+        const srcHas = srcVal !== null && srcVal !== undefined && String(srcVal).trim() !== '';
+        if (dstEmpty && srcHas) { sets.push(`${f} = ?`); params.push(srcVal); }
+      }
+      if (sets.length > 0) {
+        params.push(dst.id);
+        await tx.run(`UPDATE stadiums SET ${sets.join(', ')} WHERE id = ?`, ...params);
+      }
+      await tx.run('DELETE FROM stadiums WHERE id = ?', src.id);
+    } else if (src && !dst) {
+      // The survivor has no metadata row of its own — rename the loser's
+      // rather than dropping the city/capacity the user already entered.
+      await tx.run('UPDATE stadiums SET name = ? WHERE id = ?', into, src.id);
+    }
+
+    // Photos: keep the survivor's, inherit the loser's only if it has none.
+    try {
+      const dstImg = await tx.get('SELECT stadium_name FROM stadium_images WHERE stadium_name = ?', into) as any;
+      if (dstImg) {
+        await tx.run('DELETE FROM stadium_images WHERE stadium_name = ?', from);
+      } else {
+        await tx.run('UPDATE stadium_images SET stadium_name = ? WHERE stadium_name = ?', into, from);
+      }
+    } catch (_) {
+      // stadium_images not migrated in yet.
+    }
+
+    // Any ruling about this pair is now moot — the names are one.
+    try {
+      await tx.run('DELETE FROM stadium_merge_decisions WHERE pair_key = ?', pairKey(from, into));
+    } catch (_) { /* table not migrated in yet */ }
+
+    // Remember the retired name so a future upload that OCRs as `from`
+    // lands on `into` instead of recreating the duplicate.
+    //
+    // Matched on the comparison key throughout, because that is what the
+    // lookup uses. Matching the raw string here instead would let two rows
+    // that differ only in spacing or punctuation — "Sammy Ofer" and
+    // "Sammy  Ofer" — sit in the table pointing at DIFFERENT survivors,
+    // and which one won would come down to row order.
+    try {
+      const fromKey = stadiumCompareKey(from);
+      const intoKey = stadiumCompareKey(into);
+      const rows = (await tx.all('SELECT alias, canonical FROM stadium_aliases')) as any[];
+
+      for (const r of rows) {
+        // A chain (A→B then B→C) collapses to the current survivor, rather
+        // than leaving A resolving to a name that no longer exists.
+        if (stadiumCompareKey(String(r.canonical)) === fromKey) {
+          await tx.run('UPDATE stadium_aliases SET canonical = ? WHERE alias = ?', into, r.alias);
+        }
+      }
+
+      // The survivor must never resolve to something else. A row whose
+      // alias is EXACTLY the survivor is a pure no-op and goes; one that
+      // merely differs in case or spacing is kept and re-pointed, because
+      // it still does real work — `matches.stadium` groups on the exact
+      // string, so folding "sammy ofer stadium" onto "Sammy Ofer Stadium"
+      // is what stops that spelling splitting off as its own ground.
+      for (const r of rows) {
+        if (String(r.alias) === into) {
+          await tx.run('DELETE FROM stadium_aliases WHERE alias = ?', r.alias);
+        } else if (stadiumCompareKey(String(r.alias)) === intoKey) {
+          await tx.run('UPDATE stadium_aliases SET canonical = ? WHERE alias = ?', into, r.alias);
+        }
+      }
+
+      const existing = rows.find((r: any) => stadiumCompareKey(String(r.alias)) === fromKey);
+      if (existing) {
+        await tx.run('UPDATE stadium_aliases SET canonical = ?, alias = ? WHERE alias = ?', into, from, existing.alias);
+      } else {
+        await tx.run('INSERT INTO stadium_aliases (alias, canonical) VALUES (?, ?)', from, into);
+      }
+    } catch (e: any) {
+      console.warn('[stadiums/merge] alias not recorded:', e.message);
+    }
+  });
+
+  await loadStadiumAliases();
+  return matchesMoved;
+}
+
 app.post('/api/stadiums/merge', async (req, res) => {
   const from = typeof req.body?.from === 'string' ? req.body.from.trim() : '';
   const into = typeof req.body?.into === 'string' ? req.body.into.trim() : '';
@@ -14232,104 +14344,7 @@ app.post('/api/stadiums/merge', async (req, res) => {
   if (from === into) return res.status(400).json({ error: 'from and into are the same name' });
 
   try {
-    const affected = await db.get(
-      'SELECT CAST(COUNT(*) AS INTEGER) AS c FROM matches WHERE stadium = ?', from) as any;
-    const matchesMoved = Number(affected?.c) || 0;
-
-    await db.transaction(async (tx) => {
-      await tx.run('UPDATE matches SET stadium = ? WHERE stadium = ?', into, from);
-
-      const src = await tx.get('SELECT * FROM stadiums WHERE name = ?', from) as any;
-      const dst = await tx.get('SELECT * FROM stadiums WHERE name = ?', into) as any;
-
-      if (src && dst) {
-        // Fill only the survivor's gaps — never overwrite a value the user
-        // may have typed on the row they chose to keep.
-        const fields = ['city', 'country', 'capacity', 'team_name', 'rw_notes'];
-        const sets: string[] = [];
-        const params: any[] = [];
-        for (const f of fields) {
-          const dstVal = dst[f];
-          const srcVal = src[f];
-          const dstEmpty = dstVal === null || dstVal === undefined || String(dstVal).trim() === '';
-          const srcHas = srcVal !== null && srcVal !== undefined && String(srcVal).trim() !== '';
-          if (dstEmpty && srcHas) { sets.push(`${f} = ?`); params.push(srcVal); }
-        }
-        if (sets.length > 0) {
-          params.push(dst.id);
-          await tx.run(`UPDATE stadiums SET ${sets.join(', ')} WHERE id = ?`, ...params);
-        }
-        await tx.run('DELETE FROM stadiums WHERE id = ?', src.id);
-      } else if (src && !dst) {
-        // The survivor has no metadata row of its own — rename the loser's
-        // rather than dropping the city/capacity the user already entered.
-        await tx.run('UPDATE stadiums SET name = ? WHERE id = ?', into, src.id);
-      }
-
-      // Photos: keep the survivor's, inherit the loser's only if it has none.
-      try {
-        const dstImg = await tx.get('SELECT stadium_name FROM stadium_images WHERE stadium_name = ?', into) as any;
-        if (dstImg) {
-          await tx.run('DELETE FROM stadium_images WHERE stadium_name = ?', from);
-        } else {
-          await tx.run('UPDATE stadium_images SET stadium_name = ? WHERE stadium_name = ?', into, from);
-        }
-      } catch (_) {
-        // stadium_images not migrated in yet.
-      }
-
-      // Any ruling about this pair is now moot — the names are one.
-      try {
-        await tx.run('DELETE FROM stadium_merge_decisions WHERE pair_key = ?', pairKey(from, into));
-      } catch (_) { /* table not migrated in yet */ }
-
-      // Remember the retired name so a future upload that OCRs as `from`
-      // lands on `into` instead of recreating the duplicate.
-      //
-      // Matched on the comparison key throughout, because that is what the
-      // lookup uses. Matching the raw string here instead would let two rows
-      // that differ only in spacing or punctuation — "Sammy Ofer" and
-      // "Sammy  Ofer" — sit in the table pointing at DIFFERENT survivors,
-      // and which one won would come down to row order.
-      try {
-        const fromKey = stadiumCompareKey(from);
-        const intoKey = stadiumCompareKey(into);
-        const rows = (await tx.all('SELECT alias, canonical FROM stadium_aliases')) as any[];
-
-        for (const r of rows) {
-          // A chain (A→B then B→C) collapses to the current survivor, rather
-          // than leaving A resolving to a name that no longer exists.
-          if (stadiumCompareKey(String(r.canonical)) === fromKey) {
-            await tx.run('UPDATE stadium_aliases SET canonical = ? WHERE alias = ?', into, r.alias);
-          }
-        }
-
-        // The survivor must never resolve to something else. A row whose
-        // alias is EXACTLY the survivor is a pure no-op and goes; one that
-        // merely differs in case or spacing is kept and re-pointed, because
-        // it still does real work — `matches.stadium` groups on the exact
-        // string, so folding "sammy ofer stadium" onto "Sammy Ofer Stadium"
-        // is what stops that spelling splitting off as its own ground.
-        for (const r of rows) {
-          if (String(r.alias) === into) {
-            await tx.run('DELETE FROM stadium_aliases WHERE alias = ?', r.alias);
-          } else if (stadiumCompareKey(String(r.alias)) === intoKey) {
-            await tx.run('UPDATE stadium_aliases SET canonical = ? WHERE alias = ?', into, r.alias);
-          }
-        }
-
-        const existing = rows.find((r: any) => stadiumCompareKey(String(r.alias)) === fromKey);
-        if (existing) {
-          await tx.run('UPDATE stadium_aliases SET canonical = ?, alias = ? WHERE alias = ?', into, from, existing.alias);
-        } else {
-          await tx.run('INSERT INTO stadium_aliases (alias, canonical) VALUES (?, ?)', from, into);
-        }
-      } catch (e: any) {
-        console.warn('[stadiums/merge] alias not recorded:', e.message);
-      }
-    });
-
-    await loadStadiumAliases();
+    const matchesMoved = await mergeStadiumNames(from, into);
     res.json({ success: true, from, into, matchesMoved });
   } catch (error: any) {
     console.error('[stadiums/merge]', error);
