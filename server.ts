@@ -23,7 +23,7 @@ import path from 'path';
 import fs from 'fs';
 import { initDb, initPgDb, normalizeClubName, KNOWN_CLUBS_SEED, type Db } from './src/db.ts';
 import { canonicalClubName, setCanonicalClubs } from './src/clubNames.ts';
-import { renderDuplicatesPage } from './src/stadiumDuplicatesPage.ts';
+import { renderDuplicatesPage, DUPLICATES_PAGE_SCRIPT } from './src/stadiumDuplicatesPage.ts';
 import {
   findStadiumDuplicates,
   clusterDuplicates,
@@ -13981,6 +13981,19 @@ app.get('/api/stadiums/overview', async (req, res) => {
 //
 // ?includeDismissed=true replays pairs the user has already ruled apart.
 // ──────────────────────────────────────────────────────────────────────────
+// The duplicate page's behaviour, served as its own same-origin file.
+// It cannot ride inline in the page: the production CSP sets
+// `script-src 'self'` with no 'unsafe-inline', so an inline <script> is
+// blocked outright and every button on the report goes dead. Registered
+// before the report route so the more specific path matches first.
+app.get('/api/stadiums/duplicates.js', (_req, res) => {
+  res
+    .type('application/javascript; charset=utf-8')
+    // nosniff is set globally, so the content-type above has to be right.
+    .setHeader('Cache-Control', 'no-store');
+  res.send(DUPLICATES_PAGE_SCRIPT);
+});
+
 app.get('/api/stadiums/duplicates', async (req, res) => {
   try {
     // One grouped pass: per ground, per club, per save, split by venue. That

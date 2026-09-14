@@ -182,9 +182,6 @@ export function renderDuplicatesPage(data: PageData): string {
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Duplicate grounds — FM Stats Tracker</title>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Archivo+Expanded:wght@600;700;800&display=swap" rel="stylesheet" />
 <style>
 /* Tokens lifted from src/index.css so the page matches the app without
    pulling in the bundle. */
@@ -197,7 +194,10 @@ export function renderDuplicatesPage(data: PageData): string {
   --pos-soft:rgba(52,211,153,.13); --neg-soft:rgba(244,96,122,.13);
   --gold-soft:rgba(245,196,81,.14); --warn-soft:rgba(245,185,69,.14);
   --r-m:16px;
-  --font-exp:'Archivo Expanded','Archivo',system-ui,sans-serif;
+  /* No webfont link: the production CSP allows stylesheets and fonts from
+     'self' only, so a Google Fonts <link> is blocked and silently falls back.
+     Ask for the same stack the fallback would land on. */
+  --font-exp:'Archivo Expanded','Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;
   --font-sans:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;
 }
 @media (prefers-color-scheme: light) {
@@ -284,8 +284,22 @@ h1{font-family:var(--font-exp);font-size:22px;font-weight:800;letter-spacing:-.0
   </div>
 </div>
 
-<script>
-(function () {
+<script src="/api/stadiums/duplicates.js"></script>
+</body>
+</html>`;
+}
+
+/**
+ * The page's behaviour, served as a SEPARATE same-origin file by
+ * GET /api/stadiums/duplicates.js.
+ *
+ * It cannot be inlined: the production CSP (src/securityHeaders.ts) sets
+ * `script-src 'self'` with no 'unsafe-inline', so an inline <script> is
+ * silently blocked and every button on the page does nothing. Development
+ * relaxes the CSP, which is exactly why that failure only shows up once
+ * deployed — test this page with NODE_ENV=production.
+ */
+export const DUPLICATES_PAGE_SCRIPT = String.raw`(function () {
   function post(url, body) {
     return fetch(url, {
       method: 'POST',
@@ -377,8 +391,4 @@ h1{font-family:var(--font-exp);font-size:22px;font-weight:800;letter-spacing:-.0
       row.classList.toggle('keep', row.querySelector('input[type=radio]').checked);
     });
   });
-})();
-</script>
-</body>
-</html>`;
-}
+})();`;
