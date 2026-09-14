@@ -10501,9 +10501,60 @@ app.delete('/api/teams/:teamName/short-name', async (req, res) => {
   }
 });
 
+// ── Serving stored images ─────────────────────────────────────────────
+// Crests and headshots are stored as base-64 data URLs. Handing those back
+// inside a JSON list means the browser re-downloads every image, for every
+// team and player, on every app open — and can't cache any of it, because
+// it's one JSON body rather than N images. These endpoints hand the bytes
+// over as actual images instead, so the browser caches each one and only
+// fetches the ones it is about to draw.
+function sendStoredImage(res: any, dataUrl: string | undefined | null, versioned: boolean): void {
+  if (!dataUrl) { res.status(404).json({ error: 'Not found' }); return; }
+  const match = /^data:(image\/[a-z+]+);base64,(.*)$/i.exec(dataUrl);
+  if (!match) { res.status(500).json({ error: 'Stored image is malformed' }); return; }
+  const buf = Buffer.from(match[2], 'base64');
+  res.setHeader('Content-Type', match[1]);
+  res.setHeader('Content-Length', String(buf.length));
+  // Callers append ?v=<updated_at>, so a replaced image is a new URL and the
+  // old one can be cached hard. Without a version we only allow a short cache.
+  res.setHeader('Cache-Control', versioned
+    ? 'private, max-age=31536000, immutable'
+    : 'private, max-age=60');
+  res.end(buf);
+}
+
+// The crest for one team, as image bytes.
+app.get('/api/teams/:teamName/logo', async (req, res) => {
+  try {
+    const teamName = decodeURIComponent(req.params.teamName);
+    const row = await db.get('SELECT logo_data_url FROM team_logos WHERE team_name = ?', teamName) as any;
+    sendStoredImage(res, row?.logo_data_url, req.query.v !== undefined);
+  } catch (e: any) {
+    console.error('team logo get:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// The headshot for one player, as image bytes.
+app.get('/api/players/:id/photo', async (req, res) => {
+  try {
+    const playerId = Number(req.params.id);
+    if (!Number.isFinite(playerId) || playerId <= 0) return res.status(400).json({ error: 'invalid player id' });
+    const row = await db.get('SELECT photo_data_url FROM player_photos WHERE player_id = ?', playerId) as any;
+    sendStoredImage(res, row?.photo_data_url, req.query.v !== undefined);
+  } catch (e: any) {
+    console.error('player photo get:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Which teams have a crest, and when each last changed — not the images
+// themselves. The client turns each row into an <img src> pointing at
+// /api/teams/:teamName/logo?v=<updated_at>. This response is a few KB where
+// it used to be several MB.
 app.get('/api/team-logos', async (_req, res) => {
   try {
-    const rows = await db.all('SELECT team_name, logo_data_url FROM team_logos');
+    const rows = await db.all('SELECT team_name, updated_at FROM team_logos');
     res.json({ overrides: rows });
   } catch (e: any) {
     console.error('team-logos list:', e);
@@ -10677,9 +10728,10 @@ app.delete('/api/teams/:teamName/display-name', async (req, res) => {
 // client keeps a module-level cache so PlayerAvatar re-renders every
 // site the moment a photo is saved. Keyed on players.id so renames
 // don't lose the pin.
+// As with the crests: who has a photo and when it changed, not the photos.
 app.get('/api/player-photos', async (_req, res) => {
   try {
-    const rows = await db.all('SELECT player_id, photo_data_url FROM player_photos');
+    const rows = await db.all('SELECT player_id, updated_at FROM player_photos');
     res.json({ photos: rows });
   } catch (e: any) {
     console.error('player-photos list:', e);

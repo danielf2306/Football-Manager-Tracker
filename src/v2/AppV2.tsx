@@ -125,6 +125,11 @@ export default function AppV2() {
     // after a fresh Render deploy. Poll every 30 s for the first
     // ten minutes so the UI picks new crests up without the user
     // having to force-close and reopen the app.
+    //
+    // This poll used to re-download every crest as base-64 — megabytes a
+    // time, twenty times over. The endpoint now returns only which teams
+    // have a crest and when each changed, so a poll is a few KB and the
+    // images themselves come from the browser cache.
     const started = Date.now();
     const poll = window.setInterval(() => {
       if (Date.now() - started > 10 * 60 * 1000) {
