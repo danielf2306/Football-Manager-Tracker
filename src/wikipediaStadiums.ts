@@ -450,6 +450,11 @@ export const WIKIPEDIA_STADIUMS: Record<string, StadiumArticle> = {
   'Estadio Joao Cardoso': { article: 'Estádio João Cardoso' },
 
   // Sweden
+  // The catalogue calls this ground "Tipshallen", but Växjö Tipshall is a
+  // different building — an indoor training hall from 1989 with a tartan
+  // track under the stands. The 12,000 capacity and Växjö DFF both point at
+  // Visma Arena (Myresjöhus Arena until 2020), which is the ground meant.
+  'Tipshallen': { article: 'Visma Arena' },
   'Jamtkraft Arena': { article: 'Jämtkraft Arena' },
   'Strandvallen': { article: 'Strandvallen' },
   'Bravida Arena': { article: 'Bravida Arena' },
