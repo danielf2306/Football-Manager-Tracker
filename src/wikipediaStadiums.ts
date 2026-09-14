@@ -214,6 +214,10 @@ export const WIKIPEDIA_STADIUMS: Record<string, StadiumArticle> = {
   'Hatikva Neighborhood Stadium': { article: 'אצטדיון שכונת התקווה', wiki: 'he' },
   'Kiryat Shmona Stadium': { article: 'אצטדיון עירוני קריית שמונה', wiki: 'he' },
   'Maccabi Field Stadium': { article: 'האצטדיון העירוני כפר קאסם', wiki: 'he' },
+  // The two grounds you asked for by name. The rest of the Israeli lower
+  // divisions are deliberately left unmapped — you'll add those by hand.
+  'Lod Municipal Stadium': { article: 'האצטדיון העירוני לוד', wiki: 'he' },
+  'Afula Illit Stadium': { article: 'האצטדיון העירוני עפולה', wiki: 'he' },
 
   // ── Belgium ────────────────────────────────────────────────────────
   'Jan Breydel Stadium': { article: 'Jan Breydel Stadium' },
