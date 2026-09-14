@@ -391,3 +391,44 @@ describe('clusterDuplicates — behaviour links are opt-in, never transitive', (
     expect(groups[0].members.every((m) => m.nameLinked)).toBe(true);
   });
 });
+
+// server.ts keys the merged-away stadium names on this function, so that a
+// later upload which OCRs the retired name folds into the survivor instead
+// of recreating the duplicate the user just resolved. An exact lower-case
+// match is not enough — OCR is the very thing that produces the variants.
+describe('normalizeStadium as the alias key', () => {
+  const key = 'haifa international stadium';
+
+  it('folds case', () => {
+    expect(normalizeStadium('HAIFA INTERNATIONAL STADIUM')).toBe(key);
+  });
+
+  it('folds surrounding and repeated whitespace', () => {
+    expect(normalizeStadium('  Haifa  International   Stadium ')).toBe(key);
+  });
+
+  it('folds trailing punctuation', () => {
+    expect(normalizeStadium('Haifa International Stadium.')).toBe(key);
+    expect(normalizeStadium('"Haifa International Stadium"')).toBe(key);
+  });
+
+  it('folds accents', () => {
+    expect(normalizeStadium('Háifa Internatiónal Stadium')).toBe(key);
+  });
+
+  it('does NOT fold a name carrying an extra word', () => {
+    // A different name is a new candidate for the scan to raise, not
+    // something to merge away silently behind the user's back.
+    expect(normalizeStadium('Estadio Haifa International Stadium')).not.toBe(key);
+  });
+
+  it('does NOT fold two genuinely different grounds', () => {
+    expect(normalizeStadium('Anfield')).not.toBe(normalizeStadium('Camp Nou'));
+  });
+
+  it('yields an empty key for a name that is only punctuation, so it is skipped', () => {
+    // server.ts drops empty keys on load and on lookup; if it did not, every
+    // punctuation-only name would collide into one alias.
+    expect(normalizeStadium('---')).toBe('');
+  });
+});
