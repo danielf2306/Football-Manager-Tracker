@@ -98,10 +98,18 @@ def find_facepack_files(root: Path, fm_ids: Iterable[int]) -> dict[int, Path]:
         total_scanned += 1
         if path.suffix.lower() not in IMAGE_EXTENSIONS:
             continue
+        # Accept plain "<UID>" and the "face_<UID>" / "player_<UID>"
+        # naming schemes some facepacks use.
         stem = path.stem
-        if not stem.isdigit():
+        if stem.isdigit():
+            fm_id = int(stem)
+        elif stem.startswith(("face_", "player_")):
+            digits = stem.split("_", 1)[1]
+            if not digits.isdigit():
+                continue
+            fm_id = int(digits)
+        else:
             continue
-        fm_id = int(stem)
         if fm_id in wanted and fm_id not in found:
             found[fm_id] = path
         if len(found) == len(wanted):
