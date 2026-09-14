@@ -29,6 +29,7 @@ function loadForm(): string {
  *  so tokens show a number even when the players row has none. */
 export function toXIPlayer(p: SquadPlayer, shirtByName: Record<string, number> = {}): XIPlayer {
   return {
+    id: p.id,
     name: p.name,
     pos: p.position,
     pos2: parseSecondary(p.secondary_positions),

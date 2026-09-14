@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { getPlayerPhoto, usePlayerPhotoVersion } from '../lib/playerPhotos';
+import { usePlayerPhotoSrc } from '../lib/playerPhotos';
 import { type Line, LINE } from '../lib/squadPositions';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -53,14 +53,7 @@ export function ShirtBadge({
   playerId?: number | null;
 }) {
   const l = LINE[line];
-  usePlayerPhotoVersion();
-  // Remember which src failed rather than a boolean: a boolean would null the
-  // photo, which would change the value the reset effect watches, which would
-  // clear the boolean and retry the same broken image forever. Keyed on the
-  // src, a replaced photo retries by itself and a broken one stays down.
-  const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
-  const stored = playerId ? getPlayerPhoto(playerId) : null;
-  const photo = stored && stored !== failedSrc ? stored : null;
+  const { photo, onError } = usePlayerPhotoSrc(playerId);
 
   // ~28% of the tile. At the roster's 36px that is 10px — down from the 15x14
   // it was, which covered most of a shoulder and read as the point of the
@@ -92,7 +85,7 @@ export function ShirtBadge({
         alt=""
         loading="lazy"
         decoding="async"
-        onError={() => setFailedSrc(photo)}
+        onError={onError}
         style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
       />
       {shirt != null && (

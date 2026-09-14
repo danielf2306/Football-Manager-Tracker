@@ -88,7 +88,7 @@ export function SwapCard({
                 fontFamily: 'inherit',
               }}
             >
-              <ShirtBadge shirt={p.shirt} line={pLine} size={30} />
+              <ShirtBadge shirt={p.shirt} line={pLine} size={30} playerId={p.id} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center" style={{ gap: 6 }}>
                   <span style={{ fontWeight: 700, fontSize: 13.5 }}>{playerDisplayName(p.name)}</span>
