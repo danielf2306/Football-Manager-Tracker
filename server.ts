@@ -14436,10 +14436,13 @@ async function mergeTeamNames(from: string, into: string): Promise<{
           `SELECT DISTINCT ${t.column} AS v FROM ${t.table} WHERE ${t.column} IS NOT NULL AND TRIM(${t.column}) <> ''`,
         )) as Array<{ v: string }>;
         for (const r of rows) {
-          const v = String(r.v ?? '').trim();
-          if (!v || v === into) continue;
-          if (teamCompareKey(v) !== fromKey) continue;
-          await tx.run(`UPDATE ${t.table} SET ${t.column} = ? WHERE ${t.column} = ?`, into, v);
+          const raw = String(r.v ?? '');           // exact value as stored
+          const trimmed = raw.trim();
+          if (!trimmed || raw === into) continue;
+          if (teamCompareKey(trimmed) !== fromKey) continue;
+          // Match on the raw value so a trailing space or other invisible
+          // whitespace the SELECT trimmed out still resolves.
+          await tx.run(`UPDATE ${t.table} SET ${t.column} = ? WHERE ${t.column} = ?`, into, raw);
         }
         if (t.countInto) {
           const c = (await tx.get(
@@ -14466,13 +14469,16 @@ async function mergeTeamNames(from: string, into: string): Promise<{
         const rows = (await tx.all(`SELECT team_name FROM ${t.table}`)) as Array<{ team_name: string }>;
         const dstExists = rows.some((r) => r.team_name === into);
         for (const r of rows) {
-          const v = String(r.team_name ?? '').trim();
-          if (!v || v === into) continue;
-          if (teamCompareKey(v) !== fromKey) continue;
+          const raw = String(r.team_name ?? '');
+          const trimmed = raw.trim();
+          if (!trimmed || raw === into) continue;
+          if (teamCompareKey(trimmed) !== fromKey) continue;
+          // Match on the exact stored value (not trimmed) so an entry
+          // with an invisible trailing space still resolves.
           if (dstExists) {
-            await tx.run(`DELETE FROM ${t.table} WHERE team_name = ?`, v);
+            await tx.run(`DELETE FROM ${t.table} WHERE team_name = ?`, raw);
           } else {
-            await tx.run(`UPDATE ${t.table} SET team_name = ? WHERE team_name = ?`, into, v);
+            await tx.run(`UPDATE ${t.table} SET team_name = ? WHERE team_name = ?`, into, raw);
           }
         }
       } catch (_) { /* table missing */ }
