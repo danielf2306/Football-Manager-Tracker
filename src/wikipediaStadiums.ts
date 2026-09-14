@@ -405,4 +405,113 @@ export const WIKIPEDIA_STADIUMS: Record<string, StadiumArticle> = {
   'Daugava Stadium': { article: 'Daugava Stadium (Riga)' },
   'Cherkasy Central Stadium': { article: 'Cherkasy Central Stadium' },
   'Stockhorn Arena': { article: 'Stockhorn Arena' },
+
+  // ── The rest of Europe ─────────────────────────────────────────────
+  // Switzerland
+  'Schutzenwiese': { article: 'Schützenwiese' },
+  'Brugglifeld': { article: 'Brügglifeld' },
+  'Stade Municipal Yverdon': { article: 'Stade Municipal (Yverdon)' },
+  'Stadio di Cornaredo': { article: 'Stadio Cornaredo' },
+  'Stadio Comunale Bellinzona': { article: 'Stadio Comunale (Bellinzona)' },
+  'Tissot Arena': { article: 'Tissot Arena' },
+
+  // Finland
+  'Veritas Stadion': { article: 'Veritas Stadion' },
+  'Tammelan Stadion': { article: 'Tammelan Stadion' },
+  // KuPS's ground has cycled through sponsor names; the article is the city's.
+  'Savon Sanomat Areena': { article: 'Kuopio Football Stadium' },
+  'Hietalahti Stadium': { article: 'Hietalahti Stadium' },
+  'Tehtaan kentta': { article: 'Tehtaan kenttä' },
+
+  // Iceland
+  'Kopavogsvollur': { article: 'Kópavogsvöllur' },
+  'Hlidarendi': { article: 'Hlíðarendi (stadium)' },
+  // Fram moved to Úlfarsárdalur in 2022; the ground there is Lambhagavöllur.
+  'Ulfarsardalsvollur': { article: 'Lambhagavöllur' },
+  'Vikingsvollur': { article: 'Víkingsvöllur' },
+  'Samsung-vollurinn': { article: 'Stjörnuvöllur' },
+
+  // Belgium
+  'Joseph Marien Stadium': { article: 'Joseph Marien Stadium' },
+  'Het Kuipje': { article: 'Het Kuipje' },
+  'Stade du Tivoli': { article: 'Stade du Tivoli' },
+  'Florent Beeckmanstadion': { article: 'Florent Beeckmanstadion' },
+
+  // Hungary
+  'Bozsik Arena': { article: 'Bozsik Aréna' },
+  'Hidegkuti Nandor Stadion': { article: 'Hidegkuti Nándor Stadion' },
+  'Illovszky Rudolf Stadion': { article: 'Illovszky Rudolf Stadion' },
+  'Pancho Arena': { article: 'Pancho Aréna' },
+
+  // Portugal
+  'Estadio do Alverca': { article: 'Estádio do Alverca' },
+  'Parque de Jogos Comendador Joaquim de Almeida Freitas': { article: 'Parque de Jogos Comendador Joaquim de Almeida Freitas' },
+  'Estadio do CD das Aves': { article: 'Estádio do Clube Desportivo das Aves' },
+  'Estadio Joao Cardoso': { article: 'Estádio João Cardoso' },
+
+  // Sweden
+  'Jamtkraft Arena': { article: 'Jämtkraft Arena' },
+  'Strandvallen': { article: 'Strandvallen' },
+  'Bravida Arena': { article: 'Bravida Arena' },
+
+  // Faroe Islands
+  'Torsvollur': { article: 'Tórsvøllur' },
+  'Vid Djupumyrar': { article: 'Við Djúpumýrar' },
+  'Sarpugotu Stadium': { article: 'Sarpugerði' },
+
+  // Luxembourg
+  'Stade de Luxembourg': { article: 'Stade de Luxembourg' },
+  'Stade Emile Mayrisch': { article: 'Stade Émile Mayrisch' },
+  'Stade Jos Nosbaum': { article: 'Stade Jos Nosbaum' },
+
+  // Netherlands
+  'Kras Stadion': { article: 'Kras Stadion' },
+  'Van Donge & De Roo Stadion': { article: 'Van Donge & De Roo Stadion' },
+  // Telstar's ground is the sportpark; the sponsor name is not the article.
+  'Rabobank IJmond Stadion': { article: 'Sportpark Schoonenberg' },
+
+  // Northern Ireland
+  'The Oval': { article: 'The Oval (Belfast)' },
+  'Solitude': { article: 'Solitude (stadium)' },
+  'Inver Park': { article: 'Inver Park' },
+
+  // Albania
+  'Selman Stermasi Stadium': { article: 'Selman Stërmasi Stadium' },
+  'Egnatia Stadium': { article: 'Egnatia Arena' },
+
+  // Armenia
+  'Mika Stadium': { article: 'Mika Stadium' },
+  'Urartu Stadium': { article: 'Urartu Stadium' },
+
+  // Cyprus
+  'Stelios Kyriakides Stadium': { article: 'Stelios Kyriakides Stadium' },
+  'AEK Arena': { article: 'AEK Arena – Georgios Karapatakis' },
+
+  // Denmark — Silkeborg left the old ground for JYSK Park in 2017.
+  'Silkeborg Stadium': { article: 'JYSK Park' },
+  'Sydbank Park': { article: 'Sydbank Park' },
+
+  // Lithuania
+  'Darius and Girenas Stadium': { article: 'Darius and Girėnas Stadium' },
+  'LFF Stadium': { article: 'LFF Stadium' },
+
+  // Malta
+  'Victor Tedesco Stadium': { article: 'Victor Tedesco Stadium' },
+  'Centenary Stadium': { article: 'Centenary Stadium' },
+
+  // Republic of Ireland
+  'Tallaght Stadium': { article: 'Tallaght Stadium' },
+  'Tolka Park': { article: 'Tolka Park' },
+
+  // One-ground countries
+  'Estadi Nacional': { article: 'Estadi Nacional (Andorra)' },
+  'Stadion pod Bijelim Brijegom': { article: 'Stadion pod Bijelim Brijegom' },
+  'Stadion Gradski Koprivnica': { article: 'Gradski Stadion (Koprivnica)' },
+  'Victoria Stadium': { article: 'Victoria Stadium (Gibraltar)' },
+  'Skonto Stadium': { article: 'Skonto Stadium' },
+  // Raków play at the municipal ground on Limanowskiego street.
+  'Limanowskiego Stadium': { article: 'Miejski Stadion Piłkarski Raków' },
+  'San Marino Stadium': { article: 'San Marino Stadium' },
+  'Polissya Stadium': { article: 'Polissya Stadium' },
+  'Park Hall Stadium': { article: 'Park Hall (stadium)' },
 };
