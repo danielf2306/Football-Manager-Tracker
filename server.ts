@@ -10379,6 +10379,7 @@ app.get('/api/known-team-names', async (req, res) => {
       db.all('SELECT team_name AS name FROM team_display_names'),
       db.all('SELECT team_name AS name FROM team_logos'),
       db.all('SELECT team_name AS name FROM team_home_stadiums'),
+      db.all("SELECT DISTINCT team_name AS name FROM league_table_entries WHERE team_name IS NOT NULL AND TRIM(team_name) <> ''"),
     ]);
     const seen = new Set<string>();
     for (const rows of rowsets) {
@@ -10395,6 +10396,46 @@ app.get('/api/known-team-names', async (req, res) => {
     res.type('text/plain; charset=utf-8').send(teams.join('\n'));
   } catch (e: any) {
     console.error('known-team-names:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Every team the DB has ever seen (matches, tenures, league tables,
+// overrides, home stadiums) that doesn't currently have a `team_logos`
+// row. TSV by default so it drops straight into a chat message; JSON
+// with ?format=json.
+app.get('/api/crest-coverage-gap', async (req, res) => {
+  try {
+    const rowsets = await Promise.all([
+      db.all("SELECT DISTINCT opponent AS name FROM matches WHERE opponent IS NOT NULL AND TRIM(opponent) <> ''"),
+      db.all("SELECT DISTINCT team_name AS name FROM tenures WHERE team_name IS NOT NULL AND TRIM(team_name) <> ''"),
+      db.all('SELECT team_name AS name FROM team_short_names'),
+      db.all('SELECT team_name AS name FROM team_display_names'),
+      db.all('SELECT team_name AS name FROM team_home_stadiums'),
+      db.all("SELECT DISTINCT team_name AS name FROM league_table_entries WHERE team_name IS NOT NULL AND TRIM(team_name) <> ''"),
+    ]);
+    const seen = new Set<string>();
+    for (const rows of rowsets) {
+      for (const r of rows as Array<{ name: string }>) {
+        const t = (r.name ?? '').trim();
+        if (t) seen.add(t);
+      }
+    }
+    const withLogo = new Set(
+      ((await db.all('SELECT team_name FROM team_logos')) as Array<{ team_name: string }>).map(
+        (r) => r.team_name,
+      ),
+    );
+    const missing = Array.from(seen)
+      .filter((name) => !withLogo.has(name))
+      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+    if (String(req.query.format || '').toLowerCase() === 'json') {
+      res.json({ count: missing.length, teams: missing });
+      return;
+    }
+    res.type('text/plain; charset=utf-8').send(missing.join('\n'));
+  } catch (e: any) {
+    console.error('crest-coverage-gap:', e);
     res.status(500).json({ error: e.message });
   }
 });

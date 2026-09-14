@@ -126,6 +126,8 @@ export const WIKIPEDIA_ARTICLES: Record<string, CrestArticle> = {
   'Napoli': { article: 'S.S.C. Napoli' },
   'Parma': { article: 'Parma Calcio 1913' },
   'Roma': { article: 'A.S. Roma' },
+  'Sassuolo': { article: 'U.S. Sassuolo Calcio' },
+  'Torino': { article: 'Torino F.C.' },
   'Udinese': { article: 'Udinese Calcio' },
   'Venezia': { article: 'Venezia F.C.' },
 
