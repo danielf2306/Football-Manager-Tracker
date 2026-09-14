@@ -81,8 +81,16 @@ Get-ChildItem -LiteralPath $FacepackDir -Recurse -File -ErrorAction SilentlyCont
     ForEach-Object {
         $scanned++
         $stem = [System.IO.Path]::GetFileNameWithoutExtension($_.Name)
+        # Accept both plain "<UID>" and the "face_<UID>" / "player_<UID>"
+        # naming schemes some facepacks use.
+        $digits = $null
         if ($stem -match '^\d+$') {
-            $fmId = [int64]$stem
+            $digits = $stem
+        } elseif ($stem -match '^(?:face|player)_(\d+)$') {
+            $digits = $Matches[1]
+        }
+        if ($digits) {
+            $fmId = [int64]$digits
             if ($wanted.ContainsKey($fmId) -and -not $found.ContainsKey($fmId)) {
                 $found[$fmId] = $_
             }
