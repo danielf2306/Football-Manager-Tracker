@@ -57,6 +57,30 @@ function canonOpp(name: string | null | undefined): string {
   return canonicalClubName(normalizeClubName(name));
 }
 
+/** One-time-per-boot pass: stamp legacy save_rivals rows with the club their
+ *  save is currently managing, so rivalries can be looked up per club rather
+ *  than per save. Idempotent — only rows still missing a team_name are
+ *  touched, so it costs nothing on every boot after the first. */
+async function backfillRivalTeamNames(database: Db): Promise<void> {
+  try {
+    const result = await database.run(`
+      UPDATE save_rivals
+      SET team_name = (
+        SELECT t.team_name FROM saves s
+        JOIN tenures t ON t.id = s.current_tenure_id
+        WHERE s.id = save_rivals.save_id
+      )
+      WHERE team_name IS NULL
+    `);
+    const changed = result?.changes ?? 0;
+    if (changed > 0) startupLog(`[startup] Stamped ${changed} rival(s) with their club`);
+  } catch (err: any) {
+    // Column not migrated in yet on a very old DB — the read path falls back
+    // to save-scoped rivals, so this is not fatal.
+    console.error('[startup] rival team_name backfill failed:', err?.message);
+  }
+}
+
 /** One-time-per-boot pass: snap existing match opponent names to their canonical
  *  form so OCR variants of the same club stop splitting across rivals / H2H.
  *  Idempotent (canonOpp(canonical) === canonical), so it's safe every startup. */
@@ -1617,6 +1641,100 @@ app.get('/api/career/universe', async (_req, res) => {
       fortress_min: FORTRESS_MIN,
     };
 
+    // ── 4b · Rivals, across every save ──────────────────────────────────
+    // Rivalries are per-club (save_rivals.team_name), so the same enemy marked
+    // in one Maccabi Haifa save counts every meeting in the other one too.
+    // Three balances per rival, which is what makes a rivalry readable: the
+    // record, the goals, and whether it turns on where it was played.
+    let rivals: any[] = [];
+    try {
+      const rivalRows = await db.all(`
+        SELECT m.opponent AS rival, m.venue AS venue,
+               CAST(COUNT(*) AS INTEGER) AS played,
+               CAST(COALESCE(SUM(CASE WHEN m.goals_for > m.goals_against THEN 1 ELSE 0 END), 0) AS INTEGER) AS wins,
+               CAST(COALESCE(SUM(CASE WHEN m.goals_for = m.goals_against THEN 1 ELSE 0 END), 0) AS INTEGER) AS draws,
+               CAST(COALESCE(SUM(CASE WHEN m.goals_for < m.goals_against THEN 1 ELSE 0 END), 0) AS INTEGER) AS losses,
+               CAST(COALESCE(SUM(m.goals_for), 0) AS INTEGER) AS goals_for,
+               CAST(COALESCE(SUM(m.goals_against), 0) AS INTEGER) AS goals_against,
+               MIN(m.match_date) AS first_meeting,
+               MAX(m.match_date) AS last_meeting
+          FROM matches m
+          JOIN seasons se ON se.id = m.season_id
+          JOIN tenures t ON t.id = se.tenure_id
+         WHERE m.opponent IN (
+           SELECT DISTINCT club_name FROM save_rivals WHERE club_name IS NOT NULL AND club_name != ''
+         )
+         GROUP BY m.opponent, m.venue
+      `) as any[];
+
+      const blank = () => ({ played: 0, wins: 0, draws: 0, losses: 0, goals_for: 0, goals_against: 0 });
+      const byRival = new Map<string, any>();
+      for (const r of rivalRows) {
+        const name = String(r.rival);
+        const cur = byRival.get(name) ?? {
+          rival: name,
+          ...blank(),
+          home: blank(),
+          away: blank(),
+          neutral: blank(),
+          first_meeting: null as string | null,
+          last_meeting: null as string | null,
+        };
+        const v = r.venue === 'away' ? 'away' : r.venue === 'neutral' ? 'neutral' : 'home';
+        for (const target of [cur, cur[v]]) {
+          target.played += Number(r.played) || 0;
+          target.wins += Number(r.wins) || 0;
+          target.draws += Number(r.draws) || 0;
+          target.losses += Number(r.losses) || 0;
+          target.goals_for += Number(r.goals_for) || 0;
+          target.goals_against += Number(r.goals_against) || 0;
+        }
+        cur.first_meeting = minDate(cur.first_meeting, r.first_meeting);
+        cur.last_meeting = maxDate(cur.last_meeting, r.last_meeting);
+        byRival.set(name, cur);
+      }
+
+      // Which saves flagged each one, so the UI can tag a rivalry that spans
+      // more than one save the way a merged player row is tagged.
+      const flagRows = await db.all(`
+        SELECT r.club_name AS rival, r.team_name AS team_name, r.save_id AS save_id
+          FROM save_rivals r
+         WHERE r.club_name IS NOT NULL AND r.club_name != ''
+      `) as any[];
+      const clubsByRival = new Map<string, Set<string>>();
+      for (const f of flagRows) {
+        const name = String(f.rival);
+        if (!clubsByRival.has(name)) clubsByRival.set(name, new Set());
+        if (f.team_name) clubsByRival.get(name)!.add(String(f.team_name));
+      }
+
+      rivals = Array.from(byRival.values())
+        .map((r: any) => ({
+          ...r,
+          goal_difference: r.goals_for - r.goals_against,
+          win_rate: r.played > 0 ? Number(((r.wins / r.played) * 100).toFixed(1)) : 0,
+          flagged_by: Array.from(clubsByRival.get(r.rival) ?? []).sort(),
+        }))
+        .sort((a: any, b: any) => b.played - a.played || a.rival.localeCompare(b.rival));
+
+      // A rival marked but never played still belongs on the list — an empty
+      // row says "you flagged them and never met", which is information.
+      for (const [name, clubs] of clubsByRival) {
+        if (byRival.has(name)) continue;
+        rivals.push({
+          rival: name,
+          played: 0, wins: 0, draws: 0, losses: 0, goals_for: 0, goals_against: 0,
+          home: blank(), away: blank(), neutral: blank(),
+          first_meeting: null, last_meeting: null,
+          goal_difference: 0, win_rate: 0,
+          flagged_by: Array.from(clubs).sort(),
+        });
+      }
+    } catch (e: any) {
+      // save_rivals not migrated in yet — the rest of the payload is fine.
+      console.warn('[universe] rivals failed:', e.message);
+    }
+
     // ── 5 · Advanced averages + tracking coverage ───────────────────────
     let advanced: any = null;
     let coverage: any = null;
@@ -1717,6 +1835,7 @@ app.get('/api/career/universe', async (_req, res) => {
       competitions: scan.competitions,
       players,
       grounds,
+      rivals,
       records: {
         biggest_win: scan.biggest_win,
         heaviest_defeat: scan.heaviest_defeat,
@@ -8077,10 +8196,20 @@ app.post('/api/upload-stats', async (req, res) => {
       ) as { save_id: number | null } | undefined;
       if (seasonRow?.save_id != null) {
         saveIdForRivals = seasonRow.save_id;
+        // Club-scoped like the rivals list itself, so a rivalry inherited
+        // from a sibling save at the same club is still recognised here.
         const rows = await db.all(
           `SELECT club_name FROM save_rivals
-           WHERE save_id = ? AND club_name IS NOT NULL`,
-          seasonRow.save_id,
+           WHERE club_name IS NOT NULL
+             AND (
+               save_id = ?
+               OR (team_name IS NOT NULL AND team_name = (
+                 SELECT t.team_name FROM saves s
+                 JOIN tenures t ON t.id = s.current_tenure_id
+                 WHERE s.id = ?
+               ))
+             )`,
+          seasonRow.save_id, seasonRow.save_id,
         ) as { club_name: string }[];
         for (const r of rows) {
           if (r.club_name) rivalClubs.add(r.club_name.trim().toLowerCase());
@@ -9658,16 +9787,39 @@ app.get('/api/saves/:saveId/rivals', async (req, res) => {
   const saveId = Number(req.params.saveId);
   if (!Number.isFinite(saveId)) return res.status(400).json({ error: 'invalid saveId' });
   try {
-    const rows = (await db.all(
-      `SELECT id, save_id, club_name, manager_name, created_at
-       FROM save_rivals
-       WHERE save_id = ?
-       ORDER BY id ASC`,
-      saveId,
+    // Rivalries belong to the club. Every save managing the same club sees
+    // the same enemies, so starting a second spell at Maccabi Haifa does not
+    // mean marking Hapoel Haifa all over again. A save whose club has no
+    // rivals still sees its own legacy rows (team_name NULL, pre-migration).
+    const allRows = (await db.all(
+      `SELECT r.id, r.save_id, r.club_name, r.manager_name, r.created_at, r.team_name
+       FROM save_rivals r
+       WHERE r.save_id = ?
+          OR (
+            r.team_name IS NOT NULL
+            AND r.team_name = (
+              SELECT t.team_name FROM saves s
+              JOIN tenures t ON t.id = s.current_tenure_id
+              WHERE s.id = ?
+            )
+          )
+       ORDER BY r.id ASC`,
+      saveId, saveId,
     )) as Array<{
       id: number; save_id: number; club_name: string | null;
-      manager_name: string | null; created_at: string | null;
+      manager_name: string | null; created_at: string | null; team_name: string | null;
     }>;
+
+    // Two saves at the same club can each hold a row for the same enemy.
+    // Keep the earliest so the id stays stable for delete, and so the list
+    // does not grow a duplicate every time a new save is started.
+    const seen = new Set<string>();
+    const rows = allRows.filter((r) => {
+      const key = `${(r.club_name ?? '').toLowerCase()}|${(r.manager_name ?? '').toLowerCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 
     // Enrichment — for every club-shaped rival, aggregate the H2H record
     // across all matches in this save's tenures. The Rivals card on the
@@ -9819,19 +9971,33 @@ app.post('/api/saves/:saveId/rivals', async (req, res) => {
     // data type of parameter" — a bare `?` bound to NULL has no type
     // context in `? IS NULL`, but inside COALESCE(?, '') the text
     // literal locks the parameter to text.
+    // The club being managed right now — the rivalry is stamped with it so
+    // it follows the club into the user's other saves.
+    const teamRow = await db.get(
+      `SELECT t.team_name FROM saves s
+       JOIN tenures t ON t.id = s.current_tenure_id
+       WHERE s.id = ?`,
+      saveId,
+    ) as { team_name: string | null } | undefined;
+    const teamName = teamRow?.team_name ?? null;
+
+    // Idempotent at CLUB level, not just save level: if another save at the
+    // same club already marked this enemy, return that row instead of
+    // stacking a second one the deduped read would only hide.
     const existing = await db.get(
       `SELECT id, save_id, club_name, manager_name, created_at
        FROM save_rivals
-       WHERE save_id = ?
-         AND COALESCE(club_name, '') = COALESCE(?, '')
-         AND COALESCE(manager_name, '') = COALESCE(?, '')`,
-      saveId, club, manager,
+       WHERE COALESCE(club_name, '') = COALESCE(?, '')
+         AND COALESCE(manager_name, '') = COALESCE(?, '')
+         AND (save_id = ? OR (team_name IS NOT NULL AND team_name = COALESCE(?, '')))
+       ORDER BY id ASC LIMIT 1`,
+      club, manager, saveId, teamName,
     );
     if (existing) return res.json({ rival: existing });
     const result = await db.run(
-      `INSERT INTO save_rivals (save_id, club_name, manager_name)
-       VALUES (?, ?, ?)`,
-      saveId, club, manager,
+      `INSERT INTO save_rivals (save_id, club_name, manager_name, team_name)
+       VALUES (?, ?, ?, ?)`,
+      saveId, club, manager, teamName,
     );
     const newId = (result as { lastID?: number }).lastID
       ?? (await db.get(
@@ -9857,7 +10023,26 @@ app.delete('/api/rivals/:id', async (req, res) => {
   const rivalId = Number(req.params.id);
   if (!Number.isFinite(rivalId)) return res.status(400).json({ error: 'invalid rivalId' });
   try {
-    await db.run('DELETE FROM save_rivals WHERE id = ?', rivalId);
+    // Un-marking a rival has to clear it for every save at that club, or the
+    // deduped read would just surface a sibling save's row and the enemy
+    // would look undeletable. Scoped to the club: a save managing someone
+    // else keeps its own rivalry with the same opponent.
+    const row = await db.get(
+      'SELECT club_name, manager_name, team_name FROM save_rivals WHERE id = ?',
+      rivalId,
+    ) as { club_name: string | null; manager_name: string | null; team_name: string | null } | undefined;
+
+    if (row?.team_name) {
+      await db.run(
+        `DELETE FROM save_rivals
+         WHERE team_name = ?
+           AND COALESCE(club_name, '') = COALESCE(?, '')
+           AND COALESCE(manager_name, '') = COALESCE(?, '')`,
+        row.team_name, row.club_name, row.manager_name,
+      );
+    } else {
+      await db.run('DELETE FROM save_rivals WHERE id = ?', rivalId);
+    }
     res.json({ ok: true });
   } catch (e: any) {
     console.error('rivals delete:', e);
@@ -9876,9 +10061,23 @@ app.get('/api/saves/:saveId/rivals/:rivalId/stats', async (req, res) => {
     return res.status(400).json({ error: 'invalid ids' });
   }
   try {
+    // A rivalry belongs to the club, so the id the list handed us can sit on
+    // a SIBLING save at the same club. Requiring save_id to match would 404
+    // on every inherited rival — which is most of them, once a second save
+    // at the same club exists. The stats below stay scoped to THIS save:
+    // what the sheet shows is this save's head-to-head, not the career one.
     const rival = await db.get(
-      'SELECT id, save_id, club_name, manager_name FROM save_rivals WHERE id = ? AND save_id = ?',
-      rivalId, saveId,
+      `SELECT id, save_id, club_name, manager_name FROM save_rivals
+       WHERE id = ?
+         AND (
+           save_id = ?
+           OR (team_name IS NOT NULL AND team_name = (
+             SELECT t.team_name FROM saves s
+             JOIN tenures t ON t.id = s.current_tenure_id
+             WHERE s.id = ?
+           ))
+         )`,
+      rivalId, saveId, saveId,
     ) as { id: number; save_id: number; club_name: string | null; manager_name: string | null } | undefined;
     if (!rival) return res.status(404).json({ error: 'rival not found' });
 
@@ -16235,6 +16434,12 @@ async function startServer() {
   // Stadium names the user has merged away, so ingest can fold an old OCR
   // spelling straight into the surviving name.
   await loadStadiumAliases();
+
+  // Rivalries belong to the club, not the save file. Rows created before
+  // save_rivals carried a team_name get stamped with their save's current
+  // club, so an existing rival list starts following its club immediately
+  // instead of staying invisible to the user's other saves.
+  await backfillRivalTeamNames(db);
 
   // Fire-and-forget: bulk-import Wikipedia crests 15s after boot so it
   // doesn't extend startup. Skips teams that already have a logo, so

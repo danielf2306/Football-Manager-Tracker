@@ -521,9 +521,16 @@ const PG_SCHEMA = `
     club_name TEXT,
     manager_name TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    -- The club the user was MANAGING when this rival was marked. Rivalries
+    -- belong to the club, not to the save file: start a second save at the
+    -- same club and the same enemies come with it. Stamped at creation so a
+    -- save that later switches clubs keeps its old rivals attached to the
+    -- club they were made for, instead of following the manager.
+    team_name TEXT,
     CHECK (club_name IS NOT NULL OR manager_name IS NOT NULL)
   );
   CREATE INDEX IF NOT EXISTS idx_save_rivals_save ON save_rivals(save_id);
+  CREATE INDEX IF NOT EXISTS idx_save_rivals_team ON save_rivals(team_name);
 
   -- De-duplication log — every push we've delivered has a stable event_key
   -- (e.g. "hattrick:match:123:player:5") so the same trigger never fires
@@ -761,6 +768,8 @@ const SQLITE_MIGRATIONS = [
     label: 'save_rivals',
   },
   { sql: 'CREATE INDEX IF NOT EXISTS idx_save_rivals_save ON save_rivals(save_id)', label: 'save_rivals_idx' },
+  { sql: 'ALTER TABLE save_rivals ADD COLUMN team_name TEXT', label: 'save_rivals_team_name' },
+  { sql: 'CREATE INDEX IF NOT EXISTS idx_save_rivals_team ON save_rivals(team_name)', label: 'save_rivals_team_idx' },
   {
     sql: `CREATE TABLE IF NOT EXISTS team_home_stadiums (
       team_name TEXT PRIMARY KEY,

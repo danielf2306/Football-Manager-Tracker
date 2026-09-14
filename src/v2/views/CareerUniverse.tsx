@@ -83,6 +83,28 @@ type MergedPlayer = {
   splits: PlayerSplit[];
 };
 
+type RivalRec = {
+  played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goals_for: number;
+  goals_against: number;
+};
+
+type Rival = RivalRec & {
+  rival: string;
+  home: RivalRec;
+  away: RivalRec;
+  neutral: RivalRec;
+  first_meeting: string | null;
+  last_meeting: string | null;
+  goal_difference: number;
+  win_rate: number;
+  /** The clubs that marked them — a rivalry can span more than one save. */
+  flagged_by: string[];
+};
+
 type Ground = {
   stadium: string;
   matches: number;
@@ -154,6 +176,7 @@ export type Universe = {
     ratings: MergedPlayer[];
     rating_min_apps: number;
   };
+  rivals: Rival[];
   grounds: {
     total: number;
     top: Ground[];
@@ -187,12 +210,13 @@ export type Universe = {
   } | null;
 };
 
-type CatId = 'all' | 'balance' | 'players' | 'grounds' | 'matches' | 'data';
+type CatId = 'all' | 'balance' | 'players' | 'rivals' | 'grounds' | 'matches' | 'data';
 
 const CATS: Array<{ id: CatId; label: string; emoji: string }> = [
   { id: 'all', label: 'Overview', emoji: '🌍' },
   { id: 'balance', label: 'Balance', emoji: '⚖' },
   { id: 'players', label: 'Players', emoji: '👤' },
+  { id: 'rivals', label: 'Rivals', emoji: '⚔️' },
   { id: 'grounds', label: 'Grounds', emoji: '🏟' },
   { id: 'matches', label: 'Matches', emoji: '⚽' },
   { id: 'data', label: 'Data', emoji: '📊' },
@@ -418,6 +442,7 @@ function Sections({
       {show('balance') && <CompetitionsCard rows={data.competitions} />}
       {show('players') && <ScorersCard players={data.players} saveById={saveById} />}
       {show('players') && <RegularsCard players={data.players} saveById={saveById} />}
+      {show('rivals') && <RivalsCard rivals={data.rivals ?? []} />}
       {show('grounds') && <GroundsCard grounds={data.grounds} />}
       {show('matches') && <RecordsCard records={data.records} saveById={saveById} />}
       {show('matches') && <TrophyCard trophies={data.trophies} saveById={saveById} />}
@@ -773,6 +798,129 @@ function SrcDots({ player, saveById }: { player: MergedPlayer; saveById: Map<num
       ))}
     </>
   );
+}
+
+/* ── 5b · rivals ── */
+function RivalsCard({ rivals }: { rivals: Rival[] }) {
+  const [open, setOpen] = React.useState<string | null>(null);
+  if (rivals.length === 0) return null;
+
+  const played = rivals.filter((r) => r.played > 0);
+  const unplayed = rivals.length - played.length;
+  const totals = played.reduce(
+    (a, r) => ({
+      played: a.played + r.played,
+      wins: a.wins + r.wins,
+      draws: a.draws + r.draws,
+      losses: a.losses + r.losses,
+      goals_for: a.goals_for + r.goals_for,
+      goals_against: a.goals_against + r.goals_against,
+    }),
+    { played: 0, wins: 0, draws: 0, losses: 0, goals_for: 0, goals_against: 0 },
+  );
+  const gd = totals.goals_for - totals.goals_against;
+  const rate = totals.played > 0 ? Math.round((totals.wins / totals.played) * 1000) / 10 : 0;
+
+  return (
+    <SectionCard
+      title="Rivals"
+      meta={`${rivals.length} marked · every save`}
+    >
+      {totals.played > 0 && (
+        <>
+          <div className="verdict" style={{ marginBottom: 13 }}>
+            <Ring pct={rate} color={rate >= 50 ? 'var(--pos)' : 'var(--neg)'} size={72} big={`${rate}%`} sub="WIN" />
+            <div className="verdict-r">
+              <div className="st-lab">Against the rivals</div>
+              <div className="exp verdict-rec fmx-num">
+                {totals.wins}-{totals.draws}-{totals.losses}
+              </div>
+              <div className="verdict-pills">
+                <Pill tone={gd >= 0 ? 'pos' : 'neg'}>
+                  {gd >= 0 ? '+' : ''}
+                  {gd} GD
+                </Pill>
+                <Pill tone="accent">{totals.played} played</Pill>
+              </div>
+            </div>
+          </div>
+          <div style={{ marginBottom: 13 }}>
+            <WDLBar w={totals.wins} d={totals.draws} l={totals.losses} />
+          </div>
+        </>
+      )}
+
+      <div className="rank">
+        {played.map((r, i) => {
+          const expanded = open === r.rival;
+          const rGd = r.goal_difference;
+          return (
+            <button
+              key={r.rival}
+              type="button"
+              className="rank-row rank-tap fmx-press"
+              onClick={() => setOpen((cur) => (cur === r.rival ? null : r.rival))}
+            >
+              <span className="rank-rk">{i + 1}</span>
+              <div className="rank-mid">
+                <div className="rank-top">
+                  <span className="rank-name">
+                    <bdi>{r.rival}</bdi>
+                    {r.flagged_by.length > 1 && (
+                      <span className="pill pill-gold" style={{ height: 16, fontSize: 9, padding: '0 6px', marginLeft: 4 }}>
+                        {r.flagged_by.length} clubs
+                      </span>
+                    )}
+                  </span>
+                  <b className="fmx-num" style={{ color: r.wins > r.losses ? 'var(--pos)' : r.losses > r.wins ? 'var(--neg)' : undefined }}>
+                    {r.wins}-{r.draws}-{r.losses}
+                  </b>
+                </div>
+                <div className="rank-bar">
+                  <WDLBar w={r.wins} d={r.draws} l={r.losses} height={7} />
+                </div>
+                {expanded ? (
+                  <span className="rank-sub" style={{ display: 'block' }}>
+                    <span style={{ display: 'block' }}>
+                      Goals {r.goals_for}–{r.goals_against} ({rGd >= 0 ? '+' : ''}{rGd}) · {r.played} played
+                    </span>
+                    <span style={{ display: 'block' }}>{venueLine('Home', r.home)}</span>
+                    <span style={{ display: 'block' }}>{venueLine('Away', r.away)}</span>
+                    {r.neutral.played > 0 && <span style={{ display: 'block' }}>{venueLine('Neutral', r.neutral)}</span>}
+                  </span>
+                ) : (
+                  <div className="rank-sub">
+                    {r.goals_for}–{r.goals_against} goals ({rGd >= 0 ? '+' : ''}{rGd}) ·{' '}
+                    {venueShort('H', r.home)} · {venueShort('A', r.away)}
+                  </div>
+                )}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {unplayed > 0 && (
+        <div className="kv" style={{ marginTop: 11 }}>
+          <span className="k">Marked but never met</span>
+          <span className="v" style={{ color: 'var(--ink-3)' }}>{unplayed}</span>
+        </div>
+      )}
+    </SectionCard>
+  );
+}
+
+/** "Home 8-2-1 · 24–9" — the record and the goals for one venue. */
+function venueLine(label: string, r: RivalRec): string {
+  if (r.played === 0) return `${label} — never played`;
+  const gd = r.goals_for - r.goals_against;
+  return `${label} ${r.wins}-${r.draws}-${r.losses} · ${r.goals_for}–${r.goals_against} (${gd >= 0 ? '+' : ''}${gd})`;
+}
+
+/** Compact one-line form for the collapsed row. */
+function venueShort(label: string, r: RivalRec): string {
+  if (r.played === 0) return `${label} —`;
+  return `${label} ${r.wins}-${r.draws}-${r.losses}`;
 }
 
 /* ── 6 · grounds ── */
