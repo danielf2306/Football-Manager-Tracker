@@ -390,6 +390,17 @@ const PG_SCHEMA = `
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
+  -- Same shape as stadium_aliases, for team-name spelling drift
+  -- ("Hapoel Be'er Sheva" vs "Hapoel Be'er-Sheva", "Kiryat-Shmona" vs
+  -- "Ironi Kiryat Shmona", "Nott'm Forest" vs "Nottingham Forest").
+  -- Applied on ingest by resolveTeamAlias() in server.ts so a re-uploaded
+  -- OCR mis-spelling lands on the survivor and stops splitting standings.
+  CREATE TABLE IF NOT EXISTS team_aliases (
+    alias TEXT PRIMARY KEY,
+    canonical TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
   -- FM save-game Unique ID per player. Stable across saves for real
   -- players — the same Yildiz has the same fm_id no matter what club
   -- he was transferred to in the save. Lets us match a facepack
@@ -852,6 +863,14 @@ const SQLITE_MIGRATIONS = [
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
     label: 'stadium_aliases',
+  },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS team_aliases (
+      alias TEXT PRIMARY KEY,
+      canonical TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'team_aliases',
   },
   { sql: 'ALTER TABLE players ADD COLUMN fm_id INTEGER', label: 'fm_id' },
   { sql: 'CREATE INDEX IF NOT EXISTS idx_players_fm_id ON players(fm_id)', label: 'idx_players_fm_id' },
