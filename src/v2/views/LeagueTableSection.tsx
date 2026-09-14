@@ -3,6 +3,7 @@ import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { LEAGUE_FORMATS } from '@/src/leagues';
 import { QUAL, qualKeyFromLabel, qualKeyFromMarker, type QualKey } from '@/src/leagueThemes';
+import { ClubCrest } from '../components/ClubCrest';
 
 /* ──────────────────────────────────────────────────────────────────────────
    LeagueTableSection — the freshest league snapshot for the active season.
@@ -401,6 +402,7 @@ function TableRow({
       <div className="min-w-0">
         <div className="flex items-center gap-1.5 min-w-0">
           <TrendIcon trend={trend} />
+          <ClubCrest name={entry.team_name} size={18} radius={4} fontSize={9} />
           {onSelect ? (
             <button
               type="button"
