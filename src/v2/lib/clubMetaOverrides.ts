@@ -72,12 +72,29 @@ export function setAllShortNames(rows: Array<{ team_name: string; short_name: st
   }
   notify();
 }
-export function setAllLogos(rows: Array<{ team_name: string; logo_data_url: string }>): void {
+/** The cacheable URL for one club's crest. The `v` is the row's updated_at,
+ *  so a replaced crest is a new URL and the old one caches indefinitely. */
+export function clubLogoUrl(teamName: string, version?: string | null): string {
+  const v = version ? `?v=${encodeURIComponent(version)}` : '';
+  return `/api/teams/${encodeURIComponent(teamName)}/logo${v}`;
+}
+
+/** What this stores is a URL, not the image. /api/team-logos used to return
+ *  every crest as base-64 in one body — several MB the browser could not
+ *  cache and re-fetched on every app open. It now returns only which teams
+ *  have a crest and when each changed; the crest itself is fetched per team,
+ *  on demand, and cached by the browser. */
+export function setAllLogos(
+  rows: Array<{ team_name: string; updated_at?: string | null; logo_data_url?: string }>,
+): void {
   logos.clear();
   logosTight.clear();
   for (const r of rows) {
-    logos.set(normalize(r.team_name), r.logo_data_url);
-    logosTight.set(tightKey(r.team_name), r.logo_data_url);
+    // logo_data_url is still accepted so an older cached response, or a
+    // caller that already has the bytes, keeps working.
+    const src = r.logo_data_url ?? clubLogoUrl(r.team_name, r.updated_at);
+    logos.set(normalize(r.team_name), src);
+    logosTight.set(tightKey(r.team_name), src);
   }
   notify();
 }
