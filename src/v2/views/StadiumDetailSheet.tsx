@@ -96,9 +96,10 @@ export function StadiumDetailSheet({
 
   const { data, loading, refetch } = useFetch<Response>(url, { persistKey: url ?? undefined });
   const [editing, setEditing] = React.useState(false);
+  const [photoEditing, setPhotoEditing] = React.useState(false);
 
-  // Close the editor whenever a different ground is opened.
-  React.useEffect(() => { setEditing(false); }, [stadiumName, open]);
+  // Close the editors whenever a different ground is opened.
+  React.useEffect(() => { setEditing(false); setPhotoEditing(false); }, [stadiumName, open]);
 
   const location = data?.stadium?.city
     ? `${data.stadium.city}${data.stadium.country ? `, ${data.stadium.country}` : ''}`
@@ -109,17 +110,29 @@ export function StadiumDetailSheet({
   return (
     <Sheet open={open} onClose={onClose} desktopWidth={480} ariaLabel="Stadium details">
       <div className="bcast">
-        {data?.image?.hasImage && stadiumName && (
-          <StadiumPhoto name={stadiumName} version={data.image.updatedAt} credit={data.image.credit} />
-        )}
         <div className="rhero blue">
           <button type="button" className="bc-x" style={{ position: 'absolute', top: 12, right: 12 }} onClick={onClose} aria-label="Close">✕</button>
-          <div className="emblem" aria-hidden>🏟️</div>
+          <StadiumEmblem
+            name={stadiumName}
+            hasImage={!!data?.image?.hasImage}
+            version={data?.image?.updatedAt ?? null}
+            onEdit={stadiumName ? () => setPhotoEditing(true) : undefined}
+          />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="rt">{stadiumName ?? 'Stadium'}</div>
             <div className="rs">{sub}</div>
           </div>
         </div>
+
+        {stadiumName && data && (
+          <StadiumPhoto
+            name={stadiumName}
+            hasImage={!!data.image?.hasImage}
+            version={data.image?.updatedAt ?? null}
+            credit={data.image?.credit ?? null}
+            onEdit={() => setPhotoEditing(true)}
+          />
+        )}
 
         {loading && !data ? (
           <div className="hint" style={{ textAlign: 'center', padding: 18 }}>Loading…</div>
@@ -134,12 +147,13 @@ export function StadiumDetailSheet({
               onSaved={refetch}
             />
 
-            {editing && stadiumName && (
+            {(editing || photoEditing) && stadiumName && (
               <PhotoPanel
                 stadiumName={stadiumName}
                 hasImage={!!data.image?.hasImage}
                 credit={data.image?.credit ?? null}
                 onSaved={refetch}
+                onDone={() => setPhotoEditing(false)}
               />
             )}
 
@@ -209,20 +223,116 @@ function stadiumImageSrc(name: string, version: string | null): string {
   return `/api/stadiums/by-name/${encodeURIComponent(name)}/image${v}`;
 }
 
-function StadiumPhoto({ name, version, credit }: { name: string; version: string | null; credit: string | null }) {
+/** The 60 px tile in the hero. Shows the ground's photo when it has one,
+ *  the generic emoji when it doesn't — and either way it is the quickest
+ *  route to changing the picture. */
+function StadiumEmblem({
+  name,
+  hasImage,
+  version,
+  onEdit,
+}: {
+  name: string | null;
+  hasImage: boolean;
+  version: string | null;
+  onEdit?: () => void;
+}) {
   const [failed, setFailed] = React.useState(false);
   React.useEffect(() => { setFailed(false); }, [name, version]);
-  if (failed) return null;
+  const showPhoto = hasImage && !failed && name;
+
+  const inner = showPhoto ? (
+    <img
+      src={stadiumImageSrc(name!, version)}
+      alt=""
+      onError={() => setFailed(true)}
+      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+    />
+  ) : (
+    <span aria-hidden>🏟️</span>
+  );
+
+  if (!onEdit) return <div className="emblem" style={showPhoto ? { padding: 0, overflow: 'hidden' } : undefined}>{inner}</div>;
   return (
-    <figure style={{ margin: 0, borderRadius: 12, overflow: 'hidden', border: '1px solid var(--line)', background: 'var(--surface-2)' }}>
-      <img
-        src={stadiumImageSrc(name, version)}
-        alt={`${name}`}
-        onError={() => setFailed(true)}
-        style={{ display: 'block', width: '100%', aspectRatio: '16 / 9', objectFit: 'cover' }}
-      />
+    <button
+      type="button"
+      className="emblem"
+      onClick={onEdit}
+      title={hasImage ? 'Change the photo' : 'Add a photo'}
+      aria-label={hasImage ? 'Change the photo' : 'Add a photo'}
+      style={{ padding: 0, overflow: 'hidden', cursor: 'pointer', font: 'inherit' }}
+    >
+      {inner}
+    </button>
+  );
+}
+
+/** The wide strip under the name. Deliberately shallow — the ground already
+ *  has a thumbnail in the hero, so this is a band rather than a hero image.
+ *  Tapping it opens the uploader; with no photo it becomes the invitation to
+ *  add one. */
+function StadiumPhoto({
+  name,
+  hasImage,
+  version,
+  credit,
+  onEdit,
+}: {
+  name: string;
+  hasImage: boolean;
+  version: string | null;
+  credit: string | null;
+  onEdit: () => void;
+}) {
+  const [failed, setFailed] = React.useState(false);
+  React.useEffect(() => { setFailed(false); }, [name, version]);
+
+  if (!hasImage || failed) {
+    return (
+      <button
+        type="button"
+        onClick={onEdit}
+        className="hint"
+        style={{
+          width: '100%', border: '1px dashed var(--line)', borderRadius: 12,
+          background: 'var(--surface-2)', color: 'var(--ink-3)', cursor: 'pointer',
+          padding: '11px 13px', textAlign: 'center', font: 'inherit', fontSize: 11.5,
+        }}
+      >
+        📷 Add a photo of this ground
+      </button>
+    );
+  }
+
+  return (
+    <figure style={{ margin: 0, position: 'relative', borderRadius: 12, overflow: 'hidden', border: '1px solid var(--line)', background: 'var(--surface-2)' }}>
+      <button
+        type="button"
+        onClick={onEdit}
+        title="Change the photo"
+        style={{ display: 'block', width: '100%', padding: 0, border: 0, background: 'none', cursor: 'pointer' }}
+      >
+        <img
+          src={stadiumImageSrc(name, version)}
+          alt={name}
+          onError={() => setFailed(true)}
+          style={{ display: 'block', width: '100%', aspectRatio: '3 / 1', maxHeight: 170, objectFit: 'cover' }}
+        />
+      </button>
+      <button
+        type="button"
+        onClick={onEdit}
+        style={{
+          position: 'absolute', right: 8, top: 8, height: 26, padding: '0 9px',
+          borderRadius: 999, border: '1px solid rgba(255,255,255,.28)',
+          background: 'rgba(0,0,0,.55)', color: '#fff', fontSize: 10.5, fontWeight: 800,
+          letterSpacing: '.04em', cursor: 'pointer', backdropFilter: 'blur(4px)',
+        }}
+      >
+        Change
+      </button>
       {credit && (
-        <figcaption className="hint" style={{ padding: '7px 11px', borderTop: '1px solid var(--line-soft)' }}>{credit}</figcaption>
+        <figcaption className="hint" style={{ padding: '6px 11px', borderTop: '1px solid var(--line-soft)' }}>{credit}</figcaption>
       )}
     </figure>
   );
@@ -233,11 +343,15 @@ function PhotoPanel({
   hasImage,
   credit,
   onSaved,
+  onDone,
 }: {
   stadiumName: string;
   hasImage: boolean;
   credit: string | null;
   onSaved: () => void;
+  /** Present when the panel was opened by tapping the picture, so it can
+   *  close itself again once the job is done. */
+  onDone?: () => void;
 }) {
   const { showToast } = useToast();
   const [busy, setBusy] = React.useState(false);
@@ -259,6 +373,7 @@ function PhotoPanel({
       if (!res.ok) throw new Error(body?.error || 'Upload failed');
       showToast({ tone: 'success', message: 'Stadium photo saved' });
       onSaved();
+      onDone?.();
     } catch (e: any) {
       showToast({ tone: 'error', message: e?.message || 'Upload failed' });
     } finally {
@@ -304,7 +419,19 @@ function PhotoPanel({
 
   return (
     <div className="panel">
-      <div className="ph"><span className="pt">Photo</span></div>
+      <div className="ph">
+        <span className="pt">Photo</span>
+        {onDone && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            style={{ width: 'auto', padding: '0 12px', marginLeft: 'auto' }}
+            onClick={onDone}
+          >
+            Done
+          </button>
+        )}
+      </div>
       <div style={{ padding: 13, display: 'flex', flexDirection: 'column', gap: 11 }}>
         <div className="note info">
           <span className="i">&#8505;&#65038;</span>
