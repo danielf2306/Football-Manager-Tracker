@@ -10844,10 +10844,13 @@ app.get('/api/players/photos/missing', async (req, res) => {
       return res.status(400).json({ error: 'saveId must be a number' });
     }
 
-    const where = saveId !== null ? 'WHERE t.save_id = ?' : '';
-    const params = saveId !== null ? [saveId] : [];
+    // One pass over every player who has appeared anywhere, carrying which
+    // saves they appeared in. The page filters on that client-side, so
+    // switching save is instant and doesn't throw away the photos you just
+    // added; JSON callers get the scoped list they asked for instead.
     const rows = await db.all(
       `SELECT p.id, p.name, p.position, p.shirt_number, p.is_youth, p.retired,
+              t.save_id AS save_id,
               CAST(COUNT(DISTINCT mps.match_id) AS INTEGER) AS apps,
               CAST(COALESCE(SUM(mps.goals), 0) AS INTEGER) AS goals,
               CAST(COALESCE(SUM(mps.assists), 0) AS INTEGER) AS assists,
@@ -10857,19 +10860,38 @@ app.get('/api/players/photos/missing', async (req, res) => {
          JOIN matches m ON m.id = mps.match_id
          JOIN seasons se ON se.id = m.season_id
          JOIN tenures t ON t.id = se.tenure_id
-         ${where}
-        GROUP BY p.id, p.name, p.position, p.shirt_number, p.is_youth, p.retired`,
-      ...params,
+        GROUP BY p.id, p.name, p.position, p.shirt_number, p.is_youth, p.retired, t.save_id`,
     ) as any[];
 
     const withPhoto = new Set(
       (await db.all('SELECT player_id FROM player_photos') as any[]).map((r: any) => Number(r.player_id)),
     );
 
-    const missing = rows
-      .filter((r: any) => !withPhoto.has(Number(r.id)))
-      .map((r: any) => ({
-        id: Number(r.id),
+    // Collapse the per-save rows into one row per player. A player is global
+    // — one row in `players` shared by every save — so the totals are their
+    // career across saves, and a photo added once covers all of them.
+    type Row = {
+      id: number; name: string; position: string | null; shirt_number: number | null;
+      is_youth: boolean; retired: boolean; apps: number; goals: number; assists: number;
+      last_match: string | null; saveIds: number[];
+    };
+    const byPlayer = new Map<number, Row>();
+    for (const r of rows) {
+      const id = Number(r.id);
+      const existing = byPlayer.get(id);
+      const sid = r.save_id != null ? Number(r.save_id) : null;
+      if (existing) {
+        existing.apps += Number(r.apps) || 0;
+        existing.goals += Number(r.goals) || 0;
+        existing.assists += Number(r.assists) || 0;
+        if (r.last_match && (!existing.last_match || r.last_match > existing.last_match)) {
+          existing.last_match = r.last_match;
+        }
+        if (sid != null && !existing.saveIds.includes(sid)) existing.saveIds.push(sid);
+        continue;
+      }
+      byPlayer.set(id, {
+        id,
         name: r.name,
         position: r.position ?? null,
         shirt_number: r.shirt_number ?? null,
@@ -10879,22 +10901,63 @@ app.get('/api/players/photos/missing', async (req, res) => {
         goals: Number(r.goals) || 0,
         assists: Number(r.assists) || 0,
         last_match: r.last_match ?? null,
-      }))
+        saveIds: sid != null ? [sid] : [],
+      });
+    }
+    const all = [...byPlayer.values()];
+    for (const r of all) r.saveIds.sort((a, b) => a - b);
+
+    // Per-save tallies, so the counters are right in every scope rather than
+    // always showing the career total.
+    const saveRows = await db.all('SELECT id, name, is_archived FROM saves ORDER BY is_archived, id') as any[];
+    const saves = saveRows.map((s: any) => {
+      const id = Number(s.id);
+      const mine = all.filter((r) => r.saveIds.includes(id));
+      const have = mine.filter((r) => withPhoto.has(r.id)).length;
+      return {
+        id,
+        name: s.name as string,
+        archived: !!Number(s.is_archived),
+        total: mine.length,
+        withPhoto: have,
+        missingCount: mine.length - have,
+      };
+    }).filter((s) => s.total > 0);
+
+    const scoped = saveId !== null ? all.filter((r) => r.saveIds.includes(saveId)) : all;
+    const missing = (saveId !== null ? scoped : all)
+      .filter((r) => !withPhoto.has(r.id))
       .sort((a, b) => b.apps - a.apps || a.name.localeCompare(b.name));
 
     const payload = {
       scope: saveId !== null ? 'save' : 'all',
       saveId,
-      total: rows.length,
-      withPhoto: rows.length - missing.length,
+      total: scoped.length,
+      withPhoto: scoped.length - missing.length,
       missingCount: missing.length,
+      saves,
       missing,
     };
 
     const forced = String(req.query.format || '').toLowerCase();
     const wantsHtml = forced === 'html' || (forced !== 'json' && req.accepts(['json', 'html']) === 'html');
     if (wantsHtml) {
-      res.type('text/html; charset=utf-8').send(renderMissingPhotosPage(payload));
+      // The page always carries every player plus their saves and filters
+      // in the browser, so a chip click is instant. ?saveId= only decides
+      // which chip starts active.
+      res.type('text/html; charset=utf-8').send(
+        renderMissingPhotosPage({
+          ...payload,
+          scope: 'all',
+          total: all.length,
+          withPhoto: all.length - all.filter((r) => !withPhoto.has(r.id)).length,
+          missingCount: all.filter((r) => !withPhoto.has(r.id)).length,
+          missing: all
+            .filter((r) => !withPhoto.has(r.id))
+            .sort((a, b) => b.apps - a.apps || a.name.localeCompare(b.name)),
+          activeSaveId: saveId,
+        }),
+      );
       return;
     }
     res.json(payload);
