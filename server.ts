@@ -32,6 +32,7 @@ import {
   REASON_LABELS,
   type StadiumEntry,
 } from './src/stadiumNames.ts';
+import { findDuplicateTeamGroups, teamCompareKey } from './src/teamNames.ts';
 import {
   mergePlayers,
   ratingMinApps,
@@ -14391,6 +14392,178 @@ app.post('/api/stadiums/merge', async (req, res) => {
     console.error('[stadiums/merge]', error);
     res.status(500).json({ error: error.message });
   }
+});
+
+// ── Team-name de-duplication ─────────────────────────────────────────
+// Mirrors the stadium flow: detect groups by teamCompareKey, let the
+// user merge them into a single canonical name, record the retired
+// spellings in `team_aliases` so future OCR uploads don't recreate
+// the row.
+async function mergeTeamNames(from: string, into: string): Promise<{
+  matches: number;
+  leagueEntries: number;
+  tenures: number;
+  seasons: number;
+}> {
+  const summary = { matches: 0, leagueEntries: 0, tenures: 0, seasons: 0 };
+
+  await db.transaction(async (tx) => {
+    // Wide fan-out of every table that stores a team name in the
+    // clear. Overrides have team_name as PRIMARY KEY, so on a collision
+    // we keep the survivor's row and drop the loser's (the user's most
+    // recent entry wins).
+    const straightForwardRenames: string[] = [
+      'matches SET opponent = ? WHERE opponent = ?',
+      'tenures SET team_name = ? WHERE team_name = ?',
+      'seasons SET team_name = ? WHERE team_name = ?',
+      'league_table_entries SET team_name = ? WHERE team_name = ?',
+      'team_historical_placements SET team_name = ? WHERE team_name = ?',
+      'team_season_qualifications SET team_name = ? WHERE team_name = ?',
+      'known_clubs SET team_name = ? WHERE team_name = ?',
+    ];
+    for (const sql of straightForwardRenames) {
+      try { await tx.run(`UPDATE ${sql}`, into, from); } catch (_) { /* table missing on some deploys */ }
+    }
+    try {
+      const r = (await tx.get('SELECT CAST(COUNT(*) AS INTEGER) AS c FROM matches WHERE opponent = ?', into)) as any;
+      summary.matches = Number(r?.c) || 0;
+    } catch (_) { /* ignore */ }
+    try {
+      const r = (await tx.get('SELECT CAST(COUNT(*) AS INTEGER) AS c FROM league_table_entries WHERE team_name = ?', into)) as any;
+      summary.leagueEntries = Number(r?.c) || 0;
+    } catch (_) { /* ignore */ }
+    try {
+      const r = (await tx.get('SELECT CAST(COUNT(*) AS INTEGER) AS c FROM tenures WHERE team_name = ?', into)) as any;
+      summary.tenures = Number(r?.c) || 0;
+    } catch (_) { /* ignore */ }
+    try {
+      const r = (await tx.get('SELECT CAST(COUNT(*) AS INTEGER) AS c FROM seasons WHERE team_name = ?', into)) as any;
+      summary.seasons = Number(r?.c) || 0;
+    } catch (_) { /* ignore */ }
+
+    // Home stadiums are a one-row-per-team join. On collision keep the
+    // survivor's stadium.
+    try {
+      const dst = (await tx.get('SELECT team_name FROM team_home_stadiums WHERE team_name = ?', into)) as any;
+      if (dst) {
+        await tx.run('DELETE FROM team_home_stadiums WHERE team_name = ?', from);
+      } else {
+        await tx.run('UPDATE team_home_stadiums SET team_name = ? WHERE team_name = ?', into, from);
+      }
+    } catch (_) { /* ignore */ }
+    try {
+      await tx.run('UPDATE team_alternate_stadiums SET team_name = ? WHERE team_name = ?', into, from);
+    } catch (_) { /* ignore */ }
+
+    // Overrides tables — all keyed by team_name PK.
+    for (const table of ['team_logos', 'team_short_names', 'team_display_names', 'team_color_overrides']) {
+      try {
+        const dst = (await tx.get(`SELECT team_name FROM ${table} WHERE team_name = ?`, into)) as any;
+        if (dst) {
+          await tx.run(`DELETE FROM ${table} WHERE team_name = ?`, from);
+        } else {
+          await tx.run(`UPDATE ${table} SET team_name = ? WHERE team_name = ?`, into, from);
+        }
+      } catch (_) { /* table missing */ }
+    }
+
+    // Remember the retired name so future ingest lands on the survivor.
+    try {
+      const fromKey = teamCompareKey(from);
+      const intoKey = teamCompareKey(into);
+      const rows = (await tx.all('SELECT alias, canonical FROM team_aliases')) as Array<{ alias: string; canonical: string }>;
+
+      // Chain collapse: if any existing alias resolves to `from`, point
+      // it at the current survivor instead so nothing dangles.
+      for (const r of rows) {
+        if (teamCompareKey(r.canonical) === fromKey) {
+          await tx.run('UPDATE team_aliases SET canonical = ? WHERE alias = ?', into, r.alias);
+        }
+      }
+      // Purge self-pointing rows on the survivor.
+      for (const r of rows) {
+        if (r.alias === into) {
+          await tx.run('DELETE FROM team_aliases WHERE alias = ?', r.alias);
+        } else if (teamCompareKey(r.alias) === intoKey) {
+          await tx.run('UPDATE team_aliases SET canonical = ? WHERE alias = ?', into, r.alias);
+        }
+      }
+      const existing = rows.find((r) => teamCompareKey(r.alias) === fromKey);
+      if (existing) {
+        await tx.run('UPDATE team_aliases SET canonical = ?, alias = ? WHERE alias = ?', into, from, existing.alias);
+      } else {
+        await tx.run('INSERT INTO team_aliases (alias, canonical) VALUES (?, ?)', from, into);
+      }
+    } catch (e: any) {
+      console.warn('[teams/merge] alias not recorded:', e.message);
+    }
+  });
+
+  return summary;
+}
+
+// GET /api/teams/duplicates — TSV of duplicate groups by default (each
+// group on one line, tab-separated names), or ?format=json for scripts.
+app.get('/api/teams/duplicates', async (req, res) => {
+  try {
+    const rowsets = await Promise.all([
+      db.all("SELECT DISTINCT opponent AS name FROM matches WHERE opponent IS NOT NULL AND TRIM(opponent) <> ''"),
+      db.all("SELECT DISTINCT team_name AS name FROM tenures WHERE team_name IS NOT NULL AND TRIM(team_name) <> ''"),
+      db.all("SELECT DISTINCT team_name AS name FROM league_table_entries WHERE team_name IS NOT NULL AND TRIM(team_name) <> ''"),
+      db.all('SELECT team_name AS name FROM team_short_names'),
+      db.all('SELECT team_name AS name FROM team_display_names'),
+      db.all('SELECT team_name AS name FROM team_logos'),
+      db.all('SELECT team_name AS name FROM team_home_stadiums'),
+    ]);
+    const seen = new Set<string>();
+    for (const rows of rowsets) {
+      for (const r of rows as Array<{ name: string }>) {
+        const t = (r.name ?? '').trim();
+        if (t) seen.add(t);
+      }
+    }
+    const groups = findDuplicateTeamGroups(seen);
+    if (String(req.query.format || '').toLowerCase() === 'json') {
+      res.json({ count: groups.length, groups });
+      return;
+    }
+    const lines = groups.map((g) => g.names.join('\t'));
+    res.type('text/plain; charset=utf-8').send(lines.join('\n'));
+  } catch (e: any) {
+    console.error('teams/duplicates:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// POST /api/teams/merge — body { from, into } or { pairs: [{from, into}, …] }.
+app.post('/api/teams/merge', async (req, res) => {
+  const pairs: Array<{ from: string; into: string }> = [];
+  if (Array.isArray(req.body?.pairs)) {
+    for (const p of req.body.pairs) {
+      const from = typeof p?.from === 'string' ? p.from.trim() : '';
+      const into = typeof p?.into === 'string' ? p.into.trim() : '';
+      if (from && into && from !== into) pairs.push({ from, into });
+    }
+  } else {
+    const from = typeof req.body?.from === 'string' ? req.body.from.trim() : '';
+    const into = typeof req.body?.into === 'string' ? req.body.into.trim() : '';
+    if (from && into && from !== into) pairs.push({ from, into });
+  }
+  if (pairs.length === 0) {
+    return res.status(400).json({ error: 'body must be { from, into } or { pairs: [{from, into}, ...] }' });
+  }
+
+  const results: Array<{ from: string; into: string; matches: number; leagueEntries: number; tenures: number; seasons: number }> = [];
+  const failed: Array<{ from: string; into: string; error: string }> = [];
+  for (const pair of pairs) {
+    try {
+      const summary = await mergeTeamNames(pair.from, pair.into);
+      results.push({ ...pair, ...summary });
+    } catch (e: any) {
+      failed.push({ from: pair.from, into: pair.into, error: e.message ?? String(e) });
+    }
+  }
+  res.json({ merged: results, failed });
 });
 
 // Stadium card: aggregated FM stats from matches + real-world stats + matches list.
