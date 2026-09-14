@@ -10,7 +10,7 @@ import type { Save } from '../types/api';
 import { HomeView } from './HomeView';
 import type { LeagueSnapshot, LeagueEntry } from './LeagueTableSection';
 import { MatchesList } from './MatchesList';
-import { MatchDetailSheet, type FullMatch } from './MatchDetailSheet';
+import { MatchDetailSheet, type FullMatch, type MatchPlayerStat } from './MatchDetailSheet';
 import { PlayerProfileSheet } from './PlayerProfileSheet';
 import { SquadList } from './SquadList';
 import { Statistics } from './Statistics';
@@ -357,10 +357,64 @@ export function SaveScope({
 
   // Selected match for the detail sheet.
   const [selectedMatchId, setSelectedMatchId] = React.useState<number | null>(null);
+
+  /* ── per-match lineups ───────────────────────────────────────────────
+     matches[].player_stats — the full XI repeated for every match — used to
+     ride along in /stats, where it outgrew everything else in the payload as
+     a season filled up. It now comes from its own endpoint, so the Home
+     screen paints without waiting on it.
+
+     Three screens read it: the Stats tab, the match detail sheet and the
+     Monthly Summary. Asking on open alone would make the Stats tab pop from
+     empty to full, so we also prefetch once the browser goes idle after the
+     dashboard has its data — by the time anyone taps Stats it's usually
+     already here. Once wanted, always wanted: the flag never flips back, so
+     switching tabs doesn't re-request. */
+  const [lineupsWanted, setLineupsWanted] = React.useState(false);
+  const needsLineupsNow = tab === 'stats' || selectedMatchId != null || monthlyOpen;
+
+  React.useEffect(() => {
+    if (needsLineupsNow) setLineupsWanted(true);
+  }, [needsLineupsNow]);
+
+  React.useEffect(() => {
+    if (lineupsWanted || !stats) return;
+    type IdleWindow = Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    const w = window as IdleWindow;
+    if (w.requestIdleCallback) {
+      const h = w.requestIdleCallback(() => setLineupsWanted(true), { timeout: 4000 });
+      return () => w.cancelIdleCallback?.(h);
+    }
+    // Safari has no requestIdleCallback — a short timer is close enough, and
+    // it only has to beat the user reaching for the Stats tab.
+    const t = window.setTimeout(() => setLineupsWanted(true), 1500);
+    return () => window.clearTimeout(t);
+  }, [lineupsWanted, stats]);
+
+  const lineupsUrl =
+    lineupsWanted && activeSeasonId != null ? `/api/seasons/${activeSeasonId}/lineups` : null;
+  const { data: lineupsData } = useFetch<{ lineups: Record<string, MatchPlayerStat[]> }>(
+    lineupsUrl,
+    { persistKey: lineupsUrl ?? undefined },
+  );
+
+  /* The match list every screen below reads. Identical to stats.matches
+     until the lineups land, then the same matches with player_stats filled
+     in — so a consumer that doesn't care never notices, and one that does
+     just re-renders once with the data. */
+  const seasonMatches = React.useMemo(() => {
+    const ms = stats?.matches;
+    if (!ms) return [];
+    const byId = lineupsData?.lineups;
+    if (!byId) return ms;
+    return ms.map((m) => (m.player_stats ? m : { ...m, player_stats: byId[String(m.id)] ?? [] }));
+  }, [stats?.matches, lineupsData]);
+
   const selectedMatch =
-    selectedMatchId != null
-      ? stats?.matches.find((m) => m.id === selectedMatchId) ?? null
-      : null;
+    selectedMatchId != null ? seasonMatches.find((m) => m.id === selectedMatchId) ?? null : null;
 
   // Deep-link consumption is set up further down (after handleSelectPlayerByName
   // is declared), so this section only holds the selectedMatchId state above.
@@ -619,7 +673,7 @@ export function SaveScope({
         )}
         {tab === 'matches' && (
           <MatchesList
-            matches={stats?.matches ?? []}
+            matches={seasonMatches}
             onSelect={setSelectedMatchId}
             onUpload={() => setUploadOpen(true)}
             onAddManually={() => setAddMatchOpen(true)}
@@ -644,8 +698,8 @@ export function SaveScope({
             fortress={stats?.fortress ?? null}
             mostGoalsStadium={stats?.mostGoalsStadium ?? null}
             mostCSStadium={stats?.mostCSStadium ?? null}
-            matches={stats?.matches as never}
-            matchesWithGoals={stats?.matches as never}
+            matches={seasonMatches as never}
+            matchesWithGoals={seasonMatches as never}
             players={stats?.playerStats ?? []}
             shirtByName={shirtByName}
             leagueSnapshots={leagueTables?.snapshots ?? null}
@@ -732,7 +786,7 @@ export function SaveScope({
 
       <TeamProfileSheet
         teamName={selectedTeam}
-        matches={stats?.matches ?? []}
+        matches={seasonMatches}
         clubName={activeSave.team_name}
         saveId={activeSave.id}
         onClose={handleClearTeam}
@@ -793,7 +847,7 @@ export function SaveScope({
         open={addMatchOpen}
         seasonId={activeSeasonId}
         knownCompetitions={Array.from(
-          new Set(((stats?.matches as any[]) ?? []).map((m: any) => m.competition).filter(Boolean)),
+          new Set((seasonMatches as any[]).map((m: any) => m.competition).filter(Boolean)),
         )}
         onClose={() => setAddMatchOpen(false)}
         onAdded={refetchStats}
@@ -872,7 +926,7 @@ export function SaveScope({
             teamName: activeSave.team_name ?? activeSave.name,
             seasonName: activeSeason?.name ?? 'Season',
             accent: activeSave.team_color,
-            matches: stats?.matches ?? [],
+            matches: seasonMatches,
             teamStats: ts
               ? { average_possession: ts.average_possession, xg: ts.xg, avg_pass_accuracy: ts.avg_pass_accuracy }
               : null,
@@ -913,13 +967,13 @@ export function SaveScope({
 
       <WhatIfSheet
         open={whatIfOpen}
-        matches={stats?.matches ?? []}
+        matches={seasonMatches}
         onClose={() => setWhatIfOpen(false)}
       />
 
       <MonthlySummarySheet
         open={monthlyOpen}
-        matches={stats?.matches ?? []}
+        matches={seasonMatches}
         seasonName={activeSeason?.name ?? null}
         onClose={() => setMonthlyOpen(false)}
         onSelectPlayer={handleSelectPlayerByName}
