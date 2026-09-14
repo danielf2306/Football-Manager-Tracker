@@ -12,10 +12,15 @@ const DATA = (over: Partial<MissingPhotosData> = {}): MissingPhotosData => ({
   withPhoto: 7,
   missingCount: 3,
   missing: [
-    { id: 12, name: 'Mohammad Ghadir', position: 'LW', shirt_number: 17, is_youth: false, retired: false, apps: 11, goals: 0, assists: 3, last_match: '2026-10-24' },
-    { id: 9, name: 'Taleb Tawatha', position: 'RB', shirt_number: 2, is_youth: true, retired: false, apps: 10, goals: 0, assists: 3, last_match: '2026-10-24' },
-    { id: 5, name: 'Old Timer', position: null, shirt_number: null, is_youth: false, retired: true, apps: 4, goals: 1, assists: 0, last_match: null },
+    { id: 12, name: 'Mohammad Ghadir', position: 'LW', shirt_number: 17, is_youth: false, retired: false, apps: 11, goals: 0, assists: 3, last_match: '2026-10-24', saveIds: [1] },
+    { id: 9, name: 'Taleb Tawatha', position: 'RB', shirt_number: 2, is_youth: true, retired: false, apps: 10, goals: 0, assists: 3, last_match: '2026-10-24', saveIds: [1, 2] },
+    { id: 5, name: 'Old Timer', position: null, shirt_number: null, is_youth: false, retired: true, apps: 4, goals: 1, assists: 0, last_match: null, saveIds: [2] },
   ],
+  saves: [
+    { id: 1, name: 'Maccabi Haifa', archived: false, total: 6, withPhoto: 4, missingCount: 2 },
+    { id: 2, name: 'Arsenal run', archived: true, total: 4, withPhoto: 2, missingCount: 2 },
+  ],
+  activeSaveId: null,
   ...over,
 });
 
@@ -139,5 +144,83 @@ describe('the upload behaviour', () => {
   it('carries no template-literal artefacts from being extracted', () => {
     expect(MISSING_PHOTOS_PAGE_SCRIPT).not.toContain('\\`');
     expect(MISSING_PHOTOS_PAGE_SCRIPT).not.toContain('\\${');
+  });
+});
+
+
+describe('the save filter', () => {
+  const html = renderMissingPhotosPage(DATA());
+
+  it('renders a chip per save plus an All chip', () => {
+    expect(html).toContain('data-save=""');
+    expect(html).toContain('data-save="1"');
+    expect(html).toContain('data-save="2"');
+    expect(html).toContain('Maccabi Haifa');
+    expect(html).toContain('Arsenal run');
+  });
+
+  it('marks an archived save so it is not mistaken for a live one', () => {
+    expect(html).toMatch(/Arsenal run<em>archived<\/em>|Arsenal run <em>archived<\/em>/);
+  });
+
+  it('carries each chip\'s scope total, so the counters can follow the filter', () => {
+    expect(html).toContain('data-total="6"');
+    expect(html).toContain('data-total="4"');
+  });
+
+  it('tags every row with the saves it belongs to', () => {
+    expect(html).toContain('data-saves="1"');
+    expect(html).toContain('data-saves="1,2"');
+    expect(html).toContain('data-saves="2"');
+  });
+
+  it('starts on All saves by default', () => {
+    expect(html).toMatch(/data-save=""[^>]*data-total="10"[^>]*class="on"/);
+  });
+
+  it('starts on the save ?saveId= named', () => {
+    const scoped = renderMissingPhotosPage(DATA({ activeSaveId: 2 }));
+    expect(scoped).toMatch(/data-save="2"[^>]*class="on"/);
+    expect(scoped).not.toMatch(/data-save=""[^>]*class="on"/);
+  });
+
+  it('hides the filter when there is only one save to pick', () => {
+    // Every chip would say the same thing — it would be furniture, not a filter.
+    const one = renderMissingPhotosPage(DATA({ saves: [{ id: 1, name: 'Only', archived: false, total: 10, withPhoto: 7, missingCount: 3 }] }));
+    expect(one).not.toContain('data-chips');
+    const none = renderMissingPhotosPage(DATA({ saves: [] }));
+    expect(none).not.toContain('data-chips');
+  });
+
+  it('escapes save names, which are user-typed', () => {
+    const nasty = renderMissingPhotosPage(
+      DATA({ saves: [
+        { id: 1, name: '<b>x</b>', archived: false, total: 1, withPhoto: 0, missingCount: 1 },
+        { id: 2, name: 'ok', archived: false, total: 1, withPhoto: 0, missingCount: 1 },
+      ] }),
+    );
+    expect(nasty).not.toContain('<b>x</b>');
+    expect(nasty).toContain('&lt;b&gt;x&lt;/b&gt;');
+  });
+});
+
+describe('the filter behaviour', () => {
+  it('filters on the row\'s saves rather than reloading', () => {
+    expect(MISSING_PHOTOS_PAGE_SCRIPT).toContain("getAttribute('data-saves')");
+    expect(MISSING_PHOTOS_PAGE_SCRIPT).toContain('classList.toggle');
+    // A reload would throw away the photos just added on screen.
+    expect(MISSING_PHOTOS_PAGE_SCRIPT).not.toContain('location.reload');
+    expect(MISSING_PHOTOS_PAGE_SCRIPT).not.toContain('location.href =');
+  });
+
+  it('counts against the selected scope, not the career total', () => {
+    expect(MISSING_PHOTOS_PAGE_SCRIPT).toContain('scopeTotal');
+    expect(MISSING_PHOTOS_PAGE_SCRIPT).toContain("button.on");
+  });
+
+  it('keeps the URL in step so a refresh lands on the same filter', () => {
+    expect(MISSING_PHOTOS_PAGE_SCRIPT).toContain('history.replaceState');
+    expect(MISSING_PHOTOS_PAGE_SCRIPT).toContain("searchParams.delete('saveId')");
+    expect(MISSING_PHOTOS_PAGE_SCRIPT).toContain("searchParams.set('saveId'");
   });
 });

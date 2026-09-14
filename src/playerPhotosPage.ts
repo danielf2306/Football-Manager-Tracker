@@ -24,6 +24,18 @@ export type MissingPhotoRow = {
   goals: number;
   assists: number;
   last_match: string | null;
+  /** Saves this player has appeared in. Players are global — one row shared
+   *  by every save — so a photo added once covers all of them. */
+  saveIds?: number[];
+};
+
+export type SaveTally = {
+  id: number;
+  name: string;
+  archived: boolean;
+  total: number;
+  withPhoto: number;
+  missingCount: number;
 };
 
 export type MissingPhotosData = {
@@ -33,6 +45,9 @@ export type MissingPhotosData = {
   withPhoto: number;
   missingCount: number;
   missing: MissingPhotoRow[];
+  saves?: SaveTally[];
+  /** Which chip starts selected. null = All saves. */
+  activeSaveId?: number | null;
 };
 
 const esc = (v: unknown) =>
@@ -46,10 +61,30 @@ const esc = (v: unknown) =>
 export function renderMissingPhotosPage(p: MissingPhotosData): string {
   const pct = p.total > 0 ? Math.round((p.withPhoto / p.total) * 100) : 0;
 
+  // Save filter. Only worth showing when there is more than one save to
+  // choose between — with a single save every chip would say the same thing.
+  const tallies = p.saves ?? [];
+  const active = p.activeSaveId ?? null;
+  const chips =
+    tallies.length > 1
+      ? `<div class="chips" data-chips>
+          <button type="button" data-save="" data-total="${p.total}" class="${active === null ? 'on' : ''}">
+            All saves<i>${p.missingCount}</i>
+          </button>
+          ${tallies
+            .map(
+              (s) => `<button type="button" data-save="${s.id}" data-total="${s.total}" class="${active === s.id ? 'on' : ''}">
+                ${esc(s.name)}${s.archived ? ' <em>archived</em>' : ''}<i>${s.missingCount}</i>
+              </button>`,
+            )
+            .join('')}
+        </div>`
+      : '';
+
   const rows = p.missing
     .map(
       (m, i) => `
-    <tr data-row="${m.id}">
+    <tr data-row="${m.id}" data-saves="${(m.saveIds ?? []).join(',')}">
       <td class="n idx">${i + 1}</td>
       <td class="who">
         <span class="thumb" data-thumb="${m.id}"></span>
@@ -59,9 +94,9 @@ export function renderMissingPhotosPage(p: MissingPhotosData): string {
         </span>
       </td>
       <td class="n strong">${m.apps}</td>
-      <td class="n">${m.goals}</td>
-      <td class="n">${m.assists}</td>
-      <td class="dt">${esc(m.last_match ?? '–')}</td>
+      <td class="n opt">${m.goals}</td>
+      <td class="n opt">${m.assists}</td>
+      <td class="dt opt">${esc(m.last_match ?? '–')}</td>
       <td class="act">
         <button type="button" data-add="${m.id}">Add photo</button>
         <span class="status" data-status="${m.id}"></span>
@@ -86,6 +121,17 @@ export function renderMissingPhotosPage(p: MissingPhotosData): string {
   .wrap { max-width: 900px; margin: 0 auto; }
   h1 { font-size:21px; margin:0 0 4px; letter-spacing:-.01em; }
   .sub { color:var(--ink2); margin:0 0 20px; font-size:13px; }
+  .chips { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:16px; }
+  .chips button { font:inherit; font-size:12.5px; font-weight:650; padding:6px 12px; border-radius:999px;
+                  border:1px solid var(--line); background:var(--card); color:var(--ink2); cursor:pointer;
+                  display:inline-flex; align-items:center; gap:7px; }
+  .chips button:hover { border-color:var(--accent); color:var(--ink); }
+  .chips button.on { border-color:var(--accent); background:var(--accent); color:#fff; }
+  .chips button i { font-style:normal; font-variant-numeric:tabular-nums; font-size:11px; font-weight:800;
+                    padding:0 6px; border-radius:999px; background:var(--chip); color:var(--ink2); }
+  .chips button.on i { background:rgba(255,255,255,.22); color:#fff; }
+  .chips button em { font-style:normal; font-size:10px; opacity:.65; font-weight:600; }
+  tr.hidden { display:none; }
   .kpis { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:20px; }
   .kpi { flex:1 1 140px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
   .kpi b { display:block; font-size:22px; font-weight:800; letter-spacing:-.02em; }
@@ -123,10 +169,23 @@ export function renderMissingPhotosPage(p: MissingPhotosData): string {
   .status.err { color:var(--err); font-weight:650; }
   .done-msg { padding:40px 16px; text-align:center; color:var(--ink2); }
   .how { margin-top:18px; color:var(--ink2); font-size:12.5px; line-height:1.65; }
+  /* On a phone the Add photo button is the whole point of the page, and a
+     640px-wide table puts it behind a sideways scroll. Drop the columns you
+     can live without instead — goals, assists and the last-match date are
+     context, not the task. */
+  @media (max-width: 620px) {
+    body { padding-left:12px; padding-right:12px; }
+    table { min-width:0; }
+    .opt { display:none; }
+    th, td { padding:9px 8px; }
+    .act button { padding:5px 9px; }
+    .idx { display:none; }
+  }
   code { background:var(--line); padding:1px 5px; border-radius:4px; font-size:12px; }
 </style></head><body><div class="wrap">
 <h1>Players without a photo</h1>
-<p class="sub">${p.scope === 'save' ? `Save #${esc(p.saveId)}` : 'All saves'} · only players who have actually appeared in a match · most appearances first</p>
+<p class="sub">Only players who have actually appeared in a match · most appearances first</p>
+${chips}
 <div class="kpis">
   <div class="kpi"><b data-kpi="missing">${p.missingCount}</b><span>Missing</span></div>
   <div class="kpi"><b data-kpi="have">${p.withPhoto}</b><span>Have one</span></div>
@@ -136,12 +195,14 @@ ${
   p.missingCount === 0
     ? '<div class="card"><div class="done-msg">Every player who has played a match has a photo.</div></div>'
     : `<div class="card scroll"><table>
-      <thead><tr><th class="n">#</th><th>Player</th><th class="n">Apps</th><th class="n">G</th><th class="n">A</th><th>Last match</th><th class="act">Photo</th></tr></thead>
+      <thead><tr><th class="n idx">#</th><th>Player</th><th class="n">Apps</th><th class="n opt">G</th><th class="n opt">A</th><th class="opt">Last match</th><th class="act">Photo</th></tr></thead>
       <tbody data-total="${p.total}">${rows}</tbody></table></div>`
 }
 <p class="how">Pick a file and it's saved straight onto the player — resized to 128&nbsp;px in your browser first,
 exactly like <b>Squad &rarr; Edit &rarr; Photo</b> does, so it costs the same and looks the same.
-Add <code>?saveId=1</code> to scope this list to a single save, or <code>?format=json</code> to get it as JSON.</p>
+${tallies.length > 1
+  ? 'A player is shared by every save, so one photo covers all of them — a name in two saves only needs doing once. '
+  : ''}Add <code>?format=json</code> to get this list as JSON.</p>
 <input type="file" accept="image/*" data-picker style="display:none">
 </div>
 <script src="/api/players/photos/missing.js"></script>
@@ -169,11 +230,31 @@ export const MISSING_PHOTOS_PAGE_SCRIPT = String.raw`(function () {
     if (el) { el.textContent = text; el.className = 'status' + (cls ? ' ' + cls : ''); }
   }
 
-  function recount() {
+  // Which save is selected, or null for all of them. The rows carry every
+  // save they appear in, so switching is a class change rather than a
+  // reload — the photos you just added stay on screen.
+  var activeSave = null;
+
+  function rowsInScope() {
+    var rows = Array.prototype.slice.call(document.querySelectorAll('tr[data-row]'));
+    if (activeSave === null) return rows;
+    return rows.filter(function (tr) {
+      var ids = (tr.getAttribute('data-saves') || '').split(',').filter(Boolean);
+      return ids.indexOf(String(activeSave)) !== -1;
+    });
+  }
+
+  function scopeTotal() {
+    var chip = document.querySelector('[data-chips] button.on');
+    if (chip) return Number(chip.getAttribute('data-total')) || 0;
     var body = document.querySelector('tbody[data-total]');
-    if (!body) return;
-    var total = Number(body.getAttribute('data-total')) || 0;
-    var left = body.querySelectorAll('tr:not(.done)').length;
+    return body ? Number(body.getAttribute('data-total')) || 0 : 0;
+  }
+
+  function recount() {
+    var scope = rowsInScope();
+    var total = scopeTotal();
+    var left = scope.filter(function (tr) { return tr.className.indexOf('done') === -1; }).length;
     var have = total - left;
     var pct = total > 0 ? Math.round((have / total) * 100) : 0;
     var set = function (k, v) {
@@ -185,7 +266,51 @@ export const MISSING_PHOTOS_PAGE_SCRIPT = String.raw`(function () {
     set('pct', pct + '%');
     var bar = document.querySelector('[data-kpi="bar"]');
     if (bar) bar.style.width = pct + '%';
+
+    // Renumber the visible rows so the list reads 1..n in every scope.
+    var i = 0;
+    scope.forEach(function (tr) {
+      var cell = tr.querySelector('.idx');
+      if (cell) cell.textContent = String(++i);
+    });
   }
+
+  function applyFilter() {
+    var inScope = rowsInScope();
+    Array.prototype.slice.call(document.querySelectorAll('tr[data-row]')).forEach(function (tr) {
+      var show = inScope.indexOf(tr) !== -1;
+      tr.classList.toggle('hidden', !show);
+    });
+    recount();
+  }
+
+  function selectSave(value) {
+    activeSave = value === '' || value === null ? null : Number(value);
+    Array.prototype.slice.call(document.querySelectorAll('[data-chips] button')).forEach(function (b) {
+      b.classList.toggle('on', (b.getAttribute('data-save') || '') === (activeSave === null ? '' : String(activeSave)));
+    });
+    // Keep the URL honest so a refresh — or a shared link — lands on the
+    // same filter, and ?format=json on it returns that same scope.
+    try {
+      var url = new URL(window.location.href);
+      if (activeSave === null) url.searchParams.delete('saveId');
+      else url.searchParams.set('saveId', String(activeSave));
+      window.history.replaceState(null, '', url.toString());
+    } catch (e) { /* ignore */ }
+    applyFilter();
+  }
+
+  document.addEventListener('click', function (ev) {
+    var chip = ev.target.closest('[data-chips] button');
+    if (!chip) return;
+    selectSave(chip.getAttribute('data-save') || '');
+  });
+
+  // Start on whatever ?saveId= asked for.
+  (function () {
+    var start = document.querySelector('[data-chips] button.on');
+    selectSave(start ? (start.getAttribute('data-save') || '') : '');
+  })();
 
   // Same downsize the app does: longest side to MAX_DIM, WEBP where the
   // browser supports it, JPEG on Safari.

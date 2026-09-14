@@ -68,19 +68,32 @@ describe('the missing-photos report', () => {
     expect(server).toContain("app.get('/api/players/photos/missing'");
   });
 
+  /** The route body, bounded by the next route rather than a magic length —
+   *  a slice that stops short silently passes tests it should fail. */
+  const route = (() => {
+    const at = server.indexOf("app.get('/api/players/photos/missing',");
+    const end = server.indexOf("app.get('/api/players/:id/photo'", at);
+    expect(at).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(at);
+    return server.slice(at, end);
+  })();
+
   it('only counts players who actually appeared', () => {
     // A plain SELECT over players would list every name the OCR has ever
     // read, which buries the ones worth filling in.
-    const at = server.indexOf("app.get('/api/players/photos/missing'");
-    const route = server.slice(at, at + 2600);
     expect(route).toContain('JOIN match_player_stats mps ON mps.player_id = p.id');
   });
 
   it('serves HTML to a browser and JSON to fetch', () => {
-    const at = server.indexOf("app.get('/api/players/photos/missing'");
-    const route = server.slice(at, at + 3200);
     expect(route).toContain("req.accepts(['json', 'html'])");
     expect(route).toContain('renderMissingPhotosPage');
+  });
+
+  it('scopes the JSON to ?saveId= but hands the page every save', () => {
+    // The page filters in the browser so a chip click is instant; the API
+    // keeps returning exactly the scope it was asked for.
+    expect(route).toContain('r.saveIds.includes(saveId)');
+    expect(route).toContain("scope: 'all'");
   });
 
   it('renders the page from its own module', () => {
