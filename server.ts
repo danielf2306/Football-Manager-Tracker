@@ -14425,6 +14425,8 @@ async function mergeTeamNames(from: string, into: string): Promise<{
     { table: 'team_season_qualifications', column: 'team_name' },
     { table: 'known_clubs', column: 'team_name' },
     { table: 'team_alternate_stadiums', column: 'team_name' },
+    { table: 'hall_of_fame', column: 'team_name' },
+    { table: 'stadiums', column: 'team_name' },
   ];
 
   await db.transaction(async (tx) => {
@@ -14513,27 +14515,50 @@ async function mergeTeamNames(from: string, into: string): Promise<{
 
 // GET /api/teams/duplicates — TSV of duplicate groups by default (each
 // group on one line, tab-separated names), or ?format=json for scripts.
+const TEAM_NAME_SOURCES: Array<{ table: string; column: string }> = [
+  { table: 'matches', column: 'opponent' },
+  { table: 'tenures', column: 'team_name' },
+  { table: 'seasons', column: 'team_name' },
+  { table: 'league_table_entries', column: 'team_name' },
+  { table: 'team_short_names', column: 'team_name' },
+  { table: 'team_display_names', column: 'team_name' },
+  { table: 'team_logos', column: 'team_name' },
+  { table: 'team_home_stadiums', column: 'team_name' },
+  { table: 'team_alternate_stadiums', column: 'team_name' },
+  { table: 'team_historical_placements', column: 'team_name' },
+  { table: 'team_season_qualifications', column: 'team_name' },
+  { table: 'known_clubs', column: 'team_name' },
+  { table: 'hall_of_fame', column: 'team_name' },
+  { table: 'stadiums', column: 'team_name' },
+];
+
 app.get('/api/teams/duplicates', async (req, res) => {
   try {
-    const rowsets = await Promise.all([
-      db.all("SELECT DISTINCT opponent AS name FROM matches WHERE opponent IS NOT NULL AND TRIM(opponent) <> ''"),
-      db.all("SELECT DISTINCT team_name AS name FROM tenures WHERE team_name IS NOT NULL AND TRIM(team_name) <> ''"),
-      db.all("SELECT DISTINCT team_name AS name FROM league_table_entries WHERE team_name IS NOT NULL AND TRIM(team_name) <> ''"),
-      db.all('SELECT team_name AS name FROM team_short_names'),
-      db.all('SELECT team_name AS name FROM team_display_names'),
-      db.all('SELECT team_name AS name FROM team_logos'),
-      db.all('SELECT team_name AS name FROM team_home_stadiums'),
-    ]);
-    const seen = new Set<string>();
-    for (const rows of rowsets) {
-      for (const r of rows as Array<{ name: string }>) {
-        const t = (r.name ?? '').trim();
-        if (t) seen.add(t);
-      }
+    const wantJson = String(req.query.format || '').toLowerCase() === 'json';
+    // Track WHICH source each name came from so a leftover after a
+    // merge is trivial to trace back to the table it lives in.
+    const sourcesByName = new Map<string, Set<string>>();
+    for (const src of TEAM_NAME_SOURCES) {
+      try {
+        const rows = (await db.all(
+          `SELECT DISTINCT ${src.column} AS name FROM ${src.table} WHERE ${src.column} IS NOT NULL AND TRIM(${src.column}) <> ''`,
+        )) as Array<{ name: string }>;
+        for (const r of rows) {
+          const t = (r.name ?? '').trim();
+          if (!t) continue;
+          const set = sourcesByName.get(t) ?? new Set<string>();
+          set.add(src.table);
+          sourcesByName.set(t, set);
+        }
+      } catch (_) { /* table missing on this deploy */ }
     }
-    const groups = findDuplicateTeamGroups(seen);
-    if (String(req.query.format || '').toLowerCase() === 'json') {
-      res.json({ count: groups.length, groups });
+    const groups = findDuplicateTeamGroups(sourcesByName.keys());
+    if (wantJson) {
+      const enriched = groups.map((g) => ({
+        key: g.key,
+        names: g.names.map((n) => ({ name: n, sources: Array.from(sourcesByName.get(n) ?? []).sort() })),
+      }));
+      res.json({ count: groups.length, groups: enriched });
       return;
     }
     const lines = groups.map((g) => g.names.join('\t'));
