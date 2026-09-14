@@ -1,7 +1,7 @@
-<#
+﻿<#
 .SYNOPSIS
     Upload only the facepack files that match players in your FM Stats
-    Tracker save. PowerShell equivalent of upload_facepack.py — no
+    Tracker save. PowerShell equivalent of upload_facepack.py -- no
     Python or extra packages required, everything ships with Windows.
 
 .DESCRIPTION
@@ -53,17 +53,17 @@ if (-not (Test-Path -LiteralPath $FacepackDir -PathType Container)) {
 $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 
 if ($Password) {
-    Write-Host "Logging in…"
+    Write-Host "Logging in..."
     $loginBody = @{ password = $Password } | ConvertTo-Json -Compress
     Invoke-RestMethod -Uri "$ApiUrl/api/auth/login" -Method Post -Body $loginBody `
         -ContentType 'application/json' -WebSession $session | Out-Null
 }
 
-Write-Host "Fetching target list from the app…"
+Write-Host "Fetching target list from the app..."
 $response = Invoke-RestMethod -Uri "$ApiUrl/api/admin/facepack-targets" -WebSession $session
 $targets = @($response.targets)
 if ($targets.Count -eq 0) {
-    Write-Host "Nothing to do — every mapped player already has a photo."
+    Write-Host "Nothing to do -- every mapped player already has a photo."
     exit 0
 }
 Write-Host ("  {0} players need a photo." -f $targets.Count)
@@ -71,7 +71,7 @@ Write-Host ("  {0} players need a photo." -f $targets.Count)
 $wanted = @{}
 foreach ($t in $targets) { $wanted[[int64]$t.fm_id] = $t }
 
-Write-Host "Scanning $FacepackDir for matching files…"
+Write-Host "Scanning $FacepackDir for matching files..."
 $found = @{}
 $scanned = 0
 # Include is only honored with -Path *; walk explicitly instead so we
@@ -112,13 +112,13 @@ if ($DryRun) {
             Write-Host ("  - fm_id={0}: {1}" -f $_.fm_id, $label)
         }
         if ($missing.Count -gt 20) {
-            Write-Host ("  … and {0} more." -f ($missing.Count - 20))
+            Write-Host ("  ... and {0} more." -f ($missing.Count - 20))
         }
     }
     exit 0
 }
 
-Write-Host "Encoding and uploading…"
+Write-Host "Encoding and uploading..."
 $payload = New-Object System.Collections.Generic.List[Object]
 
 # JPEG encoder shared across all files.
@@ -191,7 +191,7 @@ for ($i = 0; $i -lt $payload.Count; $i += $batchSize) {
 }
 
 Write-Host ""
-Write-Host ("Done — uploaded {0} photos, kept {1} existing, {2} failed." -f $imported, $kept, $failedTotal)
+Write-Host ("Done -- uploaded {0} photos, kept {1} existing, {2} failed." -f $imported, $kept, $failedTotal)
 if ($missing.Count -gt 0) {
     Write-Host ("{0} tracker players still need a photo (no matching file):" -f $missing.Count)
     $missing | ForEach-Object {
