@@ -1027,7 +1027,7 @@ function HotPlayersSection({ matches }: { matches: RichMatch[] }) {
             <span className="rank-rk">{i + 1}</span>
             <div className="rank-mid">
               <div className="rank-top">
-                <span className="rank-name">{p.name}</span>
+                <span className="rank-name">{playerDisplayName(p.name)}</span>
                 <b className="fmx-num" style={{ color: 'var(--pos)' }}>{p.avg.toFixed(1)}</b>
               </div>
               <div className="rank-bar">
@@ -1083,7 +1083,7 @@ function PowerRankingsSection({ matches }: { matches: RichMatch[] }) {
               <span className="rank-rk">{i + 1}</span>
               <div className="rank-mid">
                 <div className="rank-top">
-                  <span className="rank-name">{p.name}</span>
+                  <span className="rank-name">{playerDisplayName(p.name)}</span>
                   <span style={{ display: 'flex', gap: 7, alignItems: 'baseline' }}>
                     <b className="fmx-num">{p.recentAvg.toFixed(2)}</b>
                     <span className="fmx-num" style={{ fontSize: 10.5, color: delta >= 0 ? 'var(--pos)' : 'var(--neg)' }}>
@@ -2198,7 +2198,7 @@ function MultiGoalGamesSection({ matches }: { matches: RichMatch[] }) {
             <span className="rank-rk">{i + 1}</span>
             <div className="rank-mid">
               <div className="rank-top">
-                <span className="rank-name">{r.name}</span>
+                <span className="rank-name">{playerDisplayName(r.name)}</span>
                 <span style={{ display: 'flex', gap: 4 }}>
                   {r.hatTricks > 0 && <Pill tone="gold">{r.hatTricks} hat</Pill>}
                   {r.braces > 0 && <Pill tone="accent">{r.braces} brace</Pill>}
@@ -2273,7 +2273,7 @@ function RatingConsistencySection({ matches }: { matches: RichMatch[] }) {
             <span className="rank-rk">{i + 1}</span>
             <div className="rank-mid">
               <div className="rank-top">
-                <span className="rank-name">{r.name}</span>
+                <span className="rank-name">{playerDisplayName(r.name)}</span>
                 <b className="fmx-num">±{r.sd.toFixed(2)}</b>
               </div>
               <div className="rank-sub">{r.avg.toFixed(2)} avg · {r.n} apps</div>
@@ -2332,7 +2332,7 @@ function DisciplineTableSection({ matches }: { matches: RichMatch[] }) {
           <div className="rank-row" key={p.name} data-player-open={p.name} style={{ alignItems: 'center' }}>
             <Crest name={p.name} size={28} />
             <div className="rank-mid" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span className="rank-name">{p.name}</span>
+              <span className="rank-name">{playerDisplayName(p.name)}</span>
               <span style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
                 {p.y > 0 && <span style={{ background: 'var(--gold)', color: '#1a1300', fontSize: 10, fontWeight: 800, padding: '2px 7px', borderRadius: 5 }}>{p.y}</span>}
                 {p.r > 0 && <span style={{ background: 'var(--neg)', color: '#fff', fontSize: 10, fontWeight: 800, padding: '2px 7px', borderRadius: 5 }}>{p.r}</span>}
@@ -2382,7 +2382,7 @@ function YouthImpactSection({ players, refDate }: { players: PlayerForPosition[]
             <Crest name={p.name} size={30} />
             <div className="rank-mid">
               <div className="rank-top">
-                <span className="rank-name">{p.name}{p.age != null ? ` · ${p.age}` : ''}</span>
+                <span className="rank-name">{playerDisplayName(p.name)}{p.age != null ? ` · ${p.age}` : ''}</span>
                 <b className="fmx-num">{p.apps} apps</b>
               </div>
               <div className="rank-sub">
