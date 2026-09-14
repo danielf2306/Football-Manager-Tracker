@@ -184,7 +184,11 @@ let STADIUM_ALIASES = new Map<string, string>();
 async function loadStadiumAliases(): Promise<void> {
   try {
     const rows = (await db.all('SELECT alias, canonical FROM stadium_aliases')) as any[];
-    STADIUM_ALIASES = new Map(rows.map((r: any) => [String(r.alias).trim().toLowerCase(), String(r.canonical)]));
+    STADIUM_ALIASES = new Map(
+      rows
+        .map((r: any) => [stadiumCompareKey(String(r.alias)), String(r.canonical)] as const)
+        .filter(([key]) => key.length > 0),
+    );
   } catch (_) {
     // Table not migrated in yet — no aliases to apply.
     STADIUM_ALIASES = new Map();
@@ -206,7 +210,13 @@ function normalizeStadium(stadium: string | null | undefined): string | null {
   }
   // A name the user has already merged away comes back as the survivor, so
   // re-uploading an old screenshot can't resurrect a resolved duplicate.
-  const alias = STADIUM_ALIASES.get(lower);
+  //
+  // Matched on the comparison key, not the raw string: the OCR is the very
+  // thing that produces the variants, so "Haifa  International Stadium.",
+  // "HAIFA INTERNATIONAL STADIUM" and an accented spelling all have to fold
+  // into the same alias. An exact lower-case match would miss every one.
+  const key = stadiumCompareKey(trimmed);
+  const alias = key ? STADIUM_ALIASES.get(key) : undefined;
   if (alias) return alias;
   return trimmed;
 }
@@ -6524,7 +6534,7 @@ app.post('/api/seasons/:seasonId/import-csv', async (req, res) => {
             clear_cut_chances, woodwork, final_third_passes, penalties_won, penalties_scored,
             own_goals, match_date, opponent_manager, opponent_formation, has_advanced_stats)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          seasonId, nowIso, opponent, competition || null, venue, str(get('stadium')),
+          seasonId, nowIso, opponent, competition || null, venue, normalizeStadium(str(get('stadium'))),
           num(get('goals_for')), num(get('goals_against')), num(get('possession')), num(get('xg')),
           num(get('oppda')), num(get('shot_conversion')), num(get('total_shots')), num(get('shots_on_target')),
           num(get('corners')), num(get('fouls')), num(get('offsides')), num(get('pass_accuracy')),
