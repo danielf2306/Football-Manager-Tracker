@@ -75,8 +75,9 @@ export const SquadList = React.memo(function SquadList({
   seasonId,
   onSelectPlayer,
 }: SquadListProps) {
-  // Best XI state (formation persisted, manual swaps session-only).
-  const xi = useLineup(players, shirtByName);
+  // Best XI state. Formation and manual picks both persist; the picks are
+  // scoped to this save + season so switching either doesn't carry them over.
+  const xi = useLineup(players, shirtByName, saveId, seasonId);
   const xiAvg = React.useMemo(() => avgOf(xi.lineup), [xi.lineup]);
   const activeSlot = xi.picking != null ? xi.lineup.find((s) => s.idx === xi.picking) ?? null : null;
 

@@ -24,6 +24,7 @@ import fs from 'fs';
 import { initDb, initPgDb, normalizeClubName, KNOWN_CLUBS_SEED, type Db } from './src/db.ts';
 import { canonicalClubName, setCanonicalClubs } from './src/clubNames.ts';
 import { renderDuplicatesPage, DUPLICATES_PAGE_SCRIPT } from './src/stadiumDuplicatesPage.ts';
+import { renderMissingPhotosPage, MISSING_PHOTOS_PAGE_SCRIPT } from './src/playerPhotosPage.ts';
 import {
   findStadiumDuplicates,
   clusterDuplicates,
@@ -10826,6 +10827,14 @@ app.get('/api/teams/:teamName/logo', async (req, res) => {
    Opens as a page in a browser and returns JSON to fetch, the same way the
    duplicate-grounds report does. ?format=html / ?format=json forces either.
    ────────────────────────────────────────────────────────────────────── */
+app.get('/api/players/photos/missing.js', (_req, res) => {
+  res
+    .type('application/javascript; charset=utf-8')
+    // nosniff is set globally, so the content-type above has to be right.
+    .setHeader('Cache-Control', 'no-store');
+  res.send(MISSING_PHOTOS_PAGE_SCRIPT);
+});
+
 app.get('/api/players/photos/missing', async (req, res) => {
   try {
     const rawSaveId = req.query.saveId;
@@ -10893,90 +10902,6 @@ app.get('/api/players/photos/missing', async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
-
-type MissingPhotoRow = {
-  id: number; name: string; position: string | null; shirt_number: number | null;
-  is_youth: boolean; retired: boolean; apps: number; goals: number; assists: number;
-  last_match: string | null;
-};
-
-function renderMissingPhotosPage(p: {
-  scope: string; saveId: number | null; total: number; withPhoto: number;
-  missingCount: number; missing: MissingPhotoRow[];
-}): string {
-  const esc = (v: unknown) => String(v ?? '')
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  const pct = p.total > 0 ? Math.round((p.withPhoto / p.total) * 100) : 0;
-
-  const rows = p.missing.map((m, i) => `
-    <tr>
-      <td class="n">${i + 1}</td>
-      <td><span class="nm">${esc(m.name)}</span>${m.is_youth ? '<span class="tag u21">U21</span>' : ''}${m.retired ? '<span class="tag ret">retired</span>' : ''}</td>
-      <td class="pos">${esc(m.position ?? '–')}</td>
-      <td class="n">${m.shirt_number ?? '–'}</td>
-      <td class="n strong">${m.apps}</td>
-      <td class="n">${m.goals}</td>
-      <td class="n">${m.assists}</td>
-      <td class="dt">${esc(m.last_match ?? '–')}</td>
-    </tr>`).join('');
-
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Players without a photo</title>
-<style>
-  :root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --ink:#14181f; --ink2:#5b6472; --line:#e4e7ec; --accent:#0a7d3e; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#0e1116; --card:#161b22; --ink:#e6edf3; --ink2:#8b949e; --line:#272e38; --accent:#3fb950; }
-  }
-  * { box-sizing: border-box; }
-  body { margin:0; padding:24px 16px 64px; background:var(--bg); color:var(--ink);
-         font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
-  .wrap { max-width: 880px; margin: 0 auto; }
-  h1 { font-size:21px; margin:0 0 4px; letter-spacing:-.01em; }
-  .sub { color:var(--ink2); margin:0 0 20px; font-size:13px; }
-  .kpis { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:20px; }
-  .kpi { flex:1 1 140px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
-  .kpi b { display:block; font-size:22px; font-weight:800; letter-spacing:-.02em; }
-  .kpi span { color:var(--ink2); font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
-  .bar { height:6px; border-radius:99px; background:var(--line); overflow:hidden; margin-top:8px; }
-  .bar i { display:block; height:100%; background:var(--accent); }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
-  .scroll { overflow-x:auto; }
-  table { border-collapse:collapse; width:100%; min-width:600px; }
-  th, td { padding:9px 12px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
-  th { font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink2); font-weight:700;
-       position:sticky; top:0; background:var(--card); }
-  tr:last-child td { border-bottom:none; }
-  .n { text-align:right; font-variant-numeric:tabular-nums; }
-  .strong { font-weight:800; }
-  .nm { font-weight:650; }
-  .pos { color:var(--accent); font-weight:700; font-size:12px; }
-  .dt { color:var(--ink2); font-variant-numeric:tabular-nums; font-size:12.5px; }
-  .tag { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:99px; font-size:9.5px;
-         font-weight:800; letter-spacing:.03em; vertical-align:middle; }
-  .u21 { background:rgba(56,139,253,.16); color:#3b82f6; }
-  .ret { background:rgba(139,148,158,.18); color:var(--ink2); }
-  .done { padding:40px 16px; text-align:center; color:var(--ink2); }
-  .how { margin-top:18px; color:var(--ink2); font-size:12.5px; line-height:1.65; }
-  code { background:var(--line); padding:1px 5px; border-radius:4px; font-size:12px; }
-</style></head><body><div class="wrap">
-<h1>Players without a photo</h1>
-<p class="sub">${p.scope === 'save' ? `Save #${p.saveId}` : 'All saves'} · only players who have actually appeared in a match · most appearances first</p>
-<div class="kpis">
-  <div class="kpi"><b>${p.missingCount}</b><span>Missing</span></div>
-  <div class="kpi"><b>${p.withPhoto}</b><span>Have one</span></div>
-  <div class="kpi"><b>${pct}%</b><span>Covered</span><div class="bar"><i style="width:${pct}%"></i></div></div>
-</div>
-${p.missingCount === 0
-  ? '<div class="card"><div class="done">Every player who has played a match has a photo.</div></div>'
-  : `<div class="card scroll"><table>
-      <thead><tr><th class="n">#</th><th>Player</th><th>Pos</th><th class="n">Shirt</th><th class="n">Apps</th><th class="n">G</th><th class="n">A</th><th>Last match</th></tr></thead>
-      <tbody>${rows}</tbody></table></div>`}
-<p class="how">To add one: <b>Squad</b> &rarr; tap the player &rarr; <b>Edit</b> &rarr; <b>Photo</b> &rarr; <b>Upload photo</b>.
-Add <code>?saveId=1</code> to scope this list to a single save, or <code>?format=json</code> to get it as JSON.</p>
-</div></body></html>`;
-}
 
 app.get('/api/players/:id/photo', async (req, res) => {
   try {

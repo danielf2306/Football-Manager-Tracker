@@ -83,11 +83,10 @@ describe('the missing-photos report', () => {
     expect(route).toContain('renderMissingPhotosPage');
   });
 
-  it('escapes player names into the page', () => {
-    // Names are free OCR text and land in HTML — they must not be raw.
-    const at = server.indexOf('function renderMissingPhotosPage');
-    const fn = server.slice(at, at + 1200);
-    expect(fn).toContain("replace(/</g, '&lt;')");
-    expect(server.slice(at, at + 8000)).toContain('${esc(m.name)}');
+  it('renders the page from its own module', () => {
+    // The page moved out of server.ts so it can be unit-tested and so its
+    // script can be served separately — see playerPhotosPage.test.ts.
+    expect(server).toContain("from './src/playerPhotosPage.ts'");
+    expect(server).toContain("app.get('/api/players/photos/missing.js'");
   });
 });
