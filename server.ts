@@ -7369,7 +7369,10 @@ app.post('/api/upload-stats', async (req, res) => {
       6. Extract ONLY the surname/main name. Remove first-name initials (e.g., 'M. Jaber' → 'Jaber').
          Exception: keep the initial ONLY when it is necessary to distinguish between two players with the same surname in the SAME match (e.g., two brothers "Y. Smith" vs "D. Smith" both playing).
       6b. PLAYER NAME SOURCE — CRITICAL:
-         - Extract player names ONLY from the SQUAD/RATINGS LIST panel (the panel showing all your team's players with their position, rating, goals, assists).
+         - Extract player names ONLY from a SQUAD/RATINGS LIST panel — the panel showing your team's players with their rating, goals and assists columns.
+         - This panel appears in TWO valid formats — treat BOTH as authoritative sources for the full player list:
+           (a) The classic "Player Ratings" tab — a full-screen table listing every player with Rtg / Gls / Ast / Pos columns. This is the dedicated ratings screen.
+           (b) The FM26 "Full-Time Report" sidebar — a compact column on the SIDE of the match report (usually the right side) that lists every "${teamName}" player who was in the matchday squad, with narrow columns headed Gls / Ast / Rat (or Rtg). It sits alongside the goals/scorers summary and the team stats. It IS a full ratings panel — extract EVERY player it lists, exactly like the classic tab. Players in this sidebar with a numeric Rat are starters/used subs; players shown with "-" or blank Rat are unused bench and must be skipped (rule 8).
          - Do NOT use the match events timeline to discover new player names. The timeline contains BOTH teams' players and will cause you to include opponent players by mistake.
          - The timeline should ONLY be used to cross-validate goal/assist attribution for players you already found in the squad list.
       7. GOAL AND ASSIST ATTRIBUTION IS CRITICAL — DO NOT GUESS:
@@ -7518,6 +7521,12 @@ app.post('/api/upload-stats', async (req, res) => {
           - For each player you include, set rating=7 (default rating for basic mode).
           - Still extract: opponent, competition, goals_for, goals_against, venue, match_date (if visible), goal_events, opponent_manager, opponent_formation (if visible).
           If the upload DOES contain full player ratings and/or detailed match stats, set has_advanced_stats=true and extract everything as normal.
+          *** WHAT COUNTS AS ADVANCED — DO NOT MISCLASSIFY THE FM26 FULL-TIME REPORT: ***
+          The FM26 "Full-Time Report" screen (a single wide screenshot showing the scoreline at the top, goal scorers with minutes in the centre, team stats bars, AND a sidebar listing every matchday-squad player with narrow Gls / Ast / Rat columns) is ADVANCED, not basic. It carries per-player ratings for the full squad in that sidebar. When you see this layout:
+            - Set has_advanced_stats=TRUE.
+            - Extract EVERY player from the sidebar who has a numeric Rat value as a full player entry (rating, goals, assists, cards). Skip only players whose Rat is "-", blank or missing (unused subs).
+            - Any team stats visible in the report (possession, xG, shots, corners, pass accuracy, etc.) must be extracted into their respective advanced-stat fields.
+          Only fall back to basic mode when the upload truly has NO per-player ratings anywhere — e.g. a lone scoreline card or a bare "Full Time 3-1" tile with no sidebar and no ratings screen.
 
       ${text ? `Additional Context: "${text}"` : ''}`;
 
@@ -7568,10 +7577,10 @@ app.post('/api/upload-stats', async (req, res) => {
         opponent_manager: { type: 'string' as const, description: 'Opponent head coach/manager name if visible in the screenshot' },
         opponent_formation: { type: 'string' as const, description: 'Opponent formation as a numeric pattern ONLY (e.g., "4-2-3-1", "3-5-2"). Do NOT include playing style names or abbreviations like "IP". Omit if no numeric formation is visible.' },
         stadium: { type: 'string' as const, description: 'Stadium/venue name where the match is played, if visible' },
-        has_advanced_stats: { type: 'boolean' as const, description: 'Set to true if the upload contains detailed player ratings and/or advanced match statistics (possession, xG, etc.). Set to false if the upload only shows a basic match result/scoreline without full player ratings or advanced stats. When false, only scorers/assisters are included as players with rating=7.' },
+        has_advanced_stats: { type: 'boolean' as const, description: 'Set to TRUE whenever the upload contains per-player ratings for the full matchday squad — this includes BOTH the classic "Player Ratings" tab AND the FM26 "Full-Time Report" screen whose right-hand sidebar lists every player with narrow Gls / Ast / Rat columns. The Full-Time Report sidebar IS a full ratings panel; do NOT treat it as basic. Also true when advanced match statistics (possession, xG, shots, corners, pass accuracy, etc.) are visible. Set to FALSE only when the upload is a bare scoreline/result card with no per-player ratings anywhere — in that case only scorers/assisters are included as players with rating=7.' },
         players: {
           type: 'array' as const,
-          description: `ONLY players from ${teamName} who ACTUALLY PLAYED (starters + used substitutes who came on). Include ALL substitutes who entered the match — they have a numeric rating and may have an arrow icon. Substitutes can score, assist, and get cards just like starters — extract their stats accurately. Do NOT include unused bench players who never entered the match — they typically have no rating (dash or blank). NEVER include opponent players. If unsure which team a player belongs to, check against known player names or skip them.`,
+          description: `ONLY players from ${teamName} who ACTUALLY PLAYED (starters + used substitutes who came on). Include ALL substitutes who entered the match — they have a numeric rating and may have an arrow icon. Substitutes can score, assist, and get cards just like starters — extract their stats accurately. Do NOT include unused bench players who never entered the match — they typically have no rating (dash or blank). NEVER include opponent players. If unsure which team a player belongs to, check against known player names or skip them. Player source panels: extract from EITHER the classic full-screen "Player Ratings" tab OR the FM26 "Full-Time Report" sidebar (a compact side column with Gls / Ast / Rat headers, listing the full matchday squad next to the goals/team-stats summary). Both are valid full-squad ratings sources — read every player with a numeric Rat value in whichever panel is present, and skip only those with "-" or blank Rat (unused subs).`,
           items: {
             type: 'object' as const,
             properties: {
