@@ -88,9 +88,18 @@
           var hex = typeof theme.teamColor === 'string' ? theme.teamColor.trim() : '';
           var hex2 = typeof theme.teamColor2 === 'string' ? theme.teamColor2.trim() : '';
           var crestUrl = typeof theme.crestUrl === 'string' ? theme.crestUrl.trim() : '';
-          var HEX_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
-          if (!HEX_RE.test(hex)) hex = '';
-          if (!HEX_RE.test(hex2)) hex2 = '';
+          // Normalise 3-char hex to 6-char so we can safely append an alpha
+          // byte for the gradient. 8-char hex (#rrggbbaa) is CSS Color 4 —
+          // fine everywhere we run, but ONLY when the base is 6-char.
+          function expand(h) {
+            if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(h)) return '';
+            if (h.length === 4) {
+              return '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3];
+            }
+            return h;
+          }
+          hex = expand(hex);
+          hex2 = expand(hex2);
           var splash = document.getElementById('fm-boot-splash');
           var logo = document.getElementById('fm-boot-logo');
           if (!splash) return;
