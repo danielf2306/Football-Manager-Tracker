@@ -19,8 +19,6 @@
       html, body { margin: 0; background: #07070d; }
       #fm-boot-splash {
         position: fixed; inset: 0; z-index: 2147483647;
-        display: flex; flex-direction: column; align-items: center; justify-content: center;
-        gap: 14px; padding: 0 24px; box-sizing: border-box;
         background: radial-gradient(120% 80% at 50% 30%, #10182a 0%, #07070d 65%);
         color: #e5e7eb;
         font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
@@ -28,6 +26,12 @@
         transition: opacity .25s ease;
       }
       #fm-boot-splash.fade { opacity: 0; pointer-events: none; }
+      #fm-boot-splash .stack {
+        position: absolute; left: 50%; top: 50%;
+        transform: translate(-50%, -50%);
+        display: flex; flex-direction: column; align-items: center;
+        gap: 14px;
+      }
       #fm-boot-splash .logo {
         width: 62px; height: 62px; border-radius: 16px;
         background: linear-gradient(135deg, #2faa72 0%, #176b3b 100%);
@@ -40,10 +44,6 @@
         font-size: 14px; font-weight: 700; color: #f3f4f6;
         letter-spacing: .02em;
       }
-      #fm-boot-splash .status {
-        font-size: 12px; font-weight: 500; color: #8a94a6;
-        letter-spacing: .02em; min-height: 16px;
-      }
       #fm-boot-splash .spinner {
         margin-top: 4px;
         width: 22px; height: 22px; border-radius: 50%;
@@ -51,15 +51,24 @@
         border-top-color: #2faa72;
         animation: fm-boot-spin .9s linear infinite;
       }
+      #fm-boot-splash .status {
+        position: absolute; left: 0; right: 0;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
+        padding: 0 24px;
+        font-size: 12px; font-weight: 500; color: #8a94a6;
+        letter-spacing: .02em; min-height: 16px;
+      }
       @keyframes fm-boot-spin { to { transform: rotate(360deg); } }
     </style>
   </head>
   <body>
     <div id="fm-boot-splash" aria-hidden="true">
-      <div class="logo">FM</div>
-      <div class="title">FM Stats Tracker</div>
-      <div id="fm-boot-status" class="status">מעיר את השרת…</div>
-      <div class="spinner"></div>
+      <div class="stack">
+        <div class="logo">FM</div>
+        <div class="title">FM Stats Tracker</div>
+        <div class="spinner"></div>
+      </div>
+      <div id="fm-boot-status" class="status">Waking up the server…</div>
     </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
