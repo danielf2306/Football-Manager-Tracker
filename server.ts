@@ -16770,10 +16770,16 @@ async function startServer() {
         } else if (filePath.endsWith('index.html')) {
           res.setHeader('Cache-Control', 'no-cache');
         } else if (filePath.endsWith('boot-splash.js')) {
-          // Not content-hashed (lives in public/) but changes with the app —
-          // must revalidate every request so a fix reaches the WebView on
-          // the next load, not eventually.
-          res.setHeader('Cache-Control', 'no-cache');
+          // Cached hard because the whole point of this file is to run
+          // BEFORE <body> paints — a network round-trip on every cold
+          // load makes it feel like a wait / black screen (the user
+          // reported "black screen for a second" when this was
+          // `no-cache`). A ten-minute max-age lets a fix propagate at
+          // the next revalidation while keeping the common case cost-
+          // free. The stale-while-revalidate window means the FIRST
+          // load after a fix still uses the cached copy and revalidates
+          // in the background; the fix lands on the load after that.
+          res.setHeader('Cache-Control', 'public, max-age=600, stale-while-revalidate=86400');
         }
       },
     }));
