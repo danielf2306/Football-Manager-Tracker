@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { ThemeProvider } from '@/src/lib/ThemeProvider';
-import { hideBootSplash } from '@/src/bootSplash';
+import { hideBootSplash, setBootStatus } from '@/src/bootSplash';
 import { useFetch } from './hooks/useFetch';
 import type { Save } from './types/api';
 import { SavesHome } from './views/SavesHome';
@@ -349,6 +349,12 @@ export default function AppV2() {
     window.addEventListener('fm-push-tap', handler);
     return () => window.removeEventListener('fm-push-tap', handler);
   }, [persistActiveSave, persistEntered]);
+
+  // Reflect the saves fetch in the boot-splash status line so the user
+  // knows what's happening while the initial payload comes down.
+  React.useEffect(() => {
+    if (loading) setBootStatus('טוען את השמירות…');
+  }, [loading]);
 
   // On the very first paint of a real screen — either the error state or
   // the actual content below — drop the boot spinner. The error branch
