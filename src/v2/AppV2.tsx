@@ -391,26 +391,15 @@ export default function AppV2() {
     if (!loading && !error) hideBootSplash();
   }, [loading, error]);
 
-  // While the initial /api/saves fetch is in flight, render nothing so
-  // the pre-React boot splash (a centred spinner) keeps showing. This
-  // makes the whole load feel like one continuous spinner instead of
-  // flashing an intermediate "Loading…" screen.
-  if (loading) return null;
-  if (error) {
-    return (
-      <div className="min-h-screen bg-[#07070d] text-[color:var(--neg)] flex items-center justify-center p-4">
-        Failed to load saves: {error}
-      </div>
-    );
-  }
-
-  const allSaves = saves ?? [];
-  // Landing always has something to show: the explicit choice if there is
-  // one, otherwise the most recent save (which is allSaves[0] — the
-  // /api/saves endpoint returns DESC by created_at). A stored id that no
-  // longer exists silently falls through to the same default.
-  const explicit = allSaves.find((s) => s.id === activeSaveId) ?? null;
-  const landingSave = explicit ?? allSaves[0] ?? null;
+  // Landing always has something to show: the explicit choice if there
+  // is one, otherwise the most recent save (which is saves[0] — the
+  // /api/saves endpoint returns DESC by created_at). Computed here (not
+  // after the early returns below) so the boot-theme effect can depend
+  // on it without violating the Rules of Hooks — hooks must run in the
+  // same order every render, even the ones that return null.
+  const activeSaves = saves ?? [];
+  const explicitLanding = activeSaves.find((s) => s.id === activeSaveId) ?? null;
+  const landingSave = explicitLanding ?? activeSaves[0] ?? null;
 
   // Cache the current save's identity + colours + crest URL for the boot
   // splash on the NEXT cold load. Depends on the meta-overrides version
@@ -426,6 +415,22 @@ export default function AppV2() {
     landingSave?.team_color_2,
     metaVersion,
   ]);
+
+  // While the initial /api/saves fetch is in flight, render nothing so
+  // the pre-React boot splash (a centred spinner) keeps showing. This
+  // makes the whole load feel like one continuous spinner instead of
+  // flashing an intermediate "Loading…" screen.
+  if (loading) return null;
+  if (error) {
+    return (
+      <div className="min-h-screen bg-[#07070d] text-[color:var(--neg)] flex items-center justify-center p-4">
+        Failed to load saves: {error}
+      </div>
+    );
+  }
+
+  const allSaves = activeSaves;
+  const explicit = explicitLanding;
 
   const level: Level =
     allSaves.length === 0
