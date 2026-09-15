@@ -353,7 +353,7 @@ export default function AppV2() {
   // Reflect the saves fetch in the boot-splash status line so the user
   // knows what's happening while the initial payload comes down.
   React.useEffect(() => {
-    if (loading) setBootStatus('טוען את השמירות…');
+    if (loading) setBootStatus('Loading your saves…');
   }, [loading]);
 
   // On the very first paint of a real screen — either the error state or
