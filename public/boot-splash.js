@@ -24,14 +24,22 @@
     diagEl.style.display = 'block';
     diagEl.textContent = lines.join('\n');
   }
+  var logoEl = document.getElementById('fm-boot-logo');
+  // Reveal the FM fallback text unless we successfully paint a themed
+  // splash below (in which case we leave it hidden). Default hidden ->
+  // returning users with a theme never see the "FM" flash between HTML
+  // paint and this script running.
+  function revealFallback() {
+    if (logoEl) logoEl.classList.add('fm-show-fallback');
+  }
   try {
     var raw = localStorage.getItem('fm-v10-boot-theme');
     var diagRow = localStorage.getItem('fm-v10-boot-theme-diag');
     log('diag: ' + (diagRow == null ? 'NULL' : diagRow));
     log('raw: ' + (raw == null ? 'NULL' : raw.slice(0, 300)));
-    if (!raw) { log('no theme in localStorage'); flush(); return; }
+    if (!raw) { log('no theme in localStorage'); revealFallback(); flush(); return; }
     var theme = JSON.parse(raw);
-    if (!theme || typeof theme !== 'object') { log('parse failed'); flush(); return; }
+    if (!theme || typeof theme !== 'object') { log('parse failed'); revealFallback(); flush(); return; }
     log('parsed: teamName=' + theme.teamName +
         ' teamColor=' + theme.teamColor +
         ' teamColor2=' + theme.teamColor2 +
@@ -53,8 +61,13 @@
     hex2 = expand(hex2);
     log('validated: hex=' + hex + ' hex2=' + hex2);
     var splash = document.getElementById('fm-boot-splash');
-    var logo = document.getElementById('fm-boot-logo');
-    if (!splash) { log('no splash element'); flush(); return; }
+    var logo = logoEl;
+    if (!splash) { log('no splash element'); revealFallback(); flush(); return; }
+    // When we have colours but no crest, the coloured box needs the FM
+    // text to fill it — otherwise it's a blank tile. Reveal the fallback
+    // for that case. When we DO have a crest, keep the text hidden so
+    // the crest paints without an "FM" flash underneath it.
+    if (!crestUrl) revealFallback();
     if (hex) {
       var base = hex;
       var deep = hex2 || hex;
@@ -78,18 +91,15 @@
       if (isDataUrl) {
         // Data URL crests paint synchronously — no fetch, no decode window.
         // Use them as a background-image so the box already shows the crest
-        // on the FIRST paint, with no visible "FM → crest" swap. Use
-        // setProperty with 'important' so this beats the base .logo rule
-        // even if a stray gradient override ever slips through.
+        // on the FIRST paint the script participates in. FM text is
+        // hidden by default CSS so nothing peeks through.
         logo.textContent = '';
         logo.style.setProperty('background', 'rgba(255,255,255,.06) url(' + crestUrl + ') center / contain no-repeat', 'important');
         logo.style.boxShadow = '0 14px 36px -10px rgba(0,0,0,.55)';
       } else {
-        // Remote URL — needs a network fetch, so keep the img+onload path
-        // (with the FM text hidden meanwhile). If the fetch fails, restore
-        // the text so the box isn't left blank.
-        var originalText = logo.textContent;
-        logo.style.color = 'transparent';
+        // Remote URL — needs a network fetch, so use img+onload. The FM
+        // text is already hidden by default CSS; if the fetch fails, we
+        // reveal it via the fallback class so the box isn't left blank.
         var img = new Image();
         img.decoding = 'async';
         img.alt = '';
@@ -100,15 +110,11 @@
         img.style.boxSizing = 'border-box';
         img.onload = function () {
           logo.textContent = '';
-          logo.style.color = '';
           logo.appendChild(img);
           logo.style.setProperty('background', 'rgba(255,255,255,.06)', 'important');
           logo.style.boxShadow = '0 14px 36px -10px rgba(0,0,0,.55)';
         };
-        img.onerror = function () {
-          logo.textContent = originalText;
-          logo.style.color = '';
-        };
+        img.onerror = function () { revealFallback(); };
         img.src = crestUrl;
       }
     }
