@@ -72,28 +72,64 @@ async function crestToDataUrl(url: string): Promise<string | null> {
   }
 }
 
+type StoredBootTheme = {
+  teamName?: string | null;
+  teamColor?: string | null;
+  teamColor2?: string | null;
+  crestUrl?: string | null;
+};
+
+function readStoredBootTheme(): StoredBootTheme | null {
+  try {
+    const raw = localStorage.getItem(BOOT_THEME_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as StoredBootTheme) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Persist the boot-splash theme for the next cold load. index.html reads
  *  this synchronously before React runs and recolours the splash to the
  *  save's club — so opening the app feels like re-entering that save, not
  *  hitting a generic loading screen. The crest is INLINED as a data URL so
  *  the splash paints it without any network call — works before the server
- *  wakes and survives an expired auth cookie. */
+ *  wakes and survives an expired auth cookie.
+ *
+ *  Care is taken NOT to wipe a previously cached crest during intermediate
+ *  renders where the logos map hasn't finished loading yet (or when this
+ *  fires for the same team as before). Without that, every cold load
+ *  briefly rewrote crestUrl to null between "saves came back" and "logos
+ *  map filled", and a quick refresh in that window meant no crest. */
 async function persistBootTheme(save: Save | null): Promise<void> {
   try {
     if (!save || !save.team_name) {
-      localStorage.removeItem(BOOT_THEME_KEY);
+      // Do NOT clobber a previously saved theme on the way UP through the
+      // loading render — landingSave is null until /api/saves resolves.
+      // Only fresh Electron / brand-new users legitimately have no save
+      // at all, and their splash uses the defaults anyway.
       return;
     }
+    const existing = readStoredBootTheme();
+    const sameTeam = existing?.teamName === save.team_name;
+    const cachedCrest = sameTeam && typeof existing?.crestUrl === 'string'
+      ? existing.crestUrl
+      : null;
+
     const crestSrc = getClubLogoOverride(save.team_name);
-    // Prefer an inlined data URL. Bare-URL fallback keeps things working
-    // if the encode fails (e.g. blob too big) — the splash script will
-    // still attempt the URL, it just costs a network round-trip.
-    const crestDataUrl = crestSrc ? await crestToDataUrl(crestSrc) : null;
+    // Try to encode the crest to a data URL so the splash needs no
+    // network call. Falls back to the bare URL, then to whatever crest
+    // is already stored for the same team (so we never regress).
+    let crestDataUrl: string | null = null;
+    if (crestSrc) crestDataUrl = await crestToDataUrl(crestSrc);
+    const finalCrest = crestDataUrl ?? crestSrc ?? cachedCrest ?? null;
+
     const payload = {
       teamName: save.team_name,
       teamColor: save.team_color ?? null,
       teamColor2: save.team_color_2 ?? null,
-      crestUrl: crestDataUrl ?? crestSrc,
+      crestUrl: finalCrest,
     };
     localStorage.setItem(BOOT_THEME_KEY, JSON.stringify(payload));
   } catch {
