@@ -143,3 +143,12 @@ createRoot(document.getElementById('root')!).render(
     </ErrorBoundary>
   </StrictMode>,
 );
+
+// Remove the pre-React boot splash (see index.html). Fade out on the next
+// frame so the app's first paint has already landed underneath.
+requestAnimationFrame(() => {
+  const el = document.getElementById('fm-boot-splash');
+  if (!el) return;
+  el.classList.add('fade');
+  setTimeout(() => el.remove(), 320);
+});
