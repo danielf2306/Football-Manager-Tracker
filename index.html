@@ -64,12 +64,73 @@
   <body>
     <div id="fm-boot-splash" aria-hidden="true">
       <div class="stack">
-        <div class="logo">FM</div>
+        <div class="logo" id="fm-boot-logo">FM</div>
         <div class="title">FM Stats Tracker</div>
         <div class="spinner"></div>
       </div>
       <div id="fm-boot-status" class="status">Waking up the server…</div>
     </div>
+    <script>
+      /* Boot theme: recolour the splash to the last active save's club so the
+       * cold load looks like an intentional entry to that save, not a generic
+       * loading screen. AppV2 writes fm-v10-boot-theme with { teamName,
+       * teamColor, teamColor2?, crestUrl? } whenever the active save changes;
+       * we read it here BEFORE React runs so the themed splash paints with
+       * the very first frame. Everything is defensive — a missing/bad entry,
+       * a broken colour, or an unreachable crest all fall through to the
+       * default green FM identity. */
+      (function () {
+        try {
+          var raw = localStorage.getItem('fm-v10-boot-theme');
+          if (!raw) return;
+          var theme = JSON.parse(raw);
+          if (!theme || typeof theme !== 'object') return;
+          var hex = typeof theme.teamColor === 'string' ? theme.teamColor.trim() : '';
+          var hex2 = typeof theme.teamColor2 === 'string' ? theme.teamColor2.trim() : '';
+          var crestUrl = typeof theme.crestUrl === 'string' ? theme.crestUrl.trim() : '';
+          var HEX_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+          if (!HEX_RE.test(hex)) hex = '';
+          if (!HEX_RE.test(hex2)) hex2 = '';
+          var splash = document.getElementById('fm-boot-splash');
+          var logo = document.getElementById('fm-boot-logo');
+          if (!splash) return;
+          if (hex) {
+            var base = hex;
+            var deep = hex2 || hex;
+            // A high-contrast radial to keep the mark legible on any colour.
+            splash.style.background =
+              'radial-gradient(120% 80% at 50% 30%, ' + base + '55 0%, ' + deep + '22 45%, #07070d 78%)';
+            // Retint the spinner and the fallback logo box.
+            var styleEl = document.createElement('style');
+            styleEl.textContent =
+              '#fm-boot-splash .spinner { border-top-color: ' + base + ' !important; }' +
+              '#fm-boot-splash .logo { background: linear-gradient(135deg, ' + base + ' 0%, ' + deep + ' 100%) !important; box-shadow: 0 14px 36px -10px ' + base + '88 !important; }';
+            document.head.appendChild(styleEl);
+          }
+          if (crestUrl && logo) {
+            // Swap the FM text for the club crest. On any load failure (403,
+            // 404, offline) the img is removed and the FM box shows again.
+            var img = new Image();
+            img.decoding = 'async';
+            img.alt = '';
+            img.style.width = '100%';
+            img.style.height = '100%';
+            img.style.objectFit = 'contain';
+            img.style.padding = '8px';
+            img.style.boxSizing = 'border-box';
+            img.onload = function () {
+              logo.textContent = '';
+              logo.appendChild(img);
+              // Clear the gradient/box-shadow so the crest reads on its own.
+              logo.style.background = 'rgba(255,255,255,.06)';
+              logo.style.boxShadow = '0 14px 36px -10px rgba(0,0,0,.55)';
+            };
+            img.onerror = function () { /* keep FM fallback */ };
+            img.src = crestUrl;
+          }
+        } catch (_e) { /* localStorage disabled / bad JSON — keep defaults */ }
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
