@@ -110,6 +110,8 @@ async function persistBootTheme(save: Save | null): Promise<void> {
       // loading render — landingSave is null until /api/saves resolves.
       // Only fresh Electron / brand-new users legitimately have no save
       // at all, and their splash uses the defaults anyway.
+      // Diagnostic breadcrumb so we can see when this early-returns.
+      try { localStorage.setItem('fm-v10-boot-theme-diag', 'skip:no-save@' + Date.now()); } catch { /* noop */ }
       return;
     }
     const existing = readStoredBootTheme();
@@ -141,6 +143,19 @@ async function persistBootTheme(save: Save | null): Promise<void> {
       crestUrl: finalCrest,
     };
     localStorage.setItem(BOOT_THEME_KEY, JSON.stringify(payload));
+    // Diagnostic breadcrumb: records what we actually wrote (crest URL
+    // truncated to keep the record small) so a follow-up boot with
+    // ?diag=boot can see whether the write reached localStorage.
+    try {
+      localStorage.setItem('fm-v10-boot-theme-diag', JSON.stringify({
+        writtenAt: new Date().toISOString(),
+        teamName: save.team_name,
+        teamColor,
+        teamColor2,
+        crestKind: crestDataUrl ? 'data' : crestSrc ? 'url' : cachedCrest ? 'cached' : 'none',
+        crestSrcNull: crestSrc === null,
+      }));
+    } catch { /* noop */ }
   } catch {
     /* localStorage disabled / quota — the splash just uses defaults */
   }
