@@ -16769,6 +16769,11 @@ async function startServer() {
           res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         } else if (filePath.endsWith('index.html')) {
           res.setHeader('Cache-Control', 'no-cache');
+        } else if (filePath.endsWith('boot-splash.js')) {
+          // Not content-hashed (lives in public/) but changes with the app —
+          // must revalidate every request so a fix reaches the WebView on
+          // the next load, not eventually.
+          res.setHeader('Cache-Control', 'no-cache');
         }
       },
     }));
