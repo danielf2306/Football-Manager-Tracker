@@ -60,10 +60,17 @@
       var deep = hex2 || hex;
       splash.style.background =
         'radial-gradient(120% 80% at 50% 30%, ' + base + '55 0%, ' + deep + '22 45%, #07070d 78%)';
+      // Only apply the coloured-box gradient when there's no crest —
+      // otherwise the !important gradient wins over the inline
+      // background-image the crest branch tries to set, and the crest
+      // never paints.
+      var boxRule = crestUrl
+        ? ''
+        : '#fm-boot-splash .logo { background: linear-gradient(135deg, ' + base + ' 0%, ' + deep + ' 100%) !important; box-shadow: 0 14px 36px -10px ' + base + '88 !important; }';
       var styleEl = document.createElement('style');
       styleEl.textContent =
         '#fm-boot-splash .spinner { border-top-color: ' + base + ' !important; }' +
-        '#fm-boot-splash .logo { background: linear-gradient(135deg, ' + base + ' 0%, ' + deep + ' 100%) !important; box-shadow: 0 14px 36px -10px ' + base + '88 !important; }';
+        boxRule;
       document.head.appendChild(styleEl);
     }
     if (crestUrl && logo) {
@@ -71,13 +78,11 @@
       if (isDataUrl) {
         // Data URL crests paint synchronously — no fetch, no decode window.
         // Use them as a background-image so the box already shows the crest
-        // on the FIRST paint, with no visible "FM → crest" swap.
+        // on the FIRST paint, with no visible "FM → crest" swap. Use
+        // setProperty with 'important' so this beats the base .logo rule
+        // even if a stray gradient override ever slips through.
         logo.textContent = '';
-        logo.style.backgroundImage = 'url(' + crestUrl + ')';
-        logo.style.backgroundSize = 'contain';
-        logo.style.backgroundRepeat = 'no-repeat';
-        logo.style.backgroundPosition = 'center';
-        logo.style.background = 'rgba(255,255,255,.06) url(' + crestUrl + ') center / contain no-repeat';
+        logo.style.setProperty('background', 'rgba(255,255,255,.06) url(' + crestUrl + ') center / contain no-repeat', 'important');
         logo.style.boxShadow = '0 14px 36px -10px rgba(0,0,0,.55)';
       } else {
         // Remote URL — needs a network fetch, so keep the img+onload path
@@ -97,7 +102,7 @@
           logo.textContent = '';
           logo.style.color = '';
           logo.appendChild(img);
-          logo.style.background = 'rgba(255,255,255,.06)';
+          logo.style.setProperty('background', 'rgba(255,255,255,.06)', 'important');
           logo.style.boxShadow = '0 14px 36px -10px rgba(0,0,0,.55)';
         };
         img.onerror = function () {
