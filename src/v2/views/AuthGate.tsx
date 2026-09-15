@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { AmbientBackground } from '../components/motion';
-import { hideBootSplash } from '../../bootSplash';
+import { hideBootSplash, setBootStatus } from '../../bootSplash';
 
 type Status = { required: boolean; authenticated: boolean };
 
@@ -10,6 +10,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
   const refresh = React.useCallback(() => {
     setStatusErr(null);
+    setBootStatus('בודק גישה…');
     fetch('/api/auth/status', { credentials: 'same-origin' })
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);

@@ -1,10 +1,27 @@
 /**
+ * Update the status line under the boot-splash spinner. The splash paints
+ * from index.html before any JS runs and shows a hard-coded initial
+ * message ("מעיר את השרת…"); React screens call this as each load stage
+ * begins so the user knows what's happening instead of watching an
+ * unlabelled spinner.
+ *
+ * Called concurrently from multiple mount effects — last write wins,
+ * which is fine because the stages are strictly sequential in practice
+ * (auth probe → saves fetch → first screen).
+ */
+export function setBootStatus(text: string): void {
+  if (typeof document === 'undefined') return;
+  const el = document.getElementById('fm-boot-status');
+  if (!el) return;
+  el.textContent = text;
+}
+
+/**
  * Fade + remove the pre-React boot splash painted by index.html. The
- * splash is a single centred spinner; it stays visible until the first
- * real screen of the app is ready to render (LoginScreen when auth is
- * required, AppV2's rendered content otherwise), at which point that
- * screen calls this in a mount effect. Idempotent — subsequent calls
- * are cheap no-ops.
+ * splash stays visible until the first real screen of the app is ready
+ * to render (LoginScreen when auth is required, AppV2's rendered
+ * content otherwise), at which point that screen calls this in a mount
+ * effect. Idempotent — subsequent calls are cheap no-ops.
  */
 export function hideBootSplash(): void {
   if (typeof document === 'undefined') return;
