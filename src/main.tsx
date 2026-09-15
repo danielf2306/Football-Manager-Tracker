@@ -8,12 +8,11 @@ import './index.css';
 const AppV2 = lazy(() => import('./v2/AppV2'));
 const AuthGate = lazy(() => import('./v2/views/AuthGate').then((m) => ({ default: m.AuthGate })));
 
+// Every React-side loading state renders nothing so the pre-React boot
+// splash (a single spinner painted from index.html) shows through
+// unbroken until the first real screen mounts and calls hideBootSplash().
 function VersionLoading() {
-  return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#07070d', color: '#6b7280', fontFamily: 'system-ui, sans-serif', fontSize: '0.8rem' }}>
-      Loading…
-    </div>
-  );
+  return null;
 }
 
 interface ErrorBoundaryState {
@@ -144,11 +143,7 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-// Remove the pre-React boot splash (see index.html). Fade out on the next
-// frame so the app's first paint has already landed underneath.
-requestAnimationFrame(() => {
-  const el = document.getElementById('fm-boot-splash');
-  if (!el) return;
-  el.classList.add('fade');
-  setTimeout(() => el.remove(), 320);
-});
+// The pre-React boot splash is NOT removed here — the first real screen
+// (see hideBootSplash()) removes it when its own frame is ready. This
+// keeps the spinner going through auth-status probing, lazy-chunk
+// download, and the /api/saves fetch, all as one continuous animation.
