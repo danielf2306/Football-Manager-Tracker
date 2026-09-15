@@ -67,6 +67,11 @@
       document.head.appendChild(styleEl);
     }
     if (crestUrl && logo) {
+      // Hide the "FM" text immediately so the crest doesn't visibly REPLACE
+      // it a moment later — the coloured box stays visible on its own until
+      // the crest paints. If the crest fails to load, we restore the text.
+      var originalText = logo.textContent;
+      logo.style.color = 'transparent';
       var img = new Image();
       img.decoding = 'async';
       img.alt = '';
@@ -77,11 +82,16 @@
       img.style.boxSizing = 'border-box';
       img.onload = function () {
         logo.textContent = '';
+        logo.style.color = '';
         logo.appendChild(img);
         logo.style.background = 'rgba(255,255,255,.06)';
         logo.style.boxShadow = '0 14px 36px -10px rgba(0,0,0,.55)';
       };
-      img.onerror = function () { /* keep FM fallback */ };
+      img.onerror = function () {
+        // Restore the FM text so the box isn't blank if the crest fails.
+        logo.textContent = originalText;
+        logo.style.color = '';
+      };
       img.src = crestUrl;
     }
   } catch (e) {
