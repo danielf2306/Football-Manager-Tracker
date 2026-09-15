@@ -36,9 +36,14 @@
         width: 62px; height: 62px; border-radius: 16px;
         background: linear-gradient(135deg, #2faa72 0%, #176b3b 100%);
         display: grid; place-items: center;
-        color: #fff; font-weight: 800; font-size: 22px; letter-spacing: .5px;
+        color: transparent; font-weight: 800; font-size: 22px; letter-spacing: .5px;
         box-shadow: 0 14px 36px -10px rgba(47, 170, 114, .55);
       }
+      /* Only reveal the FM text when boot-splash.js adds this class —
+         i.e. when there's NO themed crest to paint over the box. Default
+         is transparent so a returning user with a themed splash never
+         sees "FM" flash between the HTML paint and the script run. */
+      #fm-boot-splash .logo.fm-show-fallback { color: #fff; }
       #fm-boot-splash .title {
         margin-top: 4px;
         font-size: 14px; font-weight: 700; color: #f3f4f6;
