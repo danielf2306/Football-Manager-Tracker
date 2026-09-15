@@ -66,15 +66,15 @@
       }
       @keyframes fm-boot-spin { to { transform: rotate(360deg); } }
     </style>
-    <!-- Preload the boot-splash reader so it starts downloading in
-         parallel with the rest of <head>, rather than serialising after
-         the body encounters the <script> tag. On a fast connection the
-         file lands before <body> parses, and the injected <style>
-         applies before first paint — the themed splash paints on the
-         very first frame. On slower connections the body may render
-         first (with an empty coloured box until the script lands and
-         swaps in the crest) — still no black-screen wait. -->
-    <link rel="preload" href="/boot-splash.js" as="script" />
+    <!-- Boot-splash theme reader. Sync in <head> so it runs BEFORE
+         <body> parses — its injected <style> lands before the first
+         paint, and the themed splash appears in that first frame. The
+         file is served with a long max-age so on every load after the
+         first it's already in the WebView cache, and the sync fetch is
+         a zero-latency no-op (no visible pause before body renders).
+         Cannot be an inline <script>: production CSP is `script-src
+         'self'` without `'unsafe-inline'`. -->
+    <script src="/boot-splash.js"></script>
   </head>
   <body>
     <div id="fm-boot-splash" aria-hidden="true">
@@ -86,12 +86,6 @@
       <div id="fm-boot-status" class="status">Waking up the server…</div>
       <div id="fm-boot-diag" style="position:absolute;top:8px;left:8px;right:8px;font-size:9px;color:#9ca3af;font-family:ui-monospace,monospace;white-space:pre-wrap;word-break:break-all;text-align:left;display:none;line-height:1.3;"></div>
     </div>
-    <!-- Boot-splash theme reader — after the splash markup so the DOM
-         it needs to touch (fm-boot-splash, fm-boot-logo) exists. Runs
-         synchronously here so its injected <style> and DOM tweaks land
-         BEFORE the browser paints below-the-fold content. The preload
-         in <head> above starts the download early. -->
-    <script src="/boot-splash.js"></script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
