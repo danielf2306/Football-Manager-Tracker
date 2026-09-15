@@ -2,6 +2,7 @@ import * as React from 'react';
 import { ThemeProvider } from '@/src/lib/ThemeProvider';
 import { hideBootSplash, setBootStatus } from '@/src/bootSplash';
 import { getClubLogoOverride, useMetaVersion } from './lib/clubMetaOverrides';
+import { clubBrandColors } from './lib/clubColor';
 import { useFetch } from './hooks/useFetch';
 import type { Save } from './types/api';
 import { SavesHome } from './views/SavesHome';
@@ -125,10 +126,18 @@ async function persistBootTheme(save: Save | null): Promise<void> {
     if (crestSrc) crestDataUrl = await crestToDataUrl(crestSrc);
     const finalCrest = crestDataUrl ?? crestSrc ?? cachedCrest ?? null;
 
+    // Colours: prefer the save's own values, but many saves have no
+    // team_color set in the DB — fall back to the club registry
+    // (clubBrandColors) so a recognised club (Maccabi Haifa, Man Utd,
+    // etc.) still gets its brand palette on the splash.
+    const brand = clubBrandColors(save.team_name);
+    const teamColor = save.team_color ?? brand?.primary ?? null;
+    const teamColor2 = save.team_color_2 ?? brand?.secondary ?? null;
+
     const payload = {
       teamName: save.team_name,
-      teamColor: save.team_color ?? null,
-      teamColor2: save.team_color_2 ?? null,
+      teamColor,
+      teamColor2,
       crestUrl: finalCrest,
     };
     localStorage.setItem(BOOT_THEME_KEY, JSON.stringify(payload));
