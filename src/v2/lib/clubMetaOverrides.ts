@@ -41,6 +41,68 @@ function notify() {
   for (const l of listeners) l();
 }
 
+/* ── localStorage-backed hydration ────────────────────────────────────────
+ * The API responses are cached in localStorage so a fresh page load can
+ * paint the correct crest / short-name / display-name on the FIRST render
+ * (before /api/team-logos etc. have come back). Without this the app
+ * briefly showed the auto-initials fallback tile ("MH" for Maccabi Haifa)
+ * for the ~300 ms it takes the fetch to land.
+ *
+ * The rows are written whenever setAllX() is called and read once at
+ * module init below. Each cache is small (a few KB) — safe to keep. */
+const LOGOS_KEY = 'fm-v10-team-logos-cache';
+const SHORTS_KEY = 'fm-v10-team-shorts-cache';
+const DISPLAYS_KEY = 'fm-v10-team-displays-cache';
+
+type LogoRow = { team_name: string; updated_at?: string | null; logo_data_url?: string };
+type ShortRow = { team_name: string; short_name: string };
+type DisplayRow = { team_name: string; display_name: string };
+
+function readCache<T>(key: string): T[] | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : null;
+  } catch {
+    return null;
+  }
+}
+function writeCache<T>(key: string, rows: T[]): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(rows));
+  } catch { /* quota / private mode — no persistence, just no-op */ }
+}
+
+/* Populate the Maps synchronously from the previous session's cache so the
+ * first render of ClubCrest / clubShortLabel etc. already has the right
+ * data. The subsequent /api/team-* fetches overwrite these with the fresh
+ * server rows via setAll*(). Runs once at module load. */
+(function hydrateFromCache() {
+  const cachedLogos = readCache<LogoRow>(LOGOS_KEY);
+  if (cachedLogos) {
+    for (const r of cachedLogos) {
+      const src = r.logo_data_url ?? clubLogoUrl(r.team_name, r.updated_at);
+      logos.set(normalize(r.team_name), src);
+      logosTight.set(tightKey(r.team_name), src);
+    }
+  }
+  const cachedShorts = readCache<ShortRow>(SHORTS_KEY);
+  if (cachedShorts) {
+    for (const r of cachedShorts) {
+      shorts.set(normalize(r.team_name), r.short_name);
+      shortsTight.set(tightKey(r.team_name), r.short_name);
+    }
+  }
+  const cachedDisplays = readCache<DisplayRow>(DISPLAYS_KEY);
+  if (cachedDisplays) {
+    for (const r of cachedDisplays) {
+      displays.set(normalize(r.team_name), r.display_name);
+      displaysTight.set(tightKey(r.team_name), r.display_name);
+    }
+  }
+})();
+
 export function getClubShortNameOverride(name: string | null | undefined): string | null {
   if (!name) return null;
   const key = normalize(name);
@@ -70,6 +132,7 @@ export function setAllShortNames(rows: Array<{ team_name: string; short_name: st
     shorts.set(normalize(r.team_name), r.short_name);
     shortsTight.set(tightKey(r.team_name), r.short_name);
   }
+  writeCache(SHORTS_KEY, rows);
   notify();
 }
 /** The cacheable URL for one club's crest. The `v` is the row's updated_at,
@@ -96,6 +159,7 @@ export function setAllLogos(
     logos.set(normalize(r.team_name), src);
     logosTight.set(tightKey(r.team_name), src);
   }
+  writeCache(LOGOS_KEY, rows);
   notify();
 }
 export function setAllDisplayNames(rows: Array<{ team_name: string; display_name: string }>): void {
@@ -105,6 +169,7 @@ export function setAllDisplayNames(rows: Array<{ team_name: string; display_name
     displays.set(normalize(r.team_name), r.display_name);
     displaysTight.set(tightKey(r.team_name), r.display_name);
   }
+  writeCache(DISPLAYS_KEY, rows);
   notify();
 }
 
