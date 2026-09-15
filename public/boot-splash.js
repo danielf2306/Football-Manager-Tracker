@@ -67,32 +67,45 @@
       document.head.appendChild(styleEl);
     }
     if (crestUrl && logo) {
-      // Hide the "FM" text immediately so the crest doesn't visibly REPLACE
-      // it a moment later — the coloured box stays visible on its own until
-      // the crest paints. If the crest fails to load, we restore the text.
-      var originalText = logo.textContent;
-      logo.style.color = 'transparent';
-      var img = new Image();
-      img.decoding = 'async';
-      img.alt = '';
-      img.style.width = '100%';
-      img.style.height = '100%';
-      img.style.objectFit = 'contain';
-      img.style.padding = '8px';
-      img.style.boxSizing = 'border-box';
-      img.onload = function () {
+      var isDataUrl = crestUrl.slice(0, 5) === 'data:';
+      if (isDataUrl) {
+        // Data URL crests paint synchronously — no fetch, no decode window.
+        // Use them as a background-image so the box already shows the crest
+        // on the FIRST paint, with no visible "FM → crest" swap.
         logo.textContent = '';
-        logo.style.color = '';
-        logo.appendChild(img);
-        logo.style.background = 'rgba(255,255,255,.06)';
+        logo.style.backgroundImage = 'url(' + crestUrl + ')';
+        logo.style.backgroundSize = 'contain';
+        logo.style.backgroundRepeat = 'no-repeat';
+        logo.style.backgroundPosition = 'center';
+        logo.style.background = 'rgba(255,255,255,.06) url(' + crestUrl + ') center / contain no-repeat';
         logo.style.boxShadow = '0 14px 36px -10px rgba(0,0,0,.55)';
-      };
-      img.onerror = function () {
-        // Restore the FM text so the box isn't blank if the crest fails.
-        logo.textContent = originalText;
-        logo.style.color = '';
-      };
-      img.src = crestUrl;
+      } else {
+        // Remote URL — needs a network fetch, so keep the img+onload path
+        // (with the FM text hidden meanwhile). If the fetch fails, restore
+        // the text so the box isn't left blank.
+        var originalText = logo.textContent;
+        logo.style.color = 'transparent';
+        var img = new Image();
+        img.decoding = 'async';
+        img.alt = '';
+        img.style.width = '100%';
+        img.style.height = '100%';
+        img.style.objectFit = 'contain';
+        img.style.padding = '8px';
+        img.style.boxSizing = 'border-box';
+        img.onload = function () {
+          logo.textContent = '';
+          logo.style.color = '';
+          logo.appendChild(img);
+          logo.style.background = 'rgba(255,255,255,.06)';
+          logo.style.boxShadow = '0 14px 36px -10px rgba(0,0,0,.55)';
+        };
+        img.onerror = function () {
+          logo.textContent = originalText;
+          logo.style.color = '';
+        };
+        img.src = crestUrl;
+      }
     }
   } catch (e) {
     log('EXCEPTION: ' + (e && e.message ? e.message : String(e)));
