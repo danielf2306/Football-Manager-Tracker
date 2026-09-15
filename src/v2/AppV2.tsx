@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { ThemeProvider } from '@/src/lib/ThemeProvider';
 import { hideBootSplash, setBootStatus } from '@/src/bootSplash';
+import { getClubLogoOverride, useMetaVersion } from './lib/clubMetaOverrides';
 import { useFetch } from './hooks/useFetch';
 import type { Save } from './types/api';
 import { SavesHome } from './views/SavesHome';
@@ -47,6 +48,30 @@ applyStoredPreferences();
    ────────────────────────────────────────────────────────────────────── */
 
 const ACTIVE_SAVE_KEY = 'fm-v10-active-save';
+const BOOT_THEME_KEY = 'fm-v10-boot-theme';
+
+/** Persist the boot-splash theme for the next cold load. index.html reads
+ *  this synchronously before React runs and recolours the splash to the
+ *  save's club — so opening the app feels like re-entering that save, not
+ *  hitting a generic loading screen. Runs whenever the active save's
+ *  identity or colour resolution changes. */
+function persistBootTheme(save: Save | null): void {
+  try {
+    if (!save || !save.team_name) {
+      localStorage.removeItem(BOOT_THEME_KEY);
+      return;
+    }
+    const payload = {
+      teamName: save.team_name,
+      teamColor: save.team_color ?? null,
+      teamColor2: save.team_color_2 ?? null,
+      crestUrl: getClubLogoOverride(save.team_name),
+    };
+    localStorage.setItem(BOOT_THEME_KEY, JSON.stringify(payload));
+  } catch {
+    /* localStorage disabled / quota — the splash just uses defaults */
+  }
+}
 
 type Level = 'savesHome' | 'universe' | 'landing' | 'scope';
 
@@ -386,6 +411,21 @@ export default function AppV2() {
   // longer exists silently falls through to the same default.
   const explicit = allSaves.find((s) => s.id === activeSaveId) ?? null;
   const landingSave = explicit ?? allSaves[0] ?? null;
+
+  // Cache the current save's identity + colours + crest URL for the boot
+  // splash on the NEXT cold load. Depends on the meta-overrides version
+  // as well so that a crest arriving later (via the ten-minute /api/team-
+  // logos poll) re-writes the boot theme with the freshly resolved URL.
+  const metaVersion = useMetaVersion();
+  React.useEffect(() => {
+    persistBootTheme(landingSave);
+  }, [
+    landingSave?.id,
+    landingSave?.team_name,
+    landingSave?.team_color,
+    landingSave?.team_color_2,
+    metaVersion,
+  ]);
 
   const level: Level =
     allSaves.length === 0
