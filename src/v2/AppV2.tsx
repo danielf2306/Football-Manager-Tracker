@@ -50,22 +50,50 @@ applyStoredPreferences();
 const ACTIVE_SAVE_KEY = 'fm-v10-active-save';
 const BOOT_THEME_KEY = 'fm-v10-boot-theme';
 
+/** Fetch a crest URL and convert it to a base64 data URL so the boot
+ *  splash can render it without a network round-trip. Falls back to the
+ *  bare URL if the fetch/encode fails — the splash script will attempt
+ *  the URL fetch too, so no display is lost. */
+async function crestToDataUrl(url: string): Promise<string | null> {
+  try {
+    const r = await fetch(url, { credentials: 'same-origin' });
+    if (!r.ok) return null;
+    const blob = await r.blob();
+    // Cap at ~200 KB — well over any real crest, well under localStorage.
+    if (blob.size > 200_000) return null;
+    return await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
 /** Persist the boot-splash theme for the next cold load. index.html reads
  *  this synchronously before React runs and recolours the splash to the
  *  save's club — so opening the app feels like re-entering that save, not
- *  hitting a generic loading screen. Runs whenever the active save's
- *  identity or colour resolution changes. */
-function persistBootTheme(save: Save | null): void {
+ *  hitting a generic loading screen. The crest is INLINED as a data URL so
+ *  the splash paints it without any network call — works before the server
+ *  wakes and survives an expired auth cookie. */
+async function persistBootTheme(save: Save | null): Promise<void> {
   try {
     if (!save || !save.team_name) {
       localStorage.removeItem(BOOT_THEME_KEY);
       return;
     }
+    const crestSrc = getClubLogoOverride(save.team_name);
+    // Prefer an inlined data URL. Bare-URL fallback keeps things working
+    // if the encode fails (e.g. blob too big) — the splash script will
+    // still attempt the URL, it just costs a network round-trip.
+    const crestDataUrl = crestSrc ? await crestToDataUrl(crestSrc) : null;
     const payload = {
       teamName: save.team_name,
       teamColor: save.team_color ?? null,
       teamColor2: save.team_color_2 ?? null,
-      crestUrl: getClubLogoOverride(save.team_name),
+      crestUrl: crestDataUrl ?? crestSrc,
     };
     localStorage.setItem(BOOT_THEME_KEY, JSON.stringify(payload));
   } catch {
