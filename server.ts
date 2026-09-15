@@ -335,6 +335,22 @@ app.use('/api/stadiums/images/import', imageImportLimit);
 // unset (Electron, local dev) auth is disabled. /api/auth/* is mounted
 // before the gate so login/logout/status remain reachable when locked out.
 app.use('/api/auth', createAuthRouter());
+
+// Pre-auth health endpoints — must sit BEFORE the auth gate so external
+// uptime monitors (and Render's own probes) can hit them without a session
+// cookie. Both are read-only trivial pings and safe to expose.
+app.get('/api/version', (_req, res) => {
+  res.json({ version: APP_VERSION });
+});
+app.get('/api/keepalive', async (_req, res) => {
+  try {
+    await db.get('SELECT 1 AS ok');
+    res.json({ ok: true, db: db.isPg ? 'pg' : 'sqlite', ts: new Date().toISOString() });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 app.use('/api', authRequired);
 
 // ── Scheduled tick: stale-data reminders (called by GitHub Actions) ─────
@@ -510,20 +526,9 @@ const appRoot = process.env.APP_ROOT || (import.meta.url ? path.dirname(fileURLT
 const pkgPath = path.join(appRoot, 'package.json');
 const APP_VERSION = (fs.existsSync(pkgPath) ? JSON.parse(fs.readFileSync(pkgPath, 'utf-8')).version : 'unknown').replace(/\.0$/, '');
 
-// Get app version
-app.get('/api/version', (_req, res) => {
-  res.json({ version: APP_VERSION });
-});
-
-// Keep-alive ping — called internally every 3 min and externally by uptime monitors
-app.get('/api/keepalive', async (_req, res) => {
-  try {
-    await db.get('SELECT 1 AS ok');
-    res.json({ ok: true, db: db.isPg ? 'pg' : 'sqlite', ts: new Date().toISOString() });
-  } catch (err: any) {
-    res.status(500).json({ ok: false, error: err.message });
-  }
-});
+// /api/version and /api/keepalive live above the auth gate so external
+// uptime monitors can hit them without a session cookie — see the pre-auth
+// block near app.use('/api/auth', ...).
 
 // Debug: check env vars (only shows if they exist, not their values)
 app.get('/api/debug-env', (_req, res) => {
