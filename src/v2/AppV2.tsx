@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { ThemeProvider } from '@/src/lib/ThemeProvider';
+import { hideBootSplash } from '@/src/bootSplash';
 import { useFetch } from './hooks/useFetch';
 import type { Save } from './types/api';
 import { SavesHome } from './views/SavesHome';
@@ -349,13 +350,21 @@ export default function AppV2() {
     return () => window.removeEventListener('fm-push-tap', handler);
   }, [persistActiveSave, persistEntered]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#07070d] text-[color:var(--ink-2)] flex items-center justify-center">
-        Loading…
-      </div>
-    );
-  }
+  // On the very first paint of a real screen — either the error state or
+  // the actual content below — drop the boot spinner. The error branch
+  // fires from a useEffect so the fade lands with the visible frame.
+  React.useEffect(() => {
+    if (error) hideBootSplash();
+  }, [error]);
+  React.useEffect(() => {
+    if (!loading && !error) hideBootSplash();
+  }, [loading, error]);
+
+  // While the initial /api/saves fetch is in flight, render nothing so
+  // the pre-React boot splash (a centred spinner) keeps showing. This
+  // makes the whole load feel like one continuous spinner instead of
+  // flashing an intermediate "Loading…" screen.
+  if (loading) return null;
   if (error) {
     return (
       <div className="min-h-screen bg-[#07070d] text-[color:var(--neg)] flex items-center justify-center p-4">

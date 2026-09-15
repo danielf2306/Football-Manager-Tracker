@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { AmbientBackground } from '../components/motion';
+import { hideBootSplash } from '../../bootSplash';
 
 type Status = { required: boolean; authenticated: boolean };
 
@@ -22,6 +23,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     refresh();
   }, [refresh]);
 
+  // Hide the boot splash once the auth probe has errored so the user
+  // sees the message instead of an eternal spinner.
+  React.useEffect(() => {
+    if (statusErr) hideBootSplash();
+  }, [statusErr]);
+
   if (statusErr) {
     return (
       <Shell>
@@ -29,13 +36,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       </Shell>
     );
   }
-  if (status === null) {
-    return (
-      <Shell>
-        <Note>Loading…</Note>
-      </Shell>
-    );
-  }
+  // Auth status still probing — render nothing so the pre-React boot
+  // splash (a centred spinner) shows through unbroken.
+  if (status === null) return null;
   if (status.required && !status.authenticated) {
     return <LoginScreen onSuccess={refresh} />;
   }
@@ -63,6 +66,10 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
   const [remember, setRemember] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [serverError, setServerError] = React.useState<string | null>(null);
+
+  // The login form is a "real" screen the user is going to interact with,
+  // so drop the boot spinner as soon as it mounts.
+  React.useEffect(() => { hideBootSplash(); }, []);
   const hasNonAscii = NON_ASCII_RE.test(password);
   const disabled = submitting || !password || hasNonAscii;
 
