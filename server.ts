@@ -16759,37 +16759,147 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     console.log(`[Production] Serving static files from ${distPath}`);
+    // Serve every asset EXCEPT index.html through express.static — the
+    // HTML shell needs bespoke server-side theme injection so the boot
+    // splash paints in the current save's club colours + crest on the
+    // very first frame (no visible JS-swap-in). See serveIndexHtml
+    // below.
     app.use(express.static(distPath, {
+      index: false,
       setHeaders(res, filePath) {
-        // Vite emits content-hashed filenames under /assets — they can be
-        // cached forever, so repeat visits and post-deploy loads skip the
-        // network for the big vendor chunks. index.html must stay fresh since
-        // it points at the current hashes.
         if (filePath.includes(`${path.sep}assets${path.sep}`)) {
           res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-        } else if (filePath.endsWith('index.html')) {
-          res.setHeader('Cache-Control', 'no-cache');
         } else if (filePath.endsWith('boot-splash.js')) {
-          // Cached hard because the whole point of this file is to run
-          // BEFORE <body> paints — a network round-trip on every cold
-          // load makes it feel like a wait / black screen (the user
-          // reported "black screen for a second" when this was
-          // `no-cache`). A ten-minute max-age lets a fix propagate at
-          // the next revalidation while keeping the common case cost-
-          // free. The stale-while-revalidate window means the FIRST
-          // load after a fix still uses the cached copy and revalidates
-          // in the background; the fix lands on the load after that.
           res.setHeader('Cache-Control', 'public, max-age=600, stale-while-revalidate=86400');
         }
       },
     }));
-    // SPA catch-all: serve index.html for any non-API route
-    app.get('*', (req, res) => {
-      if (!req.path.startsWith('/api/')) {
-        res.setHeader('Cache-Control', 'no-cache');
-        return res.sendFile('index.html', { root: distPath });
+
+    // Cache index.html on disk so we don't hit the filesystem per request.
+    const indexPath = path.join(distPath, 'index.html');
+    let cachedIndexHtml: string | null = null;
+    const readIndexHtml = (): string => {
+      if (cachedIndexHtml !== null) return cachedIndexHtml;
+      cachedIndexHtml = fs.readFileSync(indexPath, 'utf-8');
+      return cachedIndexHtml;
+    };
+
+    // Serve index.html with the boot theme inlined as a <style> block in
+    // <head>. Reads a `fm_boot_theme` cookie the client writes on every
+    // save switch, looks up the club's crest data URL from team_logos,
+    // and injects the whole thing before the response leaves — so the
+    // first frame of <body> already carries the club's colours and
+    // crest. No JS involved, no visible transition.
+    const HEX_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+    const expandHex = (h: string): string => {
+      if (!HEX_RE.test(h)) return '';
+      if (h.length === 4) return '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3];
+      return h;
+    };
+    const escapeForStyleUrl = (s: string): string => s.replace(/[\\'"\s]/g, (c) => {
+      if (c === "'") return "\\'";
+      if (c === '"') return '\\"';
+      if (c === '\\') return '\\\\';
+      return '';
+    });
+    const escapeHtml = (s: string): string => s
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+    const serveIndexHtml = async (req: express.Request, res: express.Response) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      let html = readIndexHtml();
+
+      // Parse the mini theme cookie if present. Absent / malformed →
+      // fall through to the default splash (existing boot-splash.js
+      // still handles those cases at first paint).
+      const cookieHeader = req.headers.cookie ?? '';
+      let themeCookie: { n?: string; c?: string; c2?: string } | null = null;
+      for (const raw of cookieHeader.split(';')) {
+        const [k, v] = raw.split('=');
+        if (!k || !v) continue;
+        if (k.trim() !== 'fm_boot_theme') continue;
+        try {
+          themeCookie = JSON.parse(decodeURIComponent(v.trim()));
+        } catch { /* malformed — ignore */ }
+        break;
       }
-      res.status(404).json({ error: 'Not found' });
+
+      if (themeCookie && typeof themeCookie.n === 'string') {
+        const teamName = themeCookie.n;
+        const rawColor = typeof themeCookie.c === 'string' ? themeCookie.c.trim() : '';
+        const rawColor2 = typeof themeCookie.c2 === 'string' ? themeCookie.c2.trim() : '';
+        const hex = expandHex(rawColor);
+        const hex2 = expandHex(rawColor2);
+        // Best-effort crest lookup. If the DB is down or the team has no
+        // crest, we skip the crest rule and still paint the colours.
+        let crestDataUrl = '';
+        try {
+          const row = await db.get(
+            'SELECT logo_data_url FROM team_logos WHERE team_name = ?',
+            teamName,
+          ) as { logo_data_url?: string } | undefined;
+          if (row?.logo_data_url && row.logo_data_url.startsWith('data:image/')) {
+            crestDataUrl = row.logo_data_url;
+          }
+        } catch { /* no crest available — colour-only splash */ }
+
+        const rules: string[] = [];
+        if (hex) {
+          const deep = hex2 || hex;
+          rules.push(
+            `#fm-boot-splash{background:radial-gradient(120% 80% at 50% 30%,${hex}55 0%,${deep}22 45%,#07070d 78%)!important}`,
+            `#fm-boot-splash .spinner{border-top-color:${hex}!important}`,
+          );
+          if (!crestDataUrl) {
+            rules.push(
+              `#fm-boot-splash .logo{background:linear-gradient(135deg,${hex} 0%,${deep} 100%)!important;box-shadow:0 14px 36px -10px ${hex}88!important}`,
+              `#fm-boot-logo{color:#fff!important}`,
+            );
+          }
+        }
+        if (crestDataUrl) {
+          const safeUrl = escapeForStyleUrl(crestDataUrl);
+          rules.push(
+            `#fm-boot-splash .logo{background:rgba(255,255,255,.06) url('${safeUrl}') center / contain no-repeat!important;box-shadow:0 14px 36px -10px rgba(0,0,0,.55)!important}`,
+          );
+        } else if (!hex) {
+          // No usable theme at all — reveal FM identity so the default
+          // splash still shows.
+          rules.push(`#fm-boot-logo{color:#fff!important}`);
+        }
+
+        if (rules.length > 0) {
+          const styleTag = `<style id="fm-boot-theme-ssr" data-team="${escapeHtml(teamName)}">${rules.join('')}</style>`;
+          // Inject just before </head> so it overrides the base
+          // stylesheet up top (Cascade + !important).
+          html = html.replace('</head>', styleTag + '</head>');
+        }
+      } else {
+        // No theme cookie — reveal FM so the default splash shows.
+        html = html.replace(
+          '</head>',
+          '<style id="fm-boot-theme-ssr">#fm-boot-logo{color:#fff!important}</style></head>',
+        );
+      }
+
+      res.send(html);
+    };
+
+    app.get('/', serveIndexHtml);
+    // SPA catch-all: serve index.html for any non-API route
+    app.get('*', async (req, res, next) => {
+      if (req.path.startsWith('/api/')) {
+        return res.status(404).json({ error: 'Not found' });
+      }
+      try {
+        await serveIndexHtml(req, res);
+      } catch (err) {
+        next(err);
+      }
     });
   }
 

@@ -66,15 +66,15 @@
       }
       @keyframes fm-boot-spin { to { transform: rotate(360deg); } }
     </style>
-    <!-- Boot-splash theme reader. Sync in <head> so it runs BEFORE
-         <body> parses — its injected <style> lands before the first
-         paint, and the themed splash appears in that first frame. The
-         file is served with a long max-age so on every load after the
-         first it's already in the WebView cache, and the sync fetch is
-         a zero-latency no-op (no visible pause before body renders).
-         Cannot be an inline <script>: production CSP is `script-src
-         'self'` without `'unsafe-inline'`. -->
-    <script src="/boot-splash.js"></script>
+    <!-- Boot-splash theme reader — deferred so it doesn't block <body>
+         paint. The server has already injected the current save's
+         theme (colours + crest data URL) into <head> as a <style> block
+         before the response left, so the first paint of the splash
+         already carries them. This script only handles late-changing
+         cases: writing the theme cookie updates React does mid-session
+         still need to be reflected on the current view, and the
+         ?diag=boot overlay for troubleshooting. -->
+    <script src="/boot-splash.js" defer></script>
   </head>
   <body>
     <div id="fm-boot-splash" aria-hidden="true">

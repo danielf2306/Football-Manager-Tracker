@@ -143,6 +143,23 @@ async function persistBootTheme(save: Save | null): Promise<void> {
       crestUrl: finalCrest,
     };
     localStorage.setItem(BOOT_THEME_KEY, JSON.stringify(payload));
+    // Also write a compact cookie so the server can inline the theme
+    // straight into index.html before it ships the response. Cookies
+    // are capped around 4 KB so we omit the crest data URL (the server
+    // looks that up from team_logos by team_name) and only carry the
+    // small fields. Path=/ so every route the SPA lands on can carry
+    // the theme through refreshes.
+    try {
+      const mini = JSON.stringify({
+        n: save.team_name,
+        c: teamColor,
+        c2: teamColor2,
+      });
+      const encoded = encodeURIComponent(mini);
+      const attrs = ['Path=/', 'SameSite=Lax', 'Max-Age=' + 60 * 60 * 24 * 30];
+      if (window.location.protocol === 'https:') attrs.push('Secure');
+      document.cookie = 'fm_boot_theme=' + encoded + '; ' + attrs.join('; ');
+    } catch { /* noop */ }
     // Diagnostic breadcrumb: records what we actually wrote (crest URL
     // truncated to keep the record small) so a follow-up boot with
     // ?diag=boot can see whether the write reached localStorage.
