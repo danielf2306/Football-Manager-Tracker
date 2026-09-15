@@ -1,6 +1,7 @@
 import React, {StrictMode, Suspense, lazy} from 'react';
 import {createRoot} from 'react-dom/client';
 import './index.css';
+import { hideBootSplash } from './bootSplash';
 
 // V10 (src/v2 redesign) is now the only app. V9 was retired once V10 reached
 // feature parity; its code is preserved on the `archive/v9` branch if it ever
@@ -31,6 +32,11 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, Error
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error('App crashed:', error, errorInfo);
     (this as any).setState({ componentStack: errorInfo.componentStack ?? null });
+    // The boot splash is normally dismissed by whichever screen mounts
+    // first (LoginScreen or the loaded AppV2). If we hit this branch,
+    // none of them ever mounted — so drop the splash here or the crash
+    // UI is buried under the spinner.
+    hideBootSplash();
   }
 
   copyDetails = () => {
@@ -143,7 +149,11 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-// The pre-React boot splash is NOT removed here — the first real screen
-// (see hideBootSplash()) removes it when its own frame is ready. This
-// keeps the spinner going through auth-status probing, lazy-chunk
-// download, and the /api/saves fetch, all as one continuous animation.
+// The pre-React boot splash is normally removed by whichever screen
+// mounts first (LoginScreen or the loaded AppV2). If both paths hang
+// for long enough that the user would think the app is broken, force
+// it away so the underlying UI (which may be an error screen the
+// boundary rendered, or a stuck fetch) becomes visible. Ten seconds is
+// well past the p99 cold-start, and the app itself has its own
+// per-fetch spinners once the splash is gone.
+window.setTimeout(hideBootSplash, 10_000);
