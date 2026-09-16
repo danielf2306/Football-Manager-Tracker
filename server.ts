@@ -16828,6 +16828,11 @@ async function startServer() {
         break;
       }
 
+      // Only inject the SSR <style id="fm-boot-theme-ssr"> when we
+      // ACTUALLY have theme info AND we successfully looked up a crest
+      // or resolved colours. Otherwise leave it absent so boot-splash.js
+      // knows to fall back to its localStorage-based theme rather than
+      // trusting a stub SSR marker.
       if (themeCookie && typeof themeCookie.n === 'string') {
         const teamName = themeCookie.n;
         const rawColor = typeof themeCookie.c === 'string' ? themeCookie.c.trim() : '';
@@ -16866,25 +16871,18 @@ async function startServer() {
           rules.push(
             `#fm-boot-splash .logo{background:rgba(255,255,255,.06) url('${safeUrl}') center / contain no-repeat!important;box-shadow:0 14px 36px -10px rgba(0,0,0,.55)!important}`,
           );
-        } else if (!hex) {
-          // No usable theme at all — reveal FM identity so the default
-          // splash still shows.
-          rules.push(`#fm-boot-logo{color:#fff!important}`);
         }
 
         if (rules.length > 0) {
           const styleTag = `<style id="fm-boot-theme-ssr" data-team="${escapeHtml(teamName)}">${rules.join('')}</style>`;
-          // Inject just before </head> so it overrides the base
-          // stylesheet up top (Cascade + !important).
           html = html.replace('</head>', styleTag + '</head>');
         }
-      } else {
-        // No theme cookie — reveal FM so the default splash shows.
-        html = html.replace(
-          '</head>',
-          '<style id="fm-boot-theme-ssr">#fm-boot-logo{color:#fff!important}</style></head>',
-        );
+        // No usable theme (no hex, no crest) → do NOT inject the SSR
+        // marker. boot-splash.js will then run normally and try its
+        // own localStorage theme, or reveal the FM fallback itself.
       }
+      // No theme cookie → don't inject anything; boot-splash.js will
+      // take over and decide from localStorage.
 
       res.send(html);
     };
