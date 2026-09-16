@@ -141,6 +141,71 @@ jobs:
             --splashBackgroundColor '#0a0a15' \
             --splashBackgroundColorDark '#0a0a15'
 
+      - name: Kill the pre-WebView black flash
+        # Capacitor's launch theme sets `android:background` on the layout
+        # root — which paints only AFTER the activity is up. During the
+        # ~500 ms between the launcher tap and the activity being ready,
+        # Android draws the WINDOW background, which defaults to black on
+        # most devices. That's the "black screen for a moment" the user
+        # sees before the themed splash appears.
+        #
+        # Fix: also set `android:windowBackground` (and its status/nav
+        # colour siblings) to our dark ground so the very first frame the
+        # system paints is the same colour the WebView will paint over —
+        # no visible black flash between the two.
+        run: |
+          RES=mobile/android/app/src/main/res
+          COLORS_FILE="$RES/values/colors.xml"
+          STYLES_FILE="$RES/values/styles.xml"
+
+          # 1. Make sure a "fmBackground" colour resource exists. We keep
+          #    the file if it already carries other colours (e.g. the
+          #    push_colors.xml step below hasn't run yet, but the base
+          #    colors.xml from Capacitor's template already has entries).
+          mkdir -p "$RES/values"
+          if [ -f "$COLORS_FILE" ]; then
+            if ! grep -q '"fmBackground"' "$COLORS_FILE"; then
+              # Insert as the last <color> entry before </resources>.
+              sed -i 's|</resources>|    <color name="fmBackground">#0a0a15</color>\n</resources>|' "$COLORS_FILE"
+            fi
+          else
+            cat > "$COLORS_FILE" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="fmBackground">#0a0a15</color>
+          </resources>
+          EOF
+          fi
+
+          # 2. Overwrite the launch theme so the WINDOW background paints
+          #    dark from the very first frame the system draws.
+          python3 <<'PY'
+          import re, sys
+          path = "mobile/android/app/src/main/res/values/styles.xml"
+          with open(path, "r", encoding="utf-8") as f:
+              xml = f.read()
+
+          launch_theme = """    <style name="AppTheme.NoActionBarLaunch" parent="AppTheme.NoActionBar">
+                  <item name="android:background">@drawable/splash</item>
+                  <item name="android:windowBackground">@color/fmBackground</item>
+                  <item name="android:statusBarColor">@color/fmBackground</item>
+                  <item name="android:navigationBarColor">@color/fmBackground</item>
+                  <item name="android:windowLightStatusBar">false</item>
+              </style>"""
+
+          # Replace the existing launch-theme <style> block wholesale.
+          pattern = r'<style\s+name="AppTheme\.NoActionBarLaunch"[^>]*>[\s\S]*?</style>'
+          new_xml, n = re.subn(pattern, launch_theme, xml, count=1)
+          if n == 0:
+              # No existing block — insert before </resources>.
+              new_xml = xml.replace('</resources>', launch_theme + '\n</resources>')
+              n = 1
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(new_xml)
+          print(f"launch theme rewritten ({n} substitution)")
+          PY
+          cat "$STYLES_FILE"
+
       - name: Rasterise the shield notification icon
         run: |
           # librsvg2-bin gives us rsvg-convert (SVG rasteriser). fonts-dejavu
