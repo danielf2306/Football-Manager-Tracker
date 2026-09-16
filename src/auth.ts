@@ -73,11 +73,22 @@ function parseCookies(req: Request): Record<string, string> {
 }
 
 function cookieAttrs(opts: { maxAgeSec?: number }): string {
-  const parts = ['Path=/', 'HttpOnly', 'SameSite=Lax'];
+  const isProd = process.env.NODE_ENV === 'production';
+  // SameSite=None + Secure is the most portable "always send this cookie
+  // for our origin" combination. The Capacitor APK's WebView on some
+  // Android builds was dropping SameSite=Lax cookies from XHR responses
+  // between app cold-starts, so a remembered login was forgotten every
+  // time the app was reopened. None + Secure survives that; the cookie
+  // is still first-party (Set-Cookie is scoped to our origin) so no
+  // cross-site exposure is added. Dev builds keep Lax so http://localhost
+  // works.
+  const sameSite = isProd ? 'None' : 'Lax';
+  const parts = ['Path=/', 'HttpOnly', `SameSite=${sameSite}`];
   // Omit Max-Age entirely to make the cookie session-scoped (cleared when
   // the browser closes). Passing 0 explicitly is reserved for "clear now".
   if (typeof opts.maxAgeSec === 'number') parts.push(`Max-Age=${opts.maxAgeSec}`);
-  if (process.env.NODE_ENV === 'production') parts.push('Secure');
+  // Secure is REQUIRED when SameSite=None, and is always right in prod.
+  if (isProd) parts.push('Secure');
   return parts.join('; ');
 }
 

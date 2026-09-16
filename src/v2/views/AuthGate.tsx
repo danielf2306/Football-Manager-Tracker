@@ -11,7 +11,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const refresh = React.useCallback(() => {
     setStatusErr(null);
     setBootStatus('Checking access…');
-    fetch('/api/auth/status', { credentials: 'same-origin' })
+    fetch('/api/auth/status', { credentials: 'include' })
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
@@ -82,7 +82,7 @@ function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
     try {
       const r = await fetch('/api/auth/login', {
         method: 'POST',
-        credentials: 'same-origin',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password, remember }),
       });
