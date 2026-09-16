@@ -35,6 +35,31 @@
     }
   } catch (_e) { /* fall through to defaults */ }
 
+  // Server-side theme injection: if the response already includes a
+  // <style id="fm-boot-theme-ssr"> block, the server has already picked
+  // colours + a crest from the fm_boot_theme cookie and the team_logos
+  // table. Nothing to do here except handle the ?diag=boot overlay —
+  // touching CSS ourselves risks REVEALING the FM text (when the SSR
+  // painted a crest but localStorage is empty).
+  var ssr = document.getElementById('fm-boot-theme-ssr');
+  if (ssr) {
+    if (/(?:^|[?&])diag=boot(?:&|$)/.test(location.search)) {
+      renderDiagWithLocals();
+    }
+    return;
+  }
+  function renderDiagWithLocals() {
+    var diagEl = document.getElementById('fm-boot-diag');
+    if (!diagEl) return;
+    var lines = [
+      'ssr: ' + (ssr ? 'YES (' + ssr.getAttribute('data-team') + ')' : 'NO'),
+      'diag: ' + (diagRow == null ? 'NULL' : diagRow),
+      'raw: ' + (raw == null ? 'NULL' : raw.slice(0, 300)),
+    ];
+    diagEl.style.display = 'block';
+    diagEl.textContent = lines.join('\n');
+  }
+
   // Expand 3-char hex to 6 so we can safely append an alpha byte for the
   // gradient. 8-char hex (#rrggbbaa) is CSS Color 4 — supported everywhere
   // we run, but only when the base is 6-char.
