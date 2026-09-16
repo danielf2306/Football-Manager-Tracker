@@ -51,8 +51,10 @@ export function CompareSavesSheet({
   const [data, setData] = React.useState<Record<number, CareerStats | null>>({});
   const [loading, setLoading] = React.useState(false);
 
+  const prevOpen = React.useRef(false);
   React.useEffect(() => {
-    if (open) setSelectedIds(defaultSelectedId ? [defaultSelectedId] : []);
+    if (open && !prevOpen.current) setSelectedIds(defaultSelectedId ? [defaultSelectedId] : []);
+    prevOpen.current = open;
   }, [open, defaultSelectedId]);
 
   // Fetch each selected save's career stats in parallel; compare client-side.
