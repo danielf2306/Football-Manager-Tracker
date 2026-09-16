@@ -57,7 +57,7 @@ const BOOT_THEME_KEY = 'fm-v10-boot-theme';
  *  the URL fetch too, so no display is lost. */
 async function crestToDataUrl(url: string): Promise<string | null> {
   try {
-    const r = await fetch(url, { credentials: 'same-origin' });
+    const r = await fetch(url, { credentials: 'include' });
     if (!r.ok) return null;
     const blob = await r.blob();
     // Cap at ~200 KB — well over any real crest, well under localStorage.

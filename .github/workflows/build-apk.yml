@@ -141,6 +141,54 @@ jobs:
             --splashBackgroundColor '#0a0a15' \
             --splashBackgroundColorDark '#0a0a15'
 
+      - name: Force cookie persistence across cold-starts
+        # Android's WebView writes cookies to disk lazily. When the user
+        # swipes the app off the Recents list the WebView is destroyed
+        # before that flush happens, so a "Remember me" login is
+        # forgotten on the next launch. Overriding MainActivity to call
+        # CookieManager.getInstance().flush() in onPause writes the
+        # cookies synchronously while the app is still alive.
+        run: |
+          APP_PKG_DIR=mobile/android/app/src/main/java/com/footballmanagertracker/app
+          mkdir -p "$APP_PKG_DIR"
+          cat > "$APP_PKG_DIR/MainActivity.java" <<'EOF'
+          package com.footballmanagertracker.app;
+
+          import android.os.Bundle;
+          import android.webkit.CookieManager;
+
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  // Belt-and-braces: accept cookies for the WebView and
+                  // its subresources. Modern WebViews default to true,
+                  // but pinning it here means a manufacturer-tweaked
+                  // build can't silently disable persistence.
+                  CookieManager.getInstance().setAcceptCookie(true);
+                  if (this.getBridge() != null && this.getBridge().getWebView() != null) {
+                      CookieManager.getInstance().setAcceptThirdPartyCookies(
+                          this.getBridge().getWebView(), true);
+                  }
+              }
+
+              @Override
+              public void onPause() {
+                  // Flush cookies to disk BEFORE the activity pauses so a
+                  // subsequent app kill (swiped off Recents) can't lose
+                  // them. Without this the fm_session cookie was going
+                  // away between cold-starts and "Remember me" was
+                  // effectively a lie.
+                  CookieManager.getInstance().flush();
+                  super.onPause();
+              }
+          }
+          EOF
+          echo "wrote MainActivity.java:"
+          cat "$APP_PKG_DIR/MainActivity.java"
+
       - name: Kill the pre-WebView black flash
         # Capacitor's launch theme sets `android:background` on the layout
         # root — which paints only AFTER the activity is up. During the

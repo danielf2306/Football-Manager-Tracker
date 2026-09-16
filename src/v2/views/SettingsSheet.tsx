@@ -98,7 +98,7 @@ export function SettingsSheet({
   React.useEffect(() => {
     if (!open) return;
     const ac = new AbortController();
-    fetch('/api/auth/status', { credentials: 'same-origin', signal: ac.signal })
+    fetch('/api/auth/status', { credentials: 'include', signal: ac.signal })
       .then((r) => r.json())
       .then((s: { required?: boolean }) => setAuthGated(Boolean(s?.required)))
       .catch((e) => { if (e.name !== 'AbortError') setAuthGated(false); });
@@ -109,7 +109,7 @@ export function SettingsSheet({
     if (signingOut) return;
     setSigningOut(true);
     try {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
     } catch {
       /* even if the request fails, force a reload — AuthGate will re-check
          status against the (now likely expired) cookie and route us back to
