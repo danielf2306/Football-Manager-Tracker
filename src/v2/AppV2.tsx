@@ -156,8 +156,10 @@ async function persistBootTheme(save: Save | null): Promise<void> {
         c2: teamColor2,
       });
       const encoded = encodeURIComponent(mini);
-      const attrs = ['Path=/', 'SameSite=Lax', 'Max-Age=' + 60 * 60 * 24 * 30];
-      if (window.location.protocol === 'https:') attrs.push('Secure');
+      const isSecure = window.location.protocol === 'https:';
+      const sameSite = isSecure ? 'None' : 'Lax';
+      const attrs = ['Path=/', `SameSite=${sameSite}`, 'Max-Age=' + 60 * 60 * 24 * 30];
+      if (isSecure) attrs.push('Secure');
       document.cookie = 'fm_boot_theme=' + encoded + '; ' + attrs.join('; ');
     } catch { /* noop */ }
     // Diagnostic breadcrumb: records what we actually wrote (crest URL
