@@ -16764,6 +16764,7 @@ async function startServer() {
     // splash paints in the current save's club colours + crest on the
     // very first frame (no visible JS-swap-in). See serveIndexHtml
     // below.
+    app.get('/index.html', (_req, res) => res.redirect('/'));
     app.use(express.static(distPath, {
       index: false,
       setHeaders(res, filePath) {
@@ -16796,10 +16797,12 @@ async function startServer() {
       if (h.length === 4) return '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3];
       return h;
     };
-    const escapeForStyleUrl = (s: string): string => s.replace(/[\\'"\s]/g, (c) => {
+    const escapeForStyleUrl = (s: string): string => s.replace(/[\\'"\s<>]/g, (c) => {
       if (c === "'") return "\\'";
       if (c === '"') return '\\"';
       if (c === '\\') return '\\\\';
+      if (c === '<') return '%3C';
+      if (c === '>') return '%3E';
       return '';
     });
     const escapeHtml = (s: string): string => s
