@@ -92,14 +92,40 @@ export function StatHeroRow({ items }: { items: StatItem[] }) {
   );
 }
 
-export function RecentList({ matches }: { matches: RecentMatch[] }) {
+function formatMatchDate(iso: string | null): string | null {
+  if (!iso) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!m) return null;
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+export function RecentList({
+  matches,
+  onOpenMatch,
+}: {
+  matches: RecentMatch[];
+  /** Fired when the user taps a row or the rating chip. Both zones point
+   *  at the same MatchDetailSheet; the parent decides how to open it. */
+  onOpenMatch?: (matchId: number) => void;
+}) {
   return (
     <Card pad={0}>
       {matches.map((m, i) => {
         const resBg = m.result === 'W' ? 'var(--pos-soft)' : m.result === 'L' ? 'var(--neg-soft)' : 'var(--surface-3)';
         const resCol = m.result === 'W' ? 'var(--pos)' : m.result === 'L' ? 'var(--neg)' : 'var(--ink-2)';
+        const dateLabel = formatMatchDate(m.match_date);
+        const clickable = !!onOpenMatch;
+        const openMatch = () => { if (onOpenMatch) onOpenMatch(m.match_id); };
         return (
-          <div key={i} className="flex items-center" style={{ gap: 11, padding: '11px 14px', borderTop: i ? '1px solid var(--line-soft)' : 'none' }}>
+          <div
+            key={m.match_id ?? i}
+            role={clickable ? 'button' : undefined}
+            tabIndex={clickable ? 0 : undefined}
+            onClick={clickable ? openMatch : undefined}
+            onKeyDown={clickable ? (e) => { if (e.key === 'Enter') openMatch(); } : undefined}
+            className={'flex items-center ' + (clickable ? 'fmx-press cursor-pointer touch-manipulation' : '')}
+            style={{ gap: 11, padding: '11px 14px', borderTop: i ? '1px solid var(--line-soft)' : 'none' }}
+          >
             <span className="grid place-items-center shrink-0" style={{ width: 26, height: 26, borderRadius: 8, fontSize: 11, fontWeight: 800, background: resBg, color: resCol }}>
               {m.result ?? '–'}
             </span>
@@ -109,11 +135,20 @@ export function RecentList({ matches }: { matches: RecentMatch[] }) {
                 {m.opponent}
               </div>
               <div className="fmx-num" style={{ fontSize: 10.5, color: 'var(--ink-3)', fontWeight: 600 }}>
+                {dateLabel ? <span style={{ color: 'var(--ink-4)' }}>{dateLabel}</span> : null}
+                {dateLabel && (m.score || m.goals || m.assists) ? ' · ' : ''}
                 {m.score ?? ''}{(m.goals || m.assists) ? (m.score ? ' · ' : '') : ''}{m.goals ? `${m.goals}G ` : ''}{m.assists ? `${m.assists}A` : ''}
               </div>
             </div>
             {m.rating != null && (
-              <span className="fmx-exp fmx-num text-center" style={{ minWidth: 42, padding: '4px 7px', borderRadius: 8, fontSize: 13, fontWeight: 800, background: `color-mix(in srgb, ${ratingCol(m.rating)} 15%, transparent)`, color: ratingCol(m.rating) }}>
+              <span
+                role={clickable ? 'button' : undefined}
+                tabIndex={clickable ? 0 : undefined}
+                onClick={clickable ? (e) => { e.stopPropagation(); openMatch(); } : undefined}
+                onKeyDown={clickable ? (e) => { if (e.key === 'Enter') { e.stopPropagation(); openMatch(); } } : undefined}
+                className={'fmx-exp fmx-num text-center ' + (clickable ? 'fmx-press cursor-pointer' : '')}
+                style={{ minWidth: 42, padding: '4px 7px', borderRadius: 8, fontSize: 13, fontWeight: 800, background: `color-mix(in srgb, ${ratingCol(m.rating)} 15%, transparent)`, color: ratingCol(m.rating) }}
+              >
                 {m.rating.toFixed(1)}
               </span>
             )}

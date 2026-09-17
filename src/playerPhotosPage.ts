@@ -182,6 +182,12 @@ export function renderMissingPhotosPage(p: MissingPhotosData): string {
     .idx { display:none; }
   }
   code { background:var(--line); padding:1px 5px; border-radius:4px; font-size:12px; }
+  .copybar { display:flex; align-items:center; gap:10px; margin:0 0 12px; }
+  .copybar button { font:inherit; font-size:12.5px; font-weight:650; padding:6px 12px; border-radius:8px;
+                    border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
+  .copybar button:hover { border-color:var(--accent); color:var(--accent); }
+  .copy-status { font-size:12px; color:var(--ink2); }
+  .copy-status.ok { color:var(--ok); font-weight:650; }
 </style></head><body><div class="wrap">
 <h1>Players without a photo</h1>
 <p class="sub">Only players who have actually appeared in a match · most appearances first</p>
@@ -194,7 +200,11 @@ ${chips}
 ${
   p.missingCount === 0
     ? '<div class="card"><div class="done-msg">Every player who has played a match has a photo.</div></div>'
-    : `<div class="card scroll"><table>
+    : `<div class="copybar">
+        <button type="button" data-copy>Copy list (name + shirt)</button>
+        <span class="copy-status" data-copy-status></span>
+      </div>
+      <div class="card scroll"><table>
       <thead><tr><th class="n idx">#</th><th>Player</th><th class="n">Apps</th><th class="n opt">G</th><th class="n opt">A</th><th class="opt">Last match</th><th class="act">Photo</th></tr></thead>
       <tbody data-total="${p.total}">${rows}</tbody></table></div>`
 }
@@ -394,5 +404,60 @@ export const MISSING_PHOTOS_PAGE_SCRIPT = String.raw`(function () {
         if (btn) btn.disabled = false;
       });
   });
+
+  // Copy list — builds a plain-text list of the visible (in-scope,
+  // not-yet-done) rows as "shirt\tname". Tab-separated so it pastes
+  // straight into a spreadsheet or a facepack script that takes
+  // stdin lines. Fills the clipboard via navigator.clipboard when
+  // available, falling back to a hidden <textarea> + execCommand for
+  // older WebViews.
+  var copyBtn = document.querySelector('[data-copy]');
+  var copyStatus = document.querySelector('[data-copy-status]');
+  function setCopyStatus(text, cls) {
+    if (!copyStatus) return;
+    copyStatus.textContent = text;
+    copyStatus.className = 'copy-status' + (cls ? ' ' + cls : '');
+  }
+  function buildList() {
+    var lines = [];
+    rowsInScope().forEach(function (tr) {
+      if (tr.className.indexOf('done') !== -1) return;
+      var nm = tr.querySelector('.nm');
+      var meta = tr.querySelector('.meta');
+      var name = nm ? nm.textContent.trim() : '';
+      var shirt = '';
+      if (meta) {
+        var m = /#(\d+)/.exec(meta.textContent || '');
+        if (m) shirt = m[1];
+      }
+      if (name) lines.push((shirt || '-') + '\t' + name);
+    });
+    return lines.join('\n');
+  }
+  if (copyBtn) {
+    copyBtn.addEventListener('click', function () {
+      var text = buildList();
+      if (!text) { setCopyStatus('Nothing to copy', ''); return; }
+      var done = function () { setCopyStatus('Copied ' + text.split('\n').length + ' players', 'ok'); };
+      var failed = function () { setCopyStatus('Copy failed — select the list manually', ''); };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done, failed);
+          return;
+        }
+      } catch (_e) { /* fall through */ }
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) done(); else failed();
+      } catch (_e) { failed(); }
+    });
+  }
 })();
 `;
