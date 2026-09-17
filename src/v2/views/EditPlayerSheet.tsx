@@ -78,6 +78,13 @@ export type EditablePlayer = {
   /** Football Manager's Unique ID for this player — used to bulk-import
    *  photos from an FM facepack (files named `<fm_id>.png`). */
   fm_id?: number | null;
+  /** The country the player was born in (their passport). Free-text
+   *  English name — "Israel", "Brazil", "England". */
+  birth_country?: string | null;
+  /** The country the player represents at international level. Often
+   *  the same as birth_country, but not always — dual nationals and
+   *  naturalised players can differ. */
+  national_team_country?: string | null;
   /** Real-world Hall-of-Fame totals (added on top of FM stats). */
   realWorld?: { goals: number; assists: number; apps: number };
   is_legend?: number;
@@ -229,6 +236,8 @@ export function EditPlayerSheet({
   const [savingRegen, setSavingRegen] = React.useState(false);
   const [fmId, setFmId] = React.useState('');
   const [savingFmId, setSavingFmId] = React.useState(false);
+  const [birthCountry, setBirthCountry] = React.useState('');
+  const [nationalTeamCountry, setNationalTeamCountry] = React.useState('');
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [conflict, setConflict] = React.useState<ConflictState | null>(null);
@@ -405,6 +414,8 @@ export function EditPlayerSheet({
       setSaveFullName(playerSaveFullNameOrNull(player.name) ?? '');
       setIsRegen(player.is_regen === 1);
       setFmId(player.fm_id != null ? String(player.fm_id) : '');
+      setBirthCountry(player.birth_country ?? '');
+      setNationalTeamCountry(player.national_team_country ?? '');
       setRwGoals(player.realWorld && player.realWorld.goals > 0 ? String(player.realWorld.goals) : '');
       setRwAssists(player.realWorld && player.realWorld.assists > 0 ? String(player.realWorld.assists) : '');
       setRwApps(player.realWorld && player.realWorld.apps > 0 ? String(player.realWorld.apps) : '');
@@ -475,6 +486,8 @@ export function EditPlayerSheet({
         alerts_muted: alertsMuted ? 1 : 0,
         birth_date: displayToIso(birthDate.trim()) || null,
         shirt_number: shirtNumber.trim() ? Number(shirtNumber) : null,
+        birth_country: birthCountry.trim() || null,
+        national_team_country: nationalTeamCountry.trim() || null,
       };
       if (mergeInto) body.mergeInto = mergeInto;
       const res = await fetch(`/api/players/${player.id}`, {
@@ -690,6 +703,31 @@ export function EditPlayerSheet({
                   </label>
                 </div>
                 <div className="hint">Renaming to an existing player asks you to merge. Shirt # propagates to every Hall-of-Fame row; use 0 for no number.</div>
+                <div className="g2" style={{ marginTop: 6 }}>
+                  <label className="uin">
+                    <span className="ul">Born in</span>
+                    <input
+                      type="text"
+                      className="field"
+                      value={birthCountry}
+                      onChange={(e) => setBirthCountry(e.target.value)}
+                      placeholder="e.g. Israel"
+                      spellCheck={false}
+                    />
+                  </label>
+                  <label className="uin">
+                    <span className="ul">National team</span>
+                    <input
+                      type="text"
+                      className="field"
+                      value={nationalTeamCountry}
+                      onChange={(e) => setNationalTeamCountry(e.target.value)}
+                      placeholder="e.g. Israel"
+                      spellCheck={false}
+                    />
+                  </label>
+                </div>
+                <div className="hint">Birth country and international side. Free text — a dual national's national team can differ from where they were born.</div>
                 <label className="uin" style={{ marginTop: 6 }}>
                   <span className="ul">Full name</span>
                   <div style={{ display: 'flex', gap: 6 }}>

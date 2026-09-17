@@ -768,6 +768,7 @@ export function SaveScope({
           // Top Scorers, Records etc. all repaint.
           refetchStats();
         }}
+        onOpenMatch={(matchId) => setSelectedMatchId(matchId)}
       />
 
       <RivalStatsSheet

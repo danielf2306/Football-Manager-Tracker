@@ -21,6 +21,8 @@ export type PlayerMatch = {
 };
 
 export type RecentMatch = {
+  match_id: number;
+  match_date: string | null;
   opponent: string;
   ha: 'H' | 'A' | null;
   result: 'W' | 'D' | 'L' | null;
@@ -106,6 +108,8 @@ function resultOf(gf: number | null, ga: number | null): 'W' | 'D' | 'L' | null 
 /** The N most-recent matches, shaped for the Recent-matches list. */
 export function recentMatches(matches: PlayerMatch[], n = 5): RecentMatch[] {
   return matches.slice(0, n).map((m) => ({
+    match_id: m.match_id,
+    match_date: m.match_date,
     opponent: m.opponent,
     ha: m.venue === 'home' ? 'H' : m.venue === 'away' ? 'A' : null,
     result: resultOf(m.goals_for, m.goals_against),

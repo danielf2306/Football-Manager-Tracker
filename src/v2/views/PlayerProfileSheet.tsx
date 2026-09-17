@@ -91,6 +91,8 @@ type PlayerSeasonsResponse = {
   full_name?: string | null;
   is_regen?: number;
   fm_id?: number | null;
+  birth_country?: string | null;
+  national_team_country?: string | null;
   debut?: MatchRef | null;
   lastMatch?: MatchRef | null;
   milestones?: Milestone[];
@@ -127,6 +129,10 @@ export type PlayerProfileSheetProps = {
    *  Edit sheet. The parent should refetch stats + close any downstream
    *  sheets if the player was merged. */
   onPlayerUpdated?: () => void;
+  /** Fires when the user taps a match row (or its rating chip) in the
+   *  Recent Matches list — the parent opens the shared
+   *  MatchDetailSheet. When omitted the rows are non-interactive. */
+  onOpenMatch?: (matchId: number) => void;
 };
 
 export function PlayerProfileSheet({
@@ -136,6 +142,7 @@ export function PlayerProfileSheet({
   activeSeasonName = null,
   onClose,
   onPlayerUpdated,
+  onOpenMatch,
 }: PlayerProfileSheetProps) {
   usePlayerPhotoVersion();
   usePlayerFullNameVersion();
@@ -205,6 +212,8 @@ export function PlayerProfileSheet({
             full_name: data.full_name ?? null,
             is_regen: data.is_regen ?? 0,
             fm_id: data.fm_id ?? null,
+            birth_country: data.birth_country ?? null,
+            national_team_country: data.national_team_country ?? null,
             realWorld: data.realWorld ?? { goals: 0, assists: 0, apps: 0 },
             is_legend: data.is_legend ?? 0,
             legend_entry_id: data.legend_entry_id ?? null,
@@ -259,6 +268,18 @@ export function PlayerProfileSheet({
                         <SheetTitle>{(data?.full_name && data.full_name.trim()) || playerDisplayName(player.name)}</SheetTitle>
                         <SheetDescription>
                           {resolvedPosition ?? 'Position unknown'}
+                          {(() => {
+                            // Nationality tail — birth country and, when
+                            // it differs, the international side. Skipped
+                            // when neither is set.
+                            const birth = data?.birth_country?.trim();
+                            const nation = data?.national_team_country?.trim();
+                            if (!birth && !nation) return null;
+                            const parts: string[] = [];
+                            if (birth) parts.push(birth);
+                            if (nation && nation !== birth) parts.push(`plays for ${nation}`);
+                            return <span> · {parts.join(' · ')}</span>;
+                          })()}
                         </SheetDescription>
                       </div>
                     </>
@@ -307,6 +328,7 @@ export function PlayerProfileSheet({
             seasons={data?.seasons ?? null}
             retired={data?.retired === 1}
             loading={loading && !data}
+            onOpenMatch={onOpenMatch}
           />
         )}
       </Sheet>
@@ -339,6 +361,7 @@ function Body({
   seasons,
   retired,
   loading,
+  onOpenMatch,
 }: {
   player: PlayerSummary;
   data: PlayerSeasonsResponse | null;
@@ -346,6 +369,7 @@ function Body({
   seasons: SeasonRow[] | null;
   retired: boolean;
   loading: boolean;
+  onOpenMatch?: (matchId: number) => void;
 }) {
   // Career totals — derived from per-season rows. Falls back to the
   // active-season figures while the fetch is in flight so the panel
@@ -598,7 +622,7 @@ function Body({
   const recentNode = recent.length > 0 ? (
         <section>
           <Label>Recent matches</Label>
-          <RecentList matches={recent} />
+          <RecentList matches={recent} onOpenMatch={onOpenMatch} />
         </section>
   ) : null;
 

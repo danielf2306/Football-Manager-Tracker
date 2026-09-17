@@ -421,6 +421,15 @@ const PG_SCHEMA = `
   -- possibly exist.
   ALTER TABLE players ADD COLUMN IF NOT EXISTS is_regen INTEGER DEFAULT 0;
 
+  -- Player nationality. birth_country is where the player was born
+  -- (their passport), national_team_country is who they play for at
+  -- international level (can differ — dual nationals, naturalised
+  -- players). Both are free-text ISO-ish English names ("Israel",
+  -- "Brazil", "England") so the UI can flag-lookup without the DB
+  -- needing to know every alpha-2 code.
+  ALTER TABLE players ADD COLUMN IF NOT EXISTS birth_country TEXT;
+  ALTER TABLE players ADD COLUMN IF NOT EXISTS national_team_country TEXT;
+
   -- Per-save override on top of players.full_name. Same OCR last-name
   -- can be different real players in different saves (e.g. "Khalaili"
   -- is Anan in one save and Iyad in another). The display layer prefers
@@ -889,6 +898,8 @@ const SQLITE_MIGRATIONS = [
   { sql: 'CREATE INDEX IF NOT EXISTS idx_players_fm_id ON players(fm_id)', label: 'idx_players_fm_id' },
   { sql: 'ALTER TABLE players ADD COLUMN full_name TEXT', label: 'full_name' },
   { sql: 'ALTER TABLE players ADD COLUMN is_regen INTEGER DEFAULT 0', label: 'is_regen' },
+  { sql: 'ALTER TABLE players ADD COLUMN birth_country TEXT', label: 'birth_country' },
+  { sql: 'ALTER TABLE players ADD COLUMN national_team_country TEXT', label: 'national_team_country' },
   {
     sql: `CREATE TABLE IF NOT EXISTS player_save_full_names (
       save_id INTEGER NOT NULL,

@@ -109,11 +109,18 @@ describe('recentMatches', () => {
       M({ opponent: 'Wrexham', venue: 'away', goals_for: 2, goals_against: 3, rating: 6.5 }),
       M({ opponent: 'Bristol', venue: 'away', goals_for: 1, goals_against: 1, rating: null }),
     ];
-    expect(recentMatches(list, 3)).toEqual([
+    const shaped = recentMatches(list, 3);
+    expect(shaped.map((r) => ({
+      opponent: r.opponent, ha: r.ha, result: r.result, score: r.score,
+      rating: r.rating, goals: r.goals, assists: r.assists,
+    }))).toEqual([
       { opponent: 'Charlton', ha: 'H', result: 'W', score: '4–0', rating: 9, goals: 2, assists: 1 },
       { opponent: 'Wrexham', ha: 'A', result: 'L', score: '2–3', rating: 6.5, goals: 0, assists: 0 },
       { opponent: 'Bristol', ha: 'A', result: 'D', score: '1–1', rating: null, goals: 0, assists: 0 },
     ]);
+    // Every row should also carry match_id and match_date so the row can
+    // link straight through to the MatchDetailSheet.
+    expect(shaped.every((r) => typeof r.match_id === 'number' && r.match_id > 0)).toBe(true);
   });
   it('tolerates missing venue/score', () => {
     const [r] = recentMatches([M({ venue: null, goals_for: null, goals_against: null })], 1);
