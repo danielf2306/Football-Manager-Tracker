@@ -37,6 +37,7 @@ import {
   type MilestoneItem,
 } from '../components/ProfileBits';
 import { FormChart, Donut, MonthBars, FormDots } from '../components/ProfileCharts';
+import { countryToFlag } from '../lib/countryFlags';
 import { Target, Sparkles, Shield } from 'lucide-react';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -91,8 +92,8 @@ type PlayerSeasonsResponse = {
   full_name?: string | null;
   is_regen?: number;
   fm_id?: number | null;
-  birth_country?: string | null;
-  national_team_country?: string | null;
+  nation?: string | null;
+  second_nation?: string | null;
   debut?: MatchRef | null;
   lastMatch?: MatchRef | null;
   milestones?: Milestone[];
@@ -212,8 +213,8 @@ export function PlayerProfileSheet({
             full_name: data.full_name ?? null,
             is_regen: data.is_regen ?? 0,
             fm_id: data.fm_id ?? null,
-            birth_country: data.birth_country ?? null,
-            national_team_country: data.national_team_country ?? null,
+            nation: data.nation ?? null,
+            second_nation: data.second_nation ?? null,
             realWorld: data.realWorld ?? { goals: 0, assists: 0, apps: 0 },
             is_legend: data.is_legend ?? 0,
             legend_entry_id: data.legend_entry_id ?? null,
@@ -265,20 +266,51 @@ export function PlayerProfileSheet({
                         </span>
                       )}
                       <div className="min-w-0">
-                        <SheetTitle>{(data?.full_name && data.full_name.trim()) || playerDisplayName(player.name)}</SheetTitle>
+                        <SheetTitle>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                            {(data?.full_name && data.full_name.trim()) || playerDisplayName(player.name)}
+                            {(() => {
+                              // Physical flag badges next to the name.
+                              // Primary flag renders bigger; when there's a
+                              // second nation it sits smaller alongside.
+                              const nation = data?.nation?.trim();
+                              const second = data?.second_nation?.trim();
+                              if (!nation && !second) return null;
+                              return (
+                                <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 4, lineHeight: 1 }} aria-hidden>
+                                  {nation && (
+                                    <span
+                                      title={nation}
+                                      style={{ fontSize: 22, lineHeight: 1 }}
+                                    >
+                                      {countryToFlag(nation)}
+                                    </span>
+                                  )}
+                                  {second && second !== nation && (
+                                    <span
+                                      title={second}
+                                      style={{ fontSize: 13, lineHeight: 1, opacity: 0.85 }}
+                                    >
+                                      {countryToFlag(second)}
+                                    </span>
+                                  )}
+                                </span>
+                              );
+                            })()}
+                          </span>
+                        </SheetTitle>
                         <SheetDescription>
                           {resolvedPosition ?? 'Position unknown'}
                           {(() => {
-                            // Nationality tail — birth country and, when
-                            // it differs, the international side. Skipped
-                            // when neither is set.
-                            const birth = data?.birth_country?.trim();
-                            const nation = data?.national_team_country?.trim();
-                            if (!birth && !nation) return null;
+                            // Text tail — spell the countries out so the
+                            // flags are also legible without emoji fonts.
+                            const nation = data?.nation?.trim();
+                            const second = data?.second_nation?.trim();
+                            if (!nation && !second) return null;
                             const parts: string[] = [];
-                            if (birth) parts.push(birth);
-                            if (nation && nation !== birth) parts.push(`plays for ${nation}`);
-                            return <span> · {parts.join(' · ')}</span>;
+                            if (nation) parts.push(nation);
+                            if (second && second !== nation) parts.push(second);
+                            return <span> · {parts.join(' / ')}</span>;
                           })()}
                         </SheetDescription>
                       </div>

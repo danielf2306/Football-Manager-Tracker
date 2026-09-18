@@ -13766,7 +13766,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
   try {
-    const playerCols = 'SELECT id, position, secondary_positions, retired, birth_date, shirt_number, is_youth, alerts_muted, signed_from, transfer_type, transfer_fee, left_to, departure_type, departure_fee, fm_id, full_name, is_regen, birth_country, national_team_country FROM players WHERE name = ?';
+    const playerCols = 'SELECT id, position, secondary_positions, retired, birth_date, shirt_number, is_youth, alerts_muted, signed_from, transfer_type, transfer_fee, left_to, departure_type, departure_fee, fm_id, full_name, is_regen, nation, second_nation FROM players WHERE name = ?';
     let player = await db.get(playerCols, playerName) as any;
     if (!player) {
       // Hall-of-Fame-only legends (real-world entries, no tracked matches) have
@@ -14015,8 +14015,8 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       departure_fee: player.departure_fee ?? null,
       fm_id: player.fm_id ?? null,
       is_regen: Number(player.is_regen) > 0 ? 1 : 0,
-      birth_country: player.birth_country ?? null,
-      national_team_country: player.national_team_country ?? null,
+      nation: player.nation ?? null,
+      second_nation: player.second_nation ?? null,
       debut,
       lastMatch,
       milestones,
@@ -14044,7 +14044,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
 app.put('/api/players/:id', async (req, res) => {
   const playerId = Number(req.params.id);
   if (!Number.isFinite(playerId)) return res.status(400).json({ error: 'invalid playerId' });
-  const { name, position, secondary_positions, retired, is_youth, alerts_muted, birth_date, shirt_number, mergeInto, signed_from, transfer_type, transfer_fee, signed_season_id, birth_country, national_team_country } = req.body;
+  const { name, position, secondary_positions, retired, is_youth, alerts_muted, birth_date, shirt_number, mergeInto, signed_from, transfer_type, transfer_fee, signed_season_id, nation, second_nation } = req.body;
 
   if (!name) return res.status(400).json({ error: 'Name is required' });
 
@@ -14178,14 +14178,14 @@ app.put('/api/players/:id', async (req, res) => {
       fields.push('signed_season_id = ?');
       params.push(signed_season_id ?? null);
     }
-    if (birth_country !== undefined) {
-      fields.push('birth_country = ?');
-      const v = typeof birth_country === 'string' ? birth_country.trim() : '';
+    if (nation !== undefined) {
+      fields.push('nation = ?');
+      const v = typeof nation === 'string' ? nation.trim() : '';
       params.push(v || null);
     }
-    if (national_team_country !== undefined) {
-      fields.push('national_team_country = ?');
-      const v = typeof national_team_country === 'string' ? national_team_country.trim() : '';
+    if (second_nation !== undefined) {
+      fields.push('second_nation = ?');
+      const v = typeof second_nation === 'string' ? second_nation.trim() : '';
       params.push(v || null);
     }
     params.push(playerId);
