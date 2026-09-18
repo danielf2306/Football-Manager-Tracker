@@ -188,13 +188,17 @@ export function LeagueTableSection({
           Standings · MD {active.matches_played_at_upload}
           {!isViewingLatest && <span className="text-[color:var(--ink-3)] normal-case"> · history</span>}
         </LabelTiny>
-        {canExpand && (
+        {canExpand && showAll && (
+          // "Close all" lives where the old "Show all" used to sit —
+          // the user asked for the opening handle to live INSIDE the
+          // table (see the gap-row button below), and this to be the
+          // one-tap way back to the compact view.
           <button
             type="button"
-            onClick={() => setShowAll((v) => !v)}
+            onClick={() => setShowAll(false)}
             className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)]"
           >
-            {showAll ? 'Show less' : `Show all (${active.entries.length})`}
+            Close all
           </button>
         )}
       </div>
@@ -270,11 +274,21 @@ export function LeagueTableSection({
         <ul className="divide-y divide-[color:var(--line-soft)]">
           {visible.map((item, i) =>
             item.kind === 'gap' ? (
+              // The old "· · ·" divider now doubles as the "Show all"
+              // affordance — the user asked for the reveal button to
+              // live between position 6 and the bottom entries so it
+              // reads as an inline continuation of the table.
               <li
                 key={`gap-${i}`}
-                className="text-center text-[10px] text-[color:var(--ink-4)] py-1.5 select-none"
+                className="text-center py-1 select-none"
               >
-                · · ·
+                <button
+                  type="button"
+                  onClick={() => setShowAll(true)}
+                  className="w-full py-1.5 text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-3)] hover:text-[color:var(--ink)] hover:bg-[color:var(--surface-2)] transition-colors"
+                >
+                  Show all ({active.entries.length})
+                </button>
               </li>
             ) : (
               <TableRow
@@ -303,19 +317,9 @@ export function LeagueTableSection({
         </ul>
       </KpiTile>
 
-      {/* Show the second fold control at the bottom only when expanded —
-          keeps the collapse path within thumb-reach after scrolling. */}
-      {canExpand && showAll && (
-        <div className="flex justify-center mt-2">
-          <button
-            type="button"
-            onClick={() => setShowAll(false)}
-            className="text-[10px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] px-3 py-1.5 rounded-md bg-[color:var(--surface-2)] border border-[color:var(--line-soft)]"
-          >
-            Show less
-          </button>
-        </div>
-      )}
+      {/* The bottom "Show less" control is retired — "Close all" lives in
+          the header and thumb-reach after scrolling isn't a concern once
+          the expanded table already ends with the user's row on-screen. */}
 
       {legendKeys.length > 0 && (
         <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">

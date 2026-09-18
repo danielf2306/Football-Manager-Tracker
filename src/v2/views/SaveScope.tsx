@@ -13,6 +13,7 @@ import { MatchesList } from './MatchesList';
 import { MatchDetailSheet, type FullMatch, type MatchPlayerStat } from './MatchDetailSheet';
 import { PlayerProfileSheet } from './PlayerProfileSheet';
 import { SquadList } from './SquadList';
+import { PlayersByNationSheet } from './PlayersByNationSheet';
 import { Statistics } from './Statistics';
 import { Records } from './Records';
 import { TeamProfileSheet, ShortNamePanel, DisplayNamePanel, LogoPanel } from './TeamProfileSheet';
@@ -358,6 +359,10 @@ export function SaveScope({
   // Selected match for the detail sheet.
   const [selectedMatchId, setSelectedMatchId] = React.useState<number | null>(null);
 
+  // Players-by-nation sheet toggle. Opens from the Squad tab's "By
+  // nation" chip and closes back to whichever tab the user was on.
+  const [byNationOpen, setByNationOpen] = React.useState(false);
+
   /* ── per-match lineups ───────────────────────────────────────────────
      matches[].player_stats — the full XI repeated for every match — used to
      ride along in /stats, where it outgrew everything else in the payload as
@@ -688,6 +693,7 @@ export function SaveScope({
             saveId={activeSave.id}
             seasonId={activeSeasonId}
             onSelectPlayer={handleSelectPlayer}
+            onOpenByNation={() => setByNationOpen(true)}
           />
         )}
         {tab === 'stats' && (
@@ -769,6 +775,13 @@ export function SaveScope({
           refetchStats();
         }}
         onOpenMatch={(matchId) => setSelectedMatchId(matchId)}
+      />
+
+      <PlayersByNationSheet
+        open={byNationOpen}
+        saveId={activeSave.id}
+        onClose={() => setByNationOpen(false)}
+        onSelectPlayer={handleSelectPlayerByName}
       />
 
       <RivalStatsSheet

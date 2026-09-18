@@ -3028,6 +3028,86 @@ function classifyTrophyKind(competition: string): 'league' | 'cup' | 'european' 
   return 'cup';
 }
 
+/**
+ * Every player who has appeared in this save, grouped by their nation.
+ * Each row also carries the second_nation so the client can render the
+ * pair (big + small flag). Sorted by group size desc, then by player
+ * appearances desc within each group. Unset-nation players go into an
+ * "Unknown" bucket at the bottom.
+ */
+app.get('/api/saves/:saveId/players-by-nation', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  if (!Number.isFinite(saveId)) return res.status(400).json({ error: 'invalid saveId' });
+  try {
+    const rows = await db.all(`
+      SELECT p.id, p.name, p.position, p.shirt_number, p.nation, p.second_nation,
+        p.is_youth, p.retired, p.full_name,
+        CAST(COUNT(DISTINCT mps.match_id) AS INTEGER) as apps,
+        CAST(COALESCE(SUM(mps.goals), 0) AS INTEGER) as goals,
+        CAST(COALESCE(SUM(mps.assists), 0) AS INTEGER) as assists,
+        AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating
+      FROM players p
+      JOIN match_player_stats mps ON mps.player_id = p.id
+      JOIN matches m ON m.id = mps.match_id
+      JOIN seasons se ON se.id = m.season_id
+      JOIN tenures t ON t.id = se.tenure_id
+      WHERE t.save_id = ?
+      GROUP BY p.id, p.name, p.position, p.shirt_number, p.nation, p.second_nation, p.is_youth, p.retired, p.full_name
+    `, saveId) as any[];
+
+    // Group by nation client-side — server-side GROUP BY loses the per-
+    // player rows we still want to render. "Unknown" collects the rest.
+    const groups = new Map<string, {
+      nation: string | null;
+      players: any[];
+    }>();
+    for (const r of rows) {
+      const key = r.nation && String(r.nation).trim() ? String(r.nation).trim() : '__UNKNOWN__';
+      let g = groups.get(key);
+      if (!g) {
+        g = { nation: key === '__UNKNOWN__' ? null : key, players: [] };
+        groups.set(key, g);
+      }
+      g.players.push({
+        id: r.id,
+        name: r.name,
+        full_name: r.full_name ?? null,
+        position: r.position ?? null,
+        shirt_number: r.shirt_number ?? null,
+        nation: r.nation ?? null,
+        second_nation: r.second_nation ?? null,
+        is_youth: Number(r.is_youth) > 0 ? 1 : 0,
+        retired: Number(r.retired) > 0 ? 1 : 0,
+        apps: Number(r.apps) || 0,
+        goals: Number(r.goals) || 0,
+        assists: Number(r.assists) || 0,
+        avg_rating: r.avg_rating != null ? Number(Number(r.avg_rating).toFixed(2)) : null,
+      });
+    }
+    // Sort players within each group by apps then goals — same order as
+    // the squad list. Then sort groups by size desc, with Unknown last.
+    for (const g of groups.values()) {
+      g.players.sort((a, b) => b.apps - a.apps || b.goals - a.goals || a.name.localeCompare(b.name));
+    }
+    const nations = Array.from(groups.values())
+      .sort((a, b) => {
+        if (a.nation === null) return 1;
+        if (b.nation === null) return -1;
+        return b.players.length - a.players.length || a.nation.localeCompare(b.nation);
+      });
+
+    res.json({
+      totalPlayers: rows.length,
+      distinctNations: nations.filter((n) => n.nation !== null).length,
+      unknownCount: nations.find((n) => n.nation === null)?.players.length ?? 0,
+      nations,
+    });
+  } catch (err: any) {
+    console.error('Error building players-by-nation:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
   const saveId = Number(req.params.saveId);
   if (!Number.isFinite(saveId)) return res.status(400).json({ error: 'invalid saveId' });
