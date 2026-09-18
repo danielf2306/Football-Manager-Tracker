@@ -3,6 +3,7 @@ import { LINE } from '../lib/squadPositions';
 import { FORM_KEYS, isValidFormation, parseBands, type Slot } from '../lib/bestXI';
 import { playerDisplayName } from '../lib/playerDisplay';
 import { usePlayerPhotoSrc } from '../lib/playerPhotos';
+import { countryToFlag } from '../lib/countryFlags';
 import type { UseLineup } from '../hooks/useLineup';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -113,10 +114,27 @@ function PitchToken({
         )}
       </div>
       <div
-        className="truncate"
-        style={{ fontSize: 10.5, fontWeight: 700, color: '#fff', marginTop: 3, textShadow: '0 1px 3px rgba(0,0,0,.65)' }}
+        className="flex items-center justify-center"
+        style={{ marginTop: 3, gap: 4 }}
       >
-        {playerDisplayName(p.name)}
+        {p.nation ? (
+          <span
+            aria-hidden
+            title={p.nation}
+            // Small primary flag before the surname. Only the primary
+            // (no second_nation) per the user's ask — the pitch token
+            // is compact and a second flag would crowd the shirt name.
+            style={{ fontSize: 11, lineHeight: 1, flexShrink: 0, filter: 'drop-shadow(0 1px 2px rgba(0,0,0,.55))' }}
+          >
+            {countryToFlag(p.nation)}
+          </span>
+        ) : null}
+        <span
+          className="truncate"
+          style={{ fontSize: 10.5, fontWeight: 700, color: '#fff', textShadow: '0 1px 3px rgba(0,0,0,.65)', minWidth: 0 }}
+        >
+          {playerDisplayName(p.name)}
+        </span>
       </div>
       <div className="fmx-num" style={{ fontSize: 9.5, fontWeight: 800, color: '#ffe8a3', textShadow: '0 1px 2px rgba(0,0,0,.65)' }}>
         {p.rating.toFixed(2)}
