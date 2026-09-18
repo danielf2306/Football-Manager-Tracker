@@ -74,7 +74,7 @@ type Milestone = {
   opponent: string;
 };
 type Transfer = { season: string | null; type: string; club: string | null; fee: string | null };
-type Partner = { name: string; count: number };
+type Partner = { name: string; count: number; nation?: string | null };
 
 type PlayerSeasonsResponse = {
   playerName: string;
@@ -750,7 +750,20 @@ function Body({
                           key={p.name}
                           className="flex items-center justify-between px-2.5 py-1.5"
                         >
-                          <span className="text-xs text-[color:var(--ink-2)] truncate">{p.name}</span>
+                          <span className="flex items-center gap-1.5 min-w-0">
+                            {p.nation ? (
+                              <span
+                                aria-hidden
+                                title={p.nation}
+                                style={{ fontSize: 12, lineHeight: 1, flexShrink: 0 }}
+                              >
+                                {countryToFlag(p.nation)}
+                              </span>
+                            ) : null}
+                            <span className="text-xs text-[color:var(--ink-2)] truncate">
+                              {playerDisplayName(p.name)}
+                            </span>
+                          </span>
                           <span className="text-xs font-bold team-text tabular-nums ml-2">
                             {p.count}
                           </span>
