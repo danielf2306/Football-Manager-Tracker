@@ -14330,10 +14330,14 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     let clutch = { lateGoals: 0, penalties: 0, goalsInWins: 0 };
     const assistedByCount: Record<string, number> = {};
     const scoredForCount: Record<string, number> = {};
+    // Partner-name → nation lookup, seeded from the same LEFT JOIN so
+    // the client can render a flag next to each partner in the profile.
+    const partnerNation: Record<string, string | null> = {};
     try {
       const goalEvents = await db.all(`
         SELECT mg.minute, mg.is_penalty, mg.player_id, mg.assist_player_id,
-          ps.name as scorer_name, pa.name as assister_name,
+          ps.name as scorer_name, ps.nation as scorer_nation,
+          pa.name as assister_name, pa.nation as assister_nation,
           m.goals_for, m.goals_against
         FROM match_goals mg
         JOIN matches m ON mg.match_id = m.id
@@ -14348,15 +14352,25 @@ app.get('/api/players/:name/seasons', async (req, res) => {
           if (Number(g.minute) >= 80) clutch.lateGoals++;
           if (Number(g.is_penalty) === 1) clutch.penalties++;
           if (Number(g.goals_for) > Number(g.goals_against)) clutch.goalsInWins++;
-          if (g.assister_name) assistedByCount[g.assister_name] = (assistedByCount[g.assister_name] || 0) + 1;
+          if (g.assister_name) {
+            assistedByCount[g.assister_name] = (assistedByCount[g.assister_name] || 0) + 1;
+            if (g.assister_nation) partnerNation[g.assister_name] = g.assister_nation;
+          }
         }
         if (g.assist_player_id === player.id && g.scorer_name) {
           scoredForCount[g.scorer_name] = (scoredForCount[g.scorer_name] || 0) + 1;
+          if (g.scorer_nation) partnerNation[g.scorer_name] = g.scorer_nation;
         }
       }
     } catch { /* goal-event data is best-effort */ }
-    const topPartners = (m: Record<string, number>) => Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, count]) => ({ name, count }));
-    const partnerships = { assistedBy: topPartners(assistedByCount), scoredFor: topPartners(scoredForCount) };
+    const topPartners = (m: Record<string, number>) =>
+      Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, count]) => ({
+        name, count, nation: partnerNation[name] ?? null,
+      }));
+    const partnerships = {
+      assistedBy: topPartners(assistedByCount),
+      scoredFor: topPartners(scoredForCount),
+    };
 
     // Legend flag — a hall_of_fame 'legend' entry for this player on the
     // active save's team. Expose the entry id + team so the client can toggle.
