@@ -32,6 +32,10 @@ export interface XIPlayer {
   goals: number;
   assists: number;
   youth: boolean;
+  /** Primary international nationality — drives the small flag rendered
+   *  next to the player's name in the pitch token. Optional so a
+   *  save without any nations set still renders the tokens fine. */
+  nation?: string | null;
 }
 
 export interface Slot {

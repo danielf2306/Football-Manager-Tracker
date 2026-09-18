@@ -85,6 +85,7 @@ export function toXIPlayer(p: SquadPlayer, shirtByName: Record<string, number> =
     goals: p.goals,
     assists: p.assists,
     youth: !!p.is_youth,
+    nation: p.nation ?? null,
   };
 }
 
