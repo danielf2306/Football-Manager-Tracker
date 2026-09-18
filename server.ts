@@ -3108,6 +3108,162 @@ app.get('/api/saves/:saveId/players-by-nation', async (req, res) => {
   }
 });
 
+/**
+ * Career-wide "nations atlas" — every player who has EVER appeared in any
+ * save (archived or not), grouped by nation with a rollup per save. Powers
+ * the cross-save Career Atlas sheet on Saves Home. Small payload: we ship
+ * the nation → count map plus the top-scoring player per nation as a
+ * "star of nation".
+ */
+app.get('/api/nations/atlas', async (_req, res) => {
+  try {
+    const rows = await db.all(`
+      SELECT p.id, p.name, p.full_name, p.position, p.shirt_number,
+        p.nation, p.second_nation, p.is_youth, p.retired,
+        t.save_id, s.name AS save_name,
+        CAST(COUNT(DISTINCT mps.match_id) AS INTEGER) as apps,
+        CAST(COALESCE(SUM(mps.goals), 0) AS INTEGER) as goals,
+        CAST(COALESCE(SUM(mps.assists), 0) AS INTEGER) as assists,
+        AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating
+      FROM players p
+      JOIN match_player_stats mps ON mps.player_id = p.id
+      JOIN matches m ON m.id = mps.match_id
+      JOIN seasons se ON se.id = m.season_id
+      JOIN tenures t ON t.id = se.tenure_id
+      JOIN saves s ON s.id = t.save_id
+      WHERE p.nation IS NOT NULL AND TRIM(p.nation) <> ''
+      GROUP BY p.id, p.name, p.full_name, p.position, p.shirt_number,
+        p.nation, p.second_nation, p.is_youth, p.retired, t.save_id, s.name
+    `) as any[];
+
+    // Roll up: nation → { players (unique by id), saves (unique), totals }.
+    type Star = {
+      id: number; name: string; full_name: string | null;
+      position: string | null; shirt_number: number | null;
+      nation: string | null; second_nation: string | null;
+      is_youth: number; retired: number;
+      apps: number; goals: number; assists: number; avg_rating: number | null;
+    };
+    type Bucket = {
+      nation: string;
+      playerCount: number;
+      saveCount: number;
+      totalApps: number;
+      totalGoals: number;
+      star: Star | null;
+      /** Save names the country has appeared in, for the tooltip / detail
+       *  view. Cap at 6 to keep the payload small. */
+      saveNames: string[];
+    };
+    const groups = new Map<string, Bucket>();
+    // Aggregate per player first (a player can span multiple saves — we
+    // want their combined apps/goals, but count them once).
+    const perPlayer = new Map<number, {
+      nation: string;
+      row: Star;
+      saveIds: Set<number>;
+      saveNames: string[];
+    }>();
+    for (const r of rows) {
+      const nation = String(r.nation).trim();
+      const existing = perPlayer.get(r.id);
+      if (existing) {
+        existing.row.apps += Number(r.apps) || 0;
+        existing.row.goals += Number(r.goals) || 0;
+        existing.row.assists += Number(r.assists) || 0;
+        // rating averaged across the two save rows, weighted by apps.
+        const w1 = existing.row.apps - (Number(r.apps) || 0);
+        const w2 = Number(r.apps) || 0;
+        const r1 = existing.row.avg_rating ?? 0;
+        const r2 = r.avg_rating != null ? Number(r.avg_rating) : 0;
+        const combined = w1 + w2 > 0 ? (r1 * w1 + r2 * w2) / (w1 + w2) : null;
+        existing.row.avg_rating = combined;
+        if (!existing.saveIds.has(r.save_id)) {
+          existing.saveIds.add(r.save_id);
+          existing.saveNames.push(String(r.save_name));
+        }
+      } else {
+        perPlayer.set(r.id, {
+          nation,
+          row: {
+            id: r.id,
+            name: r.name,
+            full_name: r.full_name ?? null,
+            position: r.position ?? null,
+            shirt_number: r.shirt_number ?? null,
+            nation: r.nation ?? null,
+            second_nation: r.second_nation ?? null,
+            is_youth: Number(r.is_youth) > 0 ? 1 : 0,
+            retired: Number(r.retired) > 0 ? 1 : 0,
+            apps: Number(r.apps) || 0,
+            goals: Number(r.goals) || 0,
+            assists: Number(r.assists) || 0,
+            avg_rating: r.avg_rating != null ? Number(r.avg_rating) : null,
+          },
+          saveIds: new Set([r.save_id]),
+          saveNames: [String(r.save_name)],
+        });
+      }
+    }
+    // Now bucket per nation and pick a star.
+    for (const entry of perPlayer.values()) {
+      let bucket = groups.get(entry.nation);
+      if (!bucket) {
+        bucket = {
+          nation: entry.nation,
+          playerCount: 0,
+          saveCount: 0,
+          totalApps: 0,
+          totalGoals: 0,
+          star: null,
+          saveNames: [],
+        };
+        groups.set(entry.nation, bucket);
+      }
+      bucket.playerCount += 1;
+      bucket.totalApps += entry.row.apps;
+      bucket.totalGoals += entry.row.goals;
+      for (const s of entry.saveNames) {
+        if (!bucket.saveNames.includes(s)) bucket.saveNames.push(s);
+      }
+      const beats =
+        !bucket.star ||
+        entry.row.goals > bucket.star.goals ||
+        (entry.row.goals === bucket.star.goals &&
+          (entry.row.avg_rating ?? 0) > (bucket.star.avg_rating ?? 0)) ||
+        (entry.row.goals === bucket.star.goals &&
+          (entry.row.avg_rating ?? 0) === (bucket.star.avg_rating ?? 0) &&
+          entry.row.apps > bucket.star.apps);
+      if (beats) bucket.star = { ...entry.row, avg_rating: entry.row.avg_rating != null ? Number(entry.row.avg_rating.toFixed(2)) : null };
+    }
+    for (const g of groups.values()) {
+      g.saveCount = g.saveNames.length;
+      if (g.saveNames.length > 6) g.saveNames = g.saveNames.slice(0, 6);
+    }
+    const nations = Array.from(groups.values()).sort(
+      (a, b) => b.playerCount - a.playerCount || a.nation.localeCompare(b.nation),
+    );
+
+    // Roll up all-saves totals for the header KPI tiles.
+    const totalPlayers = perPlayer.size;
+    const totalCountries = nations.length;
+    const totalSaves = new Set<number>();
+    for (const entry of perPlayer.values()) {
+      for (const s of entry.saveIds) totalSaves.add(s);
+    }
+
+    res.json({
+      totalPlayers,
+      totalCountries,
+      totalSaves: totalSaves.size,
+      nations,
+    });
+  } catch (err: any) {
+    console.error('Error building nations atlas:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
   const saveId = Number(req.params.saveId);
   if (!Number.isFinite(saveId)) return res.status(400).json({ error: 'invalid saveId' });
