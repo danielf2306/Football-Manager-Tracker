@@ -906,7 +906,7 @@ app.get('/api/drive/auth/callback', async (req, res) => {
 </body></html>`);
   } catch (err: any) {
     console.error('[drive/callback] error:', err.message);
-    res.status(500).send(`Drive connect failed: ${err.message}`);
+    res.status(500).json({ error: 'Drive connect failed: ' + err.message });
   }
 });
 
@@ -4936,7 +4936,7 @@ app.get('/api/admin/matches-missing-formation.html', async (_req, res) => {
     res.send(html);
   } catch (err: any) {
     console.error('[missing-formation.html] error:', err.message);
-    res.status(500).send(`<pre>${err.message}</pre>`);
+    res.status(500).json({ error: err.message });
   }
 });
 
@@ -16834,9 +16834,12 @@ async function startServer() {
       const cookieHeader = req.headers.cookie ?? '';
       let themeCookie: { n?: string; c?: string; c2?: string } | null = null;
       for (const raw of cookieHeader.split(';')) {
-        const [k, v] = raw.split('=');
+        const eq = raw.indexOf('=');
+        if (eq < 0) continue;
+        const k = raw.slice(0, eq).trim();
+        const v = raw.slice(eq + 1).trim();
         if (!k || !v) continue;
-        if (k.trim() !== 'fm_boot_theme') continue;
+        if (k !== 'fm_boot_theme') continue;
         try {
           themeCookie = JSON.parse(decodeURIComponent(v.trim()));
         } catch { /* malformed — ignore */ }

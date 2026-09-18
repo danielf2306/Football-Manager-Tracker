@@ -84,12 +84,14 @@ export function UploadStatsSheet({
 
   const handlePick = (files: FileList | null) => {
     if (!files) return;
-    const next = [...images];
-    for (const f of Array.from(files)) {
-      if (next.length >= MAX_IMAGES) break;
-      if (f.type.startsWith('image/')) next.push(f);
-    }
-    setImages(next);
+    setImages((prev) => {
+      const next = [...prev];
+      for (const f of Array.from(files)) {
+        if (next.length >= MAX_IMAGES) break;
+        if (f.type.startsWith('image/')) next.push(f);
+      }
+      return next;
+    });
   };
 
   const [driveOpen, setDriveOpen] = React.useState(false);
@@ -99,18 +101,24 @@ export function UploadStatsSheet({
   const handleDrivePicked = async (
     picked: Array<{ id: string; name: string; dataUrl: string }>,
   ) => {
-    const next = [...images];
+    const newFiles: File[] = [];
     for (const p of picked) {
-      if (next.length >= MAX_IMAGES) break;
       try {
         const res = await fetch(p.dataUrl);
         const blob = await res.blob();
-        next.push(new File([blob], p.name || `${p.id}.jpg`, { type: blob.type || 'image/jpeg' }));
+        newFiles.push(new File([blob], p.name || `${p.id}.jpg`, { type: blob.type || 'image/jpeg' }));
       } catch {
         /* ignore individual failures */
       }
     }
-    setImages(next);
+    setImages((prev) => {
+      const next = [...prev];
+      for (const f of newFiles) {
+        if (next.length >= MAX_IMAGES) break;
+        next.push(f);
+      }
+      return next;
+    });
   };
 
   const removeImage = (idx: number) => {
