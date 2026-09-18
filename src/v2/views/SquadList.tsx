@@ -66,6 +66,9 @@ export type SquadListProps = {
   /** Active season — drives the Transfers section above the table. */
   seasonId: number | null;
   onSelectPlayer?: (player: SquadPlayer) => void;
+  /** Fires when the "By nation" chip is tapped — the parent opens
+   *  PlayersByNationSheet. Omitting hides the chip. */
+  onOpenByNation?: () => void;
 };
 
 export const SquadList = React.memo(function SquadList({
@@ -74,6 +77,7 @@ export const SquadList = React.memo(function SquadList({
   saveId,
   seasonId,
   onSelectPlayer,
+  onOpenByNation,
 }: SquadListProps) {
   // Best XI state. Formation and manual picks both persist; the picks are
   // scoped to this save + season so switching either doesn't carry them over.
@@ -218,9 +222,21 @@ export const SquadList = React.memo(function SquadList({
             {sortSeg}
           </div>
 
-          <span className="block text-[12px] font-bold uppercase tracking-[0.13em] mt-3.5" style={{ color: 'var(--ink-3)' }}>
-            {visibleCount} {visibleCount === 1 ? 'player' : 'players'}
-          </span>
+          <div className="flex items-center justify-between mt-3.5" style={{ gap: 8 }}>
+            <span className="block text-[12px] font-bold uppercase tracking-[0.13em]" style={{ color: 'var(--ink-3)' }}>
+              {visibleCount} {visibleCount === 1 ? 'player' : 'players'}
+            </span>
+            {onOpenByNation && (
+              <button
+                type="button"
+                onClick={onOpenByNation}
+                className="text-[10.5px] uppercase tracking-widest font-semibold text-[color:var(--ink-2)] hover:text-[color:var(--ink)] px-2 py-1 rounded-md border border-[color:var(--line-soft)] hover:border-[color:var(--line)]"
+                aria-label="View players grouped by nation"
+              >
+                🌐 By nation
+              </button>
+            )}
+          </div>
 
           {/* Position-line roster — rich cards grouped under line headers. */}
           <RosterGroups
