@@ -421,14 +421,20 @@ const PG_SCHEMA = `
   -- possibly exist.
   ALTER TABLE players ADD COLUMN IF NOT EXISTS is_regen INTEGER DEFAULT 0;
 
-  -- Player nationality. birth_country is where the player was born
-  -- (their passport), national_team_country is who they play for at
-  -- international level (can differ — dual nationals, naturalised
-  -- players). Both are free-text ISO-ish English names ("Israel",
-  -- "Brazil", "England") so the UI can flag-lookup without the DB
-  -- needing to know every alpha-2 code.
+  -- Deprecated first pass at nationality — kept for backward compat but
+  -- no longer read/written. See nation and second_nation below.
   ALTER TABLE players ADD COLUMN IF NOT EXISTS birth_country TEXT;
   ALTER TABLE players ADD COLUMN IF NOT EXISTS national_team_country TEXT;
+
+  -- Player nationality, FM shape: nation is the primary international
+  -- side (the country whose shirt they wear at senior level), and
+  -- second_nation is a dual citizenship / eligibility second (e.g.
+  -- Shtaifman is nation=Israel, second_nation=Austria). Both are
+  -- nullable free-text ISO-ish English names ("Israel", "Brazil",
+  -- "England"); the UI maps them to flag emoji via
+  -- src/v2/lib/countryFlags.ts.
+  ALTER TABLE players ADD COLUMN IF NOT EXISTS nation TEXT;
+  ALTER TABLE players ADD COLUMN IF NOT EXISTS second_nation TEXT;
 
   -- Per-save override on top of players.full_name. Same OCR last-name
   -- can be different real players in different saves (e.g. "Khalaili"
@@ -900,6 +906,8 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE players ADD COLUMN is_regen INTEGER DEFAULT 0', label: 'is_regen' },
   { sql: 'ALTER TABLE players ADD COLUMN birth_country TEXT', label: 'birth_country' },
   { sql: 'ALTER TABLE players ADD COLUMN national_team_country TEXT', label: 'national_team_country' },
+  { sql: 'ALTER TABLE players ADD COLUMN nation TEXT', label: 'nation' },
+  { sql: 'ALTER TABLE players ADD COLUMN second_nation TEXT', label: 'second_nation' },
   {
     sql: `CREATE TABLE IF NOT EXISTS player_save_full_names (
       save_id INTEGER NOT NULL,
