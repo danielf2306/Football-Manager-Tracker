@@ -32,6 +32,12 @@ export type SquadPlayer = {
   secondary_positions?: string | null;
   /** 1 when the player is an academy/youth product → "U21" badge. */
   is_youth?: number;
+  /** Primary international nationality (see FM's Nation). Used for the
+   *  flag pill next to the name in the roster. */
+  nation?: string | null;
+  /** Secondary nationality (dual citizenship). Smaller flag alongside
+   *  the primary when it differs. */
+  second_nation?: string | null;
   goals: number;
   assists: number;
   matches_played: number;

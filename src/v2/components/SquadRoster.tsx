@@ -3,6 +3,7 @@ import { type Line, LINE, LINE_ORDER, lineOf } from '../lib/squadPositions';
 import { ShirtBadge, RatingChip, U21Badge } from './SquadBits';
 import type { SquadPlayer } from '../views/SquadList';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
+import { countryToFlag } from '../lib/countryFlags';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SquadRoster — the position-line roster below the Best XI: rich player cards
@@ -52,7 +53,27 @@ function CardA({
       <ShirtBadge shirt={shirt} line={line} size={36} playerId={p.id} />
       <div className="flex-1 min-w-0">
         <div className="flex items-center min-w-0" style={{ gap: 6 }}>
+          {p.nation ? (
+            <span
+              aria-hidden
+              title={p.second_nation && p.second_nation !== p.nation
+                ? `${p.nation} · ${p.second_nation}`
+                : p.nation}
+              style={{ fontSize: 15, lineHeight: 1, flexShrink: 0 }}
+            >
+              {countryToFlag(p.nation)}
+            </span>
+          ) : null}
           <span className="truncate" style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--ink)' }}>{playerDisplayName(p.name)}</span>
+          {p.nation && p.second_nation && p.second_nation !== p.nation ? (
+            <span
+              aria-hidden
+              title={p.second_nation}
+              style={{ fontSize: 10.5, lineHeight: 1, flexShrink: 0, opacity: 0.85 }}
+            >
+              {countryToFlag(p.second_nation)}
+            </span>
+          ) : null}
           {p.is_youth ? <U21Badge /> : null}
         </div>
         <div style={{ fontSize: 10.5, color: l.c, fontWeight: 700, letterSpacing: '0.04em', marginTop: 2 }}>{p.position ?? '–'}</div>
