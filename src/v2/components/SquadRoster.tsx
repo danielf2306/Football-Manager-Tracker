@@ -64,16 +64,16 @@ function CardA({
               {countryToFlag(p.nation)}
             </span>
           ) : null}
-          <span className="truncate" style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--ink)' }}>{playerDisplayName(p.name)}</span>
           {p.nation && p.second_nation && p.second_nation !== p.nation ? (
             <span
               aria-hidden
               title={p.second_nation}
-              style={{ fontSize: 10.5, lineHeight: 1, flexShrink: 0, opacity: 0.85 }}
+              style={{ fontSize: 10.5, lineHeight: 1, flexShrink: 0, opacity: 0.85, marginLeft: -2 }}
             >
               {countryToFlag(p.second_nation)}
             </span>
           ) : null}
+          <span className="truncate" style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--ink)' }}>{playerDisplayName(p.name)}</span>
           {p.is_youth ? <U21Badge /> : null}
         </div>
         <div style={{ fontSize: 10.5, color: l.c, fontWeight: 700, letterSpacing: '0.04em', marginTop: 2 }}>{p.position ?? '–'}</div>
