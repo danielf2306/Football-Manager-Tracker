@@ -47,8 +47,10 @@ function verifyToken(token: string): { exp: number } | null {
   const body = token.slice(0, idx);
   const sig = token.slice(idx + 1);
   const expected = b64url(crypto.createHmac('sha256', getSecret()).update(body).digest());
-  if (sig.length !== expected.length) return null;
-  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length) return null;
+  if (!crypto.timingSafeEqual(sigBuf, expBuf)) return null;
   try {
     const payload = JSON.parse(b64urlDecode(body).toString('utf-8'));
     if (typeof payload?.exp !== 'number') return null;
