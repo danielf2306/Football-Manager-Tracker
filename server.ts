@@ -5940,6 +5940,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   // who actually appeared this season so we don't full-scan the table.
   const playersMetaQuery = `
     SELECT p.id, p.position, p.birth_date, p.secondary_positions, p.shirt_number, p.is_youth,
+      p.nation, p.second_nation,
       (SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id AND pt.transfer_type = 'Youth') AS youth_tx
     FROM players p
     WHERE p.id IN (
@@ -5980,6 +5981,8 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   let playerBirthDates: Record<number, string | null> = {};
   let playerSecondaryPositions: Record<number, string | null> = {};
   let playerShirtNumbers: Record<number, number | null> = {};
+  let playerNations: Record<number, string | null> = {};
+  let playerSecondNations: Record<number, string | null> = {};
   // Youth-academy membership: the is_youth flag OR any 'Youth' transfer (matches
   // how the player profile resolves it). Drives the Academy stats section.
   let playerYouth: Record<number, boolean> = {};
@@ -5988,6 +5991,8 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     playerBirthDates[p.id] = p.birth_date || null;
     playerSecondaryPositions[p.id] = p.secondary_positions || null;
     playerShirtNumbers[p.id] = p.shirt_number != null ? Number(p.shirt_number) : null;
+    playerNations[p.id] = p.nation || null;
+    playerSecondNations[p.id] = p.second_nation || null;
     playerYouth[p.id] = Number(p.is_youth) > 0 || Number(p.youth_tx) > 0;
   }
 
@@ -6086,6 +6091,8 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
         secondary_positions: playerSecondaryPositions[mps.player_id] || null,
         birth_date: playerBirthDates[mps.player_id] || null,
         shirt_number: playerShirtNumbers[mps.player_id] ?? null,
+        nation: playerNations[mps.player_id] || null,
+        second_nation: playerSecondNations[mps.player_id] || null,
         is_youth: playerYouth[mps.player_id] ? 1 : 0,
         goals: 0,
         assists: 0,
