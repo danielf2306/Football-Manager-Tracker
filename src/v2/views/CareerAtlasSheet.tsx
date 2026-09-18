@@ -44,11 +44,33 @@ type AtlasNation = {
   saveNames: string[];
 };
 
+type TrophyRow = {
+  trophyId: number;
+  competition: string;
+  seasonName: string | null;
+  saveName: string | null;
+  teamName: string | null;
+  uniqueNations: number;
+  majorityNation: string | null;
+  majorityPct: number | null;
+  squadSize: number;
+  unsetCount: number;
+};
+
+type Portrait = {
+  mostTrusted: { nation: string; avgRating: number; apps: number; players: number } | null;
+  mostUsed: { nation: string; apps: number; players: number } | null;
+  topScoring: { nation: string; goals: number; players: number } | null;
+  favouriteType: { nation: string; position: string; players: number } | null;
+};
+
 type AtlasResponse = {
   totalPlayers: number;
   totalCountries: number;
   totalSaves: number;
   nations: AtlasNation[];
+  trophies?: TrophyRow[];
+  portrait?: Portrait;
 };
 
 export function CareerAtlasSheet({
@@ -104,6 +126,19 @@ export function CareerAtlasSheet({
             <MiniKpi label="Players" value={data.totalPlayers} />
             <MiniKpi label="Saves" value={data.totalSaves} />
           </div>
+
+          {/* Manager portrait — the cross-save personality readout. */}
+          {data.portrait && (
+            <ManagerPortrait portrait={data.portrait} />
+          )}
+
+          {/* Trophies by nation — one card per won trophy with the squad
+             composition of that season. */}
+          {data.trophies && data.trophies.length > 0 && (
+            <TrophiesByNation trophies={data.trophies} />
+          )}
+
+          <SectionLabel>Nations</SectionLabel>
           <div className="flex flex-col" style={{ gap: 10 }}>
             {data.nations.map((n) => (
               <NationCard nation={n} />
@@ -112,6 +147,179 @@ export function CareerAtlasSheet({
         </>
       )}
     </Sheet>
+  );
+}
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      style={{
+        fontSize: 10, fontWeight: 800, letterSpacing: '.13em',
+        color: 'var(--ink-3)', textTransform: 'uppercase',
+        margin: '20px 2px 8px',
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function ManagerPortrait({ portrait }: { portrait: Portrait }) {
+  const rows: Array<{ tag: string; body: React.ReactNode }> = [];
+  if (portrait.mostTrusted) {
+    rows.push({
+      tag: 'Most trusted',
+      body: (
+        <>
+          <span aria-hidden style={{ fontSize: 18, lineHeight: 1 }}>
+            {countryToFlag(portrait.mostTrusted.nation)}
+          </span>
+          <span style={{ fontWeight: 800 }}>{portrait.mostTrusted.nation}</span>
+          <span className="fmx-num" style={{ color: 'var(--ink-3)', fontSize: 11 }}>
+            {portrait.mostTrusted.avgRating.toFixed(2)} avg · {portrait.mostTrusted.apps} apps · {portrait.mostTrusted.players} player{portrait.mostTrusted.players === 1 ? '' : 's'}
+          </span>
+        </>
+      ),
+    });
+  }
+  if (portrait.mostUsed) {
+    rows.push({
+      tag: 'Most used',
+      body: (
+        <>
+          <span aria-hidden style={{ fontSize: 18, lineHeight: 1 }}>
+            {countryToFlag(portrait.mostUsed.nation)}
+          </span>
+          <span style={{ fontWeight: 800 }}>{portrait.mostUsed.nation}</span>
+          <span className="fmx-num" style={{ color: 'var(--ink-3)', fontSize: 11 }}>
+            {portrait.mostUsed.apps} apps · {portrait.mostUsed.players} player{portrait.mostUsed.players === 1 ? '' : 's'}
+          </span>
+        </>
+      ),
+    });
+  }
+  if (portrait.topScoring) {
+    rows.push({
+      tag: 'Top-scoring',
+      body: (
+        <>
+          <span aria-hidden style={{ fontSize: 18, lineHeight: 1 }}>
+            {countryToFlag(portrait.topScoring.nation)}
+          </span>
+          <span style={{ fontWeight: 800 }}>{portrait.topScoring.nation}</span>
+          <span className="fmx-num" style={{ color: 'var(--ink-3)', fontSize: 11 }}>
+            {portrait.topScoring.goals} goals · {portrait.topScoring.players} player{portrait.topScoring.players === 1 ? '' : 's'}
+          </span>
+        </>
+      ),
+    });
+  }
+  if (portrait.favouriteType) {
+    rows.push({
+      tag: 'Favourite type',
+      body: (
+        <>
+          <span aria-hidden style={{ fontSize: 18, lineHeight: 1 }}>
+            {countryToFlag(portrait.favouriteType.nation)}
+          </span>
+          <span style={{ fontWeight: 800 }}>{portrait.favouriteType.nation}</span>
+          <span style={{ color: 'var(--ink-2)', fontWeight: 700 }}>· {portrait.favouriteType.position}</span>
+          <span className="fmx-num" style={{ color: 'var(--ink-3)', fontSize: 11 }}>
+            {portrait.favouriteType.players} signed
+          </span>
+        </>
+      ),
+    });
+  }
+  if (rows.length === 0) return null;
+  return (
+    <>
+      <SectionLabel>Manager portrait</SectionLabel>
+      <KpiTile noPadding className="overflow-hidden">
+        <ul className="divide-y divide-[color:var(--line-soft)]">
+          {rows.map((r) => (
+            <li
+              key={r.tag}
+              className="flex items-center flex-wrap"
+              style={{ gap: 8, padding: '11px 13px' }}
+            >
+              <span
+                style={{
+                  fontSize: 9.5, fontWeight: 800, letterSpacing: '.08em',
+                  textTransform: 'uppercase', color: 'var(--ink-4)',
+                  minWidth: 92,
+                }}
+              >
+                {r.tag}
+              </span>
+              <span className="flex items-center flex-wrap" style={{ gap: 6 }}>
+                {r.body}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </KpiTile>
+    </>
+  );
+}
+
+function TrophiesByNation({ trophies }: { trophies: TrophyRow[] }) {
+  return (
+    <>
+      <SectionLabel>Trophies · nation makeup</SectionLabel>
+      <div className="flex flex-col" style={{ gap: 8 }}>
+        {trophies.map((t) => (
+          <TrophyCard key={t.trophyId} trophy={t} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+type TrophyCardProps = { key?: React.Key; trophy: TrophyRow };
+function TrophyCard({ trophy }: TrophyCardProps) {
+  return (
+    <KpiTile noPadding style={{ padding: '11px 13px' }}>
+      <div className="flex items-center" style={{ gap: 10 }}>
+        <span aria-hidden style={{ fontSize: 20, lineHeight: 1 }}>🏆</span>
+        <div className="flex-1 min-w-0">
+          <div className="truncate" style={{ fontWeight: 800, fontSize: 13.5, color: 'var(--ink)' }}>
+            {trophy.competition}
+            {trophy.teamName ? <span style={{ color: 'var(--ink-3)', fontWeight: 700 }}> · {trophy.teamName}</span> : null}
+          </div>
+          <div style={{ fontSize: 10.5, color: 'var(--ink-3)', fontWeight: 700, marginTop: 1 }}>
+            {trophy.seasonName ?? 'Historical'}
+            {trophy.saveName ? ` · ${trophy.saveName}` : ''}
+          </div>
+        </div>
+      </div>
+      {trophy.squadSize > 0 ? (
+        <div
+          className="flex items-center flex-wrap"
+          style={{
+            gap: 7, marginTop: 9, paddingTop: 9,
+            borderTop: '1px solid var(--line-soft)',
+            fontSize: 11.5, color: 'var(--ink-2)', fontWeight: 700,
+          }}
+        >
+          {trophy.majorityNation ? (
+            <span className="inline-flex items-center" style={{ gap: 4 }}>
+              <span aria-hidden style={{ fontSize: 15, lineHeight: 1 }}>
+                {countryToFlag(trophy.majorityNation)}
+              </span>
+              <span>{trophy.majorityNation}</span>
+              {trophy.majorityPct != null ? (
+                <span className="fmx-num" style={{ color: 'var(--ink-3)' }}>· {trophy.majorityPct}%</span>
+              ) : null}
+            </span>
+          ) : null}
+          <span className="fmx-num" style={{ color: 'var(--ink-3)' }}>
+            {trophy.uniqueNations} nation{trophy.uniqueNations === 1 ? '' : 's'} · {trophy.squadSize} player{trophy.squadSize === 1 ? '' : 's'}
+            {trophy.unsetCount > 0 ? ` · ${trophy.unsetCount} unset` : ''}
+          </span>
+        </div>
+      ) : null}
+    </KpiTile>
   );
 }
 

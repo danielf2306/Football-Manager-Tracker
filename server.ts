@@ -3252,11 +3252,164 @@ app.get('/api/nations/atlas', async (_req, res) => {
       for (const s of entry.saveIds) totalSaves.add(s);
     }
 
+    // ── Manager portrait ────────────────────────────────────────────────
+    // Roll the per-player rows up to a per-nation totals table so we can
+    // pick the "who you trust", "who you play the most" and "who scores
+    // for you" quick reads. Nations with a tiny sample get filtered out
+    // of the "trust" pick so a one-cap Faroe Islander doesn't win it.
+    const nationTotals = new Map<string, {
+      nation: string; players: number; apps: number; goals: number;
+      assists: number; ratingSum: number; ratingApps: number;
+    }>();
+    for (const entry of perPlayer.values()) {
+      const t = nationTotals.get(entry.nation) ?? {
+        nation: entry.nation, players: 0, apps: 0, goals: 0,
+        assists: 0, ratingSum: 0, ratingApps: 0,
+      };
+      t.players += 1;
+      t.apps += entry.row.apps;
+      t.goals += entry.row.goals;
+      t.assists += entry.row.assists;
+      if (entry.row.avg_rating != null && entry.row.apps > 0) {
+        t.ratingSum += entry.row.avg_rating * entry.row.apps;
+        t.ratingApps += entry.row.apps;
+      }
+      nationTotals.set(entry.nation, t);
+    }
+    const totalsList = Array.from(nationTotals.values());
+    const TRUST_MIN_APPS = 5;
+    const trustCandidates = totalsList.filter((t) => t.ratingApps >= TRUST_MIN_APPS);
+    const mostTrusted = trustCandidates.length
+      ? [...trustCandidates].sort((a, b) =>
+          (b.ratingSum / b.ratingApps) - (a.ratingSum / a.ratingApps) ||
+          b.ratingApps - a.ratingApps,
+        )[0]
+      : null;
+    const mostUsed = totalsList.length
+      ? [...totalsList].sort((a, b) => b.apps - a.apps || b.players - a.players)[0]
+      : null;
+    const topScoring = totalsList.length
+      ? [...totalsList].sort((a, b) => b.goals - a.goals || b.apps - a.apps)[0]
+      : null;
+
+    // Position × nation combo — "your favourite type": which
+    // (nation, position) pair has the most distinct players you've had.
+    // Filters out the null-position "–" bucket.
+    const comboCounts = new Map<string, { nation: string; position: string; players: number }>();
+    for (const entry of perPlayer.values()) {
+      const pos = entry.row.position?.trim();
+      if (!pos) continue;
+      const key = entry.nation + '||' + pos;
+      const c = comboCounts.get(key) ?? { nation: entry.nation, position: pos, players: 0 };
+      c.players += 1;
+      comboCounts.set(key, c);
+    }
+    const favouriteType = comboCounts.size
+      ? [...comboCounts.values()].sort((a, b) => b.players - a.players)[0]
+      : null;
+
+    // ── Trophies by nation ───────────────────────────────────────────────
+    // Every trophy the user has WON (result LIKE 'Winner%' — the
+    // Winner/Champion/Cup Winner variants all start that way), with
+    // the squad composition of that season's players. Grouped-by-
+    // nation percentages let us render "majority Israeli", "8-nation
+    // squad" etc.
+    let trophyPayload: Array<{
+      trophyId: number;
+      competition: string;
+      seasonName: string | null;
+      saveName: string | null;
+      teamName: string | null;
+      uniqueNations: number;
+      majorityNation: string | null;
+      majorityPct: number | null;
+      squadSize: number;
+      unsetCount: number;
+    }> = [];
+    try {
+      const trophyRows = await db.all(`
+        SELECT st.id AS trophy_id, st.competition, st.result, st.season_id, st.season_label,
+          se.id AS s_id, se.name AS season_name, se.tenure_id,
+          t.team_name, t.save_id, sv.name AS save_name
+        FROM season_trophies st
+        LEFT JOIN seasons se ON se.id = st.season_id
+        LEFT JOIN tenures t ON t.id = se.tenure_id
+        LEFT JOIN saves sv ON sv.id = t.save_id
+        WHERE st.result LIKE 'Winner%' OR st.result = 'Champion' OR st.result LIKE 'Won%'
+      `) as any[];
+      for (const t of trophyRows) {
+        // For each trophy, pull the nation of every distinct player who
+        // appeared for our team in that season. When season_id is null
+        // (historical trophy without a linked season) we skip the squad
+        // rollup and still surface the trophy card.
+        let squadRows: any[] = [];
+        if (t.season_id != null) {
+          squadRows = await db.all(`
+            SELECT DISTINCT p.id, p.nation
+            FROM match_player_stats mps
+            JOIN matches m ON m.id = mps.match_id
+            JOIN players p ON p.id = mps.player_id
+            WHERE m.season_id = ?
+          `, t.season_id) as any[];
+        }
+        const counts = new Map<string, number>();
+        let unset = 0;
+        for (const r of squadRows) {
+          const nation = r.nation && String(r.nation).trim();
+          if (!nation) { unset += 1; continue; }
+          counts.set(nation, (counts.get(nation) ?? 0) + 1);
+        }
+        const total = squadRows.length;
+        let majority: [string, number] | null = null;
+        for (const entry of counts.entries()) {
+          if (!majority || entry[1] > majority[1]) majority = entry;
+        }
+        trophyPayload.push({
+          trophyId: Number(t.trophy_id),
+          competition: String(t.competition),
+          seasonName: t.season_name ?? t.season_label ?? null,
+          saveName: t.save_name ?? null,
+          teamName: t.team_name ?? null,
+          uniqueNations: counts.size,
+          majorityNation: majority ? majority[0] : null,
+          majorityPct: majority && total > 0 ? Math.round((majority[1] / total) * 100) : null,
+          squadSize: total,
+          unsetCount: unset,
+        });
+      }
+      // Newest first — season_name and save_name aren't reliably ordered,
+      // so use trophy_id descending as a proxy for insertion order.
+      trophyPayload.sort((a, b) => b.trophyId - a.trophyId);
+    } catch (err) {
+      console.warn('[nations/atlas] trophies rollup failed:', err);
+      trophyPayload = [];
+    }
+
     res.json({
       totalPlayers,
       totalCountries,
       totalSaves: totalSaves.size,
       nations,
+      trophies: trophyPayload,
+      portrait: {
+        mostTrusted: mostTrusted
+          ? {
+              nation: mostTrusted.nation,
+              avgRating: Number((mostTrusted.ratingSum / mostTrusted.ratingApps).toFixed(2)),
+              apps: mostTrusted.ratingApps,
+              players: mostTrusted.players,
+            }
+          : null,
+        mostUsed: mostUsed
+          ? { nation: mostUsed.nation, apps: mostUsed.apps, players: mostUsed.players }
+          : null,
+        topScoring: topScoring
+          ? { nation: topScoring.nation, goals: topScoring.goals, players: topScoring.players }
+          : null,
+        favouriteType: favouriteType
+          ? { nation: favouriteType.nation, position: favouriteType.position, players: favouriteType.players }
+          : null,
+      },
     });
   } catch (err: any) {
     console.error('Error building nations atlas:', err);
