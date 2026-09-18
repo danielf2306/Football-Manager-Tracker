@@ -123,6 +123,11 @@ function NationGroup({
   const label = nation ?? 'Unknown';
   const totalApps = players.reduce((s, p) => s + p.apps, 0);
   const totalGoals = players.reduce((s, p) => s + p.goals, 0);
+  // ⭐ "Star of <nation>" — the group's top scorer (with rating as
+  // tiebreak, then apps). Skipped for the Unknown bucket and for any
+  // group whose top player has 0 goals AND 0 rating (nothing to
+  // crown).
+  const starId = nation ? starOf(players) : null;
   return (
     <section>
       <div className="flex items-baseline justify-between" style={{ margin: '0 2px 8px' }}>
@@ -151,7 +156,12 @@ function NationGroup({
       <KpiTile noPadding className="overflow-hidden">
         <ul className="divide-y divide-[color:var(--line-soft)]">
           {players.map((p) => (
-            <PlayerRow key={p.id} player={p} onSelectPlayer={onSelectPlayer} />
+            <PlayerRow
+              key={p.id}
+              player={p}
+              isStar={p.id === starId}
+              onSelectPlayer={onSelectPlayer}
+            />
           ))}
         </ul>
       </KpiTile>
@@ -159,14 +169,32 @@ function NationGroup({
   );
 }
 
+/** Pick the "Star of <nation>": most goals; ties broken by average rating
+ *  then appearances then name for stability. Returns null if the top
+ *  player has neither goals nor a rating — nothing worth crowning. */
+function starOf(players: NationPlayer[]): number | null {
+  if (players.length === 0) return null;
+  const ranked = [...players].sort((a, b) =>
+    (b.goals - a.goals) ||
+    ((b.avg_rating ?? 0) - (a.avg_rating ?? 0)) ||
+    (b.apps - a.apps) ||
+    a.name.localeCompare(b.name)
+  );
+  const top = ranked[0];
+  if (top.goals === 0 && (top.avg_rating ?? 0) === 0) return null;
+  return top.id;
+}
+
 type PlayerRowProps = {
   key?: React.Key;
   player: NationPlayer;
+  isStar?: boolean;
   onSelectPlayer?: (name: string) => void;
 };
 
 function PlayerRow({
   player,
+  isStar,
   onSelectPlayer,
 }: PlayerRowProps) {
   const clickable = !!onSelectPlayer;
@@ -181,11 +209,24 @@ function PlayerRow({
       onClick={clickable ? () => onSelectPlayer!(player.name) : undefined}
       onKeyDown={clickable ? (e) => { if (e.key === 'Enter') onSelectPlayer!(player.name); } : undefined}
       className={'flex items-center ' + (clickable ? 'fmx-press cursor-pointer touch-manipulation' : '')}
-      style={{ gap: 11, padding: '10px 13px' }}
+      style={{
+        gap: 11, padding: '10px 13px',
+        // Faint gold wash on the star row so the crown reads at a glance.
+        background: isStar ? 'color-mix(in srgb, var(--gold, #f0c14b) 8%, transparent)' : undefined,
+      }}
     >
       <PlayerAvatar playerId={player.id} name={player.name} size={32} />
       <div className="flex-1 min-w-0">
         <div className="flex items-center" style={{ gap: 6 }}>
+          {isStar && (
+            <span
+              aria-hidden
+              title={`Star of ${player.nation ?? ''}`}
+              style={{ fontSize: 12, lineHeight: 1 }}
+            >
+              ⭐
+            </span>
+          )}
           <span className="truncate" style={{ fontWeight: 700, fontSize: 13.5 }}>
             {displayName}
           </span>

@@ -103,7 +103,18 @@ export function MissingDataBadge({
           <div
             role="dialog"
             aria-label="Players missing data"
-            className="absolute right-0 mt-2 z-50 w-80 max-w-[92vw] max-h-[70vh] overflow-hidden rounded-2xl bg-[var(--surface)] border border-rose-500/30 shadow-2xl shadow-black/60"
+            // Pinned to the viewport instead of the trigger's parent so
+            // the popover always fits on-screen. A right-anchored
+            // fixed position with a viewport-clamped width keeps it
+            // inside the safe-area on every phone width (the user
+            // reported the previous absolute+right-0 popover was
+            // bleeding off the left edge on their device).
+            className="fixed z-50 max-h-[70vh] overflow-hidden rounded-2xl bg-[var(--surface)] border border-rose-500/30 shadow-2xl shadow-black/60"
+            style={{
+              top: 'calc(env(safe-area-inset-top, 0px) + 60px)',
+              right: 'max(env(safe-area-inset-right, 0px), 12px)',
+              width: 'min(320px, calc(100vw - 24px))',
+            }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-4 py-3 border-b border-[color:var(--line)] flex items-center justify-between">
