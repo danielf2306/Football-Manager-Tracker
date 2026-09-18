@@ -706,60 +706,13 @@ export function EditPlayerSheet({
                 <div className="g2" style={{ marginTop: 6 }}>
                   <label className="uin">
                     <span className="ul">Nation</span>
-                    <div style={{ position: 'relative' }}>
-                      <input
-                        type="text"
-                        list="fm-country-list"
-                        className="field"
-                        value={nation}
-                        onChange={(e) => setNation(e.target.value)}
-                        placeholder="e.g. Israel"
-                        spellCheck={false}
-                        style={{ paddingRight: 32 }}
-                      />
-                      <span
-                        aria-hidden
-                        style={{
-                          position: 'absolute', right: 8, top: '50%',
-                          transform: 'translateY(-50%)', fontSize: 16, lineHeight: 1,
-                          pointerEvents: 'none',
-                        }}
-                      >
-                        {countryToFlag(nation.trim() || null)}
-                      </span>
-                    </div>
+                    <NationCombobox value={nation} onChange={setNation} placeholder="e.g. Israel" />
                   </label>
                   <label className="uin">
                     <span className="ul">Second nation</span>
-                    <div style={{ position: 'relative' }}>
-                      <input
-                        type="text"
-                        list="fm-country-list"
-                        className="field"
-                        value={secondNation}
-                        onChange={(e) => setSecondNation(e.target.value)}
-                        placeholder="e.g. Austria"
-                        spellCheck={false}
-                        style={{ paddingRight: 32 }}
-                      />
-                      <span
-                        aria-hidden
-                        style={{
-                          position: 'absolute', right: 8, top: '50%',
-                          transform: 'translateY(-50%)', fontSize: 16, lineHeight: 1,
-                          pointerEvents: 'none',
-                        }}
-                      >
-                        {countryToFlag(secondNation.trim() || null)}
-                      </span>
-                    </div>
+                    <NationCombobox value={secondNation} onChange={setSecondNation} placeholder="e.g. Austria" />
                   </label>
                 </div>
-                <datalist id="fm-country-list">
-                  {knownCountries().map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
                 <div className="hint">Primary nationality (senior international side) and, optionally, a second passport for dual nationals.</div>
                 <label className="uin" style={{ marginTop: 6 }}>
                   <span className="ul">Full name</span>
@@ -1605,6 +1558,162 @@ function ClubCombobox({
               }}
             >
               {club}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   NationCombobox — type-to-filter dropdown over the known-countries
+   registry, mirroring ClubCombobox above. Renders the country's flag
+   emoji next to each option in the suggestion popover and next to the
+   input in the field's right gutter, so the picker matches the rest
+   of the UI's country-flag treatment. Beats the native <datalist>
+   which on Android renders as a full-screen picker (see the user's
+   screenshot).
+   ────────────────────────────────────────────────────────────────────── */
+function NationCombobox({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+}) {
+  const options = React.useMemo(() => knownCountries(), []);
+  const [open, setOpen] = React.useState(false);
+  const [highlight, setHighlight] = React.useState(0);
+  const [direction, setDirection] = React.useState<'down' | 'up'>('down');
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const closeTimer = React.useRef<number | null>(null);
+
+  const MAX_VISIBLE = 6;
+  // Suggestions show as soon as the field is focused — countries are a
+  // closed vocabulary and the picker IS the whole point of the field,
+  // unlike the clubs picker which sits alongside free-text input.
+  const filtered = React.useMemo(() => {
+    const q = value.trim().toLowerCase();
+    if (!q) return options.slice(0, 50);
+    // Prefix matches first (typing "Aust" → Australia, Austria on top),
+    // then substring matches, so the "starts with" hit reads first.
+    const prefix = options.filter((o) => o.toLowerCase().startsWith(q));
+    const rest = options.filter((o) => !o.toLowerCase().startsWith(q) && o.toLowerCase().includes(q));
+    return [...prefix, ...rest].slice(0, 50);
+  }, [value, options]);
+
+  React.useEffect(() => { setHighlight(0); }, [value, open]);
+  React.useEffect(() => {
+    return () => { if (closeTimer.current != null) window.clearTimeout(closeTimer.current); };
+  }, []);
+
+  React.useLayoutEffect(() => {
+    if (!open || !inputRef.current) return;
+    const POPOVER_PX = Math.min(240, MAX_VISIBLE * 38 + 8);
+    const rect = inputRef.current.getBoundingClientRect();
+    const below = window.innerHeight - rect.bottom;
+    const above = rect.top;
+    setDirection(below >= POPOVER_PX || below >= above ? 'down' : 'up');
+  }, [open, filtered.length]);
+
+  const commit = (v: string) => {
+    onChange(v);
+    setOpen(false);
+    inputRef.current?.blur();
+  };
+
+  const popStyle: React.CSSProperties = {
+    position: 'absolute',
+    zIndex: 30,
+    left: 0,
+    right: 0,
+    maxHeight: Math.min(240, MAX_VISIBLE * 38 + 8),
+    overflowY: 'auto',
+    background: 'var(--surface-2)',
+    border: '1px solid var(--line-soft)',
+    borderRadius: 8,
+    boxShadow: '0 8px 24px -8px rgba(0, 0, 0, 0.45)',
+    margin: 0,
+    padding: 4,
+    listStyle: 'none',
+    WebkitOverflowScrolling: 'touch',
+  };
+  if (direction === 'down') popStyle.top = 'calc(100% + 4px)';
+  else popStyle.bottom = 'calc(100% + 4px)';
+
+  return (
+    <div style={{ position: 'relative' }}>
+      <input
+        ref={inputRef}
+        type="text"
+        className="field"
+        value={value}
+        onChange={(e) => { onChange(e.target.value); setOpen(true); }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => {
+          if (closeTimer.current != null) window.clearTimeout(closeTimer.current);
+          closeTimer.current = window.setTimeout(() => setOpen(false), 120);
+        }}
+        onKeyDown={(e) => {
+          if (!open) { if (e.key === 'ArrowDown') setOpen(true); return; }
+          if (filtered.length === 0) return;
+          if (e.key === 'ArrowDown') { e.preventDefault(); setHighlight((h) => Math.min(filtered.length - 1, h + 1)); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setHighlight((h) => Math.max(0, h - 1)); }
+          else if (e.key === 'Enter') {
+            const pick = filtered[highlight];
+            if (pick) { e.preventDefault(); commit(pick); }
+          } else if (e.key === 'Escape') { setOpen(false); }
+        }}
+        placeholder={placeholder}
+        autoComplete="off"
+        spellCheck={false}
+        aria-autocomplete="list"
+        aria-expanded={open}
+        role="combobox"
+        style={{ paddingRight: 32 }}
+      />
+      {/* Flag preview in the field's right gutter — echoes the roster row. */}
+      <span
+        aria-hidden
+        style={{
+          position: 'absolute', right: 8, top: '50%',
+          transform: 'translateY(-50%)', fontSize: 16, lineHeight: 1,
+          pointerEvents: 'none',
+        }}
+      >
+        {countryToFlag(value.trim() || null)}
+      </span>
+      {open && filtered.length > 0 && (
+        <ul role="listbox" style={popStyle}>
+          {filtered.map((country, i) => (
+            <li
+              key={country}
+              role="option"
+              aria-selected={highlight === i}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                if (closeTimer.current) { window.clearTimeout(closeTimer.current); closeTimer.current = null; }
+                commit(country);
+              }}
+              onMouseEnter={() => setHighlight(i)}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 8,
+                padding: '7px 10px',
+                borderRadius: 6,
+                fontSize: 13,
+                lineHeight: 1.3,
+                color: 'var(--ink)',
+                cursor: 'pointer',
+                background: highlight === i ? 'var(--surface-3)' : 'transparent',
+              }}
+            >
+              <span aria-hidden style={{ fontSize: 16, lineHeight: 1, flexShrink: 0 }}>
+                {countryToFlag(country)}
+              </span>
+              <span>{country}</span>
             </li>
           ))}
         </ul>
