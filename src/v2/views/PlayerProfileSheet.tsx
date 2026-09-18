@@ -37,7 +37,7 @@ import {
   type MilestoneItem,
 } from '../components/ProfileBits';
 import { FormChart, Donut, MonthBars, FormDots } from '../components/ProfileCharts';
-import { countryToFlag } from '../lib/countryFlags';
+import { countryToFlag, teamToFlag } from '../lib/countryFlags';
 import { Target, Sparkles, Shield } from 'lucide-react';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -476,13 +476,22 @@ function Body({
   const asOfDate = data?.lastMatch?.date ? new Date(data.lastMatch.date) : new Date();
   const age = ageFromBirth(data?.birth_date, asOfDate) ?? data?.lastMatch?.ageYears ?? null;
 
-  // Milestones → dashboard rows (icon by type).
-  const milestoneItems: MilestoneItem[] = (data?.milestones ?? []).map((ms) => ({
-    title: ms.label,
-    sub: [ms.date, ms.opponent ? `vs ${ms.opponent}` : null].filter(Boolean).join(' · ') || null,
-    icon:
-      ms.type === 'goals' ? <Target size={16} /> : ms.type === 'assists' ? <Sparkles size={16} /> : <Shield size={16} />,
-  }));
+  // Milestones → dashboard rows (icon by type). The opponent, when we can
+  // map it to a country in the leagues registry, gets its flag inlined
+  // right before the club name so a scan of the list surfaces where the
+  // moment happened at a glance.
+  const milestoneItems: MilestoneItem[] = (data?.milestones ?? []).map((ms) => {
+    const oppFlag = ms.opponent ? teamToFlag(ms.opponent) : null;
+    const oppText = ms.opponent
+      ? `vs ${oppFlag ? `${oppFlag} ` : ''}${ms.opponent}`
+      : null;
+    return {
+      title: ms.label,
+      sub: [ms.date, oppText].filter(Boolean).join(' · ') || null,
+      icon:
+        ms.type === 'goals' ? <Target size={16} /> : ms.type === 'assists' ? <Sparkles size={16} /> : <Shield size={16} />,
+    };
+  });
 
   // Career stat-grid items (Apps / Goals / Assists / Rating). Minutes is omitted
   // — the schema has no per-player minutes (see handoff decision).

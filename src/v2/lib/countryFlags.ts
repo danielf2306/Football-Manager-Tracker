@@ -9,6 +9,8 @@
    render — with the country's spelled-out name next to it.
    ────────────────────────────────────────────────────────────────────── */
 
+import { COUNTRIES } from '@/src/leagues';
+
 /** Case-insensitive ISO alpha-2 lookup. Includes common shortened /
  *  colloquial forms ("USA", "UK", "Ivory Coast") alongside canonical
  *  names. Add new rows as saves surface them. */
@@ -127,6 +129,38 @@ const COUNTRY_TO_ISO: Record<string, string> = {
   'equatorial guinea': 'GQ',
   'libya': 'LY',
   'sudan': 'SD',
+  'south sudan': 'SS',
+  'cape verde': 'CV',
+  'cabo verde': 'CV',
+  'guinea-bissau': 'GW',
+  'guinea bissau': 'GW',
+  'mauritania': 'MR',
+  'niger': 'NE',
+  'chad': 'TD',
+  'uganda': 'UG',
+  'tanzania': 'TZ',
+  'rwanda': 'RW',
+  'burundi': 'BI',
+  'mozambique': 'MZ',
+  'madagascar': 'MG',
+  'malawi': 'MW',
+  'namibia': 'NA',
+  'botswana': 'BW',
+  'comoros': 'KM',
+  'djibouti': 'DJ',
+  'eritrea': 'ER',
+  'somalia': 'SO',
+  'sierra leone': 'SL',
+  'liberia': 'LR',
+  'gambia': 'GM',
+  'the gambia': 'GM',
+  'central african republic': 'CF',
+  'sao tome and principe': 'ST',
+  'lesotho': 'LS',
+  'eswatini': 'SZ',
+  'swaziland': 'SZ',
+  'mauritius': 'MU',
+  'seychelles': 'SC',
   // Asia
   'japan': 'JP',
   'south korea': 'KR',
@@ -211,6 +245,38 @@ export function countryToFlag(name: string | null | undefined): string {
   return isoToFlagEmoji(countryToIso(name));
 }
 
+/** Reverse index built once at module load: normalised team name →
+ *  country name (as keyed in `COUNTRIES` in `src/leagues.ts`). Lets the
+ *  UI surface an opponent's country flag next to a team name from a
+ *  match row, without every caller having to walk the whole registry. */
+const TEAM_TO_COUNTRY: Map<string, string> = (() => {
+  const m = new Map<string, string>();
+  const norm = (s: string) => normalize(s);
+  for (const [country, entry] of Object.entries(COUNTRIES)) {
+    for (const team of entry.teams) {
+      const key = norm(team);
+      if (!m.has(key)) m.set(key, country);
+    }
+  }
+  return m;
+})();
+
+/** Free-text team name → country name (as keyed in `COUNTRIES`), or null
+ *  if the team isn't in the registry. Combine with `countryToFlag` for a
+ *  flag emoji. */
+export function teamToCountry(name: string | null | undefined): string | null {
+  if (!name) return null;
+  return TEAM_TO_COUNTRY.get(normalize(name)) ?? null;
+}
+
+/** Convenience: free-text team name → flag emoji (or `null` when the
+ *  team isn't in the registry, so callers can skip rendering entirely
+ *  rather than showing a globe placeholder). */
+export function teamToFlag(name: string | null | undefined): string | null {
+  const c = teamToCountry(name);
+  return c ? countryToFlag(c) : null;
+}
+
 /** Every canonical country name we recognise, alphabetically. Useful for
  *  a datalist / typeahead autocomplete in the edit form. */
 export function knownCountries(): string[] {
@@ -221,6 +287,7 @@ export function knownCountries(): string[] {
   const skip = new Set([
     'uk', 'us', 'usa', 'u.s.a.', 'holland', 'ireland', 'uae', 'dr congo',
     'czechia', 'bosnia', 'korea republic', 'cote d\'ivoire',
+    'cabo verde', 'guinea bissau', 'the gambia', 'swaziland',
   ]);
   for (const k of Object.keys(COUNTRY_TO_ISO)) {
     if (skip.has(k)) continue;
