@@ -661,7 +661,7 @@ export function EditPlayerSheet({
           <div className="bcast">
             {/* identity strip */}
             <div className="pid">
-              <ShirtNumber number={shirtNumber || player.shirt_number} size="lg" />
+              <ShirtNumber number={shirtNumber !== '' ? shirtNumber : player.shirt_number} size="lg" />
               <div className="min-w-0">
                 <div className="pn2">{name || player.name}</div>
                 {metaParts.length > 0 && <div className="pm">{metaParts.join(' · ')}</div>}

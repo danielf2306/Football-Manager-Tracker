@@ -141,7 +141,7 @@ export function CareerAtlasSheet({
           <SectionLabel>Nations</SectionLabel>
           <div className="flex flex-col" style={{ gap: 10 }}>
             {data.nations.map((n) => (
-              <NationCard nation={n} />
+              <NationCard key={n.nation} nation={n} />
             ))}
           </div>
         </>
