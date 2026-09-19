@@ -70,6 +70,11 @@ type AtlasResponse = {
   totalCountries: number;
   totalSaves: number;
   nations: AtlasNation[];
+  /** Free-text country name → unique-player count that combines
+   *  primary nation AND second passport. Feeds the world-map
+   *  chloropleth — kept separate from `nations` so the ranked list
+   *  still sorts on primary-only counts. */
+  mapCounts?: Record<string, number>;
   trophies?: TrophyRow[];
   portrait?: Portrait;
 };
@@ -87,21 +92,28 @@ export function CareerAtlasSheet({
     { persistKey: 'nations-atlas' },
   );
 
-  // Build the ISO-alpha-2 → player-count map for the WorldMap. Home-nation
-  // codes (GB-ENG / GB-SCT / GB-WLS) collapse to GB in the topojson we
-  // render, so their counts sum onto that single polygon.
+  // Build the ISO-alpha-2 → player-count map for the WorldMap. Uses the
+  // server's `mapCounts` (which sums primary nation + second passport
+  // per player) when present, so a Shtaifman with an Austrian second
+  // nation lights up Austria as well as Israel. Falls back to the
+  // primary-only counts on older servers. Home-nation codes
+  // (GB-ENG / GB-SCT / GB-WLS) collapse to GB in the topojson we render,
+  // so their counts sum onto that single polygon.
   const { countsByIso, displayNameByIso, nationByIso } = React.useMemo(() => {
     const counts: Record<string, number> = {};
     const displayNames: Record<string, string> = {};
     const nationByIsoMap: Record<string, string> = {};
-    for (const n of data?.nations ?? []) {
-      const iso = countryToIso(n.nation);
+    const source: Array<{ nation: string; count: number }> = data?.mapCounts
+      ? Object.entries(data.mapCounts).map(([nation, count]) => ({ nation, count }))
+      : (data?.nations ?? []).map((n) => ({ nation: n.nation, count: n.playerCount }));
+    for (const { nation, count } of source) {
+      const iso = countryToIso(nation);
       if (!iso) continue;
       const key = iso.startsWith('GB-') ? 'GB' : iso;
-      counts[key] = (counts[key] ?? 0) + n.playerCount;
+      counts[key] = (counts[key] ?? 0) + count;
       // First-seen name wins for the display map — good enough for hover.
-      if (!displayNames[key]) displayNames[key] = n.nation;
-      if (!nationByIsoMap[key]) nationByIsoMap[key] = n.nation;
+      if (!displayNames[key]) displayNames[key] = nation;
+      if (!nationByIsoMap[key]) nationByIsoMap[key] = nation;
     }
     return { countsByIso: counts, displayNameByIso: displayNames, nationByIso: nationByIsoMap };
   }, [data]);

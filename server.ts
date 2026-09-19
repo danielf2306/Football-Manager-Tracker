@@ -3252,6 +3252,22 @@ app.get('/api/nations/atlas', async (_req, res) => {
       for (const s of entry.saveIds) totalSaves.add(s);
     }
 
+    // Map counts — a country name → unique-player count that includes
+    // BOTH primary nation AND second passport, so the world-map
+    // chloropleth lights up dual-national heritage too (a Shtaifman
+    // with an Austrian second nation paints Austria as well as
+    // Israel). Kept separate from `nations` so the ranked list stays
+    // primary-only.
+    const mapCounts: Record<string, number> = {};
+    for (const entry of perPlayer.values()) {
+      const primary = entry.nation;
+      if (primary) mapCounts[primary] = (mapCounts[primary] ?? 0) + 1;
+      const second = entry.row.second_nation?.trim();
+      if (second && second !== primary) {
+        mapCounts[second] = (mapCounts[second] ?? 0) + 1;
+      }
+    }
+
     // ── Manager portrait ────────────────────────────────────────────────
     // Roll the per-player rows up to a per-nation totals table so we can
     // pick the "who you trust", "who you play the most" and "who scores
@@ -3390,6 +3406,7 @@ app.get('/api/nations/atlas', async (_req, res) => {
       totalCountries,
       totalSaves: totalSaves.size,
       nations,
+      mapCounts,
       trophies: trophyPayload,
       portrait: {
         mostTrusted: mostTrusted
