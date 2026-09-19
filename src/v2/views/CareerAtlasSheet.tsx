@@ -7,8 +7,9 @@ import {
 } from '@/src/components/ui/Sheet';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { useFetch } from '../hooks/useFetch';
-import { countryToFlag } from '../lib/countryFlags';
+import { countryToFlag, countryToIso } from '../lib/countryFlags';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
+import { WorldMap } from '../components/WorldMap';
 
 /* ──────────────────────────────────────────────────────────────────────────
    CareerAtlasSheet — cross-save "nations atlas". Every country you've
@@ -86,6 +87,35 @@ export function CareerAtlasSheet({
     { persistKey: 'nations-atlas' },
   );
 
+  // Build the ISO-alpha-2 → player-count map for the WorldMap. Home-nation
+  // codes (GB-ENG / GB-SCT / GB-WLS) collapse to GB in the topojson we
+  // render, so their counts sum onto that single polygon.
+  const { countsByIso, displayNameByIso, nationByIso } = React.useMemo(() => {
+    const counts: Record<string, number> = {};
+    const displayNames: Record<string, string> = {};
+    const nationByIsoMap: Record<string, string> = {};
+    for (const n of data?.nations ?? []) {
+      const iso = countryToIso(n.nation);
+      if (!iso) continue;
+      const key = iso.startsWith('GB-') ? 'GB' : iso;
+      counts[key] = (counts[key] ?? 0) + n.playerCount;
+      // First-seen name wins for the display map — good enough for hover.
+      if (!displayNames[key]) displayNames[key] = n.nation;
+      if (!nationByIsoMap[key]) nationByIsoMap[key] = n.nation;
+    }
+    return { countsByIso: counts, displayNameByIso: displayNames, nationByIso: nationByIsoMap };
+  }, [data]);
+
+  // Scroll the tapped country's card into view. Rows are keyed by the
+  // raw nation name — same as the CareerAtlasSheet Nations list below.
+  const nationsListRef = React.useRef<HTMLDivElement | null>(null);
+  const onSelectCountry = React.useCallback((iso: string) => {
+    const name = nationByIso[iso];
+    if (!name || !nationsListRef.current) return;
+    const el = nationsListRef.current.querySelector<HTMLElement>(`[data-nation="${cssEscape(name)}"]`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [nationByIso]);
+
   return (
     <Sheet
       open={open}
@@ -127,6 +157,16 @@ export function CareerAtlasSheet({
             <MiniKpi label="Saves" value={data.totalSaves} />
           </div>
 
+          {/* The map — every nation you've managed a player from painted
+             in the accent tone, everything else neutral. Tap a country
+             to jump to its card in the list below. */}
+          <SectionLabel>World map</SectionLabel>
+          <WorldMap
+            countsByIso={countsByIso}
+            displayNameByIso={displayNameByIso}
+            onSelectCountry={onSelectCountry}
+          />
+
           {/* Manager portrait — the cross-save personality readout. */}
           {data.portrait && (
             <ManagerPortrait portrait={data.portrait} />
@@ -139,15 +179,23 @@ export function CareerAtlasSheet({
           )}
 
           <SectionLabel>Nations</SectionLabel>
-          <div className="flex flex-col" style={{ gap: 10 }}>
+          <div ref={nationsListRef} className="flex flex-col" style={{ gap: 10 }}>
             {data.nations.map((n) => (
-              <NationCard nation={n} />
+              <NationCard key={n.nation} nation={n} />
             ))}
           </div>
         </>
       )}
     </Sheet>
   );
+}
+
+// CSS.escape() polyfill for older Safari + Android WebView. The nation
+// names we key on include a dot ("St. Kitts") and apostrophes ("Cote
+// d'Ivoire"); a raw querySelector would treat those as CSS syntax.
+function cssEscape(s: string): string {
+  if (typeof (window as any).CSS?.escape === 'function') return (window as any).CSS.escape(s);
+  return s.replace(/([\0-\x1f\x7f"#$%&'()*+,./:;<=>?@[\\\]^`{|}~])/g, '\\$1');
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
@@ -344,7 +392,7 @@ function NationCard({ nation }: NationCardProps) {
     ? countryToFlag(star.second_nation)
     : null;
   return (
-    <KpiTile noPadding className="overflow-hidden" style={{ padding: 13 }}>
+    <KpiTile noPadding className="overflow-hidden" data-nation={nation.nation} style={{ padding: 13 }}>
       <div className="flex items-center" style={{ gap: 12 }}>
         <span aria-hidden style={{ fontSize: 32, lineHeight: 1 }} title={nation.nation}>
           {countryToFlag(nation.nation)}

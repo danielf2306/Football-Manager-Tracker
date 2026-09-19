@@ -52,10 +52,13 @@
     "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/vite": "^4.1.14",
     "@types/compression": "^1.8.1",
+    "@types/d3-geo": "^3.1.1",
+    "@types/topojson-client": "^3.1.5",
     "@vitejs/plugin-react": "^5.0.4",
     "better-sqlite3": "12.8.0",
     "clsx": "^2.1.1",
     "compression": "^1.8.1",
+    "d3-geo": "^3.1.1",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "firebase-admin": "^13.10.0",
@@ -67,8 +70,10 @@
     "react-dom": "^19.0.0",
     "recharts": "^3.7.0",
     "tailwind-merge": "^3.5.0",
+    "topojson-client": "^3.1.0",
     "tsx": "^4.21.0",
-    "vite": "^6.2.0"
+    "vite": "^6.2.0",
+    "world-atlas": "^2.0.2"
   },
   "devDependencies": {
     "@electron/rebuild": "^4.0.3",
