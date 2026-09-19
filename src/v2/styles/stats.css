@@ -270,5 +270,20 @@
 .fmstats .kv { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 7px 0; }
 .fmstats .kv + .kv { border-top: 1px solid var(--line-soft); }
 .fmstats .kv .k { font-size: 11.5px; color: var(--ink-3); font-weight: 600; min-width: 0; }
-.fmstats .kv .v { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; flex: none; }
+/* Capped so a long sub-line can never crush the label to the point of
+   printing through it — the value is still flex:none, it just can't claim
+   the whole row. Rows that genuinely carry a long sub-line should use
+   `.kv.stack` below rather than relying on this. */
+.fmstats .kv .v { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; flex: none; max-width: 62%; }
 .fmstats .kv .v small { display: block; font-size: 10px; color: var(--ink-3); font-weight: 600; margin-top: 1px; }
+
+/* A row whose detail line is too long to sit beside the value: the detail
+   drops to its own full-width line instead of widening the value column.
+   Without this, five season labels made the value column so wide that
+   "Ligat Ha'Al" wrapped to three lines and the seasons were drawn straight
+   through it. */
+.fmstats .kv.stack { flex-wrap: wrap; }
+.fmstats .kv.stack .k { flex: 1 1 auto; min-width: 0; }
+.fmstats .kv.stack .v { flex: 0 0 auto; max-width: none; }
+.fmstats .kv.stack .kv-sub { flex: 1 0 100%; font-size: 10px; color: var(--ink-3);
+  font-weight: 600; margin-top: 3px; line-height: 1.5; font-variant-numeric: tabular-nums; }

@@ -5,6 +5,7 @@ import { useFetch } from '../hooks/useFetch';
 import { persistLocal } from '../lib/persist';
 import { ClubCrest } from '../components/ClubCrest';
 import { clubBrandHex } from '../lib/clubColor';
+import { shortSeason } from '../lib/seasonLabel';
 import {
   SectionCard,
   Ring,
@@ -1107,36 +1108,51 @@ function TrophyCard({
   const clubs = new Set(trophies.flatMap((t) => t.save_ids)).size;
   const shown = trophies.slice(0, 6);
   const rest = trophies.slice(6);
+  const restCount = rest.reduce((a, t) => a + t.count, 0);
   return (
     <SectionCard
       title="Trophy cabinet"
       meta={`${total} across ${clubs} ${clubs === 1 ? 'save' : 'saves'}`}
     >
-      {shown.map((t) => (
-        <div className="kv" key={t.competition}>
-          <span className="k">
-            <SrcDot save={saveById.get(t.save_ids[0])} />
-            <bdi>{t.competition}</bdi>
-          </span>
-          <span className="v" style={{ color: 'var(--gold)' }}>
-            ×{t.count}
-            {t.seasons.length > 0 && <small>{t.seasons.slice(0, 5).join(', ')}</small>}
-          </span>
-        </div>
-      ))}
+      {shown.map((t) => {
+        // Oldest first, so a cabinet reads chronologically however the
+        // seasons happen to have been created.
+        const labels = t.seasons.map(shortSeason).sort((a, b) => a.localeCompare(b));
+        const listed = labels.slice(0, SEASONS_PER_TROPHY);
+        const hidden = labels.length - listed.length;
+        return (
+          <div className="kv stack" key={t.competition}>
+            <span className="k">
+              <SrcDot save={saveById.get(t.save_ids[0])} />
+              <bdi>{t.competition}</bdi>
+            </span>
+            <span className="v" style={{ color: 'var(--gold)' }}>×{t.count}</span>
+            {listed.length > 0 && (
+              <span className="kv-sub">
+                {listed.join(', ')}
+                {hidden > 0 ? ` +${hidden}` : ''}
+              </span>
+            )}
+          </div>
+        );
+      })}
       {rest.length > 0 && (
         <div className="kv">
           <span className="k" style={{ color: 'var(--ink-4)' }}>
             + {rest.length} more
           </span>
           <span className="v" style={{ color: 'var(--ink-3)' }}>
-            {rest.reduce((a, t) => a + t.count, 0)} trophies
+            {restCount} {restCount === 1 ? 'trophy' : 'trophies'}
           </span>
         </div>
       )}
     </SectionCard>
   );
 }
+
+/** How many season labels a trophy row lists before collapsing to "+N".
+ *  Enough to read the run at a glance without the line taking over the card. */
+const SEASONS_PER_TROPHY = 6;
 
 /* ── 9 · the data ── */
 function DataCard({
