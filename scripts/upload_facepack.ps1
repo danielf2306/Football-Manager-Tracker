@@ -7,7 +7,7 @@
 .DESCRIPTION
     Asks the app which UIDs still need a photo, scans a local facepack
     folder recursively for just those <UID>.png files, resizes each to
-    128 px JPEG (System.Drawing), and posts them in batches to
+    96 px JPEG (System.Drawing), and posts them in batches to
     /api/admin/import-photos-by-fm-id.
 
     Missing UIDs are printed at the end so you can add them by hand
@@ -134,7 +134,7 @@ foreach ($fmId in $found.Keys) {
     try {
         $bitmap = [System.Drawing.Bitmap]::FromFile($file.FullName)
         $maxDim = [Math]::Max($bitmap.Width, $bitmap.Height)
-        $scale = if ($maxDim -gt 128) { 128.0 / $maxDim } else { 1.0 }
+        $scale = if ($maxDim -gt 96) { 96.0 / $maxDim } else { 1.0 }
         $w = [Math]::Max(1, [int]($bitmap.Width * $scale))
         $h = [Math]::Max(1, [int]($bitmap.Height * $scale))
         $resized = New-Object System.Drawing.Bitmap($w, $h)

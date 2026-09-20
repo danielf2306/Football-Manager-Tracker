@@ -1748,7 +1748,7 @@ function PlayerPhotoPanel({ playerId, playerName }: { playerId: number; playerNa
     setPreviewErr(null);
     setBusy(true);
     try {
-      const dataUrl = await downsizeImage(file, 128);
+      const dataUrl = await downsizeImage(file, 96);
       const res = await fetch(`/api/players/${playerId}/photo`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -1784,7 +1784,7 @@ function PlayerPhotoPanel({ playerId, playerName }: { playerId: number; playerNa
       <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
           Shown next to {playerName} everywhere the app renders their avatar.
-          Downsized to 128 px WEBP on save — pick a square-ish shot for
+          Downsized to 96 px WEBP on save — pick a square-ish shot for
           the best result.
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

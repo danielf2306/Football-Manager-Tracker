@@ -10,7 +10,7 @@ For every row in the "players still need a photo" TSV (from
      player's real name.
   2. If it finds a page, pulls the page's lead thumbnail via the
      MediaWiki pageimages API.
-  3. Downloads the thumbnail, downsizes to 128 px WEBP, and posts to
+  3. Downloads the thumbnail, downsizes to 96 px WEBP, and posts to
      /api/admin/import-photos-by-fm-id (upserts by fm_id).
 
 It's honest about what it can't find: unfound players are printed at
@@ -73,10 +73,10 @@ except ImportError:
 
 
 BATCH_SIZE = 20
-TARGET_DIM = 128
+TARGET_DIM = 96
 WEBP_QUALITY = 82
 # We ask Wikipedia for a slightly bigger thumb than we need so downsizing
-# can produce a sharp 128 px result.
+# can produce a sharp 96 px result.
 WIKI_THUMB_PX = 300
 UA = "FM-Stats-Tracker-Photo-Fetcher/1.0 (github.com/danielf2306/Football-Manager-Tracker)"
 
