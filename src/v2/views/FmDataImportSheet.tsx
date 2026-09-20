@@ -58,8 +58,400 @@ export function FmDataImportSheet({ open, onClose }: { open: boolean; onClose: (
         <PhotoUploaderPanel />
         <PhotoSearchPromptPanel />
         <StadiumPhotoUploaderPanel />
+        <PlayerMaintenancePanel />
       </div>
     </Sheet>
+  );
+}
+
+/* ── Player maintenance — search / merge duplicates / conditional split ─── */
+
+type LookupPlayer = {
+  id: number;
+  name: string;
+  full_name: string | null;
+  fm_id: number | null;
+  position: string | null;
+  shirt_number: number | null;
+  retired: number;
+  is_regen: number;
+  nation: string | null;
+  apps: number;
+  goals: number;
+  assists: number;
+  has_photo: number;
+  in_hof: number;
+  nameLength: number;
+  nameCodepoints: string[];
+};
+
+type SplitCondition = { seasonNameLike: string; teamName: string };
+
+function PlayerMaintenancePanel() {
+  const { showToast } = useToast();
+  const [q, setQ] = React.useState('');
+  const [rows, setRows] = React.useState<LookupPlayer[] | null>(null);
+  const [busy, setBusy] = React.useState(false);
+
+  const search = async () => {
+    const query = q.trim();
+    if (query.length < 2) {
+      showToast({ tone: 'error', message: 'Search needs at least 2 characters' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/admin/lookup-players-by-name-like?q=${encodeURIComponent(query)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = await res.json();
+      setRows(body.players ?? []);
+    } catch (err: unknown) {
+      showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Search failed' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="panel" style={{ marginTop: 12 }}>
+      <div className="ph"><span className="pt">Player maintenance<span className="ct">search · merge · conditional split</span></span></div>
+      <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4 }}>
+          Search across every <code>players</code> row (including
+          zero-app HoF stubs). Use the ids from the results to run a
+          duplicate merge or a season-conditional split — the same
+          admin endpoints the PowerShell workflow calls.
+        </div>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <input
+            type="text"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && search()}
+            placeholder="Name contains…  (e.g. halaili)"
+            style={{
+              flex: 1, height: 36, padding: '0 10px', borderRadius: 10,
+              border: '1px solid var(--line)', background: 'var(--field, var(--surface-2))',
+              color: 'var(--ink)', fontSize: 13,
+            }}
+          />
+          <button
+            type="button"
+            onClick={search}
+            disabled={busy}
+            style={{
+              height: 36, padding: '0 14px', borderRadius: 10,
+              border: 'none', background: 'var(--team, #2563eb)',
+              color: '#fff', fontWeight: 700,
+              cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.5 : 1,
+            }}
+          >
+            {busy ? 'Searching…' : 'Search'}
+          </button>
+        </div>
+        {rows && rows.length === 0 && (
+          <div style={{ fontSize: 12, color: 'var(--ink-3)', padding: '6px 0' }}>
+            No players match that pattern.
+          </div>
+        )}
+        {rows && rows.length > 0 && (
+          <PlayerLookupResults rows={rows} />
+        )}
+        <MergePanel />
+        <ConditionalSplitPanel />
+      </div>
+    </div>
+  );
+}
+
+function PlayerLookupResults({ rows }: { rows: LookupPlayer[] }) {
+  // Sort in a "prominent-first" order so real players sit above HoF stubs.
+  const sorted = React.useMemo(
+    () => [...rows].sort((a, b) => b.apps - a.apps || a.name.localeCompare(b.name)),
+    [rows],
+  );
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-2)' }}>
+        {rows.length} row{rows.length === 1 ? '' : 's'} — pick two ids for a merge, or a source name for a split.
+      </div>
+      <div
+        style={{
+          border: '1px solid var(--line-soft)', borderRadius: 10,
+          background: 'var(--surface-2)', overflow: 'hidden',
+        }}
+      >
+        {sorted.map((r, i) => (
+          <div
+            key={r.id}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 10,
+              padding: '9px 12px', fontSize: 12,
+              borderTop: i ? '1px solid var(--line-soft)' : 'none',
+              color: 'var(--ink-2)',
+            }}
+          >
+            <span className="fmx-num" style={{ minWidth: 44, color: 'var(--ink-4)', fontWeight: 700 }}>#{r.id}</span>
+            <span style={{ fontWeight: 800, color: 'var(--ink)', minWidth: 160 }}>
+              {r.name}
+              {r.full_name && r.full_name !== r.name ? (
+                <span style={{ fontWeight: 600, color: 'var(--ink-3)', marginLeft: 6 }}>
+                  ({r.full_name})
+                </span>
+              ) : null}
+            </span>
+            <span className="fmx-num" style={{ color: 'var(--ink-3)', minWidth: 60 }}>{r.apps}A · {r.goals}G · {r.assists}Ast</span>
+            {r.position && <span style={{ color: 'var(--ink-3)' }}>{r.position}</span>}
+            {r.shirt_number != null && <span style={{ color: 'var(--ink-3)' }}>#{r.shirt_number}</span>}
+            {r.nation && <span style={{ color: 'var(--ink-3)' }}>· {r.nation}</span>}
+            {r.fm_id != null && <span className="fmx-num" style={{ color: 'var(--ink-3)' }}>· FM {r.fm_id}</span>}
+            <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+              {r.has_photo ? <Chip>📷</Chip> : null}
+              {r.in_hof ? <Chip>HoF</Chip> : null}
+              {r.retired ? <Chip>Retired</Chip> : null}
+              {r.is_regen ? <Chip>Regen</Chip> : null}
+              <Chip title={`${r.nameLength} chars · ${r.nameCodepoints.join(' ')}`}>{r.nameLength}c</Chip>
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Chip({ children, title }: { children: React.ReactNode; title?: string }) {
+  return (
+    <span
+      title={title}
+      style={{
+        fontSize: 10, fontWeight: 700, letterSpacing: '.02em',
+        padding: '2px 6px', borderRadius: 999,
+        background: 'var(--surface-3)', color: 'var(--ink-3)',
+        border: '1px solid var(--line-soft)',
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+function MergePanel() {
+  const { showToast } = useToast();
+  const [keeperId, setKeeperId] = React.useState('');
+  const [duplicateId, setDuplicateId] = React.useState('');
+  const [preview, setPreview] = React.useState<any | null>(null);
+  const [busy, setBusy] = React.useState(false);
+
+  const run = async (previewOnly: boolean) => {
+    const k = Number(keeperId);
+    const d = Number(duplicateId);
+    if (!Number.isInteger(k) || !Number.isInteger(d) || k === d) {
+      showToast({ tone: 'error', message: 'Keeper and duplicate must be distinct ids' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch('/api/admin/player-merge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keeperId: k, duplicateId: d, previewOnly }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || 'Merge failed');
+      setPreview(body);
+      showToast({
+        tone: 'success',
+        message: previewOnly ? 'Preview loaded — review below' : 'Merged successfully. Refresh (Ctrl+Shift+R) to see it.',
+      });
+    } catch (err: unknown) {
+      showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Merge failed' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div style={{
+      border: '1px solid var(--line-soft)', borderRadius: 10,
+      padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8,
+    }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-2)' }}>Merge duplicate</div>
+      <div style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4 }}>
+        Fold every match, goal, assist, transfer, photo and HoF entry
+        from the duplicate onto the keeper, then delete the duplicate.
+      </div>
+      <div style={{ display: 'flex', gap: 6 }}>
+        <NumInput placeholder="Keeper id" value={keeperId} onChange={setKeeperId} />
+        <NumInput placeholder="Duplicate id" value={duplicateId} onChange={setDuplicateId} />
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <SmallBtn onClick={() => run(true)} disabled={busy}>Preview</SmallBtn>
+        <SmallBtn onClick={() => run(false)} disabled={busy} primary>Execute merge</SmallBtn>
+      </div>
+      {preview && (
+        <pre style={{
+          fontSize: 10.5, lineHeight: 1.4, background: 'var(--surface-3)',
+          borderRadius: 6, padding: 8, color: 'var(--ink-2)',
+          maxHeight: 200, overflow: 'auto',
+        }}>{JSON.stringify(preview, null, 2)}</pre>
+      )}
+    </div>
+  );
+}
+
+function ConditionalSplitPanel() {
+  const { showToast } = useToast();
+  const [sourceName, setSourceName] = React.useState('');
+  const [targetName, setTargetName] = React.useState('');
+  const [renameSourceTo, setRenameSourceTo] = React.useState('');
+  const [conditions, setConditions] = React.useState<SplitCondition[]>([{ seasonNameLike: '', teamName: '' }]);
+  const [preview, setPreview] = React.useState<any | null>(null);
+  const [busy, setBusy] = React.useState(false);
+
+  const setCondition = (i: number, patch: Partial<SplitCondition>) => {
+    setConditions((cs) => cs.map((c, idx) => (idx === i ? { ...c, ...patch } : c)));
+  };
+
+  const run = async (previewOnly: boolean) => {
+    if (!sourceName.trim() || !targetName.trim()) {
+      showToast({ tone: 'error', message: 'Source and target name are required' });
+      return;
+    }
+    const valid = conditions
+      .map((c) => ({ seasonNameLike: c.seasonNameLike.trim(), teamName: c.teamName.trim() }))
+      .filter((c) => c.seasonNameLike.length > 0);
+    if (valid.length === 0) {
+      showToast({ tone: 'error', message: 'At least one condition with a season pattern is required' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch('/api/admin/player-split-conditional', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sourceName: sourceName.trim(),
+          targetName: targetName.trim(),
+          renameSourceTo: renameSourceTo.trim() || undefined,
+          conditions: valid,
+          previewOnly,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || 'Split failed');
+      setPreview(body);
+      showToast({
+        tone: 'success',
+        message: previewOnly
+          ? `Preview: would move ${body.wouldMove ?? 0} match${body.wouldMove === 1 ? '' : 'es'}`
+          : `Split complete — moved ${body.matchesMoved ?? 0} match${body.matchesMoved === 1 ? '' : 'es'}`,
+      });
+    } catch (err: unknown) {
+      showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Split failed' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div style={{
+      border: '1px solid var(--line-soft)', borderRadius: 10,
+      padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8,
+    }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-2)' }}>Conditional split</div>
+      <div style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4 }}>
+        Move every match that lives in a season matching one of the
+        conditions from source → target. Optionally rename the source
+        row (typical: turn an OCR last name into the full name of who
+        stays behind).
+      </div>
+      <NameInput placeholder="Source name (existing player)" value={sourceName} onChange={setSourceName} />
+      <NameInput placeholder="Target name (new player, will be created)" value={targetName} onChange={setTargetName} />
+      <NameInput placeholder="Rename source to (optional)" value={renameSourceTo} onChange={setRenameSourceTo} />
+      <div style={{ fontSize: 10.5, color: 'var(--ink-3)', marginTop: 2 }}>Conditions (any match):</div>
+      {conditions.map((c, i) => (
+        <div key={i} style={{ display: 'flex', gap: 6 }}>
+          <NameInput
+            placeholder='Season name contains…  (e.g. "25/26")'
+            value={c.seasonNameLike}
+            onChange={(v) => setCondition(i, { seasonNameLike: v })}
+          />
+          <NameInput
+            placeholder="Team name (optional)"
+            value={c.teamName}
+            onChange={(v) => setCondition(i, { teamName: v })}
+          />
+          {conditions.length > 1 && (
+            <SmallBtn onClick={() => setConditions((cs) => cs.filter((_, idx) => idx !== i))}>×</SmallBtn>
+          )}
+        </div>
+      ))}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <SmallBtn onClick={() => setConditions((cs) => [...cs, { seasonNameLike: '', teamName: '' }])}>+ Add condition</SmallBtn>
+        <SmallBtn onClick={() => run(true)} disabled={busy}>Preview</SmallBtn>
+        <SmallBtn onClick={() => run(false)} disabled={busy} primary>Execute split</SmallBtn>
+      </div>
+      {preview && (
+        <pre style={{
+          fontSize: 10.5, lineHeight: 1.4, background: 'var(--surface-3)',
+          borderRadius: 6, padding: 8, color: 'var(--ink-2)',
+          maxHeight: 240, overflow: 'auto',
+        }}>{JSON.stringify(preview, null, 2)}</pre>
+      )}
+    </div>
+  );
+}
+
+function NumInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+  return (
+    <input
+      type="number"
+      value={value}
+      onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
+      placeholder={placeholder}
+      style={{
+        flex: 1, height: 34, padding: '0 10px', borderRadius: 8,
+        border: '1px solid var(--line)', background: 'var(--field, var(--surface-2))',
+        color: 'var(--ink)', fontSize: 12, fontFamily: 'var(--font-mono, monospace)',
+      }}
+    />
+  );
+}
+
+function NameInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+  return (
+    <input
+      type="text"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      style={{
+        flex: 1, height: 34, padding: '0 10px', borderRadius: 8,
+        border: '1px solid var(--line)', background: 'var(--field, var(--surface-2))',
+        color: 'var(--ink)', fontSize: 12,
+      }}
+    />
+  );
+}
+
+function SmallBtn({
+  children, onClick, disabled, primary,
+}: { children: React.ReactNode; onClick: () => void; disabled?: boolean; primary?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      style={{
+        height: 30, padding: '0 10px', borderRadius: 8, fontWeight: 700, fontSize: 11.5,
+        border: primary ? 'none' : '1px solid var(--line)',
+        background: primary ? 'var(--team, #2563eb)' : 'var(--surface-2)',
+        color: primary ? '#fff' : 'var(--ink)',
+        cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1,
+      }}
+    >
+      {children}
+    </button>
   );
 }
 
