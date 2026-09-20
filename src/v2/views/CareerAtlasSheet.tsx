@@ -56,6 +56,10 @@ type TrophyRow = {
   majorityPct: number | null;
   squadSize: number;
   unsetCount: number;
+  /** Full nation breakdown of the winning squad — one chip per nation
+   *  with a flag and a count. Ordered majority-first. May be missing
+   *  on an older server response. */
+  nations?: Array<{ nation: string; count: number }>;
 };
 
 type Portrait = {
@@ -354,30 +358,63 @@ function TrophyCard({ trophy }: TrophyCardProps) {
         </div>
       </div>
       {trophy.squadSize > 0 ? (
-        <div
-          className="flex items-center flex-wrap"
-          style={{
-            gap: 7, marginTop: 9, paddingTop: 9,
-            borderTop: '1px solid var(--line-soft)',
-            fontSize: 11.5, color: 'var(--ink-2)', fontWeight: 700,
-          }}
-        >
-          {trophy.majorityNation ? (
-            <span className="inline-flex items-center" style={{ gap: 4 }}>
-              <span aria-hidden style={{ fontSize: 15, lineHeight: 1 }}>
-                {countryToFlag(trophy.majorityNation)}
+        <>
+          <div
+            className="flex items-center flex-wrap"
+            style={{
+              gap: 7, marginTop: 9, paddingTop: 9,
+              borderTop: '1px solid var(--line-soft)',
+              fontSize: 11.5, color: 'var(--ink-2)', fontWeight: 700,
+            }}
+          >
+            {trophy.majorityNation ? (
+              <span className="inline-flex items-center" style={{ gap: 4 }}>
+                <span aria-hidden style={{ fontSize: 15, lineHeight: 1 }}>
+                  {countryToFlag(trophy.majorityNation)}
+                </span>
+                <span>{trophy.majorityNation}</span>
+                {trophy.majorityPct != null ? (
+                  <span className="fmx-num" style={{ color: 'var(--ink-3)' }}>· {trophy.majorityPct}%</span>
+                ) : null}
               </span>
-              <span>{trophy.majorityNation}</span>
-              {trophy.majorityPct != null ? (
-                <span className="fmx-num" style={{ color: 'var(--ink-3)' }}>· {trophy.majorityPct}%</span>
-              ) : null}
+            ) : null}
+            <span className="fmx-num" style={{ color: 'var(--ink-3)' }}>
+              {trophy.uniqueNations} nation{trophy.uniqueNations === 1 ? '' : 's'} · {trophy.squadSize} player{trophy.squadSize === 1 ? '' : 's'}
+              {trophy.unsetCount > 0 ? ` · ${trophy.unsetCount} unset` : ''}
             </span>
-          ) : null}
-          <span className="fmx-num" style={{ color: 'var(--ink-3)' }}>
-            {trophy.uniqueNations} nation{trophy.uniqueNations === 1 ? '' : 's'} · {trophy.squadSize} player{trophy.squadSize === 1 ? '' : 's'}
-            {trophy.unsetCount > 0 ? ` · ${trophy.unsetCount} unset` : ''}
-          </span>
-        </div>
+          </div>
+          {trophy.nations && trophy.nations.length > 0 && (
+            <div
+              className="flex items-center flex-wrap"
+              style={{ gap: 5, marginTop: 8 }}
+              aria-label="Squad nation makeup"
+            >
+              {trophy.nations.map((n) => (
+                <span
+                  key={n.nation}
+                  className="inline-flex items-center"
+                  title={`${n.nation} · ${n.count} player${n.count === 1 ? '' : 's'}`}
+                  style={{
+                    gap: 4,
+                    padding: '2px 7px',
+                    borderRadius: 999,
+                    background: 'var(--surface-2)',
+                    border: '1px solid var(--line-soft)',
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                    color: 'var(--ink-2)',
+                  }}
+                >
+                  <span aria-hidden style={{ fontSize: 12, lineHeight: 1 }}>
+                    {countryToFlag(n.nation)}
+                  </span>
+                  <span>{n.nation}</span>
+                  <span className="fmx-num" style={{ color: 'var(--ink-3)' }}>{n.count}</span>
+                </span>
+              ))}
+            </div>
+          )}
+        </>
       ) : null}
     </KpiTile>
   );

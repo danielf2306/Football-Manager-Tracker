@@ -3341,6 +3341,10 @@ app.get('/api/nations/atlas', async (_req, res) => {
       majorityPct: number | null;
       squadSize: number;
       unsetCount: number;
+      /** Full breakdown of the winning squad's nations — flag chips per
+       *  trophy card. Ordered by count desc so the ribbon reads
+       *  majority-first. */
+      nations: Array<{ nation: string; count: number }>;
     }> = [];
     try {
       const trophyRows = await db.all(`
@@ -3380,6 +3384,9 @@ app.get('/api/nations/atlas', async (_req, res) => {
         for (const entry of counts.entries()) {
           if (!majority || entry[1] > majority[1]) majority = entry;
         }
+        const nationsBreakdown = Array.from(counts.entries())
+          .map(([nation, count]) => ({ nation, count }))
+          .sort((a, b) => b.count - a.count || a.nation.localeCompare(b.nation));
         trophyPayload.push({
           trophyId: Number(t.trophy_id),
           competition: String(t.competition),
@@ -3391,6 +3398,7 @@ app.get('/api/nations/atlas', async (_req, res) => {
           majorityPct: majority && total > 0 ? Math.round((majority[1] / total) * 100) : null,
           squadSize: total,
           unsetCount: unset,
+          nations: nationsBreakdown,
         });
       }
       // Newest first — season_name and save_name aren't reliably ordered,
@@ -12476,6 +12484,57 @@ app.get('/api/admin/facepack-targets', async (_req, res) => {
 // appear in the FMRTE dump the user pasted. Returned as TSV by
 // default so it can be dropped straight into Step 1's textarea after
 // hand-editing the missing UIDs in.
+// Symmetric to players-missing-fm-id, but the other side of the pairing:
+// real players (non-regen, non-retired) who DO have an fm_id but STILL
+// have no photo. These are the ones you should hunt for in the facepack
+// — bring the file named `<fm_id>.png` and Step 2 will import it. TSV by
+// default so the response drops into a spreadsheet or Notepad on the
+// facepack machine; `?format=json` returns a structured payload.
+app.get('/api/admin/players-missing-photo-with-fm-id', async (req, res) => {
+  try {
+    const rows = (await db.all(
+      `SELECT p.id, p.name, p.full_name, p.fm_id, p.position,
+              (SELECT COUNT(*) FROM match_player_stats WHERE player_id = p.id) AS apps,
+              (SELECT t.team_name
+               FROM matches m
+               JOIN seasons s ON m.season_id = s.id
+               JOIN tenures t ON s.tenure_id = t.id
+               JOIN match_player_stats mps ON mps.match_id = m.id
+               WHERE mps.player_id = p.id
+               GROUP BY t.team_name
+               ORDER BY COUNT(*) DESC
+               LIMIT 1) AS main_team
+       FROM players p
+       LEFT JOIN player_photos pp ON pp.player_id = p.id
+       WHERE p.fm_id IS NOT NULL
+         AND pp.player_id IS NULL
+         AND (p.is_regen IS NULL OR p.is_regen = 0)
+         AND (p.retired IS NULL OR p.retired = 0)
+         AND EXISTS (SELECT 1 FROM match_player_stats mps WHERE mps.player_id = p.id)
+       ORDER BY LOWER(p.name)`,
+    )) as Array<{ id: number; name: string; full_name: string | null; fm_id: number; position: string | null; apps: number | string; main_team: string | null }>;
+    if (String(req.query.format || '').toLowerCase() === 'json') {
+      res.json({ count: rows.length, players: rows });
+      return;
+    }
+    const lines = ['fm_id\tname\tfull_name\tposition\tmain_team\tapps'];
+    for (const r of rows) {
+      lines.push([
+        String(r.fm_id),
+        r.name,
+        r.full_name ?? '',
+        r.position ?? '',
+        r.main_team ?? '',
+        String(r.apps ?? 0),
+      ].join('\t'));
+    }
+    res.type('text/plain; charset=utf-8').send(lines.join('\n'));
+  } catch (e: any) {
+    console.error('players-missing-photo-with-fm-id:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 app.get('/api/admin/players-missing-fm-id', async (req, res) => {
   try {
     // HAVING drops zero-app rows (HoF-only legends) at the SQL layer —
