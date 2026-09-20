@@ -1051,8 +1051,114 @@ python scripts/upload_facepack.py \\
             )}
           </div>
         )}
+        <div style={{ height: 1, background: 'var(--line-soft)', margin: '4px 0' }} />
+        <MissingPhotoWithFmIdSubsection />
       </div>
     </div>
+  );
+}
+
+/* ── Step 2 · helper — the "who still needs a photo?" hit-list ────── */
+function MissingPhotoWithFmIdSubsection() {
+  const { showToast } = useToast();
+  const [busy, setBusy] = React.useState(false);
+  const [tsv, setTsv] = React.useState<string | null>(null);
+  const [count, setCount] = React.useState<number | null>(null);
+
+  const run = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch('/api/admin/players-missing-photo-with-fm-id');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = (await res.text()).trim();
+      const lines = body.split(/\n/);
+      const rows = lines.length > 0 && lines[0].startsWith('fm_id\t') ? lines.slice(1) : lines;
+      const n = rows.filter(Boolean).length;
+      setTsv(body);
+      setCount(n);
+      showToast({
+        tone: 'success',
+        message: n === 0
+          ? 'Every player with an fm_id already has a photo. 🎉'
+          : `${n} player${n === 1 ? '' : 's'} still need a photo`,
+      });
+    } catch (err: unknown) {
+      showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Lookup failed' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copy = async () => {
+    if (!tsv) return;
+    try {
+      await navigator.clipboard.writeText(tsv);
+      showToast({ tone: 'success', message: 'Copied — paste into a spreadsheet' });
+    } catch {
+      showToast({ tone: 'error', message: 'Clipboard blocked — select the textarea manually' });
+    }
+  };
+
+  return (
+    <>
+      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-2)' }}>Still need a photo</div>
+      <div style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4 }}>
+        Real (non-regen, non-retired) players who <em>have</em> an fm_id
+        but still have no photo — the ones you're hunting for in your
+        facepack. Each row lists the fm_id and the player's name.
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={run}
+          disabled={busy}
+          style={{
+            height: 36, padding: '0 12px', borderRadius: 10,
+            border: '1px solid var(--line)', background: 'var(--surface-2)',
+            color: 'var(--ink)', fontWeight: 700,
+            cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.5 : 1,
+          }}
+        >
+          {busy ? 'Loading…' : (tsv === null ? 'Show list' : `Refresh${count != null ? ` (${count})` : ''}`)}
+        </button>
+        {tsv && count !== null && count > 0 && (
+          <button
+            type="button"
+            onClick={copy}
+            style={{
+              height: 36, padding: '0 12px', borderRadius: 10,
+              border: 'none', background: 'var(--team, #2563eb)',
+              color: '#fff', fontWeight: 700, cursor: 'pointer',
+            }}
+          >
+            Copy TSV
+          </button>
+        )}
+      </div>
+      {tsv !== null && (
+        <details open={count !== null && count > 0}>
+          <summary style={{ fontSize: 12, color: count === 0 ? 'var(--pos)' : 'var(--ink-2)', cursor: 'pointer' }}>
+            {count === 0
+              ? 'Every player with an fm_id already has a photo.'
+              : `${count} player${count === 1 ? '' : 's'} missing a photo`}
+          </summary>
+          {count && count > 0 ? (
+            <textarea
+              value={tsv}
+              readOnly
+              rows={Math.min(12, Math.max(4, count + 1))}
+              onFocus={(e) => e.currentTarget.select()}
+              style={{
+                width: '100%', marginTop: 6, padding: 10, borderRadius: 10,
+                border: '1px solid var(--line)', background: 'var(--field, var(--surface-2))',
+                color: 'var(--ink)', font: '12px/1.4 var(--font-mono, monospace)',
+                resize: 'vertical',
+              }}
+            />
+          ) : null}
+        </details>
+      )}
+    </>
   );
 }
 
