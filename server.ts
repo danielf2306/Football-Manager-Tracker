@@ -4566,6 +4566,148 @@ app.get('/api/player-matches/:playerName', async (req, res) => {
 });
 
 // Split a player: create a new player and move selected match stats to them
+// Bulk / conditional split. Takes a source player and a set of season
+// conditions (each matches a season row by seasonNameLike + optional
+// teamName); every match belonging to a matching season is moved from
+// the source player to the target player. Optionally renames the
+// source row at the end. Idempotent-ish: re-running with the same
+// input on an already-split DB moves 0 rows because the seasons no
+// longer contain any of the source's stats.
+//
+// Used to unwind an OCR merge like "Khalaili" that hid two different
+// real players; the caller supplies the criteria that distinguish
+// them (which seasons at which club belong to whom) rather than
+// picking match_ids one at a time. --dry-run: pass previewOnly: true
+// to see what would move without touching the DB.
+app.post('/api/admin/player-split-conditional', async (req, res) => {
+  try {
+    const { sourceName, targetName, renameSourceTo, conditions, previewOnly } = req.body ?? {};
+    if (!sourceName || !targetName || !Array.isArray(conditions) || conditions.length === 0) {
+      return res.status(400).json({ error: 'sourceName, targetName and non-empty conditions[] are required' });
+    }
+    if (sourceName === targetName) {
+      return res.status(400).json({ error: 'sourceName and targetName must differ' });
+    }
+    const source = await db.get('SELECT id FROM players WHERE name = ?', sourceName) as any;
+    if (!source) return res.status(404).json({ error: `Source player "${sourceName}" not found` });
+
+    // Build the season-id list from the caller's conditions. Each entry
+    // is { seasonNameLike, teamName? }; we OR them together. teamName is
+    // matched against BOTH seasons.team_name and its tenure's team_name
+    // so a season whose per-row team_name was left null still gets
+    // picked up if the tenure identifies the club.
+    const seasonIds = new Set<number>();
+    const conditionSummary: Array<{ pattern: string; team?: string; matched: number }> = [];
+    for (const cond of conditions) {
+      const pat: string = String(cond?.seasonNameLike ?? '').trim();
+      const team: string = String(cond?.teamName ?? '').trim();
+      if (!pat) continue;
+      const like = `%${pat}%`;
+      const rows = team
+        ? (await db.all(
+            `SELECT s.id FROM seasons s
+             LEFT JOIN tenures t ON t.id = s.tenure_id
+             WHERE s.name LIKE ?
+               AND (s.team_name = ? OR t.team_name = ?)`,
+            like, team, team,
+          )) as { id: number }[]
+        : (await db.all(`SELECT id FROM seasons WHERE name LIKE ?`, like)) as { id: number }[];
+      for (const r of rows) seasonIds.add(Number(r.id));
+      conditionSummary.push({ pattern: pat, team: team || undefined, matched: rows.length });
+    }
+    if (seasonIds.size === 0) {
+      return res.status(400).json({
+        error: 'No seasons matched the supplied conditions — nothing to move.',
+        conditions: conditionSummary,
+      });
+    }
+
+    // Which matches (of the SOURCE player) live in those seasons? A match
+    // is only movable if the source actually has a match_player_stats row
+    // in it — otherwise this call would create phantom target stats.
+    const seasonIdPh = Array.from(seasonIds).map(() => '?').join(',');
+    const matches = (await db.all(
+      `SELECT DISTINCT m.id, m.match_date, m.opponent, m.season_id, s.name AS season_name
+       FROM matches m
+       JOIN seasons s ON s.id = m.season_id
+       JOIN match_player_stats mps ON mps.match_id = m.id
+       WHERE mps.player_id = ? AND m.season_id IN (${seasonIdPh})
+       ORDER BY m.match_date`,
+      source.id, ...seasonIds,
+    )) as Array<{ id: number; match_date: string | null; opponent: string; season_id: number; season_name: string }>;
+
+    if (previewOnly) {
+      return res.json({
+        previewOnly: true,
+        sourceName, targetName, renameSourceTo: renameSourceTo || null,
+        conditions: conditionSummary,
+        seasonIds: [...seasonIds],
+        wouldMove: matches.length,
+        matches: matches.slice(0, 40),
+      });
+    }
+
+    const result = await db.transaction(async (tx) => {
+      // Create-or-get the target player row.
+      let target = await tx.get('SELECT id FROM players WHERE name = ?', targetName) as any;
+      if (!target) {
+        await tx.run('INSERT INTO players (name) VALUES (?)', targetName);
+        target = await tx.get('SELECT id FROM players WHERE name = ?', targetName) as any;
+      }
+
+      let moved = 0;
+      let goalsMoved = 0;
+      let assistsMoved = 0;
+      for (const m of matches) {
+        const r = await tx.run(
+          'UPDATE match_player_stats SET player_id = ? WHERE player_id = ? AND match_id = ?',
+          target.id, source.id, m.id,
+        );
+        moved += (r as any).changes || 0;
+        try {
+          const g = await tx.run(
+            'UPDATE match_goals SET player_id = ? WHERE player_id = ? AND match_id = ?',
+            target.id, source.id, m.id,
+          );
+          goalsMoved += (g as any).changes || 0;
+          const a = await tx.run(
+            'UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ? AND match_id = ?',
+            target.id, source.id, m.id,
+          );
+          assistsMoved += (a as any).changes || 0;
+        } catch { /* match_goals may not exist in older DBs */ }
+      }
+
+      // Optional: rename the surviving source row (typically to its full
+      // name, so "Khalaili" becomes "Anan Khalaili" once split).
+      let renamedTo: string | null = null;
+      if (renameSourceTo && renameSourceTo !== sourceName) {
+        const clash = await tx.get('SELECT id FROM players WHERE name = ? AND id != ?', renameSourceTo, source.id) as any;
+        if (clash) {
+          throw new Error(`Cannot rename source to "${renameSourceTo}" — that name is already taken by player id ${clash.id}.`);
+        }
+        await tx.run('UPDATE players SET name = ? WHERE id = ?', renameSourceTo, source.id);
+        renamedTo = renameSourceTo;
+      }
+
+      return {
+        sourceId: source.id,
+        targetId: target.id,
+        matchesMoved: moved,
+        goalsMoved,
+        assistsMoved,
+        renamedSourceTo: renamedTo,
+      };
+    });
+
+    console.log(`[player-split-conditional] "${sourceName}" → "${targetName}" moved ${(result as any).matchesMoved} rows across ${matches.length} matches`);
+    res.json({ success: true, ...(result as any), conditions: conditionSummary });
+  } catch (error: any) {
+    console.error('[player-split-conditional] failed:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.post('/api/player-split', async (req, res) => {
   try {
     const { originalPlayerName, newPlayerName, matchIdsToMove } = req.body;
@@ -5965,8 +6107,9 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   // who actually appeared this season so we don't full-scan the table.
   const playersMetaQuery = `
     SELECT p.id, p.position, p.birth_date, p.secondary_positions, p.shirt_number, p.is_youth,
-      p.nation, p.second_nation,
-      (SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id AND pt.transfer_type = 'Youth') AS youth_tx
+      p.nation, p.second_nation, p.full_name, p.fm_id, p.is_regen,
+      (SELECT COUNT(*) FROM player_transfers pt WHERE pt.player_id = p.id AND pt.transfer_type = 'Youth') AS youth_tx,
+      (CASE WHEN EXISTS (SELECT 1 FROM player_photos pp WHERE pp.player_id = p.id) THEN 1 ELSE 0 END) AS has_photo
     FROM players p
     WHERE p.id IN (
       SELECT DISTINCT mps.player_id
@@ -6011,6 +6154,13 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   // Youth-academy membership: the is_youth flag OR any 'Youth' transfer (matches
   // how the player profile resolves it). Drives the Academy stats section.
   let playerYouth: Record<number, boolean> = {};
+  // Extras the Squad list uses to grade completeness (missing-data
+  // badge / banner). Regens skip a couple of the checks — see
+  // src/v2/lib/playerCompleteness.ts.
+  let playerFullNames: Record<number, string | null> = {};
+  let playerFmIds: Record<number, number | null> = {};
+  let playerIsRegen: Record<number, number | null> = {};
+  let playerHasPhoto: Record<number, boolean> = {};
   for (const p of playersMeta as any[]) {
     playerPositions[p.id] = p.position || null;
     playerBirthDates[p.id] = p.birth_date || null;
@@ -6019,6 +6169,10 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     playerNations[p.id] = p.nation || null;
     playerSecondNations[p.id] = p.second_nation || null;
     playerYouth[p.id] = Number(p.is_youth) > 0 || Number(p.youth_tx) > 0;
+    playerFullNames[p.id] = p.full_name || null;
+    playerFmIds[p.id] = p.fm_id != null ? Number(p.fm_id) : null;
+    playerIsRegen[p.id] = p.is_regen != null ? Number(p.is_regen) : null;
+    playerHasPhoto[p.id] = Number(p.has_photo) > 0;
   }
 
   // Calculate overall team stats
@@ -6119,6 +6273,10 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
         nation: playerNations[mps.player_id] || null,
         second_nation: playerSecondNations[mps.player_id] || null,
         is_youth: playerYouth[mps.player_id] ? 1 : 0,
+        full_name: playerFullNames[mps.player_id] ?? null,
+        fm_id: playerFmIds[mps.player_id] ?? null,
+        is_regen: playerIsRegen[mps.player_id] ?? null,
+        has_photo: playerHasPhoto[mps.player_id] ?? false,
         goals: 0,
         assists: 0,
         matches_played: 0,
