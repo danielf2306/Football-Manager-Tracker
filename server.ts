@@ -9460,7 +9460,21 @@ app.post('/api/upload-stats', async (req, res) => {
     }
 
     // Send response immediately — propagation runs in background
-    res.json({ success: true, matchesInserted: insertedMatches.length, insertedMatches, playersWithoutPosition, duplicateMatches, skippedRetiredPlayers: skippedRetiredNames, milestones });
+    // Debug echo — when the client asks (`debug: true` in the request
+    // body) we send back the exact Claude extraction alongside the
+    // normal fields. Lets the UI show what was seen even when the
+    // match ends up duplicate-skipped and nothing hits the DB.
+    const debugRequested = req.body?.debug === true;
+    res.json({
+      success: true,
+      matchesInserted: insertedMatches.length,
+      insertedMatches,
+      playersWithoutPosition,
+      duplicateMatches,
+      skippedRetiredPlayers: skippedRetiredNames,
+      milestones,
+      ...(debugRequested ? { _debug: { extractedMatches: matchesArray } } : {}),
+    });
 
     // Background: propagate opponent_manager and opponent_formation (fire-and-forget)
     (async () => {

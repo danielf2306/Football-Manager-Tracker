@@ -55,6 +55,11 @@ type SuccessSummary = {
    *  should surface it — the match itself saved fine but has no
    *  individual player stats. */
   insertedMatches: InsertedMatch[];
+  /** Only present when the caller sent `debug: true` — the exact
+   *  matches array Claude returned (competition, players[], etc.)
+   *  before the duplicate-skip and DB write. Lets the UI show the
+   *  extraction even when nothing hit the DB (all duplicates). */
+  debugExtractedMatches?: any[];
 };
 
 type AmbiguousSummary = {
@@ -80,6 +85,16 @@ export function UploadStatsSheet({
   // byte-level upload percentage reported by the XHR upload stream.
   const [compressDone, setCompressDone] = React.useState(0);
   const [uploadPct, setUploadPct] = React.useState(0);
+  // Debug mode — client asks the server to echo Claude's raw extraction
+  // in the response so the SuccessPanel can show what was seen even
+  // when the match was rejected as duplicate. Persists across opens
+  // via localStorage so a diagnosis session survives sheet close.
+  const [debug, setDebug] = React.useState<boolean>(() => {
+    try { return localStorage.getItem('fm-v10-upload-debug') === '1'; } catch { return false; }
+  });
+  React.useEffect(() => {
+    try { localStorage.setItem('fm-v10-upload-debug', debug ? '1' : '0'); } catch { /* ignore */ }
+  }, [debug]);
 
   // Reset state every time the sheet closes so the next open is clean.
   React.useEffect(() => {
@@ -160,6 +175,7 @@ export function UploadStatsSheet({
           seasonId,
           text: text.trim() || undefined,
           images: compressed,
+          debug: debug || undefined,
         },
         setUploadPct,
       );
@@ -179,6 +195,7 @@ export function UploadStatsSheet({
         duplicates: (json.duplicateMatches?.length as number) || 0,
         playersWithoutPosition: (json.playersWithoutPosition as string[]) || [],
         insertedMatches: (json.insertedMatches as InsertedMatch[]) || [],
+        debugExtractedMatches: (json._debug?.extractedMatches as any[]) ?? undefined,
       });
       setStage('done');
       if ((Number(json.matchesInserted) || 0) > 0) {
@@ -288,6 +305,31 @@ export function UploadStatsSheet({
               {error && (
                 <div className="note err"><span className="i">✕</span><span>{error}</span></div>
               )}
+
+              {/* Debug toggle — when the extraction misbehaves (empty
+                 players array, mis-classified competition, silent
+                 duplicate skip) flip this on to see Claude's raw
+                 output alongside the normal success panel. */}
+              <label
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 8,
+                  fontSize: 11, color: 'var(--ink-3)', cursor: 'pointer',
+                  padding: '2px 0',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={debug}
+                  onChange={(e) => setDebug(e.target.checked)}
+                  disabled={busy}
+                  style={{ cursor: busy ? 'not-allowed' : 'pointer' }}
+                />
+                <span>
+                  <strong>Debug mode</strong> — show Claude's raw
+                  extraction (competition + players) in the result,
+                  even when the match ends up duplicate-skipped.
+                </span>
+              </label>
 
               <button type="button" className="btn btn-pri" onClick={handleSubmit} disabled={!canSubmit}>
                 {stage === 'compressing'
@@ -469,6 +511,51 @@ function SuccessPanel({
                 </>
               );
             })()}
+          </span>
+        </div>
+      )}
+
+      {/* Debug echo — shows Claude's exact per-match extraction when
+         the request enabled debug mode. Rendered whether or not the
+         DB accepted the match, so you can see 0-player extractions
+         AND duplicate-skipped extractions with the same detail. */}
+      {summary.debugExtractedMatches && summary.debugExtractedMatches.length > 0 && (
+        <div className="note info">
+          <span className="i">🐛</span>
+          <span>
+            <strong>Debug — Claude returned {summary.debugExtractedMatches.length} match{summary.debugExtractedMatches.length === 1 ? '' : 'es'}:</strong>
+            <details style={{ marginTop: 6 }}>
+              <summary style={{ cursor: 'pointer' }}>Show raw extraction (JSON)</summary>
+              <pre
+                style={{
+                  marginTop: 6, padding: 8, borderRadius: 6,
+                  background: 'var(--surface-3)', color: 'var(--ink-2)',
+                  fontSize: 10.5, lineHeight: 1.4, maxHeight: 300,
+                  overflow: 'auto', whiteSpace: 'pre-wrap',
+                  fontFamily: 'var(--font-mono, monospace)',
+                }}
+              >
+                {JSON.stringify(
+                  summary.debugExtractedMatches.map((m) => ({
+                    opponent: m.opponent,
+                    match_date: m.match_date,
+                    competition: m.competition,
+                    goals_for: m.goals_for,
+                    goals_against: m.goals_against,
+                    venue: m.venue,
+                    stadium: m.stadium,
+                    player_count: Array.isArray(m.players) ? m.players.length : 0,
+                    players: (m.players || []).map((p: any) => ({
+                      name: p.name, rating: p.rating, position: p.position,
+                      goals: p.goals, assists: p.assists,
+                    })),
+                    goal_events: m.goal_events,
+                  })),
+                  null,
+                  2,
+                )}
+              </pre>
+            </details>
           </span>
         </div>
       )}
