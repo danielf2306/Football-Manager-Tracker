@@ -1,7 +1,17 @@
 import React, {StrictMode, Suspense, lazy} from 'react';
 import {createRoot} from 'react-dom/client';
+import { polyfillCountryFlagEmojis } from 'country-flag-emoji-polyfill';
 import './index.css';
 import { hideBootSplash } from './bootSplash';
+
+// Chrome + Edge on Windows don't ship a colour glyph for the regional-
+// indicator flag sequences — every "🇮🇱" ends up rendered as bare
+// "IL" text. This drops in a self-hosted Twemoji Country Flags font
+// (78 KB, in /public) at boot; the polyfill scopes the @font-face's
+// unicode-range to the U+1F1E6-1F1FF and tag-sequence blocks so nothing
+// else in the UI changes. macOS, iOS and Android already have working
+// flag glyphs — the polyfill detects that and no-ops.
+polyfillCountryFlagEmojis('Twemoji Country Flags', '/TwemojiCountryFlags.woff2');
 
 // V10 (src/v2 redesign) is now the only app. V9 was retired once V10 reached
 // feature parity; its code is preserved on the `archive/v9` branch if it ever
