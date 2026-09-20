@@ -756,6 +756,7 @@ app.post('/api/saves/:saveId/switch-club', async (req, res) => {
 
 app.get('/api/saves/:saveId/tenures', async (req, res) => {
   const saveId = Number(req.params.saveId);
+  if (!Number.isFinite(saveId)) return res.status(400).json({ error: 'invalid saveId' });
   try {
     const tenures = await db.all(`
       SELECT t.id, t.team_name, t.team_color, t.started_at,
@@ -906,7 +907,8 @@ app.get('/api/drive/auth/callback', async (req, res) => {
 </body></html>`);
   } catch (err: any) {
     console.error('[drive/callback] error:', err.message);
-    res.status(500).send(`Drive connect failed: ${err.message}`);
+    const safeMsg = String(err.message || '').replace(/[&<>"']/g, (c: string) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] || c);
+    res.status(500).send(`Drive connect failed: ${safeMsg}`);
   }
 });
 
@@ -991,6 +993,7 @@ app.get('/api/drive/image/:fileId', async (req, res) => {
 
 app.get('/api/saves/:saveId/export', async (req, res) => {
   const saveId = Number(req.params.saveId);
+  if (!Number.isFinite(saveId)) return res.status(400).json({ error: 'invalid saveId' });
   try {
     const save = await db.get('SELECT * FROM saves WHERE id = ?', saveId) as any;
     if (!save) return res.status(404).json({ error: 'Save not found' });
@@ -1862,6 +1865,7 @@ app.get('/api/career/universe', async (_req, res) => {
 
 app.get('/api/saves/:saveId/stats', async (req, res) => {
   const saveId = Number(req.params.saveId);
+  if (!Number.isFinite(saveId)) return res.status(400).json({ error: 'invalid saveId' });
   try {
     const stats = await db.get(`
       SELECT
@@ -1979,6 +1983,7 @@ app.get('/api/saves/:saveId/stats', async (req, res) => {
 // total apps so the most familiar names float to the top.
 app.get('/api/saves/:saveId/players/search', async (req, res) => {
   const saveId = Number(req.params.saveId);
+  if (!Number.isFinite(saveId)) return res.status(400).json({ error: 'invalid saveId' });
   const q = String(req.query.q ?? '').trim();
   if (q.length < 2) return res.json({ players: [] });
   try {
@@ -2014,6 +2019,7 @@ app.get('/api/saves/:saveId/players/search', async (req, res) => {
 // per-season values" sheet on the Career Summary Advanced stats list.
 app.get('/api/saves/:saveId/seasons-advanced', async (req, res) => {
   const saveId = Number(req.params.saveId);
+  if (!Number.isFinite(saveId)) return res.status(400).json({ error: 'invalid saveId' });
   try {
     const rows = await db.all(`
       SELECT
@@ -2095,6 +2101,7 @@ app.get('/api/saves/:saveId/seasons-advanced', async (req, res) => {
 // ──────────────────────────────────────────────────────────────────────────
 app.get('/api/saves/:saveId/career-records', async (req, res) => {
   const saveId = Number(req.params.saveId);
+  if (!Number.isFinite(saveId)) return res.status(400).json({ error: 'invalid saveId' });
   try {
     // Pull every match attached to this save, ordered chronologically. The
     // streak walker depends on this order; the rest of the aggregations
@@ -6903,7 +6910,9 @@ app.put('/api/matches/:id', async (req, res) => {
 
 // Update a single player's stats in a match (for player card editing)
 app.put('/api/matches/:matchId/players/:playerId', async (req, res) => {
-  const { matchId, playerId } = req.params;
+  const matchId = Number(req.params.matchId);
+  const playerId = Number(req.params.playerId);
+  if (!Number.isFinite(matchId) || !Number.isFinite(playerId)) return res.status(400).json({ error: 'invalid matchId or playerId' });
   try {
     const { goals, assists, rating, yellow_cards, red_cards } = req.body;
     await db.transaction(async (tx) => {
