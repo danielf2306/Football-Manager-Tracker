@@ -9195,10 +9195,31 @@ app.post('/api/upload-stats', async (req, res) => {
               playerWriteMisses.push({ name: player.name, reason: 'no rating and no goals/assists/cards — treated as unused sub' });
               continue;
             }
-            const playerId = playerIdMap.get(player.name);
+            // Defensive lookup: if the name somehow bypassed the earlier
+            // batch-insert (a resolution mismatch, a stale rewrite, an
+            // early continue in the collection pass), materialise the
+            // row NOW so we never drop a Claude-extracted player who
+            // has a rating. INSERT OR IGNORE keeps the write idempotent.
+            let playerId = playerIdMap.get(player.name);
             if (!playerId) {
-              playerWriteMisses.push({ name: player.name, reason: `not in playerIdMap (name was skipped upstream — retired, ambiguous, or resolution mismatch)` });
-              continue;
+              try {
+                await tx.run(
+                  db.isPg ? 'INSERT INTO players (name) VALUES (?) ON CONFLICT (name) DO NOTHING' : 'INSERT OR IGNORE INTO players (name) VALUES (?)',
+                  player.name,
+                );
+                const row = await tx.get('SELECT id FROM players WHERE name = ?', player.name) as { id: number } | undefined;
+                if (row?.id) {
+                  playerId = row.id;
+                  playerIdMap.set(player.name, playerId);
+                  playerWriteMisses.push({ name: player.name, reason: `recovered — was missing from playerIdMap, materialised now with id=${playerId}` });
+                } else {
+                  playerWriteMisses.push({ name: player.name, reason: `lookup after INSERT OR IGNORE returned no row — DB rejected the name` });
+                  continue;
+                }
+              } catch (err: any) {
+                playerWriteMisses.push({ name: player.name, reason: `INSERT threw: ${err?.message ?? err}` });
+                continue;
+              }
             }
 
             const mappedPos = mapFmPosition(player.position);
