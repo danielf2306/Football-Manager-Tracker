@@ -7921,7 +7921,7 @@ app.post('/api/upload-stats', async (req, res) => {
     `, seasonId) as { name: string }[];
     const knownPlayerNames = existingPlayers.map(p => p.name);
     const knownPlayersHint = knownPlayerNames.length > 0
-      ? `\n\n      KNOWN PLAYERS FROM PREVIOUS MATCHES OF "${teamName}" (use these to identify which team is ours):\n      [${knownPlayerNames.join(', ')}]\n      If you recognize any of these names in the screenshot, they belong to "${teamName}". Use this to determine which side is "${teamName}" and which is the opponent.`
+      ? `\n\n      KNOWN PLAYERS FROM PREVIOUS MATCHES OF "${teamName}" (this is the CANONICAL name list — every player already in the tracker):\n      [${knownPlayerNames.join(', ')}]\n\n      CRITICAL NAME-MATCHING RULES:\n      1. If a name you read in the screenshot is CLEARLY the same person as one in this list — even if letters look slightly different, doubled, or transposed (e.g. you read "Shtataifman" but "Shtaifman" is in the list; or "Bataile" vs "Bataille"; or "Gomezz" vs "Gomez") — output the CANONICAL name EXACTLY as it appears in this list. Do NOT invent a variant spelling for a player who is already tracked. This is the single biggest source of duplicate rows.\n      2. Two-letter differences at most: only auto-correct when the screenshot value differs from a canonical name by at most a couple of characters AND no other candidate is a closer match. Otherwise transcribe what you see and let the app disambiguate.\n      3. If the screenshot shows only a last name (e.g. "Khalaili") and two canonical players share that last name ("Anan Khalaili" and "Iyad Khalaili"), keep it as the raw last name — the app has a disambiguation flow that will ask the user which one.\n      4. Never invent a first initial or first name that isn't visible in the screenshot. If FM only shows the last name, only output the last name.\n      5. Use this list to identify which team is ours: any player from the list found in the screenshot means their side is "${teamName}".`
       : '';
 
     const promptText = `Extract Football Manager match statistics from the provided input for the team: "${teamName}".
@@ -8775,6 +8775,36 @@ app.post('/api/upload-stats', async (req, res) => {
       }
     }
 
+    // Last-token comparison lets "M. Stoinov" line up with "Stoinov"
+    // and drops honorific dots. Splits on whitespace and periods.
+    function lastToken(s: string): string {
+      const parts = s.split(/[\s.]+/).filter(Boolean);
+      return parts.length > 0 ? parts[parts.length - 1] : s;
+    }
+    // Classic edit-distance. Only used on the fuzzy fallback branch —
+    // O(len*len) but the inputs are player last names, so cheap.
+    function levenshtein(a: string, b: string): number {
+      if (a === b) return 0;
+      if (a.length === 0) return b.length;
+      if (b.length === 0) return a.length;
+      const prev = new Array(b.length + 1);
+      const curr = new Array(b.length + 1);
+      for (let j = 0; j <= b.length; j++) prev[j] = j;
+      for (let i = 1; i <= a.length; i++) {
+        curr[0] = i;
+        for (let j = 1; j <= b.length; j++) {
+          const cost = a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1;
+          curr[j] = Math.min(
+            curr[j - 1] + 1,
+            prev[j] + 1,
+            prev[j - 1] + cost,
+          );
+        }
+        for (let j = 0; j <= b.length; j++) prev[j] = curr[j];
+      }
+      return prev[b.length];
+    }
+
     // Check for ambiguous player names — names that partially match multiple existing DB players
     // Exclude retired players (they can't receive new data) AND players who
     // have never appeared in a match. The "appeared" filter keeps Hall-of-
@@ -8903,11 +8933,34 @@ app.post('/api/upload-stats', async (req, res) => {
         const validAfter = !charAfter || charAfter === ' ' || charAfter === '.';
         return validAfter;
       });
+      // Fuzzy fallback — catches Claude hallucinations like "Shtataifman"
+      // vs "Shtaifman" or "Bataile" vs "Bataille" where neither is a
+      // substring of the other. Compares last-word to last-word (so
+      // "M. Stoinov" is compared as "stoinov" against "stoinov"), and
+      // only accepts hits with a small edit distance normalised to the
+      // shorter name — that's how we avoid pairing "Arazi" with "Harazi"
+      // (real distinct players) while still catching typo hallucinations.
+      const fuzzyMatches = matches.length === 0
+        ? dbPlayersForAmbiguity.filter((p) => {
+            if (p.name === ocrName) return false;
+            const dbLast = lastToken(p.name).toLowerCase();
+            const ocrLast = lastToken(ocrName).toLowerCase();
+            if (dbLast.length < 4 || ocrLast.length < 4) return false;
+            const dist = levenshtein(dbLast, ocrLast);
+            if (dist === 0) return false; // exact match — handled above
+            const minLen = Math.min(dbLast.length, ocrLast.length);
+            // Cap at 2 absolute chars AND at 25% of the shorter name so
+            // long names get a bit more slack (Faingezicht/Fangezicht)
+            // and short ones stay strict.
+            return dist <= 2 && dist / minLen <= 0.25;
+          })
+        : [];
+      const combined = matches.length > 0 ? matches : fuzzyMatches;
       // Prompt for ALL partial matches (even 1) — let the user confirm or create new.
       // "Create new" goes first so the frontend's default-first-option behaviour
       // lands on the safer choice (don't merge with an unrelated existing player).
-      if (matches.length >= 1) {
-        ambiguousNames[ocrName] = [`Create new "${ocrName}"`, ...matches.map(m => m.name)];
+      if (combined.length >= 1) {
+        ambiguousNames[ocrName] = [`Create new "${ocrName}"`, ...combined.map(m => m.name)];
       }
     }
 
