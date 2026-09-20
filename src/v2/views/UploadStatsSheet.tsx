@@ -60,6 +60,21 @@ type SuccessSummary = {
    *  before the duplicate-skip and DB write. Lets the UI show the
    *  extraction even when nothing hit the DB (all duplicates). */
   debugExtractedMatches?: any[];
+  /** Per-player rows the server dropped instead of writing —
+   *  the "silent skip" cases (no rating + no goals, not in
+   *  playerIdMap, etc.) that explain a "PLAYER STATS (0)" result
+   *  even when Claude's extraction was full. */
+  debugWriteMisses?: Array<{ opponent: string; name: string; reason: string }>;
+  /** Names the server thought it was writing at the time of the
+   *  match transaction. If a Claude-returned name isn't here, that
+   *  name was filtered out upstream (retired, ambiguous, etc.). */
+  debugAllPlayerNamesAtWriteTime?: string[];
+  /** The keys of the playerIdMap the write loop consulted. A Claude
+   *  name that isn't in this list gets the "not in playerIdMap" skip. */
+  debugPlayerIdMapKeys?: string[];
+  /** Persisted "always resolve X to Y" entries from
+   *  player_name_resolutions that were auto-applied to this upload. */
+  debugPersistedNameResolutions?: string[];
 };
 
 type AmbiguousSummary = {
@@ -196,6 +211,10 @@ export function UploadStatsSheet({
         playersWithoutPosition: (json.playersWithoutPosition as string[]) || [],
         insertedMatches: (json.insertedMatches as InsertedMatch[]) || [],
         debugExtractedMatches: (json._debug?.extractedMatches as any[]) ?? undefined,
+        debugWriteMisses: (json._debug?.playerWriteMisses as any[]) ?? undefined,
+        debugAllPlayerNamesAtWriteTime: (json._debug?.allPlayerNamesAtWriteTime as string[]) ?? undefined,
+        debugPlayerIdMapKeys: (json._debug?.playerIdMapKeys as string[]) ?? undefined,
+        debugPersistedNameResolutions: (json._debug?.persistedNameResolutions as string[]) ?? undefined,
       });
       setStage('done');
       if ((Number(json.matchesInserted) || 0) > 0) {
@@ -511,6 +530,48 @@ function SuccessPanel({
                 </>
               );
             })()}
+          </span>
+        </div>
+      )}
+
+      {/* Write-miss list — every Claude player row the DB step
+         silently dropped (no rating, not in playerIdMap, retired,
+         etc.). This is where "16 players extracted but 0 saved"
+         goes to die, so surface it first. */}
+      {summary.debugWriteMisses && summary.debugWriteMisses.length > 0 && (
+        <div className="note amber">
+          <span className="i">🕳️</span>
+          <span>
+            <strong>Debug — {summary.debugWriteMisses.length} player row{summary.debugWriteMisses.length === 1 ? '' : 's'} dropped by the DB step:</strong>
+            <ul style={{ marginTop: 6, paddingLeft: 18, fontSize: 11, lineHeight: 1.5 }}>
+              {summary.debugWriteMisses.slice(0, 30).map((m, i) => (
+                <li key={i}><code>{m.name}</code> — {m.reason}</li>
+              ))}
+            </ul>
+            {summary.debugAllPlayerNamesAtWriteTime && (
+              <details style={{ marginTop: 6 }}>
+                <summary style={{ cursor: 'pointer' }}>allPlayerNames at write time ({summary.debugAllPlayerNamesAtWriteTime.length})</summary>
+                <div style={{ fontSize: 10.5, marginTop: 4, fontFamily: 'var(--font-mono, monospace)', color: 'var(--ink-3)' }}>
+                  {summary.debugAllPlayerNamesAtWriteTime.join(', ')}
+                </div>
+              </details>
+            )}
+            {summary.debugPlayerIdMapKeys && (
+              <details style={{ marginTop: 6 }}>
+                <summary style={{ cursor: 'pointer' }}>playerIdMap keys ({summary.debugPlayerIdMapKeys.length})</summary>
+                <div style={{ fontSize: 10.5, marginTop: 4, fontFamily: 'var(--font-mono, monospace)', color: 'var(--ink-3)' }}>
+                  {summary.debugPlayerIdMapKeys.join(', ')}
+                </div>
+              </details>
+            )}
+            {summary.debugPersistedNameResolutions && summary.debugPersistedNameResolutions.length > 0 && (
+              <details style={{ marginTop: 6 }}>
+                <summary style={{ cursor: 'pointer' }}>Auto-applied name resolutions ({summary.debugPersistedNameResolutions.length})</summary>
+                <div style={{ fontSize: 10.5, marginTop: 4, fontFamily: 'var(--font-mono, monospace)', color: 'var(--ink-3)' }}>
+                  {summary.debugPersistedNameResolutions.join(' · ')}
+                </div>
+              </details>
+            )}
           </span>
         </div>
       )}
