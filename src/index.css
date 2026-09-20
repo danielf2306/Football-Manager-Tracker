@@ -269,6 +269,13 @@ html, body, #root {
   /* no overflow-x hidden - let header flex layout handle content naturally */
   -webkit-text-size-adjust: 100%;
 }
+/* Pin the app-wide font stack to `body` so descendants that don't set
+   their own font-family still inherit "Twemoji Country Flags" as the
+   first family and get colour flag glyphs on Windows. --font-sans is
+   defined on :root a few dozen lines below. */
+body {
+  font-family: var(--font-sans);
+}
 
 /* Custom background tint (Settings → Background). When the user picks a
    colour, PreferencesProvider sets data-bg='custom' + the --app-bg token on
@@ -368,8 +375,16 @@ html[data-bg='custom'] body {
   --r-m: 16px;
   --r-l: 22px;
   --fmx-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.7);
-  --font-exp: 'Archivo Expanded', 'Archivo', system-ui, sans-serif;
-  --font-sans: 'Archivo', system-ui, -apple-system, Segoe UI, sans-serif;
+  /* 'Twemoji Country Flags' is loaded lazily at boot by
+     polyfillCountryFlagEmojis() in main.tsx — its @font-face is
+     unicode-range-scoped to just the flag / tag-sequence blocks, so
+     every text run first tries this font for those codepoints and
+     falls straight through to the design font for everything else.
+     Fixes Chrome + Edge on Windows, where the system emoji font has no
+     colour glyph for the regional-indicator pairs and every "🇮🇱"
+     lands as the bare "IL" letters. */
+  --font-exp: 'Twemoji Country Flags', 'Archivo Expanded', 'Archivo', system-ui, sans-serif;
+  --font-sans: 'Twemoji Country Flags', 'Archivo', system-ui, -apple-system, Segoe UI, sans-serif;
 
   /* Card transparency — the Settings "Card transparency" slider drives --card-op
      (0..100; 65 ≈ the original solid surface). --card-bg turns it into an angled
