@@ -6,7 +6,7 @@ in your FM Stats Tracker save.
 Why: a full FM facepack is often 10-15 GB. You don't want to upload the
 whole thing. This script asks the app which Unique IDs it still needs a
 photo for, then scans a local folder for just those `<UID>.png` files,
-downsizes each to 128 px WEBP, and posts them in batches.
+downsizes each to 96 px WEBP, and posts them in batches.
 
 Prerequisites:
     - Run "Step 1 — FM ID mapping" in the app first, so the tracker
@@ -29,7 +29,7 @@ The script:
     1. GETs /api/admin/facepack-targets → list of {fm_id, name}
     2. For each UID, checks --facepack-dir for `<UID>.png` (or .jpg /
        .jpeg / .webp / .gif), recursively.
-    3. Downsizes to 128 px WEBP (Pillow), encodes base64 data URL.
+    3. Downsizes to 96 px WEBP (Pillow), encodes base64 data URL.
     4. POSTs to /api/admin/import-photos-by-fm-id in batches of 30.
     5. Prints a report — how many uploaded, how many missing.
 
@@ -61,7 +61,7 @@ except ImportError:
 
 BATCH_SIZE = 30
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
-TARGET_DIM = 128
+TARGET_DIM = 96
 WEBP_QUALITY = 82
 
 

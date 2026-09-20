@@ -13,7 +13,7 @@
          player's real name.
       2. If a page is found, pulls its lead image via the MediaWiki
          pageimages API.
-      3. Downloads the thumbnail, downsizes to 128 px JPEG through
+      3. Downloads the thumbnail, downsizes to 96 px JPEG through
          System.Drawing, and posts to /api/admin/import-photos-by-fm-id
          in batches.
 
@@ -74,7 +74,7 @@ Add-Type -AssemblyName System.Drawing
 $ApiUrl = $ApiUrl.TrimEnd('/')
 $UA = 'FM-Stats-Tracker-Photo-Fetcher-PS/1.0'
 $Batch = 20
-$Dim = 128
+$Dim = 96
 $Quality = 82
 $ThumbPx = 300
 

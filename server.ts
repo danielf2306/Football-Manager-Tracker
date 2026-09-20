@@ -17637,9 +17637,21 @@ async function startServer() {
       index: false,
       setHeaders(res, filePath) {
         if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          // Fingerprinted bundles — safe to cache forever.
           res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         } else if (filePath.endsWith('boot-splash.js')) {
           res.setHeader('Cache-Control', 'public, max-age=600, stale-while-revalidate=86400');
+        } else if (/\.(woff2?|ttf|otf|png|jpg|jpeg|webp|svg|ico|json)$/i.test(filePath)) {
+          // Non-fingerprinted static assets that live in /public/: the
+          // Twemoji flags font (78 KB), favicon, PWA icons, manifest.
+          // We can't hash their filenames, but they change so rarely
+          // that a one-day cache with a week of stale-while-revalidate
+          // keeps every returning visit free of a repeat download while
+          // still letting a genuine refresh land within a day. Saves a
+          // meaningful slice of the Render bandwidth budget compared
+          // with express.static's default (no header → browser
+          // heuristics → refetch on almost every load).
+          res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
         }
       },
     }));

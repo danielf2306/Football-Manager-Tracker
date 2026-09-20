@@ -23,7 +23,7 @@ import '../styles/sheets.css';
 
    2. Photos — user picks multiple image files off a facepack folder.
       Each file is expected to be named "<fm_id>.png" (or .jpg / .webp).
-      We downsize each on the fly to 128 px WEBP, then POST the batch
+      We downsize each on the fly to 96 px WEBP, then POST the batch
       to /api/admin/import-photos-by-fm-id, which finds the tracker
       player with that fm_id and stores the photo.
 
@@ -1443,7 +1443,7 @@ function PhotoUploaderPanel() {
       const fmId = Number(base);
       if (!Number.isInteger(fmId) || fmId <= 0) continue;
       try {
-        const dataUrl = await downsizeToWebp(file, 128);
+        const dataUrl = await downsizeToWebp(file, 96);
         photos.push({ fm_id: fmId, photo_data_url: dataUrl });
       } catch { /* skip broken files silently */ }
     }
@@ -1490,7 +1490,7 @@ function PhotoUploaderPanel() {
           <code>graphics/pictures/players/</code> folder that matches a
           player we know. Files must be named{' '}
           <code>{'<fm_id>.png'}</code> (or .jpg/.webp). Each is
-          downsized to 128 px WEBP before upload; existing photos are
+          downsized to 96 px WEBP before upload; existing photos are
           preserved.
         </div>
         <details style={{ fontSize: 11, color: 'var(--ink-3)' }}>
