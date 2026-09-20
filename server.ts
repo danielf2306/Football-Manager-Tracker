@@ -4566,6 +4566,140 @@ app.get('/api/player-matches/:playerName', async (req, res) => {
 });
 
 // Split a player: create a new player and move selected match stats to them
+// Diagnostic — returns every `players` row whose name LIKE %q%, plus
+// per-row apps/goals/assists/photo/HoF-visibility so we can spot
+// "invisible" duplicates that survived a UNIQUE(name) constraint due
+// to trailing whitespace, case or unicode variants. `nameChars`
+// prints the codepoints of the name column verbatim so RTL / zero-
+// width joiner variants become obvious. Read-only.
+app.get('/api/admin/lookup-players-by-name-like', async (req, res) => {
+  try {
+    const q = String(req.query.q ?? '').trim();
+    if (q.length < 2) return res.status(400).json({ error: 'q must be at least 2 characters' });
+    const like = `%${q.replace(/%/g, '\\%').replace(/_/g, '\\_')}%`;
+    const rows = (await db.all(
+      `SELECT p.id, p.name, p.full_name, p.fm_id, p.position, p.shirt_number,
+              p.retired, p.is_regen, p.nation,
+              CAST((SELECT COUNT(DISTINCT match_id) FROM match_player_stats WHERE player_id = p.id) AS INTEGER) AS apps,
+              CAST((SELECT COALESCE(SUM(goals), 0) FROM match_player_stats WHERE player_id = p.id) AS INTEGER) AS goals,
+              CAST((SELECT COALESCE(SUM(assists), 0) FROM match_player_stats WHERE player_id = p.id) AS INTEGER) AS assists,
+              (CASE WHEN EXISTS (SELECT 1 FROM player_photos pp WHERE pp.player_id = p.id) THEN 1 ELSE 0 END) AS has_photo,
+              (CASE WHEN EXISTS (SELECT 1 FROM hall_of_fame h WHERE h.player_name = p.name) THEN 1 ELSE 0 END) AS in_hof
+         FROM players p
+        WHERE LOWER(p.name) LIKE LOWER(?) ESCAPE '\\'
+        ORDER BY p.name, p.id`,
+      like,
+    )) as any[];
+    // Attach unicode codepoints of the name — makes trailing-space /
+    // ZWJ / RTL-mark duplicates obvious in the response.
+    const players = rows.map((r) => ({
+      ...r,
+      nameLength: String(r.name).length,
+      nameCodepoints: Array.from(String(r.name)).map((c) => c.codePointAt(0)?.toString(16)),
+    }));
+    res.json({ q, count: players.length, players });
+  } catch (err: any) {
+    console.error('[lookup-players-by-name-like] failed:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Merge two player rows into one — takes a keeper and a duplicate, moves
+// every match_player_stats / match_goals / player_transfers / player_photos
+// / player_name_resolutions row that points at the duplicate onto the
+// keeper, then deletes the duplicate. Optional preferKeeperFields lets you
+// pull columns from the duplicate onto the keeper when the keeper is null
+// (default: keep whatever the keeper already had). previewOnly: true
+// returns what would be moved without touching the DB.
+app.post('/api/admin/player-merge', async (req, res) => {
+  try {
+    const { keeperId, duplicateId, previewOnly } = req.body ?? {};
+    const kId = Number(keeperId);
+    const dId = Number(duplicateId);
+    if (!Number.isInteger(kId) || !Number.isInteger(dId) || kId === dId) {
+      return res.status(400).json({ error: 'keeperId and duplicateId must be distinct integers' });
+    }
+    const keeper = await db.get('SELECT id, name, full_name, fm_id, position, shirt_number, nation, second_nation FROM players WHERE id = ?', kId) as any;
+    const dup = await db.get('SELECT id, name, full_name, fm_id, position, shirt_number, nation, second_nation FROM players WHERE id = ?', dId) as any;
+    if (!keeper || !dup) return res.status(404).json({ error: 'keeper or duplicate not found' });
+
+    // Preview: how many rows would move?
+    const [apps, goals, assists, transfers, photos, resolutions] = await Promise.all([
+      db.get('SELECT COUNT(*) AS n FROM match_player_stats WHERE player_id = ?', dId),
+      db.get('SELECT COUNT(*) AS n FROM match_goals WHERE player_id = ?', dId).catch(() => ({ n: 0 })),
+      db.get('SELECT COUNT(*) AS n FROM match_goals WHERE assist_player_id = ?', dId).catch(() => ({ n: 0 })),
+      db.get('SELECT COUNT(*) AS n FROM player_transfers WHERE player_id = ?', dId).catch(() => ({ n: 0 })),
+      db.get('SELECT COUNT(*) AS n FROM player_photos WHERE player_id = ?', dId).catch(() => ({ n: 0 })),
+      db.get('SELECT COUNT(*) AS n FROM player_name_resolutions WHERE resolved_name = ?', dup.name).catch(() => ({ n: 0 })),
+    ]) as any[];
+    const preview = {
+      keeper, duplicate: dup,
+      wouldMove: {
+        matchPlayerStats: Number(apps?.n) || 0,
+        matchGoalsScored: Number(goals?.n) || 0,
+        matchGoalsAssisted: Number(assists?.n) || 0,
+        playerTransfers: Number(transfers?.n) || 0,
+        playerPhotos: Number(photos?.n) || 0,
+        nameResolutions: Number(resolutions?.n) || 0,
+      },
+    };
+    if (previewOnly) return res.json({ previewOnly: true, ...preview });
+
+    const result = await db.transaction(async (tx) => {
+      // If the keeper AND the duplicate both have a match_player_stats row
+      // for the same match, the UPDATE below would collide on (match_id,
+      // player_id) UNIQUE. Delete the duplicate's row in that case — the
+      // keeper's row is presumed correct.
+      await tx.run(
+        `DELETE FROM match_player_stats
+          WHERE player_id = ? AND match_id IN (
+            SELECT match_id FROM match_player_stats WHERE player_id = ?
+          )`,
+        dId, kId,
+      );
+      const r1 = await tx.run('UPDATE match_player_stats SET player_id = ? WHERE player_id = ?', kId, dId);
+      const r2 = await tx.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', kId, dId).catch(() => ({ changes: 0 } as any));
+      const r3 = await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', kId, dId).catch(() => ({ changes: 0 } as any));
+      const r4 = await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', kId, dId).catch(() => ({ changes: 0 } as any));
+      // Photos: keeper wins if both have one; otherwise move.
+      const keeperHasPhoto = await tx.get('SELECT 1 AS x FROM player_photos WHERE player_id = ?', kId) as any;
+      if (keeperHasPhoto) {
+        await tx.run('DELETE FROM player_photos WHERE player_id = ?', dId).catch(() => undefined);
+      } else {
+        await tx.run('UPDATE player_photos SET player_id = ? WHERE player_id = ?', kId, dId).catch(() => undefined);
+      }
+      // Backfill null keeper columns from the duplicate before dropping it.
+      const fields: Array<[string, any]> = [
+        ['full_name', dup.full_name],
+        ['fm_id', dup.fm_id],
+        ['position', dup.position],
+        ['shirt_number', dup.shirt_number],
+        ['nation', dup.nation],
+        ['second_nation', dup.second_nation],
+      ];
+      for (const [col, val] of fields) {
+        if (val != null && (keeper as any)[col] == null) {
+          await tx.run(`UPDATE players SET ${col} = ? WHERE id = ? AND ${col} IS NULL`, val, kId);
+        }
+      }
+      // Retarget any persisted name-resolution that pointed at the duplicate's name.
+      await tx.run('UPDATE player_name_resolutions SET resolved_name = ? WHERE resolved_name = ?', keeper.name, dup.name).catch(() => undefined);
+      await tx.run('DELETE FROM players WHERE id = ?', dId);
+      return {
+        matchesMoved: (r1 as any).changes || 0,
+        goalsMoved: (r2 as any).changes || 0,
+        assistsMoved: (r3 as any).changes || 0,
+        transfersMoved: (r4 as any).changes || 0,
+      };
+    });
+    console.log(`[player-merge] keeper=${kId} <- duplicate=${dId}: moved ${(result as any).matchesMoved} stats`);
+    res.json({ success: true, ...(result as any), keeper, duplicate: dup });
+  } catch (err: any) {
+    console.error('[player-merge] failed:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Bulk / conditional split. Takes a source player and a set of season
 // conditions (each matches a season row by seasonNameLike + optional
 // teamName); every match belonging to a matching season is moved from
