@@ -165,13 +165,12 @@ export function useLineup(
   }, []);
 
   const choose = React.useCallback((slotIdx: number, player: XIPlayer) => {
+    let next: LineupPick[] = [];
     setPicks((prev) => {
-      // One pick per slot — the newest wins, and it goes last so the replay
-      // order matches the order the swaps were actually made in.
-      const next = [...prev.filter((p) => p.slot !== slotIdx), { slot: slotIdx, name: player.name }];
-      savePicks(key, next);
+      next = [...prev.filter((p) => p.slot !== slotIdx), { slot: slotIdx, name: player.name }];
       return next;
     });
+    savePicks(key, next);
     setPicking(null);
   }, [key, savePicks]);
 

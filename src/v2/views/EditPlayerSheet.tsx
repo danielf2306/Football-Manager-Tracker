@@ -550,6 +550,7 @@ export function EditPlayerSheet({
         }
       }
 
+      setSaving(false);
       onUpdated({
         merged: !!json.merged,
         targetId: json.targetId ?? player.id,
