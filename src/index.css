@@ -3,6 +3,24 @@
    screens during the screen-by-screen port, not globally yet). */
 @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Archivo+Expanded:wght@600;700;800&display=swap');
 
+/* Twemoji Country Flags — unconditional. Chrome + Edge on Windows have
+   no colour glyph for the regional-indicator flag sequences, so
+   without this font every "🇮🇱" lands as the bare "IL" letters. The
+   JS polyfill in main.tsx also injects this same @font-face, but its
+   canvas-based detection sometimes reports "flags already work" on
+   Windows setups where they clearly don't, so declaring it here too
+   is belt-and-braces. unicode-range is scoped to the flag +
+   tag-sequence blocks so the browser only ever pulls the font when
+   it hits one of those codepoints — nothing else in the UI changes.
+   The woff2 is self-hosted in /public/. */
+@font-face {
+  font-family: 'Twemoji Country Flags';
+  unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067,
+    U+E006C, U+E006E, U+E0073-E0074, U+E0077, U+E007F;
+  src: url('/TwemojiCountryFlags.woff2') format('woff2');
+  font-display: swap;
+}
+
 /* ─── V10 atmospheric animations ─── */
 @keyframes fm-drift-a {
   0%,
