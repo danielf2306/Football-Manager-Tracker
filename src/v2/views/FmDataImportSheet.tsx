@@ -59,8 +59,133 @@ export function FmDataImportSheet({ open, onClose }: { open: boolean; onClose: (
         <PhotoSearchPromptPanel />
         <StadiumPhotoUploaderPanel />
         <PlayerMaintenancePanel />
+        <QuickCommandsPanel />
       </div>
     </Sheet>
+  );
+}
+
+/* ── Quick commands — PowerShell snippets you'll want to copy-paste ────── */
+
+function QuickCommandsPanel() {
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://football-manager-tracker.onrender.com';
+
+  const commands: Array<{ title: string; description: string; code: string }> = [
+    {
+      title: 'Enable script execution (once per shell)',
+      description:
+        'If PowerShell refuses to run a downloaded .ps1 with "not digitally signed", run this once — it only affects the current window.',
+      code: [
+        'Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force',
+        'Unblock-File -Path .\\upload_facepack.ps1',
+        'Unblock-File -Path .\\fetch_photos_from_wikipedia.ps1',
+      ].join('\n'),
+    },
+    {
+      title: 'Upload photos from your local FM facepack',
+      description:
+        'Walks graphics\\faces looking for <fm_id>.png, resizes, uploads. Re-runnable — only touches players who still need a photo.',
+      code: [
+        'cd C:\\Users\\USER\\Downloads',
+        '',
+        '.\\upload_facepack.ps1 `',
+        '  -FacepackDir "C:\\Users\\USER\\OneDrive\\Documents\\Sports Interactive\\Football Manager 26\\graphics\\faces" `',
+        `  -ApiUrl "${origin}" \``,
+        '  -Password "<APP_PASSWORD>"',
+      ].join('\n'),
+    },
+    {
+      title: 'Fetch remaining photos from Wikipedia',
+      description:
+        'For notable players your facepack does not cover — searches Wikipedia (en → he), pulls the page lead image, uploads. Add -DryRun at the end to preview.',
+      code: [
+        'cd C:\\Users\\USER\\Downloads',
+        '',
+        '.\\fetch_photos_from_wikipedia.ps1 `',
+        `  -ApiUrl "${origin}" \``,
+        '  -Password "<APP_PASSWORD>" `',
+        '  -FromApi',
+      ].join('\n'),
+    },
+    {
+      title: 'Log in for ad-hoc API calls',
+      description:
+        'Sets $s to a session cookie so subsequent Invoke-RestMethod calls hit /api/admin/*. Only needed when APP_PASSWORD is set.',
+      code: [
+        '$s = New-Object Microsoft.PowerShell.Commands.WebRequestSession',
+        'Invoke-RestMethod `',
+        `  -Uri "${origin}/api/auth/login" \``,
+        '  -Method Post `',
+        '  -Body (@{ password = "<APP_PASSWORD>" } | ConvertTo-Json) `',
+        '  -ContentType "application/json" `',
+        '  -WebSession $s',
+      ].join('\n'),
+    },
+  ];
+
+  return (
+    <div className="panel" style={{ marginTop: 12 }}>
+      <div className="ph"><span className="pt">Quick commands<span className="ct">PowerShell snippets</span></span></div>
+      <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4 }}>
+          Handy PowerShell one-liners for the utilities that live
+          outside the app. Each URL is pre-filled with this instance's
+          origin. Replace <code>&lt;APP_PASSWORD&gt;</code> with your
+          own before running.
+        </div>
+        {commands.map((c) => (
+          <CommandCard key={c.title} title={c.title} description={c.description} code={c.code} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CommandCard({ title, description, code }: { key?: React.Key; title: string; description: string; code: string }) {
+  const { showToast } = useToast();
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      showToast({ tone: 'success', message: 'Copied to clipboard' });
+    } catch {
+      showToast({ tone: 'error', message: 'Clipboard blocked — select the block manually' });
+    }
+  };
+  return (
+    <div style={{
+      border: '1px solid var(--line-soft)', borderRadius: 10,
+      padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6,
+    }}>
+      <div className="flex items-center" style={{ gap: 6 }}>
+        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink)' }}>{title}</div>
+        <button
+          type="button"
+          onClick={copy}
+          className="ml-auto"
+          style={{
+            height: 26, padding: '0 10px', borderRadius: 8,
+            border: '1px solid var(--line)', background: 'var(--surface-2)',
+            color: 'var(--ink-2)', fontWeight: 700, fontSize: 11,
+            cursor: 'pointer',
+          }}
+        >
+          Copy
+        </button>
+      </div>
+      <div style={{ fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.4 }}>{description}</div>
+      <pre
+        style={{
+          margin: 0, padding: 10, borderRadius: 8,
+          background: 'var(--surface-3)', color: 'var(--ink-2)',
+          fontSize: 11, lineHeight: 1.5,
+          fontFamily: 'var(--font-mono, ui-monospace, monospace)',
+          whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+          border: '1px solid var(--line-soft)',
+        }}
+      >
+        {code}
+      </pre>
+    </div>
   );
 }
 
