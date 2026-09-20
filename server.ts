@@ -4684,6 +4684,25 @@ app.post('/api/admin/player-merge', async (req, res) => {
       }
       // Retarget any persisted name-resolution that pointed at the duplicate's name.
       await tx.run('UPDATE player_name_resolutions SET resolved_name = ? WHERE resolved_name = ?', keeper.name, dup.name).catch(() => undefined);
+      // Rename Hall of Fame entries too, keyed on player_name, so a
+      // future /api/players/<dup.name>/seasons doesn't re-materialise
+      // the orphan row we're about to delete. Guarded by a unique-check
+      // — if the keeper already has an HoF entry with the same
+      // team_name the duplicate one is dropped instead of merged.
+      try {
+        const dupHof = await tx.all('SELECT id, team_name FROM hall_of_fame WHERE player_name = ?', dup.name) as Array<{ id: number; team_name: string | null }>;
+        for (const h of dupHof) {
+          const clash = await tx.get(
+            'SELECT id FROM hall_of_fame WHERE player_name = ? AND COALESCE(team_name, \'\') = COALESCE(?, \'\')',
+            keeper.name, h.team_name,
+          ) as { id: number } | undefined;
+          if (clash) {
+            await tx.run('DELETE FROM hall_of_fame WHERE id = ?', h.id);
+          } else {
+            await tx.run('UPDATE hall_of_fame SET player_name = ? WHERE id = ?', keeper.name, h.id);
+          }
+        }
+      } catch { /* HoF table may not exist on legacy DBs */ }
       await tx.run('DELETE FROM players WHERE id = ?', dId);
       return {
         matchesMoved: (r1 as any).changes || 0,
