@@ -743,6 +743,9 @@ export function EditPlayerSheet({
                           if (trimmed === '') removePlayerFullName(player.name);
                           else upsertPlayerFullName(player.name, trimmed);
                           showToast({ tone: 'success', message: 'Full name saved' });
+                          // Tell the parent so anything reading `data.full_name`
+                          // — the "Missing data" banner in particular — refetches.
+                          onUpdated({ targetId: player.id, name: player.name });
                         } catch (err: unknown) {
                           showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Save failed' });
                         } finally {
@@ -796,6 +799,7 @@ export function EditPlayerSheet({
                           if (trimmed === '') removePlayerFullNameForSave(player.name);
                           else upsertPlayerFullNameForSave(player.name, trimmed);
                           showToast({ tone: 'success', message: 'Save-specific name saved' });
+                          onUpdated({ targetId: player.id, name: player.name });
                         } catch (err: unknown) {
                           showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Save failed' });
                         } finally {
@@ -834,6 +838,7 @@ export function EditPlayerSheet({
                           });
                           if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Save failed');
                           showToast({ tone: 'success', message: v ? 'Marked as regen' : 'Marked as real player' });
+                          onUpdated({ targetId: player.id, name: player.name });
                         } catch (err: unknown) {
                           setIsRegen(!v);
                           showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Save failed' });
@@ -881,6 +886,7 @@ export function EditPlayerSheet({
                           });
                           if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Save failed');
                           showToast({ tone: 'success', message: 'FM ID saved' });
+                          onUpdated({ targetId: player.id, name: player.name });
                         } catch (err: unknown) {
                           showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Save failed' });
                         } finally {
