@@ -8514,7 +8514,7 @@ app.post('/api/upload-stats', async (req, res) => {
     }
 
     const playersWithoutPosition: string[] = [];
-    const insertedMatches: { opponent: string; competition: string; score: string }[] = [];
+    const insertedMatches: { opponent: string; competition: string; score: string; matchId: number; playerCount: number; date: string | null }[] = [];
     const insertedMatchData: { matchId: number | bigint; data: any }[] = [];
     const duplicateMatches: { opponent: string; competition: string; score: string; match_date: string }[] = [];
 
@@ -9156,10 +9156,16 @@ app.post('/api/upload-stats', async (req, res) => {
 
         const matchId = matchResult.lastInsertRowid;
 
+        const playerCountForThisMatch = Array.isArray(data.players)
+          ? data.players.filter((p: any) => p?.name && p.name.trim()).length
+          : 0;
         insertedMatches.push({
           opponent: data.opponent || 'Unknown',
           competition: normalizeCompetition(data.competition || seasonLeagueComp),
           score: `${data.goals_for || 0}-${data.goals_against || 0}`,
+          matchId: Number(matchId),
+          playerCount: playerCountForThisMatch,
+          date: data.match_date || null,
         });
         insertedMatchData.push({ matchId: matchId as number, data });
 

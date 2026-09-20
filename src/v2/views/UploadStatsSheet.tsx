@@ -38,10 +38,23 @@ export type UploadStatsSheetProps = {
 
 type Stage = 'idle' | 'compressing' | 'uploading' | 'done' | 'error';
 
+type InsertedMatch = {
+  opponent: string;
+  competition: string;
+  score: string;
+  matchId: number;
+  playerCount: number;
+  date: string | null;
+};
+
 type SuccessSummary = {
   matchesInserted: number;
   duplicates: number;
   playersWithoutPosition: string[];
+  /** Per-match roster count. Any zero here is a Claude miss and the UI
+   *  should surface it — the match itself saved fine but has no
+   *  individual player stats. */
+  insertedMatches: InsertedMatch[];
 };
 
 type AmbiguousSummary = {
@@ -165,6 +178,7 @@ export function UploadStatsSheet({
         matchesInserted: Number(json.matchesInserted) || 0,
         duplicates: (json.duplicateMatches?.length as number) || 0,
         playersWithoutPosition: (json.playersWithoutPosition as string[]) || [],
+        insertedMatches: (json.insertedMatches as InsertedMatch[]) || [],
       });
       setStage('done');
       if ((Number(json.matchesInserted) || 0) > 0) {
@@ -433,6 +447,32 @@ function SuccessPanel({
         </div>
       )}
 
+      {/* No-roster warning — the OCR sometimes saves a match without any
+         per-player stats (e.g. the uploaded screenshots didn't show the
+         ratings panel). Surface it explicitly so the user doesn't have
+         to browse to the match to find PLAYERS · 0. */}
+      {summary.insertedMatches.some((m) => m.playerCount === 0) && (
+        <div className="note amber">
+          <span className="i">⚠</span>
+          <span>
+            {(() => {
+              const emptyList = summary.insertedMatches.filter((m) => m.playerCount === 0);
+              return (
+                <>
+                  <strong>
+                    {emptyList.length} {emptyList.length === 1 ? 'match' : 'matches'} saved with 0 player stats.
+                  </strong>{' '}
+                  Include the FM "Player Ratings" tab or the "Full-Time Report" sidebar (the column with Rat / Gls / Ast) in the screenshots so the roster can be extracted. You can also add players manually from the match page.
+                  <div style={{ marginTop: 4, fontSize: 11 }}>
+                    {emptyList.map((m) => `${m.opponent} ${m.score}${m.date ? ` (${m.date})` : ''}`).join(' · ')}
+                  </div>
+                </>
+              );
+            })()}
+          </span>
+        </div>
+      )}
+
       <button type="button" className="btn btn-pri" onClick={onClose}>Done</button>
     </>
   );
@@ -505,6 +545,7 @@ function AmbiguousPanel({
         matchesInserted: Number(json.matchesInserted) || 0,
         duplicates: (json.duplicateMatches?.length as number) || 0,
         playersWithoutPosition: (json.playersWithoutPosition as string[]) || [],
+        insertedMatches: (json.insertedMatches as InsertedMatch[]) || [],
       });
     } catch (e: any) {
       setError(e.message || 'Resolution failed');
