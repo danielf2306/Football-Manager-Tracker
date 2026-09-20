@@ -13,6 +13,8 @@
  *  partial rows from any endpoint can be passed. */
 export type CompletenessPlayer = {
   is_regen?: number | null;
+  /** Retained on the type so callers that already pass it don't need
+   *  to be edited; the completeness grader ignores it. */
   full_name?: string | null;
   fm_id?: number | null;
   nation?: string | null;
@@ -39,13 +41,12 @@ export function playerMissingFields(p: CompletenessPlayer): MissingField[] {
   if (!p.position || !String(p.position).trim()) {
     missing.push({ key: 'position', label: 'Position' });
   }
-  // Real-player-only checks — a regen won't have a Wikipedia photo or a
-  // canonical full name, and its fm_id is inside FM's dynamic range,
-  // which we don't try to bring in through Step 1's paste flow.
+  // Real-player-only checks — a regen won't have a Wikipedia photo or
+  // an fm_id inside our paste-flow range. Full name is intentionally
+  // excluded: it's a display nicety, not something worth surfacing an
+  // alert for, and the Edit Player sheet keeps a persistent field for
+  // it anyway.
   if (!regen) {
-    if (!p.full_name || !String(p.full_name).trim()) {
-      missing.push({ key: 'full_name', label: 'Full name' });
-    }
     if (p.fm_id == null) {
       missing.push({ key: 'fm_id', label: 'FM ID' });
     }
