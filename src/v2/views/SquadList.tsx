@@ -44,6 +44,13 @@ export type SquadPlayer = {
   avg_rating: number | null;
   yellow_cards?: number;
   red_cards?: number;
+  /** Enrichment fields used by the "missing data" badge / banner (see
+   *  src/v2/lib/playerCompleteness.ts). Emitted by /api/seasons/:id/stats;
+   *  older responses may omit them, so treat as optional. */
+  full_name?: string | null;
+  fm_id?: number | null;
+  is_regen?: number | null;
+  has_photo?: boolean;
 };
 
 type SortKey = 'apps' | 'goals' | 'assists' | 'rating';

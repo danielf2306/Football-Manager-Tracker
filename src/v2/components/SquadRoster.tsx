@@ -4,6 +4,7 @@ import { ShirtBadge, RatingChip, U21Badge } from './SquadBits';
 import type { SquadPlayer } from '../views/SquadList';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 import { countryToFlag } from '../lib/countryFlags';
+import { playerMissingFields } from '../lib/playerCompleteness';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SquadRoster — the position-line roster below the Best XI: rich player cards
@@ -11,6 +12,42 @@ import { countryToFlag } from '../lib/countryFlags';
    Attack). The line filter chooses which groups show; ordering within a group
    follows the caller's sort.
    ────────────────────────────────────────────────────────────────────── */
+
+function MissingDataBadge({ p, shirt }: { p: SquadPlayer; shirt: number | null }) {
+  // Bake the resolved shirt (either the players.shirt_number column or
+  // the Hall-of-Fame-derived fallback the caller passes) into the
+  // completeness check so we don't nag about a shirt the caller has
+  // already resolved through another source.
+  const missing = React.useMemo(
+    () => playerMissingFields({
+      is_regen: p.is_regen ?? null,
+      full_name: p.full_name ?? null,
+      fm_id: p.fm_id ?? null,
+      nation: p.nation ?? null,
+      shirt_number: shirt,
+      position: p.position ?? null,
+      hasPhoto: p.has_photo,
+    }),
+    [p, shirt],
+  );
+  if (missing.length === 0) return null;
+  const title = `Missing data: ${missing.map((m) => m.label).join(', ')}`;
+  return (
+    <span
+      role="img"
+      aria-label={title}
+      title={title}
+      className="shrink-0 inline-flex items-center justify-center"
+      style={{
+        width: 18, height: 18, borderRadius: 999,
+        background: 'var(--warn-soft, rgba(245, 158, 11, 0.18))',
+        color: 'var(--warn, #f59e0b)',
+        fontSize: 11, lineHeight: 1, fontWeight: 800,
+        border: '1px solid rgba(245, 158, 11, 0.4)',
+      }}
+    >!</span>
+  );
+}
 
 function StatCol({ label, value, dim }: { label: string; value: number; dim?: boolean }) {
   return (
@@ -75,6 +112,7 @@ function CardA({
           ) : null}
           <span className="truncate" style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--ink)' }}>{playerDisplayName(p.name)}</span>
           {p.is_youth ? <U21Badge /> : null}
+          <MissingDataBadge p={p} shirt={shirt} />
         </div>
         <div style={{ fontSize: 10.5, color: l.c, fontWeight: 700, letterSpacing: '0.04em', marginTop: 2 }}>{p.position ?? '–'}</div>
       </div>

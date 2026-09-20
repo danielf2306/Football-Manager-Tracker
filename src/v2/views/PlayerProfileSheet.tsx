@@ -38,6 +38,7 @@ import {
 } from '../components/ProfileBits';
 import { FormChart, Donut, MonthBars, FormDots } from '../components/ProfileCharts';
 import { countryToFlag, teamToFlag } from '../lib/countryFlags';
+import { playerMissingFields } from '../lib/playerCompleteness';
 import { Target, Sparkles, Shield } from 'lucide-react';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -361,6 +362,7 @@ export function PlayerProfileSheet({
             retired={data?.retired === 1}
             loading={loading && !data}
             onOpenMatch={onOpenMatch}
+            onEdit={editable ? () => setEditOpen(true) : undefined}
           />
         )}
       </Sheet>
@@ -394,6 +396,7 @@ function Body({
   retired,
   loading,
   onOpenMatch,
+  onEdit,
 }: {
   player: PlayerSummary;
   data: PlayerSeasonsResponse | null;
@@ -402,6 +405,7 @@ function Body({
   retired: boolean;
   loading: boolean;
   onOpenMatch?: (matchId: number) => void;
+  onEdit?: () => void;
 }) {
   // Career totals — derived from per-season rows. Falls back to the
   // active-season figures while the fetch is in flight so the panel
@@ -517,6 +521,72 @@ function Body({
         : [],
     [seasons]
   );
+
+  // "Missing data" banner — the amber alert that flags the player has
+  // gaps in the enrichment layer (nation / full_name / fm_id / photo /
+  // shirt / position). Same completeness rules the roster badge uses.
+  // Reactively watches the photo cache so uploading a photo dismisses
+  // the "Photo" pill without a refetch.
+  usePlayerPhotoVersion();
+  const missingFields = React.useMemo(
+    () => playerMissingFields({
+      is_regen: data?.is_regen ?? null,
+      full_name: data?.full_name ?? null,
+      fm_id: data?.fm_id ?? null,
+      nation: data?.nation ?? null,
+      shirt_number: shirt ?? null,
+      position: position ?? null,
+      hasPhoto: data?.playerId ? getPlayerPhoto(data.playerId) != null : undefined,
+    }),
+    [data, position, shirt],
+  );
+  const missingDataBannerNode = missingFields.length > 0 ? (
+    <div
+      role="status"
+      style={{
+        borderRadius: 14,
+        padding: '11px 13px',
+        background: 'var(--warn-soft, rgba(245, 158, 11, 0.14))',
+        border: '1px solid rgba(245, 158, 11, 0.35)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+      }}
+    >
+      <div className="flex items-center" style={{ gap: 8 }}>
+        <span aria-hidden style={{ fontSize: 16, lineHeight: 1 }}>⚠️</span>
+        <span style={{ fontWeight: 800, fontSize: 12.5, letterSpacing: '.03em', color: 'var(--ink)' }}>
+          Missing data
+        </span>
+        {onEdit && (
+          <button
+            type="button"
+            onClick={onEdit}
+            className="ml-auto text-[10.5px] uppercase tracking-widest font-semibold px-2 py-1 rounded-md"
+            style={{ background: 'var(--warn, #f59e0b)', color: '#0b0b12', border: 'none' }}
+          >
+            Add now
+          </button>
+        )}
+      </div>
+      <div className="flex flex-wrap" style={{ gap: 6 }}>
+        {missingFields.map((f) => (
+          <span
+            key={f.key}
+            style={{
+              fontSize: 10.5, fontWeight: 700,
+              padding: '2px 8px', borderRadius: 999,
+              background: 'var(--surface-2)', color: 'var(--ink-2)',
+              border: '1px solid var(--line-soft)',
+              letterSpacing: '.02em',
+            }}
+          >
+            {f.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  ) : null;
 
   /* Each module is built once as a node, then placed into the mobile stack and
      the desktop two-column rail without duplicating its JSX. */
@@ -836,6 +906,7 @@ function Body({
     <div className="p-4">
       {/* Mobile — single column in reading order. */}
       <div className="md:hidden space-y-4">
+        {missingDataBannerNode}
         {chipsNode}
         {heroNode}
         {statGridNode}
@@ -857,6 +928,7 @@ function Body({
       {/* Desktop — sticky identity rail (left) + performance dashboard (right). */}
       <div className="hidden md:grid md:grid-cols-[340px_minmax(0,1fr)] md:gap-5 md:items-start">
         <div className="space-y-4 md:sticky md:top-2">
+          {missingDataBannerNode}
           {chipsNode}
           {heroNode}
           {realWorldNode}
