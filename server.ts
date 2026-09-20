@@ -7934,17 +7934,18 @@ app.post('/api/upload-stats', async (req, res) => {
       - Pay careful attention to which COMPETITION each match belongs to. Different matches may be from different competitions.
 
       The competition for each match must be one of: ${ALL_KNOWN_COMPETITIONS.map(c => "'" + c.replace(/'/g, "\\'") + "'").join(', ')}.
-      NOTE: The screenshots are from the Israeli Football Manager. Map Hebrew competition names EXACTLY as follows. Read the Hebrew text CHARACTER-BY-CHARACTER — do NOT guess based on visual similarity:
-        • 'ליגת העל' (league, the premier Israeli league) → 'Ligat Ha\\'Al'
-        • 'גביע המדינה' (state cup, a knockout cup tournament — NOTE: this is NOT the league, it is the domestic cup. The word 'גביע' means "cup") → 'State Cup'
-        • 'גביע הטוטו' (toto cup, another knockout tournament — also contains 'גביע' meaning "cup") → 'Toto Cup'
-        • 'אלוף האלופים' (super cup, a one-match trophy between league and cup winners — the literal translation is "champion of champions") → 'Super Cup'
-        • 'ליגת האלופות' (European Champions League, contains 'אלופות' = "champions") → 'Champions League'
-        • 'מוקדמות ליגת האלופות' → 'CL Qualifiers'
-        • 'הליגה האירופית' / 'יורופה ליג' → 'Europa League'
+      NOTE: The screenshots are from the Israeli Football Manager. Map Hebrew competition names EXACTLY as follows. Read the Hebrew text CHARACTER-BY-CHARACTER — do NOT guess based on visual similarity. FM26 sometimes shows a transliterated ENGLISH label instead of the Hebrew original ("Gvia HaMedina", "Ligat HaAl", "Aluf HaAlufim", etc.) — those transliterations map to the same targets and MUST be recognised:
+        • 'ליגת העל' / 'Ligat HaAl' / 'Ligat Ha-Al' / 'Ligat Ha'Al' (league, the premier Israeli league) → 'Ligat Ha\\'Al'
+        • 'גביע המדינה' / 'Gvia HaMedina' / 'Gvia Ha-Medina' / 'Gvia Ha Medina' / 'Israel Cup' / 'Israeli State Cup' (state cup, a knockout cup tournament — NOTE: this is NOT the league, it is the domestic cup. The Hebrew word 'גביע' / transliterated 'Gvia' both mean "cup") → 'State Cup'
+        • 'גביע הטוטו' / 'Gvia HaToto' / 'Toto Cup' (toto cup, another knockout tournament — also contains 'גביע' / 'Gvia' meaning "cup") → 'Toto Cup'
+        • 'אלוף האלופים' / 'Aluf HaAlufim' / 'Aluf Ha-Alufim' / 'Super Cup' (super cup, a one-match trophy between league and cup winners — the literal translation is "champion of champions") → 'Super Cup'
+        • 'ליגת האלופות' / 'Ligat HaAlufot' (European Champions League, contains 'אלופות' = "champions") → 'Champions League'
+        • 'מוקדמות ליגת האלופות' / 'Mukdamot Ligat HaAlufot' → 'CL Qualifiers'
+        • 'הליגה האירופית' / 'HaLiga HaEropit' / 'יורופה ליג' / 'Europa Liga' → 'Europa League'
         • 'מוקדמות הליגה האירופית' / 'מוקדמות יורופה ליג' → 'EL Qualifiers'
-        • 'קונפרנס ליג' → 'Conference League'
+        • 'קונפרנס ליג' / 'Conference Liga' → 'Conference League'
         • 'מוקדמות קונפרנס ליג' → 'ECL Qualifiers'
+        VERY IMPORTANT: whenever you see any string that contains the token 'Gvia' or 'גביע' anywhere near the match title / competition banner, the competition is a CUP — never a league. 'Gvia HaMedina' is specifically the State Cup. Do not fall back to the season's default league in that case.
       CRITICAL DISTINCTION RULES:
         1. If the Hebrew text starts with 'גביע' (meaning "cup"), it is DEFINITELY a cup competition, NOT a league. 'גביע המדינה' is 'State Cup', NEVER 'Ligat Ha\\'Al'.
         2. 'ליגת העל' and 'ליגת האלופות' both start with 'ליגת' but are DIFFERENT: 'העל' = domestic Israeli league ('Ligat Ha\\'Al'), 'האלופות' = European Champions League.
@@ -8109,7 +8110,14 @@ app.post('/api/upload-stats', async (req, res) => {
          - Extract player names ONLY from a SQUAD/RATINGS LIST panel — the panel showing your team's players with their rating, goals and assists columns.
          - This panel appears in TWO valid formats — treat BOTH as authoritative sources for the full player list:
            (a) The classic "Player Ratings" tab — a full-screen table listing every player with Rtg / Gls / Ast / Pos columns. This is the dedicated ratings screen.
-           (b) The FM26 "Full-Time Report" sidebar — a compact column on the SIDE of the match report (usually the right side) that lists every "${teamName}" player who was in the matchday squad, with narrow columns headed Gls / Ast / Rat (or Rtg). It sits alongside the goals/scorers summary and the team stats. It IS a full ratings panel — extract EVERY player it lists, exactly like the classic tab. Players in this sidebar with a numeric Rat are starters/used subs; players shown with "-" or blank Rat are unused bench and must be skipped (rule 8).
+           (b) The FM26 "Full-Time Report" sidebar — a compact column on the SIDE of the match report that lists every "${teamName}" player who was in the matchday squad, with narrow columns headed Gls / Ast / Rat (or Rtg). It sits alongside the goals/scorers summary and the team stats. It IS a full ratings panel — extract EVERY player it lists, exactly like the classic tab. Players in this sidebar with a numeric Rat are starters/used subs; players shown with "-" or blank Rat are unused bench and must be skipped (rule 8).
+         - *** WHICH SIDE IS THE PANEL ON? — DO NOT SKIP OUR PANEL JUST BECAUSE IT IS ON THE LEFT ***
+           * The FM26 report shows OUR team's ratings panel on the LEFT and the opponent's tactical Formation view (with faces + positions on a pitch) on the RIGHT — this is the layout for HOME matches, and it is what you saw in this screenshot when the "${teamName}" panel appears on the LEFT with the little club abbreviation header (e.g. "MHFC", "MTA", "HTA") at its top.
+           * On AWAY matches the two panels swap: OUR team's ratings panel moves to the RIGHT, the opponent's Formation view moves to the LEFT.
+           * The Formation view on the OTHER side is NOT a ratings list. It shows player faces plus role tokens (WFD, TF, IFB, BCB, NCB, HB, DM, W, WB, BGK, etc.) laid out on a football pitch. It has NO "Gls" / "Ast" / "Rat" columns. NEVER extract players from it as a substitute for our ratings panel.
+           * Header disambiguation: our ratings panel starts with the compact club abbreviation (3-4 uppercase letters — MHFC for Maccabi Haifa, MTA for Maccabi Tel-Aviv, HTA for Hapoel Tel-Aviv, HHF for Hapoel Haifa, etc.). If the panel's header letters match the ABBREVIATION of "${teamName}", that IS our ratings panel — extract from it even when it sits on the left.
+           * If BOTH sides look like ratings panels, always prefer the one whose header matches "${teamName}". If neither header matches, use the KNOWN PLAYERS list: whichever panel contains names from that list belongs to us.
+         - IF YOU CANNOT FIND A RATINGS PANEL FOR "${teamName}" IN THE SCREENSHOTS, RETURN AN EMPTY players ARRAY. Do NOT silently drop players. Do NOT make up a partial list from the goal-events timeline. An empty players array is a signal to the app that the roster panel was missing — the user will see that and re-upload with the right screenshot.
          - Do NOT use the match events timeline to discover new player names. The timeline contains BOTH teams' players and will cause you to include opponent players by mistake.
          - The timeline should ONLY be used to cross-validate goal/assist attribution for players you already found in the squad list.
       7. GOAL AND ASSIST ATTRIBUTION IS CRITICAL — DO NOT GUESS:
