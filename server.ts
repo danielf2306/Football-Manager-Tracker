@@ -9164,15 +9164,18 @@ app.post('/api/upload-stats', async (req, res) => {
 
         const matchId = matchResult.lastInsertRowid;
 
-        const playerCountForThisMatch = Array.isArray(data.players)
-          ? data.players.filter((p: any) => p?.name && p.name.trim()).length
-          : 0;
+        // We need to know the WRITTEN player-stats count (not Claude's
+        // extracted count) so the 0-players banner fires when nothing
+        // actually made it into match_player_stats — Claude returning
+        // 16 players who all silently dropped in the DB step should
+        // still trip the warning. Fill in below after the write loop.
+        const insertedMatchIndex = insertedMatches.length;
         insertedMatches.push({
           opponent: data.opponent || 'Unknown',
           competition: normalizeCompetition(data.competition || seasonLeagueComp),
           score: `${data.goals_for || 0}-${data.goals_against || 0}`,
           matchId: Number(matchId),
-          playerCount: playerCountForThisMatch,
+          playerCount: 0, // corrected below after the write loop
           date: data.match_date || null,
         });
         insertedMatchData.push({ matchId: matchId as number, data });
@@ -9180,12 +9183,23 @@ app.post('/api/upload-stats', async (req, res) => {
         // Track which player IDs already have a stats row for this match
         const insertedPlayerStatIds = new Set<number>();
 
+        // Diagnostic — collect every reason a player row was NOT written.
+        // Surfaced back to the client under `_debug.playerWriteMisses`
+        // when the request enabled debug mode, so a "0 player stats"
+        // after upload doesn't stay silent.
+        const playerWriteMisses: Array<{ name: string; reason: string }> = (data as any)._playerWriteMisses = [];
         if (data.players && Array.isArray(data.players)) {
           for (const player of data.players) {
-            if (!player.name) continue;
-            if ((!player.rating || player.rating === 0) && !player.goals && !player.assists && !player.yellow_cards && !player.red_cards) continue;
+            if (!player.name) { playerWriteMisses.push({ name: '(blank)', reason: 'name is empty' }); continue; }
+            if ((!player.rating || player.rating === 0) && !player.goals && !player.assists && !player.yellow_cards && !player.red_cards) {
+              playerWriteMisses.push({ name: player.name, reason: 'no rating and no goals/assists/cards — treated as unused sub' });
+              continue;
+            }
             const playerId = playerIdMap.get(player.name);
-            if (!playerId) continue;
+            if (!playerId) {
+              playerWriteMisses.push({ name: player.name, reason: `not in playerIdMap (name was skipped upstream — retired, ambiguous, or resolution mismatch)` });
+              continue;
+            }
 
             const mappedPos = mapFmPosition(player.position);
             await tx.run(`
@@ -9264,6 +9278,12 @@ app.post('/api/upload-stats', async (req, res) => {
             );
           }
         }
+
+        // Now that every INSERT INTO match_player_stats for this match
+        // has run, fold the actual DB-side count back onto the summary
+        // row so the "0 player stats" warning banner fires when the
+        // extraction was fine but the DB step dropped everything.
+        insertedMatches[insertedMatchIndex].playerCount = insertedPlayerStatIds.size;
       }
     });
 
@@ -9473,7 +9493,15 @@ app.post('/api/upload-stats', async (req, res) => {
       duplicateMatches,
       skippedRetiredPlayers: skippedRetiredNames,
       milestones,
-      ...(debugRequested ? { _debug: { extractedMatches: matchesArray } } : {}),
+      ...(debugRequested ? {
+        _debug: {
+          extractedMatches: matchesArray,
+          playerWriteMisses: matchesArray.flatMap((m: any) => (m._playerWriteMisses ?? []).map((x: any) => ({ opponent: m.opponent, ...x }))),
+          allPlayerNamesAtWriteTime: [...allPlayerNames],
+          playerIdMapKeys: [...playerIdMap.keys()],
+          persistedNameResolutions: Object.entries(playerNameResolutions).map(([k, v]) => `${k} → ${v}`),
+        },
+      } : {}),
     });
 
     // Background: propagate opponent_manager and opponent_formation (fire-and-forget)
