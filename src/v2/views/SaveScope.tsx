@@ -401,10 +401,22 @@ export function SaveScope({
 
   const lineupsUrl =
     lineupsWanted && activeSeasonId != null ? `/api/seasons/${activeSeasonId}/lineups` : null;
-  const { data: lineupsData } = useFetch<{ lineups: Record<string, MatchPlayerStat[]> }>(
+  const { data: lineupsData, refetch: refetchLineups } = useFetch<{ lineups: Record<string, MatchPlayerStat[]> }>(
     lineupsUrl,
     { persistKey: lineupsUrl ?? undefined },
   );
+
+  // Every path that mutates matches has to refresh BOTH the stats
+  // payload AND the lineups map — until this was here, an upload
+  // succeeded, the match landed in stats.matches, but
+  // seasonMatches[matchId].player_stats stayed empty (from the
+  // pre-upload lineups snapshot in the client cache) and the match
+  // sheet then showed PLAYER STATS (0) despite the DB having the
+  // rows. Kept together so no future call site can forget one.
+  const refetchAfterMatchChange = React.useCallback(() => {
+    refetchStats();
+    refetchLineups();
+  }, [refetchStats, refetchLineups]);
 
   /* The match list every screen below reads. Identical to stats.matches
      until the lineups land, then the same matches with player_stats filled
@@ -683,7 +695,7 @@ export function SaveScope({
             onUpload={() => setUploadOpen(true)}
             onAddManually={() => setAddMatchOpen(true)}
             seasonId={activeSeasonId}
-            onMatchesChanged={refetchStats}
+            onMatchesChanged={refetchAfterMatchChange}
           />
         )}
         {tab === 'squad' && (
@@ -753,12 +765,12 @@ export function SaveScope({
         onSelectTeam={(name) => { setSelectedMatchId(null); handleSelectTeam(name); }}
         onSelectManager={(name) => { setSelectedMatchId(null); handleSelectManager(name); }}
         onMatchUpdated={() => {
-          refetchStats();
+          refetchAfterMatchChange();
           showToast({ tone: 'success', message: 'Match updated' });
         }}
         onMatchDeleted={() => {
           setSelectedMatchId(null);
-          refetchStats();
+          refetchAfterMatchChange();
         }}
       />
 
@@ -852,7 +864,7 @@ export function SaveScope({
         seasonId={activeSeasonId}
         onClose={() => setUploadOpen(false)}
         onUploaded={() => {
-          refetchStats();
+          refetchAfterMatchChange();
           showToast({ tone: 'success', message: 'Matches added' });
         }}
       />
@@ -864,7 +876,7 @@ export function SaveScope({
           new Set((seasonMatches as any[]).map((m: any) => m.competition).filter(Boolean)),
         )}
         onClose={() => setAddMatchOpen(false)}
-        onAdded={refetchStats}
+        onAdded={refetchAfterMatchChange}
       />
 
       <UploadLeagueTableSheet
