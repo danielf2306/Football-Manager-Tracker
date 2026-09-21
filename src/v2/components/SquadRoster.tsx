@@ -142,6 +142,9 @@ export function RosterGroups({
 }) {
   usePlayerFullNameVersion();
   const lines: Line[] = lineFilter === 'All' ? LINE_ORDER : [lineFilter];
+  const unassigned = lineFilter === 'All'
+    ? players.filter((p) => lineOf(p.position) === undefined)
+    : [];
   return (
     <>
       {lines.map((L) => {
@@ -173,6 +176,30 @@ export function RosterGroups({
           </div>
         );
       })}
+      {unassigned.length > 0 && (
+        <div style={{ marginTop: 16 }}>
+          <div className="flex items-center" style={{ gap: 9, margin: '0 2px 10px' }}>
+            <i style={{ width: 9, height: 9, borderRadius: 3, background: 'var(--ink-4)' }} />
+            <span style={{ fontWeight: 800, fontSize: 13, letterSpacing: '0.04em', color: 'var(--ink)' }}>Unassigned</span>
+            <span className="fmx-num" style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-4)', background: 'var(--surface-3)', padding: '1px 7px', borderRadius: 999 }}>
+              {unassigned.length}
+            </span>
+            <div className="flex-1" style={{ height: 1, background: 'var(--line-soft)' }} />
+          </div>
+          <div className="flex flex-col" style={{ gap: 8 }}>
+            {unassigned.map((p) => (
+              <CardA
+                key={p.id}
+                p={p}
+                line="MID"
+                shirt={p.shirt_number ?? shirtByName[p.name] ?? null}
+                onSelect={onSelectPlayer ? () => onSelectPlayer(p) : undefined}
+                onPrefetch={onPrefetchPlayer ? () => onPrefetchPlayer(p) : undefined}
+              />
+            ))}
+          </div>
+        </div>
+      )}
     </>
   );
 }

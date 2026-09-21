@@ -202,9 +202,9 @@ const COUNTRY_TO_ISO: Record<string, string> = {
   'united states': 'US',
   'united states of america': 'US',
   'usa': 'US',
-  'u.s.a.': 'US',
+  'u s a': 'US',
   'us': 'US',
-  'u.s. virgin islands': 'VI',
+  'u s virgin islands': 'VI',
   'us virgin islands': 'VI',
 
   // ── South America ────────────────────────────────────────────────────

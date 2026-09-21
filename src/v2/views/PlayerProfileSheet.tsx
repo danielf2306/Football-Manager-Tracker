@@ -527,7 +527,7 @@ function Body({
   // shirt / position). Same completeness rules the roster badge uses.
   // Reactively watches the photo cache so uploading a photo dismisses
   // the "Photo" pill without a refetch.
-  usePlayerPhotoVersion();
+  const photoVer = usePlayerPhotoVersion();
   const missingFields = React.useMemo(
     () => playerMissingFields({
       is_regen: data?.is_regen ?? null,
@@ -538,7 +538,7 @@ function Body({
       position: position ?? null,
       hasPhoto: data?.playerId ? getPlayerPhoto(data.playerId) != null : undefined,
     }),
-    [data, position, shirt],
+    [data, position, shirt, photoVer],
   );
   const missingDataBannerNode = missingFields.length > 0 ? (
     <div

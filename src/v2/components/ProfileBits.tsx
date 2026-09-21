@@ -137,7 +137,7 @@ export function RecentList({
               <div className="fmx-num" style={{ fontSize: 10.5, color: 'var(--ink-3)', fontWeight: 600 }}>
                 {dateLabel ? <span style={{ color: 'var(--ink-4)' }}>{dateLabel}</span> : null}
                 {dateLabel && (m.score || m.goals || m.assists) ? ' · ' : ''}
-                {m.score ?? ''}{(m.goals || m.assists) ? (m.score ? ' · ' : '') : ''}{m.goals ? `${m.goals}G ` : ''}{m.assists ? `${m.assists}A` : ''}
+                {m.score ?? ''}{(m.goals || m.assists) ? (m.score ? ' · ' : '') : ''}{m.goals ? `${m.goals}G` : ''}{m.goals && m.assists ? ' ' : ''}{m.assists ? `${m.assists}A` : ''}
               </div>
             </div>
             {m.rating != null && (
