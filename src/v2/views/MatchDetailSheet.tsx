@@ -10,6 +10,7 @@ import { Ring } from '../components/motion';
 import { clubAccent } from '../lib/clubColor';
 import { competitionAccent } from '../lib/competitionColor';
 import { ClubCrest } from '../components/ClubCrest';
+import { PlayerAvatar } from '../components/PlayerAvatar';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -850,14 +851,32 @@ function PlayerRow({
     : { className: 'flex items-center gap-[11px]' };
   return (
     <Tag {...tapProps} style={{ padding: '9px 14px' }}>
-      {/* Shirt number when known, else the player's initials. */}
-      <span
-        aria-hidden
-        className="fmx-exp fmx-num grid place-items-center shrink-0"
-        style={{ width: 30, height: 30, borderRadius: 8, background: 'var(--surface-3)', fontSize: shirt != null ? 12 : 10, fontWeight: 800, color: 'var(--ink-3)' }}
-      >
-        {shirt != null ? shirt : nameInitials(player.name)}
-      </span>
+      {/* Photo tile (falls back to shirt number / initials when there
+         is no uploaded headshot) plus the shirt number as a small
+         chip next to it, so the number is always visible even for
+         a player whose photo covers the avatar. */}
+      <PlayerAvatar
+        playerId={player.player_id}
+        name={player.name}
+        shirtNumber={shirt ?? null}
+        size={36}
+        radius={8}
+      />
+      {shirt != null && (
+        <span
+          aria-hidden
+          className="fmx-exp fmx-num grid place-items-center shrink-0"
+          style={{
+            width: 26, height: 26, borderRadius: 7,
+            background: 'var(--surface-3)',
+            border: '1px solid var(--line-soft)',
+            fontSize: 12, fontWeight: 800, color: 'var(--ink-2)',
+            marginLeft: -3,
+          }}
+        >
+          {shirt}
+        </span>
+      )}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5" style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--ink)' }}>
           <span className="truncate">{player.name}</span>
