@@ -38,6 +38,7 @@ type IdMapResult = {
 
 type PhotoResult = {
   imported: number[];
+  imported_fm_ids?: number[];
   skipped_existing: number[];
   unmapped: number[];
   failed: Array<{ fm_id: number; reason: string }>;
@@ -1465,8 +1466,11 @@ function PhotoUploaderPanel() {
         combined.skipped_existing.push(...j.skipped_existing);
         combined.unmapped.push(...j.unmapped);
         combined.failed.push(...j.failed);
-        for (const [pid, url] of j.imported.map((pid, idx) => [pid, slice[idx].photo_data_url] as const)) {
-          upsertPlayerPhoto(pid, url);
+        const fmIdToUrl = new Map(slice.map((s) => [s.fm_id, s.photo_data_url]));
+        for (let k = 0; k < j.imported.length; k++) {
+          const fmId = j.imported_fm_ids?.[k];
+          const url = fmId != null ? fmIdToUrl.get(fmId) : undefined;
+          if (url) upsertPlayerPhoto(j.imported[k], url);
         }
       }
       setResult(combined);

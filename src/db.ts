@@ -2437,7 +2437,7 @@ export async function initPgDb(): Promise<Db> {
   // COALESCE only fills a position/shirt that is still NULL, so user edits win.
   try {
     for (const p of MACCABI_HAIFA_LEGEND_PROFILES) {
-      await db.run('INSERT OR IGNORE INTO players (name) VALUES (?)', p.name);
+      await db.run('INSERT INTO players (name) VALUES (?) ON CONFLICT (name) DO NOTHING', p.name);
       await db.run(
         'UPDATE players SET position = COALESCE(position, ?), shirt_number = COALESCE(shirt_number, ?) WHERE name = ?',
         p.position, p.shirt, p.name

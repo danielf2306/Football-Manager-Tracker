@@ -12941,6 +12941,7 @@ app.post('/api/admin/import-photos-by-fm-id', async (req, res) => {
 
   const result = {
     imported: [] as number[],
+    imported_fm_ids: [] as number[],
     skipped_existing: [] as number[],
     unmapped: [] as number[],
     failed: [] as Array<{ fm_id: number; reason: string }>,
@@ -12985,6 +12986,7 @@ app.post('/api/admin/import-photos-by-fm-id', async (req, res) => {
         );
       }
       result.imported.push(playerId);
+      result.imported_fm_ids.push(fmId);
     } catch (e: any) {
       result.failed.push({ fm_id: fmId, reason: e?.message ?? String(e) });
     }
