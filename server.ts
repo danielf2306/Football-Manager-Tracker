@@ -676,6 +676,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
         await tx.run('UPDATE saves SET current_tenure_id = NULL WHERE id = ?', saveId);
         await tx.run(`DELETE FROM tenures WHERE id IN (${tenureIds.map(() => '?').join(',')})`, ...tenureIds);
       }
+      await tx.run('DELETE FROM save_rivals WHERE save_id = ?', saveId);
       await tx.run('DELETE FROM saves WHERE id = ?', saveId);
     });
     res.json({ success: true });
@@ -6199,7 +6200,7 @@ app.get('/api/seasons/:id/lineups', async (req, res) => {
         name: r.name,
         goals: r.goals,
         assists: r.assists,
-        rating: r.rating || 0,
+        rating: r.rating != null && Number(r.rating) > 0 ? Number(r.rating) : null,
         yellow_cards: r.yellow_cards || 0,
         red_cards: r.red_cards || 0,
       });
@@ -6968,7 +6969,7 @@ app.put('/api/matches/:id', async (req, res) => {
         Math.max(Number(penalties_won) || 0, Number(penalties_scored) || 0), Number(penalties_scored) || 0, Number(corners) || 0, Number(fouls) || 0,
         Number(crosses_completed) || 0, Number(crosses_total) || 0, Number(clear_cut_chances) || 0,
         Number(pass_accuracy) || 0, Number(woodwork) || 0, Number(final_third_passes) || 0, Number(offsides) || 0,
-        Number(own_goals) || 0, venue || 'home', opponent_manager || null, opponent_formation || null, stadium || null, hasAdv,
+        Number(own_goals) || 0, normalizeVenue(venue || 'home'), opponent_manager || null, opponent_formation || null, stadium || null, hasAdv,
         matchId);
 
       if (player_stats && Array.isArray(player_stats)) {
@@ -7358,7 +7359,7 @@ app.post('/api/seasons/:seasonId/matches', async (req, res) => {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
       seasonId, canonOpp(opponent), normalizeCompetition(competition), match_date || null,
-      Number(goals_for) || 0, Number(goals_against) || 0, venue || 'home',
+      Number(goals_for) || 0, Number(goals_against) || 0, normalizeVenue(venue || 'home'),
       Number(possession) || 0, Number(xg) || 0, Number(oppda) || 0, Number(shot_conversion) || 0,
       Number(total_shots) || 0, Number(shots_on_target) || 0,
       Number(corners) || 0, Number(fouls) || 0, Number(offsides) || 0,
@@ -9155,7 +9156,7 @@ app.post('/api/upload-stats', async (req, res) => {
           data.final_third_passes || 0,
           data.offsides || 0,
           ownGoalsCount,
-          data.venue || 'home',
+          normalizeVenue(data.venue || 'home'),
           data.opponent_manager || null,
           data.opponent_formation || null,
           data.has_advanced_stats === false ? 0 : 1,
@@ -12570,110 +12571,6 @@ app.post('/api/admin/merge-duplicate-rows', async (req, res) => {
     }
   }
   res.json({ merged, failed });
-});
-
-// Apply the regens list end-to-end. Body:
-//   { rows: [{ full_name, fm_id, position? }, ...] }
-// For each row:
-//   1. Match existing (four tiers: full_name / exact / last-1 / last-2,
-//      diacritic-insensitive) → UPDATE is_regen=1  (marked)
-//   2. Not found + has fm_id → INSERT new row is_regen=1  (created)
-//   3. Ambiguous match → surface as unmatched (user picks manually)
-// This closes the loop for regens who never played and don't have a
-// tracker row at all.
-app.post('/api/admin/apply-regens', async (req, res) => {
-  const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
-  if (!rows) return res.status(400).json({ error: 'body must be { rows: [{full_name, fm_id, position?}, ...] }' });
-
-  const norm = (s: string): string =>
-    s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-
-  const players = (await db.all('SELECT id, name, full_name FROM players')) as Array<{ id: number; name: string; full_name: string | null }>;
-  const byExactName = new Map<string, number[]>();
-  const byExactFullName = new Map<string, number[]>();
-  const byLast1 = new Map<string, number[]>();
-  const byLast2 = new Map<string, number[]>();
-  const taken = new Set<string>();
-  const push = (m: Map<string, number[]>, k: string, id: number) => {
-    (m.get(k) ?? m.set(k, []).get(k)!).push(id);
-  };
-  for (const p of players) {
-    const clean = (p.name ?? '').trim();
-    if (clean) {
-      taken.add(clean.toLowerCase());
-      push(byExactName, norm(clean), p.id);
-      const tokens = clean.split(/\s+/);
-      push(byLast1, norm(tokens.slice(-1).join(' ')), p.id);
-      if (tokens.length >= 2) push(byLast2, norm(tokens.slice(-2).join(' ')), p.id);
-    }
-    const full = (p.full_name ?? '').trim();
-    if (full) push(byExactFullName, norm(full), p.id);
-  }
-
-  const marked: Array<{ full_name: string; player_id: number }> = [];
-  const created: Array<{ name: string; full_name: string; fm_id: number; player_id: number }> = [];
-  const unmatched: Array<{ full_name: string; reason: string }> = [];
-
-  for (const row of rows) {
-    const fullName = String(row?.full_name ?? '').trim();
-    if (!fullName) continue;
-    const fmId = Number(row?.fm_id);
-    const position = row?.position ? String(row.position).trim() || null : null;
-    const key = norm(fullName);
-    const tokens = fullName.split(/\s+/);
-    let hits = byExactFullName.get(key) ?? [];
-    if (hits.length === 0) hits = byExactName.get(key) ?? [];
-    if (hits.length === 0) hits = byLast1.get(norm(tokens.slice(-1).join(' '))) ?? [];
-    if (hits.length === 0 && tokens.length >= 2) hits = byLast2.get(norm(tokens.slice(-2).join(' '))) ?? [];
-
-    if (hits.length === 1) {
-      await db.run('UPDATE players SET is_regen = 1 WHERE id = ?', hits[0]);
-      marked.push({ full_name: fullName, player_id: hits[0] });
-      continue;
-    }
-    if (hits.length > 1) {
-      unmatched.push({ full_name: fullName, reason: `${hits.length} players share this name — mark manually` });
-      continue;
-    }
-    // No match — create a new regen row when we have an fm_id.
-    if (!Number.isInteger(fmId) || fmId <= 0) {
-      unmatched.push({ full_name: fullName, reason: 'no match and no fm_id — cannot create' });
-      continue;
-    }
-    const lastToken = fullName.split(/\s+/).slice(-1)[0];
-    let name = lastToken;
-    if (taken.has(name.toLowerCase())) {
-      if (taken.has(fullName.toLowerCase())) {
-        unmatched.push({ full_name: fullName, reason: `both "${lastToken}" and "${fullName}" already exist` });
-        continue;
-      }
-      name = fullName;
-    }
-    try {
-      let playerId: number;
-      if (db.isPg) {
-        const inserted = (await db.get(
-          `INSERT INTO players (name, full_name, fm_id, position, retired, is_regen)
-           VALUES (?, ?, ?, ?, 0, 1)
-           RETURNING id`,
-          name, fullName, fmId, position,
-        )) as { id: number };
-        playerId = inserted.id;
-      } else {
-        const inserted = (await db.run(
-          `INSERT INTO players (name, full_name, fm_id, position, retired, is_regen)
-           VALUES (?, ?, ?, ?, 0, 1)`,
-          name, fullName, fmId, position,
-        )) as any;
-        playerId = inserted.lastInsertRowid ?? inserted.lastID ?? 0;
-      }
-      taken.add(name.toLowerCase());
-      created.push({ name, full_name: fullName, fm_id: fmId, player_id: playerId });
-    } catch (e: any) {
-      unmatched.push({ full_name: fullName, reason: e?.message ?? String(e) });
-    }
-  }
-  res.json({ marked, created, unmatched });
 });
 
 // Apply the regens list end-to-end. Body:
