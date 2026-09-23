@@ -5154,18 +5154,19 @@ app.post('/api/hall-of-fame/:teamName', async (req, res) => {
 
 // Update Hall of Fame entry
 app.put('/api/hall-of-fame/:id', async (req, res) => {
+  const id = Number(req.params.id);
   try {
     const { playerName, value, numericValue, detail, shirtNumber, category } = req.body;
     await db.run(
       'UPDATE hall_of_fame SET player_name = ?, value = ?, numeric_value = ?, detail = ?, shirt_number = ?, category = ? WHERE id = ?',
-      playerName || null, value, numericValue || 0, detail || null, shirtNumber ?? null, category, req.params.id
+      playerName || null, value, numericValue || 0, detail || null, shirtNumber ?? null, category, id
     );
     // Propagate shirt_number across all categories for same player
     if (playerName && shirtNumber != null) {
-      const entry = await db.get('SELECT team_name FROM hall_of_fame WHERE id = ?', req.params.id) as any;
+      const entry = await db.get('SELECT team_name FROM hall_of_fame WHERE id = ?', id) as any;
       if (entry) {
         await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE team_name = ? AND player_name = ? AND id != ?',
-          shirtNumber, entry.team_name, playerName, req.params.id);
+          shirtNumber, entry.team_name, playerName, id);
       }
     }
     res.json({ success: true });
@@ -5177,7 +5178,7 @@ app.put('/api/hall-of-fame/:id', async (req, res) => {
 // Delete Hall of Fame entry
 app.delete('/api/hall-of-fame/:id', async (req, res) => {
   try {
-    await db.run('DELETE FROM hall_of_fame WHERE id = ?', req.params.id);
+    await db.run('DELETE FROM hall_of_fame WHERE id = ?', Number(req.params.id));
     res.json({ success: true });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -7222,7 +7223,8 @@ app.put('/api/matches/:id', async (req, res) => {
 
 // Update a single player's stats in a match (for player card editing)
 app.put('/api/matches/:matchId/players/:playerId', async (req, res) => {
-  const { matchId, playerId } = req.params;
+  const matchId = Number(req.params.matchId);
+  const playerId = Number(req.params.playerId);
   try {
     const { goals, assists, rating, yellow_cards, red_cards } = req.body;
     await db.transaction(async (tx) => {
@@ -7538,18 +7540,19 @@ function parseCsv(text: string): string[][] {
 
 // Update season properties (team_name, team_color)
 app.put('/api/seasons/:id', async (req, res) => {
+  const id = Number(req.params.id);
   try {
     const { name, team_name, team_color, league_name } = req.body;
     if (name) {
       await db.run('UPDATE seasons SET name = ?, team_name = ?, team_color = ?, league_name = ? WHERE id = ?',
-        name, team_name || null, team_color || null, league_name || null, req.params.id
+        name, team_name || null, team_color || null, league_name || null, id
       );
     } else {
       await db.run('UPDATE seasons SET team_name = ?, team_color = ?, league_name = ? WHERE id = ?',
-        team_name || null, team_color || null, league_name || null, req.params.id
+        team_name || null, team_color || null, league_name || null, id
       );
     }
-    const season = await db.get('SELECT * FROM seasons WHERE id = ?', req.params.id);
+    const season = await db.get('SELECT * FROM seasons WHERE id = ?', id);
     if (!season) return res.status(404).json({ error: 'Season not found' });
     res.json(season);
   } catch (error: any) {
@@ -7559,20 +7562,21 @@ app.put('/api/seasons/:id', async (req, res) => {
 });
 
 app.put('/api/seasons/:id/end', async (req, res) => {
+  const id = Number(req.params.id);
   try {
     const { league_position } = req.body;
     await db.run('UPDATE seasons SET is_ended = 1, league_position = ? WHERE id = ?',
-      league_position ?? null, req.params.id);
-    const season = await db.get('SELECT * FROM seasons WHERE id = ?', req.params.id);
+      league_position ?? null, id);
+    const season = await db.get('SELECT * FROM seasons WHERE id = ?', id);
     if (!season) return res.status(404).json({ error: 'Season not found' });
     // European qualification / relegation-threat pushes, based on final
     // league position. Dedupe per (season, kind) so a manual "end season"
     // click twice doesn't fire twice.
     try {
       const { checkSeasonEndPushes } = await import('./src/pushTriggers.js');
-      await checkSeasonEndPushes(db, Number(req.params.id));
+      await checkSeasonEndPushes(db, id);
     } catch (err) {
-      console.warn('[push] season-end trigger failed for season', req.params.id, err);
+      console.warn('[push] season-end trigger failed for season', id, err);
     }
     res.json(season);
   } catch (error: any) {
@@ -7581,9 +7585,10 @@ app.put('/api/seasons/:id/end', async (req, res) => {
 });
 
 app.put('/api/seasons/:id/reopen', async (req, res) => {
+  const id = Number(req.params.id);
   try {
-    await db.run('UPDATE seasons SET is_ended = 0 WHERE id = ?', req.params.id);
-    const season = await db.get('SELECT * FROM seasons WHERE id = ?', req.params.id);
+    await db.run('UPDATE seasons SET is_ended = 0 WHERE id = ?', id);
+    const season = await db.get('SELECT * FROM seasons WHERE id = ?', id);
     if (!season) return res.status(404).json({ error: 'Season not found' });
     res.json(season);
   } catch (error: any) {
@@ -10954,7 +10959,7 @@ app.post('/api/saves/:saveId/rivals', async (req, res) => {
        VALUES (?, ?, ?, ?)`,
       saveId, club, manager, teamName,
     );
-    const newId = (result as { lastID?: number }).lastID
+    const newId = result.lastInsertRowid
       ?? (await db.get(
         `SELECT id FROM save_rivals
          WHERE save_id = ?
@@ -12676,110 +12681,6 @@ app.post('/api/admin/apply-regens', async (req, res) => {
   res.json({ marked, created, unmatched });
 });
 
-// Apply the regens list end-to-end. Body:
-//   { rows: [{ full_name, fm_id, position? }, ...] }
-// For each row:
-//   1. Match existing (four tiers: full_name / exact / last-1 / last-2,
-//      diacritic-insensitive) → UPDATE is_regen=1  (marked)
-//   2. Not found + has fm_id → INSERT new row is_regen=1  (created)
-//   3. Ambiguous match → surface as unmatched (user picks manually)
-// This closes the loop for regens who never played and don't have a
-// tracker row at all.
-app.post('/api/admin/apply-regens', async (req, res) => {
-  const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
-  if (!rows) return res.status(400).json({ error: 'body must be { rows: [{full_name, fm_id, position?}, ...] }' });
-
-  const norm = (s: string): string =>
-    s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-
-  const players = (await db.all('SELECT id, name, full_name FROM players')) as Array<{ id: number; name: string; full_name: string | null }>;
-  const byExactName = new Map<string, number[]>();
-  const byExactFullName = new Map<string, number[]>();
-  const byLast1 = new Map<string, number[]>();
-  const byLast2 = new Map<string, number[]>();
-  const taken = new Set<string>();
-  const push = (m: Map<string, number[]>, k: string, id: number) => {
-    (m.get(k) ?? m.set(k, []).get(k)!).push(id);
-  };
-  for (const p of players) {
-    const clean = (p.name ?? '').trim();
-    if (clean) {
-      taken.add(clean.toLowerCase());
-      push(byExactName, norm(clean), p.id);
-      const tokens = clean.split(/\s+/);
-      push(byLast1, norm(tokens.slice(-1).join(' ')), p.id);
-      if (tokens.length >= 2) push(byLast2, norm(tokens.slice(-2).join(' ')), p.id);
-    }
-    const full = (p.full_name ?? '').trim();
-    if (full) push(byExactFullName, norm(full), p.id);
-  }
-
-  const marked: Array<{ full_name: string; player_id: number }> = [];
-  const created: Array<{ name: string; full_name: string; fm_id: number; player_id: number }> = [];
-  const unmatched: Array<{ full_name: string; reason: string }> = [];
-
-  for (const row of rows) {
-    const fullName = String(row?.full_name ?? '').trim();
-    if (!fullName) continue;
-    const fmId = Number(row?.fm_id);
-    const position = row?.position ? String(row.position).trim() || null : null;
-    const key = norm(fullName);
-    const tokens = fullName.split(/\s+/);
-    let hits = byExactFullName.get(key) ?? [];
-    if (hits.length === 0) hits = byExactName.get(key) ?? [];
-    if (hits.length === 0) hits = byLast1.get(norm(tokens.slice(-1).join(' '))) ?? [];
-    if (hits.length === 0 && tokens.length >= 2) hits = byLast2.get(norm(tokens.slice(-2).join(' '))) ?? [];
-
-    if (hits.length === 1) {
-      await db.run('UPDATE players SET is_regen = 1 WHERE id = ?', hits[0]);
-      marked.push({ full_name: fullName, player_id: hits[0] });
-      continue;
-    }
-    if (hits.length > 1) {
-      unmatched.push({ full_name: fullName, reason: `${hits.length} players share this name — mark manually` });
-      continue;
-    }
-    // No match — create a new regen row when we have an fm_id.
-    if (!Number.isInteger(fmId) || fmId <= 0) {
-      unmatched.push({ full_name: fullName, reason: 'no match and no fm_id — cannot create' });
-      continue;
-    }
-    const lastToken = fullName.split(/\s+/).slice(-1)[0];
-    let name = lastToken;
-    if (taken.has(name.toLowerCase())) {
-      if (taken.has(fullName.toLowerCase())) {
-        unmatched.push({ full_name: fullName, reason: `both "${lastToken}" and "${fullName}" already exist` });
-        continue;
-      }
-      name = fullName;
-    }
-    try {
-      let playerId: number;
-      if (db.isPg) {
-        const inserted = (await db.get(
-          `INSERT INTO players (name, full_name, fm_id, position, retired, is_regen)
-           VALUES (?, ?, ?, ?, 0, 1)
-           RETURNING id`,
-          name, fullName, fmId, position,
-        )) as { id: number };
-        playerId = inserted.id;
-      } else {
-        const inserted = (await db.run(
-          `INSERT INTO players (name, full_name, fm_id, position, retired, is_regen)
-           VALUES (?, ?, ?, ?, 0, 1)`,
-          name, fullName, fmId, position,
-        )) as any;
-        playerId = inserted.lastInsertRowid ?? inserted.lastID ?? 0;
-      }
-      taken.add(name.toLowerCase());
-      created.push({ name, full_name: fullName, fm_id: fmId, player_id: playerId });
-    } catch (e: any) {
-      unmatched.push({ full_name: fullName, reason: e?.message ?? String(e) });
-    }
-  }
-  res.json({ marked, created, unmatched });
-});
-
 // Bulk-mark players as regens so they're excluded from photo search.
 // Body:
 //   { names: ["Álvaro Cohen", "Ben Klinger", ...] }
@@ -13374,7 +13275,7 @@ app.post('/api/teams/:teamName/alternate-stadiums', async (req, res) => {
        VALUES (?, ?, ?)`,
       teamName, stadiumName, note,
     );
-    const newId = (result as { lastID?: number }).lastID
+    const newId = result.lastInsertRowid
       ?? (await db.get(
         `SELECT id FROM team_alternate_stadiums
          WHERE team_name = ? AND stadium_name = ?
@@ -13527,7 +13428,7 @@ app.post('/api/teams/:teamName/opposition-players', async (req, res) => {
       'INSERT INTO opposition_players (team_name, player_name, position, note) VALUES (?, ?, ?, ?)',
       teamName, playerName, position, note,
     );
-    const newId = (result as { lastID?: number }).lastID
+    const newId = result.lastInsertRowid
       ?? (await db.get(
         'SELECT id FROM opposition_players WHERE team_name = ? AND player_name = ?',
         teamName, playerName,

@@ -1103,8 +1103,8 @@ function TrophiesForm({
   React.useEffect(() => {
     let cancelled = false;
     Promise.all([
-      fetch(`/api/seasons/${seasonId}/trophies`).then((r) => r.json()),
-      fetch(`/api/seasons/${seasonId}/competitions`).then((r) => r.json()),
+      fetch(`/api/seasons/${seasonId}/trophies`).then((r) => { if (!r.ok) throw new Error('Failed to fetch trophies'); return r.json(); }),
+      fetch(`/api/seasons/${seasonId}/competitions`).then((r) => { if (!r.ok) throw new Error('Failed to fetch competitions'); return r.json(); }),
     ])
       .then(([t, c]) => {
         if (cancelled) return;

@@ -29,7 +29,7 @@
  *  Stadium), and the co-location signal covers the cases they'd catch. */
 const VENUE_WORDS = new Set([
   'stadium', 'stadiums', 'stadion', 'stadio', 'stade', 'estadio', 'estadi',
-  'arena', 'park', 'ground', 'grounds', 'field', 'sportpark', 'stadium,',
+  'arena', 'park', 'ground', 'grounds', 'field', 'sportpark',
 ]);
 
 /** Lowercase, strip diacritics and punctuation, collapse whitespace. */
