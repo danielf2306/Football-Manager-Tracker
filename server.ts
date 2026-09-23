@@ -8814,18 +8814,42 @@ app.post('/api/upload-stats', async (req, res) => {
     }
 
     // Check for ambiguous player names — names that partially match multiple existing DB players
-    // Exclude retired players (they can't receive new data) AND players who
-    // have never appeared in a match. The "appeared" filter keeps Hall-of-
-    // Fame-only entries (e.g. a club legend the user added by hand) from
-    // hijacking the suggestion when the OCR returns a common first/last
-    // name — "James" wouldn't auto-pair with a manually-added "James Madison"
-    // until Madison actually plays a match.
-    const dbPlayersForAmbiguity = await db.all(`
-      SELECT DISTINCT p.id, p.name, p.retired
-      FROM players p
-      INNER JOIN match_player_stats mps ON mps.player_id = p.id
-      WHERE p.retired IS NULL OR p.retired = 0
-    `) as { id: number; name: string; retired: number }[];
+    // Ambiguity candidates — scoped to the CURRENT save only. `players`
+    // is a global table across every save, so an unscoped list would
+    // suggest e.g. "Daka" or "Kasa" from a different save as a fuzzy
+    // match for a "Dasa" the current save already has as an exact row.
+    // Only players who have actually appeared in a match belonging to
+    // this save qualify. Retired players are excluded (they can't
+    // receive new stats).
+    const saveIdForAmbiguity = (await db.get(
+      `SELECT t.save_id AS save_id
+         FROM seasons s
+         JOIN tenures t ON t.id = s.tenure_id
+        WHERE s.id = ?`,
+      seasonId,
+    )) as { save_id: number | null } | undefined;
+    const currentSaveId = saveIdForAmbiguity?.save_id ?? null;
+    const dbPlayersForAmbiguity = (currentSaveId != null
+      ? await db.all(`
+          SELECT DISTINCT p.id, p.name, p.retired
+            FROM players p
+            JOIN match_player_stats mps ON mps.player_id = p.id
+            JOIN matches m ON m.id = mps.match_id
+            JOIN seasons s ON s.id = m.season_id
+            JOIN tenures t ON t.id = s.tenure_id
+           WHERE t.save_id = ? AND (p.retired IS NULL OR p.retired = 0)`,
+          currentSaveId,
+        )
+      : await db.all(`
+          SELECT DISTINCT p.id, p.name, p.retired
+            FROM players p
+            INNER JOIN match_player_stats mps ON mps.player_id = p.id
+           WHERE p.retired IS NULL OR p.retired = 0`)
+    ) as { id: number; name: string; retired: number }[];
+    // Exact-name index lets us short-circuit ambiguity for OCR names
+    // that already have a matching row in this save — no popup should
+    // fire when the answer is unambiguous.
+    const dbNamesInThisSave = new Set(dbPlayersForAmbiguity.map((p) => p.name));
     const retiredPlayerNames = new Set(((await db.all('SELECT name FROM players WHERE retired = 1')) as any[]).map(p => p.name));
     const playerNameResolutions = (req.body.playerNameResolutions || {}) as Record<string, string>;
     const rememberResolutions = (req.body.rememberResolutions || {}) as Record<string, boolean>;
@@ -8923,6 +8947,12 @@ app.post('/api/upload-stats', async (req, res) => {
     for (const ocrName of allPlayerNames) {
       // Skip if already resolved by the frontend
       if (playerNameResolutions[ocrName]) continue;
+      // Short-circuit — if the OCR name is already a known player in
+      // THIS save, there's nothing to disambiguate. Prevents fuzzy
+      // candidates from other saves (e.g. "Daka", "Kasa") from
+      // hijacking a "Dasa" the current save already has as an exact
+      // row.
+      if (dbNamesInThisSave.has(ocrName)) continue;
       // Find existing DB players whose name contains the OCR name as a SEPARATE WORD
       // (e.g. "M. Stoinov" matches "Stoinov", but "Harazi" must NOT match "Arazi")
       const ocrLower = ocrName.toLowerCase();
