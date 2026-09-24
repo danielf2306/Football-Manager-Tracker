@@ -38,7 +38,7 @@ export function TrophyDetailSheet({
     ...fmYears.map((year) => ({ year, kind: 'fm' as const, sid: fmSeasonByName[year] })),
     ...historicalYears.map((year) => ({ year, kind: 'seed' as const, sid: undefined as number | undefined })),
   ];
-  const latest = fmYears.length > 0 ? fmYears[fmYears.length - 1] : historicalYears[historicalYears.length - 1];
+  const latest = fmYears.length > 0 ? fmYears[fmYears.length - 1] : historicalYears.length > 0 ? historicalYears[historicalYears.length - 1] : undefined;
 
   return (
     <Sheet open={open} onClose={onClose} desktopWidth={440} ariaLabel={`${title} trophy years`}>

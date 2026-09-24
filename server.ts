@@ -4998,6 +4998,19 @@ app.post('/api/player-merge', async (req, res) => {
       await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', target.id, source.id);
       // Move player_transfers
       await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', target.id, source.id);
+      // Move player_photos: keep target's if it has one, otherwise move source's
+      const targetHasPhoto = await tx.get('SELECT 1 AS x FROM player_photos WHERE player_id = ?', target.id).catch(() => undefined) as any;
+      if (targetHasPhoto) {
+        await tx.run('DELETE FROM player_photos WHERE player_id = ?', source.id).catch(() => undefined);
+      } else {
+        await tx.run('UPDATE player_photos SET player_id = ? WHERE player_id = ?', target.id, source.id).catch(() => undefined);
+      }
+      // Retarget hall_of_fame entries from source name to target name
+      await tx.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', targetPlayerName, sourcePlayerName).catch(() => undefined);
+      // Retarget player_name_resolutions
+      await tx.run('UPDATE player_name_resolutions SET resolved_name = ? WHERE resolved_name = ?', targetPlayerName, sourcePlayerName).catch(() => undefined);
+      // Retarget player_save_full_names
+      await tx.run('UPDATE player_save_full_names SET player_name = ? WHERE player_name = ?', targetPlayerName, sourcePlayerName).catch(() => undefined);
       // Delete source player
       await tx.run('DELETE FROM players WHERE id = ?', source.id);
     });
@@ -7222,7 +7235,9 @@ app.put('/api/matches/:id', async (req, res) => {
 
 // Update a single player's stats in a match (for player card editing)
 app.put('/api/matches/:matchId/players/:playerId', async (req, res) => {
-  const { matchId, playerId } = req.params;
+  const matchId = Number(req.params.matchId);
+  const playerId = Number(req.params.playerId);
+  if (!Number.isFinite(matchId) || !Number.isFinite(playerId)) return res.status(400).json({ error: 'invalid matchId or playerId' });
   try {
     const { goals, assists, rating, yellow_cards, red_cards } = req.body;
     await db.transaction(async (tx) => {
@@ -15066,6 +15081,13 @@ app.put('/api/players/:id', async (req, res) => {
         await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', targetId, sourceId);
         // Move player_transfers
         await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', targetId, sourceId);
+        // Move player_photos: keep target's if it has one, otherwise move source's
+        const tgtPhoto = await tx.get('SELECT 1 AS x FROM player_photos WHERE player_id = ?', targetId).catch(() => undefined) as any;
+        if (tgtPhoto) {
+          await tx.run('DELETE FROM player_photos WHERE player_id = ?', sourceId).catch(() => undefined);
+        } else {
+          await tx.run('UPDATE player_photos SET player_id = ? WHERE player_id = ?', targetId, sourceId).catch(() => undefined);
+        }
 
         // Update target player's position if missing
         if (mergeInto === 'existing') {
@@ -15075,6 +15097,9 @@ app.put('/api/players/:id', async (req, res) => {
           }
         }
 
+        const sourceName = (await tx.get('SELECT name FROM players WHERE id = ?', sourceId) as any)?.name;
+        const targetName = (await tx.get('SELECT name FROM players WHERE id = ?', targetId) as any)?.name;
+
         // If renaming current player (mergeInto === 'current'), update name and delete existing
         if (mergeInto === 'current') {
           await tx.run('UPDATE players SET name = ? WHERE id = ?', name, Number(playerId));
@@ -15082,6 +15107,12 @@ app.put('/api/players/:id', async (req, res) => {
         } else {
           // mergeInto === 'existing': delete source player
           await tx.run('DELETE FROM players WHERE id = ?', sourceId);
+        }
+        // Retarget hall_of_fame, player_name_resolutions, player_save_full_names
+        if (sourceName && targetName) {
+          await tx.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', targetName, sourceName).catch(() => undefined);
+          await tx.run('UPDATE player_name_resolutions SET resolved_name = ? WHERE resolved_name = ?', targetName, sourceName).catch(() => undefined);
+          await tx.run('UPDATE player_save_full_names SET player_name = ? WHERE player_name = ?', targetName, sourceName).catch(() => undefined);
         }
       });
 

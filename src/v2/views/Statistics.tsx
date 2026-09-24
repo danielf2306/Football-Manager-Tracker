@@ -993,7 +993,7 @@ function RatingsHistogramSection({ matches }: { matches: RichMatch[] }) {
 function HotPlayersSection({ matches }: { matches: RichMatch[] }) {
   const openPlayer = useOpenPlayer();
   const last5 = [...matches]
-    .sort((a, b) => new Date(b.match_date ?? '0000-01-01').getTime() - new Date(a.match_date ?? '0000-01-01').getTime())
+    .sort((a, b) => new Date(b.match_date ?? '1900-01-01').getTime() - new Date(a.match_date ?? '1900-01-01').getTime())
     .slice(0, 5);
   const map: Record<string, { name: string; ratings: number[]; goals: number; assists: number; contrib: number }> = {};
   last5.forEach((m) =>
