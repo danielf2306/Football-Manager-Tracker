@@ -117,3 +117,85 @@ describe('streaks, arc, awards', () => {
     expect(r.matchOfTheSeason?.opponent).toBe('B');
   });
 });
+
+describe('round two', () => {
+  it('extremes: biggest win, heaviest defeat, highest-scoring', () => {
+    const r = buildSeasonReview(input({ matches: [m('A', 5, 0), m('B', 1, 4), m('C', 4, 3), m('D', 6, 2)] }));
+    expect(r.extremes.biggestWin?.opponent).toBe('A'); // +5 beats +4
+    expect(r.extremes.heaviestDefeat?.opponent).toBe('B');
+    expect(r.extremes.highestScoring?.opponent).toBe('D'); // 8 goals
+  });
+
+  it('halves: second half better by 0.3+ ppg = improved', () => {
+    const ms = [m('A', 0, 1), m('B', 0, 1), m('C', 1, 1), m('D', 2, 0), m('E', 2, 0), m('F', 2, 0)];
+    const r = buildSeasonReview(input({ matches: ms }));
+    expect(r.halves?.verdict).toBe('improved');
+    expect(r.halves?.first.played).toBe(3);
+  });
+
+  it('home / away split and fortress tag', () => {
+    const home = Array.from({ length: 5 }, (_, i) => m(`H${i}`, 2, 0, { venue: 'home' }));
+    const away = Array.from({ length: 5 }, (_, i) => m(`A${i}`, 0, 1, { venue: 'away' }));
+    const r = buildSeasonReview(input({ matches: [...home, ...away] }));
+    expect(r.homeAway.home.w).toBe(5);
+    expect(r.homeAway.tags).toContain('Fortress');
+    expect(r.homeAway.tags).toContain('Travel sickness');
+  });
+
+  it('months: best and worst with 3+ matches', () => {
+    const ms = [
+      m('A', 1, 0, { match_date: '2025-08-01' }), m('B', 1, 0, { match_date: '2025-08-10' }), m('C', 1, 0, { match_date: '2025-08-20' }),
+      m('D', 0, 1, { match_date: '2025-09-01' }), m('E', 0, 1, { match_date: '2025-09-10' }), m('F', 0, 1, { match_date: '2025-09-20' }),
+      m('G', 0, 1, { match_date: '2025-10-01' }),
+    ];
+    const r = buildSeasonReview(input({ matches: ms }));
+    expect(r.bestMonth).toBe('2025-08');
+    expect(r.worstMonth).toBe('2025-09'); // October has only 1 match
+  });
+
+  it('milestones crossed this season and breakthrough players', () => {
+    const ms = Array.from({ length: 6 }, (_, i) => m(`O${i}`, 1, 0));
+    const apps = ms.flatMap((x) => [
+      { match_id: x.id, player_id: 1, player_name: 'Vet', goals: 1, assists: 0, rating: 7 },
+      { match_id: x.id, player_id: 2, player_name: 'Kid', goals: 0, assists: 1, rating: 7.4 },
+    ]);
+    const r = buildSeasonReview(input({
+      matches: ms, apps,
+      prior: [{ player_id: 1, apps: 96, goals: 22, assists: 0 }],
+      youthIds: [2],
+    }));
+    expect(r.milestones.map((x) => `${x.player}:${x.kind}:${x.milestone}`).sort()).toEqual(['Vet:apps:100', 'Vet:goals:25']);
+    expect(r.breakthrough.map((x) => x.player)).toEqual(['Kid']);
+  });
+
+  it('goal timing buckets', () => {
+    const a = m('A', 3, 0);
+    const r = buildSeasonReview(input({ matches: [a], goals: [g(a, 'X', 5), g(a, 'X', 45), g(a, 'X', 93)] }));
+    expect(r.goalTiming.buckets.map((b) => b.goals)).toEqual([1, 0, 1, 0, 0, 1]);
+  });
+
+  it('ranks the season against the save', () => {
+    const cur = m('A', 3, 0);
+    const r = buildSeasonReview(input({
+      matches: [cur], seasonId: 2,
+      saveSeasons: [
+        { id: 1, name: '24/25', results: [{ gf: 1, ga: 1 }] },
+        { id: 2, name: '25/26', results: [{ gf: 3, ga: 0 }] },
+      ],
+    }));
+    expect(r.saveRank?.ranks.find((x) => x.key === 'ppg')?.rank).toBe(1);
+  });
+
+  it('super-sub counts only bench-labelled appearances', () => {
+    const a = m('A', 2, 0);
+    const b = m('B', 1, 0);
+    const r = buildSeasonReview(input({
+      matches: [a, b],
+      apps: [
+        { match_id: a.id, player_id: 1, player_name: 'Joker', goals: 2, assists: 0, rating: 7, position: 'S3' },
+        { match_id: b.id, player_id: 2, player_name: 'Starter', goals: 1, assists: 0, rating: 7, position: 'ST' },
+      ],
+    }));
+    expect(r.awards.find((x) => x.key === 'supersub')?.player).toBe('Joker');
+  });
+});

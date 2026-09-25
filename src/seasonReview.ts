@@ -41,6 +41,21 @@ export const IMPROVED_MIN_APPS = 5;
 export const IMPROVED_MIN_DELTA = 0.2;
 /** How many cards each list shows. */
 export const TOP_N = 3;
+/** First half vs second half: a points-per-game swing this big is a trend. */
+export const HALF_PPG_SWING = 0.3;
+/** Home / away and month verdicts need at least this many matches. */
+export const SPLIT_MIN_MATCHES = 5;
+export const MONTH_MIN_MATCHES = 3;
+/** Fortress = home win rate at least this (with SPLIT_MIN_MATCHES home games). */
+export const FORTRESS_WIN_RATE = 0.7;
+/** Breakthrough: minimum appearances this season. */
+export const BREAKTHROUGH_MIN_APPS = 5;
+/** Milestones crossed during the season (save totals). */
+export const APP_MILESTONES = [50, 100, 150, 200, 250, 300, 400, 500];
+export const GOAL_MILESTONES = [25, 50, 75, 100, 150, 200, 250, 300];
+export const ASSIST_MILESTONES = [25, 50, 75, 100, 150, 200];
+/** Goal-timing buckets (start minute of each 15-minute slice). */
+export const TIMING_BUCKETS = [1, 16, 31, 46, 61, 76];
 
 // ── Inputs ────────────────────────────────────────────────────────────────
 export type RvMatch = {
@@ -55,6 +70,11 @@ export type RvMatch = {
   possession: number | null;
   penalties_won?: number | null;
   penalties_scored?: number | null;
+  pass_accuracy?: number | null;
+  total_shots?: number | null;
+  shots_on_target?: number | null;
+  corners?: number | null;
+  clear_cut_chances?: number | null;
 };
 export type RvGoal = {
   match_id: number;
@@ -73,7 +93,14 @@ export type RvApp = {
   goals: number;
   assists: number;
   rating: number | null;
+  /** Recorded position for the match — "S1"…"S9" marks a bench slot when
+   *  the upload kept it. */
+  position?: string | null;
 };
+/** Save totals for one player from the seasons BEFORE this one. */
+export type RvPrior = { player_id: number; apps: number; goals: number; assists: number };
+/** Every season of the save with its results — feeds "vs the save's best". */
+export type RvSaveSeason = { id: number; name: string; results: Array<{ gf: number; ga: number }> };
 export type RvTableRow = { team_name: string; position: number };
 
 export type RvInput = {
@@ -88,6 +115,12 @@ export type RvInput = {
   table: RvTableRow[] | null;
   teamName: string | null;
   leagueName: string | null;
+  /** Optional extras (older callers can omit them). */
+  prevMatches?: RvMatch[];
+  prior?: RvPrior[];
+  youthIds?: number[];
+  saveSeasons?: RvSaveSeason[];
+  seasonId?: number;
 };
 
 // ── Outputs ───────────────────────────────────────────────────────────────
@@ -127,6 +160,15 @@ export type RvAward = {
   note: string;
 };
 export type RvFact = { key: string; text: string };
+export type RvSplit = {
+  played: number; w: number; d: number; l: number; gf: number; ga: number;
+  ppg: number; winRate: number;
+};
+export type RvMetric = {
+  key: string; label: string; unit: string; current: number | null; previous: number | null;
+  currentN: number; previousN: number; higherIsBetter: boolean;
+};
+export type RvRank = { key: string; label: string; rank: number; of: number; value: string; best: string };
 
 export type SeasonReview = {
   matchesPlayed: number;
@@ -157,7 +199,31 @@ export type SeasonReview = {
   };
   awards: RvAward[];
   facts: RvFact[];
+  extremes: { biggestWin: RvCard | null; heaviestDefeat: RvCard | null; highestScoring: RvCard | null };
+  halves: { first: RvSplit; second: RvSplit; verdict: 'improved' | 'faded' | 'steady'; scope: 'league' | 'all' } | null;
+  homeAway: { home: RvSplit; away: RvSplit; neutral: RvSplit | null; tags: string[] };
+  months: Array<RvSplit & { month: string }>;
+  bestMonth: string | null;
+  worstMonth: string | null;
+  breakthrough: Array<{ player: string; playerId: number; kind: 'youth' | 'debut'; apps: number; goals: number; assists: number; rating: number | null }>;
+  milestones: Array<{ player: string; playerId: number; kind: 'apps' | 'goals' | 'assists'; milestone: number; total: number }>;
+  goalTiming: { buckets: Array<{ from: number; to: number; goals: number }>; timed: number; total: number };
+  saveRank: { seasons: number; ranks: RvRank[] } | null;
+  metrics: RvMetric[];
 };
+
+function split(ms: RvMatch[]): RvSplit {
+  const w = ms.filter((m) => resultOf(m) === 'W').length;
+  const d = ms.filter((m) => resultOf(m) === 'D').length;
+  const l = ms.length - w - d;
+  const gf = ms.reduce((a, m) => a + m.goals_for, 0);
+  const ga = ms.reduce((a, m) => a + m.goals_against, 0);
+  return {
+    played: ms.length, w, d, l, gf, ga,
+    ppg: ms.length ? (w * 3 + d) / ms.length : 0,
+    winRate: ms.length ? w / ms.length : 0,
+  };
+}
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 export function resultOf(m: { goals_for: number; goals_against: number }): Result {
@@ -614,7 +680,200 @@ export function buildSeasonReview(input: RvInput): SeasonReview {
     facts.push({ key: 'comebacks', text: `Came from behind to take points ${comebacks.length} times.` });
   }
 
+  // ── 4. Extremes ──
+  const pickMax = (ms: RvMatch[], key: (m: RvMatch) => number, tie: (m: RvMatch) => number) =>
+    ms.reduce<RvMatch | null>((best, m) =>
+      !best || key(m) > key(best) || (key(m) === key(best) && tie(m) > tie(best)) ? m : best, null);
+  const bw = pickMax(matches.filter((m) => resultOf(m) === 'W'), (m) => m.goals_for - m.goals_against, (m) => m.goals_for);
+  const hd = pickMax(matches.filter((m) => resultOf(m) === 'L'), (m) => m.goals_against - m.goals_for, (m) => m.goals_against);
+  const hs = pickMax(matches, (m) => m.goals_for + m.goals_against, (m) => m.goals_for - m.goals_against);
+  const extremes = {
+    biggestWin: bw ? card(bw, `Won by ${bw.goals_for - bw.goals_against}`) : null,
+    heaviestDefeat: hd ? card(hd, `Lost by ${hd.goals_against - hd.goals_for}`) : null,
+    highestScoring: hs && hs.goals_for + hs.goals_against > 0 ? card(hs, `${hs.goals_for + hs.goals_against} goals in the match`) : null,
+  };
+
+  // ── 8. First half vs second half (same scope as the arc) ──
+  let halves: SeasonReview['halves'] = null;
+  if (arcMatches.length >= 6) {
+    const mid = Math.ceil(arcMatches.length / 2);
+    const first = split(arcMatches.slice(0, mid));
+    const second = split(arcMatches.slice(mid));
+    const swing = second.ppg - first.ppg;
+    halves = {
+      first, second, scope: arcScope,
+      verdict: swing >= HALF_PPG_SWING ? 'improved' : swing <= -HALF_PPG_SWING ? 'faded' : 'steady',
+    };
+  }
+
+  // ── 9. Home vs away ──
+  const venueOf = (m: RvMatch) => {
+    const v = (m.venue ?? 'home').toLowerCase();
+    return v === 'away' ? 'away' : v === 'neutral' ? 'neutral' : 'home';
+  };
+  const home = split(matches.filter((m) => venueOf(m) === 'home'));
+  const away = split(matches.filter((m) => venueOf(m) === 'away'));
+  const neutralMs = matches.filter((m) => venueOf(m) === 'neutral');
+  const haTags: string[] = [];
+  if (home.played >= SPLIT_MIN_MATCHES && home.winRate >= FORTRESS_WIN_RATE) haTags.push('Fortress');
+  if (home.played >= SPLIT_MIN_MATCHES && away.played >= SPLIT_MIN_MATCHES) {
+    if (away.ppg > home.ppg) haTags.push('Road warriors');
+    else if (home.ppg - away.ppg >= 1) haTags.push('Travel sickness');
+  }
+
+  // ── 10. Month by month (dated matches only) ──
+  const byMonth = new Map<string, RvMatch[]>();
+  for (const m of matches) {
+    const mm = m.match_date ? String(m.match_date).match(/^(\d{4})-(\d{2})/) : null;
+    if (!mm) continue;
+    const k = `${mm[1]}-${mm[2]}`;
+    const l = byMonth.get(k) ?? [];
+    l.push(m);
+    byMonth.set(k, l);
+  }
+  const months = [...byMonth.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([month, ms]) => ({ month, ...split(ms) }));
+  const eligible = months.filter((x) => x.played >= MONTH_MIN_MATCHES);
+  let bestMonth: string | null = null;
+  let worstMonth: string | null = null;
+  if (eligible.length >= 2) {
+    const gd = (x: RvSplit) => x.gf - x.ga;
+    const sorted = [...eligible].sort((a, b) => b.ppg - a.ppg || gd(b) - gd(a));
+    bestMonth = sorted[0].month;
+    const last = sorted[sorted.length - 1];
+    if (last.month !== bestMonth && (last.ppg !== sorted[0].ppg || gd(last) !== gd(sorted[0]))) worstMonth = last.month;
+  }
+
+  // ── 11b. Super-sub (only where the bench label S1–S9 survived the upload) ──
+  const subGoals = new Map<string, number>();
+  for (const a of input.apps) {
+    if (a.goals > 0 && /^S\d{1,2}$/i.test((a.position ?? '').trim())) {
+      subGoals.set(a.player_name, (subGoals.get(a.player_name) ?? 0) + a.goals);
+    }
+  }
+  const superSub = [...subGoals.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+  if (superSub && superSub[1] >= 2) {
+    awards.push({
+      key: 'supersub', title: 'Super-sub', player: superSub[0], value: plural(superSub[1], 'goal'),
+      note: 'Most goals off the bench — only matches where the bench label (S1–S9) was kept',
+    });
+  }
+
+  // ── 14. Breakthrough — youth or first season at the save ──
+  const priorBy = new Map<number, RvPrior>();
+  for (const p of input.prior ?? []) priorBy.set(p.player_id, p);
+  const youth = new Set(input.youthIds ?? []);
+  const perPlayer = new Map<number, { name: string; apps: number; goals: number; assists: number; rSum: number; rN: number }>();
+  for (const a of input.apps) {
+    const e = perPlayer.get(a.player_id) ?? { name: a.player_name, apps: 0, goals: 0, assists: 0, rSum: 0, rN: 0 };
+    e.apps += 1;
+    e.goals += a.goals;
+    e.assists += a.assists;
+    if (known(a.rating) && (a.rating as number) > 0) { e.rSum += a.rating as number; e.rN += 1; }
+    perPlayer.set(a.player_id, e);
+  }
+  const breakthrough = [...perPlayer.entries()]
+    .filter(([id, e]) => e.apps >= BREAKTHROUGH_MIN_APPS && (youth.has(id) || !(priorBy.get(id)?.apps)))
+    .map(([id, e]) => ({
+      player: e.name, playerId: id, kind: (youth.has(id) ? 'youth' : 'debut') as 'youth' | 'debut',
+      apps: e.apps, goals: e.goals, assists: e.assists, rating: e.rN ? Number((e.rSum / e.rN).toFixed(2)) : null,
+    }))
+    .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || (b.goals + b.assists) - (a.goals + a.assists))
+    .slice(0, TOP_N);
+
+  // ── 15. Milestones crossed this season (save totals) ──
+  const milestones: SeasonReview['milestones'] = [];
+  const crossed = (before: number, after: number, list: number[]) =>
+    list.filter((t) => before < t && after >= t).pop() ?? null;
+  for (const [id, e] of perPlayer) {
+    const pr = priorBy.get(id) ?? { player_id: id, apps: 0, goals: 0, assists: 0 };
+    const checks: Array<['apps' | 'goals' | 'assists', number, number, number[]]> = [
+      ['apps', pr.apps, pr.apps + e.apps, APP_MILESTONES],
+      ['goals', pr.goals, pr.goals + e.goals, GOAL_MILESTONES],
+      ['assists', pr.assists, pr.assists + e.assists, ASSIST_MILESTONES],
+    ];
+    for (const [kind, before, after, list] of checks) {
+      const t = crossed(before, after, list);
+      if (t != null) milestones.push({ player: e.name, playerId: id, kind, milestone: t, total: after });
+    }
+  }
+  milestones.sort((a, b) => b.milestone - a.milestone || a.player.localeCompare(b.player));
+
+  // ── 17. Goal timing ──
+  const buckets = TIMING_BUCKETS.map((from, i) => ({
+    from, to: i === TIMING_BUCKETS.length - 1 ? 90 : TIMING_BUCKETS[i + 1] - 1, goals: 0,
+  }));
+  let timedGoals = 0;
+  for (const g of input.goals) {
+    if (!known(g.minute)) continue;
+    timedGoals += 1;
+    const mnt = g.minute as number;
+    let idx = buckets.findIndex((b) => mnt >= b.from && mnt <= b.to);
+    if (idx < 0) idx = mnt > 90 ? buckets.length - 1 : 0;
+    buckets[idx].goals += 1;
+  }
+  const goalTiming = { buckets, timed: timedGoals, total: matches.reduce((a, m) => a + m.goals_for, 0) };
+
+  // ── 18. This season vs every season of the save ──
+  let saveRank: SeasonReview['saveRank'] = null;
+  const played = (input.saveSeasons ?? []).filter((x) => x.results.length > 0);
+  if (played.length >= 2 && input.seasonId != null && played.some((x) => x.id === input.seasonId)) {
+    type Row = { id: number; name: string; s: RvSplit; cs: number };
+    const rows: Row[] = played.map((x) => {
+      const ms = x.results.map((r, i) => ({ id: i, opponent: '', competition: null, goals_for: r.gf, goals_against: r.ga, match_date: null, venue: null, xg: null, possession: null }));
+      return { id: x.id, name: x.name, s: split(ms), cs: x.results.filter((r) => r.ga === 0).length / x.results.length };
+    });
+    const defs: Array<{ key: string; label: string; v: (r: Row) => number; fmt: (n: number) => string; higher: boolean }> = [
+      { key: 'ppg', label: 'Points per game', v: (r) => r.s.ppg, fmt: (n) => n.toFixed(2), higher: true },
+      { key: 'win', label: 'Win rate', v: (r) => r.s.winRate, fmt: (n) => `${Math.round(n * 100)}%`, higher: true },
+      { key: 'gf', label: 'Goals per game', v: (r) => r.s.gf / r.s.played, fmt: (n) => n.toFixed(2), higher: true },
+      { key: 'ga', label: 'Conceded per game', v: (r) => r.s.ga / r.s.played, fmt: (n) => n.toFixed(2), higher: false },
+      { key: 'cs', label: 'Clean-sheet rate', v: (r) => r.cs, fmt: (n) => `${Math.round(n * 100)}%`, higher: true },
+    ];
+    const ranks: RvRank[] = defs.map((d) => {
+      const sorted = [...rows].sort((a, b) => (d.higher ? d.v(b) - d.v(a) : d.v(a) - d.v(b)));
+      const me = rows.find((x) => x.id === input.seasonId)!;
+      // Equal values share a rank.
+      const rank = 1 + sorted.filter((x) => (d.higher ? d.v(x) > d.v(me) : d.v(x) < d.v(me))).length;
+      return { key: d.key, label: d.label, rank, of: rows.length, value: d.fmt(d.v(me)), best: `${sorted[0].name} (${d.fmt(d.v(sorted[0]))})` };
+    });
+    saveRank = { seasons: rows.length, ranks };
+  }
+
+  // ── 19. Match metrics vs last season (per-match averages, recorded values only) ──
+  const avg = (ms: RvMatch[], f: (m: RvMatch) => number | null | undefined) => {
+    const vals = ms.map(f).filter((v): v is number => known(v) && (v as number) > 0);
+    return { v: vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null, n: vals.length };
+  };
+  const prevMs = input.prevMatches ?? [];
+  const metricDefs: Array<{ key: string; label: string; unit: string; f: (m: RvMatch) => number | null | undefined; higher: boolean }> = [
+    { key: 'possession', label: 'Possession', unit: '%', f: (m) => m.possession, higher: true },
+    { key: 'pass', label: 'Pass accuracy', unit: '%', f: (m) => m.pass_accuracy, higher: true },
+    { key: 'xg', label: 'xG', unit: '', f: (m) => m.xg, higher: true },
+    { key: 'shots', label: 'Shots', unit: '', f: (m) => m.total_shots, higher: true },
+    { key: 'sot', label: 'Shots on target', unit: '', f: (m) => m.shots_on_target, higher: true },
+    { key: 'ccc', label: 'Clear-cut chances', unit: '', f: (m) => m.clear_cut_chances, higher: true },
+    { key: 'corners', label: 'Corners', unit: '', f: (m) => m.corners, higher: true },
+  ];
+  const metrics: RvMetric[] = metricDefs
+    .map((d) => {
+      const c = avg(matches, d.f);
+      const p = avg(prevMs, d.f);
+      return { key: d.key, label: d.label, unit: d.unit, current: c.v, previous: p.v, currentN: c.n, previousN: p.n, higherIsBetter: d.higher };
+    })
+    .filter((x) => x.current != null);
+
   return {
+    extremes,
+    halves,
+    homeAway: { home, away, neutral: neutralMs.length ? split(neutralMs) : null, tags: haTags },
+    months,
+    bestMonth,
+    worstMonth,
+    breakthrough,
+    milestones,
+    goalTiming,
+    saveRank,
+    metrics,
     matchesPlayed: matches.length,
     table: ourPos != null ? { ourPosition: ourPos, teams } : null,
     upsets: { scalps, shocks, scalpMode },

@@ -36,7 +36,7 @@ import {
 } from './src/stadiumNames.ts';
 import { findDuplicateTeamGroups, teamCompareKey } from './src/teamNames.ts';
 import { nationGroupKey, pickNationDisplay } from './src/nationNames.ts';
-import { buildSeasonReview, type RvMatch, type RvGoal, type RvOppGoal, type RvApp, type RvTableRow } from './src/seasonReview.ts';
+import { buildSeasonReview, type RvMatch, type RvGoal, type RvOppGoal, type RvApp, type RvTableRow, type RvPrior, type RvSaveSeason } from './src/seasonReview.ts';
 import {
   mergePlayers,
   ratingMinApps,
@@ -10706,6 +10706,37 @@ async function findPreviousPlayedSeason(season: any): Promise<any | null> {
  * know" facts. All the rules live in src/seasonReview.ts; this route only
  * loads the season's rows.
  */
+/** Match rows → the review's match shape, oldest first (by date where there
+ *  is one, then insertion order). */
+function toReviewMatches(rows: any[]): RvMatch[] {
+  const num = (v: any) => (v != null && Number.isFinite(Number(v)) ? Number(v) : null);
+  return [...rows]
+    .sort((a, b) => {
+      const da = a.match_date ? String(a.match_date) : '';
+      const dbb = b.match_date ? String(b.match_date) : '';
+      if (da && dbb && da !== dbb) return da < dbb ? -1 : 1;
+      return Number(a.id) - Number(b.id);
+    })
+    .map((m) => ({
+      id: Number(m.id),
+      opponent: String(m.opponent ?? ''),
+      competition: m.competition ?? null,
+      goals_for: Number(m.goals_for) || 0,
+      goals_against: Number(m.goals_against) || 0,
+      match_date: m.match_date ?? null,
+      venue: m.venue ?? null,
+      xg: num(m.xg),
+      possession: num(m.possession),
+      penalties_won: num(m.penalties_won),
+      penalties_scored: num(m.penalties_scored),
+      pass_accuracy: num(m.pass_accuracy),
+      total_shots: num(m.total_shots),
+      shots_on_target: num(m.shots_on_target),
+      corners: num(m.corners),
+      clear_cut_chances: num(m.clear_cut_chances),
+    }));
+}
+
 app.get('/api/seasons/:id/review', async (req, res) => {
   const seasonId = Number(req.params.id);
   if (!Number.isInteger(seasonId) || seasonId <= 0) return res.status(400).json({ error: 'invalid seasonId' });
@@ -10717,28 +10748,10 @@ app.get('/api/seasons/:id/review', async (req, res) => {
 
     const matchRows = await db.all(
       `SELECT id, opponent, competition, goals_for, goals_against, match_date, venue,
-              xg, possession, penalties_won, penalties_scored, created_at
+              xg, possession, penalties_won, penalties_scored, pass_accuracy, total_shots,
+              shots_on_target, corners, clear_cut_chances, created_at
        FROM matches WHERE season_id = ?`, seasonId) as any[];
-    // Chronological: by date where there is one, then by insertion order.
-    matchRows.sort((a, b) => {
-      const da = a.match_date ? String(a.match_date) : '';
-      const dbb = b.match_date ? String(b.match_date) : '';
-      if (da && dbb && da !== dbb) return da < dbb ? -1 : 1;
-      return Number(a.id) - Number(b.id);
-    });
-    const matches: RvMatch[] = matchRows.map((m) => ({
-      id: Number(m.id),
-      opponent: String(m.opponent ?? ''),
-      competition: m.competition ?? null,
-      goals_for: Number(m.goals_for) || 0,
-      goals_against: Number(m.goals_against) || 0,
-      match_date: m.match_date ?? null,
-      venue: m.venue ?? null,
-      xg: m.xg != null ? Number(m.xg) : null,
-      possession: m.possession != null ? Number(m.possession) : null,
-      penalties_won: m.penalties_won != null ? Number(m.penalties_won) : null,
-      penalties_scored: m.penalties_scored != null ? Number(m.penalties_scored) : null,
-    }));
+    const matches = toReviewMatches(matchRows);
 
     const goals = (await db.all(
       `SELECT mg.match_id, mg.player_id, p.name AS player_name, mg.minute,
@@ -10770,7 +10783,7 @@ app.get('/api/seasons/:id/review', async (req, res) => {
 
     const loadApps = async (sid: number): Promise<RvApp[]> =>
       (await db.all(
-        `SELECT mps.match_id, mps.player_id, p.name AS player_name, mps.goals, mps.assists, mps.rating
+        `SELECT mps.match_id, mps.player_id, p.name AS player_name, mps.goals, mps.assists, mps.rating, mps.position
          FROM match_player_stats mps
          JOIN matches m ON m.id = mps.match_id
          JOIN players p ON p.id = mps.player_id
@@ -10781,10 +10794,89 @@ app.get('/api/seasons/:id/review', async (req, res) => {
         goals: Number(a.goals) || 0,
         assists: Number(a.assists) || 0,
         rating: a.rating != null ? Number(a.rating) : null,
+        position: a.position ?? null,
       }));
     const apps = await loadApps(seasonId);
     const prevSeason = await findPreviousPlayedSeason(season);
     const prevApps = prevSeason ? await loadApps(Number(prevSeason.id)) : [];
+    const prevMatches = prevSeason
+      ? toReviewMatches(await db.all(
+          `SELECT id, opponent, competition, goals_for, goals_against, match_date, venue,
+                  xg, possession, penalties_won, penalties_scored, pass_accuracy, total_shots,
+                  shots_on_target, corners, clear_cut_chances
+           FROM matches WHERE season_id = ?`, prevSeason.id) as any[])
+      : [];
+
+    // Every season of this save, and which of them came BEFORE this one
+    // (by the year in the name; creation time when a name has no year).
+    const tenure = season.tenure_id != null
+      ? await db.get('SELECT save_id FROM tenures WHERE id = ?', season.tenure_id) as any
+      : null;
+    const saveSeasonRows = tenure
+      ? await db.all(
+          `SELECT se.id, se.name, se.created_at FROM seasons se
+           JOIN tenures t ON t.id = se.tenure_id WHERE t.save_id = ?`, tenure.save_id) as any[]
+      : [];
+    const yearOf = (name: string) => parseInt((seasonYearToken(name || '').match(/^\d+/) || ['0'])[0], 10);
+    const curYear = yearOf(season.name);
+    const isEarlier = (x: any) => {
+      const y = yearOf(x.name);
+      if (y > 0 && curYear > 0 && y !== curYear) return y < curYear;
+      return String(x.created_at ?? '') < String(season.created_at ?? '') && Number(x.id) !== seasonId;
+    };
+    const earlierIds = saveSeasonRows.filter((x) => Number(x.id) !== seasonId && isEarlier(x)).map((x) => Number(x.id));
+    let prior: RvPrior[] = [];
+    if (earlierIds.length) {
+      const ph = earlierIds.map(() => '?').join(',');
+      prior = (await db.all(
+        `SELECT mps.player_id,
+                CAST(COUNT(DISTINCT mps.match_id) AS INTEGER) AS apps,
+                CAST(COALESCE(SUM(mps.goals), 0) AS INTEGER) AS goals,
+                CAST(COALESCE(SUM(mps.assists), 0) AS INTEGER) AS assists
+         FROM match_player_stats mps JOIN matches m ON m.id = mps.match_id
+         WHERE m.season_id IN (${ph}) GROUP BY mps.player_id`, ...earlierIds) as any[])
+        .map((x) => ({ player_id: Number(x.player_id), apps: Number(x.apps) || 0, goals: Number(x.goals) || 0, assists: Number(x.assists) || 0 }));
+    }
+    let saveSeasons: RvSaveSeason[] = [];
+    if (saveSeasonRows.length) {
+      const ids = saveSeasonRows.map((x) => Number(x.id));
+      const ph = ids.map(() => '?').join(',');
+      const res = await db.all(
+        `SELECT season_id, goals_for, goals_against FROM matches WHERE season_id IN (${ph})`, ...ids) as any[];
+      saveSeasons = saveSeasonRows.map((x) => ({
+        id: Number(x.id),
+        name: String(x.name),
+        results: res.filter((m) => Number(m.season_id) === Number(x.id))
+          .map((m) => ({ gf: Number(m.goals_for) || 0, ga: Number(m.goals_against) || 0 })),
+      }));
+    }
+
+    // This season's squad — the Best XI is picked client-side from it with
+    // the same engine as the Squad tab.
+    const squad = (await db.all(
+      `SELECT p.id, p.name, p.position, p.secondary_positions, p.shirt_number, p.is_youth, p.nation,
+              CAST(COUNT(DISTINCT mps.match_id) AS INTEGER) AS apps,
+              CAST(COALESCE(SUM(mps.goals), 0) AS INTEGER) AS goals,
+              CAST(COALESCE(SUM(mps.assists), 0) AS INTEGER) AS assists,
+              AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) AS rating
+       FROM match_player_stats mps
+       JOIN matches m ON m.id = mps.match_id
+       JOIN players p ON p.id = mps.player_id
+       WHERE m.season_id = ?
+       GROUP BY p.id, p.name, p.position, p.secondary_positions, p.shirt_number, p.is_youth, p.nation`, seasonId) as any[])
+      .map((x) => ({
+        id: Number(x.id),
+        name: String(x.name),
+        position: x.position ?? null,
+        secondary_positions: x.secondary_positions ?? null,
+        shirt_number: x.shirt_number != null ? Number(x.shirt_number) : null,
+        is_youth: Number(x.is_youth) > 0 ? 1 : 0,
+        nation: x.nation ?? null,
+        apps: Number(x.apps) || 0,
+        goals: Number(x.goals) || 0,
+        assists: Number(x.assists) || 0,
+        rating: x.rating != null ? Number(Number(x.rating).toFixed(2)) : null,
+      }));
 
     // The season's final league table = its latest snapshot.
     let table: RvTableRow[] | null = null;
@@ -10808,11 +10900,17 @@ app.get('/api/seasons/:id/review', async (req, res) => {
       table,
       teamName: season.team_name ?? season.tenure_team ?? null,
       leagueName: season.league_name ?? null,
+      prevMatches,
+      prior,
+      youthIds: squad.filter((x) => x.is_youth === 1).map((x) => x.id),
+      saveSeasons,
+      seasonId,
     });
     res.json({
       season: { id: seasonId, name: season.name, teamName: season.team_name ?? season.tenure_team ?? null, leagueName: season.league_name ?? null },
       previousSeason: prevSeason ? { id: Number(prevSeason.id), name: prevSeason.name } : null,
       tableLabel,
+      squad,
       ...review,
     });
   } catch (err: any) {
