@@ -1,0 +1,730 @@
+import * as React from 'react';
+import { useFetch } from '../hooks/useFetch';
+import { playerDisplayName } from '../lib/playerDisplay';
+import '../styles/sheets.css';
+
+/* ──────────────────────────────────────────────────────────────────────────
+   SeasonReviewPage — the end-of-season recap as a page of its own inside the
+   save (the sidebar / tab bar stay; player and match sheets open over it).
+
+   Two fetches:
+   · /api/seasons/:id/summary — trophies, headline awards, overview KPIs, the
+     delta vs last season and per-competition leaders (the original recap).
+   · /api/seasons/:id/review  — the story of the season: match of the
+     season, upsets, results against the run of play, comebacks and late
+     drama, the points arc, streaks, extra awards and "did you know" facts.
+     Every rule behind those lives in src/seasonReview.ts; each section here
+     shows a one-line "how it's picked" so the numbers are never a mystery.
+   ────────────────────────────────────────────────────────────────────── */
+
+type SeasonAggregate = {
+  totalMatches: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  cleanSheets: number;
+  avgPossession: number;
+  avgXg: number;
+  winRate: number;
+  topScorer: { name: string; goals: number } | null;
+  topAssister: { name: string; assists: number } | null;
+  topRated: { name: string; avgRating: number } | null;
+};
+
+type SummaryResponse = {
+  current?: SeasonAggregate;
+  previous?: { season: { id: number; name: string }; data: SeasonAggregate };
+  trophies?: Array<{ id: number; competition: string; result: string; details: string | null }>;
+  competitions?: Array<{ id: number; competition: string }>;
+  competitionLeaders?: Record<
+    string,
+    {
+      matches: number;
+      topScorer: { name: string; goals: number } | null;
+      topAssister: { name: string; assists: number } | null;
+      topRated: { name: string; avgRating: number } | null;
+    }
+  >;
+};
+
+const TROPHY_RESULT_LABEL: Record<string, string> = {
+  winner: 'Winner',
+  'position-1': 'Champions',
+  'position-2': 'Runner-up',
+  'position-3': '3rd place',
+  'runner-up': 'Runner-up',
+  qualified: 'Qualified',
+  'not-qualified': 'Not qualified',
+};
+
+/* ── /review payload (mirrors src/seasonReview.ts) ── */
+type Result = 'W' | 'D' | 'L';
+type RvCard = {
+  matchId: number;
+  opponent: string;
+  competition: string | null;
+  date: string | null;
+  venue: string | null;
+  gf: number;
+  ga: number;
+  result: Result;
+  note: string;
+};
+type RvStreak = {
+  length: number;
+  from: { matchId: number; opponent: string; date: string | null } | null;
+  to: { matchId: number; opponent: string; date: string | null } | null;
+};
+type RvArcPoint = {
+  matchId: number; n: number; opponent: string; result: Result;
+  gf: number; ga: number; points: number; cumPoints: number;
+};
+type RvWindow = { start: number; end: number; points: number } | null;
+type ReviewResponse = {
+  season: { id: number; name: string; teamName: string | null; leagueName: string | null };
+  previousSeason: { id: number; name: string } | null;
+  tableLabel: string | null;
+  matchesPlayed: number;
+  table: { ourPosition: number | null; teams: number } | null;
+  upsets: { scalps: RvCard[]; shocks: RvCard[]; scalpMode: 'above' | 'top' };
+  runOfPlay: { smashAndGrab: RvCard[]; robbed: RvCard[]; statsMatches: number };
+  drama: {
+    comebacks: RvCard[]; blownLeads: RvCard[]; lateWinners: RvCard[];
+    lateEqualisers: RvCard[]; timelineMatches: number;
+  };
+  matchOfTheSeason: (RvCard & { score: number; reasons: string[] }) | null;
+  arc: { scope: 'league' | 'all'; points: RvArcPoint[]; best: RvWindow; worst: RvWindow };
+  streaks: Record<'wins' | 'unbeaten' | 'cleanSheets' | 'scoring' | 'winless' | 'losses', RvStreak>;
+  awards: Array<{ key: string; title: string; player: string; value: string; note: string }>;
+  facts: Array<{ key: string; text: string }>;
+};
+
+export type SeasonReviewPageProps = {
+  seasonId: number | null;
+  seasonName: string | null;
+  onBack: () => void;
+  onSelectPlayer?: (name: string) => void;
+  onSelectMatch?: (matchId: number) => void;
+};
+
+export function SeasonReviewPage({
+  seasonId,
+  seasonName,
+  onBack,
+  onSelectPlayer,
+  onSelectMatch,
+}: SeasonReviewPageProps) {
+  const summaryUrl = seasonId != null ? `/api/seasons/${seasonId}/summary` : null;
+  const reviewUrl = seasonId != null ? `/api/seasons/${seasonId}/review` : null;
+  const { data, loading } = useFetch<SummaryResponse>(summaryUrl, { persistKey: summaryUrl ?? undefined });
+  const { data: review, error: reviewError } = useFetch<ReviewResponse>(reviewUrl, { persistKey: reviewUrl ?? undefined });
+
+  React.useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [seasonId]);
+
+  const current = data?.current ?? null;
+  const previous = data?.previous ?? null;
+  const trophies = data?.trophies ?? [];
+  const leaders = data?.competitionLeaders ?? null;
+
+  return (
+    <div style={{ maxWidth: 880, width: '100%', margin: '0 auto' }}>
+      <div className="bcast" style={{ gap: 18, padding: '16px 16px 48px' }}>
+        <div>
+          <button
+            type="button"
+            onClick={onBack}
+            style={{
+              background: 'none', border: 'none', padding: 0, cursor: 'pointer',
+              fontSize: 11, fontWeight: 700, letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--ink-3)',
+            }}
+          >
+            ← Back
+          </button>
+          <div className="bc-head" style={{ marginTop: 8 }}>
+            <div className="min-w-0">
+              <div className="bc-title" style={{ fontSize: 24 }}>Season review</div>
+              <div className="bc-desc">
+                {seasonName ?? 'Recap'}
+                {review?.table?.ourPosition != null && ` · finished ${ordinal(review.table.ourPosition)} of ${review.table.teams}`}
+                {previous?.season && ` · vs ${previous.season.name}`}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {loading && !data ? (
+          <div className="hint" style={{ textAlign: 'center', padding: 18 }}>Crunching the season…</div>
+        ) : !current ? (
+          <div className="hint" style={{ textAlign: 'center', padding: 18 }}>No matches recorded for this season yet.</div>
+        ) : (
+          <>
+            {review?.matchOfTheSeason && (
+              <MatchOfTheSeason m={review.matchOfTheSeason} onSelectMatch={onSelectMatch} />
+            )}
+
+            {trophies.length > 0 && (
+              <div className="grp">
+                <span className="lab gold">Trophies &amp; results</span>
+                <div className="tchips">
+                  {trophies.map((t) => {
+                    const win = t.result === 'winner' || t.result === 'position-1';
+                    const runnerUp = t.result === 'runner-up' || t.result === 'position-2';
+                    const icon = win ? '🏆' : runnerUp ? '🥈' : '🏅';
+                    const label = TROPHY_RESULT_LABEL[t.result] ?? t.result.replace(/-/g, ' ');
+                    return (
+                      <div className={'tchip' + (win ? ' win' : '')} key={t.id}>
+                        <span className="ti" aria-hidden>{icon}</span>
+                        <div>
+                          <div className="tn">{t.competition}</div>
+                          <div className="tr">{label}{t.details ? ` · ${t.details}` : ''}</div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {(current.topScorer || current.topAssister || current.topRated) && (
+              <div className="grp">
+                <span className="lab">Season awards</span>
+                <div className="awards">
+                  {current.topScorer && <Award role="Top scorer" tint="gold" name={playerDisplayName(current.topScorer.name)} value={current.topScorer.goals} unit="G" onClick={onSelectPlayer ? () => onSelectPlayer(current.topScorer!.name) : undefined} />}
+                  {current.topAssister && <Award role="Top assister" tint="blue" name={playerDisplayName(current.topAssister.name)} value={current.topAssister.assists} unit="A" onClick={onSelectPlayer ? () => onSelectPlayer(current.topAssister!.name) : undefined} />}
+                  {current.topRated && <Award role="Top rated" tint="purple" name={playerDisplayName(current.topRated.name)} value={current.topRated.avgRating.toFixed(2)} onClick={onSelectPlayer ? () => onSelectPlayer(current.topRated!.name) : undefined} />}
+                </div>
+              </div>
+            )}
+
+            <div className="grp">
+              <span className="lab">Season overview</span>
+              <div className="kpis c4">
+                <div className="kpi"><div className="v">{current.totalMatches}</div><div className="l">Matches</div></div>
+                <div className="kpi"><div className="v pos">{current.wins}</div><div className="l">Wins</div></div>
+                <div className="kpi"><div className="v">{current.draws}</div><div className="l">Draws</div></div>
+                <div className="kpi"><div className="v neg">{current.losses}</div><div className="l">Losses</div></div>
+                <div className="kpi"><div className="v">{current.goalsFor}</div><div className="l">GF</div></div>
+                <div className="kpi"><div className="v neg">{current.goalsAgainst}</div><div className="l">GA</div></div>
+                <div className="kpi"><div className="v pos">{current.cleanSheets}</div><div className="l">Clean</div></div>
+                <div className="kpi"><div className="v blue">{current.winRate.toFixed(1)}%</div><div className="l">Win</div></div>
+              </div>
+            </div>
+
+            {previous ? (
+              <div className="panel">
+                <div className="ph"><span className="pt">vs {previous.season.name}</span></div>
+                {buildDeltaRows(current, previous.data).map((r) => (
+                  <div className="drow" key={r.label}>
+                    <div>
+                      <div className="dl">{r.label}</div>
+                      <div className="dv num">{r.curr}</div>
+                      <div className="dp">prev: {r.prev}</div>
+                    </div>
+                    <span className={'delta ' + (r.positive ? 'up' : r.negative ? 'down' : 'flat')}>
+                      {r.positive ? '▲' : r.negative ? '▼' : '—'} {Math.abs(r.delta).toFixed(r.delta % 1 === 0 ? 0 : 2)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="grp">
+                <span className="lab">vs previous season</span>
+                <div className="hint" style={{ textAlign: 'center', padding: 14 }}>No earlier season recorded for this team.</div>
+              </div>
+            )}
+
+            {leaders && Object.keys(leaders).length > 0 && (
+              <div className="grp">
+                <span className="lab">Competition leaders</span>
+                {Object.entries(leaders).map(([comp, cl]) => (
+                  <div className="panel" key={comp}>
+                    <div className="ph"><span className="pt">{comp}<span className="ct">{cl.matches} matches</span></span></div>
+                    <div className="awards" style={{ padding: 11 }}>
+                      <Award role="Top scorer" tint="gold" name={cl.topScorer?.name ?? '—'} value={cl.topScorer ? cl.topScorer.goals : '—'} unit={cl.topScorer ? 'G' : undefined} onClick={cl.topScorer && onSelectPlayer ? () => onSelectPlayer(cl.topScorer!.name) : undefined} />
+                      <Award role="Top assister" tint="blue" name={cl.topAssister?.name ?? '—'} value={cl.topAssister ? cl.topAssister.assists : '—'} unit={cl.topAssister ? 'A' : undefined} onClick={cl.topAssister && onSelectPlayer ? () => onSelectPlayer(cl.topAssister!.name) : undefined} />
+                      <Award role="Top rated" tint="purple" name={cl.topRated?.name ?? '—'} value={cl.topRated ? cl.topRated.avgRating.toFixed(2) : '—'} onClick={cl.topRated && onSelectPlayer ? () => onSelectPlayer(cl.topRated!.name) : undefined} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {reviewError && !review && (
+              <div className="hint" style={{ textAlign: 'center', padding: 14 }}>Couldn't load the season story: {reviewError}</div>
+            )}
+            {review && (
+              <>
+                <SeasonArc review={review} onSelectMatch={onSelectMatch} />
+                <Streaks streaks={review.streaks} onSelectMatch={onSelectMatch} />
+                <Upsets review={review} onSelectMatch={onSelectMatch} />
+                <RunOfPlay review={review} onSelectMatch={onSelectMatch} />
+                <Drama review={review} onSelectMatch={onSelectMatch} />
+                <MoreAwards awards={review.awards} onSelectPlayer={onSelectPlayer} />
+                <Facts facts={review.facts} />
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ordinal(n: number): string {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+
+function shortDate(d: string | null): string | null {
+  if (!d) return null;
+  const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}` : String(d);
+}
+
+/** Section header + the one-line rule behind it. */
+function Section({
+  title,
+  rule,
+  tone,
+  children,
+}: {
+  title: string;
+  rule: React.ReactNode;
+  tone?: 'gold';
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="grp">
+      <span className={'lab' + (tone === 'gold' ? ' gold' : '')}>{title}</span>
+      <div className="hint" style={{ marginTop: -3 }}>ⓘ {rule}</div>
+      {children}
+    </div>
+  );
+}
+
+const RESULT_TONE: Record<Result, string> = { W: 'var(--pos)', D: 'var(--ink-3)', L: 'var(--neg)' };
+
+function MatchCard({
+  c,
+  onSelectMatch,
+  compact,
+}: {
+  key?: React.Key;
+  c: RvCard;
+  onSelectMatch?: (id: number) => void;
+  compact?: boolean;
+}) {
+  const Tag: any = onSelectMatch ? 'button' : 'div';
+  const venue = (c.venue ?? 'home').toLowerCase();
+  return (
+    <Tag
+      type={onSelectMatch ? 'button' : undefined}
+      onClick={onSelectMatch ? () => onSelectMatch(c.matchId) : undefined}
+      style={{
+        display: 'flex', alignItems: 'center', gap: 11, width: '100%', textAlign: 'left',
+        padding: compact ? '9px 11px' : '11px 12px', borderRadius: 11, cursor: onSelectMatch ? 'pointer' : 'default',
+        background: 'var(--surface-2)', border: '1px solid var(--line-soft)',
+        borderLeft: `3px solid ${RESULT_TONE[c.result]}`, color: 'var(--ink)',
+      }}
+    >
+      <div className="num exp" style={{ fontSize: 18, fontWeight: 800, minWidth: 44, textAlign: 'center' }}>
+        {c.gf}–{c.ga}
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontWeight: 800, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          {venue === 'away' ? '@ ' : 'vs '}{c.opponent}
+        </div>
+        <div style={{ fontSize: 10.5, color: 'var(--ink-3)', fontWeight: 700, marginTop: 1 }}>
+          {[c.competition, shortDate(c.date)].filter(Boolean).join(' · ')}
+        </div>
+        <div style={{ fontSize: 11.5, color: 'var(--ink-2)', fontWeight: 600, marginTop: 3 }}>{c.note}</div>
+      </div>
+      {onSelectMatch && <span aria-hidden style={{ color: 'var(--ink-4)', fontWeight: 800 }}>›</span>}
+    </Tag>
+  );
+}
+
+function CardList({
+  cards,
+  empty,
+  onSelectMatch,
+}: {
+  cards: RvCard[];
+  empty: string;
+  onSelectMatch?: (id: number) => void;
+}) {
+  if (cards.length === 0) return <div className="hint" style={{ padding: '4px 2px' }}>{empty}</div>;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+      {cards.map((c) => <MatchCard key={c.matchId} c={c} onSelectMatch={onSelectMatch} compact />)}
+    </div>
+  );
+}
+
+function SubHead({ children }: { children: React.ReactNode }) {
+  return (
+    <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-2)', marginTop: 4 }}>{children}</div>
+  );
+}
+
+/* ── Match of the season ── */
+function MatchOfTheSeason({
+  m,
+  onSelectMatch,
+}: {
+  m: NonNullable<ReviewResponse['matchOfTheSeason']>;
+  onSelectMatch?: (id: number) => void;
+}) {
+  return (
+    <Section
+      title="🎬 Match of the season"
+      tone="gold"
+      rule="Drama score: 1 per goal · +2 decided by one goal or level · +3 decided from the 80' · +4 a comeback · +2 opponent finished top-4 · +1 a win. Highest score wins; ties go to more goals."
+    >
+      <MatchCard c={{ ...m, note: `Score ${m.score} — ${m.reasons.join(' · ')}` }} onSelectMatch={onSelectMatch} />
+    </Section>
+  );
+}
+
+/* ── Season arc — cumulative points, with best / worst 5-match runs ── */
+function SeasonArc({ review, onSelectMatch }: { review: ReviewResponse; onSelectMatch?: (id: number) => void }) {
+  const { points, best, worst, scope } = review.arc;
+  const [hover, setHover] = React.useState<number | null>(null);
+  if (points.length < 2) return null;
+  const W = 640;
+  const H = 200;
+  const padL = 30;
+  const padR = 12;
+  const padT = 12;
+  const padB = 22;
+  const maxY = Math.max(3, points[points.length - 1].cumPoints);
+  const x = (i: number) => padL + (i / (points.length - 1)) * (W - padL - padR);
+  const y = (v: number) => padT + (1 - v / maxY) * (H - padT - padB);
+  const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.cumPoints).toFixed(1)}`).join(' ');
+  const ticks = [0, Math.round(maxY / 2), maxY];
+  const band = (w: RvWindow, fill: string) =>
+    w ? (
+      <rect
+        x={x(w.start) - 4}
+        y={padT}
+        width={Math.max(8, x(w.end) - x(w.start) + 8)}
+        height={H - padT - padB}
+        fill={fill}
+        rx={4}
+      />
+    ) : null;
+  const h = hover != null ? points[hover] : null;
+  const winLabel = (w: RvWindow) =>
+    w ? `matches ${w.start + 1}–${w.end + 1} (${points[w.start].opponent} → ${points[w.end].opponent}), ${w.points} pts` : '';
+
+  return (
+    <Section
+      title="📈 Season arc"
+      rule={
+        <>
+          Cumulative points (win 3, draw 1) over {scope === 'league' ? 'league matches' : 'all matches'}, in date order.
+          The shaded runs are the best and worst stretch of 5 consecutive matches by points.
+        </>
+      }
+    >
+      <div className="panel" style={{ padding: '10px 10px 6px', position: 'relative' }}>
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          style={{ width: '100%', height: 'auto', display: 'block' }}
+          role="img"
+          aria-label={`Cumulative points across ${points.length} matches, ending on ${points[points.length - 1].cumPoints}`}
+          onMouseLeave={() => setHover(null)}
+        >
+          {band(best, 'var(--pos-soft)')}
+          {band(worst, 'var(--neg-soft)')}
+          {ticks.map((t) => (
+            <g key={t}>
+              <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="var(--line-soft)" strokeWidth={1} />
+              <text x={padL - 6} y={y(t) + 3} textAnchor="end" fontSize={9} fill="var(--ink-4)">{t}</text>
+            </g>
+          ))}
+          <text x={padL} y={H - 6} fontSize={9} fill="var(--ink-4)">1</text>
+          <text x={W - padR} y={H - 6} textAnchor="end" fontSize={9} fill="var(--ink-4)">{points.length}</text>
+          <path d={path} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          {h && hover != null && (
+            <>
+              <line x1={x(hover)} x2={x(hover)} y1={padT} y2={H - padB} stroke="var(--ink-4)" strokeWidth={1} strokeDasharray="3 3" />
+              <circle cx={x(hover)} cy={y(h.cumPoints)} r={4.5} fill={RESULT_TONE[h.result]} stroke="var(--surface)" strokeWidth={2} />
+            </>
+          )}
+          {/* Hit targets — one column per match, wider than the mark. */}
+          {points.map((p, i) => (
+            <rect
+              key={p.matchId}
+              x={x(i) - (W - padL - padR) / (points.length - 1) / 2}
+              y={0}
+              width={(W - padL - padR) / (points.length - 1)}
+              height={H}
+              fill="transparent"
+              style={{ cursor: onSelectMatch ? 'pointer' : 'default' }}
+              onMouseEnter={() => setHover(i)}
+              onClick={() => { setHover(i); onSelectMatch?.(p.matchId); }}
+            />
+          ))}
+        </svg>
+        {h && (
+          <div
+            style={{
+              position: 'absolute', top: 10, right: 12, padding: '5px 9px', borderRadius: 8,
+              background: 'var(--surface)', border: '1px solid var(--line)', fontSize: 11.5, fontWeight: 700,
+              color: 'var(--ink)', pointerEvents: 'none',
+            }}
+          >
+            #{h.n} {h.result} {h.gf}–{h.ga} vs {h.opponent} · <span className="num">{h.cumPoints} pts</span>
+          </div>
+        )}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11, fontWeight: 700, color: 'var(--ink-2)', padding: '6px 4px 2px' }}>
+          {best && <span><span aria-hidden style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: 'var(--pos-soft)', border: '1px solid var(--pos)', marginRight: 6 }} />Best run: {winLabel(best)}</span>}
+          {worst && <span><span aria-hidden style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: 'var(--neg-soft)', border: '1px solid var(--neg)', marginRight: 6 }} />Worst run: {winLabel(worst)}</span>}
+        </div>
+      </div>
+    </Section>
+  );
+}
+
+/* ── Streaks ── */
+function Streaks({ streaks, onSelectMatch }: { streaks: ReviewResponse['streaks']; onSelectMatch?: (id: number) => void }) {
+  const rows: Array<{ k: keyof ReviewResponse['streaks']; label: string; tone: string }> = [
+    { k: 'wins', label: 'Wins in a row', tone: 'pos' },
+    { k: 'unbeaten', label: 'Unbeaten run', tone: 'pos' },
+    { k: 'cleanSheets', label: 'Clean sheets in a row', tone: 'pos' },
+    { k: 'scoring', label: 'Scored in every match', tone: 'blue' },
+    { k: 'winless', label: 'Without a win', tone: 'neg' },
+    { k: 'losses', label: 'Defeats in a row', tone: 'neg' },
+  ];
+  return (
+    <Section title="🔥 Streaks" rule="Longest run of consecutive matches in every competition, in date order. The first longest run wins a tie.">
+      <div className="kpis" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(128px, 1fr))' }}>
+        {rows.map((r) => {
+          const s = streaks[r.k];
+          const Tag: any = s.from && onSelectMatch ? 'button' : 'div';
+          return (
+            <Tag
+              key={r.k}
+              type={Tag === 'button' ? 'button' : undefined}
+              className="kpi"
+              onClick={Tag === 'button' ? () => onSelectMatch!(s.from!.matchId) : undefined}
+              style={{ cursor: Tag === 'button' ? 'pointer' : 'default', color: 'inherit' }}
+            >
+              <div className={`v ${r.tone}`}>{s.length}</div>
+              <div className="l">{r.label}</div>
+              {s.from && s.to && s.length > 1 && (
+                <div style={{ fontSize: 9.5, color: 'var(--ink-3)', fontWeight: 600, marginTop: 4, lineHeight: 1.3 }}>
+                  {s.from.opponent} → {s.to.opponent}
+                </div>
+              )}
+            </Tag>
+          );
+        })}
+      </div>
+    </Section>
+  );
+}
+
+/* ── Upsets ── */
+function Upsets({ review, onSelectMatch }: { review: ReviewResponse; onSelectMatch?: (id: number) => void }) {
+  if (!review.table) {
+    return (
+      <Section title="😱 Upsets" rule="Needs a league table uploaded for this season — opponents are ranked by where they finished.">
+        <div className="hint" style={{ padding: '4px 2px' }}>No league table for this season (or your club isn't in it), so upsets can't be judged.</div>
+      </Section>
+    );
+  }
+  const { scalps, shocks, scalpMode } = review.upsets;
+  return (
+    <Section
+      title="😱 Upsets"
+      rule={
+        <>
+          Judged by the season's latest uploaded league table{review.tableLabel ? ` (${review.tableLabel})` : ''}, in every competition,
+          against teams in that table. Big scalp = a win over a team that finished above you (biggest gap first).
+          Shock defeat = a loss to a team that finished 5+ places below you. Top 3 of each.
+        </>
+      }
+    >
+      <SubHead>{scalpMode === 'above' ? 'Biggest scalps' : 'Biggest scalps — you finished top, so: wins over the top 4'}</SubHead>
+      <CardList cards={scalps} empty="No wins over teams that finished above you." onSelectMatch={onSelectMatch} />
+      <SubHead>Shock defeats</SubHead>
+      <CardList cards={shocks} empty="No defeats to teams 5+ places below — nothing embarrassing. 👏" onSelectMatch={onSelectMatch} />
+    </Section>
+  );
+}
+
+/* ── Against the run of play ── */
+function RunOfPlay({ review, onSelectMatch }: { review: ReviewResponse; onSelectMatch?: (id: number) => void }) {
+  const { smashAndGrab, robbed, statsMatches } = review.runOfPlay;
+  return (
+    <Section
+      title="🎲 Against the run of play"
+      rule={
+        <>
+          Uses the matches with xG or possession recorded ({statsMatches} of {review.matchesPlayed}); opponent xG isn't stored.
+          Smash &amp; grab = a win with goals ≥ xG + 1.5, or with ≤ 40% possession.
+          Robbed = a draw/defeat with xG ≥ goals + 1.5, or a defeat with ≥ 60% possession.
+        </>
+      }
+    >
+      <SubHead>Smash &amp; grab wins</SubHead>
+      <CardList cards={smashAndGrab} empty="No wins against the run of play." onSelectMatch={onSelectMatch} />
+      <SubHead>Robbed</SubHead>
+      <CardList cards={robbed} empty="No results that clearly got away." onSelectMatch={onSelectMatch} />
+    </Section>
+  );
+}
+
+/* ── Comebacks & late drama ── */
+function Drama({ review, onSelectMatch }: { review: ReviewResponse; onSelectMatch?: (id: number) => void }) {
+  const d = review.drama;
+  return (
+    <Section
+      title="⚡ Comebacks & late drama"
+      rule={
+        <>
+          Late winner = the game-winning goal (the one that put you one ahead of the opponent's final total) came from the 80'.
+          Comebacks, blown leads and late equalisers need the minute of every goal on both sides — conceded-goal minutes are
+          only saved for rival matches, so those were checked in {d.timelineMatches} match{d.timelineMatches === 1 ? '' : 'es'}.
+        </>
+      }
+    >
+      <SubHead>Late winners</SubHead>
+      <CardList cards={d.lateWinners} empty="No wins settled from the 80th minute." onSelectMatch={onSelectMatch} />
+      {(d.comebacks.length > 0 || d.timelineMatches > 0) && (
+        <>
+          <SubHead>Comebacks</SubHead>
+          <CardList cards={d.comebacks} empty="No comebacks in the matches that could be checked." onSelectMatch={onSelectMatch} />
+        </>
+      )}
+      {d.lateEqualisers.length > 0 && (
+        <>
+          <SubHead>Late equalisers</SubHead>
+          <CardList cards={d.lateEqualisers} empty="" onSelectMatch={onSelectMatch} />
+        </>
+      )}
+      {d.blownLeads.length > 0 && (
+        <>
+          <SubHead>Blown leads</SubHead>
+          <CardList cards={d.blownLeads} empty="" onSelectMatch={onSelectMatch} />
+        </>
+      )}
+    </Section>
+  );
+}
+
+/* ── More awards ── */
+function MoreAwards({
+  awards,
+  onSelectPlayer,
+}: {
+  awards: ReviewResponse['awards'];
+  onSelectPlayer?: (name: string) => void;
+}) {
+  if (awards.length === 0) return null;
+  return (
+    <Section title="🏅 More awards" rule="Each award's rule is under its name. An award only appears when someone clears its bar (e.g. 2+ game-winning goals).">
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 8 }}>
+        {awards.map((a) => {
+          const pair = a.key === 'duo';
+          const label = pair
+            ? a.player.split(' → ').map((n) => playerDisplayName(n)).join(' → ')
+            : playerDisplayName(a.player);
+          const Tag: any = !pair && onSelectPlayer ? 'button' : 'div';
+          return (
+            <Tag
+              key={a.key}
+              type={Tag === 'button' ? 'button' : undefined}
+              className="award"
+              onClick={Tag === 'button' ? () => onSelectPlayer!(a.player) : undefined}
+              style={{ textAlign: 'left', cursor: Tag === 'button' ? 'pointer' : 'default', color: 'inherit' }}
+            >
+              <div className="role gold">{a.title}</div>
+              <div className="nm">{label}</div>
+              <div className="val gold" style={{ fontSize: 15 }}>{a.value}</div>
+              <div className="hint" style={{ marginTop: 4 }}>{a.note}</div>
+            </Tag>
+          );
+        })}
+      </div>
+    </Section>
+  );
+}
+
+/* ── Did you know ── */
+function Facts({ facts }: { facts: ReviewResponse['facts'] }) {
+  if (facts.length === 0) return null;
+  return (
+    <Section title="💡 Did you know?" rule="Only facts that clear their bar show up — e.g. 3+ clean sheets, a scoreline seen 3+ times, a scorer with 3+ scoring games and no defeat.">
+      <div className="panel">
+        {facts.map((f, i) => (
+          <div
+            key={f.key}
+            style={{
+              padding: '10px 13px', fontSize: 13, fontWeight: 600, color: 'var(--ink)',
+              borderTop: i ? '1px solid var(--line-soft)' : undefined,
+            }}
+          >
+            {f.text}
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+function Award({
+  role,
+  tint,
+  name,
+  value,
+  unit,
+  onClick,
+}: {
+  role: string;
+  tint: 'gold' | 'blue' | 'purple';
+  name: string;
+  value: React.ReactNode;
+  unit?: string;
+  onClick?: () => void;
+}) {
+  const Tag: any = onClick ? 'button' : 'div';
+  return (
+    <Tag type={onClick ? 'button' : undefined} className="award" onClick={onClick}>
+      <div className={`role ${tint}`}>{role}</div>
+      <div className="nm">{name}</div>
+      <div className={`val ${tint}`}>{value}{unit && <small>{unit}</small>}</div>
+    </Tag>
+  );
+}
+
+function buildDeltaRows(
+  current: SeasonAggregate,
+  prev: SeasonAggregate,
+): Array<{ label: string; curr: string; prev: string; delta: number; positive: boolean; negative: boolean }> {
+  const gpm = (s: SeasonAggregate) => (s.totalMatches > 0 ? s.goalsFor / s.totalMatches : 0);
+  const cpm = (s: SeasonAggregate) => (s.totalMatches > 0 ? s.goalsAgainst / s.totalMatches : 0);
+  const raw: Array<{ label: string; curr: string; prev: string; delta: number; invert?: boolean }> = [
+    { label: 'Win rate', curr: `${current.winRate.toFixed(1)}%`, prev: `${prev.winRate.toFixed(1)}%`, delta: current.winRate - prev.winRate },
+    { label: 'Goals / match', curr: gpm(current).toFixed(2), prev: gpm(prev).toFixed(2), delta: gpm(current) - gpm(prev) },
+    { label: 'Conceded / match', curr: cpm(current).toFixed(2), prev: cpm(prev).toFixed(2), delta: cpm(current) - cpm(prev), invert: true },
+    { label: 'Avg possession', curr: `${current.avgPossession.toFixed(1)}%`, prev: `${prev.avgPossession.toFixed(1)}%`, delta: current.avgPossession - prev.avgPossession },
+    { label: 'Avg xG', curr: current.avgXg.toFixed(2), prev: prev.avgXg.toFixed(2), delta: current.avgXg - prev.avgXg },
+    { label: 'Clean sheets', curr: String(current.cleanSheets), prev: String(prev.cleanSheets), delta: current.cleanSheets - prev.cleanSheets },
+  ];
+  return raw.map((r) => ({
+    label: r.label,
+    curr: r.curr,
+    prev: r.prev,
+    delta: r.delta,
+    positive: r.invert ? r.delta < 0 : r.delta > 0,
+    negative: r.invert ? r.delta > 0 : r.delta < 0,
+  }));
+}
