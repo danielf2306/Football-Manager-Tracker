@@ -3122,7 +3122,7 @@ app.get('/api/nations/atlas', async (_req, res) => {
     // so the atlas can also list who is still missing one.
     const rows = await db.all(`
       SELECT p.id, p.name, p.full_name, p.position, p.shirt_number,
-        p.nation, p.second_nation, p.is_youth, p.retired,
+        p.nation, p.second_nation, p.is_youth, p.retired, p.is_regen,
         t.save_id, s.name AS save_name,
         CAST(COUNT(DISTINCT mps.match_id) AS INTEGER) as apps,
         CAST(COALESCE(SUM(mps.goals), 0) AS INTEGER) as goals,
@@ -3136,7 +3136,7 @@ app.get('/api/nations/atlas', async (_req, res) => {
       JOIN tenures t ON t.id = se.tenure_id
       JOIN saves s ON s.id = t.save_id
       GROUP BY p.id, p.name, p.full_name, p.position, p.shirt_number,
-        p.nation, p.second_nation, p.is_youth, p.retired, t.save_id, s.name
+        p.nation, p.second_nation, p.is_youth, p.retired, p.is_regen, t.save_id, s.name
     `) as any[];
     const photoIds = new Set<number>(
       ((await db.all('SELECT player_id FROM player_photos').catch(() => [])) as any[])
@@ -3150,7 +3150,12 @@ app.get('/api/nations/atlas', async (_req, res) => {
       is_youth: number; retired: number;
       apps: number; goals: number; assists: number; avg_rating: number | null;
     };
-    type RosterPlayer = Star & { has_photo: number; saveNames: string[] };
+    type RosterPlayer = Star & {
+      has_photo: number;
+      /** FM newgen — no real-world face, so never flagged for a photo. */
+      is_regen: number;
+      saveNames: string[];
+    };
 
     // Aggregate per player first (a player can span multiple saves — we
     // want their combined apps/goals, but count them once).
@@ -3177,6 +3182,7 @@ app.get('/api/nations/atlas', async (_req, res) => {
             retired: Number(r.retired) > 0 ? 1 : 0,
             apps: 0, goals: 0, assists: 0, avg_rating: null,
             has_photo: photoIds.has(id) ? 1 : 0,
+            is_regen: Number(r.is_regen) > 0 ? 1 : 0,
             saveNames: [],
           },
           saveIds: new Set(),
@@ -3287,7 +3293,7 @@ app.get('/api/nations/atlas', async (_req, res) => {
           (row.avg_rating ?? 0) === (bucket.star.avg_rating ?? 0) &&
           row.apps > bucket.star.apps);
       if (beats) {
-        const { has_photo: _hp, saveNames: _sn, ...star } = row;
+        const { has_photo: _hp, is_regen: _rg, saveNames: _sn, ...star } = row;
         bucket.star = { ...star };
       }
     }
