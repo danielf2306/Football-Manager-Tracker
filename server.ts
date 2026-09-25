@@ -35,6 +35,7 @@ import {
   type StadiumEntry,
 } from './src/stadiumNames.ts';
 import { findDuplicateTeamGroups, teamCompareKey } from './src/teamNames.ts';
+import { nationGroupKey, pickNationDisplay } from './src/nationNames.ts';
 import {
   mergePlayers,
   ratingMinApps,
@@ -3117,6 +3118,8 @@ app.get('/api/saves/:saveId/players-by-nation', async (req, res) => {
  */
 app.get('/api/nations/atlas', async (_req, res) => {
   try {
+    // Every player who has appeared in any save — WITH or WITHOUT a nation,
+    // so the atlas can also list who is still missing one.
     const rows = await db.all(`
       SELECT p.id, p.name, p.full_name, p.position, p.shirt_number,
         p.nation, p.second_nation, p.is_youth, p.retired,
@@ -3124,19 +3127,22 @@ app.get('/api/nations/atlas', async (_req, res) => {
         CAST(COUNT(DISTINCT mps.match_id) AS INTEGER) as apps,
         CAST(COALESCE(SUM(mps.goals), 0) AS INTEGER) as goals,
         CAST(COALESCE(SUM(mps.assists), 0) AS INTEGER) as assists,
-        AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating
+        SUM(CASE WHEN mps.rating > 0 THEN mps.rating ELSE 0 END) as rating_sum,
+        CAST(SUM(CASE WHEN mps.rating > 0 THEN 1 ELSE 0 END) AS INTEGER) as rating_n
       FROM players p
       JOIN match_player_stats mps ON mps.player_id = p.id
       JOIN matches m ON m.id = mps.match_id
       JOIN seasons se ON se.id = m.season_id
       JOIN tenures t ON t.id = se.tenure_id
       JOIN saves s ON s.id = t.save_id
-      WHERE p.nation IS NOT NULL AND TRIM(p.nation) <> ''
       GROUP BY p.id, p.name, p.full_name, p.position, p.shirt_number,
         p.nation, p.second_nation, p.is_youth, p.retired, t.save_id, s.name
     `) as any[];
+    const photoIds = new Set<number>(
+      ((await db.all('SELECT player_id FROM player_photos').catch(() => [])) as any[])
+        .map((r: any) => Number(r.player_id)),
+    );
 
-    // Roll up: nation → { players (unique by id), saves (unique), totals }.
     type Star = {
       id: number; name: string; full_name: string | null;
       position: string | null; shirt_number: number | null;
@@ -3144,128 +3150,173 @@ app.get('/api/nations/atlas', async (_req, res) => {
       is_youth: number; retired: number;
       apps: number; goals: number; assists: number; avg_rating: number | null;
     };
-    type Bucket = {
-      nation: string;
-      playerCount: number;
-      saveCount: number;
-      totalApps: number;
-      totalGoals: number;
-      star: Star | null;
-      /** Save names the country has appeared in, for the tooltip / detail
-       *  view. Cap at 6 to keep the payload small. */
-      saveNames: string[];
-    };
-    const groups = new Map<string, Bucket>();
+    type RosterPlayer = Star & { has_photo: number; saveNames: string[] };
+
     // Aggregate per player first (a player can span multiple saves — we
     // want their combined apps/goals, but count them once).
     const perPlayer = new Map<number, {
-      nation: string;
-      row: Star;
+      row: RosterPlayer;
       saveIds: Set<number>;
-      saveNames: string[];
+      ratingSum: number;
+      ratingN: number;
     }>();
     for (const r of rows) {
-      const nation = String(r.nation).trim();
-      const existing = perPlayer.get(r.id);
-      if (existing) {
-        existing.row.apps += Number(r.apps) || 0;
-        existing.row.goals += Number(r.goals) || 0;
-        existing.row.assists += Number(r.assists) || 0;
-        // rating averaged across the two save rows, weighted by apps.
-        const w1 = existing.row.apps - (Number(r.apps) || 0);
-        const w2 = Number(r.apps) || 0;
-        const r1 = existing.row.avg_rating ?? 0;
-        const r2 = r.avg_rating != null ? Number(r.avg_rating) : 0;
-        const combined = w1 + w2 > 0 ? (r1 * w1 + r2 * w2) / (w1 + w2) : null;
-        existing.row.avg_rating = combined;
-        if (!existing.saveIds.has(r.save_id)) {
-          existing.saveIds.add(r.save_id);
-          existing.saveNames.push(String(r.save_name));
-        }
-      } else {
-        perPlayer.set(r.id, {
-          nation,
+      const id = Number(r.id);
+      let e = perPlayer.get(id);
+      if (!e) {
+        e = {
           row: {
-            id: r.id,
+            id,
             name: r.name,
             full_name: r.full_name ?? null,
             position: r.position ?? null,
             shirt_number: r.shirt_number ?? null,
-            nation: r.nation ?? null,
-            second_nation: r.second_nation ?? null,
+            nation: r.nation != null && String(r.nation).trim() ? String(r.nation).trim() : null,
+            second_nation: r.second_nation != null && String(r.second_nation).trim() ? String(r.second_nation).trim() : null,
             is_youth: Number(r.is_youth) > 0 ? 1 : 0,
             retired: Number(r.retired) > 0 ? 1 : 0,
-            apps: Number(r.apps) || 0,
-            goals: Number(r.goals) || 0,
-            assists: Number(r.assists) || 0,
-            avg_rating: r.avg_rating != null ? Number(r.avg_rating) : null,
+            apps: 0, goals: 0, assists: 0, avg_rating: null,
+            has_photo: photoIds.has(id) ? 1 : 0,
+            saveNames: [],
           },
-          saveIds: new Set([r.save_id]),
-          saveNames: [String(r.save_name)],
-        });
+          saveIds: new Set(),
+          ratingSum: 0,
+          ratingN: 0,
+        };
+        perPlayer.set(id, e);
+      }
+      e.row.apps += Number(r.apps) || 0;
+      e.row.goals += Number(r.goals) || 0;
+      e.row.assists += Number(r.assists) || 0;
+      e.ratingSum += Number(r.rating_sum) || 0;
+      e.ratingN += Number(r.rating_n) || 0;
+      const sid = Number(r.save_id);
+      if (!e.saveIds.has(sid)) {
+        e.saveIds.add(sid);
+        e.row.saveNames.push(String(r.save_name));
       }
     }
-    // Now bucket per nation and pick a star.
-    for (const entry of perPlayer.values()) {
-      let bucket = groups.get(entry.nation);
-      if (!bucket) {
-        bucket = {
-          nation: entry.nation,
-          playerCount: 0,
-          saveCount: 0,
-          totalApps: 0,
-          totalGoals: 0,
-          star: null,
-          saveNames: [],
+    for (const e of perPlayer.values()) {
+      e.row.avg_rating = e.ratingN > 0 ? Number((e.ratingSum / e.ratingN).toFixed(2)) : null;
+    }
+
+    // One country, one group — whatever spelling each player was saved
+    // with ("Israel" / "israel " / "ישראל" all land on the same key).
+    // The group's display name is its best spelling, and every player's
+    // nation is rewritten to it so the client never sees two variants.
+    const spellings = new Map<string, Map<string, number>>();
+    const tally = (raw: string | null) => {
+      const key = nationGroupKey(raw);
+      if (!key || !raw) return;
+      const m = spellings.get(key) ?? new Map<string, number>();
+      m.set(raw, (m.get(raw) ?? 0) + 1);
+      spellings.set(key, m);
+    };
+    for (const e of perPlayer.values()) {
+      tally(e.row.nation);
+      tally(e.row.second_nation);
+    }
+    const displayByKey = new Map<string, string>();
+    for (const [key, m] of spellings) displayByKey.set(key, pickNationDisplay(m));
+    const displayNation = (raw: string | null | undefined): string | null => {
+      const key = nationGroupKey(raw);
+      return key ? displayByKey.get(key) ?? String(raw).trim() : null;
+    };
+    for (const e of perPlayer.values()) {
+      e.row.nation = displayNation(e.row.nation);
+      e.row.second_nation = displayNation(e.row.second_nation);
+      // A second passport that names the primary country again is noise.
+      if (e.row.second_nation && e.row.second_nation === e.row.nation) e.row.second_nation = null;
+    }
+
+    type Bucket = {
+      nation: string;
+      playerCount: number;
+      /** Players who hold this country as a SECOND passport only. */
+      secondCount: number;
+      saveCount: number;
+      totalApps: number;
+      totalGoals: number;
+      star: Star | null;
+      /** Save names the country has appeared in. Cap at 6 to keep the
+       *  payload small. */
+      saveNames: string[];
+      /** Roster ids — primary nation first, then second passports. Each
+       *  player appears once per country. */
+      playerIds: number[];
+      secondIds: number[];
+    };
+    const groups = new Map<string, Bucket>();
+    const bucketFor = (nation: string): Bucket => {
+      let b = groups.get(nation);
+      if (!b) {
+        b = {
+          nation, playerCount: 0, secondCount: 0, saveCount: 0,
+          totalApps: 0, totalGoals: 0, star: null, saveNames: [],
+          playerIds: [], secondIds: [],
         };
-        groups.set(entry.nation, bucket);
+        groups.set(nation, b);
       }
+      return b;
+    };
+    const byApps = [...perPlayer.values()].sort(
+      (a, b) => b.row.apps - a.row.apps || b.row.goals - a.row.goals || a.row.name.localeCompare(b.row.name),
+    );
+    for (const entry of byApps) {
+      const { row } = entry;
+      if (row.second_nation) {
+        const b2 = bucketFor(row.second_nation);
+        b2.secondCount += 1;
+        b2.secondIds.push(row.id);
+      }
+      if (!row.nation) continue;
+      const bucket = bucketFor(row.nation);
       bucket.playerCount += 1;
-      bucket.totalApps += entry.row.apps;
-      bucket.totalGoals += entry.row.goals;
-      for (const s of entry.saveNames) {
-        if (!bucket.saveNames.includes(s)) bucket.saveNames.push(s);
+      bucket.playerIds.push(row.id);
+      bucket.totalApps += row.apps;
+      bucket.totalGoals += row.goals;
+      for (const sn of row.saveNames) {
+        if (!bucket.saveNames.includes(sn)) bucket.saveNames.push(sn);
       }
       const beats =
         !bucket.star ||
-        entry.row.goals > bucket.star.goals ||
-        (entry.row.goals === bucket.star.goals &&
-          (entry.row.avg_rating ?? 0) > (bucket.star.avg_rating ?? 0)) ||
-        (entry.row.goals === bucket.star.goals &&
-          (entry.row.avg_rating ?? 0) === (bucket.star.avg_rating ?? 0) &&
-          entry.row.apps > bucket.star.apps);
-      if (beats) bucket.star = { ...entry.row, avg_rating: entry.row.avg_rating != null ? Number(entry.row.avg_rating.toFixed(2)) : null };
+        row.goals > bucket.star.goals ||
+        (row.goals === bucket.star.goals &&
+          (row.avg_rating ?? 0) > (bucket.star.avg_rating ?? 0)) ||
+        (row.goals === bucket.star.goals &&
+          (row.avg_rating ?? 0) === (bucket.star.avg_rating ?? 0) &&
+          row.apps > bucket.star.apps);
+      if (beats) {
+        const { has_photo: _hp, saveNames: _sn, ...star } = row;
+        bucket.star = { ...star };
+      }
     }
     for (const g of groups.values()) {
       g.saveCount = g.saveNames.length;
       if (g.saveNames.length > 6) g.saveNames = g.saveNames.slice(0, 6);
     }
     const nations = Array.from(groups.values()).sort(
-      (a, b) => b.playerCount - a.playerCount || a.nation.localeCompare(b.nation),
+      (a, b) => b.playerCount - a.playerCount || b.secondCount - a.secondCount || a.nation.localeCompare(b.nation),
     );
 
-    // Roll up all-saves totals for the header KPI tiles.
-    const totalPlayers = perPlayer.size;
-    const totalCountries = nations.length;
+    // Roll up all-saves totals for the header KPI tiles — players with a
+    // nation set, and the countries they come from.
+    const withNation = byApps.filter((e) => e.row.nation);
+    const totalPlayers = withNation.length;
+    const totalCountries = nations.filter((n) => n.playerCount > 0).length;
     const totalSaves = new Set<number>();
     for (const entry of perPlayer.values()) {
       for (const s of entry.saveIds) totalSaves.add(s);
     }
 
-    // Map counts — a country name → unique-player count that includes
-    // BOTH primary nation AND second passport, so the world-map
-    // chloropleth lights up dual-national heritage too (a Shtaifman
-    // with an Austrian second nation paints Austria as well as
-    // Israel). Kept separate from `nations` so the ranked list stays
-    // primary-only.
+    // Map counts — country → unique-player count that includes BOTH
+    // primary nation AND second passport, so the world-map chloropleth
+    // lights up dual-national heritage too. Kept separate from `nations`
+    // so the ranked list stays primary-only.
     const mapCounts: Record<string, number> = {};
-    for (const entry of perPlayer.values()) {
-      const primary = entry.nation;
-      if (primary) mapCounts[primary] = (mapCounts[primary] ?? 0) + 1;
-      const second = entry.row.second_nation?.trim();
-      if (second && second !== primary) {
-        mapCounts[second] = (mapCounts[second] ?? 0) + 1;
-      }
+    for (const n of nations) {
+      const c = n.playerCount + n.secondCount;
+      if (c > 0) mapCounts[n.nation] = c;
     }
 
     // ── Manager portrait ────────────────────────────────────────────────
@@ -3277,9 +3328,10 @@ app.get('/api/nations/atlas', async (_req, res) => {
       nation: string; players: number; apps: number; goals: number;
       assists: number; ratingSum: number; ratingApps: number;
     }>();
-    for (const entry of perPlayer.values()) {
-      const t = nationTotals.get(entry.nation) ?? {
-        nation: entry.nation, players: 0, apps: 0, goals: 0,
+    for (const entry of withNation) {
+      const nation = entry.row.nation as string;
+      const t = nationTotals.get(nation) ?? {
+        nation, players: 0, apps: 0, goals: 0,
         assists: 0, ratingSum: 0, ratingApps: 0,
       };
       t.players += 1;
@@ -3290,7 +3342,7 @@ app.get('/api/nations/atlas', async (_req, res) => {
         t.ratingSum += entry.row.avg_rating * entry.row.apps;
         t.ratingApps += entry.row.apps;
       }
-      nationTotals.set(entry.nation, t);
+      nationTotals.set(nation, t);
     }
     const totalsList = Array.from(nationTotals.values());
     const TRUST_MIN_APPS = 5;
@@ -3312,11 +3364,12 @@ app.get('/api/nations/atlas', async (_req, res) => {
     // (nation, position) pair has the most distinct players you've had.
     // Filters out the null-position "–" bucket.
     const comboCounts = new Map<string, { nation: string; position: string; players: number }>();
-    for (const entry of perPlayer.values()) {
+    for (const entry of withNation) {
       const pos = entry.row.position?.trim();
       if (!pos) continue;
-      const key = entry.nation + '||' + pos;
-      const c = comboCounts.get(key) ?? { nation: entry.nation, position: pos, players: 0 };
+      const nation = entry.row.nation as string;
+      const key = nation + '||' + pos;
+      const c = comboCounts.get(key) ?? { nation, position: pos, players: 0 };
       c.players += 1;
       comboCounts.set(key, c);
     }
@@ -3375,7 +3428,7 @@ app.get('/api/nations/atlas', async (_req, res) => {
         const counts = new Map<string, number>();
         let unset = 0;
         for (const r of squadRows) {
-          const nation = r.nation && String(r.nation).trim();
+          const nation = displayNation(r.nation);
           if (!nation) { unset += 1; continue; }
           counts.set(nation, (counts.get(nation) ?? 0) + 1);
         }
@@ -3415,6 +3468,9 @@ app.get('/api/nations/atlas', async (_req, res) => {
       totalSaves: totalSaves.size,
       nations,
       mapCounts,
+      // Every player once, keyed by id — nations reference them through
+      // playerIds / secondIds, and the "missing info" list reads from here.
+      roster: byApps.map((e) => e.row),
       trophies: trophyPayload,
       portrait: {
         mostTrusted: mostTrusted
@@ -3439,6 +3495,41 @@ app.get('/api/nations/atlas', async (_req, res) => {
   } catch (err: any) {
     console.error('Error building nations atlas:', err);
     res.status(500).json({ error: err.message });
+  }
+});
+
+/**
+ * Set just a player's nation / second nation — the Career Atlas "missing
+ * info" list fixes players inline without the full edit form. The general
+ * PUT /api/players/:id needs name + position too (it would null a missing
+ * position), so this stays a narrow patch: only the keys sent are touched.
+ */
+app.put('/api/players/:id/nation', async (req, res) => {
+  const playerId = Number(req.params.id);
+  if (!Number.isInteger(playerId) || playerId <= 0) return res.status(400).json({ error: 'invalid playerId' });
+  const body = req.body ?? {};
+  const clean = (v: unknown): string | null | undefined => {
+    if (v === undefined) return undefined;
+    if (v === null) return null;
+    if (typeof v !== 'string') return undefined;
+    const t = v.trim().slice(0, 80);
+    return t || null;
+  };
+  const nation = clean(body.nation);
+  const secondNation = clean(body.second_nation);
+  const fields: string[] = [];
+  const params: any[] = [];
+  if (nation !== undefined) { fields.push('nation = ?'); params.push(nation); }
+  if (secondNation !== undefined) { fields.push('second_nation = ?'); params.push(secondNation); }
+  if (fields.length === 0) return res.status(400).json({ error: 'nothing to update' });
+  try {
+    const exists = await db.get('SELECT id FROM players WHERE id = ?', playerId) as any;
+    if (!exists) return res.status(404).json({ error: 'player not found' });
+    await db.run(`UPDATE players SET ${fields.join(', ')} WHERE id = ?`, ...params, playerId);
+    res.json({ success: true });
+  } catch (err: any) {
+    console.error('Error updating player nation:', err);
+    res.status(500).json({ error: err.message || 'Failed to update nation' });
   }
 });
 

@@ -1581,7 +1581,7 @@ function ClubCombobox({
    which on Android renders as a full-screen picker (see the user's
    screenshot).
    ────────────────────────────────────────────────────────────────────── */
-function NationCombobox({
+export function NationCombobox({
   value,
   onChange,
   placeholder,
@@ -1835,7 +1835,7 @@ function PlayerPhotoPanel({ playerId, playerName }: { playerId: number; playerNa
   );
 }
 
-async function downsizeImage(file: File, maxDim: number): Promise<string> {
+export async function downsizeImage(file: File, maxDim: number): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {

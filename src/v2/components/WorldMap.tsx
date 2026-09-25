@@ -87,9 +87,12 @@ export type WorldMapProps = {
   /** Fires when a country is tapped. The parent typically scrolls to
    *  that country's card. */
   onSelectCountry?: (iso: string) => void;
+  /** Alpha-2 of the country currently open below the map — drawn with a
+   *  heavier outline so the selection is visible on the map too. */
+  selectedIso?: string | null;
 };
 
-export function WorldMap({ countsByIso, displayNameByIso, onSelectCountry }: WorldMapProps) {
+export function WorldMap({ countsByIso, displayNameByIso, onSelectCountry, selectedIso }: WorldMapProps) {
   const [hover, setHover] = React.useState<{ iso: string | null; name: string; count: number } | null>(null);
 
   // How many countries have at least one player — surfaces above the map.
@@ -141,6 +144,18 @@ export function WorldMap({ countsByIso, displayNameByIso, onSelectCountry }: Wor
             </path>
           );
         })}
+        {/* Selection outline — drawn after every country so neighbours
+           can't paint over it. */}
+        {selectedIso && PATHS.filter((r) => r.iso === selectedIso).map((r) => (
+          <path
+            key={`sel-${r.m49}`}
+            d={r.d}
+            fill="none"
+            stroke="var(--ink)"
+            strokeWidth={1.1}
+            style={{ pointerEvents: 'none' }}
+          />
+        ))}
       </svg>
 
       {/* Legend — the accent-tone scale so a glance decodes the shading. */}

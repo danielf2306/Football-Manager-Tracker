@@ -7,6 +7,7 @@ import { useFetch } from './hooks/useFetch';
 import type { Save } from './types/api';
 import { SavesHome } from './views/SavesHome';
 import { CareerUniverse } from './views/CareerUniverse';
+import { CareerAtlas } from './views/CareerAtlas';
 import { SaveLanding } from './views/SaveLanding';
 import { SaveScope } from './views/SaveScope';
 import { SettingsSheet, applyStoredTheme } from './views/SettingsSheet';
@@ -38,8 +39,8 @@ applyStoredPreferences();
    2. **SavesHome**   — grid of every save, reached via "My Saves".
    3. **SaveScope**   — the in-save tabs, reached via "Open dashboard".
 
-   **CareerUniverse** hangs off SavesHome rather than sitting in the ladder:
-   it's the one screen that summarises every save at once, so it belongs
+   **CareerUniverse** and **CareerAtlas** hang off SavesHome rather than
+   sitting in the ladder: they summarise every save at once, so they belong
    beside the grid, not inside a save.
 
    Each level is reachable from the back action of the next:
@@ -180,7 +181,7 @@ async function persistBootTheme(save: Save | null): Promise<void> {
   }
 }
 
-type Level = 'savesHome' | 'universe' | 'landing' | 'scope';
+type Level = 'savesHome' | 'universe' | 'atlas' | 'landing' | 'scope';
 
 function readStoredSaveId(): number | null {
   try {
@@ -305,6 +306,9 @@ export default function AppV2() {
   // Career Universe — the cross-save summary, opened from Saves Home. Not
   // persisted: it's a place you visit, not a place you live.
   const [showingUniverse, setShowingUniverse] = React.useState(false);
+  // Career Atlas — the cross-save nations map, also opened from Saves Home.
+  // A page of its own rather than a side sheet; not persisted either.
+  const [showingAtlas, setShowingAtlas] = React.useState(false);
 
   const persistActiveSave = React.useCallback((id: number | null) => {
     try {
@@ -328,6 +332,7 @@ export default function AppV2() {
       setEntered(false);
       setShowingSavesGrid(false);
       setShowingUniverse(false);
+      setShowingAtlas(false);
       persistActiveSave(id);
       persistEntered(null);
     },
@@ -359,6 +364,7 @@ export default function AppV2() {
     setEntered(true);
     setShowingSavesGrid(false);
     setShowingUniverse(false);
+    setShowingAtlas(false);
     persistEntered(activeSaveId);
   }, [activeSaveId, persistEntered]);
 
@@ -370,6 +376,7 @@ export default function AppV2() {
     setEntered(false);
     setShowingSavesGrid(false);
     setShowingUniverse(false);
+    setShowingAtlas(false);
     persistEntered(null);
   }, [persistEntered]);
 
@@ -379,6 +386,7 @@ export default function AppV2() {
       setEntered(true);
       setShowingSavesGrid(false);
       setShowingUniverse(false);
+      setShowingAtlas(false);
       persistActiveSave(id);
       persistEntered(id);
     },
@@ -462,6 +470,7 @@ export default function AppV2() {
       setEntered(true);
       setShowingSavesGrid(false);
       setShowingUniverse(false);
+      setShowingAtlas(false);
       persistActiveSave(saveId);
       persistEntered(saveId);
       setPendingPushNav({
@@ -544,6 +553,8 @@ export default function AppV2() {
       ? 'savesHome'
       : showingUniverse
         ? 'universe'
+        : showingAtlas
+          ? 'atlas'
         : showingSavesGrid
           ? 'savesHome'
           : entered && explicit
@@ -569,6 +580,7 @@ export default function AppV2() {
             onBack={landingSave ? () => setShowingSavesGrid(false) : undefined}
             onOpenSettings={openSettings}
             onOpenUniverse={allSaves.length > 0 ? () => setShowingUniverse(true) : undefined}
+            onOpenAtlas={() => setShowingAtlas(true)}
             onSavesChanged={refetchSaves}
           />
         )}
@@ -580,6 +592,9 @@ export default function AppV2() {
               pickSave(id);
             }}
           />
+        )}
+        {level === 'atlas' && (
+          <CareerAtlas onBack={() => setShowingAtlas(false)} />
         )}
         {level === 'landing' && landingSave && (
           <SaveLanding

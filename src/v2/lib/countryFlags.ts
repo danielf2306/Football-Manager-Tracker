@@ -9,7 +9,7 @@
    render — with the country's spelled-out name next to it.
    ────────────────────────────────────────────────────────────────────── */
 
-import { COUNTRIES } from '@/src/leagues';
+import { COUNTRIES } from '../../leagues';
 
 /** Case-insensitive ISO alpha-2 lookup. Includes common shortened /
  *  colloquial forms ("USA", "UK", "Ivory Coast") alongside canonical
@@ -17,6 +17,7 @@ import { COUNTRIES } from '@/src/leagues';
 const COUNTRY_TO_ISO: Record<string, string> = {
   // ── Middle East ──────────────────────────────────────────────────────
   'israel': 'IL',
+  'israeli': 'IL',
   'palestine': 'PS',
   'jordan': 'JO',
   'lebanon': 'LB',
@@ -301,10 +302,19 @@ function normalize(s: string): string {
     .trim();
 }
 
+/** Non-Latin spellings a hand-typed nation can arrive in. `normalize`
+ *  strips everything outside a–z, so these have to be matched before it
+ *  runs — otherwise "ישראל" normalises to "" and never reaches Israel. */
+const NON_LATIN_ALIASES: Record<string, string> = {
+  'ישראל': 'israel',
+  'ישראלי': 'israel',
+};
+
 /** ISO code (or null) for a free-text country name. */
 export function countryToIso(name: string | null | undefined): string | null {
   if (!name) return null;
-  const key = normalize(name);
+  const alias = NON_LATIN_ALIASES[name.trim()];
+  const key = normalize(alias ?? name);
   return COUNTRY_TO_ISO[key] ?? null;
 }
 
@@ -376,7 +386,7 @@ export function knownCountries(): string[] {
   // list "usa" AND "united states".
   const skip = new Set([
     // Colloquial / short forms — we keep the canonical spelling below.
-    'uk', 'us', 'usa', 'u.s.a.', 'holland', 'ireland', 'uae', 'dr congo',
+    'uk', 'us', 'usa', 'u.s.a.', 'holland', 'ireland', 'uae', 'dr congo', 'israeli',
     'czechia', 'bosnia', 'korea republic', 'korea dpr', "cote d'ivoire",
     'cote d ivoire', 'cape verde', 'the gambia', 'swaziland', 'macedonia',
     'macao', 'burma', 'east timor', 'zanzibar', 'faroes', 'great britain',

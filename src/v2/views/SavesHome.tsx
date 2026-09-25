@@ -7,7 +7,6 @@ import { ClubCrest } from '../components/ClubCrest';
 import type { Save, SaveLandingSummary } from '../types/api';
 import { ClubFormSheet } from './ClubFormSheet';
 import { CompareSavesSheet } from './CompareSavesSheet';
-import { CareerAtlasSheet } from './CareerAtlasSheet';
 import { useToast } from '../hooks/ToastProvider';
 import '../styles/saves.css';
 
@@ -31,16 +30,17 @@ export type SavesHomeProps = {
   /** Opens Career Universe — the cross-save summary. Omitted when there's
    *  nothing to summarise yet. */
   onOpenUniverse?: () => void;
+  /** Opens the Career Atlas page (nations map + missing-info fixer). */
+  onOpenAtlas?: () => void;
 };
 
 type SortKey = 'recent' | 'name' | 'position';
 const SORT_LABELS: Record<SortKey, string> = { recent: 'Recent', name: 'Name', position: 'Position' };
 const SORT_ORDER: SortKey[] = ['recent', 'name', 'position'];
 
-export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUniverse, onSavesChanged }: SavesHomeProps) {
+export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUniverse, onOpenAtlas, onSavesChanged }: SavesHomeProps) {
   const [creating, setCreating] = React.useState(false);
   const [comparing, setComparing] = React.useState(false);
-  const [atlasOpen, setAtlasOpen] = React.useState(false);
   const [importing, setImporting] = React.useState(false);
   const [dragging, setDragging] = React.useState(false);
   const [query, setQuery] = React.useState('');
@@ -178,15 +178,17 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
             {onOpenUniverse && (
               <button type="button" className="iconbtn" onClick={onOpenUniverse} aria-label="Career Universe" title="Career Universe — every save at once">🌍</button>
             )}
-            <button
-              type="button"
-              className="iconbtn"
-              onClick={() => setAtlasOpen(true)}
-              aria-label="Career Atlas"
-              title="Career Atlas — every nation you've managed players from"
-            >
-              🌐
-            </button>
+            {onOpenAtlas && (
+              <button
+                type="button"
+                className="iconbtn"
+                onClick={onOpenAtlas}
+                aria-label="Career Atlas"
+                title="Career Atlas — every nation you've managed players from"
+              >
+                🌐
+              </button>
+            )}
             {saves.length >= 2 && (
               <button type="button" className="iconbtn" onClick={() => setComparing(true)} aria-label="Compare saves" title="Compare saves">⚖</button>
             )}
@@ -327,7 +329,6 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
       />
 
       <CompareSavesSheet open={comparing} saves={saves} onClose={() => setComparing(false)} />
-      <CareerAtlasSheet open={atlasOpen} onClose={() => setAtlasOpen(false)} />
     </div>
   );
 }
