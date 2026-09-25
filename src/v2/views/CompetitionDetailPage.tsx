@@ -163,7 +163,20 @@ export function CompetitionDetailPage({
           <div className="kpis">
             <div className="kpi"><div className="v">{t.matches}</div><div className="l">Matches</div></div>
             <div className="kpi">
-              <div className="v">{t.wins}<span style={{ fontSize: '.65em', color: 'var(--ink-3)' }}>W</span>-{t.draws}<span style={{ fontSize: '.65em', color: 'var(--ink-3)' }}>D</span>-{t.losses}<span style={{ fontSize: '.65em', color: 'var(--ink-3)' }}>L</span></div>
+              <div className="v" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 10 }}>
+                <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1 }}>
+                  <span>{t.wins}</span>
+                  <span style={{ fontSize: '.34em', color: 'var(--ink-3)', letterSpacing: '.14em', fontWeight: 700, marginTop: 3 }}>W</span>
+                </span>
+                <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1 }}>
+                  <span>{t.draws}</span>
+                  <span style={{ fontSize: '.34em', color: 'var(--ink-3)', letterSpacing: '.14em', fontWeight: 700, marginTop: 3 }}>D</span>
+                </span>
+                <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1 }}>
+                  <span>{t.losses}</span>
+                  <span style={{ fontSize: '.34em', color: 'var(--ink-3)', letterSpacing: '.14em', fontWeight: 700, marginTop: 3 }}>L</span>
+                </span>
+              </div>
               <div className="l">{winRate.toFixed(0)}% win rate</div>
             </div>
             <div className="kpi">
