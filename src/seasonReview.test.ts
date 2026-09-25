@@ -214,4 +214,15 @@ describe('round two', () => {
     expect(first.breakthrough.map((x) => x.player)).toEqual(['Kid']);
     expect(first.awards.find((a) => a.key === 'signing')).toBeUndefined();
   });
+
+  it('arc counts league matches only (season league or any known league); none when too few', () => {
+    const lg = Array.from({ length: 6 }, (_, i) => m(`L${i}`, 1, 0, { competition: "Ligat Ha'Al" }));
+    const cups = Array.from({ length: 10 }, (_, i) => m(`C${i}`, 2, 0, { competition: 'State Cup' }));
+    const r = buildSeasonReview(input({ matches: [...lg, ...cups], leagueName: null, leagueCompetitions: ["Ligat Ha'Al"] }));
+    expect(r.arc.scope).toBe('league');
+    expect(r.arc.points.at(-1)?.cumPoints).toBe(18);
+    const none = buildSeasonReview(input({ matches: cups, leagueName: null, leagueCompetitions: ["Ligat Ha'Al"] }));
+    expect(none.arc.scope).toBe('none');
+    expect(none.arc.points).toHaveLength(0);
+  });
 });

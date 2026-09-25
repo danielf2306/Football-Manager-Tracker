@@ -99,7 +99,7 @@ type ReviewResponse = {
     lateEqualisers: RvCard[]; timelineMatches: number;
   };
   matchOfTheSeason: (RvCard & { score: number; reasons: string[] }) | null;
-  arc: { scope: 'league' | 'all'; points: RvArcPoint[]; best: RvWindow; worst: RvWindow };
+  arc: { scope: 'league' | 'none' | 'all'; points: RvArcPoint[]; best: RvWindow; worst: RvWindow };
   streaks: Record<'wins' | 'unbeaten' | 'cleanSheets' | 'scoring' | 'winless' | 'losses', RvStreak>;
   awards: Array<{ key: string; title: string; player: string; value: string; note: string }>;
   facts: Array<{ key: string; text: string }>;
@@ -474,7 +474,15 @@ function MatchOfTheSeason({
 function SeasonArc({ review, onSelectMatch }: { review: ReviewResponse; onSelectMatch?: (id: number) => void }) {
   const { points, best, worst, scope } = review.arc;
   const [hover, setHover] = React.useState<number | null>(null);
-  if (points.length < 2) return null;
+  if (scope !== 'league' || points.length < 2) {
+    return (
+      <Section title="📈 Season arc" rule="Cumulative league points (win 3, draw 1) — league matches only; cups and Europe don't count.">
+        <div className="hint" style={{ padding: '4px 2px' }}>
+          Fewer than 5 league matches found this season, so there's no points arc. A match counts as a league match when its competition is the season's league.
+        </div>
+      </Section>
+    );
+  }
   const W = 640;
   const H = 200;
   const padL = 30;
@@ -506,7 +514,7 @@ function SeasonArc({ review, onSelectMatch }: { review: ReviewResponse; onSelect
       title="📈 Season arc"
       rule={
         <>
-          Cumulative points (win 3, draw 1) over {scope === 'league' ? 'league matches' : 'all matches'}, in date order.
+          Cumulative league points (win 3, draw 1), league matches only — cups and Europe don't count — in date order.
           The shaded runs are the best and worst stretch of 5 consecutive matches by points.
         </>
       }
