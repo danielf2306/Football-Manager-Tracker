@@ -12457,6 +12457,13 @@ app.get('/api/saves/:saveId/competitions/:comp', async (req, res) => {
     if (!competition) return res.status(400).json({ error: 'competition required' });
 
     // Every match in this save + comp.
+    // Match on LOWER(TRIM(...)) so a trophy row saved as "Ligat Ha'Al "
+    // (trailing space from an old form save) or "ligat ha'al" (different
+    // capitalisation from a paste) still lines up with the matches this
+    // save actually played in the same competition. The URL slug already
+    // trimmed the value from the caller; this is the DB side.
+    const compKey = competition.toLowerCase();
+
     const matches = await db.all(
       `SELECT m.id, m.season_id, m.opponent, m.competition, m.goals_for, m.goals_against,
               m.match_date, m.venue, m.stadium,
@@ -12464,9 +12471,9 @@ app.get('/api/saves/:saveId/competitions/:comp', async (req, res) => {
        FROM matches m
        JOIN seasons s ON m.season_id = s.id
        JOIN tenures t ON s.tenure_id = t.id
-       WHERE t.save_id = ? AND m.competition = ?
+       WHERE t.save_id = ? AND LOWER(TRIM(m.competition)) = ?
        ORDER BY s.name ASC, COALESCE(m.match_date, '9999-12-31') ASC, m.id ASC`,
-      saveId, competition,
+      saveId, compKey,
     ) as any[];
 
     // Per-player aggregates in this comp, across the entire save.
@@ -12482,10 +12489,10 @@ app.get('/api/saves/:saveId/competitions/:comp', async (req, res) => {
        JOIN seasons s ON m.season_id = s.id
        JOIN tenures t ON s.tenure_id = t.id
        JOIN players p ON mps.player_id = p.id
-       WHERE t.save_id = ? AND m.competition = ?
+       WHERE t.save_id = ? AND LOWER(TRIM(m.competition)) = ?
        GROUP BY p.id
        HAVING COUNT(mps.id) > 0`,
-      saveId, competition,
+      saveId, compKey,
     ) as any[];
 
     // Trophies (season-scoped, from season_trophies) for this comp in this save.
@@ -12495,9 +12502,9 @@ app.get('/api/saves/:saveId/competitions/:comp', async (req, res) => {
        FROM season_trophies st
        JOIN seasons s ON st.season_id = s.id
        JOIN tenures t ON s.tenure_id = t.id
-       WHERE t.save_id = ? AND st.competition = ?
+       WHERE t.save_id = ? AND LOWER(TRIM(st.competition)) = ?
        ORDER BY s.name ASC`,
-      saveId, competition,
+      saveId, compKey,
     ) as any[];
 
     // ── Hero KPIs ────────────────────────────────────────────────────────
