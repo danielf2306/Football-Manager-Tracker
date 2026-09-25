@@ -19,7 +19,8 @@ export type HomeHeroProps = {
   allStatsSub: string | null;
   mode: HomeMode;
   onModeChange: (next: HomeMode) => void;
-  /** Opens the Season Review page — shown in Season mode. */
+  /** Opens the Season Review page — shown in Season mode. The parent
+   *  only passes it once the season has been ended. */
   onOpenSeasonReview?: () => void;
 };
 
