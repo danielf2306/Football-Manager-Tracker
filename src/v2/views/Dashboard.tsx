@@ -6,6 +6,7 @@ import { ShirtNumber } from '@/src/components/ui/ShirtNumber';
 import { CountUp, Ring } from '../components/motion';
 import { clubAccent } from '../lib/clubColor';
 import { ClubCrest } from '../components/ClubCrest';
+import { TrophyImage } from '../components/TrophyImage';
 import { clubDisplayName, useMetaVersion } from '../lib/clubMetaOverrides';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 import { useOpenPlayer } from '../hooks/PlayerNav';
@@ -651,7 +652,6 @@ function TrophiesStrip({
       <div className="flex flex-wrap gap-2">
         {trophies.map((t) => {
           const tone = trophyTone(t.result, t.details);
-          const icon = tone === 'gold' ? '🏆' : tone === 'silver' ? '🥈' : '🎖️';
           return (
             <div
               key={t.id}
@@ -661,7 +661,11 @@ function TrophiesStrip({
                 borderColor: 'rgba(251,191,36,0.35)',
               }}
             >
-              <span className="text-base">{icon}</span>
+              {tone === 'gold' ? (
+                <TrophyImage competition={t.competition} size={20} />
+              ) : (
+                <span className="text-base">{tone === 'silver' ? '🥈' : '🎖️'}</span>
+              )}
               <div className="leading-tight">
                 <p className="text-xs font-semibold" style={{ color: '#fbbf24' }}>
                   {t.competition}

@@ -12354,6 +12354,95 @@ app.delete('/api/teams/:teamName/logo', async (req, res) => {
   }
 });
 
+// ── Competition trophy images ──────────────────────────────────────────
+// Same pattern as team_logos but keyed by competition name. Bundled
+// defaults live in /public/trophies/<slug>.webp and take over when no
+// row exists in competition_trophies — the client's TrophyIcon
+// component walks the fallback chain (DB → bundled asset → 🏆 emoji),
+// so we only pay Render bandwidth for competitions the user actually
+// re-skinned. On first paint of a fresh install, the entire trophy
+// set costs zero bytes of Render bandwidth.
+
+// List every competition that HAS a stored override and when it last
+// changed. The client uses updated_at as a cache-busting query param on
+// /api/competitions/:comp/trophy, so a swapped image invalidates only
+// its own URL. Response is a few KB even after every comp is overridden.
+app.get('/api/competition-trophies', async (_req, res) => {
+  try {
+    const rows = await db.all('SELECT competition, updated_at FROM competition_trophies');
+    res.json({ overrides: rows });
+  } catch (e: any) {
+    console.error('competition-trophies list:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Serve one competition's trophy image bytes when a DB override exists.
+// 404 otherwise — the client falls back to the bundled asset in
+// /public/trophies/, and if that's also missing to the 🏆 emoji.
+app.get('/api/competitions/:comp/trophy', async (req, res) => {
+  try {
+    const comp = decodeURIComponent(req.params.comp);
+    const row = await db.get('SELECT trophy_data_url FROM competition_trophies WHERE competition = ?', comp) as any;
+    sendStoredImage(res, row?.trophy_data_url, req.query.v !== undefined);
+  } catch (e: any) {
+    console.error('competition trophy get:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.put('/api/competitions/:comp/trophy', async (req, res) => {
+  const comp = decodeURIComponent(req.params.comp).trim();
+  if (!comp) return res.status(400).json({ error: 'competition required' });
+  const dataUrl = String(req.body?.trophy_data_url || '').trim();
+  if (!dataUrl) return res.status(400).json({ error: 'trophy_data_url required' });
+  if (!/^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,/i.test(dataUrl)) {
+    return res.status(400).json({ error: 'trophy_data_url must be a base64 data: image URL' });
+  }
+  // Same 300 KiB cap as team logos — a squared-off trophy PNG downsized
+  // to ~180 px sits far below that.
+  if (dataUrl.length > 300 * 1024) {
+    return res.status(413).json({ error: 'trophy must be 300 KB or smaller (data URL length)' });
+  }
+  try {
+    if (db.isPg) {
+      await db.run(
+        `INSERT INTO competition_trophies (competition, trophy_data_url, updated_at)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT (competition) DO UPDATE SET
+           trophy_data_url = EXCLUDED.trophy_data_url,
+           updated_at = CURRENT_TIMESTAMP`,
+        comp, dataUrl,
+      );
+    } else {
+      await db.run(
+        `INSERT INTO competition_trophies (competition, trophy_data_url, updated_at)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT(competition) DO UPDATE SET
+           trophy_data_url = excluded.trophy_data_url,
+           updated_at = CURRENT_TIMESTAMP`,
+        comp, dataUrl,
+      );
+    }
+    res.json({ competition: comp });
+  } catch (e: any) {
+    console.error('competition trophy set:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete('/api/competitions/:comp/trophy', async (req, res) => {
+  const comp = decodeURIComponent(req.params.comp).trim();
+  if (!comp) return res.status(400).json({ error: 'competition required' });
+  try {
+    await db.run('DELETE FROM competition_trophies WHERE competition = ?', comp);
+    res.json({ ok: true });
+  } catch (e: any) {
+    console.error('competition trophy clear:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // Live counter of stored team logos. Handy right after a Render deploy
 // when the boot-time Wikipedia import is still running — open this in a
 // phone browser and refresh to watch the number climb.

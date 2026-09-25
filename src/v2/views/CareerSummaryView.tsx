@@ -25,6 +25,7 @@ import {
 import { usePreferences } from '../hooks/PreferencesProvider';
 import { PlayingStyleCard } from '../components/PlayingStyleCard';
 import { Spark, Pill, SectionCard, MiniLine, Tiles, RankBars, WDLBar, Crest } from '../components/StatsKit';
+import { TrophyImage } from '../components/TrophyImage';
 import {
   StatsShell,
   VerdictHero,
@@ -1152,8 +1153,8 @@ function TrophyTimelineSection({
               </div>
               <div className="flex flex-wrap gap-1 mt-1.5">
                 {s.trophies.map((t, i) => (
-                  <span key={i} className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-3)] text-[color:var(--ink-2)]">
-                    🏆 {t.competition}
+                  <span key={i} className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--surface-3)] text-[color:var(--ink-2)] inline-flex items-center gap-1">
+                    <TrophyImage competition={t.competition} size={12} /> {t.competition}
                   </span>
                 ))}
               </div>
@@ -1245,6 +1246,7 @@ function TrophyCabinet({
                 >
                   {row.total}
                 </span>
+                <TrophyImage competition={row.name} size={22} />
                 <p className="flex-1 text-sm text-[color:var(--ink)] font-semibold truncate">
                   {row.name}
                 </p>

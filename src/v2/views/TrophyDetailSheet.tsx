@@ -1,5 +1,7 @@
 import * as React from 'react';
 import { Sheet } from '@/src/components/ui/Sheet';
+import { TrophyImage } from '../components/TrophyImage';
+import { TrophyUploader } from '../components/TrophyUploader';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -45,7 +47,9 @@ export function TrophyDetailSheet({
       <div className="bcast">
         <div className="rhero gold">
           <button type="button" className="bc-x" style={{ position: 'absolute', top: 12, right: 12 }} onClick={onClose} aria-label="Close">✕</button>
-          <div className="emblem" aria-hidden>🏆</div>
+          <div className="emblem" aria-hidden>
+            <TrophyImage competition={title} size={44} />
+          </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="rt">{title}</div>
             <div className="rs">Won {total} {total === 1 ? 'time' : 'times'}</div>
@@ -81,6 +85,8 @@ export function TrophyDetailSheet({
             })
           )}
         </div>
+
+        <TrophyUploader competition={title} />
       </div>
     </Sheet>
   );

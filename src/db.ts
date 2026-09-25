@@ -333,6 +333,15 @@ const PG_SCHEMA = `
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
+  -- Per-competition trophy image override. Bundled defaults live in
+  -- /public/trophies/<slug>.webp and take over when no row exists here.
+  -- Keyed by the canonical competition string used in matches.competition.
+  CREATE TABLE IF NOT EXISTS competition_trophies (
+    competition TEXT PRIMARY KEY,
+    trophy_data_url TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
   -- Mid-length "display name" per team ("B. Sakhnin" for Bnei Sakhnin,
   -- "M. Haifa" for Maccabi Haifa). Distinct from team_short_names —
   -- that one drives the 3-5-char tile label. This one drives the
@@ -848,6 +857,14 @@ const SQLITE_MIGRATIONS = [
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
     label: 'team_logos',
+  },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS competition_trophies (
+      competition TEXT PRIMARY KEY,
+      trophy_data_url TEXT NOT NULL,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'competition_trophies',
   },
   {
     sql: `CREATE TABLE IF NOT EXISTS team_display_names (
