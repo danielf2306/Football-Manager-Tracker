@@ -19,6 +19,8 @@ export type HomeHeroProps = {
   allStatsSub: string | null;
   mode: HomeMode;
   onModeChange: (next: HomeMode) => void;
+  /** Opens the Season Review page — shown in Season mode. */
+  onOpenSeasonReview?: () => void;
 };
 
 export function HomeHero({
@@ -28,6 +30,7 @@ export function HomeHero({
   allStatsSub,
   mode,
   onModeChange,
+  onOpenSeasonReview,
 }: HomeHeroProps) {
   const isAllStats = mode === 'all-stats';
   return (
@@ -51,6 +54,22 @@ export function HomeHero({
             {isAllStats ? allStatsSub ?? '—' : seasonSub ?? '—'}
           </p>
         </div>
+        {!isAllStats && onOpenSeasonReview && (
+          <button
+            type="button"
+            onClick={onOpenSeasonReview}
+            className="shrink-0 rounded-[10px] text-[12px] font-bold"
+            style={{
+              height: 34,
+              padding: '0 12px',
+              background: 'var(--surface-2)',
+              border: '1px solid var(--line)',
+              color: 'var(--ink)',
+            }}
+          >
+            📊 Season review
+          </button>
+        )}
       </div>
 
       <div

@@ -57,6 +57,10 @@ export type HomeViewProps = DashboardProps & {
   onOpenSettings?: (focus?: string) => void;
   /** Opens the deep RivalStatsSheet for one rival. */
   onOpenRivalStats?: (rivalId: number) => void;
+  /** Opens the Season Review page for the active season. */
+  onOpenSeasonReview?: () => void;
+  /** The active season is marked ended — the review gets a banner. */
+  seasonEnded?: boolean;
 };
 
 export function HomeView(props: HomeViewProps) {
@@ -73,6 +77,8 @@ export function HomeView(props: HomeViewProps) {
     onSelectManager,
     onOpenSettings,
     onOpenRivalStats,
+    onOpenSeasonReview,
+    seasonEnded,
   } = props;
   const [mode, setMode] = useHomeMode(activeSave.id);
 
@@ -110,7 +116,31 @@ export function HomeView(props: HomeViewProps) {
         allStatsSub={allStatsSub}
         mode={mode}
         onModeChange={setMode}
+        onOpenSeasonReview={onOpenSeasonReview}
       />
+
+      {mode === 'season' && seasonEnded && onOpenSeasonReview && (
+        <button
+          type="button"
+          onClick={onOpenSeasonReview}
+          className="w-full mb-4 flex items-center gap-3 text-left rounded-xl"
+          style={{
+            padding: '12px 14px',
+            background: 'var(--accent-soft)',
+            border: '1px solid var(--accent)',
+            color: 'var(--ink)',
+          }}
+        >
+          <span aria-hidden style={{ fontSize: 24, lineHeight: 1 }}>🏁</span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[14px] font-bold">{activeSeasonName ?? 'The season'} is over</span>
+            <span className="block text-[11.5px] font-medium" style={{ color: 'var(--ink-2)' }}>
+              See the season review — match of the season, upsets, streaks, awards and more.
+            </span>
+          </span>
+          <span aria-hidden style={{ color: 'var(--ink-3)', fontWeight: 800 }}>›</span>
+        </button>
+      )}
 
       {mode === 'season' ? (
         <Dashboard {...props} chromeless />

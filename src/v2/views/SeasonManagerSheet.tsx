@@ -362,6 +362,15 @@ function Menu({
         </KpiTile>
       )}
 
+      {activeSeason && onReview && (
+        <ActionRow
+          title="Season review"
+          description="Match of the season, upsets, comebacks, streaks, awards, Team of the season and a share card."
+          icon="📊"
+          onClick={onReview}
+        />
+      )}
+
       <ActionRow
         title="Create new season"
         description="Carry the squad into next year."
@@ -412,15 +421,6 @@ function Menu({
           description="Override the default Champion / CL / EL slots for this season's league."
           icon="🏅"
           onClick={onEditQualifications}
-        />
-      )}
-
-      {activeSeason && onReview && (
-        <ActionRow
-          title="Season review"
-          description="W/D/L · awards · trophies · per-competition leaders · delta vs last year."
-          icon="🎯"
-          onClick={onReview}
         />
       )}
 
