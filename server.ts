@@ -4611,6 +4611,57 @@ app.get('/api/admin/lookup-players-by-name-like', async (req, res) => {
 // pull columns from the duplicate onto the keeper when the keeper is null
 // (default: keep whatever the keeper already had). previewOnly: true
 // returns what would be moved without touching the DB.
+// Retarget every "name-shaped" reference to a source player over to a
+// target name inside an open transaction. Used by every merge / rename
+// path so a single change to how we track name references (e.g. adding
+// a new table) only needs to be made here.
+//
+// Handles three tables:
+//  - hall_of_fame.player_name — no unique constraint, plain UPDATE
+//  - player_name_resolutions.resolved_name — plain UPDATE
+//  - player_save_full_names(save_id, player_name) — HAS a PRIMARY KEY
+//    on (save_id, player_name), so a naive UPDATE errors on any save
+//    that already has a row for the target name. We first delete the
+//    colliding source rows (the target row is authoritative) and only
+//    then rename what's left.
+//
+// Every operation is guarded so a single-table failure never blocks
+// the merge, but errors go to console.warn instead of being silently
+// swallowed — the old `.catch(() => undefined)` pattern hid every
+// mistake and made "why did this row stay orphaned?" bugs
+// undiagnosable from logs.
+async function retargetPlayerNameAcrossTables(
+  tx: { get: any; all: any; run: any },
+  fromName: string,
+  toName: string,
+): Promise<void> {
+  if (!fromName || !toName || fromName === toName) return;
+  try {
+    await tx.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', toName, fromName);
+  } catch (err: any) {
+    console.warn('[retargetPlayerName] hall_of_fame update failed', { fromName, toName, err: err?.message ?? err });
+  }
+  try {
+    await tx.run('UPDATE player_name_resolutions SET resolved_name = ? WHERE resolved_name = ?', toName, fromName);
+  } catch (err: any) {
+    console.warn('[retargetPlayerName] player_name_resolutions update failed', { fromName, toName, err: err?.message ?? err });
+  }
+  try {
+    // Dedupe first — delete every source row whose save_id already has
+    // a target row, so the UPDATE below can't hit the PK collision that
+    // used to silently orphan the source row via .catch().
+    await tx.run(
+      `DELETE FROM player_save_full_names
+         WHERE player_name = ?
+           AND save_id IN (SELECT save_id FROM player_save_full_names WHERE player_name = ?)`,
+      fromName, toName,
+    );
+    await tx.run('UPDATE player_save_full_names SET player_name = ? WHERE player_name = ?', toName, fromName);
+  } catch (err: any) {
+    console.warn('[retargetPlayerName] player_save_full_names update failed', { fromName, toName, err: err?.message ?? err });
+  }
+}
+
 app.post('/api/admin/player-merge', async (req, res) => {
   try {
     const { keeperId, duplicateId, previewOnly } = req.body ?? {};
@@ -4682,8 +4733,26 @@ app.post('/api/admin/player-merge', async (req, res) => {
           await tx.run(`UPDATE players SET ${col} = ? WHERE id = ? AND ${col} IS NULL`, val, kId);
         }
       }
-      // Retarget any persisted name-resolution that pointed at the duplicate's name.
-      await tx.run('UPDATE player_name_resolutions SET resolved_name = ? WHERE resolved_name = ?', keeper.name, dup.name).catch(() => undefined);
+      // Retarget name-resolutions + player_save_full_names via the shared
+      // helper (logs on failure instead of silently dropping). HoF is
+      // handled manually below because this endpoint needs per-row
+      // team_name-aware clash resolution the generic helper doesn't do.
+      try {
+        await tx.run('UPDATE player_name_resolutions SET resolved_name = ? WHERE resolved_name = ?', keeper.name, dup.name);
+      } catch (err: any) {
+        console.warn('[player-merge] player_name_resolutions update failed', { from: dup.name, to: keeper.name, err: err?.message ?? err });
+      }
+      try {
+        await tx.run(
+          `DELETE FROM player_save_full_names
+             WHERE player_name = ?
+               AND save_id IN (SELECT save_id FROM player_save_full_names WHERE player_name = ?)`,
+          dup.name, keeper.name,
+        );
+        await tx.run('UPDATE player_save_full_names SET player_name = ? WHERE player_name = ?', keeper.name, dup.name);
+      } catch (err: any) {
+        console.warn('[player-merge] player_save_full_names update failed', { from: dup.name, to: keeper.name, err: err?.message ?? err });
+      }
       // Rename Hall of Fame entries too, keyed on player_name, so a
       // future /api/players/<dup.name>/seasons doesn't re-materialise
       // the orphan row we're about to delete. Guarded by a unique-check
@@ -5005,12 +5074,11 @@ app.post('/api/player-merge', async (req, res) => {
       } else {
         await tx.run('UPDATE player_photos SET player_id = ? WHERE player_id = ?', target.id, source.id).catch(() => undefined);
       }
-      // Retarget hall_of_fame entries from source name to target name
-      await tx.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', targetPlayerName, sourcePlayerName).catch(() => undefined);
-      // Retarget player_name_resolutions
-      await tx.run('UPDATE player_name_resolutions SET resolved_name = ? WHERE resolved_name = ?', targetPlayerName, sourcePlayerName).catch(() => undefined);
-      // Retarget player_save_full_names
-      await tx.run('UPDATE player_save_full_names SET player_name = ? WHERE player_name = ?', targetPlayerName, sourcePlayerName).catch(() => undefined);
+      // Retarget name-shaped references (hall_of_fame + name resolutions
+      // + per-save display names). Dedupes save_full_names before the
+      // UPDATE so a target already recorded in the same save doesn't
+      // silently orphan the source row.
+      await retargetPlayerNameAcrossTables(tx, sourcePlayerName, targetPlayerName);
       // Delete source player
       await tx.run('DELETE FROM players WHERE id = ?', source.id);
     });
@@ -15138,11 +15206,7 @@ app.put('/api/players/:id', async (req, res) => {
         // For 'current', the target's old name gets retargeted to `name`
         // (source already has the right name since it was the existing player).
         const retargetFrom = mergeInto === 'existing' ? sourceName : targetName;
-        if (retargetFrom && retargetFrom !== name) {
-          await tx.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', name, retargetFrom).catch(() => undefined);
-          await tx.run('UPDATE player_name_resolutions SET resolved_name = ? WHERE resolved_name = ?', name, retargetFrom).catch(() => undefined);
-          await tx.run('UPDATE player_save_full_names SET player_name = ? WHERE player_name = ?', name, retargetFrom).catch(() => undefined);
-        }
+        await retargetPlayerNameAcrossTables(tx, retargetFrom, name);
       });
 
       return res.json({ success: true, merged: true, targetId });
@@ -15213,12 +15277,20 @@ app.put('/api/players/:id', async (req, res) => {
     // mirror, so a player rename or shirt-number change has to push the
     // new value into every matching HoF row.
     if (previousName && previousName !== name) {
-      await db.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', name, previousName).catch(() => {});
+      try {
+        await db.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', name, previousName);
+      } catch (err: any) {
+        console.warn('[player-update] hall_of_fame rename failed', { previousName, name, err: err?.message ?? err });
+      }
     }
     if (shirt_number !== undefined) {
       const num = shirt_number === '' || shirt_number == null ? null : Number(shirt_number);
       const finalNum = Number.isFinite(num) ? num : null;
-      await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE player_name = ?', finalNum, name).catch(() => {});
+      try {
+        await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE player_name = ?', finalNum, name);
+      } catch (err: any) {
+        console.warn('[player-update] hall_of_fame shirt update failed', { name, finalNum, err: err?.message ?? err });
+      }
     }
     // Retirement push — the eventKey dedupes per player id so a re-toggle
     // (retire → unretire → retire) still only fires once.
