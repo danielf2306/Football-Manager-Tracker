@@ -11,6 +11,7 @@ import { HofManagerSheet } from './HofManagerSheet';
 import { PlayerProfileSheet } from './PlayerProfileSheet';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 import { TrophyImage } from '../components/TrophyImage';
+import { useOpenCompetition } from '../hooks/PlayerNav';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Records — the all-time view of a save. Career hero, trophy cabinet,
@@ -210,23 +211,34 @@ function LuxeHero({
 }
 
 function LuxeTrophyCabinet({ trophies, total }: { trophies: Trophy[]; total: number }) {
+  const openCompetition = useOpenCompetition();
   if (trophies.length === 0) return null;
   return (
     <section>
       <TrHead title="Trophy Cabinet" meta={`${total} ${total === 1 ? 'honour' : 'honours'}`} />
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        {trophies.map((c, i) => (
-          <div key={i} className="tro tone-gold">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div className="tro-ic">
-                <TrophyImage competition={c.competition} size={24} />
+        {trophies.map((c, i) => {
+          const tap = openCompetition ? () => openCompetition(c.competition) : undefined;
+          const Tag: any = tap ? 'button' : 'div';
+          return (
+            <Tag
+              key={i}
+              type={tap ? 'button' : undefined}
+              onClick={tap}
+              className="tro tone-gold"
+              style={tap ? { cursor: 'pointer', textAlign: 'left', font: 'inherit', color: 'inherit' } : undefined}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div className="tro-ic">
+                  <TrophyImage competition={c.competition} size={24} />
+                </div>
+                <div className="tro-x">×{c.count}</div>
               </div>
-              <div className="tro-x">×{c.count}</div>
-            </div>
-            <div className="tro-name" style={{ marginTop: 11 }}>{c.competition}</div>
-            {c.kind && <div className="tro-sub">{c.kind}</div>}
-          </div>
-        ))}
+              <div className="tro-name" style={{ marginTop: 11 }}>{c.competition}</div>
+              {c.kind && <div className="tro-sub">{c.kind}</div>}
+            </Tag>
+          );
+        })}
       </div>
     </section>
   );

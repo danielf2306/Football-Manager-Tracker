@@ -12443,6 +12443,203 @@ app.delete('/api/competitions/:comp/trophy', async (req, res) => {
   }
 });
 
+// One competition's story inside a save: hero KPIs (matches, W/D/L, GF/GA,
+// clean sheets), the season-by-season table, every trophy year, and the
+// per-competition top players (scorer, assister, best rating, most apps).
+// Backs the CompetitionDetailPage view. Everything is derived from
+// matches + match_player_stats + season_trophies, scoped to the save's
+// tenures/seasons — the client just renders what comes back.
+app.get('/api/saves/:saveId/competitions/:comp', async (req, res) => {
+  try {
+    const saveId = Number(req.params.saveId);
+    if (!Number.isFinite(saveId)) return res.status(400).json({ error: 'invalid saveId' });
+    const competition = decodeURIComponent(req.params.comp).trim();
+    if (!competition) return res.status(400).json({ error: 'competition required' });
+
+    // Every match in this save + comp.
+    const matches = await db.all(
+      `SELECT m.id, m.season_id, m.opponent, m.competition, m.goals_for, m.goals_against,
+              m.match_date, m.venue, m.stadium,
+              s.name AS season_name, s.is_ended, s.league_position, s.league_name
+       FROM matches m
+       JOIN seasons s ON m.season_id = s.id
+       JOIN tenures t ON s.tenure_id = t.id
+       WHERE t.save_id = ? AND m.competition = ?
+       ORDER BY s.name ASC, COALESCE(m.match_date, '9999-12-31') ASC, m.id ASC`,
+      saveId, competition,
+    ) as any[];
+
+    // Per-player aggregates in this comp, across the entire save.
+    const playerRows = await db.all(
+      `SELECT p.id, p.name, p.position, p.shirt_number, p.nation, p.fm_id, p.is_youth,
+              SUM(COALESCE(mps.goals, 0)) AS goals,
+              SUM(COALESCE(mps.assists, 0)) AS assists,
+              COUNT(mps.id) AS apps,
+              AVG(mps.rating) AS avg_rating,
+              (CASE WHEN EXISTS (SELECT 1 FROM player_photos pp WHERE pp.player_id = p.id) THEN 1 ELSE 0 END) AS has_photo
+       FROM match_player_stats mps
+       JOIN matches m ON mps.match_id = m.id
+       JOIN seasons s ON m.season_id = s.id
+       JOIN tenures t ON s.tenure_id = t.id
+       JOIN players p ON mps.player_id = p.id
+       WHERE t.save_id = ? AND m.competition = ?
+       GROUP BY p.id
+       HAVING COUNT(mps.id) > 0`,
+      saveId, competition,
+    ) as any[];
+
+    // Trophies (season-scoped, from season_trophies) for this comp in this save.
+    const trophies = await db.all(
+      `SELECT st.id, st.season_id, st.competition, st.result, st.details, st.season_label,
+              s.name AS season_name, s.is_ended
+       FROM season_trophies st
+       JOIN seasons s ON st.season_id = s.id
+       JOIN tenures t ON s.tenure_id = t.id
+       WHERE t.save_id = ? AND st.competition = ?
+       ORDER BY s.name ASC`,
+      saveId, competition,
+    ) as any[];
+
+    // ── Hero KPIs ────────────────────────────────────────────────────────
+    let wins = 0, draws = 0, losses = 0, cs = 0;
+    let gf = 0, ga = 0;
+    for (const m of matches) {
+      const f = Number(m.goals_for ?? 0);
+      const a = Number(m.goals_against ?? 0);
+      gf += f;
+      ga += a;
+      if (f > a) wins++;
+      else if (f < a) losses++;
+      else draws++;
+      if (a === 0) cs++;
+    }
+
+    // ── Season-by-season table ───────────────────────────────────────────
+    const bySeason = new Map<number, {
+      season_id: number;
+      season_name: string;
+      is_ended: number | boolean;
+      matches: number;
+      wins: number;
+      draws: number;
+      losses: number;
+      goals_for: number;
+      goals_against: number;
+      clean_sheets: number;
+      trophy_result: string | null;
+      trophy_details: string | null;
+    }>();
+    for (const m of matches) {
+      const key = Number(m.season_id);
+      let row = bySeason.get(key);
+      if (!row) {
+        row = {
+          season_id: key,
+          season_name: String(m.season_name ?? ''),
+          is_ended: !!m.is_ended,
+          matches: 0, wins: 0, draws: 0, losses: 0,
+          goals_for: 0, goals_against: 0, clean_sheets: 0,
+          trophy_result: null, trophy_details: null,
+        };
+        bySeason.set(key, row);
+      }
+      const f = Number(m.goals_for ?? 0);
+      const a = Number(m.goals_against ?? 0);
+      row.matches++;
+      row.goals_for += f;
+      row.goals_against += a;
+      if (f > a) row.wins++;
+      else if (f < a) row.losses++;
+      else row.draws++;
+      if (a === 0) row.clean_sheets++;
+    }
+    for (const t of trophies) {
+      const row = bySeason.get(Number(t.season_id));
+      if (row) {
+        row.trophy_result = t.result ?? null;
+        row.trophy_details = t.details ?? null;
+      }
+    }
+    const seasons = Array.from(bySeason.values())
+      .sort((a, b) => a.season_name.localeCompare(b.season_name));
+
+    // ── Trophy years ─────────────────────────────────────────────────────
+    const trophyYears = trophies
+      .filter((t) => t.result === 'winner' || t.result === 'position-1')
+      .map((t) => ({
+        season_id: t.season_id,
+        season_name: String(t.season_name ?? t.season_label ?? ''),
+        details: t.details ?? null,
+      }));
+    const runnerUpYears = trophies
+      .filter((t) => t.result === 'runner-up' || t.result === 'position-2')
+      .map((t) => ({
+        season_id: t.season_id,
+        season_name: String(t.season_name ?? t.season_label ?? ''),
+        details: t.details ?? null,
+      }));
+
+    // ── Player leaders ───────────────────────────────────────────────────
+    const players = playerRows.map((p) => ({
+      id: Number(p.id),
+      name: String(p.name),
+      position: p.position ?? null,
+      shirt_number: p.shirt_number ?? null,
+      nation: p.nation ?? null,
+      fm_id: p.fm_id ?? null,
+      is_youth: !!p.is_youth,
+      goals: Number(p.goals ?? 0),
+      assists: Number(p.assists ?? 0),
+      apps: Number(p.apps ?? 0),
+      avg_rating: p.avg_rating == null ? null : Number(p.avg_rating),
+      has_photo: !!p.has_photo,
+    }));
+    // Min apps for a meaningful "best rated" — 5 matches, matching the
+    // per-season endpoint's floor. Falls back to the highest-apps player
+    // if nobody has hit the threshold in this comp yet.
+    const MIN_APPS_FOR_RATING = 5;
+    const withRating = players.filter((p) => p.avg_rating != null);
+    const bestRated = [...withRating]
+      .filter((p) => p.apps >= MIN_APPS_FOR_RATING)
+      .sort((a, b) => (b.avg_rating ?? 0) - (a.avg_rating ?? 0))
+      .slice(0, 5);
+    const topScorers = [...players]
+      .filter((p) => p.goals > 0)
+      .sort((a, b) => b.goals - a.goals || b.apps - a.apps)
+      .slice(0, 5);
+    const topAssisters = [...players]
+      .filter((p) => p.assists > 0)
+      .sort((a, b) => b.assists - a.assists || b.apps - a.apps)
+      .slice(0, 5);
+    const mostApps = [...players]
+      .sort((a, b) => b.apps - a.apps)
+      .slice(0, 5);
+
+    res.json({
+      competition,
+      totals: {
+        matches: matches.length,
+        wins, draws, losses,
+        goals_for: gf, goals_against: ga,
+        clean_sheets: cs,
+        titles: trophyYears.length,
+        runners_up: runnerUpYears.length,
+        seasons_played: seasons.length,
+      },
+      seasons,
+      trophyYears,
+      runnerUpYears,
+      topScorers,
+      topAssisters,
+      bestRated,
+      mostApps,
+    });
+  } catch (e: any) {
+    console.error('save competition detail:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // Live counter of stored team logos. Handy right after a Render deploy
 // when the boot-time Wikipedia import is still running — open this in a
 // phone browser and refresh to watch the number climb.

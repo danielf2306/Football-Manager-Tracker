@@ -22,9 +22,10 @@ type NavCtx = {
   openStadium: OpenFn | null;
   openStadiumList: OpenListFn | null;
   openManager: OpenFn | null;
+  openCompetition: OpenFn | null;
 };
 
-const EMPTY: NavCtx = { openPlayer: null, openTeam: null, openStadium: null, openStadiumList: null, openManager: null };
+const EMPTY: NavCtx = { openPlayer: null, openTeam: null, openStadium: null, openStadiumList: null, openManager: null, openCompetition: null };
 
 const PlayerNavContext = React.createContext<NavCtx>(EMPTY);
 
@@ -34,6 +35,7 @@ export function PlayerNavProvider({
   openStadium,
   openStadiumList,
   openManager,
+  openCompetition,
   children,
 }: {
   openPlayer?: OpenFn;
@@ -41,6 +43,7 @@ export function PlayerNavProvider({
   openStadium?: OpenFn;
   openStadiumList?: OpenListFn;
   openManager?: OpenFn;
+  openCompetition?: OpenFn;
   children: React.ReactNode;
 }) {
   const value = React.useMemo<NavCtx>(
@@ -50,8 +53,9 @@ export function PlayerNavProvider({
       openStadium: openStadium ?? null,
       openStadiumList: openStadiumList ?? null,
       openManager: openManager ?? null,
+      openCompetition: openCompetition ?? null,
     }),
-    [openPlayer, openTeam, openStadium, openStadiumList, openManager],
+    [openPlayer, openTeam, openStadium, openStadiumList, openManager, openCompetition],
   );
   return <PlayerNavContext.Provider value={value}>{children}</PlayerNavContext.Provider>;
 }
@@ -79,4 +83,9 @@ export function useOpenStadiumList(): OpenListFn | null {
 /** Open the rival-manager profile sheet by manager name. */
 export function useOpenManager(): OpenFn | null {
   return React.useContext(PlayerNavContext).openManager;
+}
+
+/** Open the full-page competition detail view by competition name. */
+export function useOpenCompetition(): OpenFn | null {
+  return React.useContext(PlayerNavContext).openCompetition;
 }
