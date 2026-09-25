@@ -287,9 +287,14 @@ html, body, #root {
   /* Cap horizontal overflow at every root level: a single rogue child
      anywhere in the tree used to push the layout viewport wider than the
      visual one, which floated the position:fixed bottom nav off-screen
-     and turned every page into a side-scroller. Anything that legitimately
-     scrolls sideways (the mobile pickers row) owns its own overflow-x. */
-  overflow-x: hidden;
+     and turned every page into a side-scroller. `clip` (not `hidden`)
+     is deliberate — `hidden` would turn each element into a scroll
+     container implicitly, so nested layers stack up as independent
+     vertical scrollers and one flick only moves the inner one. `clip`
+     just clips at the box, no scroll container. Anything that
+     legitimately scrolls sideways (the mobile pickers row) owns its
+     own overflow-x. */
+  overflow-x: clip;
   -webkit-text-size-adjust: 100%;
 }
 /* Pin the app-wide font stack to `body` so descendants that don't set

@@ -160,7 +160,11 @@ export function NavShell({
       </aside>
 
       {/* ─── Main column ─────────────────────────────────────────────── */}
-      <div className="flex-1 min-w-0 flex flex-col overflow-x-hidden">
+      {/* overflow-x-clip (not overflow-x-hidden) — hidden makes the div a
+          scroll container implicitly, and stacked scroll containers eat
+          vertical flicks. clip caps horizontal overflow without touching
+          scrolling. */}
+      <div className="flex-1 min-w-0 flex flex-col overflow-x-clip">
         <header
           className="sticky top-0 z-30 backdrop-blur"
           style={{
