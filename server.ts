@@ -36,6 +36,7 @@ import {
 } from './src/stadiumNames.ts';
 import { findDuplicateTeamGroups, teamCompareKey } from './src/teamNames.ts';
 import { nationGroupKey, pickNationDisplay } from './src/nationNames.ts';
+import { buildSeasonReview, type RvMatch, type RvGoal, type RvOppGoal, type RvApp, type RvTableRow } from './src/seasonReview.ts';
 import {
   mergePlayers,
   ratingMinApps,
@@ -10680,6 +10681,146 @@ app.post('/api/trophies', async (req, res) => {
 });
 
 // Get season summary with comparison to previous season
+/** The season before `season` for the same team that already has matches —
+ *  "before" by the season's year token ("22/23" < "23/24"). Shared by the
+ *  season summary and the season review. */
+async function findPreviousPlayedSeason(season: any): Promise<any | null> {
+  const allTeamSeasons = await db.all(
+    'SELECT s.* FROM seasons s WHERE s.team_name = ? AND s.id != ?',
+    season.team_name, season.id) as any[];
+  allTeamSeasons.sort(compareSeasonsDesc);
+  const curYear = parseInt((seasonYearToken(season.name || '').match(/^\d+/) || ['0'])[0], 10);
+  for (const s of allTeamSeasons) {
+    const sYear = parseInt((seasonYearToken(s.name || '').match(/^\d+/) || ['0'])[0], 10);
+    if (sYear >= curYear) continue;
+    // Must have at least one match
+    const matchCount = await db.get('SELECT COUNT(*) as c FROM matches WHERE season_id = ?', s.id) as any;
+    if (Number(matchCount?.c) > 0) return s;
+  }
+  return null;
+}
+
+/**
+ * End-of-season review — upsets, run-of-play results, comebacks and late
+ * drama, match of the season, the points arc, streaks, awards and "did you
+ * know" facts. All the rules live in src/seasonReview.ts; this route only
+ * loads the season's rows.
+ */
+app.get('/api/seasons/:id/review', async (req, res) => {
+  const seasonId = Number(req.params.id);
+  if (!Number.isInteger(seasonId) || seasonId <= 0) return res.status(400).json({ error: 'invalid seasonId' });
+  try {
+    const season = await db.get(
+      `SELECT se.*, t.team_name AS tenure_team FROM seasons se
+       LEFT JOIN tenures t ON t.id = se.tenure_id WHERE se.id = ?`, seasonId) as any;
+    if (!season) return res.status(404).json({ error: 'Season not found' });
+
+    const matchRows = await db.all(
+      `SELECT id, opponent, competition, goals_for, goals_against, match_date, venue,
+              xg, possession, penalties_won, penalties_scored, created_at
+       FROM matches WHERE season_id = ?`, seasonId) as any[];
+    // Chronological: by date where there is one, then by insertion order.
+    matchRows.sort((a, b) => {
+      const da = a.match_date ? String(a.match_date) : '';
+      const dbb = b.match_date ? String(b.match_date) : '';
+      if (da && dbb && da !== dbb) return da < dbb ? -1 : 1;
+      return Number(a.id) - Number(b.id);
+    });
+    const matches: RvMatch[] = matchRows.map((m) => ({
+      id: Number(m.id),
+      opponent: String(m.opponent ?? ''),
+      competition: m.competition ?? null,
+      goals_for: Number(m.goals_for) || 0,
+      goals_against: Number(m.goals_against) || 0,
+      match_date: m.match_date ?? null,
+      venue: m.venue ?? null,
+      xg: m.xg != null ? Number(m.xg) : null,
+      possession: m.possession != null ? Number(m.possession) : null,
+      penalties_won: m.penalties_won != null ? Number(m.penalties_won) : null,
+      penalties_scored: m.penalties_scored != null ? Number(m.penalties_scored) : null,
+    }));
+
+    const goals = (await db.all(
+      `SELECT mg.match_id, mg.player_id, p.name AS player_name, mg.minute,
+              mg.is_penalty, mg.is_own_goal, ap.name AS assist_name
+       FROM match_goals mg
+       JOIN matches m ON m.id = mg.match_id
+       LEFT JOIN players p ON p.id = mg.player_id
+       LEFT JOIN players ap ON ap.id = mg.assist_player_id
+       WHERE m.season_id = ?`, seasonId) as any[]).map((g): RvGoal => ({
+      match_id: Number(g.match_id),
+      player_id: g.player_id != null ? Number(g.player_id) : null,
+      player_name: g.player_name ?? null,
+      minute: g.minute != null && Number.isFinite(Number(g.minute)) ? Number(g.minute) : null,
+      is_penalty: Number(g.is_penalty) > 0 ? 1 : 0,
+      is_own_goal: Number(g.is_own_goal) > 0 ? 1 : 0,
+      assist_name: g.assist_name ?? null,
+    }));
+
+    let oppGoals: RvOppGoal[] = [];
+    try {
+      oppGoals = (await db.all(
+        `SELECT og.match_id, og.minute FROM match_opposition_goals og
+         JOIN matches m ON m.id = og.match_id WHERE m.season_id = ?`, seasonId) as any[])
+        .map((g) => ({
+          match_id: Number(g.match_id),
+          minute: g.minute != null && Number.isFinite(Number(g.minute)) ? Number(g.minute) : null,
+        }));
+    } catch { /* older DB without the table — no timelines */ }
+
+    const loadApps = async (sid: number): Promise<RvApp[]> =>
+      (await db.all(
+        `SELECT mps.match_id, mps.player_id, p.name AS player_name, mps.goals, mps.assists, mps.rating
+         FROM match_player_stats mps
+         JOIN matches m ON m.id = mps.match_id
+         JOIN players p ON p.id = mps.player_id
+         WHERE m.season_id = ?`, sid) as any[]).map((a) => ({
+        match_id: Number(a.match_id),
+        player_id: Number(a.player_id),
+        player_name: String(a.player_name),
+        goals: Number(a.goals) || 0,
+        assists: Number(a.assists) || 0,
+        rating: a.rating != null ? Number(a.rating) : null,
+      }));
+    const apps = await loadApps(seasonId);
+    const prevSeason = await findPreviousPlayedSeason(season);
+    const prevApps = prevSeason ? await loadApps(Number(prevSeason.id)) : [];
+
+    // The season's final league table = its latest snapshot.
+    let table: RvTableRow[] | null = null;
+    let tableLabel: string | null = null;
+    const snap = await db.get(
+      `SELECT id, label, matches_played_at_upload FROM league_table_snapshots
+       WHERE season_id = ? ORDER BY matches_played_at_upload DESC, id DESC LIMIT 1`, seasonId) as any;
+    if (snap) {
+      table = (await db.all(
+        'SELECT team_name, position FROM league_table_entries WHERE snapshot_id = ?', snap.id) as any[])
+        .map((r) => ({ team_name: String(r.team_name), position: Number(r.position) }));
+      tableLabel = snap.label ?? null;
+    }
+
+    const review = buildSeasonReview({
+      matches,
+      goals,
+      oppGoals,
+      apps,
+      prevApps,
+      table,
+      teamName: season.team_name ?? season.tenure_team ?? null,
+      leagueName: season.league_name ?? null,
+    });
+    res.json({
+      season: { id: seasonId, name: season.name, teamName: season.team_name ?? season.tenure_team ?? null, leagueName: season.league_name ?? null },
+      previousSeason: prevSeason ? { id: Number(prevSeason.id), name: prevSeason.name } : null,
+      tableLabel,
+      ...review,
+    });
+  } catch (err: any) {
+    console.error('Error building season review:', err);
+    res.status(500).json({ error: err.message || 'Failed to build season review' });
+  }
+});
+
 app.get('/api/seasons/:id/summary', async (req, res) => {
   const seasonId = Number(req.params.id);
   if (!Number.isFinite(seasonId)) return res.status(400).json({ error: 'invalid seasonId' });
@@ -10688,24 +10829,7 @@ app.get('/api/seasons/:id/summary', async (req, res) => {
     const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
     if (!season) return res.status(404).json({ error: 'Season not found' });
 
-    // Get previous season for the same team — must be a season that has matches (already played)
-    // and comes BEFORE the current season by name ordering (e.g. "22/23" < "23/24")
-    const allTeamSeasons = await db.all(
-      'SELECT s.* FROM seasons s WHERE s.team_name = ? AND s.id != ?',
-      season.team_name, seasonId) as any[];
-    allTeamSeasons.sort(compareSeasonsDesc);
-    const curYear = parseInt((seasonYearToken(season.name || '').match(/^\d+/) || ['0'])[0], 10);
-    let prevSeason: any = null;
-    for (const s of allTeamSeasons) {
-      const sYear = parseInt((seasonYearToken(s.name || '').match(/^\d+/) || ['0'])[0], 10);
-      if (sYear >= curYear) continue;
-      // Must have at least one match
-      const matchCount = await db.get('SELECT COUNT(*) as c FROM matches WHERE season_id = ?', s.id) as any;
-      if (Number(matchCount?.c) > 0) {
-        prevSeason = s;
-        break;
-      }
-    }
+    const prevSeason = await findPreviousPlayedSeason(season);
 
     const getSeasonData = async (sid: number) => {
       const matches = await db.all('SELECT * FROM matches WHERE season_id = ?', sid) as any[];

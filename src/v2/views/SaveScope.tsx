@@ -31,7 +31,7 @@ import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { Select } from '@/src/components/ui/Select';
 import { useOverrideVersion } from '../lib/clubColorOverrides';
 import { SeasonManagerSheet } from './SeasonManagerSheet';
-import { SeasonReviewSheet } from './SeasonReviewSheet';
+import { SeasonReviewPage } from './SeasonReviewPage';
 import { AchievementsSheet } from './AchievementsSheet';
 import { CompareSeasonsSheet } from './CompareSeasonsSheet';
 import { WhatIfSheet } from './WhatIfSheet';
@@ -205,6 +205,8 @@ export function SaveScope({
   }, [activeSave.id]);
   const switchTab = React.useCallback((next: NavTab) => {
     setTab(next);
+    // Picking a tab leaves the Season Review page.
+    setReviewOpen(false);
     try {
       localStorage.setItem(TAB_KEY, next);
     } catch {
@@ -659,7 +661,16 @@ export function SaveScope({
           </>
         }
       >
-        {tab === 'home' && (
+        {reviewOpen && (
+          <SeasonReviewPage
+            seasonId={activeSeasonId}
+            seasonName={activeSeason?.name ?? null}
+            onBack={() => setReviewOpen(false)}
+            onSelectPlayer={handleSelectPlayerByName}
+            onSelectMatch={setSelectedMatchId}
+          />
+        )}
+        {!reviewOpen && tab === 'home' && (
           <HomeView
             saves={saves}
             activeSave={activeSave}
@@ -688,7 +699,7 @@ export function SaveScope({
             onOpenRivalStats={(rivalId) => setSelectedRivalStatsId(rivalId)}
           />
         )}
-        {tab === 'matches' && (
+        {!reviewOpen && tab === 'matches' && (
           <MatchesList
             matches={seasonMatches}
             onSelect={setSelectedMatchId}
@@ -698,7 +709,7 @@ export function SaveScope({
             onMatchesChanged={refetchAfterMatchChange}
           />
         )}
-        {tab === 'squad' && (
+        {!reviewOpen && tab === 'squad' && (
           <SquadList
             players={stats?.playerStats ?? []}
             shirtByName={shirtByName}
@@ -708,7 +719,7 @@ export function SaveScope({
             onOpenByNation={() => setByNationOpen(true)}
           />
         )}
-        {tab === 'stats' && (
+        {!reviewOpen && tab === 'stats' && (
           <Statistics
             teamStats={stats?.teamStats ?? null}
             goalTiming={stats?.goalTiming as never}
@@ -724,7 +735,7 @@ export function SaveScope({
             teamName={activeSave.team_name ?? null}
           />
         )}
-        {tab === 'records' && (
+        {!reviewOpen && tab === 'records' && (
           <Records saveId={activeSave.id} teamName={activeSave.team_name ?? null} />
         )}
       </NavShell>
@@ -974,14 +985,6 @@ export function SaveScope({
         seasons={seasons ?? []}
         defaultSelectedId={activeSeasonId}
         onClose={() => setCompareOpen(false)}
-      />
-
-      <SeasonReviewSheet
-        open={reviewOpen}
-        seasonId={activeSeasonId}
-        seasonName={activeSeason?.name ?? null}
-        onClose={() => setReviewOpen(false)}
-        onSelectPlayer={handleSelectPlayerByName}
       />
 
       <AchievementsSheet
