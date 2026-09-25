@@ -117,7 +117,7 @@ export function CompetitionDetailPage({
   const gd = t ? t.goals_for - t.goals_against : 0;
 
   return (
-    <div style={{ maxWidth: 880, width: '100%', margin: '0 auto', overflowX: 'hidden' }}>
+    <div style={{ maxWidth: 880, width: '100%', margin: '0 auto', overflowX: 'clip' }}>
       <div className="bcast" style={{ gap: 18, padding: '16px 16px 48px', minWidth: 0 }}>
         <div>
           <button
