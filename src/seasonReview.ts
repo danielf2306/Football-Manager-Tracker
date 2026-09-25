@@ -117,6 +117,10 @@ export type RvInput = {
   table: RvTableRow[] | null;
   teamName: string | null;
   leagueName: string | null;
+  /** Every competition name the app treats as a league (src/leagues.ts
+   *  LEAGUE_COMPETITIONS). A match counts as a league match when its
+   *  competition is the season's league OR one of these. */
+  leagueCompetitions?: string[];
   /** Optional extras (older callers can omit them). */
   prevMatches?: RvMatch[];
   prior?: RvPrior[];
@@ -190,7 +194,9 @@ export type SeasonReview = {
   };
   matchOfTheSeason: (RvCard & { score: number; reasons: string[] }) | null;
   arc: {
-    scope: 'league' | 'all';
+    /** 'none' = fewer than FORM_WINDOW league matches found — cumulative
+     *  points across cups and Europe would be meaningless, so no arc. */
+    scope: 'league' | 'none';
     points: RvArcPoint[];
     best: { start: number; end: number; points: number } | null;
     worst: { start: number; end: number; points: number } | null;
@@ -487,12 +493,18 @@ export function buildSeasonReview(input: RvInput): SeasonReview {
   }
 
   // ── 6. Season arc ──
+  // League points only mean something in the league — cups and Europe
+  // are excluded. A match is a league match when its competition is the
+  // season's league or any competition the app knows as a league.
   const leagueKey = (input.leagueName ?? '').trim().toLowerCase();
-  const leagueMatches = leagueKey
-    ? matches.filter((m) => (m.competition ?? '').trim().toLowerCase() === leagueKey)
-    : [];
-  const arcScope: 'league' | 'all' = leagueMatches.length >= FORM_WINDOW ? 'league' : 'all';
-  const arcMatches = arcScope === 'league' ? leagueMatches : matches;
+  const leagueSet = new Set((input.leagueCompetitions ?? []).map((c) => c.trim().toLowerCase()));
+  const isLeague = (m: RvMatch) => {
+    const c = (m.competition ?? '').trim().toLowerCase();
+    return !!c && (c === leagueKey || leagueSet.has(c));
+  };
+  const leagueMatches = matches.filter(isLeague);
+  const arcScope: 'league' | 'none' = leagueMatches.length >= FORM_WINDOW ? 'league' : 'none';
+  const arcMatches = arcScope === 'league' ? leagueMatches : [];
   let cum = 0;
   const arcPoints: RvArcPoint[] = arcMatches.map((m, i) => {
     const r = resultOf(m);
@@ -701,13 +713,15 @@ export function buildSeasonReview(input: RvInput): SeasonReview {
 
   // ── 8. First half vs second half (same scope as the arc) ──
   let halves: SeasonReview['halves'] = null;
-  if (arcMatches.length >= 6) {
-    const mid = Math.ceil(arcMatches.length / 2);
-    const first = split(arcMatches.slice(0, mid));
-    const second = split(arcMatches.slice(mid));
+  const halfScope: 'league' | 'all' = leagueMatches.length >= 6 ? 'league' : 'all';
+  const halfMatches = halfScope === 'league' ? leagueMatches : matches;
+  if (halfMatches.length >= 6) {
+    const mid = Math.ceil(halfMatches.length / 2);
+    const first = split(halfMatches.slice(0, mid));
+    const second = split(halfMatches.slice(mid));
     const swing = second.ppg - first.ppg;
     halves = {
-      first, second, scope: arcScope,
+      first, second, scope: halfScope,
       verdict: swing >= HALF_PPG_SWING ? 'improved' : swing <= -HALF_PPG_SWING ? 'faded' : 'steady',
     };
   }

@@ -106,7 +106,7 @@ async function migrateOpponentNames(database: Db): Promise<void> {
     console.error('[startup] opponent canonicalisation failed:', err?.message);
   }
 }
-import { ALL_KNOWN_COMPETITIONS, LEAGUE_FORMATS, EUROPEAN_COMPETITIONS } from './src/leagues.ts';
+import { ALL_KNOWN_COMPETITIONS, LEAGUE_FORMATS, EUROPEAN_COMPETITIONS, LEAGUE_COMPETITIONS as LEAGUE_COMPETITIONS_LIST } from './src/leagues.ts';
 
 // Startup logger: writes critical startup events to a file Electron can read
 function startupLog(msg: string) {
@@ -10900,6 +10900,7 @@ app.get('/api/seasons/:id/review', async (req, res) => {
       table,
       teamName: season.team_name ?? season.tenure_team ?? null,
       leagueName: season.league_name ?? null,
+      leagueCompetitions: [...LEAGUE_COMPETITIONS_LIST],
       prevMatches,
       prior,
       youthIds: squad.filter((x) => x.is_youth === 1).map((x) => x.id),
