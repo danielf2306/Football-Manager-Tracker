@@ -697,6 +697,8 @@ export function SaveScope({
             onSelectManager={handleSelectManager}
             onOpenSettings={onOpenSettings}
             onOpenRivalStats={(rivalId) => setSelectedRivalStatsId(rivalId)}
+            onOpenSeasonReview={activeSeasonId != null ? () => setReviewOpen(true) : undefined}
+            seasonEnded={Number(activeSeason?.is_ended) === 1}
           />
         )}
         {!reviewOpen && tab === 'matches' && (
