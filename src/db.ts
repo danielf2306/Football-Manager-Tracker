@@ -342,6 +342,16 @@ const PG_SCHEMA = `
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
+  -- Per-competition badge / logo. Separate row from the trophy image so
+  -- the two can be uploaded and cleared independently — the trophy is
+  -- the cup, the logo is the emblem that reads well beside a competition
+  -- label. Keyed the same way as competition_trophies.
+  CREATE TABLE IF NOT EXISTS competition_logos (
+    competition TEXT PRIMARY KEY,
+    logo_data_url TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
   -- Mid-length "display name" per team ("B. Sakhnin" for Bnei Sakhnin,
   -- "M. Haifa" for Maccabi Haifa). Distinct from team_short_names —
   -- that one drives the 3-5-char tile label. This one drives the
@@ -865,6 +875,14 @@ const SQLITE_MIGRATIONS = [
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
     label: 'competition_trophies',
+  },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS competition_logos (
+      competition TEXT PRIMARY KEY,
+      logo_data_url TEXT NOT NULL,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'competition_logos',
   },
   {
     sql: `CREATE TABLE IF NOT EXISTS team_display_names (

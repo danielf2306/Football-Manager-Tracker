@@ -12443,6 +12443,125 @@ app.delete('/api/competitions/:comp/trophy', async (req, res) => {
   }
 });
 
+// ── Competition logos ──────────────────────────────────────────────────
+// Same shape as competition_trophies (list + get bytes + PUT + DELETE),
+// keyed by the same canonical competition name. Kept as a separate table
+// so users can upload just a badge, just a trophy photo, or both without
+// entangling the two.
+app.get('/api/competition-logos', async (_req, res) => {
+  try {
+    const rows = await db.all('SELECT competition, updated_at FROM competition_logos');
+    res.json({ overrides: rows });
+  } catch (e: any) {
+    console.error('competition-logos list:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.get('/api/competitions/:comp/logo', async (req, res) => {
+  try {
+    const comp = decodeURIComponent(req.params.comp);
+    const row = await db.get('SELECT logo_data_url FROM competition_logos WHERE competition = ?', comp) as any;
+    sendStoredImage(res, row?.logo_data_url, req.query.v !== undefined);
+  } catch (e: any) {
+    console.error('competition logo get:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.put('/api/competitions/:comp/logo', async (req, res) => {
+  const comp = decodeURIComponent(req.params.comp).trim();
+  if (!comp) return res.status(400).json({ error: 'competition required' });
+  const dataUrl = String(req.body?.logo_data_url || '').trim();
+  if (!dataUrl) return res.status(400).json({ error: 'logo_data_url required' });
+  if (!/^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,/i.test(dataUrl)) {
+    return res.status(400).json({ error: 'logo_data_url must be a base64 data: image URL' });
+  }
+  if (dataUrl.length > 300 * 1024) {
+    return res.status(413).json({ error: 'logo must be 300 KB or smaller (data URL length)' });
+  }
+  try {
+    if (db.isPg) {
+      await db.run(
+        `INSERT INTO competition_logos (competition, logo_data_url, updated_at)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT (competition) DO UPDATE SET
+           logo_data_url = EXCLUDED.logo_data_url,
+           updated_at = CURRENT_TIMESTAMP`,
+        comp, dataUrl,
+      );
+    } else {
+      await db.run(
+        `INSERT INTO competition_logos (competition, logo_data_url, updated_at)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT(competition) DO UPDATE SET
+           logo_data_url = excluded.logo_data_url,
+           updated_at = CURRENT_TIMESTAMP`,
+        comp, dataUrl,
+      );
+    }
+    res.json({ competition: comp });
+  } catch (e: any) {
+    console.error('competition logo set:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.delete('/api/competitions/:comp/logo', async (req, res) => {
+  const comp = decodeURIComponent(req.params.comp).trim();
+  if (!comp) return res.status(400).json({ error: 'competition required' });
+  try {
+    await db.run('DELETE FROM competition_logos WHERE competition = ?', comp);
+    res.json({ ok: true });
+  } catch (e: any) {
+    console.error('competition logo clear:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Rollup: every distinct competition that appears anywhere in this
+// account's data (matches or season_trophies), with a count of how many
+// matches reference it and whether it already has a trophy image /
+// badge uploaded. Backs the "Competitions" manager sheet, which lists
+// unhandled competitions first so the user can fill them in.
+app.get('/api/competitions/manager', async (_req, res) => {
+  try {
+    const rows = await db.all(
+      `SELECT c.competition,
+              c.match_count,
+              c.trophy_count,
+              CASE WHEN ct.competition IS NULL THEN 0 ELSE 1 END AS has_trophy,
+              CASE WHEN cl.competition IS NULL THEN 0 ELSE 1 END AS has_logo,
+              ct.updated_at AS trophy_updated_at,
+              cl.updated_at AS logo_updated_at
+       FROM (
+         SELECT competition,
+                SUM(match_count) AS match_count,
+                SUM(trophy_count) AS trophy_count
+         FROM (
+           SELECT competition, COUNT(*) AS match_count, 0 AS trophy_count
+           FROM matches
+           WHERE competition IS NOT NULL AND TRIM(competition) <> ''
+           GROUP BY competition
+           UNION ALL
+           SELECT competition, 0 AS match_count, COUNT(*) AS trophy_count
+           FROM season_trophies
+           WHERE competition IS NOT NULL AND TRIM(competition) <> ''
+           GROUP BY competition
+         ) AS src
+         GROUP BY competition
+       ) AS c
+       LEFT JOIN competition_trophies ct ON ct.competition = c.competition
+       LEFT JOIN competition_logos cl ON cl.competition = c.competition
+       ORDER BY c.match_count DESC, c.competition ASC`,
+    ) as any[];
+    res.json({ competitions: rows });
+  } catch (e: any) {
+    console.error('competitions manager:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // One competition's story inside a save: hero KPIs (matches, W/D/L, GF/GA,
 // clean sheets), the season-by-season table, every trophy year, and the
 // per-competition top players (scorer, assister, best rating, most apps).

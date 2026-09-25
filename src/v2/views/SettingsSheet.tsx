@@ -13,6 +13,7 @@ import { useFetch } from '../hooks/useFetch';
 import { useToast } from '../hooks/ToastProvider';
 import { persistLocal } from '../lib/persist';
 import { FmDataImportSheet } from './FmDataImportSheet';
+import { CompetitionsManagerSheet } from './CompetitionsManagerSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SettingsSheet — app-wide preferences and maintenance actions for V10.
@@ -472,6 +473,9 @@ type UsedStadium = { stadium: string; matches: number };
 function DataToolsSection() {
   const { showToast } = useToast();
 
+  // ── Competitions art manager ──
+  const [compsOpen, setCompsOpen] = React.useState(false);
+
   // ── Clean up unused players ──
   const [cleanupOpen, setCleanupOpen] = React.useState(false);
   const [cleaning, setCleaning] = React.useState(false);
@@ -542,8 +546,18 @@ function DataToolsSection() {
     <section>
       <LabelTiny className="mb-2">Data tools</LabelTiny>
       <div className="rounded-xl border border-[color:var(--line-soft)] overflow-hidden">
+        {/* Competitions art manager */}
+        <button type="button" onClick={() => setCompsOpen(true)} className={insetRow}>
+          <span className={insetIcon} aria-hidden>🏆</span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[12.5px] font-semibold text-[color:var(--ink)]">Competition logos & trophies</span>
+            <span className="block text-[10px] text-[color:var(--ink-3)] mt-0.5">Upload a badge and a trophy photo for every competition on record.</span>
+          </span>
+          <span className="text-[color:var(--ink-4)] text-[13px] shrink-0">›</span>
+        </button>
+
         {/* Clean up unused players */}
-        <button type="button" onClick={() => setCleanupOpen(true)} disabled={cleaning} className={insetRow}>
+        <button type="button" onClick={() => setCleanupOpen(true)} disabled={cleaning} className={insetRow + ' border-t border-[color:var(--line-soft)]'}>
           <span className={insetIcon} aria-hidden>🧹</span>
           <span className="flex-1 min-w-0">
             <span className="block text-[12.5px] font-semibold text-[color:var(--ink)]">Clean up unused players</span>
@@ -620,6 +634,7 @@ function DataToolsSection() {
         description="Removes every player with no matches, goals, assists, or Hall-of-Fame entry. This cannot be undone."
         confirmLabel="Clean up"
       />
+      <CompetitionsManagerSheet open={compsOpen} onClose={() => setCompsOpen(false)} />
       <ConfirmDialog
         open={mergeOpen}
         onClose={() => setMergeOpen(false)}
