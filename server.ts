@@ -9840,26 +9840,25 @@ app.post('/api/seasons/:id/competitions', async (req, res) => {
     if (!Number.isFinite(seasonId)) return res.status(400).json({ error: 'invalid seasonId' });
     const uniqueComps = [...new Set(competitions.filter((c: any) => c && typeof c === 'string'))] as string[];
 
-    // Get current competitions
-    const current = await db.all('SELECT competition FROM season_competitions WHERE season_id = ?', seasonId) as any[];
-    const currentSet = new Set(current.map((c: any) => c.competition));
-    const newSet = new Set(uniqueComps);
+    const comps = await db.transaction(async (tx) => {
+      const current = await tx.all('SELECT competition FROM season_competitions WHERE season_id = ?', seasonId) as any[];
+      const currentSet = new Set(current.map((c: any) => c.competition));
+      const newSet = new Set(uniqueComps);
 
-    // Delete removed competitions
-    for (const c of current) {
-      if (!newSet.has(c.competition)) {
-        await db.run('DELETE FROM season_competitions WHERE season_id = ? AND competition = ?', seasonId, c.competition);
+      for (const c of current) {
+        if (!newSet.has(c.competition)) {
+          await tx.run('DELETE FROM season_competitions WHERE season_id = ? AND competition = ?', seasonId, c.competition);
+        }
       }
-    }
 
-    // Add new competitions
-    for (const comp of uniqueComps) {
-      if (!currentSet.has(comp)) {
-        await db.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', seasonId, comp);
+      for (const comp of uniqueComps) {
+        if (!currentSet.has(comp)) {
+          await tx.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', seasonId, comp);
+        }
       }
-    }
 
-    const comps = await db.all('SELECT * FROM season_competitions WHERE season_id = ?', seasonId);
+      return await tx.all('SELECT * FROM season_competitions WHERE season_id = ?', seasonId);
+    });
     res.json(comps);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
