@@ -5,6 +5,7 @@ import { pickXI, avgOf, type XIPlayer } from '../lib/bestXI';
 import { Pitch } from '../components/BestXIPitch';
 import { downloadSeasonReviewCard } from '../lib/seasonReviewCard';
 import { useToast } from '../hooks/ToastProvider';
+import { TrophyImage } from '../components/TrophyImage';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -235,11 +236,14 @@ export function SeasonReviewPage({
                   {trophies.map((t) => {
                     const win = t.result === 'winner' || t.result === 'position-1';
                     const runnerUp = t.result === 'runner-up' || t.result === 'position-2';
-                    const icon = win ? '🏆' : runnerUp ? '🥈' : '🏅';
                     const label = TROPHY_RESULT_LABEL[t.result] ?? t.result.replace(/-/g, ' ');
                     return (
                       <div className={'tchip' + (win ? ' win' : '')} key={t.id}>
-                        <span className="ti" aria-hidden>{icon}</span>
+                        {win ? (
+                          <span className="ti" aria-hidden><TrophyImage competition={t.competition} size={18} /></span>
+                        ) : (
+                          <span className="ti" aria-hidden>{runnerUp ? '🥈' : '🏅'}</span>
+                        )}
                         <div>
                           <div className="tn">{t.competition}</div>
                           <div className="tr">{label}{t.details ? ` · ${t.details}` : ''}</div>

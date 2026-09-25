@@ -8,6 +8,7 @@ import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDispla
 import { getPlayerPhoto, upsertPlayerPhoto, usePlayerPhotoVersion } from '../lib/playerPhotos';
 import { WorldMap } from '../components/WorldMap';
 import { PlayerAvatar } from '../components/PlayerAvatar';
+import { TrophyImage } from '../components/TrophyImage';
 import { NationCombobox, downsizeImage } from './EditPlayerSheet';
 import '../styles/saves.css';
 import '../styles/sheets.css';
@@ -935,7 +936,8 @@ function TrophyCard({ trophy }: TrophyCardProps) {
   return (
     <KpiTile noPadding style={{ padding: '11px 13px' }}>
       <div className="flex items-center" style={{ gap: 10 }}>
-        <span aria-hidden style={{ fontSize: 20, lineHeight: 1 }}>🏆</span>
+        <TrophyImage competition={trophy.competition} size={22} />
+
         <div className="flex-1 min-w-0">
           <div className="truncate" style={{ fontWeight: 800, fontSize: 13.5, color: 'var(--ink)' }}>
             {trophy.competition}

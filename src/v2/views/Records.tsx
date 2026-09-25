@@ -10,6 +10,7 @@ import { PlayingStyleCard } from '../components/PlayingStyleCard';
 import { HofManagerSheet } from './HofManagerSheet';
 import { PlayerProfileSheet } from './PlayerProfileSheet';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
+import { TrophyImage } from '../components/TrophyImage';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Records — the all-time view of a save. Career hero, trophy cabinet,
@@ -217,7 +218,9 @@ function LuxeTrophyCabinet({ trophies, total }: { trophies: Trophy[]; total: num
         {trophies.map((c, i) => (
           <div key={i} className="tro tone-gold">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div className="tro-ic" style={{ fontSize: 20 }}>🏆</div>
+              <div className="tro-ic">
+                <TrophyImage competition={c.competition} size={24} />
+              </div>
               <div className="tro-x">×{c.count}</div>
             </div>
             <div className="tro-name" style={{ marginTop: 11 }}>{c.competition}</div>

@@ -30,6 +30,7 @@ import {
 } from '../lib/clubMetaOverrides';
 import { POSITIONS } from './EditPlayerSheet';
 import { playerDisplayName } from '../lib/playerDisplay';
+import { downscaleImage } from '../lib/imageDownscale';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -1577,45 +1578,4 @@ export function LogoPanel({ teamName }: { teamName: string }) {
       </div>
     </div>
   );
-}
-
-/** Draw the picked image onto a square canvas of the given max side,
- *  preserving aspect ratio and returning a base64 data URL. WEBP where
- *  the browser supports it (much smaller than PNG for photos), PNG
- *  otherwise. */
-async function downscaleImage(file: File, maxSide: number): Promise<string> {
-  // SVGs don't benefit from canvas downsizing — pass them through as a
-  // data URL directly (they scale losslessly on the client).
-  if (file.type === 'image/svg+xml') {
-    const text = await file.text();
-    const encoded = typeof btoa === 'function' ? btoa(unescape(encodeURIComponent(text))) : '';
-    return `data:image/svg+xml;base64,${encoded}`;
-  }
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const i = new Image();
-      i.onload = () => resolve(i);
-      i.onerror = () => reject(new Error('image load failed'));
-      i.src = url;
-    });
-    const w = img.naturalWidth || img.width;
-    const h = img.naturalHeight || img.height;
-    if (!w || !h) throw new Error('image has no dimensions');
-    const scale = Math.min(1, maxSide / Math.max(w, h));
-    const dw = Math.max(1, Math.round(w * scale));
-    const dh = Math.max(1, Math.round(h * scale));
-    const canvas = document.createElement('canvas');
-    canvas.width = dw;
-    canvas.height = dh;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('canvas 2d unavailable');
-    ctx.drawImage(img, 0, 0, dw, dh);
-    // Try webp for size, fall back to png (canvas.toDataURL('image/webp')
-    // silently degrades to PNG on browsers that don't support it, so the
-    // result is always safe to POST).
-    return canvas.toDataURL('image/webp', 0.9);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
 }
