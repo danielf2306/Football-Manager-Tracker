@@ -160,7 +160,7 @@ export function NavShell({
       </aside>
 
       {/* ─── Main column ─────────────────────────────────────────────── */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col overflow-x-hidden">
         <header
           className="sticky top-0 z-30 backdrop-blur"
           style={{
