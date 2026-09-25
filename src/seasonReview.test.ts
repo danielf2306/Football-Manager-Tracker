@@ -36,6 +36,21 @@ describe('upsets', () => {
     const r = buildSeasonReview(input({ matches: [m('Bottom FC', 0, 1), m('Mid FC', 0, 1)], table }));
     expect(r.upsets.shocks.map((c) => c.opponent)).toEqual(['Bottom FC']);
   });
+  it('only champions get the top-4 fallback — 3rd with no win above has no scalps', () => {
+    const t = [
+      { team_name: 'One FC', position: 1 }, { team_name: 'Two FC', position: 2 },
+      { team_name: 'Us FC', position: 3 }, { team_name: 'Four FC', position: 4 },
+    ];
+    const r = buildSeasonReview(input({ matches: [m('One FC', 0, 1), m('Four FC', 2, 0)], table: t }));
+    expect(r.upsets.scalpMode).toBe('above');
+    expect(r.upsets.scalps).toEqual([]);
+  });
+  it('matches the table across spelling variants of a club name', () => {
+    const t = [{ team_name: 'FC Ashdod', position: 5 }, { team_name: 'Top FC', position: 1 }];
+    const r = buildSeasonReview(input({ teamName: 'F.C. Ashdod', matches: [m('Top FC', 1, 0)], table: t }));
+    expect(r.table?.ourPosition).toBe(5);
+    expect(r.upsets.scalps.map((c) => c.opponent)).toEqual(['Top FC']);
+  });
   it('champions fall back to wins over the top sides', () => {
     const t = [{ team_name: 'Us FC', position: 1 }, { team_name: 'Rival FC', position: 2 }];
     const r = buildSeasonReview(input({ matches: [m('Rival FC', 1, 0)], table: t }));

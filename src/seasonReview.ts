@@ -1,4 +1,9 @@
-import { teamCompareKey } from './teamNames';
+import { canonicalClubName, normalizeClubKey } from './clubNames';
+
+/** Table ↔ match club key: the same canonicaliser the ingest uses, so OCR
+ *  variants ("F.C. Ashdod" / "FC Ashdod", "Man City" / "Manchester City")
+ *  still find each other. */
+const clubKey = (name: string) => normalizeClubKey(canonicalClubName(name));
 
 /* ──────────────────────────────────────────────────────────────────────────
    seasonReview — the end-of-season analysis behind the Season Review page.
@@ -335,10 +340,10 @@ export function buildSeasonReview(input: RvInput): SeasonReview {
   let ourPos: number | null = null;
   const posByKey = new Map<string, number>();
   if (input.table && input.table.length) {
-    for (const r of input.table) posByKey.set(teamCompareKey(r.team_name), r.position);
-    if (input.teamName) ourPos = posByKey.get(teamCompareKey(input.teamName)) ?? null;
+    for (const r of input.table) posByKey.set(clubKey(r.team_name), r.position);
+    if (input.teamName) ourPos = posByKey.get(clubKey(input.teamName)) ?? null;
   }
-  const oppPos = (m: RvMatch): number | null => posByKey.get(teamCompareKey(m.opponent)) ?? null;
+  const oppPos = (m: RvMatch): number | null => posByKey.get(clubKey(m.opponent)) ?? null;
   const teams = input.table?.length ?? 0;
 
   // ── 1. Upsets ──
@@ -355,7 +360,7 @@ export function buildSeasonReview(input: RvInput): SeasonReview {
     if (above.length) {
       scalps = above.slice(0, TOP_N).map(({ m, p }) =>
         card(m, `They finished ${ord(p)} — ${us - p} place${us - p === 1 ? '' : 's'} above you (${ord(us)})`));
-    } else {
+    } else if (us === 1) {
       // Nobody finished above us (champions) — the best sides we beat.
       scalpMode = 'top';
       scalps = matches
