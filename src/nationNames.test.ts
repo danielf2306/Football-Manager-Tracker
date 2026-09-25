@@ -40,3 +40,9 @@ describe('pickNationDisplay', () => {
     expect(pickNationDisplay(new Map([['israel', 3], ['Israel', 3]]))).toBe('Israel');
   });
 });
+
+describe('FM spellings', () => {
+  it('merges Türkiye with Turkey', () => {
+    expect(nationGroupKey('Türkiye')).toBe(nationGroupKey('Turkey'));
+  });
+});

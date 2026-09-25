@@ -7,6 +7,7 @@ import { countryToFlag, countryToIso } from '../lib/countryFlags';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 import { getPlayerPhoto, upsertPlayerPhoto, usePlayerPhotoVersion } from '../lib/playerPhotos';
 import { WorldMap } from '../components/WorldMap';
+import { countPlayersByMapIso, mapIsoFor } from '../lib/worldMapData';
 import { PlayerAvatar } from '../components/PlayerAvatar';
 import { TrophyImage } from '../components/TrophyImage';
 import { NationCombobox, downsizeImage } from './EditPlayerSheet';
@@ -105,14 +106,6 @@ type AtlasResponse = {
 
 type Tab = 'atlas' | 'missing';
 
-/** Map key for a nation — home nations collapse onto the single UK polygon
- *  the topojson draws. */
-function mapIsoFor(nation: string | null | undefined): string | null {
-  const iso = countryToIso(nation);
-  if (!iso) return null;
-  return iso.startsWith('GB-') ? 'GB' : iso;
-}
-
 function playerLabel(p: { name: string; full_name: string | null }): string {
   return p.full_name?.trim() || playerDisplayName(p.name);
 }
@@ -138,8 +131,9 @@ export function CareerAtlas({ onBack }: { onBack: () => void }) {
   }, [roster]);
 
   // ISO alpha-2 → player count for the WorldMap, plus the nations behind
-  // each polygon. Uses the server's `mapCounts` (primary + second passport)
-  // when present, falling back to primary-only counts on older servers.
+  // each polygon. Counted per player from the roster, so someone whose two
+  // passports share a shape (England + Wales → the UK) counts once. Older
+  // servers without a roster fall back to `mapCounts` / primary-only counts.
   const { countsByIso, displayNameByIso, nationsByIso } = React.useMemo(() => {
     const counts: Record<string, number> = {};
     const displayNames: Record<string, string> = {};
@@ -155,7 +149,8 @@ export function CareerAtlas({ onBack }: { onBack: () => void }) {
       if (!byIso[key].includes(nation)) byIso[key].push(nation);
     }
     for (const [key, names] of Object.entries(byIso)) displayNames[key] = names.join(' · ');
-    return { countsByIso: counts, displayNameByIso: displayNames, nationsByIso: byIso };
+    const countsByIso = data?.roster ? countPlayersByMapIso(data.roster) : counts;
+    return { countsByIso, displayNameByIso: displayNames, nationsByIso: byIso };
   }, [data]);
 
   const hasPhoto = React.useCallback(
