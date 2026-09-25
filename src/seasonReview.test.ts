@@ -198,4 +198,20 @@ describe('round two', () => {
     }));
     expect(r.awards.find((x) => x.key === 'supersub')?.player).toBe('Joker');
   });
+
+  it('breakthrough is youth only; newcomers get the signing award only when the save has an earlier season', () => {
+    const ms = Array.from({ length: 10 }, (_, i) => m(`N${i}`, 1, 0));
+    const apps = ms.flatMap((x) => [
+      { match_id: x.id, player_id: 1, player_name: 'Star Signing', goals: 1, assists: 0, rating: 7.5 },
+      { match_id: x.id, player_id: 2, player_name: 'Kid', goals: 0, assists: 0, rating: 6.8 },
+      { match_id: x.id, player_id: 3, player_name: 'Old Hand', goals: 0, assists: 0, rating: 7.8 },
+    ]);
+    const prior = [{ player_id: 3, apps: 30, goals: 2, assists: 1 }];
+    const later = buildSeasonReview(input({ matches: ms, apps, prior, youthIds: [2], earlierSeasons: 1 }));
+    expect(later.breakthrough.map((x) => x.player)).toEqual(['Kid']);
+    expect(later.awards.find((a) => a.key === 'signing')?.player).toBe('Star Signing');
+    const first = buildSeasonReview(input({ matches: ms, apps, youthIds: [2], earlierSeasons: 0 }));
+    expect(first.breakthrough.map((x) => x.player)).toEqual(['Kid']);
+    expect(first.awards.find((a) => a.key === 'signing')).toBeUndefined();
+  });
 });

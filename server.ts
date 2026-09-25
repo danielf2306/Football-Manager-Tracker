@@ -10904,6 +10904,7 @@ app.get('/api/seasons/:id/review', async (req, res) => {
       prior,
       youthIds: squad.filter((x) => x.is_youth === 1).map((x) => x.id),
       saveSeasons,
+      earlierSeasons: saveSeasons.filter((x) => earlierIds.includes(x.id) && x.results.length > 0).length,
       seasonId,
     });
     res.json({
