@@ -18,6 +18,7 @@ import { setAllOverrides } from './lib/clubColorOverrides';
 import { setAllShortNames, setAllLogos, setAllDisplayNames } from './lib/clubMetaOverrides';
 import { setAllPlayerPhotos } from './lib/playerPhotos';
 import { setAllTrophyOverrides } from './lib/trophyImages';
+import { setAllCompetitionLogos } from './lib/competitionLogos';
 import { setAllPlayerFullNames, setAllPlayerFullNamesForSave } from './lib/playerDisplay';
 import { registerForPush } from './lib/pushClient';
 import { PushCenterProvider } from './hooks/PushCenter';
@@ -257,6 +258,14 @@ export default function AppV2() {
           setAllTrophyOverrides(j.overrides);
         })
         .catch(() => { /* first boot before migration — no rows yet */ });
+    const loadCompetitionLogos = () =>
+      fetch('/api/competition-logos')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          if (cancelled || !Array.isArray(j?.overrides)) return;
+          setAllCompetitionLogos(j.overrides);
+        })
+        .catch(() => { /* first boot before migration — no rows yet */ });
     void loadColours();
     void loadShortNames();
     void loadLogos();
@@ -264,6 +273,7 @@ export default function AppV2() {
     void loadPlayerPhotos();
     void loadPlayerFullNames();
     void loadTrophyOverrides();
+    void loadCompetitionLogos();
     // The server-side Wikipedia crest importer runs in the background
     // after boot, so /api/team-logos grows for the first ~60 seconds
     // after a fresh Render deploy. Poll every 30 s for the first
