@@ -1,6 +1,10 @@
 import * as React from 'react';
 import { useFetch } from '../hooks/useFetch';
 import { playerDisplayName } from '../lib/playerDisplay';
+import { pickXI, avgOf, type XIPlayer } from '../lib/bestXI';
+import { Pitch } from '../components/BestXIPitch';
+import { downloadSeasonReviewCard } from '../lib/seasonReviewCard';
+import { useToast } from '../hooks/ToastProvider';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -99,6 +103,24 @@ type ReviewResponse = {
   streaks: Record<'wins' | 'unbeaten' | 'cleanSheets' | 'scoring' | 'winless' | 'losses', RvStreak>;
   awards: Array<{ key: string; title: string; player: string; value: string; note: string }>;
   facts: Array<{ key: string; text: string }>;
+  extremes?: { biggestWin: RvCard | null; heaviestDefeat: RvCard | null; highestScoring: RvCard | null };
+  halves?: { first: RvSplit; second: RvSplit; verdict: 'improved' | 'faded' | 'steady'; scope: 'league' | 'all' } | null;
+  homeAway?: { home: RvSplit; away: RvSplit; neutral: RvSplit | null; tags: string[] };
+  months?: Array<RvSplit & { month: string }>;
+  bestMonth?: string | null;
+  worstMonth?: string | null;
+  breakthrough?: Array<{ player: string; playerId: number; kind: 'youth' | 'debut'; apps: number; goals: number; assists: number; rating: number | null }>;
+  milestones?: Array<{ player: string; playerId: number; kind: 'apps' | 'goals' | 'assists'; milestone: number; total: number }>;
+  goalTiming?: { buckets: Array<{ from: number; to: number; goals: number }>; timed: number; total: number };
+  saveRank?: { seasons: number; ranks: Array<{ key: string; label: string; rank: number; of: number; value: string; best: string }> } | null;
+  metrics?: Array<{ key: string; label: string; unit: string; current: number | null; previous: number | null; currentN: number; previousN: number; higherIsBetter: boolean }>;
+  squad?: SquadRow[];
+};
+type RvSplit = { played: number; w: number; d: number; l: number; gf: number; ga: number; ppg: number; winRate: number };
+type SquadRow = {
+  id: number; name: string; position: string | null; secondary_positions: string | null;
+  shirt_number: number | null; is_youth: number; nation: string | null;
+  apps: number; goals: number; assists: number; rating: number | null;
 };
 
 export type SeasonReviewPageProps = {
@@ -129,6 +151,32 @@ export function SeasonReviewPage({
   const previous = data?.previous ?? null;
   const trophies = data?.trophies ?? [];
   const leaders = data?.competitionLeaders ?? null;
+  const { showToast } = useToast();
+
+  const shareCard = () => {
+    if (!review || !current) return;
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--team').trim() || null;
+    const ok = downloadSeasonReviewCard({
+      teamName: review.season.teamName ?? 'Season',
+      seasonName: review.season.name,
+      accent: accent && accent.startsWith('#') ? accent : null,
+      record: { w: current.wins, d: current.draws, l: current.losses, gf: current.goalsFor, ga: current.goalsAgainst },
+      position: review.table?.ourPosition ?? null,
+      teams: review.table?.teams ?? null,
+      trophies: trophies.filter((t) => t.result === 'winner' || t.result === 'position-1').map((t) => t.competition),
+      topScorer: current.topScorer ? { name: current.topScorer.name, goals: current.topScorer.goals } : null,
+      matchOfTheSeason: review.matchOfTheSeason
+        ? `${review.matchOfTheSeason.gf}–${review.matchOfTheSeason.ga} vs ${review.matchOfTheSeason.opponent}`
+        : null,
+      biggestWin: review.extremes?.biggestWin
+        ? `${review.extremes.biggestWin.gf}–${review.extremes.biggestWin.ga} vs ${review.extremes.biggestWin.opponent}`
+        : null,
+      winStreak: review.streaks.wins.length,
+      unbeaten: review.streaks.unbeaten.length,
+      facts: review.facts.slice(0, 4).map((f) => f.text),
+    });
+    showToast(ok ? { tone: 'success', message: 'Season card downloaded' } : { tone: 'error', message: 'Could not generate image' });
+  };
 
   return (
     <div style={{ maxWidth: 880, width: '100%', margin: '0 auto' }}>
@@ -145,7 +193,7 @@ export function SeasonReviewPage({
             ← Back
           </button>
           <div className="bc-head" style={{ marginTop: 8 }}>
-            <div className="min-w-0">
+            <div className="min-w-0" style={{ flex: 1 }}>
               <div className="bc-title" style={{ fontSize: 24 }}>Season review</div>
               <div className="bc-desc">
                 {seasonName ?? 'Recap'}
@@ -153,6 +201,19 @@ export function SeasonReviewPage({
                 {previous?.season && ` · vs ${previous.season.name}`}
               </div>
             </div>
+            {review && current && (
+              <button
+                type="button"
+                onClick={shareCard}
+                title="Download a PNG card of the season"
+                style={{
+                  height: 34, padding: '0 12px', borderRadius: 9, border: '1px solid var(--line)', flexShrink: 0,
+                  background: 'var(--surface-2)', color: 'var(--ink)', fontWeight: 800, fontSize: 12, cursor: 'pointer',
+                }}
+              >
+                📤 Share card
+              </button>
+            )}
           </div>
         </div>
 
@@ -165,6 +226,7 @@ export function SeasonReviewPage({
             {review?.matchOfTheSeason && (
               <MatchOfTheSeason m={review.matchOfTheSeason} onSelectMatch={onSelectMatch} />
             )}
+            {review?.extremes && <Extremes x={review.extremes} onSelectMatch={onSelectMatch} />}
 
             {trophies.length > 0 && (
               <div className="grp">
@@ -259,11 +321,28 @@ export function SeasonReviewPage({
             {review && (
               <>
                 <SeasonArc review={review} onSelectMatch={onSelectMatch} />
+                {review.halves && <Halves h={review.halves} />}
+                {review.homeAway && <HomeAway ha={review.homeAway} />}
+                {review.months && review.months.length > 1 && (
+                  <Months months={review.months} best={review.bestMonth ?? null} worst={review.worstMonth ?? null} />
+                )}
                 <Streaks streaks={review.streaks} onSelectMatch={onSelectMatch} />
                 <Upsets review={review} onSelectMatch={onSelectMatch} />
                 <RunOfPlay review={review} onSelectMatch={onSelectMatch} />
                 <Drama review={review} onSelectMatch={onSelectMatch} />
+                {review.goalTiming && review.goalTiming.timed > 0 && <GoalTiming t={review.goalTiming} />}
+                {review.squad && review.squad.length >= 11 && <SeasonXI squad={review.squad} />}
                 <MoreAwards awards={review.awards} onSelectPlayer={onSelectPlayer} />
+                {review.breakthrough && review.breakthrough.length > 0 && (
+                  <Breakthrough rows={review.breakthrough} onSelectPlayer={onSelectPlayer} />
+                )}
+                {review.milestones && review.milestones.length > 0 && (
+                  <Milestones rows={review.milestones} onSelectPlayer={onSelectPlayer} />
+                )}
+                {review.saveRank && <SaveRank r={review.saveRank} />}
+                {review.metrics && review.metrics.length > 0 && (
+                  <Metrics rows={review.metrics} prevName={review.previousSeason?.name ?? null} />
+                )}
                 <Facts facts={review.facts} />
               </>
             )}
@@ -651,6 +730,363 @@ function MoreAwards({
               <div className="val gold" style={{ fontSize: 15 }}>{a.value}</div>
               <div className="hint" style={{ marginTop: 4 }}>{a.note}</div>
             </Tag>
+          );
+        })}
+      </div>
+    </Section>
+  );
+}
+
+/* ── Biggest results ── */
+function Extremes({
+  x,
+  onSelectMatch,
+}: {
+  x: NonNullable<ReviewResponse['extremes']>;
+  onSelectMatch?: (id: number) => void;
+}) {
+  if (!x.biggestWin && !x.heaviestDefeat && !x.highestScoring) return null;
+  const labels = ['Biggest win', 'Heaviest defeat', 'Highest-scoring'];
+  return (
+    <Section
+      title="📊 Biggest results"
+      rule="Biggest win / heaviest defeat = largest goal margin (ties go to more goals scored / conceded). Highest-scoring = most goals in one match (ties go to the better result)."
+    >
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 7 }}>
+        {[x.biggestWin, x.heaviestDefeat, x.highestScoring].map((c, i) =>
+          c ? (
+            <div key={labels[i]} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <SubHead>{labels[i]}</SubHead>
+              <MatchCard c={c} onSelectMatch={onSelectMatch} compact />
+            </div>
+          ) : null,
+        )}
+      </div>
+    </Section>
+  );
+}
+
+function SplitRow({ label, s, tag }: { key?: React.Key; label: string; s: RvSplit; tag?: React.ReactNode }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 13px', borderTop: '1px solid var(--line-soft)' }}>
+      <div style={{ width: 92, fontWeight: 800, fontSize: 12.5, color: 'var(--ink)' }}>{label}{tag}</div>
+      <div className="num" style={{ flex: 1, fontSize: 12, fontWeight: 700, color: 'var(--ink-2)' }}>
+        {s.played} P · <span style={{ color: 'var(--pos)' }}>{s.w}W</span> {s.d}D <span style={{ color: 'var(--neg)' }}>{s.l}L</span> · {s.gf}–{s.ga}
+      </div>
+      <div className="num" style={{ textAlign: 'right', minWidth: 76 }}>
+        <div style={{ fontWeight: 800, fontSize: 14, color: 'var(--ink)' }}>{s.ppg.toFixed(2)}</div>
+        <div style={{ fontSize: 9, fontWeight: 800, letterSpacing: '.08em', color: 'var(--ink-4)', textTransform: 'uppercase' }}>pts / game</div>
+      </div>
+    </div>
+  );
+}
+
+function Tag({ children, tone }: { children: React.ReactNode; tone: string }) {
+  return (
+    <span style={{ marginLeft: 6, fontSize: 9, fontWeight: 800, padding: '1px 6px', borderRadius: 999, color: tone, border: `1px solid ${tone}` }}>
+      {children}
+    </span>
+  );
+}
+
+/* ── First half vs second half ── */
+function Halves({ h }: { h: NonNullable<ReviewResponse['halves']> }) {
+  const verdict = h.verdict === 'improved' ? '📈 Finished stronger' : h.verdict === 'faded' ? '📉 Faded in the second half' : '➖ Steady all season';
+  return (
+    <Section
+      title="🌓 First half vs second half"
+      rule={`${h.scope === 'league' ? 'League matches' : 'All matches'} split in two by date (odd count: the extra match goes to the first half). A swing of 0.3+ points per game is a trend; less is steady.`}
+    >
+      <div className="panel">
+        <div style={{ padding: '10px 13px', fontWeight: 800, fontSize: 13.5, color: 'var(--ink)' }}>{verdict}</div>
+        <SplitRow label="1st half" s={h.first} />
+        <SplitRow label="2nd half" s={h.second} />
+      </div>
+    </Section>
+  );
+}
+
+/* ── Home vs away ── */
+function HomeAway({ ha }: { ha: NonNullable<ReviewResponse['homeAway']> }) {
+  return (
+    <Section
+      title="🏟️ Home vs away"
+      rule="Every competition, by the venue saved on the match. Fortress = 70%+ wins at home (5+ home games). Road warriors = more points per game away than at home; Travel sickness = a point per game or more worse away (5+ games each)."
+    >
+      <div className="panel">
+        {ha.tags.length > 0 && (
+          <div style={{ padding: '10px 13px', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {ha.tags.map((t) => (
+              <span key={t} style={{ fontSize: 11, fontWeight: 800, padding: '3px 9px', borderRadius: 999, background: 'var(--accent-soft)', color: 'var(--ink)' }}>
+                {t === 'Fortress' ? '🏰 ' : t === 'Road warriors' ? '🚌 ' : '🤢 '}{t}
+              </span>
+            ))}
+          </div>
+        )}
+        <SplitRow label="Home" s={ha.home} />
+        <SplitRow label="Away" s={ha.away} />
+        {ha.neutral && <SplitRow label="Neutral" s={ha.neutral} />}
+      </div>
+    </Section>
+  );
+}
+
+/* ── Month by month ── */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function monthLabel(k: string): string {
+  const [y, m] = k.split('-');
+  return `${MONTHS[Number(m) - 1] ?? m} ${y.slice(2)}`;
+}
+function Months({
+  months,
+  best,
+  worst,
+}: {
+  months: NonNullable<ReviewResponse['months']>;
+  best: string | null;
+  worst: string | null;
+}) {
+  return (
+    <Section
+      title="🗓️ Month by month"
+      rule="Matches with a date, grouped by calendar month. Best / worst month = highest / lowest points per game among months with 3+ matches (ties on goal difference)."
+    >
+      <div className="panel">
+        {months.map((m) => (
+          <SplitRow
+            key={m.month}
+            label={monthLabel(m.month)}
+            s={m}
+            tag={m.month === best ? <Tag tone="var(--pos)">BEST</Tag> : m.month === worst ? <Tag tone="var(--neg)">WORST</Tag> : undefined}
+          />
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+/* ── Goal timing — columns per 15 minutes ── */
+function GoalTiming({ t }: { t: NonNullable<ReviewResponse['goalTiming']> }) {
+  const max = Math.max(1, ...t.buckets.map((b) => b.goals));
+  const peak = t.buckets.reduce((a, b) => (b.goals > a.goals ? b : a), t.buckets[0]);
+  return (
+    <Section
+      title="⏱️ When we score"
+      rule={`Our goals by 15-minute slice, from the minute saved on each goal (${t.timed} of ${t.total} goals have one). Stoppage time counts in the slice it belongs to (45+ → 31–45, 90+ → 76–90).`}
+    >
+      <div className="panel" style={{ padding: '14px 13px 10px' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 120 }}>
+          {t.buckets.map((b) => (
+            <div key={b.from} title={`${b.from}'–${b.to}': ${b.goals} goal${b.goals === 1 ? '' : 's'}`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
+              <div className="num" style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-2)', marginBottom: 3 }}>{b.goals}</div>
+              <div style={{ width: '100%', maxWidth: 46, height: `${(b.goals / max) * 88}%`, minHeight: b.goals ? 4 : 1, background: 'var(--accent)', borderRadius: '4px 4px 0 0', opacity: b === peak && b.goals > 0 ? 1 : 0.55 }} />
+            </div>
+          ))}
+        </div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 5, borderTop: '1px solid var(--line)' }}>
+          {t.buckets.map((b) => (
+            <div key={b.from} className="num" style={{ flex: 1, textAlign: 'center', fontSize: 9.5, fontWeight: 700, color: 'var(--ink-3)', paddingTop: 4 }}>
+              {b.from}–{b.to}
+            </div>
+          ))}
+        </div>
+        {peak.goals > 0 && (
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-2)', marginTop: 8 }}>
+            Most dangerous: {peak.from}'–{peak.to}' ({Math.round((peak.goals / Math.max(1, t.timed)) * 100)}% of timed goals)
+          </div>
+        )}
+      </div>
+    </Section>
+  );
+}
+
+/* ── Team of the season — the Squad tab's Best XI engine on this season ── */
+function SeasonXI({ squad }: { squad: SquadRow[] }) {
+  const slots = React.useMemo(() => {
+    const players: XIPlayer[] = squad.map((p) => ({
+      id: p.id,
+      name: p.name,
+      pos: p.position ? p.position.toUpperCase() : null,
+      pos2: (p.secondary_positions ?? '').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean),
+      apps: p.apps,
+      rating: p.rating ?? 0,
+      shirt: p.shirt_number,
+      goals: p.goals,
+      assists: p.assists,
+      youth: p.is_youth === 1,
+      nation: p.nation,
+    }));
+    return pickXI('4-3-3', players);
+  }, [squad]);
+  return (
+    <Section
+      title="⭐ Team of the season"
+      rule="4-3-3 picked by the same engine as the Squad tab's Best XI, on this season only: regulars (10+ apps) first by average rating, each placed in their main position, then a secondary position, then the same line; gaps go to the best remaining player."
+    >
+      <div className="panel" style={{ padding: 10 }}>
+        <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-3)', margin: '0 2px 8px' }}>Average rating {avgOf(slots)}</div>
+        <Pitch slots={slots} activeIdx={null} />
+      </div>
+    </Section>
+  );
+}
+
+/* ── Breakthrough ── */
+function Breakthrough({
+  rows,
+  onSelectPlayer,
+}: {
+  rows: NonNullable<ReviewResponse['breakthrough']>;
+  onSelectPlayer?: (name: string) => void;
+}) {
+  return (
+    <Section
+      title="🌱 Breakthrough of the season"
+      rule="Youth players (marked youth on the player) or players in their first season at this save (no appearance in an earlier season of it), with 5+ apps. Ranked by average rating, then goals + assists."
+    >
+      <div className="panel">
+        {rows.map((b, i) => (
+          <PlayerLine
+            key={b.playerId}
+            first={i === 0}
+            name={b.player}
+            onSelectPlayer={onSelectPlayer}
+            badge={b.kind === 'youth' ? 'YOUTH' : 'FIRST SEASON'}
+            meta={`${b.apps} apps · ${b.goals}G ${b.assists}A${b.rating != null ? ` · ${b.rating.toFixed(2)}` : ''}`}
+          />
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+function PlayerLine({
+  name,
+  meta,
+  badge,
+  first,
+  onSelectPlayer,
+}: {
+  key?: React.Key;
+  name: string;
+  meta: string;
+  badge?: string;
+  first: boolean;
+  onSelectPlayer?: (name: string) => void;
+}) {
+  const Tag2: any = onSelectPlayer ? 'button' : 'div';
+  return (
+    <Tag2
+      type={onSelectPlayer ? 'button' : undefined}
+      onClick={onSelectPlayer ? () => onSelectPlayer(name) : undefined}
+      style={{
+        display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', padding: '10px 13px',
+        background: 'transparent', border: 'none', borderTop: first ? undefined : '1px solid var(--line-soft)',
+        color: 'var(--ink)', cursor: onSelectPlayer ? 'pointer' : 'default',
+      }}
+    >
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontWeight: 800, fontSize: 13.5 }}>
+          {playerDisplayName(name)}
+          {badge && <span style={{ marginLeft: 7, fontSize: 9, fontWeight: 800, letterSpacing: '.06em', color: 'var(--gold)' }}>{badge}</span>}
+        </div>
+        <div className="num" style={{ fontSize: 11, color: 'var(--ink-3)', fontWeight: 700, marginTop: 1 }}>{meta}</div>
+      </div>
+      {onSelectPlayer && <span aria-hidden style={{ color: 'var(--ink-4)', fontWeight: 800 }}>›</span>}
+    </Tag2>
+  );
+}
+
+/* ── Milestones ── */
+function Milestones({
+  rows,
+  onSelectPlayer,
+}: {
+  rows: NonNullable<ReviewResponse['milestones']>;
+  onSelectPlayer?: (name: string) => void;
+}) {
+  const word = { apps: 'appearances', goals: 'goals', assists: 'assists' } as const;
+  return (
+    <Section
+      title="🎖️ Milestones"
+      rule="Save totals (every season of this save up to and including this one) that crossed a round number during this season — apps 50/100/150/200/250/300/400/500, goals 25/50/75/100/150/200/250/300, assists 25/50/75/100/150/200. Only the highest one crossed is shown."
+    >
+      <div className="panel">
+        {rows.map((m, i) => (
+          <PlayerLine
+            key={`${m.playerId}-${m.kind}`}
+            first={i === 0}
+            name={m.player}
+            onSelectPlayer={onSelectPlayer}
+            meta={`Reached ${m.milestone} ${word[m.kind]} for the save — now on ${m.total}`}
+          />
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+/* ── Where the season ranks in the save ── */
+function SaveRank({ r }: { r: NonNullable<ReviewResponse['saveRank']> }) {
+  return (
+    <Section
+      title="📚 Against the save's other seasons"
+      rule={`This season ranked against all ${r.seasons} seasons of the save that have matches, every competition. Equal values share a rank.`}
+    >
+      <div className="panel">
+        {r.ranks.map((x, i) => (
+          <div key={x.key} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 13px', borderTop: i ? '1px solid var(--line-soft)' : undefined }}>
+            <div className="num exp" style={{ minWidth: 42, fontWeight: 800, fontSize: 17, color: x.rank === 1 ? 'var(--gold)' : 'var(--ink)' }}>
+              {ordinal(x.rank)}
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 800, fontSize: 13 }}>{x.label} · <span className="num">{x.value}</span></div>
+              <div style={{ fontSize: 11, color: 'var(--ink-3)', fontWeight: 600 }}>
+                {x.rank === 1 ? `Best of ${x.of} seasons` : `of ${x.of} · best: ${x.best}`}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
+/* ── Match stats vs last season ── */
+function Metrics({
+  rows,
+  prevName,
+}: {
+  rows: NonNullable<ReviewResponse['metrics']>;
+  prevName: string | null;
+}) {
+  const fmt = (v: number | null, unit: string) => (v == null ? '—' : unit === '%' ? `${v.toFixed(1)}%` : v.toFixed(2));
+  return (
+    <Section
+      title="📐 Match stats"
+      rule={`Per-match averages over the matches that have the stat recorded (a 0 counts as not recorded)${prevName ? `, against ${prevName}` : ''}. The arrow is green when the change is in the good direction.`}
+    >
+      <div className="panel">
+        {rows.map((m, i) => {
+          const delta = m.current != null && m.previous != null ? m.current - m.previous : null;
+          const good = delta != null && (m.higherIsBetter ? delta > 0 : delta < 0);
+          const bad = delta != null && (m.higherIsBetter ? delta < 0 : delta > 0);
+          return (
+            <div key={m.key} className="drow" style={{ borderTop: i ? undefined : 'none' }}>
+              <div>
+                <div className="dl">{m.label}</div>
+                <div className="dv num">{fmt(m.current, m.unit)}</div>
+                <div className="dp">
+                  {m.currentN} match{m.currentN === 1 ? '' : 'es'}
+                  {m.previous != null ? ` · prev: ${fmt(m.previous, m.unit)}` : ''}
+                </div>
+              </div>
+              {delta != null && (
+                <span className={'delta ' + (good ? 'up' : bad ? 'down' : 'flat')}>
+                  {delta > 0 ? '▲' : delta < 0 ? '▼' : '—'} {Math.abs(delta).toFixed(m.unit === '%' ? 1 : 2)}
+                </span>
+              )}
+            </div>
           );
         })}
       </div>
