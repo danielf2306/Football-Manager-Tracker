@@ -117,8 +117,8 @@ export function CompetitionDetailPage({
   const gd = t ? t.goals_for - t.goals_against : 0;
 
   return (
-    <div style={{ maxWidth: 880, width: '100%', margin: '0 auto' }}>
-      <div className="bcast" style={{ gap: 18, padding: '16px 16px 48px' }}>
+    <div style={{ maxWidth: 880, width: '100%', margin: '0 auto', overflowX: 'hidden' }}>
+      <div className="bcast" style={{ gap: 18, padding: '16px 16px 48px', minWidth: 0 }}>
         <div>
           <button
             type="button"
@@ -241,11 +241,12 @@ export function CompetitionDetailPage({
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: '1fr auto auto auto auto',
+                gridTemplateColumns: 'minmax(0, 1fr) auto auto auto auto',
                 gap: '6px 10px',
                 padding: '10px 14px',
                 fontSize: 12,
                 alignItems: 'center',
+                minWidth: 0,
               }}
             >
               <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '.14em', color: 'var(--ink-3)', fontWeight: 700 }}>Season</div>
@@ -281,22 +282,23 @@ export function CompetitionDetailPage({
                         textAlign: 'left',
                         cursor: tap ? 'pointer' : 'default',
                         font: 'inherit',
+                        minWidth: 0,
                       }}
                     >
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontWeight: 700, color: 'var(--ink)' }}>{shortSeason(s.season_name)}</div>
+                      <div style={{ minWidth: 0, overflow: 'hidden' }}>
+                        <div style={{ fontWeight: 700, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{shortSeason(s.season_name)}</div>
                         {resultLabel && (
-                          <div style={{ fontSize: 10, color: win ? 'var(--gold, #fbbf24)' : 'var(--ink-3)', fontWeight: 700 }}>
+                          <div style={{ fontSize: 10, color: win ? 'var(--gold, #fbbf24)' : 'var(--ink-3)', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {resultLabel}
                           </div>
                         )}
                       </div>
-                      <div style={{ textAlign: 'right', tabularNums: 'true' as any, fontVariantNumeric: 'tabular-nums' }}>{s.matches}</div>
+                      <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{s.matches}</div>
                       <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
-                        {s.wins}–{s.draws}–{s.losses}
+                        {s.wins}-{s.draws}-{s.losses}
                       </div>
                       <div style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
-                        {s.goals_for}–{s.goals_against}
+                        {s.goals_for}-{s.goals_against}
                       </div>
                       <div style={{ textAlign: 'right' }}>
                         {win ? <TrophyImage competition={competition} size={16} /> : <span style={{ color: 'var(--ink-3)' }}>—</span>}
