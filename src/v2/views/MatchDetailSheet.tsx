@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Sheet, SheetTitle, SheetDescription, SheetCloseButton } from '@/src/components/ui/Sheet';
-import { useOpenStadium } from '../hooks/PlayerNav';
+import { useOpenStadium, useOpenCompetition } from '../hooks/PlayerNav';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { Select } from '@/src/components/ui/Select';
@@ -264,9 +264,7 @@ function MatchDetailBody({
     <div className="p-4 flex flex-col gap-4" style={{ fontFamily: 'var(--font-sans)' }}>
       {/* Editorial header — your club in accent, opponent in its club colour. */}
       <div>
-        <div className="text-[10.5px] font-extrabold uppercase" style={{ letterSpacing: '0.14em', color: competitionAccent(match.competition) }}>
-          {match.competition}
-        </div>
+        <CompetitionEyebrow name={match.competition} />
         <div
           className="fmx-exp"
           style={{ fontSize: 23, fontWeight: 800, lineHeight: 1.15, marginTop: 8, letterSpacing: '-0.01em', color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
@@ -474,6 +472,25 @@ function StadiumLink({ name }: { name: string | null }) {
         {name}
       </button>
     </>
+  );
+}
+
+/** Eyebrow row above the score. The competition name is tappable (opens
+ *  the CompetitionDetailPage) inside a save scope, plain text outside. */
+function CompetitionEyebrow({ name }: { name: string }) {
+  const openCompetition = useOpenCompetition();
+  const style: React.CSSProperties = { letterSpacing: '0.14em', color: competitionAccent(name) };
+  const cls = 'text-[10.5px] font-extrabold uppercase';
+  if (!openCompetition) return <div className={cls} style={style}>{name}</div>;
+  return (
+    <button
+      type="button"
+      onClick={() => openCompetition(name)}
+      className={cls}
+      style={{ ...style, background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left' }}
+    >
+      {name}
+    </button>
   );
 }
 

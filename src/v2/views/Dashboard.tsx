@@ -7,6 +7,7 @@ import { CountUp, Ring } from '../components/motion';
 import { clubAccent } from '../lib/clubColor';
 import { ClubCrest } from '../components/ClubCrest';
 import { TrophyImage } from '../components/TrophyImage';
+import { useOpenCompetition } from '../hooks/PlayerNav';
 import { clubDisplayName, useMetaVersion } from '../lib/clubMetaOverrides';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 import { useOpenPlayer } from '../hooks/PlayerNav';
@@ -646,19 +647,28 @@ function TrophiesStrip({
 }: {
   trophies: SeasonStats['seasonTrophies'];
 }) {
+  const openCompetition = useOpenCompetition();
   return (
     <section className="mt-6">
       <LabelTiny className="mb-2">Trophies this season</LabelTiny>
       <div className="flex flex-wrap gap-2">
         {trophies.map((t) => {
           const tone = trophyTone(t.result, t.details);
+          const tap = openCompetition ? () => openCompetition(t.competition) : undefined;
+          const Tag: any = tap ? 'button' : 'div';
           return (
-            <div
+            <Tag
               key={t.id}
+              type={tap ? 'button' : undefined}
+              onClick={tap}
               className="flex items-center gap-2 px-3 py-2 rounded-lg border"
               style={{
                 background: 'rgba(251,191,36,0.10)',
                 borderColor: 'rgba(251,191,36,0.35)',
+                cursor: tap ? 'pointer' : undefined,
+                textAlign: 'left',
+                color: 'inherit',
+                font: 'inherit',
               }}
             >
               {tone === 'gold' ? (
@@ -675,7 +685,7 @@ function TrophiesStrip({
                   {t.details ? ` · ${t.details}` : ''}
                 </p>
               </div>
-            </div>
+            </Tag>
           );
         })}
       </div>

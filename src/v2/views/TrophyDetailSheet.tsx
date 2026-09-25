@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Sheet } from '@/src/components/ui/Sheet';
 import { TrophyImage } from '../components/TrophyImage';
 import { TrophyUploader } from '../components/TrophyUploader';
+import { useOpenCompetition } from '../hooks/PlayerNav';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -35,6 +36,7 @@ export function TrophyDetailSheet({
   onClose,
   onSelectSeason,
 }: TrophyDetailSheetProps) {
+  const openCompetition = useOpenCompetition();
   const total = historicalYears.length + fmYears.length;
   const rows = [
     ...fmYears.map((year) => ({ year, kind: 'fm' as const, sid: fmSeasonByName[year] })),
@@ -53,6 +55,30 @@ export function TrophyDetailSheet({
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="rt">{title}</div>
             <div className="rs">Won {total} {total === 1 ? 'time' : 'times'}</div>
+            {openCompetition && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  openCompetition(title);
+                }}
+                style={{
+                  marginTop: 8,
+                  padding: '5px 10px',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  letterSpacing: '.1em',
+                  textTransform: 'uppercase',
+                  color: 'var(--gold, #fbbf24)',
+                  background: 'rgba(251,191,36,0.12)',
+                  border: '1px solid rgba(251,191,36,0.35)',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                }}
+              >
+                Open full page →
+              </button>
+            )}
           </div>
         </div>
 

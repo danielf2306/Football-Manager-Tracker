@@ -26,6 +26,7 @@ import { usePreferences } from '../hooks/PreferencesProvider';
 import { PlayingStyleCard } from '../components/PlayingStyleCard';
 import { Spark, Pill, SectionCard, MiniLine, Tiles, RankBars, WDLBar, Crest } from '../components/StatsKit';
 import { TrophyImage } from '../components/TrophyImage';
+import { useOpenCompetition } from '../hooks/PlayerNav';
 import {
   StatsShell,
   VerdictHero,

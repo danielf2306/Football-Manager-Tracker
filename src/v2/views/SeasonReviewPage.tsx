@@ -6,6 +6,7 @@ import { Pitch } from '../components/BestXIPitch';
 import { downloadSeasonReviewCard } from '../lib/seasonReviewCard';
 import { useToast } from '../hooks/ToastProvider';
 import { TrophyImage } from '../components/TrophyImage';
+import { useOpenCompetition } from '../hooks/PlayerNav';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -139,6 +140,7 @@ export function SeasonReviewPage({
   onSelectPlayer,
   onSelectMatch,
 }: SeasonReviewPageProps) {
+  const openCompetition = useOpenCompetition();
   const summaryUrl = seasonId != null ? `/api/seasons/${seasonId}/summary` : null;
   const reviewUrl = seasonId != null ? `/api/seasons/${seasonId}/review` : null;
   const { data, loading } = useFetch<SummaryResponse>(summaryUrl, { persistKey: summaryUrl ?? undefined });
@@ -237,8 +239,16 @@ export function SeasonReviewPage({
                     const win = t.result === 'winner' || t.result === 'position-1';
                     const runnerUp = t.result === 'runner-up' || t.result === 'position-2';
                     const label = TROPHY_RESULT_LABEL[t.result] ?? t.result.replace(/-/g, ' ');
+                    const tap = openCompetition ? () => openCompetition(t.competition) : undefined;
+                    const Tag: any = tap ? 'button' : 'div';
                     return (
-                      <div className={'tchip' + (win ? ' win' : '')} key={t.id}>
+                      <Tag
+                        type={tap ? 'button' : undefined}
+                        onClick={tap}
+                        className={'tchip' + (win ? ' win' : '')}
+                        key={t.id}
+                        style={tap ? { cursor: 'pointer', textAlign: 'left', font: 'inherit', color: 'inherit' } : undefined}
+                      >
                         {win ? (
                           <span className="ti" aria-hidden><TrophyImage competition={t.competition} size={18} /></span>
                         ) : (
@@ -248,7 +258,7 @@ export function SeasonReviewPage({
                           <div className="tn">{t.competition}</div>
                           <div className="tr">{label}{t.details ? ` · ${t.details}` : ''}</div>
                         </div>
-                      </div>
+                      </Tag>
                     );
                   })}
                 </div>

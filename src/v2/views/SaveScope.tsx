@@ -32,6 +32,7 @@ import { Select } from '@/src/components/ui/Select';
 import { useOverrideVersion } from '../lib/clubColorOverrides';
 import { SeasonManagerSheet } from './SeasonManagerSheet';
 import { SeasonReviewPage } from './SeasonReviewPage';
+import { CompetitionDetailPage } from './CompetitionDetailPage';
 import { AchievementsSheet } from './AchievementsSheet';
 import { CompareSeasonsSheet } from './CompareSeasonsSheet';
 import { WhatIfSheet } from './WhatIfSheet';
@@ -205,8 +206,10 @@ export function SaveScope({
   }, [activeSave.id]);
   const switchTab = React.useCallback((next: NavTab) => {
     setTab(next);
-    // Picking a tab leaves the Season Review page.
+    // Picking a tab leaves the Season Review page and the Competition
+    // Detail page — both are whole-body swaps under the tab bar.
     setReviewOpen(false);
+    setCompetitionOpen(null);
     try {
       localStorage.setItem(TAB_KEY, next);
     } catch {
@@ -223,6 +226,10 @@ export function SaveScope({
   const [compareOpen, setCompareOpen] = React.useState(false);
   // V9's Season Review recap — opened from the season picker ⋯ menu.
   const [reviewOpen, setReviewOpen] = React.useState(false);
+  // Full-page Competition Detail — opened by tapping a competition name
+  // anywhere in the save. Holds the competition name so it can be reloaded
+  // without going back to whichever chip was tapped.
+  const [competitionOpen, setCompetitionOpen] = React.useState<string | null>(null);
   const [achievementsOpen, setAchievementsOpen] = React.useState(false);
   const [whatIfOpen, setWhatIfOpen] = React.useState(false);
   const [monthlyOpen, setMonthlyOpen] = React.useState(false);
@@ -609,6 +616,10 @@ export function SaveScope({
       openStadium={handleSelectStadium}
       openStadiumList={handleOpenStadiumList}
       openManager={handleSelectManager}
+      openCompetition={(name) => {
+        setCompetitionOpen(name);
+        setReviewOpen(false);
+      }}
     >
       <NavShell
         saveTitle={activeSave.team_name ?? activeSave.name}
@@ -667,7 +678,19 @@ export function SaveScope({
           </>
         }
       >
-        {reviewOpen && (
+        {competitionOpen && (
+          <CompetitionDetailPage
+            saveId={activeSave.id}
+            competition={competitionOpen}
+            onBack={() => setCompetitionOpen(null)}
+            onSelectSeason={(sid) => {
+              setActiveSeasonId(sid);
+              setCompetitionOpen(null);
+              switchTab('home');
+            }}
+          />
+        )}
+        {reviewOpen && !competitionOpen && (
           <SeasonReviewPage
             seasonId={activeSeasonId}
             seasonName={activeSeason?.name ?? null}
@@ -676,7 +699,7 @@ export function SaveScope({
             onSelectMatch={setSelectedMatchId}
           />
         )}
-        {!reviewOpen && tab === 'home' && (
+        {!reviewOpen && !competitionOpen && tab === 'home' && (
           <HomeView
             saves={saves}
             activeSave={activeSave}
@@ -709,7 +732,7 @@ export function SaveScope({
             seasonEnded={Number(activeSeason?.is_ended) === 1}
           />
         )}
-        {!reviewOpen && tab === 'matches' && (
+        {!reviewOpen && !competitionOpen && tab === 'matches' && (
           <MatchesList
             matches={seasonMatches}
             onSelect={setSelectedMatchId}
@@ -719,7 +742,7 @@ export function SaveScope({
             onMatchesChanged={refetchAfterMatchChange}
           />
         )}
-        {!reviewOpen && tab === 'squad' && (
+        {!reviewOpen && !competitionOpen && tab === 'squad' && (
           <SquadList
             players={stats?.playerStats ?? []}
             shirtByName={shirtByName}
@@ -729,7 +752,7 @@ export function SaveScope({
             onOpenByNation={() => setByNationOpen(true)}
           />
         )}
-        {!reviewOpen && tab === 'stats' && (
+        {!reviewOpen && !competitionOpen && tab === 'stats' && (
           <Statistics
             teamStats={stats?.teamStats ?? null}
             goalTiming={stats?.goalTiming as never}
@@ -745,7 +768,7 @@ export function SaveScope({
             teamName={activeSave.team_name ?? null}
           />
         )}
-        {!reviewOpen && tab === 'records' && (
+        {!reviewOpen && !competitionOpen && tab === 'records' && (
           <Records saveId={activeSave.id} teamName={activeSave.team_name ?? null} />
         )}
       </NavShell>
