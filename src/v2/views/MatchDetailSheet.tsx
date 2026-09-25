@@ -153,7 +153,7 @@ export function MatchDetailSheet({
             <div className="min-w-0">
               <SheetTitle>{editing ? 'Edit match' : 'Match details'}</SheetTitle>
               <SheetDescription>
-                <span style={{ color: competitionAccent(match.competition), fontWeight: 600 }}>{match.competition}</span>
+                <CompetitionHeaderLink name={match.competition} />
                 {match.match_date && ` · ${formatDate(match.match_date)}`}
               </SheetDescription>
             </div>
@@ -488,6 +488,24 @@ function CompetitionEyebrow({ name }: { name: string }) {
       onClick={() => openCompetition(name)}
       className={cls}
       style={{ ...style, background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left' }}
+    >
+      {name}
+    </button>
+  );
+}
+
+/** The competition name shown in the sheet header (under "Match details").
+ *  Wired to openCompetition the same way as the eyebrow — SaveScope's
+ *  handler closes the sheet as it flips the page in, so a tap just works. */
+function CompetitionHeaderLink({ name }: { name: string }) {
+  const openCompetition = useOpenCompetition();
+  const style: React.CSSProperties = { color: competitionAccent(name), fontWeight: 600 };
+  if (!openCompetition) return <span style={style}>{name}</span>;
+  return (
+    <button
+      type="button"
+      onClick={() => openCompetition(name)}
+      style={{ ...style, background: 'none', border: 0, padding: 0, cursor: 'pointer', textDecoration: 'underline', textDecorationStyle: 'dotted', textUnderlineOffset: 2, font: 'inherit' }}
     >
       {name}
     </button>

@@ -617,8 +617,32 @@ export function SaveScope({
       openStadiumList={handleOpenStadiumList}
       openManager={handleSelectManager}
       openCompetition={(name) => {
-        setCompetitionOpen(name);
+        // Close every sheet the save keeps open, otherwise the newly-mounted
+        // page renders under whichever sheet the user tapped from and the tap
+        // looks like a no-op (a match sheet, player profile, team H2H, and so
+        // on all sit in portals above the tab body).
+        setSelectedMatchId(null);
+        setSelectedPlayer(null);
+        setSelectedTeam(null);
+        setSelectedStadium(null);
+        setSelectedManager(null);
+        setSelectedRivalStatsId(null);
+        setByNationOpen(false);
+        setStadiumListOpen(false);
+        setSeasonManagerOpen(false);
+        setCompareOpen(false);
+        setAchievementsOpen(false);
+        setWhatIfOpen(false);
+        setMonthlyOpen(false);
+        setClutchOpen(false);
+        setEditingClub(false);
+        setUploadOpen(false);
+        setAddMatchOpen(false);
+        setLeagueUploadOpen(false);
+        setEditingEntry(null);
+        setDeletingSnapshotId(null);
         setReviewOpen(false);
+        setCompetitionOpen(name);
       }}
     >
       <NavShell
