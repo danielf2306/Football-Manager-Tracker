@@ -12601,6 +12601,18 @@ app.post('/api/admin/merge-duplicate-rows', async (req, res) => {
             await tx.run('UPDATE match_player_stats SET player_id = ? WHERE id = ?', tgt.id, ss.id);
           }
         }
+        // Deduplicate match_goals before moving
+        const srcGoalMatches = await tx.all(
+          'SELECT DISTINCT match_id FROM match_goals WHERE player_id = ?', src.id
+        ) as any[];
+        for (const row of srcGoalMatches) {
+          const tgtHasGoals = await tx.get(
+            'SELECT 1 FROM match_goals WHERE match_id = ? AND player_id = ?', row.match_id, tgt.id
+          );
+          if (tgtHasGoals) {
+            await tx.run('DELETE FROM match_goals WHERE match_id = ? AND player_id = ?', row.match_id, src.id);
+          }
+        }
         await tx.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', tgt.id, src.id);
         await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', tgt.id, src.id);
         await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', tgt.id, src.id);
@@ -15076,7 +15088,20 @@ app.put('/api/players/:id', async (req, res) => {
           }
         }
 
-        // Update match_goals (scorer and assist references)
+        // Update match_goals — deduplicate before moving, so we don't
+        // create two goal rows for the same match when both players had
+        // goal events there.
+        const srcGoalMatchIds = await tx.all(
+          'SELECT DISTINCT match_id FROM match_goals WHERE player_id = ?', sourceId
+        ) as any[];
+        for (const row of srcGoalMatchIds) {
+          const targetHasGoals = await tx.get(
+            'SELECT 1 FROM match_goals WHERE match_id = ? AND player_id = ?', row.match_id, targetId
+          );
+          if (targetHasGoals) {
+            await tx.run('DELETE FROM match_goals WHERE match_id = ? AND player_id = ?', row.match_id, sourceId);
+          }
+        }
         await tx.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', targetId, sourceId);
         await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', targetId, sourceId);
         // Move player_transfers
@@ -15108,11 +15133,16 @@ app.put('/api/players/:id', async (req, res) => {
           // mergeInto === 'existing': delete source player
           await tx.run('DELETE FROM players WHERE id = ?', sourceId);
         }
-        // Retarget hall_of_fame, player_name_resolutions, player_save_full_names
-        if (sourceName && targetName) {
-          await tx.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', targetName, sourceName).catch(() => undefined);
-          await tx.run('UPDATE player_name_resolutions SET resolved_name = ? WHERE resolved_name = ?', targetName, sourceName).catch(() => undefined);
-          await tx.run('UPDATE player_save_full_names SET player_name = ? WHERE player_name = ?', targetName, sourceName).catch(() => undefined);
+        // Retarget hall_of_fame, player_name_resolutions, player_save_full_names.
+        // The surviving player's final name is always `name`. For 'existing',
+        // the source (current player, old name) gets retargeted to `name`.
+        // For 'current', the target's old name gets retargeted to `name`
+        // (source already has the right name since it was the existing player).
+        const retargetFrom = mergeInto === 'existing' ? sourceName : targetName;
+        if (retargetFrom && retargetFrom !== name) {
+          await tx.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', name, retargetFrom).catch(() => undefined);
+          await tx.run('UPDATE player_name_resolutions SET resolved_name = ? WHERE resolved_name = ?', name, retargetFrom).catch(() => undefined);
+          await tx.run('UPDATE player_save_full_names SET player_name = ? WHERE player_name = ?', name, retargetFrom).catch(() => undefined);
         }
       });
 
