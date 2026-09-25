@@ -48,8 +48,10 @@ export const SPLIT_MIN_MATCHES = 5;
 export const MONTH_MIN_MATCHES = 3;
 /** Fortress = home win rate at least this (with SPLIT_MIN_MATCHES home games). */
 export const FORTRESS_WIN_RATE = 0.7;
-/** Breakthrough: minimum appearances this season. */
+/** Breakthrough (youth players only): minimum appearances this season. */
 export const BREAKTHROUGH_MIN_APPS = 5;
+/** Signing of the season: minimum appearances in the debut season. */
+export const SIGNING_MIN_APPS = 10;
 /** Milestones crossed during the season (save totals). */
 export const APP_MILESTONES = [50, 100, 150, 200, 250, 300, 400, 500];
 export const GOAL_MILESTONES = [25, 50, 75, 100, 150, 200, 250, 300];
@@ -118,6 +120,10 @@ export type RvInput = {
   /** Optional extras (older callers can omit them). */
   prevMatches?: RvMatch[];
   prior?: RvPrior[];
+  /** How many seasons of the save came before this one (with matches).
+   *  0 = the save's first season, where everyone is "new" — so the
+   *  signing award is skipped. */
+  earlierSeasons?: number;
   youthIds?: number[];
   saveSeasons?: RvSaveSeason[];
   seasonId?: number;
@@ -205,7 +211,7 @@ export type SeasonReview = {
   months: Array<RvSplit & { month: string }>;
   bestMonth: string | null;
   worstMonth: string | null;
-  breakthrough: Array<{ player: string; playerId: number; kind: 'youth' | 'debut'; apps: number; goals: number; assists: number; rating: number | null }>;
+  breakthrough: Array<{ player: string; playerId: number; kind: 'youth'; apps: number; goals: number; assists: number; rating: number | null }>;
   milestones: Array<{ player: string; playerId: number; kind: 'apps' | 'goals' | 'assists'; milestone: number; total: number }>;
   goalTiming: { buckets: Array<{ from: number; to: number; goals: number }>; timed: number; total: number };
   saveRank: { seasons: number; ranks: RvRank[] } | null;
@@ -758,7 +764,7 @@ export function buildSeasonReview(input: RvInput): SeasonReview {
     });
   }
 
-  // ── 14. Breakthrough — youth or first season at the save ──
+  // ── 14. Breakthrough — youth players only ──
   const priorBy = new Map<number, RvPrior>();
   for (const p of input.prior ?? []) priorBy.set(p.player_id, p);
   const youth = new Set(input.youthIds ?? []);
@@ -772,13 +778,30 @@ export function buildSeasonReview(input: RvInput): SeasonReview {
     perPlayer.set(a.player_id, e);
   }
   const breakthrough = [...perPlayer.entries()]
-    .filter(([id, e]) => e.apps >= BREAKTHROUGH_MIN_APPS && (youth.has(id) || !(priorBy.get(id)?.apps)))
+    .filter(([id, e]) => e.apps >= BREAKTHROUGH_MIN_APPS && youth.has(id))
     .map(([id, e]) => ({
-      player: e.name, playerId: id, kind: (youth.has(id) ? 'youth' : 'debut') as 'youth' | 'debut',
+      player: e.name, playerId: id, kind: 'youth' as const,
       apps: e.apps, goals: e.goals, assists: e.assists, rating: e.rN ? Number((e.rSum / e.rN).toFixed(2)) : null,
     }))
     .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || (b.goals + b.assists) - (a.goals + a.assists))
     .slice(0, TOP_N);
+
+  // ── 14b. Signing of the season — best first season at the save ──
+  // Only when the save HAS an earlier season: in its first season every
+  // player is "new", which would just crown the best player again.
+  if ((input.earlierSeasons ?? 0) > 0) {
+    const newcomer = [...perPlayer.entries()]
+      .filter(([id, e]) => e.apps >= SIGNING_MIN_APPS && !youth.has(id) && !(priorBy.get(id)?.apps) && e.rN > 0)
+      .map(([, e]) => ({ e, r: e.rSum / e.rN }))
+      .sort((a, b) => b.r - a.r || (b.e.goals + b.e.assists) - (a.e.goals + a.e.assists))[0];
+    if (newcomer) {
+      awards.push({
+        key: 'signing', title: 'Signing of the season', player: newcomer.e.name,
+        value: `${newcomer.r.toFixed(2)} avg · ${newcomer.e.apps} apps`,
+        note: `Best average rating among players in their first season at the save (not youth, ${SIGNING_MIN_APPS}+ apps)`,
+      });
+    }
+  }
 
   // ── 15. Milestones crossed this season (save totals) ──
   const milestones: SeasonReview['milestones'] = [];

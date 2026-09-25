@@ -109,7 +109,7 @@ type ReviewResponse = {
   months?: Array<RvSplit & { month: string }>;
   bestMonth?: string | null;
   worstMonth?: string | null;
-  breakthrough?: Array<{ player: string; playerId: number; kind: 'youth' | 'debut'; apps: number; goals: number; assists: number; rating: number | null }>;
+  breakthrough?: Array<{ player: string; playerId: number; kind: 'youth'; apps: number; goals: number; assists: number; rating: number | null }>;
   milestones?: Array<{ player: string; playerId: number; kind: 'apps' | 'goals' | 'assists'; milestone: number; total: number }>;
   goalTiming?: { buckets: Array<{ from: number; to: number; goals: number }>; timed: number; total: number };
   saveRank?: { seasons: number; ranks: Array<{ key: string; label: string; rank: number; of: number; value: string; best: string }> } | null;
@@ -942,7 +942,7 @@ function Breakthrough({
   return (
     <Section
       title="🌱 Breakthrough of the season"
-      rule="Youth players (marked youth on the player) or players in their first season at this save (no appearance in an earlier season of it), with 5+ apps. Ranked by average rating, then goals + assists."
+      rule="Youth players only (marked youth on the player), with 5+ apps. Ranked by average rating, then goals + assists. New signings have their own award (Signing of the season) under More awards."
     >
       <div className="panel">
         {rows.map((b, i) => (
@@ -951,7 +951,7 @@ function Breakthrough({
             first={i === 0}
             name={b.player}
             onSelectPlayer={onSelectPlayer}
-            badge={b.kind === 'youth' ? 'YOUTH' : 'FIRST SEASON'}
+            badge="YOUTH"
             meta={`${b.apps} apps · ${b.goals}G ${b.assists}A${b.rating != null ? ` · ${b.rating.toFixed(2)}` : ''}`}
           />
         ))}
