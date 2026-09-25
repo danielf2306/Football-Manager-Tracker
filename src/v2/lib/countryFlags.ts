@@ -22,8 +22,10 @@ const COUNTRY_TO_ISO: Record<string, string> = {
   'jordan': 'JO',
   'lebanon': 'LB',
   'syria': 'SY',
+  'syrian arab republic': 'SY',
   'iraq': 'IQ',
   'iran': 'IR',
+  'ir iran': 'IR',
   'saudi arabia': 'SA',
   'united arab emirates': 'AE',
   'uae': 'AE',
@@ -43,11 +45,13 @@ const COUNTRY_TO_ISO: Record<string, string> = {
   'belgium': 'BE',
   'bosnia and herzegovina': 'BA',
   'bosnia': 'BA',
+  'bosnia herzegovina': 'BA',
   'bulgaria': 'BG',
   'croatia': 'HR',
   'cyprus': 'CY',
   'czech republic': 'CZ',
   'czechia': 'CZ',
+  'czech rep': 'CZ',
   'denmark': 'DK',
   'england': 'GB-ENG',
   'estonia': 'EE',
@@ -72,17 +76,20 @@ const COUNTRY_TO_ISO: Record<string, string> = {
   'luxembourg': 'LU',
   'malta': 'MT',
   'moldova': 'MD',
+  'republic of moldova': 'MD',
   'monaco': 'MC',
   'montenegro': 'ME',
   'netherlands': 'NL',
   'north macedonia': 'MK',
   'macedonia': 'MK',
+  'n macedonia': 'MK',
   'northern ireland': 'GB-NIR',
   'norway': 'NO',
   'poland': 'PL',
   'portugal': 'PT',
   'romania': 'RO',
   'russia': 'RU',
+  'russian federation': 'RU',
   'san marino': 'SM',
   'scotland': 'GB-SCT',
   'serbia': 'RS',
@@ -92,6 +99,7 @@ const COUNTRY_TO_ISO: Record<string, string> = {
   'sweden': 'SE',
   'switzerland': 'CH',
   'turkey': 'TR',
+  'turkiye': 'TR',
   'ukraine': 'UA',
   'united kingdom': 'GB',
   'uk': 'GB',
@@ -108,13 +116,16 @@ const COUNTRY_TO_ISO: Record<string, string> = {
   'burundi': 'BI',
   'cabo verde': 'CV',
   'cape verde': 'CV',
+  'cape verde islands': 'CV',
   'cameroon': 'CM',
   'central african republic': 'CF',
   'chad': 'TD',
   'comoros': 'KM',
   'congo': 'CG',
+  'republic of congo': 'CG',
   'democratic republic of the congo': 'CD',
   'dr congo': 'CD',
+  'congo dr': 'CD',
   'djibouti': 'DJ',
   'egypt': 'EG',
   'equatorial guinea': 'GQ',
@@ -203,9 +214,7 @@ const COUNTRY_TO_ISO: Record<string, string> = {
   'united states': 'US',
   'united states of america': 'US',
   'usa': 'US',
-  'u.s.a.': 'US',
   'us': 'US',
-  'u.s. virgin islands': 'VI',
   'us virgin islands': 'VI',
 
   // ── South America ────────────────────────────────────────────────────
@@ -230,6 +239,7 @@ const COUNTRY_TO_ISO: Record<string, string> = {
   'brunei': 'BN',
   'cambodia': 'KH',
   'china': 'CN',
+  'china pr': 'CN',
   'chinese taipei': 'TW',
   'hong kong': 'HK',
   'india': 'IN',
@@ -237,6 +247,7 @@ const COUNTRY_TO_ISO: Record<string, string> = {
   'japan': 'JP',
   'kazakhstan': 'KZ',
   'kyrgyzstan': 'KG',
+  'kyrgyz republic': 'KG',
   'laos': 'LA',
   'macau': 'MO',
   'macao': 'MO',
@@ -262,6 +273,7 @@ const COUNTRY_TO_ISO: Record<string, string> = {
   'turkmenistan': 'TM',
   'uzbekistan': 'UZ',
   'vietnam': 'VN',
+  'viet nam': 'VN',
 
   // ── Oceania ──────────────────────────────────────────────────────────
   'american samoa': 'AS',
@@ -291,12 +303,16 @@ const COUNTRY_TO_ISO: Record<string, string> = {
 /** Normalise a free-text country name into the lookup key: NFD-strip
  *  diacritics, lower-case, collapse whitespace, drop everything except
  *  letters + spaces + apostrophes so "Côte d'Ivoire" and "cote d ivoire"
- *  both hit the same row. */
+ *  both hit the same row. Dots vanish and "&" reads as "and", the way FM
+ *  writes "Bosnia & Herzegovina" and "U.S.A.". */
 function normalize(s: string): string {
   return s
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
+    // "U.S.A." → "usa", "Trinidad & Tobago" → "trinidad and tobago".
+    .replace(/\./g, '')
+    .replace(/&/g, ' and ')
     .replace(/[^a-z' ]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -308,6 +324,7 @@ function normalize(s: string): string {
 const NON_LATIN_ALIASES: Record<string, string> = {
   'ישראל': 'israel',
   'ישראלי': 'israel',
+  'ישראלית': 'israel',
 };
 
 /** ISO code (or null) for a free-text country name. */
@@ -315,7 +332,8 @@ export function countryToIso(name: string | null | undefined): string | null {
   if (!name) return null;
   const alias = NON_LATIN_ALIASES[name.trim()];
   const key = normalize(alias ?? name);
-  return COUNTRY_TO_ISO[key] ?? null;
+  // "St Lucia" / "St. Kitts & Nevis" — the registry spells out "saint".
+  return COUNTRY_TO_ISO[key] ?? COUNTRY_TO_ISO[key.replace(/^st /, 'saint ')] ?? null;
 }
 
 /** Two regional-indicator characters (or a home-nations sub-flag) for an
@@ -386,11 +404,16 @@ export function knownCountries(): string[] {
   // list "usa" AND "united states".
   const skip = new Set([
     // Colloquial / short forms — we keep the canonical spelling below.
-    'uk', 'us', 'usa', 'u.s.a.', 'holland', 'ireland', 'uae', 'dr congo', 'israeli',
+    'uk', 'us', 'usa', 'holland', 'ireland', 'uae', 'dr congo', 'israeli',
     'czechia', 'bosnia', 'korea republic', 'korea dpr', "cote d'ivoire",
     'cote d ivoire', 'cape verde', 'the gambia', 'swaziland', 'macedonia',
     'macao', 'burma', 'east timor', 'zanzibar', 'faroes', 'great britain',
-    'united states of america', 'u.s. virgin islands', 'tahiti',
+    'united states of america', 'tahiti', 'taiwan',
+    // FM / FIFA-style aliases of names already listed.
+    'syrian arab republic', 'ir iran', 'bosnia herzegovina', 'czech rep',
+    'republic of moldova', 'n macedonia', 'russian federation', 'turkiye',
+    'cape verde islands', 'republic of congo', 'congo dr', 'china pr',
+    'kyrgyz republic', 'viet nam',
   ]);
   for (const k of Object.keys(COUNTRY_TO_ISO)) {
     if (skip.has(k)) continue;
