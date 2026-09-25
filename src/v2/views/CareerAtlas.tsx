@@ -44,6 +44,9 @@ type AtlasStar = {
 
 type RosterPlayer = AtlasStar & {
   has_photo: number;
+  /** FM newgen — no real-world face exists, so never flagged for a photo.
+   *  Missing on an older server response. */
+  is_regen?: number;
   saveNames: string[];
 };
 
@@ -158,20 +161,15 @@ export function CareerAtlas({ onBack }: { onBack: () => void }) {
     (p: RosterPlayer) => p.has_photo === 1 || !!getPlayerPhoto(p.id),
     [],
   );
-  const missing = React.useMemo(() => {
-    let nation = 0;
-    let photo = 0;
-    let unknown = 0;
-    for (const p of roster) {
-      if (!p.nation) nation += 1;
-      else if (!countryToIso(p.nation)) unknown += 1;
-      if (!hasPhoto(p)) photo += 1;
-    }
-    return { nation, photo, unknown };
-  }, [roster, hasPhoto, photoVersion]);
+  // A missing photo only counts for real players — regens are never
+  // flagged for one (a missing country still is).
+  const needsPhoto = React.useCallback(
+    (p: RosterPlayer) => p.is_regen !== 1 && !hasPhoto(p),
+    [hasPhoto],
+  );
   const missingTotal = React.useMemo(
-    () => roster.filter((p) => !p.nation || !countryToIso(p.nation) || !hasPhoto(p)).length,
-    [roster, hasPhoto, photoVersion],
+    () => roster.filter((p) => !p.nation || !countryToIso(p.nation) || needsPhoto(p)).length,
+    [roster, needsPhoto, photoVersion],
   );
 
   const openNations = React.useCallback((names: string[]) => {
@@ -214,8 +212,8 @@ export function CareerAtlas({ onBack }: { onBack: () => void }) {
         <MissingInfo
           roster={roster}
           hasPhoto={hasPhoto}
+          needsPhoto={needsPhoto}
           photoVersion={photoVersion}
-          counts={missing}
           onChanged={onChanged}
           legacy={!data.roster}
         />
@@ -255,6 +253,7 @@ export function CareerAtlas({ onBack }: { onBack: () => void }) {
               nations={selectedNations}
               rosterById={rosterById}
               hasPhoto={hasPhoto}
+              needsPhoto={needsPhoto}
               onClose={() => setSelected(null)}
               onChanged={onChanged}
             />
@@ -381,12 +380,14 @@ function CountryPanel({
   nations,
   rosterById,
   hasPhoto,
+  needsPhoto,
   onClose,
   onChanged,
 }: {
   nations: AtlasNation[];
   rosterById: Map<number, RosterPlayer>;
   hasPhoto: (p: RosterPlayer) => boolean;
+  needsPhoto: (p: RosterPlayer) => boolean;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -439,7 +440,7 @@ function CountryPanel({
             ) : (
               <ul className="divide-y divide-[color:var(--line-soft)]">
                 {primary.map((p) => (
-                  <PlayerRow key={p.id} player={p} hasPhoto={hasPhoto(p)} onChanged={onChanged} />
+                  <PlayerRow key={p.id} player={p} hasPhoto={hasPhoto(p)} needsPhoto={needsPhoto(p)} onChanged={onChanged} />
                 ))}
                 {second.length > 0 && (
                   <li style={{ padding: '9px 13px 5px' }}>
@@ -449,7 +450,7 @@ function CountryPanel({
                   </li>
                 )}
                 {second.map((p) => (
-                  <PlayerRow key={p.id} player={p} hasPhoto={hasPhoto(p)} onChanged={onChanged} secondary />
+                  <PlayerRow key={p.id} player={p} hasPhoto={hasPhoto(p)} needsPhoto={needsPhoto(p)} onChanged={onChanged} secondary />
                 ))}
               </ul>
             )}
@@ -467,29 +468,53 @@ const PAGE = 60;
 function MissingInfo({
   roster,
   hasPhoto,
+  needsPhoto,
   photoVersion,
-  counts,
   onChanged,
   legacy,
 }: {
   roster: RosterPlayer[];
   hasPhoto: (p: RosterPlayer) => boolean;
+  needsPhoto: (p: RosterPlayer) => boolean;
   photoVersion: number;
-  counts: { nation: number; photo: number; unknown: number };
   onChanged: () => void;
   legacy: boolean;
 }) {
   const [filter, setFilter] = React.useState<MissingFilter>('all');
   const [query, setQuery] = React.useState('');
   const [limit, setLimit] = React.useState(PAGE);
-  React.useEffect(() => { setLimit(PAGE); }, [filter, query]);
+  // '' = every save. The same rules apply in every save — this only
+  // narrows the list so one save can be worked through at a time.
+  const [saveName, setSaveName] = React.useState('');
+  React.useEffect(() => { setLimit(PAGE); }, [filter, query, saveName]);
+
+  const saveNames = React.useMemo(() => {
+    const out: string[] = [];
+    for (const p of roster) for (const sn of p.saveNames) if (!out.includes(sn)) out.push(sn);
+    return out.sort((a, b) => a.localeCompare(b));
+  }, [roster]);
+  const scoped = React.useMemo(
+    () => (saveName ? roster.filter((p) => p.saveNames.includes(saveName)) : roster),
+    [roster, saveName],
+  );
+  const counts = React.useMemo(() => {
+    let nation = 0;
+    let photo = 0;
+    let unknown = 0;
+    for (const p of scoped) {
+      if (!p.nation) nation += 1;
+      else if (!countryToIso(p.nation)) unknown += 1;
+      if (needsPhoto(p)) photo += 1;
+    }
+    return { nation, photo, unknown };
+  }, [scoped, needsPhoto, photoVersion]);
 
   const rows = React.useMemo(() => {
     const q = query.trim().toLowerCase();
-    return roster.filter((p) => {
+    return scoped.filter((p) => {
       const noNation = !p.nation;
       const unknown = !!p.nation && !countryToIso(p.nation);
-      const noPhoto = !hasPhoto(p);
+      const noPhoto = needsPhoto(p);
       const keep =
         filter === 'nation' ? noNation
           : filter === 'photo' ? noPhoto
@@ -502,7 +527,7 @@ function MissingInfo({
     // Fixed rows stay put until the list is re-filtered (filter / search /
     // a fresh atlas) — so a photo upload doesn't yank the row away mid-edit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roster, filter, query]);
+  }, [scoped, filter, query]);
 
   if (legacy) {
     return <div className="text-center text-[color:var(--ink-3)] py-12 text-sm">Loading players…</div>;
@@ -516,11 +541,20 @@ function MissingInfo({
         <MiniKpi label="Not on map" value={counts.unknown} tone={counts.unknown > 0 ? 'var(--neg)' : undefined} />
       </div>
       <div style={{ fontSize: 11.5, color: 'var(--ink-3)', fontWeight: 600, margin: '10px 2px 0', lineHeight: 1.5 }}>
-        Every player who has appeared in any save and is missing a country or a photo.
+        Every player who has appeared in a save and is missing a country or a photo.
+        Regens are never flagged for a photo — only for a missing country.
         “Not on map” means the country is set but spelled in a way the map doesn't recognise — pick it from the list to fix it.
       </div>
 
-      <div className="flex flex-wrap items-center" style={{ gap: 6, marginTop: 12 }}>
+      {saveNames.length > 1 && (
+        <div className="flex flex-wrap items-center" style={{ gap: 6, marginTop: 12 }}>
+          <FilterChip active={saveName === ''} onClick={() => setSaveName('')}>All saves</FilterChip>
+          {saveNames.map((sn) => (
+            <FilterChip key={sn} active={saveName === sn} onClick={() => setSaveName(sn)}>💾 {sn}</FilterChip>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center" style={{ gap: 6, marginTop: 8 }}>
         <FilterChip active={filter === 'all'} onClick={() => setFilter('all')}>All</FilterChip>
         <FilterChip active={filter === 'nation'} onClick={() => setFilter('nation')}>No country · {counts.nation}</FilterChip>
         <FilterChip active={filter === 'photo'} onClick={() => setFilter('photo')}>No photo · {counts.photo}</FilterChip>
@@ -549,7 +583,7 @@ function MissingInfo({
         <KpiTile noPadding className="overflow-hidden" style={{ marginTop: 10 }}>
           <ul className="divide-y divide-[color:var(--line-soft)]">
             {rows.slice(0, limit).map((p) => (
-              <PlayerRow key={p.id} player={p} hasPhoto={hasPhoto(p)} onChanged={onChanged} showSaves />
+              <PlayerRow key={p.id} player={p} hasPhoto={hasPhoto(p)} needsPhoto={needsPhoto(p)} onChanged={onChanged} showSaves />
             ))}
           </ul>
           {rows.length > limit && (
@@ -570,7 +604,7 @@ function MissingInfo({
   );
 }
 
-function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+function FilterChip({ active, onClick, children }: { key?: React.Key; active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
@@ -597,12 +631,14 @@ type PlayerRowProps = {
   key?: React.Key;
   player: RosterPlayer;
   hasPhoto: boolean;
+  /** No photo AND not a regen — the only case flagged as missing. */
+  needsPhoto: boolean;
   onChanged: () => void;
   /** Listed under a country they hold as a second passport. */
   secondary?: boolean;
   showSaves?: boolean;
 };
-function PlayerRow({ player, hasPhoto, onChanged, secondary, showSaves }: PlayerRowProps) {
+function PlayerRow({ player, hasPhoto, needsPhoto, onChanged, secondary, showSaves }: PlayerRowProps) {
   const { showToast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [nation, setNation] = React.useState(player.nation ?? '');
@@ -613,7 +649,7 @@ function PlayerRow({ player, hasPhoto, onChanged, secondary, showSaves }: Player
 
   const noNation = !player.nation;
   const unknown = !!player.nation && !countryToIso(player.nation);
-  const needsFix = noNation || unknown || !hasPhoto;
+  const needsFix = noNation || unknown || needsPhoto;
   const label = playerLabel(player);
 
   const saveNation = async () => {
@@ -684,7 +720,7 @@ function PlayerRow({ player, hasPhoto, onChanged, secondary, showSaves }: Player
             <div className="flex flex-wrap" style={{ gap: 4, marginTop: 5 }}>
               {noNation && <Badge tone="var(--neg)" soft="var(--neg-soft)">🏳️ No country</Badge>}
               {unknown && <Badge tone="var(--neg)" soft="var(--neg-soft)">🌐 “{player.nation}” not on map</Badge>}
-              {!hasPhoto && <Badge tone="var(--gold)" soft="var(--gold-soft)">📷 No photo</Badge>}
+              {needsPhoto && <Badge tone="var(--gold)" soft="var(--gold-soft)">📷 No photo</Badge>}
             </div>
           )}
         </div>
