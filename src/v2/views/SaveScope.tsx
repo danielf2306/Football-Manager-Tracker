@@ -260,6 +260,12 @@ export function SaveScope({
   }, [activeSeasonId, activeSave.id, seasons]);
 
   const activeSeason = seasons?.find((s) => s.id === activeSeasonId) ?? null;
+  // Season Review is only for an ended season — leave it if the user picks
+  // an ongoing season or reopens this one.
+  const activeSeasonEnded = Number(activeSeason?.is_ended) === 1;
+  React.useEffect(() => {
+    if (reviewOpen && seasons && !activeSeasonEnded) setReviewOpen(false);
+  }, [reviewOpen, seasons, activeSeasonEnded]);
   const statsUrl = activeSeasonId != null ? `/api/seasons/${activeSeasonId}/stats` : null;
   // Persist /stats — this is the big payload that dominates Dashboard load
   // time. With stale-while-revalidate, refreshing the page paints the
@@ -697,7 +703,9 @@ export function SaveScope({
             onSelectManager={handleSelectManager}
             onOpenSettings={onOpenSettings}
             onOpenRivalStats={(rivalId) => setSelectedRivalStatsId(rivalId)}
-            onOpenSeasonReview={activeSeasonId != null ? () => setReviewOpen(true) : undefined}
+            // The review is an end-of-season screen — offered only once the
+            // season has been ended.
+            onOpenSeasonReview={activeSeasonId != null && Number(activeSeason?.is_ended) === 1 ? () => setReviewOpen(true) : undefined}
             seasonEnded={Number(activeSeason?.is_ended) === 1}
           />
         )}

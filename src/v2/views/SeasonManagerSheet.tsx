@@ -362,7 +362,7 @@ function Menu({
         </KpiTile>
       )}
 
-      {activeSeason && onReview && (
+      {activeSeason && isEnded && onReview && (
         <ActionRow
           title="Season review"
           description="Match of the season, upsets, comebacks, streaks, awards, Team of the season and a share card."
