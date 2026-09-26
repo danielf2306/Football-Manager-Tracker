@@ -30,12 +30,15 @@ import {
   StatHeroRow,
   RecentList,
   SeasonTable,
+  CompetitionTable,
   ProfileTransfers,
   ProfileMilestones,
   PC,
   ratingCol,
   type MilestoneItem,
+  type CompetitionRowItem,
 } from '../components/ProfileBits';
+import { useOpenCompetition } from '../hooks/PlayerNav';
 import { FormChart, Donut, MonthBars, FormDots } from '../components/ProfileCharts';
 import { countryToFlag, teamToFlag } from '../lib/countryFlags';
 import { playerMissingFields } from '../lib/playerCompleteness';
@@ -57,6 +60,14 @@ type SeasonRow = {
   avg_rating: number | null;
   yellow_cards: number;
   red_cards: number;
+};
+
+type CompetitionRow = {
+  competition: string;
+  matches: number;
+  goals: number;
+  assists: number;
+  avg_rating: number | null;
 };
 
 type MatchRef = {
@@ -103,6 +114,7 @@ type PlayerSeasonsResponse = {
   clutch?: { lateGoals: number; penalties: number; goalsInWins: number };
   partnerships?: { assistedBy: Partner[]; scoredFor: Partner[] };
   seasons: SeasonRow[];
+  byCompetition?: CompetitionRow[];
 };
 
 export type PlayerSummary = {
@@ -407,6 +419,7 @@ function Body({
   onOpenMatch?: (matchId: number) => void;
   onEdit?: () => void;
 }) {
+  const openCompetition = useOpenCompetition();
   // Career totals — derived from per-season rows. Falls back to the
   // active-season figures while the fetch is in flight so the panel
   // never reads as empty.
@@ -894,6 +907,25 @@ function Body({
         </section>
   ) : null;
 
+  /* By competition — same shape as Season by season, keyed by comp. Each
+     row taps into that competition's detail page via PlayerNav. */
+  const competitionRows: CompetitionRowItem[] = React.useMemo(() => {
+    const raw = data?.byCompetition ?? [];
+    return raw.map((c) => ({
+      competition: c.competition,
+      apps: c.matches,
+      goals: c.goals,
+      assists: c.assists,
+      rating: c.avg_rating,
+    }));
+  }, [data?.byCompetition]);
+  const competitionTableNode = competitionRows.length > 0 ? (
+    <section>
+      <Label>By competition</Label>
+      <CompetitionTable rows={competitionRows} onSelectCompetition={openCompetition ?? undefined} />
+    </section>
+  ) : null;
+
   /* Transfers */
   const transfersNode = data?.transfers && data.transfers.length > 0 ? (
         <section>
@@ -922,6 +954,7 @@ function Body({
         {partnershipsNode}
         {milestonesNode}
         {seasonTableNode}
+        {competitionTableNode}
         {transfersNode}
       </div>
 
@@ -947,6 +980,7 @@ function Body({
           {monthsNode}
           {recentNode}
           {seasonTableNode}
+          {competitionTableNode}
         </div>
       </div>
     </div>

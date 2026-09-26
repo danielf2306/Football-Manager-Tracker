@@ -185,6 +185,74 @@ export function SeasonTable({ seasons }: { seasons: SeasonRowItem[] }) {
   );
 }
 
+export type CompetitionRowItem = {
+  competition: string;
+  apps: number;
+  goals: number;
+  assists: number;
+  rating: number | null;
+};
+
+/** Per-competition rollup for a player profile — mirrors SeasonTable but
+ *  keyed by competition and (optionally) tappable to jump into that
+ *  competition's detail page. */
+export function CompetitionTable({
+  rows,
+  onSelectCompetition,
+}: {
+  rows: CompetitionRowItem[];
+  onSelectCompetition?: (competition: string) => void;
+}) {
+  const cols = '1.4fr 0.7fr 0.7fr 0.7fr 0.9fr';
+  return (
+    <Card pad={0}>
+      <div className="grid" style={{ gridTemplateColumns: cols, padding: '9px 15px', borderBottom: '1px solid var(--line-soft)' }}>
+        {['COMPETITION', 'APP', 'G', 'A', 'RTG'].map((h, i) => (
+          <span key={h} style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: '0.05em', color: 'var(--ink-4)', textAlign: i >= 1 ? 'center' : 'left' }}>{h}</span>
+        ))}
+      </div>
+      {rows.map((r, i) => {
+        const tap = onSelectCompetition && r.competition !== 'Uncategorised'
+          ? () => onSelectCompetition(r.competition)
+          : undefined;
+        const Tag: any = tap ? 'button' : 'div';
+        return (
+          <Tag
+            key={r.competition + i}
+            type={tap ? 'button' : undefined}
+            onClick={tap}
+            className="grid fmx-num items-center w-full"
+            style={{
+              gridTemplateColumns: cols,
+              padding: '11px 15px',
+              fontSize: 13,
+              fontWeight: 600,
+              borderTop: i ? '1px solid var(--line-soft)' : 'none',
+              background: 'none',
+              border: 'none',
+              color: 'inherit',
+              textAlign: 'left',
+              cursor: tap ? 'pointer' : 'default',
+              font: 'inherit',
+              minWidth: 0,
+            }}
+          >
+            <span style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {r.competition}
+            </span>
+            <span className="text-center" style={{ color: 'var(--ink-2)' }}>{r.apps}</span>
+            <span className="text-center" style={{ color: PC.gold, fontWeight: 700 }}>{r.goals}</span>
+            <span className="text-center" style={{ color: PC.acc, fontWeight: 700 }}>{r.assists}</span>
+            <span className="fmx-exp text-center" style={{ fontWeight: 800, color: r.rating != null ? ratingCol(r.rating) : 'var(--ink-4)' }}>
+              {r.rating != null ? r.rating.toFixed(2) : '–'}
+            </span>
+          </Tag>
+        );
+      })}
+    </Card>
+  );
+}
+
 export type TransferItem = { season: string | null; type: string; club: string | null; fee: string | null };
 const ARRIVAL = new Set(['Bought', 'Free', 'Loan', 'Youth', 'Returned']);
 
