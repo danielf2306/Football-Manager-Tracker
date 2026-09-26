@@ -15676,6 +15676,24 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       ORDER BY s.created_at ASC
     `, ...params);
 
+    // Per-competition rollup for the profile's "By competition" panel.
+    // Uses the same save-scoped join as the seasons query so a shared
+    // player in another save's matches never contributes here. NULL /
+    // empty competitions get lumped as "Uncategorised" so the totals
+    // add up to the same career figures the rest of the profile shows.
+    const competitionStats = await db.all(`
+      SELECT COALESCE(NULLIF(TRIM(m.competition), ''), 'Uncategorised') as competition,
+        COUNT(DISTINCT mps.match_id) as matches,
+        SUM(mps.goals) as goals, SUM(mps.assists) as assists,
+        AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating
+      FROM match_player_stats mps
+      JOIN matches m ON mps.match_id = m.id
+      JOIN seasons s ON m.season_id = s.id
+      ${saveScope}
+      GROUP BY COALESCE(NULLIF(TRIM(m.competition), ''), 'Uncategorised')
+      ORDER BY SUM(mps.goals) DESC, COUNT(DISTINCT mps.match_id) DESC
+    `, ...params);
+
     // Hall-of-Fame is keyed by team name (no save column), so the by-name
     // lookups below (shirt fallback + real-world totals) must be scoped to the
     // ACTIVE save's team(s). Otherwise a player who merely shares a NAME with
@@ -15918,6 +15936,13 @@ app.get('/api/players/:name/seasons', async (req, res) => {
         yellow_cards: Number(s.yellow_cards) || 0,
         red_cards: Number(s.red_cards) || 0,
         avg_rating: s.avg_rating != null ? Number(Number(s.avg_rating).toFixed(2)) : null,
+      })),
+      byCompetition: competitionStats.map((c: any) => ({
+        competition: String(c.competition),
+        matches: Number(c.matches) || 0,
+        goals: Number(c.goals) || 0,
+        assists: Number(c.assists) || 0,
+        avg_rating: c.avg_rating != null ? Number(Number(c.avg_rating).toFixed(2)) : null,
       })),
     });
   } catch (error: any) {
