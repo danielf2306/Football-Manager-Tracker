@@ -206,6 +206,10 @@ export type PlayerProfileSheetProps = {
    *  By-save panel. The parent activates that save and opens the same
    *  player's profile scoped to it. */
   onOpenInSave?: (saveId: number) => void;
+  /** Single-save mode only: fires when the user taps "View across all
+   *  saves" — the parent flips to Player Universe with this player
+   *  pre-selected so the same face carries across. */
+  onViewAcrossSaves?: (playerName: string) => void;
 };
 
 export function PlayerProfileSheet({
@@ -217,6 +221,7 @@ export function PlayerProfileSheet({
   onPlayerUpdated,
   onOpenMatch,
   onOpenInSave,
+  onViewAcrossSaves,
 }: PlayerProfileSheetProps) {
   usePlayerPhotoVersion();
   usePlayerFullNameVersion();
@@ -440,6 +445,9 @@ export function PlayerProfileSheet({
             onOpenMatch={onOpenMatch}
             onEdit={editable && saveId != null ? () => setEditOpen(true) : undefined}
             onOpenInSave={onOpenInSave}
+            onViewAcrossSaves={onViewAcrossSaves && saveId != null && player
+              ? () => { const n = player.name; onClose(); onViewAcrossSaves(n); }
+              : undefined}
           />
         )}
       </Sheet>
@@ -475,6 +483,7 @@ function Body({
   onOpenMatch,
   onEdit,
   onOpenInSave,
+  onViewAcrossSaves,
 }: {
   player: PlayerSummary;
   data: PlayerSeasonsResponse | null;
@@ -485,6 +494,7 @@ function Body({
   onOpenMatch?: (matchId: number) => void;
   onEdit?: () => void;
   onOpenInSave?: (saveId: number) => void;
+  onViewAcrossSaves?: () => void;
 }) {
   const openCompetition = useOpenCompetition();
   // Career totals — derived from per-season rows. Falls back to the
@@ -723,6 +733,30 @@ function Body({
         )}
       </Card>
   );
+
+  /* Cross-save escape hatch — only in single-save mode. Tapping this
+      closes the sheet and reopens the same player in Player Universe
+      so every save's contribution is visible on one screen. */
+  const acrossSavesNode = onViewAcrossSaves ? (
+    <button
+      type="button"
+      onClick={onViewAcrossSaves}
+      className="fmx-press w-full"
+      style={{
+        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+        padding: '10px 12px',
+        background: 'color-mix(in srgb, var(--accent) 12%, transparent)',
+        border: '1px solid color-mix(in srgb, var(--accent) 35%, transparent)',
+        borderRadius: 10,
+        color: 'var(--accent-strong, var(--accent))',
+        fontSize: 12, fontWeight: 700, letterSpacing: '.08em',
+        cursor: 'pointer',
+      }}
+    >
+      <span aria-hidden>👥</span>
+      View across all saves →
+    </button>
+  ) : null;
 
   /* Career stat grid — Apps / Goals / Assists / Rating */
   const statGridNode = statItems.length > 0 ? (
@@ -1265,6 +1299,7 @@ function Body({
         {missingDataBannerNode}
         {chipsNode}
         {heroNode}
+        {acrossSavesNode}
         {statGridNode}
         {realWorldNode}
         {formNode}
@@ -1297,6 +1332,7 @@ function Body({
           {missingDataBannerNode}
           {chipsNode}
           {heroNode}
+          {acrossSavesNode}
           {realWorldNode}
           {bestSeasonNode}
           {debutNode}
