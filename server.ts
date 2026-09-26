@@ -12532,6 +12532,7 @@ app.get('/api/competitions/manager', async (_req, res) => {
               c.trophy_count,
               CASE WHEN ct.competition IS NULL THEN 0 ELSE 1 END AS has_trophy,
               CASE WHEN cl.competition IS NULL THEN 0 ELSE 1 END AS has_logo,
+              cm.fm_id AS fm_id,
               ct.updated_at AS trophy_updated_at,
               cl.updated_at AS logo_updated_at
        FROM (
@@ -12553,11 +12554,54 @@ app.get('/api/competitions/manager', async (_req, res) => {
        ) AS c
        LEFT JOIN competition_trophies ct ON ct.competition = c.competition
        LEFT JOIN competition_logos cl ON cl.competition = c.competition
+       LEFT JOIN competition_meta cm ON cm.competition = c.competition
        ORDER BY c.match_count DESC, c.competition ASC`,
     ) as any[];
     res.json({ competitions: rows });
   } catch (e: any) {
     console.error('competitions manager:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Save the FM identifier the user entered for one competition (or clear
+// it with an empty string / null). Used by facepack-style scripts to
+// locate ...\graphics\competitions\<fm_id>.png before PUT-ing at
+// /api/competitions/:comp/trophy or /logo.
+app.put('/api/competitions/:comp/fm-id', async (req, res) => {
+  const comp = decodeURIComponent(req.params.comp).trim();
+  if (!comp) return res.status(400).json({ error: 'competition required' });
+  const raw = req.body?.fm_id;
+  const fmId = raw == null ? null : String(raw).trim() || null;
+  if (fmId && fmId.length > 64) {
+    return res.status(400).json({ error: 'fm_id must be 64 chars or fewer' });
+  }
+  try {
+    if (fmId == null) {
+      // Clearing — delete the row so no ghost meta hangs around.
+      await db.run('DELETE FROM competition_meta WHERE competition = ?', comp);
+    } else if (db.isPg) {
+      await db.run(
+        `INSERT INTO competition_meta (competition, fm_id, updated_at)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT (competition) DO UPDATE SET
+           fm_id = EXCLUDED.fm_id,
+           updated_at = CURRENT_TIMESTAMP`,
+        comp, fmId,
+      );
+    } else {
+      await db.run(
+        `INSERT INTO competition_meta (competition, fm_id, updated_at)
+         VALUES (?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT(competition) DO UPDATE SET
+           fm_id = excluded.fm_id,
+           updated_at = CURRENT_TIMESTAMP`,
+        comp, fmId,
+      );
+    }
+    res.json({ competition: comp, fm_id: fmId });
+  } catch (e: any) {
+    console.error('competition fm-id set:', e);
     res.status(500).json({ error: e.message });
   }
 });

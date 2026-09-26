@@ -38,6 +38,7 @@ type ManagerRow = {
   trophy_count: number;
   has_trophy: number | boolean;
   has_logo: number | boolean;
+  fm_id: string | null;
 };
 
 type ManagerResponse = { competitions: ManagerRow[] };
@@ -173,6 +174,64 @@ function CompetitionCard({ row, onChanged }: { row: ManagerRow; onChanged: () =>
         <LogoUploader competition={row.competition} onChanged={onChanged} />
         <TrophyUploaderInline competition={row.competition} onChanged={onChanged} />
       </div>
+
+      <FmIdField competition={row.competition} initial={row.fm_id ?? ''} onChanged={onChanged} />
+    </div>
+  );
+}
+
+/** Text input for the FM identifier the user reads out of their FM
+ *  graphics folder (e.g. "12" for a competition whose face file is
+ *  competitions\12.png). Save on blur when the value has actually
+ *  changed — no per-keystroke request. Empty string clears the row. */
+function FmIdField({ competition, initial, onChanged }: { competition: string; initial: string; onChanged: () => void }) {
+  const [value, setValue] = React.useState(initial);
+  const [saving, setSaving] = React.useState(false);
+  const { showToast } = useToast();
+
+  React.useEffect(() => { setValue(initial); }, [initial]);
+
+  const save = async () => {
+    const trimmed = value.trim();
+    if (trimmed === (initial ?? '').trim()) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/competitions/${encodeURIComponent(competition)}/fm-id`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fm_id: trimmed || null }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Save failed');
+      showToast({ tone: 'success', message: trimmed ? 'FM ID saved' : 'FM ID cleared' });
+      onChanged();
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Save failed' });
+      setValue(initial);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <span style={{ fontSize: 9, letterSpacing: '.14em', textTransform: 'uppercase', color: 'var(--ink-3)', fontWeight: 800, flexShrink: 0 }}>
+        FM ID
+      </span>
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); }}
+        disabled={saving}
+        placeholder="e.g. 12 · from FM graphics folder"
+        style={{
+          flex: 1, minWidth: 0,
+          background: 'var(--field)', border: '1px solid var(--line-soft)',
+          borderRadius: 8, padding: '6px 10px', fontSize: 12,
+          color: 'var(--ink)', fontFamily: 'inherit',
+        }}
+      />
     </div>
   );
 }
