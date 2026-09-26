@@ -272,7 +272,6 @@ export function CompetitionDetailPage({
                         gridTemplateColumns: 'subgrid',
                         gap: 10,
                         padding: '8px 0',
-                        borderTop: '1px solid var(--line-soft)',
                         background: 'none',
                         border: 'none',
                         borderTopColor: 'var(--line-soft)',

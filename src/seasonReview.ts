@@ -429,8 +429,8 @@ export function buildSeasonReview(input: RvInput): SeasonReview {
   // ── 3. Comebacks & late drama ──
   const comebacks: Array<{ c: RvCard; deficit: number }> = [];
   const blownLeads: Array<{ c: RvCard; lead: number }> = [];
-  const lateWinners: RvCard[] = [];
-  const lateEqualisers: RvCard[] = [];
+  const lateWinners: Array<{ c: RvCard; minute: number }> = [];
+  const lateEqualisers: Array<{ c: RvCard; minute: number }> = [];
   const comebackIds = new Set<number>();
   const lateIds = new Set<number>();
   let timelineMatches = 0;
@@ -463,13 +463,13 @@ export function buildSeasonReview(input: RvInput): SeasonReview {
       }
       // Late equaliser: a draw whose final goal was ours, from LATE_MINUTE on.
       if (r === 'D' && m.goals_for > 0 && lastEvent === 'us' && lastUs && lastUs.minute >= LATE_MINUTE) {
-        lateEqualisers.push(card(m, `${scorerName(lastUs.goal)} equalised in the ${lastUs.minute}'`));
+        lateEqualisers.push({ c: card(m, `${scorerName(lastUs.goal)} equalised in the ${lastUs.minute}'`), minute: lastUs.minute });
         lateIds.add(m.id);
       }
     }
     const gwg = gameWinner(m, tl);
     if (gwg && known(gwg.minute) && gwg.minute >= LATE_MINUTE) {
-      lateWinners.push(card(m, `${scorerName(gwg)} won it in the ${gwg.minute}'`));
+      lateWinners.push({ c: card(m, `${scorerName(gwg)} won it in the ${gwg.minute}'`), minute: gwg.minute as number });
       lateIds.add(m.id);
     }
   }
@@ -918,8 +918,8 @@ export function buildSeasonReview(input: RvInput): SeasonReview {
     drama: {
       comebacks: comebacks.sort((a, b) => b.deficit - a.deficit).slice(0, TOP_N).map((x) => x.c),
       blownLeads: blownLeads.sort((a, b) => b.lead - a.lead).slice(0, TOP_N).map((x) => x.c),
-      lateWinners: lateWinners.slice(-TOP_N * 2),
-      lateEqualisers: lateEqualisers.slice(-TOP_N * 2),
+      lateWinners: lateWinners.sort((a, b) => b.minute - a.minute).slice(0, TOP_N * 2).map((x) => x.c),
+      lateEqualisers: lateEqualisers.sort((a, b) => b.minute - a.minute).slice(0, TOP_N * 2).map((x) => x.c),
       timelineMatches,
     },
     matchOfTheSeason: motm,
