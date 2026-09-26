@@ -217,7 +217,8 @@ function LogoUploader({ competition, onChanged }: { competition: string; onChang
         body: JSON.stringify({ logo_data_url: dataUrl }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Upload failed');
-      upsertCompetitionLogo(competition, new Date().toISOString());
+      const j = await res.json().catch(() => ({}));
+      upsertCompetitionLogo(competition, typeof j?.updated_at === 'string' ? j.updated_at : new Date().toISOString());
       showToast({ tone: 'success', message: 'Logo updated' });
       onChanged();
     } catch (e: any) {
@@ -231,10 +232,14 @@ function LogoUploader({ competition, onChanged }: { competition: string; onChang
   const clear = async () => {
     setBusy(true);
     try {
-      await fetch(`/api/competitions/${encodeURIComponent(competition)}/logo`, { method: 'DELETE' });
+      const r = await fetch(`/api/competitions/${encodeURIComponent(competition)}/logo`, { method: 'DELETE' });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Delete failed');
       removeCompetitionLogo(competition);
       showToast({ tone: 'success', message: 'Logo cleared' });
       onChanged();
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Delete failed';
+      showToast({ tone: 'error', message: msg });
     } finally {
       setBusy(false);
     }
@@ -279,7 +284,8 @@ function TrophyUploaderInline({ competition, onChanged }: { competition: string;
         body: JSON.stringify({ trophy_data_url: dataUrl }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Upload failed');
-      upsertTrophyOverride(competition, new Date().toISOString());
+      const j = await res.json().catch(() => ({}));
+      upsertTrophyOverride(competition, typeof j?.updated_at === 'string' ? j.updated_at : new Date().toISOString());
       showToast({ tone: 'success', message: 'Trophy image updated' });
       onChanged();
     } catch (e: any) {
@@ -293,10 +299,14 @@ function TrophyUploaderInline({ competition, onChanged }: { competition: string;
   const clear = async () => {
     setBusy(true);
     try {
-      await fetch(`/api/competitions/${encodeURIComponent(competition)}/trophy`, { method: 'DELETE' });
+      const r = await fetch(`/api/competitions/${encodeURIComponent(competition)}/trophy`, { method: 'DELETE' });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Delete failed');
       removeTrophyOverride(competition);
       showToast({ tone: 'success', message: 'Trophy image cleared' });
       onChanged();
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Delete failed';
+      showToast({ tone: 'error', message: msg });
     } finally {
       setBusy(false);
     }

@@ -62,9 +62,13 @@ export function TrophyUploader({ competition }: { competition: string }) {
   const clear = async () => {
     setBusy(true);
     try {
-      await fetch(`/api/competitions/${encodeURIComponent(competition)}/trophy`, { method: 'DELETE' });
+      const res = await fetch(`/api/competitions/${encodeURIComponent(competition)}/trophy`, { method: 'DELETE' });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Delete failed');
       removeTrophyOverride(competition);
       showToast({ tone: 'success', message: 'Trophy image cleared' });
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Delete failed';
+      showToast({ tone: 'error', message: msg });
     } finally {
       setBusy(false);
     }

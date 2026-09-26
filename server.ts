@@ -5241,7 +5241,7 @@ app.post('/api/player-rename', async (req, res) => {
     await db.transaction(async (tx) => {
       if (newName && newName !== oldName) {
         await tx.run('UPDATE players SET name = ? WHERE id = ?', newName, player.id);
-        await tx.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', newName, oldName);
+        await retargetPlayerNameAcrossTables(tx, oldName, newName);
       }
 
       if (position) {
@@ -12424,7 +12424,8 @@ app.put('/api/competitions/:comp/trophy', async (req, res) => {
         comp, dataUrl,
       );
     }
-    res.json({ competition: comp });
+    const row = await db.get('SELECT updated_at FROM competition_trophies WHERE competition = ?', comp) as any;
+    res.json({ competition: comp, updated_at: row?.updated_at ?? new Date().toISOString() });
   } catch (e: any) {
     console.error('competition trophy set:', e);
     res.status(500).json({ error: e.message });
@@ -12500,7 +12501,8 @@ app.put('/api/competitions/:comp/logo', async (req, res) => {
         comp, dataUrl,
       );
     }
-    res.json({ competition: comp });
+    const row = await db.get('SELECT updated_at FROM competition_logos WHERE competition = ?', comp) as any;
+    res.json({ competition: comp, updated_at: row?.updated_at ?? new Date().toISOString() });
   } catch (e: any) {
     console.error('competition logo set:', e);
     res.status(500).json({ error: e.message });
