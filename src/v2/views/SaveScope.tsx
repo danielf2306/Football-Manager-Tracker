@@ -180,6 +180,10 @@ export type SaveScopeProps = {
     tab?: NavTab;
   } | null;
   onPushNavConsumed?: () => void;
+  /** Fired when the user taps "View across all saves" inside the
+   *  PlayerProfileSheet. AppV2 flips to Player Universe with that
+   *  player pre-selected. */
+  onOpenPlayerUniverse?: (playerName: string) => void;
 };
 
 export function SaveScope({
@@ -190,6 +194,7 @@ export function SaveScope({
   onOpenSettings,
   initialPushNav,
   onPushNavConsumed,
+  onOpenPlayerUniverse,
 }: SaveScopeProps) {
   // Subscribe to team-colour override changes at the root of the in-save
   // shell so every descendant (matches list, dashboard, KPIs, medallions)
@@ -855,6 +860,7 @@ export function SaveScope({
           refetchStats();
         }}
         onOpenMatch={(matchId) => setSelectedMatchId(matchId)}
+        onViewAcrossSaves={onOpenPlayerUniverse ?? undefined}
       />
 
       <PlayersByNationSheet

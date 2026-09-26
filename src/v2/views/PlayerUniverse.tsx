@@ -43,6 +43,10 @@ export type PlayerUniverseProps = {
    *  cross-save profile. AppV2 flips to that save and re-opens the
    *  player's regular profile there. */
   onOpenInSave: (saveId: number, playerName: string) => void;
+  /** Optional player to pre-select the moment the page mounts —
+   *  used when a single-save profile hands off to Player Universe
+   *  via the "View across all saves" button. */
+  initialPlayerName?: string | null;
 };
 
 const SORT_OPTIONS = [
@@ -55,7 +59,7 @@ const SORT_OPTIONS = [
 
 type SortKey = typeof SORT_OPTIONS[number]['value'];
 
-export function PlayerUniverse({ onBack, onOpenInSave }: PlayerUniverseProps) {
+export function PlayerUniverse({ onBack, onOpenInSave, initialPlayerName }: PlayerUniverseProps) {
   usePlayerPhotoVersion();
   usePlayerFullNameVersion();
   const { data, loading, error } = useFetch<{ players: UniversePlayer[] }>('/api/players-universe', {
@@ -66,6 +70,27 @@ export function PlayerUniverse({ onBack, onOpenInSave }: PlayerUniverseProps) {
   const [selected, setSelected] = React.useState<PlayerSummary | null>(null);
 
   const players = data?.players ?? [];
+
+  // Pre-select the player the caller handed us via "View across all
+  // saves". Runs once per initialPlayerName + loaded list — the effect
+  // finds the row (or falls back to a bare-bones summary if the name
+  // isn't in the list yet) and opens its cross-save profile.
+  const preselectedRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!initialPlayerName) return;
+    if (preselectedRef.current === initialPlayerName) return;
+    // Wait for the list before matching a row, but fall back to a bare
+    // summary if the fetch is still in flight after a beat — the
+    // profile itself fetches by name so the row isn't strictly needed.
+    const row = players.find((p) => p.name === initialPlayerName);
+    if (!row && loading) return;
+    preselectedRef.current = initialPlayerName;
+    setSelected({
+      name: initialPlayerName,
+      position: row?.position ?? null,
+      shirtNumber: row?.shirt_number ?? undefined,
+    });
+  }, [initialPlayerName, players, loading]);
   const shown = React.useMemo(() => {
     const q = query.trim().toLowerCase();
     let list = q ? players.filter((p) => {

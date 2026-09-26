@@ -629,7 +629,11 @@ export default function AppV2() {
         )}
         {level === 'players' && (
           <PlayerUniverse
-            onBack={() => setShowingPlayers(false)}
+            onBack={() => {
+              setShowingPlayers(false);
+              setPendingPlayerName(null);
+            }}
+            initialPlayerName={pendingPlayerName}
             onOpenInSave={(sid, playerName) => {
               // Jump straight into that save with the player queued up in
               // the pushNav slot — SaveScope consumes it and opens the
@@ -691,6 +695,10 @@ export default function AppV2() {
                 : null
             }
             onPushNavConsumed={() => setPendingPushNav(null)}
+            onOpenPlayerUniverse={(playerName) => {
+              setPendingPlayerName(playerName);
+              setShowingPlayers(true);
+            }}
           />
         )}
 
