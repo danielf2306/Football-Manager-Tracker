@@ -82,6 +82,36 @@ Drop `-DryRun` for the real upload. Anyone the script doesn't find
 prints at the bottom with their `fm_id` — those need Edit Player →
 Photo panel manually.
 
+## Upload competition trophies + logos from a graphics pack
+
+Uploads the trophy photos (and, optionally, the badges) that live in
+a Football Manager competitions graphics pack — for example the
+sortitoutsi Trophies Megapack. The pack is expected to contain
+`<fm_id>.png` files anywhere under the folder.
+
+Before the script can match anything, each competition in the app
+needs to know its FM ID: open **Settings → Data tools → "Competition
+logos & trophies"**, and type the FM ID (a number, e.g. `12`) in the
+`FM ID` field on every row you want the script to fill in. Rows with
+no FM ID are silently skipped.
+
+```powershell
+cd C:\Users\USER\Downloads
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+
+.\upload_competition_pack.ps1 `
+  -TrophyDir "C:\Users\USER\OneDrive\Documents\Sports Interactive\Football Manager 26\graphics\sortitoutsi Trophies Megapack 2025.11" `
+  -ApiUrl "https://football-manager-tracker.onrender.com" `
+  -Password "<APP_PASSWORD>" `
+  -DryRun
+```
+
+- `-DryRun` prints matches without uploading. Drop it for the real run.
+- `-LogoDir <path>` uploads competition badges from a second pack in
+  the same pass; omit it to only touch trophy images.
+- By default, competitions that already have an image skip. Pass
+  `-Overwrite` to replace them.
+
 ## Player maintenance (search / merge / conditional split)
 
 There's an in-app UI for this now (FM Data Import sheet → Player

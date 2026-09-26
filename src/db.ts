@@ -352,6 +352,17 @@ const PG_SCHEMA = `
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
+  -- Per-competition FM identifier (numeric or short slug the user enters
+  -- from their FM graphics folder). Used by the facepack-style
+  -- PowerShell scripts to look up ...\graphics\competitions\<fm_id>.png
+  -- and PUT the file at /api/competitions/:comp/{trophy,logo}. Kept in
+  -- its own table so it never touches the image rows.
+  CREATE TABLE IF NOT EXISTS competition_meta (
+    competition TEXT PRIMARY KEY,
+    fm_id TEXT,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
   -- Mid-length "display name" per team ("B. Sakhnin" for Bnei Sakhnin,
   -- "M. Haifa" for Maccabi Haifa). Distinct from team_short_names —
   -- that one drives the 3-5-char tile label. This one drives the
@@ -883,6 +894,14 @@ const SQLITE_MIGRATIONS = [
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
     label: 'competition_logos',
+  },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS competition_meta (
+      competition TEXT PRIMARY KEY,
+      fm_id TEXT,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'competition_meta',
   },
   {
     sql: `CREATE TABLE IF NOT EXISTS team_display_names (
