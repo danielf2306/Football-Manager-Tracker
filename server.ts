@@ -15677,12 +15677,16 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     `, ...params);
 
     // Per-competition rollup for the profile's "By competition" panel.
-    // Uses the same save-scoped join as the seasons query so a shared
-    // player in another save's matches never contributes here. NULL /
-    // empty competitions get lumped as "Uncategorised" so the totals
-    // add up to the same career figures the rest of the profile shows.
+    // Grouped by (competition, season) so the client can either sum
+    // across every season (the default career view) or filter to one
+    // season without a second round-trip. Same save-scoped join as the
+    // seasons query so a shared player in another save's matches never
+    // contributes here. NULL / empty competitions get lumped as
+    // "Uncategorised" so the totals add up to the same career figures
+    // the rest of the profile shows.
     const competitionStats = await db.all(`
       SELECT COALESCE(NULLIF(TRIM(m.competition), ''), 'Uncategorised') as competition,
+        s.id as season_id, s.name as season_name,
         COUNT(DISTINCT mps.match_id) as matches,
         SUM(mps.goals) as goals, SUM(mps.assists) as assists,
         AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating
@@ -15690,7 +15694,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       JOIN matches m ON mps.match_id = m.id
       JOIN seasons s ON m.season_id = s.id
       ${saveScope}
-      GROUP BY COALESCE(NULLIF(TRIM(m.competition), ''), 'Uncategorised')
+      GROUP BY COALESCE(NULLIF(TRIM(m.competition), ''), 'Uncategorised'), s.id, s.name
       ORDER BY SUM(mps.goals) DESC, COUNT(DISTINCT mps.match_id) DESC
     `, ...params);
 
@@ -15939,6 +15943,8 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       })),
       byCompetition: competitionStats.map((c: any) => ({
         competition: String(c.competition),
+        season_id: c.season_id != null ? Number(c.season_id) : null,
+        season_name: c.season_name != null ? String(c.season_name) : null,
         matches: Number(c.matches) || 0,
         goals: Number(c.goals) || 0,
         assists: Number(c.assists) || 0,
