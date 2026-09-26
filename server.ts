@@ -7742,18 +7742,75 @@ app.put('/api/seasons/:id', async (req, res) => {
 app.put('/api/seasons/:id/end', async (req, res) => {
   try {
     const { league_position } = req.body;
+    const seasonId = Number(req.params.id);
     await db.run('UPDATE seasons SET is_ended = 1, league_position = ? WHERE id = ?',
-      league_position ?? null, req.params.id);
-    const season = await db.get('SELECT * FROM seasons WHERE id = ?', req.params.id);
+      league_position ?? null, seasonId);
+    const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
     if (!season) return res.status(404).json({ error: 'Season not found' });
+
+    // Auto-championship trophy: finishing 1st in the season's league is
+    // the trophy the user usually reaches for anyway, and it's easy to
+    // forget to log it after clicking End season. Idempotent — only
+    // fires when a season_trophies row for the same (season, league)
+    // isn't already there. Same shape as the league-table snapshot
+    // auto-create path (server.ts, ~10240).
+    if (Number(league_position) === 1) {
+      try {
+        let leagueComp: string | null = season?.league_name ?? null;
+        if (!leagueComp) {
+          const rows = await db.all(
+            `SELECT competition, COUNT(*) AS c FROM matches WHERE season_id = ?
+             GROUP BY competition ORDER BY c DESC LIMIT 1`,
+            seasonId,
+          ) as Array<{ competition: string }>;
+          leagueComp = rows[0]?.competition ?? null;
+        }
+        if (leagueComp) {
+          const existingTrophy = await db.get(
+            'SELECT id FROM season_trophies WHERE season_id = ? AND competition = ?',
+            seasonId, leagueComp,
+          ) as any;
+          if (!existingTrophy) {
+            await db.run(
+              "INSERT INTO season_trophies (season_id, competition, result) VALUES (?, ?, 'winner')",
+              seasonId, leagueComp,
+            );
+            // Mirror the league-table path — also add to season_competitions
+            // so the trophy's competition shows up in per-comp filters.
+            try {
+              const existingComp = await db.get(
+                'SELECT id FROM season_competitions WHERE season_id = ? AND competition = ?',
+                seasonId, leagueComp,
+              ) as any;
+              if (!existingComp) {
+                await db.run(
+                  'INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)',
+                  seasonId, leagueComp,
+                );
+              }
+            } catch { /* season_competitions may not exist */ }
+            try {
+              const { checkTrophyWonAndPush, checkTrophyDoubleTrebleAndPush } = await import('./src/pushTriggers.js');
+              await checkTrophyWonAndPush(db, seasonId, leagueComp, 'winner');
+              await checkTrophyDoubleTrebleAndPush(db, seasonId);
+            } catch (err) {
+              console.warn('[push] season-end auto-championship trigger failed', err);
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('[season-end] auto-championship trophy failed:', err);
+      }
+    }
+
     // European qualification / relegation-threat pushes, based on final
     // league position. Dedupe per (season, kind) so a manual "end season"
     // click twice doesn't fire twice.
     try {
       const { checkSeasonEndPushes } = await import('./src/pushTriggers.js');
-      await checkSeasonEndPushes(db, Number(req.params.id));
+      await checkSeasonEndPushes(db, seasonId);
     } catch (err) {
-      console.warn('[push] season-end trigger failed for season', req.params.id, err);
+      console.warn('[push] season-end trigger failed for season', seasonId, err);
     }
     res.json(season);
   } catch (error: any) {
