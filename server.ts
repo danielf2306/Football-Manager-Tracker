@@ -15633,6 +15633,56 @@ app.get('/api/seasons/:id/goal-partnerships/:scorerId/:assisterId', async (req, 
 // Cross-season player comparison. Scoped to a single save when `saveId` is
 // provided (recommended — without it the player's seasons from every save
 // they ever appeared in get mixed together).
+// Player Universe list — every player who has appeared in any tracked
+// save's match. One row per player, keyed by name (players are global).
+// Sorted by career goals descending so the most impactful names float
+// to the top of the search. Excludes Hall-of-Fame-only entries (no
+// tracked matches) so the list stays about players the user actually
+// managed.
+app.get('/api/players-universe', async (_req, res) => {
+  try {
+    const rows = await db.all(`
+      SELECT p.id, p.name, p.position, p.shirt_number, p.nation, p.second_nation,
+             p.fm_id, p.is_youth, p.retired,
+             COUNT(DISTINCT mps.match_id) AS matches,
+             SUM(mps.goals) AS goals, SUM(mps.assists) AS assists,
+             AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) AS avg_rating,
+             COUNT(DISTINCT t.save_id) AS saves,
+             (CASE WHEN EXISTS (SELECT 1 FROM player_photos pp WHERE pp.player_id = p.id) THEN 1 ELSE 0 END) AS has_photo
+      FROM players p
+      JOIN match_player_stats mps ON mps.player_id = p.id
+      JOIN matches m ON mps.match_id = m.id
+      JOIN seasons s ON m.season_id = s.id
+      JOIN tenures t ON s.tenure_id = t.id
+      GROUP BY p.id
+      HAVING COUNT(mps.id) > 0
+      ORDER BY SUM(mps.goals) DESC, COUNT(DISTINCT mps.match_id) DESC, p.name ASC
+    `) as any[];
+    res.json({
+      players: rows.map((r: any) => ({
+        id: Number(r.id),
+        name: String(r.name),
+        position: r.position ?? null,
+        shirt_number: r.shirt_number != null ? Number(r.shirt_number) : null,
+        nation: r.nation ?? null,
+        second_nation: r.second_nation ?? null,
+        fm_id: r.fm_id ?? null,
+        is_youth: Number(r.is_youth) > 0 ? 1 : 0,
+        retired: Number(r.retired) === 1 ? 1 : 0,
+        matches: Number(r.matches) || 0,
+        goals: Number(r.goals) || 0,
+        assists: Number(r.assists) || 0,
+        avg_rating: r.avg_rating != null ? Number(Number(r.avg_rating).toFixed(2)) : null,
+        saves: Number(r.saves) || 0,
+        has_photo: !!r.has_photo,
+      })),
+    });
+  } catch (e: any) {
+    console.error('players-universe:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 app.get('/api/players/:name/seasons', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
@@ -16113,6 +16163,43 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     const bestMatches = [...rated].sort((a, b) => b.rating - a.rating || (b.goals + b.assists) - (a.goals + a.assists)).slice(0, 3);
     const worstMatches = [...rated].sort((a, b) => a.rating - b.rating || (a.goals + a.assists) - (b.goals + b.assists)).slice(0, 3);
 
+    // Save-by-save rollup — only meaningful in the cross-save view. When
+    // the caller scopes to one saveId the JOIN already limits everything
+    // to that save, so the array would collapse to one row and we skip
+    // the extra round-trip. Backs the Player Universe page's "By save"
+    // panel; each row deep-links into that save's profile.
+    let bySave: any[] = [];
+    if (saveId == null) {
+      const bySaveRows = await db.all(`
+        SELECT sv.id AS save_id, sv.name AS save_name,
+          COALESCE(sv.team_name, '') AS team_name,
+          COUNT(DISTINCT s.id) AS seasons,
+          COUNT(DISTINCT mps.match_id) AS matches,
+          SUM(mps.goals) AS goals, SUM(mps.assists) AS assists,
+          AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) AS avg_rating,
+          MAX(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) AS best_rating
+        FROM match_player_stats mps
+        JOIN matches m ON mps.match_id = m.id
+        JOIN seasons s ON m.season_id = s.id
+        JOIN tenures t ON s.tenure_id = t.id
+        JOIN saves sv ON t.save_id = sv.id
+        WHERE mps.player_id = ?
+        GROUP BY sv.id, sv.name, sv.team_name
+        ORDER BY SUM(mps.goals) DESC, COUNT(DISTINCT mps.match_id) DESC
+      `, player.id) as any[];
+      bySave = bySaveRows.map((r: any) => ({
+        save_id: Number(r.save_id),
+        save_name: String(r.save_name ?? ''),
+        team_name: r.team_name ? String(r.team_name) : null,
+        seasons: Number(r.seasons) || 0,
+        matches: Number(r.matches) || 0,
+        goals: Number(r.goals) || 0,
+        assists: Number(r.assists) || 0,
+        avg_rating: r.avg_rating != null ? Number(Number(r.avg_rating).toFixed(2)) : null,
+        best_rating: r.best_rating != null ? Number(r.best_rating) : null,
+      }));
+    }
+
     // PostgreSQL returns COUNT / SUM as strings (bigint / numeric). Coerce
     // every aggregate to a real number so the frontend can math on them
     // without accidental string concatenation.
@@ -16174,6 +16261,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       scoringStreak,
       bestMatches,
       worstMatches,
+      bySave,
     });
   } catch (error: any) {
     res.status(500).json({ error: error.message });

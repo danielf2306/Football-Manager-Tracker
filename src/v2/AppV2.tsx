@@ -8,6 +8,7 @@ import type { Save } from './types/api';
 import { SavesHome } from './views/SavesHome';
 import { CareerUniverse } from './views/CareerUniverse';
 import { CareerAtlas } from './views/CareerAtlas';
+import { PlayerUniverse } from './views/PlayerUniverse';
 import { SaveLanding } from './views/SaveLanding';
 import { SaveScope } from './views/SaveScope';
 import { SettingsSheet, applyStoredTheme } from './views/SettingsSheet';
@@ -183,7 +184,7 @@ async function persistBootTheme(save: Save | null): Promise<void> {
   }
 }
 
-type Level = 'savesHome' | 'universe' | 'atlas' | 'landing' | 'scope';
+type Level = 'savesHome' | 'universe' | 'atlas' | 'players' | 'landing' | 'scope';
 
 function readStoredSaveId(): number | null {
   try {
@@ -329,6 +330,13 @@ export default function AppV2() {
   // Career Atlas — the cross-save nations map, also opened from Saves Home.
   // A page of its own rather than a side sheet; not persisted either.
   const [showingAtlas, setShowingAtlas] = React.useState(false);
+  // Player Universe — the cross-save player library. Reachable from
+  // Saves Home and from a Player Profile sheet's cross-save link.
+  const [showingPlayers, setShowingPlayers] = React.useState(false);
+  // Optional player name to focus when Player Universe mounts (used
+  // when the user drilled into a save's player profile from the
+  // universe view and then wants to come back to the same player).
+  const [pendingPlayerName, setPendingPlayerName] = React.useState<string | null>(null);
 
   const persistActiveSave = React.useCallback((id: number | null) => {
     try {
@@ -575,11 +583,13 @@ export default function AppV2() {
         ? 'universe'
         : showingAtlas
           ? 'atlas'
-        : showingSavesGrid
-          ? 'savesHome'
-          : entered && explicit
-            ? 'scope'
-            : 'landing';
+          : showingPlayers
+            ? 'players'
+            : showingSavesGrid
+              ? 'savesHome'
+              : entered && explicit
+                ? 'scope'
+                : 'landing';
 
   return (
     <ThemeProvider primaryColor={landingSave?.team_color ?? null}>
@@ -601,6 +611,7 @@ export default function AppV2() {
             onOpenSettings={openSettings}
             onOpenUniverse={allSaves.length > 0 ? () => setShowingUniverse(true) : undefined}
             onOpenAtlas={() => setShowingAtlas(true)}
+            onOpenPlayers={allSaves.length > 0 ? () => setShowingPlayers(true) : undefined}
             onSavesChanged={refetchSaves}
           />
         )}
@@ -615,6 +626,29 @@ export default function AppV2() {
         )}
         {level === 'atlas' && (
           <CareerAtlas onBack={() => setShowingAtlas(false)} />
+        )}
+        {level === 'players' && (
+          <PlayerUniverse
+            onBack={() => setShowingPlayers(false)}
+            onOpenInSave={(sid, playerName) => {
+              // Jump straight into that save with the player queued up in
+              // the pushNav slot — SaveScope consumes it and opens the
+              // regular PlayerProfileSheet scoped to the save.
+              setShowingPlayers(false);
+              setPendingPushNav({ saveId: sid, playerName });
+              setActiveSaveId(sid);
+              setEntered(true);
+              setShowingSavesGrid(false);
+              setShowingUniverse(false);
+              setShowingAtlas(false);
+              persistActiveSave(sid);
+              persistEntered(sid);
+              // The pendingPlayerName slot lets Saves Home's "back from a
+              // save" path (if we ever add one) re-open the universe on
+              // the same player. Not consumed today, kept for wiring.
+              setPendingPlayerName(playerName);
+            }}
+          />
         )}
         {level === 'landing' && landingSave && (
           <SaveLanding
