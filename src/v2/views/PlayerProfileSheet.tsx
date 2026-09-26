@@ -72,6 +72,36 @@ type CompetitionRow = {
   avg_rating: number | null;
 };
 
+type MatchRowLite = {
+  match_id: number;
+  match_date: string | null;
+  opponent: string;
+  competition: string;
+  season_name: string;
+  venue?: string | null;
+  goals_for?: number | null;
+  goals_against?: number | null;
+  goals: number;
+  assists: number;
+  rating: number | null;
+};
+
+type Discipline = { yellow: number; red: number; matches: number; yellow_per_match: number };
+type HomeAwaySide = {
+  apps: number; goals: number; assists: number;
+  wins: number; draws: number; losses: number;
+  avg_rating: number | null;
+};
+type HomeAway = { home: HomeAwaySide; away: HomeAwaySide };
+type FavouriteOpponent = { opponent: string; apps: number; goals: number; assists: number };
+type GoalMinutes = { buckets: number[]; total: number };
+type Penalties = { scored: number; open_play: number };
+type StreakEndpoint = {
+  match_id: number; match_date: string | null; opponent: string;
+  competition: string; season_name: string;
+};
+type ScoringStreak = { length: number; from: StreakEndpoint | null; to: StreakEndpoint | null };
+
 type MatchRef = {
   date: string | null;
   opponent: string;
@@ -117,6 +147,15 @@ type PlayerSeasonsResponse = {
   partnerships?: { assistedBy: Partner[]; scoredFor: Partner[] };
   seasons: SeasonRow[];
   byCompetition?: CompetitionRow[];
+  discipline?: Discipline | null;
+  homeAway?: HomeAway | null;
+  favouriteOpponents?: FavouriteOpponent[];
+  goalMinutes?: GoalMinutes | null;
+  penalties?: Penalties | null;
+  goalHauls?: MatchRowLite[];
+  scoringStreak?: ScoringStreak | null;
+  bestMatches?: MatchRowLite[];
+  worstMatches?: MatchRowLite[];
 };
 
 export type PlayerSummary = {
@@ -1004,6 +1043,138 @@ function Body({
     </section>
   ) : null;
 
+  /* Home vs Away — apps, goals, assists, W-D-L, rating per side. */
+  const homeAwayNode = data?.homeAway && (data.homeAway.home.apps + data.homeAway.away.apps > 0) ? (
+    <section>
+      <Label>Home vs Away</Label>
+      <div className="grid grid-cols-2 gap-2">
+        <HomeAwayTile label="HOME" side={data.homeAway.home} tone="pos" />
+        <HomeAwayTile label="AWAY" side={data.homeAway.away} tone="acc" />
+      </div>
+    </section>
+  ) : null;
+
+  /* Goal minutes histogram — six 15-minute buckets, 90+ folded in. */
+  const goalMinutesNode = data?.goalMinutes && data.goalMinutes.total > 0 ? (
+    <section>
+      <Label right={<span className="fmx-num" style={{ fontSize: 11, color: 'var(--ink-4)', fontWeight: 700 }}>{data.goalMinutes.total} goals</span>}>
+        When he scores
+      </Label>
+      <Card><GoalMinutesBars buckets={data.goalMinutes.buckets} /></Card>
+    </section>
+  ) : null;
+
+  /* Penalties + Discipline — two compact KPI tiles side by side. */
+  const penDiscNode = ((data?.penalties && (data.penalties.scored + data.penalties.open_play) > 0)
+      || (data?.discipline && (data.discipline.yellow + data.discipline.red) > 0)) ? (
+    <section>
+      <Label>Details</Label>
+      <div className="grid grid-cols-2 gap-2">
+        {data?.penalties && data.penalties.scored > 0 ? (
+          <KpiPair
+            label="Penalties"
+            primary={String(data.penalties.scored)}
+            primaryLabel={data.penalties.scored === 1 ? 'converted' : 'converted'}
+            secondary={`${data.penalties.open_play} from open play`}
+            tone="gold"
+          />
+        ) : <EmptyPair label="Penalties" hint="No penalty goals yet" />}
+        {data?.discipline && (data.discipline.yellow + data.discipline.red) > 0 ? (
+          <KpiPair
+            label="Discipline"
+            primary={
+              <span style={{ display: 'inline-flex', gap: 8, alignItems: 'baseline' }}>
+                {data.discipline.yellow > 0 && (
+                  <span style={{ color: 'var(--gold, #fbbf24)' }}>{data.discipline.yellow}<span style={{ fontSize: '.55em', marginLeft: 3 }}>Y</span></span>
+                )}
+                {data.discipline.red > 0 && (
+                  <span style={{ color: 'var(--neg)' }}>{data.discipline.red}<span style={{ fontSize: '.55em', marginLeft: 3 }}>R</span></span>
+                )}
+              </span>
+            }
+            primaryLabel=""
+            secondary={`${data.discipline.yellow_per_match.toFixed(2)} yellows / match`}
+            tone="gold"
+          />
+        ) : <EmptyPair label="Discipline" hint="Clean sheet on the cards" />}
+      </div>
+    </section>
+  ) : null;
+
+  /* Favourite opponents — top 5 by G+A. */
+  const favOppNode = data?.favouriteOpponents && data.favouriteOpponents.length > 0 ? (
+    <section>
+      <Label>Favourite opponents</Label>
+      <Card pad={0}>
+        {data.favouriteOpponents.map((o, i) => (
+          <div key={o.opponent} className="flex items-center" style={{ gap: 11, padding: '11px 14px', borderTop: i ? '1px solid var(--line-soft)' : 'none' }}>
+            <span className="grid place-items-center shrink-0" style={{ width: 22, height: 22, borderRadius: 8, fontSize: 11, fontWeight: 800, background: 'var(--surface-3)', color: 'var(--ink-3)' }}>
+              {i + 1}
+            </span>
+            <div className="flex-1 min-w-0">
+              <div className="truncate" style={{ fontWeight: 700, fontSize: 13 }}>{o.opponent}</div>
+              <div className="fmx-num" style={{ fontSize: 10.5, color: 'var(--ink-3)', fontWeight: 600 }}>
+                {o.apps} app{o.apps === 1 ? '' : 's'}
+              </div>
+            </div>
+            <div className="fmx-num text-right" style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink)' }}>
+              {o.goals > 0 && <span style={{ color: PC.gold }}>{o.goals}G </span>}
+              {o.assists > 0 && <span style={{ color: PC.acc }}>{o.assists}A</span>}
+            </div>
+          </div>
+        ))}
+      </Card>
+    </section>
+  ) : null;
+
+  /* Biggest single-match hauls — 2+ goals in a match. */
+  const haulsNode = data?.goalHauls && data.goalHauls.length > 0 ? (
+    <section>
+      <Label>Biggest hauls</Label>
+      <MatchRowList rows={data.goalHauls} onOpenMatch={onOpenMatch} statKind="haul" />
+    </section>
+  ) : null;
+
+  /* Longest scoring streak. */
+  const streakNode = data?.scoringStreak && data.scoringStreak.length >= 2 ? (
+    <section>
+      <Label>Longest scoring streak</Label>
+      <Card>
+        <div className="flex items-baseline" style={{ gap: 10 }}>
+          <span className="fmx-exp fmx-num" style={{ fontSize: 30, fontWeight: 800, color: PC.gold, lineHeight: 1 }}>
+            {data.scoringStreak.length}
+          </span>
+          <span style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 700 }}>
+            match{data.scoringStreak.length === 1 ? '' : 'es'} in a row
+          </span>
+        </div>
+        {data.scoringStreak.from && data.scoringStreak.to && (
+          <div className="fmx-num" style={{ fontSize: 11, color: 'var(--ink-3)', fontWeight: 600, marginTop: 6 }}>
+            {data.scoringStreak.from.opponent}
+            {data.scoringStreak.from.match_id !== data.scoringStreak.to.match_id && (
+              <> → {data.scoringStreak.to.opponent}</>
+            )}
+            <span style={{ color: 'var(--ink-4)' }}> · {data.scoringStreak.from.season_name}</span>
+          </div>
+        )}
+      </Card>
+    </section>
+  ) : null;
+
+  /* Best- and worst-rated matches. */
+  const bestMatchesNode = data?.bestMatches && data.bestMatches.length > 0 ? (
+    <section>
+      <Label>Best matches</Label>
+      <MatchRowList rows={data.bestMatches} onOpenMatch={onOpenMatch} statKind="rating" />
+    </section>
+  ) : null;
+  const worstMatchesNode = data?.worstMatches && data.worstMatches.length > 0 ? (
+    <section>
+      <Label>Worst matches</Label>
+      <MatchRowList rows={data.worstMatches} onOpenMatch={onOpenMatch} statKind="rating" />
+    </section>
+  ) : null;
+
   /* Transfers */
   const transfersNode = data?.transfers && data.transfers.length > 0 ? (
         <section>
@@ -1031,6 +1202,14 @@ function Body({
         {clutchNode}
         {partnershipsNode}
         {milestonesNode}
+        {homeAwayNode}
+        {goalMinutesNode}
+        {penDiscNode}
+        {favOppNode}
+        {haulsNode}
+        {streakNode}
+        {bestMatchesNode}
+        {worstMatchesNode}
         {seasonTableNode}
         {competitionTableNode}
         {transfersNode}
@@ -1057,6 +1236,14 @@ function Body({
           {donutNode}
           {monthsNode}
           {recentNode}
+          {homeAwayNode}
+          {goalMinutesNode}
+          {penDiscNode}
+          {favOppNode}
+          {haulsNode}
+          {streakNode}
+          {bestMatchesNode}
+          {worstMatchesNode}
           {seasonTableNode}
           {competitionTableNode}
         </div>
@@ -1111,6 +1298,186 @@ function CareerTile({
         {typeof value === 'number' ? <CountUp value={value} dur={800} /> : value}
       </p>
     </div>
+  );
+}
+
+/* ─── Panel helpers for the extra profile sections ───────────────────── */
+
+function HomeAwayTile({ label, side, tone }: {
+  label: 'HOME' | 'AWAY';
+  side: HomeAwaySide;
+  tone: 'pos' | 'acc';
+}) {
+  const primary = tone === 'pos' ? PC.pos : PC.acc;
+  return (
+    <div
+      className="rounded-2xl border"
+      style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)', padding: '12px 12px 10px' }}
+    >
+      <div className="flex items-baseline justify-between">
+        <span style={{ fontSize: 9, fontWeight: 800, letterSpacing: '.14em', color: 'var(--ink-3)' }}>{label}</span>
+        <span className="fmx-num" style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-4)' }}>
+          {side.apps} app{side.apps === 1 ? '' : 's'}
+        </span>
+      </div>
+      <div className="flex items-baseline" style={{ gap: 8, marginTop: 8 }}>
+        <span className="fmx-exp fmx-num" style={{ fontSize: 22, fontWeight: 800, color: PC.gold, lineHeight: 1 }}>
+          {side.goals}
+        </span>
+        <span style={{ fontSize: 10, color: 'var(--ink-3)', fontWeight: 700 }}>G</span>
+        <span className="fmx-exp fmx-num" style={{ fontSize: 22, fontWeight: 800, color: primary, lineHeight: 1, marginLeft: 4 }}>
+          {side.assists}
+        </span>
+        <span style={{ fontSize: 10, color: 'var(--ink-3)', fontWeight: 700 }}>A</span>
+      </div>
+      <div className="fmx-num" style={{ fontSize: 11, color: 'var(--ink-3)', fontWeight: 700, marginTop: 6 }}>
+        {side.wins}W · {side.draws}D · {side.losses}L
+        {side.avg_rating != null && (
+          <span style={{ color: ratingCol(side.avg_rating), marginLeft: 8 }}>
+            {side.avg_rating.toFixed(2)} rtg
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function GoalMinutesBars({ buckets }: { buckets: number[] }) {
+  const max = Math.max(1, ...buckets);
+  const labels = ['0-15', '15-30', '30-45', '45-60', '60-75', '75+'];
+  return (
+    <div className="grid" style={{ gridTemplateColumns: 'repeat(6, 1fr)', gap: 8, alignItems: 'end', minHeight: 96 }}>
+      {buckets.map((v, i) => {
+        const h = (v / max) * 68 + 4; // 4-72px range
+        return (
+          <div key={i} className="flex flex-col items-center" style={{ gap: 5 }}>
+            <span className="fmx-num" style={{ fontSize: 10, fontWeight: 800, color: v > 0 ? PC.gold : 'var(--ink-4)' }}>
+              {v}
+            </span>
+            <div
+              style={{
+                width: '100%',
+                height: h,
+                borderRadius: 4,
+                background: v > 0
+                  ? `linear-gradient(180deg, ${PC.gold}, color-mix(in srgb, ${PC.gold} 55%, transparent))`
+                  : 'var(--surface-3)',
+              }}
+            />
+            <span style={{ fontSize: 8.5, color: 'var(--ink-4)', fontWeight: 700 }}>{labels[i]}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function KpiPair({ label, primary, primaryLabel, secondary, tone }: {
+  label: string;
+  primary: React.ReactNode;
+  primaryLabel: string;
+  secondary: string;
+  tone: 'gold' | 'acc';
+}) {
+  const primaryColor = tone === 'gold' ? PC.gold : PC.acc;
+  return (
+    <Card>
+      <div style={{ fontSize: 9, fontWeight: 800, letterSpacing: '.14em', color: 'var(--ink-3)' }}>{label}</div>
+      <div className="flex items-baseline" style={{ gap: 6, marginTop: 6 }}>
+        <span className="fmx-exp fmx-num" style={{ fontSize: 22, fontWeight: 800, color: primaryColor, lineHeight: 1 }}>
+          {primary}
+        </span>
+        {primaryLabel && (
+          <span style={{ fontSize: 10, color: 'var(--ink-3)', fontWeight: 700 }}>{primaryLabel}</span>
+        )}
+      </div>
+      {secondary && (
+        <div className="fmx-num" style={{ fontSize: 10, color: 'var(--ink-4)', fontWeight: 700, marginTop: 6 }}>
+          {secondary}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function EmptyPair({ label, hint }: { label: string; hint: string }) {
+  return (
+    <Card>
+      <div style={{ fontSize: 9, fontWeight: 800, letterSpacing: '.14em', color: 'var(--ink-3)' }}>{label}</div>
+      <p style={{ fontSize: 11, color: 'var(--ink-4)', fontWeight: 600, marginTop: 8 }}>{hint}</p>
+    </Card>
+  );
+}
+
+function MatchRowList({
+  rows,
+  onOpenMatch,
+  statKind,
+}: {
+  rows: MatchRowLite[];
+  onOpenMatch?: (matchId: number) => void;
+  /** "haul" — highlight the goal count on the right. "rating" — highlight the rating. */
+  statKind: 'haul' | 'rating';
+}) {
+  return (
+    <Card pad={0}>
+      {rows.map((r, i) => {
+        const openMatch = onOpenMatch ? () => onOpenMatch(r.match_id) : undefined;
+        const clickable = !!openMatch;
+        const gf = r.goals_for;
+        const ga = r.goals_against;
+        const outcome = (gf != null && ga != null)
+          ? (gf > ga ? 'W' : gf < ga ? 'L' : 'D')
+          : null;
+        const resBg = outcome === 'W' ? 'var(--pos-soft)' : outcome === 'L' ? 'var(--neg-soft)' : 'var(--surface-3)';
+        const resCol = outcome === 'W' ? 'var(--pos)' : outcome === 'L' ? 'var(--neg)' : 'var(--ink-2)';
+        return (
+          <div
+            key={r.match_id}
+            role={clickable ? 'button' : undefined}
+            tabIndex={clickable ? 0 : undefined}
+            onClick={openMatch}
+            onKeyDown={openMatch ? (e) => { if (e.key === 'Enter') openMatch(); } : undefined}
+            className={'flex items-center ' + (clickable ? 'fmx-press cursor-pointer touch-manipulation' : '')}
+            style={{ gap: 11, padding: '11px 14px', borderTop: i ? '1px solid var(--line-soft)' : 'none' }}
+          >
+            {outcome && (
+              <span className="grid place-items-center shrink-0" style={{ width: 26, height: 26, borderRadius: 8, fontSize: 11, fontWeight: 800, background: resBg, color: resCol }}>
+                {outcome}
+              </span>
+            )}
+            <div className="flex-1 min-w-0">
+              <div className="truncate" style={{ fontWeight: 700, fontSize: 13 }}>
+                {r.venue === 'home' ? <span style={{ color: 'var(--ink-4)', fontWeight: 700, fontSize: 10.5 }}>H </span> : r.venue === 'away' ? <span style={{ color: 'var(--ink-4)', fontWeight: 700, fontSize: 10.5 }}>A </span> : null}
+                {r.opponent}
+              </div>
+              <div className="fmx-num" style={{ fontSize: 10.5, color: 'var(--ink-3)', fontWeight: 600 }}>
+                {r.competition}
+                {r.season_name && <span style={{ color: 'var(--ink-4)' }}> · {r.season_name}</span>}
+                {gf != null && ga != null && <span> · {gf}-{ga}</span>}
+              </div>
+            </div>
+            {statKind === 'haul' ? (
+              <span className="fmx-num" style={{ fontSize: 15, fontWeight: 800, color: PC.gold }}>
+                {r.goals}<span style={{ fontSize: 9, color: 'var(--ink-3)', marginLeft: 3, letterSpacing: '.08em' }}>G</span>
+                {r.assists > 0 && (
+                  <span style={{ color: PC.acc, marginLeft: 6 }}>
+                    {r.assists}<span style={{ fontSize: 9, color: 'var(--ink-3)', marginLeft: 3, letterSpacing: '.08em' }}>A</span>
+                  </span>
+                )}
+              </span>
+            ) : r.rating != null ? (
+              <span
+                className="fmx-exp fmx-num text-center"
+                style={{ minWidth: 42, padding: '4px 7px', borderRadius: 8, fontSize: 13, fontWeight: 800, background: `color-mix(in srgb, ${ratingCol(r.rating)} 15%, transparent)`, color: ratingCol(r.rating) }}
+              >
+                {r.rating.toFixed(1)}
+              </span>
+            ) : null}
+          </div>
+        );
+      })}
+    </Card>
   );
 }
 

@@ -15698,6 +15698,36 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       ORDER BY SUM(mps.goals) DESC, COUNT(DISTINCT mps.match_id) DESC
     `, ...params);
 
+    // Per-match rollups for the profile's extra panels (favourite opponents,
+    // home/away split, discipline, best/worst games, longest scoring streak,
+    // top hauls). Single query — everything below is computed in JS from the
+    // same rows so we don't fan out. Save-scoped like the rest of the
+    // endpoint.
+    const perMatchRows = await db.all(`
+      SELECT m.id as match_id, m.match_date, m.opponent, m.venue, m.goals_for, m.goals_against,
+        COALESCE(NULLIF(TRIM(m.competition), ''), 'Uncategorised') as competition,
+        s.id as season_id, s.name as season_name,
+        mps.goals, mps.assists, mps.rating,
+        mps.yellow_cards, mps.red_cards
+      FROM match_player_stats mps
+      JOIN matches m ON mps.match_id = m.id
+      JOIN seasons s ON m.season_id = s.id
+      ${saveScope}
+      ORDER BY COALESCE(m.match_date, '9999-12-31') ASC, m.id ASC
+    `, ...params) as any[];
+
+    // Goal timings + penalty stats come out of match_goals directly. We can't
+    // count "penalties taken but missed" (no penalty-missed table), so
+    // penalty accuracy here is "goals scored from the penalty spot" — the
+    // most useful reading from the data we do keep.
+    const goalEventRows = await db.all(`
+      SELECT mg.match_id, mg.minute, mg.is_penalty
+      FROM match_goals mg
+      JOIN matches m ON mg.match_id = m.id
+      JOIN seasons s ON m.season_id = s.id
+      ${saveScope.replace('mps.player_id', 'mg.player_id')}
+    `, ...params) as any[];
+
     // Hall-of-Fame is keyed by team name (no save column), so the by-name
     // lookups below (shirt fallback + real-world totals) must be scoped to the
     // ACTIVE save's team(s). Otherwise a player who merely shares a NAME with
@@ -15898,6 +15928,191 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       }
     } catch { /* best-effort */ }
 
+    // ── Derived per-match rollups ─────────────────────────────────────
+    // Each of the following blocks is computed in JS from the two per-
+    // match queries above (perMatchRows + goalEventRows). Keeping them
+    // together here means one Promise.all instead of eight round-trips,
+    // and every panel on the client reads from the same immutable view
+    // of the player's matches. The client renders each key as its own
+    // section — none of these blocks depend on each other.
+
+    // Discipline totals + a per-90 rate. per90 leans on a rough 90-min
+    // "match played" — good enough for glance-value; a proper minutes-
+    // played column would need extra data we don't collect.
+    let totalYellows = 0;
+    let totalReds = 0;
+    let matchesWithRating = 0;
+    for (const r of perMatchRows) {
+      totalYellows += Number(r.yellow_cards) || 0;
+      totalReds += Number(r.red_cards) || 0;
+      if (r.rating != null && Number(r.rating) > 0) matchesWithRating++;
+    }
+    const discipline = perMatchRows.length > 0 ? {
+      yellow: totalYellows,
+      red: totalReds,
+      matches: perMatchRows.length,
+      yellow_per_match: perMatchRows.length > 0
+        ? Number((totalYellows / perMatchRows.length).toFixed(2))
+        : 0,
+    } : null;
+
+    // Home vs away split. Draws are counted in both sides' apps but the
+    // "record" fields split by outcome as-viewed-from-the-club: W/D/L is
+    // whether goals_for > < = goals_against, and appears alongside the
+    // player's own contributions.
+    const initSide = () => ({ apps: 0, goals: 0, assists: 0, ratingSum: 0, ratingN: 0, wins: 0, draws: 0, losses: 0 });
+    const home = initSide();
+    const away = initSide();
+    for (const r of perMatchRows) {
+      const isHome = r.venue === 'home';
+      const isAway = r.venue === 'away';
+      if (!isHome && !isAway) continue; // neutral / null — skip so numbers stay clean
+      const side = isHome ? home : away;
+      side.apps++;
+      side.goals += Number(r.goals) || 0;
+      side.assists += Number(r.assists) || 0;
+      const rating = r.rating != null ? Number(r.rating) : 0;
+      if (rating > 0) { side.ratingSum += rating; side.ratingN++; }
+      const gf = Number(r.goals_for) || 0;
+      const ga = Number(r.goals_against) || 0;
+      if (gf > ga) side.wins++;
+      else if (gf < ga) side.losses++;
+      else side.draws++;
+    }
+    const packSide = (s: ReturnType<typeof initSide>) => ({
+      apps: s.apps,
+      goals: s.goals,
+      assists: s.assists,
+      wins: s.wins,
+      draws: s.draws,
+      losses: s.losses,
+      avg_rating: s.ratingN > 0 ? Number((s.ratingSum / s.ratingN).toFixed(2)) : null,
+    });
+    const homeAway = (home.apps > 0 || away.apps > 0) ? {
+      home: packSide(home),
+      away: packSide(away),
+    } : null;
+
+    // Top-5 opponents by (goals + assists). Ties break on apps so a
+    // striker who scored six vs one side and one vs another lands the
+    // six on top.
+    const oppMap = new Map<string, { opponent: string; apps: number; goals: number; assists: number }>();
+    for (const r of perMatchRows) {
+      const opp = String(r.opponent ?? '').trim();
+      if (!opp) continue;
+      const cur = oppMap.get(opp) ?? { opponent: opp, apps: 0, goals: 0, assists: 0 };
+      cur.apps++;
+      cur.goals += Number(r.goals) || 0;
+      cur.assists += Number(r.assists) || 0;
+      oppMap.set(opp, cur);
+    }
+    const favouriteOpponents = Array.from(oppMap.values())
+      .filter((o) => o.goals + o.assists > 0)
+      .sort((a, b) => (b.goals + b.assists) - (a.goals + a.assists) || b.goals - a.goals || b.apps - a.apps)
+      .slice(0, 5);
+
+    // Goal minutes histogram (six 15-minute buckets, 90+ folded into the
+    // last one) + a raw penalty tally so the client can render both
+    // panels without re-reading the events array.
+    const goalBuckets = [0, 0, 0, 0, 0, 0]; // 0-15, 15-30, 30-45, 45-60, 60-75, 75-90+
+    let penaltyGoals = 0;
+    let openPlayGoals = 0;
+    for (const g of goalEventRows) {
+      const m = Number(g.minute) || 0;
+      const idx = Math.min(5, Math.max(0, Math.floor(m / 15)));
+      goalBuckets[idx]++;
+      if (Number(g.is_penalty) === 1) penaltyGoals++;
+      else openPlayGoals++;
+    }
+    const goalMinutes = goalEventRows.length > 0 ? {
+      buckets: goalBuckets,
+      total: goalEventRows.length,
+    } : null;
+    const penalties = goalEventRows.length > 0 ? {
+      scored: penaltyGoals,
+      open_play: openPlayGoals,
+    } : null;
+
+    // Top-5 single-match goal hauls (2 goals or more — a single-goal
+    // "haul" isn't a haul). Tie-break on assists, then rating.
+    const goalHauls = perMatchRows
+      .filter((r: any) => (Number(r.goals) || 0) >= 2)
+      .sort((a: any, b: any) =>
+        (Number(b.goals) || 0) - (Number(a.goals) || 0)
+        || (Number(b.assists) || 0) - (Number(a.assists) || 0)
+        || (Number(b.rating) || 0) - (Number(a.rating) || 0))
+      .slice(0, 5)
+      .map((r: any) => ({
+        match_id: r.match_id,
+        match_date: r.match_date ?? null,
+        opponent: r.opponent,
+        competition: r.competition,
+        season_name: r.season_name,
+        venue: r.venue ?? null,
+        goals_for: r.goals_for != null ? Number(r.goals_for) : null,
+        goals_against: r.goals_against != null ? Number(r.goals_against) : null,
+        goals: Number(r.goals) || 0,
+        assists: Number(r.assists) || 0,
+        rating: r.rating != null ? Number(r.rating) : null,
+      }));
+
+    // Longest scoring streak — consecutive matches (in date order) with
+    // at least one goal. The client shows length + endpoints; the
+    // "current streak" reads whether the last known match extended it.
+    let longestStreakLen = 0;
+    let longestStreakFrom: any = null;
+    let longestStreakTo: any = null;
+    let runLen = 0;
+    let runFrom: any = null;
+    for (const r of perMatchRows) {
+      const scored = (Number(r.goals) || 0) > 0;
+      if (scored) {
+        if (runLen === 0) runFrom = r;
+        runLen++;
+        if (runLen > longestStreakLen) {
+          longestStreakLen = runLen;
+          longestStreakFrom = runFrom;
+          longestStreakTo = r;
+        }
+      } else {
+        runLen = 0;
+        runFrom = null;
+      }
+    }
+    const streakEndpoint = (r: any) => r == null ? null : ({
+      match_id: r.match_id,
+      match_date: r.match_date ?? null,
+      opponent: r.opponent,
+      competition: r.competition,
+      season_name: r.season_name,
+    });
+    const scoringStreak = longestStreakLen >= 2 ? {
+      length: longestStreakLen,
+      from: streakEndpoint(longestStreakFrom),
+      to: streakEndpoint(longestStreakTo),
+    } : null;
+
+    // Best- and worst-rated matches. Requires at least a real rating on
+    // record (> 0); we already know from matchesWithRating whether that
+    // filter drops the pool below the display threshold.
+    const rated = perMatchRows
+      .filter((r: any) => r.rating != null && Number(r.rating) > 0)
+      .map((r: any) => ({
+        match_id: r.match_id,
+        match_date: r.match_date ?? null,
+        opponent: r.opponent,
+        competition: r.competition,
+        season_name: r.season_name,
+        venue: r.venue ?? null,
+        goals_for: r.goals_for != null ? Number(r.goals_for) : null,
+        goals_against: r.goals_against != null ? Number(r.goals_against) : null,
+        goals: Number(r.goals) || 0,
+        assists: Number(r.assists) || 0,
+        rating: Number(r.rating),
+      }));
+    const bestMatches = [...rated].sort((a, b) => b.rating - a.rating || (b.goals + b.assists) - (a.goals + a.assists)).slice(0, 3);
+    const worstMatches = [...rated].sort((a, b) => a.rating - b.rating || (a.goals + a.assists) - (b.goals + b.assists)).slice(0, 3);
+
     // PostgreSQL returns COUNT / SUM as strings (bigint / numeric). Coerce
     // every aggregate to a real number so the frontend can math on them
     // without accidental string concatenation.
@@ -15950,6 +16165,15 @@ app.get('/api/players/:name/seasons', async (req, res) => {
         assists: Number(c.assists) || 0,
         avg_rating: c.avg_rating != null ? Number(Number(c.avg_rating).toFixed(2)) : null,
       })),
+      discipline,
+      homeAway,
+      favouriteOpponents,
+      goalMinutes,
+      penalties,
+      goalHauls,
+      scoringStreak,
+      bestMatches,
+      worstMatches,
     });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
