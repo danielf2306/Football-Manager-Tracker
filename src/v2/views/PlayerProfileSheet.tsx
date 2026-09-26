@@ -102,6 +102,18 @@ type StreakEndpoint = {
 };
 type ScoringStreak = { length: number; from: StreakEndpoint | null; to: StreakEndpoint | null };
 
+type BySaveRow = {
+  save_id: number;
+  save_name: string;
+  team_name: string | null;
+  seasons: number;
+  matches: number;
+  goals: number;
+  assists: number;
+  avg_rating: number | null;
+  best_rating: number | null;
+};
+
 type MatchRef = {
   date: string | null;
   opponent: string;
@@ -156,6 +168,7 @@ type PlayerSeasonsResponse = {
   scoringStreak?: ScoringStreak | null;
   bestMatches?: MatchRowLite[];
   worstMatches?: MatchRowLite[];
+  bySave?: BySaveRow[];
 };
 
 export type PlayerSummary = {
@@ -173,8 +186,9 @@ export type PlayerSummary = {
 
 export type PlayerProfileSheetProps = {
   player: PlayerSummary | null;
-  /** Active save — required so we only show this save's seasons. */
-  saveId: number;
+  /** Active save — omit (pass null) for the cross-save Player Universe
+   *  view, which aggregates every save the player has ever appeared in. */
+  saveId: number | null;
   /** Active season — passed through to the Edit sheet for the
    *  Reset-this-season action. */
   activeSeasonId?: number | null;
@@ -188,6 +202,10 @@ export type PlayerProfileSheetProps = {
    *  Recent Matches list — the parent opens the shared
    *  MatchDetailSheet. When omitted the rows are non-interactive. */
   onOpenMatch?: (matchId: number) => void;
+  /** Cross-save mode only: fires when the user taps a save row in the
+   *  By-save panel. The parent activates that save and opens the same
+   *  player's profile scoped to it. */
+  onOpenInSave?: (saveId: number) => void;
 };
 
 export function PlayerProfileSheet({
@@ -198,18 +216,23 @@ export function PlayerProfileSheet({
   onClose,
   onPlayerUpdated,
   onOpenMatch,
+  onOpenInSave,
 }: PlayerProfileSheetProps) {
   usePlayerPhotoVersion();
   usePlayerFullNameVersion();
   const open = player !== null;
   const url = player
-    ? `/api/players/${encodeURIComponent(player.name)}/seasons?saveId=${saveId}`
+    ? (saveId != null
+        ? `/api/players/${encodeURIComponent(player.name)}/seasons?saveId=${saveId}`
+        : `/api/players/${encodeURIComponent(player.name)}/seasons`)
     : null;
   const { data, loading, refetch } = useFetch<PlayerSeasonsResponse>(url);
   // Per-match list — drives the season-form chart, last-10, month bars and
   // recent-matches modules. Cached the same way; absent for manual-only players.
   const matchesUrl = player
-    ? `/api/players/${encodeURIComponent(player.name)}/matches?saveId=${saveId}`
+    ? (saveId != null
+        ? `/api/players/${encodeURIComponent(player.name)}/matches?saveId=${saveId}`
+        : `/api/players/${encodeURIComponent(player.name)}/matches`)
     : null;
   const { data: matchesData } = useFetch<{ matches: PlayerMatch[] }>(matchesUrl);
   const [editOpen, setEditOpen] = React.useState(false);
@@ -415,15 +438,16 @@ export function PlayerProfileSheet({
             retired={data?.retired === 1}
             loading={loading && !data}
             onOpenMatch={onOpenMatch}
-            onEdit={editable ? () => setEditOpen(true) : undefined}
+            onEdit={editable && saveId != null ? () => setEditOpen(true) : undefined}
+            onOpenInSave={onOpenInSave}
           />
         )}
       </Sheet>
 
       <EditPlayerSheet
-        open={editOpen && editable !== null}
+        open={editOpen && editable !== null && saveId != null}
         player={editable}
-        saveId={saveId}
+        saveId={saveId ?? 0}
         teamName={data?.team_name ?? null}
         activeSeasonId={activeSeasonId}
         activeSeasonName={activeSeasonName}
@@ -450,6 +474,7 @@ function Body({
   loading,
   onOpenMatch,
   onEdit,
+  onOpenInSave,
 }: {
   player: PlayerSummary;
   data: PlayerSeasonsResponse | null;
@@ -459,6 +484,7 @@ function Body({
   loading: boolean;
   onOpenMatch?: (matchId: number) => void;
   onEdit?: () => void;
+  onOpenInSave?: (saveId: number) => void;
 }) {
   const openCompetition = useOpenCompetition();
   // Career totals — derived from per-season rows. Falls back to the
@@ -1043,6 +1069,55 @@ function Body({
     </section>
   ) : null;
 
+  /* By save — cross-save aggregate, shown only when the profile is
+     scoped across the whole account (Player Universe). Each row taps
+     into that save's own PlayerProfileSheet for the drill-down. */
+  const bySaveNode = data?.bySave && data.bySave.length > 0 ? (
+    <section>
+      <Label right={<span className="fmx-num" style={{ fontSize: 11, color: 'var(--ink-4)', fontWeight: 700 }}>{data.bySave.length} {data.bySave.length === 1 ? 'save' : 'saves'}</span>}>
+        By save
+      </Label>
+      <Card pad={0}>
+        {data.bySave.map((s, i) => {
+          const tap = onOpenInSave ? () => onOpenInSave(s.save_id) : undefined;
+          const Tag: any = tap ? 'button' : 'div';
+          return (
+            <Tag
+              key={s.save_id}
+              type={tap ? 'button' : undefined}
+              onClick={tap}
+              className={'flex items-center w-full ' + (tap ? 'fmx-press cursor-pointer' : '')}
+              style={{
+                gap: 11, padding: '11px 14px',
+                borderTop: i ? '1px solid var(--line-soft)' : 'none',
+                background: 'none', border: 'none',
+                color: 'inherit', textAlign: 'left',
+                font: 'inherit', minWidth: 0,
+              }}
+            >
+              <div className="flex-1 min-w-0">
+                <div className="truncate" style={{ fontWeight: 700, fontSize: 13 }}>
+                  {s.team_name ?? s.save_name}
+                </div>
+                <div className="fmx-num" style={{ fontSize: 10.5, color: 'var(--ink-3)', fontWeight: 600 }}>
+                  {s.seasons} season{s.seasons === 1 ? '' : 's'} · {s.matches} app{s.matches === 1 ? '' : 's'}
+                </div>
+              </div>
+              <div className="fmx-num text-right" style={{ fontSize: 12, fontWeight: 800 }}>
+                <span style={{ color: PC.gold }}>{s.goals}<span style={{ fontSize: 9, color: 'var(--ink-3)', marginLeft: 3, letterSpacing: '.08em' }}>G</span></span>
+                {' '}
+                <span style={{ color: PC.acc }}>{s.assists}<span style={{ fontSize: 9, color: 'var(--ink-3)', marginLeft: 3, letterSpacing: '.08em' }}>A</span></span>
+                {s.avg_rating != null && (
+                  <span className="fmx-exp" style={{ marginLeft: 10, color: ratingCol(s.avg_rating) }}>{s.avg_rating.toFixed(2)}</span>
+                )}
+              </div>
+            </Tag>
+          );
+        })}
+      </Card>
+    </section>
+  ) : null;
+
   /* Home vs Away — apps, goals, assists, W-D-L, rating per side. */
   const homeAwayNode = data?.homeAway && (data.homeAway.home.apps + data.homeAway.away.apps > 0) ? (
     <section>
@@ -1202,6 +1277,7 @@ function Body({
         {clutchNode}
         {partnershipsNode}
         {milestonesNode}
+        {bySaveNode}
         {homeAwayNode}
         {goalMinutesNode}
         {penDiscNode}
@@ -1236,6 +1312,7 @@ function Body({
           {donutNode}
           {monthsNode}
           {recentNode}
+          {bySaveNode}
           {homeAwayNode}
           {goalMinutesNode}
           {penDiscNode}

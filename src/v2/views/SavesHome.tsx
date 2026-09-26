@@ -32,13 +32,15 @@ export type SavesHomeProps = {
   onOpenUniverse?: () => void;
   /** Opens the Career Atlas page (nations map + missing-info fixer). */
   onOpenAtlas?: () => void;
+  /** Opens the Player Universe page — every tracked player across saves. */
+  onOpenPlayers?: () => void;
 };
 
 type SortKey = 'recent' | 'name' | 'position';
 const SORT_LABELS: Record<SortKey, string> = { recent: 'Recent', name: 'Name', position: 'Position' };
 const SORT_ORDER: SortKey[] = ['recent', 'name', 'position'];
 
-export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUniverse, onOpenAtlas, onSavesChanged }: SavesHomeProps) {
+export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUniverse, onOpenAtlas, onOpenPlayers, onSavesChanged }: SavesHomeProps) {
   const [creating, setCreating] = React.useState(false);
   const [comparing, setComparing] = React.useState(false);
   const [importing, setImporting] = React.useState(false);
@@ -187,6 +189,17 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
                 title="Career Atlas — every nation you've managed players from"
               >
                 🌐
+              </button>
+            )}
+            {onOpenPlayers && (
+              <button
+                type="button"
+                className="iconbtn"
+                onClick={onOpenPlayers}
+                aria-label="Player Universe"
+                title="Player Universe — every player, across every save"
+              >
+                👥
               </button>
             )}
             {saves.length >= 2 && (
