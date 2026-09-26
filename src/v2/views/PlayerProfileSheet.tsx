@@ -64,6 +64,8 @@ type SeasonRow = {
 
 type CompetitionRow = {
   competition: string;
+  season_id: number | null;
+  season_name: string | null;
   matches: number;
   goals: number;
   assists: number;
@@ -907,22 +909,98 @@ function Body({
         </section>
   ) : null;
 
-  /* By competition — same shape as Season by season, keyed by comp. Each
-     row taps into that competition's detail page via PlayerNav. */
+  /* By competition — same shape as Season by season, keyed by comp,
+     with a filter chip row above the table so the user can zoom in on
+     one season (default: every season summed together, matching the
+     career totals above). Each row taps into that competition's detail
+     page via PlayerNav. */
+  const [compSeasonFilter, setCompSeasonFilter] = React.useState<number | 'all'>('all');
+  const compSeasonOptions = React.useMemo(() => {
+    const rows = data?.byCompetition ?? [];
+    const seen = new Map<number, string>();
+    for (const r of rows) {
+      if (r.season_id != null && r.season_name && !seen.has(r.season_id)) {
+        seen.set(r.season_id, r.season_name);
+      }
+    }
+    // Newest first — same as the seasons table below the profile.
+    return Array.from(seen.entries())
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => b.name.localeCompare(a.name));
+  }, [data?.byCompetition]);
   const competitionRows: CompetitionRowItem[] = React.useMemo(() => {
     const raw = data?.byCompetition ?? [];
-    return raw.map((c) => ({
-      competition: c.competition,
-      apps: c.matches,
-      goals: c.goals,
-      assists: c.assists,
-      rating: c.avg_rating,
+    const filtered = compSeasonFilter === 'all'
+      ? raw
+      : raw.filter((r) => r.season_id === compSeasonFilter);
+    // Sum across seasons when "all" — grouped by competition. When a
+    // single season is picked, the SQL already returns one row per
+    // (competition, season), so no summing is needed.
+    const agg = new Map<string, { matches: number; goals: number; assists: number; ratingSum: number; ratingN: number }>();
+    for (const r of filtered) {
+      const cur = agg.get(r.competition) ?? { matches: 0, goals: 0, assists: 0, ratingSum: 0, ratingN: 0 };
+      cur.matches += r.matches;
+      cur.goals += r.goals;
+      cur.assists += r.assists;
+      if (r.avg_rating != null && r.matches > 0) {
+        cur.ratingSum += r.avg_rating * r.matches;
+        cur.ratingN += r.matches;
+      }
+      agg.set(r.competition, cur);
+    }
+    const out: CompetitionRowItem[] = Array.from(agg.entries()).map(([competition, v]) => ({
+      competition,
+      apps: v.matches,
+      goals: v.goals,
+      assists: v.assists,
+      rating: v.ratingN > 0 ? Number((v.ratingSum / v.ratingN).toFixed(2)) : null,
     }));
-  }, [data?.byCompetition]);
-  const competitionTableNode = competitionRows.length > 0 ? (
+    out.sort((a, b) => b.goals - a.goals || b.apps - a.apps);
+    return out;
+  }, [data?.byCompetition, compSeasonFilter]);
+  const competitionTableNode = (data?.byCompetition ?? []).length > 0 ? (
     <section>
-      <Label>By competition</Label>
-      <CompetitionTable rows={competitionRows} onSelectCompetition={openCompetition ?? undefined} />
+      <Label
+        right={compSeasonOptions.length > 1 ? (
+          <select
+            value={compSeasonFilter === 'all' ? 'all' : String(compSeasonFilter)}
+            onChange={(e) => {
+              const v = e.target.value;
+              setCompSeasonFilter(v === 'all' ? 'all' : Number(v));
+            }}
+            style={{
+              background: 'var(--surface-2)',
+              border: '1px solid var(--line-soft)',
+              borderRadius: 6,
+              padding: '3px 22px 3px 8px',
+              fontSize: 11,
+              fontWeight: 700,
+              color: 'var(--ink-2)',
+              cursor: 'pointer',
+              appearance: 'none',
+              backgroundImage: "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%236b7993' stroke-width='1.5'/></svg>\")",
+              backgroundRepeat: 'no-repeat',
+              backgroundPosition: 'right 6px center',
+            }}
+          >
+            <option value="all">All seasons</option>
+            {compSeasonOptions.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+        ) : undefined}
+      >
+        By competition
+      </Label>
+      {competitionRows.length === 0 ? (
+        <KpiTile>
+          <p className="text-xs text-[color:var(--ink-3)] text-center py-3">
+            No matches in this season yet.
+          </p>
+        </KpiTile>
+      ) : (
+        <CompetitionTable rows={competitionRows} onSelectCompetition={openCompetition ?? undefined} />
+      )}
     </section>
   ) : null;
 
