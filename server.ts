@@ -5098,6 +5098,16 @@ app.get('/api/players/:name/matches', async (req, res) => {
       : 'JOIN tenures t ON s.tenure_id = t.id JOIN saves sv ON t.save_id = sv.id WHERE mps.player_id = ?';
     const params = saveId ? [saveId, player.id] : [player.id];
     const selectSave = saveId ? 't.save_id AS save_id, NULL AS save_name' : 't.save_id AS save_id, sv.name AS save_name';
+    // Cross-save mode orders by upload time (m.created_at) so the most
+    // recently PLAYED save floats to the top — in-game dates from
+    // different saves live on parallel timelines, so a match_date sort
+    // would happily surface a 2033 match from an old save above yesterday's
+    // 2026 match in the current one. Within a save the tiebreak still
+    // falls back to in-game date so matches read chronologically.
+    // Single-save mode keeps the original in-game date sort.
+    const orderBy = saveId
+      ? "ORDER BY COALESCE(m.match_date, '9999-12-31') DESC, m.id DESC"
+      : "ORDER BY m.created_at DESC, COALESCE(m.match_date, '9999-12-31') DESC, m.id DESC";
     const rows = await db.all(`
       SELECT m.id as match_id, m.match_date, m.opponent, m.competition, s.name as season_name,
         m.venue, m.goals_for, m.goals_against,
@@ -5107,7 +5117,7 @@ app.get('/api/players/:name/matches', async (req, res) => {
       JOIN matches m ON mps.match_id = m.id
       JOIN seasons s ON m.season_id = s.id
       ${saveScope}
-      ORDER BY COALESCE(m.match_date, '9999-12-31') DESC, m.id DESC
+      ${orderBy}
     `, ...params) as any[];
     res.json({
       matches: rows.map((r: any) => ({
