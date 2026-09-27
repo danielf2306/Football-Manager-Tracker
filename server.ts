@@ -5090,14 +5090,19 @@ app.get('/api/players/:name/matches', async (req, res) => {
     let player = await db.get('SELECT id FROM players WHERE name = ?', playerName) as any;
     if (!player) player = await db.get('SELECT id FROM players WHERE full_name = ? LIMIT 1', playerName) as any;
     if (!player) return res.status(404).json({ error: 'Player not found' });
+    // Cross-save mode always joins tenures + saves so each match row can
+    // carry its own save context — the client uses it to label rows and
+    // to hand off to the right save when a match is tapped.
     const saveScope = saveId
       ? 'JOIN tenures t ON s.tenure_id = t.id WHERE t.save_id = ? AND mps.player_id = ?'
-      : 'WHERE mps.player_id = ?';
+      : 'JOIN tenures t ON s.tenure_id = t.id JOIN saves sv ON t.save_id = sv.id WHERE mps.player_id = ?';
     const params = saveId ? [saveId, player.id] : [player.id];
+    const selectSave = saveId ? 't.save_id AS save_id, NULL AS save_name' : 't.save_id AS save_id, sv.name AS save_name';
     const rows = await db.all(`
       SELECT m.id as match_id, m.match_date, m.opponent, m.competition, s.name as season_name,
         m.venue, m.goals_for, m.goals_against,
-        mps.goals, mps.assists, mps.rating
+        mps.goals, mps.assists, mps.rating,
+        ${selectSave}
       FROM match_player_stats mps
       JOIN matches m ON mps.match_id = m.id
       JOIN seasons s ON m.season_id = s.id
@@ -5117,6 +5122,8 @@ app.get('/api/players/:name/matches', async (req, res) => {
         goals: Number(r.goals) || 0,
         assists: Number(r.assists) || 0,
         rating: r.rating != null && Number(r.rating) > 0 ? Number(r.rating) : null,
+        save_id: r.save_id != null ? Number(r.save_id) : null,
+        save_name: r.save_name ?? null,
       })),
     });
   } catch (error: any) {
@@ -15721,7 +15728,11 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       : 'WHERE mps.player_id = ?';
     const params = saveId ? [saveId, player.id] : [player.id];
 
-    const seasonStats = await db.all(`
+    // Cross-save mode adds a save context per row so the client can label
+    // "2025/26 Season" with the save it belongs to (two saves can share the
+     // same season name). Single-save mode already knows the context and
+     // skips the extra join to keep the query narrow.
+    const seasonStats = await db.all(saveId != null ? `
       SELECT s.id as season_id, s.name as season_name,
         COUNT(DISTINCT mps.match_id) as matches,
         SUM(mps.goals) as goals, SUM(mps.assists) as assists,
@@ -15732,6 +15743,22 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       JOIN seasons s ON m.season_id = s.id
       ${saveScope}
       GROUP BY s.id, s.name, s.created_at
+      ORDER BY s.created_at ASC
+    ` : `
+      SELECT s.id as season_id, s.name as season_name,
+        sv.id AS save_id, sv.name AS save_name,
+        (SELECT team_name FROM tenures WHERE id = sv.current_tenure_id LIMIT 1) AS save_team_name,
+        COUNT(DISTINCT mps.match_id) as matches,
+        SUM(mps.goals) as goals, SUM(mps.assists) as assists,
+        AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating,
+        SUM(mps.yellow_cards) as yellow_cards, SUM(mps.red_cards) as red_cards
+      FROM match_player_stats mps
+      JOIN matches m ON mps.match_id = m.id
+      JOIN seasons s ON m.season_id = s.id
+      JOIN tenures t ON s.tenure_id = t.id
+      JOIN saves sv ON t.save_id = sv.id
+      WHERE mps.player_id = ?
+      GROUP BY s.id, s.name, s.created_at, sv.id, sv.name, sv.current_tenure_id
       ORDER BY s.created_at ASC
     `, ...params);
 
@@ -15879,7 +15906,11 @@ app.get('/api/players/:name/seasons', async (req, res) => {
 
     // Transfer ledger.
     const transferRows = await db.all(
-      `SELECT season_label, transfer_type, club, fee FROM player_transfers WHERE player_id = ?${saveId ? ' AND (save_id = ? OR save_id IS NULL)' : ''} ORDER BY id ASC`,
+      `SELECT pt.season_label, pt.transfer_type, pt.club, pt.fee, pt.save_id, sv.name AS save_name
+       FROM player_transfers pt
+       LEFT JOIN saves sv ON sv.id = pt.save_id
+       WHERE pt.player_id = ?${saveId ? ' AND (pt.save_id = ? OR pt.save_id IS NULL)' : ''}
+       ORDER BY pt.id ASC`,
       ...(saveId ? [player.id, saveId] : [player.id])
     ) as any[];
     const transfers = transferRows.map((t: any) => ({
@@ -15887,6 +15918,11 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       type: t.transfer_type,
       club: t.club || null,
       fee: t.fee || null,
+      // Save context only carried in cross-save mode. The single-save
+      // profile already lives inside the save that owns these rows, so
+      // the label would just be noise there.
+      save_id: saveId == null ? (t.save_id != null ? Number(t.save_id) : null) : null,
+      save_name: saveId == null ? (t.save_name ?? null) : null,
     }));
 
     // Real-world (Hall of Fame) historical totals, if seeded — scoped to the
@@ -16256,6 +16292,10 @@ app.get('/api/players/:name/seasons', async (req, res) => {
         yellow_cards: Number(s.yellow_cards) || 0,
         red_cards: Number(s.red_cards) || 0,
         avg_rating: s.avg_rating != null ? Number(Number(s.avg_rating).toFixed(2)) : null,
+        // Present only in cross-save mode — see seasonStats query above.
+        save_id: s.save_id != null ? Number(s.save_id) : null,
+        save_name: s.save_name ?? null,
+        save_team_name: s.save_team_name ?? null,
       })),
       byCompetition: competitionStats.map((c: any) => ({
         competition: String(c.competition),
