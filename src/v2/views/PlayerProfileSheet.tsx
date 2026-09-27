@@ -87,6 +87,8 @@ type MatchRowLite = {
   goals: number;
   assists: number;
   rating: number | null;
+  save_id?: number | null;
+  save_name?: string | null;
 };
 
 type Discipline = { yellow: number; red: number; matches: number; yellow_per_match: number };
@@ -1170,13 +1172,20 @@ function Body({
               }}
             >
               <div className="flex-1 min-w-0">
-                <div className="truncate" style={{ fontWeight: 700, fontSize: 13 }}>
-                  {s.save_name}
-                  {s.team_name && (
-                    <span style={{ color: 'var(--ink-3)', fontWeight: 700 }}> · {s.team_name}</span>
-                  )}
+                {/* Team is the primary identifier (that's what people
+                    remember the save by), save name is the disambiguator
+                    below. If both are the same string we collapse to one
+                    line so it doesn't read as "Maccabi Haifa · Maccabi
+                    Haifa". */}
+                <div className="truncate" style={{ fontWeight: 700, fontSize: 13, color: 'var(--ink)' }}>
+                  {s.team_name ?? s.save_name}
                 </div>
-                <div className="fmx-num" style={{ fontSize: 10.5, color: 'var(--ink-3)', fontWeight: 600 }}>
+                {s.team_name && s.save_name && s.team_name !== s.save_name && (
+                  <div className="truncate" style={{ fontSize: 10.5, color: 'var(--ink-3)', fontWeight: 700, marginTop: 1 }}>
+                    Save · {s.save_name}
+                  </div>
+                )}
+                <div className="fmx-num" style={{ fontSize: 10.5, color: 'var(--ink-3)', fontWeight: 600, marginTop: 2 }}>
                   {s.seasons} season{s.seasons === 1 ? '' : 's'} · {s.matches} app{s.matches === 1 ? '' : 's'}
                 </div>
               </div>
@@ -1571,14 +1580,16 @@ function MatchRowList({
   statKind,
 }: {
   rows: MatchRowLite[];
-  onOpenMatch?: (matchId: number) => void;
+  /** Cross-save callers get the match's save_id so they can hop to the
+   *  right save before opening the sheet. */
+  onOpenMatch?: (matchId: number, saveId?: number | null) => void;
   /** "haul" — highlight the goal count on the right. "rating" — highlight the rating. */
   statKind: 'haul' | 'rating';
 }) {
   return (
     <Card pad={0}>
       {rows.map((r, i) => {
-        const openMatch = onOpenMatch ? () => onOpenMatch(r.match_id) : undefined;
+        const openMatch = onOpenMatch ? () => onOpenMatch(r.match_id, r.save_id ?? null) : undefined;
         const clickable = !!openMatch;
         const gf = r.goals_for;
         const ga = r.goals_against;
@@ -1611,6 +1622,7 @@ function MatchRowList({
                 {r.competition}
                 {r.season_name && <span style={{ color: 'var(--ink-4)' }}> · {r.season_name}</span>}
                 {gf != null && ga != null && <span> · {gf}-{ga}</span>}
+                {r.save_name && <span style={{ color: 'var(--ink-4)' }}> · {r.save_name}</span>}
               </div>
             </div>
             {statKind === 'haul' ? (
