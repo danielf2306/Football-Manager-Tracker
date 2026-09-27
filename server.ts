@@ -15788,17 +15788,33 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     // home/away split, discipline, best/worst games, longest scoring streak,
     // top hauls). Single query — everything below is computed in JS from the
     // same rows so we don't fan out. Save-scoped like the rest of the
-    // endpoint.
-    const perMatchRows = await db.all(`
+    // endpoint; cross-save mode joins tenures + saves so every derived match
+    // row can carry the save context the client uses to route match taps.
+    const perMatchRows = await db.all(saveId != null ? `
       SELECT m.id as match_id, m.match_date, m.opponent, m.venue, m.goals_for, m.goals_against,
         COALESCE(NULLIF(TRIM(m.competition), ''), 'Uncategorised') as competition,
         s.id as season_id, s.name as season_name,
         mps.goals, mps.assists, mps.rating,
-        mps.yellow_cards, mps.red_cards
+        mps.yellow_cards, mps.red_cards,
+        NULL AS save_id, NULL AS save_name
       FROM match_player_stats mps
       JOIN matches m ON mps.match_id = m.id
       JOIN seasons s ON m.season_id = s.id
       ${saveScope}
+      ORDER BY COALESCE(m.match_date, '9999-12-31') ASC, m.id ASC
+    ` : `
+      SELECT m.id as match_id, m.match_date, m.opponent, m.venue, m.goals_for, m.goals_against,
+        COALESCE(NULLIF(TRIM(m.competition), ''), 'Uncategorised') as competition,
+        s.id as season_id, s.name as season_name,
+        mps.goals, mps.assists, mps.rating,
+        mps.yellow_cards, mps.red_cards,
+        t.save_id AS save_id, sv.name AS save_name
+      FROM match_player_stats mps
+      JOIN matches m ON mps.match_id = m.id
+      JOIN seasons s ON m.season_id = s.id
+      JOIN tenures t ON s.tenure_id = t.id
+      JOIN saves sv ON t.save_id = sv.id
+      WHERE mps.player_id = ?
       ORDER BY COALESCE(m.match_date, '9999-12-31') ASC, m.id ASC
     `, ...params) as any[];
 
@@ -16149,6 +16165,8 @@ app.get('/api/players/:name/seasons', async (req, res) => {
         goals: Number(r.goals) || 0,
         assists: Number(r.assists) || 0,
         rating: r.rating != null ? Number(r.rating) : null,
+        save_id: r.save_id != null ? Number(r.save_id) : null,
+        save_name: r.save_name ?? null,
       }));
 
     // Longest scoring streak — consecutive matches (in date order) with
@@ -16204,6 +16222,8 @@ app.get('/api/players/:name/seasons', async (req, res) => {
         goals: Number(r.goals) || 0,
         assists: Number(r.assists) || 0,
         rating: Number(r.rating),
+        save_id: r.save_id != null ? Number(r.save_id) : null,
+        save_name: r.save_name ?? null,
       }));
     const bestMatches = [...rated].sort((a, b) => b.rating - a.rating || (b.goals + b.assists) - (a.goals + a.assists)).slice(0, 3);
     const worstMatches = [...rated].sort((a, b) => a.rating - b.rating || (a.goals + a.assists) - (b.goals + b.assists)).slice(0, 3);
