@@ -43,6 +43,9 @@ export type PlayerUniverseProps = {
    *  cross-save profile. AppV2 flips to that save and re-opens the
    *  player's regular profile there. */
   onOpenInSave: (saveId: number, playerName: string) => void;
+  /** Fired when the user taps a match inside the cross-save profile.
+   *  AppV2 flips to the match's save and opens MatchDetailSheet. */
+  onOpenMatchInSave: (saveId: number, matchId: number) => void;
   /** Optional player to pre-select the moment the page mounts —
    *  used when a single-save profile hands off to Player Universe
    *  via the "View across all saves" button. */
@@ -59,7 +62,7 @@ const SORT_OPTIONS = [
 
 type SortKey = typeof SORT_OPTIONS[number]['value'];
 
-export function PlayerUniverse({ onBack, onOpenInSave, initialPlayerName }: PlayerUniverseProps) {
+export function PlayerUniverse({ onBack, onOpenInSave, onOpenMatchInSave, initialPlayerName }: PlayerUniverseProps) {
   usePlayerPhotoVersion();
   usePlayerFullNameVersion();
   const { data, loading, error } = useFetch<{ players: UniversePlayer[] }>('/api/players-universe', {
@@ -260,6 +263,14 @@ export function PlayerUniverse({ onBack, onOpenInSave, initialPlayerName }: Play
           const name = selected.name;
           setSelected(null);
           onOpenInSave(saveId, name);
+        }}
+        onOpenMatch={(matchId, saveId) => {
+          // Match rows in cross-save mode always come with their save_id;
+          // hand off to AppV2, which activates that save and queues the
+          // matchId in pendingPushNav so SaveScope opens the sheet.
+          if (saveId == null) return;
+          setSelected(null);
+          onOpenMatchInSave(saveId, matchId);
         }}
       />
     </div>

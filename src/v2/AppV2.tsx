@@ -634,6 +634,18 @@ export default function AppV2() {
               setPendingPlayerName(null);
             }}
             initialPlayerName={pendingPlayerName}
+            onOpenMatchInSave={(sid, matchId) => {
+              setShowingPlayers(false);
+              setPendingPlayerName(null);
+              setPendingPushNav({ saveId: sid, matchId });
+              setActiveSaveId(sid);
+              setEntered(true);
+              setShowingSavesGrid(false);
+              setShowingUniverse(false);
+              setShowingAtlas(false);
+              persistActiveSave(sid);
+              persistEntered(sid);
+            }}
             onOpenInSave={(sid, playerName) => {
               // Jump straight into that save with the player queued up in
               // the pushNav slot — SaveScope consumes it and opens the

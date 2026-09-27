@@ -105,8 +105,10 @@ export function RecentList({
 }: {
   matches: RecentMatch[];
   /** Fired when the user taps a row or the rating chip. Both zones point
-   *  at the same MatchDetailSheet; the parent decides how to open it. */
-  onOpenMatch?: (matchId: number) => void;
+   *  at the same MatchDetailSheet; the parent decides how to open it.
+   *  Cross-save callers get the match's save_id in the second arg so
+   *  they can jump into the right save before mounting the sheet. */
+  onOpenMatch?: (matchId: number, saveId?: number | null) => void;
 }) {
   return (
     <Card pad={0}>
@@ -115,7 +117,7 @@ export function RecentList({
         const resCol = m.result === 'W' ? 'var(--pos)' : m.result === 'L' ? 'var(--neg)' : 'var(--ink-2)';
         const dateLabel = formatMatchDate(m.match_date);
         const clickable = !!onOpenMatch;
-        const openMatch = () => { if (onOpenMatch) onOpenMatch(m.match_id); };
+        const openMatch = () => { if (onOpenMatch) onOpenMatch(m.match_id, m.save_id ?? null); };
         return (
           <div
             key={m.match_id ?? i}
@@ -138,6 +140,9 @@ export function RecentList({
                 {dateLabel ? <span style={{ color: 'var(--ink-4)' }}>{dateLabel}</span> : null}
                 {dateLabel && (m.score || m.goals || m.assists) ? ' · ' : ''}
                 {m.score ?? ''}{(m.goals || m.assists) ? (m.score ? ' · ' : '') : ''}{m.goals ? `${m.goals}G ` : ''}{m.assists ? `${m.assists}A` : ''}
+                {m.save_name && (
+                  <span style={{ color: 'var(--ink-4)' }}>{' · '}{m.save_name}</span>
+                )}
               </div>
             </div>
             {m.rating != null && (
@@ -159,7 +164,15 @@ export function RecentList({
   );
 }
 
-export type SeasonRowItem = { name: string; apps: number; goals: number; assists: number; rating: number | null };
+export type SeasonRowItem = {
+  name: string;
+  apps: number;
+  goals: number;
+  assists: number;
+  rating: number | null;
+  /** Cross-save mode only: the save the row belongs to. */
+  save?: { name: string; team: string | null } | null;
+};
 
 export function SeasonTable({ seasons }: { seasons: SeasonRowItem[] }) {
   const cols = '1.4fr 0.7fr 0.7fr 0.7fr 0.9fr';
@@ -172,7 +185,14 @@ export function SeasonTable({ seasons }: { seasons: SeasonRowItem[] }) {
       </div>
       {seasons.map((s, i) => (
         <div key={s.name + i} className="grid fmx-num items-center" style={{ gridTemplateColumns: cols, padding: '11px 15px', fontSize: 13, fontWeight: 600, borderTop: i ? '1px solid var(--line-soft)' : 'none' }}>
-          <span style={{ fontWeight: 700 }}>{s.name}</span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</div>
+            {s.save && (
+              <div style={{ fontSize: 10, color: 'var(--ink-3)', fontWeight: 700, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {s.save.name}{s.save.team ? ` · ${s.save.team}` : ''}
+              </div>
+            )}
+          </div>
           <span className="text-center" style={{ color: 'var(--ink-2)' }}>{s.apps}</span>
           <span className="text-center" style={{ color: PC.gold, fontWeight: 700 }}>{s.goals}</span>
           <span className="text-center" style={{ color: PC.acc, fontWeight: 700 }}>{s.assists}</span>
@@ -253,7 +273,15 @@ export function CompetitionTable({
   );
 }
 
-export type TransferItem = { season: string | null; type: string; club: string | null; fee: string | null };
+export type TransferItem = {
+  season: string | null;
+  type: string;
+  club: string | null;
+  fee: string | null;
+  /** Cross-save mode only — labelled at the bottom of the row so the
+   *  transfer's provenance is obvious. */
+  save_name?: string | null;
+};
 const ARRIVAL = new Set(['Bought', 'Free', 'Loan', 'Youth', 'Returned']);
 
 export function ProfileTransfers({ transfers }: { transfers: TransferItem[] }) {
@@ -262,13 +290,20 @@ export function ProfileTransfers({ transfers }: { transfers: TransferItem[] }) {
       {transfers.map((t, i) => {
         const arrival = ARRIVAL.has(t.type);
         return (
-          <div key={i} className="flex items-center" style={{ gap: 10, padding: '11px 14px', borderTop: i ? '1px solid var(--line-soft)' : 'none' }}>
-            <span style={{ fontSize: 9, fontWeight: 800, letterSpacing: '0.05em', textTransform: 'uppercase', padding: '3px 7px', borderRadius: 6, flex: 'none', background: arrival ? 'var(--pos-soft)' : 'var(--neg-soft)', color: arrival ? 'var(--pos)' : 'var(--neg)' }}>
-              {t.type}
-            </span>
-            <span className="flex-1 min-w-0 truncate" style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-2)' }}>{t.club || '—'}</span>
-            {t.fee && <span className="fmx-num" style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 700 }}>{t.fee}</span>}
-            {t.season && <span className="fmx-num text-right" style={{ fontSize: 11, color: 'var(--ink-4)', fontWeight: 600, width: 48 }}>{t.season}</span>}
+          <div key={i} className="flex flex-col" style={{ padding: '11px 14px', borderTop: i ? '1px solid var(--line-soft)' : 'none', gap: 4 }}>
+            <div className="flex items-center" style={{ gap: 10 }}>
+              <span style={{ fontSize: 9, fontWeight: 800, letterSpacing: '0.05em', textTransform: 'uppercase', padding: '3px 7px', borderRadius: 6, flex: 'none', background: arrival ? 'var(--pos-soft)' : 'var(--neg-soft)', color: arrival ? 'var(--pos)' : 'var(--neg)' }}>
+                {t.type}
+              </span>
+              <span className="flex-1 min-w-0 truncate" style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-2)' }}>{t.club || '—'}</span>
+              {t.fee && <span className="fmx-num" style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 700 }}>{t.fee}</span>}
+              {t.season && <span className="fmx-num text-right" style={{ fontSize: 11, color: 'var(--ink-4)', fontWeight: 600, width: 48 }}>{t.season}</span>}
+            </div>
+            {t.save_name && (
+              <div style={{ fontSize: 10, color: 'var(--ink-3)', fontWeight: 700, paddingLeft: 44 }}>
+                In save · {t.save_name}
+              </div>
+            )}
           </div>
         );
       })}

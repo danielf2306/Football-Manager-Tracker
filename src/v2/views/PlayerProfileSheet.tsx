@@ -60,6 +60,9 @@ type SeasonRow = {
   avg_rating: number | null;
   yellow_cards: number;
   red_cards: number;
+  save_id?: number | null;
+  save_name?: string | null;
+  save_team_name?: string | null;
 };
 
 type CompetitionRow = {
@@ -129,7 +132,7 @@ type Milestone = {
   date: string | null;
   opponent: string;
 };
-type Transfer = { season: string | null; type: string; club: string | null; fee: string | null };
+type Transfer = { season: string | null; type: string; club: string | null; fee: string | null; save_id?: number | null; save_name?: string | null };
 type Partner = { name: string; count: number; nation?: string | null };
 
 type PlayerSeasonsResponse = {
@@ -200,8 +203,10 @@ export type PlayerProfileSheetProps = {
   onPlayerUpdated?: () => void;
   /** Fires when the user taps a match row (or its rating chip) in the
    *  Recent Matches list — the parent opens the shared
-   *  MatchDetailSheet. When omitted the rows are non-interactive. */
-  onOpenMatch?: (matchId: number) => void;
+   *  MatchDetailSheet. Cross-save callers pass the second arg so they
+   *  know which save owns the match; single-save callers can ignore it.
+   *  When omitted the rows are non-interactive. */
+  onOpenMatch?: (matchId: number, saveId?: number | null) => void;
   /** Cross-save mode only: fires when the user taps a save row in the
    *  By-save panel. The parent activates that save and opens the same
    *  player's profile scoped to it. */
@@ -500,7 +505,7 @@ function Body({
   seasons: SeasonRow[] | null;
   retired: boolean;
   loading: boolean;
-  onOpenMatch?: (matchId: number) => void;
+  onOpenMatch?: (matchId: number, saveId?: number | null) => void;
   onEdit?: () => void;
   onOpenInSave?: (saveId: number) => void;
   onViewAcrossSaves?: () => void;
@@ -617,7 +622,19 @@ function Body({
       seasons
         ? [...seasons]
             .sort((a, b) => a.season_name.localeCompare(b.season_name))
-            .map((s) => ({ name: s.season_name, apps: s.matches, goals: s.goals, assists: s.assists, rating: s.avg_rating }))
+            .map((s) => ({
+              name: s.season_name,
+              apps: s.matches,
+              goals: s.goals,
+              assists: s.assists,
+              rating: s.avg_rating,
+              // Save context only present in cross-save mode. The
+              // SeasonTable component uses it to prepend a small chip so
+              // two saves sharing "25/26 Season" aren't confused.
+              save: s.save_name
+                ? { name: s.save_name, team: s.save_team_name ?? null }
+                : null,
+            }))
         : [],
     [seasons]
   );
@@ -850,8 +867,11 @@ function Body({
         </section>
   ) : null;
 
-  /* Goals & assists by month (most-recent season) */
-  const monthsNode = months.length > 0 ? (
+  /* Goals & assists by month (most-recent season). Hidden when every
+      bucket sums to zero — a single label under an empty chart just
+      looks broken. */
+  const monthsHasData = months.some((m) => m.goals > 0 || m.assists > 0);
+  const monthsNode = monthsHasData ? (
         <section>
           <Label>Goals &amp; assists by month</Label>
           <Card><MonthBars months={months} /></Card>
@@ -1106,6 +1126,11 @@ function Body({
       >
         By competition
       </Label>
+      {crossSaveMode && (
+        <p style={{ fontSize: 10, color: 'var(--ink-4)', fontWeight: 700, marginBottom: 6, textTransform: 'uppercase', letterSpacing: '.1em' }}>
+          Aggregated across every save
+        </p>
+      )}
       {competitionRows.length === 0 ? (
         <KpiTile>
           <p className="text-xs text-[color:var(--ink-3)] text-center py-3">
@@ -1146,7 +1171,10 @@ function Body({
             >
               <div className="flex-1 min-w-0">
                 <div className="truncate" style={{ fontWeight: 700, fontSize: 13 }}>
-                  {s.team_name ?? s.save_name}
+                  {s.save_name}
+                  {s.team_name && (
+                    <span style={{ color: 'var(--ink-3)', fontWeight: 700 }}> · {s.team_name}</span>
+                  )}
                 </div>
                 <div className="fmx-num" style={{ fontSize: 10.5, color: 'var(--ink-3)', fontWeight: 600 }}>
                   {s.seasons} season{s.seasons === 1 ? '' : 's'} · {s.matches} app{s.matches === 1 ? '' : 's'}

@@ -18,6 +18,8 @@ export type PlayerMatch = {
   goals: number;
   assists: number;
   rating: number | null;
+  save_id?: number | null;
+  save_name?: string | null;
 };
 
 export type RecentMatch = {
@@ -30,6 +32,8 @@ export type RecentMatch = {
   rating: number | null;
   goals: number;
   assists: number;
+  save_id?: number | null;
+  save_name?: string | null;
 };
 
 export type MonthBucket = { month: string; goals: number; assists: number };
@@ -117,6 +121,8 @@ export function recentMatches(matches: PlayerMatch[], n = 5): RecentMatch[] {
     rating: m.rating,
     goals: m.goals,
     assists: m.assists,
+    save_id: m.save_id ?? null,
+    save_name: m.save_name ?? null,
   }));
 }
 
