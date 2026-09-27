@@ -231,7 +231,12 @@ export function PlayerProfileSheet({
         ? `/api/players/${encodeURIComponent(player.name)}/seasons?saveId=${saveId}`
         : `/api/players/${encodeURIComponent(player.name)}/seasons`)
     : null;
-  const { data, loading, refetch } = useFetch<PlayerSeasonsResponse>(url);
+  // Persist so re-opening the same profile paints instantly from the last
+  // response instead of flashing a spinner while the server warms up. Same
+  // key shape as the /matches fetch below.
+  const { data, loading, refetch } = useFetch<PlayerSeasonsResponse>(url, {
+    persistKey: url ?? undefined,
+  });
   // Per-match list — drives the season-form chart, last-10, month bars and
   // recent-matches modules. Cached the same way; absent for manual-only players.
   const matchesUrl = player
@@ -239,7 +244,9 @@ export function PlayerProfileSheet({
         ? `/api/players/${encodeURIComponent(player.name)}/matches?saveId=${saveId}`
         : `/api/players/${encodeURIComponent(player.name)}/matches`)
     : null;
-  const { data: matchesData } = useFetch<{ matches: PlayerMatch[] }>(matchesUrl);
+  const { data: matchesData } = useFetch<{ matches: PlayerMatch[] }>(matchesUrl, {
+    persistKey: matchesUrl ?? undefined,
+  });
   const [editOpen, setEditOpen] = React.useState(false);
   const [legendBusy, setLegendBusy] = React.useState(false);
 
@@ -448,6 +455,7 @@ export function PlayerProfileSheet({
             onViewAcrossSaves={onViewAcrossSaves && saveId != null && player
               ? () => { const n = player.name; onClose(); onViewAcrossSaves(n); }
               : undefined}
+            crossSaveMode={saveId == null}
           />
         )}
       </Sheet>
@@ -484,6 +492,7 @@ function Body({
   onEdit,
   onOpenInSave,
   onViewAcrossSaves,
+  crossSaveMode = false,
 }: {
   player: PlayerSummary;
   data: PlayerSeasonsResponse | null;
@@ -495,6 +504,7 @@ function Body({
   onEdit?: () => void;
   onOpenInSave?: (saveId: number) => void;
   onViewAcrossSaves?: () => void;
+  crossSaveMode?: boolean;
 }) {
   const openCompetition = useOpenCompetition();
   // Career totals — derived from per-season rows. Falls back to the
@@ -630,7 +640,12 @@ function Body({
     }),
     [data, position, shirt],
   );
-  const missingDataBannerNode = missingFields.length > 0 ? (
+  // Missing-data alerts belong in the single-save view where the user
+  // owns the data. The cross-save Player Universe profile is read-only
+  // by design (edits are per-save) — nagging about gaps here just adds
+  // noise, and the same warning already shows in every save-scoped
+  // profile the player appears in.
+  const missingDataBannerNode = (!crossSaveMode && missingFields.length > 0) ? (
     <div
       role="status"
       style={{
