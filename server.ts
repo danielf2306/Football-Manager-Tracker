@@ -16179,9 +16179,14 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     // panel; each row deep-links into that save's profile.
     let bySave: any[] = [];
     if (saveId == null) {
+      // `saves.team_name` doesn't exist — that column lives on `tenures`.
+      // A save can carry multiple tenures if the manager moved club within
+      // the save, so pull the current tenure's team_name via a subquery
+      // (matches how the save's headline club is shown elsewhere) and
+      // fall back to null when a legacy save has no current_tenure_id.
       const bySaveRows = await db.all(`
         SELECT sv.id AS save_id, sv.name AS save_name,
-          COALESCE(sv.team_name, '') AS team_name,
+          (SELECT team_name FROM tenures WHERE id = sv.current_tenure_id LIMIT 1) AS team_name,
           COUNT(DISTINCT s.id) AS seasons,
           COUNT(DISTINCT mps.match_id) AS matches,
           SUM(mps.goals) AS goals, SUM(mps.assists) AS assists,
@@ -16193,7 +16198,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
         JOIN tenures t ON s.tenure_id = t.id
         JOIN saves sv ON t.save_id = sv.id
         WHERE mps.player_id = ?
-        GROUP BY sv.id, sv.name, sv.team_name
+        GROUP BY sv.id, sv.name, sv.current_tenure_id
         ORDER BY SUM(mps.goals) DESC, COUNT(DISTINCT mps.match_id) DESC
       `, player.id) as any[];
       bySave = bySaveRows.map((r: any) => ({
