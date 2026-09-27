@@ -5086,7 +5086,9 @@ app.get('/api/players/:name/matches', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
   try {
-    const player = await db.get('SELECT id FROM players WHERE name = ?', playerName) as any;
+    // Accept the display override too — same fallback as /seasons.
+    let player = await db.get('SELECT id FROM players WHERE name = ?', playerName) as any;
+    if (!player) player = await db.get('SELECT id FROM players WHERE full_name = ? LIMIT 1', playerName) as any;
     if (!player) return res.status(404).json({ error: 'Player not found' });
     const saveScope = saveId
       ? 'JOIN tenures t ON s.tenure_id = t.id WHERE t.save_id = ? AND mps.player_id = ?'
@@ -15687,8 +15689,15 @@ app.get('/api/players/:name/seasons', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
   try {
+    // Look up by the raw players.name first, but fall back to full_name
+    // (the display override users type in the Edit Player sheet) so a
+    // URL built from the display name still resolves. Player Universe
+    // hands over p.name directly so this rarely fires there, but any
+    // caller reading the sheet's title into the URL is covered too.
     const playerCols = 'SELECT id, position, secondary_positions, retired, birth_date, shirt_number, is_youth, alerts_muted, signed_from, transfer_type, transfer_fee, left_to, departure_type, departure_fee, fm_id, full_name, is_regen, nation, second_nation FROM players WHERE name = ?';
+    const playerColsFullName = 'SELECT id, position, secondary_positions, retired, birth_date, shirt_number, is_youth, alerts_muted, signed_from, transfer_type, transfer_fee, left_to, departure_type, departure_fee, fm_id, full_name, is_regen, nation, second_nation FROM players WHERE full_name = ? LIMIT 1';
     let player = await db.get(playerCols, playerName) as any;
+    if (!player) player = await db.get(playerColsFullName, playerName) as any;
     if (!player) {
       // Hall-of-Fame-only legends (real-world entries, no tracked matches) have
       // no players row yet. If the name exists in the Hall of Fame, materialise
