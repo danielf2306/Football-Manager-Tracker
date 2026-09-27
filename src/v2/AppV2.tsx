@@ -361,6 +361,7 @@ export default function AppV2() {
       setShowingSavesGrid(false);
       setShowingUniverse(false);
       setShowingAtlas(false);
+      setShowingPlayers(false);
       persistActiveSave(id);
       persistEntered(null);
     },
@@ -393,6 +394,7 @@ export default function AppV2() {
     setShowingSavesGrid(false);
     setShowingUniverse(false);
     setShowingAtlas(false);
+    setShowingPlayers(false);
     persistEntered(activeSaveId);
   }, [activeSaveId, persistEntered]);
 
@@ -405,6 +407,7 @@ export default function AppV2() {
     setShowingSavesGrid(false);
     setShowingUniverse(false);
     setShowingAtlas(false);
+    setShowingPlayers(false);
     persistEntered(null);
   }, [persistEntered]);
 
@@ -415,6 +418,7 @@ export default function AppV2() {
       setShowingSavesGrid(false);
       setShowingUniverse(false);
       setShowingAtlas(false);
+      setShowingPlayers(false);
       persistActiveSave(id);
       persistEntered(id);
     },
@@ -499,6 +503,7 @@ export default function AppV2() {
       setShowingSavesGrid(false);
       setShowingUniverse(false);
       setShowingAtlas(false);
+      setShowingPlayers(false);
       persistActiveSave(saveId);
       persistEntered(saveId);
       setPendingPushNav({

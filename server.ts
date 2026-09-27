@@ -6036,7 +6036,7 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
     // tenure rows — include it so past players are matched the same way the
     // Records / Hall-of-Fame display reads them.
     try {
-      const saveRow = (await db.get('SELECT team_name FROM saves WHERE id = ?', saveId)) as any;
+      const saveRow = (await db.get('SELECT t.team_name FROM saves s LEFT JOIN tenures t ON t.id = s.current_tenure_id WHERE s.id = ?', saveId)) as any;
       if (saveRow?.team_name && !teamNames.includes(saveRow.team_name)) teamNames.push(saveRow.team_name);
     } catch { /* best-effort */ }
 
@@ -15789,11 +15789,11 @@ app.get('/api/players/:name/seasons', async (req, res) => {
         const tn = (await db.all('SELECT DISTINCT team_name FROM tenures WHERE save_id = ?', saveId)) as any[];
         saveTeamNames = tn.map((r: any) => r.team_name).filter(Boolean);
       } catch { /* best-effort */ }
-      // Also include the save's own team_name — the Hall-of-Fame display keys
-      // off saves.team_name, which can differ from the tenure rows, so without
-      // this a legend's real-world totals wouldn't match here.
+      // Also include the save's current tenure team_name — the Hall-of-Fame
+      // display keys off this, which can differ from the tenure rows, so
+      // without this a legend's real-world totals wouldn't match here.
       try {
-        const saveRow = (await db.get('SELECT team_name FROM saves WHERE id = ?', saveId)) as any;
+        const saveRow = (await db.get('SELECT t.team_name FROM saves s LEFT JOIN tenures t ON t.id = s.current_tenure_id WHERE s.id = ?', saveId)) as any;
         saveOwnTeam = saveRow?.team_name ?? null;
         if (saveOwnTeam && !saveTeamNames.includes(saveOwnTeam)) saveTeamNames.push(saveOwnTeam);
       } catch { /* best-effort */ }
@@ -16172,7 +16172,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     if (saveId == null) {
       const bySaveRows = await db.all(`
         SELECT sv.id AS save_id, sv.name AS save_name,
-          COALESCE(sv.team_name, '') AS team_name,
+          COALESCE(ct.team_name, '') AS team_name,
           COUNT(DISTINCT s.id) AS seasons,
           COUNT(DISTINCT mps.match_id) AS matches,
           SUM(mps.goals) AS goals, SUM(mps.assists) AS assists,
@@ -16183,8 +16183,9 @@ app.get('/api/players/:name/seasons', async (req, res) => {
         JOIN seasons s ON m.season_id = s.id
         JOIN tenures t ON s.tenure_id = t.id
         JOIN saves sv ON t.save_id = sv.id
+        LEFT JOIN tenures ct ON ct.id = sv.current_tenure_id
         WHERE mps.player_id = ?
-        GROUP BY sv.id, sv.name, sv.team_name
+        GROUP BY sv.id, sv.name, ct.team_name
         ORDER BY SUM(mps.goals) DESC, COUNT(DISTINCT mps.match_id) DESC
       `, player.id) as any[];
       bySave = bySaveRows.map((r: any) => ({
@@ -16222,6 +16223,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       left_to: player.left_to ?? null,
       departure_type: player.departure_type ?? null,
       departure_fee: player.departure_fee ?? null,
+      full_name: player.full_name ?? null,
       fm_id: player.fm_id ?? null,
       is_regen: Number(player.is_regen) > 0 ? 1 : 0,
       nation: player.nation ?? null,
