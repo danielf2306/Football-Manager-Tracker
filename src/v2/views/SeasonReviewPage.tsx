@@ -156,10 +156,10 @@ export function SeasonReviewPage({
   const leaders = data?.competitionLeaders ?? null;
   const { showToast } = useToast();
 
-  const shareCard = () => {
+  const shareCard = async () => {
     if (!review || !current) return;
     const accent = getComputedStyle(document.documentElement).getPropertyValue('--team').trim() || null;
-    const ok = downloadSeasonReviewCard({
+    const ok = await downloadSeasonReviewCard({
       teamName: review.season.teamName ?? 'Season',
       seasonName: review.season.name,
       accent: accent && accent.startsWith('#') ? accent : null,

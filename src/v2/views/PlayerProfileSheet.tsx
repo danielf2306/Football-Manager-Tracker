@@ -646,7 +646,7 @@ function Body({
   // shirt / position). Same completeness rules the roster badge uses.
   // Reactively watches the photo cache so uploading a photo dismisses
   // the "Photo" pill without a refetch.
-  usePlayerPhotoVersion();
+  const photoVersion = usePlayerPhotoVersion();
   const missingFields = React.useMemo(
     () => playerMissingFields({
       is_regen: data?.is_regen ?? null,
@@ -657,7 +657,7 @@ function Body({
       position: position ?? null,
       hasPhoto: data?.playerId ? getPlayerPhoto(data.playerId) != null : undefined,
     }),
-    [data, position, shirt],
+    [data, position, shirt, photoVersion],
   );
   // Missing-data alerts belong in the single-save view where the user
   // owns the data. The cross-save Player Universe profile is read-only

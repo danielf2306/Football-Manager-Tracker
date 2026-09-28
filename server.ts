@@ -10917,12 +10917,12 @@ app.get('/api/seasons/:id/review', async (req, res) => {
     if (saveSeasonRows.length) {
       const ids = saveSeasonRows.map((x) => Number(x.id));
       const ph = ids.map(() => '?').join(',');
-      const res = await db.all(
+      const matchRows = await db.all(
         `SELECT season_id, goals_for, goals_against FROM matches WHERE season_id IN (${ph})`, ...ids) as any[];
       saveSeasons = saveSeasonRows.map((x) => ({
         id: Number(x.id),
         name: String(x.name),
-        results: res.filter((m) => Number(m.season_id) === Number(x.id))
+        results: matchRows.filter((m) => Number(m.season_id) === Number(x.id))
           .map((m) => ({ gf: Number(m.goals_for) || 0, ga: Number(m.goals_against) || 0 })),
       }));
     }

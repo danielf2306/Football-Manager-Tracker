@@ -77,13 +77,13 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number, maxLine
   return lines;
 }
 
-export function downloadSeasonReviewCard(d: SeasonReviewCardData): boolean {
+export function downloadSeasonReviewCard(d: SeasonReviewCardData): Promise<boolean> {
   const accent = d.accent || DEFAULT_ACCENT;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return false;
+  if (!ctx) return Promise.resolve(false);
 
   const grad = ctx.createLinearGradient(0, 0, 0, H);
   grad.addColorStop(0, '#0a0a15');
@@ -173,14 +173,16 @@ export function downloadSeasonReviewCard(d: SeasonReviewCardData): boolean {
   ctx.font = '20px system-ui, sans-serif';
   ctx.fillText('FM Stats Tracker', W / 2, H - 40);
 
-  canvas.toBlob((blob) => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.download = `${(d.seasonName || 'season').replace(/[^\w-]+/g, '_')}_season_review.png`;
-    link.href = url;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  }, 'image/png');
-  return true;
+  return new Promise<boolean>((resolve) => {
+    canvas.toBlob((blob) => {
+      if (!blob) { resolve(false); return; }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.download = `${(d.seasonName || 'season').replace(/[^\w-]+/g, '_')}_season_review.png`;
+      link.href = url;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      resolve(true);
+    }, 'image/png');
+  });
 }
