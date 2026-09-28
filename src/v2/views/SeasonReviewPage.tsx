@@ -143,7 +143,7 @@ export function SeasonReviewPage({
   const openCompetition = useOpenCompetition();
   const summaryUrl = seasonId != null ? `/api/seasons/${seasonId}/summary` : null;
   const reviewUrl = seasonId != null ? `/api/seasons/${seasonId}/review` : null;
-  const { data, loading } = useFetch<SummaryResponse>(summaryUrl, { persistKey: summaryUrl ?? undefined });
+  const { data, loading, error: summaryError } = useFetch<SummaryResponse>(summaryUrl, { persistKey: summaryUrl ?? undefined });
   const { data: review, error: reviewError } = useFetch<ReviewResponse>(reviewUrl, { persistKey: reviewUrl ?? undefined });
 
   React.useEffect(() => {
@@ -222,6 +222,8 @@ export function SeasonReviewPage({
 
         {loading && !data ? (
           <div className="hint" style={{ textAlign: 'center', padding: 18 }}>Crunching the season…</div>
+        ) : summaryError && !data ? (
+          <div className="hint" style={{ textAlign: 'center', padding: 18, color: 'var(--neg)' }}>Couldn't load season summary: {summaryError}</div>
         ) : !current ? (
           <div className="hint" style={{ textAlign: 'center', padding: 18 }}>No matches recorded for this season yet.</div>
         ) : (

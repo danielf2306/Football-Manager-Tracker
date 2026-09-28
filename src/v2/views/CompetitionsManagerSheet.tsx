@@ -290,10 +290,13 @@ function LogoUploader({ competition, onChanged }: { competition: string; onChang
   const clear = async () => {
     setBusy(true);
     try {
-      await fetch(`/api/competitions/${encodeURIComponent(competition)}/logo`, { method: 'DELETE' });
+      const res = await fetch(`/api/competitions/${encodeURIComponent(competition)}/logo`, { method: 'DELETE' });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Delete failed');
       removeCompetitionLogo(competition);
       showToast({ tone: 'success', message: 'Logo cleared' });
       onChanged();
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Delete failed' });
     } finally {
       setBusy(false);
     }
@@ -352,10 +355,13 @@ function TrophyUploaderInline({ competition, onChanged }: { competition: string;
   const clear = async () => {
     setBusy(true);
     try {
-      await fetch(`/api/competitions/${encodeURIComponent(competition)}/trophy`, { method: 'DELETE' });
+      const res = await fetch(`/api/competitions/${encodeURIComponent(competition)}/trophy`, { method: 'DELETE' });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Delete failed');
       removeTrophyOverride(competition);
       showToast({ tone: 'success', message: 'Trophy image cleared' });
       onChanged();
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Delete failed' });
     } finally {
       setBusy(false);
     }
