@@ -15901,13 +15901,21 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     const appearancesOrderBy = saveId
       ? "ORDER BY COALESCE(m.match_date, '9999-12-31') ASC, m.id ASC"
       : "ORDER BY m.created_at ASC, COALESCE(m.match_date, '9999-12-31') ASC, m.id ASC";
+    // Cross-save mode joins tenures + saves so every appearance row can carry
+    // the save it belongs to — that's how Debut, Last Match and each career
+    // milestone label the exact save the moment happened in.
+    const appearancesScope = saveId
+      ? 'JOIN tenures t ON s.tenure_id = t.id WHERE t.save_id = ? AND mps.player_id = ?'
+      : 'JOIN tenures t ON s.tenure_id = t.id JOIN saves sv ON t.save_id = sv.id WHERE mps.player_id = ?';
+    const appearancesSelectSave = saveId ? 'NULL AS save_id, NULL AS save_name' : 't.save_id AS save_id, sv.name AS save_name';
     const appearances = await db.all(`
       SELECT m.id, m.match_date, m.opponent, m.competition, m.venue, m.goals_for, m.goals_against,
-        mps.goals, mps.assists, mps.rating
+        mps.goals, mps.assists, mps.rating,
+        ${appearancesSelectSave}
       FROM match_player_stats mps
       JOIN matches m ON mps.match_id = m.id
       JOIN seasons s ON m.season_id = s.id
-      ${saveScope}
+      ${appearancesScope}
       ${appearancesOrderBy}
     `, ...params) as any[];
 
@@ -15919,6 +15927,11 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       venue: m.venue || 'home',
       score: `${m.goals_for}-${m.goals_against}`,
       ageYears: bd && m.match_date ? calculateAgeAtDate(bd, m.match_date) : null,
+      // Save context is only meaningful cross-save; single-save profile
+      // callers already know which save they're inside so we don't clutter
+      // the box with a redundant label there.
+      save_id: m.save_id != null ? Number(m.save_id) : null,
+      save_name: m.save_name ?? null,
     });
     const debut = appearances.length > 0 ? matchInfo(appearances[0]) : null;
     const lastMatch = appearances.length > 0 ? matchInfo(appearances[appearances.length - 1]) : null;
@@ -15929,7 +15942,9 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     // so pushing in that same walk is what puts the panel in the order the
     // user actually experienced the career. Within one match we push
     // apps → goals → assists ("played, scored, set up") so the debut row
-    // doesn't read as an assist beating the player onto the pitch.
+    // doesn't read as an assist beating the player onto the pitch. Each
+    // pushed row carries the save it came from so the client can label the
+    // exact save each threshold was crossed in.
     const milestones: any[] = [];
     const thresholds: Record<'goals' | 'assists' | 'apps', number[]> = {
       goals: [1, 10, 25, 50, 100, 150, 200],
@@ -15940,9 +15955,11 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     for (const m of appearances) {
       const beforeG = cumG, beforeA = cumA, beforeApps = cumApps;
       cumG += Number(m.goals) || 0; cumA += Number(m.assists) || 0; cumApps += 1;
-      for (const t of thresholds.apps) if (beforeApps < t && cumApps >= t) milestones.push({ type: 'apps', value: t, label: `${t} Appearance${t > 1 ? 's' : ''}`, date: m.match_date || null, opponent: m.opponent });
-      for (const t of thresholds.goals) if (beforeG < t && cumG >= t) milestones.push({ type: 'goals', value: t, label: `${t} Goal${t > 1 ? 's' : ''}`, date: m.match_date || null, opponent: m.opponent });
-      for (const t of thresholds.assists) if (beforeA < t && cumA >= t) milestones.push({ type: 'assists', value: t, label: `${t} Assist${t > 1 ? 's' : ''}`, date: m.match_date || null, opponent: m.opponent });
+      const saveIdCol = m.save_id != null ? Number(m.save_id) : null;
+      const saveNameCol = m.save_name ?? null;
+      for (const t of thresholds.apps) if (beforeApps < t && cumApps >= t) milestones.push({ type: 'apps', value: t, label: `${t} Appearance${t > 1 ? 's' : ''}`, date: m.match_date || null, opponent: m.opponent, save_id: saveIdCol, save_name: saveNameCol });
+      for (const t of thresholds.goals) if (beforeG < t && cumG >= t) milestones.push({ type: 'goals', value: t, label: `${t} Goal${t > 1 ? 's' : ''}`, date: m.match_date || null, opponent: m.opponent, save_id: saveIdCol, save_name: saveNameCol });
+      for (const t of thresholds.assists) if (beforeA < t && cumA >= t) milestones.push({ type: 'assists', value: t, label: `${t} Assist${t > 1 ? 's' : ''}`, date: m.match_date || null, opponent: m.opponent, save_id: saveIdCol, save_name: saveNameCol });
     }
 
     // Transfer ledger.

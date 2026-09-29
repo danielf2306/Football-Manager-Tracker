@@ -126,6 +126,10 @@ type MatchRef = {
   venue: string;
   score: string;
   ageYears: number | null;
+  /** Cross-save profile only — the save the match belongs to. Single-save
+   *  callers get null because the sheet already lives inside that save. */
+  save_id?: number | null;
+  save_name?: string | null;
 };
 type Milestone = {
   type: 'goals' | 'assists' | 'apps';
@@ -133,6 +137,8 @@ type Milestone = {
   label: string;
   date: string | null;
   opponent: string;
+  save_id?: number | null;
+  save_name?: string | null;
 };
 type Transfer = { season: string | null; type: string; club: string | null; fee: string | null; save_id?: number | null; save_name?: string | null };
 type Partner = { name: string; count: number; nation?: string | null };
@@ -590,15 +596,17 @@ function Body({
   // Milestones → dashboard rows (icon by type). The opponent, when we can
   // map it to a country in the leagues registry, gets its flag inlined
   // right before the club name so a scan of the list surfaces where the
-  // moment happened at a glance.
+  // moment happened at a glance. In cross-save mode we append the save name
+  // so the user can tell which save the threshold was crossed in.
   const milestoneItems: MilestoneItem[] = (data?.milestones ?? []).map((ms) => {
     const oppFlag = ms.opponent ? teamToFlag(ms.opponent) : null;
     const oppText = ms.opponent
       ? `vs ${oppFlag ? `${oppFlag} ` : ''}${ms.opponent}`
       : null;
+    const saveText = crossSaveMode && ms.save_name ? `📁 ${ms.save_name}` : null;
     return {
       title: ms.label,
-      sub: [ms.date, oppText].filter(Boolean).join(' · ') || null,
+      sub: [ms.date, oppText, saveText].filter(Boolean).join(' · ') || null,
       icon:
         ms.type === 'goals' ? <Target size={16} /> : ms.type === 'assists' ? <Sparkles size={16} /> : <Shield size={16} />,
     };
@@ -932,6 +940,11 @@ function Body({
                     <p className="text-[10px] text-[color:var(--ink-4)]">
                       {m.competition} · {m.score}
                     </p>
+                    {crossSaveMode && m.save_name && (
+                      <p className="text-[10px] text-[color:var(--ink-3)] truncate mt-0.5" style={{ fontWeight: 700 }}>
+                        📁 {m.save_name}
+                      </p>
+                    )}
                   </KpiTile>
                 ) : (
                   <div key={label} />
