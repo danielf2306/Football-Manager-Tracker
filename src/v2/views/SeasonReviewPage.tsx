@@ -301,7 +301,7 @@ export function SeasonReviewPage({
                       <div className="dp">prev: {r.prev}</div>
                     </div>
                     <span className={'delta ' + (r.positive ? 'up' : r.negative ? 'down' : 'flat')}>
-                      {r.positive ? '▲' : r.negative ? '▼' : '—'} {Math.abs(r.delta).toFixed(r.delta % 1 === 0 ? 0 : 2)}
+                      {r.positive ? '▲' : r.negative ? '▼' : '—'} {Math.abs(r.delta).toFixed(Math.abs(r.delta % 1) < 1e-10 ? 0 : 2)}
                     </span>
                   </div>
                 ))}

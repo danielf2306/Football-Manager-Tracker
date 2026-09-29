@@ -4145,7 +4145,7 @@ app.post('/api/seasons/:id/players/:playerId/reset', async (req, res) => {
 // Hall of Fame - get all data merged with FM achievements
 app.get('/api/hall-of-fame/:teamName', async (req, res) => {
   const teamName = req.params.teamName;
-  const saveId = req.query.saveId ? Number(req.query.saveId) : null;
+  const saveId = req.query.saveId ? (Number.isFinite(Number(req.query.saveId)) ? Number(req.query.saveId) : null) : null;
   // Two blocks of this payload are expensive and nothing in the app reads
   // them: `milestones` replays every match_player_stats row the club has ever
   // recorded, and `allPlayers`/`goldenGeneration` build a full career row per
@@ -5084,7 +5084,7 @@ app.post('/api/player-split', async (req, res) => {
 // user can pick which matches to move to a different player.
 app.get('/api/players/:name/matches', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
-  const saveId = req.query.saveId ? Number(req.query.saveId) : null;
+  const saveId = req.query.saveId ? (Number.isFinite(Number(req.query.saveId)) ? Number(req.query.saveId) : null) : null;
   try {
     // Accept the display override too — same fallback as /seasons.
     let player = await db.get('SELECT id FROM players WHERE name = ?', playerName) as any;
@@ -5461,7 +5461,7 @@ app.post('/api/fix-duplicate-assists', async (req, res) => {
 
 // Get all seasons
 app.get('/api/seasons', async (req, res) => {
-  const saveId = req.query.saveId ? Number(req.query.saveId) : null;
+  const saveId = req.query.saveId ? (Number.isFinite(Number(req.query.saveId)) ? Number(req.query.saveId) : null) : null;
   try {
     let seasons: any[];
     if (saveId) {
@@ -10374,7 +10374,11 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
 // Delete a single league table snapshot
 app.delete('/api/seasons/:id/league-tables/:snapshotId', async (req, res) => {
   try {
+    const seasonId = Number(req.params.id);
     const snapshotId = Number(req.params.snapshotId);
+    if (!Number.isFinite(snapshotId)) return res.status(400).json({ error: 'invalid snapshotId' });
+    const snap = await db.get('SELECT id FROM league_table_snapshots WHERE id = ? AND season_id = ?', snapshotId, seasonId) as any;
+    if (!snap) return res.status(404).json({ error: 'Snapshot not found for this season' });
     await db.transaction(async (tx) => {
       await tx.run('DELETE FROM league_table_entries WHERE snapshot_id = ?', snapshotId);
       await tx.run('DELETE FROM league_table_snapshots WHERE id = ?', snapshotId);
@@ -12721,7 +12725,7 @@ app.get('/api/saves/:saveId/competitions/:comp', async (req, res) => {
               SUM(COALESCE(mps.goals, 0)) AS goals,
               SUM(COALESCE(mps.assists, 0)) AS assists,
               COUNT(mps.id) AS apps,
-              AVG(mps.rating) AS avg_rating,
+              AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) AS avg_rating,
               (CASE WHEN EXISTS (SELECT 1 FROM player_photos pp WHERE pp.player_id = p.id) THEN 1 ELSE 0 END) AS has_photo
        FROM match_player_stats mps
        JOIN matches m ON mps.match_id = m.id
@@ -14674,7 +14678,7 @@ app.post('/api/teams/:teamName/rename', async (req, res) => {
 app.get('/api/teams/:teamName/opponents/:opponent', async (req, res) => {
   const teamName = req.params.teamName;
   const opponent = req.params.opponent;
-  const saveId = req.query.saveId ? Number(req.query.saveId) : null;
+  const saveId = req.query.saveId ? (Number.isFinite(Number(req.query.saveId)) ? Number(req.query.saveId) : null) : null;
 
   try {
     const seasonIds = saveId
@@ -14729,7 +14733,7 @@ app.get('/api/teams/:teamName/opponents/:opponent', async (req, res) => {
 app.get('/api/teams/:teamName/overview', async (req, res) => {
   const teamName = req.params.teamName;
   const competitionFilter = req.query.competition as string | undefined;
-  const saveId = req.query.saveId ? Number(req.query.saveId) : null;
+  const saveId = req.query.saveId ? (Number.isFinite(Number(req.query.saveId)) ? Number(req.query.saveId) : null) : null;
 
   try {
     const seasons = saveId
@@ -15241,7 +15245,7 @@ app.get('/api/teams/:teamName/overview', async (req, res) => {
 // Rival Team Tracker - Cross-season rival analysis
 app.get('/api/teams/:teamName/rivals', async (req, res) => {
   const teamName = req.params.teamName;
-  const saveId = req.query.saveId ? Number(req.query.saveId) : null;
+  const saveId = req.query.saveId ? (Number.isFinite(Number(req.query.saveId)) ? Number(req.query.saveId) : null) : null;
   try {
     const seasons = saveId
       ? await db.all('SELECT s.id FROM seasons s JOIN tenures t ON s.tenure_id = t.id WHERE t.team_name = ? AND t.save_id = ?', teamName, saveId) as any[]
@@ -15704,7 +15708,7 @@ app.get('/api/players-universe', async (_req, res) => {
 
 app.get('/api/players/:name/seasons', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
-  const saveId = req.query.saveId ? Number(req.query.saveId) : null;
+  const saveId = req.query.saveId ? (Number.isFinite(Number(req.query.saveId)) ? Number(req.query.saveId) : null) : null;
   try {
     // Look up by the raw players.name first, but fall back to full_name
     // (the display override users type in the Edit Player sheet) so a
@@ -18152,6 +18156,9 @@ app.delete('/api/players/cleanup', async (req, res) => {
     await db.transaction(async (tx) => {
       for (const p of orphans) {
         await tx.run('DELETE FROM player_transfers WHERE player_id = ?', p.id);
+        try { await tx.run('DELETE FROM player_photos WHERE player_id = ?', p.id); } catch { /* table may not exist */ }
+        try { await tx.run('DELETE FROM player_name_resolutions WHERE resolved_name = ?', p.name); } catch { /* best-effort */ }
+        try { await tx.run('DELETE FROM player_save_full_names WHERE player_name = ?', p.name); } catch { /* best-effort */ }
         await tx.run('DELETE FROM players WHERE id = ?', p.id);
       }
     });
@@ -18179,6 +18186,9 @@ app.delete('/api/players/:id', async (req, res) => {
       try { await tx.run('UPDATE match_goals SET assist_player_id = NULL WHERE assist_player_id = ?', id); } catch { /* best-effort */ }
       await tx.run('DELETE FROM player_transfers WHERE player_id = ?', id);
       await tx.run('DELETE FROM hall_of_fame WHERE player_name = ?', player.name);
+      try { await tx.run('DELETE FROM player_photos WHERE player_id = ?', id); } catch { /* table may not exist */ }
+      try { await tx.run('DELETE FROM player_name_resolutions WHERE resolved_name = ?', player.name); } catch { /* best-effort */ }
+      try { await tx.run('DELETE FROM player_save_full_names WHERE player_name = ?', player.name); } catch { /* best-effort */ }
       await tx.run('DELETE FROM players WHERE id = ?', id);
     });
     res.json({ success: true, deleted: player.name });

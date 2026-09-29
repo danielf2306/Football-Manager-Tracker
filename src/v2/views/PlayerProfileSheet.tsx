@@ -1235,7 +1235,7 @@ function Body({
           <KpiPair
             label="Penalties"
             primary={String(data.penalties.scored)}
-            primaryLabel={data.penalties.scored === 1 ? 'converted' : 'converted'}
+            primaryLabel={data.penalties.scored === 1 ? 'penalty converted' : 'penalties converted'}
             secondary={`${data.penalties.open_play} from open play`}
             tone="gold"
           />
