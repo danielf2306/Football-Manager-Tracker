@@ -15915,6 +15915,12 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     const lastMatch = appearances.length > 0 ? matchInfo(appearances[appearances.length - 1]) : null;
 
     // Career milestones — the match where a cumulative threshold was crossed.
+    // `appearances` is already walked in date ASC order (id ASC tiebreak) so
+    // the pushes come out chronological across matches; within one match we
+    // push apps → goals → assists so the debut match reads "1 Appearance
+    // then 1 Goal then 1 Assist" rather than an assist that seemingly beat
+    // the player onto the pitch. Final sort re-anchors on date + a stable
+    // per-type priority in case future contribution kinds get mixed in.
     const milestones: any[] = [];
     const thresholds: Record<'goals' | 'assists' | 'apps', number[]> = {
       goals: [1, 10, 25, 50, 100, 150, 200],
@@ -15925,10 +15931,24 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     for (const m of appearances) {
       const beforeG = cumG, beforeA = cumA, beforeApps = cumApps;
       cumG += Number(m.goals) || 0; cumA += Number(m.assists) || 0; cumApps += 1;
-      for (const t of thresholds.goals) if (beforeG < t && cumG >= t) milestones.push({ type: 'goals', value: t, label: `${t} Goal${t > 1 ? 's' : ''}`, date: m.match_date || null, opponent: m.opponent });
-      for (const t of thresholds.assists) if (beforeA < t && cumA >= t) milestones.push({ type: 'assists', value: t, label: `${t} Assist${t > 1 ? 's' : ''}`, date: m.match_date || null, opponent: m.opponent });
-      for (const t of thresholds.apps) if (beforeApps < t && cumApps >= t) milestones.push({ type: 'apps', value: t, label: `${t} Appearance${t > 1 ? 's' : ''}`, date: m.match_date || null, opponent: m.opponent });
+      for (const t of thresholds.apps) if (beforeApps < t && cumApps >= t) milestones.push({ type: 'apps', value: t, label: `${t} Appearance${t > 1 ? 's' : ''}`, date: m.match_date || null, opponent: m.opponent, matchId: m.id });
+      for (const t of thresholds.goals) if (beforeG < t && cumG >= t) milestones.push({ type: 'goals', value: t, label: `${t} Goal${t > 1 ? 's' : ''}`, date: m.match_date || null, opponent: m.opponent, matchId: m.id });
+      for (const t of thresholds.assists) if (beforeA < t && cumA >= t) milestones.push({ type: 'assists', value: t, label: `${t} Assist${t > 1 ? 's' : ''}`, date: m.match_date || null, opponent: m.opponent, matchId: m.id });
     }
+    const TYPE_ORDER: Record<string, number> = { apps: 0, goals: 1, assists: 2 };
+    milestones.sort((a, b) => {
+      const da = a.date || '9999-12-31';
+      const db = b.date || '9999-12-31';
+      if (da !== db) return da.localeCompare(db);
+      const ma = a.matchId != null ? Number(a.matchId) : Number.MAX_SAFE_INTEGER;
+      const mb = b.matchId != null ? Number(b.matchId) : Number.MAX_SAFE_INTEGER;
+      if (ma !== mb) return ma - mb;
+      const ta = TYPE_ORDER[a.type] ?? 99;
+      const tb = TYPE_ORDER[b.type] ?? 99;
+      if (ta !== tb) return ta - tb;
+      return (a.value || 0) - (b.value || 0);
+    });
+    for (const ms of milestones) delete ms.matchId;
 
     // Transfer ledger.
     const transferRows = await db.all(
