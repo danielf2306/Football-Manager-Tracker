@@ -101,7 +101,7 @@ type ReviewResponse = {
     lateEqualisers: RvCard[]; timelineMatches: number;
   };
   matchOfTheSeason: (RvCard & { score: number; reasons: string[] }) | null;
-  arc: { scope: 'league' | 'none' | 'all'; points: RvArcPoint[]; best: RvWindow; worst: RvWindow };
+  arc: { scope: 'league' | 'none'; points: RvArcPoint[]; best: RvWindow; worst: RvWindow };
   streaks: Record<'wins' | 'unbeaten' | 'cleanSheets' | 'scoring' | 'winless' | 'losses', RvStreak>;
   awards: Array<{ key: string; title: string; player: string; value: string; note: string }>;
   facts: Array<{ key: string; text: string }>;
