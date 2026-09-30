@@ -1098,7 +1098,7 @@ export function SaveScope({
             });
             const j = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
-            refetchStats();
+            refetchAfterMatchChange();
             const n = j.inserted ?? 0;
             showToast({
               tone: 'success',
