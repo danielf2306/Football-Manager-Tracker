@@ -11912,6 +11912,25 @@ app.post('/api/push/history/mark-seen', async (_req, res) => {
   }
 });
 
+// Clear the notification history — deletes every non-sticky push_event.
+// Sticky rows (missing_opponent_formation) hold pointers to unresolved
+// data problems, so we keep them until the underlying fix stamps
+// resolved_at. Response reports how many rows fell so the client can
+// reconcile its local list with the same delete criteria.
+app.post('/api/push/history/clear', async (_req, res) => {
+  try {
+    const result = await db.run(
+      `DELETE FROM push_events
+       WHERE category != 'missing_opponent_formation'`,
+    );
+    const deleted = Number((result as any)?.changes ?? (result as any)?.rowCount ?? 0);
+    res.json({ ok: true, deleted });
+  } catch (e: any) {
+    console.error('push history clear:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
 function safeJson(s: string): unknown {
   try { return JSON.parse(s); } catch { return null; }
 }

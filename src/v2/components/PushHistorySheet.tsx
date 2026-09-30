@@ -11,8 +11,22 @@ interface Props {
 type Tab = PushSeverity;
 
 export function PushHistorySheet({ open, onClose }: Props) {
-  const { items, loading } = usePushCenter();
+  const { items, loading, clearAll } = usePushCenter();
   const [tab, setTab] = React.useState<Tab>('critical');
+  const [confirmingClear, setConfirmingClear] = React.useState(false);
+
+  // Two-step confirm keeps a stray tap from wiping the whole feed. First
+  // tap arms the button ("Tap again to clear"); a second tap fires the
+  // clear. Auto-disarms after a few seconds so a walked-away user isn't
+  // one accidental tap from losing history.
+  React.useEffect(() => {
+    if (!confirmingClear) return;
+    const t = window.setTimeout(() => setConfirmingClear(false), 3500);
+    return () => window.clearTimeout(t);
+  }, [confirmingClear]);
+  React.useEffect(() => {
+    if (!open) setConfirmingClear(false);
+  }, [open]);
 
   // A resolved sticky row (missing_opponent_formation whose match now has
   // a formation filled in) drops out of both feeds entirely — the user's
@@ -49,11 +63,48 @@ export function PushHistorySheet({ open, onClose }: Props) {
   }, [open, tab, critical.length, regular.length]);
 
   const list = tab === 'critical' ? critical : regular;
+  // "Clear" only offers to nuke non-sticky rows; sticky rows (action items
+  // like missing_opponent_formation) hide their own resolution and shouldn't
+  // count toward the button's live/dead state. If nothing non-sticky is
+  // showing across both tabs, we hide the button entirely.
+  const clearableCount = critical.length + regular.length;
+
+  const handleClearClick = () => {
+    if (!confirmingClear) {
+      setConfirmingClear(true);
+      return;
+    }
+    void clearAll();
+    setConfirmingClear(false);
+  };
 
   const header = (
     <div>
-      <SheetTitle>Notifications</SheetTitle>
-      <SheetDescription>Your recent match, player, and club alerts.</SheetDescription>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex-1 min-w-0">
+          <SheetTitle>Notifications</SheetTitle>
+          <SheetDescription>Your recent match, player, and club alerts.</SheetDescription>
+        </div>
+        {clearableCount > 0 && (
+          <button
+            type="button"
+            onClick={handleClearClick}
+            className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md transition-colors flex-shrink-0"
+            style={{
+              background: confirmingClear
+                ? 'color-mix(in srgb, var(--neg, #ef4444) 18%, transparent)'
+                : 'var(--surface-2, var(--surface))',
+              color: confirmingClear ? 'var(--neg, #ef4444)' : 'var(--ink-2)',
+              border: confirmingClear
+                ? '1px solid var(--neg, #ef4444)'
+                : '1px solid var(--line-soft)',
+              cursor: 'pointer',
+            }}
+          >
+            {confirmingClear ? 'Tap to confirm' : 'Clear'}
+          </button>
+        )}
+      </div>
       <div className="mt-3 flex gap-1 p-1 rounded-lg" style={{
         background: 'var(--surface-2, var(--surface))',
         border: '1px solid var(--line-soft)',
