@@ -55,6 +55,10 @@ interface PushCenterCtx {
   loading: boolean;
   refresh: () => Promise<void>;
   markAllSeen: () => Promise<void>;
+  /** Delete every non-sticky notification from history. Sticky rows
+   *  (missing_opponent_formation) stay because they point at unresolved
+   *  data problems the user still needs to fix. */
+  clearAll: () => Promise<void>;
   pops: PushPop[];
   dismissPop: (id: number) => void;
 }
@@ -140,6 +144,21 @@ export function PushCenterProvider({ children }: { children: React.ReactNode }) 
     } catch { /* the next refresh will retry the marker */ }
   }, []);
 
+  const clearAll = React.useCallback(async () => {
+    // Optimistic drop of every non-sticky row so the sheet empties the
+    // instant the user taps Clear. Sticky rows (missing_opponent_formation)
+    // stay because their fix is what makes them go away, not a tap.
+    setItems((prev) => {
+      const next = prev.filter((it) => it.sticky);
+      const remaining = next.filter((i) => (i.sticky ? !i.resolvedAt : !i.seenAt)).length;
+      setUnread(remaining);
+      return next;
+    });
+    try {
+      await fetch('/api/push/history/clear', { method: 'POST' });
+    } catch { /* the next refresh will retry the cleanup */ }
+  }, []);
+
   const dismissPop = React.useCallback((id: number) => {
     setPops((prev) => prev.filter((p) => p.id !== id));
   }, []);
@@ -193,8 +212,8 @@ export function PushCenterProvider({ children }: { children: React.ReactNode }) 
   }, [refresh]);
 
   const value: PushCenterCtx = React.useMemo(
-    () => ({ items, unread, loading, refresh, markAllSeen, pops, dismissPop }),
-    [items, unread, loading, refresh, markAllSeen, pops, dismissPop],
+    () => ({ items, unread, loading, refresh, markAllSeen, clearAll, pops, dismissPop }),
+    [items, unread, loading, refresh, markAllSeen, clearAll, pops, dismissPop],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
