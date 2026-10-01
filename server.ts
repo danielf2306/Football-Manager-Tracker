@@ -1338,25 +1338,51 @@ async function computeSaveLanding(saveId: number): Promise<any> {
   if (!season) return null;
 
   const teamName: string = season.team_name || '';
-  const leagueName: string | null = season.league_name || null;
   const matches = await db.all(
     `SELECT opponent, competition, goals_for, goals_against, venue, match_date, stadium
      FROM matches WHERE season_id = ?
      ORDER BY COALESCE(match_date, '0') ASC, id ASC`,
     season.id,
   ) as any[];
+  // Season may not have league_name set yet (new save). Detect from the
+  // match set using the registry — same heuristic the client uses — so
+  // cup/European openers aren't counted as league games just because that's
+  // all that's been played so far.
+  let leagueName: string | null = season.league_name || null;
+  if (!leagueName) {
+    const leagueCounts = new Map<string, number>();
+    const allCounts = new Map<string, number>();
+    for (const m of matches) {
+      allCounts.set(m.competition, (allCounts.get(m.competition) ?? 0) + 1);
+      if (LEAGUE_COMPETITIONS.has(m.competition)) {
+        leagueCounts.set(m.competition, (leagueCounts.get(m.competition) ?? 0) + 1);
+      }
+    }
+    const pick = (counts: Map<string, number>): string | null => {
+      let best: string | null = null;
+      let max = 0;
+      for (const [c, n] of counts) { if (n > max) { max = n; best = c; } }
+      return best;
+    };
+    leagueName = pick(leagueCounts) ?? pick(allCounts);
+  }
 
   const wdl = (m: any) => (m.goals_for > m.goals_against ? 'W' : m.goals_for === m.goals_against ? 'D' : 'L');
-  // The card compares progress to the league total (e.g. "of 38"), so
-  // "played" must be league-only too — otherwise a cup or European run
-  // pushes the count past the total. Everything else (form, last
-  // result, top scorer) stays on the full match list.
+  // The card headlines league shape: Position / Points / Form / played.
+  // If the season has a league assigned but zero matches in it yet, every
+  // one of those must read empty — not fall back to the all-comps roll-up,
+  // which would turn 3 CL qualifier wins into "9 pts, Form WWW, 3 played"
+  // and read as if league play had started.
   const leagueMatches = leagueName ? matches.filter((m) => m.competition === leagueName) : matches;
   const played = leagueMatches.length;
   const wins = matches.filter((m) => m.goals_for > m.goals_against).length;
   const goalsFor = matches.reduce((s, m) => s + (m.goals_for || 0), 0);
   const winRate = matches.length > 0 ? Math.round((wins / matches.length) * 1000) / 10 : 0;
-  const form = matches.slice(-5).map(wdl);
+  // Form is a league-shape readout (W/D/L against the standings), so it
+  // follows league matches when a league is detected. Falls back to the
+  // all-comps form only when the season has no identified league at all.
+  const formSource = leagueName ? leagueMatches : matches;
+  const form = formSource.slice(-5).map(wdl);
   const lastM = matches.length > 0 ? matches[matches.length - 1] : null;
   const lastResult = lastM
     ? {
@@ -10070,6 +10096,61 @@ app.get('/api/manager-suggestions', async (req, res) => {
     const allNames = allManagerRows.map((m: any) => m.opponent_manager);
     const otherNames = allNames.filter((n: string) => !opponentManagers.includes(n));
     res.json({ opponentManagers, allManagers: otherNames });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// The competitions the match's save actually uses — powers the edit sheet's
+// competition picker so it stops listing every one of the 200+ tournaments
+// in src/leagues.ts. Returns the union of:
+//   - every configured season_competitions row across all seasons in the
+//     save (what the user told the app this save competes in), and
+//   - every distinct competition that appears on an existing match in the
+//     save (so a tournament the user has already uploaded matches for
+//     stays pickable even if they never clicked "configure").
+// The match's own competition is always included so a swap away and back
+// is possible even when it's orphaned. If the save really has nothing on
+// record yet the response falls back to the full known list so the user
+// can still pick anything — no useful set to narrow to.
+app.get('/api/matches/:id/allowed-competitions', async (req, res) => {
+  try {
+    const matchId = Number(req.params.id);
+    if (!Number.isFinite(matchId)) return res.status(400).json({ error: 'invalid matchId' });
+    const row = await db.get(
+      `SELECT m.competition, s.tenure_id, t.save_id
+       FROM matches m
+       JOIN seasons s ON s.id = m.season_id
+       JOIN tenures t ON t.id = s.tenure_id
+       WHERE m.id = ?`,
+      matchId,
+    ) as any;
+    if (!row) return res.status(404).json({ error: 'match not found' });
+    const saveId = Number(row.save_id);
+    const [configured, used] = await Promise.all([
+      db.all(
+        `SELECT DISTINCT sc.competition
+         FROM season_competitions sc
+         JOIN seasons s ON s.id = sc.season_id
+         JOIN tenures t ON t.id = s.tenure_id
+         WHERE t.save_id = ? AND sc.competition IS NOT NULL AND TRIM(sc.competition) <> ''`,
+        saveId,
+      ),
+      db.all(
+        `SELECT DISTINCT m.competition
+         FROM matches m
+         JOIN seasons s ON s.id = m.season_id
+         JOIN tenures t ON t.id = s.tenure_id
+         WHERE t.save_id = ? AND m.competition IS NOT NULL AND TRIM(m.competition) <> ''`,
+        saveId,
+      ),
+    ]) as [Array<{ competition: string }>, Array<{ competition: string }>];
+    const set = new Set<string>();
+    for (const r of configured) if (r.competition) set.add(r.competition);
+    for (const r of used) if (r.competition) set.add(r.competition);
+    if (row.competition) set.add(row.competition);
+    const list = Array.from(set).sort((a, b) => a.localeCompare(b));
+    res.json({ competitions: list });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }

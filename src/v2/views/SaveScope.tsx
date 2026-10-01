@@ -19,6 +19,7 @@ import { Records } from './Records';
 import { TeamProfileSheet, ShortNamePanel, DisplayNamePanel, LogoPanel } from './TeamProfileSheet';
 import { Sheet } from '@/src/components/ui/Sheet';
 import { ClubCrest } from '../components/ClubCrest';
+import { LEAGUE_COMPETITIONS } from '@/src/leagues';
 import { StadiumDetailSheet } from './StadiumDetailSheet';
 import { StadiumsListSheet } from './StadiumsListSheet';
 import { ManagerProfileSheet } from './ManagerProfileSheet';
@@ -1114,24 +1115,32 @@ export function SaveScope({
 }
 
 /**
- * The most-played competition is treated as "the league" — same heuristic
- * Dashboard uses for league points / qualifications colouring.
+ * Pick "the league" out of a season's matches — mirrors the logic in
+ * Dashboard. We prefer a competition that the registry (src/leagues.ts)
+ * recognises as an actual league so a season that opens with cup /
+ * European qualifiers doesn't get its first Toto Cup win treated as
+ * "1 played in the league". Falls back to raw most-played when nothing
+ * in the match set is a known league (cup-only or unknown-league season).
  */
 function detectLeagueCompetition(matches: { competition: string }[]): string | null {
   if (matches.length === 0) return null;
-  const counts = new Map<string, number>();
+  const leagueCounts = new Map<string, number>();
+  const allCounts = new Map<string, number>();
   for (const m of matches) {
-    counts.set(m.competition, (counts.get(m.competition) ?? 0) + 1);
-  }
-  let best: string | null = null;
-  let max = 0;
-  for (const [c, n] of counts) {
-    if (n > max) {
-      max = n;
-      best = c;
+    allCounts.set(m.competition, (allCounts.get(m.competition) ?? 0) + 1);
+    if (LEAGUE_COMPETITIONS.has(m.competition)) {
+      leagueCounts.set(m.competition, (leagueCounts.get(m.competition) ?? 0) + 1);
     }
   }
-  return best;
+  const pick = (counts: Map<string, number>): string | null => {
+    let best: string | null = null;
+    let max = 0;
+    for (const [c, n] of counts) {
+      if (n > max) { max = n; best = c; }
+    }
+    return best;
+  };
+  return pick(leagueCounts) ?? pick(allCounts);
 }
 
 function readStoredSeason(saveId: number): number | null {
