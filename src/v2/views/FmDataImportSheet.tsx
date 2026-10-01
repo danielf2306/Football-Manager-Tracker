@@ -1224,8 +1224,10 @@ function CoverageCheckSubsection() {
   const [busy, setBusy] = React.useState(false);
   const [tsv, setTsv] = React.useState<string | null>(null);
   const [count, setCount] = React.useState<number | null>(null);
-
-  const run = async () => {
+  // Suppresses the toast on the auto-fire so a silent sheet-open doesn't
+  // pop two toasts across the two coverage subsections. Manual button-tap
+  // runs still toast normally.
+  const run = React.useCallback(async (opts: { silent?: boolean } = {}) => {
     setBusy(true);
     try {
       const res = await fetch('/api/admin/players-missing-fm-id');
@@ -1238,16 +1240,24 @@ function CoverageCheckSubsection() {
       const n = rows.filter(Boolean).length;
       setTsv(body);
       setCount(n);
-      showToast({
-        tone: n === 0 ? 'success' : 'success',
-        message: n === 0 ? 'Every real player has an fm_id. 🎉' : `${n} real players are still missing fm_id`,
-      });
+      if (!opts.silent) {
+        showToast({
+          tone: 'success',
+          message: n === 0 ? 'Every real player has an fm_id. 🎉' : `${n} real players are still missing fm_id`,
+        });
+      }
     } catch (err: unknown) {
-      showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Coverage check failed' });
+      if (!opts.silent) {
+        showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Coverage check failed' });
+      }
     } finally {
       setBusy(false);
     }
-  };
+  }, [showToast]);
+  // Auto-fire on mount so the list is visible without the user having to
+  // discover the "Check coverage" button first. Silent run — manual refreshes
+  // still toast.
+  React.useEffect(() => { void run({ silent: true }); }, [run]);
 
   return (
     <>
@@ -1259,7 +1269,7 @@ function CoverageCheckSubsection() {
       </div>
       <button
         type="button"
-        onClick={run}
+        onClick={() => void run()}
         disabled={busy}
         style={{
           height: 36, padding: '0 12px', borderRadius: 10,
@@ -1268,7 +1278,7 @@ function CoverageCheckSubsection() {
           cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.5 : 1,
         }}
       >
-        {busy ? 'Checking…' : 'Check coverage'}
+        {busy ? 'Checking…' : tsv === null ? 'Check coverage' : `Refresh${count != null ? ` (${count})` : ''}`}
       </button>
       {tsv !== null && (
         <details open={count !== null && count > 0}>
@@ -1493,6 +1503,19 @@ function PhotoUploaderPanel() {
           downsized to 96 px WEBP before upload; existing photos are
           preserved.
         </div>
+        <div style={{
+          fontSize: 11, color: 'var(--ink-2)', lineHeight: 1.5,
+          padding: '8px 10px', borderRadius: 8,
+          background: 'color-mix(in srgb, var(--team, #2563eb) 10%, var(--surface-2))',
+          border: '1px solid color-mix(in srgb, var(--team, #2563eb) 30%, var(--line-soft))',
+        }}>
+          <strong>Script writes "Nothing to do"?</strong> That means no
+          player has an <code>fm_id</code> set yet — the script only
+          targets players whose UID we already know. Use Step 1 above (or
+          the Edit Player sheet's "FM Unique ID" field) to attach UIDs
+          first, then re-run the script. The two lists just below show
+          exactly who needs what.
+        </div>
         <details style={{ fontSize: 11, color: 'var(--ink-3)' }}>
           <summary style={{ cursor: 'pointer', fontWeight: 700 }}>
             Big facepack? Use the local script instead.
@@ -1582,7 +1605,7 @@ function MissingPhotoWithFmIdSubsection() {
   const [tsv, setTsv] = React.useState<string | null>(null);
   const [count, setCount] = React.useState<number | null>(null);
 
-  const run = async () => {
+  const run = React.useCallback(async (opts: { silent?: boolean } = {}) => {
     setBusy(true);
     try {
       const res = await fetch('/api/admin/players-missing-photo-with-fm-id');
@@ -1593,18 +1616,25 @@ function MissingPhotoWithFmIdSubsection() {
       const n = rows.filter(Boolean).length;
       setTsv(body);
       setCount(n);
-      showToast({
-        tone: 'success',
-        message: n === 0
-          ? 'Every player with an fm_id already has a photo. 🎉'
-          : `${n} player${n === 1 ? '' : 's'} still need a photo`,
-      });
+      if (!opts.silent) {
+        showToast({
+          tone: 'success',
+          message: n === 0
+            ? 'Every player with an fm_id already has a photo. 🎉'
+            : `${n} player${n === 1 ? '' : 's'} still need a photo`,
+        });
+      }
     } catch (err: unknown) {
-      showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Lookup failed' });
+      if (!opts.silent) {
+        showToast({ tone: 'error', message: err instanceof Error ? err.message : 'Lookup failed' });
+      }
     } finally {
       setBusy(false);
     }
-  };
+  }, [showToast]);
+  // Auto-fire on mount so the "who still needs a photo" list is visible
+  // alongside the script instructions, not hidden behind a Show list click.
+  React.useEffect(() => { void run({ silent: true }); }, [run]);
 
   const copy = async () => {
     if (!tsv) return;
@@ -1627,7 +1657,7 @@ function MissingPhotoWithFmIdSubsection() {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button
           type="button"
-          onClick={run}
+          onClick={() => void run()}
           disabled={busy}
           style={{
             height: 36, padding: '0 12px', borderRadius: 10,
