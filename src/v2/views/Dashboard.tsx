@@ -17,7 +17,7 @@ import {
   type LeagueEntry,
   type LeagueSnapshot,
 } from './LeagueTableSection';
-import { LEAGUE_FORMATS } from '@/src/leagues';
+import { LEAGUE_FORMATS, LEAGUE_COMPETITIONS } from '@/src/leagues';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Dashboard — the home screen of a save.
@@ -103,25 +103,36 @@ type Standing = {
 } | null;
 
 /**
- * The most-played competition each season is treated as "the league" for
- * the purpose of calculating league points. Cups have far fewer matches,
- * so the simple max-count heuristic is robust enough.
+ * Pick "the league" out of a season's matches.
+ *
+ * The naive "most-played competition is the league" heuristic breaks the
+ * moment a season starts with cup / European qualifiers — a single Toto
+ * Cup win gets treated as "1 played, 3 pts, 100% wins" in the panel. The
+ * registry (src/leagues.ts) already knows which competition names are
+ * actual leagues, so we try that first: if any match is in a known
+ * league, pick the most-played of THOSE. Only fall back to the raw
+ * most-played across all comps when nothing in the season matches the
+ * registry — a legitimate cup-only or unknown-league scenario.
  */
 function detectLeagueCompetition(matches: Match[]): string | null {
   if (matches.length === 0) return null;
-  const counts = new Map<string, number>();
+  const leagueCounts = new Map<string, number>();
+  const allCounts = new Map<string, number>();
   for (const m of matches) {
-    counts.set(m.competition, (counts.get(m.competition) ?? 0) + 1);
-  }
-  let best: string | null = null;
-  let max = 0;
-  for (const [c, n] of counts) {
-    if (n > max) {
-      max = n;
-      best = c;
+    allCounts.set(m.competition, (allCounts.get(m.competition) ?? 0) + 1);
+    if (LEAGUE_COMPETITIONS.has(m.competition)) {
+      leagueCounts.set(m.competition, (leagueCounts.get(m.competition) ?? 0) + 1);
     }
   }
-  return best;
+  const pick = (counts: Map<string, number>): string | null => {
+    let best: string | null = null;
+    let max = 0;
+    for (const [c, n] of counts) {
+      if (n > max) { max = n; best = c; }
+    }
+    return best;
+  };
+  return pick(leagueCounts) ?? pick(allCounts);
 }
 
 /**

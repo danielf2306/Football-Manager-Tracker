@@ -1150,11 +1150,32 @@ function EditMatchForm({
     }
   };
 
+  // Narrow the picker to the competitions this save actually uses — see
+  // /api/matches/:id/allowed-competitions. Firing on open and falling back
+  // to ALL_KNOWN_COMPETITIONS while the fetch is in flight (or if it fails)
+  // means the field is never empty. The match's current competition is
+  // always in the list — the server guarantees that too, but we also force
+  // it here so the local state can round-trip during the first paint.
+  const [allowedComps, setAllowedComps] = React.useState<string[] | null>(null);
+  React.useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/matches/${match.id}/allowed-competitions`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { competitions?: string[] } | null) => {
+        if (cancelled) return;
+        if (j && Array.isArray(j.competitions) && j.competitions.length > 0) {
+          setAllowedComps(j.competitions);
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [match.id]);
   const competitionOptions = React.useMemo(() => {
-    const set = new Set<string>(ALL_KNOWN_COMPETITIONS);
+    const base = allowedComps ?? ALL_KNOWN_COMPETITIONS;
+    const set = new Set<string>(base);
     if (match.competition) set.add(match.competition);
     return [...set].sort();
-  }, [match.competition]);
+  }, [allowedComps, match.competition]);
 
   // Suggestion list for goal-event name fields — start from the players we
   // already know about in this match, so most picks are one tap.
