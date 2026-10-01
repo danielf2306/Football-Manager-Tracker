@@ -2554,6 +2554,9 @@ export async function initPgDb(): Promise<Db> {
     'season_league_qualifications', 'team_season_qualifications',
     'team_historical_placements', 'hall_of_fame', 'player_transfers',
     'known_clubs', 'stadiums', 'team_color_overrides',
+    'stadium_merge_decisions', 'team_alternate_stadiums',
+    'opposition_players', 'match_opposition_goals',
+    'push_devices', 'save_rivals', 'push_events',
   ];
   for (const table of SERIAL_TABLES) {
     try {
