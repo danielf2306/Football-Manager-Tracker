@@ -4,6 +4,86 @@ import { polyfillCountryFlagEmojis } from 'country-flag-emoji-polyfill';
 import './index.css';
 import { hideBootSplash } from './bootSplash';
 
+/* ──────────────────────────────────────────────────────────────────────────
+   Stale-build recovery.
+
+   When Render redeploys mid-session the old chunk hashes 404 — the browser
+   is still holding an index.html whose module graph points at files the
+   server no longer has. React's lazy() surfaces that as "Failed to fetch
+   dynamically imported module" and the ErrorBoundary catches a dead app.
+   On a fresh load the fix is a hard reload: index.html comes back with
+   the new hashes and the module graph lines up again.
+
+   The sessionStorage key is a one-shot latch — if the reload itself still
+   lands on a stale page (unlikely, but possible with aggressive CDN edge
+   caching) we don't loop; we fall through and let the ErrorBoundary show
+   its normal "Something went wrong" screen with a manual Reload button.
+   The latch is cleared on a healthy page load so a later deploy triggers
+   the recovery again.
+   ────────────────────────────────────────────────────────────────────── */
+const STALE_RELOAD_KEY = 'fm-stale-reload';
+
+function isChunkLoadError(err: unknown): boolean {
+  if (!err) return false;
+  const message =
+    typeof err === 'string'
+      ? err
+      : (err instanceof Error ? err.message : '') ||
+        String((err as { message?: unknown })?.message ?? '');
+  if (!message) return false;
+  return (
+    /Failed to fetch dynamically imported module/i.test(message) ||
+    /error loading dynamically imported module/i.test(message) ||
+    /Importing a module script failed/i.test(message) ||
+    /ChunkLoadError/i.test(message) ||
+    /Loading chunk \d+ failed/i.test(message) ||
+    /Loading CSS chunk/i.test(message)
+  );
+}
+
+function tryStaleBuildReload(err: unknown): boolean {
+  if (!isChunkLoadError(err)) return false;
+  try {
+    if (sessionStorage.getItem(STALE_RELOAD_KEY)) return false;
+    sessionStorage.setItem(STALE_RELOAD_KEY, String(Date.now()));
+  } catch {
+    /* storage disabled — reload anyway, the user can refresh again if it loops */
+  }
+  // Hard reload skips the bfcache so the new index.html definitely runs.
+  window.location.reload();
+  return true;
+}
+
+// Clear the latch once the page is up and interactive. If we got here,
+// this build loaded cleanly — a FUTURE stale-build landing should get its
+// own one-shot reload instead of being stuck as "already tried".
+if (typeof window !== 'undefined') {
+  const clearLatch = () => {
+    try { sessionStorage.removeItem(STALE_RELOAD_KEY); } catch { /* ignore */ }
+  };
+  if (document.readyState === 'complete') {
+    window.setTimeout(clearLatch, 2000);
+  } else {
+    window.addEventListener('load', () => window.setTimeout(clearLatch, 2000), { once: true });
+  }
+
+  // A lazy import failing throws asynchronously as an unhandled rejection
+  // in the module script. Catch it before React's error boundary ever
+  // sees it so the user gets a seamless reload instead of a flash of the
+  // crash screen.
+  window.addEventListener('unhandledrejection', (evt) => {
+    if (tryStaleBuildReload(evt.reason)) {
+      evt.preventDefault();
+    }
+  });
+  // Script-tag module failures surface as regular error events.
+  window.addEventListener('error', (evt) => {
+    if (tryStaleBuildReload(evt.error ?? evt.message)) {
+      evt.preventDefault();
+    }
+  });
+}
+
 // Chrome + Edge on Windows don't ship a colour glyph for the regional-
 // indicator flag sequences — every "🇮🇱" ends up rendered as bare
 // "IL" text. This drops in a self-hosted Twemoji Country Flags font
@@ -41,6 +121,12 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, Error
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error('App crashed:', error, errorInfo);
+    // Belt-and-braces: if the window-level handlers above missed this
+    // (React can wrap a lazy chunk failure before it ever becomes an
+    // unhandled rejection, depending on timing), try the one-shot reload
+    // here too. If the latch is already set we fall through and let the
+    // normal crash UI render below.
+    if (tryStaleBuildReload(error)) return;
     (this as any).setState({ componentStack: errorInfo.componentStack ?? null });
     // The boot splash is normally dismissed by whichever screen mounts
     // first (LoginScreen or the loaded AppV2). If we hit this branch,
