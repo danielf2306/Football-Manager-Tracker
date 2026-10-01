@@ -1397,12 +1397,16 @@ async function computeSaveLanding(saveId: number): Promise<any> {
       }
     : null;
 
-  // League position / points / progress — prefer the latest uploaded league
-  // table; fall back to the manual season position + computed league points.
-  let position: number | null = season.league_position != null ? Number(season.league_position) : null;
+  // League position / points / progress — these come EXCLUSIVELY from an
+  // uploaded league table snapshot. The card used to fall back to the
+  // manual season.league_position and to a match-derived point total, but
+  // both of those invented numbers for a season that had never actually
+  // seen a standings upload — a single league win read as "3 pts" with no
+  // table in sight. Leaving position and points as null here is what makes
+  // the card render "—" so the user can tell nothing has been uploaded yet.
+  let position: number | null = null;
   let points: number | null = null;
   let total: number | null = null;
-  const computedPoints = leagueMatches.reduce((s, m) => s + (m.goals_for > m.goals_against ? 3 : m.goals_for === m.goals_against ? 1 : 0), 0);
   try {
     const snap = await db.get(
       `SELECT id FROM league_table_snapshots WHERE season_id = ? ORDER BY matches_played_at_upload DESC, uploaded_at DESC, id DESC LIMIT 1`,
@@ -1416,13 +1420,12 @@ async function computeSaveLanding(saveId: number): Promise<any> {
       const teamsRow = await db.get(`SELECT COUNT(*) as n FROM league_table_entries WHERE snapshot_id = ?`, snap.id) as any;
       const teams = teamsRow ? Number(teamsRow.n) : 0;
       if (entry) {
-        position = entry.position != null ? Number(entry.position) : position;
+        position = entry.position != null ? Number(entry.position) : null;
         points = entry.points != null ? Number(entry.points) : null;
       }
       if (teams > 1) total = (teams - 1) * 2;
     }
-  } catch (_) { /* no league table — leave position from season, points computed */ }
-  if (points == null) points = computedPoints;
+  } catch (_) { /* no snapshot — position/points stay null so the card reads "—" */ }
 
   // Top scorer of the season + shirt number.
   let topScorer: any = null;
