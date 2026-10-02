@@ -269,14 +269,17 @@ export function Dashboard({
       );
   }, [sortedMatches, leagueName]);
 
-  // League-only aggregate (points/PPG/scored/conceded use the league, not
-  // cups) for the Stat Board + League Pulse. When no league has been
-  // detected the panel reads zero — these numbers only make sense inside
-  // the standings, so a season that hasn't kicked off its league shouldn't
-  // show "10 pts, 2.50 PPG, 75% wins" rolled up out of cup results.
-  const agg = React.useMemo(() => {
-    if (!leagueName) return { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: 0, points: 0 };
-    const src = sortedMatches.filter((m) => m.competition === leagueName);
+  // The Season Summary splits into two readouts:
+  //  - `agg` is cross-comp (played, W/D/L, scored, conceded, win rate) —
+  //    that's what the user wants to see even before the league fixture
+  //    schedule has kicked off, because cup and European results are still
+  //    real matches with real outcomes.
+  //  - `leaguePoints` and the derived PPG are LEAGUE-only, because points
+  //    and PPG only make sense inside the standings. When no league match
+  //    has been uploaded yet those two are null and the Points/PPG cells
+  //    render a dash — the panel stops inventing league shape out of CL
+  //    qualifier wins.
+  const rollup = (src: typeof sortedMatches) => {
     let won = 0, drawn = 0, lost = 0, gf = 0, ga = 0;
     for (const m of src) {
       gf += m.goals_for;
@@ -287,6 +290,14 @@ export function Dashboard({
     }
     const played = won + drawn + lost;
     return { played, won, drawn, lost, gf, ga, gd: gf - ga, points: won * 3 + drawn };
+  };
+  const agg = React.useMemo(() => rollup(sortedMatches), [sortedMatches]);
+  const leaguePoints = React.useMemo(() => {
+    if (!leagueName) return null;
+    const league = sortedMatches.filter((m) => m.competition === leagueName);
+    if (league.length === 0) return null;
+    const r = rollup(league);
+    return { played: r.played, points: r.points };
   }, [sortedMatches, leagueName]);
 
   // Freshest snapshot's full table — drives the League Pulse mini-ladder.
@@ -302,7 +313,13 @@ export function Dashboard({
     return [...sorted[0].entries].sort((x, y) => x.position - y.position);
   }, [snapshots]);
 
-  const displayPoints = standing?.points ?? agg.points;
+  // displayPoints prefers the uploaded snapshot (authoritative on real
+  // standings) and falls back to the match-derived LEAGUE points. It is
+  // null when neither source has anything — the Points cells then render
+  // a dash instead of a zero that would read like "0 pts, I lost every
+  // league match". winRate stays cross-comp because the user explicitly
+  // wants that readout even without the league running yet.
+  const displayPoints = standing?.points ?? leaguePoints?.points ?? null;
   const winRate = agg.played > 0 ? Math.round((agg.won / agg.played) * 100) : 0;
 
   // When mounted inside HomeView the parent already provides the
@@ -355,12 +372,13 @@ export function Dashboard({
             displayPoints={displayPoints}
             winRate={winRate}
             played={agg.played}
-            aggPoints={agg.points}
+            leaguePlayed={leaguePoints?.played ?? 0}
+            leagueAggPoints={leaguePoints?.points ?? null}
             ladder={ladder}
             leagueName={leagueName}
           />
 
-          <StatBoard agg={agg} displayPoints={displayPoints} />
+          <StatBoard agg={agg} displayPoints={displayPoints} leaguePlayed={leaguePoints?.played ?? 0} />
 
           <LeagueTableSection
             snapshots={snapshots}
@@ -496,32 +514,43 @@ function LeaguePulse({
   displayPoints,
   winRate,
   played,
-  aggPoints,
+  leaguePlayed,
+  leagueAggPoints,
   ladder,
   leagueName,
 }: {
   standing: Standing;
-  displayPoints: number;
+  /** League points (snapshot headline, or match-derived league total).
+   *  Null when neither source has any — the headline then renders as a
+   *  dash so the panel doesn't invent a "0 pts" that reads like a losing
+   *  streak. */
+  displayPoints: number | null;
+  /** Cross-comp win rate. Shown always, so the user sees how they've
+   *  been doing even before the league fixtures kick off. */
   winRate: number;
+  /** Cross-comp matches played — drives the "Played N" meta line. */
   played: number;
-  /** Points the user actually earned in league matches they've uploaded.
-   *  Used for PPG so the ratio stays consistent with `played`; the
-   *  standing.points headline can be stale relative to individually-
-   *  uploaded reports and mixing the two gives a nonsense average
-   *  (e.g. 33 snapshot pts ÷ 12 measured matches = 2.75 even when the
-   *  user has 12 wins and no losses). */
-  aggPoints: number;
+  /** League-only matches played — drives the progress bar and PPG, both
+   *  of which only make sense inside the standings. */
+  leaguePlayed: number;
+  /** League-only points earned, used solely for the PPG ratio so it stays
+   *  consistent with `leaguePlayed`. Null when no league match has been
+   *  uploaded; PPG then renders as a dash. */
+  leagueAggPoints: number | null;
   ladder: LeagueEntry[];
   leagueName: string | null;
 }) {
   const totalMd = standing
     ? (leagueName && LEAGUE_FORMATS[leagueName]?.totalMatches) || (standing.totalTeams - 1) * 2
     : null;
-  const ppg = played > 0 ? (aggPoints / played).toFixed(2) : '0.00';
+  const ppg = leagueAggPoints != null && leaguePlayed > 0
+    ? (leagueAggPoints / leaguePlayed).toFixed(2)
+    : null;
   const clear =
     standing && standing.position === 1 && ladder.length >= 2
       ? (ladder[0].points ?? 0) - (ladder[1].points ?? 0)
       : null;
+  const headlinePoints = displayPoints;
 
   return (
     <section className="mt-6" style={{ fontFamily: 'var(--font-sans)' }}>
@@ -536,9 +565,14 @@ function LeaguePulse({
                   <CountUp value={standing.position} />
                   <span>{ordinalSuffix(standing.position)}</span> <span className="lp-of">/ {standing.totalTeams}</span>
                 </>
+              ) : headlinePoints != null ? (
+                <>
+                  <CountUp value={headlinePoints} />
+                  <span className="lp-of"> pts</span>
+                </>
               ) : (
                 <>
-                  <CountUp value={displayPoints} />
+                  <span>—</span>
                   <span className="lp-of"> pts</span>
                 </>
               )}
@@ -572,17 +606,17 @@ function LeaguePulse({
         {totalMd ? (
           <>
             <div className="lp-prog">
-              <div className="lp-prog-f" style={{ width: Math.min(100, (played / totalMd) * 100) + '%' }} />
+              <div className="lp-prog-f" style={{ width: Math.min(100, (leaguePlayed / totalMd) * 100) + '%' }} />
             </div>
             <div className="lp-meta">
-              <span>Matchday {played} / {totalMd}</span>
-              <span>{ppg} PPG</span>
+              <span>Matchday {leaguePlayed} / {totalMd}</span>
+              {ppg != null && <span>{ppg} PPG</span>}
             </div>
           </>
         ) : played > 0 ? (
           <div className="lp-meta" style={{ marginTop: 12 }}>
             <span>Played {played}</span>
-            <span>{ppg} PPG</span>
+            {ppg != null && <span>{ppg} PPG</span>}
           </div>
         ) : null}
       </div>
@@ -594,23 +628,43 @@ function LeaguePulse({
 
 type Agg = { played: number; won: number; drawn: number; lost: number; gf: number; ga: number; gd: number; points: number };
 
-function StatBoard({ agg, displayPoints }: { agg: Agg; displayPoints: number }) {
-  // PPG divides measured points by measured played matches so the ratio
-  // matches the wins/draws/losses shown below. `displayPoints` (from a
-  // league snapshot) can lag behind the individually-uploaded match
-  // reports, and mixing the two would give a ratio that doesn't line up
-  // with the W/D/L strip.
-  const ppg = agg.played > 0 ? (agg.points / agg.played).toFixed(2) : '0.00';
+function StatBoard({
+  agg,
+  displayPoints,
+  leaguePlayed,
+}: {
+  /** Cross-comp roll-up: played, W/D/L, scored, conceded, goal diff. */
+  agg: Agg;
+  /** League-only points — null when no league match has been uploaded,
+   *  which paints the Points cell as a dash so the panel doesn't claim
+   *  a league result it can't back up. */
+  displayPoints: number | null;
+  /** League-only matches played — anchors PPG so it stays consistent with
+   *  the displayPoints numerator. 0 when no league yet; PPG then dashes. */
+  leaguePlayed: number;
+}) {
+  // PPG divides measured LEAGUE points by measured LEAGUE played so the
+  // ratio stays honest — a snapshot headline (33 pts) over cross-comp
+  // played (12 matches) would give 2.75 even when the user is 12-0 in
+  // cup and league combined.
+  const ppg = displayPoints != null && leaguePlayed > 0
+    ? (displayPoints / leaguePlayed).toFixed(2)
+    : null;
   return (
     <section className="mt-3" style={{ fontFamily: 'var(--font-sans)' }}>
       <div className="sb rounded-2xl border" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
         <div className="sb-grid">
           <div className="sb-cell"><div className="sb-v"><CountUp value={agg.played} /></div><div className="sb-l">Played</div></div>
-          <div className="sb-cell"><div className="sb-v accent"><CountUp value={displayPoints} /></div><div className="sb-l">Points</div></div>
+          <div className="sb-cell">
+            <div className="sb-v accent">
+              {displayPoints != null ? <CountUp value={displayPoints} /> : '—'}
+            </div>
+            <div className="sb-l">Points</div>
+          </div>
           <div className="sb-cell"><div className="sb-v gold"><CountUp value={agg.gf} /></div><div className="sb-l">Scored</div></div>
           <div className="sb-cell"><div className="sb-v sky"><CountUp value={agg.ga} /></div><div className="sb-l">Conceded</div></div>
           <div className="sb-cell"><div className={'sb-v ' + (agg.gd >= 0 ? 'pos' : 'neg')}>{agg.gd >= 0 ? '+' : ''}<CountUp value={agg.gd} /></div><div className="sb-l">Goal diff</div></div>
-          <div className="sb-cell"><div className="sb-v">{ppg}</div><div className="sb-l">PPG</div></div>
+          <div className="sb-cell"><div className="sb-v">{ppg ?? '—'}</div><div className="sb-l">PPG</div></div>
         </div>
         {agg.played > 0 && (
           <div className="sb-results">
