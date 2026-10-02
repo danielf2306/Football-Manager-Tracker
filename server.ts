@@ -107,6 +107,7 @@ async function migrateOpponentNames(database: Db): Promise<void> {
   }
 }
 import { ALL_KNOWN_COMPETITIONS, LEAGUE_FORMATS, EUROPEAN_COMPETITIONS, LEAGUE_COMPETITIONS as LEAGUE_COMPETITIONS_LIST } from './src/leagues.ts';
+import { applySummerQualifierRule } from './src/competitionRules.ts';
 
 // Startup logger: writes critical startup events to a file Electron can read
 function startupLog(msg: string) {
@@ -9451,13 +9452,17 @@ app.post('/api/upload-stats', async (req, res) => {
         const penaltiesScored = data.penalties_scored || 0;
         const penaltiesWon = Math.max(data.penalties_won || 0, penaltiesScored);
 
+        const ingestCompetition = applySummerQualifierRule(
+          normalizeCompetition(data.competition || seasonLeagueComp),
+          data.match_date,
+        );
         const matchResult = await tx.run(`
           INSERT INTO matches (season_id, opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats, stadium)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
           seasonId,
           data.opponent || 'Unknown',
-          normalizeCompetition(data.competition || seasonLeagueComp),
+          ingestCompetition,
           data.match_date || new Date().toISOString().split('T')[0],
           data.goals_for || 0,
           data.goals_against || 0,
@@ -9496,7 +9501,7 @@ app.post('/api/upload-stats', async (req, res) => {
         const insertedMatchIndex = insertedMatches.length;
         insertedMatches.push({
           opponent: data.opponent || 'Unknown',
-          competition: normalizeCompetition(data.competition || seasonLeagueComp),
+          competition: ingestCompetition,
           score: `${data.goals_for || 0}-${data.goals_against || 0}`,
           matchId: Number(matchId),
           playerCount: 0, // corrected below after the write loop
