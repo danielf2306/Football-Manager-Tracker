@@ -1374,12 +1374,12 @@ async function computeSaveLanding(saveId: number): Promise<any> {
   const wins = matches.filter((m) => m.goals_for > m.goals_against).length;
   const goalsFor = matches.reduce((s, m) => s + (m.goals_for || 0), 0);
   const winRate = matches.length > 0 ? Math.round((wins / matches.length) * 1000) / 10 : 0;
-  // Form is a league-shape readout (W/D/L against the standings), so it
-  // only reflects league matches. If no league match has been played yet
-  // the card renders "No matches yet" from an empty array — which is
-  // what the user expects when the actual league fixtures haven't kicked
-  // off, even though cup / qualifier games are already on the ledger.
-  const form = leagueName ? leagueMatches.slice(-5).map(wdl) : [];
+  // Form is the user's last 5 results across every competition —
+  // qualifier wins and cup results are still real wins, and the user
+  // wants that readout even before the league fixtures kick off.
+  // League-only form belongs in the standings table (the user-row pips),
+  // not in the broadcast card's "how are we doing lately" strip.
+  const form = matches.slice(-5).map(wdl);
   const lastM = matches.length > 0 ? matches[matches.length - 1] : null;
   const lastResult = lastM
     ? {
