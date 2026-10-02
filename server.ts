@@ -189,6 +189,20 @@ const COMPETITION_NAME_MAP: Record<string, string> = {
   // Other minor variants
   'DFB Pokal': 'DFB-Pokal',
   'German Super Cup': 'DFL-Supercup',
+  // UEFA Super Cup — the one-match final between CL and EL winners,
+  // played mid-August. Distinct from the Israeli 'Super Cup' / 'אלוף
+  // האלופים' (also played in August), so the client and the OCR need
+  // the UEFA-prefixed spelling. These aliases catch every spelling of
+  // the European trophy FM has ever shipped.
+  'European Super Cup': 'UEFA Super Cup',
+  'Super Cup Europe': 'UEFA Super Cup',
+  'UEFA SuperCup': 'UEFA Super Cup',
+  'Supercoppa UEFA': 'UEFA Super Cup',
+  'Supercopa de Europa': 'UEFA Super Cup',
+  'Supercoupe UEFA': 'UEFA Super Cup',
+  'UEFA-Superpokal': 'UEFA Super Cup',
+  'סופר קאפ אירופי': 'UEFA Super Cup',
+  'סופרקאפ אירופי': 'UEFA Super Cup',
 };
 const VENUE_NAME_MAP: Record<string, string> = {
   'בית': 'home',
@@ -8233,18 +8247,20 @@ app.post('/api/upload-stats', async (req, res) => {
         • 'ליגת העל' / 'Ligat HaAl' / 'Ligat Ha-Al' / 'Ligat Ha'Al' (league, the premier Israeli league) → 'Ligat Ha\\'Al'
         • 'גביע המדינה' / 'Gvia HaMedina' / 'Gvia Ha-Medina' / 'Gvia Ha Medina' / 'Israel Cup' / 'Israeli State Cup' (state cup, a knockout cup tournament — NOTE: this is NOT the league, it is the domestic cup. The Hebrew word 'גביע' / transliterated 'Gvia' both mean "cup") → 'State Cup'
         • 'גביע הטוטו' / 'Gvia HaToto' / 'Toto Cup' (toto cup, another knockout tournament — also contains 'גביע' / 'Gvia' meaning "cup") → 'Toto Cup'
-        • 'אלוף האלופים' / 'Aluf HaAlufim' / 'Aluf Ha-Alufim' / 'Super Cup' (super cup, a one-match trophy between league and cup winners — the literal translation is "champion of champions") → 'Super Cup'
+        • 'אלוף האלופים' / 'Aluf HaAlufim' / 'Aluf Ha-Alufim' / 'Super Cup' (DOMESTIC Israeli super cup, a one-match trophy between league and cup winners — the literal translation is "champion of champions") → 'Super Cup'
         • 'ליגת האלופות' / 'Ligat HaAlufot' (European Champions League, contains 'אלופות' = "champions") → 'Champions League'
         • 'מוקדמות ליגת האלופות' / 'Mukdamot Ligat HaAlufot' → 'CL Qualifiers'
         • 'הליגה האירופית' / 'HaLiga HaEropit' / 'יורופה ליג' / 'Europa Liga' → 'Europa League'
         • 'מוקדמות הליגה האירופית' / 'מוקדמות יורופה ליג' → 'EL Qualifiers'
         • 'קונפרנס ליג' / 'Conference Liga' → 'Conference League'
         • 'מוקדמות קונפרנס ליג' → 'ECL Qualifiers'
+        • 'UEFA Super Cup' / 'European Super Cup' / 'Supercoppa UEFA' / 'Supercopa de Europa' / 'סופר קאפ אירופי' (the EUROPEAN super cup, a one-match final between the Champions League winner and the Europa League winner, usually played mid-August — this is a SEPARATE trophy from the domestic Israeli 'Super Cup' / 'אלוף האלופים', they must never be merged) → 'UEFA Super Cup'
         VERY IMPORTANT: whenever you see any string that contains the token 'Gvia' or 'גביע' anywhere near the match title / competition banner, the competition is a CUP — never a league. 'Gvia HaMedina' is specifically the State Cup. Do not fall back to the season's default league in that case.
       CRITICAL DISTINCTION RULES:
         1. If the Hebrew text starts with 'גביע' (meaning "cup"), it is DEFINITELY a cup competition, NOT a league. 'גביע המדינה' is 'State Cup', NEVER 'Ligat Ha\\'Al'.
         2. 'ליגת העל' and 'ליגת האלופות' both start with 'ליגת' but are DIFFERENT: 'העל' = domestic Israeli league ('Ligat Ha\\'Al'), 'האלופות' = European Champions League.
         3. 'אלוף האלופים' (Super Cup) contains 'אלוף' which is similar to 'אלופות' (Champions League). They are DIFFERENT — 'אלוף האלופים' with 'האלופים' (plural with ה) is the Israeli Super Cup, 'ליגת האלופות' with 'האלופות' is European Champions League.
+        3b. There are TWO different "Super Cup" trophies — do not merge them. 'Super Cup' (the Israeli domestic one, 'אלוף האלופים') is a knockout between the local league + state cup winners. 'UEFA Super Cup' (sometimes shown as 'European Super Cup' / 'Supercoppa UEFA') is the one-match final between the Champions League winner and the Europa League winner, usually played in mid-August. If the match clearly involves two foreign clubs (e.g. Real Madrid vs Atalanta) or the badge is UEFA-branded, output 'UEFA Super Cup', not 'Super Cup'.
         4. When in doubt, check the tournament format visible in the screenshot: leagues show a table/standings, cups show a bracket or single knockout match.
         5. ENGLISH LEAGUES — the English SECOND-TIER LEAGUE is shown in FM as "EFL Championship" (or sometimes just "Championship") and maps to the competition value 'EFL Championship'. It is a DIFFERENT competition from 'Champions League' (the European tournament) and from 'Premier League' (the English top tier). The word "Championship" (English domestic league) must NEVER be mapped to 'Champions League'. If the screenshot text reads "EFL Championship" or "Championship", always output 'EFL Championship'.
         6. ENGLISH CUPS — recognise these aliases and always normalise:
