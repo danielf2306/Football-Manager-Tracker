@@ -11567,7 +11567,7 @@ app.post('/api/saves/:saveId/rivals', async (req, res) => {
        VALUES (?, ?, ?, ?)`,
       saveId, club, manager, teamName,
     );
-    const newId = (result as { lastID?: number }).lastID
+    const newId = result.lastInsertRowid
       ?? (await db.get(
         `SELECT id FROM save_rivals
          WHERE save_id = ?
@@ -13526,7 +13526,7 @@ app.post('/api/admin/create-missing-players', async (req, res) => {
            VALUES (?, ?, ?, ?, 0)`,
           name, fullName, fmId, position,
         )) as any;
-        playerId = inserted.lastInsertRowid ?? inserted.lastID ?? 0;
+        playerId = inserted.lastInsertRowid ?? 0;
       }
       taken.add(name.toLowerCase());
       created.push({ name, full_name: fullName, fm_id: fmId, player_id: playerId });
@@ -13765,7 +13765,7 @@ app.post('/api/admin/apply-regens', async (req, res) => {
            VALUES (?, ?, ?, ?, 0, 1)`,
           name, fullName, fmId, position,
         )) as any;
-        playerId = inserted.lastInsertRowid ?? inserted.lastID ?? 0;
+        playerId = inserted.lastInsertRowid ?? 0;
       }
       taken.add(name.toLowerCase());
       created.push({ name, full_name: fullName, fm_id: fmId, player_id: playerId });
@@ -13869,7 +13869,7 @@ app.post('/api/admin/apply-regens', async (req, res) => {
            VALUES (?, ?, ?, ?, 0, 1)`,
           name, fullName, fmId, position,
         )) as any;
-        playerId = inserted.lastInsertRowid ?? inserted.lastID ?? 0;
+        playerId = inserted.lastInsertRowid ?? 0;
       }
       taken.add(name.toLowerCase());
       created.push({ name, full_name: fullName, fm_id: fmId, player_id: playerId });
@@ -14474,7 +14474,7 @@ app.post('/api/teams/:teamName/alternate-stadiums', async (req, res) => {
        VALUES (?, ?, ?)`,
       teamName, stadiumName, note,
     );
-    const newId = (result as { lastID?: number }).lastID
+    const newId = result.lastInsertRowid
       ?? (await db.get(
         `SELECT id FROM team_alternate_stadiums
          WHERE team_name = ? AND stadium_name = ?
@@ -14627,7 +14627,7 @@ app.post('/api/teams/:teamName/opposition-players', async (req, res) => {
       'INSERT INTO opposition_players (team_name, player_name, position, note) VALUES (?, ?, ?, ?)',
       teamName, playerName, position, note,
     );
-    const newId = (result as { lastID?: number }).lastID
+    const newId = result.lastInsertRowid
       ?? (await db.get(
         'SELECT id FROM opposition_players WHERE team_name = ? AND player_name = ?',
         teamName, playerName,

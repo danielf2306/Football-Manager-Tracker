@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { Sheet, SheetTitle, SheetDescription } from '@/src/components/ui/Sheet';
 import { useToast } from '../hooks/ToastProvider';
-import { upsertPlayerPhoto, setAllPlayerPhotos } from '../lib/playerPhotos';
+import { setAllPlayerPhotos } from '../lib/playerPhotos';
 import { fitImageToBudget } from '../lib/fitImage';
 import '../styles/sheets.css';
 
@@ -1475,9 +1475,14 @@ function PhotoUploaderPanel() {
         combined.skipped_existing.push(...j.skipped_existing);
         combined.unmapped.push(...j.unmapped);
         combined.failed.push(...j.failed);
-        for (const [pid, url] of j.imported.map((pid, idx) => [pid, slice[idx].photo_data_url] as const)) {
-          upsertPlayerPhoto(pid, url);
-        }
+      }
+      if (combined.imported.length > 0) {
+        fetch('/api/player-photos')
+          .then((r) => (r.ok ? r.json() : null))
+          .then((all) => {
+            if (Array.isArray(all?.photos)) setAllPlayerPhotos(all.photos);
+          })
+          .catch(() => { /* stale cache is fine — refreshes next boot */ });
       }
       setResult(combined);
       showToast({
