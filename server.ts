@@ -1345,26 +1345,22 @@ async function computeSaveLanding(saveId: number): Promise<any> {
     season.id,
   ) as any[];
   // Season may not have league_name set yet (new save). Detect from the
-  // match set using the registry — same heuristic the client uses — so
-  // cup/European openers aren't counted as league games just because that's
-  // all that's been played so far.
+  // match set using the registry — same heuristic the client uses. We
+  // only pick a known league here; if no league match has been uploaded
+  // yet we leave leagueName null so the card shows the empty state rather
+  // than inventing a league out of CL qualifier / cup results.
   let leagueName: string | null = season.league_name || null;
   if (!leagueName) {
     const leagueCounts = new Map<string, number>();
-    const allCounts = new Map<string, number>();
     for (const m of matches) {
-      allCounts.set(m.competition, (allCounts.get(m.competition) ?? 0) + 1);
       if (LEAGUE_COMPETITIONS.has(m.competition)) {
         leagueCounts.set(m.competition, (leagueCounts.get(m.competition) ?? 0) + 1);
       }
     }
-    const pick = (counts: Map<string, number>): string | null => {
-      let best: string | null = null;
-      let max = 0;
-      for (const [c, n] of counts) { if (n > max) { max = n; best = c; } }
-      return best;
-    };
-    leagueName = pick(leagueCounts) ?? pick(allCounts);
+    let best: string | null = null;
+    let max = 0;
+    for (const [c, n] of leagueCounts) { if (n > max) { max = n; best = c; } }
+    leagueName = best;
   }
 
   const wdl = (m: any) => (m.goals_for > m.goals_against ? 'W' : m.goals_for === m.goals_against ? 'D' : 'L');
@@ -1379,10 +1375,11 @@ async function computeSaveLanding(saveId: number): Promise<any> {
   const goalsFor = matches.reduce((s, m) => s + (m.goals_for || 0), 0);
   const winRate = matches.length > 0 ? Math.round((wins / matches.length) * 1000) / 10 : 0;
   // Form is a league-shape readout (W/D/L against the standings), so it
-  // follows league matches when a league is detected. Falls back to the
-  // all-comps form only when the season has no identified league at all.
-  const formSource = leagueName ? leagueMatches : matches;
-  const form = formSource.slice(-5).map(wdl);
+  // only reflects league matches. If no league match has been played yet
+  // the card renders "No matches yet" from an empty array — which is
+  // what the user expects when the actual league fixtures haven't kicked
+  // off, even though cup / qualifier games are already on the ledger.
+  const form = leagueName ? leagueMatches.slice(-5).map(wdl) : [];
   const lastM = matches.length > 0 ? matches[matches.length - 1] : null;
   const lastResult = lastM
     ? {

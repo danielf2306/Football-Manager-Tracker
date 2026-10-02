@@ -106,33 +106,29 @@ type Standing = {
  * Pick "the league" out of a season's matches.
  *
  * The naive "most-played competition is the league" heuristic breaks the
- * moment a season starts with cup / European qualifiers — a single Toto
- * Cup win gets treated as "1 played, 3 pts, 100% wins" in the panel. The
- * registry (src/leagues.ts) already knows which competition names are
- * actual leagues, so we try that first: if any match is in a known
- * league, pick the most-played of THOSE. Only fall back to the raw
- * most-played across all comps when nothing in the season matches the
- * registry — a legitimate cup-only or unknown-league scenario.
+ * moment a season starts with cup / European qualifiers — the first CL
+ * qualifier gets treated as "1 played in the league, 3 pts, 100% wins".
+ * The registry (src/leagues.ts) knows which competition names are actual
+ * leagues, so we pick the most-played of THOSE and never fall back to
+ * all-comps. If nothing in the match set is a known league the season
+ * genuinely has no league shape yet, and the panels that key off this
+ * (Points, StatBoard, League Pulse) should read 0 / empty rather than
+ * invent league numbers out of cup results.
  */
 function detectLeagueCompetition(matches: Match[]): string | null {
   if (matches.length === 0) return null;
   const leagueCounts = new Map<string, number>();
-  const allCounts = new Map<string, number>();
   for (const m of matches) {
-    allCounts.set(m.competition, (allCounts.get(m.competition) ?? 0) + 1);
     if (LEAGUE_COMPETITIONS.has(m.competition)) {
       leagueCounts.set(m.competition, (leagueCounts.get(m.competition) ?? 0) + 1);
     }
   }
-  const pick = (counts: Map<string, number>): string | null => {
-    let best: string | null = null;
-    let max = 0;
-    for (const [c, n] of counts) {
-      if (n > max) { max = n; best = c; }
-    }
-    return best;
-  };
-  return pick(leagueCounts) ?? pick(allCounts);
+  let best: string | null = null;
+  let max = 0;
+  for (const [c, n] of leagueCounts) {
+    if (n > max) { max = n; best = c; }
+  }
+  return best;
 }
 
 /**
@@ -273,11 +269,14 @@ export function Dashboard({
       );
   }, [sortedMatches, leagueName]);
 
-  // League-only aggregate (points/PPG/scored/conceded use the league, not cups)
-  // for the Stat Board + League Pulse. Falls back to all competitions when no
-  // league is detected (cup-only seasons).
+  // League-only aggregate (points/PPG/scored/conceded use the league, not
+  // cups) for the Stat Board + League Pulse. When no league has been
+  // detected the panel reads zero — these numbers only make sense inside
+  // the standings, so a season that hasn't kicked off its league shouldn't
+  // show "10 pts, 2.50 PPG, 75% wins" rolled up out of cup results.
   const agg = React.useMemo(() => {
-    const src = leagueName ? sortedMatches.filter((m) => m.competition === leagueName) : sortedMatches;
+    if (!leagueName) return { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: 0, points: 0 };
+    const src = sortedMatches.filter((m) => m.competition === leagueName);
     let won = 0, drawn = 0, lost = 0, gf = 0, ga = 0;
     for (const m of src) {
       gf += m.goals_for;
