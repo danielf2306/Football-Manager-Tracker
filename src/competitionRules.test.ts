@@ -38,4 +38,12 @@ describe('applySummerQualifierRule', () => {
     expect(applySummerQualifierRule('Champions League', '')).toBe('Champions League');
     expect(applySummerQualifierRule('Champions League', 'not-a-date')).toBe('Champions League');
   });
+
+  it('does NOT touch UEFA Super Cup (no "qualifier" version exists)', () => {
+    // The UEFA Super Cup is a one-match final in mid-August — right in the
+    // window — but it has no qualifying stage. The rule should pass it
+    // through so it stays correctly labelled.
+    expect(applySummerQualifierRule('UEFA Super Cup', '2026-08-14')).toBe('UEFA Super Cup');
+    expect(applySummerQualifierRule('UEFA Super Cup', '2026-07-30')).toBe('UEFA Super Cup');
+  });
 });

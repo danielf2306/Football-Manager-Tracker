@@ -415,7 +415,7 @@ export function detectTeamLeague(country: string | undefined, team: string): str
   return null;
 }
 
-export const EUROPEAN_COMPETITIONS = ['Champions League', 'CL Qualifiers', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers'];
+export const EUROPEAN_COMPETITIONS = ['Champions League', 'CL Qualifiers', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers', 'UEFA Super Cup'];
 
 /* ──────────────────────────────────────────────────────────────────────────
    League formats — drives the League Table section. Defines total team
