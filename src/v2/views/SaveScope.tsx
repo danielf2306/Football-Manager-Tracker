@@ -1115,32 +1115,26 @@ export function SaveScope({
 }
 
 /**
- * Pick "the league" out of a season's matches — mirrors the logic in
- * Dashboard. We prefer a competition that the registry (src/leagues.ts)
- * recognises as an actual league so a season that opens with cup /
- * European qualifiers doesn't get its first Toto Cup win treated as
- * "1 played in the league". Falls back to raw most-played when nothing
- * in the match set is a known league (cup-only or unknown-league season).
+ * Pick "the league" out of a season's matches — mirrors Dashboard. We
+ * only pick a competition the registry (src/leagues.ts) recognises as an
+ * actual league; if the season hasn't played any league match yet the
+ * return is null so panels keyed on this read 0 / empty instead of
+ * synthesising league shape out of cup / European qualifier results.
  */
 function detectLeagueCompetition(matches: { competition: string }[]): string | null {
   if (matches.length === 0) return null;
   const leagueCounts = new Map<string, number>();
-  const allCounts = new Map<string, number>();
   for (const m of matches) {
-    allCounts.set(m.competition, (allCounts.get(m.competition) ?? 0) + 1);
     if (LEAGUE_COMPETITIONS.has(m.competition)) {
       leagueCounts.set(m.competition, (leagueCounts.get(m.competition) ?? 0) + 1);
     }
   }
-  const pick = (counts: Map<string, number>): string | null => {
-    let best: string | null = null;
-    let max = 0;
-    for (const [c, n] of counts) {
-      if (n > max) { max = n; best = c; }
-    }
-    return best;
-  };
-  return pick(leagueCounts) ?? pick(allCounts);
+  let best: string | null = null;
+  let max = 0;
+  for (const [c, n] of leagueCounts) {
+    if (n > max) { max = n; best = c; }
+  }
+  return best;
 }
 
 function readStoredSeason(saveId: number): number | null {
