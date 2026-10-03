@@ -6099,12 +6099,13 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
   try {
     const tenures: any[] = await db.all('SELECT team_name FROM tenures WHERE save_id = ?', saveId);
     const teamNames: string[] = tenures.map((t: any) => t.team_name).filter(Boolean);
-    // Hall-of-Fame is keyed by saves.team_name, which can differ from the
-    // tenure rows — include it so past players are matched the same way the
-    // Records / Hall-of-Fame display reads them.
+    // The current tenure's team_name may differ from the historical tenure
+    // rows — include it so Hall-of-Fame lookups match consistently.
     try {
-      const saveRow = (await db.get('SELECT team_name FROM saves WHERE id = ?', saveId)) as any;
-      if (saveRow?.team_name && !teamNames.includes(saveRow.team_name)) teamNames.push(saveRow.team_name);
+      const curTenure = (await db.get(
+        'SELECT t.team_name FROM tenures t JOIN saves s ON s.current_tenure_id = t.id WHERE s.id = ?', saveId,
+      )) as any;
+      if (curTenure?.team_name && !teamNames.includes(curTenure.team_name)) teamNames.push(curTenure.team_name);
     } catch { /* best-effort */ }
 
     // Players who appear in this save's matches.
@@ -15995,12 +15996,11 @@ app.get('/api/players/:name/seasons', async (req, res) => {
         const tn = (await db.all('SELECT DISTINCT team_name FROM tenures WHERE save_id = ?', saveId)) as any[];
         saveTeamNames = tn.map((r: any) => r.team_name).filter(Boolean);
       } catch { /* best-effort */ }
-      // Also include the save's own team_name — the Hall-of-Fame display keys
-      // off saves.team_name, which can differ from the tenure rows, so without
-      // this a legend's real-world totals wouldn't match here.
       try {
-        const saveRow = (await db.get('SELECT team_name FROM saves WHERE id = ?', saveId)) as any;
-        saveOwnTeam = saveRow?.team_name ?? null;
+        const curTenure = (await db.get(
+          'SELECT t.team_name FROM tenures t JOIN saves s ON s.current_tenure_id = t.id WHERE s.id = ?', saveId,
+        )) as any;
+        saveOwnTeam = curTenure?.team_name ?? null;
         if (saveOwnTeam && !saveTeamNames.includes(saveOwnTeam)) saveTeamNames.push(saveOwnTeam);
       } catch { /* best-effort */ }
     }
