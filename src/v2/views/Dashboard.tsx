@@ -378,7 +378,7 @@ export function Dashboard({
             leagueName={leagueName}
           />
 
-          <StatBoard agg={agg} displayPoints={displayPoints} leaguePlayed={leaguePoints?.played ?? 0} />
+          <StatBoard agg={agg} displayPoints={displayPoints} leaguePlayed={leaguePoints?.played ?? 0} leagueAggPoints={leaguePoints?.points ?? null} />
 
           <LeagueTableSection
             snapshots={snapshots}
@@ -632,23 +632,15 @@ function StatBoard({
   agg,
   displayPoints,
   leaguePlayed,
+  leagueAggPoints,
 }: {
-  /** Cross-comp roll-up: played, W/D/L, scored, conceded, goal diff. */
   agg: Agg;
-  /** League-only points — null when no league match has been uploaded,
-   *  which paints the Points cell as a dash so the panel doesn't claim
-   *  a league result it can't back up. */
   displayPoints: number | null;
-  /** League-only matches played — anchors PPG so it stays consistent with
-   *  the displayPoints numerator. 0 when no league yet; PPG then dashes. */
   leaguePlayed: number;
+  leagueAggPoints: number | null;
 }) {
-  // PPG divides measured LEAGUE points by measured LEAGUE played so the
-  // ratio stays honest — a snapshot headline (33 pts) over cross-comp
-  // played (12 matches) would give 2.75 even when the user is 12-0 in
-  // cup and league combined.
-  const ppg = displayPoints != null && leaguePlayed > 0
-    ? (displayPoints / leaguePlayed).toFixed(2)
+  const ppg = leagueAggPoints != null && leaguePlayed > 0
+    ? (leagueAggPoints / leaguePlayed).toFixed(2)
     : null;
   return (
     <section className="mt-3" style={{ fontFamily: 'var(--font-sans)' }}>

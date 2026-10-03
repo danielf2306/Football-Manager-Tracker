@@ -14161,7 +14161,7 @@ app.post('/api/admin/import-photos-by-fm-id', async (req, res) => {
   const hasPhoto = new Set(existing.map((r) => r.player_id));
 
   const result = {
-    imported: [] as number[],
+    imported: [] as Array<{ player_id: number; fm_id: number }>,
     skipped_existing: [] as number[],
     unmapped: [] as number[],
     failed: [] as Array<{ fm_id: number; reason: string }>,
@@ -14205,7 +14205,7 @@ app.post('/api/admin/import-photos-by-fm-id', async (req, res) => {
           playerId, dataUrl,
         );
       }
-      result.imported.push(playerId);
+      result.imported.push({ player_id: playerId, fm_id: fmId });
     } catch (e: any) {
       result.failed.push({ fm_id: fmId, reason: e?.message ?? String(e) });
     }
