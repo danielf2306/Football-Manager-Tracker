@@ -49,7 +49,7 @@ import {
   type PartnershipMatch,
 } from './GoalPartnershipsSection';
 import type { LeagueSnapshot } from './LeagueTableSection';
-import { LEAGUE_FORMATS } from '@/src/leagues';
+import { LEAGUE_FORMATS, LEAGUE_COMPETITIONS } from '@/src/leagues';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Statistics — the season's advanced numbers, grouped by theme.
@@ -3394,7 +3394,11 @@ function LeagueAnalysisSection({
   const leagueName = React.useMemo(() => {
     if (matches.length === 0) return null;
     const counts = new Map<string, number>();
-    for (const m of matches) counts.set(m.competition, (counts.get(m.competition) ?? 0) + 1);
+    for (const m of matches) {
+      if (LEAGUE_COMPETITIONS.has(m.competition)) {
+        counts.set(m.competition, (counts.get(m.competition) ?? 0) + 1);
+      }
+    }
     let best: string | null = null;
     let max = 0;
     for (const [c, n] of counts)
@@ -3986,7 +3990,9 @@ function detectLeagueName(matches: MatchForRivals[]): string | null {
   if (matches.length === 0) return null;
   const counts = new Map<string, number>();
   for (const m of matches) {
-    counts.set(m.competition, (counts.get(m.competition) ?? 0) + 1);
+    if (LEAGUE_COMPETITIONS.has(m.competition)) {
+      counts.set(m.competition, (counts.get(m.competition) ?? 0) + 1);
+    }
   }
   let best: string | null = null;
   let max = 0;
