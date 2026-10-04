@@ -7148,6 +7148,12 @@ app.delete('/api/seasons/:id/stats', async (req, res) => {
     if (competition && competition !== 'All') {
       await removeCompetitionIfOrphan(Number(seasonId), competition);
     }
+    try {
+      const p = await import('./src/pushTriggers.js');
+      await p.sweepResolvedFormationPushes(db);
+    } catch (err) {
+      console.warn('[push] sweepResolvedFormationPushes failed after bulk match delete', err);
+    }
     res.json({ success: true });
   } catch (error) {
     console.error('Error deleting matches:', error);
@@ -7183,6 +7189,12 @@ app.delete('/api/seasons/:id', async (req, res) => {
       await tx.run('DELETE FROM player_transfers WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM seasons WHERE id = ?', seasonId);
     });
+    try {
+      const p = await import('./src/pushTriggers.js');
+      await p.sweepResolvedFormationPushes(db);
+    } catch (err) {
+      console.warn('[push] sweepResolvedFormationPushes failed after season delete', err);
+    }
     res.json({ success: true });
   } catch (error) {
     console.error('Error deleting season:', error);
@@ -8115,6 +8127,17 @@ app.delete('/api/matches/:id', async (req, res) => {
     });
     if (match?.season_id && match?.competition) {
       await removeCompetitionIfOrphan(match.season_id, match.competition);
+    }
+    // A sticky missing_opponent_formation push pinned to this match stays
+    // in the bell forever otherwise — the user deleted the match so the
+    // "fix the formation" action is impossible, and the push should fall
+    // out of the feed with the match. sweepResolvedFormationPushes marks
+    // any such push resolved once the underlying match row is gone.
+    try {
+      const p = await import('./src/pushTriggers.js');
+      await p.sweepResolvedFormationPushes(db);
+    } catch (err) {
+      console.warn('[push] sweepResolvedFormationPushes failed after match delete', matchId, err);
     }
     res.json({ success: true, deletedMatch: match, deletedPlayerStats: playerStats, deletedGoalEvents: goalEvents });
   } catch (error) {
@@ -19355,6 +19378,20 @@ async function startServer() {
   // club, so an existing rival list starts following its club immediately
   // instead of staying invisible to the user's other saves.
   await backfillRivalTeamNames(db);
+
+  // Sweep stale sticky missing_opponent_formation pushes on boot — one for
+  // a formation that's since been filled in, or (new as of 2026-10-02) one
+  // for a match that's been deleted since the push fired. Historically
+  // this only ran on the daily cron tick, so a push stuck from before the
+  // delete-sweep shipped stayed pinned until the next tick. Running it on
+  // boot clears those immediately after the deploy that carries the fix.
+  try {
+    const { sweepResolvedFormationPushes } = await import('./src/pushTriggers.js');
+    const swept = await sweepResolvedFormationPushes(db);
+    if (swept.resolved > 0) startupLog(`[startup] Resolved ${swept.resolved} stale formation push(es)`);
+  } catch (err) {
+    console.warn('[startup] sweepResolvedFormationPushes on boot failed:', (err as Error)?.message);
+  }
 
   // Fire-and-forget: bulk-import Wikipedia crests 15s after boot so it
   // doesn't extend startup. Skips teams that already have a logo, so
