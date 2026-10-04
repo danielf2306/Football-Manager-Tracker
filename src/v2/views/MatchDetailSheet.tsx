@@ -965,7 +965,10 @@ function displayToIso(s: string): string | null {
   if (!m) return null;
   const day = Number(m[1]);
   const mon = Number(m[2]);
+  const year = Number(m[3]);
   if (mon < 1 || mon > 12 || day < 1 || day > 31) return null;
+  const check = new Date(year, mon - 1, day);
+  if (check.getFullYear() !== year || check.getMonth() !== mon - 1 || check.getDate() !== day) return null;
   return `${m[3]}-${String(mon).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
