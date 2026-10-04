@@ -8341,7 +8341,7 @@ app.post('/api/upload-stats', async (req, res) => {
          - "Corners" → corners ; "Fouls" → fouls ; "Offsides" → offsides ; "Woodwork" → woodwork ; "Final Third Passes" → final_third_passes.
          - "Passes Completed" is shown as a percentage and/or as "completed/attempted" (e.g., "81%  307/379"). Use the PERCENTAGE for pass_accuracy (e.g., 81).
          - "Crosses Completed" is shown as a percentage AND as "completed/attempted" (e.g., "5%  1/18"). Use the RAW counts: crosses_completed = the first number (completed), crosses_total = the second number (attempted). If only a percentage is shown and no raw counts, leave crosses_completed/crosses_total as 0.
-         - shot_conversion: only set it if a conversion-rate value is explicitly shown; otherwise leave 0.
+         - shot_conversion: only set it if a conversion-rate value is explicitly shown; otherwise leave 0 — the server derives it from goals_for ÷ total_shots when both are present.
          - IGNORE these FM26 stats — we do NOT track them, do not force them into any field: NpXG, Long Shots, Shots Blocked, Progressive Passes, Ball Share, Headers Won, Tackles Won, Distance Covered, and the team-level "Average Rating".
 
       D) MATCH EVENTS PANEL (FM26):
@@ -8566,8 +8566,12 @@ app.post('/api/upload-stats', async (req, res) => {
               * Therefore: player_name = "Abada", assist_player_name = "El Khannouss". The name closest to the icon (Abada) is the scorer, the other (El Khannouss) is the assister.
               * The same goal in a home match would have the icon on the LEFT and the names in the same order — and Abada is still the scorer because the ratings panel still credits him with Gls=1.
           - Do NOT skip any goal events. ALL goals in the timeline must be extracted — regular goals, penalties, AND own goals.
-          - is_penalty is ONLY true when you see the specific goal/net icon with a mark inside.
-            If you are unsure whether it's a penalty, default to is_penalty=false (regular goal).
+          - is_penalty is true in ANY of these cases, so always set it on all three:
+            * The goal/net icon has a check/V-shape inside (converted penalty icon).
+            * The event text explicitly includes "pen", "pen.", "penalty" or "P" near the minute (e.g. "Gandelman pen 90+2'" or "pen. 55'"). This text cue is as authoritative as the icon — if either is present, is_penalty=true.
+            * The scorer summary (e.g. "Gandelman 49', pen 90+2'") lists the "pen" tag between times. Each tagged time maps to its OWN goal_event with is_penalty=true; untagged times stay regular.
+            If BOTH the icon and the text label are clearly absent, default to is_penalty=false (regular goal).
+          - After extracting goal_events, also populate the TOP-LEVEL penalties_scored field by COUNTING the goal_events where is_penalty=true AND is_penalty_missed is false/absent AND is_own_goal is false/absent. Do NOT leave penalties_scored at 0 when the goal_events contain a converted penalty. (The server auto-fills penalties_won from penalties_scored, so a correct count here cascades to both stats.)
 
       14. BASIC MATCH MODE (no advanced stats / no player ratings):
           Sometimes uploads contain only 1-2 basic screenshots showing just the match result, scoreline, and goal scorers — WITHOUT detailed player ratings or advanced match stats.
@@ -9465,9 +9469,36 @@ app.post('/api/upload-stats', async (req, res) => {
           ? data.goal_events.filter((e: any) => e.is_own_goal && !e.is_penalty_missed).length
           : 0;
 
-        // If penalties_scored > penalties_won, fix it: scoring a penalty implies winning it
-        const penaltiesScored = data.penalties_scored || 0;
-        const penaltiesWon = Math.max(data.penalties_won || 0, penaltiesScored);
+        // Penalties: Claude is told to fill both the top-level `penalties_scored`
+        // field AND flag each is_penalty=true inside goal_events, but FM26's
+        // match-stats panel doesn't surface a dedicated row for penalties
+        // scored, so Claude often leaves the top-level counter at 0 even when
+        // the goal timeline is tagged correctly. Count the tagged events
+        // ourselves and take the max — a "pen 90+2'" tag in the timeline then
+        // guarantees penalties_scored >= 1 downstream.
+        const penaltiesFromEvents = (data.goal_events && Array.isArray(data.goal_events))
+          ? data.goal_events.filter(
+              (e: any) => e.is_penalty && !e.is_penalty_missed && !e.is_own_goal,
+            ).length
+          : 0;
+        const penaltiesScored = Math.max(Number(data.penalties_scored) || 0, penaltiesFromEvents);
+        // Scoring a penalty implies winning one, so penalties_won is at least
+        // as high as penalties_scored. A penalty you WON but DIDN'T score
+        // (missed) can still be reported separately through penalties_won.
+        const penaltiesWon = Math.max(Number(data.penalties_won) || 0, penaltiesScored);
+
+        // Shot conversion: FM26's advanced-stats panel never shows a
+        // conversion-rate row, so Claude is told to leave the field 0 unless
+        // it finds one explicitly. Fall back to goals_for ÷ total_shots when
+        // both are present so the Advanced Stats panel has a real number
+        // instead of a flat 0. Keep one decimal place to match how user-
+        // provided rates are usually written (e.g. 38.9).
+        const totalShots = Number(data.total_shots) || 0;
+        const goalsFor = Number(data.goals_for) || 0;
+        let shotConversion = Number(data.shot_conversion) || 0;
+        if (shotConversion === 0 && totalShots > 0 && goalsFor > 0) {
+          shotConversion = Math.round((goalsFor / totalShots) * 1000) / 10;
+        }
 
         const ingestCompetition = applySummerQualifierRule(
           normalizeCompetition(data.competition || seasonLeagueComp),
@@ -9486,7 +9517,7 @@ app.post('/api/upload-stats', async (req, res) => {
           data.possession || 0,
           data.xg || 0,
           data.oppda || 0,
-          data.shot_conversion || 0,
+          shotConversion,
           data.shots_on_target || 0,
           data.total_shots || 0,
           penaltiesWon,
