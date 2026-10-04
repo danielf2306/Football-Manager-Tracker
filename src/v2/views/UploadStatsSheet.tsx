@@ -38,6 +38,13 @@ export type UploadStatsSheetProps = {
 
 type Stage = 'idle' | 'compressing' | 'uploading' | 'done' | 'error';
 
+type InsertedScorer = {
+  name: string;
+  minute: number | null;
+  is_penalty: boolean;
+  is_own_goal: boolean;
+};
+
 type InsertedMatch = {
   opponent: string;
   competition: string;
@@ -45,6 +52,16 @@ type InsertedMatch = {
   matchId: number;
   playerCount: number;
   date: string | null;
+  /** Richer summary shown in the success panel so the user can verify
+   *  the OCR grabbed the right scorers, venue, headline stats and MOTM
+   *  before closing the sheet. All fields are optional for backwards
+   *  compatibility with older server versions. */
+  venue?: 'home' | 'away' | 'neutral' | null;
+  stadium?: string | null;
+  xg?: number | null;
+  possession?: number | null;
+  scorers?: InsertedScorer[];
+  motm?: { name: string; rating: number } | null;
 };
 
 type SuccessSummary = {
@@ -428,6 +445,19 @@ function SuccessPanel({
         <div className="cap">{summary.matchesInserted === 1 ? 'Match Added' : 'Matches Added'}</div>
       </div>
 
+      {/* Per-match breakdown — one card per inserted match showing the
+         score, the scorers (with minute + penalty / own-goal tags), the
+         venue + stadium, the headline xG/possession and the MOTM. The
+         fields degrade gracefully: a basic-mode upload (just the
+         scoreline) still renders a card, just without the extras. */}
+      {summary.insertedMatches.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {summary.insertedMatches.map((m) => (
+            <MatchSummaryCard key={m.matchId} match={m} />
+          ))}
+        </div>
+      )}
+
       {summary.duplicates > 0 && (
         <div className="note amber">
           <span className="i">⚠</span>
@@ -475,6 +505,132 @@ function SuccessPanel({
 
       <button type="button" className="btn btn-pri" onClick={onClose}>Done</button>
     </>
+  );
+}
+
+/** One inserted-match card in the success panel.
+ *  Shows the scoreline, scorers with minute + penalty/OG tags, venue +
+ *  stadium, headline xG / possession, and the MOTM — everything the
+ *  user needs to confirm the OCR grabbed the right match before closing.
+ *  Every extended field is optional so older server responses (without
+ *  the extras) still render a slim card. */
+function MatchSummaryCard({ match }: { match: InsertedMatch; key?: React.Key }) {
+  const scoreParts = match.score.split('-');
+  const scoreFor = Number(scoreParts[0]);
+  const scoreAgainst = Number(scoreParts[1]);
+  const result =
+    Number.isFinite(scoreFor) && Number.isFinite(scoreAgainst)
+      ? scoreFor > scoreAgainst
+        ? 'W'
+        : scoreFor === scoreAgainst
+          ? 'D'
+          : 'L'
+      : null;
+  const tone =
+    result === 'W' ? 'var(--pos, #10b981)' : result === 'L' ? 'var(--neg, #ef4444)' : 'var(--ink-3)';
+  const venueLabel =
+    match.venue === 'home' ? 'Home' : match.venue === 'away' ? 'Away' : match.venue === 'neutral' ? 'Neutral' : null;
+  // Collapse scorers by player so a hat-trick reads "Gabay 52', 69', 81'"
+  // on one line instead of three — matches the FM match-summary layout
+  // the user already recognises.
+  const groupedScorers = React.useMemo(() => {
+    const scorers = match.scorers ?? [];
+    const groups = new Map<string, { name: string; events: InsertedScorer[] }>();
+    for (const s of scorers) {
+      const key = (s.is_own_goal ? '(OG) ' : '') + s.name;
+      const g = groups.get(key);
+      if (g) g.events.push(s);
+      else groups.set(key, { name: key, events: [s] });
+    }
+    return Array.from(groups.values());
+  }, [match.scorers]);
+
+  return (
+    <div
+      style={{
+        padding: '10px 12px',
+        borderRadius: 10,
+        background: 'var(--surface-2, var(--surface))',
+        border: '1px solid var(--line-soft)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 6,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+        <strong style={{ fontSize: 13, color: 'var(--ink)' }}>vs {match.opponent}</strong>
+        <span style={{ fontSize: 15, fontWeight: 800, color: tone, fontFamily: 'var(--font-mono, monospace)' }}>
+          {match.score}
+        </span>
+        {result && (
+          <span
+            style={{
+              fontSize: 9,
+              fontWeight: 800,
+              textTransform: 'uppercase',
+              letterSpacing: '0.08em',
+              padding: '2px 6px',
+              borderRadius: 6,
+              background: `color-mix(in srgb, ${tone} 18%, transparent)`,
+              color: tone,
+            }}
+          >
+            {result === 'W' ? 'Won' : result === 'D' ? 'Draw' : 'Lost'}
+          </span>
+        )}
+      </div>
+
+      <div style={{ fontSize: 11, color: 'var(--ink-3)', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {match.competition && <span>{match.competition}</span>}
+        {match.date && <span>· {match.date}</span>}
+        {venueLabel && <span>· {venueLabel}</span>}
+        {match.stadium && <span>· {match.stadium}</span>}
+      </div>
+
+      {groupedScorers.length > 0 && (
+        <div style={{ fontSize: 11.5, color: 'var(--ink-2)', lineHeight: 1.5 }}>
+          <span style={{ fontSize: 9, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--ink-3)', marginRight: 6 }}>
+            Scorers
+          </span>
+          {groupedScorers.map((g, i) => (
+            <span key={g.name}>
+              {i > 0 && <span style={{ color: 'var(--ink-4)' }}> · </span>}
+              <strong style={{ color: 'var(--ink)' }}>{g.name}</strong>{' '}
+              <span style={{ color: 'var(--ink-3)' }}>
+                {g.events
+                  .map((e) => `${e.minute != null ? e.minute + "'" : '—'}${e.is_penalty ? ' (pen)' : ''}`)
+                  .join(', ')}
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {(match.xg != null || match.possession != null || match.motm) && (
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 11, color: 'var(--ink-3)' }}>
+          {match.xg != null && (
+            <span>
+              <strong style={{ color: 'var(--ink)' }}>{match.xg.toFixed(2)}</strong> xG
+            </span>
+          )}
+          {match.possession != null && (
+            <span>
+              <strong style={{ color: 'var(--ink)' }}>{Math.round(match.possession)}%</strong> poss
+            </span>
+          )}
+          {match.motm && (
+            <span>
+              ⭐ <strong style={{ color: 'var(--ink)' }}>{match.motm.name}</strong>{' '}
+              <span style={{ color: 'var(--ink-3)' }}>{match.motm.rating.toFixed(2)}</span>
+            </span>
+          )}
+        </div>
+      )}
+
+      <div style={{ fontSize: 10.5, color: 'var(--ink-4)' }}>
+        {match.playerCount} player{match.playerCount === 1 ? '' : 's'} with stats
+      </div>
+    </div>
   );
 }
 
