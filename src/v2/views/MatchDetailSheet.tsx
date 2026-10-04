@@ -249,16 +249,22 @@ function MatchDetailBody({
     [match.goal_events],
   );
 
-  // Performance metrics — rings + tiles only render when we actually have data.
+  // Performance metrics — rings only; the advanced-stats tiles live in
+  // their own component (AdvancedStatsSection) which pulls directly from
+  // `match` so we don't have to parallel-maintain field lists here.
   const poss = num(match.possession);
   const pass = num(match.pass_accuracy);
   const xg = num(match.xg);
-  const shots = num(match.total_shots);
-  const sot = num(match.shots_on_target);
-  const oppda = num(match.oppda);
-  const corners = num(match.corners);
-  const fouls = num(match.fouls);
-  const hasPerf = poss + pass + xg + shots + sot + oppda + corners + fouls > 0;
+  const hasPerf =
+    poss +
+      pass +
+      xg +
+      num(match.total_shots) +
+      num(match.shots_on_target) +
+      num(match.oppda) +
+      num(match.corners) +
+      num(match.fouls) >
+    0;
 
   return (
     <div className="p-4 flex flex-col gap-4" style={{ fontFamily: 'var(--font-sans)' }}>
@@ -380,19 +386,11 @@ function MatchDetailBody({
         </section>
       )}
 
-      {/* Advanced stat tiles. */}
+      {/* Advanced stat tiles — six headline tiles always, the full
+         expanded grid behind a toggle so the sheet stays scrollable at
+         glance height but still exposes every stat the match carries. */}
       {hasPerf && (
-        <section>
-          <SecLabel>Advanced stats</SecLabel>
-          <div className="grid grid-cols-3 gap-2">
-            <StatTile label="Shots" value={trimNum(shots)} />
-            <StatTile label="On target" value={trimNum(sot)} />
-            <StatTile label="OPPDA" value={trimNum(oppda)} />
-            <StatTile label="Corners" value={trimNum(corners)} />
-            <StatTile label="Fouls" value={trimNum(fouls)} />
-            <StatTile label="Pass %" value={trimNum(pass)} />
-          </div>
-        </section>
+        <AdvancedStatsSection match={match} />
       )}
 
       {/* Claude-generated post-match analysis — on-demand, cached per match. */}
@@ -830,6 +828,78 @@ function StatTile({ label, value }: { label: string; value: string; key?: React.
       <div style={{ fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink-3)' }}>{label}</div>
       <div className="fmx-exp fmx-num" style={{ fontSize: 19, fontWeight: 800, marginTop: 4, color: 'var(--accent-strong, var(--accent))' }}>{value}</div>
     </div>
+  );
+}
+
+/** Advanced stats section with a six-tile glance view and a "Show all"
+ *  toggle that reveals every stat the match actually carries — shot
+ *  conversion, penalties, crosses, clear-cut chances, woodwork, final-
+ *  third passes, offsides, own goals. Tiles with zero / missing values
+ *  are hidden from the expanded view so a match without crosses
+ *  recorded doesn't paint half the panel with "0". */
+function AdvancedStatsSection({ match }: { match: FullMatch }) {
+  const [expanded, setExpanded] = React.useState(false);
+  const headline: Array<{ label: string; value: string }> = [
+    { label: 'Shots', value: trimNum(num(match.total_shots)) },
+    { label: 'On target', value: trimNum(num(match.shots_on_target)) },
+    { label: 'OPPDA', value: trimNum(num(match.oppda)) },
+    { label: 'Corners', value: trimNum(num(match.corners)) },
+    { label: 'Fouls', value: trimNum(num(match.fouls)) },
+    { label: 'Pass %', value: trimNum(num(match.pass_accuracy)) },
+  ];
+  // Each extra tile declares its own "do I have a value?" rule — most
+  // use "> 0" but penalties_won kept as a sibling of penalties_scored so
+  // a match where the user won a penalty but missed it still shows up.
+  const crossesCompleted = num(match.crosses_completed);
+  const crossesTotal = num(match.crosses_total);
+  const crossesLabel = crossesTotal > 0
+    ? `${crossesCompleted}/${crossesTotal}${crossesTotal > 0 ? ` · ${Math.round((crossesCompleted / crossesTotal) * 100)}%` : ''}`
+    : null;
+  const extras: Array<{ label: string; value: string } | null> = [
+    num(match.shot_conversion) > 0 ? { label: 'Shot conv.', value: `${trimNum(num(match.shot_conversion))}%` } : null,
+    num(match.penalties_scored) > 0 || num(match.penalties_won) > 0
+      ? { label: 'Pens scored/won', value: `${num(match.penalties_scored)}/${num(match.penalties_won)}` }
+      : null,
+    num(match.clear_cut_chances) > 0 ? { label: 'Clear-cut', value: trimNum(num(match.clear_cut_chances)) } : null,
+    crossesLabel ? { label: 'Crosses', value: crossesLabel } : null,
+    num(match.final_third_passes) > 0 ? { label: 'Final-3rd passes', value: trimNum(num(match.final_third_passes)) } : null,
+    num(match.offsides) > 0 ? { label: 'Offsides', value: trimNum(num(match.offsides)) } : null,
+    num(match.woodwork) > 0 ? { label: 'Woodwork', value: trimNum(num(match.woodwork)) } : null,
+    num(match.own_goals) > 0 ? { label: 'Own goals', value: trimNum(num(match.own_goals)) } : null,
+  ];
+  const extraTiles = extras.filter((t): t is { label: string; value: string } => t != null);
+  const hasExtras = extraTiles.length > 0;
+
+  return (
+    <section>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+        <SecLabel>Advanced stats</SecLabel>
+        {hasExtras && (
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            aria-expanded={expanded}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: '2px 6px',
+              cursor: 'pointer',
+              fontSize: 10,
+              fontWeight: 800,
+              letterSpacing: '0.08em',
+              textTransform: 'uppercase',
+              color: 'var(--accent, var(--team, #2563eb))',
+            }}
+          >
+            {expanded ? 'Show less ↑' : `Show all · +${extraTiles.length} ↓`}
+          </button>
+        )}
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {headline.map((t) => <StatTile key={t.label} label={t.label} value={t.value} />)}
+        {expanded && extraTiles.map((t) => <StatTile key={t.label} label={t.label} value={t.value} />)}
+      </div>
+    </section>
   );
 }
 

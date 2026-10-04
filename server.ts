@@ -8838,7 +8838,23 @@ app.post('/api/upload-stats', async (req, res) => {
     }
 
     const playersWithoutPosition: string[] = [];
-    const insertedMatches: { opponent: string; competition: string; score: string; matchId: number; playerCount: number; date: string | null }[] = [];
+    const insertedMatches: {
+      opponent: string;
+      competition: string;
+      score: string;
+      matchId: number;
+      playerCount: number;
+      date: string | null;
+      // Richer summary so the upload confirmation can show the scorers,
+      // venue, stadium, headline xG/possession and MOTM — not just the
+      // scoreline. Populated at write time below.
+      venue: 'home' | 'away' | 'neutral' | null;
+      stadium: string | null;
+      xg: number | null;
+      possession: number | null;
+      scorers: Array<{ name: string; minute: number | null; is_penalty: boolean; is_own_goal: boolean }>;
+      motm: { name: string; rating: number } | null;
+    }[] = [];
     const insertedMatchData: { matchId: number | bigint; data: any }[] = [];
     const duplicateMatches: { opponent: string; competition: string; score: string; match_date: string }[] = [];
 
@@ -9546,6 +9562,47 @@ app.post('/api/upload-stats', async (req, res) => {
         // actually made it into match_player_stats — Claude returning
         // 16 players who all silently dropped in the DB step should
         // still trip the warning. Fill in below after the write loop.
+        // Build the scorer list from the extracted goal_events. Minutes come
+        // through as either numbers or strings like "90+2"; we keep the raw
+        // numeric minute for sorting and let the client render the +N stoppage
+        // suffix separately if present. Own-goal events use the opposition
+        // scorer's name — flag that so the client can prefix "(OG)".
+        const scorers: Array<{ name: string; minute: number | null; is_penalty: boolean; is_own_goal: boolean }> = [];
+        if (Array.isArray(data.goal_events)) {
+          for (const e of data.goal_events) {
+            if (e?.is_penalty_missed) continue; // only converted goals belong in the summary
+            const nm = typeof e?.player_name === 'string' ? e.player_name.trim() : '';
+            if (!nm) continue;
+            const minuteRaw = e.minute;
+            const minute = typeof minuteRaw === 'number'
+              ? minuteRaw
+              : typeof minuteRaw === 'string'
+                ? (Number(minuteRaw.replace(/\+.*/, '').trim()) || null)
+                : null;
+            scorers.push({
+              name: nm,
+              minute: minute ?? null,
+              is_penalty: !!e.is_penalty,
+              is_own_goal: !!e.is_own_goal,
+            });
+          }
+          scorers.sort((a, b) => (a.minute ?? 999) - (b.minute ?? 999));
+        }
+
+        // MOTM — the highest-rated player we got from Claude. Null when no
+        // player rows were extracted (basic-mode upload). Ties broken by the
+        // first appearance.
+        let motm: { name: string; rating: number } | null = null;
+        if (Array.isArray(data.players)) {
+          for (const p of data.players) {
+            const r = Number(p?.rating);
+            if (!Number.isFinite(r) || r <= 0) continue;
+            if (!motm || r > motm.rating) {
+              motm = { name: String(p.name || '').trim() || 'Unknown', rating: Math.round(r * 100) / 100 };
+            }
+          }
+        }
+
         const insertedMatchIndex = insertedMatches.length;
         insertedMatches.push({
           opponent: data.opponent || 'Unknown',
@@ -9554,6 +9611,12 @@ app.post('/api/upload-stats', async (req, res) => {
           matchId: Number(matchId),
           playerCount: 0, // corrected below after the write loop
           date: data.match_date || null,
+          venue: (data.venue as 'home' | 'away' | 'neutral' | undefined) ?? null,
+          stadium: typeof data.stadium === 'string' && data.stadium.trim() ? data.stadium.trim() : null,
+          xg: Number.isFinite(Number(data.xg)) && Number(data.xg) > 0 ? Number(data.xg) : null,
+          possession: Number.isFinite(Number(data.possession)) && Number(data.possession) > 0 ? Number(data.possession) : null,
+          scorers,
+          motm,
         });
         insertedMatchData.push({ matchId: matchId as number, data });
 
