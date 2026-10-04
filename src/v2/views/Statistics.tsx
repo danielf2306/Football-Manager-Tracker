@@ -879,9 +879,10 @@ function previewFor(
       return { el: <FormDots form={form} size={TINY} />, note: 'recent form' };
     }
     case 'leagueAnalysisCat': {
-      // Cumulative points trend across the season — always derivable.
+      const league = detectLeagueName(matches);
+      const lm = league ? matches.filter((m) => m.competition === league) : [];
       let acc = 0;
-      const data = [...matches]
+      const data = [...lm]
         .sort((a, b) => {
           const da = a.match_date ?? '', db = b.match_date ?? '';
           if (!da && !db) return 0;
@@ -890,14 +891,16 @@ function previewFor(
           return da.localeCompare(db);
         })
         .map((m) => (acc += m.goals_for > m.goals_against ? 3 : m.goals_for === m.goals_against ? 1 : 0));
-      return { el: <Spark data={data.length ? data : [0]} height={30} />, note: 'points trend' };
+      return { el: <Spark data={data.length ? data : [0]} height={30} />, note: 'league points trend' };
     }
     case 'streaksCat': {
       const run = longestWinStreak(matches);
       return { el: <Pill tone="w">{run} win run</Pill>, note: 'longest win streak' };
     }
     case 'projectionsCat': {
-      const rec = recordOf(matches);
+      const league = detectLeagueName(matches);
+      const lm = league ? matches.filter((m) => m.competition === league) : matches;
+      const rec = recordOf(lm);
       return { el: statEl(rec.pts), note: `${rec.ppg.toFixed(2)} ppg pace` };
     }
     case 'lineupCat': {

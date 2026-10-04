@@ -802,7 +802,7 @@ export const LEAGUE_FORMATS: Record<string, LeagueFormat> = {
    ────────────────────────────────────────────────────────────────────── */
 
 // Core competitions always shown in competition selector (Israel + Europe).
-export const CORE_COMPETITIONS = ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers'];
+export const CORE_COMPETITIONS = ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers', 'UEFA Super Cup'];
 
 // Every known competition (leagues + domestic cups + European), de-duplicated.
 export const ALL_KNOWN_COMPETITIONS: string[] = Array.from(new Set([

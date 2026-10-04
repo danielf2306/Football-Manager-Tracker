@@ -16,6 +16,7 @@ const COMPETITION_ACCENT: Record<string, string> = {
   'EL Qualifiers': '#f59e0b',
   'Conference League': '#84cc16',
   'ECL Qualifiers': '#14b8a6',
+  'UEFA Super Cup': '#6366f1',
   'Super Cup': '#f59e0b',
   'State Cup': '#f97316',
   'Toto Cup': '#f97316',
