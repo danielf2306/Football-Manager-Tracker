@@ -1327,34 +1327,36 @@ export async function resolveOpponentFormationPush(db: Db, matchId: number): Pro
  *  we only touch rows where resolved_at IS NULL. */
 export async function sweepResolvedFormationPushes(db: Db): Promise<{ resolved: number }> {
   try {
-    if (db.isPg) {
-      const res = await db.run(
-        `UPDATE push_events
+    // A sticky missing_opponent_formation push resolves on EITHER of
+    // two conditions:
+    //   1. The underlying match now carries a formation (user — or the
+    //      auto-propagate path — filled it in).
+    //   2. The underlying match no longer exists (user deleted it).
+    //      Without this second branch the sticky notification stayed
+    //      pinned to a match that was already gone, with no action the
+    //      user could take to clear it.
+    // Both branches target rows whose event_key is
+    // 'missing_opponent_formation:match:<id>'. Postgres and SQLite share
+    // the same shape, differing only in '||' being usable in both as
+    // concat (SQLite supports it under the standard dialect).
+    const sql = `
+      UPDATE push_events
          SET resolved_at = CURRENT_TIMESTAMP
-         WHERE category = 'missing_opponent_formation'
-           AND resolved_at IS NULL
-           AND EXISTS (
-             SELECT 1 FROM matches m
-             WHERE m.opponent_formation IS NOT NULL
-               AND TRIM(m.opponent_formation) != ''
-               AND ('missing_opponent_formation:match:' || m.id) = push_events.event_key
-           )`,
-      );
-      // pg run() doesn't hand us affected rows in a typed way; report 0.
-      return { resolved: Number((res as { changes?: number }).changes ?? 0) };
-    }
-    const res = await db.run(
-      `UPDATE push_events
-       SET resolved_at = CURRENT_TIMESTAMP
        WHERE category = 'missing_opponent_formation'
          AND resolved_at IS NULL
-         AND EXISTS (
-           SELECT 1 FROM matches m
-           WHERE m.opponent_formation IS NOT NULL
-             AND TRIM(m.opponent_formation) != ''
-             AND ('missing_opponent_formation:match:' || m.id) = push_events.event_key
-         )`,
-    );
+         AND (
+           EXISTS (
+             SELECT 1 FROM matches m
+              WHERE m.opponent_formation IS NOT NULL
+                AND TRIM(m.opponent_formation) != ''
+                AND ('missing_opponent_formation:match:' || m.id) = push_events.event_key
+           )
+           OR NOT EXISTS (
+             SELECT 1 FROM matches m
+              WHERE ('missing_opponent_formation:match:' || m.id) = push_events.event_key
+           )
+         )`;
+    const res = await db.run(sql);
     return { resolved: Number((res as { changes?: number }).changes ?? 0) };
   } catch (err) {
     console.error('[pushTriggers] sweepResolvedFormationPushes failed:', err);
