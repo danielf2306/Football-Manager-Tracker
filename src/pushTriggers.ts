@@ -878,11 +878,20 @@ export async function checkClubGoalsMilestoneAndPush(db: Db, seasonId: number): 
     // twice, and higher ones only fire once they're really reached.
     const crossed = CLUB_GOALS_MILESTONES.filter((m) => goals >= m).sort((a, b) => b - a)[0];
     if (!crossed) return;
+    // Title names the milestone that was crossed; body reports the actual
+    // current tally. Pre-fix the title read e.g. "50 goals this season"
+    // while the body said "rack up 80 goals" — the mismatch read as a
+    // bug ("why 50 when I have 80?") when it was really milestone-event
+    // vs current-state. The "+" in the title closes that gap: the user
+    // sees "50+ goals this season — up to 80".
+    const bodyLead = goals === crossed
+      ? `${row.team_name ?? 'The club'} just hit ${goals} goals`
+      : `${row.team_name ?? 'The club'} are up to ${goals} goals`;
     await sendPush(db, {
       eventKey: `club_goals:season:${seasonId}:threshold:${crossed}`,
       category: 'club_goals_milestone',
-      title: `⚽ ${crossed} goals this season`,
-      body: `${row.team_name ?? 'The club'} rack up ${goals} goals${row.name ? ` in ${row.name}` : ''}.`,
+      title: `⚽ ${crossed}+ goals this season`,
+      body: `${bodyLead}${row.name ? ` in ${row.name}` : ''}.`,
       data: { seasonId: String(seasonId), goals: String(goals), threshold: String(crossed) },
       teamColor: row.team_color ?? undefined,
     });

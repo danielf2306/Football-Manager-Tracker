@@ -12057,9 +12057,15 @@ app.post('/api/push/test', async (req, res) => {
 app.get('/api/push/history', async (req, res) => {
   const limit = Math.max(1, Math.min(200, Number(req.query.limit ?? 100)));
   try {
+    // Dismissed rows stay in the table so sendPush()'s event_key dedupe
+    // keeps working — a repeated milestone trigger (e.g. "club record —
+    // biggest win" on the SAME historical match) must stay silent even
+    // after the user tapped Clear on the bell. The row is just hidden
+    // from the UI feed and the unread count.
     const rows = await db.all(
       `SELECT id, event_key, category, title, body, data_json, team_color, severity, seen_at, resolved_at, sent_at
        FROM push_events
+       WHERE dismissed_at IS NULL
        ORDER BY id DESC
        LIMIT ?`,
       limit,
@@ -12152,16 +12158,22 @@ app.post('/api/push/history/mark-seen', async (_req, res) => {
   }
 });
 
-// Clear the notification history — deletes every non-sticky push_event.
-// Sticky rows (missing_opponent_formation) hold pointers to unresolved
-// data problems, so we keep them until the underlying fix stamps
-// resolved_at. Response reports how many rows fell so the client can
-// reconcile its local list with the same delete criteria.
+// Clear the notification history — marks every non-sticky push_event
+// dismissed. The row stays in the table so sendPush()'s unique event_key
+// dedupe keeps working; a repeated trigger (e.g. "club record — biggest
+// win" on the SAME historical match that fires on every subsequent
+// upload) must stay silent after a Clear tap. Sticky rows
+// (missing_opponent_formation) are untouched — their resolution comes
+// from fixing the underlying data, not from the bell UI. Response
+// reports how many rows were hidden so the client can reconcile its
+// local list.
 app.post('/api/push/history/clear', async (_req, res) => {
   try {
     const result = await db.run(
-      `DELETE FROM push_events
-       WHERE category != 'missing_opponent_formation'`,
+      `UPDATE push_events
+       SET dismissed_at = CURRENT_TIMESTAMP
+       WHERE dismissed_at IS NULL
+         AND category != 'missing_opponent_formation'`,
     );
     const deleted = Number((result as any)?.changes ?? (result as any)?.rowCount ?? 0);
     res.json({ ok: true, deleted });
