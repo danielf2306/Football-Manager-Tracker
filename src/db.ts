@@ -601,6 +601,7 @@ const PG_SCHEMA = `
   ALTER TABLE push_events ADD COLUMN IF NOT EXISTS severity TEXT DEFAULT 'regular';
   ALTER TABLE push_events ADD COLUMN IF NOT EXISTS seen_at TIMESTAMP;
   ALTER TABLE push_events ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMP;
+  ALTER TABLE push_events ADD COLUMN IF NOT EXISTS dismissed_at TIMESTAMP;
 `;
 
 // ─── SQLite Schema (base tables, migrations add columns) ────────────────────
@@ -805,6 +806,7 @@ const SQLITE_MIGRATIONS = [
   { sql: "ALTER TABLE push_events ADD COLUMN severity TEXT DEFAULT 'regular'", label: 'push_events_severity' },
   { sql: 'ALTER TABLE push_events ADD COLUMN seen_at DATETIME', label: 'push_events_seen_at' },
   { sql: 'ALTER TABLE push_events ADD COLUMN resolved_at DATETIME', label: 'push_events_resolved_at' },
+  { sql: 'ALTER TABLE push_events ADD COLUMN dismissed_at DATETIME', label: 'push_events_dismissed_at' },
   {
     sql: `CREATE TABLE IF NOT EXISTS save_rivals (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
