@@ -976,7 +976,7 @@ export async function checkTrophyDoubleTrebleAndPush(db: Db, seasonId: number): 
       seasonId,
     )) as { cnt: number } | undefined;
     const count = Number(won?.cnt ?? 0);
-    if (count !== 2 && count !== 3) return;
+    if (count < 2) return;
 
     const ctx = (await db.get(
       `SELECT s.name, s.team_name, t.team_color
@@ -986,8 +986,8 @@ export async function checkTrophyDoubleTrebleAndPush(db: Db, seasonId: number): 
       seasonId,
     )) as { name: string | null; team_name: string | null; team_color: string | null } | undefined;
 
-    const label = count === 2 ? 'double' : 'treble';
-    const emoji = count === 2 ? '🥈🥇' : '🏆🏆🏆';
+    const label = count === 2 ? 'double' : count === 3 ? 'treble' : `${count}-trophy haul`;
+    const emoji = count === 2 ? '🥈🥇' : count === 3 ? '🏆🏆🏆' : '👑';
 
     await sendPush(db, {
       eventKey: `trophy_${label}:season:${seasonId}`,
@@ -1336,9 +1336,9 @@ export async function sweepResolvedFormationPushes(db: Db): Promise<{ resolved: 
     //      pinned to a match that was already gone, with no action the
     //      user could take to clear it.
     // Both branches target rows whose event_key is
-    // 'missing_opponent_formation:match:<id>'. Postgres and SQLite share
-    // the same shape, differing only in '||' being usable in both as
-    // concat (SQLite supports it under the standard dialect).
+    // 'missing_opponent_formation:match:<id>'. CAST(m.id AS TEXT) is
+    // required because PostgreSQL does not implicitly cast integers to
+    // text with the || operator (SQLite does).
     const sql = `
       UPDATE push_events
          SET resolved_at = CURRENT_TIMESTAMP
@@ -1349,11 +1349,11 @@ export async function sweepResolvedFormationPushes(db: Db): Promise<{ resolved: 
              SELECT 1 FROM matches m
               WHERE m.opponent_formation IS NOT NULL
                 AND TRIM(m.opponent_formation) != ''
-                AND ('missing_opponent_formation:match:' || m.id) = push_events.event_key
+                AND ('missing_opponent_formation:match:' || CAST(m.id AS TEXT)) = push_events.event_key
            )
            OR NOT EXISTS (
              SELECT 1 FROM matches m
-              WHERE ('missing_opponent_formation:match:' || m.id) = push_events.event_key
+              WHERE ('missing_opponent_formation:match:' || CAST(m.id AS TEXT)) = push_events.event_key
            )
          )`;
     const res = await db.run(sql);
