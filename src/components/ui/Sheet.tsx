@@ -74,14 +74,20 @@ export function Sheet({
             }
           `}</style>
           <div className="sheet-panel flex flex-col flex-1 min-h-0">
-            {/* Mobile drag handle — tap to toggle fullscreen */}
+            {/* Mobile drag handle — tap to toggle fullscreen. Browser's
+                default focus ring (an orange / yellow box on Android
+                Chrome) ran the width of the row and bled into the sheet
+                content, which users read as "something's broken". Kill
+                the native ring here; the inner handle pill still shifts
+                colour on focus-visible so keyboard users get a cue. */}
             <button
               type="button"
               onClick={() => setExpanded((v) => !v)}
               aria-label={expanded ? 'Collapse sheet' : 'Expand sheet to fullscreen'}
-              className="md:hidden flex justify-center pt-2 pb-1 group"
+              className="md:hidden flex justify-center pt-2 pb-1 group focus:outline-none focus-visible:outline-none"
+              style={{ WebkitTapHighlightColor: 'transparent' }}
             >
-              <div className="w-10 h-1 rounded-full transition-colors" style={{ background: 'var(--surface-3)' }} />
+              <div className="w-10 h-1 rounded-full transition-colors group-focus-visible:bg-[var(--accent,var(--team,#2563eb))]" style={{ background: 'var(--surface-3)' }} />
             </button>
 
             {header && (
