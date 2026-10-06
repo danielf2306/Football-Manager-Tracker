@@ -879,9 +879,9 @@ function previewFor(
       return { el: <FormDots form={form} size={TINY} />, note: 'recent form' };
     }
     case 'leagueAnalysisCat': {
-      // Cumulative points trend across the season — always derivable.
+      const leagueOnly = matches.filter((m) => LEAGUE_COMPETITIONS.has(m.competition));
       let acc = 0;
-      const data = [...matches]
+      const data = [...leagueOnly]
         .sort((a, b) => {
           const da = a.match_date ?? '', db = b.match_date ?? '';
           if (!da && !db) return 0;

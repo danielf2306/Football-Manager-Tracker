@@ -14,6 +14,7 @@
 
 import type { Db } from './db-wrapper.js';
 import { sendPush } from './push.js';
+import { LEAGUE_FORMATS } from './leagues.js';
 
 interface MatchContext {
   match_id: number;
@@ -494,13 +495,36 @@ export async function checkSeasonEndPushes(db: Db, seasonId: number): Promise<vo
     const club = ctx.team_name ?? 'The club';
     const teamColor = ctx.team_color ?? undefined;
 
-    // European qualification — heuristic on top-4 / top-6 buckets that
-    // works for every top-5 league without needing the format registry:
-    //   1 → league champion (trophy_won handles the celebration too)
-    //   2–4 → Champions League
-    //   5   → Europa League
-    //   6   → Conference League
-    if (pos >= 2 && pos <= 4) {
+    // Look up the league format to determine which positions earn European
+    // qualification and which drop into the relegation zone. The defaultRules
+    // map on each LEAGUE_FORMATS entry carries labels like "Champions League
+    // Group Stage", "Europa League Group Stage", "Conference League Qualifiers",
+    // "Relegation", etc. When the league isn't in the registry we fall back to
+    // a conservative top-5-league heuristic (positions 2-4 CL, 5 EL, 6 ECL,
+    // bottom-3 relegation) so existing saves whose league hasn't been added
+    // still get a reasonable push.
+    const fmt = ctx.league_name ? LEAGUE_FORMATS[ctx.league_name] : null;
+    const rule = fmt?.defaultRules?.[pos] ?? null;
+    const ruleLC = rule?.toLowerCase() ?? '';
+
+    const isEuropean = ruleLC.includes('champions league') || ruleLC.includes('europa') || ruleLC.includes('conference');
+    const isRelegation = ruleLC.includes('relegation');
+
+    if (isEuropean && pos >= 2) {
+      const comp = ruleLC.includes('champions league') ? 'Champions League'
+        : ruleLC.includes('europa') ? 'Europa League'
+        : 'Conference League';
+      const tag = ruleLC.includes('champions league') ? 'cl'
+        : ruleLC.includes('europa') ? 'el' : 'ecl';
+      await sendPush(db, {
+        eventKey: `european:${seasonId}:${tag}`,
+        category: 'european_qualification',
+        title: `🇪🇺 ${comp} — locked in`,
+        body: `${club} finished ${ordinal(pos)}${ctx.league_name ? ` in ${ctx.league_name}` : ''}. ${comp} spot secured.`,
+        data: { seasonId: String(seasonId), position: String(pos), competition: comp },
+        teamColor,
+      });
+    } else if (!fmt && pos >= 2 && pos <= 4) {
       await sendPush(db, {
         eventKey: `european:${seasonId}:cl`,
         category: 'european_qualification',
@@ -509,7 +533,7 @@ export async function checkSeasonEndPushes(db: Db, seasonId: number): Promise<vo
         data: { seasonId: String(seasonId), position: String(pos), competition: 'Champions League' },
         teamColor,
       });
-    } else if (pos === 5) {
+    } else if (!fmt && pos === 5) {
       await sendPush(db, {
         eventKey: `european:${seasonId}:el`,
         category: 'european_qualification',
@@ -518,7 +542,7 @@ export async function checkSeasonEndPushes(db: Db, seasonId: number): Promise<vo
         data: { seasonId: String(seasonId), position: String(pos), competition: 'Europa League' },
         teamColor,
       });
-    } else if (pos === 6) {
+    } else if (!fmt && pos === 6) {
       await sendPush(db, {
         eventKey: `european:${seasonId}:ecl`,
         category: 'european_qualification',
@@ -529,11 +553,16 @@ export async function checkSeasonEndPushes(db: Db, seasonId: number): Promise<vo
       });
     }
 
-    // Relegation — bottom-3 buckets. We don't know the total teams from
-    // seasons alone; use "position >= 18" as a broad safety net (top-5
-    // leagues sit at 18 or 20 teams total, and 18+ is comfortably in
-    // the drop zone everywhere).
-    if (pos >= 18) {
+    if (isRelegation) {
+      await sendPush(db, {
+        eventKey: `relegation:${seasonId}:in`,
+        category: 'relegation_threat',
+        title: `⚠️ Relegation`,
+        body: `${club} finished ${ordinal(pos)}${ctx.league_name ? ` in ${ctx.league_name}` : ''}. The season ends in the drop zone.`,
+        data: { seasonId: String(seasonId), position: String(pos) },
+        teamColor,
+      });
+    } else if (!fmt && pos >= 18) {
       await sendPush(db, {
         eventKey: `relegation:${seasonId}:in`,
         category: 'relegation_threat',
@@ -985,7 +1014,7 @@ export async function checkTrophyDoubleTrebleAndPush(db: Db, seasonId: number): 
       seasonId,
     )) as { cnt: number } | undefined;
     const count = Number(won?.cnt ?? 0);
-    if (count !== 2 && count !== 3) return;
+    if (count < 2) return;
 
     const ctx = (await db.get(
       `SELECT s.name, s.team_name, t.team_color
@@ -995,8 +1024,8 @@ export async function checkTrophyDoubleTrebleAndPush(db: Db, seasonId: number): 
       seasonId,
     )) as { name: string | null; team_name: string | null; team_color: string | null } | undefined;
 
-    const label = count === 2 ? 'double' : 'treble';
-    const emoji = count === 2 ? '🥈🥇' : '🏆🏆🏆';
+    const label = count === 2 ? 'double' : count === 3 ? 'treble' : count === 4 ? 'quadruple' : `${count} trophies`;
+    const emoji = count >= 4 ? '👑' : count === 3 ? '🏆🏆🏆' : '🥈🥇';
 
     await sendPush(db, {
       eventKey: `trophy_${label}:season:${seasonId}`,
