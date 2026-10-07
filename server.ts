@@ -671,6 +671,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
             const mph = matchIds.map(() => '?').join(',');
             await tx.run(`DELETE FROM match_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${mph})`, ...matchIds);
+            try { await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${mph})`, ...matchIds); } catch { /* table may not exist yet */ }
             await tx.run(`DELETE FROM matches WHERE id IN (${mph})`, ...matchIds);
           }
           await tx.run(`DELETE FROM season_competitions WHERE season_id IN (${ph})`, ...seasonIds);
@@ -693,6 +694,8 @@ app.delete('/api/saves/:saveId', async (req, res) => {
         await tx.run('UPDATE saves SET current_tenure_id = NULL WHERE id = ?', saveId);
         await tx.run(`DELETE FROM tenures WHERE id IN (${tenureIds.map(() => '?').join(',')})`, ...tenureIds);
       }
+      try { await tx.run('DELETE FROM save_rivals WHERE save_id = ?', saveId); } catch { /* table may not exist yet */ }
+      try { await tx.run('DELETE FROM push_devices WHERE save_id = ?', saveId); } catch { /* table may not exist yet */ }
       await tx.run('DELETE FROM saves WHERE id = ?', saveId);
     });
     res.json({ success: true });
@@ -5361,6 +5364,8 @@ app.post('/api/player-rename', async (req, res) => {
 app.post('/api/hall-of-fame/:teamName', async (req, res) => {
   const teamName = req.params.teamName;
   const { category, playerName, value, numericValue, detail, shirtNumber, isFromFm } = req.body;
+  if (!category || typeof category !== 'string') return res.status(400).json({ error: 'category is required' });
+  if (value === undefined || value === null) return res.status(400).json({ error: 'value is required' });
   try {
     // Check if player already exists in this category - if so, update instead of duplicating
     if (playerName) {
@@ -7142,6 +7147,7 @@ app.delete('/api/seasons/:id/stats', async (req, res) => {
         const placeholders = matchIds.map(() => '?').join(',');
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
+        try { await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds); } catch { /* table may not exist yet */ }
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
       }
     });
@@ -7173,6 +7179,7 @@ app.delete('/api/seasons/:id', async (req, res) => {
         const placeholders = matchIds.map(() => '?').join(',');
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
+        try { await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds); } catch { /* table may not exist yet */ }
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
       }
       await tx.run('DELETE FROM season_competitions WHERE season_id = ?', seasonId);
@@ -7559,6 +7566,7 @@ app.post('/api/matches/bulk-delete', async (req, res) => {
       for (const id of matchIds) {
         await tx.run('DELETE FROM match_goals WHERE match_id = ?', id);
         await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', id);
+        try { await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', id); } catch { /* table may not exist yet */ }
         await tx.run('DELETE FROM matches WHERE id = ?', id);
       }
     });
@@ -7825,6 +7833,7 @@ app.put('/api/seasons/:id/end', async (req, res) => {
   try {
     const { league_position } = req.body;
     const seasonId = Number(req.params.id);
+    if (!Number.isFinite(seasonId)) return res.status(400).json({ error: 'invalid seasonId' });
     await db.run('UPDATE seasons SET is_ended = 1, league_position = ? WHERE id = ?',
       league_position ?? null, seasonId);
     const season = await db.get('SELECT * FROM seasons WHERE id = ?', seasonId) as any;
@@ -8123,6 +8132,7 @@ app.delete('/api/matches/:id', async (req, res) => {
     await db.transaction(async (tx) => {
       await tx.run('DELETE FROM match_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', matchId);
+      try { await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', matchId); } catch { /* table may not exist yet */ }
       await tx.run('DELETE FROM matches WHERE id = ?', matchId);
     });
     if (match?.season_id && match?.competition) {
@@ -10610,6 +10620,7 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
 app.delete('/api/seasons/:id/league-tables/:snapshotId', async (req, res) => {
   try {
     const snapshotId = Number(req.params.snapshotId);
+    if (!Number.isFinite(snapshotId)) return res.status(400).json({ error: 'invalid snapshotId' });
     await db.transaction(async (tx) => {
       await tx.run('DELETE FROM league_table_entries WHERE snapshot_id = ?', snapshotId);
       await tx.run('DELETE FROM league_table_snapshots WHERE id = ?', snapshotId);
@@ -10850,6 +10861,7 @@ app.delete('/api/team-historical-placements', async (req, res) => {
 app.put('/api/league-table-entries/:id', async (req, res) => {
   try {
     const entryId = Number(req.params.id);
+    if (!Number.isFinite(entryId)) return res.status(400).json({ error: 'invalid id' });
     const { position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, points_deduction, deduction_reason } = req.body || {};
     const existing = await db.get('SELECT * FROM league_table_entries WHERE id = ?', entryId) as any;
     if (!existing) return res.status(404).json({ error: 'entry not found' });
@@ -13818,110 +13830,6 @@ app.post('/api/admin/merge-duplicate-rows', async (req, res) => {
     }
   }
   res.json({ merged, failed });
-});
-
-// Apply the regens list end-to-end. Body:
-//   { rows: [{ full_name, fm_id, position? }, ...] }
-// For each row:
-//   1. Match existing (four tiers: full_name / exact / last-1 / last-2,
-//      diacritic-insensitive) → UPDATE is_regen=1  (marked)
-//   2. Not found + has fm_id → INSERT new row is_regen=1  (created)
-//   3. Ambiguous match → surface as unmatched (user picks manually)
-// This closes the loop for regens who never played and don't have a
-// tracker row at all.
-app.post('/api/admin/apply-regens', async (req, res) => {
-  const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
-  if (!rows) return res.status(400).json({ error: 'body must be { rows: [{full_name, fm_id, position?}, ...] }' });
-
-  const norm = (s: string): string =>
-    s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-
-  const players = (await db.all('SELECT id, name, full_name FROM players')) as Array<{ id: number; name: string; full_name: string | null }>;
-  const byExactName = new Map<string, number[]>();
-  const byExactFullName = new Map<string, number[]>();
-  const byLast1 = new Map<string, number[]>();
-  const byLast2 = new Map<string, number[]>();
-  const taken = new Set<string>();
-  const push = (m: Map<string, number[]>, k: string, id: number) => {
-    (m.get(k) ?? m.set(k, []).get(k)!).push(id);
-  };
-  for (const p of players) {
-    const clean = (p.name ?? '').trim();
-    if (clean) {
-      taken.add(clean.toLowerCase());
-      push(byExactName, norm(clean), p.id);
-      const tokens = clean.split(/\s+/);
-      push(byLast1, norm(tokens.slice(-1).join(' ')), p.id);
-      if (tokens.length >= 2) push(byLast2, norm(tokens.slice(-2).join(' ')), p.id);
-    }
-    const full = (p.full_name ?? '').trim();
-    if (full) push(byExactFullName, norm(full), p.id);
-  }
-
-  const marked: Array<{ full_name: string; player_id: number }> = [];
-  const created: Array<{ name: string; full_name: string; fm_id: number; player_id: number }> = [];
-  const unmatched: Array<{ full_name: string; reason: string }> = [];
-
-  for (const row of rows) {
-    const fullName = String(row?.full_name ?? '').trim();
-    if (!fullName) continue;
-    const fmId = Number(row?.fm_id);
-    const position = row?.position ? String(row.position).trim() || null : null;
-    const key = norm(fullName);
-    const tokens = fullName.split(/\s+/);
-    let hits = byExactFullName.get(key) ?? [];
-    if (hits.length === 0) hits = byExactName.get(key) ?? [];
-    if (hits.length === 0) hits = byLast1.get(norm(tokens.slice(-1).join(' '))) ?? [];
-    if (hits.length === 0 && tokens.length >= 2) hits = byLast2.get(norm(tokens.slice(-2).join(' '))) ?? [];
-
-    if (hits.length === 1) {
-      await db.run('UPDATE players SET is_regen = 1 WHERE id = ?', hits[0]);
-      marked.push({ full_name: fullName, player_id: hits[0] });
-      continue;
-    }
-    if (hits.length > 1) {
-      unmatched.push({ full_name: fullName, reason: `${hits.length} players share this name — mark manually` });
-      continue;
-    }
-    // No match — create a new regen row when we have an fm_id.
-    if (!Number.isInteger(fmId) || fmId <= 0) {
-      unmatched.push({ full_name: fullName, reason: 'no match and no fm_id — cannot create' });
-      continue;
-    }
-    const lastToken = fullName.split(/\s+/).slice(-1)[0];
-    let name = lastToken;
-    if (taken.has(name.toLowerCase())) {
-      if (taken.has(fullName.toLowerCase())) {
-        unmatched.push({ full_name: fullName, reason: `both "${lastToken}" and "${fullName}" already exist` });
-        continue;
-      }
-      name = fullName;
-    }
-    try {
-      let playerId: number;
-      if (db.isPg) {
-        const inserted = (await db.get(
-          `INSERT INTO players (name, full_name, fm_id, position, retired, is_regen)
-           VALUES (?, ?, ?, ?, 0, 1)
-           RETURNING id`,
-          name, fullName, fmId, position,
-        )) as { id: number };
-        playerId = inserted.id;
-      } else {
-        const inserted = (await db.run(
-          `INSERT INTO players (name, full_name, fm_id, position, retired, is_regen)
-           VALUES (?, ?, ?, ?, 0, 1)`,
-          name, fullName, fmId, position,
-        )) as any;
-        playerId = inserted.lastInsertRowid ?? inserted.lastID ?? 0;
-      }
-      taken.add(name.toLowerCase());
-      created.push({ name, full_name: fullName, fm_id: fmId, player_id: playerId });
-    } catch (e: any) {
-      unmatched.push({ full_name: fullName, reason: e?.message ?? String(e) });
-    }
-  }
-  res.json({ marked, created, unmatched });
 });
 
 // Apply the regens list end-to-end. Body:
@@ -18370,7 +18278,9 @@ app.get('/api/known-clubs', async (_req, res) => {
 // Delete a transfer event
 app.delete('/api/player-transfers/:id', async (req, res) => {
   try {
-    await db.run('DELETE FROM player_transfers WHERE id = ?', Number(req.params.id));
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id)) return res.status(400).json({ error: 'invalid id' });
+    await db.run('DELETE FROM player_transfers WHERE id = ?', id);
     res.json({ success: true });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -18484,6 +18394,8 @@ app.delete('/api/players/:id', async (req, res) => {
       try { await tx.run('UPDATE match_goals SET assist_player_id = NULL WHERE assist_player_id = ?', id); } catch { /* best-effort */ }
       await tx.run('DELETE FROM player_transfers WHERE player_id = ?', id);
       await tx.run('DELETE FROM hall_of_fame WHERE player_name = ?', player.name);
+      try { await tx.run('DELETE FROM player_photos WHERE player_id = ?', id); } catch { /* table may not exist yet */ }
+      try { await tx.run('DELETE FROM player_save_full_names WHERE player_name = ?', player.name); } catch { /* table may not exist yet */ }
       await tx.run('DELETE FROM players WHERE id = ?', id);
     });
     res.json({ success: true, deleted: player.name });
