@@ -145,11 +145,13 @@ function num(v: string | number | null | undefined): number {
  *  conversion / PPDA stay neutral — mirroring the design's `hl4`. */
 export function headlineMetrics(team: TeamAgg | null | undefined): HeadlineMetric[] {
   const t = team ?? {};
+  const has = (v: string | number | null | undefined): boolean =>
+    v != null && v !== '' && Number.isFinite(Number(v)) && Number(v) !== 0;
   return [
-    { key: 'poss', label: 'Poss', value: `${num(t.average_possession)}%`, accent: true },
-    { key: 'xgm', label: 'xG/m', value: num(t.xg).toFixed(2), accent: true },
-    { key: 'conv', label: 'Conv', value: `${num(t.shot_conversion)}%`, accent: false },
-    { key: 'ppda', label: 'PPDA', value: `${num(t.oppda)}`, accent: false },
+    { key: 'poss', label: 'Poss', value: has(t.average_possession) ? `${num(t.average_possession)}%` : '—', accent: true },
+    { key: 'xgm', label: 'xG/m', value: has(t.xg) ? num(t.xg).toFixed(2) : '—', accent: true },
+    { key: 'conv', label: 'Conv', value: has(t.shot_conversion) ? `${num(t.shot_conversion)}%` : '—', accent: false },
+    { key: 'ppda', label: 'PPDA', value: has(t.oppda) ? `${num(t.oppda)}` : '—', accent: false },
   ];
 }
 

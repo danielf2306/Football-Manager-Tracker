@@ -186,10 +186,10 @@ export function pickXI(form: string, squad: XIPlayer[]): Slot[] {
   return slots;
 }
 
-/** Mean rating of the seated eleven, to 2 dp, or '—' when empty. */
+/** Mean rating of the seated eleven, to 2 dp, or '—' when empty/unrated. */
 export const avgOf = (xi: Slot[]): string => {
-  const ps = xi.filter((s) => s.player);
-  return ps.length ? (ps.reduce((s, o) => s + (o.player as XIPlayer).rating, 0) / ps.length).toFixed(2) : '—';
+  const rated = xi.filter((s) => s.player && (s.player as XIPlayer).rating > 0);
+  return rated.length ? (rated.reduce((s, o) => s + (o.player as XIPlayer).rating, 0) / rated.length).toFixed(2) : '—';
 };
 
 /** True when the player can take this exact role (primary or secondary). */

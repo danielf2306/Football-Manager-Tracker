@@ -99,9 +99,9 @@ describe('headlineMetrics', () => {
     expect(out.filter((m) => m.accent).map((m) => m.key)).toEqual(['poss', 'xgm']);
   });
 
-  it('falls back to zeros when the aggregate is missing', () => {
+  it('falls back to dashes when the aggregate is missing', () => {
     const out = headlineMetrics(null);
-    expect(out.map((m) => m.value)).toEqual(['0%', '0.00', '0%', '0']);
+    expect(out.map((m) => m.value)).toEqual(['—', '—', '—', '—']);
   });
 });
 
