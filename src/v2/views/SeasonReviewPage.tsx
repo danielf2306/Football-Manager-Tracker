@@ -889,6 +889,7 @@ function Months({
 
 /* ── Goal timing — columns per 15 minutes ── */
 function GoalTiming({ t }: { t: NonNullable<ReviewResponse['goalTiming']> }) {
+  if (!t.buckets.length) return null;
   const max = Math.max(1, ...t.buckets.map((b) => b.goals));
   const peak = t.buckets.reduce((a, b) => (b.goals > a.goals ? b : a), t.buckets[0]);
   return (
