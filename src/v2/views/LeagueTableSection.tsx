@@ -169,12 +169,22 @@ export function LeagueTableSection({
     [sortedSnapshots, active],
   );
 
-  // Position → qualification colour, derived from the league's defaultRules.
-  // Empty map if the league isn't recognised; rows just render unstyled.
-  const qualByPosition = React.useMemo(
-    () => buildQualByPosition(leagueName ?? null, qualOverrides ?? null),
-    [leagueName, qualOverrides],
-  );
+  // Position → qualification colour. Domestic view uses the league's
+  // defaultRules; UEFA view substitutes the Swiss-model bands (1-8 →
+  // Round of 16, 9-24 → Playoff, 25-36 → Out) so the domestic playoff
+  // markers (CLQ / ELQ / COQ) don't bleed into a 36-team CL / EL / ECL
+  // table where they make no sense. Empty map if the league isn't
+  // recognised; rows just render unstyled.
+  const qualByPosition = React.useMemo(() => {
+    if (activeCompetition) {
+      const out: Record<number, QualKey> = {};
+      for (let p = 1; p <= 8; p++) out[p] = 'uefa_r16';
+      for (let p = 9; p <= 24; p++) out[p] = 'uefa_playoff';
+      for (let p = 25; p <= 36; p++) out[p] = 'uefa_out';
+      return out;
+    }
+    return buildQualByPosition(leagueName ?? null, qualOverrides ?? null);
+  }, [activeCompetition, leagueName, qualOverrides]);
 
   // Per-row override map — a team can have its own info_marker set via the
   // Edit row sheet (e.g. flagging a club as champion before the position-
@@ -469,6 +479,9 @@ const QUAL_LETTER: Record<QualKey, string> = {
   ecl_qualifier: 'COQ',
   relegation_playoff: 'RO',
   relegation: 'R',
+  uefa_r16: 'R16',
+  uefa_playoff: 'PO',
+  uefa_out: 'OUT',
 };
 
 function TableRow({
