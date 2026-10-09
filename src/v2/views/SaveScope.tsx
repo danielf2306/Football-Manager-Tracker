@@ -388,6 +388,28 @@ export function SaveScope({
   }, [stats?.matches, stats?.teamStats?.matches_played, activeLeagueName]);
   const teamMatchesPlayed = teamMatchesPlayedByCompetition.domestic;
 
+  // UEFA competitions the user is actually playing in this season — derived
+  // from the match ledger with qualifier legs folded into their parent.
+  // Powers both the LeagueTableSection toggle (which already consumed a
+  // Dashboard-local copy) and the Upload sheet's competition picker, so a
+  // save with no European run never sees CL/EL/ECL chips anywhere.
+  const participatingUefaCompetitions = React.useMemo(() => {
+    const UEFA_PARENT: Record<string, string> = {
+      'Champions League': 'Champions League',
+      'CL Qualifiers': 'Champions League',
+      'Europa League': 'Europa League',
+      'EL Qualifiers': 'Europa League',
+      'Conference League': 'Conference League',
+      'ECL Qualifiers': 'Conference League',
+    };
+    const found = new Set<string>();
+    for (const m of (stats?.matches as Array<{ competition?: string }> | undefined) ?? []) {
+      const canonical = m.competition ? UEFA_PARENT[m.competition] : undefined;
+      if (canonical) found.add(canonical);
+    }
+    return Array.from(found);
+  }, [stats?.matches]);
+
   // Shirt numbers live on hall_of_fame — fetched per club name.
   const hofUrl = activeSave.team_name
     ? `/api/hall-of-fame/${encodeURIComponent(activeSave.team_name)}?saveId=${activeSave.id}`
@@ -1012,6 +1034,7 @@ export function SaveScope({
         seasonId={activeSeasonId}
         defaultMatchesPlayed={teamMatchesPlayed}
         matchesPlayedByCompetition={teamMatchesPlayedByCompetition.byCompetition}
+        participatingCompetitions={participatingUefaCompetitions}
         // Pre-select whichever competition the toggle is currently on, so
         // tapping Upload while viewing the CL table opens the sheet with
         // CL already picked. The user can still change it before saving.

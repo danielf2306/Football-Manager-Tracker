@@ -42,6 +42,12 @@ export type UploadLeagueTableSheetProps = {
    *  switches the competition chip. Zero / missing entries fall back to
    *  leaving the field untouched. */
   matchesPlayedByCompetition?: Record<string, number>;
+  /** UEFA competitions the user is actually participating in this season
+   *  (detected from the match ledger — including qualifier legs). Only
+   *  these chips render in the Competition picker, so a save that never
+   *  plays in Europe doesn't see irrelevant CL/EL/ECL buttons. The
+   *  domestic League chip is always shown. */
+  participatingCompetitions?: string[];
   /** Pre-selects a UEFA competition when the sheet opens — handy when the
    *  user tapped "Upload" from an already-active CL/EL/ECL toggle. */
   defaultCompetition?: string | null;
@@ -59,6 +65,7 @@ export function UploadLeagueTableSheet({
   seasonId,
   defaultMatchesPlayed,
   matchesPlayedByCompetition,
+  participatingCompetitions,
   defaultCompetition,
   onClose,
   onUploaded,
@@ -212,12 +219,19 @@ export function UploadLeagueTableSheet({
       }
     >
       <div className="bcast">
-        {/* 01 · Competition — picks which table (and shape) to expect. */}
+        {/* 01 · Competition — picks which table (and shape) to expect.
+            Only the domestic League chip is unconditional; UEFA chips
+            appear only when the user is actually playing in that
+            competition this season (participatingCompetitions). A save
+            that never qualifies for Europe never sees CL/EL/ECL buttons
+            cluttering the picker. */}
         <div className="panel">
           <div className="ph"><span className="pn">01</span><span className="pt">Competition</span></div>
           <div className="pc">
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {COMPETITIONS.map((c) => {
+              {COMPETITIONS.filter((c) =>
+                c.key == null || (participatingCompetitions ?? []).includes(c.key),
+              ).map((c) => {
                 const active = competition === c.key;
                 return (
                   <button
