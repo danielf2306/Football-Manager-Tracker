@@ -78,31 +78,74 @@ export function RivalStatsSheet({
   const open = rivalId !== null;
   const [data, setData] = React.useState<StatsResponse | null>(null);
   const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  // Monotonic counter so Try again re-triggers the effect even when the
+  // other deps (rivalId, saveId) haven't changed.
+  const [retryTick, setRetryTick] = React.useState(0);
 
   React.useEffect(() => {
-    if (!open || rivalId == null) { setData(null); return; }
+    if (!open || rivalId == null) { setData(null); setError(null); return; }
     let cancelled = false;
     setLoading(true);
+    setError(null);
     (async () => {
       try {
         const res = await fetch(`/api/saves/${saveId}/rivals/${rivalId}/stats`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) {
+          // Prefer the server's error message when it hands one out.
+          let msg = `HTTP ${res.status}`;
+          try { const j = await res.json(); if (j?.error) msg = String(j.error); } catch { /* body wasn't JSON */ }
+          throw new Error(msg);
+        }
         const j = (await res.json()) as StatsResponse;
-        if (!cancelled) setData(j);
-      } catch {
-        if (!cancelled) setData(null);
+        if (!cancelled) { setData(j); setError(null); }
+      } catch (e: any) {
+        if (!cancelled) {
+          setData(null);
+          setError(e?.message || 'Failed to load rival stats');
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
-  }, [open, rivalId, saveId]);
+  }, [open, rivalId, saveId, retryTick]);
 
   return (
     <Sheet open={open} onClose={onClose} desktopWidth={520} ariaLabel="Rival stats">
-      {open && (loading || !data
+      {open && (loading
         ? <div className="hint" style={{ padding: 40, textAlign: 'center' }}>Loading rival stats…</div>
-        : <Body data={data} onClose={onClose} onSelectMatch={onSelectMatch} onSelectPlayerByName={onSelectPlayerByName} />
+        : error
+          ? (
+            <div style={{ padding: 32, textAlign: 'center' }}>
+              <div style={{ fontSize: 36, marginBottom: 8 }} aria-hidden>⚠️</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)', marginBottom: 6 }}>
+                Couldn’t load rival stats
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--ink-3)', maxWidth: 300, margin: '0 auto 14px', lineHeight: 1.4 }}>
+                {error}
+              </div>
+              <button
+                type="button"
+                onClick={() => setRetryTick((t) => t + 1)}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: 10,
+                  border: 'none',
+                  background: 'var(--team, var(--accent, #2563eb))',
+                  color: '#fff',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Try again
+              </button>
+            </div>
+          )
+          : data
+            ? <Body data={data} onClose={onClose} onSelectMatch={onSelectMatch} onSelectPlayerByName={onSelectPlayerByName} />
+            : null
       )}
     </Sheet>
   );
