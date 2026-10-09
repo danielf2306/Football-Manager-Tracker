@@ -34,9 +34,14 @@ const COMPETITIONS: Array<{ key: string | null; label: string; hint: string }> =
 export type UploadLeagueTableSheetProps = {
   open: boolean;
   seasonId: number | null;
-  /** Optional default for the matches-played field — usually the current
-   *  team's matches played, so the snapshot lands at the right matchday. */
+  /** Default for the matches-played field when the DOMESTIC league is
+   *  selected — the number of league matches the team has played. */
   defaultMatchesPlayed?: number;
+  /** Per-UEFA-competition match counts (CL / EL / ECL, qualifiers folded
+   *  into their parent). The sheet picks the right number when the user
+   *  switches the competition chip. Zero / missing entries fall back to
+   *  leaving the field untouched. */
+  matchesPlayedByCompetition?: Record<string, number>;
   /** Pre-selects a UEFA competition when the sheet opens — handy when the
    *  user tapped "Upload" from an already-active CL/EL/ECL toggle. */
   defaultCompetition?: string | null;
@@ -53,6 +58,7 @@ export function UploadLeagueTableSheet({
   open,
   seasonId,
   defaultMatchesPlayed,
+  matchesPlayedByCompetition,
   defaultCompetition,
   onClose,
   onUploaded,
@@ -66,6 +72,23 @@ export function UploadLeagueTableSheet({
   const { showToast } = useToast();
   const inputRef = React.useRef<HTMLInputElement>(null);
 
+  // Pick the right default matches-played for a given competition — UEFA
+  // chips use their own match count (qualifier legs folded in by the
+  // parent); domestic uses the regular season total.
+  const defaultForCompetition = React.useCallback(
+    (comp: string | null): number | null => {
+      if (comp == null) return defaultMatchesPlayed ?? null;
+      const n = matchesPlayedByCompetition?.[comp];
+      return typeof n === 'number' ? n : null;
+    },
+    [defaultMatchesPlayed, matchesPlayedByCompetition],
+  );
+
+  // Tracks whether the user hand-edited the matches-played input. Once they
+  // have, we stop auto-overwriting it when they tap a different competition
+  // chip — their typed value is kept.
+  const userEditedMatchesRef = React.useRef(false);
+
   const prevOpen = React.useRef(false);
   React.useEffect(() => {
     if (!open) {
@@ -76,12 +99,25 @@ export function UploadLeagueTableSheet({
       setStage('idle');
       setError(null);
       prevOpen.current = false;
+      userEditedMatchesRef.current = false;
     } else if (!prevOpen.current) {
       prevOpen.current = true;
-      if (defaultMatchesPlayed != null) setMatchesPlayed(String(defaultMatchesPlayed));
-      if (defaultCompetition !== undefined) setCompetition(defaultCompetition);
+      const initialComp = defaultCompetition !== undefined ? defaultCompetition : null;
+      setCompetition(initialComp);
+      const seed = defaultForCompetition(initialComp);
+      if (seed != null) setMatchesPlayed(String(seed));
     }
-  }, [open, defaultMatchesPlayed, defaultCompetition]);
+  }, [open, defaultMatchesPlayed, defaultCompetition, defaultForCompetition]);
+
+  // Switch the matches-played default when the user picks a different
+  // competition chip, UNLESS they've typed a value themselves — then their
+  // input is theirs to keep.
+  const handlePickCompetition = (next: string | null) => {
+    setCompetition(next);
+    if (userEditedMatchesRef.current) return;
+    const seed = defaultForCompetition(next);
+    if (seed != null) setMatchesPlayed(String(seed));
+  };
 
   // Keep stable blob: URLs per file for the thumbnail strip; recycle them
   // whenever the file list changes so a removed image doesn't leak.
@@ -187,7 +223,7 @@ export function UploadLeagueTableSheet({
                   <button
                     key={c.label}
                     type="button"
-                    onClick={() => setCompetition(c.key)}
+                    onClick={() => handlePickCompetition(c.key)}
                     disabled={busy}
                     aria-pressed={active}
                     style={{
@@ -327,7 +363,10 @@ export function UploadLeagueTableSheet({
                   max={60}
                   inputMode="numeric"
                   value={matchesPlayed}
-                  onChange={(e) => setMatchesPlayed(e.target.value)}
+                  onChange={(e) => {
+                    userEditedMatchesRef.current = true;
+                    setMatchesPlayed(e.target.value);
+                  }}
                   placeholder="e.g. 10"
                   className="field num"
                 />
