@@ -281,7 +281,14 @@ export function LeagueTableSection({
     (e) => e.is_user_team === 1 || (teamName && e.team_name === teamName),
   );
 
-  const defaultWindow = buildTopBottomWindow(active.entries);
+  // UEFA tables (CL / EL / ECL) show the top 10 only — the Swiss model's
+  // bottom tail is 25-36 (eliminated) and the user cares about the
+  // qualification race above the cut, not the departing clubs. The
+  // domestic view keeps the top-6 + bottom-2 split so a relegation
+  // battle stays visible.
+  const defaultWindow = activeCompetition
+    ? buildTopOnlyWindow(active.entries, 10)
+    : buildTopBottomWindow(active.entries);
   const defaultRowCount = defaultWindow.filter((v) => v.kind === 'row').length;
   const canExpand = active.entries.length > defaultRowCount;
   const visible = showAll
@@ -761,6 +768,20 @@ function buildQualByPosition(
     }
   }
   return out;
+}
+
+/**
+ * Top N only — used for UEFA tables where the Swiss model's bottom tail
+ * is just eliminated clubs the user doesn't care about. "Show all" still
+ * reveals the rest; this is the compact default view.
+ */
+function buildTopOnlyWindow(entries: LeagueEntry[], n: number): WindowItem[] {
+  const take = Math.min(n, entries.length);
+  const items: WindowItem[] = [];
+  for (let i = 0; i < take; i++) {
+    items.push({ kind: 'row', entry: entries[i], idx: i });
+  }
+  return items;
 }
 
 /**
