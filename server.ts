@@ -1420,8 +1420,11 @@ async function computeSaveLanding(saveId: number): Promise<any> {
   let points: number | null = null;
   let total: number | null = null;
   try {
+    // Save-landing standings only come from the MAIN league table — European
+    // tables (CL/EL/ECL) live in the same table keyed on `competition` and
+    // must not be surfaced here as the user's league position.
     const snap = await db.get(
-      `SELECT id FROM league_table_snapshots WHERE season_id = ? ORDER BY matches_played_at_upload DESC, uploaded_at DESC, id DESC LIMIT 1`,
+      `SELECT id FROM league_table_snapshots WHERE season_id = ? AND competition IS NULL ORDER BY matches_played_at_upload DESC, uploaded_at DESC, id DESC LIMIT 1`,
       season.id,
     ) as any;
     if (snap) {
@@ -3699,13 +3702,18 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
         // Fill in seasons that don't have a manual finish from snapshots.
         if (userTeamNorms.size > 0) {
           try {
+            // Final-position computation reads the MAIN league table only;
+            // the user's European-stage finish is a separate concept and
+            // doesn't belong in the career finish summary.
             const latestSnapsForFinish: any[] = await db.all(`
               SELECT s1.id, s1.season_id
               FROM league_table_snapshots s1
               WHERE s1.season_id IN (${ph})
+                AND s1.competition IS NULL
                 AND s1.id = (
                   SELECT s2.id FROM league_table_snapshots s2
                   WHERE s2.season_id = s1.season_id
+                    AND s2.competition IS NULL
                   ORDER BY s2.matches_played_at_upload DESC, s2.uploaded_at DESC, s2.id DESC
                   LIMIT 1
                 )
@@ -3921,14 +3929,18 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
         // Per-zone PPM. For each season, take the latest snapshot, derive zones,
         // classify each league match's opponent → zone bucket.
         if (ph) {
-          // Latest snapshot per season
+          // Latest MAIN LEAGUE snapshot per season — European tables live in
+          // the same relation keyed on `competition` and must not be the
+          // "latest snapshot" here.
           const latestSnapshots = await db.all(`
             SELECT s1.id, s1.season_id
             FROM league_table_snapshots s1
             WHERE s1.season_id IN (${ph})
+              AND s1.competition IS NULL
               AND s1.id = (
                 SELECT s2.id FROM league_table_snapshots s2
                 WHERE s2.season_id = s1.season_id
+                  AND s2.competition IS NULL
                 ORDER BY s2.matches_played_at_upload DESC, s2.uploaded_at DESC, s2.id DESC
                 LIMIT 1
               )
@@ -6036,8 +6048,10 @@ async function resolveLigatHaAlMaxForSeason(seasonId: number, userTeamName: stri
   const defaultMax = 36;
   if (!userTeamName) return defaultMax;
   try {
+    // Main-league scope only: the Playoff split lives in the Israeli league,
+    // not in UEFA tables, so a CL/EL/ECL snapshot must not be consulted.
     const snap = await db.get(
-      'SELECT id FROM league_table_snapshots WHERE season_id = ? ORDER BY matches_played_at_upload DESC, uploaded_at DESC LIMIT 1',
+      'SELECT id FROM league_table_snapshots WHERE season_id = ? AND competition IS NULL ORDER BY matches_played_at_upload DESC, uploaded_at DESC LIMIT 1',
       seasonId
     ) as any;
     if (!snap) return defaultMax;
@@ -10357,9 +10371,25 @@ app.get('/api/seasons/:id/trophies', async (req, res) => {
 app.get('/api/seasons/:id/league-tables', async (req, res) => {
   try {
     const seasonId = Number(req.params.id);
+    // Competition filter (new): `?competition=Champions%20League` scopes
+    // the response to the UEFA table for that competition; omitted or
+    // empty = main domestic league (backwards-compatible with every
+    // existing caller). `?all=1` returns every snapshot across every
+    // competition — used by the client to build the toggle without a
+    // round-trip per competition.
+    const compRaw = typeof req.query.competition === 'string' ? req.query.competition.trim() : '';
+    const wantAll = String(req.query.all || '').trim() === '1';
+    let whereExtra = ' AND competition IS NULL';
+    const extraParams: unknown[] = [];
+    if (wantAll) {
+      whereExtra = '';
+    } else if (compRaw) {
+      whereExtra = ' AND competition = ?';
+      extraParams.push(compRaw);
+    }
     const snapshots: any[] = await db.all(
-      'SELECT * FROM league_table_snapshots WHERE season_id = ? ORDER BY matches_played_at_upload ASC, uploaded_at ASC',
-      seasonId
+      `SELECT * FROM league_table_snapshots WHERE season_id = ?${whereExtra} ORDER BY matches_played_at_upload ASC, uploaded_at ASC`,
+      seasonId, ...extraParams
     );
     const result: any[] = [];
     for (const snap of snapshots) {
@@ -10376,24 +10406,53 @@ app.get('/api/seasons/:id/league-tables', async (req, res) => {
   }
 });
 
-// Upload a league table screenshot and OCR it via Claude
+// Upload a league table screenshot and OCR it via Claude.
+// Two call shapes supported:
+//   - { image: "data:..." } — one screenshot, legacy single-image path.
+//   - { images: ["data:...", "data:..."] } — multiple screenshots stitched
+//     together for a scrolling 36-team UEFA table. The server runs OCR per
+//     image and merges the entries by position (dedupes rows that appear
+//     in both the top-of-page and bottom-of-page screenshots).
+// New optional `competition` param tags the snapshot as a UEFA table
+// ('Champions League' / 'Europa League' / 'Conference League'); omitted
+// = main domestic league.
 app.post('/api/seasons/:id/league-tables', async (req, res) => {
   try {
     const seasonId = Number(req.params.id);
-    const { image, matches_played_at_upload, label } = req.body || {};
-    if (!image) return res.status(400).json({ error: 'image required (base64 data URL)' });
+    const { image, images, matches_played_at_upload, label, competition } = req.body || {};
+    const imageList: string[] = Array.isArray(images)
+      ? images.filter((x: unknown): x is string => typeof x === 'string' && x.length > 0)
+      : (typeof image === 'string' && image ? [image] : []);
+    if (imageList.length === 0) return res.status(400).json({ error: 'image or images required (base64 data URL)' });
+    if (imageList.length > 6) return res.status(413).json({ error: 'at most 6 images per upload' });
     if (matches_played_at_upload == null) return res.status(400).json({ error: 'matches_played_at_upload required' });
 
-    // Parse base64 image (data URL or raw base64)
-    let mediaType = 'image/jpeg';
-    let base64Data = image;
-    if (typeof image === 'string' && image.startsWith('data:')) {
-      const match = image.match(/^data:(image\/[a-zA-Z]+);base64,(.+)$/);
-      if (match) {
-        mediaType = match[1];
-        base64Data = match[2];
+    // Validate the competition tag against the known European set so a
+    // typo doesn't silently create a phantom "ChampionsLeague" bucket.
+    const ALLOWED_COMPETITIONS = new Set(['Champions League', 'Europa League', 'Conference League']);
+    let competitionTag: string | null = null;
+    if (typeof competition === 'string' && competition.trim()) {
+      const trimmed = competition.trim();
+      if (!ALLOWED_COMPETITIONS.has(trimmed)) {
+        return res.status(400).json({ error: `competition must be one of: ${[...ALLOWED_COMPETITIONS].join(', ')}` });
       }
+      competitionTag = trimmed;
     }
+
+    // Parse each image (data URL or raw base64) into { mediaType, base64 }.
+    const parsedImages = imageList.map((raw) => {
+      let mediaType = 'image/jpeg';
+      let base64Data = raw;
+      if (raw.startsWith('data:')) {
+        const m = raw.match(/^data:(image\/[a-zA-Z]+);base64,(.+)$/);
+        if (m) { mediaType = m[1]; base64Data = m[2]; }
+      }
+      return { mediaType, base64Data };
+    });
+    // First image's media type drives the legacy single-image path below.
+    // Multi-image mode uses parsedImages directly in a loop.
+    const mediaType = parsedImages[0].mediaType;
+    const base64Data = parsedImages[0].base64Data;
 
     // Claude OCR with tool use for structured output
     const leagueTableTool = {
@@ -10428,48 +10487,81 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
       },
     };
 
-    const response = await anthropic.messages.create({
-      model: 'claude-sonnet-4-6',
-      max_tokens: 4096,
-      tools: [leagueTableTool],
-      tool_choice: { type: 'tool', name: 'extract_league_table' },
-      messages: [{
-        role: 'user',
-        content: [
-          {
-            type: 'image',
-            source: { type: 'base64', media_type: mediaType as any, data: base64Data },
-          },
-          {
-            type: 'text',
-            text: [
-              "Extract every row of this Football Manager league table screenshot. IMPORTANT column mapping:",
-              "- Pos = position in the standings",
-              "- Inf = info column (may contain 'C' for Champion, 'R' for Relegated, 'Q' for Qualified, 'P' for Promoted, or empty)",
-              "- Team = team name (convert Hebrew → English when needed; e.g., מכבי חיפה → Maccabi Haifa)",
-              "- Pld = matches played",
-              "- Won = wins",
-              "- Drn = DRAWS (not D)",
-              "- Lst = LOSSES (not L)",
-              "- For = goals scored",
-              "- Ag = goals conceded (not GA)",
-              "- GD = goal difference (preserve the sign, e.g., -58)",
-              "- Pts = points",
-              "- Form = visual bubbles — IGNORE, do not try to extract",
-              "",
-              "Return every row in exact position order (1 = top, last = bottom). Do NOT invent rows or correct team names — transcribe exactly what you see.",
-            ].join('\n'),
-          },
-        ],
-      }],
-    });
+    // Shared prompt — references the competition tag so Claude knows what
+    // kind of table it's reading (36-team Swiss model for UEFA competitions
+    // vs the standard domestic format).
+    const uefaHint = competitionTag
+      ? [
+          "",
+          `*** This is the ${competitionTag} LEAGUE PHASE table (new UEFA Swiss model). ***`,
+          "- Expect up to 36 teams per competition. Each team plays 8 matches in the league phase (CL: 8 · EL: 8 · ECL: 6).",
+          "- There are no promotion / relegation markers in UEFA competitions. The Inf column may show '✓' (direct qualification to Round of 16, usually top 8), 'KO' (knockout playoff, usually 9-24), or '✗' (eliminated, usually 25-36). Return whatever character you see, or empty string.",
+          "- Teams are club sides from across Europe (e.g. Arsenal, PSG, Real Madrid, Benfica). Transcribe exactly as shown in the English table.",
+          "",
+        ].join('\n')
+      : '';
 
-    const toolUseBlock = response.content.find((b: any) => b.type === 'tool_use') as any;
-    if (!toolUseBlock) {
-      return res.status(500).json({ error: 'Claude did not return a tool use block' });
+    // Run OCR per image in parallel so a 4-image upload doesn't take 4×
+    // the wall-clock of a 1-image upload.
+    const perImageResults = await Promise.all(parsedImages.map((img) =>
+      anthropic.messages.create({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 4096,
+        tools: [leagueTableTool],
+        tool_choice: { type: 'tool', name: 'extract_league_table' },
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: img.mediaType as any, data: img.base64Data } },
+            {
+              type: 'text',
+              text: [
+                "Extract every row of this Football Manager league table screenshot. IMPORTANT column mapping:",
+                "- Pos = position in the standings",
+                "- Inf = info column (may contain 'C' for Champion, 'R' for Relegated, 'Q' for Qualified, 'P' for Promoted, or empty)",
+                "- Team = team name (convert Hebrew → English when needed; e.g., מכבי חיפה → Maccabi Haifa)",
+                "- Pld = matches played",
+                "- Won = wins",
+                "- Drn = DRAWS (not D)",
+                "- Lst = LOSSES (not L)",
+                "- For = goals scored",
+                "- Ag = goals conceded (not GA)",
+                "- GD = goal difference (preserve the sign, e.g., -58)",
+                "- Pts = points",
+                "- Form = visual bubbles — IGNORE, do not try to extract",
+                uefaHint,
+                "Return every row in exact position order (1 = top, last = bottom). Do NOT invent rows or correct team names — transcribe exactly what you see. If this screenshot shows only part of a longer table (e.g. positions 1-27 of 36), return just those visible rows — the server stitches multiple screenshots together.",
+              ].join('\n'),
+            },
+          ],
+        }],
+      })
+    ));
+
+    // Merge: dedupe by position (the primary key of a single standings
+    // snapshot). If the same position shows up in two images, prefer the
+    // row that has more complete data — a bottom-half screenshot often
+    // crops the top 1-2 rows mid-way so the first upload's version is
+    // more trustworthy for those row numbers.
+    const byPosition = new Map<number, any>();
+    for (const resp of perImageResults) {
+      const block = resp.content.find((b: any) => b.type === 'tool_use') as any;
+      const rows = (block?.input?.entries ?? []) as any[];
+      for (const r of rows) {
+        const pos = Number(r.position);
+        if (!Number.isFinite(pos) || pos <= 0) continue;
+        const existing = byPosition.get(pos);
+        if (!existing) { byPosition.set(pos, r); continue; }
+        // Score completeness: has non-empty team_name, points > 0, pld > 0.
+        const score = (x: any) =>
+          (x.team_name && String(x.team_name).trim() ? 1 : 0)
+          + (Number(x.matches_played) > 0 ? 1 : 0)
+          + (Number(x.points) > 0 ? 1 : 0);
+        if (score(r) > score(existing)) byPosition.set(pos, r);
+      }
     }
-    const entries = toolUseBlock.input?.entries as any[];
-    if (!Array.isArray(entries) || entries.length === 0) {
+    const entries = Array.from(byPosition.values()).sort((a, b) => Number(a.position) - Number(b.position));
+    if (entries.length === 0) {
       return res.status(500).json({ error: 'Claude returned no entries' });
     }
 
@@ -10477,8 +10569,8 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
     let snapshotId: number = 0;
     await db.transaction(async (tx) => {
       const result = await tx.run(
-        'INSERT INTO league_table_snapshots (season_id, matches_played_at_upload, label) VALUES (?, ?, ?)',
-        seasonId, Number(matches_played_at_upload), label || null
+        'INSERT INTO league_table_snapshots (season_id, matches_played_at_upload, label, competition) VALUES (?, ?, ?, ?)',
+        seasonId, Number(matches_played_at_upload), label || null, competitionTag
       );
       snapshotId = Number(result.lastInsertRowid);
       for (const e of entries) {
@@ -10490,23 +10582,28 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
         // otherwise the query misses prior snapshots that the startup migration
         // has already renamed.
         const canonicalName = normalizeClubName(e.team_name);
-        // Carry forward this team's most recent point-deduction (and reason) from the
-        // previous snapshot in the same season, so a penalty (e.g. -15) stays with
-        // the team across uploads without the user re-entering it every time. If
-        // the prior snapshot's deduction is 0 (penalty served / reversed), we keep
-        // 0 — only the most recent value is propagated, not any older non-zero.
-        const prior = await tx.get(
-          `SELECT lte.points_deduction, lte.deduction_reason
-           FROM league_table_entries lte
-           JOIN league_table_snapshots s ON s.id = lte.snapshot_id
-           WHERE s.season_id = ? AND lte.team_name = ?
-             AND s.matches_played_at_upload < ?
-           ORDER BY s.matches_played_at_upload DESC, s.uploaded_at DESC
-           LIMIT 1`,
-          seasonId, canonicalName, Number(matches_played_at_upload)
-        ) as any;
-        const carriedDeduction = prior ? Number(prior.points_deduction) || 0 : 0;
-        const carriedReason = prior ? (prior.deduction_reason || null) : null;
+        // Point-deduction carry-forward only applies to the domestic league;
+        // UEFA competitions almost never carry a deduction across matchdays
+        // in the Swiss model and the carry-forward would pull a value from
+        // the WRONG table (the main league snapshot would mix into the UEFA
+        // one for the same team). Scope the lookup to same-competition rows
+        // and skip it entirely for UEFA snapshots.
+        let carriedDeduction = 0;
+        let carriedReason: string | null = null;
+        if (competitionTag == null) {
+          const prior = await tx.get(
+            `SELECT lte.points_deduction, lte.deduction_reason
+             FROM league_table_entries lte
+             JOIN league_table_snapshots s ON s.id = lte.snapshot_id
+             WHERE s.season_id = ? AND s.competition IS NULL AND lte.team_name = ?
+               AND s.matches_played_at_upload < ?
+             ORDER BY s.matches_played_at_upload DESC, s.uploaded_at DESC
+             LIMIT 1`,
+            seasonId, canonicalName, Number(matches_played_at_upload)
+          ) as any;
+          carriedDeduction = prior ? Number(prior.points_deduction) || 0 : 0;
+          carriedReason = prior ? (prior.deduction_reason || null) : null;
+        }
         await tx.run(
           'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, points_deduction, deduction_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           snapshotId,
@@ -10531,7 +10628,11 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
     // auto-create a champion trophy for the season's actual league. We used to hard-
     // code "Ligat Ha'Al" here back when the app was Israel-only — that's why a
     // Championship side could end up with a Ligat Ha'Al trophy attached.
+    // UEFA snapshots don't auto-create a league champion trophy — the
+    // "Champion of CL/EL/ECL" trophy is a tournament winner, not a league
+    // winner, and lives on a separate code path. Short-circuit for them.
     try {
+      if (competitionTag != null) throw new Error('skip');
       const season = await db.get(
         'SELECT team_name, league_name FROM seasons WHERE id = ?',
         seasonId
@@ -10735,9 +10836,10 @@ app.get('/api/team-history', async (req, res) => {
     );
     const result: any[] = [];
     for (const s of seasons) {
-      // Find the latest league-table snapshot for this season
+      // Find the latest MAIN league-table snapshot for this season — the
+      // tenure listing reports domestic finishes, not European runs.
       const snap = await db.get(
-        'SELECT id, matches_played_at_upload, uploaded_at FROM league_table_snapshots WHERE season_id = ? ORDER BY matches_played_at_upload DESC, uploaded_at DESC LIMIT 1',
+        'SELECT id, matches_played_at_upload, uploaded_at FROM league_table_snapshots WHERE season_id = ? AND competition IS NULL ORDER BY matches_played_at_upload DESC, uploaded_at DESC LIMIT 1',
         s.id
       ) as any;
       let entry: any = null;
@@ -11194,12 +11296,13 @@ app.get('/api/seasons/:id/review', async (req, res) => {
         rating: x.rating != null ? Number(Number(x.rating).toFixed(2)) : null,
       }));
 
-    // The season's final league table = its latest snapshot.
+    // The season's final league table = its latest MAIN league snapshot
+    // (not a UEFA table that happens to also live under this season).
     let table: RvTableRow[] | null = null;
     let tableLabel: string | null = null;
     const snap = await db.get(
       `SELECT id, label, matches_played_at_upload FROM league_table_snapshots
-       WHERE season_id = ? ORDER BY matches_played_at_upload DESC, id DESC LIMIT 1`, seasonId) as any;
+       WHERE season_id = ? AND competition IS NULL ORDER BY matches_played_at_upload DESC, id DESC LIMIT 1`, seasonId) as any;
     if (snap) {
       table = (await db.all(
         'SELECT team_name, position FROM league_table_entries WHERE snapshot_id = ?', snap.id) as any[])

@@ -602,6 +602,7 @@ const PG_SCHEMA = `
   ALTER TABLE push_events ADD COLUMN IF NOT EXISTS seen_at TIMESTAMP;
   ALTER TABLE push_events ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMP;
   ALTER TABLE push_events ADD COLUMN IF NOT EXISTS dismissed_at TIMESTAMP;
+  ALTER TABLE league_table_snapshots ADD COLUMN IF NOT EXISTS competition TEXT;
 `;
 
 // ─── SQLite Schema (base tables, migrations add columns) ────────────────────
@@ -730,6 +731,11 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE league_table_entries ADD COLUMN info_marker TEXT', label: 'info_marker' },
   { sql: 'ALTER TABLE league_table_entries ADD COLUMN points_deduction INTEGER NOT NULL DEFAULT 0', label: 'points_deduction' },
   { sql: 'ALTER TABLE league_table_entries ADD COLUMN deduction_reason TEXT', label: 'deduction_reason' },
+  // NULL = main domestic league (default), otherwise the European competition
+  // name ('Champions League' / 'Europa League' / 'Conference League').
+  // Lets a season carry a league table AND one European table per
+  // competition the club participates in, keyed on (season_id, competition).
+  { sql: 'ALTER TABLE league_table_snapshots ADD COLUMN competition TEXT', label: 'league_snapshots_competition' },
   { sql: 'ALTER TABLE seasons ADD COLUMN tenure_id INTEGER', label: 'tenure_id' },
   { sql: 'ALTER TABLE saves ADD COLUMN current_tenure_id INTEGER', label: 'current_tenure_id' },
   { sql: 'ALTER TABLE saves ADD COLUMN is_archived INTEGER DEFAULT 0', label: 'is_archived' },
