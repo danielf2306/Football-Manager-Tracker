@@ -11,19 +11,25 @@ import '../styles/sheets.css';
 /* ──────────────────────────────────────────────────────────────────────────
    UploadLeagueTableSheet — V10 path for adding a league-standings snapshot.
 
-   The user picks one Football Manager screenshot, enters the matches-played
-   marker (so V10 knows where the snapshot sits chronologically), then POSTs
-   to /api/seasons/:id/league-tables. The server runs Claude OCR to extract
-   every row and inserts a new snapshot + entries.
-
-   We deliberately scope this to one image at a time — Claude does the table
-   extraction best with a single full screenshot, and the picker on the
-   Standings section already handles navigating between historical
-   snapshots.
+   The user picks one or more Football Manager screenshots (UEFA tables span
+   two or more because of the 36-team Swiss model), enters the matches-played
+   marker, optionally picks a UEFA competition tag, then POSTs to
+   /api/seasons/:id/league-tables. The server runs Claude OCR per image in
+   parallel and merges the rows into one snapshot.
    ────────────────────────────────────────────────────────────────────── */
 
 const MAX_DIM = 1600;
 const JPEG_QUALITY = 0.85;
+const MAX_IMAGES = 6;
+
+/** Competitions the server accepts for the tag — matches the ALLOWED set in
+ *  POST /api/seasons/:id/league-tables. */
+const COMPETITIONS: Array<{ key: string | null; label: string; hint: string }> = [
+  { key: null, label: 'League', hint: 'Domestic league table (14-24 teams, 1 image)' },
+  { key: 'Champions League', label: 'Champions League', hint: '36-team Swiss phase · usually 2 images' },
+  { key: 'Europa League', label: 'Europa League', hint: '36-team Swiss phase · usually 2 images' },
+  { key: 'Conference League', label: 'Conference League', hint: '36-team Swiss phase · usually 2 images' },
+];
 
 export type UploadLeagueTableSheetProps = {
   open: boolean;
@@ -31,9 +37,14 @@ export type UploadLeagueTableSheetProps = {
   /** Optional default for the matches-played field — usually the current
    *  team's matches played, so the snapshot lands at the right matchday. */
   defaultMatchesPlayed?: number;
+  /** Pre-selects a UEFA competition when the sheet opens — handy when the
+   *  user tapped "Upload" from an already-active CL/EL/ECL toggle. */
+  defaultCompetition?: string | null;
   onClose: () => void;
-  /** Called after the snapshot is saved so the parent can refetch. */
-  onUploaded: () => void;
+  /** Called after the snapshot is saved so the parent can refetch. Receives
+   *  the competition tag (null = domestic) so the parent can flip its
+   *  display toggle to the just-uploaded view. */
+  onUploaded: (competition: string | null) => void;
 };
 
 type Stage = 'idle' | 'compressing' | 'uploading' | 'error';
@@ -42,12 +53,14 @@ export function UploadLeagueTableSheet({
   open,
   seasonId,
   defaultMatchesPlayed,
+  defaultCompetition,
   onClose,
   onUploaded,
 }: UploadLeagueTableSheetProps) {
-  const [image, setImage] = React.useState<File | null>(null);
+  const [images, setImages] = React.useState<File[]>([]);
   const [matchesPlayed, setMatchesPlayed] = React.useState<string>('');
   const [label, setLabel] = React.useState('');
+  const [competition, setCompetition] = React.useState<string | null>(null);
   const [stage, setStage] = React.useState<Stage>('idle');
   const [error, setError] = React.useState<string | null>(null);
   const { showToast } = useToast();
@@ -56,57 +69,81 @@ export function UploadLeagueTableSheet({
   const prevOpen = React.useRef(false);
   React.useEffect(() => {
     if (!open) {
-      setImage(null);
+      setImages([]);
       setMatchesPlayed('');
       setLabel('');
+      setCompetition(null);
       setStage('idle');
       setError(null);
       prevOpen.current = false;
     } else if (!prevOpen.current) {
       prevOpen.current = true;
       if (defaultMatchesPlayed != null) setMatchesPlayed(String(defaultMatchesPlayed));
+      if (defaultCompetition !== undefined) setCompetition(defaultCompetition);
     }
-  }, [open, defaultMatchesPlayed]);
+  }, [open, defaultMatchesPlayed, defaultCompetition]);
 
-  const preview = React.useMemo(
-    () => (image ? URL.createObjectURL(image) : null),
-    [image],
+  // Keep stable blob: URLs per file for the thumbnail strip; recycle them
+  // whenever the file list changes so a removed image doesn't leak.
+  const previews = React.useMemo(
+    () => images.map((f) => ({ file: f, url: URL.createObjectURL(f) })),
+    [images],
   );
   React.useEffect(() => {
-    if (!preview) return;
-    return () => URL.revokeObjectURL(preview);
-  }, [preview]);
+    return () => { previews.forEach((p) => URL.revokeObjectURL(p.url)); };
+  }, [previews]);
 
   const canSubmit =
     seasonId !== null &&
-    image !== null &&
+    images.length > 0 &&
     matchesPlayed.trim().length > 0 &&
     Number(matchesPlayed) >= 0 &&
     stage !== 'compressing' &&
     stage !== 'uploading';
 
+  const addFiles = (list: FileList | null) => {
+    if (!list) return;
+    const picked = Array.from(list).filter((f) => f.type.startsWith('image/'));
+    if (picked.length === 0) return;
+    setImages((prev) => {
+      const next = [...prev, ...picked].slice(0, MAX_IMAGES);
+      if (next.length === prev.length + picked.length) return next;
+      // We trimmed something — tell the user instead of silently dropping it.
+      showToast({ tone: 'info', message: `Only ${MAX_IMAGES} images per upload — extras dropped.` });
+      return next;
+    });
+  };
+
+  const removeAt = (idx: number) => {
+    setImages((prev) => prev.filter((_, i) => i !== idx));
+  };
+
   const handleSubmit = async () => {
-    if (!canSubmit || seasonId === null || image === null) return;
+    if (!canSubmit || seasonId === null || images.length === 0) return;
     setError(null);
     setStage('compressing');
     try {
-      const compressed = await compressImage(image);
+      const compressed = await Promise.all(images.map((f) => compressImage(f)));
       setStage('uploading');
       const res = await fetch(`/api/seasons/${seasonId}/league-tables`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          image: compressed,
+          // Server accepts both shapes; send `images` so the multi-image
+          // merge path kicks in even for a single screenshot.
+          images: compressed,
           matches_played_at_upload: Number(matchesPlayed),
           label: label.trim() || null,
+          competition,
         }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
-      onUploaded();
+      onUploaded(competition);
+      const compLabel = competition ?? 'League';
       showToast({
         tone: 'success',
-        message: `League table saved · ${
+        message: `${compLabel} table saved · ${
           (json.entries as unknown[])?.length ?? 0
         } teams`,
       });
@@ -118,6 +155,7 @@ export function UploadLeagueTableSheet({
   };
 
   const busy = stage === 'compressing' || stage === 'uploading';
+  const canAddMore = images.length < MAX_IMAGES;
 
   return (
     <Sheet
@@ -138,37 +176,137 @@ export function UploadLeagueTableSheet({
       }
     >
       <div className="bcast">
-        {/* 01 · Screenshot */}
+        {/* 01 · Competition — picks which table (and shape) to expect. */}
         <div className="panel">
-          <div className="ph"><span className="pn">01</span><span className="pt">Screenshot</span></div>
+          <div className="ph"><span className="pn">01</span><span className="pt">Competition</span></div>
           <div className="pc">
-            {preview ? (
-              <div className="preview">
-                <img src={preview} alt="League table preview" />
-                <button
-                  type="button"
-                  className="rm"
-                  onClick={() => setImage(null)}
-                  aria-label="Remove screenshot"
-                  disabled={busy}
-                >
-                  ✕
-                </button>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {COMPETITIONS.map((c) => {
+                const active = competition === c.key;
+                return (
+                  <button
+                    key={c.label}
+                    type="button"
+                    onClick={() => setCompetition(c.key)}
+                    disabled={busy}
+                    aria-pressed={active}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 999,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: busy ? 'not-allowed' : 'pointer',
+                      border: active
+                        ? '1px solid var(--team, var(--accent, #2563eb))'
+                        : '1px solid var(--line)',
+                      background: active
+                        ? 'color-mix(in srgb, var(--team, var(--accent, #2563eb)) 18%, var(--surface))'
+                        : 'var(--surface-2)',
+                      color: active ? 'var(--team, var(--accent, #2563eb))' : 'var(--ink-2)',
+                    }}
+                  >
+                    {c.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="hint" style={{ marginTop: 6 }}>
+              {COMPETITIONS.find((c) => c.key === competition)?.hint ?? ''}
+            </div>
+          </div>
+        </div>
+
+        {/* 02 · Screenshots — accept 1-6; UEFA tables usually need 2+. */}
+        <div className="panel">
+          <div className="ph">
+            <span className="pn">02</span>
+            <span className="pt">
+              Screenshots
+              <span style={{ fontSize: 10, color: 'var(--ink-3)', marginLeft: 6, fontWeight: 700 }}>
+                {images.length}/{MAX_IMAGES}
+              </span>
+            </span>
+          </div>
+          <div className="pc">
+            {previews.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                {previews.map((p, i) => (
+                  <div
+                    key={p.url}
+                    style={{
+                      position: 'relative',
+                      width: 92,
+                      aspectRatio: '16/9',
+                      borderRadius: 8,
+                      overflow: 'hidden',
+                      border: '1px solid var(--line-soft)',
+                      background: 'var(--surface-2)',
+                    }}
+                  >
+                    <img
+                      src={p.url}
+                      alt={`Screenshot ${i + 1}`}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeAt(i)}
+                      disabled={busy}
+                      aria-label={`Remove screenshot ${i + 1}`}
+                      style={{
+                        position: 'absolute',
+                        top: 2,
+                        right: 2,
+                        width: 20,
+                        height: 20,
+                        borderRadius: 999,
+                        border: 'none',
+                        background: 'rgba(0,0,0,0.65)',
+                        color: '#fff',
+                        fontSize: 11,
+                        cursor: busy ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      ✕
+                    </button>
+                    <span style={{
+                      position: 'absolute',
+                      bottom: 2,
+                      left: 4,
+                      fontSize: 9,
+                      fontWeight: 800,
+                      color: '#fff',
+                      textShadow: '0 1px 1px rgba(0,0,0,0.8)',
+                    }}>
+                      {i + 1}
+                    </span>
+                  </div>
+                ))}
               </div>
-            ) : (
-              <button type="button" className="dz vid" onClick={() => inputRef.current?.click()} disabled={busy}>
+            )}
+            {canAddMore && (
+              <button
+                type="button"
+                className="dz vid"
+                onClick={() => inputRef.current?.click()}
+                disabled={busy}
+              >
                 <span className="ic">＋</span>
-                <span className="dz-t">Add Table</span>
-                <span className="dz-s">single full screenshot</span>
+                <span className="dz-t">{images.length === 0 ? 'Add table' : 'Add another screenshot'}</span>
+                <span className="dz-s">
+                  {competition
+                    ? 'top of the table, then middle / bottom if it scrolls'
+                    : 'single full screenshot usually enough'}
+                </span>
               </button>
             )}
             <input
               ref={inputRef}
               type="file"
               accept="image/*"
+              multiple
               onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f && f.type.startsWith('image/')) setImage(f);
+                addFiles(e.target.files);
                 e.target.value = '';
               }}
               className="hidden"
@@ -176,9 +314,9 @@ export function UploadLeagueTableSheet({
           </div>
         </div>
 
-        {/* 02 · Snapshot marker */}
+        {/* 03 · Snapshot marker */}
         <div className="panel">
-          <div className="ph"><span className="pn">02</span><span className="pt">Snapshot marker</span></div>
+          <div className="ph"><span className="pn">03</span><span className="pt">Snapshot marker</span></div>
           <div className="pc">
             <div className="g2">
               <label className="uin">
@@ -200,7 +338,7 @@ export function UploadLeagueTableSheet({
                   type="text"
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
-                  placeholder="Regular phase"
+                  placeholder={competition ? 'League phase' : 'Regular phase'}
                   className="field"
                 />
               </label>
@@ -219,14 +357,18 @@ export function UploadLeagueTableSheet({
             <div className="prog-wrap">
               <div className="prog shim"><i /></div>
               <div className="prog-cap">
-                <span>{stage === 'compressing' ? 'Compressing image…' : 'Reading with Claude… 10–30s'}</span>
+                <span>
+                  {stage === 'compressing'
+                    ? `Compressing ${images.length} image${images.length === 1 ? '' : 's'}…`
+                    : `Reading with Claude… ${images.length === 1 ? '10–30s' : '20–60s'}`}
+                </span>
                 <span />
               </div>
             </div>
             <div className="reading">
               <span className="pulse" />
               <div>
-                <div className="rt">{stage === 'compressing' ? 'Preparing image' : 'Reading standings'}</div>
+                <div className="rt">{stage === 'compressing' ? 'Preparing images' : 'Reading standings'}</div>
                 <div className="rs">don't close the sheet</div>
               </div>
             </div>

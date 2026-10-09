@@ -207,6 +207,14 @@ export type DashboardProps = {
    * defeat the point of hoisting).
    */
   leagueSnapshots?: LeagueSnapshot[] | null;
+  /** Snapshots keyed by UEFA competition name (Champions League / Europa
+   *  League / Conference League). Powers the LeagueTableSection toggle;
+   *  omit when there are no UEFA uploads and the section renders as-was. */
+  leagueSnapshotsByCompetition?: Record<string, LeagueSnapshot[]>;
+  /** Currently-shown competition in the table toggle. null = domestic. */
+  activeTableCompetition?: string | null;
+  /** Fired when the user picks a chip in the table toggle. */
+  onSelectTableCompetition?: (competition: string | null) => void;
   leagueQualOverrides?: Record<number, string>;
   onUploadLeagueTable?: () => void;
   onEditLeagueEntry?: (entry: LeagueEntry) => void;
@@ -223,6 +231,9 @@ export function Dashboard({
   onGoToMatches,
   onSelectTeam,
   leagueSnapshots,
+  leagueSnapshotsByCompetition,
+  activeTableCompetition = null,
+  onSelectTableCompetition,
   leagueQualOverrides,
   onUploadLeagueTable,
   onEditLeagueEntry,
@@ -386,6 +397,9 @@ export function Dashboard({
             leagueName={leagueName}
             qualOverrides={leagueQualOverrides}
             userForm={userForm}
+            otherCompetitionSnapshots={leagueSnapshotsByCompetition}
+            activeCompetition={activeTableCompetition}
+            onSelectCompetition={onSelectTableCompetition}
             onSelectTeam={onSelectTeam}
             onUploadSnapshot={onUploadLeagueTable}
             onEditEntry={onEditLeagueEntry}
