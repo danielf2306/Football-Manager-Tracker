@@ -58,6 +58,16 @@ export type LeagueTableSectionProps = {
   qualOverrides?: Record<number, string>;
   /** Recent W/D/L for the user's team, oldest → newest. Limited to ~5 here. */
   userForm?: Array<'W' | 'D' | 'L'>;
+  /** Snapshots for OTHER competitions (CL / EL / ECL) in the same season,
+   *  keyed by competition name. Drives the competition toggle at the top of
+   *  the section — only shown when there's at least one competition with
+   *  snapshots. Omit for the pre-toggle behaviour. */
+  otherCompetitionSnapshots?: Record<string, LeagueSnapshot[]>;
+  /** Currently-shown competition. null = domestic (the default). */
+  activeCompetition?: string | null;
+  /** Fired when the user picks a chip in the toggle. The parent owns the
+   *  state so Upload can flip it on save. */
+  onSelectCompetition?: (competition: string | null) => void;
   onSelectTeam?: (team: string) => void;
   /** Render an "+ Upload" chip in the history picker that triggers this. */
   onUploadSnapshot?: () => void;
@@ -73,6 +83,9 @@ export function LeagueTableSection({
   leagueName,
   qualOverrides,
   userForm,
+  otherCompetitionSnapshots,
+  activeCompetition = null,
+  onSelectCompetition,
   onSelectTeam,
   onUploadSnapshot,
   onEditEntry,
@@ -83,17 +96,52 @@ export function LeagueTableSection({
   // automatically (so freshly uploaded snapshots show up without a click).
   const [selectedSnapshotId, setSelectedSnapshotId] = React.useState<number | null>(null);
 
+  // Build the toggle's chip list — domestic first, then any UEFA
+  // competition that has an uploaded snapshot. Preserve the registry order
+  // (CL → EL → ECL) so chips always render in the same sequence regardless
+  // of upload order.
+  const COMP_ORDER = ['Champions League', 'Europa League', 'Conference League'];
+  const competitionChips = React.useMemo(() => {
+    const chips: Array<{ key: string | null; label: string }> = [
+      { key: null, label: leagueName ?? 'League' },
+    ];
+    for (const comp of COMP_ORDER) {
+      if (otherCompetitionSnapshots?.[comp]?.length) {
+        const shortLabel = comp === 'Champions League' ? 'CL' : comp === 'Europa League' ? 'EL' : 'ECL';
+        chips.push({ key: comp, label: shortLabel });
+      }
+    }
+    return chips;
+  }, [leagueName, otherCompetitionSnapshots]);
+
+  // Pick which snapshot set drives the rest of the component. When the
+  // active chip is a UEFA competition, swap in its snapshots and clear any
+  // domestic-selected snapshot id (its id doesn't exist in the UEFA set).
+  const activeSnapshots = React.useMemo(() => {
+    if (activeCompetition) {
+      return otherCompetitionSnapshots?.[activeCompetition] ?? [];
+    }
+    return snapshots ?? [];
+  }, [activeCompetition, otherCompetitionSnapshots, snapshots]);
+
+  // Reset the per-snapshot selection whenever the toggle flips — a user
+  // viewing matchday-14 of the domestic league shouldn't carry that
+  // selection over to a UEFA click where the id is foreign.
+  React.useEffect(() => {
+    setSelectedSnapshotId(null);
+    setShowAll(false);
+  }, [activeCompetition]);
+
   // Chronologically sorted history — oldest → newest. Drives both the picker
   // and the trend calculation.
   const sortedSnapshots = React.useMemo(() => {
-    const arr = snapshots ?? [];
-    return [...arr].sort((a, b) => {
+    return [...activeSnapshots].sort((a, b) => {
       if (a.matches_played_at_upload !== b.matches_played_at_upload) {
         return a.matches_played_at_upload - b.matches_played_at_upload;
       }
       return a.uploaded_at.localeCompare(b.uploaded_at);
     });
-  }, [snapshots]);
+  }, [activeSnapshots]);
 
   const latest = sortedSnapshots.length > 0 ? sortedSnapshots[sortedSnapshots.length - 1] : null;
   const active =
@@ -144,15 +192,61 @@ export function LeagueTableSection({
   );
 
   // No standings uploaded yet → show an upload prompt instead of hiding the
+  // Toggle chip strip — rendered above both the empty state and the full
+  // table so the user can flip between domestic / CL / EL / ECL even when
+  // the currently-selected competition hasn't got a snapshot yet.
+  const toggleChips = competitionChips.length > 1 && onSelectCompetition ? (
+    <div
+      role="tablist"
+      aria-label="Competition table"
+      style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}
+    >
+      {competitionChips.map((c) => {
+        const selected = (activeCompetition ?? null) === c.key;
+        return (
+          <button
+            key={c.label}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            onClick={() => onSelectCompetition(c.key)}
+            style={{
+              padding: '4px 10px',
+              borderRadius: 999,
+              fontSize: 10.5,
+              fontWeight: 800,
+              letterSpacing: '0.04em',
+              textTransform: 'uppercase',
+              cursor: 'pointer',
+              border: selected
+                ? '1px solid var(--team, var(--accent, #2563eb))'
+                : '1px solid var(--line)',
+              background: selected
+                ? 'color-mix(in srgb, var(--team, var(--accent, #2563eb)) 18%, var(--surface))'
+                : 'var(--surface-2)',
+              color: selected ? 'var(--team, var(--accent, #2563eb))' : 'var(--ink-3)',
+            }}
+          >
+            {c.label}
+          </button>
+        );
+      })}
+    </div>
+  ) : null;
+
   // whole section (otherwise there's no entry point to add the first table).
   if (!active || active.entries.length === 0) {
     if (!onUploadSnapshot) return null;
+    const emptyTitle = activeCompetition
+      ? `No ${activeCompetition} table yet`
+      : 'No league table yet';
     return (
       <section className="mt-3 md:mt-4">
+        {toggleChips}
         <LabelTiny>Standings</LabelTiny>
         <KpiTile className="mt-2 flex flex-col items-center text-center gap-2 py-6">
           <span className="text-2xl" aria-hidden="true">📊</span>
-          <p className="text-sm font-semibold text-[color:var(--ink)]">No league table yet</p>
+          <p className="text-sm font-semibold text-[color:var(--ink)]">{emptyTitle}</p>
           <p className="text-[11px] text-[color:var(--ink-3)] max-w-[260px]">
             Upload a screenshot of the standings and we’ll read the whole table automatically.
           </p>
@@ -161,7 +255,7 @@ export function LeagueTableSection({
             onClick={onUploadSnapshot}
             className="mt-1 px-3.5 py-2 rounded-md team-bg text-white text-sm font-semibold hover:opacity-90"
           >
-            ⬆ Upload league table
+            ⬆ Upload {activeCompetition ? `${activeCompetition} table` : 'league table'}
           </button>
         </KpiTile>
       </section>
@@ -183,6 +277,7 @@ export function LeagueTableSection({
 
   return (
     <section className="mt-3 md:mt-4">
+      {toggleChips}
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>
           Standings · MD {active.matches_played_at_upload}

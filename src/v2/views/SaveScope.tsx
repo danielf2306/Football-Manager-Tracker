@@ -295,13 +295,39 @@ export function SaveScope({
 
   // League table snapshots — hoisted out of Dashboard so the fetch starts in
   // parallel with the stats and HoF calls instead of waiting for Dashboard
-  // to mount.
+  // to mount. `?all=1` returns every competition's snapshots in one round-
+  // trip (domestic + CL + EL + ECL) so the toggle in LeagueTableSection can
+  // flip between them without a per-tab fetch.
   const leagueUrl = activeSeasonId != null
-    ? `/api/seasons/${activeSeasonId}/league-tables`
+    ? `/api/seasons/${activeSeasonId}/league-tables?all=1`
     : null;
   const { data: leagueTables, refetch: refetchLeagueTables } = useFetch<{
-    snapshots: LeagueSnapshot[];
+    snapshots: Array<LeagueSnapshot & { competition?: string | null }>;
   }>(leagueUrl, { persistKey: leagueUrl ?? undefined });
+
+  // Which competition's table the LeagueTableSection currently shows.
+  // null = domestic (the default; existing callers see no behaviour change).
+  // Set when the user taps a chip in the toggle or finishes uploading a UEFA
+  // snapshot — the sheet calls back with the competition it just saved so
+  // the view auto-flips to show the fresh table.
+  const [activeTableCompetition, setActiveTableCompetition] = React.useState<string | null>(null);
+
+  // Partition snapshots into { domestic, byCompetition } so Dashboard can
+  // keep taking the plain `leagueSnapshots` prop while the new toggle picks
+  // from the UEFA buckets.
+  const domesticSnapshots = React.useMemo(
+    () => (leagueTables?.snapshots ?? []).filter((s) => !s.competition),
+    [leagueTables],
+  );
+  const snapshotsByCompetition = React.useMemo(() => {
+    const map: Record<string, LeagueSnapshot[]> = {};
+    for (const s of leagueTables?.snapshots ?? []) {
+      if (s.competition) {
+        (map[s.competition] ??= []).push(s);
+      }
+    }
+    return map;
+  }, [leagueTables]);
 
   // Per-season qualification rule overrides. Drives the colour band on the
   // league table when the user customises the league's defaults.
@@ -743,7 +769,10 @@ export function SaveScope({
             onSelectMatch={setSelectedMatchId}
             onGoToMatches={() => switchTab('matches')}
             onSelectTeam={handleSelectTeam}
-            leagueSnapshots={leagueTables?.snapshots ?? null}
+            leagueSnapshots={domesticSnapshots}
+            leagueSnapshotsByCompetition={snapshotsByCompetition}
+            activeTableCompetition={activeTableCompetition}
+            onSelectTableCompetition={setActiveTableCompetition}
             leagueQualOverrides={qualOverrides}
             onUploadLeagueTable={() => setLeagueUploadOpen(true)}
             onEditLeagueEntry={setEditingEntry}
@@ -794,7 +823,7 @@ export function SaveScope({
             matchesWithGoals={seasonMatches as never}
             players={stats?.playerStats ?? []}
             shirtByName={shirtByName}
-            leagueSnapshots={leagueTables?.snapshots ?? null}
+            leagueSnapshots={domesticSnapshots}
             teamName={activeSave.team_name ?? null}
           />
         )}
@@ -958,8 +987,17 @@ export function SaveScope({
         open={leagueUploadOpen}
         seasonId={activeSeasonId}
         defaultMatchesPlayed={teamMatchesPlayed}
+        // Pre-select whichever competition the toggle is currently on, so
+        // tapping Upload while viewing the CL table opens the sheet with
+        // CL already picked. The user can still change it before saving.
+        defaultCompetition={activeTableCompetition}
         onClose={() => setLeagueUploadOpen(false)}
-        onUploaded={refetchLeagueTables}
+        onUploaded={(competition) => {
+          void refetchLeagueTables();
+          // Flip the toggle to whatever the user just uploaded so the fresh
+          // snapshot is visible without an extra tap.
+          setActiveTableCompetition(competition);
+        }}
       />
 
       <EditLeagueRowSheet
