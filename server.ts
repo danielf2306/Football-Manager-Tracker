@@ -670,6 +670,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
           const matchIds = matchRows.map((m: any) => m.id);
           if (matchIds.length) {
             const mph = matchIds.map(() => '?').join(',');
+            await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM match_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM matches WHERE id IN (${mph})`, ...matchIds);
@@ -690,6 +691,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
         }
         await tx.run('DELETE FROM player_transfers WHERE save_id = ?', saveId);
         await tx.run('DELETE FROM player_save_full_names WHERE save_id = ?', saveId);
+        await tx.run('DELETE FROM save_rivals WHERE save_id = ?', saveId);
         // Null out current_tenure_id before deleting tenures (circular FK in PostgreSQL)
         await tx.run('UPDATE saves SET current_tenure_id = NULL WHERE id = ?', saveId);
         await tx.run(`DELETE FROM tenures WHERE id IN (${tenureIds.map(() => '?').join(',')})`, ...tenureIds);
@@ -1183,14 +1185,14 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
         shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls,
         crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork,
         final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation,
-        has_advanced_stats, stadium)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        has_advanced_stats, stadium, tactical_analysis)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         newSeasonId, m.created_at, m.opponent, m.competition,
         m.goals_for??0, m.goals_against??0, m.possession??0, m.xg??0, m.oppda??0, m.shot_conversion??0, m.match_date??null,
         m.shots_on_target??0, m.total_shots??0, m.penalties_won??0, m.penalties_scored??0, m.corners??0, m.fouls??0,
         m.crosses_completed??0, m.crosses_total??0, m.clear_cut_chances??0, m.pass_accuracy??0, m.woodwork??0,
         m.final_third_passes??0, m.offsides??0, m.own_goals??0, m.venue??'home', m.opponent_manager??null, m.opponent_formation??null,
-        m.has_advanced_stats ?? 1, m.stadium??null);
+        m.has_advanced_stats ?? 1, m.stadium??null, m.tactical_analysis??null);
       matchIdMap[m.id] = mRes.lastInsertRowid;
     }
 
@@ -7142,6 +7144,7 @@ app.delete('/api/seasons/:id/stats', async (req, res) => {
       const matchIds = matchesToDelete.map(m => m.id);
       if (matchIds.length > 0) {
         const placeholders = matchIds.map(() => '?').join(',');
+        await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
@@ -7173,6 +7176,7 @@ app.delete('/api/seasons/:id', async (req, res) => {
       const matchIds = (await tx.all('SELECT id FROM matches WHERE season_id = ?', seasonId) as { id: number }[]).map(m => m.id);
       if (matchIds.length > 0) {
         const placeholders = matchIds.map(() => '?').join(',');
+        await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
@@ -8125,6 +8129,7 @@ app.delete('/api/matches/:id', async (req, res) => {
     const goalEvents = await db.all('SELECT * FROM match_goals WHERE match_id = ?', matchId) as any[];
 
     await db.transaction(async (tx) => {
+      await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM match_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM matches WHERE id = ?', matchId);
@@ -18604,11 +18609,14 @@ app.post('/api/import', async (req, res) => {
       if (data.players?.length) {
         for (const p of data.players) {
           await tx.run(`INSERT INTO players (id, name, position, retired, birth_date, secondary_positions, shirt_number, is_youth,
-            signed_from, transfer_type, transfer_fee, signed_season_id, left_to, departure_type, departure_fee, alerts_muted)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            signed_from, transfer_type, transfer_fee, signed_season_id, left_to, departure_type, departure_fee, alerts_muted,
+            fm_id, full_name, is_regen, birth_country, national_team_country, nation, second_nation)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             p.id, p.name, p.position || null, p.retired || 0, p.birth_date || null, p.secondary_positions || null,
             p.shirt_number || null, p.is_youth || 0, p.signed_from || null, p.transfer_type || null, p.transfer_fee || null,
-            p.signed_season_id || null, p.left_to || null, p.departure_type || null, p.departure_fee || null, p.alerts_muted || 0);
+            p.signed_season_id || null, p.left_to || null, p.departure_type || null, p.departure_fee || null, p.alerts_muted || 0,
+            p.fm_id || null, p.full_name || null, p.is_regen || 0, p.birth_country || null, p.national_team_country || null,
+            p.nation || null, p.second_nation || null);
         }
       }
 
@@ -18618,14 +18626,14 @@ app.post('/api/import', async (req, res) => {
           await tx.run(`INSERT INTO matches (id, season_id, created_at, opponent, competition, goals_for, goals_against,
             possession, xg, oppda, shot_conversion, match_date, shots_on_target, total_shots, penalties_won, penalties_scored,
             corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes,
-            offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats, stadium) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats, stadium, tactical_analysis) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             m.id, m.season_id, m.created_at, m.opponent, normalizeCompetition(m.competition),
             m.goals_for || 0, m.goals_against || 0, m.possession || 0, m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
             m.match_date || null, m.shots_on_target || 0, m.total_shots || 0, m.penalties_won || 0, m.penalties_scored || 0,
             m.corners || 0, m.fouls || 0, m.crosses_completed || 0, m.crosses_total || 0, m.clear_cut_chances || 0,
             m.pass_accuracy || 0, m.woodwork || 0, m.final_third_passes || 0, m.offsides || 0, m.own_goals || 0,
             normalizeVenue(m.venue || 'home'), m.opponent_manager || null, m.opponent_formation || null,
-            m.has_advanced_stats || 0, m.stadium || null);
+            m.has_advanced_stats || 0, m.stadium || null, m.tactical_analysis || null);
         }
       }
 
