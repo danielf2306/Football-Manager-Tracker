@@ -205,7 +205,20 @@ function Body({
           <div className="hint" style={{ textAlign: 'center', padding: 18 }}>
             {isSelf ? 'No matches against yourself — pick another club from the table.' : `No matches against ${teamName} recorded yet.`}
           </div>
-          {!isSelf && <ColorEditorPanel teamName={teamName} onSaved={onColourSaved} />}
+          {/* Team customisation panels — colour, display name, short name
+              and the crest / logo — don't require any match history to be
+              useful. A user who tapped a UEFA table opponent they haven't
+              played yet still wants to attach a logo so the row looks
+              right. Previously these were tucked under the "has matches"
+              branch and silently disappeared for every unmet opponent. */}
+          {!isSelf && (
+            <>
+              <ColorEditorPanel teamName={teamName} onSaved={onColourSaved} />
+              <ShortNamePanel teamName={teamName} />
+              <DisplayNamePanel teamName={teamName} />
+              <LogoPanel teamName={teamName} />
+            </>
+          )}
         </>
       ) : (
         <>
