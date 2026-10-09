@@ -262,6 +262,28 @@ export function Dashboard({
     () => detectLeagueCompetition(sortedMatches),
     [sortedMatches]
   );
+  // Which UEFA competitions the user is actively playing in this season —
+  // detected from the match list. A single CL / CL Qualifiers / EL /
+  // EL Qualifiers / ECL / ECL Qualifiers match is enough to light up the
+  // corresponding chip in the standings-table toggle, so the entry point
+  // to upload the UEFA table appears the moment the user starts the run.
+  const participatingUefaCompetitions = React.useMemo(() => {
+    const UEFA_MAIN: Record<string, string> = {
+      'Champions League': 'Champions League',
+      'CL Qualifiers': 'Champions League',
+      'Europa League': 'Europa League',
+      'EL Qualifiers': 'Europa League',
+      'Conference League': 'Conference League',
+      'ECL Qualifiers': 'Conference League',
+    };
+    const found = new Set<string>();
+    for (const m of sortedMatches) {
+      const canonical = UEFA_MAIN[m.competition];
+      if (canonical) found.add(canonical);
+    }
+    return Array.from(found);
+  }, [sortedMatches]);
+
   // User's last 5 league results — drives the W/D/L form pips on the
   // user's row in the standings table.
   const userForm = React.useMemo<Array<'W' | 'D' | 'L'>>(() => {
@@ -398,6 +420,7 @@ export function Dashboard({
             qualOverrides={leagueQualOverrides}
             userForm={userForm}
             otherCompetitionSnapshots={leagueSnapshotsByCompetition}
+            participatingCompetitions={participatingUefaCompetitions}
             activeCompetition={activeTableCompetition}
             onSelectCompetition={onSelectTableCompetition}
             onSelectTeam={onSelectTeam}
