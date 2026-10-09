@@ -541,7 +541,8 @@ app.put('/api/preferences/section-order', async (req, res) => {
 // In CJS bundles (Electron), import.meta.url is empty — fall back to __dirname or cwd
 const appRoot = process.env.APP_ROOT || (import.meta.url ? path.dirname(fileURLToPath(import.meta.url)) : (typeof __dirname !== 'undefined' ? __dirname : process.cwd()));
 const pkgPath = path.join(appRoot, 'package.json');
-const APP_VERSION = (fs.existsSync(pkgPath) ? JSON.parse(fs.readFileSync(pkgPath, 'utf-8')).version : 'unknown').replace(/\.0$/, '');
+let APP_VERSION = 'unknown';
+try { if (fs.existsSync(pkgPath)) APP_VERSION = (JSON.parse(fs.readFileSync(pkgPath, 'utf-8')).version ?? 'unknown').replace(/\.0$/, ''); } catch (_) { /* corrupted package.json — keep 'unknown' */ }
 
 // /api/version and /api/keepalive live above the auth gate so external
 // uptime monitors can hit them without a session cookie — see the pre-auth
@@ -4615,7 +4616,8 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
           const youthPlayers = fmPlayerStats.filter((p: any) => Number(p.youth_count) > 0 && p.birth_date);
           const byYear: Record<number, { players: any[]; totalGoals: number; totalAssists: number; totalApps: number }> = {};
           for (const p of youthPlayers) {
-            const year = parseInt(p.birth_date.split('-')[0]);
+            const year = parseInt(p.birth_date.split('-')[0], 10);
+            if (!Number.isFinite(year)) continue;
             if (!byYear[year]) byYear[year] = { players: [], totalGoals: 0, totalAssists: 0, totalApps: 0 };
             byYear[year].players.push({ name: p.name, goals: Number(p.goals), assists: Number(p.assists), matches: Number(p.matches) });
             byYear[year].totalGoals += Number(p.goals);
@@ -7261,9 +7263,11 @@ app.put('/api/matches/:id', async (req, res) => {
         if (submittedPlayerIds.length > 0) {
           const placeholders = submittedPlayerIds.map(() => '?').join(',');
           await tx.run(`DELETE FROM match_goals WHERE match_id = ? AND player_id NOT IN (${placeholders}) AND is_own_goal = 0`, matchId, ...submittedPlayerIds);
+          await tx.run(`UPDATE match_goals SET assist_player_id = NULL WHERE match_id = ? AND assist_player_id IS NOT NULL AND assist_player_id NOT IN (${placeholders})`, matchId, ...submittedPlayerIds);
           await tx.run(`DELETE FROM match_player_stats WHERE match_id = ? AND player_id NOT IN (${placeholders})`, matchId, ...submittedPlayerIds);
         } else {
           await tx.run('DELETE FROM match_goals WHERE match_id = ? AND is_own_goal = 0', matchId);
+          await tx.run('UPDATE match_goals SET assist_player_id = NULL WHERE match_id = ? AND assist_player_id IS NOT NULL', matchId);
           await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', matchId);
         }
       }

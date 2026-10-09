@@ -3268,13 +3268,14 @@ function ImpactScoreSection({
 function RivalManagerSection({ matches }: { matches: MatchForRivals[] }) {
   const map = new Map<
     string,
-    { manager: string; club: string; played: number; wins: number; draws: number; losses: number }
+    { manager: string; club: string; latestDate: string; played: number; wins: number; draws: number; losses: number }
   >();
   for (const m of matches) {
     const name = (m.opponent_manager ?? '').trim();
     if (!name) continue;
-    const slot = map.get(name) ?? { manager: name, club: m.opponent, played: 0, wins: 0, draws: 0, losses: 0 };
-    slot.club = m.opponent;
+    const slot = map.get(name) ?? { manager: name, club: m.opponent, latestDate: '', played: 0, wins: 0, draws: 0, losses: 0 };
+    const md = m.match_date ?? '';
+    if (md >= slot.latestDate) { slot.club = m.opponent; slot.latestDate = md; }
     slot.played += 1;
     if (m.goals_for > m.goals_against) slot.wins += 1;
     else if (m.goals_for === m.goals_against) slot.draws += 1;
