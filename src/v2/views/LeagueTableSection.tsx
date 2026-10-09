@@ -63,6 +63,12 @@ export type LeagueTableSectionProps = {
    *  the section — only shown when there's at least one competition with
    *  snapshots. Omit for the pre-toggle behaviour. */
   otherCompetitionSnapshots?: Record<string, LeagueSnapshot[]>;
+  /** UEFA competitions the user is actively playing in this season — even
+   *  without a snapshot. Powers the "chip appears the moment you upload a
+   *  CL qualifier" discoverability: tapping it opens the empty state with
+   *  an upload CTA so the user doesn't have to go hunting for the entry
+   *  point. Chips driven by snapshots AND participation are merged. */
+  participatingCompetitions?: string[];
   /** Currently-shown competition. null = domestic (the default). */
   activeCompetition?: string | null;
   /** Fired when the user picks a chip in the toggle. The parent owns the
@@ -84,6 +90,7 @@ export function LeagueTableSection({
   qualOverrides,
   userForm,
   otherCompetitionSnapshots,
+  participatingCompetitions,
   activeCompetition = null,
   onSelectCompetition,
   onSelectTeam,
@@ -97,22 +104,28 @@ export function LeagueTableSection({
   const [selectedSnapshotId, setSelectedSnapshotId] = React.useState<number | null>(null);
 
   // Build the toggle's chip list — domestic first, then any UEFA
-  // competition that has an uploaded snapshot. Preserve the registry order
-  // (CL → EL → ECL) so chips always render in the same sequence regardless
-  // of upload order.
+  // competition the user is participating in OR has already uploaded a
+  // snapshot for. The participation signal (a CL/EL/ECL match in the
+  // season) makes the chip appear BEFORE the first table upload so the
+  // user has an entry point to upload from. Preserve the registry order
+  // (CL → EL → ECL) so chips render in the same sequence regardless of
+  // upload / match order.
   const COMP_ORDER = ['Champions League', 'Europa League', 'Conference League'];
   const competitionChips = React.useMemo(() => {
     const chips: Array<{ key: string | null; label: string }> = [
       { key: null, label: leagueName ?? 'League' },
     ];
+    const participation = new Set(participatingCompetitions ?? []);
     for (const comp of COMP_ORDER) {
-      if (otherCompetitionSnapshots?.[comp]?.length) {
+      const hasSnapshot = (otherCompetitionSnapshots?.[comp]?.length ?? 0) > 0;
+      const isPlaying = participation.has(comp);
+      if (hasSnapshot || isPlaying) {
         const shortLabel = comp === 'Champions League' ? 'CL' : comp === 'Europa League' ? 'EL' : 'ECL';
         chips.push({ key: comp, label: shortLabel });
       }
     }
     return chips;
-  }, [leagueName, otherCompetitionSnapshots]);
+  }, [leagueName, otherCompetitionSnapshots, participatingCompetitions]);
 
   // Pick which snapshot set drives the rest of the component. When the
   // active chip is a UEFA competition, swap in its snapshots and clear any
