@@ -772,8 +772,10 @@ function buildQualByPosition(
 
 /**
  * Top N only — used for UEFA tables where the Swiss model's bottom tail
- * is just eliminated clubs the user doesn't care about. "Show all" still
- * reveals the rest; this is the compact default view.
+ * is just eliminated clubs the user doesn't care about. A trailing `gap`
+ * item renders as the "Show all (N)" button so the user can still reveal
+ * the full table on demand (positions 11-36). The gap is omitted when
+ * the table has no more rows below (<= n entries).
  */
 function buildTopOnlyWindow(entries: LeagueEntry[], n: number): WindowItem[] {
   const take = Math.min(n, entries.length);
@@ -781,6 +783,7 @@ function buildTopOnlyWindow(entries: LeagueEntry[], n: number): WindowItem[] {
   for (let i = 0; i < take; i++) {
     items.push({ kind: 'row', entry: entries[i], idx: i });
   }
+  if (take < entries.length) items.push({ kind: 'gap' });
   return items;
 }
 
