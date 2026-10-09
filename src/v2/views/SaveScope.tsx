@@ -353,30 +353,31 @@ export function SaveScope({
   // Defaulted-matches-played for the league-table upload sheet, split by
   // competition so a UEFA upload doesn't inherit the domestic match count
   // (and vice versa). The sheet reads the right number for whichever
-  // competition the user has picked. Qualifier legs count toward the parent
-  // UEFA competition — a user who's played 3 CL Qualifier matches should
-  // see "3" default when uploading the CL league-phase table.
+  // competition the user has picked.
+  //
+  // CRUCIAL: UEFA counts cover the MAIN-STAGE league phase ONLY — qualifier
+  // legs don't appear in the league-phase table and don't advance the
+  // matchday marker. A user who's played 4 CL Qualifier + 2 CL main-phase
+  // matches should see "2" default when uploading the Champions League
+  // table, not "6".
   const teamMatchesPlayedByCompetition = React.useMemo(() => {
     const all = (stats?.matches as Array<{ competition?: string }> | undefined) ?? [];
-    const UEFA_PARENT: Record<string, 'Champions League' | 'Europa League' | 'Conference League'> = {
-      'Champions League': 'Champions League',
-      'CL Qualifiers': 'Champions League',
-      'Europa League': 'Europa League',
-      'EL Qualifiers': 'Europa League',
-      'Conference League': 'Conference League',
-      'ECL Qualifiers': 'Conference League',
+    const counts: Record<string, number> = {
+      'Champions League': 0,
+      'Europa League': 0,
+      'Conference League': 0,
     };
-    const counts: Record<string, number> = {};
     let domestic = 0;
     for (const m of all) {
       const comp = m.competition;
       if (!comp) continue;
-      const uefa = UEFA_PARENT[comp];
-      if (uefa) {
-        counts[uefa] = (counts[uefa] ?? 0) + 1;
-      } else if (activeLeagueName && comp === activeLeagueName) {
-        domestic += 1;
-      }
+      if (comp === 'Champions League') counts['Champions League'] += 1;
+      else if (comp === 'Europa League') counts['Europa League'] += 1;
+      else if (comp === 'Conference League') counts['Conference League'] += 1;
+      else if (activeLeagueName && comp === activeLeagueName) domestic += 1;
+      // Qualifier matches (CL Qualifiers / EL Qualifiers / ECL Qualifiers)
+      // are intentionally NOT counted — they're a separate stage before the
+      // league phase and the standings table only tracks the main phase.
     }
     return {
       // null key = domestic league. Fall back to teamStats total if no
