@@ -262,24 +262,16 @@ export function Dashboard({
     () => detectLeagueCompetition(sortedMatches),
     [sortedMatches]
   );
-  // Which UEFA competitions the user is actively playing in this season —
-  // detected from the match list. A single CL / CL Qualifiers / EL /
-  // EL Qualifiers / ECL / ECL Qualifiers match is enough to light up the
-  // corresponding chip in the standings-table toggle, so the entry point
-  // to upload the UEFA table appears the moment the user starts the run.
+  // Which UEFA competitions the user is in the LEAGUE / GROUP STAGE of
+  // this season. Qualifier matches don't light up the chip: the standings
+  // table is a main-stage-only concept, so the toggle entry point stays
+  // silent until the user actually reaches it. A season with only CL
+  // Qualifier matches still won't show a CL chip here.
   const participatingUefaCompetitions = React.useMemo(() => {
-    const UEFA_MAIN: Record<string, string> = {
-      'Champions League': 'Champions League',
-      'CL Qualifiers': 'Champions League',
-      'Europa League': 'Europa League',
-      'EL Qualifiers': 'Europa League',
-      'Conference League': 'Conference League',
-      'ECL Qualifiers': 'Conference League',
-    };
+    const MAIN_STAGE = new Set(['Champions League', 'Europa League', 'Conference League']);
     const found = new Set<string>();
     for (const m of sortedMatches) {
-      const canonical = UEFA_MAIN[m.competition];
-      if (canonical) found.add(canonical);
+      if (MAIN_STAGE.has(m.competition)) found.add(m.competition);
     }
     return Array.from(found);
   }, [sortedMatches]);

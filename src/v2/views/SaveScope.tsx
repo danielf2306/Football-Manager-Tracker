@@ -388,24 +388,17 @@ export function SaveScope({
   }, [stats?.matches, stats?.teamStats?.matches_played, activeLeagueName]);
   const teamMatchesPlayed = teamMatchesPlayedByCompetition.domestic;
 
-  // UEFA competitions the user is actually playing in this season — derived
-  // from the match ledger with qualifier legs folded into their parent.
-  // Powers both the LeagueTableSection toggle (which already consumed a
-  // Dashboard-local copy) and the Upload sheet's competition picker, so a
-  // save with no European run never sees CL/EL/ECL chips anywhere.
+  // UEFA competitions the user is actually in the LEAGUE / GROUP STAGE of
+  // this season. Qualifier matches don't count: the only standings table
+  // UEFA publishes is for the main stage, so chips in the Upload sheet
+  // and the LeagueTableSection toggle must stay silent until the user
+  // actually reaches it. A season with only CL Qualifier matches on the
+  // ledger returns an empty list.
   const participatingUefaCompetitions = React.useMemo(() => {
-    const UEFA_PARENT: Record<string, string> = {
-      'Champions League': 'Champions League',
-      'CL Qualifiers': 'Champions League',
-      'Europa League': 'Europa League',
-      'EL Qualifiers': 'Europa League',
-      'Conference League': 'Conference League',
-      'ECL Qualifiers': 'Conference League',
-    };
+    const MAIN_STAGE = new Set(['Champions League', 'Europa League', 'Conference League']);
     const found = new Set<string>();
     for (const m of (stats?.matches as Array<{ competition?: string }> | undefined) ?? []) {
-      const canonical = m.competition ? UEFA_PARENT[m.competition] : undefined;
-      if (canonical) found.add(canonical);
+      if (m.competition && MAIN_STAGE.has(m.competition)) found.add(m.competition);
     }
     return Array.from(found);
   }, [stats?.matches]);
