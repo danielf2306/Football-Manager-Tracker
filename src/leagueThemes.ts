@@ -91,7 +91,12 @@ export type QualKey =
   | 'promotion'
   | 'promotion_playoff'
   | 'relegation_playoff'
-  | 'relegation';
+  | 'relegation'
+  // UEFA Swiss-model standings-row bands — used to colour the league-phase
+  // table (CL / EL / ECL) by the knockout fate each position maps to.
+  | 'uefa_r16'
+  | 'uefa_playoff'
+  | 'uefa_out';
 
 export type QualState = {
   label: string;
@@ -111,6 +116,11 @@ export const QUAL: Record<QualKey, QualState> = {
   promotion_playoff:  { label: 'Promotion Playoff', color: '#65A30D' },
   relegation_playoff: { label: 'Relegation Playoff', color: '#B45309' },
   relegation:         { label: 'Relegation', color: '#DC2626' },
+  // UEFA Swiss-model bands: positions 1-8 → direct to R16 (gold),
+  // 9-24 → knockout playoff (amber), 25-36 → eliminated (muted red).
+  uefa_r16:           { label: 'Round of 16', color: '#F5B301', icon: 'trophy' },
+  uefa_playoff:       { label: 'Knockout Playoff', color: '#D97706' },
+  uefa_out:           { label: 'Eliminated', color: '#DC2626' },
 };
 
 /* ── Colour helpers ───────────────────────────────────────────────────── */
