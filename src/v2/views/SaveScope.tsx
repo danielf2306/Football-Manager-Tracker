@@ -350,19 +350,42 @@ export function SaveScope({
     () => detectLeagueCompetition(stats?.matches ?? []),
     [stats?.matches],
   );
-  // Defaulted-matches-played for the league-table upload sheet — must be
-  // the number of LEAGUE matches the team has played, not the all-comps
-  // total. Otherwise uploading a snapshot after the next league fixture
-  // would jump by however many cup ties also happened in between. Counts
-  // matches whose competition is the detected league name; falls back to
-  // the all-comps total when no league has been detected yet.
-  const teamMatchesPlayed = React.useMemo(() => {
+  // Defaulted-matches-played for the league-table upload sheet, split by
+  // competition so a UEFA upload doesn't inherit the domestic match count
+  // (and vice versa). The sheet reads the right number for whichever
+  // competition the user has picked. Qualifier legs count toward the parent
+  // UEFA competition — a user who's played 3 CL Qualifier matches should
+  // see "3" default when uploading the CL league-phase table.
+  const teamMatchesPlayedByCompetition = React.useMemo(() => {
     const all = (stats?.matches as Array<{ competition?: string }> | undefined) ?? [];
-    if (activeLeagueName) {
-      return all.filter((m) => m.competition === activeLeagueName).length;
+    const UEFA_PARENT: Record<string, 'Champions League' | 'Europa League' | 'Conference League'> = {
+      'Champions League': 'Champions League',
+      'CL Qualifiers': 'Champions League',
+      'Europa League': 'Europa League',
+      'EL Qualifiers': 'Europa League',
+      'Conference League': 'Conference League',
+      'ECL Qualifiers': 'Conference League',
+    };
+    const counts: Record<string, number> = {};
+    let domestic = 0;
+    for (const m of all) {
+      const comp = m.competition;
+      if (!comp) continue;
+      const uefa = UEFA_PARENT[comp];
+      if (uefa) {
+        counts[uefa] = (counts[uefa] ?? 0) + 1;
+      } else if (activeLeagueName && comp === activeLeagueName) {
+        domestic += 1;
+      }
     }
-    return stats?.teamStats?.matches_played;
+    return {
+      // null key = domestic league. Fall back to teamStats total if no
+      // league is detected (cup-only / unknown-league seasons).
+      domestic: activeLeagueName ? domestic : (stats?.teamStats?.matches_played ?? 0),
+      byCompetition: counts,
+    };
   }, [stats?.matches, stats?.teamStats?.matches_played, activeLeagueName]);
+  const teamMatchesPlayed = teamMatchesPlayedByCompetition.domestic;
 
   // Shirt numbers live on hall_of_fame — fetched per club name.
   const hofUrl = activeSave.team_name
@@ -987,6 +1010,7 @@ export function SaveScope({
         open={leagueUploadOpen}
         seasonId={activeSeasonId}
         defaultMatchesPlayed={teamMatchesPlayed}
+        matchesPlayedByCompetition={teamMatchesPlayedByCompetition.byCompetition}
         // Pre-select whichever competition the toggle is currently on, so
         // tapping Upload while viewing the CL table opens the sheet with
         // CL already picked. The user can still change it before saving.
