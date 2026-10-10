@@ -401,6 +401,7 @@ export function Dashboard({
             leagueAggPoints={leaguePoints?.points ?? null}
             ladder={ladder}
             leagueName={leagueName}
+            teamName={activeSave?.team_name ?? null}
           />
 
           <StatBoard agg={agg} displayPoints={displayPoints} leaguePlayed={leaguePoints?.played ?? 0} leagueAggPoints={leaguePoints?.points ?? null} />
@@ -547,27 +548,17 @@ function LeaguePulse({
   leagueAggPoints,
   ladder,
   leagueName,
+  teamName,
 }: {
   standing: Standing;
-  /** League points (snapshot headline, or match-derived league total).
-   *  Null when neither source has any — the headline then renders as a
-   *  dash so the panel doesn't invent a "0 pts" that reads like a losing
-   *  streak. */
   displayPoints: number | null;
-  /** Cross-comp win rate. Shown always, so the user sees how they've
-   *  been doing even before the league fixtures kick off. */
   winRate: number;
-  /** Cross-comp matches played — drives the "Played N" meta line. */
   played: number;
-  /** League-only matches played — drives the progress bar and PPG, both
-   *  of which only make sense inside the standings. */
   leaguePlayed: number;
-  /** League-only points earned, used solely for the PPG ratio so it stays
-   *  consistent with `leaguePlayed`. Null when no league match has been
-   *  uploaded; PPG then renders as a dash. */
   leagueAggPoints: number | null;
   ladder: LeagueEntry[];
   leagueName: string | null;
+  teamName: string | null;
 }) {
   const totalMd = standing
     ? (leagueName && LEAGUE_FORMATS[leagueName]?.totalMatches) || (standing.totalTeams - 1) * 2
@@ -624,7 +615,7 @@ function LeaguePulse({
         {ladder.length > 0 && (
           <div className="lp-ladder">
             {ladder.slice(0, 3).map((r, i) => (
-              <div key={i} className={'lp-rung' + (r.is_user_team ? ' me' : '')}>
+              <div key={i} className={'lp-rung' + (r.is_user_team === 1 || r.team_name === teamName ? ' me' : '')}>
                 <span className="rk">{r.position}</span>
                 <span>{r.team_name}</span>
                 <b>{r.points}</b>

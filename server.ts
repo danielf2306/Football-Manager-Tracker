@@ -5317,7 +5317,7 @@ app.post('/api/player-rename', async (req, res) => {
     await db.transaction(async (tx) => {
       if (newName && newName !== oldName) {
         await tx.run('UPDATE players SET name = ? WHERE id = ?', newName, player.id);
-        await tx.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', newName, oldName);
+        await retargetPlayerNameAcrossTables(tx, oldName, newName);
       }
 
       if (position) {
@@ -6802,11 +6802,11 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     let period: string;
     if (min <= 15) period = '0-15';
     else if (min <= 30) period = '15-30';
-    else if (min < 45) period = '30-45';
+    else if (min <= 45) period = '30-45';
     else if (min <= 48) period = '45+';
     else if (min <= 60) period = '45-60';
     else if (min <= 75) period = '60-75';
-    else if (min < 90) period = '75-90';
+    else if (min <= 90) period = '75-90';
     else period = '90+';
     goalTiming[period]++;
     goalTimingDetails[period].push(detail);
