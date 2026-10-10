@@ -1946,6 +1946,47 @@ const CLUB_NAME_MERGES: [string, string][] = [
   ['AZ', 'AZ Alkmaar'],
   ['PSV Eindhoven', 'PSV'],
   ['Utrecht', 'FC Utrecht'],
+  // UEFA table / match-screen aliases — Bayern alone has at least three
+  // live spellings across FM screens (match card 'Bayern', standings 'FC
+  // Bayern', registry 'Bayern Munich') and that was enough to split a
+  // user's uploaded logo from their match card. Pointing every variant
+  // at one canonical name heals that split for every table that
+  // normalises on insert, and the boot migration also carries the
+  // user's team_logos / team_short_names / team_display_names rows over.
+  ['Bayern', 'Bayern Munich'],
+  ['FC Bayern', 'Bayern Munich'],
+  ['Bayern München', 'Bayern Munich'],
+  ['Bayern Munchen', 'Bayern Munich'],
+  // Paris Saint-Germain — FM shows all three forms depending on the view.
+  ['PSG', 'Paris Saint-Germain'],
+  ['Paris SG', 'Paris Saint-Germain'],
+  ['Paris', 'Paris Saint-Germain'],
+  // Italian giants
+  ['Milan', 'AC Milan'],
+  // Portuguese
+  ['FC Porto', 'Porto'],
+  ['Benfica', 'SL Benfica'],
+  ['Sporting', 'Sporting CP'],
+  ['Sp. Braga', 'Sporting Braga'],
+  // French
+  ['OGC Nice', 'Nice'],
+  ['Olympique Marseille', 'Marseille'],
+  ['OM', 'Marseille'],
+  ['Olympique Lyonnais', 'Lyon'],
+  ['OL', 'Lyon'],
+  // Danish
+  ['FC København', 'Copenhagen'],
+  ['FC Kobenhavn', 'Copenhagen'],
+  ['Kobenhavn', 'Copenhagen'],
+  ['København', 'Copenhagen'],
+  // Belgian / Dutch
+  ['Club Bruges', 'Club Brugge'],
+  // Ukrainian / Eastern Europe
+  ['Shakhtar', 'Shakhtar Donetsk'],
+  ['Dinamo', 'Dinamo Zagreb'],
+  // Scottish
+  ['Celtic FC', 'Celtic'],
+  ['Rangers FC', 'Rangers'],
   // England — Premier League short names that appear in FM standings panels
   ['Man Utd', 'Manchester United'],
   ['Man United', 'Manchester United'],
@@ -2683,12 +2724,24 @@ async function runDataMigrations(db: Db): Promise<void> {
     ['players', 'signed_from'],
     ['players', 'left_to'],
   ];
-  // Junction tables keyed on team_name with a UNIQUE constraint: rename when
-  // possible, then drop any Hebrew row left behind because an English duplicate
-  // already occupied the unique key.
-  const uniqueTeamTables: string[] = [
+  // Season-scoped junction tables: team_name + season_id form the unique
+  // key. Rename when the target slot is free; drop the old row when the
+  // canonical already occupies the (team_name, season_id) tuple.
+  const seasonScopedUniqueTables: string[] = [
     'team_season_qualifications',
     'team_historical_placements',
+  ];
+  // Globally-unique-by-team-name tables (team_name is PRIMARY KEY alone).
+  // The user's uploaded logo / short name / display name / colour override
+  // moves with the rename, which heals the "I attached a logo to 'FC
+  // Bayern' but my match card for 'Bayern' doesn't show it" split. Drop
+  // the stale `from` row when the canonical already has one — we keep the
+  // user's existing canonical attachment rather than overwrite it.
+  const globallyUniqueTeamTables: string[] = [
+    'team_logos',
+    'team_short_names',
+    'team_display_names',
+    'team_color_overrides',
   ];
   // CLUB_NAME_MERGES collapses duplicate club entries that differ only by
   // spelling (e.g. 'Liverpool (England)' → 'Liverpool') onto the canonical
@@ -2698,9 +2751,18 @@ async function runDataMigrations(db: Db): Promise<void> {
     for (const [table, col] of plainTeamColumns) {
       try { await db.run(`UPDATE ${table} SET ${col} = ? WHERE ${col} = ?`, to, from); } catch (_) {}
     }
-    for (const table of uniqueTeamTables) {
+    for (const table of seasonScopedUniqueTables) {
       try {
         await db.run(`DELETE FROM ${table} WHERE team_name = ? AND season_id IN (SELECT season_id FROM ${table} WHERE team_name = ?)`, from, to);
+        await db.run(`UPDATE ${table} SET team_name = ? WHERE team_name = ?`, to, from);
+      } catch (_) {}
+    }
+    for (const table of globallyUniqueTeamTables) {
+      try {
+        // Delete the stale `from` row if a canonical row already exists
+        // (keeps the user's canonical attachment), then rename the stale
+        // one over if the canonical slot is still empty.
+        await db.run(`DELETE FROM ${table} WHERE team_name = ? AND EXISTS (SELECT 1 FROM ${table} WHERE team_name = ?)`, from, to);
         await db.run(`UPDATE ${table} SET team_name = ? WHERE team_name = ?`, to, from);
       } catch (_) {}
     }
