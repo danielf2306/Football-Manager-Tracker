@@ -8891,6 +8891,16 @@ app.post('/api/upload-stats', async (req, res) => {
       possession: number | null;
       scorers: Array<{ name: string; minute: number | null; is_penalty: boolean; is_own_goal: boolean }>;
       motm: { name: string; rating: number } | null;
+      // Diagnostic payload for the 0-player banner so the user doesn't
+      // have to guess why Claude read a ratings panel but nothing landed.
+      // Reports how many player entries Claude actually returned, how many
+      // had a real rating, and the first few rejection reasons. Always
+      // populated (never only under debug) so the UI always has something
+      // to show when playerCount is 0.
+      extractedPlayerCount: number;
+      extractedPlayersWithRating: number;
+      extractedPlayerSample: string[];
+      writeMisses: Array<{ name: string; reason: string }>;
     }[] = [];
     const insertedMatchData: { matchId: number | bigint; data: any }[] = [];
     const duplicateMatches: { opponent: string; competition: string; score: string; match_date: string }[] = [];
@@ -9640,6 +9650,25 @@ app.post('/api/upload-stats', async (req, res) => {
           }
         }
 
+        // Diagnostic: what did Claude actually hand us? If data.players is
+        // empty, the ratings panel never got read. If it's full but
+        // everyone has rating=0, the headers / column mapping is off.
+        // Both show up in the 0-player banner so the user doesn't have
+        // to guess.
+        const extractedPlayers = Array.isArray(data.players) ? data.players : [];
+        const extractedPlayerCount = extractedPlayers.length;
+        const extractedPlayersWithRating = extractedPlayers.filter(
+          (p: any) => Number(p?.rating) > 0,
+        ).length;
+        const extractedPlayerSample = extractedPlayers
+          .slice(0, 8)
+          .map((p: any) => String(p?.name ?? '').trim())
+          .filter(Boolean);
+        // Allocate the write-misses array UP FRONT so we can hand the
+        // insertedMatches entry a reference to it; the actual pushes
+        // happen in the player-write loop a few lines below.
+        const playerWriteMisses: Array<{ name: string; reason: string }> = [];
+
         const insertedMatchIndex = insertedMatches.length;
         insertedMatches.push({
           opponent: data.opponent || 'Unknown',
@@ -9654,17 +9683,22 @@ app.post('/api/upload-stats', async (req, res) => {
           possession: Number.isFinite(Number(data.possession)) && Number(data.possession) > 0 ? Number(data.possession) : null,
           scorers,
           motm,
+          extractedPlayerCount,
+          extractedPlayersWithRating,
+          extractedPlayerSample,
+          // Pointer to the per-match misses array that the write loop fills
+          // in a few lines below — we hand the reference now and the loop
+          // mutates in place.
+          writeMisses: playerWriteMisses,
         });
         insertedMatchData.push({ matchId: matchId as number, data });
 
         // Track which player IDs already have a stats row for this match
         const insertedPlayerStatIds = new Set<number>();
-
-        // Diagnostic — collect every reason a player row was NOT written.
-        // Surfaced back to the client under `_debug.playerWriteMisses`
-        // when the request enabled debug mode, so a "0 player stats"
-        // after upload doesn't stay silent.
-        const playerWriteMisses: Array<{ name: string; reason: string }> = (data as any)._playerWriteMisses = [];
+        // The write loop populates these misses in place; the
+        // insertedMatches entry above already holds a reference to it so
+        // the client sees the final list once the loop finishes.
+        (data as any)._playerWriteMisses = playerWriteMisses;
         if (data.players && Array.isArray(data.players)) {
           for (const player of data.players) {
             if (!player.name) { playerWriteMisses.push({ name: '(blank)', reason: 'name is empty' }); continue; }
