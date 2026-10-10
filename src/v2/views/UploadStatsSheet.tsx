@@ -62,6 +62,12 @@ type InsertedMatch = {
   possession?: number | null;
   scorers?: InsertedScorer[];
   motm?: { name: string; rating: number } | null;
+  /** Diagnostics for the 0-player banner: what Claude actually extracted
+   *  and why each dropped row dropped. All optional for older servers. */
+  extractedPlayerCount?: number;
+  extractedPlayersWithRating?: number;
+  extractedPlayerSample?: string[];
+  writeMisses?: Array<{ name: string; reason: string }>;
 };
 
 type SuccessSummary = {
@@ -484,7 +490,7 @@ function SuccessPanel({
       {summary.insertedMatches.some((m) => m.playerCount === 0) && (
         <div className="note amber">
           <span className="i">⚠</span>
-          <span>
+          <span style={{ flex: 1, minWidth: 0 }}>
             {(() => {
               const emptyList = summary.insertedMatches.filter((m) => m.playerCount === 0);
               return (
@@ -493,8 +499,10 @@ function SuccessPanel({
                     {emptyList.length} {emptyList.length === 1 ? 'match' : 'matches'} saved with 0 player stats.
                   </strong>{' '}
                   Include the FM "Player Ratings" tab or the "Full-Time Report" sidebar (the column with Rat / Gls / Ast) in the screenshots so the roster can be extracted. You can also add players manually from the match page.
-                  <div style={{ marginTop: 4, fontSize: 11 }}>
-                    {emptyList.map((m) => `${m.opponent} ${m.score}${m.date ? ` (${m.date})` : ''}`).join(' · ')}
+                  <div style={{ marginTop: 6, fontSize: 11, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {emptyList.map((m) => (
+                      <ZeroPlayersDiagnostic key={m.matchId} match={m} />
+                    ))}
                   </div>
                 </>
               );
@@ -505,6 +513,60 @@ function SuccessPanel({
 
       <button type="button" className="btn btn-pri" onClick={onClose}>Done</button>
     </>
+  );
+}
+
+/** Per-match diagnostic row inside the "0 player stats" amber banner.
+ *  Shows the scoreline, how many names Claude actually extracted, how
+ *  many of those had a rating, a sample of the names it saw, and the
+ *  first few rejection reasons from the write loop. Lets the user tell
+ *  AT A GLANCE whether the problem is "Claude didn't see the ratings
+ *  panel at all" vs "it saw them but every row had rating=0" vs "names
+ *  conflicted with an existing player". */
+function ZeroPlayersDiagnostic({ match }: { match: InsertedMatch; key?: React.Key }) {
+  const header = `${match.opponent} ${match.score}${match.date ? ` (${match.date})` : ''}`;
+  const extracted = match.extractedPlayerCount ?? 0;
+  const withRating = match.extractedPlayersWithRating ?? 0;
+  const sample = match.extractedPlayerSample ?? [];
+  const misses = match.writeMisses ?? [];
+  const uniqueReasons = Array.from(
+    new Map(misses.map((m) => [m.reason, m])).values(),
+  ).slice(0, 3);
+  const diagnosis: string | null =
+    extracted === 0
+      ? 'Claude saw no player ratings panel in these screenshots.'
+      : withRating === 0
+        ? `Claude extracted ${extracted} player row${extracted === 1 ? '' : 's'} but none had a numeric rating — the Rat column was blank or unreadable.`
+        : null;
+  return (
+    <div style={{
+      padding: '6px 8px',
+      borderRadius: 6,
+      background: 'rgba(0,0,0,0.14)',
+      fontFamily: 'var(--font-mono, monospace)',
+      lineHeight: 1.4,
+    }}>
+      <div style={{ fontWeight: 700 }}>{header}</div>
+      <div style={{ color: 'var(--ink-3)' }}>
+        Claude extracted <strong style={{ color: 'var(--ink-2)' }}>{extracted}</strong> player row{extracted === 1 ? '' : 's'}
+        {extracted > 0 && (
+          <> · <strong style={{ color: 'var(--ink-2)' }}>{withRating}</strong> with a rating</>
+        )}
+      </div>
+      {diagnosis && (
+        <div style={{ marginTop: 2, color: 'var(--ink-2)' }}>{diagnosis}</div>
+      )}
+      {sample.length > 0 && (
+        <div style={{ marginTop: 2, color: 'var(--ink-3)' }}>
+          Names seen: {sample.join(', ')}{(extracted > sample.length) ? ` …+${extracted - sample.length}` : ''}
+        </div>
+      )}
+      {uniqueReasons.length > 0 && (
+        <div style={{ marginTop: 2, color: 'var(--ink-3)' }}>
+          Dropped: {uniqueReasons.map((r) => r.reason).join(' · ')}
+        </div>
+      )}
+    </div>
   );
 }
 
