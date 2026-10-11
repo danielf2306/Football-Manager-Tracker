@@ -671,6 +671,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
             const mph = matchIds.map(() => '?').join(',');
             await tx.run(`DELETE FROM match_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${mph})`, ...matchIds);
+            await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM matches WHERE id IN (${mph})`, ...matchIds);
           }
           await tx.run(`DELETE FROM season_competitions WHERE season_id IN (${ph})`, ...seasonIds);
@@ -693,6 +694,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
         await tx.run('UPDATE saves SET current_tenure_id = NULL WHERE id = ?', saveId);
         await tx.run(`DELETE FROM tenures WHERE id IN (${tenureIds.map(() => '?').join(',')})`, ...tenureIds);
       }
+      await tx.run('DELETE FROM save_rivals WHERE save_id = ?', saveId);
       await tx.run('DELETE FROM saves WHERE id = ?', saveId);
     });
     res.json({ success: true });
@@ -5140,9 +5142,9 @@ app.post('/api/player-split', async (req, res) => {
 // A player's individual matches (save-scoped) — used by the split UI so the
 // user can pick which matches to move to a different player.
 app.get('/api/players/:name/matches', async (req, res) => {
+  try {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
-  try {
     // Accept the display override too — same fallback as /seasons.
     let player = await db.get('SELECT id FROM players WHERE name = ?', playerName) as any;
     if (!player) player = await db.get('SELECT id FROM players WHERE full_name = ? LIMIT 1', playerName) as any;
@@ -6220,9 +6222,9 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
 // Mute / un-mute a player in the missing-data alerts. By name so it also works
 // for Hall-of-Fame legends that don't have a players row yet (one is created).
 app.post('/api/players/:name/mute-alerts', async (req, res) => {
+  try {
   const playerName = decodeURIComponent(req.params.name);
   const muted = req.body && req.body.muted ? 1 : 0;
-  try {
     await db.run(
       db.isPg ? 'INSERT INTO players (name) VALUES (?) ON CONFLICT (name) DO NOTHING' : 'INSERT OR IGNORE INTO players (name) VALUES (?)',
       playerName);
@@ -7156,6 +7158,7 @@ app.delete('/api/seasons/:id/stats', async (req, res) => {
         const placeholders = matchIds.map(() => '?').join(',');
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
+        await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
       }
     });
@@ -7187,6 +7190,7 @@ app.delete('/api/seasons/:id', async (req, res) => {
         const placeholders = matchIds.map(() => '?').join(',');
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
+        await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
       }
       await tx.run('DELETE FROM season_competitions WHERE season_id = ?', seasonId);
@@ -7573,6 +7577,7 @@ app.post('/api/matches/bulk-delete', async (req, res) => {
       for (const id of matchIds) {
         await tx.run('DELETE FROM match_goals WHERE match_id = ?', id);
         await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', id);
+        await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', id);
         await tx.run('DELETE FROM matches WHERE id = ?', id);
       }
     });
@@ -8137,6 +8142,7 @@ app.delete('/api/matches/:id', async (req, res) => {
     await db.transaction(async (tx) => {
       await tx.run('DELETE FROM match_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', matchId);
+      await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM matches WHERE id = ?', matchId);
     });
     if (match?.season_id && match?.competition) {
@@ -11058,9 +11064,11 @@ app.delete('/api/seasons/:id/trophies/:trophyId', async (req, res) => {
     const seasonId = Number(req.params.id);
     const trophyId = Number(req.params.trophyId);
     if (!Number.isFinite(seasonId) || !Number.isFinite(trophyId)) return res.status(400).json({ error: 'invalid id' });
-    const trophy = await db.get('SELECT * FROM season_trophies WHERE id = ? AND season_id = ?', trophyId, seasonId) as any;
+    const trophy = await db.get(
+      'SELECT * FROM season_trophies WHERE id = ? AND (season_id = ? OR (season_id IS NULL AND ? IS NULL))',
+      trophyId, seasonId, seasonId) as any;
     if (!trophy) return res.status(404).json({ error: 'Trophy not found' });
-    await db.run('DELETE FROM season_trophies WHERE id = ? AND season_id = ?', trophyId, seasonId);
+    await db.run('DELETE FROM season_trophies WHERE id = ?', trophyId);
     res.json({ success: true, deletedTrophy: trophy });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -11075,11 +11083,13 @@ app.put('/api/seasons/:id/trophies/:trophyId', async (req, res) => {
     if (!Number.isFinite(seasonId) || !Number.isFinite(trophyId)) return res.status(400).json({ error: 'invalid id' });
     const { result, details } = req.body;
     if (!result) return res.status(400).json({ error: 'result is required' });
-    const existing = await db.get('SELECT * FROM season_trophies WHERE id = ? AND season_id = ?', trophyId, seasonId) as any;
+    const existing = await db.get(
+      'SELECT * FROM season_trophies WHERE id = ? AND (season_id = ? OR (season_id IS NULL AND ? IS NULL))',
+      trophyId, seasonId, seasonId) as any;
     if (!existing) return res.status(404).json({ error: 'Trophy not found' });
-    await db.run('UPDATE season_trophies SET result = ?, details = ? WHERE id = ? AND season_id = ?',
-      result, details || null, trophyId, seasonId);
-    const trophy = await db.get('SELECT * FROM season_trophies WHERE id = ? AND season_id = ?', trophyId, seasonId);
+    await db.run('UPDATE season_trophies SET result = ?, details = ? WHERE id = ?',
+      result, details || null, trophyId);
+    const trophy = await db.get('SELECT * FROM season_trophies WHERE id = ?', trophyId);
     res.json(trophy);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -11138,8 +11148,11 @@ app.post('/api/trophies', async (req, res) => {
  *  season summary and the season review. */
 async function findPreviousPlayedSeason(season: any): Promise<any | null> {
   const allTeamSeasons = await db.all(
-    'SELECT s.* FROM seasons s WHERE s.team_name = ? AND s.id != ?',
-    season.team_name, season.id) as any[];
+    `SELECT s.* FROM seasons s
+     JOIN tenures t ON t.id = s.tenure_id
+     WHERE s.team_name = ? AND s.id != ?
+       AND t.save_id = (SELECT t2.save_id FROM tenures t2 WHERE t2.id = ?)`,
+    season.team_name, season.id, season.tenure_id) as any[];
   allTeamSeasons.sort(compareSeasonsDesc);
   const curYear = parseInt((seasonYearToken(season.name || '').match(/^\d+/) || ['0'])[0], 10);
   for (const s of allTeamSeasons) {
@@ -12916,9 +12929,9 @@ app.put('/api/competitions/:comp/trophy', async (req, res) => {
 });
 
 app.delete('/api/competitions/:comp/trophy', async (req, res) => {
+  try {
   const comp = decodeURIComponent(req.params.comp).trim();
   if (!comp) return res.status(400).json({ error: 'competition required' });
-  try {
     await db.run('DELETE FROM competition_trophies WHERE competition = ?', comp);
     res.json({ ok: true });
   } catch (e: any) {
@@ -12992,9 +13005,9 @@ app.put('/api/competitions/:comp/logo', async (req, res) => {
 });
 
 app.delete('/api/competitions/:comp/logo', async (req, res) => {
+  try {
   const comp = decodeURIComponent(req.params.comp).trim();
   if (!comp) return res.status(400).json({ error: 'competition required' });
-  try {
     await db.run('DELETE FROM competition_logos WHERE competition = ?', comp);
     res.json({ ok: true });
   } catch (e: any) {
@@ -13053,6 +13066,7 @@ app.get('/api/competitions/manager', async (_req, res) => {
 // locate ...\graphics\competitions\<fm_id>.png before PUT-ing at
 // /api/competitions/:comp/trophy or /logo.
 app.put('/api/competitions/:comp/fm-id', async (req, res) => {
+  try {
   const comp = decodeURIComponent(req.params.comp).trim();
   if (!comp) return res.status(400).json({ error: 'competition required' });
   const raw = req.body?.fm_id;
@@ -13060,7 +13074,6 @@ app.put('/api/competitions/:comp/fm-id', async (req, res) => {
   if (fmId && fmId.length > 64) {
     return res.status(400).json({ error: 'fm_id must be 64 chars or fewer' });
   }
-  try {
     if (fmId == null) {
       // Clearing — delete the row so no ghost meta hangs around.
       await db.run('DELETE FROM competition_meta WHERE competition = ?', comp);
@@ -16114,9 +16127,9 @@ app.get('/api/players-universe', async (_req, res) => {
 });
 
 app.get('/api/players/:name/seasons', async (req, res) => {
+  try {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
-  try {
     // Look up by the raw players.name first, but fall back to full_name
     // (the display override users type in the Edit Player sheet) so a
     // URL built from the display name still resolves. Player Universe
