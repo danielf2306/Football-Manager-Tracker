@@ -642,12 +642,14 @@ function HomeStadiumPanel({ teamName, onSaved }: { teamName: string; onSaved?: (
   const clear = async () => {
     setBusy(true);
     try {
-      await fetch(`/api/teams/${encodeURIComponent(teamName)}/home-stadium`, { method: 'DELETE' });
+      const res = await fetch(`/api/teams/${encodeURIComponent(teamName)}/home-stadium`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setCurrent(null);
       setValue('');
       try { window.dispatchEvent(new CustomEvent('fm-rivals-updated')); } catch { /* SSR */ }
       showToast({ tone: 'success', message: 'Override cleared' });
-      // See save() — keep the sheet open, don't invoke onSaved.
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e?.message || 'Failed to clear override' });
     } finally {
       setBusy(false);
     }
@@ -864,9 +866,12 @@ function AlternateStadiumsPanel({ teamName }: { teamName: string }) {
   const remove = async (id: number) => {
     setBusy(true);
     try {
-      await fetch(`/api/alternate-stadiums/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/alternate-stadiums/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       try { window.dispatchEvent(new CustomEvent('fm-rivals-updated')); } catch { /* SSR */ }
       await load();
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e?.message || 'Failed to remove stadium' });
     } finally {
       setBusy(false);
     }
@@ -1055,9 +1060,12 @@ function OppositionSquadPanel({ teamName }: { teamName: string }) {
   const remove = async (id: number) => {
     setBusy(true);
     try {
-      await fetch(`/api/opposition-players/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/opposition-players/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       try { window.dispatchEvent(new CustomEvent('fm-rivals-updated')); } catch { /* SSR */ }
       await load();
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e?.message || 'Failed to remove player' });
     } finally {
       setBusy(false);
     }
@@ -1305,10 +1313,13 @@ export function ShortNamePanel({ teamName }: { teamName: string }) {
   const clear = async () => {
     setBusy(true);
     try {
-      await fetch(`/api/teams/${encodeURIComponent(teamName)}/short-name`, { method: 'DELETE' });
+      const res = await fetch(`/api/teams/${encodeURIComponent(teamName)}/short-name`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       removeShortName(teamName);
       setValue('');
       showToast({ tone: 'success', message: 'Override cleared' });
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e?.message || 'Failed to clear override' });
     } finally {
       setBusy(false);
     }
@@ -1413,10 +1424,13 @@ export function DisplayNamePanel({ teamName }: { teamName: string }) {
   const clear = async () => {
     setBusy(true);
     try {
-      await fetch(`/api/teams/${encodeURIComponent(teamName)}/display-name`, { method: 'DELETE' });
+      const res = await fetch(`/api/teams/${encodeURIComponent(teamName)}/display-name`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       removeDisplayName(teamName);
       setValue('');
       showToast({ tone: 'success', message: 'Override cleared' });
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e?.message || 'Failed to clear override' });
     } finally {
       setBusy(false);
     }
@@ -1533,9 +1547,12 @@ export function LogoPanel({ teamName }: { teamName: string }) {
   const clear = async () => {
     setBusy(true);
     try {
-      await fetch(`/api/teams/${encodeURIComponent(teamName)}/logo`, { method: 'DELETE' });
+      const res = await fetch(`/api/teams/${encodeURIComponent(teamName)}/logo`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       removeLogo(teamName);
       showToast({ tone: 'success', message: 'Crest cleared' });
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e?.message || 'Failed to clear crest' });
     } finally {
       setBusy(false);
     }
