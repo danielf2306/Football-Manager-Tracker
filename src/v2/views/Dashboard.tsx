@@ -219,6 +219,8 @@ export type DashboardProps = {
   onUploadLeagueTable?: () => void;
   onEditLeagueEntry?: (entry: LeagueEntry) => void;
   onDeleteLeagueSnapshot?: (snapshotId: number) => void;
+  /** Open the knockout-bracket sheet from the LeagueTableSection UEFA chip. */
+  onOpenKnockoutBracket?: () => void;
 };
 
 export function Dashboard({
@@ -238,6 +240,7 @@ export function Dashboard({
   onUploadLeagueTable,
   onEditLeagueEntry,
   onDeleteLeagueSnapshot,
+  onOpenKnockoutBracket,
   chromeless = false,
 }: DashboardProps) {
   const stats = statsProp ?? null;
@@ -419,6 +422,7 @@ export function Dashboard({
             onUploadSnapshot={onUploadLeagueTable}
             onEditEntry={onEditLeagueEntry}
             onDeleteSnapshot={onDeleteLeagueSnapshot}
+            onOpenKnockoutBracket={onOpenKnockoutBracket}
           />
 
           <StreaksStrip streaks={stats?.streaks} />

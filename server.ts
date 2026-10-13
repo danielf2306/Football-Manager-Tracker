@@ -10756,6 +10756,251 @@ app.delete('/api/seasons/:id/league-tables/:snapshotId', async (req, res) => {
   }
 });
 
+// ─── UEFA knockout brackets ─────────────────────────────────────────────────
+// After the 8-match Swiss league phase, each UEFA competition moves to a
+// knockout bracket (optional playoff round 9-24 → R16 → QF → SF → Final).
+// We store one bracket per (season, competition) with its ties.
+
+const KNOCKOUT_ROUND_KEYS = ['playoff', 'r16', 'qf', 'sf', 'final'] as const;
+type KnockoutRoundKey = typeof KNOCKOUT_ROUND_KEYS[number];
+const KNOCKOUT_ALLOWED_COMPETITIONS = new Set(['Champions League', 'Europa League', 'Conference League']);
+
+// List brackets saved for a season (or just one competition).
+app.get('/api/seasons/:id/knockouts', async (req, res) => {
+  try {
+    const seasonId = Number(req.params.id);
+    const competition = typeof req.query.competition === 'string' ? req.query.competition : null;
+    const whereExtra = competition ? ' AND competition = ?' : '';
+    const extraParams = competition ? [competition] : [];
+    const brackets: any[] = await db.all(
+      `SELECT * FROM knockout_brackets WHERE season_id = ?${whereExtra} ORDER BY uploaded_at ASC`,
+      seasonId, ...extraParams
+    );
+    const result: any[] = [];
+    for (const b of brackets) {
+      const ties: any[] = await db.all(
+        'SELECT * FROM knockout_ties WHERE bracket_id = ? ORDER BY round_key ASC, slot ASC',
+        b.id
+      );
+      // Canonicalise team names for display so the bracket uses the same
+      // name as the match card / league table (e.g. "FC Bayern" → "Bayern Munich").
+      const normTies = ties.map((t: any) => ({
+        ...t,
+        home_team: t.home_team ? normalizeClubName(t.home_team) : null,
+        away_team: t.away_team ? normalizeClubName(t.away_team) : null,
+        winner_team: t.winner_team ? normalizeClubName(t.winner_team) : null,
+      }));
+      result.push({ ...b, ties: normTies });
+    }
+    res.json({ brackets: result });
+  } catch (error: any) {
+    console.error('Error fetching knockout brackets:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Upload one or more screenshots of a knockout bracket and have Claude OCR
+// the ties. The server stores a bracket per (season, competition) — one
+// upload REPLACES any prior bracket for that pairing (brackets evolve as
+// more rounds are drawn / played, not multiple snapshots).
+app.post('/api/seasons/:id/knockouts', async (req, res) => {
+  try {
+    const seasonId = Number(req.params.id);
+    const { image, images, competition, label } = req.body || {};
+    const imageList: string[] = Array.isArray(images)
+      ? images.filter((x: unknown): x is string => typeof x === 'string' && x.length > 0)
+      : (typeof image === 'string' && image ? [image] : []);
+    if (imageList.length === 0) return res.status(400).json({ error: 'image(s) required' });
+    const trimmedComp = typeof competition === 'string' ? competition.trim() : '';
+    if (!KNOCKOUT_ALLOWED_COMPETITIONS.has(trimmedComp)) {
+      return res.status(400).json({ error: `competition must be one of: ${[...KNOCKOUT_ALLOWED_COMPETITIONS].join(', ')}` });
+    }
+
+    const parsedImages = imageList.map((raw) => {
+      let mediaType = 'image/jpeg';
+      let base64Data = raw;
+      if (raw.startsWith('data:')) {
+        const m = raw.match(/^data:(image\/[a-zA-Z]+);base64,(.+)$/);
+        if (m) { mediaType = m[1]; base64Data = m[2]; }
+      }
+      return { mediaType, base64Data };
+    });
+
+    const knockoutTool = {
+      name: 'extract_knockout_bracket',
+      description: 'Extract a knockout bracket from a Football Manager competition screenshot. Return every tie with its round, teams, scores, aggregate, and winner.',
+      input_schema: {
+        type: 'object' as const,
+        properties: {
+          ties: {
+            type: 'array' as const,
+            description: 'Every tie visible in the bracket, across all rounds.',
+            items: {
+              type: 'object' as const,
+              properties: {
+                round_key: {
+                  type: 'string' as const,
+                  enum: [...KNOCKOUT_ROUND_KEYS],
+                  description: 'playoff = Knockout Playoff Round (teams 9-24 after league phase). r16 = Round of 16. qf = Quarter-Final. sf = Semi-Final. final = Final.',
+                },
+                home_team: { type: 'string' as const, description: 'Team listed first in the tie (top side of the bracket). Use the English club name verbatim.' },
+                away_team: { type: 'string' as const, description: 'Team listed second (bottom side). Empty if the slot is TBD / to be decided.' },
+                leg1_home_score: { type: ['number', 'null'] as any, description: 'First leg home-side goals, or null if not played / not visible.' },
+                leg1_away_score: { type: ['number', 'null'] as any, description: 'First leg away-side goals, or null.' },
+                leg2_home_score: { type: ['number', 'null'] as any, description: 'Second leg: home-side goals of the SECOND leg (teams reversed vs leg 1), or null. The Final is single-leg, so leg2 is null for round_key=final.' },
+                leg2_away_score: { type: ['number', 'null'] as any, description: 'Second leg: away-side goals of the second leg, or null.' },
+                agg_home: { type: ['number', 'null'] as any, description: 'Aggregate score of the home_team (the first team), or null if not shown.' },
+                agg_away: { type: ['number', 'null'] as any, description: 'Aggregate score of the away_team, or null.' },
+                pens_home: { type: ['number', 'null'] as any, description: 'Penalty-shootout score of home_team if the tie went to pens, else null.' },
+                pens_away: { type: ['number', 'null'] as any, description: 'Penalty-shootout score of away_team if the tie went to pens, else null.' },
+                winner_team: { type: 'string' as const, description: 'The team that advanced, exact spelling matching home_team or away_team. Empty if the tie has not resolved yet.' },
+              },
+              required: ['round_key', 'home_team'],
+            },
+          },
+        },
+        required: ['ties'],
+      },
+    };
+
+    const perImageResults = await Promise.all(parsedImages.map((img) =>
+      anthropic.messages.create({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 4096,
+        tools: [knockoutTool],
+        tool_choice: { type: 'tool', name: 'extract_knockout_bracket' },
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: img.mediaType as any, data: img.base64Data } },
+            {
+              type: 'text',
+              text: [
+                `Extract every tie from this ${trimmedComp} knockout bracket screenshot.`,
+                '',
+                'Round mapping (use these exact round_key values):',
+                '- "playoff" = Knockout Playoff Round (post-league-phase, teams 9-24, two-legged)',
+                '- "r16" = Round of 16 (two-legged, 8 ties)',
+                '- "qf" = Quarter-Final (two-legged, 4 ties)',
+                '- "sf" = Semi-Final (two-legged, 2 ties)',
+                '- "final" = Final (single-leg, 1 tie)',
+                '',
+                'Scoring rules:',
+                '- Two-legged ties: leg1 is the first match (home_team hosts), leg2 is the return (away_team hosts, so leg2_home_score = goals by the OWNER OF LEG 2 HOME, which is the away_team of the overall tie). We still store leg2_home_score as the team listed as home_team\'s SCORE in that leg if clearer — but the simplest and most reliable mapping is: leg1_home_score + leg2_away_score = agg_home. Verify your output against the aggregate shown.',
+                '- If only an aggregate is shown (no leg detail), leave the leg fields null and fill agg_home / agg_away.',
+                '- If a tie has not been played, set all score fields to null and winner_team to "".',
+                '- For penalty shootouts, fill pens_home / pens_away in addition to the aggregate (which will be level).',
+                '',
+                'Return every tie you can see. Transcribe team names exactly as shown in the English UI — do not autocorrect ("FC Bayern" stays "FC Bayern"; the server canonicalises later).',
+              ].join('\n'),
+            },
+          ],
+        }],
+      })
+    ));
+
+    // Merge: dedupe by (round_key, home_team, away_team). If the same tie
+    // shows up in two screenshots, prefer the row with more score detail.
+    const scoreCount = (t: any) => (
+      (t.leg1_home_score != null ? 1 : 0) +
+      (t.leg1_away_score != null ? 1 : 0) +
+      (t.leg2_home_score != null ? 1 : 0) +
+      (t.leg2_away_score != null ? 1 : 0) +
+      (t.agg_home != null ? 1 : 0) +
+      (t.agg_away != null ? 1 : 0) +
+      (t.winner_team ? 1 : 0)
+    );
+    const key = (t: any) => `${t.round_key}::${(t.home_team || '').toLowerCase()}::${(t.away_team || '').toLowerCase()}`;
+    const byKey = new Map<string, any>();
+    for (const resp of perImageResults) {
+      const block = resp.content.find((b: any) => b.type === 'tool_use') as any;
+      const ties = (block?.input?.ties ?? []) as any[];
+      for (const t of ties) {
+        if (!t.round_key || !KNOCKOUT_ROUND_KEYS.includes(t.round_key as KnockoutRoundKey)) continue;
+        if (!t.home_team) continue;
+        const k = key(t);
+        const existing = byKey.get(k);
+        if (!existing || scoreCount(t) > scoreCount(existing)) byKey.set(k, t);
+      }
+    }
+    const allTies = Array.from(byKey.values());
+    if (allTies.length === 0) {
+      return res.status(500).json({ error: 'Claude returned no ties' });
+    }
+
+    // Order per round, assign a slot index so the UI can lay out columns
+    // in a stable top-to-bottom order.
+    const roundOrder: Record<KnockoutRoundKey, number> = { playoff: 0, r16: 1, qf: 2, sf: 3, final: 4 };
+    allTies.sort((a, b) => (roundOrder[a.round_key as KnockoutRoundKey] - roundOrder[b.round_key as KnockoutRoundKey]));
+    const slotPerRound = new Map<string, number>();
+    for (const t of allTies) {
+      const next = slotPerRound.get(t.round_key) ?? 0;
+      t.slot = next;
+      slotPerRound.set(t.round_key, next + 1);
+    }
+
+    // Replace any existing bracket for (season, competition) — brackets
+    // evolve by overwrite, not append.
+    let bracketId: number = 0;
+    await db.transaction(async (tx) => {
+      const prior: any = await tx.get(
+        'SELECT id FROM knockout_brackets WHERE season_id = ? AND competition = ?',
+        seasonId, trimmedComp
+      );
+      if (prior?.id) {
+        await tx.run('DELETE FROM knockout_ties WHERE bracket_id = ?', Number(prior.id));
+        await tx.run('DELETE FROM knockout_brackets WHERE id = ?', Number(prior.id));
+      }
+      const result = await tx.run(
+        'INSERT INTO knockout_brackets (season_id, competition, label) VALUES (?, ?, ?)',
+        seasonId, trimmedComp, label || null
+      );
+      bracketId = Number(result.lastInsertRowid);
+      for (const t of allTies) {
+        const homeName = normalizeClubName(t.home_team);
+        const awayName = t.away_team ? normalizeClubName(t.away_team) : null;
+        const winnerName = t.winner_team ? normalizeClubName(t.winner_team) : null;
+        await tx.run(
+          `INSERT INTO knockout_ties
+            (bracket_id, round_key, slot, home_team, away_team,
+             leg1_home_score, leg1_away_score, leg2_home_score, leg2_away_score,
+             agg_home, agg_away, pens_home, pens_away, winner_team)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          bracketId, t.round_key, Number(t.slot), homeName, awayName,
+          t.leg1_home_score ?? null, t.leg1_away_score ?? null,
+          t.leg2_home_score ?? null, t.leg2_away_score ?? null,
+          t.agg_home ?? null, t.agg_away ?? null,
+          t.pens_home ?? null, t.pens_away ?? null,
+          winnerName
+        );
+      }
+    });
+
+    const saved: any[] = await db.all(
+      'SELECT * FROM knockout_ties WHERE bracket_id = ? ORDER BY round_key ASC, slot ASC',
+      bracketId
+    );
+    res.json({ bracket_id: bracketId, ties: saved });
+  } catch (error: any) {
+    console.error('Error uploading knockout bracket:', error);
+    res.status(500).json({ error: error.message || 'Failed to process knockout bracket' });
+  }
+});
+
+app.delete('/api/seasons/:id/knockouts/:bracketId', async (req, res) => {
+  try {
+    const bracketId = Number(req.params.bracketId);
+    await db.transaction(async (tx) => {
+      await tx.run('DELETE FROM knockout_ties WHERE bracket_id = ?', bracketId);
+      await tx.run('DELETE FROM knockout_brackets WHERE id = ?', bracketId);
+    });
+    res.json({ success: true });
+  } catch (error: any) {
+    console.error('Error deleting knockout bracket:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // ─── Per-season league qualification rules ──────────────────────────────────
 // Tells the UI which competition each league position qualifies for in a given
 // season (e.g. pos 2 → CL Qualifiers, pos 3-4 → EL / ECL, etc.). Defaults are

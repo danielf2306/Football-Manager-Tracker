@@ -33,6 +33,8 @@ const INDEXES = `
   CREATE INDEX IF NOT EXISTS idx_season_comps_season ON season_competitions(season_id);
   CREATE INDEX IF NOT EXISTS idx_league_snapshots_season ON league_table_snapshots(season_id);
   CREATE INDEX IF NOT EXISTS idx_league_entries_snapshot ON league_table_entries(snapshot_id);
+  CREATE INDEX IF NOT EXISTS idx_knockout_brackets_season ON knockout_brackets(season_id);
+  CREATE INDEX IF NOT EXISTS idx_knockout_ties_bracket ON knockout_ties(bracket_id);
 `;
 
 // ─── PostgreSQL Schema (all columns included from the start) ────────────────
@@ -233,6 +235,34 @@ const PG_SCHEMA = `
     notes TEXT,
     FOREIGN KEY (season_id) REFERENCES seasons (id),
     UNIQUE(season_id, team_name)
+  );
+
+  CREATE TABLE IF NOT EXISTS knockout_brackets (
+    id SERIAL PRIMARY KEY,
+    season_id INTEGER NOT NULL,
+    competition TEXT NOT NULL,
+    label TEXT,
+    uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (season_id) REFERENCES seasons (id)
+  );
+
+  CREATE TABLE IF NOT EXISTS knockout_ties (
+    id SERIAL PRIMARY KEY,
+    bracket_id INTEGER NOT NULL,
+    round_key TEXT NOT NULL,
+    slot INTEGER NOT NULL,
+    home_team TEXT,
+    away_team TEXT,
+    leg1_home_score INTEGER,
+    leg1_away_score INTEGER,
+    leg2_home_score INTEGER,
+    leg2_away_score INTEGER,
+    agg_home INTEGER,
+    agg_away INTEGER,
+    pens_home INTEGER,
+    pens_away INTEGER,
+    winner_team TEXT,
+    FOREIGN KEY (bracket_id) REFERENCES knockout_brackets (id) ON DELETE CASCADE
   );
 
   CREATE TABLE IF NOT EXISTS hall_of_fame (
@@ -1060,6 +1090,34 @@ const LEAGUE_TABLE_SCHEMA = `
     notes TEXT,
     FOREIGN KEY (season_id) REFERENCES seasons (id),
     UNIQUE(season_id, team_name)
+  );
+
+  CREATE TABLE IF NOT EXISTS knockout_brackets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    season_id INTEGER NOT NULL,
+    competition TEXT NOT NULL,
+    label TEXT,
+    uploaded_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (season_id) REFERENCES seasons (id)
+  );
+
+  CREATE TABLE IF NOT EXISTS knockout_ties (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    bracket_id INTEGER NOT NULL,
+    round_key TEXT NOT NULL,
+    slot INTEGER NOT NULL,
+    home_team TEXT,
+    away_team TEXT,
+    leg1_home_score INTEGER,
+    leg1_away_score INTEGER,
+    leg2_home_score INTEGER,
+    leg2_away_score INTEGER,
+    agg_home INTEGER,
+    agg_away INTEGER,
+    pens_home INTEGER,
+    pens_away INTEGER,
+    winner_team TEXT,
+    FOREIGN KEY (bracket_id) REFERENCES knockout_brackets (id) ON DELETE CASCADE
   );
 
   CREATE TABLE IF NOT EXISTS player_transfers (
