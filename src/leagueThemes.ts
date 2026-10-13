@@ -259,6 +259,9 @@ const QUAL_KEYS: QualKey[] = [
   'promotion_playoff',
   'relegation_playoff',
   'relegation',
+  'uefa_r16',
+  'uefa_playoff',
+  'uefa_out',
 ];
 export function qualKeyFromMarker(marker: string | null | undefined): QualKey | null {
   if (!marker) return null;

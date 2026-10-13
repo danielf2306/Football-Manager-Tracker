@@ -137,6 +137,7 @@ function fmtStat(v: string | number | null | undefined, suffix = ''): string {
 
 // roundRect isn't in every TS lib target — draw it manually for portability.
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
   ctx.arcTo(x + w, y + h, x, y + h, r);

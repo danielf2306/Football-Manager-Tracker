@@ -587,30 +587,33 @@ function HomeStadiumPanel({ teamName, onSaved }: { teamName: string; onSaved?: (
   const [busy, setBusy] = React.useState(false);
   const { showToast } = useToast();
 
-  const loadMeta = React.useCallback(async () => {
-    try {
-      const [metaRes, stadiumsRes] = await Promise.all([
-        fetch(`/api/teams/${encodeURIComponent(teamName)}/meta`),
-        fetch('/api/stadiums'),
-      ]);
-      if (metaRes.ok) {
-        const j = (await metaRes.json()) as { home_stadium: string | null };
-        setCurrent(j.home_stadium ?? null);
-        setValue(j.home_stadium ?? '');
-      }
-      if (stadiumsRes.ok) {
-        const j = (await stadiumsRes.json()) as Array<{ name: string }> | { stadiums?: Array<{ name: string }> };
-        const list = Array.isArray(j) ? j : (j.stadiums ?? []);
-        setCandidates(list.map((s) => s.name).filter(Boolean));
-      }
-    } catch { /* offline */ }
-  }, [teamName]);
-
   React.useEffect(() => {
     setCurrent(null);
     setValue('');
-    void loadMeta();
-  }, [loadMeta]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const [metaRes, stadiumsRes] = await Promise.all([
+          fetch(`/api/teams/${encodeURIComponent(teamName)}/meta`),
+          fetch('/api/stadiums'),
+        ]);
+        if (cancelled) return;
+        if (metaRes.ok) {
+          const j = (await metaRes.json()) as { home_stadium: string | null };
+          if (cancelled) return;
+          setCurrent(j.home_stadium ?? null);
+          setValue(j.home_stadium ?? '');
+        }
+        if (stadiumsRes.ok) {
+          const j = (await stadiumsRes.json()) as Array<{ name: string }> | { stadiums?: Array<{ name: string }> };
+          if (cancelled) return;
+          const list = Array.isArray(j) ? j : (j.stadiums ?? []);
+          setCandidates(list.map((s) => s.name).filter(Boolean));
+        }
+      } catch { /* offline */ }
+    })();
+    return () => { cancelled = true; };
+  }, [teamName]);
 
   const save = async () => {
     const stadiumName = value.trim();
@@ -834,8 +837,27 @@ function AlternateStadiumsPanel({ teamName }: { teamName: string }) {
     setRows([]);
     setStadium('');
     setNote('');
-    void load();
-  }, [load]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const [listRes, stadiumsRes] = await Promise.all([
+          fetch(`/api/teams/${encodeURIComponent(teamName)}/alternate-stadiums`),
+          fetch('/api/stadiums'),
+        ]);
+        if (cancelled) return;
+        if (listRes.ok) {
+          const j = (await listRes.json()) as { stadiums: AltStadiumDto[] };
+          setRows(j.stadiums ?? []);
+        }
+        if (stadiumsRes.ok) {
+          const j = (await stadiumsRes.json()) as Array<{ name: string }> | { stadiums?: Array<{ name: string }> };
+          const list = Array.isArray(j) ? j : (j.stadiums ?? []);
+          setCandidates(list.map((s) => s.name).filter(Boolean));
+        }
+      } catch { /* offline */ }
+    })();
+    return () => { cancelled = true; };
+  }, [teamName]);
 
   const add = async () => {
     const stadiumTrim = stadium.trim();
@@ -1002,8 +1024,18 @@ function OppositionSquadPanel({ teamName }: { teamName: string }) {
     setPlayers([]);
     setName(''); setPosition(''); setNote('');
     setEditingId(null); setEditPos(''); setEditNote('');
-    void load();
-  }, [load]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/teams/${encodeURIComponent(teamName)}/opposition-players`);
+        if (cancelled || !res.ok) return;
+        const j = (await res.json()) as { players: OppPlayerDto[] };
+        if (cancelled) return;
+        setPlayers(j.players ?? []);
+      } catch { /* offline */ }
+    })();
+    return () => { cancelled = true; };
+  }, [teamName]);
 
   const add = async (initialName?: string) => {
     const finalName = (initialName ?? name).trim();

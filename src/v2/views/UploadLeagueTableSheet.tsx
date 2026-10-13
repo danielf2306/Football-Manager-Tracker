@@ -150,11 +150,11 @@ export function UploadLeagueTableSheet({
     if (picked.length === 0) return;
     setImages((prev) => {
       const next = [...prev, ...picked].slice(0, MAX_IMAGES);
-      if (next.length === prev.length + picked.length) return next;
-      // We trimmed something — tell the user instead of silently dropping it.
-      showToast({ tone: 'info', message: `Only ${MAX_IMAGES} images per upload — extras dropped.` });
       return next;
     });
+    if (images.length + picked.length > MAX_IMAGES) {
+      showToast({ tone: 'info', message: `Only ${MAX_IMAGES} images per upload — extras dropped.` });
+    }
   };
 
   const removeAt = (idx: number) => {

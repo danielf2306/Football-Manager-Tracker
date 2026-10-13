@@ -302,7 +302,7 @@ export function SaveScope({
     ? `/api/seasons/${activeSeasonId}/league-tables?all=1`
     : null;
   const { data: leagueTables, refetch: refetchLeagueTables } = useFetch<{
-    snapshots: Array<LeagueSnapshot & { competition?: string | null }>;
+    snapshots: LeagueSnapshot[];
   }>(leagueUrl, { persistKey: leagueUrl ?? undefined });
 
   // Which competition's table the LeagueTableSection currently shows.

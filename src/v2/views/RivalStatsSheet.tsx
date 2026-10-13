@@ -113,14 +113,14 @@ export function RivalStatsSheet({
 
   return (
     <Sheet open={open} onClose={onClose} desktopWidth={520} ariaLabel="Rival stats">
-      {open && (loading
-        ? <div className="hint" style={{ padding: 40, textAlign: 'center' }}>Loading rival stats…</div>
+      {open && (loading || (!error && !data)
+        ? <div className="hint" style={{ padding: 40, textAlign: 'center' }}>Loading rival stats&hellip;</div>
         : error
           ? (
             <div style={{ padding: 32, textAlign: 'center' }}>
-              <div style={{ fontSize: 36, marginBottom: 8 }} aria-hidden>⚠️</div>
+              <div style={{ fontSize: 36, marginBottom: 8 }} aria-hidden>&#x26A0;&#xFE0F;</div>
               <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)', marginBottom: 6 }}>
-                Couldn’t load rival stats
+                Couldn&apos;t load rival stats
               </div>
               <div style={{ fontSize: 11, color: 'var(--ink-3)', maxWidth: 300, margin: '0 auto 14px', lineHeight: 1.4 }}>
                 {error}

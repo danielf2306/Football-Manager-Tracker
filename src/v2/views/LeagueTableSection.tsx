@@ -46,6 +46,7 @@ export type LeagueSnapshot = {
   matches_played_at_upload: number;
   uploaded_at: string;
   label?: string | null;
+  competition?: string | null;
   entries: LeagueEntry[];
 };
 
