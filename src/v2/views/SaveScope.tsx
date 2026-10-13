@@ -27,6 +27,7 @@ import { RivalStatsSheet } from './RivalStatsSheet';
 import { UploadStatsSheet } from './UploadStatsSheet';
 import { AddMatchSheet } from './AddMatchSheet';
 import { UploadLeagueTableSheet } from './UploadLeagueTableSheet';
+import { KnockoutBracketSheet } from './KnockoutBracketSheet';
 import { EditLeagueRowSheet } from './EditLeagueRowSheet';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { Select } from '@/src/components/ui/Select';
@@ -651,6 +652,7 @@ export function SaveScope({
   const [uploadOpen, setUploadOpen] = React.useState(false);
   const [addMatchOpen, setAddMatchOpen] = React.useState(false);
   const [leagueUploadOpen, setLeagueUploadOpen] = React.useState(false);
+  const [knockoutBracketOpen, setKnockoutBracketOpen] = React.useState(false);
   // Row-level edit + snapshot-level delete state for the standings.
   const [editingEntry, setEditingEntry] = React.useState<LeagueEntry | null>(null);
   const [deletingSnapshotId, setDeletingSnapshotId] = React.useState<number | null>(null);
@@ -816,6 +818,7 @@ export function SaveScope({
             onUploadLeagueTable={() => setLeagueUploadOpen(true)}
             onEditLeagueEntry={setEditingEntry}
             onDeleteLeagueSnapshot={setDeletingSnapshotId}
+            onOpenKnockoutBracket={() => setKnockoutBracketOpen(true)}
             onSelectPlayerByName={handleSelectPlayerByName}
             onJumpToSeason={handleJumpToSeason}
             onGoToMatchesTab={handleGoToMatchesTab}
@@ -1045,6 +1048,14 @@ export function SaveScope({
         entry={editingEntry}
         onClose={() => setEditingEntry(null)}
         onUpdated={refetchLeagueTables}
+      />
+
+      <KnockoutBracketSheet
+        open={knockoutBracketOpen}
+        seasonId={activeSeasonId}
+        participatingCompetitions={participatingUefaCompetitions}
+        defaultCompetition={activeTableCompetition}
+        onClose={() => setKnockoutBracketOpen(false)}
       />
 
       <ConfirmDialog

@@ -81,6 +81,9 @@ export type LeagueTableSectionProps = {
   onEditEntry?: (entry: LeagueEntry) => void;
   /** Per-snapshot delete affordance (small ✕ next to each history chip). */
   onDeleteSnapshot?: (snapshotId: number) => void;
+  /** Open the knockout-bracket sheet. Shown only when the active competition
+   *  is a UEFA competition (CL / EL / ECL) and this handler is wired. */
+  onOpenKnockoutBracket?: () => void;
 };
 
 export function LeagueTableSection({
@@ -97,6 +100,7 @@ export function LeagueTableSection({
   onUploadSnapshot,
   onEditEntry,
   onDeleteSnapshot,
+  onOpenKnockoutBracket,
 }: LeagueTableSectionProps) {
   const [showAll, setShowAll] = React.useState(false);
   // The snapshot the user has selected to view. null = follow the latest
@@ -220,40 +224,66 @@ export function LeagueTableSection({
   // the currently-selected competition hasn't got a snapshot yet.
   const toggleChips = competitionChips.length > 1 && onSelectCompetition ? (
     <div
-      role="tablist"
-      aria-label="Competition table"
-      style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}
+      style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8, alignItems: 'center' }}
     >
-      {competitionChips.map((c) => {
-        const selected = (activeCompetition ?? null) === c.key;
-        return (
-          <button
-            key={c.label}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            onClick={() => onSelectCompetition(c.key)}
-            style={{
-              padding: '4px 10px',
-              borderRadius: 999,
-              fontSize: 10.5,
-              fontWeight: 800,
-              letterSpacing: '0.04em',
-              textTransform: 'uppercase',
-              cursor: 'pointer',
-              border: selected
-                ? '1px solid var(--team, var(--accent, #2563eb))'
-                : '1px solid var(--line)',
-              background: selected
-                ? 'color-mix(in srgb, var(--team, var(--accent, #2563eb)) 18%, var(--surface))'
-                : 'var(--surface-2)',
-              color: selected ? 'var(--team, var(--accent, #2563eb))' : 'var(--ink-3)',
-            }}
-          >
-            {c.label}
-          </button>
-        );
-      })}
+      <div role="tablist" aria-label="Competition table" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {competitionChips.map((c) => {
+          const selected = (activeCompetition ?? null) === c.key;
+          return (
+            <button
+              key={c.label}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => onSelectCompetition(c.key)}
+              style={{
+                padding: '4px 10px',
+                borderRadius: 999,
+                fontSize: 10.5,
+                fontWeight: 800,
+                letterSpacing: '0.04em',
+                textTransform: 'uppercase',
+                cursor: 'pointer',
+                border: selected
+                  ? '1px solid var(--team, var(--accent, #2563eb))'
+                  : '1px solid var(--line)',
+                background: selected
+                  ? 'color-mix(in srgb, var(--team, var(--accent, #2563eb)) 18%, var(--surface))'
+                  : 'var(--surface-2)',
+                color: selected ? 'var(--team, var(--accent, #2563eb))' : 'var(--ink-3)',
+              }}
+            >
+              {c.label}
+            </button>
+          );
+        })}
+      </div>
+      {activeCompetition && onOpenKnockoutBracket && (
+        <button
+          type="button"
+          onClick={onOpenKnockoutBracket}
+          title="Open knockout bracket"
+          style={{
+            marginLeft: 'auto',
+            padding: '4px 10px',
+            borderRadius: 999,
+            fontSize: 10.5,
+            fontWeight: 800,
+            letterSpacing: '0.04em',
+            textTransform: 'uppercase',
+            cursor: 'pointer',
+            border: '1px solid var(--line)',
+            background: 'var(--surface-2)',
+            color: 'var(--ink-2)',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4,
+          }}
+        >
+          <span aria-hidden>🏆</span>
+          Bracket
+        </button>
+      )}
     </div>
   ) : null;
 
