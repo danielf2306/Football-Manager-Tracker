@@ -5,6 +5,8 @@ import { LEAGUE_FORMATS } from '@/src/leagues';
 import { QUAL, qualKeyFromLabel, qualKeyFromMarker, type QualKey } from '@/src/leagueThemes';
 import { ClubCrest } from '../components/ClubCrest';
 
+const UEFA_KNOCKOUT_COMPETITIONS = new Set(['Champions League', 'Europa League', 'Conference League']);
+
 /* ──────────────────────────────────────────────────────────────────────────
    LeagueTableSection — the freshest league snapshot for the active season.
 
@@ -258,7 +260,7 @@ export function LeagueTableSection({
           );
         })}
       </div>
-      {activeCompetition && onOpenKnockoutBracket && (
+      {activeCompetition && onOpenKnockoutBracket && UEFA_KNOCKOUT_COMPETITIONS.has(activeCompetition) && (
         <button
           type="button"
           onClick={onOpenKnockoutBracket}

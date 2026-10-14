@@ -219,6 +219,9 @@ const LABEL_TO_KEY: Record<string, QualKey> = {
   'promotion playoff': 'promotion_playoff',
   'relegation playoff': 'relegation_playoff',
   'relegation': 'relegation',
+  'round of 16': 'uefa_r16',
+  'knockout playoff': 'uefa_playoff',
+  'eliminated': 'uefa_out',
 };
 
 export function qualKeyFromLabel(label: string | null | undefined): QualKey | null {
@@ -246,6 +249,9 @@ const OCR_LETTER_TO_KEY: Record<string, QualKey> = {
   R: 'relegation',
   Q: 'cl_qualifier',
   P: 'promotion',
+  '✓': 'uefa_r16',
+  KO: 'uefa_playoff',
+  '✗': 'uefa_out',
 };
 const QUAL_KEYS: QualKey[] = [
   'champion',
@@ -259,6 +265,9 @@ const QUAL_KEYS: QualKey[] = [
   'promotion_playoff',
   'relegation_playoff',
   'relegation',
+  'uefa_r16',
+  'uefa_playoff',
+  'uefa_out',
 ];
 export function qualKeyFromMarker(marker: string | null | undefined): QualKey | null {
   if (!marker) return null;

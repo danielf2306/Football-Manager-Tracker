@@ -90,7 +90,10 @@ export function KnockoutBracketSheet({
   defaultCompetition,
   onClose,
 }: KnockoutBracketSheetProps) {
-  const availComps = COMPETITIONS.filter((c) => participatingCompetitions.includes(c.key));
+  const availComps = React.useMemo(
+    () => COMPETITIONS.filter((c) => participatingCompetitions.includes(c.key)),
+    [participatingCompetitions],
+  );
   const [competition, setCompetition] = React.useState<string | null>(null);
   const [bracket, setBracket] = React.useState<KnockoutBracket | null>(null);
   const [loading, setLoading] = React.useState(false);
@@ -141,7 +144,10 @@ export function KnockoutBracketSheet({
     setBracket(null);
     setError(null);
     fetch(`/api/seasons/${seasonId}/knockouts?competition=${encodeURIComponent(competition)}`)
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((json) => {
         if (cancelled) return;
         const b = Array.isArray(json.brackets) && json.brackets.length > 0 ? json.brackets[0] : null;

@@ -684,6 +684,12 @@ app.delete('/api/saves/:saveId', async (req, res) => {
             await tx.run(`DELETE FROM league_table_entries WHERE snapshot_id IN (${snapIds.map(() => '?').join(',')})`, ...snapIds);
           }
           await tx.run(`DELETE FROM league_table_snapshots WHERE season_id IN (${ph})`, ...seasonIds);
+          const koBrackets = await tx.all(`SELECT id FROM knockout_brackets WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+          const koBracketIds = koBrackets.map((b: any) => b.id);
+          if (koBracketIds.length) {
+            await tx.run(`DELETE FROM knockout_ties WHERE bracket_id IN (${koBracketIds.map(() => '?').join(',')})`, ...koBracketIds);
+          }
+          await tx.run(`DELETE FROM knockout_brackets WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM player_transfers WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM seasons WHERE id IN (${ph})`, ...seasonIds);
         }
@@ -1046,9 +1052,15 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       }
     }
     let teamPlacements: any[] = [];
+    let knockoutBrackets: any[] = [], knockoutTies: any[] = [];
     if (seasonIds.length) {
       const ph = seasonIds.map(() => '?').join(',');
       teamPlacements = await db.all(`SELECT * FROM team_historical_placements WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      knockoutBrackets = await db.all(`SELECT * FROM knockout_brackets WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      if (knockoutBrackets.length) {
+        const bIds = knockoutBrackets.map((b: any) => b.id);
+        knockoutTies = await db.all(`SELECT * FROM knockout_ties WHERE bracket_id IN (${bIds.map(() => '?').join(',')})`, ...bIds) as any[];
+      }
     }
     const hofEntries = tenures.length > 0
       ? await db.all(
@@ -1064,6 +1076,7 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       season_trophies: seasonTrophies, hall_of_fame: hofEntries,
       league_table_snapshots: leagueTableSnapshots, league_table_entries: leagueTableEntries,
       team_historical_placements: teamPlacements,
+      knockout_brackets: knockoutBrackets, knockout_ties: knockoutTies,
     };
     const safeName = save.name.replace(/[^a-zA-Z0-9_\-. ]/g, '').replace(/\s+/g, '_');
     res.setHeader('Content-Disposition', `attachment; filename="fm_save_${safeName}_${new Date().toISOString().slice(0, 10)}.json"`);
@@ -1078,7 +1091,8 @@ app.get('/api/saves/export-all', async (_req, res) => {
     const [saves, tenures, seasons, players, matches, matchPlayerStats, matchGoals,
            seasonComps, seasonTrophies, seasonLeagueQuals, teamSeasonQuals,
            teamPlacements, hof, playerTransfers, leagueSnapshots, leagueEntries,
-           stadiums, knownClubs, preferences] = await Promise.all([
+           stadiums, knownClubs, preferences,
+           knockoutBracketsAll, knockoutTiesAll] = await Promise.all([
       db.all('SELECT * FROM saves'),
       db.all('SELECT * FROM tenures'),
       db.all('SELECT * FROM seasons'),
@@ -1098,6 +1112,8 @@ app.get('/api/saves/export-all', async (_req, res) => {
       db.all('SELECT * FROM stadiums'),
       db.all('SELECT * FROM known_clubs'),
       db.all('SELECT * FROM preferences'),
+      db.all('SELECT * FROM knockout_brackets'),
+      db.all('SELECT * FROM knockout_ties'),
     ]);
     const data = {
       version: 1,
@@ -1122,6 +1138,8 @@ app.get('/api/saves/export-all', async (_req, res) => {
       stadiums,
       known_clubs: knownClubs,
       preferences,
+      knockout_brackets: knockoutBracketsAll,
+      knockout_ties: knockoutTiesAll,
     };
     res.setHeader('Content-Disposition', `attachment; filename=fm_full_backup_${new Date().toISOString().slice(0, 10)}.json`);
     res.json(data);
@@ -1245,8 +1263,8 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
     for (const snap of (data.league_table_snapshots || [])) {
       const nSeasonId = seasonIdMap[snap.season_id];
       if (!nSeasonId) continue;
-      const sRes = await tx.run('INSERT INTO league_table_snapshots (season_id, matches_played_at_upload, label, uploaded_at) VALUES (?,?,?,?)',
-        nSeasonId, snap.matches_played_at_upload || 0, snap.label || null, snap.uploaded_at || new Date().toISOString());
+      const sRes = await tx.run('INSERT INTO league_table_snapshots (season_id, matches_played_at_upload, label, uploaded_at, competition) VALUES (?,?,?,?,?)',
+        nSeasonId, snap.matches_played_at_upload || 0, snap.label || null, snap.uploaded_at || new Date().toISOString(), snap.competition || null);
       snapshotIdMap[snap.id] = sRes.lastInsertRowid;
     }
 
@@ -1263,6 +1281,26 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
       .map((p: any) => { const nId = seasonIdMap[p.season_id]; return nId ? [nId, p.team_name, p.division||null, p.position||null, p.notes||null] : null; })
       .filter(Boolean) as any[][];
     await batchInsert(thpRows, 'INSERT INTO team_historical_placements (season_id, team_name, division, position, notes)', 5);
+
+    const bracketIdMap: Record<number, number | bigint> = {};
+    for (const kb of (data.knockout_brackets || [])) {
+      const nSeasonId = seasonIdMap[kb.season_id];
+      if (!nSeasonId) continue;
+      const bRes = await tx.run('INSERT INTO knockout_brackets (season_id, competition, label, uploaded_at) VALUES (?,?,?,?)',
+        nSeasonId, kb.competition, kb.label || null, kb.uploaded_at || new Date().toISOString());
+      bracketIdMap[kb.id] = bRes.lastInsertRowid;
+    }
+    for (const kt of (data.knockout_ties || [])) {
+      const nBracketId = bracketIdMap[kt.bracket_id];
+      if (!nBracketId) continue;
+      await tx.run(
+        `INSERT INTO knockout_ties (bracket_id, round_key, slot, home_team, away_team,
+          leg1_home_score, leg1_away_score, leg2_home_score, leg2_away_score,
+          agg_home, agg_away, pens_home, pens_away, winner_team) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        nBracketId, kt.round_key, kt.slot ?? 0, kt.home_team || null, kt.away_team || null,
+        kt.leg1_home_score ?? null, kt.leg1_away_score ?? null, kt.leg2_home_score ?? null, kt.leg2_away_score ?? null,
+        kt.agg_home ?? null, kt.agg_away ?? null, kt.pens_home ?? null, kt.pens_away ?? null, kt.winner_team || null);
+    }
   });
 
   return { saveId: newSaveId, seasons: Object.keys(seasonIdMap).length, matches: Object.keys(matchIdMap).length };
@@ -7200,6 +7238,12 @@ app.delete('/api/seasons/:id', async (req, res) => {
         await tx.run(`DELETE FROM league_table_entries WHERE snapshot_id IN (${sph})`, ...snapshots);
       }
       await tx.run('DELETE FROM league_table_snapshots WHERE season_id = ?', seasonId);
+      const brackets = (await tx.all('SELECT id FROM knockout_brackets WHERE season_id = ?', seasonId) as { id: number }[]).map(b => b.id);
+      if (brackets.length > 0) {
+        const bph = brackets.map(() => '?').join(',');
+        await tx.run(`DELETE FROM knockout_ties WHERE bracket_id IN (${bph})`, ...brackets);
+      }
+      await tx.run('DELETE FROM knockout_brackets WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM player_transfers WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM seasons WHERE id = ?', seasonId);
     });
@@ -10609,8 +10653,12 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
       snapshotId = Number(result.lastInsertRowid);
       for (const e of entries) {
         const gd = e.goal_difference != null ? e.goal_difference : (Number(e.goals_for) - Number(e.goals_against));
-        const rawMarker = (e.info_marker || '').toString().trim().toUpperCase();
-        const marker = rawMarker && ['C', 'R', 'Q', 'P'].includes(rawMarker) ? rawMarker : null;
+        const rawMarker = (e.info_marker || '').toString().trim();
+        const UEFA_MARKER_MAP: Record<string, string> = { '✓': 'uefa_r16', 'KO': 'uefa_playoff', '✗': 'uefa_out' };
+        const upperMarker = rawMarker.toUpperCase();
+        const marker = rawMarker
+          ? (UEFA_MARKER_MAP[rawMarker] || UEFA_MARKER_MAP[upperMarker] || (['C', 'R', 'Q', 'P'].includes(upperMarker) ? upperMarker : null))
+          : null;
         // Normalize the OCR-returned team name to its canonical form (e.g.
         // "Leicester" → "Leicester City") BEFORE the carry-forward lookup,
         // otherwise the query misses prior snapshots that the startup migration
