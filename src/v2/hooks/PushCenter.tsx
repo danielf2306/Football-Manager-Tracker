@@ -65,7 +65,12 @@ interface PushCenterCtx {
 
 const Ctx = React.createContext<PushCenterCtx | null>(null);
 
-const REFRESH_INTERVAL_MS = 60_000;
+// 2-minute poll (up from 60 s) with a hard pause while the tab is hidden —
+// a background tab was costing us ~30 CU-hours/month on Neon by never letting
+// the Postgres compute idle below its 5-minute scale-to-zero threshold.
+// The push center is a nice-to-have, not real-time, so the extra 60 s of
+// latency on a new push notification is fine.
+const REFRESH_INTERVAL_MS = 120_000;
 const POP_TTL_MS = 6_500;
 const MAX_POPS = 3;
 
@@ -163,11 +168,36 @@ export function PushCenterProvider({ children }: { children: React.ReactNode }) 
     setPops((prev) => prev.filter((p) => p.id !== id));
   }, []);
 
-  // Initial + interval fetch.
+  // Initial + interval fetch. The interval is paused whenever the tab is
+  // hidden (iOS Safari bg tabs, phone screen off, user switched tabs on
+  // desktop) and resumed with an immediate refresh when it becomes visible
+  // again, so a background tab never ticks against the DB.
   React.useEffect(() => {
+    let timer: number | null = null;
+    const start = () => {
+      if (timer != null) return;
+      timer = window.setInterval(() => { void refresh(); }, REFRESH_INTERVAL_MS);
+    };
+    const stop = () => {
+      if (timer == null) return;
+      window.clearInterval(timer);
+      timer = null;
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void refresh();
+        start();
+      } else {
+        stop();
+      }
+    };
     void refresh();
-    const t = window.setInterval(() => { void refresh(); }, REFRESH_INTERVAL_MS);
-    return () => window.clearInterval(t);
+    if (document.visibilityState === 'visible') start();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [refresh]);
 
   // Auto-expire each pop individually based on when it was created.
