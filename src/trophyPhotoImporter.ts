@@ -326,3 +326,206 @@ export async function importTrophyPhotos(
   );
   return result;
 }
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Wikimedia Commons picker.
+
+   The article lead-image pass above only finds a trophy when an article
+   leads with a free photo of it — most competition articles lead with a
+   (non-free) logo, so many won competitions come back empty. Commons is
+   a better source: everything on it is freely licensed, and it has photos
+   of most domestic cups. But a search can't tell "the trophy" from "a
+   player lifting it", so a person picks:
+
+     1. searchCommonsTrophies() returns a handful of candidates (thumbnail
+        URL on upload.wikimedia.org, licence, author). The browser loads
+        those thumbnails straight from Wikimedia — no Render bandwidth.
+     2. storeCommonsTrophy() takes the chosen FILE TITLE (never a URL from
+        the client), re-resolves it with the Commons API, downloads that
+        one 256 px thumbnail and stores it with a credit line.
+   ────────────────────────────────────────────────────────────────────── */
+
+const COMMONS_API = 'https://commons.wikimedia.org/w/api.php';
+
+/** Extra Commons search phrases per competition (English + Hebrew). The
+ *  generic "<name> trophy" / "<name>" are always tried too. */
+export const COMMONS_QUERIES: Record<string, string[]> = {
+  "Ligat Ha'Al": ['Israeli Premier League trophy', 'Israeli championship trophy', 'צלחת האליפות'],
+  'State Cup': ['Israel State Cup trophy', 'Israel State Cup', 'גביע המדינה'],
+  'Toto Cup': ['Toto Cup trophy', 'Toto Cup Israel', 'גביע הטוטו'],
+  'Super Cup': ['Israel Super Cup trophy', 'Israel Super Cup', 'אלוף האלופים'],
+  'Champions League': ['UEFA Champions League trophy', "European Champion Clubs' Cup"],
+  'Europa League': ['UEFA Europa League trophy', 'UEFA Cup trophy'],
+  'Conference League': ['UEFA Conference League trophy'],
+  'UEFA Super Cup': ['UEFA Super Cup trophy'],
+  'Premier League': ['Premier League trophy'],
+  'FA Cup': ['FA Cup trophy'],
+  'EFL Cup': ['EFL Cup trophy', 'Football League Cup trophy', 'Carabao Cup trophy'],
+  'EFL Championship': ['EFL Championship trophy', 'Football League Championship trophy'],
+  'Community Shield': ['FA Community Shield trophy'],
+  'La Liga': ['La Liga trophy'],
+  'Copa del Rey': ['Copa del Rey trophy'],
+  Bundesliga: ['Meisterschale'],
+  'DFB-Pokal': ['DFB-Pokal trophy'],
+  'Serie A': ["Coppa Campioni d'Italia", 'Serie A trophy'],
+  'Coppa Italia': ['Coppa Italia trophy'],
+  'Ligue 1': ['Hexagoal', 'Ligue 1 trophy'],
+  'Coupe de France': ['Coupe de France trophy'],
+};
+COMMONS_QUERIES['ליגת העל'] = COMMONS_QUERIES["Ligat Ha'Al"];
+COMMONS_QUERIES['גביע המדינה'] = COMMONS_QUERIES['State Cup'];
+COMMONS_QUERIES['גביע הטוטו'] = COMMONS_QUERIES['Toto Cup'];
+COMMONS_QUERIES['אלוף האלופים'] = COMMONS_QUERIES['Super Cup'];
+COMMONS_QUERIES['ליגת האלופות'] = COMMONS_QUERIES['Champions League'];
+
+export function commonsQueriesFor(competition: string): string[] {
+  const extra = COMMONS_QUERIES[competition] ?? [];
+  return [...new Set([...extra, `${competition} trophy`, competition])];
+}
+
+export type CommonsCandidate = {
+  /** "File:…" — what the client sends back to choose it. */
+  title: string;
+  thumbUrl: string;
+  width: number | null;
+  height: number | null;
+  license: string | null;
+  artist: string | null;
+  pageUrl: string | null;
+};
+
+const stripHtml = (s: unknown): string | null => {
+  if (typeof s !== 'string') return null;
+  const t = s.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+  return t ? t.slice(0, 120) : null;
+};
+
+/** Only Wikimedia's own upload host is ever fetched. */
+export function isWikimediaUpload(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && u.hostname === 'upload.wikimedia.org';
+  } catch {
+    return false;
+  }
+}
+
+function toCandidate(page: any): CommonsCandidate | null {
+  const info = page?.imageinfo?.[0];
+  const title: string | undefined = page?.title;
+  if (!info || !title || !title.startsWith('File:')) return null;
+  const mime = String(info.mime ?? '').toLowerCase();
+  // Photos only — SVGs are logos / diagrams.
+  if (!/^image\/(jpeg|png|webp)$/.test(mime)) return null;
+  const thumbUrl: string | undefined = info.thumburl;
+  if (!thumbUrl || !isWikimediaUpload(thumbUrl)) return null;
+  const meta = info.extmetadata ?? {};
+  return {
+    title,
+    thumbUrl,
+    width: Number(info.thumbwidth) || null,
+    height: Number(info.thumbheight) || null,
+    license: stripHtml(meta.LicenseShortName?.value),
+    artist: stripHtml(meta.Artist?.value),
+    pageUrl: typeof info.descriptionurl === 'string' ? info.descriptionurl : null,
+  };
+}
+
+async function commonsQuery(params: Record<string, string>): Promise<any | null> {
+  const qs = new URLSearchParams({
+    format: 'json',
+    formatversion: '2',
+    action: 'query',
+    prop: 'imageinfo',
+    iiprop: 'url|mime|extmetadata',
+    iiurlwidth: String(THUMB_WIDTH),
+    iiextmetadatafilter: 'LicenseShortName|Artist',
+    ...params,
+  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${COMMONS_API}?${qs}`, {
+      headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Up to `limit` candidate photos for one competition's trophy. A file
+ *  must be named like a trophy/cup (TROPHY_FILE_HINT) to be offered. */
+export async function searchCommonsTrophies(competition: string, limit = 12): Promise<CommonsCandidate[]> {
+  const out: CommonsCandidate[] = [];
+  const seen = new Set<string>();
+  for (const q of commonsQueriesFor(competition)) {
+    if (out.length >= limit) break;
+    const data = await commonsQuery({
+      generator: 'search',
+      gsrsearch: `${q} filetype:bitmap`,
+      gsrnamespace: '6',
+      gsrlimit: '15',
+    });
+    const pages: any[] = Array.isArray(data?.query?.pages) ? data.query.pages : [];
+    // generator=search returns pages unordered; `index` is the rank.
+    pages.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+    for (const p of pages) {
+      const c = toCandidate(p);
+      if (!c || seen.has(c.title)) continue;
+      if (!TROPHY_FILE_HINT.test(c.title)) continue;
+      seen.add(c.title);
+      out.push(c);
+      if (out.length >= limit) break;
+    }
+  }
+  return out;
+}
+
+/** Store the user's chosen Commons file as this competition's trophy
+ *  (replacing whatever was there — this is an explicit choice). */
+export async function storeCommonsTrophy(
+  db: Db,
+  competition: string,
+  fileTitle: string,
+): Promise<{ ok: true; credit: string; kib: number } | { ok: false; error: string }> {
+  const title = String(fileTitle ?? '').trim();
+  if (!title.startsWith('File:') || title.length > 300) return { ok: false, error: 'not a Commons file title' };
+  const data = await commonsQuery({ titles: title });
+  const page = Array.isArray(data?.query?.pages) ? data.query.pages[0] : null;
+  const cand = page ? toCandidate(page) : null;
+  if (!cand) return { ok: false, error: 'file not found on Commons (or not a photo)' };
+  const { dataUrl, reason } = await fetchImageAsDataUrl(cand.thumbUrl);
+  if (!dataUrl) return { ok: false, error: reason ?? 'download failed' };
+  const credit = [
+    `Wikimedia Commons · ${cand.title.replace(/^File:/, '')}`,
+    cand.license,
+    cand.artist,
+  ].filter(Boolean).join(' · ');
+  if (db.isPg) {
+    await db.run(
+      `INSERT INTO competition_trophies (competition, trophy_data_url, credit, updated_at)
+       VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+       ON CONFLICT (competition) DO UPDATE SET
+         trophy_data_url = EXCLUDED.trophy_data_url,
+         credit = EXCLUDED.credit,
+         updated_at = CURRENT_TIMESTAMP`,
+      competition, dataUrl, credit,
+    );
+  } else {
+    await db.run(
+      `INSERT INTO competition_trophies (competition, trophy_data_url, credit, updated_at)
+       VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+       ON CONFLICT(competition) DO UPDATE SET
+         trophy_data_url = excluded.trophy_data_url,
+         credit = excluded.credit,
+         updated_at = CURRENT_TIMESTAMP`,
+      competition, dataUrl, credit,
+    );
+  }
+  return { ok: true, credit, kib: Number(((dataUrl.length * 3) / 4 / 1024).toFixed(1)) };
+}

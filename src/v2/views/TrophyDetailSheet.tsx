@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Sheet } from '@/src/components/ui/Sheet';
 import { TrophyImage } from '../components/TrophyImage';
 import { TrophyUploader } from '../components/TrophyUploader';
+import { CommonsTrophyPicker } from '../components/CommonsTrophyPicker';
 import { trophyCredit, useTrophyOverrideVersion } from '../lib/trophyImages';
 import { useOpenCompetition } from '../hooks/PlayerNav';
 import '../styles/sheets.css';
@@ -114,6 +115,7 @@ export function TrophyDetailSheet({
         </div>
 
         <TrophyCredit competition={title} />
+        <CommonsTrophyPicker competition={title} />
         <TrophyUploader competition={title} />
       </div>
     </Sheet>
