@@ -51,6 +51,7 @@ import { createRateLimiter } from './src/rateLimit.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
 import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
 import { importWikipediaCrests } from './src/crestImporter.ts';
+import { importTrophyPhotos } from './src/trophyPhotoImporter.ts';
 import { importWikipediaStadiumPhotos } from './src/stadiumPhotoImporter.ts';
 import { securityHeaders } from './src/securityHeaders.ts';
 
@@ -7888,6 +7889,7 @@ app.put('/api/seasons/:id/end', async (req, res) => {
             try {
               const { checkTrophyWonAndPush, checkTrophyDoubleTrebleAndPush } = await import('./src/pushTriggers.js');
               await checkTrophyWonAndPush(db, seasonId, leagueComp, 'winner');
+              queueTrophyImport(leagueComp);
               await checkTrophyDoubleTrebleAndPush(db, seasonId);
             } catch (err) {
               console.warn('[push] season-end auto-championship trigger failed', err);
@@ -10708,6 +10710,7 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
             try {
               const { checkTrophyWonAndPush, checkTrophyDoubleTrebleAndPush } = await import('./src/pushTriggers.js');
               await checkTrophyWonAndPush(db, seasonId, leagueComp, 'winner');
+              queueTrophyImport(leagueComp);
               await checkTrophyDoubleTrebleAndPush(db, seasonId);
             } catch (err) {
               console.warn('[push] auto-championship trophy trigger failed', err);
@@ -11281,6 +11284,7 @@ app.post('/api/seasons/:id/trophies', async (req, res) => {
     try {
       const { checkTrophyWonAndPush, checkTrophyDoubleTrebleAndPush } = await import('./src/pushTriggers.js');
       await checkTrophyWonAndPush(db, seasonId, competition, result);
+      queueTrophyImport(competition);
       await checkTrophyDoubleTrebleAndPush(db, seasonId);
     } catch (err) {
       console.warn('[push] trophy trigger failed for season', seasonId, err);
@@ -11367,6 +11371,7 @@ app.post('/api/trophies', async (req, res) => {
     try {
       const { checkTrophyWonAndPush, checkTrophyDoubleTrebleAndPush } = await import('./src/pushTriggers.js');
       await checkTrophyWonAndPush(db, seasonId ?? null, competition, result);
+      queueTrophyImport(competition);
       if (seasonId) await checkTrophyDoubleTrebleAndPush(db, seasonId);
     } catch (err) {
       console.warn('[push] trophy trigger failed for standalone trophy', err);
@@ -13098,7 +13103,7 @@ app.delete('/api/teams/:teamName/logo', async (req, res) => {
 // its own URL. Response is a few KB even after every comp is overridden.
 app.get('/api/competition-trophies', async (_req, res) => {
   try {
-    const rows = await db.all('SELECT competition, updated_at FROM competition_trophies');
+    const rows = await db.all('SELECT competition, updated_at, credit FROM competition_trophies');
     res.json({ overrides: rows });
   } catch (e: any) {
     console.error('competition-trophies list:', e);
@@ -13136,19 +13141,21 @@ app.put('/api/competitions/:comp/trophy', async (req, res) => {
   try {
     if (db.isPg) {
       await db.run(
-        `INSERT INTO competition_trophies (competition, trophy_data_url, updated_at)
-         VALUES (?, ?, CURRENT_TIMESTAMP)
+        `INSERT INTO competition_trophies (competition, trophy_data_url, credit, updated_at)
+         VALUES (?, ?, NULL, CURRENT_TIMESTAMP)
          ON CONFLICT (competition) DO UPDATE SET
            trophy_data_url = EXCLUDED.trophy_data_url,
+           credit = NULL,
            updated_at = CURRENT_TIMESTAMP`,
         comp, dataUrl,
       );
     } else {
       await db.run(
-        `INSERT INTO competition_trophies (competition, trophy_data_url, updated_at)
-         VALUES (?, ?, CURRENT_TIMESTAMP)
+        `INSERT INTO competition_trophies (competition, trophy_data_url, credit, updated_at)
+         VALUES (?, ?, NULL, CURRENT_TIMESTAMP)
          ON CONFLICT(competition) DO UPDATE SET
            trophy_data_url = excluded.trophy_data_url,
+           credit = NULL,
            updated_at = CURRENT_TIMESTAMP`,
         comp, dataUrl,
       );
@@ -13171,6 +13178,33 @@ app.delete('/api/competitions/:comp/trophy', async (req, res) => {
     res.status(500).json({ error: e.message });
   }
 });
+
+// Trophy pictures from Wikipedia for competitions the user has WON (see
+// src/trophyPhotoImporter.ts). Returns the full report: what was won,
+// imported (with credit + size), skipped, and what needs a manual upload.
+// ?force=1 ignores the once-a-week retry throttle.
+const runTrophyImport = async (req: any, res: any) => {
+  try {
+    const force = req.query.force === '1' || req.body?.force === true;
+    const result = await importTrophyPhotos(db, (msg) => console.log(msg), { force });
+    res.json(result);
+  } catch (e: any) {
+    console.error('trophy import:', e);
+    res.status(500).json({ error: e.message });
+  }
+};
+app.post('/api/admin/import-trophies', runTrophyImport);
+app.get('/api/admin/import-trophies', runTrophyImport);
+
+/** A trophy was just recorded — fetch its picture in the background if it
+ *  was a win and there's no picture yet. Never blocks the response. */
+function queueTrophyImport(competition: string | null | undefined): void {
+  const comp = String(competition ?? '').trim();
+  if (!comp) return;
+  void importTrophyPhotos(db, (msg) => console.log(msg), { only: [comp] }).catch((err) =>
+    console.warn('[trophy-photos] queued import failed:', err?.message ?? err),
+  );
+}
 
 // ── Competition logos ──────────────────────────────────────────────────
 // Same shape as competition_trophies (list + get bytes + PUT + DELETE),
@@ -13261,23 +13295,33 @@ app.get('/api/competitions/manager', async (_req, res) => {
               c.trophy_count,
               CASE WHEN ct.competition IS NULL THEN 0 ELSE 1 END AS has_trophy,
               CASE WHEN cl.competition IS NULL THEN 0 ELSE 1 END AS has_logo,
+              c.won_count,
               cm.fm_id AS fm_id,
               ct.updated_at AS trophy_updated_at,
+              ct.credit AS trophy_credit,
               cl.updated_at AS logo_updated_at
        FROM (
          SELECT competition,
                 SUM(match_count) AS match_count,
-                SUM(trophy_count) AS trophy_count
+                SUM(trophy_count) AS trophy_count,
+                SUM(won_count) AS won_count
          FROM (
-           SELECT competition, COUNT(*) AS match_count, 0 AS trophy_count
+           SELECT competition, COUNT(*) AS match_count, 0 AS trophy_count, 0 AS won_count
            FROM matches
            WHERE competition IS NOT NULL AND TRIM(competition) <> ''
            GROUP BY competition
            UNION ALL
-           SELECT competition, 0 AS match_count, COUNT(*) AS trophy_count
+           SELECT competition, 0 AS match_count, COUNT(*) AS trophy_count,
+                  SUM(CASE WHEN LOWER(result) LIKE '%winner%' OR result = 'position-1' THEN 1 ELSE 0 END) AS won_count
            FROM season_trophies
            WHERE competition IS NOT NULL AND TRIM(competition) <> ''
            GROUP BY competition
+           UNION ALL
+           -- League titles from a 1st-place finish (no trophy row needed).
+           SELECT league_name AS competition, 0 AS match_count, 0 AS trophy_count, COUNT(*) AS won_count
+           FROM seasons
+           WHERE league_position = 1 AND league_name IS NOT NULL AND TRIM(league_name) <> ''
+           GROUP BY league_name
          ) AS src
          GROUP BY competition
        ) AS c
@@ -19803,6 +19847,16 @@ async function startServer() {
       console.error('[stadium-photos] fatal:', err),
     );
   }, 45_000);
+
+  // Trophy pictures for competitions the user has won (see
+  // src/trophyPhotoImporter.ts). Only won competitions without a picture
+  // are looked up, and a miss is retried at most weekly — so a normal boot
+  // makes no Wikipedia request at all.
+  setTimeout(() => {
+    void importTrophyPhotos(db, startupLog).catch((err) =>
+      console.error('[trophy-photos] fatal:', err),
+    );
+  }, 60_000);
 
   // Determine if we should run in production mode:
   // - NODE_ENV=production, or

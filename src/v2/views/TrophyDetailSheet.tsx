@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Sheet } from '@/src/components/ui/Sheet';
 import { TrophyImage } from '../components/TrophyImage';
 import { TrophyUploader } from '../components/TrophyUploader';
+import { trophyCredit, useTrophyOverrideVersion } from '../lib/trophyImages';
 import { useOpenCompetition } from '../hooks/PlayerNav';
 import '../styles/sheets.css';
 
@@ -112,8 +113,22 @@ export function TrophyDetailSheet({
           )}
         </div>
 
+        <TrophyCredit competition={title} />
         <TrophyUploader competition={title} />
       </div>
     </Sheet>
+  );
+}
+
+/** "Picture: Wikipedia (en) · Meisterschale" under an auto-imported trophy,
+ *  so the source is visible (and a wrong pick is easy to spot and replace). */
+function TrophyCredit({ competition }: { competition: string }) {
+  useTrophyOverrideVersion();
+  const credit = trophyCredit(competition);
+  if (!credit) return null;
+  return (
+    <div className="hint" style={{ textAlign: 'center' }}>
+      Picture: {credit} — free licence. Not the right cup? Upload your own below.
+    </div>
   );
 }

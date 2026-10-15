@@ -371,6 +371,9 @@ const PG_SCHEMA = `
     trophy_data_url TEXT NOT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
+  -- Where an auto-imported trophy picture came from ("Wikipedia (en) ·
+  -- Meisterschale"). NULL for the user's own uploads.
+  ALTER TABLE competition_trophies ADD COLUMN IF NOT EXISTS credit TEXT;
 
   -- Per-competition badge / logo. Separate row from the trophy image so
   -- the two can be uploaded and cleared independently — the trophy is
@@ -924,6 +927,10 @@ const SQLITE_MIGRATIONS = [
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
     label: 'competition_trophies',
+  },
+  {
+    sql: 'ALTER TABLE competition_trophies ADD COLUMN credit TEXT',
+    label: 'credit',
   },
   {
     sql: `CREATE TABLE IF NOT EXISTS competition_logos (
