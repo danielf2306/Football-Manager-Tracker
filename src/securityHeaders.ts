@@ -20,7 +20,10 @@ function buildCsp(isProd: boolean): string {
     "style-src": "'self' 'unsafe-inline'",
     // base64 data URLs for OCR uploads and chart icons; blob: for image
     // previews; data: for fonts coming from inlined assets.
-    "img-src": "'self' data: blob:",
+    // upload.wikimedia.org: the trophy picker shows Commons thumbnails
+    // straight from Wikimedia, so browsing candidates costs no Render
+    // bandwidth (the chosen one is then stored and served from 'self').
+    "img-src": "'self' data: blob: https://upload.wikimedia.org",
     "font-src": "'self' data:",
     "connect-src": isProd ? "'self'" : "'self' ws: wss:",
     "frame-ancestors": "'none'",

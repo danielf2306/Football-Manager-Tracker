@@ -51,7 +51,7 @@ import { createRateLimiter } from './src/rateLimit.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
 import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
 import { importWikipediaCrests } from './src/crestImporter.ts';
-import { importTrophyPhotos } from './src/trophyPhotoImporter.ts';
+import { importTrophyPhotos, searchCommonsTrophies, storeCommonsTrophy, type CommonsCandidate } from './src/trophyPhotoImporter.ts';
 import { importWikipediaStadiumPhotos } from './src/stadiumPhotoImporter.ts';
 import { securityHeaders } from './src/securityHeaders.ts';
 
@@ -13195,6 +13195,44 @@ const runTrophyImport = async (req: any, res: any) => {
 };
 app.post('/api/admin/import-trophies', runTrophyImport);
 app.get('/api/admin/import-trophies', runTrophyImport);
+
+// Wikimedia Commons picker (see src/trophyPhotoImporter.ts). Candidates are
+// cached in memory for an hour so reopening the picker doesn't re-query
+// Commons. The response is a few KB of JSON — the thumbnails themselves are
+// loaded by the browser straight from upload.wikimedia.org.
+const commonsCandidateCache = new Map<string, { at: number; items: CommonsCandidate[] }>();
+app.get('/api/competitions/:comp/trophy-candidates', async (req, res) => {
+  const comp = decodeURIComponent(req.params.comp).trim();
+  if (!comp) return res.status(400).json({ error: 'competition required' });
+  try {
+    const hit = commonsCandidateCache.get(comp);
+    if (hit && Date.now() - hit.at < 60 * 60 * 1000) return res.json({ candidates: hit.items });
+    const items = await searchCommonsTrophies(comp);
+    commonsCandidateCache.set(comp, { at: Date.now(), items });
+    res.json({ candidates: items });
+  } catch (e: any) {
+    console.error('trophy candidates:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Store the Commons file the user picked. Only a file TITLE is accepted;
+// the server re-resolves it and only ever downloads from upload.wikimedia.org.
+app.post('/api/competitions/:comp/trophy-from-commons', async (req, res) => {
+  const comp = decodeURIComponent(req.params.comp).trim();
+  const title = String(req.body?.title ?? '').trim();
+  if (!comp) return res.status(400).json({ error: 'competition required' });
+  if (!title) return res.status(400).json({ error: 'title required' });
+  try {
+    const out = await storeCommonsTrophy(db, comp, title);
+    if ('error' in out) return res.status(422).json({ error: out.error });
+    const row = await db.get('SELECT updated_at FROM competition_trophies WHERE competition = ?', comp) as any;
+    res.json({ competition: comp, credit: out.credit, kib: out.kib, updated_at: row?.updated_at ?? null });
+  } catch (e: any) {
+    console.error('trophy from commons:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
 
 /** A trophy was just recorded — fetch its picture in the background if it
  *  was a win and there's no picture yet. Never blocks the response. */

@@ -133,3 +133,60 @@ describe('importTrophyPhotos', () => {
     expect(fetchSpy).toHaveBeenCalled();
   });
 });
+
+import { searchCommonsTrophies, storeCommonsTrophy, commonsQueriesFor, isWikimediaUpload } from './trophyPhotoImporter';
+
+function commonsPage(title: string, opts: { mime?: string; thumb?: string; index?: number } = {}) {
+  return {
+    title,
+    index: opts.index ?? 1,
+    imageinfo: [{
+      mime: opts.mime ?? 'image/jpeg',
+      thumburl: opts.thumb ?? `https://upload.wikimedia.org/thumb/${encodeURIComponent(title)}/256px.jpg`,
+      thumbwidth: 256, thumbheight: 256,
+      descriptionurl: 'https://commons.wikimedia.org/wiki/' + title,
+      extmetadata: { LicenseShortName: { value: 'CC BY-SA 4.0' }, Artist: { value: '<a href="x">Jane</a>' } },
+    }],
+  };
+}
+const commonsResponse = (pages: any[]) =>
+  new Response(JSON.stringify({ query: { pages } }), { status: 200, headers: { 'content-type': 'application/json' } });
+
+describe('Commons picker', () => {
+  it('searches Hebrew + English phrases for Israeli cups', () => {
+    const q = commonsQueriesFor('State Cup');
+    expect(q).toContain('גביע המדינה');
+    expect(q).toContain('State Cup trophy');
+  });
+
+  it('offers only trophy-named photos on upload.wikimedia.org, deduped, in rank order', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => commonsResponse([
+      commonsPage('File:FA Cup trophy 2019.jpg', { index: 2 }),
+      commonsPage('File:Wembley stadium.jpg', { index: 1 }),
+      commonsPage('File:FA Cup logo.svg', { mime: 'image/svg+xml', index: 3 }),
+      commonsPage('File:Cup evil.jpg', { thumb: 'https://evil.example/x.jpg', index: 4 }),
+      commonsPage('File:FA Cup winners trophy.jpg', { index: 5 }),
+    ])));
+    const out = await searchCommonsTrophies('FA Cup');
+    expect(out.map((c) => c.title)).toEqual(['File:FA Cup trophy 2019.jpg', 'File:FA Cup winners trophy.jpg']);
+    expect(out[0].license).toBe('CC BY-SA 4.0');
+    expect(out[0].artist).toBe('Jane');
+  });
+
+  it('stores only a re-resolved Commons file, with a credit', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.includes('commons.wikimedia.org')) return commonsResponse([commonsPage('File:Toto Cup trophy.jpg')]);
+      return new Response(new Uint8Array(3000), { status: 200, headers: { 'content-type': 'image/jpeg' } });
+    }));
+    const db = fakeDb({});
+    const ok = await storeCommonsTrophy(db, 'Toto Cup', 'File:Toto Cup trophy.jpg');
+    expect('credit' in ok && ok.credit).toContain('Wikimedia Commons · Toto Cup trophy.jpg · CC BY-SA 4.0 · Jane');
+    expect(db.written.some((w: Written) => /ON CONFLICT\(competition\) DO UPDATE/.test(w.sql))).toBe(true);
+
+    const bad = await storeCommonsTrophy(db, 'Toto Cup', 'https://evil.example/x.jpg');
+    expect('error' in bad).toBe(true);
+    expect(isWikimediaUpload('https://upload.wikimedia.org/a.jpg')).toBe(true);
+    expect(isWikimediaUpload('http://upload.wikimedia.org/a.jpg')).toBe(false);
+    expect(isWikimediaUpload('https://upload.wikimedia.org.evil.com/a.jpg')).toBe(false);
+  });
+});

@@ -4,6 +4,7 @@ import { useFetch } from '../hooks/useFetch';
 import { useToast } from '../hooks/ToastProvider';
 import { downscaleImage } from '../lib/imageDownscale';
 import { TrophyImage } from '../components/TrophyImage';
+import { CommonsTrophyPicker } from '../components/CommonsTrophyPicker';
 import {
   trophyOverrideUrl,
   upsertTrophyOverride,
@@ -136,9 +137,9 @@ export function CompetitionsManagerSheet({ open, onClose }: { open: boolean; onC
         {filter === 'won' && (
           <div className="panel" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div className="hint" style={{ fontSize: 11 }}>
-              Competitions you've won that still show 🏆. "Fetch from Wikipedia" looks up a freely licensed photo of
-              each cup (big European / top-league trophies mostly have one; Israeli cups usually don't — upload those
-              below). Your own uploads are never replaced.
+              Competitions you've won that still show 🏆. "Fetch from Wikipedia" fills in what it can automatically
+              (only when an article leads with a free photo of the cup). For the rest, tap "Find trophy picture on
+              Wikimedia" on a competition below and pick the right photo — or upload your own.
             </div>
             <button
               type="button"
@@ -273,6 +274,8 @@ function CompetitionCard({ row, onChanged }: { row: ManagerRow; onChanged: () =>
         <LogoUploader competition={row.competition} onChanged={onChanged} />
         <TrophyUploaderInline competition={row.competition} onChanged={onChanged} />
       </div>
+
+      <CommonsTrophyPicker competition={row.competition} onPicked={onChanged} compact />
 
       <FmIdField competition={row.competition} initial={row.fm_id ?? ''} onChanged={onChanged} />
     </div>
