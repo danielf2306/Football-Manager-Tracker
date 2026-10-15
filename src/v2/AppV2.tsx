@@ -281,21 +281,37 @@ export default function AppV2() {
     // ten minutes so the UI picks new crests up without the user
     // having to force-close and reopen the app.
     //
+    // Paused while the tab is hidden so a background tab doesn't fire
+    // the poll — otherwise this alone keeps the Neon compute awake and
+    // off its scale-to-zero threshold.
+    //
     // This poll used to re-download every crest as base-64 — megabytes a
     // time, twenty times over. The endpoint now returns only which teams
     // have a crest and when each changed, so a poll is a few KB and the
     // images themselves come from the browser cache.
     const started = Date.now();
-    const poll = window.setInterval(() => {
-      if (Date.now() - started > 10 * 60 * 1000) {
-        window.clearInterval(poll);
-        return;
-      }
-      void loadLogos();
-    }, 30_000);
+    let poll: number | null = null;
+    const stop = () => {
+      if (poll != null) { window.clearInterval(poll); poll = null; }
+    };
+    const start = () => {
+      if (poll != null) return;
+      if (Date.now() - started > 10 * 60 * 1000) return;
+      poll = window.setInterval(() => {
+        if (Date.now() - started > 10 * 60 * 1000) { stop(); return; }
+        void loadLogos();
+      }, 30_000);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') start();
+      else stop();
+    };
+    if (document.visibilityState === 'visible') start();
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
-      window.clearInterval(poll);
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, []);
 
