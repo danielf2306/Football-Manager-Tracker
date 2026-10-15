@@ -9,6 +9,7 @@ import {
   upsertTrophyOverride,
   removeTrophyOverride,
   useTrophyOverrideVersion,
+  reloadTrophyOverrides,
 } from '../lib/trophyImages';
 import {
   competitionLogoUrl,
@@ -39,11 +40,24 @@ type ManagerRow = {
   has_trophy: number | boolean;
   has_logo: number | boolean;
   fm_id: string | null;
+  /** Titles won (trophy rows with a win + 1st-place league finishes). */
+  won_count?: number | null;
+  /** Set when the trophy picture was auto-imported (e.g. from Wikipedia). */
+  trophy_credit?: string | null;
+};
+
+type TrophyImportReport = {
+  won: string[];
+  imported: Array<{ competition: string; credit: string; kib: number }>;
+  skipped_existing: string[];
+  no_source: string[];
+  skipped_recent_miss: string[];
+  failed: Array<{ competition: string; reason: string }>;
 };
 
 type ManagerResponse = { competitions: ManagerRow[] };
 
-type Filter = 'missing' | 'all';
+type Filter = 'won' | 'missing' | 'all';
 
 export function CompetitionsManagerSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data, loading, error, refetch } = useFetch<ManagerResponse>(
@@ -52,12 +66,45 @@ export function CompetitionsManagerSheet({ open, onClose }: { open: boolean; onC
   const [filter, setFilter] = React.useState<Filter>('missing');
   useTrophyOverrideVersion();
   useCompetitionLogoVersion();
+  const { showToast } = useToast();
 
   const rows = data?.competitions ?? [];
+  const wonMissing = rows.filter((r) => Number(r.won_count) > 0 && !r.has_trophy);
+  // Open on "won, no picture" when there's anything to fix there.
+  const pickedDefault = React.useRef(false);
+  React.useEffect(() => {
+    if (!open) { pickedDefault.current = false; return; }
+    if (pickedDefault.current || !data) return;
+    pickedDefault.current = true;
+    if (wonMissing.length > 0) setFilter('won');
+  }, [open, data, wonMissing.length]);
   const shown = React.useMemo(() => {
     if (filter === 'all') return rows;
+    if (filter === 'won') return rows.filter((r) => Number(r.won_count) > 0 && !r.has_trophy);
     return rows.filter((r) => !r.has_trophy || !r.has_logo);
   }, [rows, filter]);
+
+  const [importing, setImporting] = React.useState(false);
+  const [report, setReport] = React.useState<TrophyImportReport | null>(null);
+  const runImport = async () => {
+    setImporting(true);
+    try {
+      const r = await fetch('/api/admin/import-trophies?force=1', { method: 'POST' });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j) throw new Error(j?.error || `HTTP ${r.status}`);
+      setReport(j as TrophyImportReport);
+      await reloadTrophyOverrides();
+      refetch();
+      showToast({
+        tone: (j.imported?.length ?? 0) > 0 ? 'success' : 'info',
+        message: `${j.imported?.length ?? 0} trophy picture${j.imported?.length === 1 ? '' : 's'} imported`,
+      });
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e?.message || 'Import failed' });
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const missingBoth = rows.filter((r) => !r.has_trophy && !r.has_logo).length;
   const missingOne = rows.filter((r) => (!r.has_trophy || !r.has_logo) && !(!r.has_trophy && !r.has_logo)).length;
@@ -80,10 +127,34 @@ export function CompetitionsManagerSheet({ open, onClose }: { open: boolean; onC
       }
     >
       <div className="bcast" style={{ gap: 12, padding: '14px 14px 32px' }}>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <FilterChip label={`🏆 Won · no picture (${wonMissing.length})`} active={filter === 'won'} onClick={() => setFilter('won')} />
           <FilterChip label="Missing art" active={filter === 'missing'} onClick={() => setFilter('missing')} />
           <FilterChip label={`All (${rows.length})`} active={filter === 'all'} onClick={() => setFilter('all')} />
         </div>
+
+        {filter === 'won' && (
+          <div className="panel" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="hint" style={{ fontSize: 11 }}>
+              Competitions you've won that still show 🏆. "Fetch from Wikipedia" looks up a freely licensed photo of
+              each cup (big European / top-league trophies mostly have one; Israeli cups usually don't — upload those
+              below). Your own uploads are never replaced.
+            </div>
+            <button
+              type="button"
+              onClick={runImport}
+              disabled={importing}
+              style={{
+                alignSelf: 'flex-start', height: 34, padding: '0 14px', borderRadius: 9, border: 'none',
+                background: 'var(--accent)', color: 'var(--on-accent, #fff)', fontWeight: 800, fontSize: 12,
+                cursor: importing ? 'wait' : 'pointer', opacity: importing ? 0.6 : 1,
+              }}
+            >
+              {importing ? 'Fetching…' : '🌐 Fetch from Wikipedia'}
+            </button>
+            {report && <ImportReport report={report} />}
+          </div>
+        )}
 
         {error && (
           <div className="hint" style={{ padding: 12, color: 'var(--neg)' }}>
@@ -93,7 +164,9 @@ export function CompetitionsManagerSheet({ open, onClose }: { open: boolean; onC
 
         {!loading && shown.length === 0 && (
           <div className="hint" style={{ padding: 20, textAlign: 'center' }}>
-            {filter === 'missing'
+            {filter === 'won'
+              ? 'Every competition you have won already has a trophy picture. 🎉'
+              : filter === 'missing'
               ? 'Every competition already has a logo and trophy image.'
               : 'No competitions on record yet — upload a match to get started.'}
           </div>
@@ -106,6 +179,26 @@ export function CompetitionsManagerSheet({ open, onClose }: { open: boolean; onC
         </div>
       </div>
     </Sheet>
+  );
+}
+
+function ImportReport({ report }: { report: TrophyImportReport }) {
+  const line = (label: string, items: string[]) =>
+    items.length > 0 ? (
+      <div style={{ fontSize: 11, color: 'var(--ink-2)', fontWeight: 600 }}>
+        <b>{label}:</b> {items.join(', ')}
+      </div>
+    ) : null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      {line('Imported', report.imported.map((i) => `${i.competition} (${i.kib} KB · ${i.credit})`))}
+      {line('No free picture found — upload by hand', report.failed.map((f) => f.competition))}
+      {line('Not in the lookup list — upload by hand', report.no_source)}
+      {line('Already had a picture', report.skipped_existing)}
+      {report.won.length === 0 && (
+        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>No won competitions on record yet.</div>
+      )}
+    </div>
   );
 }
 
@@ -164,7 +257,13 @@ function CompetitionCard({ row, onChanged }: { row: ManagerRow; onChanged: () =>
           <div style={{ fontSize: 10, color: 'var(--ink-3)', fontWeight: 700, marginTop: 2 }}>
             {row.match_count} match{row.match_count === 1 ? '' : 'es'}
             {row.trophy_count > 0 && ` · ${row.trophy_count} title record${row.trophy_count === 1 ? '' : 's'}`}
+            {Number(row.won_count) > 0 && ` · 🏆 won ${row.won_count}×`}
           </div>
+          {row.trophy_credit && (
+            <div style={{ fontSize: 10, color: 'var(--ink-4)', fontWeight: 600, marginTop: 2 }}>
+              Trophy picture: {row.trophy_credit}
+            </div>
+          )}
         </div>
         <StatusPill filled={hasLogo} label="Logo" />
         <StatusPill filled={hasTrophy} label="Trophy" />

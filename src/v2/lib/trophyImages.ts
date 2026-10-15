@@ -20,6 +20,9 @@
 import * as React from 'react';
 
 const overrides = new Map<string, string>(); // competition → versioned /api URL
+/** competition → where an auto-imported picture came from (no entry for
+ *  the user's own uploads). Shown as a small credit line. */
+const credits = new Map<string, string>();
 const listeners = new Set<() => void>();
 let version = 0;
 
@@ -73,24 +76,44 @@ export function trophyDefaultUrl(competition: string | null | undefined): string
   return BUNDLED_TROPHY_SLUGS.has(slug) ? `/trophies/${slug}.webp` : null;
 }
 
-export function setAllTrophyOverrides(rows: Array<{ competition: string; updated_at?: string | null }>): void {
+export function setAllTrophyOverrides(rows: Array<{ competition: string; updated_at?: string | null; credit?: string | null }>): void {
   overrides.clear();
+  credits.clear();
   for (const r of rows) {
     if (!r.competition) continue;
+    if (r.credit) credits.set(r.competition, r.credit);
     const v = r.updated_at ? `?v=${encodeURIComponent(r.updated_at)}` : '';
     overrides.set(r.competition, `/api/competitions/${encodeURIComponent(r.competition)}/trophy${v}`);
   }
   notify();
 }
 
+/** Credit for an auto-imported trophy picture, or null (user upload / none). */
+export function trophyCredit(competition: string | null | undefined): string | null {
+  if (!competition) return null;
+  return credits.get(competition) ?? null;
+}
+
+/** Re-read the override list from the server (after a bulk import). */
+export async function reloadTrophyOverrides(): Promise<void> {
+  try {
+    const r = await fetch('/api/competition-trophies');
+    const j = r.ok ? await r.json() : null;
+    if (Array.isArray(j?.overrides)) setAllTrophyOverrides(j.overrides);
+  } catch { /* keep the current cache */ }
+}
+
 export function upsertTrophyOverride(competition: string, updatedAt: string): void {
   if (!competition) return;
+  // A user upload replaces any imported picture — and its credit.
+  credits.delete(competition);
   overrides.set(competition, `/api/competitions/${encodeURIComponent(competition)}/trophy?v=${encodeURIComponent(updatedAt)}`);
   notify();
 }
 
 export function removeTrophyOverride(competition: string): void {
   overrides.delete(competition);
+  credits.delete(competition);
   notify();
 }
 
