@@ -117,7 +117,8 @@ export function chronological<T extends { match_date?: string | null }>(matches:
 
 /** The last `n` results, oldest → newest, for the form strip. */
 export function formOf(matches: SMatch[], n = 5): Result[] {
-  return chronological(matches).slice(-n).map(resultOf);
+  const dated = chronological(matches).filter(m => m.match_date);
+  return dated.slice(-n).map(resultOf);
 }
 
 /* ── verdict (hero ring + record) ─────────────────────────────────────── */

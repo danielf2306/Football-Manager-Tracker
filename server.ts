@@ -669,6 +669,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
           const matchIds = matchRows.map((m: any) => m.id);
           if (matchIds.length) {
             const mph = matchIds.map(() => '?').join(',');
+            await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM match_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM matches WHERE id IN (${mph})`, ...matchIds);
@@ -693,6 +694,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
         await tx.run('UPDATE saves SET current_tenure_id = NULL WHERE id = ?', saveId);
         await tx.run(`DELETE FROM tenures WHERE id IN (${tenureIds.map(() => '?').join(',')})`, ...tenureIds);
       }
+      await tx.run('DELETE FROM save_rivals WHERE save_id = ?', saveId);
       await tx.run('DELETE FROM saves WHERE id = ?', saveId);
     });
     res.json({ success: true });
@@ -3463,7 +3465,7 @@ app.get('/api/nations/atlas', async (_req, res) => {
         LEFT JOIN seasons se ON se.id = st.season_id
         LEFT JOIN tenures t ON t.id = se.tenure_id
         LEFT JOIN saves sv ON sv.id = t.save_id
-        WHERE st.result LIKE 'Winner%' OR st.result = 'Champion' OR st.result LIKE 'Won%'
+        WHERE st.result = 'winner' OR st.result = 'position-1'
       `) as any[];
       for (const t of trophyRows) {
         // For each trophy, pull the nation of every distinct player who
@@ -5140,9 +5142,9 @@ app.post('/api/player-split', async (req, res) => {
 // A player's individual matches (save-scoped) — used by the split UI so the
 // user can pick which matches to move to a different player.
 app.get('/api/players/:name/matches', async (req, res) => {
+  try {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
-  try {
     // Accept the display override too — same fallback as /seasons.
     let player = await db.get('SELECT id FROM players WHERE name = ?', playerName) as any;
     if (!player) player = await db.get('SELECT id FROM players WHERE full_name = ? LIMIT 1', playerName) as any;
@@ -6220,9 +6222,9 @@ app.get('/api/saves/:saveId/players-missing-data', async (req, res) => {
 // Mute / un-mute a player in the missing-data alerts. By name so it also works
 // for Hall-of-Fame legends that don't have a players row yet (one is created).
 app.post('/api/players/:name/mute-alerts', async (req, res) => {
+  try {
   const playerName = decodeURIComponent(req.params.name);
   const muted = req.body && req.body.muted ? 1 : 0;
-  try {
     await db.run(
       db.isPg ? 'INSERT INTO players (name) VALUES (?) ON CONFLICT (name) DO NOTHING' : 'INSERT OR IGNORE INTO players (name) VALUES (?)',
       playerName);
@@ -7154,6 +7156,7 @@ app.delete('/api/seasons/:id/stats', async (req, res) => {
       const matchIds = matchesToDelete.map(m => m.id);
       if (matchIds.length > 0) {
         const placeholders = matchIds.map(() => '?').join(',');
+        await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
@@ -7185,6 +7188,7 @@ app.delete('/api/seasons/:id', async (req, res) => {
       const matchIds = (await tx.all('SELECT id FROM matches WHERE season_id = ?', seasonId) as { id: number }[]).map(m => m.id);
       if (matchIds.length > 0) {
         const placeholders = matchIds.map(() => '?').join(',');
+        await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
@@ -10609,8 +10613,9 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
       snapshotId = Number(result.lastInsertRowid);
       for (const e of entries) {
         const gd = e.goal_difference != null ? e.goal_difference : (Number(e.goals_for) - Number(e.goals_against));
-        const rawMarker = (e.info_marker || '').toString().trim().toUpperCase();
-        const marker = rawMarker && ['C', 'R', 'Q', 'P'].includes(rawMarker) ? rawMarker : null;
+        const rawMarker = (e.info_marker || '').toString().trim();
+        const upperMarker = rawMarker.toUpperCase();
+        const marker = rawMarker && ['C', 'R', 'Q', 'P', '✓', 'KO', '✗', 'X'].includes(upperMarker) ? rawMarker : null;
         // Normalize the OCR-returned team name to its canonical form (e.g.
         // "Leicester" → "Leicester City") BEFORE the carry-forward lookup,
         // otherwise the query misses prior snapshots that the startup migration
@@ -10743,8 +10748,9 @@ app.post('/api/seasons/:id/league-tables', async (req, res) => {
 
 // Delete a single league table snapshot
 app.delete('/api/seasons/:id/league-tables/:snapshotId', async (req, res) => {
+  const snapshotId = Number(req.params.snapshotId);
+  if (!Number.isFinite(snapshotId)) return res.status(400).json({ error: 'invalid snapshotId' });
   try {
-    const snapshotId = Number(req.params.snapshotId);
     await db.transaction(async (tx) => {
       await tx.run('DELETE FROM league_table_entries WHERE snapshot_id = ?', snapshotId);
       await tx.run('DELETE FROM league_table_snapshots WHERE id = ?', snapshotId);
@@ -13121,6 +13127,7 @@ app.get('/api/competitions/:comp/trophy', async (req, res) => {
 });
 
 app.put('/api/competitions/:comp/trophy', async (req, res) => {
+  try {
   const comp = decodeURIComponent(req.params.comp).trim();
   if (!comp) return res.status(400).json({ error: 'competition required' });
   const dataUrl = String(req.body?.trophy_data_url || '').trim();
@@ -13133,7 +13140,6 @@ app.put('/api/competitions/:comp/trophy', async (req, res) => {
   if (dataUrl.length > 300 * 1024) {
     return res.status(413).json({ error: 'trophy must be 300 KB or smaller (data URL length)' });
   }
-  try {
     if (db.isPg) {
       await db.run(
         `INSERT INTO competition_trophies (competition, trophy_data_url, updated_at)
@@ -13161,9 +13167,9 @@ app.put('/api/competitions/:comp/trophy', async (req, res) => {
 });
 
 app.delete('/api/competitions/:comp/trophy', async (req, res) => {
+  try {
   const comp = decodeURIComponent(req.params.comp).trim();
   if (!comp) return res.status(400).json({ error: 'competition required' });
-  try {
     await db.run('DELETE FROM competition_trophies WHERE competition = ?', comp);
     res.json({ ok: true });
   } catch (e: any) {
@@ -13199,6 +13205,7 @@ app.get('/api/competitions/:comp/logo', async (req, res) => {
 });
 
 app.put('/api/competitions/:comp/logo', async (req, res) => {
+  try {
   const comp = decodeURIComponent(req.params.comp).trim();
   if (!comp) return res.status(400).json({ error: 'competition required' });
   const dataUrl = String(req.body?.logo_data_url || '').trim();
@@ -13209,7 +13216,6 @@ app.put('/api/competitions/:comp/logo', async (req, res) => {
   if (dataUrl.length > 300 * 1024) {
     return res.status(413).json({ error: 'logo must be 300 KB or smaller (data URL length)' });
   }
-  try {
     if (db.isPg) {
       await db.run(
         `INSERT INTO competition_logos (competition, logo_data_url, updated_at)
@@ -13237,9 +13243,9 @@ app.put('/api/competitions/:comp/logo', async (req, res) => {
 });
 
 app.delete('/api/competitions/:comp/logo', async (req, res) => {
+  try {
   const comp = decodeURIComponent(req.params.comp).trim();
   if (!comp) return res.status(400).json({ error: 'competition required' });
-  try {
     await db.run('DELETE FROM competition_logos WHERE competition = ?', comp);
     res.json({ ok: true });
   } catch (e: any) {
@@ -13298,6 +13304,7 @@ app.get('/api/competitions/manager', async (_req, res) => {
 // locate ...\graphics\competitions\<fm_id>.png before PUT-ing at
 // /api/competitions/:comp/trophy or /logo.
 app.put('/api/competitions/:comp/fm-id', async (req, res) => {
+  try {
   const comp = decodeURIComponent(req.params.comp).trim();
   if (!comp) return res.status(400).json({ error: 'competition required' });
   const raw = req.body?.fm_id;
@@ -13305,7 +13312,6 @@ app.put('/api/competitions/:comp/fm-id', async (req, res) => {
   if (fmId && fmId.length > 64) {
     return res.status(400).json({ error: 'fm_id must be 64 chars or fewer' });
   }
-  try {
     if (fmId == null) {
       // Clearing — delete the row so no ghost meta hangs around.
       await db.run('DELETE FROM competition_meta WHERE competition = ?', comp);
@@ -16359,9 +16365,9 @@ app.get('/api/players-universe', async (_req, res) => {
 });
 
 app.get('/api/players/:name/seasons', async (req, res) => {
+  try {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
-  try {
     // Look up by the raw players.name first, but fall back to full_name
     // (the display override users type in the Edit Player sheet) so a
     // URL built from the display name still resolves. Player Universe
@@ -17360,6 +17366,7 @@ app.get('/api/players/:id/transfers', async (req, res) => {
 // Add a transfer event
 app.post('/api/players/:id/transfers', async (req, res) => {
   const playerId = Number(req.params.id);
+  if (!Number.isFinite(playerId)) return res.status(400).json({ error: 'invalid player id' });
   const { season_id, season_label, transfer_type, club, fee, save_id } = req.body;
   if (!transfer_type) return res.status(400).json({ error: 'transfer_type is required' });
   try {
@@ -18751,8 +18758,10 @@ app.get('/api/known-clubs', async (_req, res) => {
 
 // Delete a transfer event
 app.delete('/api/player-transfers/:id', async (req, res) => {
+  const transferId = Number(req.params.id);
+  if (!Number.isFinite(transferId)) return res.status(400).json({ error: 'invalid transfer id' });
   try {
-    await db.run('DELETE FROM player_transfers WHERE id = ?', Number(req.params.id));
+    await db.run('DELETE FROM player_transfers WHERE id = ?', transferId);
     res.json({ success: true });
   } catch (error: any) {
     res.status(500).json({ error: error.message });

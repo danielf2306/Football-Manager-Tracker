@@ -188,7 +188,7 @@ export function pickXI(form: string, squad: XIPlayer[]): Slot[] {
 
 /** Mean rating of the seated eleven, to 2 dp, or '—' when empty. */
 export const avgOf = (xi: Slot[]): string => {
-  const ps = xi.filter((s) => s.player);
+  const ps = xi.filter((s) => s.player && (s.player as XIPlayer).rating > 0);
   return ps.length ? (ps.reduce((s, o) => s + (o.player as XIPlayer).rating, 0) / ps.length).toFixed(2) : '—';
 };
 
