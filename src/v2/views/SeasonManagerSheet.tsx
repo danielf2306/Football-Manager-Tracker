@@ -1103,17 +1103,14 @@ function TrophiesForm({
   React.useEffect(() => {
     let cancelled = false;
     Promise.all([
-      fetch(`/api/seasons/${seasonId}/trophies`).then((r) => r.json()),
-      fetch(`/api/seasons/${seasonId}/competitions`).then((r) => r.json()),
+      fetch(`/api/seasons/${seasonId}/trophies`).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
+      fetch(`/api/seasons/${seasonId}/competitions`).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }),
     ])
       .then(([t, c]) => {
         if (cancelled) return;
-        setTrophies(t as SeasonTrophy[]);
-        // Only offer competitions that are actually configured for THIS
-        // season. If the user wants a trophy for a competition they haven't
-        // added yet, they add it via "Edit competitions" first.
+        setTrophies(Array.isArray(t) ? t as SeasonTrophy[] : []);
         const seasonComps = Array.from(
-          new Set((c as Array<{ competition: string }>).map((x) => x.competition)),
+          new Set((Array.isArray(c) ? c : []).map((x: any) => x.competition).filter(Boolean)),
         );
         setCompetitions(seasonComps);
         setNewCompetition(seasonComps[0] ?? '');
