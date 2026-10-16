@@ -685,6 +685,11 @@ app.delete('/api/saves/:saveId', async (req, res) => {
             await tx.run(`DELETE FROM league_table_entries WHERE snapshot_id IN (${snapIds.map(() => '?').join(',')})`, ...snapIds);
           }
           await tx.run(`DELETE FROM league_table_snapshots WHERE season_id IN (${ph})`, ...seasonIds);
+          const brackets = (await tx.all(`SELECT id FROM knockout_brackets WHERE season_id IN (${ph})`, ...seasonIds) as any[]).map((b: any) => b.id);
+          if (brackets.length > 0) {
+            await tx.run(`DELETE FROM knockout_ties WHERE bracket_id IN (${brackets.map(() => '?').join(',')})`, ...brackets);
+          }
+          await tx.run(`DELETE FROM knockout_brackets WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM player_transfers WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM seasons WHERE id IN (${ph})`, ...seasonIds);
         }
@@ -1246,8 +1251,8 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
     for (const snap of (data.league_table_snapshots || [])) {
       const nSeasonId = seasonIdMap[snap.season_id];
       if (!nSeasonId) continue;
-      const sRes = await tx.run('INSERT INTO league_table_snapshots (season_id, matches_played_at_upload, label, uploaded_at) VALUES (?,?,?,?)',
-        nSeasonId, snap.matches_played_at_upload || 0, snap.label || null, snap.uploaded_at || new Date().toISOString());
+      const sRes = await tx.run('INSERT INTO league_table_snapshots (season_id, matches_played_at_upload, label, uploaded_at, competition) VALUES (?,?,?,?,?)',
+        nSeasonId, snap.matches_played_at_upload || 0, snap.label || null, snap.uploaded_at || new Date().toISOString(), snap.competition || null);
       snapshotIdMap[snap.id] = sRes.lastInsertRowid;
     }
 
@@ -7201,6 +7206,12 @@ app.delete('/api/seasons/:id', async (req, res) => {
         await tx.run(`DELETE FROM league_table_entries WHERE snapshot_id IN (${sph})`, ...snapshots);
       }
       await tx.run('DELETE FROM league_table_snapshots WHERE season_id = ?', seasonId);
+      const brackets = (await tx.all('SELECT id FROM knockout_brackets WHERE season_id = ?', seasonId) as { id: number }[]).map(b => b.id);
+      if (brackets.length > 0) {
+        const bph = brackets.map(() => '?').join(',');
+        await tx.run(`DELETE FROM knockout_ties WHERE bracket_id IN (${bph})`, ...brackets);
+      }
+      await tx.run('DELETE FROM knockout_brackets WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM player_transfers WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM seasons WHERE id = ?', seasonId);
     });
@@ -13358,11 +13369,16 @@ app.get('/api/competitions/manager', async (_req, res) => {
            WHERE competition IS NOT NULL AND TRIM(competition) <> ''
            GROUP BY competition
            UNION ALL
-           -- League titles from a 1st-place finish (no trophy row needed).
-           SELECT league_name AS competition, 0 AS match_count, 0 AS trophy_count, COUNT(*) AS won_count
-           FROM seasons
-           WHERE league_position = 1 AND league_name IS NOT NULL AND TRIM(league_name) <> ''
-           GROUP BY league_name
+           -- League titles from a 1st-place finish that have no trophy row yet
+           -- (the auto-championship code inserts one, but older data may lack it).
+           SELECT s.league_name AS competition, 0 AS match_count, 0 AS trophy_count, COUNT(*) AS won_count
+           FROM seasons s
+           WHERE s.league_position = 1 AND s.league_name IS NOT NULL AND TRIM(s.league_name) <> ''
+             AND NOT EXISTS (
+               SELECT 1 FROM season_trophies st2
+               WHERE st2.season_id = s.id AND st2.competition = s.league_name
+             )
+           GROUP BY s.league_name
          ) AS src
          GROUP BY competition
        ) AS c

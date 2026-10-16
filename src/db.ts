@@ -2671,6 +2671,7 @@ export async function initPgDb(): Promise<Db> {
     'stadium_merge_decisions', 'team_alternate_stadiums',
     'opposition_players', 'match_opposition_goals',
     'push_devices', 'save_rivals', 'push_events',
+    'knockout_brackets', 'knockout_ties',
   ];
   for (const table of SERIAL_TABLES) {
     try {
@@ -2769,6 +2770,12 @@ async function runDataMigrations(db: Db): Promise<void> {
     try {
       await db.run('DELETE FROM team_season_qualifications WHERE competition = ? AND season_id IN (SELECT season_id FROM team_season_qualifications WHERE competition = ?)', from, to);
       await db.run('UPDATE team_season_qualifications SET competition = ? WHERE competition = ?', to, from);
+    } catch (e: any) { /* ignore */ }
+    try {
+      await db.run('UPDATE knockout_brackets SET competition = ? WHERE competition = ?', to, from);
+    } catch (e: any) { /* ignore */ }
+    try {
+      await db.run('UPDATE league_table_snapshots SET competition = ? WHERE competition = ?', to, from);
     } catch (e: any) { /* ignore */ }
   }
 
