@@ -51,7 +51,7 @@ import { createRateLimiter } from './src/rateLimit.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
 import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
 import { importWikipediaCrests } from './src/crestImporter.ts';
-import { importTrophyPhotos, searchCommonsTrophies, storeCommonsTrophy, type CommonsCandidate } from './src/trophyPhotoImporter.ts';
+import { importTrophyPhotos, isWinResult, searchCommonsTrophies, storeCommonsTrophy, type CommonsCandidate } from './src/trophyPhotoImporter.ts';
 import { importWikipediaStadiumPhotos } from './src/stadiumPhotoImporter.ts';
 import { securityHeaders } from './src/securityHeaders.ts';
 
@@ -10992,7 +10992,10 @@ app.post('/api/seasons/:id/knockouts', async (req, res) => {
 
 app.delete('/api/seasons/:id/knockouts/:bracketId', async (req, res) => {
   try {
+    const seasonId = Number(req.params.id);
     const bracketId = Number(req.params.bracketId);
+    const row = await db.get('SELECT id FROM knockout_brackets WHERE id = ? AND season_id = ?', bracketId, seasonId) as any;
+    if (!row) return res.status(404).json({ error: 'Bracket not found for this season' });
     await db.transaction(async (tx) => {
       await tx.run('DELETE FROM knockout_ties WHERE bracket_id = ?', bracketId);
       await tx.run('DELETE FROM knockout_brackets WHERE id = ?', bracketId);
@@ -11284,7 +11287,7 @@ app.post('/api/seasons/:id/trophies', async (req, res) => {
     try {
       const { checkTrophyWonAndPush, checkTrophyDoubleTrebleAndPush } = await import('./src/pushTriggers.js');
       await checkTrophyWonAndPush(db, seasonId, competition, result);
-      queueTrophyImport(competition);
+      if (isWinResult(result)) queueTrophyImport(competition);
       await checkTrophyDoubleTrebleAndPush(db, seasonId);
     } catch (err) {
       console.warn('[push] trophy trigger failed for season', seasonId, err);
@@ -11371,7 +11374,7 @@ app.post('/api/trophies', async (req, res) => {
     try {
       const { checkTrophyWonAndPush, checkTrophyDoubleTrebleAndPush } = await import('./src/pushTriggers.js');
       await checkTrophyWonAndPush(db, seasonId ?? null, competition, result);
-      queueTrophyImport(competition);
+      if (isWinResult(result)) queueTrophyImport(competition);
       if (seasonId) await checkTrophyDoubleTrebleAndPush(db, seasonId);
     } catch (err) {
       console.warn('[push] trophy trigger failed for standalone trophy', err);
@@ -13350,7 +13353,7 @@ app.get('/api/competitions/manager', async (_req, res) => {
            GROUP BY competition
            UNION ALL
            SELECT competition, 0 AS match_count, COUNT(*) AS trophy_count,
-                  SUM(CASE WHEN LOWER(result) LIKE '%winner%' OR result = 'position-1' THEN 1 ELSE 0 END) AS won_count
+                  SUM(CASE WHEN LOWER(result) LIKE '%winner%' OR LOWER(result) IN ('position-1','1st','champion') OR LOWER(result) LIKE 'won%' THEN 1 ELSE 0 END) AS won_count
            FROM season_trophies
            WHERE competition IS NOT NULL AND TRIM(competition) <> ''
            GROUP BY competition
