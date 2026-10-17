@@ -238,7 +238,12 @@ export function PushCenterProvider({ children }: { children: React.ReactNode }) 
   React.useEffect(() => {
     const handler = () => { void refresh(); };
     window.addEventListener('fm-match-updated', handler);
-    return () => window.removeEventListener('fm-match-updated', handler);
+    // Same for a player edit (a birth date clears missing_birth_date).
+    window.addEventListener('fm-player-updated', handler);
+    return () => {
+      window.removeEventListener('fm-match-updated', handler);
+      window.removeEventListener('fm-player-updated', handler);
+    };
   }, [refresh]);
 
   const value: PushCenterCtx = React.useMemo(

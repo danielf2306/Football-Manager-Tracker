@@ -257,6 +257,13 @@ export const PUSH_CATEGORIES = [
     defaultEnabled: true,
     severity: 'critical',
   },
+  {
+    key: 'missing_birth_date',
+    label: 'Missing birth date',
+    description: "A squad player the FM plugin read has no birth date (FM's squad screen doesn't show it). Stays in the bell until you add it.",
+    defaultEnabled: true,
+    severity: 'critical',
+  },
 ] as const;
 
 export type PushCategoryKey = (typeof PUSH_CATEGORIES)[number]['key'];
@@ -273,7 +280,7 @@ export function severityFor(category: PushCategoryKey): PushSeverity {
  *  push_events.resolved_at when the data problem goes away. Only actionable
  *  categories should live here — a hat-trick can't be "fixed", so it isn't. */
 export function isStickyCategory(category: PushCategoryKey): boolean {
-  return category === 'missing_opponent_formation';
+  return category === 'missing_opponent_formation' || category === 'missing_birth_date';
 }
 
 export type PushMessage = {
