@@ -5,6 +5,9 @@ import {
   normalizePluginMatch,
   pickActiveSeason,
   resolvePluginSave,
+  pluginMatchExtras,
+  applyFmIdentity,
+  resolvedPlayerName,
 } from './pluginApi';
 
 describe('pluginTokenFromHeaders', () => {
@@ -75,7 +78,7 @@ describe('normalizePluginMatch', () => {
       ],
     });
     expect(m.players).toEqual([
-      { name: 'Abada', goals: 2, assists: 1, yellow_cards: 1, red_cards: 0, rating: 8.4, position: 'AM(R)' },
+      { name: 'Abada', goals: 2, assists: 1, yellow_cards: 1, red_cards: 0, rating: 8.4, played: true, position: 'AM(R)' },
     ]);
     expect(m.has_advanced_stats).toBe(true);
   });
@@ -124,5 +127,54 @@ describe('resolvePluginSave', () => {
     expect(resolvePluginSave(saves, '2')?.id).toBe(2);
     expect(resolvePluginSave(saves, ' maccabi haifa ')?.id).toBe(1);
     expect(resolvePluginSave(saves, 'nope')).toBeNull();
+  });
+});
+
+describe('pluginMatchExtras', () => {
+  it('reads the FM match id and per-player FM data', () => {
+    const x = pluginMatchExtras({
+      fm_match_id: 3878621162496,
+      players: [
+        { name: 'Gallo', fm_id: 43297394, minutes_played: 28, sub_on_minute: 62, started: false },
+        { name: 'Glazer', fm_id: '42058059', minutes_played: 90, started: true },
+        { name: 'NoId' },
+      ],
+    });
+    expect(x.fmMatchId).toBe('3878621162496');
+    expect(x.players[0]).toEqual({ name: 'Gallo', fmId: 43297394, minutesPlayed: 28, subOnMinute: 62, subOffMinute: null, started: false });
+    expect(x.players[1].fmId).toBe(42058059);
+    expect(x.players[2]).toMatchObject({ fmId: null, minutesPlayed: null, started: null });
+  });
+  it('rejects a non-numeric match id', () => {
+    expect(pluginMatchExtras({ fm_match_id: 'abc' }).fmMatchId).toBeNull();
+    expect(pluginMatchExtras(null).players).toEqual([]);
+  });
+});
+
+describe('applyFmIdentity', () => {
+  it('renames known FM ids to the stored name everywhere and pre-resolves them', () => {
+    const match: any = {
+      players: [{ name: 'Khalaily' }, { name: 'Abada' }],
+      goal_events: [{ player_name: 'Khalaily', assist_player_name: 'Abada' }],
+    };
+    const extras = pluginMatchExtras({ players: [{ name: 'Khalaily', fm_id: 7 }, { name: 'Abada', fm_id: 8 }] });
+    const res = applyFmIdentity(match, extras, new Map([[7, 'Khalaili']]));
+    expect(match.players.map((p: any) => p.name)).toEqual(['Khalaili', 'Abada']);
+    expect(match.goal_events[0]).toMatchObject({ player_name: 'Khalaili', assist_player_name: 'Abada' });
+    expect(res).toEqual({ Khalaili: 'Khalaili' });
+    expect(extras.players[0].name).toBe('Khalaili');
+  });
+  it('leaves unknown players alone', () => {
+    const match: any = { players: [{ name: 'Gabay' }], goal_events: [] };
+    expect(applyFmIdentity(match, pluginMatchExtras({ players: [{ name: 'Gabay', fm_id: 9 }] }), new Map())).toEqual({});
+    expect(match.players[0].name).toBe('Gabay');
+  });
+});
+
+describe('resolvedPlayerName', () => {
+  it('follows a chosen resolution but not "Create new"', () => {
+    expect(resolvedPlayerName('Khalaily', { Khalaily: 'Khalaili' })).toBe('Khalaili');
+    expect(resolvedPlayerName('Cohen', { Cohen: 'Create new "Cohen"' })).toBe('Cohen');
+    expect(resolvedPlayerName('Gabay', undefined)).toBe('Gabay');
   });
 });

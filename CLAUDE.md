@@ -269,6 +269,14 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   `POST /api/plugin/inbox/:id/retry` supplies `playerNameResolutions`.
   Non-match kinds (league_table, squad, transfers, discovery) are stored raw
   until they get importers.
+- **FM identity & minutes** (`pluginMatchExtras` / `applyFmIdentity` in
+  `src/pluginApi.ts`, `attachFmData` in `server.ts`): players already known
+  by `players.fm_id` are renamed to their stored name before the pipeline
+  runs (no similar-name prompt); after it saves, new players get their
+  `fm_id`, the match gets `matches.fm_match_id` (dedupe key), and
+  `match_player_stats` gets `minutes_played` / `started` / `sub_on_minute` /
+  `sub_off_minute`. These are NULL for OCR uploads — per-90 maths
+  (`src/minutesStats.ts`) only counts rows that have minutes.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs
