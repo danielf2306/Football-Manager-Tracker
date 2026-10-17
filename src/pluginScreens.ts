@@ -15,11 +15,15 @@
                    player of the match, stadium, and both teams' stats.
      league_table  Competition → Table (domestic league, UEFA league phase).
      knockout      Competition → a knockout stage (play-off, R16, …).
+     schedule      the club's fixture tile (on most screens): next matches.
+     squad         Squad → First Team: FM id, shirt number, positions.
+     transfers     Transfers → Transfer History: arrivals and departures of
+                   the season shown, with club, date, fee and loan flag.
    ────────────────────────────────────────────────────────────────────── */
 
 /** Keep in sync with Plugin's ScreenCapture.LineFilter (C#). */
 export const SCREEN_LINE_FILTER =
-  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDate$|FixtureSchedule\d+\/)/;
+  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDate$|FixtureSchedule\d+\/|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$)/;
 
 export interface BindingLine { path: string; value: string }
 
@@ -417,9 +421,147 @@ export function parseSchedule(lines: BindingLine[]): Schedule | null {
   return { kind: 'schedule', gameDate, fixtures };
 }
 
+// ── squad (Squad → First Team) ─────────────────────────────────────────
+
+export interface SquadPlayer {
+  fmId: number;
+  name: string;              // as the list shows it ("Omri Glazer", "Rayan")
+  fullName: string | null;   // from the link's tooltip
+  shirtNumber: number | null;
+  positions: string[];       // app codes (fmPositions), FM's order
+  fmPositions: string | null; // as FM shows it: "D/WB (R), DM, M (C)"
+}
+
+export interface Squad { kind: 'squad'; players: SquadPlayer[] }
+
+/** Our squad list. Only the human manager's team: viewing another club's
+ *  squad must never touch our players. */
+export function parseSquad(lines: BindingLine[]): Squad | null {
+  const rows = new Map<string, Record<string, string>>();
+  let human = false;
+  for (const { path, value } of lines) {
+    const m = path.match(/\/playertable\d+\/Items\/([0-9A-F]+)\/(.*)$/);
+    if (!m) continue;
+    const key = m[2].match(/(?:^|\/)(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$/)?.[1];
+    if (!key) continue;
+    if (key === 'Team/IsHuman' && bool(value)) human = true;
+    const r = rows.get(m[1]) ?? {};
+    if (!(key in r)) r[key] = value;
+    rows.set(m[1], r);
+  }
+  if (!human) return null;
+  const players: SquadPlayer[] = [];
+  for (const r of rows.values()) {
+    const fmId = num(r['Person/UniqueId']);
+    const link = r['binding/Name'] ? decodeLinkText(r['binding/Name']) : null;
+    if (!fmId || !link?.display) continue;
+    const shirt = num(r['SquadNumberBlankIfInvalid']);
+    const pos = r['PositionCombinedString']?.trim() || null;
+    players.push({
+      fmId, name: link.display, fullName: link.full,
+      shirtNumber: shirt && shirt > 0 ? shirt : null,
+      positions: fmPositions(pos), fmPositions: pos,
+    });
+  }
+  return players.length > 0 ? { kind: 'squad', players } : null;
+}
+
+/** "D/WB (R), DM, M (C)" → ['RB', 'RWB', 'CDM', 'CM'] (EditPlayerSheet's
+ *  POSITIONS). FM lists positions in pitch order, not by preference. */
+export function fmPositions(s: string | null | undefined): string[] {
+  const map: Record<string, Record<string, string>> = {
+    GK: { C: 'GK' },
+    D: { C: 'CB', R: 'RB', L: 'LB' },
+    WB: { R: 'RWB', L: 'LWB', C: 'CDM' },
+    DM: { C: 'CDM', R: 'CDM', L: 'CDM' },
+    M: { C: 'CM', R: 'RM', L: 'LM' },
+    AM: { C: 'CAM', R: 'RW', L: 'LW' },
+    ST: { C: 'ST', R: 'ST', L: 'ST' },
+  };
+  const out: string[] = [];
+  for (const group of (s ?? '').split(',')) {
+    const m = group.trim().match(/^([A-Z/]+)\s*(?:\(([RLC]+)\))?$/);
+    if (!m) continue;
+    const sides = (m[2] ?? 'C').split('');
+    for (const role of m[1].split('/')) {
+      for (const side of sides) {
+        const code = map[role]?.[side];
+        if (code && !out.includes(code)) out.push(code);
+      }
+    }
+  }
+  return out;
+}
+
+// ── transfers (Transfers → Transfer History) ───────────────────────────
+
+export interface ScreenTransfer {
+  direction: 'in' | 'out';
+  date: string | null;
+  name: string;
+  fullName: string | null;
+  club: string | null;
+  fee: number | null;       // FM's raw amount; null = none shown
+  loan: boolean;
+  type: 'Bought' | 'Free' | 'Loan' | 'Sold' | 'Released' | 'Loan Out';
+}
+
+export interface TransferHistory { kind: 'transfers'; season: string | null; year: number | null; transfers: ScreenTransfer[] }
+
+/** The season's arrivals (the first table) and departures (the second). */
+export function parseTransferHistory(lines: BindingLine[]): TransferHistory | null {
+  const tables = new Map<number, Map<string, Record<string, string>>>();
+  let season: string | null = null;
+  let year: number | null = null;
+  for (const { path, value } of lines) {
+    if (!path.includes('/TransferHistoryTable')) continue;
+    if (/selectedyeartest\/DisplayValue$/.test(path)) season ??= value.replace(/^Season\s+/i, '').trim() || null;
+    if (/selectedyeartest\/PropertyValue$/.test(path)) year ??= num(value);
+    const m = path.match(/\/table(\d+)\/Items\/([0-9A-F]+)\/(.*)$/);
+    if (!m) continue;
+    const key = m[3].match(/^(binding\/(?:Date|Fee|IsOnLoan)|\d+\/binding\/Name|\w+\/BindingRemapper1\/Club\/ShortName)$/)?.[1]
+      .replace(/^\d+\/binding\/Name$/, 'name').replace(/^\w+\/BindingRemapper1\/Club\/ShortName$/, 'club');
+    if (!key) continue;
+    const t = tables.get(Number(m[1])) ?? new Map<string, Record<string, string>>();
+    const r = t.get(m[2]) ?? {};
+    if (!(key in r)) r[key] = value;
+    t.set(m[2], r);
+    tables.set(Number(m[1]), t);
+  }
+  const order = [...tables.keys()].sort((a, b) => a - b);
+  if (order.length === 0) return null;
+  const transfers: ScreenTransfer[] = [];
+  order.slice(0, 2).forEach((tableNo, i) => {
+    const direction = i === 0 ? 'in' : 'out';
+    for (const r of tables.get(tableNo)!.values()) {
+      const link = r.name ? decodeLinkText(r.name) : null;
+      if (!link?.display) continue;
+      const loan = bool(r['binding/IsOnLoan']);
+      const fee = num(r['binding/Fee']);
+      const type: ScreenTransfer['type'] = direction === 'in'
+        ? (loan ? 'Loan' : fee && fee > 0 ? 'Bought' : 'Free')
+        : (loan ? 'Loan Out' : fee && fee > 0 ? 'Sold' : 'Released');
+      transfers.push({
+        direction, date: decodeGameDate(r['binding/Date']), name: link.display, fullName: link.full,
+        club: r.club ? decodeLinkText(r.club).display || null : null, fee, loan, type,
+      });
+    }
+  });
+  transfers.sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
+  return transfers.length > 0 ? { kind: 'transfers', season, year, transfers } : null;
+}
+
+/** 4369499 → "€4.37M", 216992 → "€217K" — the app's fee strings. */
+export function formatScreenFee(amount: number | null | undefined): string | null {
+  if (!amount || amount <= 0) return null;
+  if (amount >= 1_000_000) return `€${+(amount / 1_000_000).toFixed(2)}M`;
+  if (amount >= 1_000) return `€${Math.round(amount / 1_000)}K`;
+  return `€${amount}`;
+}
+
 // ── classify ────────────────────────────────────────────────────────────
 
-export type ParsedScreen = MatchReport | LeagueTable | KnockoutRound | Schedule;
+export type ParsedScreen = MatchReport | LeagueTable | KnockoutRound | Schedule | Squad | TransferHistory;
 
 /** Everything recognisable on the screen the lines came from. */
 export function parseScreen(lines: BindingLine[]): ParsedScreen[] {
@@ -431,6 +573,10 @@ export function parseScreen(lines: BindingLine[]): ParsedScreen[] {
   if (ko) out.push(ko);
   const schedule = parseSchedule(lines);
   if (schedule && schedule.fixtures.some((f) => !f.played)) out.push(schedule);
+  const squad = parseSquad(lines);
+  if (squad) out.push(squad);
+  const transfers = parseTransferHistory(lines);
+  if (transfers) out.push(transfers);
   return out;
 }
 

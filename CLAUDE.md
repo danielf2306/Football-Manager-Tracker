@@ -314,7 +314,14 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   `league_table_update` push), a UEFA knockout round (merged into the stored
   tree → `saveKnockoutBracket`), and the schedule tile (→ `upcoming_fixtures`,
   shown as "Next matches" on Home, `upcoming_fixtures` push when the next
-  fixture changes). After a match the plugin waits for the report to open
+  fixture changes), Squad → First Team (`src/pluginSquad.ts` → shirt
+  numbers, positions, FM ids, full names; unknown squad players are added
+  with their FM id; `squad_update` push) and Transfer History (→
+  `player_transfers`, once per player/type/club/season, plus the player
+  card's signed-from / left-to when empty; one push per transfer, or one
+  `transfer` summary when more than 3 arrive at once). Squad reads only the
+  human manager's team (`Team/IsHuman`), never a club you're browsing.
+  After a match the plugin waits for the report to open
   and sends it with the match; the dump key sends whatever screen is open.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 

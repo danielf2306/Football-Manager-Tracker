@@ -9,6 +9,8 @@ import {
   knockoutChangeMessage,
   tableUpdateMessage,
   nextFixtureMessage,
+  squadUpdateMessage,
+  transfersSyncedMessage,
   type PushMatchContext,
 } from './pluginPushes';
 
@@ -133,5 +135,24 @@ describe('nextFixtureMessage', () => {
       category: 'upcoming_fixtures', title: '📅 Next up: Kiryat-Shmona (H)', body: 'Gvia HaMedina · Wed 24 Feb, 20:30', eventKey: 'next_fixture:3:2027-02-24:Kiryat-Shmona',
     });
     expect(nextFixtureMessage({ ...f, venue: 'away', competition: null, kickoff: null }, null)).toMatchObject({ title: '📅 Next up: Kiryat-Shmona (A)', body: 'Wed 24 Feb' });
+  });
+});
+
+describe('squadUpdateMessage', () => {
+  it('names new players and changed shirt numbers', () => {
+    expect(squadUpdateMessage({ saveId: 7, added: ['Rayan'], shirtChanges: [] }, null)).toMatchObject({
+      category: 'squad_update', title: '👕 Rayan joins the squad', body: 'New in the squad: Rayan.', data: { saveId: '7', playerName: 'Rayan' },
+    });
+    expect(squadUpdateMessage({ saveId: 7, added: [], shirtChanges: [{ name: 'Daðason', from: 19, to: 9 }] }, null)).toMatchObject({
+      title: '👕 Squad updated', body: 'Shirt numbers: Daðason #9 (was #19).', eventKey: 'squad:7:Daðason#9',
+    });
+    expect(squadUpdateMessage({ saveId: 7, added: [], shirtChanges: [] }, null)).toBeNull();
+  });
+});
+
+describe('transfersSyncedMessage', () => {
+  it('sums up a season read at once', () => {
+    const m = transfersSyncedMessage({ saveId: 7, season: '2026/27', arrivals: ['Summerville', 'Rayan', 'Mora', 'Abada'], departures: ['Morcillo'] }, null);
+    expect(m).toMatchObject({ category: 'transfer', title: '🔁 2026/27 transfers synced from the game', body: 'In (4): Summerville, Rayan, Mora +1 · Out (1): Morcillo.' });
   });
 });

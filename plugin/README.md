@@ -24,6 +24,7 @@ FM26 ──(BepInEx plugin)──► outbox/ בדיסק ──HTTPS + Token─�
 | 2b | מיפוי ציונים/סטטיסטיקות מעץ ה-binding + שליחה אוטומטית | ⏳ אחרי קבצי 0.3 |
 | 2c | **0.5.0**: מזהי FM (שחקן + משחק), דקות משחק וחילופים נשלחים בכל משחק; מקש ההעתקה = **Scroll Lock** | ✅ |
 | 3 | **0.7.0**: אחרי כל משחק — כשה-Full-Time Report נפתח, המשחק נשלח יחד עם הציונים וסטטיסטיקות הקבוצות. מקש ההעתקה (ברירת מחדל Scroll Lock, אפשר `DumpKey = 45` ל-INS) שולח גם מסכים מוכרים: דו"ח משחק (גם ישן — משלים חסרים), טבלת ליגה / שלב הליגה של UEFA, סבב נוקאאוט. בכל שליחה נקראים גם **המשחקים הקרובים** מאריח הלו"ז → כרטיס "Next matches" בבית + פוש | ✅ |
+| 3.1 | **0.7.1**: מקש ההעתקה במסך **Squad → First Team** מעדכן מספרי חולצה, עמדות, מזהי FM ושם מלא (ומוסיף שחקנים חדשים); במסך **Transfers → Transfer History** — ההעברות של העונה המוצגת נכנסות להיסטוריית ההעברות (פעם אחת כל אחת) + פוש | ✅ |
 
 שלב 2 תלוי במבנה הפנימי של FM26 — שמות המחלקות שמחזיקות משחק שהסתיים,
 ציונים, טבלה וכו'. את זה אפשר לדעת רק מהמשחק עצמו, ולכן הפלאגין כרגע
@@ -107,7 +108,7 @@ SendOnKey = true         # מקש ההעתקה שולח גם את המסך הנ�
 | Route | מה |
 |---|---|
 | `GET /api/plugin/ping` | בדיקת חיבור + רשימת סייבים ועונה פעילה |
-| `POST /api/plugin/screens` | `{ eventId, save?, trigger, match?, lines: ["path = value", ...] }` — שורות מעץ ה-binding; השרת מזהה ומפענח (`src/pluginScreens.ts`): דו"ח משחק, טבלה, סבב נוקאאוט, משחקים קרובים |
+| `POST /api/plugin/screens` | `{ eventId, save?, trigger, match?, lines: ["path = value", ...] }` — שורות מעץ ה-binding; השרת מזהה ומפענח (`src/pluginScreens.ts`): דו"ח משחק, טבלה, סבב נוקאאוט, משחקים קרובים, סגל, היסטוריית העברות |
 | `POST /api/plugin/matches` | `{ eventId, save?, seasonId?, matches: [...] }` — אותו מבנה כמו `extract_match_stats` |
 | `POST /api/plugin/events/:kind` | `league_table` / `squad` / `transfers` / `discovery` / `raw` — נשמר גולמי ב-inbox עד שיהיה לו importer |
 | `GET /api/plugin/inbox` | מה הגיע ומה הסטטוס (`done` / `needs_resolution` / `failed` / `rejected` / `stored`) — נפתח גם מהדפדפן כשמחוברים לאפליקציה |

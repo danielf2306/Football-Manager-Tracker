@@ -237,6 +237,13 @@ export const PUSH_CATEGORIES = [
     severity: 'regular',
   },
   {
+    key: 'squad_update',
+    label: 'Squad from the game',
+    description: 'New players in the squad and changed shirt numbers, whenever the FM plugin reads Squad → First Team.',
+    defaultEnabled: true,
+    severity: 'regular',
+  },
+  {
     key: 'european_knockouts',
     label: 'European knockouts',
     description: 'Your draw, your progress or exit in a UEFA knockout round — and who wins the final.',

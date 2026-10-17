@@ -49,7 +49,8 @@ import {
 import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from './src/auth.ts';
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
-import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, knockoutRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule } from './src/pluginScreens.ts';
+import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, knockoutRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory } from './src/pluginScreens.ts';
+import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { findExistingMatch, pairPlayers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, resolvedPlayerName, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
@@ -10656,6 +10657,8 @@ pluginRouter.post('/screens', async (req, res) => {
       if (screen.kind === 'match_report') results.push(await importReportScreen(target, screen, req.body, eventId));
       else if (screen.kind === 'league_table') results.push(await importTableScreen(target, screen, eventId));
       else if (screen.kind === 'schedule') results.push(await importScheduleScreen(target, screen));
+      else if (screen.kind === 'squad') results.push(await importSquadScreen(target, screen));
+      else if (screen.kind === 'transfers') results.push(await importTransfersScreen(target, screen));
       else results.push(await importKnockoutScreen(target, screen, eventId));
     }
     res.json({ status: 'done', screens: results });
@@ -10817,6 +10820,158 @@ async function importScheduleScreen(target: PluginTarget, schedule: Schedule) {
     } catch (err: any) { console.warn('[plugin] next-fixture push failed:', err.message); }
   }
   return { kind: 'schedule', status: 'done', upcoming: upcoming.length, next: { date: next.date, opponent: nextOpp } };
+}
+
+async function saveIdOfSeason(target: PluginTarget): Promise<number | null> {
+  if (target.saveId) return target.saveId;
+  const r = await db.get('SELECT t.save_id FROM seasons s JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?', target.seasonId) as any;
+  return r?.save_id ?? null;
+}
+
+/** Everyone who played for the save or is in its transfer ledger, plus any
+ *  player already linked to one of these FM ids. */
+async function saveKnownPlayers(target: PluginTarget, saveId: number | null, fmIds: number[] = []): Promise<KnownPlayer[]> {
+  const ph = fmIds.map(() => '?').join(',');
+  const rows = await db.all(
+    `SELECT p.id, p.name, p.full_name, p.fm_id, p.shirt_number, p.position, p.secondary_positions FROM players p
+     WHERE p.id IN (
+       SELECT mps.player_id FROM match_player_stats mps JOIN matches m ON m.id = mps.match_id
+       WHERE m.season_id = ? OR m.season_id IN (SELECT s.id FROM seasons s JOIN tenures t ON t.id = s.tenure_id WHERE t.save_id = ?)
+       UNION SELECT pt.player_id FROM player_transfers pt WHERE pt.save_id = ?
+     )${fmIds.length ? ` OR p.fm_id IN (${ph})` : ''}`,
+    target.seasonId, saveId ?? -1, saveId ?? -1, ...fmIds,
+  ) as any[];
+  return rows.map((r) => ({
+    playerId: Number(r.id), name: r.name, fullName: r.full_name ?? null, fmId: r.fm_id != null ? Number(r.fm_id) : null,
+    shirtNumber: r.shirt_number != null ? Number(r.shirt_number) : null, position: r.position ?? null, secondaryPositions: r.secondary_positions ?? null,
+  }));
+}
+
+/** A player the app doesn't have for this save. Players are global and
+ *  keyed by name, so an existing row of that name is the same person
+ *  unless it carries a different FM id. */
+async function findOrCreatePlayer(name: string, extra: { fmId?: number | null; fullName?: string | null; shirtNumber?: number | null; position?: string | null; secondary?: string | null }): Promise<{ id: number; created: boolean } | null> {
+  const existing = await db.get('SELECT id, fm_id FROM players WHERE name = ?', name) as any;
+  if (existing) {
+    if (extra.fmId != null && existing.fm_id != null && Number(existing.fm_id) !== extra.fmId) return null;
+    if (extra.fmId != null && existing.fm_id == null) {
+      const owner = await db.get('SELECT id FROM players WHERE fm_id = ?', extra.fmId) as any;
+      if (!owner) await db.run('UPDATE players SET fm_id = ? WHERE id = ?', extra.fmId, existing.id);
+    }
+    return { id: Number(existing.id), created: false };
+  }
+  const r = await db.run(
+    'INSERT INTO players (name, fm_id, full_name, shirt_number, position, secondary_positions) VALUES (?, ?, ?, ?, ?, ?)',
+    name, extra.fmId ?? null, extra.fullName && extra.fullName !== name ? extra.fullName : null, extra.shirtNumber ?? null, extra.position ?? null, extra.secondary ?? null,
+  );
+  return { id: Number(r.lastInsertRowid), created: true };
+}
+
+const PLAYER_SQUAD_COLUMNS = new Set(['fm_id', 'full_name', 'shirt_number', 'position', 'secondary_positions']);
+
+/** Squad → First Team: shirt numbers, positions, FM ids and full names;
+ *  squad players the app doesn't know yet are added. */
+async function importSquadScreen(target: PluginTarget, squad: Squad) {
+  const saveId = await saveIdOfSeason(target);
+  const known = await saveKnownPlayers(target, saveId, squad.players.map((p) => p.fmId));
+  const plan = planSquad(squad.players, known);
+  for (const u of plan.updates) {
+    const cols = Object.keys(u.set).filter((c) => PLAYER_SQUAD_COLUMNS.has(c));
+    if (u.set.fm_id != null) {
+      const owner = await db.get('SELECT id FROM players WHERE fm_id = ? AND id != ?', u.set.fm_id, u.playerId) as any;
+      if (owner) cols.splice(cols.indexOf('fm_id'), 1);
+    }
+    if (cols.length === 0) continue;
+    await db.run(`UPDATE players SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...cols.map((c) => u.set[c]), u.playerId);
+  }
+  const added: string[] = [];
+  const skipped: string[] = [];
+  for (const p of plan.creates) {
+    const r = await findOrCreatePlayer(p.name, {
+      fmId: p.fmId, fullName: p.fullName, shirtNumber: p.shirtNumber, position: p.positions[0] ?? null, secondary: p.positions.slice(1).join(',') || null,
+    });
+    if (!r) skipped.push(p.name);
+    else added.push(p.name);
+  }
+  if (saveId && (added.length || plan.shirtChanges.length)) {
+    try {
+      const season = await ourSeasonTeam(target.seasonId);
+      const { squadUpdateMessage } = await import('./src/pluginPushes.js');
+      const { sendPush } = await import('./src/push.js');
+      const msg = squadUpdateMessage({ saveId, added, shirtChanges: plan.shirtChanges }, season?.team_color ?? null);
+      if (msg) await sendPush(db, msg);
+    } catch (err: any) { console.warn('[plugin] squad push failed:', err.message); }
+  }
+  return {
+    kind: 'squad', status: 'done', players: squad.players.length, updated: plan.updates.length,
+    shirtChanges: plan.shirtChanges, added, ...(skipped.length ? { skipped } : {}),
+  };
+}
+
+/** Transfers → Transfer History: the season's arrivals and departures go
+ *  into the transfer ledger (once each) and fill the player card's
+ *  signed-from / left-to when they're empty. */
+async function importTransfersScreen(target: PluginTarget, history: TransferHistory) {
+  const saveId = await saveIdOfSeason(target);
+  const seasonId = history.season ? await resolveSeasonIdFromLabel(history.season, saveId) : null;
+  const seasonName = seasonId ? ((await db.get('SELECT name FROM seasons WHERE id = ?', seasonId)) as any)?.name ?? null : null;
+  const seasonLabel = seasonName ?? history.season;
+  const known = await saveKnownPlayers(target, saveId);
+  const pairs = matchPlayers(history.transfers, known);
+  const existing: KnownTransfer[] = (await db.all(
+    'SELECT player_id, transfer_type, club, season_id, season_label FROM player_transfers WHERE save_id = ? OR save_id IS NULL', saveId ?? -1,
+  ) as any[]).map((r) => ({ playerId: Number(r.player_id), transferType: r.transfer_type ?? '', club: r.club ?? null, seasonId: r.season_id != null ? Number(r.season_id) : null, seasonLabel: r.season_label ?? null }));
+
+  const inserted: Array<{ id: number; t: TransferHistory['transfers'][number] }> = [];
+  const skipped: string[] = [];
+  for (const [i, t] of history.transfers.entries()) {
+    let playerId = pairs.get(i) ?? null;
+    if (playerId == null) {
+      const r = await findOrCreatePlayer(t.name, { fullName: t.fullName });
+      if (!r) { skipped.push(t.name); continue; }
+      playerId = r.id;
+    }
+    if (isKnownTransfer(t, playerId, seasonId, seasonLabel, existing)) continue;
+    const fee = formatScreenFee(t.fee);
+    const r = await db.run(
+      'INSERT INTO player_transfers (player_id, season_id, season_label, transfer_type, club, fee, save_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      playerId, seasonId, seasonLabel, t.type, t.club, fee, saveId,
+    );
+    existing.push({ playerId, transferType: t.type, club: t.club, seasonId, seasonLabel });
+    inserted.push({ id: Number(r.lastInsertRowid), t });
+    if (t.club) {
+      try {
+        await db.run(db.isPg ? 'INSERT INTO known_clubs (name) VALUES (?) ON CONFLICT (name) DO NOTHING' : 'INSERT OR IGNORE INTO known_clubs (name) VALUES (?)', t.club);
+      } catch {}
+    }
+    for (const [col, val] of Object.entries(playerTransferFields(t, seasonId))) {
+      if (val == null) continue;
+      const empty = col === 'signed_season_id' ? `${col} IS NULL` : `(${col} IS NULL OR ${col} = '')`;
+      await db.run(`UPDATE players SET ${col} = ? WHERE id = ? AND ${empty}`, val, playerId);
+    }
+  }
+
+  if (inserted.length > 0) {
+    try {
+      if (inserted.length <= 3) {
+        const { checkTransferAndPush } = await import('./src/pushTriggers.js');
+        for (const x of inserted) await checkTransferAndPush(db, x.id);
+      } else if (saveId) {
+        const season = await ourSeasonTeam(target.seasonId);
+        const { transfersSyncedMessage } = await import('./src/pluginPushes.js');
+        const { sendPush } = await import('./src/push.js');
+        await sendPush(db, transfersSyncedMessage({
+          saveId, season: seasonLabel,
+          arrivals: inserted.filter((x) => x.t.direction === 'in').map((x) => x.t.name),
+          departures: inserted.filter((x) => x.t.direction === 'out').map((x) => x.t.name),
+        }, season?.team_color ?? null));
+      }
+    } catch (err: any) { console.warn('[plugin] transfer push failed:', err.message); }
+  }
+  return {
+    kind: 'transfers', status: 'done', season: seasonLabel, seasonId, read: history.transfers.length,
+    added: inserted.map((x) => ({ name: x.t.name, type: x.t.type, club: x.t.club, fee: x.t.fee })), ...(skipped.length ? { skipped } : {}),
+  };
 }
 
 /** One knockout round (FM shows one stage at a time) merged into the
