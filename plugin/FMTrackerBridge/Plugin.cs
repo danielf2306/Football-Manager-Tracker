@@ -16,7 +16,7 @@ namespace FMTrackerBridge
     {
         public const string Guid = "com.fmstats.trackerbridge";
         public const string Name = "FM Tracker Bridge";
-        public const string Version = "0.5.0";
+        public const string Version = "0.6.0";
     }
 
     /// <summary>
@@ -43,6 +43,8 @@ namespace FMTrackerBridge
         private ConfigEntry<bool> _recordMatches = null!;
         private ConfigEntry<bool> _dumpBindings = null!;
         private ConfigEntry<int> _dumpHotkey = null!;
+        private ConfigEntry<bool> _autoDump = null!;
+        private ConfigEntry<int> _autoDumpMax = null!;
         private ConfigEntry<int> _probeDepth = null!;
         private ConfigEntry<int> _probeSnapshots = null!;
 
@@ -88,7 +90,11 @@ namespace FMTrackerBridge
                 "Also write the UI binding tree (where ratings and team stats live) at full time. Can pause the game a few seconds.");
             // New key name so the 0.4 default (F10) doesn't stick in existing configs.
             _dumpHotkey = Config.Bind("Recorder", "DumpKey", 0x91,
-                "Windows virtual-key code that writes the binding tree of the current screen to matches/ (0x91 = Scroll Lock, 0x13 = Pause, 0 = off)."); 
+                "Windows virtual-key code that writes the binding tree of the current screen to matches/ (0x91 = Scroll Lock, 0x13 = Pause, 0 = off).");
+            _autoDump = Config.Bind("Recorder", "AutoDump", true,
+                "Write the binding tree by itself whenever a screen or tab finishes loading — no key needed (for mapping ratings, stats, competition trees).");
+            _autoDumpMax = Config.Bind("Recorder", "AutoDumpMax", 60,
+                "Most automatic dumps per game launch.");
             _probeDepth = Config.Bind("Probe", "MaxDepth", 4,
                 "How deep the full-time snapshot follows object references.");
             _probeSnapshots = Config.Bind("Probe", "SnapshotsPerSession", 2,
@@ -110,7 +116,8 @@ namespace FMTrackerBridge
             var harmony = new Harmony(PluginInfo.Guid);
             if (_fullTimeProbe.Value) FullTimeProbe.Install(harmony, discoveryDir, _probeDepth.Value, _probeSnapshots.Value);
             if (_recordMatches.Value) MatchRecorder.Install(harmony, Path.Combine(dataDir, "matches"), _dumpBindings.Value);
-            if (_dumpHotkey.Value > 0) HotkeyDump.Install(harmony, Path.Combine(dataDir, "matches"), _dumpHotkey.Value);
+            if (_dumpHotkey.Value > 0 || _autoDump.Value)
+                HotkeyDump.Install(harmony, Path.Combine(dataDir, "matches"), _dumpHotkey.Value, _autoDump.Value, _autoDumpMax.Value);
 
             Task.Run(CheckConnectionAsync);
             if (_runDiscovery.Value || _discoveryCompleted.Value < DiscoveryVersion)
