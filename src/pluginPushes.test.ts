@@ -6,6 +6,7 @@ import {
   fmEventMessage,
   needsAttentionMessage,
   matchEnrichedMessage,
+  knockoutChangeMessage,
   type PushMatchContext,
 } from './pluginPushes';
 
@@ -93,5 +94,21 @@ describe('matchEnrichedMessage', () => {
     expect(m.body).toBe('minutes for 16 · 1 player added');
     expect(m.eventKey).toBe('plugin_enrich:42:3');
     expect(m.category).toBe('plugin_match_recorded');
+  });
+});
+
+describe('knockoutChangeMessage', () => {
+  it('writes the draw, progress, exit and champion lines', () => {
+    const m = (c: any) => knockoutChangeMessage(c, 'Champions League', 3, 'Maccabi Haifa', null);
+    expect(m({ type: 'draw', round: 'qf', opponent: 'Atalanta' })).toMatchObject({
+      category: 'european_knockouts', title: '🎲 Champions League draw — Atalanta',
+      body: 'Maccabi Haifa will face Atalanta in the quarter-finals.',
+    });
+    expect(m({ type: 'advanced', round: 'sf', opponent: 'Arsenal' }).body).toBe('Knocked out Arsenal in the semi-finals.');
+    expect(m({ type: 'advanced', round: 'final', opponent: 'Roma' }).title).toBe('🏆 Maccabi Haifa win the Champions League!');
+    expect(m({ type: 'eliminated', round: 'r16', opponent: 'PSG' }).body).toBe('PSG knocked Maccabi Haifa out in the Round of 16.');
+    expect(m({ type: 'champion', winner: 'Porto', runnerUp: 'Roma', isUs: false })).toMatchObject({
+      title: '🏆 Porto win the Champions League', eventKey: 'ko:3:Champions League:champion',
+    });
   });
 });

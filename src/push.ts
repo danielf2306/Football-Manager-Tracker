@@ -223,6 +223,13 @@ export const PUSH_CATEGORIES = [
     severity: 'critical',
   },
   {
+    key: 'european_knockouts',
+    label: 'European knockouts',
+    description: 'Your draw, your progress or exit in a UEFA knockout round — and who wins the final.',
+    defaultEnabled: true,
+    severity: 'regular',
+  },
+  {
     key: 'missing_opponent_formation',
     label: 'Missing opponent formation',
     description: 'A match landed without the opponent formation set. Stays in the bell until you fill it in.',
