@@ -10865,7 +10865,14 @@ async function saveKnownPlayers(target: PluginTarget, saveId: number | null, fmI
  *  keyed by name, so an existing row of that name is the same person
  *  unless it carries a different FM id. */
 async function findOrCreatePlayer(name: string, extra: { fmId?: number | null; fullName?: string | null; shirtNumber?: number | null; position?: string | null; secondary?: string | null }): Promise<{ id: number; created: boolean } | null> {
-  const existing = await db.get('SELECT id, fm_id FROM players WHERE name = ?', name) as any;
+  // The shown name, or the full name as a name or a stored full name —
+  // a player entered by hand ("Omri Glazer") who never played for this save.
+  const full = extra.fullName || name;
+  let existing = await db.get('SELECT id, fm_id FROM players WHERE name = ?', name) as any;
+  if (!existing) {
+    const alike = await db.all('SELECT id, fm_id FROM players WHERE name = ? OR full_name = ? OR full_name = ? LIMIT 2', full, full, name) as any[];
+    if (alike.length === 1) existing = alike[0];
+  }
   if (existing) {
     if (extra.fmId != null && existing.fm_id != null && Number(existing.fm_id) !== extra.fmId) return null;
     if (extra.fmId != null && existing.fm_id == null) {
@@ -10909,7 +10916,7 @@ async function importSquadScreen(target: PluginTarget, squad: Squad) {
       fmId: p.fmId, fullName: p.fullName, shirtNumber: p.shirtNumber, position: p.positions[0] ?? null, secondary: p.positions.slice(1).join(',') || null,
     });
     if (!r) skipped.push(p.name);
-    else added.push(p.name);
+    else if (r.created) added.push(p.name);
   }
   // Birth dates aren't on FM's squad screen: a sticky alert per player
   // without one, until it's added by hand.
@@ -10919,7 +10926,7 @@ async function importSquadScreen(target: PluginTarget, squad: Squad) {
     const ids = (await db.all(`SELECT id FROM players WHERE fm_id IN (${fmIds.map(() => '?').join(',')})`, ...fmIds) as any[]).map((r) => Number(r.id));
     const season = await ourSeasonTeam(target.seasonId);
     const { checkMissingBirthDateAndPush } = await import('./src/pushTriggers.js');
-    missingBirthDates = await checkMissingBirthDateAndPush(db, ids, season?.team_color ?? null);
+    if (saveId) missingBirthDates = await checkMissingBirthDateAndPush(db, saveId, ids, season?.team_color ?? null);
   } catch (err: any) { console.warn('[plugin] birth-date alerts failed:', err.message); }
   if (saveId && (added.length || plan.shirtChanges.length)) {
     try {

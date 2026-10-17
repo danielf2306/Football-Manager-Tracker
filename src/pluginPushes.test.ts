@@ -158,13 +158,18 @@ describe('transfersSyncedMessage', () => {
 });
 
 describe('missingBirthDateMessage', () => {
-  it('is a sticky alert per player that opens the player', async () => {
+  it('is one sticky alert for the whole squad, opening the first player', async () => {
     const { missingBirthDateMessage } = await import('./pushTriggers');
     const { isStickyCategory } = await import('./push');
-    const m = missingBirthDateMessage({ id: 42, name: 'Rayan' });
+    const players = [{ id: 9, name: 'Rayan' }, { id: 4, name: 'Lemkin' }, { id: 12, name: 'Eliasi' }, { id: 30, name: 'Jebara' }, { id: 31, name: 'Abergel' }];
+    const m = missingBirthDateMessage({ saveId: 7, players });
     expect(m).toMatchObject({
-      eventKey: 'missing_birth_date:player:42', category: 'missing_birth_date', title: '⚠️ Missing birth date',
-      body: 'Rayan — add the birth date to clear this.', data: { playerName: 'Rayan', playerId: '42' },
+      eventKey: 'missing_birth_date:save:7:4,9,12,30,31', category: 'missing_birth_date',
+      title: '⚠️ 5 players missing a birth date', body: 'Rayan, Lemkin, Eliasi and 2 more — add them to clear this.',
+      data: { saveId: '7', playerName: 'Rayan', playerIds: '4,9,12,30,31' },
+    });
+    expect(missingBirthDateMessage({ saveId: 7, players: [players[0]] })).toMatchObject({
+      title: '⚠️ Missing birth date: Rayan', body: 'Rayan — add it to clear this.',
     });
     expect(isStickyCategory(m.category)).toBe(true);
   });

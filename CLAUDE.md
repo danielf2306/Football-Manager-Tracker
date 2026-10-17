@@ -321,10 +321,11 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   card's signed-from / left-to when empty; one push per transfer, or one
   `transfer` summary when more than 3 arrive at once). Squad reads only the
   human manager's team (`Team/IsHuman`), never a club you're browsing.
-  FM's squad screen has no birth dates, so each squad player without one
-  gets a sticky `missing_birth_date` alert (one per player, cleared by
-  `sweepResolvedBirthDatePushes` once a date is saved — the user adds them
-  by hand). Shirt numbers are mirrored into `hall_of_fame`, which the UI
+  FM's squad screen has no birth dates (the user adds them by hand), so
+  squad players without one get ONE sticky `missing_birth_date` alert per
+  save listing them (ids in `data.playerIds`); a later read adds new names
+  by replacing it, and `sweepResolvedBirthDatePushes` clears it once every
+  listed player has a date. Shirt numbers are mirrored into `hall_of_fame`, which the UI
   reads them from.
   After a match the plugin waits for the report to open
   and sends it with the match; the dump key sends whatever screen is open.
