@@ -55,6 +55,7 @@ import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type Kn
 import { findExistingMatch, pairPlayers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, resolvedPlayerName, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
+import { summarizeInboxItem, pluginVersionFromUserAgent } from './src/pluginActivity.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
 import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
 import { importWikipediaCrests } from './src/crestImporter.ts';
@@ -388,13 +389,34 @@ const pluginLimit = createRateLimiter({
   message: 'Plugin throttle — slow down.',
 });
 const pluginRouter = express.Router();
+
+// When the plugin last called in (and its version), for the app's plugin
+// screen. Written at most every 30 s; never blocks the request.
+const PLUGIN_SEEN_KEY = 'plugin_last_seen';
+let pluginSeenWrittenAt = 0;
+function notePluginSeen(userAgent: string | string[] | undefined) {
+  const now = Date.now();
+  if (now - pluginSeenWrittenAt < 30_000) return;
+  pluginSeenWrittenAt = now;
+  const value = JSON.stringify({ at: new Date(now).toISOString(), version: pluginVersionFromUserAgent(String(userAgent ?? '')) });
+  void (async () => {
+    const r = await db.run('UPDATE app_config SET value = ?, updated_at = CURRENT_TIMESTAMP WHERE key = ?', value, PLUGIN_SEEN_KEY);
+    if (!Number((r as { changes?: number }).changes)) await db.run('INSERT INTO app_config (key, value) VALUES (?, ?)', PLUGIN_SEEN_KEY, value);
+  })().catch((err) => console.warn('[plugin] last-seen write failed:', err?.message));
+}
 app.use('/api/plugin', pluginLimit, (req, res, next) => {
-  if (isValidPluginToken(pluginTokenFromHeaders(req.headers), process.env.PLUGIN_TOKEN)) return next();
+  if (isValidPluginToken(pluginTokenFromHeaders(req.headers), process.env.PLUGIN_TOKEN)) {
+    notePluginSeen(req.headers['user-agent']);
+    return next();
+  }
   if (isAuthEnabled() && isAuthenticated(req)) return next();
   // With no APP_PASSWORD the app is open anyway (local / Electron), but the
   // plugin endpoints write data, so they still insist on a token once one
   // is configured.
   if (!isAuthEnabled() && !process.env.PLUGIN_TOKEN) return next();
+  // The app's own plugin screen (activity, answering / dismissing an inbox
+  // item) is open like every other /api route when the app has no password.
+  if (!isAuthEnabled() && /^\/(activity|inbox)(\/|$)/.test(req.path)) return next();
   res.status(401).json({ error: 'Invalid or missing plugin token' });
 }, pluginRouter);
 
@@ -10733,8 +10755,8 @@ pluginRouter.post('/screens', async (req, res) => {
       if (screen.kind === 'match_report') results.push(await importReportScreen(target, screen, req.body, eventId));
       else if (screen.kind === 'league_table') results.push(await importTableScreen(target, screen, eventId));
       else if (screen.kind === 'schedule') results.push(await importScheduleScreen(target, screen));
-      else if (screen.kind === 'squad') results.push(await importSquadScreen(target, screen));
-      else if (screen.kind === 'transfers') results.push(await importTransfersScreen(target, screen));
+      else if (screen.kind === 'squad') results.push(await logScreenImport('squad', eventId, target, await importSquadScreen(target, screen)));
+      else if (screen.kind === 'transfers') results.push(await logScreenImport('transfers', eventId, target, await importTransfersScreen(target, screen)));
       else results.push(await importKnockoutScreen(target, screen, eventId));
     }
     res.json({ status: 'done', screens: results });
@@ -10745,6 +10767,23 @@ pluginRouter.post('/screens', async (req, res) => {
 });
 
 type PluginTarget = { saveId: number | null; seasonId: number };
+
+/** Squad / transfer reads that changed something go into the inbox too, so
+ *  the app's plugin screen shows them (an unchanged re-read stays out). */
+async function logScreenImport(kind: 'squad' | 'transfers', eventId: string | undefined, target: PluginTarget, result: any) {
+  const changed = kind === 'squad'
+    ? (Number(result?.updated) || 0) + (result?.added?.length ?? 0) > 0
+    : (result?.added?.length ?? 0) > 0;
+  if (!changed) return result;
+  try {
+    const rec = await recordPluginEvent(kind, { eventId }, target);
+    if (!rec.existing) await finishPluginEvent(rec.id, 'done', result, null);
+    return { ...result, inboxId: rec.id };
+  } catch (err: any) {
+    console.warn(`[plugin] logging the ${kind} read failed:`, err.message);
+    return result;
+  }
+}
 
 /** Every match in the season's save, for findExistingMatch. */
 async function saveMatchRows(seasonId: number) {
@@ -11124,6 +11163,50 @@ pluginRouter.get('/inbox/:id', async (req, res) => {
     const row = await db.get('SELECT * FROM plugin_inbox WHERE id = ?', Number(req.params.id)) as any;
     if (!row) return res.status(404).json({ error: 'Not found' });
     res.json({ ...row, payload: JSON.parse(row.payload), result: row.result ? JSON.parse(row.result) : null });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** The app's plugin screen: when the plugin last called in, what's waiting
+ *  for the user, and a readable line per recent inbox row. ?saveId= keeps
+ *  one save's rows (plus discovery dumps, which belong to none). */
+pluginRouter.get('/activity', async (req, res) => {
+  try {
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 40));
+    const saveId = req.query.saveId ? Number(req.query.saveId) : null;
+    const where = saveId ? 'WHERE (save_id = ? OR save_id IS NULL)' : '';
+    const rows = await db.all(
+      `SELECT id, kind, status, payload, result, error, received_at, processed_at FROM plugin_inbox ${where} ORDER BY id DESC LIMIT ?`,
+      ...(saveId ? [saveId, limit] : [limit]),
+    ) as any[];
+    const parse = (v: string | null) => { try { return v ? JSON.parse(v) : null; } catch { return null; } };
+    const items = rows.map((r) => summarizeInboxItem({ ...r, payload: parse(r.payload), result: parse(r.result) }));
+    // Waiting items older than the page still count.
+    const waiting = await db.all(
+      `SELECT id, kind, status, payload, result, error, received_at, processed_at FROM plugin_inbox
+       WHERE status IN ('needs_resolution', 'failed')${saveId ? ' AND (save_id = ? OR save_id IS NULL)' : ''} ORDER BY id DESC LIMIT 20`,
+      ...(saveId ? [saveId] : []),
+    ) as any[];
+    const seen = await db.get('SELECT value FROM app_config WHERE key = ?', PLUGIN_SEEN_KEY) as any;
+    res.json({
+      plugin: seen?.value ? parse(seen.value) : null,
+      attention: waiting.map((r) => summarizeInboxItem({ ...r, payload: parse(r.payload), result: parse(r.result) })),
+      items,
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** Sets a stuck item aside (a match the user would rather enter by hand). */
+pluginRouter.post('/inbox/:id/dismiss', async (req, res) => {
+  try {
+    const row = await db.get('SELECT id, status FROM plugin_inbox WHERE id = ?', Number(req.params.id)) as any;
+    if (!row) return res.status(404).json({ error: 'Not found' });
+    if (row.status === 'done') return res.status(409).json({ error: 'Already imported' });
+    await db.run("UPDATE plugin_inbox SET status = 'dismissed', processed_at = CURRENT_TIMESTAMP WHERE id = ?", row.id);
+    res.json({ ok: true });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }

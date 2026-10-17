@@ -1,0 +1,53 @@
+import { describe, it, expect } from 'vitest';
+import { summarizeInboxItem, pluginVersionFromUserAgent, type InboxRow } from './pluginActivity';
+
+const row = (o: Partial<InboxRow>): InboxRow => ({
+  id: 1, kind: 'matches', status: 'done', payload: {}, result: {}, error: null, received_at: '2026-10-17 15:00:00', processed_at: null, ...o,
+});
+const match = { opponent: 'Hapoel Jerusalem', goals_for: 3, goals_against: 0, players: [{ name: 'Gabay', rating: 9.32 }] };
+
+describe('summarizeInboxItem', () => {
+  it('a match saved after the whistle', () => {
+    expect(summarizeInboxItem(row({ payload: { source: 'auto', matches: [match] }, result: { matchesInserted: 1 } }))).toMatchObject({
+      icon: '⚽', title: 'vs Hapoel Jerusalem 3-0', detail: 'After the match · Saved with ratings', tone: 'ok', canRetry: false, canDismiss: false,
+    });
+    const noRatings = { ...match, players: [{ name: 'Gabay', rating: 0 }] };
+    expect(summarizeInboxItem(row({ payload: { matches: [noRatings] }, result: { matchesInserted: 1 } })).detail)
+      .toBe("Saved — no ratings (the Full-Time Report wasn't opened)");
+  });
+  it('a match waiting for names carries the choices', () => {
+    const ambiguousNames = { Khalaily: ['Create new "Khalaily"', 'Khalaili'] };
+    expect(summarizeInboxItem(row({ status: 'needs_resolution', payload: { matches: [match] }, result: { ambiguousNames } }))).toMatchObject({
+      tone: 'wait', detail: 'Waiting — confirm 1 player name to save it', ambiguousNames, canRetry: true, canDismiss: true,
+    });
+  });
+  it('a report that completed an existing match', () => {
+    const enriched = [{ matchId: 5, foundBy: 'date_score_opponent', matchFieldsFilled: ['xg', 'corners'], playersUpdated: 3, playersAdded: [], fmIdsLinked: 0, minutesAdded: 0, goalsAdded: 0, conflicts: [] }];
+    expect(summarizeInboxItem(row({ payload: { source: 'screen', matches: [match] }, result: { matchesInserted: 0, enriched } })).detail)
+      .toBe('From a match report · Completed the match the app had — 2 stats filled');
+  });
+  it('tables, brackets, squad and transfers', () => {
+    expect(summarizeInboxItem(row({ kind: 'league_table', result: { competition: "Ligat Ha'Al", played: 24, rows: 14 } }))).toMatchObject({
+      icon: '📊', title: "Ligat Ha'Al table", detail: 'Standings after 24 games · 14 teams',
+    });
+    expect(summarizeInboxItem(row({ kind: 'knockout_bracket', payload: { stage: 'Round of 16' }, result: { competition: 'Champions League', ties: 8, changes: [{}] } }))).toMatchObject({
+      title: 'Champions League — Round of 16', detail: 'Bracket saved · 8 ties · 1 change',
+    });
+    expect(summarizeInboxItem(row({ kind: 'squad', result: { updated: 20, added: ['Rayan'], shirtChanges: [{}, {}] } })).detail)
+      .toBe('1 player added · 2 shirt numbers · 20 players updated');
+    expect(summarizeInboxItem(row({ kind: 'transfers', result: { season: '2026/27', added: [{}, {}] } }))).toMatchObject({ title: 'Transfers 2026/27', detail: '2 new transfers' });
+  });
+  it('failures can be retried or dismissed', () => {
+    expect(summarizeInboxItem(row({ status: 'failed', error: 'No active season', payload: { matches: [match] } }))).toMatchObject({
+      tone: 'bad', detail: 'No active season', canRetry: true, canDismiss: true,
+    });
+    expect(summarizeInboxItem(row({ status: 'dismissed', kind: 'league_table', error: null })).detail).toBe('Dismissed');
+  });
+});
+
+describe('pluginVersionFromUserAgent', () => {
+  it('reads the plugin version', () => {
+    expect(pluginVersionFromUserAgent('FMTrackerBridge/0.7.1')).toBe('0.7.1');
+    expect(pluginVersionFromUserAgent('Mozilla/5.0')).toBeNull();
+  });
+});

@@ -13,6 +13,7 @@ import { useFetch } from '../hooks/useFetch';
 import { useToast } from '../hooks/ToastProvider';
 import { persistLocal } from '../lib/persist';
 import { FmDataImportSheet } from './FmDataImportSheet';
+import { timeAgo } from './PluginSheet';
 import { CompetitionsManagerSheet } from './CompetitionsManagerSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -53,6 +54,8 @@ export type SettingsSheetProps = {
    *  since it's intrinsically season-scoped. */
   activeSaveId?: number | null;
   activeSaveName?: string | null;
+  /** Opens the FM26 plugin sheet (owned by AppV2). */
+  onOpenPlugin?: () => void;
   /** When the sheet is opened from a specific card ("Manage" on the
    *  Rivals card, for example), scroll straight to that section
    *  instead of dumping the user at the top. */
@@ -65,6 +68,7 @@ export function SettingsSheet({
   activeSaveId,
   activeSaveName,
   focusSection,
+  onOpenPlugin,
 }: SettingsSheetProps) {
   const [theme, setTheme] = React.useState<Theme>(() => readTheme());
   const [cleared, setCleared] = React.useState(false);
@@ -308,6 +312,13 @@ export function SettingsSheet({
           <section ref={rivalsSectionRef} data-section="rivals">
             <LabelTiny className="mb-2">Rivals · {activeSaveName ?? 'this save'}</LabelTiny>
             <RivalsPanel saveId={activeSaveId} />
+          </section>
+        )}
+
+        {onOpenPlugin && (
+          <section>
+            <LabelTiny className="mb-2">In-game plugin</LabelTiny>
+            <PluginStatusRow saveId={activeSaveId ?? null} open={open} onOpen={onOpenPlugin} />
           </section>
         )}
 
@@ -1128,6 +1139,43 @@ function RivalsPanel({ saveId }: { saveId: number }) {
         </button>
         {error && <p className="text-[11px] text-[color:var(--neg,#ef4444)]">{error}</p>}
       </div>
+    </div>
+  );
+}
+
+/** One line on the FM26 plugin — when it last called in, and anything
+ *  waiting — with the way into the plugin sheet. */
+function PluginStatusRow({ saveId, open, onOpen }: { saveId: number | null; open: boolean; onOpen: () => void }) {
+  const { data } = useFetch<{ plugin: { at: string; version: string | null } | null; attention: unknown[] }>(
+    open ? `/api/plugin/activity?limit=1${saveId ? `&saveId=${saveId}` : ''}` : null,
+  );
+  const waiting = data?.attention.length ?? 0;
+  const line = !data
+    ? 'Matches, ratings, tables and more, straight from FM26.'
+    : data.plugin
+      ? `Last seen ${timeAgo(data.plugin.at)}${data.plugin.version ? ` · v${data.plugin.version}` : ''}`
+      : "Hasn't connected yet.";
+  return (
+    <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <p className="text-sm text-[color:var(--ink)] font-semibold">
+          FMTrackerBridge
+          {waiting > 0 && (
+            <span className="ml-2 text-[10.5px] font-bold px-1.5 py-0.5 rounded" style={{ background: 'var(--gold-soft)', color: 'var(--gold)' }}>
+              {waiting} waiting
+            </span>
+          )}
+        </p>
+        <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">{line}</p>
+      </div>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="shrink-0 px-3 py-1.5 rounded-md text-[11px] font-semibold border"
+        style={{ background: 'var(--surface-2)', borderColor: 'var(--line)', color: 'var(--ink)' }}
+      >
+        Open
+      </button>
     </div>
   );
 }

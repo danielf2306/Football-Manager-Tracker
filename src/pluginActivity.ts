@@ -1,0 +1,145 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   pluginActivity — one readable line per plugin_inbox row, for the app's
+   plugin screen (GET /api/plugin/activity → PluginSheet).
+
+   The inbox stores each kind's raw payload and result; this turns them into
+   "vs Hapoel Jerusalem 3-0 · Saved with ratings" so the screen never has to
+   know payload shapes. Pure — tested in pluginActivity.test.ts.
+   ────────────────────────────────────────────────────────────────────── */
+import { describeEnrichment, type EnrichSummary } from './pluginEnrich';
+
+export interface InboxRow {
+  id: number;
+  kind: string;
+  status: string;
+  payload: any;
+  result: any;
+  error: string | null;
+  received_at: string | null;
+  processed_at: string | null;
+}
+
+export type ActivityTone = 'ok' | 'wait' | 'bad' | 'muted';
+
+export interface ActivityItem {
+  id: number;
+  kind: string;
+  status: string;
+  tone: ActivityTone;
+  icon: string;
+  title: string;
+  detail: string;
+  receivedAt: string | null;
+  /** needs_resolution: each name the plugin sent → the choices (first =
+   *  "Create new …", then similar players already in the app). */
+  ambiguousNames?: Record<string, string[]>;
+  /** A matches batch that hasn't been imported can be run again. */
+  canRetry: boolean;
+  /** Anything not done can be set aside. */
+  canDismiss: boolean;
+}
+
+const STATUS_TONE: Record<string, ActivityTone> = {
+  done: 'ok', stored: 'muted', needs_resolution: 'wait', received: 'wait',
+  failed: 'bad', rejected: 'bad', dismissed: 'muted',
+};
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+function matchTitle(payload: any): string {
+  const m = Array.isArray(payload?.matches) ? payload.matches[0] : null;
+  if (!m) return 'Match';
+  const opp = m.opponent ?? m.opponent_name ?? 'opponent';
+  const score = m.goals_for != null && m.goals_against != null ? ` ${m.goals_for}-${m.goals_against}` : '';
+  const more = payload.matches.length > 1 ? ` (+${payload.matches.length - 1} more)` : '';
+  return `vs ${opp}${score}${more}`;
+}
+
+function matchDetail(row: InboxRow): string {
+  const r = row.result ?? {};
+  const how = row.payload?.source === 'screen' ? 'From a match report' : row.payload?.source === 'auto' ? 'After the match' : null;
+  let what: string;
+  if (row.status === 'needs_resolution') {
+    const n = Object.keys(r.ambiguousNames ?? {}).length;
+    what = `Waiting — confirm ${plural(n, 'player name')} to save it`;
+  } else if (row.status === 'done') {
+    const inserted = Number(r.matchesInserted) || 0;
+    const enriched: EnrichSummary[] = Array.isArray(r.enriched) ? r.enriched : [];
+    const rated = (row.payload?.matches?.[0]?.players ?? []).some((pl: any) => Number(pl?.rating) > 0);
+    what = inserted > 0
+      ? (rated ? 'Saved with ratings' : 'Saved — no ratings (the Full-Time Report wasn\'t opened)')
+      : enriched.length > 0
+        ? `Completed the match the app had — ${describeEnrichment(enriched[0])}`
+        : 'Already in the app';
+  } else {
+    what = row.error || row.status;
+  }
+  return how ? `${how} · ${what}` : what;
+}
+
+export function summarizeInboxItem(row: InboxRow): ActivityItem {
+  const r = row.result ?? {};
+  const p = row.payload ?? {};
+  let icon = '📦';
+  let title = row.kind;
+  let detail = row.error || row.status;
+  switch (row.kind) {
+    case 'matches':
+      icon = '⚽'; title = matchTitle(p); detail = matchDetail(row);
+      break;
+    case 'league_table': {
+      icon = '📊';
+      title = `${r.competition ?? p.table?.competition ?? 'League'} table`;
+      if (row.status === 'done') detail = `Standings after ${plural(Number(r.played) || 0, 'game')} · ${plural(Number(r.rows) || 0, 'team')}`;
+      break;
+    }
+    case 'knockout_bracket': {
+      icon = '🏆';
+      title = `${r.competition ?? p.competition ?? 'Knockout'}${p.stage ? ` — ${p.stage}` : ''}`;
+      if (row.status === 'done') detail = `Bracket saved · ${plural(Number(r.ties) || 0, 'tie')}${Array.isArray(r.changes) && r.changes.length ? ` · ${plural(r.changes.length, 'change')}` : ''}`;
+      break;
+    }
+    case 'squad': {
+      icon = '👕'; title = 'Squad';
+      if (row.status === 'done') {
+        const parts = [
+          r.added?.length ? `${plural(r.added.length, 'player')} added` : null,
+          r.shirtChanges?.length ? `${plural(r.shirtChanges.length, 'shirt number')}` : null,
+          Number(r.updated) ? `${plural(Number(r.updated), 'player')} updated` : null,
+        ].filter(Boolean);
+        detail = parts.length ? parts.join(' · ') : 'Up to date';
+      }
+      break;
+    }
+    case 'transfers': {
+      icon = '🔁'; title = `Transfers${r.season ? ` ${r.season}` : ''}`;
+      if (row.status === 'done') detail = Array.isArray(r.added) && r.added.length ? `${plural(r.added.length, 'new transfer')}` : 'Up to date';
+      break;
+    }
+    case 'discovery':
+      icon = '🧭'; title = 'Game map (discovery)'; detail = 'Stored for development';
+      break;
+    case 'raw':
+      icon = '📦'; title = 'Raw data'; detail = 'Stored';
+      break;
+  }
+  if (row.status === 'dismissed') detail = row.error ? `Dismissed · ${row.error}` : 'Dismissed';
+  return {
+    id: row.id,
+    kind: row.kind,
+    status: row.status,
+    tone: STATUS_TONE[row.status] ?? 'muted',
+    icon,
+    title,
+    detail,
+    receivedAt: row.received_at,
+    ...(row.status === 'needs_resolution' && r.ambiguousNames ? { ambiguousNames: r.ambiguousNames } : {}),
+    canRetry: row.kind === 'matches' && (row.status === 'failed' || row.status === 'needs_resolution'),
+    canDismiss: row.status === 'needs_resolution' || row.status === 'failed' || row.status === 'rejected',
+  };
+}
+
+/** "FMTrackerBridge/0.7.1" → "0.7.1". */
+export function pluginVersionFromUserAgent(ua: string | null | undefined): string | null {
+  return ua?.match(/FMTrackerBridge\/([\w.-]+)/)?.[1] ?? null;
+}

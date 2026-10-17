@@ -1,0 +1,284 @@
+import * as React from 'react';
+import {
+  Sheet,
+  SheetTitle,
+  SheetDescription,
+  SheetCloseButton,
+} from '@/src/components/ui/Sheet';
+import { Select } from '@/src/components/ui/Select';
+import { useFetch } from '../hooks/useFetch';
+import '../styles/sheets.css';
+
+/* ──────────────────────────────────────────────────────────────────────────
+   PluginSheet — the FM26 in-game plugin, inside the app.
+
+   · when the plugin last called in, and which version;
+   · what's waiting for the user: a match whose player names need
+     confirming (same choices as the screenshot upload's "Confirm names"),
+     or one that failed — try again / dismiss;
+   · a readable log of what arrived (GET /api/plugin/activity, summarised
+     server-side by src/pluginActivity.ts).
+
+   Owned by AppV2 so a tapped "An in-game match is waiting for you" push
+   (data.inboxId) opens it from anywhere; Settings opens it too.
+   ────────────────────────────────────────────────────────────────────── */
+
+type ActivityItem = {
+  id: number;
+  kind: string;
+  status: string;
+  tone: 'ok' | 'wait' | 'bad' | 'muted';
+  icon: string;
+  title: string;
+  detail: string;
+  receivedAt: string | null;
+  ambiguousNames?: Record<string, string[]>;
+  canRetry: boolean;
+  canDismiss: boolean;
+};
+
+type Activity = {
+  plugin: { at: string; version: string | null } | null;
+  attention: ActivityItem[];
+  items: ActivityItem[];
+};
+
+const TONE_COLOR: Record<ActivityItem['tone'], string> = {
+  ok: 'var(--pos)',
+  wait: 'var(--gold)',
+  bad: 'var(--neg)',
+  muted: 'var(--ink-4)',
+};
+
+/** DB timestamps come back as "2026-10-17 15:00:00" (UTC) or ISO. */
+function toDate(ts: string | null): Date | null {
+  if (!ts) return null;
+  const d = new Date(/[TZ]/.test(ts) ? ts : `${ts.replace(' ', 'T')}Z`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+export function timeAgo(ts: string | null, now = Date.now()): string {
+  const d = toDate(ts);
+  if (!d) return '';
+  const s = Math.max(0, Math.round((now - d.getTime()) / 1000));
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86_400) return `${Math.round(s / 3600)} h ago`;
+  const days = Math.round(s / 86_400);
+  return days === 1 ? 'yesterday' : `${days} days ago`;
+}
+
+export function PluginSheet({
+  open,
+  onClose,
+  saveId,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** Keeps the active save's rows (plus save-less ones). */
+  saveId: number | null;
+}) {
+  const url = open ? `/api/plugin/activity${saveId ? `?saveId=${saveId}` : ''}` : null;
+  const { data, loading, error, refetch } = useFetch<Activity>(url);
+
+  const onChanged = React.useCallback((imported: boolean) => {
+    refetch();
+    if (imported) {
+      try { window.dispatchEvent(new CustomEvent('fm-match-updated', { detail: { source: 'plugin-sheet' } })); } catch { /* SSR */ }
+    }
+  }, [refetch]);
+
+  const seen = data?.plugin ?? null;
+  const seenDate = toDate(seen?.at ?? null);
+  const recent = seenDate ? Date.now() - seenDate.getTime() < 15 * 60_000 : false;
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      desktopWidth={520}
+      ariaLabel="In-game plugin"
+      header={
+        <>
+          <div className="bc-head">
+            <div className="min-w-0">
+              <SheetTitle className="bc-title">In-game plugin</SheetTitle>
+              <SheetDescription className="bc-desc">FM26 · FMTrackerBridge</SheetDescription>
+            </div>
+          </div>
+          <SheetCloseButton><span className="bc-x" aria-hidden>✕</span></SheetCloseButton>
+        </>
+      }
+    >
+      <div className="bcast">
+        {error && <div className="note err"><span className="i">✕</span><span>{error}</span></div>}
+
+        <div className="panel">
+          <div className="ph">
+            <span className="pn" aria-hidden>●</span>
+            <span className="pt">Status</span>
+          </div>
+          <div className="pc">
+            {seen ? (
+              <div className="flex items-center gap-3">
+                <span
+                  aria-hidden
+                  className="shrink-0 rounded-full"
+                  style={{ width: 10, height: 10, background: recent ? 'var(--pos)' : 'var(--ink-4)' }}
+                />
+                <div className="min-w-0">
+                  <div className="text-[14px] font-bold" style={{ color: 'var(--ink)' }}>
+                    {recent ? 'Connected' : 'Last seen'} · {timeAgo(seen.at)}
+                  </div>
+                  <div className="text-[11.5px]" style={{ color: 'var(--ink-3)' }}>
+                    {seen.version ? `Plugin v${seen.version}` : 'Plugin version unknown'}
+                    {' · '}calls in when the game loads a save and whenever it sends something
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="text-[12.5px]" style={{ color: 'var(--ink-2)' }}>
+                {loading ? 'Loading…' : 'The plugin hasn\'t called in yet. Install the DLL, set the server URL and token in its config, then load a save in FM26.'}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {data && data.attention.length > 0 && (
+          <div className="panel gold">
+            <div className="ph">
+              <span className="pn">!</span>
+              <span className="pt">Needs you<span className="ct">{data.attention.length}</span></span>
+            </div>
+            <div className="pc">
+              {data.attention.map((item) => (
+                <React.Fragment key={item.id}>
+                  <AttentionItem item={item} onChanged={onChanged} />
+                </React.Fragment>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="panel">
+          <div className="ph">
+            <span className="pn" aria-hidden>≡</span>
+            <span className="pt">What arrived<span className="ct">{data?.items.length ?? 0}</span></span>
+          </div>
+          {data && data.items.length === 0 ? (
+            <div className="pc">
+              <div className="text-[12.5px]" style={{ color: 'var(--ink-3)' }}>
+                Nothing yet. After your next match, open the Full-Time Report in FM — the match is sent with its ratings.
+              </div>
+            </div>
+          ) : (
+            <div>
+              {(data?.items ?? []).map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-start gap-3"
+                  style={{ padding: '10px 13px', borderTop: '1px solid var(--line-soft)' }}
+                >
+                  <span aria-hidden className="text-[18px] leading-none mt-0.5">{item.icon}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[13px] font-bold truncate" style={{ color: 'var(--ink)' }}>{item.title}</div>
+                    <div className="text-[11.5px]" style={{ color: 'var(--ink-3)' }}>{item.detail}</div>
+                  </div>
+                  <div className="shrink-0 flex flex-col items-end gap-1">
+                    <span className="text-[10.5px]" style={{ color: 'var(--ink-4)' }}>{timeAgo(item.receivedAt)}</span>
+                    <span aria-label={item.status} title={item.status} className="rounded-full" style={{ width: 8, height: 8, background: TONE_COLOR[item.tone] }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+/** A match waiting for names (choose + confirm), or one that failed. */
+function AttentionItem({ item, onChanged }: { item: ActivityItem; onChanged: (imported: boolean) => void }) {
+  const names = Object.keys(item.ambiguousNames ?? {});
+  const [choices, setChoices] = React.useState<Record<string, string>>(() =>
+    Object.fromEntries(names.map((n) => [n, item.ambiguousNames![n]?.[0] ?? ''])));
+  // "Don't ask again" defaults on, as in the screenshot upload.
+  const [remember, setRemember] = React.useState<Record<string, boolean>>(() =>
+    Object.fromEntries(names.map((n) => [n, true])));
+  const [busy, setBusy] = React.useState(false);
+  const [err, setErr] = React.useState<string | null>(null);
+
+  const post = async (path: string, body?: unknown) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const res = await fetch(`/api/plugin/inbox/${item.id}/${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body ?? {}),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+      if (json.status === 'needs_resolution') throw new Error('Still waiting on a name — check the choices again.');
+      onChanged(path === 'retry');
+    } catch (e: any) {
+      setErr(e.message || 'Failed');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-2.5" style={{ paddingBottom: 4 }}>
+      <div className="flex items-start gap-2.5">
+        <span aria-hidden className="text-[18px] leading-none mt-0.5">{item.icon}</span>
+        <div className="min-w-0">
+          <div className="text-[13.5px] font-bold" style={{ color: 'var(--ink)' }}>{item.title}</div>
+          <div className="text-[11.5px]" style={{ color: item.tone === 'bad' ? 'var(--neg)' : 'var(--ink-3)' }}>{item.detail}</div>
+        </div>
+      </div>
+
+      {names.map((n) => (
+        <div className="uin" key={n}>
+          <span className="ul">The game says · {n}</span>
+          <Select
+            className="field w-full"
+            value={choices[n] ?? ''}
+            onChange={(next) => setChoices((prev) => ({ ...prev, [n]: next }))}
+            options={(item.ambiguousNames![n] ?? []).map((o) => ({ value: o, label: o }))}
+          />
+          <label className="flex items-center gap-2 mt-1 text-[11.5px] cursor-pointer select-none" style={{ color: 'var(--ink-3)' }}>
+            <input
+              type="checkbox"
+              checked={!!remember[n]}
+              onChange={(e) => setRemember((prev) => ({ ...prev, [n]: e.target.checked }))}
+              style={{ accentColor: 'var(--accent)' }}
+            />
+            Don't ask about "{n}" again
+          </label>
+        </div>
+      ))}
+
+      {err && <div className="note err"><span className="i">✕</span><span>{err}</span></div>}
+
+      <div className="row">
+        {item.canDismiss && (
+          <button type="button" className="btn btn-ghost btn-sm" style={{ flex: 1 }} disabled={busy} onClick={() => post('dismiss')}>
+            Dismiss
+          </button>
+        )}
+        {item.canRetry && (
+          <button
+            type="button"
+            className="btn btn-pri btn-sm"
+            style={{ flex: 1 }}
+            disabled={busy || names.some((n) => !choices[n])}
+            onClick={() => post('retry', names.length ? { playerNameResolutions: choices, rememberResolutions: remember } : undefined)}
+          >
+            {busy ? 'Saving…' : names.length ? 'Confirm & save' : 'Try again'}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
