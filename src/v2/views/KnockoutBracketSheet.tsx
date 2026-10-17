@@ -78,6 +78,10 @@ export type KnockoutBracketSheetProps = {
   /** Which competition's bracket to open by default (matches the toggle
    *  the user had active). Falls back to the first participating one. */
   defaultCompetition?: string | null;
+  /** The user's own club name. Ties involving this team get a team-colour
+   *  highlight (card border + path colour from Playoff through to the Final)
+   *  so the user's road to the trophy is one glance to pick out. */
+  userTeamName?: string | null;
   onClose: () => void;
 };
 
@@ -88,6 +92,7 @@ export function KnockoutBracketSheet({
   seasonId,
   participatingCompetitions,
   defaultCompetition,
+  userTeamName,
   onClose,
 }: KnockoutBracketSheetProps) {
   const availComps = COMPETITIONS.filter((c) => participatingCompetitions.includes(c.key));
@@ -234,7 +239,7 @@ export function KnockoutBracketSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      desktopWidth={780}
+      desktopWidth={1020}
       ariaLabel="Knockout bracket"
       header={
         <>
@@ -306,7 +311,7 @@ export function KnockoutBracketSheet({
             <>
               <div className="panel" style={{ paddingBottom: 0 }}>
                 <div className="pc" style={{ paddingBottom: 0 }}>
-                  <BracketTree ties={bracket.ties} />
+                  <BracketTree ties={bracket.ties} userTeamName={userTeamName ?? null} />
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between', flexWrap: 'wrap' }}>
@@ -476,7 +481,69 @@ export function KnockoutBracketSheet({
    the winner emphasised. Horizontal scroll on narrow screens.
    ────────────────────────────────────────────────────────────────────── */
 
-function BracketTree({ ties }: { ties: KnockoutTie[] }) {
+/* ──────────────────────────────────────────────────────────────────────────
+   Layout constants for the tournament tree. Playoff and R16 share the
+   same vertical rhythm (one Playoff tie feeds one R16 slot), QF doubles
+   it (two R16 ties converge to one QF), SF doubles again, Final is one
+   card centred on the SF midpoint. Column widths are fixed so the SVG
+   connector paths line up to the exact pixel.
+   ────────────────────────────────────────────────────────────────────── */
+const CARD_W = 180;
+const CARD_H = 48;
+const COL_GUTTER = 22;
+const COL_SPAN = CARD_W + COL_GUTTER;
+const BASE_STEP = 88;
+const TOP_PAD = 18;
+const HEADER_H = 28;
+const TOTAL_W = 5 * COL_SPAN - COL_GUTTER;
+const TOTAL_H = TOP_PAD + 8 * BASE_STEP;
+
+const ROUND_LAYOUT: Array<{ key: RoundKey; label: string; col: number; slots: number }> = [
+  { key: 'playoff', label: 'Playoff', col: 0, slots: 8 },
+  { key: 'r16', label: 'Round of 16', col: 1, slots: 8 },
+  { key: 'qf', label: 'Quarter-Final', col: 2, slots: 4 },
+  { key: 'sf', label: 'Semi-Final', col: 3, slots: 2 },
+  { key: 'final', label: 'Final', col: 4, slots: 1 },
+];
+
+/** Y of a card's TOP for (round, slot). Centre of card = this + CARD_H/2. */
+function yOf(round: RoundKey, slot: number): number {
+  switch (round) {
+    case 'playoff':
+    case 'r16':
+      return TOP_PAD + slot * BASE_STEP;
+    case 'qf':
+      // Midpoint of (2i, 2i+1): y_center = TOP_PAD + (2i+0.5)*BASE_STEP + CARD_H/2
+      // → y_top = y_center - CARD_H/2 = TOP_PAD + (2i+0.5)*BASE_STEP
+      return TOP_PAD + (slot * 2 + 0.5) * BASE_STEP;
+    case 'sf':
+      return TOP_PAD + (slot * 4 + 1.5) * BASE_STEP;
+    case 'final':
+      return TOP_PAD + 3.5 * BASE_STEP;
+  }
+}
+
+function xOf(col: number): number {
+  return col * COL_SPAN;
+}
+
+/** Classic bracket connector: step from (xA, yA) to (xB, yB). Horizontal
+ *  then vertical then horizontal, meeting at the midpoint — degenerates
+ *  to a flat line when yA == yB. */
+function stepPath(xA: number, yA: number, xB: number, yB: number): string {
+  const xMid = (xA + xB) / 2;
+  return `M ${xA} ${yA} L ${xMid} ${yA} L ${xMid} ${yB} L ${xB} ${yB}`;
+}
+
+type ConnectorColour = 'default' | 'won' | 'user';
+
+function BracketTree({
+  ties,
+  userTeamName,
+}: {
+  ties: KnockoutTie[];
+  userTeamName: string | null;
+}) {
   // Group ties by round, sorted by slot.
   const byRound = React.useMemo<Record<RoundKey, KnockoutTie[]>>(() => {
     const map: Record<RoundKey, KnockoutTie[]> = {
@@ -491,36 +558,85 @@ function BracketTree({ ties }: { ties: KnockoutTie[] }) {
     return map;
   }, [ties]);
 
-  const activeRounds: RoundKey[] = (['playoff', 'r16', 'qf', 'sf', 'final'] as RoundKey[])
-    .filter((k) => byRound[k].length > 0);
-
-  if (activeRounds.length === 0) {
+  if (ties.length === 0) {
     return <div className="hint">Bracket is empty.</div>;
   }
 
+  // Does any tie contain the user's team? Walked through to colour the
+  // user's path from the earliest round that tie appears in.
+  const isUserTie = React.useCallback(
+    (t: KnockoutTie | undefined) => {
+      if (!t || !userTeamName) return false;
+      return t.home_team === userTeamName || t.away_team === userTeamName;
+    },
+    [userTeamName],
+  );
+
+  // Build the connector list. One line per (round i, slot i → round i+1
+  // slot i/2 or same). The line's colour reflects winner state of the
+  // SOURCE tie: default (not played), won (resolved), user (user's team).
+  const connectors = React.useMemo(() => {
+    const paths: Array<{ d: string; colour: ConnectorColour }> = [];
+
+    const pairs: Array<[RoundKey, RoundKey]> = [
+      ['playoff', 'r16'],
+      ['r16', 'qf'],
+      ['qf', 'sf'],
+      ['sf', 'final'],
+    ];
+
+    for (const [from, to] of pairs) {
+      const fromInfo = ROUND_LAYOUT.find((r) => r.key === from)!;
+      const toInfo = ROUND_LAYOUT.find((r) => r.key === to)!;
+      const converges = fromInfo.slots > toInfo.slots; // R16→QF, QF→SF, SF→Final
+      // Playoff→R16 is 1:1 (same slot). Others are 2:1 (slot/2).
+      for (let s = 0; s < fromInfo.slots; s++) {
+        const sourceTie = byRound[from][s];
+        const targetSlot = converges ? Math.floor(s / 2) : s;
+        const yA = yOf(from, s) + CARD_H / 2;
+        const yB = yOf(to, targetSlot) + CARD_H / 2;
+        const xA = xOf(fromInfo.col) + CARD_W;
+        const xB = xOf(toInfo.col);
+        const colour: ConnectorColour =
+          sourceTie && isUserTie(sourceTie)
+            ? 'user'
+            : sourceTie?.winner_team
+              ? 'won'
+              : 'default';
+        paths.push({ d: stepPath(xA, yA, xB, yB), colour });
+      }
+    }
+
+    return paths;
+  }, [byRound, isUserTie]);
+
+  const stroke = (c: ConnectorColour) =>
+    c === 'user'
+      ? 'var(--team, var(--accent, #2563eb))'
+      : c === 'won'
+        ? 'color-mix(in srgb, var(--pos, #16a34a) 55%, var(--line))'
+        : 'var(--line)';
+  const strokeWidth = (c: ConnectorColour) => (c === 'default' ? 1.2 : 1.8);
+
   return (
-    <div
-      style={{
-        display: 'flex',
-        gap: 10,
-        overflowX: 'auto',
-        paddingBottom: 12,
-        alignItems: 'stretch',
-      }}
-    >
-      {activeRounds.map((round) => (
-        <div
-          key={round}
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 10,
-            minWidth: 160,
-            flex: '0 0 auto',
-          }}
-        >
+    <div style={{ overflowX: 'auto', paddingBottom: 12 }}>
+      <div
+        style={{
+          position: 'relative',
+          width: TOTAL_W,
+          height: TOTAL_H + HEADER_H + 8,
+          margin: '0 auto',
+        }}
+      >
+        {/* Round headers across the top */}
+        {ROUND_LAYOUT.map((r) => (
           <div
+            key={`head-${r.key}`}
             style={{
+              position: 'absolute',
+              left: xOf(r.col),
+              top: 0,
+              width: CARD_W,
               fontSize: 10,
               fontWeight: 800,
               textTransform: 'uppercase',
@@ -531,37 +647,115 @@ function BracketTree({ ties }: { ties: KnockoutTie[] }) {
               borderBottom: '1px solid var(--line-soft)',
             }}
           >
-            {ROUND_META[round].label}
+            {r.label}
           </div>
-          <div
+        ))}
+
+        {/* SVG connectors behind the cards */}
+        <svg
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: HEADER_H,
+            width: TOTAL_W,
+            height: TOTAL_H,
+            pointerEvents: 'none',
+          }}
+          viewBox={`0 0 ${TOTAL_W} ${TOTAL_H}`}
+          preserveAspectRatio="none"
+          aria-hidden
+        >
+          {connectors.map((p, i) => (
+            <path
+              key={i}
+              d={p.d}
+              fill="none"
+              stroke={stroke(p.colour)}
+              strokeWidth={strokeWidth(p.colour)}
+            />
+          ))}
+        </svg>
+
+        {/* Real + ghost tie cards, absolute-positioned by (round, slot) */}
+        {ROUND_LAYOUT.map((r) =>
+          Array.from({ length: r.slots }).map((_, slot) => {
+            const tie = byRound[r.key][slot];
+            const left = xOf(r.col);
+            const top = HEADER_H + yOf(r.key, slot);
+            return (
+              <div
+                key={`${r.key}-${slot}`}
+                style={{ position: 'absolute', left, top, width: CARD_W }}
+              >
+                {tie ? (
+                  <TieCard tie={tie} userTeamName={userTeamName} />
+                ) : (
+                  <GhostTieCard />
+                )}
+              </div>
+            );
+          }),
+        )}
+
+        {/* Trophy marker under the Final */}
+        <div
+          style={{
+            position: 'absolute',
+            left: xOf(4),
+            top: HEADER_H + yOf('final', 0) + CARD_H + 8,
+            width: CARD_W,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 2,
+            color: 'var(--gold, #e2b43c)',
+            pointerEvents: 'none',
+          }}
+        >
+          <span style={{ fontSize: 22 }} aria-hidden>🏆</span>
+          <span
             style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 10,
-              justifyContent: 'space-around',
-              flex: 1,
+              fontSize: 9,
+              fontWeight: 800,
+              letterSpacing: 0.6,
+              textTransform: 'uppercase',
+              color: 'var(--ink-3)',
             }}
           >
-            {byRound[round].map((tie: KnockoutTie) => (
-              <TieCard key={tie.id} tie={tie} />
-            ))}
-          </div>
+            Champion
+          </span>
         </div>
-      ))}
+      </div>
     </div>
   );
 }
 
-function TieCard({ tie }: { tie: KnockoutTie; key?: React.Key }) {
+function TieCard({
+  tie,
+  userTeamName,
+  key: _key,
+}: {
+  tie: KnockoutTie;
+  userTeamName: string | null;
+  key?: React.Key;
+}) {
   const homeWon = tie.winner_team && tie.home_team && tie.winner_team === tie.home_team;
   const awayWon = tie.winner_team && tie.away_team && tie.winner_team === tie.away_team;
+  const homeIsUser = !!userTeamName && tie.home_team === userTeamName;
+  const awayIsUser = !!userTeamName && tie.away_team === userTeamName;
+  const anyUser = homeIsUser || awayIsUser;
   return (
     <div
       style={{
-        border: '1px solid var(--line)',
-        borderRadius: 8,
+        border: anyUser
+          ? '1px solid var(--team, var(--accent, #2563eb))'
+          : '1px solid var(--line)',
+        borderRadius: 7,
         overflow: 'hidden',
-        background: 'var(--surface)',
+        background: 'var(--surface-2)',
+        boxShadow: anyUser
+          ? '0 0 0 1px color-mix(in srgb, var(--team, var(--accent, #2563eb)) 55%, transparent), 0 2px 6px color-mix(in srgb, var(--team, var(--accent, #2563eb)) 35%, transparent)'
+          : '0 1px 2px rgba(0,0,0,0.2)',
       }}
     >
       <TieSide
@@ -570,6 +764,7 @@ function TieCard({ tie }: { tie: KnockoutTie; key?: React.Key }) {
         pens={tie.pens_home}
         won={!!homeWon}
         lost={!!awayWon}
+        isUser={homeIsUser}
       />
       <div style={{ height: 1, background: 'var(--line-soft)' }} />
       <TieSide
@@ -578,7 +773,28 @@ function TieCard({ tie }: { tie: KnockoutTie; key?: React.Key }) {
         pens={tie.pens_away}
         won={!!awayWon}
         lost={!!homeWon}
+        isUser={awayIsUser}
       />
+    </div>
+  );
+}
+
+function GhostTieCard() {
+  return (
+    <div
+      style={{
+        height: CARD_H,
+        border: '1px dashed var(--line)',
+        borderRadius: 7,
+        background: 'transparent',
+        opacity: 0.55,
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, color: 'var(--ink-3)', fontStyle: 'italic' }}>
+        TBD
+      </div>
     </div>
   );
 }
@@ -589,35 +805,56 @@ function TieSide({
   pens,
   won,
   lost,
+  isUser,
+  key: _key,
 }: {
   team: string | null;
   agg: number | null;
   pens: number | null;
   won: boolean;
   lost: boolean;
+  isUser: boolean;
+  key?: React.Key;
 }) {
   const display = team ? clubDisplayName(team) : 'TBD';
+  const background = isUser
+    ? 'color-mix(in srgb, var(--team, var(--accent, #2563eb)) 22%, var(--surface-2))'
+    : won
+      ? 'color-mix(in srgb, var(--pos, #16a34a) 14%, var(--surface-2))'
+      : 'var(--surface-2)';
+  const nameColour = isUser
+    ? 'var(--team, var(--accent, #2563eb))'
+    : won
+      ? 'var(--ink)'
+      : 'var(--ink-2)';
+  const nameWeight = isUser || won ? 800 : 600;
+  const scoreColour = won
+    ? 'var(--pos, #16a34a)'
+    : isUser
+      ? 'var(--team, var(--accent, #2563eb))'
+      : 'var(--ink-2)';
   return (
     <div
       style={{
         display: 'flex',
         alignItems: 'center',
         gap: 6,
-        padding: '6px 8px',
-        background: won ? 'color-mix(in srgb, var(--pos, #16a34a) 10%, var(--surface))' : 'var(--surface)',
-        opacity: lost ? 0.55 : 1,
+        padding: '5px 7px',
+        minHeight: 22,
+        background,
+        opacity: lost ? 0.5 : 1,
       }}
     >
-      <div style={{ flex: '0 0 auto', width: 20, height: 20 }}>
-        {team ? <ClubCrest name={team} size={20} /> : null}
+      <div style={{ flex: '0 0 auto', width: 18, height: 18 }}>
+        {team ? <ClubCrest name={team} size={18} /> : null}
       </div>
       <div
         style={{
           flex: 1,
           minWidth: 0,
-          fontSize: 12,
-          fontWeight: won ? 800 : 600,
-          color: won ? 'var(--ink)' : 'var(--ink-2)',
+          fontSize: 11.5,
+          fontWeight: nameWeight,
+          color: nameColour,
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
@@ -629,17 +866,17 @@ function TieSide({
       <div
         style={{
           flex: '0 0 auto',
-          fontSize: 13,
+          fontSize: 12,
           fontWeight: 800,
           fontVariantNumeric: 'tabular-nums',
-          color: won ? 'var(--pos, #16a34a)' : 'var(--ink-2)',
-          minWidth: 24,
+          color: scoreColour,
+          minWidth: 20,
           textAlign: 'right',
         }}
       >
         {agg != null ? String(agg) : '—'}
         {pens != null ? (
-          <span style={{ fontSize: 9, color: 'var(--ink-3)', marginLeft: 2 }}>
+          <span style={{ fontSize: 9, color: 'var(--ink-3)', marginLeft: 2, fontWeight: 700 }}>
             ({pens})
           </span>
         ) : null}
