@@ -10,6 +10,7 @@ import { Ring } from '../components/motion';
 import { clubAccent } from '../lib/clubColor';
 import { competitionAccent } from '../lib/competitionColor';
 import { ClubCrest } from '../components/ClubCrest';
+import { sanitizeTeamStats, comparisonRows } from '@/src/matchTeamStats';
 import { PlayerAvatar } from '../components/PlayerAvatar';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 
@@ -75,6 +76,8 @@ export type FullMatch = {
   stadium?: string | null;
   goal_events?: GoalEvent[];
   player_stats?: MatchPlayerStat[];
+  /** Both teams' stats from FM's match report (in-game plugin) — JSON. */
+  fm_team_stats?: string | null;
 };
 
 export type MatchDetailSheetProps = {
@@ -390,6 +393,9 @@ function MatchDetailBody({
           </div>
         </section>
       )}
+
+      {/* Both teams side by side — FM's own numbers, plugin matches only. */}
+      <TeamComparisonSection match={match} us={us} />
 
       {/* Advanced stat tiles — six headline tiles always, the full
          expanded grid behind a toggle so the sheet stays scrollable at
@@ -833,6 +839,68 @@ function StatTile({ label, value }: { label: string; value: string; key?: React.
       <div style={{ fontSize: 9.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink-3)' }}>{label}</div>
       <div className="fmx-exp fmx-num" style={{ fontSize: 19, fontWeight: 800, marginTop: 4, color: 'var(--accent-strong, var(--accent))' }}>{value}</div>
     </div>
+  );
+}
+
+/** Us vs them, the way FM's match stats screen lays it out: our number,
+ *  the stat, theirs, and a share bar. Only for matches whose report the
+ *  in-game plugin read (matches.fm_team_stats); the headline rows show
+ *  first, the rest behind "Show all". */
+function TeamComparisonSection({ match, us }: { match: FullMatch; us: string }) {
+  const [expanded, setExpanded] = React.useState(false);
+  const rows = React.useMemo(() => {
+    const stats = sanitizeTeamStats(match.fm_team_stats ?? null);
+    return stats ? comparisonRows(stats) : [];
+  }, [match.fm_team_stats]);
+  if (rows.length === 0) return null;
+  const shown = expanded ? rows : rows.filter((r) => r.headline);
+  const more = rows.length - rows.filter((r) => r.headline).length;
+  return (
+    <section>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+        <SecLabel>Match stats</SecLabel>
+        {more > 0 && (
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            aria-expanded={expanded}
+            style={{
+              background: 'none', border: 'none', padding: '2px 6px', cursor: 'pointer', fontSize: 10, fontWeight: 800,
+              letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent, var(--team))',
+            }}
+          >
+            {expanded ? 'Show less ↑' : `Show all · +${more} ↓`}
+          </button>
+        )}
+      </div>
+      <div className="rounded-2xl border" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)', padding: '10px 12px' }}>
+        <div className="flex items-center justify-between gap-2" style={{ marginBottom: 6 }}>
+          <span className="flex items-center gap-1.5 min-w-0">
+            <ClubCrest name={us} size={18} radius={5} fontSize={8} />
+            <span className="truncate" style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-strong, var(--accent))' }}>{us}</span>
+          </span>
+          <span className="flex items-center gap-1.5 min-w-0">
+            <span className="truncate" style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-2)' }}>{match.opponent}</span>
+            <ClubCrest name={match.opponent} size={18} radius={5} fontSize={8} />
+          </span>
+        </div>
+        {shown.map((r) => (
+          <div key={r.key} style={{ padding: '7px 0', borderTop: '1px solid var(--line-soft)' }}>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="fmx-num" style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent-strong, var(--accent))', minWidth: 0 }}>{r.us}</span>
+              <span style={{ fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink-3)', textAlign: 'center' }}>{r.label}</span>
+              <span className="fmx-num" style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-2)', minWidth: 0, textAlign: 'right' }}>{r.them}</span>
+            </div>
+            {r.usShare != null && (
+              <div aria-hidden className="flex" style={{ height: 4, borderRadius: 2, overflow: 'hidden', marginTop: 5, gap: 2 }}>
+                <span style={{ width: `${r.usShare * 100}%`, background: 'var(--accent)', borderRadius: 2 }} />
+                <span style={{ flex: 1, background: 'var(--ink-4)', borderRadius: 2 }} />
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
