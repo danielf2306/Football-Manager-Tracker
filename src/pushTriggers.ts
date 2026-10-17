@@ -1682,6 +1682,7 @@ export async function checkMissingBirthDateAndPush(db: Db, saveId: number, playe
        WHERE id IN (${playerIds.map(() => '?').join(',')})
          AND (birth_date IS NULL OR TRIM(birth_date) = '')
          AND (retired IS NULL OR retired = 0)
+         AND (is_regen IS NULL OR is_regen = 0)
        ORDER BY name`,
       ...playerIds,
     )) as Array<{ id: number; name: string }>;
@@ -1697,7 +1698,7 @@ export async function checkMissingBirthDateAndPush(db: Db, saveId: number, playe
     const all = [...new Set([...covered, ...missing.map((p) => Number(p.id))])];
     const stillMissing = (await db.all(
       `SELECT id, name FROM players WHERE id IN (${all.map(() => '?').join(',')})
-         AND (birth_date IS NULL OR TRIM(birth_date) = '') ORDER BY name`,
+         AND (birth_date IS NULL OR TRIM(birth_date) = '') AND (is_regen IS NULL OR is_regen = 0) ORDER BY name`,
       ...all,
     )) as Array<{ id: number; name: string }>;
     for (const o of open) await db.run('UPDATE push_events SET resolved_at = CURRENT_TIMESTAMP WHERE id = ?', o.id);
@@ -1710,7 +1711,8 @@ export async function checkMissingBirthDateAndPush(db: Db, saveId: number, playe
 }
 
 /** Resolves every open missing_birth_date alert whose players all have a
- *  birth date now (or no longer exist — merged / deleted). */
+ *  birth date now, are marked as regens, or no longer exist (merged /
+ *  deleted). */
 export async function sweepResolvedBirthDatePushes(db: Db): Promise<{ resolved: number }> {
   try {
     const open = (await db.all(
@@ -1720,7 +1722,8 @@ export async function sweepResolvedBirthDatePushes(db: Db): Promise<{ resolved: 
     for (const o of open) {
       const ids = alertPlayerIds(o.data_json);
       const left = ids.length === 0 ? null : (await db.get(
-        `SELECT COUNT(*) AS n FROM players WHERE id IN (${ids.map(() => '?').join(',')}) AND (birth_date IS NULL OR TRIM(birth_date) = '')`,
+        `SELECT COUNT(*) AS n FROM players WHERE id IN (${ids.map(() => '?').join(',')})
+           AND (birth_date IS NULL OR TRIM(birth_date) = '') AND (is_regen IS NULL OR is_regen = 0)`,
         ...ids,
       )) as { n: number } | undefined;
       if (Number(left?.n ?? 0) > 0) continue;

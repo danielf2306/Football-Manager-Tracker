@@ -34,3 +34,14 @@ describe('renderBirthDatesPage', () => {
     expect(html).toContain('<span class="age">30</span>');
   });
 });
+
+describe('regens', () => {
+  it('never count as missing a birth date', async () => {
+    const { missingBirthDate } = await import('./birthDatesPage');
+    expect(missingBirthDate(p({ birthDate: null, isRegen: true }))).toBe(false);
+    expect(missingBirthDate(p({ birthDate: null }))).toBe(true);
+    const html = renderBirthDatesPage([{ saveId: 7, saveName: 'Rebuild', teamName: null, players: [p({ id: 3, name: 'Newgen', birthDate: null, isRegen: true })] }]);
+    expect(html).toContain('1 players · 0 missing a birth date');
+    expect(html).toContain('<span class="chip">regen</span>');
+  });
+});

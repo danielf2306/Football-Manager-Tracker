@@ -21,6 +21,8 @@ export type BirthDatePlayer = {
   shirtNumber: number | null;
   birthDate: string | null;
   matches: number;
+  /** Marked as a regen in the app — no birth date needed. */
+  isRegen?: boolean;
 };
 
 export type BirthDateSave = {
@@ -51,8 +53,9 @@ export function possibleDuplicates(players: BirthDatePlayer[]): Array<[BirthDate
   return out;
 }
 
+/** Regens don't need a birth date, so they're never "missing" one. */
 export function missingBirthDate(p: BirthDatePlayer): boolean {
-  return !p.birthDate || !p.birthDate.trim();
+  return !p.isRegen && (!p.birthDate || !p.birthDate.trim());
 }
 
 function age(birthDate: string | null, today: Date): number | null {
@@ -74,6 +77,8 @@ function playerRow(p: BirthDatePlayer, today: Date): string {
   const a = age(p.birthDate, today);
   const right = missingBirthDate(p)
     ? '<span class="chip neg">missing</span>'
+    : p.isRegen && !p.birthDate
+    ? '<span class="chip">regen</span>'
     : `<span class="bd">${esc(p.birthDate)}</span>${a != null ? `<span class="age">${a}</span>` : ''}`;
   return `<div class="row${missingBirthDate(p) ? ' miss' : ''}">
     <div class="rname"><span class="n">${esc(p.name)}</span>${
@@ -151,6 +156,7 @@ h1{font-family:var(--font-exp);font-size:22px;font-weight:800;letter-spacing:-.0
 .bd{color:var(--ink-2)}
 .age{font-family:var(--font-exp);font-weight:800;font-size:12px;min-width:22px;text-align:right}
 .chip{padding:3px 8px;border-radius:5px;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.chip{background:var(--field);color:var(--ink-3);border:1px solid var(--line)}
 .chip.neg{background:var(--neg-soft);color:var(--neg);border:1px solid color-mix(in srgb,var(--neg) 35%,transparent)}
 .dim{color:var(--ink-3)}
 .foot{margin-top:22px;font-size:11.5px;color:var(--ink-4);line-height:1.7}
