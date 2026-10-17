@@ -47,6 +47,7 @@ Football-Manager-Tracker/
 │       ├── hooks/          # useFetch, PreferencesProvider, ToastProvider, …
 │       ├── lib/            # competitionColor, clubColor, seasonCard, …
 │       └── styles/         # Scoped CSS kits: sheets.css (.bcast), saves.css, stats.css
+└── plugin/FMTrackerBridge/ # C# BepInEx 6 (IL2CPP) mod for FM26 — sends match data straight to /api/plugin/*
 ```
 
 > **V9 retired.** The former single-file frontend (`src/App.tsx`, ~21k lines) and
@@ -251,6 +252,25 @@ When reading match screenshots that show goal events with scorer and assister:
 
 This is critical for correctly attributing goals and assists from Football Manager screenshots.
 
+### In-game plugin (`plugin/`)
+
+`plugin/FMTrackerBridge` is a BepInEx 6 IL2CPP plugin that runs inside FM26
+and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
+
+- **Auth**: `Authorization: Bearer <PLUGIN_TOKEN>`; the router is mounted
+  *before* the cookie gate. A logged-in browser session is accepted too.
+- **Matches reuse the OCR pipeline**: `POST /api/plugin/matches` normalises
+  each match (`src/pluginApi.ts`) into the `extract_match_stats` shape and
+  runs `uploadStatsHandler` with `cachedMatchesData` — no Claude call, same
+  dedup / name resolution / milestones. Keep `normalizePluginMatch`, the
+  plugin's `Models.cs`, and the tool `input_schema` in sync.
+- **Everything is logged to `plugin_inbox`** first (idempotent on
+  `client_event_id`). `needs_resolution` batches wait there until
+  `POST /api/plugin/inbox/:id/retry` supplies `playerNameResolutions`.
+  Non-match kinds (league_table, squad, transfers, discovery) are stored raw
+  until they get importers.
+- The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
+
 ## Live URLs
 
 The deployed app is **https://football-manager-tracker.onrender.com** (Render,
@@ -284,6 +304,7 @@ de-duplication** under Key Conventions for how it works.
 | `NODE_ENV` | No | `production` skips the Vite dev middleware. |
 | `APP_ROOT` / `ELECTRON_STARTUP_LOG` | No | Electron packaging internals (desktop build only). |
 | `APP_PASSWORD` | No | When set, every `/api/*` call requires a signed session cookie from `POST /api/auth/login`. Leave unset for Electron / local dev. **Set this on Render to lock public traffic out.** |
+| `PLUGIN_TOKEN` | No | Bearer token the FM26 plugin sends to `/api/plugin/*`. Required on Render for the plugin to work (the endpoints refuse unauthenticated writes once `APP_PASSWORD` is set). |
 | `SESSION_SECRET` | No | Optional override for the cookie-signing secret. Without it the server derives a deterministic secret from `APP_PASSWORD` (sessions survive restarts; rotating the password invalidates them). |
 
 ## Security Notes

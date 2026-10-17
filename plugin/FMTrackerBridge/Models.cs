@@ -1,0 +1,88 @@
+using System.Collections.Generic;
+using System.Text.Json.Serialization;
+
+namespace FMTrackerBridge
+{
+    // Wire format for POST /api/plugin/matches. Field names mirror the
+    // server's extract_match_stats schema (server.ts) one-to-one, so a match
+    // read from the game and a match read from a screenshot are the same
+    // object by the time they reach the database. Keep them in sync with
+    // src/pluginApi.ts → normalizePluginMatch.
+
+    public sealed class MatchBatch
+    {
+        /// <summary>Stable id for this upload; a resend with the same id is ignored server-side.</summary>
+        [JsonPropertyName("eventId")] public string EventId { get; set; } = "";
+        /// <summary>Save name or id in the web app. Empty = the only live save.</summary>
+        [JsonPropertyName("save")] public string? Save { get; set; }
+        [JsonPropertyName("seasonId")] public int? SeasonId { get; set; }
+        [JsonPropertyName("matches")] public List<MatchDto> Matches { get; set; } = new();
+    }
+
+    public sealed class MatchDto
+    {
+        [JsonPropertyName("opponent")] public string Opponent { get; set; } = "";
+        [JsonPropertyName("competition")] public string Competition { get; set; } = "";
+        /// <summary>YYYY-MM-DD (in-game date).</summary>
+        [JsonPropertyName("match_date")] public string? MatchDate { get; set; }
+        [JsonPropertyName("goals_for")] public int GoalsFor { get; set; }
+        [JsonPropertyName("goals_against")] public int GoalsAgainst { get; set; }
+        /// <summary>"home" | "away" | "neutral"</summary>
+        [JsonPropertyName("venue")] public string Venue { get; set; } = "home";
+        [JsonPropertyName("stadium")] public string? Stadium { get; set; }
+        [JsonPropertyName("opponent_manager")] public string? OpponentManager { get; set; }
+        [JsonPropertyName("opponent_formation")] public string? OpponentFormation { get; set; }
+
+        [JsonPropertyName("possession")] public double? Possession { get; set; }
+        [JsonPropertyName("xg")] public double? Xg { get; set; }
+        [JsonPropertyName("oppda")] public double? Oppda { get; set; }
+        [JsonPropertyName("shot_conversion")] public double? ShotConversion { get; set; }
+        [JsonPropertyName("pass_accuracy")] public double? PassAccuracy { get; set; }
+        [JsonPropertyName("shots_on_target")] public int? ShotsOnTarget { get; set; }
+        [JsonPropertyName("total_shots")] public int? TotalShots { get; set; }
+        [JsonPropertyName("penalties_won")] public int? PenaltiesWon { get; set; }
+        [JsonPropertyName("penalties_scored")] public int? PenaltiesScored { get; set; }
+        [JsonPropertyName("corners")] public int? Corners { get; set; }
+        [JsonPropertyName("fouls")] public int? Fouls { get; set; }
+        [JsonPropertyName("crosses_completed")] public int? CrossesCompleted { get; set; }
+        [JsonPropertyName("crosses_total")] public int? CrossesTotal { get; set; }
+        [JsonPropertyName("clear_cut_chances")] public int? ClearCutChances { get; set; }
+        [JsonPropertyName("woodwork")] public int? Woodwork { get; set; }
+        [JsonPropertyName("final_third_passes")] public int? FinalThirdPasses { get; set; }
+        [JsonPropertyName("offsides")] public int? Offsides { get; set; }
+
+        /// <summary>Only players who actually played (starters + used subs).</summary>
+        [JsonPropertyName("players")] public List<PlayerLineDto> Players { get; set; } = new();
+        [JsonPropertyName("goal_events")] public List<GoalEventDto> GoalEvents { get; set; } = new();
+        [JsonPropertyName("opposition_goal_events")] public List<OppositionGoalDto> OppositionGoalEvents { get; set; } = new();
+    }
+
+    public sealed class PlayerLineDto
+    {
+        /// <summary>The name exactly as the web app already stores it (usually FM's short/common name).</summary>
+        [JsonPropertyName("name")] public string Name { get; set; } = "";
+        [JsonPropertyName("position")] public string? Position { get; set; }
+        [JsonPropertyName("goals")] public int Goals { get; set; }
+        [JsonPropertyName("assists")] public int Assists { get; set; }
+        [JsonPropertyName("rating")] public double Rating { get; set; }
+        [JsonPropertyName("yellow_cards")] public int YellowCards { get; set; }
+        [JsonPropertyName("red_cards")] public int RedCards { get; set; }
+    }
+
+    public sealed class GoalEventDto
+    {
+        [JsonPropertyName("player_name")] public string PlayerName { get; set; } = "";
+        [JsonPropertyName("assist_player_name")] public string? AssistPlayerName { get; set; }
+        [JsonPropertyName("minute")] public int Minute { get; set; }
+        [JsonPropertyName("is_own_goal")] public bool IsOwnGoal { get; set; }
+        [JsonPropertyName("is_penalty")] public bool IsPenalty { get; set; }
+        [JsonPropertyName("is_penalty_missed")] public bool IsPenaltyMissed { get; set; }
+    }
+
+    public sealed class OppositionGoalDto
+    {
+        [JsonPropertyName("scorer_name")] public string ScorerName { get; set; } = "";
+        [JsonPropertyName("minute")] public int Minute { get; set; }
+        [JsonPropertyName("is_penalty")] public bool IsPenalty { get; set; }
+    }
+}

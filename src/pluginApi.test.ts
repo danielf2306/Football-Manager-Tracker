@@ -1,0 +1,128 @@
+import { describe, it, expect } from 'vitest';
+import {
+  pluginTokenFromHeaders,
+  isValidPluginToken,
+  normalizePluginMatch,
+  pickActiveSeason,
+  resolvePluginSave,
+} from './pluginApi';
+
+describe('pluginTokenFromHeaders', () => {
+  it('reads a bearer token', () => {
+    expect(pluginTokenFromHeaders({ authorization: 'Bearer abc123' })).toBe('abc123');
+    expect(pluginTokenFromHeaders({ authorization: 'bearer  abc123 ' })).toBe('abc123');
+  });
+  it('falls back to X-Plugin-Token', () => {
+    expect(pluginTokenFromHeaders({ 'x-plugin-token': 'xyz' })).toBe('xyz');
+  });
+  it('returns null when absent or not bearer', () => {
+    expect(pluginTokenFromHeaders({})).toBeNull();
+    expect(pluginTokenFromHeaders({ authorization: 'Basic Zm9vOmJhcg==' })).toBeNull();
+  });
+});
+
+describe('isValidPluginToken', () => {
+  it('accepts only the exact token', () => {
+    expect(isValidPluginToken('secret-token', 'secret-token')).toBe(true);
+    expect(isValidPluginToken('secret-tokem', 'secret-token')).toBe(false);
+  });
+  it('rejects when either side is missing, without throwing on length mismatch', () => {
+    expect(isValidPluginToken(null, 'x')).toBe(false);
+    expect(isValidPluginToken('x', undefined)).toBe(false);
+    expect(isValidPluginToken('short', 'a-much-longer-token-עברית')).toBe(false);
+  });
+});
+
+/** Normalizes and unwraps, failing the test on a rejection. */
+function matchOf(raw: unknown): Record<string, unknown> {
+  const r = normalizePluginMatch(raw);
+  if ('error' in r) throw new Error(r.error);
+  return r.match;
+}
+
+describe('normalizePluginMatch', () => {
+  const base = { opponent: 'Hapoel Be\'er Sheva', competition: "Ligat Ha'Al", goals_for: 2, goals_against: 1 };
+
+  it('requires opponent, competition and both scores', () => {
+    expect(normalizePluginMatch({ ...base, opponent: '' }).ok).toBe(false);
+    expect(normalizePluginMatch({ ...base, competition: undefined }).ok).toBe(false);
+    expect(normalizePluginMatch({ ...base, goals_against: undefined }).ok).toBe(false);
+    expect(normalizePluginMatch(null).ok).toBe(false);
+  });
+
+  it('drops unknown keys and coerces numbers', () => {
+    const m = matchOf({ ...base, possession: '55.5', corners: 6.4, id: 99, season_id: 3, evil: 'x' });
+    expect(m.possession).toBe(55.5);
+    expect(m.corners).toBe(6);
+    expect(m).not.toHaveProperty('id');
+    expect(m).not.toHaveProperty('season_id');
+    expect(m).not.toHaveProperty('evil');
+  });
+
+  it('trims ISO timestamps to a date and defaults venue to home', () => {
+    const m = matchOf({ ...base, match_date: '2026-08-14T19:30:00Z', venue: 'sideways' });
+    expect(m.match_date).toBe('2026-08-14');
+    expect(m.venue).toBe('home');
+  });
+
+  it('cleans players and caps cards at 1', () => {
+    const m = matchOf({
+      ...base,
+      players: [
+        { name: ' Abada ', goals: 2, assists: '1', rating: 8.4, yellow_cards: 3, position: 'AM(R)' },
+        { name: '' },
+        'junk',
+      ],
+    });
+    expect(m.players).toEqual([
+      { name: 'Abada', goals: 2, assists: 1, yellow_cards: 1, red_cards: 0, rating: 8.4, position: 'AM(R)' },
+    ]);
+    expect(m.has_advanced_stats).toBe(true);
+  });
+
+  it('marks a match with no rated players as basic', () => {
+    const m = matchOf({ ...base, players: [{ name: 'Abada', goals: 1 }] });
+    expect(m.has_advanced_stats).toBe(false);
+  });
+
+  it('keeps goal events with flags as booleans', () => {
+    const m = matchOf({
+      ...base,
+      goal_events: [{ player_name: 'Abada', assist_player_name: 'El Khannouss', minute: 22, is_penalty: 'yes' }],
+      opposition_goal_events: [{ scorer_name: 'Opp', minute: 80, is_penalty: true }],
+    });
+    expect(m.goal_events).toEqual([
+      { player_name: 'Abada', assist_player_name: 'El Khannouss', minute: 22, is_own_goal: false, is_penalty: false, is_penalty_missed: false },
+    ]);
+    expect(m.opposition_goal_events).toEqual([{ scorer_name: 'Opp', minute: 80, is_penalty: true }]);
+  });
+});
+
+describe('pickActiveSeason', () => {
+  it('prefers the newest unended season', () => {
+    expect(pickActiveSeason([{ id: 3, is_ended: 1 }, { id: 2, is_ended: 0 }, { id: 1, is_ended: 0 }])?.id).toBe(2);
+  });
+  it('falls back to the newest season when all are ended', () => {
+    expect(pickActiveSeason([{ id: 3, is_ended: 1 }, { id: 2, is_ended: 1 }])?.id).toBe(3);
+  });
+  it('returns null with no seasons', () => {
+    expect(pickActiveSeason([])).toBeNull();
+  });
+});
+
+describe('resolvePluginSave', () => {
+  const saves = [
+    { id: 1, name: 'Maccabi Haifa', is_archived: 0 },
+    { id: 2, name: 'Old Save', is_archived: 1 },
+  ];
+  it('uses the only live save when none is configured', () => {
+    expect(resolvePluginSave(saves, undefined)?.id).toBe(1);
+    expect(resolvePluginSave([...saves, { id: 3, name: 'Leeds', is_archived: 0 }], '')).toBeNull();
+  });
+  it('matches by id or case-insensitive name', () => {
+    expect(resolvePluginSave(saves, 2)?.id).toBe(2);
+    expect(resolvePluginSave(saves, '2')?.id).toBe(2);
+    expect(resolvePluginSave(saves, ' maccabi haifa ')?.id).toBe(1);
+    expect(resolvePluginSave(saves, 'nope')).toBeNull();
+  });
+});

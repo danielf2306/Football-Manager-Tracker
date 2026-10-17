@@ -1,0 +1,71 @@
+using System;
+using System.Collections.Generic;
+
+namespace FMTrackerBridge
+{
+    /// <summary>
+    /// Where game data becomes MatchDto / league-table / squad payloads.
+    ///
+    /// PHASE 2 — not wired yet. Which FM26 class fires when a match ends (and
+    /// which objects hold the ratings, the goal events, the standings) is only
+    /// knowable from the game itself, so this waits on the TypeDiscovery
+    /// output. Once we know the names, each hook is a Harmony postfix like:
+    ///
+    ///   [HarmonyPatch(typeof(SomeMatchResultClass), nameof(SomeMatchResultClass.OnFullTime))]
+    ///   static class FullTimePatch
+    ///   {
+    ///       static void Postfix(SomeMatchResultClass __instance)
+    ///           => MatchCapture.Report(Read(__instance));
+    ///   }
+    ///
+    /// compiled with -p:FMGameDir=... so the interop types resolve.
+    /// Everything downstream of Report() (outbox, retries, the server
+    /// pipeline) is already in place.
+    /// </summary>
+    public static class MatchCapture
+    {
+        internal static TrackerClient? Client;
+        internal static string? SaveName;
+
+        // A single match can surface through several screens/events; only
+        // report each fixture once per session.
+        private static readonly HashSet<string> Reported = new();
+
+        /// <summary>Queues one finished match for upload. Call from a game hook.</summary>
+        public static void Report(MatchDto match)
+        {
+            if (Client == null) return;
+            var key = $"{match.MatchDate}|{match.Opponent}|{match.GoalsFor}-{match.GoalsAgainst}";
+            lock (Reported) { if (!Reported.Add(key)) return; }
+
+            // Deterministic id: the same match re-reported after a game
+            // restart is recognised as a resend by the server.
+            var eventId = "match-" + StableHash(key + "|" + match.Competition);
+            Client.EnqueueMatches(new MatchBatch
+            {
+                EventId = eventId,
+                Save = string.IsNullOrWhiteSpace(SaveName) ? null : SaveName,
+                Matches = { match },
+            });
+            Plugin.Log.LogInfo($"Queued {match.MatchDate} vs {match.Opponent} {match.GoalsFor}-{match.GoalsAgainst} ({match.Players.Count} players)");
+        }
+
+        /// <summary>Queues a non-match snapshot (league_table, squad, transfers) — stored raw server-side for now.</summary>
+        public static void ReportEvent(string kind, string naturalKey, object payload)
+        {
+            if (Client == null) return;
+            Client.EnqueueEvent(kind, kind + "-" + StableHash(naturalKey), new { save = SaveName, eventId = kind + "-" + StableHash(naturalKey), data = payload });
+        }
+
+        // FNV-1a — string.GetHashCode() is randomised per process in .NET 6.
+        private static string StableHash(string s)
+        {
+            unchecked
+            {
+                ulong h = 14695981039346656037;
+                foreach (var c in s) { h ^= c; h *= 1099511628211; }
+                return h.ToString("x16");
+            }
+        }
+    }
+}

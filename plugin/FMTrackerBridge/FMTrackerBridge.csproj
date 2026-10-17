@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    BepInEx 6 (bleeding edge) IL2CPP plugin for Football Manager 26.
+    Build:  dotnet build -c Release
+    Output: bin/Release/net6.0/FMTrackerBridge.dll  →  copy to <FM26>/BepInEx/plugins/
+
+    Only BepInEx itself is referenced, so this compiles without the game
+    installed (CI builds it). Phase 2 hooks need the game's interop
+    assemblies: pass -p:FMGameDir="C:\...\Football Manager 26" and the
+    reference block at the bottom kicks in.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>FMTrackerBridge</AssemblyName>
+    <RootNamespace>FMTrackerBridge</RootNamespace>
+    <Version>0.1.0</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <RestoreAdditionalProjectSources>
+      https://api.nuget.org/v3/index.json;
+      https://nuget.bepinex.dev/v3/index.json
+    </RestoreAdditionalProjectSources>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Compile-only: the game already ships these at runtime. -->
+    <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.*" IncludeAssets="compile" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(FMGameDir)' != ''">
+    <Reference Include="$(FMGameDir)\BepInEx\interop\*.dll" Private="false" />
+  </ItemGroup>
+
+</Project>

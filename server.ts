@@ -46,7 +46,8 @@ import {
   neverLostCount,
   FORTRESS_MIN,
 } from './src/careerUniverse.ts';
-import { authRequired, createAuthRouter, isAuthEnabled } from './src/auth.ts';
+import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from './src/auth.ts';
+import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, PLUGIN_KINDS, type PluginKind } from './src/pluginApi.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
 import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
@@ -368,6 +369,28 @@ app.get('/api/keepalive', async (_req, res) => {
     res.status(500).json({ ok: false, error: err.message });
   }
 });
+
+// In-game data-collection plugin (plugin/FMTrackerBridge, a BepInEx mod).
+// Mounted BEFORE the cookie gate: the game can't hold a browser session,
+// so it authenticates with `Authorization: Bearer <PLUGIN_TOKEN>`. A normal
+// logged-in browser session is accepted too, so the inbox can be viewed
+// from the app. The routes themselves are attached next to the upload
+// pipeline they reuse (search "pluginRouter.").
+const pluginLimit = createRateLimiter({
+  windowMs: 60_000,
+  max: 30,
+  message: 'Plugin throttle — slow down.',
+});
+const pluginRouter = express.Router();
+app.use('/api/plugin', pluginLimit, (req, res, next) => {
+  if (isValidPluginToken(pluginTokenFromHeaders(req.headers), process.env.PLUGIN_TOKEN)) return next();
+  if (isAuthEnabled() && isAuthenticated(req)) return next();
+  // With no APP_PASSWORD the app is open anyway (local / Electron), but the
+  // plugin endpoints write data, so they still insist on a token once one
+  // is configured.
+  if (!isAuthEnabled() && !process.env.PLUGIN_TOKEN) return next();
+  res.status(401).json({ error: 'Invalid or missing plugin token' });
+}, pluginRouter);
 
 app.use('/api', authRequired);
 
@@ -8226,7 +8249,7 @@ app.post('/api/matches/restore', async (req, res) => {
 });
 
 // Process natural language input and images with Claude to extract stats
-app.post('/api/upload-stats', async (req, res) => {
+const uploadStatsHandler = async (req: express.Request, res: express.Response) => {
   try {
   const { seasonId, text, images, cachedMatchesData } = req.body;
 
@@ -10128,6 +10151,219 @@ app.post('/api/upload-stats', async (req, res) => {
   } catch (error: any) {
     console.error('Error processing stats:', error);
     res.status(500).json({ error: `Failed to process stats: ${error.message || 'Unknown error'}` });
+  }
+};
+app.post('/api/upload-stats', uploadStatsHandler);
+
+// ── In-game plugin ingest ────────────────────────────────────────────────
+// The plugin sends the same match shape Claude's extract_match_stats
+// returns, so each batch runs through uploadStatsHandler as
+// `cachedMatchesData` — same dedup, name resolution, stadium and milestone
+// logic as a screenshot upload, with no Claude call.
+
+/** Runs an Express handler against a synthetic body and captures the first
+ *  response it sends. Work the handler does after responding (background
+ *  propagation) carries on as usual. */
+function runHandlerInternally(
+  handler: (req: express.Request, res: express.Response) => Promise<unknown>,
+  body: Record<string, unknown>,
+): Promise<{ status: number; body: any }> {
+  return new Promise((resolve, reject) => {
+    let status = 200;
+    const res = {
+      status(code: number) { status = code; return res; },
+      json(payload: unknown) { resolve({ status, body: payload }); return res; },
+    };
+    handler({ body } as express.Request, res as unknown as express.Response)
+      .catch(reject);
+  });
+}
+
+/** The save + season a plugin payload belongs to. An explicit seasonId wins;
+ *  otherwise the configured save's active season. */
+async function resolvePluginTarget(body: any): Promise<{ saveId: number | null; seasonId: number } | { error: string }> {
+  if (body?.seasonId != null) {
+    const season = await db.get(
+      `SELECT s.id, t.save_id FROM seasons s LEFT JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?`,
+      Number(body.seasonId),
+    ) as any;
+    if (!season) return { error: `Season ${body.seasonId} not found` };
+    return { saveId: season.save_id ?? null, seasonId: season.id };
+  }
+  const saves = await db.all('SELECT id, name, is_archived, current_tenure_id FROM saves') as any[];
+  const save = resolvePluginSave(saves, body?.save);
+  if (!save) {
+    return { error: body?.save ? `Save "${body.save}" not found` : 'Several saves exist — set Save in the plugin config' };
+  }
+  const seasons = await db.all(
+    'SELECT id, is_ended FROM seasons WHERE tenure_id = ? ORDER BY id DESC',
+    save.current_tenure_id,
+  ) as any[];
+  const season = pickActiveSeason(seasons);
+  if (!season) return { error: `Save "${save.name}" has no season yet — create one in the app first` };
+  return { saveId: save.id, seasonId: season.id };
+}
+
+async function recordPluginEvent(kind: PluginKind, body: any, target: { saveId: number | null; seasonId: number | null }): Promise<{ id: number; existing?: any }> {
+  const eventId = typeof body?.eventId === 'string' && body.eventId.trim() ? body.eventId.trim().slice(0, 200) : null;
+  if (eventId) {
+    const existing = await db.get('SELECT * FROM plugin_inbox WHERE client_event_id = ?', eventId) as any;
+    if (existing) return { id: existing.id, existing };
+  }
+  const r = await db.run(
+    'INSERT INTO plugin_inbox (kind, client_event_id, save_id, season_id, payload, status) VALUES (?, ?, ?, ?, ?, ?)',
+    kind, eventId, target.saveId, target.seasonId, JSON.stringify(body ?? {}), 'received',
+  );
+  return { id: Number(r.lastInsertRowid) };
+}
+
+async function finishPluginEvent(id: number, status: string, result: unknown, error: string | null): Promise<void> {
+  await db.run(
+    'UPDATE plugin_inbox SET status = ?, result = ?, error = ?, processed_at = CURRENT_TIMESTAMP WHERE id = ?',
+    status, result == null ? null : JSON.stringify(result), error, id,
+  );
+}
+
+/** Feeds a stored matches payload through the upload pipeline and records
+ *  the outcome. needs_resolution = the pipeline wants the user to pick
+ *  between similar player names; the batch waits in the inbox until
+ *  /api/plugin/inbox/:id/retry supplies the answers. */
+async function processPluginMatches(inboxId: number, seasonId: number, payload: any, extra: Record<string, unknown> = {}) {
+  const normalized = (Array.isArray(payload?.matches) ? payload.matches : []).map(normalizePluginMatch);
+  const bad = normalized.find((n: any) => !n.ok);
+  if (normalized.length === 0 || bad) {
+    const error = bad ? (bad as any).error : 'matches must be a non-empty array';
+    await finishPluginEvent(inboxId, 'rejected', null, error);
+    return { status: 400, body: { error, inboxId } };
+  }
+  const out = await runHandlerInternally(uploadStatsHandler, {
+    seasonId,
+    cachedMatchesData: normalized.map((n: any) => n.match),
+    playerNameResolutions: payload.playerNameResolutions,
+    ...extra,
+  });
+  if (out.status >= 400) {
+    await finishPluginEvent(inboxId, 'failed', out.body, out.body?.error ?? `HTTP ${out.status}`);
+    return { status: out.status, body: { ...out.body, inboxId } };
+  }
+  if (out.body?.needsResolution) {
+    const result = { ambiguousNames: out.body.ambiguousNames };
+    await finishPluginEvent(inboxId, 'needs_resolution', result, null);
+    return { status: 202, body: { status: 'needs_resolution', inboxId, ...result } };
+  }
+  const result = {
+    matchesInserted: out.body?.matchesInserted ?? 0,
+    duplicateMatches: out.body?.duplicateMatches ?? [],
+    milestones: out.body?.milestones ?? [],
+  };
+  await finishPluginEvent(inboxId, 'done', result, null);
+  return { status: 200, body: { status: 'done', inboxId, ...result } };
+}
+
+pluginRouter.get('/ping', async (_req, res) => {
+  try {
+    const saves = await db.all(`
+      SELECT sv.id, sv.name, sv.is_archived, sv.current_tenure_id, t.team_name
+      FROM saves sv LEFT JOIN tenures t ON t.id = sv.current_tenure_id
+      ORDER BY sv.id`) as any[];
+    const out = [];
+    for (const sv of saves.filter((s) => !s.is_archived)) {
+      const seasons = await db.all(
+        'SELECT id, name, is_ended FROM seasons WHERE tenure_id = ? ORDER BY id DESC',
+        sv.current_tenure_id,
+      ) as any[];
+      const active = pickActiveSeason(seasons);
+      out.push({ id: sv.id, name: sv.name, team: sv.team_name ?? null, activeSeason: active ? { id: active.id, name: active.name } : null });
+    }
+    res.json({ ok: true, version: APP_VERSION, saves: out });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+pluginRouter.post('/matches', async (req, res) => {
+  try {
+    const target = await resolvePluginTarget(req.body);
+    // 409, not 400: the payload is fine, the app just isn't set up for it
+    // yet (no season, ambiguous save) — the plugin keeps it and retries.
+    if ('error' in target) return res.status(409).json({ error: target.error });
+    const rec = await recordPluginEvent('matches', req.body, target);
+    if (rec.existing && rec.existing.status !== 'failed') {
+      // A resend of something already handled — answer with the stored
+      // outcome instead of running the batch twice.
+      return res.json({ status: rec.existing.status, inboxId: rec.id, duplicateEvent: true, ...(rec.existing.result ? JSON.parse(rec.existing.result) : {}) });
+    }
+    const out = await processPluginMatches(rec.id, target.seasonId, req.body);
+    res.status(out.status).json(out.body);
+  } catch (err: any) {
+    console.error('[plugin/matches]', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Everything the plugin collects that has no ingest pipeline yet (league
+// tables, squad, transfers, type-discovery dumps) is stored raw, so the
+// data is already being kept while its importer is built.
+pluginRouter.post('/events/:kind', async (req, res) => {
+  try {
+    const kind = req.params.kind as PluginKind;
+    if (!PLUGIN_KINDS.includes(kind) || kind === 'matches') {
+      return res.status(400).json({ error: `kind must be one of: ${PLUGIN_KINDS.filter((k) => k !== 'matches').join(', ')}` });
+    }
+    // Discovery dumps aren't tied to a season, so a missing target is fine.
+    const target = await resolvePluginTarget(req.body);
+    const t = 'error' in target ? { saveId: null, seasonId: null } : target;
+    const rec = await recordPluginEvent(kind, req.body, t);
+    if (!rec.existing) await finishPluginEvent(rec.id, 'stored', null, null);
+    res.json({ status: 'stored', inboxId: rec.id, duplicateEvent: !!rec.existing });
+  } catch (err: any) {
+    console.error('[plugin/events]', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+pluginRouter.get('/inbox', async (req, res) => {
+  try {
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
+    const status = typeof req.query.status === 'string' ? req.query.status : null;
+    const rows = await db.all(
+      `SELECT id, kind, client_event_id, save_id, season_id, status, result, error, received_at, processed_at
+       FROM plugin_inbox ${status ? 'WHERE status = ?' : ''} ORDER BY id DESC LIMIT ?`,
+      ...(status ? [status, limit] : [limit]),
+    ) as any[];
+    res.json({ items: rows.map((r) => ({ ...r, result: r.result ? JSON.parse(r.result) : null })) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+pluginRouter.get('/inbox/:id', async (req, res) => {
+  try {
+    const row = await db.get('SELECT * FROM plugin_inbox WHERE id = ?', Number(req.params.id)) as any;
+    if (!row) return res.status(404).json({ error: 'Not found' });
+    res.json({ ...row, payload: JSON.parse(row.payload), result: row.result ? JSON.parse(row.result) : null });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** Re-runs a stored matches batch — after a failure, or with the answers to
+ *  a needs_resolution prompt: { playerNameResolutions, rememberResolutions }. */
+pluginRouter.post('/inbox/:id/retry', async (req, res) => {
+  try {
+    const row = await db.get('SELECT * FROM plugin_inbox WHERE id = ?', Number(req.params.id)) as any;
+    if (!row) return res.status(404).json({ error: 'Not found' });
+    if (row.kind !== 'matches') return res.status(400).json({ error: 'Only matches batches can be re-run' });
+    if (row.status === 'done') return res.status(409).json({ error: 'Already imported' });
+    const payload = JSON.parse(row.payload);
+    if (req.body?.playerNameResolutions) payload.playerNameResolutions = req.body.playerNameResolutions;
+    const out = await processPluginMatches(row.id, row.season_id, payload, {
+      rememberResolutions: req.body?.rememberResolutions,
+    });
+    res.status(out.status).json(out.body);
+  } catch (err: any) {
+    console.error('[plugin/retry]', err);
+    res.status(500).json({ error: err.message });
   }
 });
 

@@ -566,6 +566,23 @@ const PG_SCHEMA = `
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
+  -- Every payload the in-game plugin (plugin/FMTrackerBridge) sends lands
+  -- here first, so a failed or half-understood upload is never lost and
+  -- can be re-run. client_event_id makes resends idempotent.
+  CREATE TABLE IF NOT EXISTS plugin_inbox (
+    id SERIAL PRIMARY KEY,
+    kind TEXT NOT NULL,
+    client_event_id TEXT UNIQUE,
+    save_id INTEGER,
+    season_id INTEGER,
+    payload TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'received',
+    result TEXT,
+    error TEXT,
+    received_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    processed_at TIMESTAMP
+  );
+
   -- Registered push targets. One row per install of the Android APK. The
   -- token is the FCM device token; platform is the OS; last_seen tracks
   -- freshness so we can prune stale installs.
@@ -808,6 +825,22 @@ const SQLITE_MIGRATIONS = [
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
     label: 'player_name_resolutions',
+  },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS plugin_inbox (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL,
+      client_event_id TEXT UNIQUE,
+      save_id INTEGER,
+      season_id INTEGER,
+      payload TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'received',
+      result TEXT,
+      error TEXT,
+      received_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      processed_at DATETIME
+    )`,
+    label: 'plugin_inbox',
   },
   {
     sql: `CREATE TABLE IF NOT EXISTS push_devices (

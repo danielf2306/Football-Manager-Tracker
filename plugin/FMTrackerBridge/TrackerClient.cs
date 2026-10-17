@@ -1,0 +1,203 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using BepInEx.Logging;
+
+namespace FMTrackerBridge
+{
+    /// <summary>
+    /// Sends collected data to the web app. Every payload is written to an
+    /// on-disk outbox FIRST and only deleted once the server has answered, so
+    /// nothing is lost when the PC is offline, the game crashes, or Render's
+    /// free instance is still waking up (the first request after a sleep can
+    /// take ~50 s).
+    ///
+    ///   outbox/   waiting to be sent (oldest first)
+    ///   sent/     accepted by the server (kept for debugging, pruned)
+    ///   rejected/ the server said the payload itself is wrong (4xx) — fix + move back to outbox/ to resend
+    /// </summary>
+    public sealed class TrackerClient : IDisposable
+    {
+        public static readonly JsonSerializerOptions Json = new()
+        {
+            WriteIndented = false,
+            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+        };
+
+        private const int KeepSent = 200;
+
+        private readonly HttpClient _http;
+        private readonly ManualLogSource _log;
+        private readonly string _outbox, _sent, _rejected;
+        private readonly CancellationTokenSource _stop = new();
+        private readonly SemaphoreSlim _wake = new(0);
+        private Task? _loop;
+
+        public TrackerClient(string serverUrl, string token, string dataDir, ManualLogSource log)
+        {
+            _log = log;
+            _http = new HttpClient { BaseAddress = new Uri(serverUrl.TrimEnd('/') + "/"), Timeout = TimeSpan.FromSeconds(90) };
+            _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            _http.DefaultRequestHeaders.UserAgent.ParseAdd("FMTrackerBridge/" + PluginInfo.Version);
+            _outbox = Directory.CreateDirectory(Path.Combine(dataDir, "outbox")).FullName;
+            _sent = Directory.CreateDirectory(Path.Combine(dataDir, "sent")).FullName;
+            _rejected = Directory.CreateDirectory(Path.Combine(dataDir, "rejected")).FullName;
+        }
+
+        public void Start() => _loop = Task.Run(() => RunAsync(_stop.Token));
+
+        /// <summary>Queues a batch of matches. Safe to call from the game thread — it only writes a file.</summary>
+        public void EnqueueMatches(MatchBatch batch)
+        {
+            if (string.IsNullOrEmpty(batch.EventId)) batch.EventId = "match-" + Guid.NewGuid().ToString("N");
+            Enqueue("plugin/matches", batch.EventId, JsonSerializer.Serialize(batch, Json));
+        }
+
+        /// <summary>Queues a payload for /api/plugin/events/{kind} (league_table, squad, transfers, discovery, raw).</summary>
+        public void EnqueueEvent(string kind, string eventId, object payload)
+        {
+            Enqueue("plugin/events/" + kind, eventId, JsonSerializer.Serialize(payload, Json));
+        }
+
+        /// <summary>GET /api/plugin/ping — returns the raw JSON or null.</summary>
+        public async Task<string?> PingAsync()
+        {
+            try
+            {
+                using var res = await _http.GetAsync("api/plugin/ping", _stop.Token).ConfigureAwait(false);
+                var body = await res.Content.ReadAsStringAsync().ConfigureAwait(false);
+                if (res.IsSuccessStatusCode) return body;
+                _log.LogWarning($"Ping failed: HTTP {(int)res.StatusCode} {body}");
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning("Ping failed: " + e.Message);
+            }
+            return null;
+        }
+
+        // File name = "<ticks>__<route with / as ~>__<eventId>.json", so the
+        // outbox sorts oldest-first and each file knows where it's going.
+        private void Enqueue(string route, string eventId, string json)
+        {
+            var safeId = new string(eventId.Select(c => char.IsLetterOrDigit(c) || c == '-' || c == '_' ? c : '_').ToArray());
+            var name = $"{DateTime.UtcNow.Ticks:D20}__{route.Replace('/', '~')}__{safeId}.json";
+            var tmp = Path.Combine(_outbox, name + ".tmp");
+            File.WriteAllText(tmp, json, Encoding.UTF8);
+            File.Move(tmp, Path.Combine(_outbox, name)); // atomic: the sender never sees half a file
+            _wake.Release();
+        }
+
+        private async Task RunAsync(CancellationToken ct)
+        {
+            var backoff = TimeSpan.FromSeconds(5);
+            while (!ct.IsCancellationRequested)
+            {
+                var files = Directory.GetFiles(_outbox, "*.json").OrderBy(f => f, StringComparer.Ordinal).ToArray();
+                var allSent = true;
+                foreach (var file in files)
+                {
+                    if (ct.IsCancellationRequested) return;
+                    var outcome = await SendFileAsync(file, ct).ConfigureAwait(false);
+                    if (outcome == Outcome.Retry) { allSent = false; break; } // keep order: don't skip ahead
+                }
+
+                if (allSent) backoff = TimeSpan.FromSeconds(5);
+                else backoff = TimeSpan.FromSeconds(Math.Min(300, backoff.TotalSeconds * 2));
+
+                try { await _wake.WaitAsync(allSent ? TimeSpan.FromMinutes(5) : backoff, ct).ConfigureAwait(false); }
+                catch (OperationCanceledException) { return; }
+            }
+        }
+
+        private enum Outcome { Sent, Rejected, Retry }
+
+        private async Task<Outcome> SendFileAsync(string file, CancellationToken ct)
+        {
+            var parts = Path.GetFileNameWithoutExtension(file).Split(new[] { "__" }, StringSplitOptions.None);
+            if (parts.Length < 3) { Move(file, _rejected); return Outcome.Rejected; }
+            var route = "api/" + parts[1].Replace('~', '/');
+
+            try
+            {
+                var json = await File.ReadAllTextAsync(file, ct).ConfigureAwait(false);
+                using var content = new StringContent(json, Encoding.UTF8, "application/json");
+                using var res = await _http.PostAsync(route, content, ct).ConfigureAwait(false);
+                var body = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                var code = (int)res.StatusCode;
+
+                if (res.IsSuccessStatusCode)
+                {
+                    _log.LogInfo($"→ {route}: {Summarize(body)}");
+                    Move(file, _sent);
+                    PruneSent();
+                    return Outcome.Sent;
+                }
+                // Auth, throttling, "no season yet" (409) and server errors are
+                // about the connection or the app's setup, not the payload —
+                // keep it and try again later.
+                if (res.StatusCode == HttpStatusCode.Unauthorized || res.StatusCode == HttpStatusCode.Conflict
+                    || res.StatusCode == HttpStatusCode.TooManyRequests || code >= 500)
+                {
+                    _log.LogWarning($"→ {route}: HTTP {code} {body} — will retry");
+                    return Outcome.Retry;
+                }
+                _log.LogError($"→ {route}: HTTP {code} {body} — moved to rejected/");
+                Move(file, _rejected);
+                return Outcome.Rejected;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return Outcome.Retry;
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning($"→ {route}: {e.Message} — will retry");
+                return Outcome.Retry;
+            }
+        }
+
+        private static string Summarize(string body)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(body);
+                var r = doc.RootElement;
+                var status = r.TryGetProperty("status", out var s) ? s.GetString() : "ok";
+                if (status == "needs_resolution")
+                    return "waiting in the app's plugin inbox — some player names need confirming";
+                if (r.TryGetProperty("matchesInserted", out var n))
+                    return $"{status}, {n.GetInt32()} match(es) saved";
+                return status ?? "ok";
+            }
+            catch { return body.Length > 200 ? body.Substring(0, 200) : body; }
+        }
+
+        private static void Move(string file, string dir)
+        {
+            var dest = Path.Combine(dir, Path.GetFileName(file));
+            if (File.Exists(dest)) File.Delete(dest);
+            File.Move(file, dest);
+        }
+
+        private void PruneSent()
+        {
+            var old = Directory.GetFiles(_sent, "*.json").OrderByDescending(f => f, StringComparer.Ordinal).Skip(KeepSent);
+            foreach (var f in old) { try { File.Delete(f); } catch { /* best effort */ } }
+        }
+
+        public void Dispose()
+        {
+            _stop.Cancel();
+            try { _loop?.Wait(TimeSpan.FromSeconds(2)); } catch { /* shutting down */ }
+            _http.Dispose();
+        }
+    }
+}
