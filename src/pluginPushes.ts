@@ -168,6 +168,43 @@ export function knockoutChangeMessage(
   }
 }
 
+/** A league table read in-game: where we stand now. */
+export function tableUpdateMessage(t: {
+  seasonId: number; competition: string; played: number; position: number; points: number;
+  previousPosition: number | null; teamColor: string | null;
+}): PushMessage {
+  const ord = (n: number) => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
+  const move = t.previousPosition == null || t.previousPosition === t.position ? ''
+    : t.position < t.previousPosition ? ` (up from ${ord(t.previousPosition)})` : ` (down from ${ord(t.previousPosition)})`;
+  return {
+    eventKey: `table:${t.seasonId}:${t.competition}:${t.played}`,
+    category: 'league_table_update',
+    title: `📊 ${t.competition} — ${ord(t.position)}${move}`,
+    body: `${t.points} pts after ${t.played} ${t.played === 1 ? 'game' : 'games'}.`,
+    data: { seasonId: String(t.seasonId), competition: t.competition },
+    teamColor: t.teamColor ?? undefined,
+  };
+}
+
+/** The next match changed (a new one is up after a result, or a draw/
+ *  reschedule moved it). */
+export function nextFixtureMessage(
+  f: { seasonId: number; date: string; opponent: string; venue: 'home' | 'away' | 'neutral'; competition: string | null; kickoff: string | null },
+  teamColor: string | null,
+): PushMessage {
+  const d = new Date(`${f.date}T00:00:00Z`);
+  const when = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) + (f.kickoff ? `, ${f.kickoff}` : '');
+  const where = f.venue === 'home' ? 'H' : f.venue === 'away' ? 'A' : 'N';
+  return {
+    eventKey: `next_fixture:${f.seasonId}:${f.date}:${f.opponent}`,
+    category: 'upcoming_fixtures',
+    title: `📅 Next up: ${f.opponent} (${where})`,
+    body: [f.competition, when].filter(Boolean).join(' · '),
+    data: { seasonId: String(f.seasonId) },
+    teamColor: teamColor ?? undefined,
+  };
+}
+
 export function needsAttentionMessage(inboxId: number, opponent: string | null, names: string[]): PushMessage {
   return {
     eventKey: `plugin_inbox:${inboxId}:needs_resolution`,

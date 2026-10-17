@@ -1,0 +1,537 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   pluginScreens — reads FM26 UI screens the in-game plugin sends.
+
+   FM26 binds everything a screen shows into a tree of named nodes; the
+   plugin flattens it to "path = value" lines (the same format as the
+   bindings-hotkey-*.txt dumps) and sends the lines that match
+   SCREEN_LINE_FILTER. All the knowledge of WHERE FM keeps a rating, a
+   table row or a cup tie lives here, server-side, so an FM update (or
+   FM27) is mostly a change to this file — and it is tested against real
+   dumps (src/__fixtures__/plugin-screens).
+
+   Screens understood:
+     match_report  Full-Time Report / Match Stats of any match (also old
+                   ones): every player's rating, goals, assists, cards, the
+                   player of the match, stadium, and both teams' stats.
+     league_table  Competition → Table (domestic league, UEFA league phase).
+     knockout      Competition → a knockout stage (play-off, R16, …).
+   ────────────────────────────────────────────────────────────────────── */
+
+/** Keep in sync with Plugin's ScreenCapture.LineFilter (C#). */
+export const SCREEN_LINE_FILTER =
+  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDate$|FixtureSchedule\d+\/)/;
+
+export interface BindingLine { path: string; value: string }
+
+export function parseBindingLines(input: string | string[]): BindingLine[] {
+  const raw = Array.isArray(input) ? input : input.split(/\r?\n/);
+  const out: BindingLine[] = [];
+  for (let line of raw) {
+    if (!line || line.startsWith('#')) continue;
+    if (line.startsWith('⚽ ')) line = line.slice(2);
+    const i = line.indexOf(' = ');
+    if (i < 0) continue;
+    out.push({ path: line.slice(0, i), value: line.slice(i + 3) });
+  }
+  return out;
+}
+
+export function filterScreenLines(lines: BindingLine[]): BindingLine[] {
+  return lines.filter((l) => SCREEN_LINE_FILTER.test(l.path));
+}
+
+// ── FM's clickable names ────────────────────────────────────────────────
+// A name FM shows as a link is "<base64 link blob><display text>". The blob
+// holds the link target (an internal object index after "ferd") and the
+// tooltip "Click to view <full name>['s profile]". Its byte length follows
+// from the tooltip's own length prefix, which is what separates it from the
+// display text (base64 has no terminator when there's no '=' padding).
+
+export interface LinkText { display: string; full: string | null; refIndex: number | null }
+
+const CLICK = Buffer.from('Click to view ');
+
+export function decodeLinkText(value: string): LinkText {
+  // As FM serialises it: \u0001<blob>\u0002<display>\u0001.
+  if (value.includes('\u0002')) {
+    const [blob, display] = value.replace(/\u0001/g, '').split('\u0002');
+    const inner = decodeLinkText(blob.trim());
+    return { display: (display ?? '').trim(), full: inner.full, refIndex: inner.refIndex };
+  }
+  value = value.replace(/\u0001/g, '');
+  const m = value.match(/^[A-Za-z0-9+/]+={0,2}/);
+  if (!m || m[0].length < 16) return { display: value, full: null, refIndex: null };
+  const usable = m[0].length - (m[0].length % 4);
+  let bytes: Buffer;
+  try { bytes = Buffer.from(m[0].slice(0, usable), 'base64'); } catch { return { display: value, full: null, refIndex: null }; }
+  const at = bytes.indexOf(CLICK);
+  if (at < 4) return { display: value, full: null, refIndex: null };
+  const textLen = bytes.readUInt32LE(at - 4);
+  const blobLen = at + textLen;
+  const b64Len = Math.ceil(blobLen / 3) * 4;
+  if (b64Len > value.length) return { display: value, full: null, refIndex: null };
+  const full = bytes.subarray(at + CLICK.length, Math.min(bytes.length, blobLen)).toString('utf8').replace(/'s? profile$/, '');
+  const ferd = bytes.indexOf(Buffer.from('ferd'));
+  const refIndex = ferd >= 0 && ferd + 8 <= bytes.length ? bytes.readUInt32LE(ferd + 4) & 0xffffff : null;
+  return { display: value.slice(b64Len).trim(), full: full || null, refIndex };
+}
+
+/** FM's packed date ("GameDate { Data1 = 265696317, … }") → YYYY-MM-DD. */
+export function decodeGameDate(value: string | number | null | undefined): string | null {
+  const n = typeof value === 'number' ? value : Number(String(value ?? '').match(/Data1\s*=\s*(\d+)/)?.[1] ?? NaN);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const year = Math.floor(n / 131072); // >> 17 without 32-bit overflow
+  const doy = Math.floor(n / 256) & 0x1ff;
+  if (year < 1900 || year > 2300 || doy < 1 || doy > 366) return null;
+  const d = new Date(Date.UTC(year, 0, 1));
+  d.setUTCDate(doy);
+  return d.toISOString().slice(0, 10);
+}
+
+const num = (v: string | undefined): number | null => {
+  if (v == null || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+const bool = (v: string | undefined) => v === 'True';
+const isPortal = (p: string) => p.startsWith('./PortalScreen');
+
+// ── match report ────────────────────────────────────────────────────────
+
+export interface TeamStats {
+  possession?: number; xg?: number; npxg?: number; shots?: number; shotsOnTarget?: number;
+  clearCutChances?: number; corners?: number; fouls?: number; yellowCards?: number; redCards?: number;
+  offsides?: number; passesCompleted?: number; passesAttempted?: number; passAccuracy?: number;
+  crossesCompleted?: number; crossesAttempted?: number; crossAccuracy?: number;
+  headersWon?: number; headersAttempted?: number; tacklesWon?: number; tacklesAttempted?: number;
+  longShots?: number; woodwork?: number; shotsBlocked?: number; finalThirdPasses?: number;
+  progressivePasses?: number; ballShare?: number; oppda?: number; distance?: number; averageRating?: number;
+}
+
+const STAT_KEYS: Record<string, keyof TeamStats> = {
+  TotalPossession: 'possession', ExpectedGoals: 'xg', NonPenaltyExpectedGoals: 'npxg',
+  TotalShots: 'shots', ShotsOnTarget: 'shotsOnTarget', ChancesCreated: 'clearCutChances',
+  Corners: 'corners', FoulsMade: 'fouls', YellowCards: 'yellowCards', RedCards: 'redCards',
+  Offsides: 'offsides', PassCompleted: 'passesCompleted', PassAttempts: 'passesAttempted',
+  PassCompletionPercentage: 'passAccuracy', CrossesCompleted: 'crossesCompleted', CrossAttempts: 'crossesAttempted',
+  CrossCompletionPercentage: 'crossAccuracy', HeaderCompleted: 'headersWon', HeaderAttempts: 'headersAttempted',
+  TackleCompleted: 'tacklesWon', TackleAttempts: 'tacklesAttempted', LongShots: 'longShots',
+  ShotHitWoodwork: 'woodwork', ShotsBlockedDefending: 'shotsBlocked', FinalThirdPasses: 'finalThirdPasses',
+  ProgressivePasses: 'progressivePasses', BallShare: 'ballShare', OppositionPassesPerDefensiveAction: 'oppda',
+  DistanceRan: 'distance', AverageRatingFloat: 'averageRating',
+};
+
+export interface ReportPlayer {
+  side: 'home' | 'away';
+  name: string;            // shirt name as FM shows it ("Gabay")
+  fullName: string | null; // "Niv Michael Gabay"
+  playerIndex: number | null;
+  fmId: number | null;     // FM unique id when the screen links it (starters)
+  rating: number | null;   // null = didn't play
+  goals: number;
+  assists: number;
+  yellow: boolean;
+  red: boolean;
+  subbedOn: boolean;
+  subbedOff: boolean;
+}
+
+export interface MatchReport {
+  kind: 'match_report';
+  date: string | null;
+  homeTeam: string | null;
+  awayTeam: string | null;
+  homeGoals: number | null;
+  awayGoals: number | null;
+  competition: string | null;
+  stadium: string | null;
+  weather: string | null;
+  playerOfTheMatch: { name: string; fullName: string | null; rating: number | null } | null;
+  home: TeamStats;
+  away: TeamStats;
+  players: ReportPlayer[];
+}
+
+export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
+  const fx: Record<string, string> = {};
+  const home: TeamStats = {};
+  const away: TeamStats = {};
+  const rows = new Map<string, Record<string, string>>();
+  const indexToFm = new Map<number, number>();
+  const tactic = new Map<string, Record<string, string>>();
+
+  for (const { path, value } of lines) {
+    if (isPortal(path)) continue;
+    let m = path.match(/\/MatchResult\d+\/0\/(.*)$/);
+    if (m) { if (!(m[1] in fx)) fx[m[1]] = value; continue; }
+
+    m = path.match(/\/(Home|Away)(?:Team)?Stats\/([A-Za-z]+)$/);
+    if (m) {
+      const key = STAT_KEYS[m[2]];
+      const n = num(value);
+      const target = m[1] === 'Home' ? home : away;
+      if (key && n != null && target[key] == null) target[key] = n;
+      continue;
+    }
+
+    m = path.match(/TeamFormation(Home|Away)Carousel[^/]*\/.*\/AllPlayerStats[^/]*\/TileVariables\d+\/\d+\/items0\/([0-9A-F]+)\/(.*)$/);
+    if (m) {
+      const k = `${m[1]}|${m[2]}`;
+      const row = rows.get(k) ?? {};
+      if (!(m[3] in row)) row[m[3]] = value;
+      rows.set(k, row);
+      continue;
+    }
+
+    m = path.match(/^(.*\/tactic-positions\d+\/[0-9A-F]+\/2\/5)\/(Person\/UniqueId|PlayerIndex)$/);
+    if (m) {
+      const t = tactic.get(m[1]) ?? {};
+      t[m[2]] = value;
+      tactic.set(m[1], t);
+    }
+  }
+
+  for (const t of tactic.values()) {
+    const idx = num(t.PlayerIndex);
+    const id = num(t['Person/UniqueId']);
+    if (idx != null && id != null) indexToFm.set(idx, id);
+  }
+
+  if (!('Fixture/Result' in fx) && rows.size === 0) return null;
+
+  const keyed: Array<{ key: number; p: ReportPlayer }> = [];
+  for (const [k, r] of rows) {
+    const nameRaw = r['2/row/Player/ShirtName'];
+    if (!nameRaw) continue;
+    const link = decodeLinkText(nameRaw);
+    const rating = num(r['row/TotalRating']);
+    const [side, hex] = k.split('|');
+    keyed.push({ key: (side === 'Home' ? 0 : 1000) + parseInt(hex, 16), p: {
+      side: side === 'Home' ? 'home' : 'away',
+      name: link.display,
+      fullName: link.full,
+      playerIndex: link.refIndex,
+      fmId: link.refIndex != null ? indexToFm.get(link.refIndex) ?? null : null,
+      rating: rating != null && rating > 0 ? Math.round(rating * 100) / 100 : null,
+      goals: num(r['row/Goals']) ?? 0,
+      assists: num(r['row/Assists']) ?? 0,
+      yellow: bool(r['row/YellowCardedInMatch']),
+      red: bool(r['row/RedCardedInMatch']),
+      subbedOn: bool(r['2/WasSubbedOn']),
+      subbedOff: bool(r['2/WasSubbedOff']),
+    } });
+  }
+  // FM's own order: home list then away, each by row index.
+  const players = keyed.sort((a, b) => a.key - b.key).map((x) => x.p);
+
+  const result = (fx['Fixture/Result'] ?? '').match(/^(\d+)\s*-\s*(\d+)$/);
+  const potmRaw = fx['Fixture/PlayerOfTheMatch/Name'];
+  const potm = potmRaw ? decodeLinkText(potmRaw) : null;
+  const team = (k: string) => (fx[k] ? decodeLinkText(fx[k]).display || null : null);
+
+  return {
+    kind: 'match_report',
+    date: decodeGameDate(fx['Fixture/FixtureDate']),
+    homeTeam: team('4/Team/Name'),
+    awayTeam: team('3/Team/Name'),
+    homeGoals: result ? Number(result[1]) : null,
+    awayGoals: result ? Number(result[2]) : null,
+    competition: fx['comp/Name'] ? decodeLinkText(fx['comp/Name']).display || null : null,
+    stadium: fx['Fixture/Stadium/NameForComp'] || null,
+    weather: fx['Fixture/Weather/WeatherWindDescriptionString'] || null,
+    playerOfTheMatch: potm
+      ? { name: potm.display, fullName: potm.full, rating: num(fx['Fixture/PlayerOfTheMatchRating']) }
+      : null,
+    home,
+    away,
+    players,
+  };
+}
+
+// ── league table ────────────────────────────────────────────────────────
+
+export interface TableRow {
+  position: number; team: string; played: number; won: number | null; drawn: number | null; lost: number | null;
+  goalsFor: number; goalsAgainst: number; goalDifference: number; points: number;
+}
+
+export interface LeagueTable { kind: 'league_table'; competition: string | null; stage: string | null; rows: TableRow[] }
+
+export function parseLeagueTables(lines: BindingLine[]): LeagueTable[] {
+  const tables = new Map<string, { comp: string | null; rows: Map<string, Record<string, string>> }>();
+  const comps = new Map<string, string>();
+  let stage: string | null = null;
+  for (const { path, value } of lines) {
+    if (isPortal(path)) continue;
+    if (/\/selectedstage\/StageName$/.test(path)) { stage = value; continue; }
+    let m = path.match(/^(.*\/Stages\d+\/\d+\/\d+)\/comp\/Name$/);
+    if (m) { comps.set(m[1], decodeLinkText(value).display); continue; }
+    m = path.match(/^((.*\/Stages\d+\/\d+\/\d+)\/.*\/table\d+\/Items)\/([0-9A-F]+)\/(.*)$/);
+    if (!m) continue;
+    const t = tables.get(m[1]) ?? { comp: m[2], rows: new Map() };
+    const row = t.rows.get(m[3]) ?? {};
+    if (!(m[4] in row)) row[m[4]] = value;
+    t.rows.set(m[3], row);
+    tables.set(m[1], t);
+  }
+
+  const out: LeagueTable[] = [];
+  for (const t of tables.values()) {
+    const rows: TableRow[] = [];
+    for (const r of t.rows.values()) {
+      const pos = num(r['binding/TablePosition']);
+      const nameKey = Object.keys(r).find((k) => /^\d+\/Team\/Name$/.test(k));
+      if (pos == null || !nameKey) continue;
+      const pick = (suffix: string) => num(Object.entries(r).find(([k]) => k.endsWith(suffix))?.[1]);
+      rows.push({
+        position: pos,
+        team: decodeLinkText(r[nameKey]).display,
+        played: num(r['binding/LeagueGamesPlayed']) ?? 0,
+        won: pick('/row/LeagueGamesWon'),
+        drawn: pick('/row/LeagueGamesDrawn'),
+        lost: pick('/row/LeagueGamesLost'),
+        goalsFor: num(r['binding/LeagueGoalsFor']) ?? 0,
+        goalsAgainst: num(r['binding/LeagueGoalsAgainst']) ?? 0,
+        goalDifference: num(r['binding/LeagueGoalDifference']) ?? 0,
+        points: num(r['binding/LeaguePoints']) ?? 0,
+      });
+    }
+    if (rows.length === 0) continue;
+    rows.sort((a, b) => a.position - b.position);
+    out.push({ kind: 'league_table', competition: (t.comp && comps.get(t.comp)) || null, stage, rows });
+  }
+  return out;
+}
+
+// ── knockout round ──────────────────────────────────────────────────────
+
+export interface KnockoutTie {
+  home: string; away: string;
+  homeScore: number | null; awayScore: number | null;   // this leg; null = not played yet
+  aggregateHome: number | null; aggregateAway: number | null;
+  decidedOnPenalties: boolean;
+  /** Who went through — FM greys out the loser once a tie is decided. */
+  winner: 'home' | 'away' | null;
+}
+
+export interface KnockoutRound { kind: 'knockout'; competition: string | null; stage: string | null; ties: KnockoutTie[] }
+
+export function parseKnockoutRound(lines: BindingLine[]): KnockoutRound | null {
+  const ties = new Map<string, Record<string, string>>();
+  let stage: string | null = null;
+  let comp: string | null = null;
+  for (const { path, value } of lines) {
+    if (isPortal(path)) continue;
+    if (/\/selectedstage\/StageName$/.test(path)) { stage = value; continue; }
+    if (/\/Stages\d+\/\d+\/\d+\/comp\/Name$/.test(path)) { comp = decodeLinkText(value).display; continue; }
+    const m = path.match(/\/Stages\d+\/\d+\/\d+\/.*\/StreamedObjectList\d+\/items0\/([0-9A-F]+)\/(.*)$/);
+    if (!m) continue;
+    const t = ties.get(m[1]) ?? {};
+    if (!(m[2] in t)) t[m[2]] = value;
+    ties.set(m[1], t);
+  }
+
+  const out: KnockoutTie[] = [];
+  for (const t of ties.values()) {
+    // Two name slots; which one is the home side is in the slot's own
+    // _remap0/HomeTeam|AwayTeam binding (the screen lists the draw's home
+    // side on the right once a tie is unplayed).
+    let home: string | undefined;
+    let away: string | undefined;
+    for (const k of Object.keys(t)) {
+      const s = k.match(/^1\/(\d+)\/Team\/Name$/);
+      if (!s) continue;
+      if (`1/${s[1]}/_remap0/HomeTeam` in t) home = t[k];
+      else if (`1/${s[1]}/_remap0/AwayTeam` in t) away = t[k];
+    }
+    if (!home || !away || !('1/row/HomeScore' in t || '1/row/AggregateHomeScore' in t || '1/row/ScoreType' in t)) continue;
+    const played = t['1/row/ScoreType'] != null && t['1/row/ScoreType'] !== '0';
+    const hs = num(t['1/row/HomeScore']);
+    const as = num(t['1/row/AwayScore']);
+    out.push({
+      home: decodeLinkText(home).display,
+      away: decodeLinkText(away).display,
+      homeScore: played ? hs : null,
+      awayScore: played ? as : null,
+      aggregateHome: played ? num(t['1/row/AggregateHomeScore']) : null,
+      aggregateAway: played ? num(t['1/row/AggregateAwayScore']) : null,
+      // FM marks a shoot-out with a "p" result type next to the winner.
+      decidedOnPenalties: /p/i.test(t['1/row/HomeResultType'] ?? '') || /p/i.test(t['1/row/AwayResultType'] ?? ''),
+      winner: !played ? null
+        : bool(t['1/isHomeTeamGreyedOut']) && !bool(t['1/isAwayTeamGreyedOut']) ? 'away'
+        : bool(t['1/isAwayTeamGreyedOut']) && !bool(t['1/isHomeTeamGreyedOut']) ? 'home'
+        : null,
+    });
+  }
+  if (out.length === 0) return null;
+  return { kind: 'knockout', competition: comp, stage, ties: out };
+}
+
+// ── upcoming fixtures (the home screen's schedule tile) ────────────────
+
+export interface ScheduleFixture {
+  date: string;
+  opponent: string;
+  venue: 'home' | 'away' | 'neutral';
+  competition: string | null;
+  kickoff: string | null;
+  played: boolean;
+  result: string | null; // as FM shows it: home goals first ("0 - 8" away)
+}
+
+export interface Schedule { kind: 'schedule'; gameDate: string | null; fixtures: ScheduleFixture[] }
+
+/** The club's fixture list as FM's schedule tile holds it — the last few
+ *  results and the next few matches. Present on most screens. */
+export function parseSchedule(lines: BindingLine[]): Schedule | null {
+  const items = new Map<string, Record<string, string>>();
+  let gameDate: string | null = null;
+  for (const { path, value } of lines) {
+    if (gameDate == null && /(^|\/)game\/CurrentGameDate$/.test(path)) gameDate = decodeGameDate(value);
+    const m = path.match(/\/FixtureSchedule\d+\/.*?\/items\d+\/([0-9A-F]+)\/(.*)$/);
+    if (!m) continue;
+    const it = items.get(m[1]) ?? {};
+    if (!(m[2] in it)) it[m[2]] = value;
+    items.set(m[1], it);
+  }
+  const fixtures: ScheduleFixture[] = [];
+  for (const it of items.values()) {
+    const date = decodeGameDate(it['Fixture/FixtureDate']);
+    const opp = it['2/Club/ShortName'] ? decodeLinkText(it['2/Club/ShortName']).display : '';
+    if (!date || !opp) continue;
+    const v = (it['Fixture/MatchVenueShort'] ?? '').toUpperCase();
+    const played = bool(it['Fixture/HasResult']);
+    const result = played && it['Fixture/ResultLinkableNoSpaces'] ? decodeLinkText(it['Fixture/ResultLinkableNoSpaces']).display || null : null;
+    fixtures.push({
+      date,
+      opponent: opp,
+      venue: v === 'A' ? 'away' : v === 'N' ? 'neutral' : 'home',
+      competition: it['CompRemapper1/comp/Name'] ? decodeLinkText(it['CompRemapper1/comp/Name']).display || null : null,
+      kickoff: it['Fixture/KickoffTime'] || null,
+      played,
+      result,
+    });
+  }
+  if (fixtures.length === 0) return null;
+  fixtures.sort((a, b) => a.date.localeCompare(b.date));
+  return { kind: 'schedule', gameDate, fixtures };
+}
+
+// ── classify ────────────────────────────────────────────────────────────
+
+export type ParsedScreen = MatchReport | LeagueTable | KnockoutRound | Schedule;
+
+/** Everything recognisable on the screen the lines came from. */
+export function parseScreen(lines: BindingLine[]): ParsedScreen[] {
+  const out: ParsedScreen[] = [];
+  const report = parseMatchReport(lines);
+  if (report && (report.players.length > 0 || report.homeGoals != null)) out.push(report);
+  out.push(...parseLeagueTables(lines));
+  const ko = parseKnockoutRound(lines);
+  if (ko) out.push(ko);
+  const schedule = parseSchedule(lines);
+  if (schedule && schedule.fixtures.some((f) => !f.played)) out.push(schedule);
+  return out;
+}
+
+// ── into the app's shapes ───────────────────────────────────────────────
+
+/** FM's stage name → our bracket round key (src/knockoutBracket.ts). */
+export function knockoutRoundKey(stage: string | null | undefined): 'playoff' | 'r16' | 'qf' | 'sf' | 'final' | null {
+  const k = String(stage ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!k) return null;
+  if (k.includes('playoff')) return 'playoff';
+  if (k === 'roundof16' || k === 'lastsixteen' || k === 'last16') return 'r16';
+  if (k.startsWith('quarterfinal')) return 'qf';
+  if (k.startsWith('semifinal')) return 'sf';
+  if (k === 'final') return 'final';
+  return null;
+}
+
+/** Our team's stats from a report, in the match row's columns. */
+export function reportMatchFields(report: MatchReport, side: 'home' | 'away'): Record<string, unknown> {
+  const s = side === 'home' ? report.home : report.away;
+  const round1 = (n: number | undefined) => (n == null ? undefined : Math.round(n * 100) / 100);
+  const out: Record<string, unknown> = {
+    stadium: report.stadium ?? undefined,
+    possession: s.possession,
+    xg: round1(s.xg),
+    oppda: round1(s.oppda),
+    pass_accuracy: s.passAccuracy,
+    shots_on_target: s.shotsOnTarget,
+    total_shots: s.shots,
+    corners: s.corners,
+    fouls: s.fouls,
+    crosses_completed: s.crossesCompleted,
+    crosses_total: s.crossesAttempted,
+    clear_cut_chances: s.clearCutChances,
+    woodwork: s.woodwork,
+    final_third_passes: s.finalThirdPasses,
+    offsides: s.offsides,
+  };
+  for (const k of Object.keys(out)) if (out[k] == null) delete out[k];
+  return out;
+}
+
+const normName = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Our side's players who played, in the plugin's match-player shape. */
+export function reportPlayers(report: MatchReport, side: 'home' | 'away'): Record<string, unknown>[] {
+  return report.players
+    .filter((p) => p.side === side && p.rating != null)
+    .map((p) => ({
+      name: p.name,
+      goals: p.goals,
+      assists: p.assists,
+      rating: p.rating,
+      yellow_cards: p.yellow ? 1 : 0,
+      red_cards: p.red ? 1 : 0,
+      ...(p.fmId != null ? { fm_id: p.fmId } : {}),
+    }));
+}
+
+/** A whole match (for an existing-match back-fill) from a report alone. */
+export function reportToMatch(report: MatchReport, side: 'home' | 'away'): Record<string, unknown> {
+  const us = side === 'home';
+  return {
+    opponent: (us ? report.awayTeam : report.homeTeam) ?? '',
+    competition: report.competition ?? '',
+    match_date: report.date ?? undefined,
+    goals_for: (us ? report.homeGoals : report.awayGoals) ?? 0,
+    goals_against: (us ? report.awayGoals : report.homeGoals) ?? 0,
+    venue: side,
+    ...reportMatchFields(report, side),
+    players: reportPlayers(report, side),
+  };
+}
+
+/**
+ * The match the plugin recorded at the final whistle, completed with the
+ * report's ratings and team stats. The recording stays authoritative for
+ * everything it has (score, scorers, minutes); the report only fills gaps.
+ */
+export function mergeReportIntoMatch(match: Record<string, any>, report: MatchReport, side: 'home' | 'away'): Record<string, any> {
+  const out: Record<string, any> = { ...match };
+  for (const [k, v] of Object.entries(reportMatchFields(report, side))) {
+    if (out[k] == null || out[k] === '' || out[k] === 0) out[k] = v;
+  }
+  if (!out.competition && report.competition) out.competition = report.competition;
+  const rows = report.players.filter((p) => p.side === side);
+  out.players = (Array.isArray(match.players) ? match.players : []).map((p: any) => {
+    const row = rows.find((r) => r.fmId != null && Number(p.fm_id) === r.fmId)
+      ?? rows.find((r) => normName(r.name) === normName(String(p.name ?? '')));
+    if (!row || row.rating == null || Number(p.rating) > 0) return p;
+    return { ...p, rating: row.rating };
+  });
+  return out;
+}
+
+/** "UEFA Champions League" → the app's UEFA competition name; null for anything else. */
+export function uefaCompetition(name: string | null | undefined): 'Champions League' | 'Europa League' | 'Conference League' | null {
+  const k = String(name ?? '').toLowerCase();
+  if (k.includes('qualif')) return null;
+  if (k.includes('champions league')) return 'Champions League';
+  if (k.includes('europa league')) return 'Europa League';
+  if (k.includes('conference league')) return 'Conference League';
+  return null;
+}

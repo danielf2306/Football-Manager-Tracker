@@ -41,7 +41,9 @@ export function findExistingMatch(c: MatchCandidate, rows: ExistingMatchRow[]): 
     if (hit) return { id: hit.id, by: 'fm_match_id' };
   }
   const sameResult = rows.filter((r) =>
-    !r.fm_match_id // already linked to a different FM match → not this one
+    // Linked to a different FM match → not this one. A candidate without an
+    // FM id (a report screen) can still be the match the plugin recorded.
+    (!r.fm_match_id || !c.fmMatchId)
     && Number(r.goals_for) === c.goalsFor && Number(r.goals_against) === c.goalsAgainst && r.oppKey === c.oppKey);
   if (c.date) {
     const dated = sameResult.find((r) => r.match_date === c.date);

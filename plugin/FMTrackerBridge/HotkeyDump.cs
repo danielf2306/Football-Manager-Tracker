@@ -8,7 +8,7 @@ using HarmonyLib;
 namespace FMTrackerBridge
 {
     /// <summary>
-    /// Press a key (F10 by default) on any screen to write the UI binding tree
+    /// Press a key (Scroll Lock by default) on any screen to write the UI binding tree
     /// as it is right now — e.g. on the Full-Time Report / Match Stats, which
     /// is where ratings and team stats get loaded (they aren't there yet at
     /// the final whistle).
@@ -16,7 +16,8 @@ namespace FMTrackerBridge
     /// The key is polled on a background thread (GetAsyncKeyState, no Unity
     /// references needed); the dump itself runs on the game's main thread,
     /// in a postfix on SI.Bindable.Bindings.Update, so it never reads the
-    /// tree while the UI is changing it.
+    /// tree while the UI is changing it. A screen the app understands is also
+    /// sent to it (ScreenCapture.KeyPressed).
     /// </summary>
     public static class HotkeyDump
     {
@@ -63,6 +64,7 @@ namespace FMTrackerBridge
             {
                 Directory.CreateDirectory(_outDir);
                 BindingTreeDump.RunBindings(__instance, 0, Path.Combine(_outDir, $"bindings-hotkey-{DateTime.Now:yyyyMMdd-HHmmss}.txt"));
+                ScreenCapture.KeyPressed(__instance);
             }
             catch (Exception e)
             {
