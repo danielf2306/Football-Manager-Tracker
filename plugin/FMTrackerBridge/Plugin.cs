@@ -16,7 +16,7 @@ namespace FMTrackerBridge
     {
         public const string Guid = "com.fmstats.trackerbridge";
         public const string Name = "FM Tracker Bridge";
-        public const string Version = "0.2.0";
+        public const string Version = "0.3.0";
     }
 
     /// <summary>
@@ -40,6 +40,8 @@ namespace FMTrackerBridge
         private ConfigEntry<string> _referenceSchemas = null!;
         private ConfigEntry<int> _discoveryCompleted = null!;
         private ConfigEntry<bool> _fullTimeProbe = null!;
+        private ConfigEntry<bool> _recordMatches = null!;
+        private ConfigEntry<bool> _dumpBindings = null!;
         private ConfigEntry<int> _probeDepth = null!;
         private ConfigEntry<int> _probeSnapshots = null!;
 
@@ -75,8 +77,14 @@ namespace FMTrackerBridge
                 "Data references whose property list (which stats exist and what they are called) is written out.");
             _discoveryCompleted = Config.Bind("Discovery", "CompletedVersion", 0,
                 "Internal — the discovery version that last ran. Don't edit.");
-            _fullTimeProbe = Config.Bind("Probe", "FullTime", true,
-                "At the final whistle, write what the match objects hold to discovery/fulltime-*.txt.");
+            // New key (the 0.2 one defaulted on): the raw object dump did its
+            // job — the recorder below reads those objects properly now.
+            _fullTimeProbe = Config.Bind("Probe", "FullTimeObjectDump", false,
+                "At the final whistle, write the raw match objects to discovery/fulltime-*.txt.");
+            _recordMatches = Config.Bind("Recorder", "Enabled", true,
+                "At the final whistle, write the match (score, players, full event log) to FMTrackerBridge/matches/. Nothing is sent yet.");
+            _dumpBindings = Config.Bind("Recorder", "DumpBindingTree", true,
+                "Also write the UI binding tree (where ratings and team stats live) at full time. Can pause the game a few seconds.");
             _probeDepth = Config.Bind("Probe", "MaxDepth", 4,
                 "How deep the full-time snapshot follows object references.");
             _probeSnapshots = Config.Bind("Probe", "SnapshotsPerSession", 2,
@@ -97,6 +105,7 @@ namespace FMTrackerBridge
             var discoveryDir = Path.Combine(dataDir, "discovery");
             var harmony = new Harmony(PluginInfo.Guid);
             if (_fullTimeProbe.Value) FullTimeProbe.Install(harmony, discoveryDir, _probeDepth.Value, _probeSnapshots.Value);
+            if (_recordMatches.Value) MatchRecorder.Install(harmony, Path.Combine(dataDir, "matches"), _dumpBindings.Value);
 
             Task.Run(CheckConnectionAsync);
             if (_runDiscovery.Value || _discoveryCompleted.Value < DiscoveryVersion)
