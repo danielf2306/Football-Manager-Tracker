@@ -1,3 +1,4 @@
+import { sanitizeTeamStats, type MatchTeamStats } from './matchTeamStats';
 import crypto from 'crypto';
 
 /**
@@ -202,6 +203,8 @@ export interface PluginMatchExtras {
   /** FM commentary events worth a push (injuries, first goal for the club,
    *  scoring against a former club) — our players only, keyed by FM id. */
   events: Array<{ kind: string; minute: number | null; fmId: number }>;
+  /** Both teams' stats from an FM match report (matches.fm_team_stats). */
+  teamStats: MatchTeamStats | null;
 }
 
 export function pluginMatchExtras(raw: unknown): PluginMatchExtras {
@@ -229,7 +232,7 @@ export function pluginMatchExtras(raw: unknown): PluginMatchExtras {
     .slice(0, 50)
     .map((e) => ({ kind: toStr(e.kind, 80) ?? '', minute: toInt(e.minute) ?? null, fmId: toInt(e.fm_id) ?? 0 }))
     .filter((e) => /^Event\w+$/.test(e.kind) && e.fmId > 0);
-  return { fmMatchId, players, events };
+  return { fmMatchId, players, events, teamStats: sanitizeTeamStats(r.fm_team_stats) };
 }
 
 /**

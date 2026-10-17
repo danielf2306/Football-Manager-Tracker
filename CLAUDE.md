@@ -157,7 +157,7 @@ saves → tenures → seasons → matches → match_player_stats / match_goals
 - **saves** (id, name, current_tenure_id, is_archived) — a save file
 - **tenures** (id, save_id, team_name, team_color[, team_color_2]) — a club spell within a save
 - **seasons** (id, name, tenure_id, team_name, league_name, is_ended, league_position, …)
-- **matches** (id, season_id, opponent, competition, goals_for/against, match_date, venue, stadium, + ~20 advanced-stat columns: possession, xg, oppda, shots, pass_accuracy, corners, …)
+- **matches** (id, season_id, opponent, competition, goals_for/against, match_date, venue, stadium, + ~20 advanced-stat columns: possession, xg, oppda, shots, pass_accuracy, corners, …; `fm_team_stats` = JSON `{ us, them }` with both teams' FM stats — `src/matchTeamStats.ts`)
 - **match_player_stats** (id, match_id, player_id, goals, assists, rating, yellow/red_cards, position)
 - **match_goals** (id, match_id, player_id, minute, is_own_goal, is_penalty, assist_player_id, …)
 - **players** (id, name **UNIQUE**, position, shirt_number, birth_date, is_youth, retired, + transfer columns)
@@ -345,6 +345,10 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   `?saveId=`) lists every player of a save with FM id, shirt and birth
   date, the missing first, plus rows that may be one person twice. Shirt numbers are mirrored into `hall_of_fame`, which the UI
   reads them from.
+  Every report also carries both teams' stats (`reportTeamStats` →
+  `matches.fm_team_stats`, merged fill-only by `mergeTeamStats`, so the
+  report's Advanced Stats tab adds to the Full-Time Report); the match
+  sheet's "Match stats" section draws them us-vs-them (`comparisonRows`).
   After a match the plugin waits for the report to open
   and sends it with the match; the dump key sends whatever screen is open.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).

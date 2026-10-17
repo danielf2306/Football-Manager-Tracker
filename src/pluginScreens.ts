@@ -21,6 +21,8 @@
                    the season shown, with club, date, fee and loan flag.
    ────────────────────────────────────────────────────────────────────── */
 
+import { sanitizeTeamStats, type MatchTeamStats } from './matchTeamStats';
+
 /** Keep in sync with Plugin's ScreenCapture.LineFilter (C#). */
 export const SCREEN_LINE_FILTER =
   /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDate$|FixtureSchedule\d+\/|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$)/;
@@ -619,6 +621,13 @@ export function reportMatchFields(report: MatchReport, side: 'home' | 'away'): R
   return out;
 }
 
+/** Both teams' stats, ours first (matches.fm_team_stats). */
+export function reportTeamStats(report: MatchReport, side: 'home' | 'away'): MatchTeamStats {
+  const us = side === 'home' ? report.home : report.away;
+  const them = side === 'home' ? report.away : report.home;
+  return sanitizeTeamStats({ us, them }) ?? { us: {}, them: {} };
+}
+
 const normName = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 /** Our side's players who played, in the plugin's match-player shape. */
@@ -647,6 +656,7 @@ export function reportToMatch(report: MatchReport, side: 'home' | 'away'): Recor
     goals_against: (us ? report.awayGoals : report.homeGoals) ?? 0,
     venue: side,
     ...reportMatchFields(report, side),
+    fm_team_stats: reportTeamStats(report, side),
     players: reportPlayers(report, side),
   };
 }
@@ -662,6 +672,7 @@ export function mergeReportIntoMatch(match: Record<string, any>, report: MatchRe
     if (out[k] == null || out[k] === '' || out[k] === 0) out[k] = v;
   }
   if (!out.competition && report.competition) out.competition = report.competition;
+  out.fm_team_stats = reportTeamStats(report, side);
   const rows = report.players.filter((p) => p.side === side);
   out.players = (Array.isArray(match.players) ? match.players : []).map((p: any) => {
     const row = rows.find((r) => r.fmId != null && Number(p.fm_id) === r.fmId)

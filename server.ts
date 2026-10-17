@@ -56,6 +56,7 @@ import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, descri
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, resolvedPlayerName, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
 import { summarizeInboxItem, pluginVersionFromUserAgent } from './src/pluginActivity.ts';
+import { mergeTeamStats, type MatchTeamStats } from './src/matchTeamStats.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
 import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
 import { importWikipediaCrests } from './src/crestImporter.ts';
@@ -10546,6 +10547,8 @@ async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Rec
     await db.run(`UPDATE matches SET ${mCols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...mCols.map((c) => mUpdates[c]), matchId);
   }
   summary.matchFieldsFilled = Object.keys(mPlan.updates);
+  // Both teams' FM stats — the Advanced Stats tab adds to the Full-Time Report's.
+  if (await saveTeamStats(matchId, extras.teamStats) > 0) summary.matchFieldsFilled.push('fm_team_stats');
 
   // ── players ──
   const rows = await db.all(
@@ -10654,9 +10657,19 @@ async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Rec
 /** After the pipeline saved a plugin match: stamp FM's match id, give each
  *  player row its FM id (only if it has none, and no other player owns
  *  that id), and record minutes played / sub minutes. */
+/** Fill-only merge of both teams' FM stats into the match; how many new values. */
+async function saveTeamStats(matchId: number, incoming: MatchTeamStats | null): Promise<number> {
+  if (!incoming) return 0;
+  const row = await db.get('SELECT fm_team_stats FROM matches WHERE id = ?', matchId) as any;
+  const { merged, added } = mergeTeamStats(row?.fm_team_stats ?? null, incoming);
+  if (added > 0 && merged) await db.run('UPDATE matches SET fm_team_stats = ? WHERE id = ?', JSON.stringify(merged), matchId);
+  return added;
+}
+
 async function attachFmData(matchId: number, extras: PluginMatchExtras, resolutions: Record<string, string>) {
   try {
     if (extras.fmMatchId) await db.run('UPDATE matches SET fm_match_id = ? WHERE id = ?', extras.fmMatchId, matchId);
+    await saveTeamStats(matchId, extras.teamStats);
     for (const p of extras.players) {
       const row = (p.fmId != null
         ? await db.get(

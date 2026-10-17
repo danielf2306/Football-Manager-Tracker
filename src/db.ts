@@ -479,6 +479,8 @@ const PG_SCHEMA = `
   -- that have them.
   ALTER TABLE matches ADD COLUMN IF NOT EXISTS fm_match_id TEXT;
   CREATE INDEX IF NOT EXISTS idx_matches_fm_match_id ON matches(fm_match_id);
+  -- Both teams' match stats from FM's report (src/matchTeamStats.ts), JSON.
+  ALTER TABLE matches ADD COLUMN IF NOT EXISTS fm_team_stats TEXT;
   ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS minutes_played INTEGER;
   ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS sub_on_minute INTEGER;
   ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS sub_off_minute INTEGER;
@@ -1074,6 +1076,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'CREATE INDEX IF NOT EXISTS idx_players_fm_id ON players(fm_id)', label: 'idx_players_fm_id' },
   { sql: 'ALTER TABLE matches ADD COLUMN fm_match_id TEXT', label: 'fm_match_id' },
   { sql: 'CREATE INDEX IF NOT EXISTS idx_matches_fm_match_id ON matches(fm_match_id)', label: 'idx_matches_fm_match_id' },
+  { sql: 'ALTER TABLE matches ADD COLUMN fm_team_stats TEXT', label: 'fm_team_stats' },
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN minutes_played INTEGER', label: 'minutes_played' },
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN sub_on_minute INTEGER', label: 'sub_on_minute' },
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN sub_off_minute INTEGER', label: 'sub_off_minute' },
