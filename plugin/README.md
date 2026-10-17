@@ -19,7 +19,8 @@ FM26 ──(BepInEx plugin)──► outbox/ בדיסק ──HTTPS + Token─�
 |---|---|---|
 | 1 | שרת: `/api/plugin/*` + טוקן + inbox | ✅ מוכן ונבדק |
 | 1 | פלאגין: חיבור, תור שליחה, מיפוי מחלקות של המשחק (Discovery) | ✅ מוכן |
-| 2 | Hooks שקוראים את המשחק עצמו (תוצאה, שחקנים, טבלה, סגל) | ⏳ אחרי שנראה את קובץ ה-Discovery |
+| 1.5 | Discovery v2: שדות של structs, שכבת ה-binding במלואה, סכמות ה-`*Reference` (אילו סטטיסטיקות קיימות), וצילום מצב בשריקת הסיום | ✅ גרסה 0.2.0 |
+| 2 | Hooks שקוראים את המשחק עצמו (תוצאה, שחקנים, טבלה, סגל) | ⏳ אחרי קבצי Discovery v2 |
 
 שלב 2 תלוי במבנה הפנימי של FM26 — שמות המחלקות שמחזיקות משחק שהסתיים,
 ציונים, טבלה וכו'. את זה אפשר לדעת רק מהמשחק עצמו, ולכן הפלאגין כרגע
@@ -77,7 +78,13 @@ Save = Maccabi Haifa      # שם הסייב באפליקציה (ריק = אם י
 [Info :FM Tracker Bridge] Type discovery: 1234 types from 12 game assemblies → ...\discovery\types-....txt
 ```
 
-**את קובץ ה-`types-*.txt` שלח לי** — ממנו נכתוב את ה-hooks של שלב 2.
+מגרסה 0.2.0, אחרי משחק שמסתיים (שריקת סיום) יופיע גם:
+
+```
+[Info   :FM Tracker Bridge] Full-time snapshot → ...\discovery\fulltime-....txt
+```
+
+**שלח לי את שלושת הקבצים מ-`discovery\`** — `types-*.txt`, `references-*.txt`, `fulltime-*.txt` — ממנו נכתוב את ה-hooks של שלב 2.
 
 ## API (לעיון)
 

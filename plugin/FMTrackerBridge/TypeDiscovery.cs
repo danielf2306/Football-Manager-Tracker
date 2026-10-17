@@ -18,6 +18,10 @@ namespace FMTrackerBridge
     /// for the ones whose names look relevant. That file is what the capture
     /// hooks in MatchCapture.cs get written from.
     ///
+    /// Assemblies listed in fullAssemblies are written out whole, keyword or
+    /// not — the binding layer (SI.Bindable, SI.Core) has the plumbing types
+    /// whose names match nothing (BindingSubsystem, PropertyID, TypedValue).
+    ///
     /// Output: BepInEx/FMTrackerBridge/discovery/types-&lt;timestamp&gt;.txt
     /// It never touches game state — reflection over metadata only.
     /// </summary>
@@ -30,7 +34,7 @@ namespace FMTrackerBridge
             "AsmResolver", "Iced", "SemanticVersioning", "MonoMod", "FMTrackerBridge", "__Generated",
         };
 
-        public static string Run(string outDir, string keywordPattern, ManualLogSource log)
+        public static string Run(string outDir, string keywordPattern, ICollection<string> fullAssemblies, ManualLogSource log)
         {
             Directory.CreateDirectory(outDir);
             var keywords = new Regex(keywordPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -39,6 +43,7 @@ namespace FMTrackerBridge
             var sb = new StringBuilder();
             sb.AppendLine($"# FMTrackerBridge type discovery — {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             sb.AppendLine($"# keyword filter: {keywordPattern}");
+            sb.AppendLine($"# written in full: {string.Join(", ", fullAssemblies)}");
             sb.AppendLine();
             sb.AppendLine("## Assemblies");
 
@@ -46,8 +51,9 @@ namespace FMTrackerBridge
             foreach (var asm in assemblies.OrderBy(a => a.GetName().Name))
             {
                 var types = SafeTypes(asm);
+                var full = fullAssemblies.Contains(asm.GetName().Name ?? "");
                 var hits = types.Where(t => t.IsPublic || t.IsNestedPublic)
-                                .Where(t => keywords.IsMatch(t.FullName ?? t.Name))
+                                .Where(t => full || keywords.IsMatch(t.FullName ?? t.Name))
                                 .ToList();
                 sb.AppendLine($"- {asm.GetName().Name}: {types.Length} types, {hits.Count} keyword hits");
                 matched.AddRange(hits);
@@ -121,7 +127,11 @@ namespace FMTrackerBridge
                     return;
                 }
 
-                // Il2CppInterop exposes the game's fields as properties.
+                // Il2CppInterop exposes a class's fields as properties, but a
+                // blittable struct's (MatchInfo, MatchState, …) as real fields.
+                foreach (var f in t.GetFields(Declared).Where(f => !f.IsLiteral).Take(150))
+                    sb.AppendLine($"    field  {(f.IsStatic ? "static " : "")}{Pretty(f.FieldType)} {f.Name}");
+
                 foreach (var p in t.GetProperties(Declared).Take(150))
                     sb.AppendLine($"    prop   {Pretty(p.PropertyType)} {p.Name}");
 
@@ -137,13 +147,6 @@ namespace FMTrackerBridge
             }
         }
 
-        private static string Pretty(Type t)
-        {
-            if (!t.IsGenericType) return t.Name;
-            var name = t.Name;
-            var tick = name.IndexOf('`');
-            if (tick > 0) name = name.Substring(0, tick);
-            return $"{name}<{string.Join(", ", t.GetGenericArguments().Select(Pretty))}>";
-        }
+        private static string Pretty(Type t) => ObjectDumper.Pretty(t);
     }
 }

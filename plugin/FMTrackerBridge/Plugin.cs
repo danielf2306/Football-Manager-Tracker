@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Linq;
+using System.Threading;
 using System.Text.Json;
 using System.Threading.Tasks;
 using BepInEx;
@@ -14,7 +16,7 @@ namespace FMTrackerBridge
     {
         public const string Guid = "com.fmstats.trackerbridge";
         public const string Name = "FM Tracker Bridge";
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
     }
 
     /// <summary>
@@ -34,6 +36,16 @@ namespace FMTrackerBridge
         private ConfigEntry<bool> _runDiscovery = null!;
         private ConfigEntry<int> _discoveryDelay = null!;
         private ConfigEntry<string> _discoveryKeywords = null!;
+        private ConfigEntry<string> _discoveryFullAssemblies = null!;
+        private ConfigEntry<string> _referenceSchemas = null!;
+        private ConfigEntry<int> _discoveryCompleted = null!;
+        private ConfigEntry<bool> _fullTimeProbe = null!;
+        private ConfigEntry<int> _probeDepth = null!;
+        private ConfigEntry<int> _probeSnapshots = null!;
+
+        // Bump when discovery learns to collect something new, so installs
+        // that already ran an older one run it again once.
+        private const int DiscoveryVersion = 2;
 
         public override void Load()
         {
@@ -52,6 +64,23 @@ namespace FMTrackerBridge
             _discoveryKeywords = Config.Bind("Discovery", "Keywords",
                 "Match|Fixture|Result|Report|Rating|Player|Squad|Stat|Goal|Event|League|Table|Standing|Competition|Transfer|Contract|Club|Team|Season|Manager|Stadium|Calendar|Date",
                 "Regex — only classes whose full name matches are written out in detail.");
+            _discoveryFullAssemblies = Config.Bind("Discovery", "FullAssemblies",
+                "SI.Bindable,SI.Core,FM.GamePlugin,SI.Match,FM.Match,FMGame",
+                "Assemblies written out whole, ignoring Keywords.");
+            _referenceSchemas = Config.Bind("Discovery", "ReferenceSchemas",
+                "FM.UI.MatchStatsReference,FM.UI.MatchRatingsReference,FM.UI.PlayerMatchStatsReference,FM.UI.MatchReference," +
+                "FM.UI.FixtureReference,FM.UI.FixtureIncidentReference,FM.UI.FixtureEventInfoReference,FM.UI.FixtureLineupReference," +
+                "FM.UI.LeagueTableRowReference,FM.UI.PlayerFormMatchRatingsStatsReference,FM.UI.PlayerFormFixtureDetailsReference," +
+                "FM.UI.MediaNewsMatchResultReference,FM.UI.PenaltyShootoutResultReference",
+                "Data references whose property list (which stats exist and what they are called) is written out.");
+            _discoveryCompleted = Config.Bind("Discovery", "CompletedVersion", 0,
+                "Internal — the discovery version that last ran. Don't edit.");
+            _fullTimeProbe = Config.Bind("Probe", "FullTime", true,
+                "At the final whistle, write what the match objects hold to discovery/fulltime-*.txt.");
+            _probeDepth = Config.Bind("Probe", "MaxDepth", 4,
+                "How deep the full-time snapshot follows object references.");
+            _probeSnapshots = Config.Bind("Probe", "SnapshotsPerSession", 2,
+                "Full-time snapshots per game launch (each match = one).");
 
             var dataDir = Directory.CreateDirectory(Path.Combine(Paths.BepInExRootPath, "FMTrackerBridge")).FullName;
 
@@ -65,12 +94,18 @@ namespace FMTrackerBridge
             MatchCapture.SaveName = _save.Value;
             if (!string.IsNullOrWhiteSpace(_token.Value)) _client.Start();
 
-            // Phase 2 capture hooks live in this assembly as [HarmonyPatch]
-            // classes; PatchAll is a no-op until there are some.
-            new Harmony(PluginInfo.Guid).PatchAll();
+            var discoveryDir = Path.Combine(dataDir, "discovery");
+            var harmony = new Harmony(PluginInfo.Guid);
+            if (_fullTimeProbe.Value) FullTimeProbe.Install(harmony, discoveryDir, _probeDepth.Value, _probeSnapshots.Value);
 
             Task.Run(CheckConnectionAsync);
-            if (_runDiscovery.Value) Task.Run(() => RunDiscoveryAsync(Path.Combine(dataDir, "discovery")));
+            if (_runDiscovery.Value || _discoveryCompleted.Value < DiscoveryVersion)
+            {
+                // A dedicated thread, not the pool: the schema dump attaches
+                // it to the IL2CPP runtime, which shouldn't leak onto a pool
+                // thread other code reuses.
+                new Thread(() => RunDiscovery(discoveryDir)) { IsBackground = true, Name = "FMTrackerBridge discovery" }.Start();
+            }
 
             Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} loaded → {_serverUrl.Value}");
         }
@@ -93,18 +128,23 @@ namespace FMTrackerBridge
             catch (Exception e) { Log.LogInfo("Connected (" + e.Message + ")"); }
         }
 
-        private async Task RunDiscoveryAsync(string outDir)
+        private void RunDiscovery(string outDir)
         {
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(Math.Max(0, _discoveryDelay.Value))).ConfigureAwait(false);
-                TypeDiscovery.Run(outDir, _discoveryKeywords.Value, Log);
+                Thread.Sleep(TimeSpan.FromSeconds(Math.Max(0, _discoveryDelay.Value)));
+                var full = _discoveryFullAssemblies.Value.Split(',').Select(a => a.Trim()).Where(a => a.Length > 0).ToHashSet();
+                TypeDiscovery.Run(outDir, _discoveryKeywords.Value, full, Log);
+                // After TypeDiscovery: it loads the interop assemblies the
+                // schema dump looks the reference types up in.
+                ReferenceSchemaDump.Run(outDir, _referenceSchemas.Value.Split(','), Log);
                 _runDiscovery.Value = false;
+                _discoveryCompleted.Value = DiscoveryVersion;
                 Config.Save();
             }
             catch (Exception e)
             {
-                Log.LogError("Type discovery failed: " + e);
+                Log.LogError("Discovery failed: " + e);
             }
         }
     }
