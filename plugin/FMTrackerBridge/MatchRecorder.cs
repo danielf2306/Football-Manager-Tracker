@@ -67,13 +67,17 @@ namespace FMTrackerBridge
                 var controller = Refl.Get(__instance, "Controller");
                 var rec = Read(controller);
 
+                var date = ReadGameDate(controller);
+                var parsed = MatchParser.Parse(rec, date);
                 File.WriteAllText(Path.Combine(_outDir, $"match-{_lastStamp}.txt"), Report(rec), Encoding.UTF8);
                 File.WriteAllText(Path.Combine(_outDir, $"match-{_lastStamp}.preview.json"),
-                    JsonSerializer.Serialize(Preview(rec), new JsonSerializerOptions(TrackerClient.Json) { WriteIndented = true }), Encoding.UTF8);
+                    JsonSerializer.Serialize(Preview(rec, parsed), new JsonSerializerOptions(TrackerClient.Json) { WriteIndented = true }), Encoding.UTF8);
                 if (!_enumWritten) { WriteEnums(controller); _enumWritten = true; }
 
                 var us = rec.UserIsHome ? "home" : "away";
-                Plugin.Log.LogInfo($"Match recorded: {rec.HomeGoals}-{rec.AwayGoals} (we were {us}), {rec.Players.Count(p => p.Team == rec.UserTeam)} of our players, {rec.Events.Count} events → matches/match-{_lastStamp}.txt");
+                Plugin.Log.LogInfo($"Match recorded: {rec.HomeGoals}-{rec.AwayGoals} (we were {us}) vs {parsed.Match.Opponent} on {date ?? "?"}, "
+                    + $"{parsed.Match.Players.Count} played, {parsed.Match.GoalEvents.Count} goal events, {rec.Events.Count} events → matches/match-{_lastStamp}.txt"
+                    + (parsed.Notes.Count > 0 ? "  ⚠ " + string.Join("; ", parsed.Notes) : ""));
 
                 if (_dumpBindings) BindingTreeDump.Run(controller, Path.Combine(_outDir, $"bindings-enter-{_lastStamp}.txt"));
             }
@@ -204,46 +208,42 @@ namespace FMTrackerBridge
             foreach (var g in r.Events.GroupBy(e => e.Kind).OrderByDescending(g => g.Count()))
                 sb.AppendLine($"  {g.Count(),5}  {g.Key}");
             sb.AppendLine();
-            sb.AppendLine("## All events  (minute | team | kind | data1 | players | text)");
+            sb.AppendLine("## All events  (raw minute | @time slice | team | kind | data1 | players | text)");
             foreach (var e in r.Events)
             {
                 var who = string.Join(", ", e.PlayerIds.Select(id => names.TryGetValue(id, out var n) ? $"{n}#{id}" : id.ToString()));
-                sb.AppendLine($"  {e.Minute,3}' {e.Team,-5} {e.Kind,-34} {e.Data1,5}  [{who}]  {e.Text}");
+                sb.AppendLine($"  {e.Minute,3}' @{e.TimeSlice,-6} {e.Team,-5} {e.Kind,-34} {e.Data1,5}  [{who}]  {e.Text}");
             }
             return sb.ToString();
         }
 
-        /// <summary>The MatchDto this match would become. Goals are taken from
-        /// events whose kind looks like a goal — to be confirmed against the
-        /// event log before anything is sent.</summary>
-        private static object Preview(MatchRec r)
+        /// <summary>The MatchDto this match becomes (not sent yet), plus the FM
+        /// ids the server will key on later and the parser's warnings.</summary>
+        private static object Preview(MatchRec r, MatchParser.Result parsed) => new
         {
-            var ours = r.UserTeam;
-            var names = r.Players.GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First().Name);
-            var goalEvents = r.Events.Where(e => LooksLikeGoal(e.Kind)).ToList();
-            return new
+            note = "Preview only — not sent. Ratings, positions, team stats and competition name still to come.",
+            warnings = parsed.Notes,
+            match = parsed.Match,
+            fm = new
             {
-                note = "Preview only — not sent. Ratings/stats/opponent name come in a later version.",
-                goals_for = ours == 0 ? r.HomeGoals : r.AwayGoals,
-                goals_against = ours == 0 ? r.AwayGoals : r.HomeGoals,
-                venue = ours == 0 ? "home" : "away",
-                fm = new { r.MatchId, r.ClubId, r.CompetitionId, r.CompetitionType, r.CompetitionYear, r.StadiumId, r.Attendance },
-                squad = r.Players.Where(p => p.Team == ours).OrderBy(p => p.Order)
-                    .Select(p => new { p.Id, name = p.Name, shirt = p.Shirt, keeper = p.Keeper, captain = p.Captain, p.Order }),
-                goal_like_events = goalEvents.Select(e => new
-                {
-                    minute = e.Minute, team = e.Team, kind = e.Kind,
-                    players = e.PlayerIds.Select(id => names.TryGetValue(id, out var n) ? n : id.ToString()),
-                    text = e.Text,
-                }),
-            };
-        }
+                r.MatchId, r.ClubId, r.CompetitionId, r.CompetitionType, r.CompetitionYear, r.StadiumId, r.Attendance,
+                players = r.Players.Where(p => p.Team == r.UserTeam).OrderBy(p => p.Order)
+                    .Select(p => new { p.Id, name = MatchParser.AppName(p), p.Shirt, p.Keeper, p.Captain }),
+            },
+        };
 
-        private static bool LooksLikeGoal(string kind) =>
-            kind.IndexOf("Goal", StringComparison.OrdinalIgnoreCase) >= 0
-            && kind.IndexOf("GoalKick", StringComparison.OrdinalIgnoreCase) < 0
-            && kind.IndexOf("Goalie", StringComparison.OrdinalIgnoreCase) < 0
-            && kind.IndexOf("GoalLine", StringComparison.OrdinalIgnoreCase) < 0;
+        /// <summary>The in-game date from the binding tree — during a match the
+        /// game date is the match day. "GameDate { Data1 = 265694249, … }".</summary>
+        private static string? ReadGameDate(object? controller)
+        {
+            try
+            {
+                var text = BindingTreeDump.ValueAt(Refl.Get(controller, "m_bindingSubsystem"), "game/CurrentGameDate");
+                var m = text == null ? null : System.Text.RegularExpressions.Regex.Match(text, @"Data1\s*=\s*(\d+)");
+                return m != null && m.Success ? MatchParser.DecodeGameDate(long.Parse(m.Groups[1].Value)) : null;
+            }
+            catch { return null; }
+        }
 
         /// <summary>Every value of the enums the parser will switch on — the
         /// type map cut them at 80.</summary>
