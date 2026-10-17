@@ -26,14 +26,15 @@ namespace FMTrackerBridge
         private static MethodInfo? _asString;
         private static FieldInfo? _keyValue;
 
-        public static void Run(object? controller, string path)
+        public static void Run(object? controller, string path) =>
+            RunBindings(Refl.Get(controller, "m_bindingSubsystem"), KeyValue(Refl.Get(controller, "MatchReferenceKey")), path);
+
+        /// <summary>Dumps any Bindings instance; matchKey 0 = no subtree marking.</summary>
+        public static void RunBindings(object? bindings, ulong matchKey, string path)
         {
             var started = DateTime.Now;
-            var bindings = Refl.Get(controller, "m_bindingSubsystem");
             var root = Refl.Get(bindings, "m_root");
             if (root == null) { Plugin.Log.LogWarning("Binding dump: no binding root found"); return; }
-
-            var matchKey = KeyValue(Refl.Get(controller, "MatchReferenceKey"));
 
             using var w = new StreamWriter(path, false, new UTF8Encoding(false), 1 << 16);
             w.WriteLine($"# FMTrackerBridge binding tree — {DateTime.Now:yyyy-MM-dd HH:mm:ss}  (match key {matchKey})");
@@ -66,6 +67,22 @@ namespace FMTrackerBridge
 
             w.WriteLine($"# visited {visited} nodes, wrote {written}{(visited >= MaxNodes ? " (node cap hit)" : "")}");
             Plugin.Log.LogInfo($"Binding tree: {written} values from {visited} nodes in {(DateTime.Now - started).TotalSeconds:0.0}s → {Path.GetFileName(path)}");
+        }
+
+        /// <summary>Text value of one node by path ("game/CurrentGameDate"),
+        /// walking children by name from the root; null if absent or unset.</summary>
+        public static string? ValueAt(object? bindings, string path)
+        {
+            var node = Refl.Get(bindings, "m_root");
+            foreach (var part in path.Split('/'))
+            {
+                if (node == null) return null;
+                Bind(node.GetType());
+                var child = SafeGet(_firstChild, node);
+                while (child != null && (SafeGet(_name, child) as string) != part) child = SafeGet(_nextSibling, child);
+                node = child;
+            }
+            return node == null ? null : ValueText(SafeGet(_value, node));
         }
 
         private static void Bind(Type t)
