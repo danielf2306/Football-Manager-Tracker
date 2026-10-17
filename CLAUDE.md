@@ -295,6 +295,15 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   are returned as `conflicts` (inbox result + push text). Adds the players a
   screenshot missed, minutes, FM ids, empty stats, and goal rows only when
   the match has none.
+- **UEFA knockout trees** (`POST /api/plugin/events/knockout_bracket`,
+  `src/knockoutBracket.ts`): the plugin sends the WHOLE tree of a
+  competition; it's normalised (FM sub-competition / stage names accepted,
+  aggregate + winner computed with the OCR leg convention) and saved through
+  `saveKnockoutBracket()` — the same function the screenshot upload uses, so
+  `knockout_ties` has one writer. `bracketChanges()` diffs old vs new for the
+  `european_knockouts` pushes (our draw / progress / exit, the champion).
+  FM's names for the play-off and R16 stages aren't confirmed yet, so unknown
+  rounds are rejected rather than guessed.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs

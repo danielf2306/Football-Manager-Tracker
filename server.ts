@@ -48,6 +48,7 @@ import {
 } from './src/careerUniverse.ts';
 import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from './src/auth.ts';
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
+import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
 import { findExistingMatch, pairPlayers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, resolvedPlayerName, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
@@ -10587,6 +10588,14 @@ pluginRouter.post('/events/:kind', async (req, res) => {
     const target = await resolvePluginTarget(req.body);
     const t = 'error' in target ? { saveId: null, seasonId: null } : target;
     const rec = await recordPluginEvent(kind, req.body, t);
+    if (kind === 'knockout_bracket' && !rec.existing) {
+      if ('error' in target) {
+        await finishPluginEvent(rec.id, 'failed', null, target.error);
+        return res.status(409).json({ error: target.error, inboxId: rec.id });
+      }
+      const out = await importPluginBracket(rec.id, target.seasonId, req.body);
+      return res.status(out.status).json(out.body);
+    }
     if (!rec.existing) await finishPluginEvent(rec.id, 'stored', null, null);
     res.json({ status: 'stored', inboxId: rec.id, duplicateEvent: !!rec.existing });
   } catch (err: any) {
@@ -10594,6 +10603,34 @@ pluginRouter.post('/events/:kind', async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+/** A whole UEFA knockout tree from the plugin → the same storage the
+ *  screenshot upload uses, plus pushes for what changed (our draw, our
+ *  progress / exit, the champion). */
+async function importPluginBracket(inboxId: number, seasonId: number, payload: any) {
+  const norm = normalizePluginBracket(payload?.bracket ?? payload);
+  if ('error' in norm) {
+    await finishPluginEvent(inboxId, 'rejected', null, norm.error);
+    return { status: 400, body: { error: norm.error, inboxId } };
+  }
+  const { bracketId, previous } = await saveKnockoutBracket(seasonId, norm.competition, 'In-game', norm.ties);
+  const season = await db.get(
+    'SELECT s.team_name, t.team_color FROM seasons s LEFT JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?', seasonId,
+  ) as any;
+  const ourTeam = season?.team_name ? normalizeClubName(season.team_name) : null;
+  const canon = (x: any) => ({ ...x, home_team: x.home_team ? normalizeClubName(x.home_team) : x.home_team, away_team: x.away_team ? normalizeClubName(x.away_team) : null, winner_team: x.winner_team ? normalizeClubName(x.winner_team) : null });
+  const changes = bracketChanges(previous.map(canon), norm.ties.map(canon), ourTeam);
+  try {
+    const { knockoutChangeMessage } = await import('./src/pluginPushes.js');
+    const { sendPush } = await import('./src/push.js');
+    for (const c of changes) {
+      await sendPush(db, knockoutChangeMessage(c, norm.competition, seasonId, season?.team_name ?? null, season?.team_color ?? null));
+    }
+  } catch (err: any) { console.warn('[plugin] knockout push failed:', err.message); }
+  const result = { bracketId, competition: norm.competition, ties: norm.ties.length, changes };
+  await finishPluginEvent(inboxId, 'done', result, null);
+  return { status: 200, body: { status: 'done', inboxId, ...result } };
+}
 
 pluginRouter.get('/inbox', async (req, res) => {
   try {
@@ -11277,6 +11314,49 @@ const KNOCKOUT_ROUND_KEYS = ['playoff', 'r16', 'qf', 'sf', 'final'] as const;
 type KnockoutRoundKey = typeof KNOCKOUT_ROUND_KEYS[number];
 const KNOCKOUT_ALLOWED_COMPETITIONS = new Set(['Champions League', 'Europa League', 'Conference League']);
 
+/** Replaces the bracket for (season, competition) — brackets evolve by
+ *  overwrite, not append. Shared by the screenshot upload and the in-game
+ *  plugin; returns the previous ties so callers can tell what changed. */
+async function saveKnockoutBracket(seasonId: number, competition: string, label: string | null, ties: any[]): Promise<{ bracketId: number; previous: any[] }> {
+  let bracketId = 0;
+  let previous: any[] = [];
+  await db.transaction(async (tx) => {
+    const prior: any = await tx.get(
+      'SELECT id FROM knockout_brackets WHERE season_id = ? AND competition = ?',
+      seasonId, competition
+    );
+    if (prior?.id) {
+      previous = await tx.all('SELECT * FROM knockout_ties WHERE bracket_id = ?', Number(prior.id)) as any[];
+      await tx.run('DELETE FROM knockout_ties WHERE bracket_id = ?', Number(prior.id));
+      await tx.run('DELETE FROM knockout_brackets WHERE id = ?', Number(prior.id));
+    }
+    const result = await tx.run(
+      'INSERT INTO knockout_brackets (season_id, competition, label) VALUES (?, ?, ?)',
+      seasonId, competition, label
+    );
+    bracketId = Number(result.lastInsertRowid);
+    for (const t of ties) {
+      const homeName = normalizeClubName(t.home_team);
+      const awayName = t.away_team ? normalizeClubName(t.away_team) : null;
+      const winnerName = t.winner_team ? normalizeClubName(t.winner_team) : null;
+      await tx.run(
+        `INSERT INTO knockout_ties
+          (bracket_id, round_key, slot, home_team, away_team,
+           leg1_home_score, leg1_away_score, leg2_home_score, leg2_away_score,
+           agg_home, agg_away, pens_home, pens_away, winner_team)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        bracketId, t.round_key, Number(t.slot), homeName, awayName,
+        t.leg1_home_score ?? null, t.leg1_away_score ?? null,
+        t.leg2_home_score ?? null, t.leg2_away_score ?? null,
+        t.agg_home ?? null, t.agg_away ?? null,
+        t.pens_home ?? null, t.pens_away ?? null,
+        winnerName
+      );
+    }
+  });
+  return { bracketId, previous };
+}
+
 // List brackets saved for a season (or just one competition).
 app.get('/api/seasons/:id/knockouts', async (req, res) => {
   try {
@@ -11451,42 +11531,7 @@ app.post('/api/seasons/:id/knockouts', async (req, res) => {
       slotPerRound.set(t.round_key, next + 1);
     }
 
-    // Replace any existing bracket for (season, competition) — brackets
-    // evolve by overwrite, not append.
-    let bracketId: number = 0;
-    await db.transaction(async (tx) => {
-      const prior: any = await tx.get(
-        'SELECT id FROM knockout_brackets WHERE season_id = ? AND competition = ?',
-        seasonId, trimmedComp
-      );
-      if (prior?.id) {
-        await tx.run('DELETE FROM knockout_ties WHERE bracket_id = ?', Number(prior.id));
-        await tx.run('DELETE FROM knockout_brackets WHERE id = ?', Number(prior.id));
-      }
-      const result = await tx.run(
-        'INSERT INTO knockout_brackets (season_id, competition, label) VALUES (?, ?, ?)',
-        seasonId, trimmedComp, label || null
-      );
-      bracketId = Number(result.lastInsertRowid);
-      for (const t of allTies) {
-        const homeName = normalizeClubName(t.home_team);
-        const awayName = t.away_team ? normalizeClubName(t.away_team) : null;
-        const winnerName = t.winner_team ? normalizeClubName(t.winner_team) : null;
-        await tx.run(
-          `INSERT INTO knockout_ties
-            (bracket_id, round_key, slot, home_team, away_team,
-             leg1_home_score, leg1_away_score, leg2_home_score, leg2_away_score,
-             agg_home, agg_away, pens_home, pens_away, winner_team)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          bracketId, t.round_key, Number(t.slot), homeName, awayName,
-          t.leg1_home_score ?? null, t.leg1_away_score ?? null,
-          t.leg2_home_score ?? null, t.leg2_away_score ?? null,
-          t.agg_home ?? null, t.agg_away ?? null,
-          t.pens_home ?? null, t.pens_away ?? null,
-          winnerName
-        );
-      }
-    });
+    const { bracketId } = await saveKnockoutBracket(seasonId, trimmedComp, label || null, allTies);
 
     const saved: any[] = await db.all(
       'SELECT * FROM knockout_ties WHERE bracket_id = ? ORDER BY round_key ASC, slot ASC',

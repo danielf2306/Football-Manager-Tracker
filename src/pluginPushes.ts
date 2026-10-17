@@ -12,6 +12,7 @@
    ────────────────────────────────────────────────────────────────────── */
 import type { Db } from './db-wrapper.js';
 import { sendPush, type PushMessage } from './push.js';
+import { roundLabel, type BracketChange } from './knockoutBracket.js';
 
 export interface PushMatchContext {
   matchId: number;
@@ -133,6 +134,38 @@ export function matchEnrichedMessage(c: PushMatchContext, inboxId: number, descr
     data: { matchId: String(c.matchId) },
     teamColor: c.teamColor ?? undefined,
   };
+}
+
+/** A change in a UEFA knockout tree (see bracketChanges). */
+export function knockoutChangeMessage(
+  change: BracketChange,
+  competition: string,
+  seasonId: number,
+  teamName: string | null,
+  teamColor: string | null,
+): PushMessage {
+  const base = { category: 'european_knockouts' as const, teamColor: teamColor ?? undefined, data: { seasonId: String(seasonId), competition } };
+  const comp = competition;
+  switch (change.type) {
+    case 'draw':
+      return { ...base, eventKey: `ko:${seasonId}:${comp}:${change.round}:draw:${change.opponent}`,
+        title: `🎲 ${comp} draw — ${change.opponent}`,
+        body: `${teamName ?? 'You'} will face ${change.opponent} in ${roundLabel(change.round)}.` };
+    case 'advanced':
+      return { ...base, eventKey: `ko:${seasonId}:${comp}:${change.round}:through`,
+        title: change.round === 'final' ? `🏆 ${teamName ?? 'You'} win the ${comp}!` : `✅ Through in the ${comp}`,
+        body: change.round === 'final'
+          ? `Beat ${change.opponent} in the final.`
+          : `Knocked out ${change.opponent} in ${roundLabel(change.round)}.` };
+    case 'eliminated':
+      return { ...base, eventKey: `ko:${seasonId}:${comp}:${change.round}:out`,
+        title: `❌ Out of the ${comp}`,
+        body: `${change.opponent} knocked ${teamName ?? 'you'} out in ${roundLabel(change.round)}.` };
+    case 'champion':
+      return { ...base, eventKey: `ko:${seasonId}:${comp}:champion`,
+        title: change.isUs ? `🏆 ${change.winner} win the ${comp}!` : `🏆 ${change.winner} win the ${comp}`,
+        body: `Beat ${change.runnerUp} in the final.` };
+  }
 }
 
 export function needsAttentionMessage(inboxId: number, opponent: string | null, names: string[]): PushMessage {
