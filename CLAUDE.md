@@ -321,6 +321,11 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   card's signed-from / left-to when empty; one push per transfer, or one
   `transfer` summary when more than 3 arrive at once). Squad reads only the
   human manager's team (`Team/IsHuman`), never a club you're browsing.
+  FM's squad screen has no birth dates, so each squad player without one
+  gets a sticky `missing_birth_date` alert (one per player, cleared by
+  `sweepResolvedBirthDatePushes` once a date is saved — the user adds them
+  by hand). Shirt numbers are mirrored into `hall_of_fame`, which the UI
+  reads them from.
   After a match the plugin waits for the report to open
   and sends it with the match; the dump key sends whatever screen is open.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).

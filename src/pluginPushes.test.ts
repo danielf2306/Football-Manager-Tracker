@@ -156,3 +156,16 @@ describe('transfersSyncedMessage', () => {
     expect(m).toMatchObject({ category: 'transfer', title: '🔁 2026/27 transfers synced from the game', body: 'In (4): Summerville, Rayan, Mora +1 · Out (1): Morcillo.' });
   });
 });
+
+describe('missingBirthDateMessage', () => {
+  it('is a sticky alert per player that opens the player', async () => {
+    const { missingBirthDateMessage } = await import('./pushTriggers');
+    const { isStickyCategory } = await import('./push');
+    const m = missingBirthDateMessage({ id: 42, name: 'Rayan' });
+    expect(m).toMatchObject({
+      eventKey: 'missing_birth_date:player:42', category: 'missing_birth_date', title: '⚠️ Missing birth date',
+      body: 'Rayan — add the birth date to clear this.', data: { playerName: 'Rayan', playerId: '42' },
+    });
+    expect(isStickyCategory(m.category)).toBe(true);
+  });
+});

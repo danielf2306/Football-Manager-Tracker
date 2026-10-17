@@ -511,6 +511,7 @@ export function EditPlayerSheet({
         throw new Error(j.error || `HTTP ${res.status}`);
       }
       const json = await res.json().catch(() => ({} as any));
+      window.dispatchEvent(new CustomEvent('fm-player-updated'));
 
       // Hall-of-Fame real-world stats + legend (only in a club context). Only
       // touch a category when it's non-zero now or was non-zero before, so

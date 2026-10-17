@@ -419,6 +419,7 @@ app.post('/push-tick-stale-reminders', async (req, res) => {
       checkSaveAnniversariesAndPush,
       sweepResolvedFormationPushes,
       sweepMissingOpponentFormationAndPush,
+      sweepResolvedBirthDatePushes,
     } = await import('./src/pushTriggers.js');
     const stale = await checkStaleDataAndPush(db);
     const anniv = await checkSaveAnniversariesAndPush(db);
@@ -427,8 +428,9 @@ app.post('/push-tick-stale-reminders', async (req, res) => {
     // every save. Each fire dedupes on match id so the first run picks up
     // everything and every subsequent run is a no-op for known matches.
     const missingFormation = await sweepMissingOpponentFormationAndPush(db);
-    console.log('[push] daily-tick result: stale=', stale, ' anniversaries=', anniv, ' resolvedFormation=', resolvedFormation, ' missingFormation=', missingFormation);
-    res.json({ ok: true, stale, anniversaries: anniv, resolvedFormation, missingFormation });
+    const resolvedBirthDates = await sweepResolvedBirthDatePushes(db);
+    console.log('[push] daily-tick result: stale=', stale, ' anniversaries=', anniv, ' resolvedFormation=', resolvedFormation, ' missingFormation=', missingFormation, ' resolvedBirthDates=', resolvedBirthDates);
+    res.json({ ok: true, stale, anniversaries: anniv, resolvedFormation, missingFormation, resolvedBirthDates });
   } catch (e: any) {
     console.error('[push] stale-tick failed:', e);
     res.status(500).json({ error: e.message });
@@ -5321,6 +5323,17 @@ app.post('/api/stadium-merge', async (req, res) => {
   }
 });
 
+/** A birth date saved (or a player merged / deleted) clears the sticky
+ *  missing_birth_date alerts the squad screen raised. */
+async function resolveBirthDatePushes() {
+  try {
+    const { sweepResolvedBirthDatePushes } = await import('./src/pushTriggers.js');
+    await sweepResolvedBirthDatePushes(db);
+  } catch (err) {
+    console.warn('[push] sweepResolvedBirthDatePushes failed', err);
+  }
+}
+
 // Rename a player and/or update position/retired status across the entire DB
 app.post('/api/player-rename', async (req, res) => {
   try {
@@ -5396,6 +5409,7 @@ app.post('/api/player-rename', async (req, res) => {
         console.warn('[push] retirement trigger failed for player', player.id, err);
       }
     }
+    if (birth_date !== undefined) await resolveBirthDatePushes();
 
     res.json({ success: true });
   } catch (error: any) {
@@ -10883,6 +10897,10 @@ async function importSquadScreen(target: PluginTarget, squad: Squad) {
     }
     if (cols.length === 0) continue;
     await db.run(`UPDATE players SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...cols.map((c) => u.set[c]), u.playerId);
+    // Shirt numbers are read from the Hall-of-Fame mirror (as PUT /api/players/:id keeps it).
+    if (cols.includes('shirt_number')) {
+      await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE player_name = ?', u.set.shirt_number, u.name).catch(() => {});
+    }
   }
   const added: string[] = [];
   const skipped: string[] = [];
@@ -10893,6 +10911,16 @@ async function importSquadScreen(target: PluginTarget, squad: Squad) {
     if (!r) skipped.push(p.name);
     else added.push(p.name);
   }
+  // Birth dates aren't on FM's squad screen: a sticky alert per player
+  // without one, until it's added by hand.
+  let missingBirthDates = 0;
+  try {
+    const fmIds = squad.players.map((p) => p.fmId);
+    const ids = (await db.all(`SELECT id FROM players WHERE fm_id IN (${fmIds.map(() => '?').join(',')})`, ...fmIds) as any[]).map((r) => Number(r.id));
+    const season = await ourSeasonTeam(target.seasonId);
+    const { checkMissingBirthDateAndPush } = await import('./src/pushTriggers.js');
+    missingBirthDates = await checkMissingBirthDateAndPush(db, ids, season?.team_color ?? null);
+  } catch (err: any) { console.warn('[plugin] birth-date alerts failed:', err.message); }
   if (saveId && (added.length || plan.shirtChanges.length)) {
     try {
       const season = await ourSeasonTeam(target.seasonId);
@@ -10904,7 +10932,7 @@ async function importSquadScreen(target: PluginTarget, squad: Squad) {
   }
   return {
     kind: 'squad', status: 'done', players: squad.players.length, updated: plan.updates.length,
-    shirtChanges: plan.shirtChanges, added, ...(skipped.length ? { skipped } : {}),
+    shirtChanges: plan.shirtChanges, added, missingBirthDates, ...(skipped.length ? { skipped } : {}),
   };
 }
 
@@ -18193,6 +18221,7 @@ app.put('/api/players/:id', async (req, res) => {
         await retargetPlayerNameAcrossTables(tx, retargetFrom, name);
       });
 
+      await resolveBirthDatePushes();
       return res.json({ success: true, merged: true, targetId });
     }
 
@@ -18286,6 +18315,7 @@ app.put('/api/players/:id', async (req, res) => {
         console.warn('[push] retirement trigger failed for player', playerId, err);
       }
     }
+    if (birth_date !== undefined) await resolveBirthDatePushes();
     res.json({ success: true });
   } catch (error: any) {
     console.error('Error updating player:', error);
@@ -20819,6 +20849,9 @@ async function startServer() {
     const { sweepResolvedFormationPushes } = await import('./src/pushTriggers.js');
     const swept = await sweepResolvedFormationPushes(db);
     if (swept.resolved > 0) startupLog(`[startup] Resolved ${swept.resolved} stale formation push(es)`);
+    const { sweepResolvedBirthDatePushes } = await import('./src/pushTriggers.js');
+    const births = await sweepResolvedBirthDatePushes(db);
+    if (births.resolved > 0) startupLog(`[startup] Resolved ${births.resolved} birth-date alert(s)`);
   } catch (err) {
     console.warn('[startup] sweepResolvedFormationPushes on boot failed:', (err as Error)?.message);
   }

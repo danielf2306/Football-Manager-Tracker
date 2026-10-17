@@ -13,7 +13,7 @@
    ────────────────────────────────────────────────────────────────────── */
 
 import type { Db } from './db-wrapper.js';
-import { sendPush } from './push.js';
+import { sendPush, type PushMessage } from './push.js';
 
 interface MatchContext {
   match_id: number;
@@ -1639,5 +1639,62 @@ export async function checkRivalTableCrossingAndPush(
     }
   } catch (err) {
     console.error('[pushTriggers] checkRivalTableCrossingAndPush failed:', err);
+  }
+}
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/* missing_birth_date — sticky until the player has one                      */
+/* ────────────────────────────────────────────────────────────────────────── */
+
+/** One sticky alert per player; tapping it opens the player (playerName). */
+export function missingBirthDateMessage(p: { id: number; name: string; teamColor?: string | null }): PushMessage {
+  return {
+    eventKey: `missing_birth_date:player:${p.id}`,
+    category: 'missing_birth_date',
+    title: '⚠️ Missing birth date',
+    body: `${p.name} — add the birth date to clear this.`,
+    data: { playerName: p.name, playerId: String(p.id) },
+    teamColor: p.teamColor ?? undefined,
+  };
+}
+
+/** For the squad the plugin just read: an alert for every player without
+ *  a birth date. Dedupes per player, so re-reading the squad is free. */
+export async function checkMissingBirthDateAndPush(db: Db, playerIds: number[], teamColor?: string | null): Promise<number> {
+  try {
+    if (playerIds.length === 0) return 0;
+    const rows = (await db.all(
+      `SELECT id, name FROM players
+       WHERE id IN (${playerIds.map(() => '?').join(',')})
+         AND (birth_date IS NULL OR TRIM(birth_date) = '')
+         AND (retired IS NULL OR retired = 0)`,
+      ...playerIds,
+    )) as Array<{ id: number; name: string }>;
+    for (const r of rows) await sendPush(db, missingBirthDateMessage({ id: Number(r.id), name: r.name, teamColor }));
+    return rows.length;
+  } catch (err) {
+    console.error('[pushTriggers] checkMissingBirthDateAndPush failed:', err);
+    return 0;
+  }
+}
+
+/** Resolves every open missing_birth_date alert whose player now has a
+ *  birth date — or no longer exists (merged / deleted). */
+export async function sweepResolvedBirthDatePushes(db: Db): Promise<{ resolved: number }> {
+  try {
+    const res = await db.run(`
+      UPDATE push_events
+         SET resolved_at = CURRENT_TIMESTAMP
+       WHERE category = 'missing_birth_date'
+         AND resolved_at IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM players p
+            WHERE ('missing_birth_date:player:' || p.id) = push_events.event_key
+              AND (p.birth_date IS NULL OR TRIM(p.birth_date) = '')
+         )`);
+    return { resolved: Number((res as { changes?: number }).changes ?? 0) };
+  } catch (err) {
+    console.error('[pushTriggers] sweepResolvedBirthDatePushes failed:', err);
+    return { resolved: 0 };
   }
 }
