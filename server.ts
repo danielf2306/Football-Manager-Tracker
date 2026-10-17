@@ -59,6 +59,7 @@ import { summarizeInboxItem, pluginVersionFromUserAgent } from './src/pluginActi
 import { mergeTeamStats, type MatchTeamStats } from './src/matchTeamStats.ts';
 import { mergePlayerStats, type PlayerStatLine } from './src/playerMatchStats.ts';
 import { matchGaps, screensFor } from './src/matchCoverage.ts';
+import { renderCoveragePage, type CoverageSave } from './src/coveragePage.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
 import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
 import { importWikipediaCrests } from './src/crestImporter.ts';
@@ -6573,47 +6574,82 @@ app.post('/api/seasons', async (req, res) => {
    Deliberately NOT competition-filtered: it's a lookup table keyed by match
    id, so a caller that filtered its matches just finds fewer keys.
    ────────────────────────────────────────────────────────────────────── */
+/** A season's matches with the in-game data they still lack (matchGaps). */
+async function seasonCoverage(seasonId: number) {
+  const season = await db.get('SELECT id, name FROM seasons WHERE id = ?', seasonId) as any;
+  const rows = await db.all(
+    `SELECT m.id, m.match_date, m.opponent, m.competition, m.venue, m.goals_for, m.goals_against, m.fm_team_stats,
+            (SELECT COUNT(*) FROM match_player_stats s WHERE s.match_id = m.id) AS players,
+            (SELECT COUNT(*) FROM match_player_stats s WHERE s.match_id = m.id AND s.rating > 0) AS rated,
+            (SELECT COUNT(*) FROM match_player_stats s WHERE s.match_id = m.id AND s.minutes_played IS NOT NULL) AS with_minutes,
+            (SELECT COUNT(*) FROM match_player_stats s WHERE s.match_id = m.id AND s.fm_stats IS NOT NULL) AS with_fm_stats
+     FROM matches m WHERE m.season_id = ? ORDER BY m.match_date ASC, m.id ASC`,
+    seasonId,
+  ) as any[];
+  const playerStatsInUse = rows.some((r) => Number(r.with_fm_stats) > 0);
+  const matches = rows.map((r) => {
+    const gaps = matchGaps(r, { playerStatsInUse });
+    return {
+      id: Number(r.id), date: r.match_date ?? null, opponent: r.opponent, competition: r.competition,
+      venue: r.venue, goalsFor: Number(r.goals_for), goalsAgainst: Number(r.goals_against),
+      gaps, screens: screensFor(gaps),
+    };
+  });
+  return {
+    season: season ? { id: Number(season.id), name: String(season.name) } : null,
+    total: matches.length,
+    complete: matches.filter((m) => m.gaps.length === 0).length,
+    playerStatsInUse,
+    matches: matches.filter((m) => m.gaps.length > 0),
+  };
+}
+
+/** The seasons of a save's current club, newest first, and the active one. */
+async function saveSeasons(saveId: number) {
+  const save = await db.get('SELECT current_tenure_id FROM saves WHERE id = ?', saveId) as any;
+  const seasons = save?.current_tenure_id
+    ? await db.all('SELECT id, name, is_ended FROM seasons WHERE tenure_id = ? ORDER BY id DESC', save.current_tenure_id) as any[]
+    : [];
+  return { seasons, active: pickActiveSeason(seasons) ?? null };
+}
+
 // The season's matches still missing in-game data (ratings, minutes, both
 // teams' stats, the Advanced Stats tab, player stats) — the plugin screen's
 // "to open in FM" list. ?seasonId= or the save's active season.
 app.get('/api/saves/:id/fm-coverage', async (req, res) => {
   try {
-    const saveId = Number(req.params.id);
-    let seasonId = req.query.seasonId ? Number(req.query.seasonId) : null;
-    if (!seasonId) {
-      const save = await db.get('SELECT current_tenure_id FROM saves WHERE id = ?', saveId) as any;
-      const seasons = save?.current_tenure_id
-        ? await db.all('SELECT id, name, is_ended FROM seasons WHERE tenure_id = ? ORDER BY id DESC', save.current_tenure_id) as any[]
-        : [];
-      seasonId = pickActiveSeason(seasons)?.id ?? null;
-    }
+    const seasonId = req.query.seasonId ? Number(req.query.seasonId) : (await saveSeasons(Number(req.params.id))).active?.id ?? null;
     if (!seasonId) return res.json({ season: null, total: 0, complete: 0, matches: [] });
-    const season = await db.get('SELECT id, name FROM seasons WHERE id = ?', seasonId) as any;
-    const rows = await db.all(
-      `SELECT m.id, m.match_date, m.opponent, m.competition, m.venue, m.goals_for, m.goals_against, m.fm_team_stats,
-              (SELECT COUNT(*) FROM match_player_stats s WHERE s.match_id = m.id) AS players,
-              (SELECT COUNT(*) FROM match_player_stats s WHERE s.match_id = m.id AND s.rating > 0) AS rated,
-              (SELECT COUNT(*) FROM match_player_stats s WHERE s.match_id = m.id AND s.minutes_played IS NOT NULL) AS with_minutes,
-              (SELECT COUNT(*) FROM match_player_stats s WHERE s.match_id = m.id AND s.fm_stats IS NOT NULL) AS with_fm_stats
-       FROM matches m WHERE m.season_id = ? ORDER BY m.match_date ASC, m.id ASC`,
-      seasonId,
+    res.json(await seasonCoverage(seasonId));
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// The same list as a report you open in a browser (JSON to fetch;
+// ?format= forces either): every save's active season, or ?season=all for
+// every season of the save's current club; ?saveId= for one save.
+app.get('/api/matches/missing-data', async (req, res) => {
+  try {
+    const saveId = req.query.saveId ? Number(req.query.saveId) : null;
+    const allSeasons = String(req.query.season ?? '') === 'all';
+    const saves = await db.all(
+      `SELECT sv.id, sv.name, t.team_name FROM saves sv LEFT JOIN tenures t ON t.id = sv.current_tenure_id
+       WHERE ${saveId ? 'sv.id = ?' : '(sv.is_archived IS NULL OR sv.is_archived = 0)'} ORDER BY sv.id`,
+      ...(saveId ? [saveId] : []),
     ) as any[];
-    const playerStatsInUse = rows.some((r) => Number(r.with_fm_stats) > 0);
-    const matches = rows.map((r) => {
-      const gaps = matchGaps(r, { playerStatsInUse });
-      return {
-        id: Number(r.id), date: r.match_date ?? null, opponent: r.opponent, competition: r.competition,
-        venue: r.venue, goalsFor: Number(r.goals_for), goalsAgainst: Number(r.goals_against),
-        gaps, screens: screensFor(gaps),
-      };
-    });
-    res.json({
-      season: season ? { id: Number(season.id), name: season.name } : null,
-      total: matches.length,
-      complete: matches.filter((m) => m.gaps.length === 0).length,
-      playerStatsInUse,
-      matches: matches.filter((m) => m.gaps.length > 0),
-    });
+    const out: CoverageSave[] = [];
+    for (const sv of saves) {
+      const { seasons, active } = await saveSeasons(Number(sv.id));
+      const pick = allSeasons ? seasons : active ? [active] : [];
+      const list = [];
+      for (const se of pick) list.push(await seasonCoverage(Number(se.id)));
+      out.push({ saveId: Number(sv.id), saveName: sv.name, teamName: sv.team_name ?? null, seasons: list.filter((x) => x.season) as CoverageSave['seasons'] });
+    }
+    const forced = typeof req.query.format === 'string' ? req.query.format : null;
+    const wantsHtml = forced === 'html' || (forced !== 'json' && req.accepts(['json', 'html']) === 'html');
+    if (wantsHtml) return res.type('text/html; charset=utf-8').send(renderCoveragePage(out, { allSeasons }));
+    res.json({ saves: out });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }

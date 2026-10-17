@@ -364,7 +364,9 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   screen's "Missing in-game data" (`GET /api/saves/:id/fm-coverage`, pure
   `src/matchCoverage.ts`) lists the active season's matches still lacking
   ratings / minutes / team stats / Advanced Stats / player stats, with the
-  FM screens to open for each.
+  FM screens to open for each. The same list is a browser report at
+  `GET /api/matches/missing-data` (`src/coveragePage.ts`; HTML or JSON,
+  `?season=all`, `?saveId=`) — both read `seasonCoverage()` in server.ts.
   After a match the plugin waits for the report to open
   and sends it with the match; the dump key sends whatever screen is open.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
@@ -379,6 +381,7 @@ auto-deploys from `main`).
 | The app | https://football-manager-tracker.onrender.com |
 | **Duplicate grounds report** | **https://football-manager-tracker.onrender.com/api/stadiums/duplicates** |
 | **Birth dates report** | **https://football-manager-tracker.onrender.com/api/players/birth-dates** |
+| **Missing match data report** | **https://football-manager-tracker.onrender.com/api/matches/missing-data** (`?season=all`, `?saveId=`) |
 
 **When the user asks for "the duplicates report", "the stadiums report", or
 anything about finding grounds saved under more than one name, give them that
