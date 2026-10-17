@@ -241,6 +241,7 @@
 .fmsaves .archbtn:hover { color: var(--ink); border-color: var(--line); }
 .fmsaves .archbtn:disabled { opacity: .4; cursor: default; }
 @media (hover: none) { .fmsaves .archbtn { opacity: 1; } }
+.fmsaves .renamebtn { right: 47px; }
 
 /* ── archived saves zone (bottom of the page) ── */
 .fmsaves .archzone { padding: 0 20px 30px; max-width: 1180px; width: 100%; margin: 0 auto; }
