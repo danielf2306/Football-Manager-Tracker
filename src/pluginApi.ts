@@ -199,6 +199,9 @@ export interface PluginPlayerExtra {
 export interface PluginMatchExtras {
   fmMatchId: string | null;
   players: PluginPlayerExtra[];
+  /** FM commentary events worth a push (injuries, first goal for the club,
+   *  scoring against a former club) — our players only, keyed by FM id. */
+  events: Array<{ kind: string; minute: number | null; fmId: number }>;
 }
 
 export function pluginMatchExtras(raw: unknown): PluginMatchExtras {
@@ -221,7 +224,12 @@ export function pluginMatchExtras(raw: unknown): PluginMatchExtras {
         started: typeof p.started === 'boolean' ? p.started : null,
       };
     });
-  return { fmMatchId, players };
+  const events = (Array.isArray(r.fm_events) ? r.fm_events : [])
+    .filter((e): e is Record<string, unknown> => !!e && typeof e === 'object')
+    .slice(0, 50)
+    .map((e) => ({ kind: toStr(e.kind, 80) ?? '', minute: toInt(e.minute) ?? null, fmId: toInt(e.fm_id) ?? 0 }))
+    .filter((e) => /^Event\w+$/.test(e.kind) && e.fmId > 0);
+  return { fmMatchId, players, events };
 }
 
 /**

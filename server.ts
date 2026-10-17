@@ -10059,8 +10059,10 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
       await p.checkYouthPromotionAndPush(db, seasonId, freshMatchIds);
       await p.checkMissingOpponentFormationAndPush(db, freshMatchIds);
       await p.checkRivalDerbyAndPush(db, freshMatchIds);
+      const { checkRedCardsAndPush } = await import('./src/pluginPushes.js');
       for (const mid of freshMatchIds) {
         await p.checkGoalFestMatchAndPush(db, mid);
+        await checkRedCardsAndPush(db, mid);
       }
     } catch (err) {
       console.warn('[push] extra match/season triggers failed for season', seasonId, err);
@@ -10322,6 +10324,12 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
   if (out.body?.needsResolution) {
     const result = { ambiguousNames: out.body.ambiguousNames };
     await finishPluginEvent(inboxId, 'needs_resolution', result, null);
+    // Nothing on screen tells the user a match is stuck — the push does.
+    try {
+      const { needsAttentionMessage } = await import('./src/pluginPushes.js');
+      const { sendPush } = await import('./src/push.js');
+      await sendPush(db, needsAttentionMessage(inboxId, String(pending[0]?.match.opponent ?? '') || null, Object.keys(out.body.ambiguousNames || {})));
+    } catch (err: any) { console.warn('[plugin] needs-attention push failed:', err.message); }
     return { status: 202, body: { status: 'needs_resolution', inboxId, ...result } };
   }
 
@@ -10329,7 +10337,12 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
   // from; with one match per batch (what the plugin sends) that's certain.
   const inserted: any[] = out.body?.insertedMatches ?? [];
   if (pending.length === 1 && inserted.length === 1) {
-    await attachFmData(Number(inserted[0].matchId), pending[0].extras, resolutions);
+    const matchId = Number(inserted[0].matchId);
+    await attachFmData(matchId, pending[0].extras, resolutions);
+    // After attachFmData: super-sub / FM-event pushes need the fm_id and
+    // sub columns it writes.
+    const { checkPluginMatchAndPush } = await import('./src/pluginPushes.js');
+    await checkPluginMatchAndPush(db, matchId, pending[0].extras.events);
   } else if (inserted.length > 0) {
     console.warn(`[plugin] ${pending.length} matches in one batch — FM ids / minutes not attached`);
   }

@@ -145,6 +145,14 @@ describe('pluginMatchExtras', () => {
     expect(x.players[1].fmId).toBe(42058059);
     expect(x.players[2]).toMatchObject({ fmId: null, minutesPlayed: null, started: null });
   });
+  it('keeps well-formed FM events only', () => {
+    const x = pluginMatchExtras({ fm_events: [
+      { kind: 'EventPlayerInjuredForcedOff', minute: 75, fm_id: 42058069 },
+      { kind: 'not an event', minute: 1, fm_id: 1 },
+      { kind: 'EventFirstEverGoalForClub', fm_id: 0 },
+    ] });
+    expect(x.events).toEqual([{ kind: 'EventPlayerInjuredForcedOff', minute: 75, fmId: 42058069 }]);
+  });
   it('rejects a non-numeric match id', () => {
     expect(pluginMatchExtras({ fm_match_id: 'abc' }).fmMatchId).toBeNull();
     expect(pluginMatchExtras(null).players).toEqual([]);

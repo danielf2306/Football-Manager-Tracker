@@ -179,6 +179,14 @@ namespace FMTrackerBridge
                 else if (e.Kind == "EventSentOff" || e.Kind.StartsWith("EventSentOffFor")) line.RedCards = 1;
             }
 
+            // ── FM moments the app turns into pushes ───────────────────
+            foreach (var e in events.Where(e => PushKinds.Contains(e.Kind)))
+            {
+                var id = e.PlayerIds.Length > 0 ? e.PlayerIds[0] : -1;
+                if (byId.TryGetValue(id, out var who) && who.Team == ours)
+                    m.FmEvents.Add(new FmEventDto { Kind = e.Kind, Minute = Minute(e.TimeSlice), FmId = id });
+            }
+
             m.Players = lines.Values.ToList();
             m.PenaltiesScored = m.GoalEvents.Count(g => g.IsPenalty && !g.IsPenaltyMissed && !g.IsOwnGoal);
             m.PenaltiesWon = m.GoalEvents.Count(g => g.IsPenalty && !g.IsOwnGoal);
@@ -213,6 +221,13 @@ namespace FMTrackerBridge
 
         private static bool Near(List<MatchRecorder.EventRec> events, int slice, Func<string, bool> kind) =>
             events.Any(x => Math.Abs(x.TimeSlice - slice) <= SlicesPerMinute / 2 && kind(x.Kind));
+
+        /// <summary>Event kinds forwarded as fm_events (see src/pluginPushes.ts).</summary>
+        private static readonly HashSet<string> PushKinds = new()
+        {
+            "EventPlayerInjuredForcedOff", "EventPlayerInjuredSentOff",
+            "EventFirstEverGoalForClub", "EventScoredAgainstFormerClub",
+        };
 
         /// <summary>Kinds seen carrying substitutions: EventSubstitution,
         /// EventDoubleSubstitution, EventTripleSubstitution(AtHalfTime),

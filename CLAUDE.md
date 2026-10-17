@@ -243,6 +243,16 @@ spellings — and sometimes two genuinely different names ("Sammy Ofer Stadium"
 - `text` can be used for manual stat input or as additional context alongside images.
 - The OCR prompt includes strict instructions against "autocorrecting" fictional player names — Claude must transcribe exactly what it reads.
 
+### Push notifications
+
+**Every new kind of data the app starts detecting gets a matching push.**
+Categories live in `PUSH_CATEGORIES` (`src/push.ts`) — the Settings screen
+reads them from the server, so a new category needs no client change — and
+triggers live in `src/pushTriggers.ts` / `src/pluginPushes.ts`. Pushes are
+deduped by `eventKey` and honour the per-category mute; tapping one routes by
+`data.playerName` (profile) or `data.matchId` (match sheet). Keep the message
+builders pure and tested (see `src/pluginPushes.test.ts`).
+
 ### Goal Scorer & Assister Recognition (OCR)
 
 When reading match screenshots that show goal events with scorer and assister:

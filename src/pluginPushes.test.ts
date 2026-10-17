@@ -1,0 +1,86 @@
+import { describe, it, expect } from 'vitest';
+import {
+  matchRecordedMessage,
+  superSubMessage,
+  redCardMessage,
+  fmEventMessage,
+  needsAttentionMessage,
+  type PushMatchContext,
+} from './pluginPushes';
+
+const away: PushMatchContext = {
+  matchId: 42,
+  teamName: 'Maccabi Haifa',
+  opponent: 'Maccabi Petach-Tikva',
+  competition: "Ligat Ha'Al",
+  goalsFor: 8,
+  goalsAgainst: 0,
+  venue: 'away',
+  teamColor: '#16a34a',
+};
+
+describe('matchRecordedMessage', () => {
+  it('writes the score the way the fixture reads (home team first)', () => {
+    const m = matchRecordedMessage(away, [{ name: 'Gabay', goals: 3 }, { name: 'Mora', goals: 2 }, { name: 'Rayan', goals: 1 }]);
+    expect(m.title).toBe('📥 Match saved from FM — Maccabi Petach-Tikva 0-8 Maccabi Haifa');
+    expect(m.body).toBe("Ligat Ha'Al · Gabay ×3, Mora ×2, Rayan");
+    expect(m.category).toBe('plugin_match_recorded');
+    expect(m.eventKey).toBe('plugin_match:42');
+    expect(m.data).toEqual({ matchId: '42' });
+  });
+  it('home fixture + no scorers', () => {
+    const m = matchRecordedMessage({ ...away, venue: 'home', goalsFor: 0, goalsAgainst: 0, competition: null }, []);
+    expect(m.title).toBe('📥 Match saved from FM — Maccabi Haifa 0-0 Maccabi Petach-Tikva');
+    expect(m.body).toBe('Recorded in-game, no upload needed.');
+  });
+});
+
+describe('superSubMessage', () => {
+  it('describes what the sub added and when he came on', () => {
+    const m = superSubMessage(away, { playerId: 7, name: 'Dappa', subOnMinute: 71, goals: 1, assists: 0 })!;
+    expect(m.title).toBe('🔁 Super sub — Dappa');
+    expect(m.body).toBe("Came on in the 71' and added a goal vs Maccabi Petach-Tikva.");
+    expect(m.data?.playerName).toBe('Dappa');
+  });
+  it('is null for a sub who did nothing', () => {
+    expect(superSubMessage(away, { playerId: 7, name: 'X', subOnMinute: 80, goals: 0, assists: 0 })).toBeNull();
+  });
+  it('re-keys when the contribution changes (edit after upload)', () => {
+    const a = superSubMessage(away, { playerId: 7, name: 'X', subOnMinute: 80, goals: 1, assists: 0 })!;
+    const b = superSubMessage(away, { playerId: 7, name: 'X', subOnMinute: 80, goals: 1, assists: 1 })!;
+    expect(a.eventKey).not.toBe(b.eventKey);
+    expect(b.body).toContain('a goal and an assist');
+  });
+});
+
+describe('redCardMessage', () => {
+  it('names the player and the match', () => {
+    const m = redCardMessage(away, { playerId: 3, name: 'Shtaifman' });
+    expect(m).toMatchObject({ category: 'red_card', title: '🟥 Shtaifman sent off', eventKey: 'red_card:match:42:player:3' });
+  });
+});
+
+describe('fmEventMessage', () => {
+  const e = (kind: string) => ({ kind, minute: 75, playerId: 9, playerName: 'Cohen' });
+  it('maps injuries', () => {
+    expect(fmEventMessage(away, e('EventPlayerInjuredForcedOff'))).toMatchObject({
+      category: 'player_injury', title: '🩹 Cohen injured', body: "Forced off in the 75' vs Maccabi Petach-Tikva.",
+    });
+  });
+  it('maps FM story moments; the first-goal key is per player, not per match', () => {
+    expect(fmEventMessage(away, e('EventFirstEverGoalForClub'))).toMatchObject({
+      category: 'player_story', eventKey: 'story:first_goal:player:9', title: '🎉 Cohen — first goal for Maccabi Haifa!',
+    });
+    expect(fmEventMessage(away, e('EventScoredAgainstFormerClub'))?.category).toBe('player_story');
+  });
+  it('ignores everything else', () => {
+    expect(fmEventMessage(away, e('EventGoalScored'))).toBeNull();
+  });
+});
+
+describe('needsAttentionMessage', () => {
+  it('asks for the one name, or counts several', () => {
+    expect(needsAttentionMessage(5, 'Beitar', ['Khalaily']).body).toBe('vs Beitar: confirm "Khalaily" to save it.');
+    expect(needsAttentionMessage(5, null, ['A', 'B']).body).toBe('confirm 2 player names to save it.');
+  });
+});

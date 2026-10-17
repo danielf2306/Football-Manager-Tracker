@@ -60,6 +60,15 @@ namespace FMTrackerBridge
         [JsonPropertyName("players")] public List<PlayerLineDto> Players { get; set; } = new();
         [JsonPropertyName("goal_events")] public List<GoalEventDto> GoalEvents { get; set; } = new();
         [JsonPropertyName("opposition_goal_events")] public List<OppositionGoalDto> OppositionGoalEvents { get; set; } = new();
+        /// <summary>FM moments worth a push (injury, first goal for the club, …) — our players only.</summary>
+        [JsonPropertyName("fm_events")] public List<FmEventDto> FmEvents { get; set; } = new();
+    }
+
+    public sealed class FmEventDto
+    {
+        [JsonPropertyName("kind")] public string Kind { get; set; } = "";
+        [JsonPropertyName("minute")] public int Minute { get; set; }
+        [JsonPropertyName("fm_id")] public int FmId { get; set; }
     }
 
     public sealed class PlayerLineDto
