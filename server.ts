@@ -58,6 +58,7 @@ import { createRateLimiter } from './src/rateLimit.ts';
 import { summarizeInboxItem, pluginVersionFromUserAgent } from './src/pluginActivity.ts';
 import { mergeTeamStats, type MatchTeamStats } from './src/matchTeamStats.ts';
 import { mergePlayerStats, type PlayerStatLine } from './src/playerMatchStats.ts';
+import { matchGaps, screensFor } from './src/matchCoverage.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
 import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
 import { importWikipediaCrests } from './src/crestImporter.ts';
@@ -6572,6 +6573,52 @@ app.post('/api/seasons', async (req, res) => {
    Deliberately NOT competition-filtered: it's a lookup table keyed by match
    id, so a caller that filtered its matches just finds fewer keys.
    ────────────────────────────────────────────────────────────────────── */
+// The season's matches still missing in-game data (ratings, minutes, both
+// teams' stats, the Advanced Stats tab, player stats) — the plugin screen's
+// "to open in FM" list. ?seasonId= or the save's active season.
+app.get('/api/saves/:id/fm-coverage', async (req, res) => {
+  try {
+    const saveId = Number(req.params.id);
+    let seasonId = req.query.seasonId ? Number(req.query.seasonId) : null;
+    if (!seasonId) {
+      const save = await db.get('SELECT current_tenure_id FROM saves WHERE id = ?', saveId) as any;
+      const seasons = save?.current_tenure_id
+        ? await db.all('SELECT id, name, is_ended FROM seasons WHERE tenure_id = ? ORDER BY id DESC', save.current_tenure_id) as any[]
+        : [];
+      seasonId = pickActiveSeason(seasons)?.id ?? null;
+    }
+    if (!seasonId) return res.json({ season: null, total: 0, complete: 0, matches: [] });
+    const season = await db.get('SELECT id, name FROM seasons WHERE id = ?', seasonId) as any;
+    const rows = await db.all(
+      `SELECT m.id, m.match_date, m.opponent, m.competition, m.venue, m.goals_for, m.goals_against, m.fm_team_stats,
+              (SELECT COUNT(*) FROM match_player_stats s WHERE s.match_id = m.id) AS players,
+              (SELECT COUNT(*) FROM match_player_stats s WHERE s.match_id = m.id AND s.rating > 0) AS rated,
+              (SELECT COUNT(*) FROM match_player_stats s WHERE s.match_id = m.id AND s.minutes_played IS NOT NULL) AS with_minutes,
+              (SELECT COUNT(*) FROM match_player_stats s WHERE s.match_id = m.id AND s.fm_stats IS NOT NULL) AS with_fm_stats
+       FROM matches m WHERE m.season_id = ? ORDER BY m.match_date ASC, m.id ASC`,
+      seasonId,
+    ) as any[];
+    const playerStatsInUse = rows.some((r) => Number(r.with_fm_stats) > 0);
+    const matches = rows.map((r) => {
+      const gaps = matchGaps(r, { playerStatsInUse });
+      return {
+        id: Number(r.id), date: r.match_date ?? null, opponent: r.opponent, competition: r.competition,
+        venue: r.venue, goalsFor: Number(r.goals_for), goalsAgainst: Number(r.goals_against),
+        gaps, screens: screensFor(gaps),
+      };
+    });
+    res.json({
+      season: season ? { id: Number(season.id), name: season.name } : null,
+      total: matches.length,
+      complete: matches.filter((m) => m.gaps.length === 0).length,
+      playerStatsInUse,
+      matches: matches.filter((m) => m.gaps.length > 0),
+    });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // FM's per-player numbers for one match (match_player_stats.fm_stats) —
 // fetched by the match sheet on open rather than riding in /lineups, which
 // every screen loads.

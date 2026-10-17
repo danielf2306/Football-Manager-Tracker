@@ -7,6 +7,7 @@ import {
 } from '@/src/components/ui/Sheet';
 import { Select } from '@/src/components/ui/Select';
 import { useFetch } from '../hooks/useFetch';
+import { GAP_LABEL, type CoverageGap } from '@/src/matchCoverage';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -160,6 +161,8 @@ export function PluginSheet({
           </div>
         )}
 
+        {open && saveId != null && <CoveragePanel saveId={saveId} onOpenMatch={onClose} />}
+
         <div className="panel">
           <div className="ph">
             <span className="pn" aria-hidden>≡</span>
@@ -196,6 +199,95 @@ export function PluginSheet({
       </div>
     </Sheet>
   );
+}
+
+type Coverage = {
+  season: { id: number; name: string } | null;
+  total: number;
+  complete: number;
+  matches: Array<{
+    id: number; date: string | null; opponent: string; competition: string; venue: string;
+    goalsFor: number; goalsAgainst: number; gaps: CoverageGap[]; screens: string[];
+  }>;
+};
+
+/** The active season's matches still missing in-game data, each with the
+ *  FM screens to open for it (press the dump key on each). Tapping one
+ *  opens the match in the app. */
+function CoveragePanel({ saveId, onOpenMatch }: { saveId: number; onOpenMatch: () => void }) {
+  const { data } = useFetch<Coverage>(`/api/saves/${saveId}/fm-coverage`);
+  const [showAll, setShowAll] = React.useState(false);
+  if (!data?.season || data.total === 0) return null;
+  const list = showAll ? data.matches : data.matches.slice(0, 8);
+  const open = (matchId: number) => {
+    try {
+      window.dispatchEvent(new CustomEvent('fm-push-tap', { detail: { data: { matchId: String(matchId), saveId: String(saveId) } } }));
+    } catch { /* SSR */ }
+    onOpenMatch();
+  };
+  return (
+    <div className="panel">
+      <div className="ph">
+        <span className="pn" aria-hidden>◐</span>
+        <span className="pt">
+          Missing in-game data
+          <span className="ct">{data.complete}/{data.total} complete · {data.season.name}</span>
+        </span>
+      </div>
+      {data.matches.length === 0 ? (
+        <div className="pc">
+          <div className="text-[12.5px]" style={{ color: 'var(--ink-2)' }}>Every match this season has its in-game data. 🎉</div>
+        </div>
+      ) : (
+        <div>
+          <div className="text-[11.5px]" style={{ color: 'var(--ink-3)', padding: '10px 13px 4px' }}>
+            Open the match in FM (fixtures → the result), then press the dump key on each screen listed. Nothing already saved is overwritten.
+          </div>
+          {list.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => open(m.id)}
+              className="w-full text-left flex items-start gap-3"
+              style={{ padding: '10px 13px', borderTop: '1px solid var(--line-soft)', background: 'transparent', cursor: 'pointer' }}
+            >
+              <span className="shrink-0 text-[11px] font-semibold" style={{ width: 46, color: 'var(--ink-3)' }}>{shortDate(m.date)}</span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[13px] font-bold truncate" style={{ color: 'var(--ink)' }}>
+                  {m.venue === 'away' ? '@ ' : 'vs '}{m.opponent} {m.goalsFor}-{m.goalsAgainst}
+                </span>
+                <span className="flex flex-wrap gap-1 mt-1">
+                  {m.gaps.map((g) => (
+                    <span key={g} className="text-[10px] font-bold rounded px-1.5 py-0.5" style={{ background: 'var(--gold-soft)', color: 'var(--gold)' }}>
+                      {GAP_LABEL[g]}
+                    </span>
+                  ))}
+                </span>
+                <span className="block text-[10.5px] mt-1" style={{ color: 'var(--ink-3)' }}>In FM: {m.screens.join(' → ')}</span>
+              </span>
+              <span aria-hidden className="shrink-0" style={{ color: 'var(--ink-4)', fontWeight: 800 }}>›</span>
+            </button>
+          ))}
+          {data.matches.length > 8 && (
+            <button
+              type="button"
+              onClick={() => setShowAll((v) => !v)}
+              className="w-full"
+              style={{ padding: '9px 0', borderTop: '1px solid var(--line-soft)', background: 'transparent', cursor: 'pointer', fontSize: 10.5, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent)' }}
+            >
+              {showAll ? 'Show fewer' : `Show all ${data.matches.length}`}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function shortDate(d: string | null): string {
+  if (!d) return '—';
+  const x = new Date(`${d}T00:00:00Z`);
+  return Number.isNaN(x.getTime()) ? d : x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
 /** A match waiting for names (choose + confirm), or one that failed. */
