@@ -200,6 +200,7 @@ function PushRow({ item, onNavigate }: { item: PushHistoryItem; onNavigate: () =
   const matchId = Number(data?.matchId);
   const seasonId = Number(data?.seasonId);
   const saveId = Number(data?.saveId);
+  const inboxId = Number(data?.inboxId);
   const playerName = typeof data?.playerName === 'string' && data.playerName.trim().length > 0
     ? data.playerName.trim()
     : null;
@@ -210,7 +211,9 @@ function PushRow({ item, onNavigate }: { item: PushHistoryItem; onNavigate: () =
     // Save-only categories (stale_data_reminder, save_anniversary)
     // still deserve a tap target — dropping the user on the save home is
     // more useful than a dead row.
-    || (Number.isFinite(saveId) && saveId > 0);
+    || (Number.isFinite(saveId) && saveId > 0)
+    // A plugin batch waiting on the user opens the plugin sheet.
+    || (Number.isFinite(inboxId) && inboxId > 0);
 
   const handleClick = () => {
     if (!canNavigate) return;
@@ -219,6 +222,7 @@ function PushRow({ item, onNavigate }: { item: PushHistoryItem; onNavigate: () =
     if (Number.isFinite(seasonId) && seasonId > 0) payload.seasonId = String(seasonId);
     if (Number.isFinite(saveId) && saveId > 0) payload.saveId = String(saveId);
     if (playerName) payload.playerName = playerName;
+    if (Number.isFinite(inboxId) && inboxId > 0) payload.inboxId = String(inboxId);
     // Category is what tells AppV2 whether a season-scoped push should
     // land on Matches (default), Records (streaks, trophies, club
     // records) or Stats (club-goal milestones). The native tap path

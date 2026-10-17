@@ -12,6 +12,7 @@ import { PlayerUniverse } from './views/PlayerUniverse';
 import { SaveLanding } from './views/SaveLanding';
 import { SaveScope } from './views/SaveScope';
 import { SettingsSheet, applyStoredTheme } from './views/SettingsSheet';
+import { PluginSheet } from './views/PluginSheet';
 import { ToastProvider } from './hooks/ToastProvider';
 import { PreferencesProvider, BallController, applyStoredPreferences } from './hooks/PreferencesProvider';
 import { AmbientBackground } from './components/motion';
@@ -447,6 +448,9 @@ export default function AppV2() {
   // Rivals card passes 'rivals' so Manage lands directly on the editor
   // instead of the top of Settings.
   const [settingsFocus, setSettingsFocus] = React.useState<string | null>(null);
+  // The FM26 plugin sheet — opened from Settings, or by tapping an
+  // "in-game match is waiting" push (data.inboxId).
+  const [pluginOpen, setPluginOpen] = React.useState(false);
   const openSettings = React.useCallback((focus?: string) => {
     setSettingsFocus(focus ?? null);
     setSettingsOpen(true);
@@ -467,6 +471,11 @@ export default function AppV2() {
         data?: Record<string, string>;
       } | undefined;
       const data = detail?.data ?? {};
+      // A plugin batch waiting on the user — its answers live in the plugin sheet.
+      if (Number(data.inboxId) > 0 && !(Number(data.matchId) > 0)) {
+        setPluginOpen(true);
+        return;
+      }
       const matchId = Number(data.matchId);
       const seasonId = Number(data.seasonId);
       const playerName = typeof data.playerName === 'string' && data.playerName.trim().length > 0
@@ -736,7 +745,9 @@ export default function AppV2() {
             activeSaveId={landingSave?.id ?? null}
             activeSaveName={landingSave?.team_name ?? landingSave?.name ?? null}
             focusSection={settingsFocus}
+            onOpenPlugin={() => setPluginOpen(true)}
           />
+          <PluginSheet open={pluginOpen} onClose={() => setPluginOpen(false)} saveId={landingSave?.id ?? null} />
         </div>
       </PushCenterProvider>
       </ToastProvider>

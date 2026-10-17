@@ -101,6 +101,12 @@ SendOnKey = true         # מקש ההעתקה שולח גם את המסך הנ�
 
 **שלח לי את שלושת הקבצים מ-`discovery\`** — `types-*.txt`, `references-*.txt`, `fulltime-*.txt` — ממנו נכתוב את ה-hooks של שלב 2.
 
+## מסך הפלאגין באפליקציה
+
+הגדרות ← **In-game plugin** ← Open (או לחיצה על פוש "An in-game match is waiting for you"):
+מתי הפלאגין התחבר לאחרונה ובאיזו גרסה, משחקים שמחכים לאישור שם שחקן (בוחרים ולוחצים Confirm & save),
+משחקים שנכשלו (Try again / Dismiss), ורשימה של כל מה שהגיע.
+
 ## API (לעיון)
 
 כל הבקשות עם `Authorization: Bearer <PLUGIN_TOKEN>`.
@@ -111,6 +117,8 @@ SendOnKey = true         # מקש ההעתקה שולח גם את המסך הנ�
 | `POST /api/plugin/screens` | `{ eventId, save?, trigger, match?, lines: ["path = value", ...] }` — שורות מעץ ה-binding; השרת מזהה ומפענח (`src/pluginScreens.ts`): דו"ח משחק, טבלה, סבב נוקאאוט, משחקים קרובים, סגל, היסטוריית העברות |
 | `POST /api/plugin/matches` | `{ eventId, save?, seasonId?, matches: [...] }` — אותו מבנה כמו `extract_match_stats` |
 | `POST /api/plugin/events/:kind` | `league_table` / `squad` / `transfers` / `discovery` / `raw` — נשמר גולמי ב-inbox עד שיהיה לו importer |
+| `GET /api/plugin/activity` | סטטוס הפלאגין + מה מחכה + שורה קריאה לכל פריט (`?saveId=`) — מה שמסך הפלאגין באפליקציה מציג |
+| `POST /api/plugin/inbox/:id/dismiss` | הנחת פריט תקוע בצד |
 | `GET /api/plugin/inbox` | מה הגיע ומה הסטטוס (`done` / `needs_resolution` / `failed` / `rejected` / `stored`) — נפתח גם מהדפדפן כשמחוברים לאפליקציה |
 | `GET /api/plugin/inbox/:id` | פריט מלא כולל ה-payload |
 | `POST /api/plugin/inbox/:id/retry` | הרצה מחדש, אפשר עם `{ playerNameResolutions: { "Khalaily": "Khalaili" } }` |

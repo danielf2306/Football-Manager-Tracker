@@ -276,7 +276,17 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   plugin's `Models.cs`, and the tool `input_schema` in sync.
 - **Everything is logged to `plugin_inbox`** first (idempotent on
   `client_event_id`). `needs_resolution` batches wait there until
-  `POST /api/plugin/inbox/:id/retry` supplies `playerNameResolutions`.
+  `POST /api/plugin/inbox/:id/retry` supplies `playerNameResolutions`
+  (or `/dismiss` sets them aside).
+- **The plugin screen in the app** (`src/v2/views/PluginSheet.tsx`, owned
+  by AppV2; opened from Settings → In-game plugin, or by tapping a push
+  carrying `data.inboxId`) reads `GET /api/plugin/activity`: when the plugin
+  last called in (`app_config.plugin_last_seen`, version from its
+  User-Agent), what needs the user (confirm names / retry / dismiss), and
+  one line per inbox row — summarised by the pure `src/pluginActivity.ts`.
+  With no `APP_PASSWORD`, these app-facing routes (`/activity`, `/inbox*`)
+  are open like the rest of `/api`; the plugin's write routes still need
+  the token. Squad / transfer reads that changed something are logged too.
   Non-match kinds (league_table, squad, transfers, discovery) are stored raw
   until they get importers.
 - **FM identity & minutes** (`pluginMatchExtras` / `applyFmIdentity` in
