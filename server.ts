@@ -111,7 +111,7 @@ async function migrateOpponentNames(database: Db): Promise<void> {
     console.error('[startup] opponent canonicalisation failed:', err?.message);
   }
 }
-import { ALL_KNOWN_COMPETITIONS, LEAGUE_FORMATS, EUROPEAN_COMPETITIONS, LEAGUE_COMPETITIONS as LEAGUE_COMPETITIONS_LIST } from './src/leagues.ts';
+import { ALL_KNOWN_COMPETITIONS, LEAGUE_FORMATS, EUROPEAN_COMPETITIONS, LEAGUE_COMPETITIONS as LEAGUE_COMPETITIONS_LIST, leagueSeasonLength } from './src/leagues.ts';
 import { applySummerQualifierRule } from './src/competitionRules.ts';
 
 // Startup logger: writes critical startup events to a file Electron can read
@@ -1466,7 +1466,10 @@ async function computeSaveLanding(saveId: number): Promise<any> {
         position = entry.position != null ? Number(entry.position) : null;
         points = entry.points != null ? Number(entry.points) : null;
       }
-      if (teams > 1) total = (teams - 1) * 2;
+      total = leagueSeasonLength(leagueName, teams, {
+        position,
+        played: entry?.matches_played != null ? Number(entry.matches_played) : null,
+      });
     }
   } catch (_) { /* no snapshot — position/points stay null so the card reads "—" */ }
 

@@ -110,7 +110,8 @@ export function SaveLanding({
     }
   };
 
-  const leagueLine = [L?.league_name ?? save.league_name, L?.season_name].filter(Boolean).join(' · ') || save.name;
+  const saveName = save.name && save.name !== save.team_name ? save.name : null;
+  const leagueLine = [saveName, L?.league_name ?? save.league_name, L?.season_name].filter(Boolean).join(' · ') || save.name;
   const last = L?.last_result ?? null;
   const resultWord = last ? (last.result === 'W' ? 'Won' : last.result === 'L' ? 'Lost' : 'Drew') : '';
 

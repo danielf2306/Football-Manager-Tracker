@@ -436,10 +436,34 @@ export type LeagueFormat = {
     bottomLabel: string;
     topAccent: 'emerald' | 'amber';
     bottomAccent: 'rose' | 'orange';
+    /** Matches the bottom group plays in total, when it differs from totalMatches. */
+    bottomTotalMatches?: number;
   };
   milestones?: number[]; // override automatic milestones (e.g. Ligat Ha'Al uses phase boundaries)
   defaultRules: Record<number, string>;  // position → label
 };
+
+/** How many league matches a team plays this season. Known formats win
+ *  (Ligat Ha'Al is 36, not the 26 a plain double round-robin of 14 gives);
+ *  once a split league has split, a team below the top group plays the
+ *  bottom group's total. Unknown leagues fall back to a double
+ *  round-robin of the teams in the uploaded table. */
+export function leagueSeasonLength(
+  leagueName: string | null | undefined,
+  teamsInTable: number,
+  standing?: { position: number | null; played: number | null },
+): number | null {
+  const fmt = leagueName ? LEAGUE_FORMATS[leagueName] : undefined;
+  if (fmt) {
+    const split = fmt.playoffSplit;
+    if (split?.bottomTotalMatches && standing?.position != null && standing.played != null
+        && standing.played >= split.triggerAfterMatches && standing.position > split.topSize) {
+      return split.bottomTotalMatches;
+    }
+    return fmt.totalMatches;
+  }
+  return teamsInTable > 1 ? (teamsInTable - 1) * 2 : null;
+}
 
 // Compute four upload checkpoints per league season:
 // roughly the quarter / half / three-quarter / full marks of a season,
@@ -471,7 +495,7 @@ export const LEAGUE_FORMATS: Record<string, LeagueFormat> = {
   // override per-season.
   "Ligat Ha'Al": {
     league: "Ligat Ha'Al", country: 'Israel', tier: 1, totalTeams: 14, totalMatches: 36,
-    playoffSplit: { triggerAfterMatches: 26, topSize: 6, bottomSize: 8, topLabel: 'Championship Playoff (Top 6)', bottomLabel: 'Relegation Playoff (Bottom 8)', topAccent: 'emerald', bottomAccent: 'rose' },
+    playoffSplit: { triggerAfterMatches: 26, topSize: 6, bottomSize: 8, topLabel: 'Championship Playoff (Top 6)', bottomLabel: 'Relegation Playoff (Bottom 8)', topAccent: 'emerald', bottomAccent: 'rose', bottomTotalMatches: 33 },
     milestones: [10, 20, 26, 36],
     defaultRules: { 1: 'Champion', 2: 'Europa League Qualifiers', 3: 'Conference League Qualifiers', 4: 'Conference League Qualifiers', 13: 'Relegation', 14: 'Relegation' },
   },

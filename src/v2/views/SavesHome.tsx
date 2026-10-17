@@ -402,7 +402,9 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
 
 function SaveCard({ save, summary, onOpen, onArchive, onRename, busy }: { save: Save; summary: SaveLandingSummary | null; onOpen: () => void; onArchive: () => void; onRename: () => void; busy: boolean; key?: React.Key }) {
   const initials = clubInitials(save.team_name ?? save.name);
-  const leagueLine = [save.league_name ?? summary?.league_name, summary?.season_name].filter(Boolean).join(' · ') || save.name;
+  // The save's own name leads the line, unless it is just the club name again.
+  const saveName = save.name && save.name !== save.team_name ? save.name : null;
+  const leagueLine = [saveName, save.league_name ?? summary?.league_name, summary?.season_name].filter(Boolean).join(' · ') || save.name;
   const pos = summary?.position != null ? ordinal(summary.position) : '—';
   const points = summary?.points != null ? summary.points : '—';
   const form = summary?.form ?? [];
