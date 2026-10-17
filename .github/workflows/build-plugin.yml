@@ -1,0 +1,34 @@
+name: Build FM26 plugin
+
+# Compiles the BepInEx plugin (plugin/FMTrackerBridge) and uploads
+# FMTrackerBridge.dll as a workflow artifact — download it from the run
+# page and drop it into <FM26>/BepInEx/plugins/. No .NET install needed
+# on the gaming PC.
+on:
+  push:
+    paths:
+      - 'plugin/**'
+      - '.github/workflows/build-plugin.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build
+        run: dotnet build plugin/FMTrackerBridge/FMTrackerBridge.csproj -c Release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FMTrackerBridge
+          path: plugin/FMTrackerBridge/bin/Release/net6.0/FMTrackerBridge.dll
+          if-no-files-found: error

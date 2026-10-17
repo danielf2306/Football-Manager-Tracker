@@ -1,0 +1,103 @@
+# FM Tracker Bridge — פלאגין BepInEx ל-FM26
+
+פלאגין שרץ **בתוך** Football Manager 26 (דרך BepInEx), אוסף את נתוני המשחקים
+ישירות מהמשחק ושולח אותם אוטומטית לאפליקציה ב-Render — בלי צילומי מסך ובלי OCR.
+
+```
+FM26 ──(BepInEx plugin)──► outbox/ בדיסק ──HTTPS + Token──► /api/plugin/* ──► אותו pipeline של העלאת צילום מסך
+```
+
+- הנתונים נכתבים קודם לתיקייה בדיסק, ונמחקים רק אחרי שהשרת אישר — אין איבוד
+  כשאין אינטרנט, כשהמשחק קורס, או כשה-Render "מתעורר" (~50 שניות).
+- משחק כפול לא נשמר פעמיים (השרת מזהה לפי `eventId` ולפי תאריך+תוצאה+יריב).
+- כששמות שחקנים דומים לשמות קיימים, המשחק מחכה ב-**Inbox** עד שתאשר את השם —
+  בדיוק כמו בהעלאת צילום מסך.
+
+## מצב נוכחי
+
+| שלב | מה | סטטוס |
+|---|---|---|
+| 1 | שרת: `/api/plugin/*` + טוקן + inbox | ✅ מוכן ונבדק |
+| 1 | פלאגין: חיבור, תור שליחה, מיפוי מחלקות של המשחק (Discovery) | ✅ מוכן |
+| 2 | Hooks שקוראים את המשחק עצמו (תוצאה, שחקנים, טבלה, סגל) | ⏳ אחרי שנראה את קובץ ה-Discovery |
+
+שלב 2 תלוי במבנה הפנימי של FM26 — שמות המחלקות שמחזיקות משחק שהסתיים,
+ציונים, טבלה וכו'. את זה אפשר לדעת רק מהמשחק עצמו, ולכן הפלאגין כרגע
+**ממפה** את המחלקות ושומר את המפה לקובץ.
+
+## התקנה
+
+### 1. בשרת (Render)
+
+Render → השירות → **Environment** → הוסף:
+
+```
+PLUGIN_TOKEN = <מחרוזת אקראית ארוכה>
+```
+
+ליצירת מחרוזת (PowerShell):
+```powershell
+-join ((48..57)+(97..122) | Get-Random -Count 40 | % {[char]$_})
+```
+
+### 2. בדיקה שה-BepInEx שלך הוא גרסת IL2CPP
+
+בתיקיית המשחק צריכה להיות תיקייה `BepInEx\interop\` (נוצרת אחרי הפעלה ראשונה
+של המשחק עם BepInEx). אם היא קיימת — זה BepInEx 6 IL2CPP, וזה מה שהפלאגין צריך.
+
+### 3. הורדת ה-DLL
+
+GitHub → **Actions** → **Build FM26 plugin** → הריצה האחרונה → **Artifacts** →
+`FMTrackerBridge` → חלץ את `FMTrackerBridge.dll` אל:
+
+```
+<FM26>\BepInEx\plugins\FMTrackerBridge.dll
+```
+
+(או לבנות לבד: `dotnet build plugin/FMTrackerBridge -c Release`)
+
+### 4. הגדרות
+
+הפעל את המשחק פעם אחת, סגור, ופתח את
+`<FM26>\BepInEx\config\com.fmstats.trackerbridge.cfg`:
+
+```ini
+[Server]
+Url = https://football-manager-tracker.onrender.com
+Token = <אותו PLUGIN_TOKEN מ-Render>
+Save = Maccabi Haifa      # שם הסייב באפליקציה (ריק = אם יש רק סייב אחד)
+```
+
+### 5. הפעלה
+
+פתח את המשחק וטען סייב. ב-`BepInEx\LogOutput.log` אמור להופיע:
+
+```
+[Info :FM Tracker Bridge] Connected. Save #1 "Maccabi Haifa" — active season 2026/27
+[Info :FM Tracker Bridge] Type discovery: 1234 types from 12 game assemblies → ...\discovery\types-....txt
+```
+
+**את קובץ ה-`types-*.txt` שלח לי** — ממנו נכתוב את ה-hooks של שלב 2.
+
+## API (לעיון)
+
+כל הבקשות עם `Authorization: Bearer <PLUGIN_TOKEN>`.
+
+| Route | מה |
+|---|---|
+| `GET /api/plugin/ping` | בדיקת חיבור + רשימת סייבים ועונה פעילה |
+| `POST /api/plugin/matches` | `{ eventId, save?, seasonId?, matches: [...] }` — אותו מבנה כמו `extract_match_stats` |
+| `POST /api/plugin/events/:kind` | `league_table` / `squad` / `transfers` / `discovery` / `raw` — נשמר גולמי ב-inbox עד שיהיה לו importer |
+| `GET /api/plugin/inbox` | מה הגיע ומה הסטטוס (`done` / `needs_resolution` / `failed` / `rejected` / `stored`) — נפתח גם מהדפדפן כשמחוברים לאפליקציה |
+| `GET /api/plugin/inbox/:id` | פריט מלא כולל ה-payload |
+| `POST /api/plugin/inbox/:id/retry` | הרצה מחדש, אפשר עם `{ playerNameResolutions: { "Khalaily": "Khalaili" } }` |
+
+## קבצים
+
+| קובץ | תפקיד |
+|---|---|
+| `Plugin.cs` | נקודת כניסה, קונפיג, בדיקת חיבור |
+| `TrackerClient.cs` | תור בדיסק (`outbox/` → `sent/` / `rejected/`) + שליחה עם retry |
+| `Models.cs` | מבנה ה-JSON — זהה ל-schema של השרת |
+| `TypeDiscovery.cs` | מיפוי מחלקות FM26 לקובץ טקסט |
+| `MatchCapture.cs` | `Report(match)` — לכאן ה-hooks של שלב 2 ישלחו |
