@@ -50,6 +50,8 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
   const [showArchived, setShowArchived] = React.useState(false);
   const [busyId, setBusyId] = React.useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = React.useState<Save | null>(null);
+  const [renameTarget, setRenameTarget] = React.useState<Save | null>(null);
+  const [renameValue, setRenameValue] = React.useState('');
   const fileRef = React.useRef<HTMLInputElement>(null);
   const { showToast } = useToast();
   const { data: summaries } = useFetch<Record<string, SaveLandingSummary | null>>(
@@ -104,6 +106,34 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
     } finally {
       setBusyId(null);
       setDeleteTarget(null);
+    }
+  };
+
+  const openRename = (save: Save) => {
+    setRenameTarget(save);
+    setRenameValue(save.name);
+  };
+
+  const renameSave = async () => {
+    const save = renameTarget;
+    const name = renameValue.trim();
+    if (!save || !name || busyId != null) return;
+    if (name === save.name) { setRenameTarget(null); return; }
+    setBusyId(save.id);
+    try {
+      const res = await fetch(`/api/saves/${save.id}/rename`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      refreshAll();
+      showToast({ tone: 'success', message: `Save renamed to "${name}"` });
+      setRenameTarget(null);
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Could not rename save' });
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -250,6 +280,7 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
                 summary={summaries?.[String(s.id)] ?? null}
                 onOpen={() => onOpenSave(s.id)}
                 onArchive={() => setArchived(s, true)}
+                onRename={() => openRename(s)}
                 busy={busyId === s.id}
               />
             ))}
@@ -341,12 +372,35 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
         confirmLabel="Delete forever"
       />
 
+      <ConfirmDialog
+        open={renameTarget != null}
+        onClose={() => setRenameTarget(null)}
+        onConfirm={renameSave}
+        tone="neutral"
+        icon="✏️"
+        title="Rename save"
+        description={renameTarget?.team_name ? `${renameTarget.team_name} · save #${renameTarget.id}` : undefined}
+        confirmLabel="Save"
+      >
+        <input
+          autoFocus
+          value={renameValue}
+          maxLength={80}
+          onChange={(e) => setRenameValue(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); renameSave(); } }}
+          placeholder="Save name"
+          aria-label="Save name"
+          className="mt-3 w-full rounded-lg px-3 py-2 text-sm outline-none"
+          style={{ background: 'var(--surface-2)', color: 'var(--ink)', border: '1px solid var(--line)' }}
+        />
+      </ConfirmDialog>
+
       <CompareSavesSheet open={comparing} saves={saves} onClose={() => setComparing(false)} />
     </div>
   );
 }
 
-function SaveCard({ save, summary, onOpen, onArchive, busy }: { save: Save; summary: SaveLandingSummary | null; onOpen: () => void; onArchive: () => void; busy: boolean; key?: React.Key }) {
+function SaveCard({ save, summary, onOpen, onArchive, onRename, busy }: { save: Save; summary: SaveLandingSummary | null; onOpen: () => void; onArchive: () => void; onRename: () => void; busy: boolean; key?: React.Key }) {
   const initials = clubInitials(save.team_name ?? save.name);
   const leagueLine = [save.league_name ?? summary?.league_name, summary?.season_name].filter(Boolean).join(' · ') || save.name;
   const pos = summary?.position != null ? ordinal(summary.position) : '—';
@@ -369,6 +423,18 @@ function SaveCard({ save, summary, onOpen, onArchive, busy }: { save: Save; summ
       >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        className="archbtn renamebtn"
+        disabled={busy}
+        onClick={(e) => { e.stopPropagation(); onRename(); }}
+        aria-label="Rename save"
+        title="Rename save"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
         </svg>
       </button>
       <button type="button" className="bigsave" onClick={onOpen}>
