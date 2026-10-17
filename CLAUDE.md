@@ -243,6 +243,16 @@ spellings — and sometimes two genuinely different names ("Sammy Ofer Stadium"
 - `text` can be used for manual stat input or as additional context alongside images.
 - The OCR prompt includes strict instructions against "autocorrecting" fictional player names — Claude must transcribe exactly what it reads.
 
+### Push notifications
+
+**Every new kind of data the app starts detecting gets a matching push.**
+Categories live in `PUSH_CATEGORIES` (`src/push.ts`) — the Settings screen
+reads them from the server, so a new category needs no client change — and
+triggers live in `src/pushTriggers.ts` / `src/pluginPushes.ts`. Pushes are
+deduped by `eventKey` and honour the per-category mute; tapping one routes by
+`data.playerName` (profile) or `data.matchId` (match sheet). Keep the message
+builders pure and tested (see `src/pluginPushes.test.ts`).
+
 ### Goal Scorer & Assister Recognition (OCR)
 
 When reading match screenshots that show goal events with scorer and assister:
@@ -269,6 +279,14 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   `POST /api/plugin/inbox/:id/retry` supplies `playerNameResolutions`.
   Non-match kinds (league_table, squad, transfers, discovery) are stored raw
   until they get importers.
+- **FM identity & minutes** (`pluginMatchExtras` / `applyFmIdentity` in
+  `src/pluginApi.ts`, `attachFmData` in `server.ts`): players already known
+  by `players.fm_id` are renamed to their stored name before the pipeline
+  runs (no similar-name prompt); after it saves, new players get their
+  `fm_id`, the match gets `matches.fm_match_id` (dedupe key), and
+  `match_player_stats` gets `minutes_played` / `started` / `sub_on_minute` /
+  `sub_off_minute`. These are NULL for OCR uploads — per-90 maths
+  (`src/minutesStats.ts`) only counts rows that have minutes.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs

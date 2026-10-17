@@ -47,7 +47,8 @@ import {
   FORTRESS_MIN,
 } from './src/careerUniverse.ts';
 import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from './src/auth.ts';
-import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, PLUGIN_KINDS, type PluginKind } from './src/pluginApi.ts';
+import { summarizeMinutes, per90 } from './src/minutesStats.ts';
+import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, resolvedPlayerName, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
 import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
@@ -1230,9 +1231,10 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
       .map((mps: any) => {
         const nMatchId = matchIdMap[mps.match_id]; const nPlayerId = playerIdMap[mps.player_id];
         if (!nMatchId || !nPlayerId) return null;
-        return [nMatchId, nPlayerId, mps.goals||0, mps.assists||0, mps.rating||0, mps.yellow_cards||0, mps.red_cards||0, mps.position||null];
+        return [nMatchId, nPlayerId, mps.goals||0, mps.assists||0, mps.rating||0, mps.yellow_cards||0, mps.red_cards||0, mps.position||null,
+          mps.minutes_played ?? null, mps.started ?? null, mps.sub_on_minute ?? null, mps.sub_off_minute ?? null];
       }).filter(Boolean) as any[][];
-    await batchInsert(mpsRows, 'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards, position)', 8);
+    await batchInsert(mpsRows, 'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards, position, minutes_played, started, sub_on_minute, sub_off_minute)', 12);
 
     const mgRows = (data.match_goals || [])
       .map((g: any) => {
@@ -6469,7 +6471,8 @@ app.get('/api/seasons/:id/lineups', async (req, res) => {
 
     const rows = await db.all(
       `SELECT mps.match_id, mps.player_id, p.name, mps.goals, mps.assists,
-              mps.rating, mps.yellow_cards, mps.red_cards
+              mps.rating, mps.yellow_cards, mps.red_cards,
+              mps.minutes_played, mps.started, mps.sub_on_minute, mps.sub_off_minute
        FROM match_player_stats mps
        JOIN players p ON mps.player_id = p.id
        JOIN matches m ON mps.match_id = m.id
@@ -6487,6 +6490,10 @@ app.get('/api/seasons/:id/lineups', async (req, res) => {
         rating: r.rating || 0,
         yellow_cards: r.yellow_cards || 0,
         red_cards: r.red_cards || 0,
+        minutes_played: r.minutes_played ?? null,
+        started: r.started ?? null,
+        sub_on_minute: r.sub_on_minute ?? null,
+        sub_off_minute: r.sub_off_minute ?? null,
       });
     }
     res.json({ lineups });
@@ -6722,12 +6729,25 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
         rated_matches: 0,
         yellow_cards: 0,
         red_cards: 0,
+        // Plugin-recorded matches only (NULL minutes on OCR rows).
+        minutes_played: null as number | null,
+        starts: 0,
+        sub_apps: 0,
+        _minGoals: 0,
+        _minAssists: 0,
       });
     }
     const p = playerTotalsMap.get(mps.player_id);
     p.goals += mps.goals;
     p.assists += mps.assists;
     p.matches_played += 1;
+    if (mps.minutes_played != null) {
+      p.minutes_played = (p.minutes_played ?? 0) + Number(mps.minutes_played);
+      p._minGoals += mps.goals || 0;
+      p._minAssists += mps.assists || 0;
+      if (Number(mps.started) === 1) p.starts++;
+      else if (Number(mps.started) === 0) p.sub_apps++;
+    }
     if (mps.rating && mps.rating > 0) {
       p.total_rating += mps.rating;
       p.rated_matches += 1;
@@ -6736,9 +6756,12 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
     p.red_cards += (mps.red_cards || 0);
   });
 
-  const playerStats = Array.from(playerTotalsMap.values()).map((p: any) => ({
+  const playerStats = Array.from(playerTotalsMap.values()).map(({ _minGoals, _minAssists, ...p }: any) => ({
     ...p,
     avg_rating: p.rated_matches > 0 ? parseFloat((p.total_rating / p.rated_matches).toFixed(2)) : null,
+    goals_per90: p.minutes_played != null ? per90(_minGoals, p.minutes_played) : null,
+    assists_per90: p.minutes_played != null ? per90(_minAssists, p.minutes_played) : null,
+    contributions_per90: p.minutes_played != null ? per90(_minGoals + _minAssists, p.minutes_played) : null,
   }));
 
   // Average squad age (based on first match date of the season)
@@ -7009,6 +7032,10 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
       rating: mps.rating || 0,
       yellow_cards: mps.yellow_cards || 0,
       red_cards: mps.red_cards || 0,
+      minutes_played: mps.minutes_played ?? null,
+      started: mps.started ?? null,
+      sub_on_minute: mps.sub_on_minute ?? null,
+      sub_off_minute: mps.sub_off_minute ?? null,
     }));
     // `scorers` is only the players who scored — a fraction of the XI, and
     // the match cards on the Dashboard need it, so it always ships.
@@ -8185,8 +8212,8 @@ app.delete('/api/matches/:id', async (req, res) => {
   }
 });
 
-const ALLOWED_MATCH_COLS = new Set(['id','season_id','created_at','opponent','competition','goals_for','goals_against','possession','xg','oppda','shot_conversion','match_date','shots_on_target','total_shots','penalties_won','penalties_scored','corners','fouls','crosses_completed','crosses_total','clear_cut_chances','pass_accuracy','woodwork','final_third_passes','offsides','own_goals','venue','opponent_manager','opponent_formation','has_advanced_stats','stadium']);
-const ALLOWED_PS_COLS = new Set(['id','match_id','player_id','goals','assists','rating','yellow_cards','red_cards','position']);
+const ALLOWED_MATCH_COLS = new Set(['id','season_id','created_at','opponent','competition','goals_for','goals_against','possession','xg','oppda','shot_conversion','match_date','shots_on_target','total_shots','penalties_won','penalties_scored','corners','fouls','crosses_completed','crosses_total','clear_cut_chances','pass_accuracy','woodwork','final_third_passes','offsides','own_goals','venue','opponent_manager','opponent_formation','has_advanced_stats','stadium','fm_match_id']);
+const ALLOWED_PS_COLS = new Set(['id','match_id','player_id','goals','assists','rating','yellow_cards','red_cards','position','minutes_played','sub_on_minute','sub_off_minute','started']);
 const ALLOWED_GE_COLS = new Set(['id','match_id','player_id','minute','is_own_goal','is_penalty','og_player_name','assist_player_id']);
 
 // Restore a deleted match (for undo)
@@ -9727,7 +9754,10 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
         if (data.players && Array.isArray(data.players)) {
           for (const player of data.players) {
             if (!player.name) { playerWriteMisses.push({ name: '(blank)', reason: 'name is empty' }); continue; }
-            if ((!player.rating || player.rating === 0) && !player.goals && !player.assists && !player.yellow_cards && !player.red_cards) {
+            // `played` comes from the in-game plugin, which only sends players
+            // who were on the pitch — a 0 rating there means "not read yet",
+            // not "unused sub".
+            if (!player.played && (!player.rating || player.rating === 0) && !player.goals && !player.assists && !player.yellow_cards && !player.red_cards) {
               playerWriteMisses.push({ name: player.name, reason: 'no rating and no goals/assists/cards — treated as unused sub' });
               continue;
             }
@@ -10029,8 +10059,10 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
       await p.checkYouthPromotionAndPush(db, seasonId, freshMatchIds);
       await p.checkMissingOpponentFormationAndPush(db, freshMatchIds);
       await p.checkRivalDerbyAndPush(db, freshMatchIds);
+      const { checkRedCardsAndPush } = await import('./src/pluginPushes.js');
       for (const mid of freshMatchIds) {
         await p.checkGoalFestMatchAndPush(db, mid);
+        await checkRedCardsAndPush(db, mid);
       }
     } catch (err) {
       console.warn('[push] extra match/season triggers failed for season', seasonId, err);
@@ -10229,17 +10261,60 @@ async function finishPluginEvent(id: number, status: string, result: unknown, er
  *  between similar player names; the batch waits in the inbox until
  *  /api/plugin/inbox/:id/retry supplies the answers. */
 async function processPluginMatches(inboxId: number, seasonId: number, payload: any, extra: Record<string, unknown> = {}) {
-  const normalized = (Array.isArray(payload?.matches) ? payload.matches : []).map(normalizePluginMatch);
+  const rawMatches: any[] = Array.isArray(payload?.matches) ? payload.matches : [];
+  // A league match the plugin can't name: FM only says "DomesticLeague",
+  // and the season already knows which league that is.
+  const season = await db.get('SELECT league_name FROM seasons WHERE id = ?', seasonId) as any;
+  for (const m of rawMatches) {
+    if (m && typeof m === 'object' && !m.competition && m.competition_type === 'DomesticLeague' && season?.league_name) {
+      m.competition = season.league_name;
+    }
+  }
+  const normalized = rawMatches.map(normalizePluginMatch);
   const bad = normalized.find((n: any) => !n.ok);
   if (normalized.length === 0 || bad) {
     const error = bad ? (bad as any).error : 'matches must be a non-empty array';
     await finishPluginEvent(inboxId, 'rejected', null, error);
     return { status: 400, body: { error, inboxId } };
   }
+
+  // FM's own match id makes a re-recorded match a certain duplicate,
+  // whichever path saved it first.
+  const pending: Array<{ match: Record<string, unknown>; extras: PluginMatchExtras }> = [];
+  const fmDuplicates: any[] = [];
+  for (let i = 0; i < normalized.length; i++) {
+    const match = (normalized[i] as any).match as Record<string, unknown>;
+    const extras = pluginMatchExtras(rawMatches[i]);
+    if (extras.fmMatchId) {
+      const existing = await db.get('SELECT id FROM matches WHERE fm_match_id = ?', extras.fmMatchId) as any;
+      if (existing) {
+        fmDuplicates.push({ opponent: match.opponent, competition: match.competition, score: `${match.goals_for}-${match.goals_against}`, match_date: match.match_date ?? null, matchId: existing.id });
+        continue;
+      }
+    }
+    pending.push({ match, extras });
+  }
+  if (pending.length === 0) {
+    const result = { matchesInserted: 0, duplicateMatches: fmDuplicates, milestones: [] };
+    await finishPluginEvent(inboxId, 'done', result, null);
+    return { status: 200, body: { status: 'done', inboxId, ...result } };
+  }
+
+  // Players we already know by FM id keep the name the app stores for them.
+  const fmIds = [...new Set(pending.flatMap((p) => p.extras.players.map((x) => x.fmId).filter((x): x is number => x != null)))];
+  const known = fmIds.length > 0
+    ? await db.all(`SELECT name, fm_id FROM players WHERE fm_id IN (${fmIds.map(() => '?').join(',')})`, ...fmIds) as any[]
+    : [];
+  const knownNameByFmId = new Map<number, string>(known.map((r) => [Number(r.fm_id), r.name]));
+  const fmResolutions: Record<string, string> = {};
+  for (const p of pending) Object.assign(fmResolutions, applyFmIdentity(p.match, p.extras, knownNameByFmId));
+  // The user's own answers win over the automatic ones.
+  const resolutions = { ...fmResolutions, ...(payload.playerNameResolutions || {}) };
+
   const out = await runHandlerInternally(uploadStatsHandler, {
     seasonId,
-    cachedMatchesData: normalized.map((n: any) => n.match),
-    playerNameResolutions: payload.playerNameResolutions,
+    cachedMatchesData: pending.map((p) => p.match),
+    playerNameResolutions: resolutions,
     ...extra,
   });
   if (out.status >= 400) {
@@ -10249,15 +10324,67 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
   if (out.body?.needsResolution) {
     const result = { ambiguousNames: out.body.ambiguousNames };
     await finishPluginEvent(inboxId, 'needs_resolution', result, null);
+    // Nothing on screen tells the user a match is stuck — the push does.
+    try {
+      const { needsAttentionMessage } = await import('./src/pluginPushes.js');
+      const { sendPush } = await import('./src/push.js');
+      await sendPush(db, needsAttentionMessage(inboxId, String(pending[0]?.match.opponent ?? '') || null, Object.keys(out.body.ambiguousNames || {})));
+    } catch (err: any) { console.warn('[plugin] needs-attention push failed:', err.message); }
     return { status: 202, body: { status: 'needs_resolution', inboxId, ...result } };
   }
+
+  // The pipeline reports what it inserted but not which input each row came
+  // from; with one match per batch (what the plugin sends) that's certain.
+  const inserted: any[] = out.body?.insertedMatches ?? [];
+  if (pending.length === 1 && inserted.length === 1) {
+    const matchId = Number(inserted[0].matchId);
+    await attachFmData(matchId, pending[0].extras, resolutions);
+    // After attachFmData: super-sub / FM-event pushes need the fm_id and
+    // sub columns it writes.
+    const { checkPluginMatchAndPush } = await import('./src/pluginPushes.js');
+    await checkPluginMatchAndPush(db, matchId, pending[0].extras.events);
+  } else if (inserted.length > 0) {
+    console.warn(`[plugin] ${pending.length} matches in one batch — FM ids / minutes not attached`);
+  }
+
   const result = {
     matchesInserted: out.body?.matchesInserted ?? 0,
-    duplicateMatches: out.body?.duplicateMatches ?? [],
+    duplicateMatches: [...fmDuplicates, ...(out.body?.duplicateMatches ?? [])],
     milestones: out.body?.milestones ?? [],
   };
   await finishPluginEvent(inboxId, 'done', result, null);
   return { status: 200, body: { status: 'done', inboxId, ...result } };
+}
+
+/** After the pipeline saved a plugin match: stamp FM's match id, give each
+ *  player row its FM id (only if it has none, and no other player owns
+ *  that id), and record minutes played / sub minutes. */
+async function attachFmData(matchId: number, extras: PluginMatchExtras, resolutions: Record<string, string>) {
+  try {
+    if (extras.fmMatchId) await db.run('UPDATE matches SET fm_match_id = ? WHERE id = ?', extras.fmMatchId, matchId);
+    for (const p of extras.players) {
+      const row = (p.fmId != null
+        ? await db.get(
+            'SELECT p.id, p.fm_id FROM players p JOIN match_player_stats mps ON mps.player_id = p.id WHERE mps.match_id = ? AND p.fm_id = ?',
+            matchId, p.fmId)
+        : null)
+        ?? await db.get(
+            'SELECT p.id, p.fm_id FROM players p JOIN match_player_stats mps ON mps.player_id = p.id WHERE mps.match_id = ? AND p.name = ?',
+            matchId, resolvedPlayerName(p.name, resolutions)) as any;
+      if (!row) continue;
+      if (p.fmId != null && row.fm_id == null) {
+        const owner = await db.get('SELECT id FROM players WHERE fm_id = ? AND id != ?', p.fmId, row.id) as any;
+        if (!owner) await db.run('UPDATE players SET fm_id = ? WHERE id = ?', p.fmId, row.id);
+      }
+      await db.run(
+        'UPDATE match_player_stats SET minutes_played = ?, sub_on_minute = ?, sub_off_minute = ?, started = ? WHERE match_id = ? AND player_id = ?',
+        p.minutesPlayed, p.subOnMinute, p.subOffMinute, p.started == null ? null : (p.started ? 1 : 0), matchId, row.id,
+      );
+    }
+  } catch (err: any) {
+    // The match itself is saved; this is enrichment.
+    console.error('[plugin] attaching FM data failed:', err.message);
+  }
 }
 
 pluginRouter.get('/ping', async (_req, res) => {
@@ -16721,7 +16848,8 @@ app.get('/api/players/:name/seasons', async (req, res) => {
         COUNT(DISTINCT mps.match_id) as matches,
         SUM(mps.goals) as goals, SUM(mps.assists) as assists,
         AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating,
-        SUM(mps.yellow_cards) as yellow_cards, SUM(mps.red_cards) as red_cards
+        SUM(mps.yellow_cards) as yellow_cards, SUM(mps.red_cards) as red_cards,
+        SUM(mps.minutes_played) as minutes
       FROM match_player_stats mps
       JOIN matches m ON mps.match_id = m.id
       JOIN seasons s ON m.season_id = s.id
@@ -16735,7 +16863,8 @@ app.get('/api/players/:name/seasons', async (req, res) => {
         COUNT(DISTINCT mps.match_id) as matches,
         SUM(mps.goals) as goals, SUM(mps.assists) as assists,
         AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as avg_rating,
-        SUM(mps.yellow_cards) as yellow_cards, SUM(mps.red_cards) as red_cards
+        SUM(mps.yellow_cards) as yellow_cards, SUM(mps.red_cards) as red_cards,
+        SUM(mps.minutes_played) as minutes
       FROM match_player_stats mps
       JOIN matches m ON mps.match_id = m.id
       JOIN seasons s ON m.season_id = s.id
@@ -16780,6 +16909,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
         s.id as season_id, s.name as season_name,
         mps.goals, mps.assists, mps.rating,
         mps.yellow_cards, mps.red_cards,
+        mps.minutes_played, mps.started, mps.sub_on_minute, mps.sub_off_minute,
         NULL AS save_id, NULL AS save_name
       FROM match_player_stats mps
       JOIN matches m ON mps.match_id = m.id
@@ -16792,6 +16922,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
         s.id as season_id, s.name as season_name,
         mps.goals, mps.assists, mps.rating,
         mps.yellow_cards, mps.red_cards,
+        mps.minutes_played, mps.started, mps.sub_on_minute, mps.sub_off_minute,
         t.save_id AS save_id, sv.name AS save_name
       FROM match_player_stats mps
       JOIN matches m ON mps.match_id = m.id
@@ -17327,6 +17458,8 @@ app.get('/api/players/:name/seasons', async (req, res) => {
         yellow_cards: Number(s.yellow_cards) || 0,
         red_cards: Number(s.red_cards) || 0,
         avg_rating: s.avg_rating != null ? Number(Number(s.avg_rating).toFixed(2)) : null,
+        // Plugin-recorded matches only; null when the season has none.
+        minutes: s.minutes != null ? Number(s.minutes) : null,
         // Present only in cross-save mode — see seasonStats query above.
         save_id: s.save_id != null ? Number(s.save_id) : null,
         save_name: s.save_name ?? null,
@@ -17351,6 +17484,9 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       bestMatches,
       worstMatches,
       bySave,
+      // Minutes / per-90 — only from plugin-recorded matches; null when
+      // the player has none (all screenshot uploads).
+      minutes: summarizeMinutes(perMatchRows),
     });
   } catch (error: any) {
     res.status(500).json({ error: error.message });

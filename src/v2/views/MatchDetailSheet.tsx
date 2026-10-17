@@ -37,6 +37,11 @@ export type MatchPlayerStat = {
   rating: number;
   yellow_cards: number;
   red_cards: number;
+  /** In-game plugin matches only (null for screenshot uploads). */
+  minutes_played?: number | null;
+  started?: number | null;
+  sub_on_minute?: number | null;
+  sub_off_minute?: number | null;
 };
 
 export type FullMatch = {
@@ -947,7 +952,14 @@ function PlayerRow({
   const r = player.rating ?? 0;
   const rated = r > 0;
   const col = r >= 8 ? 'var(--pos)' : r >= 7.3 ? 'var(--accent-strong, var(--accent))' : 'var(--warn)';
-  const contribs = [player.goals > 0 && `${player.goals}G`, player.assists > 0 && `${player.assists}A`]
+  const contribs = [
+    player.goals > 0 && `${player.goals}G`,
+    player.assists > 0 && `${player.assists}A`,
+    // Sub timings + minutes exist only for matches the in-game plugin recorded.
+    player.sub_on_minute != null && `On ${player.sub_on_minute}'`,
+    player.sub_off_minute != null && `Off ${player.sub_off_minute}'`,
+    player.minutes_played != null && `${player.minutes_played} min`,
+  ]
     .filter(Boolean)
     .join(' · ');
   const Tag: any = onSelect ? 'button' : 'div';

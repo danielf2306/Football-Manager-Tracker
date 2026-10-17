@@ -1,0 +1,217 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   pluginPushes — push alerts for things the FM26 in-game plugin detects
+   that a screenshot never could (who came off the bench, injuries, FM's
+   own "first goal for the club" moments), plus red cards for any match.
+
+   Rule of thumb for the project: every new kind of data we start
+   detecting gets a matching push here or in pushTriggers.ts.
+
+   The message builders are pure (tested in pluginPushes.test.ts); the
+   check* functions read the DB and hand the messages to sendPush, which
+   dedupes on eventKey and honours the category mute switches.
+   ────────────────────────────────────────────────────────────────────── */
+import type { Db } from './db-wrapper.js';
+import { sendPush, type PushMessage } from './push.js';
+
+export interface PushMatchContext {
+  matchId: number;
+  teamName: string | null;
+  opponent: string | null;
+  competition: string | null;
+  goalsFor: number;
+  goalsAgainst: number;
+  venue: string | null;
+  teamColor: string | null;
+}
+
+/** FM commentary-event kinds the plugin forwards (fm_events). */
+export interface FmMatchEvent {
+  kind: string;
+  minute: number | null;
+  playerId: number;
+  playerName: string;
+}
+
+const vs = (c: PushMatchContext) => (c.opponent ? ` vs ${c.opponent}` : '');
+const at = (minute: number | null) => (minute != null && minute > 0 ? ` in the ${minute}'` : '');
+
+export function matchRecordedMessage(c: PushMatchContext, scorers: Array<{ name: string; goals: number }>): PushMessage {
+  const us = c.teamName ?? 'Us';
+  const them = c.opponent ?? 'Opponent';
+  const line = c.venue === 'away'
+    ? `${them} ${c.goalsAgainst}-${c.goalsFor} ${us}`
+    : `${us} ${c.goalsFor}-${c.goalsAgainst} ${them}`;
+  const scorerText = scorers
+    .slice(0, 4)
+    .map((s) => (s.goals > 1 ? `${s.name} ×${s.goals}` : s.name))
+    .join(', ');
+  return {
+    eventKey: `plugin_match:${c.matchId}`,
+    category: 'plugin_match_recorded',
+    title: `📥 Match saved from FM — ${line}`,
+    body: [c.competition, scorerText].filter(Boolean).join(' · ') || 'Recorded in-game, no upload needed.',
+    data: { matchId: String(c.matchId) },
+    teamColor: c.teamColor ?? undefined,
+  };
+}
+
+export function superSubMessage(
+  c: PushMatchContext,
+  p: { playerId: number; name: string; subOnMinute: number | null; goals: number; assists: number },
+): PushMessage | null {
+  if (p.goals <= 0 && p.assists <= 0) return null;
+  const what = [p.goals > 0 && (p.goals > 1 ? `${p.goals} goals` : 'a goal'), p.assists > 0 && (p.assists > 1 ? `${p.assists} assists` : 'an assist')]
+    .filter(Boolean)
+    .join(' and ');
+  return {
+    eventKey: `super_sub:match:${c.matchId}:player:${p.playerId}:${p.goals}:${p.assists}`,
+    category: 'super_sub',
+    title: `🔁 Super sub — ${p.name}`,
+    body: `Came on${p.subOnMinute != null ? ` in the ${p.subOnMinute}'` : ''} and added ${what}${vs(c)}.`,
+    data: { matchId: String(c.matchId), playerId: String(p.playerId), playerName: p.name },
+    teamColor: c.teamColor ?? undefined,
+  };
+}
+
+export function redCardMessage(c: PushMatchContext, p: { playerId: number; name: string }): PushMessage {
+  return {
+    eventKey: `red_card:match:${c.matchId}:player:${p.playerId}`,
+    category: 'red_card',
+    title: `🟥 ${p.name} sent off`,
+    body: `Red card${vs(c)}${c.competition ? ` (${c.competition})` : ''}.`,
+    data: { matchId: String(c.matchId), playerId: String(p.playerId), playerName: p.name },
+    teamColor: c.teamColor ?? undefined,
+  };
+}
+
+/** Injury / FM-moment events → messages. Red cards are handled from
+ *  match_player_stats (redCardMessage) so they also work for OCR uploads. */
+export function fmEventMessage(c: PushMatchContext, e: FmMatchEvent): PushMessage | null {
+  const base = {
+    data: { matchId: String(c.matchId), playerId: String(e.playerId), playerName: e.playerName },
+    teamColor: c.teamColor ?? undefined,
+  };
+  switch (e.kind) {
+    case 'EventPlayerInjuredForcedOff':
+    case 'EventPlayerInjuredSentOff':
+      return {
+        ...base,
+        eventKey: `injury:match:${c.matchId}:player:${e.playerId}`,
+        category: 'player_injury',
+        title: `🩹 ${e.playerName} injured`,
+        body: `Forced off${at(e.minute)}${vs(c)}.`,
+      };
+    case 'EventFirstEverGoalForClub':
+      return {
+        ...base,
+        eventKey: `story:first_goal:player:${e.playerId}`,
+        category: 'player_story',
+        title: `🎉 ${e.playerName} — first goal for ${c.teamName ?? 'the club'}!`,
+        body: `Off the mark${at(e.minute)}${vs(c)}.`,
+      };
+    case 'EventScoredAgainstFormerClub':
+      return {
+        ...base,
+        eventKey: `story:former_club:match:${c.matchId}:player:${e.playerId}`,
+        category: 'player_story',
+        title: `😈 ${e.playerName} scores against a former club`,
+        body: `Netted${at(e.minute)}${vs(c)}.`,
+      };
+    default:
+      return null;
+  }
+}
+
+export function needsAttentionMessage(inboxId: number, opponent: string | null, names: string[]): PushMessage {
+  return {
+    eventKey: `plugin_inbox:${inboxId}:needs_resolution`,
+    category: 'plugin_needs_attention',
+    title: '⚠️ An in-game match is waiting for you',
+    body: `${opponent ? `vs ${opponent}: ` : ''}confirm ${names.length === 1 ? `"${names[0]}"` : `${names.length} player names`} to save it.`,
+    data: { inboxId: String(inboxId) },
+  };
+}
+
+// ── DB-backed checks ──────────────────────────────────────────────────────
+
+export async function loadPushMatchContext(db: Db, matchId: number): Promise<PushMatchContext | null> {
+  const r = (await db.get(
+    `SELECT m.id, m.opponent, m.competition, m.goals_for, m.goals_against, m.venue,
+            s.team_name, t.team_color
+     FROM matches m
+     JOIN seasons s ON s.id = m.season_id
+     LEFT JOIN tenures t ON t.id = s.tenure_id
+     WHERE m.id = ?`,
+    matchId,
+  )) as any;
+  if (!r) return null;
+  return {
+    matchId,
+    teamName: r.team_name ?? null,
+    opponent: r.opponent ?? null,
+    competition: r.competition ?? null,
+    goalsFor: Number(r.goals_for) || 0,
+    goalsAgainst: Number(r.goals_against) || 0,
+    venue: r.venue ?? null,
+    teamColor: r.team_color ?? null,
+  };
+}
+
+/** Any ingest path: one push per player sent off. */
+export async function checkRedCardsAndPush(db: Db, matchId: number): Promise<void> {
+  try {
+    const c = await loadPushMatchContext(db, matchId);
+    if (!c) return;
+    const rows = (await db.all(
+      `SELECT p.id, p.name FROM match_player_stats mps JOIN players p ON p.id = mps.player_id
+       WHERE mps.match_id = ? AND mps.red_cards > 0`,
+      matchId,
+    )) as any[];
+    for (const r of rows) await sendPush(db, redCardMessage(c, { playerId: r.id, name: r.name }));
+  } catch (err) {
+    console.error('[pluginPushes] checkRedCardsAndPush failed:', err);
+  }
+}
+
+/** Plugin matches: the match-saved confirmation, super subs (needs the
+ *  `started` / sub_on_minute columns only the plugin fills) and FM's own
+ *  injury / story events. */
+export async function checkPluginMatchAndPush(db: Db, matchId: number, events: Array<{ kind: string; minute: number | null; fmId: number }>): Promise<void> {
+  try {
+    const c = await loadPushMatchContext(db, matchId);
+    if (!c) return;
+
+    const scorers = (await db.all(
+      `SELECT p.name, mps.goals FROM match_player_stats mps JOIN players p ON p.id = mps.player_id
+       WHERE mps.match_id = ? AND mps.goals > 0 ORDER BY mps.goals DESC, p.name`,
+      matchId,
+    )) as any[];
+    await sendPush(db, matchRecordedMessage(c, scorers.map((s) => ({ name: s.name, goals: Number(s.goals) }))));
+
+    const subs = (await db.all(
+      `SELECT p.id, p.name, mps.sub_on_minute, mps.goals, mps.assists
+       FROM match_player_stats mps JOIN players p ON p.id = mps.player_id
+       WHERE mps.match_id = ? AND mps.started = 0 AND (mps.goals > 0 OR mps.assists > 0)`,
+      matchId,
+    )) as any[];
+    for (const s of subs) {
+      const msg = superSubMessage(c, { playerId: s.id, name: s.name, subOnMinute: s.sub_on_minute ?? null, goals: Number(s.goals) || 0, assists: Number(s.assists) || 0 });
+      if (msg) await sendPush(db, msg);
+    }
+
+    for (const e of events) {
+      const player = (await db.get('SELECT id, name FROM players WHERE fm_id = ?', e.fmId)) as any;
+      if (!player) continue;
+      // The app's own "first goal!" milestone already fired for this player —
+      // FM's version would be the same news twice.
+      if (e.kind === 'EventFirstEverGoalForClub') {
+        const dup = await db.get("SELECT 1 AS ok FROM push_events WHERE event_key LIKE ?", `milestone:%:${player.name}:first_goal:%`);
+        if (dup) continue;
+      }
+      const msg = fmEventMessage(c, { kind: e.kind, minute: e.minute, playerId: player.id, playerName: player.name });
+      if (msg) await sendPush(db, msg);
+    }
+  } catch (err) {
+    console.error('[pluginPushes] checkPluginMatchAndPush failed:', err);
+  }
+}

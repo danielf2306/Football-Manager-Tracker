@@ -16,7 +16,7 @@ namespace FMTrackerBridge
     {
         public const string Guid = "com.fmstats.trackerbridge";
         public const string Name = "FM Tracker Bridge";
-        public const string Version = "0.4.0";
+        public const string Version = "0.5.0";
     }
 
     /// <summary>
@@ -86,8 +86,9 @@ namespace FMTrackerBridge
                 "At the final whistle, write the match (score, players, full event log) to FMTrackerBridge/matches/. Nothing is sent yet.");
             _dumpBindings = Config.Bind("Recorder", "DumpBindingTree", true,
                 "Also write the UI binding tree (where ratings and team stats live) at full time. Can pause the game a few seconds.");
-            _dumpHotkey = Config.Bind("Recorder", "BindingDumpKey", 0x79,
-                "Windows virtual-key code that writes the binding tree of the current screen to matches/ (0x79 = F10, 0 = off).");
+            // New key name so the 0.4 default (F10) doesn't stick in existing configs.
+            _dumpHotkey = Config.Bind("Recorder", "DumpKey", 0x91,
+                "Windows virtual-key code that writes the binding tree of the current screen to matches/ (0x91 = Scroll Lock, 0x13 = Pause, 0 = off)."); 
             _probeDepth = Config.Bind("Probe", "MaxDepth", 4,
                 "How deep the full-time snapshot follows object references.");
             _probeSnapshots = Config.Bind("Probe", "SnapshotsPerSession", 2,

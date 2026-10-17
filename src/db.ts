@@ -472,6 +472,18 @@ const PG_SCHEMA = `
   ALTER TABLE players ADD COLUMN IF NOT EXISTS fm_id INTEGER;
   CREATE INDEX IF NOT EXISTS idx_players_fm_id ON players(fm_id);
 
+  -- In-game plugin data (plugin/FMTrackerBridge). fm_match_id is FM's own
+  -- match id, so a match can never be saved twice whatever path it came
+  -- in by. Minutes / sub minutes are only known for plugin-recorded
+  -- matches — NULL for OCR uploads, and per-90 stats only count rows
+  -- that have them.
+  ALTER TABLE matches ADD COLUMN IF NOT EXISTS fm_match_id TEXT;
+  CREATE INDEX IF NOT EXISTS idx_matches_fm_match_id ON matches(fm_match_id);
+  ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS minutes_played INTEGER;
+  ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS sub_on_minute INTEGER;
+  ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS sub_off_minute INTEGER;
+  ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS started INTEGER;
+
   -- The player's real full name (e.g. "Cédric Don") — often only the
   -- last name lives in players.name because that's how the OCR reads
   -- match reports. Populated from FM's Squad HTML export so the photo-
@@ -1034,6 +1046,12 @@ const SQLITE_MIGRATIONS = [
   },
   { sql: 'ALTER TABLE players ADD COLUMN fm_id INTEGER', label: 'fm_id' },
   { sql: 'CREATE INDEX IF NOT EXISTS idx_players_fm_id ON players(fm_id)', label: 'idx_players_fm_id' },
+  { sql: 'ALTER TABLE matches ADD COLUMN fm_match_id TEXT', label: 'fm_match_id' },
+  { sql: 'CREATE INDEX IF NOT EXISTS idx_matches_fm_match_id ON matches(fm_match_id)', label: 'idx_matches_fm_match_id' },
+  { sql: 'ALTER TABLE match_player_stats ADD COLUMN minutes_played INTEGER', label: 'minutes_played' },
+  { sql: 'ALTER TABLE match_player_stats ADD COLUMN sub_on_minute INTEGER', label: 'sub_on_minute' },
+  { sql: 'ALTER TABLE match_player_stats ADD COLUMN sub_off_minute INTEGER', label: 'sub_off_minute' },
+  { sql: 'ALTER TABLE match_player_stats ADD COLUMN started INTEGER', label: 'mps_started' },
   { sql: 'ALTER TABLE players ADD COLUMN full_name TEXT', label: 'full_name' },
   { sql: 'ALTER TABLE players ADD COLUMN is_regen INTEGER DEFAULT 0', label: 'is_regen' },
   { sql: 'ALTER TABLE players ADD COLUMN birth_country TEXT', label: 'birth_country' },

@@ -53,6 +53,8 @@ namespace FMTrackerBridge
             m.Venue = ours == 0 ? "home" : "away";
             m.MatchDate = gameDate;
             m.Opponent = TeamName(events, ourSide == "Home" ? "Away" : "Home") ?? "";
+            m.FmMatchId = r.MatchId > 0 ? r.MatchId.ToString() : null;
+            m.CompetitionType = string.IsNullOrEmpty(r.CompetitionType) ? null : r.CompetitionType;
             if (m.Opponent == "") res.Notes.Add("opponent name not found in commentary");
 
             // ── minutes ────────────────────────────────────────────────
@@ -72,7 +74,51 @@ namespace FMTrackerBridge
             var mentioned = new HashSet<int>(events.SelectMany(e => e.PlayerIds));
             var played = squad.Where(p => starters.Contains(p.Id) || mentioned.Contains(p.Id)).ToList();
 
-            var lines = played.ToDictionary(p => p.Id, p => new PlayerLineDto { Name = AppName(p) });
+            var lines = played.ToDictionary(p => p.Id, p => new PlayerLineDto
+            {
+                Name = AppName(p),
+                FmId = p.Id > 0 ? p.Id : null,
+                Started = starters.Contains(p.Id),
+            });
+
+            // ── subs & minutes ─────────────────────────────────────────
+            // Sub events name the players in no fixed order, so decide per
+            // player: on the pitch → going off; on the bench → coming on.
+            var onPitch = new HashSet<int>(starters);
+            var bench = new HashSet<int>(squad.Select(p => p.Id).Where(id => !starters.Contains(id)));
+            var subOn = new Dictionary<int, int>();
+            var subOff = new Dictionary<int, int>();
+            foreach (var e in events)
+            {
+                var minute = Minute(e.TimeSlice);
+                if (IsSubEvent(e.Kind))
+                {
+                    var offs = e.PlayerIds.Where(onPitch.Contains).ToList();
+                    var ons = e.PlayerIds.Where(id => bench.Contains(id) && !subOn.ContainsKey(id)).ToList();
+                    foreach (var id in offs) { onPitch.Remove(id); subOff[id] = minute; }
+                    foreach (var id in ons) { onPitch.Add(id); subOn[id] = minute; }
+                }
+                else if (e.Kind == "EventSecondYellowCard" || e.Kind == "EventSentOff" || e.Kind.StartsWith("EventSentOffFor"))
+                {
+                    foreach (var id in e.PlayerIds.Take(1).Where(onPitch.Contains)) { onPitch.Remove(id); subOff[id] = minute; }
+                }
+            }
+            var fullTime = periodStarts.Count > 2 ? 120 : 90;
+            foreach (var (id, line) in lines)
+            {
+                // A bench player who played but whose sub event we didn't
+                // recognise: his first appearance is the best estimate.
+                if (!line.Started!.Value && !subOn.ContainsKey(id))
+                {
+                    var first = events.FirstOrDefault(e => e.PlayerIds.Contains(id));
+                    if (first != null) subOn[id] = Minute(first.TimeSlice);
+                }
+                if (subOn.TryGetValue(id, out var on)) line.SubOnMinute = on;
+                if (subOff.TryGetValue(id, out var off)) line.SubOffMinute = off;
+                var from = line.SubOnMinute ?? 0;
+                var to = line.SubOffMinute ?? fullTime;
+                line.MinutesPlayed = Math.Clamp(Math.Min(to, fullTime) - Math.Min(from, fullTime), 0, fullTime);
+            }
 
             // ── goals ──────────────────────────────────────────────────
             foreach (var e in events.Where(e => e.Kind == "EventGoalScored"))
@@ -133,6 +179,14 @@ namespace FMTrackerBridge
                 else if (e.Kind == "EventSentOff" || e.Kind.StartsWith("EventSentOffFor")) line.RedCards = 1;
             }
 
+            // ── FM moments the app turns into pushes ───────────────────
+            foreach (var e in events.Where(e => PushKinds.Contains(e.Kind)))
+            {
+                var id = e.PlayerIds.Length > 0 ? e.PlayerIds[0] : -1;
+                if (byId.TryGetValue(id, out var who) && who.Team == ours)
+                    m.FmEvents.Add(new FmEventDto { Kind = e.Kind, Minute = Minute(e.TimeSlice), FmId = id });
+            }
+
             m.Players = lines.Values.ToList();
             m.PenaltiesScored = m.GoalEvents.Count(g => g.IsPenalty && !g.IsPenaltyMissed && !g.IsOwnGoal);
             m.PenaltiesWon = m.GoalEvents.Count(g => g.IsPenalty && !g.IsOwnGoal);
@@ -167,6 +221,21 @@ namespace FMTrackerBridge
 
         private static bool Near(List<MatchRecorder.EventRec> events, int slice, Func<string, bool> kind) =>
             events.Any(x => Math.Abs(x.TimeSlice - slice) <= SlicesPerMinute / 2 && kind(x.Kind));
+
+        /// <summary>Event kinds forwarded as fm_events (see src/pluginPushes.ts).</summary>
+        private static readonly HashSet<string> PushKinds = new()
+        {
+            "EventPlayerInjuredForcedOff", "EventPlayerInjuredSentOff",
+            "EventFirstEverGoalForClub", "EventScoredAgainstFormerClub",
+        };
+
+        /// <summary>Kinds seen carrying substitutions: EventSubstitution,
+        /// EventDoubleSubstitution, EventTripleSubstitution(AtHalfTime),
+        /// EventReplacingInjuredPlayer, EventSubbedOffPlayerOnHattrick, …
+        /// plus an injured player leaving with no replacement.</summary>
+        private static bool IsSubEvent(string kind) =>
+            kind.Contains("Substitution") || kind.Contains("Replacing") || kind.Contains("SubbedOff")
+            || kind == "EventPlayerInjuredForcedOff";
 
         private static bool IsMissedPenalty(string kind) =>
             kind.StartsWith("EventMissedPenalty") || kind.StartsWith("EventSavedPenalty") || kind == "EventSavesPenalty"

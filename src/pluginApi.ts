@@ -110,6 +110,9 @@ export function normalizePluginMatch(raw: unknown): NormalizeResult {
         yellow_cards: Math.min(1, toInt(p.yellow_cards) ?? 0),
         red_cards: Math.min(1, toInt(p.red_cards) ?? 0),
         rating: toNum(p.rating) ?? 0,
+        // Every player the plugin sends was on the pitch (see the
+        // pipeline's unused-sub filter).
+        played: true,
       };
       const pos = toStr(p.position, 20);
       if (pos) row.position = pos;
@@ -176,4 +179,97 @@ export function resolvePluginSave<T extends SaveRow>(saves: T[], wanted: unknown
   return live.find((s) => s.name.trim().toLowerCase() === name)
     ?? saves.find((s) => s.name.trim().toLowerCase() === name)
     ?? null;
+}
+
+// ── FM identity & minutes ──────────────────────────────────────────────
+// The plugin knows things a screenshot never could: FM's own id for the
+// match and for every player, and when each player came on / went off.
+// These ride alongside the match (kept OUT of the object handed to the
+// upload pipeline) and are written after it has saved the match.
+
+export interface PluginPlayerExtra {
+  name: string;
+  fmId: number | null;
+  minutesPlayed: number | null;
+  subOnMinute: number | null;
+  subOffMinute: number | null;
+  started: boolean | null;
+}
+
+export interface PluginMatchExtras {
+  fmMatchId: string | null;
+  players: PluginPlayerExtra[];
+  /** FM commentary events worth a push (injuries, first goal for the club,
+   *  scoring against a former club) — our players only, keyed by FM id. */
+  events: Array<{ kind: string; minute: number | null; fmId: number }>;
+}
+
+export function pluginMatchExtras(raw: unknown): PluginMatchExtras {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const idRaw = r.fm_match_id;
+  const fmMatchId = (typeof idRaw === 'number' && Number.isFinite(idRaw) && idRaw > 0) || (typeof idRaw === 'string' && /^\d+$/.test(idRaw.trim()))
+    ? String(idRaw).trim()
+    : null;
+  const players = (Array.isArray(r.players) ? r.players : [])
+    .filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && !!toStr((p as any).name))
+    .slice(0, 40)
+    .map((p) => {
+      const fmId = toInt(p.fm_id);
+      return {
+        name: toStr(p.name)!,
+        fmId: fmId && fmId > 0 ? fmId : null,
+        minutesPlayed: toInt(p.minutes_played) ?? null,
+        subOnMinute: toInt(p.sub_on_minute) ?? null,
+        subOffMinute: toInt(p.sub_off_minute) ?? null,
+        started: typeof p.started === 'boolean' ? p.started : null,
+      };
+    });
+  const events = (Array.isArray(r.fm_events) ? r.fm_events : [])
+    .filter((e): e is Record<string, unknown> => !!e && typeof e === 'object')
+    .slice(0, 50)
+    .map((e) => ({ kind: toStr(e.kind, 80) ?? '', minute: toInt(e.minute) ?? null, fmId: toInt(e.fm_id) ?? 0 }))
+    .filter((e) => /^Event\w+$/.test(e.kind) && e.fmId > 0);
+  return { fmMatchId, players, events };
+}
+
+/**
+ * Renames players we already know by FM id to the name the app stores for
+ * them, in the players list and the goal events, and returns a resolution
+ * for each so the pipeline's similar-name prompt skips them. A known FM id
+ * is a certain match — no reason to ask the user "is this Khalaili?".
+ */
+export function applyFmIdentity(
+  match: Record<string, unknown>,
+  extras: PluginMatchExtras,
+  knownNameByFmId: Map<number, string>,
+): Record<string, string> {
+  const rename = new Map<string, string>();
+  for (const p of extras.players) {
+    if (p.fmId == null) continue;
+    const known = knownNameByFmId.get(p.fmId);
+    if (known) rename.set(p.name, known);
+  }
+  const resolutions: Record<string, string> = {};
+  if (rename.size === 0) return resolutions;
+
+  for (const p of (match.players as any[]) ?? []) {
+    const to = rename.get(p.name);
+    if (to) p.name = to;
+  }
+  for (const e of (match.goal_events as any[]) ?? []) {
+    if (rename.has(e.player_name)) e.player_name = rename.get(e.player_name);
+    if (e.assist_player_name && rename.has(e.assist_player_name)) e.assist_player_name = rename.get(e.assist_player_name);
+  }
+  for (const p of extras.players) {
+    const to = rename.get(p.name);
+    if (to) { resolutions[to] = to; p.name = to; }
+  }
+  return resolutions;
+}
+
+/** The name a plugin player ended up under after the pipeline applied the
+ *  user's name resolutions ("Create new …" keeps the original). */
+export function resolvedPlayerName(name: string, resolutions: Record<string, string> | undefined): string {
+  const r = resolutions?.[name];
+  return r && !r.startsWith('Create new') ? r : name;
 }

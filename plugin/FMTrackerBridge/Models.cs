@@ -21,6 +21,11 @@ namespace FMTrackerBridge
 
     public sealed class MatchDto
     {
+        /// <summary>FM's own match id — the server dedupes on it.</summary>
+        [JsonPropertyName("fm_match_id")] public string? FmMatchId { get; set; }
+        /// <summary>FM's competition type (e.g. "DomesticLeague"); the server maps a
+        /// league match to the season's league when Competition is empty.</summary>
+        [JsonPropertyName("competition_type")] public string? CompetitionType { get; set; }
         [JsonPropertyName("opponent")] public string Opponent { get; set; } = "";
         [JsonPropertyName("competition")] public string Competition { get; set; } = "";
         /// <summary>YYYY-MM-DD (in-game date).</summary>
@@ -55,6 +60,15 @@ namespace FMTrackerBridge
         [JsonPropertyName("players")] public List<PlayerLineDto> Players { get; set; } = new();
         [JsonPropertyName("goal_events")] public List<GoalEventDto> GoalEvents { get; set; } = new();
         [JsonPropertyName("opposition_goal_events")] public List<OppositionGoalDto> OppositionGoalEvents { get; set; } = new();
+        /// <summary>FM moments worth a push (injury, first goal for the club, …) — our players only.</summary>
+        [JsonPropertyName("fm_events")] public List<FmEventDto> FmEvents { get; set; } = new();
+    }
+
+    public sealed class FmEventDto
+    {
+        [JsonPropertyName("kind")] public string Kind { get; set; } = "";
+        [JsonPropertyName("minute")] public int Minute { get; set; }
+        [JsonPropertyName("fm_id")] public int FmId { get; set; }
     }
 
     public sealed class PlayerLineDto
@@ -67,6 +81,12 @@ namespace FMTrackerBridge
         [JsonPropertyName("rating")] public double Rating { get; set; }
         [JsonPropertyName("yellow_cards")] public int YellowCards { get; set; }
         [JsonPropertyName("red_cards")] public int RedCards { get; set; }
+        /// <summary>FM's unique person id — the app's players.fm_id.</summary>
+        [JsonPropertyName("fm_id")] public int? FmId { get; set; }
+        [JsonPropertyName("started")] public bool? Started { get; set; }
+        [JsonPropertyName("sub_on_minute")] public int? SubOnMinute { get; set; }
+        [JsonPropertyName("sub_off_minute")] public int? SubOffMinute { get; set; }
+        [JsonPropertyName("minutes_played")] public int? MinutesPlayed { get; set; }
     }
 
     public sealed class GoalEventDto

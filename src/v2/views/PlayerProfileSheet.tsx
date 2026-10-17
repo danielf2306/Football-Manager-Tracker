@@ -180,6 +180,19 @@ type PlayerSeasonsResponse = {
   bestMatches?: MatchRowLite[];
   worstMatches?: MatchRowLite[];
   bySave?: BySaveRow[];
+  /** From plugin-recorded matches only; null when there are none. */
+  minutes?: MinutesSummary | null;
+};
+
+type MinutesSummary = {
+  minutes: number;
+  matchesWithMinutes: number;
+  starts: number;
+  subApps: number;
+  goalsPer90: number | null;
+  assistsPer90: number | null;
+  contributionsPer90: number | null;
+  minutesPerGoal: number | null;
 };
 
 export type PlayerSummary = {
@@ -970,6 +983,25 @@ function Body({
           </section>
   ) : null;
 
+  /* Minutes & per-90 — only matches the in-game plugin recorded carry
+     minutes, so the panel says how many matches it covers. */
+  const minutesNode = data?.minutes ? (
+    <section>
+      <LabelTiny className="mb-2">Minutes &amp; per 90</LabelTiny>
+      <div className="grid grid-cols-3 gap-2">
+        <CareerTile label="Minutes" value={data.minutes.minutes} tone="team" />
+        <CareerTile label="Starts" value={data.minutes.starts} />
+        <CareerTile label="Off bench" value={data.minutes.subApps} />
+        <CareerTile label="Goals / 90" value={data.minutes.goalsPer90 != null ? data.minutes.goalsPer90.toFixed(2) : '—'} tone="team" />
+        <CareerTile label="Assists / 90" value={data.minutes.assistsPer90 != null ? data.minutes.assistsPer90.toFixed(2) : '—'} />
+        <CareerTile label="Mins / goal" value={data.minutes.minutesPerGoal ?? '—'} />
+      </div>
+      <p className="mt-1.5 text-[10px]" style={{ color: 'var(--ink-3)' }}>
+        From {data.minutes.matchesWithMinutes} match{data.minutes.matchesWithMinutes === 1 ? '' : 'es'} recorded in-game
+      </p>
+    </section>
+  ) : null;
+
   /* Partnerships */
   const partnershipsNode =
         data?.partnerships &&
@@ -1375,6 +1407,7 @@ function Body({
         {bestSeasonNode}
         {debutNode}
         {clutchNode}
+        {minutesNode}
         {partnershipsNode}
         {milestonesNode}
         {bySaveNode}
@@ -1402,6 +1435,7 @@ function Body({
           {bestSeasonNode}
           {debutNode}
           {clutchNode}
+          {minutesNode}
           {partnershipsNode}
           {transfersNode}
           {milestonesNode}
