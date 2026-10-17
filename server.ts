@@ -52,7 +52,7 @@ import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, knockoutRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory } from './src/pluginScreens.ts';
 import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
-import { findExistingMatch, pairPlayers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
+import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, resolvedPlayerName, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
 import { summarizeInboxItem, pluginVersionFromUserAgent } from './src/pluginActivity.ts';
@@ -10483,6 +10483,51 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
 /** Completes a match the app already has with what the plugin sent —
  *  fill-only (see src/pluginEnrich.ts). Minutes / sub timings are written
  *  outright: only the plugin ever has them. */
+/**
+ * Undoes the back-fill duplicate pairSameNameLeftovers now prevents: a
+ * player created as "Dappa (2000440282)" on a match where "Dappa" already
+ * has the same line (goals, assists, cards). The extra row is folded into
+ * the original (fill-only: minutes, rating), its goal rows re-pointed, and
+ * the extra player removed once nothing refers to him. Idempotent.
+ */
+async function repairFmIdDuplicateRows(): Promise<number> {
+  const dups = await db.all("SELECT id, name FROM players WHERE name LIKE '% (%)'") as any[];
+  let merged = 0;
+  for (const d of dups) {
+    const m = String(d.name).match(/^(.*) \((\d+)\)$/);
+    if (!m) continue;
+    const base = await db.get('SELECT id FROM players WHERE name = ?', m[1]) as any;
+    if (!base) continue;
+    const rows = await db.all('SELECT * FROM match_player_stats WHERE player_id = ?', d.id) as any[];
+    for (const r of rows) {
+      const twin = await db.get('SELECT * FROM match_player_stats WHERE match_id = ? AND player_id = ?', r.match_id, base.id) as any;
+      if (!twin) continue;
+      const same = ['goals', 'assists', 'yellow_cards', 'red_cards'].every((k) => Number(twin[k] || 0) === Number(r[k] || 0))
+        && (!(Number(twin.rating) > 0) || !(Number(r.rating) > 0) || Number(twin.rating) === Number(r.rating));
+      if (!same) continue;
+      const fill: Record<string, unknown> = {};
+      for (const k of ['minutes_played', 'started', 'sub_on_minute', 'sub_off_minute']) if (twin[k] == null && r[k] != null) fill[k] = r[k];
+      if (!(Number(twin.rating) > 0) && Number(r.rating) > 0) fill.rating = r.rating;
+      const cols = Object.keys(fill);
+      await db.transaction(async (tx) => {
+        if (cols.length) await tx.run(`UPDATE match_player_stats SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...cols.map((c) => fill[c]), twin.id);
+        await tx.run('UPDATE match_goals SET player_id = ? WHERE match_id = ? AND player_id = ?', base.id, r.match_id, d.id);
+        await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE match_id = ? AND assist_player_id = ?', base.id, r.match_id, d.id);
+        await tx.run('DELETE FROM match_player_stats WHERE id = ?', r.id);
+      });
+      merged++;
+    }
+    const refs = await db.get(
+      `SELECT (SELECT COUNT(*) FROM match_player_stats WHERE player_id = ?)
+            + (SELECT COUNT(*) FROM match_goals WHERE player_id = ? OR assist_player_id = ?)
+            + (SELECT COUNT(*) FROM player_transfers WHERE player_id = ?) AS n`,
+      d.id, d.id, d.id, d.id,
+    ) as any;
+    if (Number(refs?.n) === 0) await db.run('DELETE FROM players WHERE id = ?', d.id);
+  }
+  return merged;
+}
+
 async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Record<string, any>, extras: PluginMatchExtras): Promise<EnrichSummary> {
   const summary: EnrichSummary = {
     matchId, foundBy, matchFieldsFilled: [], playersUpdated: 0, playersAdded: [],
@@ -10510,10 +10555,16 @@ async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Rec
   ) as any[];
   const incoming: any[] = Array.isArray(match.players) ? match.players : [];
   const extraByName = new Map(extras.players.map((x) => [x.name, x]));
-  const pairs = pairPlayers(
-    incoming.map((p) => ({ name: p.name, fmId: extraByName.get(p.name)?.fmId ?? null })),
-    rows.map((r) => ({ playerId: r.player_id, name: r.player_name, fmId: r.player_fm_id != null ? Number(r.player_fm_id) : null })),
-  );
+  const incomingKeys = incoming.map((p) => ({ name: p.name, fmId: extraByName.get(p.name)?.fmId ?? null }));
+  const rowKeys = rows.map((r) => ({ playerId: r.player_id, name: r.player_name, fmId: r.player_fm_id != null ? Number(r.player_fm_id) : null }));
+  const pairs = pairPlayers(incomingKeys, rowKeys);
+  // Same name on this match, different FM id: still him — keep the app's
+  // player (and its id), report the difference instead of a duplicate row.
+  for (const [i, playerId] of pairSameNameLeftovers(incomingKeys, rowKeys, pairs)) {
+    pairs.set(i, playerId);
+    const row = rowKeys.find((r) => r.playerId === playerId);
+    summary.conflicts.push({ field: 'fm_id', existing: row?.fmId ?? null, incoming: incomingKeys[i].fmId, player: row?.name });
+  }
   const idByIncomingName = new Map<string, number>();
 
   const linkFmId = async (playerId: number, fmId: number | null) => {
@@ -21009,6 +21060,13 @@ async function startServer() {
     if (births.resolved > 0) startupLog(`[startup] Resolved ${births.resolved} birth-date alert(s)`);
   } catch (err) {
     console.warn('[startup] sweepResolvedFormationPushes on boot failed:', (err as Error)?.message);
+  }
+
+  try {
+    const repaired = await repairFmIdDuplicateRows();
+    if (repaired > 0) startupLog(`[startup] Merged ${repaired} duplicate plugin player row(s)`);
+  } catch (err) {
+    console.warn('[startup] repairFmIdDuplicateRows failed:', (err as Error)?.message);
   }
 
   // Fire-and-forget: bulk-import Wikipedia crests 15s after boot so it

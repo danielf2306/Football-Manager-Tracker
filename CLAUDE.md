@@ -304,7 +304,11 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   **Fill-only**: values the app has are never overwritten; differing values
   are returned as `conflicts` (inbox result + push text). Adds the players a
   screenshot missed, minutes, FM ids, empty stats, and goal rows only when
-  the match has none.
+  the match has none. A name that appears once on both sides of one match
+  is the same player even when the FM ids differ (`pairSameNameLeftovers`
+  — players are global, so the app's row can carry a namesake's id); the
+  difference is reported as an `fm_id` conflict. `repairFmIdDuplicateRows()`
+  (on boot) folds back the "Name (fmId)" rows this used to create.
 - **UEFA knockout trees** (`POST /api/plugin/events/knockout_bracket`,
   `src/knockoutBracket.ts`): the plugin sends the WHOLE tree of a
   competition; it's normalised (FM sub-competition / stage names accepted,
