@@ -24,6 +24,7 @@ import fs from 'fs';
 import { initDb, initPgDb, normalizeClubName, KNOWN_CLUBS_SEED, type Db } from './src/db.ts';
 import { canonicalClubName, setCanonicalClubs } from './src/clubNames.ts';
 import { renderDuplicatesPage, DUPLICATES_PAGE_SCRIPT } from './src/stadiumDuplicatesPage.ts';
+import { renderBirthDatesPage, possibleDuplicates, missingBirthDate, type BirthDateSave } from './src/birthDatesPage.ts';
 import { renderMissingPhotosPage, MISSING_PHOTOS_PAGE_SCRIPT } from './src/playerPhotosPage.ts';
 import { fetchImageFromUntrustedUrl } from './src/safeImageFetch.ts';
 import {
@@ -5175,6 +5176,66 @@ app.post('/api/player-split', async (req, res) => {
 
 // A player's individual matches (save-scoped) — used by the split UI so the
 // user can pick which matches to move to a different player.
+// Players-and-birth-dates report: every player of a save (played for it,
+// or in its transfer ledger) with FM id, shirt and birth date, the missing
+// ones first, plus rows that may be one person twice. HTML in a browser,
+// JSON to fetch (?format= forces either); ?saveId= for one save.
+app.get('/api/players/birth-dates', async (req, res) => {
+  try {
+    const saveId = req.query.saveId ? Number(req.query.saveId) : null;
+    const saves = await db.all(
+      `SELECT sv.id, sv.name, t.team_name FROM saves sv LEFT JOIN tenures t ON t.id = sv.current_tenure_id
+       WHERE ${saveId ? 'sv.id = ?' : '(sv.is_archived IS NULL OR sv.is_archived = 0)'} ORDER BY sv.id`,
+      ...(saveId ? [saveId] : []),
+    ) as any[];
+    const out: BirthDateSave[] = [];
+    for (const sv of saves) {
+      // Squad players added before they've played have no match to tie them
+      // to the save — the save's birth-date alerts name them.
+      const alerted = (await db.all(
+        "SELECT data_json FROM push_events WHERE category = 'missing_birth_date' AND event_key LIKE ?",
+        `missing_birth_date:save:${sv.id}:%`,
+      ) as any[]).flatMap((r) => {
+        try { return String(JSON.parse(r.data_json ?? '{}').playerIds ?? '').split(',').map(Number).filter((x) => x > 0); } catch { return []; }
+      });
+      const extra = [...new Set(alerted)];
+      const rows = await db.all(
+        `SELECT p.id, p.name, p.full_name, p.fm_id, p.shirt_number, p.birth_date,
+                (SELECT COUNT(DISTINCT mps.match_id) FROM match_player_stats mps
+                   JOIN matches m ON m.id = mps.match_id JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id
+                  WHERE mps.player_id = p.id AND t.save_id = ?) AS matches
+           FROM players p
+          WHERE p.id IN (
+            SELECT mps.player_id FROM match_player_stats mps JOIN matches m ON m.id = mps.match_id
+              JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id WHERE t.save_id = ?
+            UNION SELECT pt.player_id FROM player_transfers pt WHERE pt.save_id = ?
+          )${extra.length ? ` OR p.id IN (${extra.map(() => '?').join(',')})` : ''}
+          ORDER BY p.name`,
+        sv.id, sv.id, sv.id, ...extra,
+      ) as any[];
+      out.push({
+        saveId: Number(sv.id), saveName: sv.name, teamName: sv.team_name ?? null,
+        players: rows.map((r) => ({
+          id: Number(r.id), name: r.name, fullName: r.full_name ?? null, fmId: r.fm_id != null ? Number(r.fm_id) : null,
+          shirtNumber: r.shirt_number != null ? Number(r.shirt_number) : null, birthDate: r.birth_date || null, matches: Number(r.matches) || 0,
+        })),
+      });
+    }
+    const forced = typeof req.query.format === 'string' ? req.query.format : null;
+    const wantsHtml = forced === 'html' || (forced !== 'json' && req.accepts(['json', 'html']) === 'html');
+    if (wantsHtml) return res.type('text/html; charset=utf-8').send(renderBirthDatesPage(out));
+    res.json({
+      saves: out.map((s) => ({
+        ...s,
+        missing: s.players.filter(missingBirthDate).map((p) => ({ id: p.id, name: p.name, fmId: p.fmId })),
+        possibleDuplicates: possibleDuplicates(s.players).map((pair) => pair.map((p) => ({ id: p.id, name: p.name, fullName: p.fullName, fmId: p.fmId, birthDate: p.birthDate }))),
+      })),
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/players/:name/matches', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
