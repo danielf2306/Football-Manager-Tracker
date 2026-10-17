@@ -322,8 +322,9 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   `transfer` summary when more than 3 arrive at once). Squad reads only the
   human manager's team (`Team/IsHuman`), never a club you're browsing.
   FM's squad screen has no birth dates (the user adds them by hand), so
-  squad players without one get ONE sticky `missing_birth_date` alert per
-  save listing them (ids in `data.playerIds`); a later read adds new names
+  squad players without one (regens — `players.is_regen` — excepted, they
+  don't need one) get ONE sticky `missing_birth_date` alert per save
+  listing them (ids in `data.playerIds`); a later read adds new names
   by replacing it, and `sweepResolvedBirthDatePushes` clears it once every
   listed player has a date. The read-only report
   `GET /api/players/birth-dates` (`src/birthDatesPage.ts`; HTML or JSON,

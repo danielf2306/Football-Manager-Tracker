@@ -5200,7 +5200,7 @@ app.get('/api/players/birth-dates', async (req, res) => {
       });
       const extra = [...new Set(alerted)];
       const rows = await db.all(
-        `SELECT p.id, p.name, p.full_name, p.fm_id, p.shirt_number, p.birth_date,
+        `SELECT p.id, p.name, p.full_name, p.fm_id, p.shirt_number, p.birth_date, p.is_regen,
                 (SELECT COUNT(DISTINCT mps.match_id) FROM match_player_stats mps
                    JOIN matches m ON m.id = mps.match_id JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id
                   WHERE mps.player_id = p.id AND t.save_id = ?) AS matches
@@ -5218,6 +5218,7 @@ app.get('/api/players/birth-dates', async (req, res) => {
         players: rows.map((r) => ({
           id: Number(r.id), name: r.name, fullName: r.full_name ?? null, fmId: r.fm_id != null ? Number(r.fm_id) : null,
           shirtNumber: r.shirt_number != null ? Number(r.shirt_number) : null, birthDate: r.birth_date || null, matches: Number(r.matches) || 0,
+          isRegen: Number(r.is_regen) > 0,
         })),
       });
     }
@@ -14931,6 +14932,8 @@ app.put('/api/players/:id/regen', async (req, res) => {
     const player = await db.get('SELECT id FROM players WHERE id = ?', playerId);
     if (!player) return res.status(404).json({ error: 'player not found' });
     await db.run('UPDATE players SET is_regen = ? WHERE id = ?', value, playerId);
+    // A regen needs no birth date — that may close the missing-birth-date alert.
+    if (value) await resolveBirthDatePushes();
     res.json({ player_id: playerId, is_regen: value });
   } catch (e: any) {
     console.error('player regen set:', e);
@@ -14962,6 +14965,7 @@ app.post('/api/admin/update-players-from-sheet', async (req, res) => {
     );
     updated.push(id);
   }
+  await resolveBirthDatePushes();
   res.json({ updated: updated.length, not_found });
 });
 
