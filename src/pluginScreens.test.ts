@@ -9,6 +9,11 @@ import {
   parseLeagueTables,
   parseKnockoutRound,
   parseSchedule,
+  parseSquad,
+  parseTransferHistory,
+  fmPositions,
+  formatScreenFee,
+  SCREEN_LINE_FILTER,
   decodeLinkText,
   decodeGameDate,
   filterScreenLines,
@@ -143,11 +148,64 @@ describe('parseSchedule', () => {
   });
 });
 
+describe('parseSquad — Squad → First Team', () => {
+  const s = parseSquad(fixture('squad-first-team'))!;
+  it('reads all 25 players with FM id, shirt and positions', () => {
+    expect(s.players).toHaveLength(25);
+    expect(s.players.find((p) => p.fmId === 42058059)).toMatchObject({ name: 'Omri Glazer', shirtNumber: 55, positions: ['GK'] });
+    expect(s.players.find((p) => p.name === 'Rayan')).toMatchObject({ fullName: 'Rayan Vitor Simplício Rocha', shirtNumber: 24, fmId: 2000218544 });
+    expect(s.players.find((p) => p.name === 'Laurent Abergel')).toMatchObject({ fmPositions: 'D/WB (R), DM, M (C)', positions: ['RB', 'RWB', 'CDM', 'CM'] });
+  });
+  it("ignores another club's squad", () => {
+    const lines = fixture('squad-first-team').map((l) => (l.path.endsWith('Team/IsHuman') ? { ...l, value: 'False' } : l));
+    expect(parseSquad(lines)).toBeNull();
+  });
+});
+
+describe('fmPositions', () => {
+  it("maps FM's position strings to the app's codes", () => {
+    expect(fmPositions('GK')).toEqual(['GK']);
+    expect(fmPositions('D (LC), DM')).toEqual(['LB', 'CB', 'CDM']);
+    expect(fmPositions('DM, M (C), AM (RLC)')).toEqual(['CDM', 'CM', 'RW', 'LW', 'CAM']);
+    expect(fmPositions('M/AM (R), ST (C)')).toEqual(['RM', 'RW', 'ST']);
+    expect(fmPositions('')).toEqual([]);
+  });
+});
+
+describe('parseTransferHistory — Transfers → Transfer History, 2026/27', () => {
+  const h = parseTransferHistory(fixture('transfer-history'))!;
+  it('reads the season and both lists', () => {
+    expect(h).toMatchObject({ season: '2026/27', year: 2026 });
+    expect(h.transfers.filter((t) => t.direction === 'in')).toHaveLength(9);
+    expect(h.transfers.filter((t) => t.direction === 'out')).toHaveLength(9);
+  });
+  it('types each move from the fee and the loan flag', () => {
+    const t = (name: string) => h.transfers.find((x) => x.name === name)!;
+    expect(t('Crysencio Summerville')).toMatchObject({ direction: 'in', type: 'Bought', club: 'Al-Hilal', fee: 4369499, date: '2026-08-27' });
+    expect(t('Rayan')).toMatchObject({ direction: 'in', type: 'Loan', club: 'Bournemouth', fullName: 'Rayan Vitor Simplício Rocha' });
+    expect(t('Antonino Gallo')).toMatchObject({ direction: 'in', type: 'Free', club: 'Lecce' });
+    expect(t('Jon Morcillo')).toMatchObject({ direction: 'out', type: 'Sold', club: 'Athletic Club', fee: 2982742 });
+    expect(t('Mark Golenkov')).toMatchObject({ direction: 'out', type: 'Loan Out', club: 'Maccabi Herzliya', date: '2026-06-22' });
+  });
+  it('formats fees like the app', () => {
+    expect(formatScreenFee(4369499)).toBe('€4.37M');
+    expect(formatScreenFee(216992)).toBe('€217K');
+    expect(formatScreenFee(0)).toBeNull();
+    expect(formatScreenFee(null)).toBeNull();
+  });
+});
+
 describe('parseScreen', () => {
   it('recognises each screen', () => {
     expect(parseScreen(fixture('report-hapoel-jerusalem')).map((s) => s.kind)).toEqual(['match_report', 'schedule']);
     expect(parseScreen(fixture('table-ligat-haal')).map((s) => s.kind)).toEqual(['league_table']);
     expect(parseScreen(fixture('ko-ucl-playoff')).map((s) => s.kind)).toEqual(['knockout']);
+    expect(parseScreen(fixture('squad-first-team')).map((s) => s.kind)).toEqual(['squad']);
+    expect(parseScreen(fixture('transfer-history')).map((s) => s.kind)).toEqual(['transfers']);
+  });
+  it("the plugin's C# filter is the same regex", () => {
+    const cs = readFileSync(join(__dirname, '../plugin/FMTrackerBridge/ScreenCapture.cs'), 'utf8').match(/LineFilter = new\(\s*@"(.*)",/)![1];
+    expect(cs).toBe(SCREEN_LINE_FILTER.source.replace(/\\\//g, '/'));
   });
   it('the filter keeps everything the parsers read', () => {
     const lines = fixture('report-hapoel-jerusalem');

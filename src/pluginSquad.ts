@@ -1,0 +1,93 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   pluginSquad — what the squad and Transfer History screens (parsed in
+   pluginScreens.ts) change on the app's players. Pure: server.ts loads the
+   save's players, applies the plan and sends the pushes.
+
+   Players are matched with pairPlayers (FM id → name → unique surname), so
+   "Omri Glazer" on the squad screen finds the "Glazer" a match created.
+   ────────────────────────────────────────────────────────────────────── */
+import { pairPlayers } from './pluginEnrich';
+import { formatScreenFee, type SquadPlayer, type ScreenTransfer } from './pluginScreens';
+
+export interface KnownPlayer {
+  playerId: number;
+  name: string;
+  fullName: string | null;
+  fmId: number | null;
+  shirtNumber: number | null;
+  position: string | null;
+  secondaryPositions: string | null;
+}
+
+export interface SquadPlan {
+  updates: Array<{ playerId: number; name: string; set: Record<string, string | number | null> }>;
+  /** Not in the app yet — created with their FM id, so a later match with
+   *  the shirt name lands on them (applyFmIdentity). */
+  creates: SquadPlayer[];
+  shirtChanges: Array<{ name: string; from: number | null; to: number }>;
+}
+
+/** Shirt numbers, positions, FM ids and full names from the squad list.
+ *  The app's primary position is kept when FM still lists it (FM orders
+ *  positions by pitch, not preference); otherwise FM's first one wins. */
+export function planSquad(squad: SquadPlayer[], known: KnownPlayer[]): SquadPlan {
+  const pairs = matchPlayers(squad, known);
+  const plan: SquadPlan = { updates: [], creates: [], shirtChanges: [] };
+  squad.forEach((p, i) => {
+    const id = pairs.get(i);
+    const k = id != null ? known.find((x) => x.playerId === id) : undefined;
+    if (!k) { plan.creates.push(p); return; }
+    const set: Record<string, string | number | null> = {};
+    if (k.fmId == null) set.fm_id = p.fmId;
+    if (!k.fullName && p.fullName && p.fullName !== k.name) set.full_name = p.fullName;
+    if (p.shirtNumber != null && p.shirtNumber !== k.shirtNumber) {
+      set.shirt_number = p.shirtNumber;
+      plan.shirtChanges.push({ name: k.name, from: k.shirtNumber, to: p.shirtNumber });
+    }
+    if (p.positions.length > 0) {
+      const primary = k.position && p.positions.includes(k.position) ? k.position : p.positions[0];
+      const secondary = p.positions.filter((x) => x !== primary).join(',') || null;
+      if (primary !== k.position) set.position = primary;
+      if (secondary !== (k.secondaryPositions || null)) set.secondary_positions = secondary;
+    }
+    if (Object.keys(set).length > 0) plan.updates.push({ playerId: k.playerId, name: k.name, set });
+  });
+  return plan;
+}
+
+/** FM id first, then the shown name, then the full name. */
+export function matchPlayers(incoming: Array<{ name: string; fullName: string | null; fmId?: number | null }>, known: KnownPlayer[]): Map<number, number> {
+  const rows = known.map((k) => ({ playerId: k.playerId, name: k.name, fmId: k.fmId }));
+  const pairs = pairPlayers(incoming.map((p) => ({ name: p.name, fmId: p.fmId ?? null })), rows);
+  const rest = incoming.map((p, i) => ({ p, i })).filter(({ i }) => !pairs.has(i));
+  if (rest.length > 0) {
+    const used = new Set(pairs.values());
+    const free = rows.filter((r) => !used.has(r.playerId));
+    // Stored full names ("Abdoul Karim Coulibaly") as names too.
+    const byFull = known.filter((k) => k.fullName && !used.has(k.playerId)).map((k) => ({ playerId: k.playerId, name: k.fullName!, fmId: k.fmId }));
+    const second = pairPlayers(rest.map(({ p }) => ({ name: p.fullName ?? p.name, fmId: p.fmId ?? null })), [...byFull, ...free]);
+    second.forEach((playerId, j) => { if (![...pairs.values()].includes(playerId)) pairs.set(rest[j].i, playerId); });
+  }
+  return pairs;
+}
+
+export interface KnownTransfer { playerId: number; transferType: string; club: string | null; seasonId: number | null; seasonLabel: string | null }
+
+const sameClub = (a: string | null, b: string | null) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+
+/** A transfer already in the ledger (entered by hand or a previous read). */
+export function isKnownTransfer(t: ScreenTransfer, playerId: number, seasonId: number | null, seasonLabel: string | null, existing: KnownTransfer[]): boolean {
+  return existing.some((e) =>
+    e.playerId === playerId
+    && e.transferType.toLowerCase() === t.type.toLowerCase()
+    && (sameClub(e.club, t.club) || !e.club)
+    && ((seasonId != null && e.seasonId === seasonId) || (!!seasonLabel && e.seasonLabel === seasonLabel) || (e.seasonId == null && !e.seasonLabel)));
+}
+
+/** The player-card columns a transfer fills when they're still empty. */
+export function playerTransferFields(t: ScreenTransfer, seasonId: number | null): Record<string, string | number | null> {
+  const fee = formatScreenFee(t.fee);
+  return t.direction === 'in'
+    ? { signed_from: t.club, transfer_type: t.type, transfer_fee: fee, signed_season_id: seasonId }
+    : { left_to: t.club, departure_type: t.type, departure_fee: fee };
+}

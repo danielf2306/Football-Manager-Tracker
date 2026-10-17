@@ -1,0 +1,64 @@
+import { describe, it, expect } from 'vitest';
+import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer } from './pluginSquad';
+import type { SquadPlayer, ScreenTransfer } from './pluginScreens';
+
+const known = (o: Partial<KnownPlayer>): KnownPlayer => ({
+  playerId: 1, name: 'Glazer', fullName: null, fmId: null, shirtNumber: null, position: null, secondaryPositions: null, ...o,
+});
+const sp = (o: Partial<SquadPlayer>): SquadPlayer => ({
+  fmId: 42058059, name: 'Omri Glazer', fullName: 'Omri Glazer', shirtNumber: 55, positions: ['GK'], fmPositions: 'GK', ...o,
+});
+
+describe('planSquad', () => {
+  it('fills FM id, full name, shirt and positions on the player a match created', () => {
+    const plan = planSquad([sp({})], [known({})]);
+    expect(plan.updates).toEqual([{ playerId: 1, name: 'Glazer', set: { fm_id: 42058059, full_name: 'Omri Glazer', shirt_number: 55, position: 'GK' } }]);
+    expect(plan.shirtChanges).toEqual([{ name: 'Glazer', from: null, to: 55 }]);
+    expect(plan.creates).toEqual([]);
+  });
+  it("keeps the app's primary position while FM still lists it", () => {
+    const p = sp({ fmId: 85057862, name: 'Laurent Abergel', fullName: 'Laurent Abergel', shirtNumber: 19, positions: ['RB', 'RWB', 'CDM', 'CM'] });
+    const plan = planSquad([p], [known({ playerId: 4, name: 'Abergel', fmId: 85057862, fullName: 'Laurent Abergel', shirtNumber: 19, position: 'CDM' })]);
+    expect(plan.updates[0].set).toEqual({ secondary_positions: 'RB,RWB,CM' });
+    expect(plan.shirtChanges).toEqual([]);
+  });
+  it('reports a changed number and adds unknown players', () => {
+    const plan = planSquad(
+      [sp({ fmId: 2000326671, name: 'Viktor Bjarki Daðason', shirtNumber: 9, positions: ['ST'] }), sp({ fmId: 2000218544, name: 'Rayan', shirtNumber: 24 })],
+      [known({ playerId: 9, name: 'Daðason', fmId: 2000326671, shirtNumber: 19, position: 'ST' })],
+    );
+    expect(plan.shirtChanges).toEqual([{ name: 'Daðason', from: 19, to: 9 }]);
+    expect(plan.creates.map((p) => p.name)).toEqual(['Rayan']);
+  });
+  it('changes nothing the second time', () => {
+    const k = known({ fmId: 42058059, fullName: 'Omri Glazer', shirtNumber: 55, position: 'GK' });
+    expect(planSquad([sp({})], [k]).updates).toEqual([]);
+  });
+});
+
+describe('matchPlayers', () => {
+  it('pairs by FM id, then name, surname, and the stored full name', () => {
+    const rows = [known({ playerId: 1, name: 'Mora' }), known({ playerId: 2, name: 'Coulibaly', fullName: 'Abdoul Karim Coulibaly' }), known({ playerId: 3, name: 'Gabay', fmId: 2000526346 })];
+    const m = matchPlayers([
+      { name: 'Niv Gabay', fullName: 'Niv Michael Gabay', fmId: 2000526346 },
+      { name: 'Gilberto Mora', fullName: 'Gilberto Rafael Mora Zambrano' },
+      { name: 'Karim Coulibaly', fullName: 'Abdoul Karim Coulibaly' },
+      { name: 'Jon Morcillo', fullName: 'Jon Morcillo Conesa' },
+    ], rows);
+    expect([...m.entries()].sort()).toEqual([[0, 3], [1, 1], [2, 2]]);
+  });
+});
+
+describe('transfers', () => {
+  const t: ScreenTransfer = { direction: 'in', date: '2026-08-27', name: 'Crysencio Summerville', fullName: null, club: 'Al-Hilal', fee: 4369499, loan: false, type: 'Bought' };
+  it('recognises a transfer already in the ledger', () => {
+    const e = { playerId: 5, transferType: 'Bought', club: 'al-hilal', seasonId: 3, seasonLabel: '2026/27' };
+    expect(isKnownTransfer(t, 5, 3, '2026/27', [e])).toBe(true);
+    expect(isKnownTransfer(t, 5, 4, '2027/28', [e])).toBe(false);
+    expect(isKnownTransfer(t, 5, 3, '2026/27', [{ ...e, transferType: 'Loan' }])).toBe(false);
+  });
+  it('fills the player card', () => {
+    expect(playerTransferFields(t, 3)).toEqual({ signed_from: 'Al-Hilal', transfer_type: 'Bought', transfer_fee: '€4.37M', signed_season_id: 3 });
+    expect(playerTransferFields({ ...t, direction: 'out', type: 'Loan Out', fee: null, club: 'CFR Cluj' }, 3)).toEqual({ left_to: 'CFR Cluj', departure_type: 'Loan Out', departure_fee: null });
+  });
+});

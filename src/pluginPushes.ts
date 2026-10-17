@@ -205,6 +205,49 @@ export function nextFixtureMessage(
   };
 }
 
+/** The squad screen brought new players or new shirt numbers. */
+export function squadUpdateMessage(
+  u: { saveId: number; added: string[]; shirtChanges: Array<{ name: string; from: number | null; to: number }> },
+  teamColor: string | null,
+): PushMessage | null {
+  if (u.added.length === 0 && u.shirtChanges.length === 0) return null;
+  const list = (xs: string[]) => (xs.length > 3 ? `${xs.slice(0, 3).join(', ')} +${xs.length - 3}` : xs.join(', '));
+  const parts: string[] = [];
+  if (u.added.length) parts.push(`New in the squad: ${list(u.added)}`);
+  if (u.shirtChanges.length) {
+    parts.push(`Shirt numbers: ${list(u.shirtChanges.map((c) => `${c.name} #${c.to}${c.from != null ? ` (was #${c.from})` : ''}`))}`);
+  }
+  const key = [...u.added.map((n) => `+${n}`), ...u.shirtChanges.map((c) => `${c.name}#${c.to}`)].sort().join('|');
+  return {
+    eventKey: `squad:${u.saveId}:${key}`,
+    category: 'squad_update',
+    title: u.added.length === 1 && u.shirtChanges.length === 0 ? `👕 ${u.added[0]} joins the squad` : '👕 Squad updated',
+    body: parts.join(' · ') + '.',
+    data: { saveId: String(u.saveId), ...(u.added.length === 1 ? { playerName: u.added[0] } : {}) },
+    teamColor: teamColor ?? undefined,
+  };
+}
+
+/** Many transfers at once (a first read of a season's Transfer History):
+ *  one summary instead of a push per player. */
+export function transfersSyncedMessage(
+  t: { saveId: number; season: string | null; arrivals: string[]; departures: string[] },
+  teamColor: string | null,
+): PushMessage {
+  const list = (xs: string[]) => (xs.length > 3 ? `${xs.slice(0, 3).join(', ')} +${xs.length - 3}` : xs.join(', '));
+  const parts: string[] = [];
+  if (t.arrivals.length) parts.push(`In (${t.arrivals.length}): ${list(t.arrivals)}`);
+  if (t.departures.length) parts.push(`Out (${t.departures.length}): ${list(t.departures)}`);
+  return {
+    eventKey: `transfers_synced:${t.saveId}:${t.season ?? ''}:${[...t.arrivals, ...t.departures].sort().join('|')}`,
+    category: 'transfer',
+    title: `🔁 ${t.season ? `${t.season} t` : 'T'}ransfers synced from the game`,
+    body: parts.join(' · ') + '.',
+    data: { saveId: String(t.saveId) },
+    teamColor: teamColor ?? undefined,
+  };
+}
+
 export function needsAttentionMessage(inboxId: number, opponent: string | null, names: string[]): PushMessage {
   return {
     eventKey: `plugin_inbox:${inboxId}:needs_resolution`,
