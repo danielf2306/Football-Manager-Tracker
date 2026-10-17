@@ -158,7 +158,7 @@ saves → tenures → seasons → matches → match_player_stats / match_goals
 - **tenures** (id, save_id, team_name, team_color[, team_color_2]) — a club spell within a save
 - **seasons** (id, name, tenure_id, team_name, league_name, is_ended, league_position, …)
 - **matches** (id, season_id, opponent, competition, goals_for/against, match_date, venue, stadium, + ~20 advanced-stat columns: possession, xg, oppda, shots, pass_accuracy, corners, …; `fm_team_stats` = JSON `{ us, them }` with both teams' FM stats — `src/matchTeamStats.ts`)
-- **match_player_stats** (id, match_id, player_id, goals, assists, rating, yellow/red_cards, position)
+- **match_player_stats** (id, match_id, player_id, goals, assists, rating, yellow/red_cards, position, + plugin-only minutes columns and `fm_stats` = JSON of FM's other per-player numbers — `src/playerMatchStats.ts`)
 - **match_goals** (id, match_id, player_id, minute, is_own_goal, is_penalty, assist_player_id, …)
 - **players** (id, name **UNIQUE**, position, shirt_number, birth_date, is_youth, retired, + transfer columns)
 - Season config: **season_competitions**, **season_trophies**, **season_league_qualifications**, **team_season_qualifications**, **team_historical_placements**
@@ -287,8 +287,6 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   With no `APP_PASSWORD`, these app-facing routes (`/activity`, `/inbox*`)
   are open like the rest of `/api`; the plugin's write routes still need
   the token. Squad / transfer reads that changed something are logged too.
-  Non-match kinds (league_table, squad, transfers, discovery) are stored raw
-  until they get importers.
 - **FM identity & minutes** (`pluginMatchExtras` / `applyFmIdentity` in
   `src/pluginApi.ts`, `attachFmData` in `server.ts`): players already known
   by `players.fm_id` are renamed to their stored name before the pipeline
@@ -316,8 +314,9 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   `saveKnockoutBracket()` — the same function the screenshot upload uses, so
   `knockout_ties` has one writer. `bracketChanges()` diffs old vs new for the
   `european_knockouts` pushes (our draw / progress / exit, the champion).
-  FM's names for the play-off and R16 stages aren't confirmed yet, so unknown
-  rounds are rejected rather than guessed.
+  The screen importer confirmed FM's "Knock Out Play Off Round" and "Round
+  of 16"; QF / SF / Final names are still unconfirmed, so unknown rounds are
+  rejected rather than guessed.
 - **Screens** (`POST /api/plugin/screens`, `src/pluginScreens.ts`): the
   plugin sends raw FM UI binding lines ("path = value"), cut down by a line
   filter — `SCREEN_LINE_FILTER` here and `LineFilter` in `ScreenCapture.cs`
@@ -348,7 +347,16 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   Every report also carries both teams' stats (`reportTeamStats` →
   `matches.fm_team_stats`, merged fill-only by `mergeTeamStats`, so the
   report's Advanced Stats tab adds to the Full-Time Report); the match
-  sheet's "Match stats" section draws them us-vs-them (`comparisonRows`).
+  sheet's "Match stats" section draws them us-vs-them (`comparisonRows`,
+  shared `TeamComparisonCard`), and the Stats tab's "Match stats · us vs
+  them" (Playing Style) shows per-game season averages (`seasonTeamStats` —
+  made/attempted pairs averaged over the same matches).
+  Per player, the parser keeps every other numeric `row/<Key>` a report row
+  binds (`ReportPlayer.stats`, FM's key names, no list needed in advance) →
+  `match_player_stats.fm_stats` (fill-only, `mergePlayerStats`); the match
+  sheet loads them on open (`GET /api/matches/:id/fm-player-stats`) into a
+  "Player stats" table. A player-stats tab under the same `AllPlayerStats`
+  container needs no plugin change; one elsewhere needs a dump + filter.
   After a match the plugin waits for the report to open
   and sends it with the match; the dump key sends whatever screen is open.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).

@@ -484,6 +484,8 @@ const PG_SCHEMA = `
   ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS minutes_played INTEGER;
   ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS sub_on_minute INTEGER;
   ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS sub_off_minute INTEGER;
+  -- FM's other per-player numbers from a match report (src/playerMatchStats.ts), JSON.
+  ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS fm_stats TEXT;
   ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS started INTEGER;
 
   -- The player's real full name (e.g. "Cédric Don") — often only the
@@ -1080,6 +1082,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN minutes_played INTEGER', label: 'minutes_played' },
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN sub_on_minute INTEGER', label: 'sub_on_minute' },
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN sub_off_minute INTEGER', label: 'sub_off_minute' },
+  { sql: 'ALTER TABLE match_player_stats ADD COLUMN fm_stats TEXT', label: 'mps_fm_stats' },
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN started INTEGER', label: 'mps_started' },
   { sql: 'ALTER TABLE players ADD COLUMN full_name TEXT', label: 'full_name' },
   { sql: 'ALTER TABLE players ADD COLUMN is_regen INTEGER DEFAULT 0', label: 'is_regen' },

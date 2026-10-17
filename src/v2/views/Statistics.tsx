@@ -50,6 +50,8 @@ import {
 } from './GoalPartnershipsSection';
 import type { LeagueSnapshot } from './LeagueTableSection';
 import { LEAGUE_FORMATS, LEAGUE_COMPETITIONS } from '@/src/leagues';
+import { seasonTeamStats, comparisonRows } from '@/src/matchTeamStats';
+import { TeamComparisonCard } from '../components/TeamComparisonCard';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Statistics — the season's advanced numbers, grouped by theme.
@@ -124,6 +126,8 @@ export type MatchForRivals = {
    *  passes the full match objects, the types stay optional so anything
    *  built on a thinner projection still type-checks. */
   opponent_manager?: string | null;
+  /** Both teams' FM stats (in-game plugin reports) — JSON, see src/matchTeamStats.ts. */
+  fm_team_stats?: string | null;
   possession?: number;
   xg?: number;
   oppda?: number;
@@ -205,6 +209,7 @@ const STATS_SECTION_IDS = [
   'goalSource',
   'goalsByPosition',
   'timing',
+  'fmMatchStats',
   'attack',
   'defence',
   'fixtureCongestion',
@@ -299,6 +304,7 @@ const SECTION_TO_CATEGORY: Record<StatSectionId, StatCategoryId> = {
   momentum: 'analysisCat',
   fixtureCongestion: 'analysisCat',
   // 🎮 Playing Style — attacking / defending identity
+  fmMatchStats: 'playingStyleCat',
   attack: 'playingStyleCat',
   defence: 'playingStyleCat',
   timing: 'playingStyleCat',
@@ -431,6 +437,7 @@ export function Statistics({
       players && players.some((p) => p.goals > 0) ? <GoalsByPositionSection players={players} /> : null,
     timing: () =>
       goalTiming && goalsTotal > 0 ? <GoalTimingChart timing={goalTiming} /> : null,
+    fmMatchStats: () => <SeasonMatchStatsSection matches={matches ?? []} teamName={teamName ?? null} />,
     attack: () => <AttackPanel teamStats={teamStats} matches={matches ?? []} />,
     defence: () => <DefencePanel teamStats={teamStats} matches={matches ?? []} />,
     fixtureCongestion: () =>
@@ -1355,6 +1362,31 @@ function AttackPanel({ teamStats, matches }: { teamStats: StatisticsTeam; matche
         <div style={{ marginTop: 8 }}>
           <Tiles cols={3} tiles={extras} />
         </div>
+      )}
+    </SectionCard>
+  );
+}
+
+/* ─── Season match stats (both teams, from FM's reports) ─────────────── */
+
+/** Per-game averages for us and our opponents over the matches whose report
+ *  the in-game plugin read (matches.fm_team_stats) — the season version of
+ *  the match sheet's "Match stats". Hidden until one such match exists. */
+function SeasonMatchStatsSection({ matches, teamName }: { matches: MatchForRivals[]; teamName: string | null }) {
+  const season = React.useMemo(() => seasonTeamStats(matches), [matches]);
+  if (!season) return null;
+  const rows = comparisonRows(season);
+  return (
+    <SectionCard
+      title="Match stats · us vs them"
+      meta={`per game · ${season.matches} of ${matches.length} matches`}
+      span
+    >
+      <TeamComparisonCard rows={rows} us={teamName ?? 'Us'} them="Opponents" themIsClub={false} />
+      {season.matches < matches.length && (
+        <p style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 8 }}>
+          Only matches the in-game plugin sent a report for. Older ones join when you open their report in FM and press the dump key.
+        </p>
       )}
     </SectionCard>
   );

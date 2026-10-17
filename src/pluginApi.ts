@@ -1,4 +1,5 @@
 import { sanitizeTeamStats, type MatchTeamStats } from './matchTeamStats';
+import { sanitizePlayerStats, type PlayerStatLine } from './playerMatchStats';
 import crypto from 'crypto';
 
 /**
@@ -195,6 +196,8 @@ export interface PluginPlayerExtra {
   subOnMinute: number | null;
   subOffMinute: number | null;
   started: boolean | null;
+  /** FM's other per-player numbers from a match report (match_player_stats.fm_stats). */
+  fmStats: PlayerStatLine | null;
 }
 
 export interface PluginMatchExtras {
@@ -225,6 +228,7 @@ export function pluginMatchExtras(raw: unknown): PluginMatchExtras {
         subOnMinute: toInt(p.sub_on_minute) ?? null,
         subOffMinute: toInt(p.sub_off_minute) ?? null,
         started: typeof p.started === 'boolean' ? p.started : null,
+        fmStats: sanitizePlayerStats(p.fm_stats),
       };
     });
   const events = (Array.isArray(r.fm_events) ? r.fm_events : [])
