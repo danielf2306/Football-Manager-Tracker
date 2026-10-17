@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { findExistingMatch, normPlayerName, pairPlayers, fillPlan, describeEnrichment, type ExistingMatchRow } from './pluginEnrich';
+import { findExistingMatch, normPlayerName, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, type ExistingMatchRow } from './pluginEnrich';
 
 const row = (o: Partial<ExistingMatchRow>): ExistingMatchRow => ({
   id: 1, fm_match_id: null, match_date: '2027-02-13', goals_for: 8, goals_against: 0, oppKey: 'Maccabi Petach Tikva', ...o,
@@ -82,5 +82,22 @@ describe('describeEnrichment', () => {
     })).toBe('minutes for 16 · 1 player added · 2 stats filled · 1 difference left as they were');
     expect(describeEnrichment({ matchId: 1, foundBy: 'fm_match_id', matchFieldsFilled: [], playersUpdated: 0, playersAdded: [], fmIdsLinked: 0, minutesAdded: 0, goalsAdded: 0, conflicts: [] }))
       .toBe('Already complete — nothing to add.');
+  });
+});
+
+describe('pairSameNameLeftovers', () => {
+  const rows = [
+    { playerId: 7, name: 'Dappa', fmId: 111 },
+    { playerId: 8, name: 'Gabay', fmId: 2000526346 },
+  ];
+  it('pairs the one same-named player the FM ids kept apart', () => {
+    const incoming = [{ name: 'Dappa', fmId: 2000440282 }, { name: 'Gabay', fmId: 2000526346 }];
+    const pairs = pairPlayers(incoming, rows);
+    expect(pairs.has(0)).toBe(false);
+    expect([...pairSameNameLeftovers(incoming, rows, pairs)]).toEqual([[0, 7]]);
+  });
+  it('leaves two same-named incoming players alone', () => {
+    const incoming = [{ name: 'Dappa', fmId: 1 }, { name: 'Dappa', fmId: 2 }];
+    expect(pairSameNameLeftovers(incoming, rows, pairPlayers(incoming, rows)).size).toBe(0);
   });
 });

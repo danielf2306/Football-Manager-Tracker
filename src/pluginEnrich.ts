@@ -103,6 +103,27 @@ export function pairPlayers(incoming: IncomingPlayer[], rows: ExistingPlayerRow[
   return out;
 }
 
+/**
+ * What pairPlayers leaves unpaired only because the FM ids differ: on ONE
+ * match, a name that appears once among the incoming players and once among
+ * the unpaired rows is the same person — the app's player just carries
+ * another FM id (players are global by name, so a namesake from another
+ * save can own it). Without this the back-fill adds him a second time.
+ */
+export function pairSameNameLeftovers(incoming: IncomingPlayer[], rows: ExistingPlayerRow[], pairs: Map<number, number>): Map<number, number> {
+  const out = new Map<number, number>();
+  const used = new Set(pairs.values());
+  const names = incoming.map((p) => normPlayerName(p.name));
+  incoming.forEach((p, i) => {
+    if (pairs.has(i) || names.filter((n) => n === names[i]).length !== 1) return;
+    const cands = rows.filter((r) => !used.has(r.playerId) && normPlayerName(r.name) === names[i]);
+    if (cands.length !== 1) return;
+    out.set(i, cands[0].playerId);
+    used.add(cands[0].playerId);
+  });
+  return out;
+}
+
 export interface FieldConflict { field: string; existing: unknown; incoming: unknown }
 
 const isEmpty = (v: unknown) => v == null || v === '' || v === 0 || v === '0';
