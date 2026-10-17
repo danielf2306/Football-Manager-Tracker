@@ -51,9 +51,14 @@ import { createRateLimiter } from './src/rateLimit.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
 import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
 import { importWikipediaCrests } from './src/crestImporter.ts';
-import { importTrophyPhotos, searchCommonsTrophies, storeCommonsTrophy, type CommonsCandidate } from './src/trophyPhotoImporter.ts';
+import { importTrophyPhotos, isWinResult, searchCommonsTrophies, storeCommonsTrophy, type CommonsCandidate } from './src/trophyPhotoImporter.ts';
 import { importWikipediaStadiumPhotos } from './src/stadiumPhotoImporter.ts';
 import { securityHeaders } from './src/securityHeaders.ts';
+
+/** SQL predicate matching every trophy result that counts as a win.
+ *  Mirrors isWinResult() from trophyPhotoImporter — keep in sync. */
+const WIN_RESULT_SQL =
+  "(LOWER(st.result) LIKE '%winner%' OR LOWER(st.result) = 'position-1' OR LOWER(st.result) = 'champion' OR LOWER(st.result) LIKE 'won%')";
 
 /** Canonical opponent name: existing curated/Hebrew map first, then the
  *  normalised OCR-variant canonicaliser. Used at ingest, in rivals aggregation
@@ -724,7 +729,7 @@ app.get('/api/stats/overview', async (_req, res) => {
     `) as any;
     const trophyCount = await db.get(`
       SELECT CAST(COUNT(*) AS INTEGER) as cnt FROM season_trophies st
-      WHERE (st.result = 'winner' OR st.result = 'position-1')
+      WHERE ${WIN_RESULT_SQL}
         AND (st.season_id IS NULL OR EXISTS (
           SELECT 1 FROM seasons se
           JOIN tenures t ON se.tenure_id = t.id
@@ -1588,7 +1593,7 @@ app.get('/api/career/universe', async (_req, res) => {
         FROM season_trophies st
         JOIN seasons se ON se.id = st.season_id
         JOIN tenures t ON t.id = se.tenure_id
-        WHERE (st.result = 'winner' OR st.result = 'position-1')
+        WHERE ${WIN_RESULT_SQL}
         ORDER BY se.created_at ASC, se.id ASC
       `) as any[];
     } catch (e: any) {
@@ -2002,7 +2007,7 @@ app.get('/api/saves/:saveId/stats', async (req, res) => {
         SELECT CAST(COUNT(*) AS INTEGER) as cnt
         FROM season_trophies st
         JOIN seasons se ON se.id = st.season_id
-        WHERE (st.result = 'winner' OR st.result = 'position-1')
+        WHERE ${WIN_RESULT_SQL}
           AND (
             se.tenure_id IN (SELECT id FROM tenures WHERE save_id = ?)
             OR (se.tenure_id IS NULL AND se.team_name = (
@@ -3047,7 +3052,7 @@ function isIncomingPaidTransfer(type: string | null | undefined): boolean {
 
 function rankEuropeanResult(result: string): number {
   const r = (result || '').toLowerCase();
-  if (r.includes('winner') || r === 'position-1') return 100;
+  if (isWinResult(result)) return 100;
   if (r.includes('runner') || r === 'position-2' || r.includes('final')) return 90;
   if (r.includes('semi')) return 80;
   if (r.includes('quarter')) return 70;
@@ -3060,7 +3065,7 @@ function rankEuropeanResult(result: string): number {
 
 function labelEuropeanResult(result: string): string {
   const r = (result || '').toLowerCase();
-  if (r.includes('winner') || r === 'position-1') return 'Winner';
+  if (isWinResult(result)) return 'Winner';
   if (r.includes('runner') || r === 'position-2') return 'Runner-up';
   if (r.includes('final')) return 'Final';
   if (r.includes('semi')) return 'Semi-Final';
@@ -3660,9 +3665,7 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
         // Trophies = winners + super-cups by kind
         const trophyCounter: Record<string, { kind: 'league' | 'cup' | 'european' | 'super_cup'; competition: string; count: number }> = {};
         for (const t of trophyRows) {
-          const result = (t.result || '').toLowerCase();
-          const isWinner = result.includes('winner') || result === 'position-1';
-          if (!isWinner) continue;
+          if (!isWinResult(t.result)) continue;
           const kind = classifyTrophyKind(t.competition);
           const key = `${kind}|${t.competition}`;
           if (!trophyCounter[key]) trophyCounter[key] = { kind, competition: t.competition, count: 0 };
@@ -3758,10 +3761,7 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
         const seasonIdx: Record<number, number> = {};
         seasonRows.forEach((s: any, i: number) => { seasonIdx[s.id] = i + 1; });
         const winnerSeasons = trophyRows
-          .filter(t => {
-            const r = (t.result || '').toLowerCase();
-            return r.includes('winner') || r === 'position-1';
-          })
+          .filter(t => isWinResult(t.result))
           .map(t => seasonIdx[t.season_id])
           .filter(n => Number.isFinite(n));
         if (winnerSeasons.length > 0) achievements.seasons_to_first_title = Math.min(...winnerSeasons);
@@ -4292,7 +4292,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     });
 
     // Add FM trophies (winners only)
-    fmTrophies.filter(t => t.result === 'winner' || t.result === 'position-1').forEach(t => {
+    fmTrophies.filter(t => isWinResult(t.result)).forEach(t => {
       const comp = t.competition;
       const year = toSeasonLabel(t.season_name || '');
       const catKey = comp === "Ligat Ha'Al" ? 'trophy_league' : comp === 'State Cup' ? 'trophy_cup' : comp === 'Toto Cup' ? 'trophy_toto' : comp === 'Super Cup' ? 'trophy_super' : `trophy_${comp.toLowerCase().replace(/\s+/g, '_')}`;
@@ -13350,7 +13350,7 @@ app.get('/api/competitions/manager', async (_req, res) => {
            GROUP BY competition
            UNION ALL
            SELECT competition, 0 AS match_count, COUNT(*) AS trophy_count,
-                  SUM(CASE WHEN LOWER(result) LIKE '%winner%' OR result = 'position-1' THEN 1 ELSE 0 END) AS won_count
+                  SUM(CASE WHEN LOWER(result) LIKE '%winner%' OR LOWER(result) = 'position-1' OR LOWER(result) = 'champion' OR LOWER(result) LIKE 'won%' THEN 1 ELSE 0 END) AS won_count
            FROM season_trophies
            WHERE competition IS NOT NULL AND TRIM(competition) <> ''
            GROUP BY competition
@@ -13546,7 +13546,7 @@ app.get('/api/saves/:saveId/competitions/:comp', async (req, res) => {
 
     // ── Trophy years ─────────────────────────────────────────────────────
     const trophyYears = trophies
-      .filter((t) => t.result === 'winner' || t.result === 'position-1')
+      .filter((t) => isWinResult(t.result))
       .map((t) => ({
         season_id: t.season_id,
         season_name: String(t.season_name ?? t.season_label ?? ''),
