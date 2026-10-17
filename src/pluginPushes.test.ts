@@ -5,6 +5,7 @@ import {
   redCardMessage,
   fmEventMessage,
   needsAttentionMessage,
+  matchEnrichedMessage,
   type PushMatchContext,
 } from './pluginPushes';
 
@@ -82,5 +83,15 @@ describe('needsAttentionMessage', () => {
   it('asks for the one name, or counts several', () => {
     expect(needsAttentionMessage(5, 'Beitar', ['Khalaily']).body).toBe('vs Beitar: confirm "Khalaily" to save it.');
     expect(needsAttentionMessage(5, null, ['A', 'B']).body).toBe('confirm 2 player names to save it.');
+  });
+});
+
+describe('matchEnrichedMessage', () => {
+  it('reuses the fixture line and keys per inbox item', () => {
+    const m = matchEnrichedMessage(away, 3, 'minutes for 16 · 1 player added');
+    expect(m.title).toBe('🧩 Match completed from FM — Maccabi Petach-Tikva 0-8 Maccabi Haifa');
+    expect(m.body).toBe('minutes for 16 · 1 player added');
+    expect(m.eventKey).toBe('plugin_enrich:42:3');
+    expect(m.category).toBe('plugin_match_recorded');
   });
 });

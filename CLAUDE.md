@@ -287,6 +287,14 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   `match_player_stats` gets `minutes_played` / `started` / `sub_on_minute` /
   `sub_off_minute`. These are NULL for OCR uploads — per-90 maths
   (`src/minutesStats.ts`) only counts rows that have minutes.
+- **Back-fill / enrichment** (`src/pluginEnrich.ts`, `enrichExistingMatch` in
+  `server.ts`): a plugin match the app already has — same `fm_match_id`, or
+  same date + score + opponent, or the only undated match with that score +
+  opponent, anywhere in the save — is completed in place instead of skipped.
+  **Fill-only**: values the app has are never overwritten; differing values
+  are returned as `conflicts` (inbox result + push text). Adds the players a
+  screenshot missed, minutes, FM ids, empty stats, and goal rows only when
+  the match has none.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs

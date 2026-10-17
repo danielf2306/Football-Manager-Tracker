@@ -1,0 +1,175 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   pluginEnrich — complete a match that's already in the app (usually from a
+   screenshot upload) with what the in-game plugin knows: FM ids, minutes
+   and sub timings, players the screenshot missed, empty stats, goals.
+
+   Fill-only: a value the app already has is never overwritten — the user
+   may have corrected it by hand. Where both sides have a value and they
+   disagree, it's reported as a conflict and left alone.
+   ────────────────────────────────────────────────────────────────────── */
+
+export interface ExistingMatchRow {
+  id: number;
+  fm_match_id: string | null;
+  match_date: string | null;
+  goals_for: number;
+  goals_against: number;
+  /** Canonical opponent key (same canonicalisation the upload dedupe uses). */
+  oppKey: string;
+}
+
+export interface MatchCandidate {
+  fmMatchId: string | null;
+  date: string | null;
+  goalsFor: number;
+  goalsAgainst: number;
+  oppKey: string;
+}
+
+export type FoundBy = 'fm_match_id' | 'date_score_opponent' | 'score_opponent_undated';
+
+/**
+ * The app's copy of an incoming match, if any:
+ *   1. same FM match id;
+ *   2. same date + score + opponent (the upload pipeline's dedupe key);
+ *   3. an undated app match with the same score + opponent — only when
+ *      exactly one fits, so two 1-0s against the same club never merge.
+ */
+export function findExistingMatch(c: MatchCandidate, rows: ExistingMatchRow[]): { id: number; by: FoundBy } | null {
+  if (c.fmMatchId) {
+    const hit = rows.find((r) => r.fm_match_id === c.fmMatchId);
+    if (hit) return { id: hit.id, by: 'fm_match_id' };
+  }
+  const sameResult = rows.filter((r) =>
+    !r.fm_match_id // already linked to a different FM match → not this one
+    && Number(r.goals_for) === c.goalsFor && Number(r.goals_against) === c.goalsAgainst && r.oppKey === c.oppKey);
+  if (c.date) {
+    const dated = sameResult.find((r) => r.match_date === c.date);
+    if (dated) return { id: dated.id, by: 'date_score_opponent' };
+  }
+  const undated = sameResult.filter((r) => !r.match_date);
+  if (undated.length === 1) return { id: undated[0].id, by: 'score_opponent_undated' };
+  return null;
+}
+
+/** "O. Glazer" / "Glazer" / "GLÁZER" → "glazer". */
+export function normPlayerName(s: string): string {
+  return s
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/^\s*\p{L}\.\s+/u, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+const lastToken = (s: string) => {
+  const parts = normPlayerName(s).split(' ');
+  return parts[parts.length - 1] ?? '';
+};
+
+export interface IncomingPlayer { name: string; fmId: number | null }
+export interface ExistingPlayerRow { playerId: number; name: string; fmId: number | null }
+
+/**
+ * Pairs each incoming player (by index) with a player row already on the
+ * match: FM id first, then the normalised name, then a surname that only
+ * one remaining row shares. Each row is used at most once.
+ */
+export function pairPlayers(incoming: IncomingPlayer[], rows: ExistingPlayerRow[]): Map<number, number> {
+  const out = new Map<number, number>();
+  const used = new Set<number>();
+  const take = (i: number, playerId: number) => { out.set(i, playerId); used.add(playerId); };
+
+  incoming.forEach((p, i) => {
+    if (p.fmId == null) return;
+    const r = rows.find((x) => x.fmId === p.fmId && !used.has(x.playerId));
+    if (r) take(i, r.playerId);
+  });
+  incoming.forEach((p, i) => {
+    if (out.has(i)) return;
+    const n = normPlayerName(p.name);
+    const r = rows.find((x) => !used.has(x.playerId) && normPlayerName(x.name) === n && (x.fmId == null || p.fmId == null || x.fmId === p.fmId));
+    if (r) take(i, r.playerId);
+  });
+  incoming.forEach((p, i) => {
+    if (out.has(i)) return;
+    const t = lastToken(p.name);
+    if (t.length < 3) return;
+    const cands = rows.filter((x) => !used.has(x.playerId) && lastToken(x.name) === t && (x.fmId == null || p.fmId == null || x.fmId === p.fmId));
+    if (cands.length === 1) take(i, cands[0].playerId);
+  });
+  return out;
+}
+
+export interface FieldConflict { field: string; existing: unknown; incoming: unknown }
+
+const isEmpty = (v: unknown) => v == null || v === '' || v === 0 || v === '0';
+
+const asNumber = (v: unknown): number | null => {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim())) return Number(v);
+  return null;
+};
+
+function sameValue(a: unknown, b: unknown): boolean {
+  const na = asNumber(a), nb = asNumber(b);
+  if (na != null && nb != null) return Math.abs(na - nb) < 0.011;
+  return String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+}
+
+/**
+ * Which of `fields` to write: incoming values land where the app has
+ * nothing (null / empty / 0); differing non-empty values are conflicts.
+ */
+export function fillPlan(
+  existing: Record<string, unknown>,
+  incoming: Record<string, unknown>,
+  fields: readonly string[],
+): { updates: Record<string, unknown>; conflicts: FieldConflict[] } {
+  const updates: Record<string, unknown> = {};
+  const conflicts: FieldConflict[] = [];
+  for (const f of fields) {
+    const inc = incoming[f];
+    if (isEmpty(inc)) continue;
+    const ex = existing[f];
+    if (isEmpty(ex)) updates[f] = inc;
+    else if (!sameValue(ex, inc)) conflicts.push({ field: f, existing: ex, incoming: inc });
+  }
+  return { updates, conflicts };
+}
+
+/** Match columns the plugin may fill on an existing match. */
+export const ENRICHABLE_MATCH_FIELDS = [
+  'match_date', 'venue', 'stadium', 'opponent_manager', 'opponent_formation',
+  'possession', 'xg', 'oppda', 'shot_conversion', 'shots_on_target', 'total_shots',
+  'penalties_won', 'penalties_scored', 'corners', 'fouls', 'crosses_completed', 'crosses_total',
+  'clear_cut_chances', 'pass_accuracy', 'woodwork', 'final_third_passes', 'offsides',
+] as const;
+
+/** Per-player columns filled the same way (minutes are written outright —
+ *  only the plugin ever has them). */
+export const ENRICHABLE_PLAYER_FIELDS = ['goals', 'assists', 'rating', 'yellow_cards', 'red_cards'] as const;
+
+export interface EnrichSummary {
+  matchId: number;
+  foundBy: FoundBy;
+  matchFieldsFilled: string[];
+  playersUpdated: number;
+  playersAdded: string[];
+  fmIdsLinked: number;
+  minutesAdded: number;
+  goalsAdded: number;
+  conflicts: Array<FieldConflict & { player?: string }>;
+}
+
+/** One-line summary for the push / inbox ("minutes for 16 · 2 players added"). */
+export function describeEnrichment(s: EnrichSummary): string {
+  const parts = [
+    s.minutesAdded > 0 && `minutes for ${s.minutesAdded}`,
+    s.playersAdded.length > 0 && `${s.playersAdded.length} player${s.playersAdded.length === 1 ? '' : 's'} added`,
+    s.matchFieldsFilled.length > 0 && `${s.matchFieldsFilled.length} stat${s.matchFieldsFilled.length === 1 ? '' : 's'} filled`,
+    s.goalsAdded > 0 && `${s.goalsAdded} goal event${s.goalsAdded === 1 ? '' : 's'}`,
+    s.conflicts.length > 0 && `${s.conflicts.length} difference${s.conflicts.length === 1 ? '' : 's'} left as they were`,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : 'Already complete — nothing to add.';
+}
