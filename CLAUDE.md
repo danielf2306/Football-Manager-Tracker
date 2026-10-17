@@ -325,7 +325,10 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   squad players without one get ONE sticky `missing_birth_date` alert per
   save listing them (ids in `data.playerIds`); a later read adds new names
   by replacing it, and `sweepResolvedBirthDatePushes` clears it once every
-  listed player has a date. Shirt numbers are mirrored into `hall_of_fame`, which the UI
+  listed player has a date. The read-only report
+  `GET /api/players/birth-dates` (`src/birthDatesPage.ts`; HTML or JSON,
+  `?saveId=`) lists every player of a save with FM id, shirt and birth
+  date, the missing first, plus rows that may be one person twice. Shirt numbers are mirrored into `hall_of_fame`, which the UI
   reads them from.
   After a match the plugin waits for the report to open
   and sends it with the match; the dump key sends whatever screen is open.
@@ -340,6 +343,7 @@ auto-deploys from `main`).
 |---|---|
 | The app | https://football-manager-tracker.onrender.com |
 | **Duplicate grounds report** | **https://football-manager-tracker.onrender.com/api/stadiums/duplicates** |
+| **Birth dates report** | **https://football-manager-tracker.onrender.com/api/players/birth-dates** |
 
 **When the user asks for "the duplicates report", "the stadiums report", or
 anything about finding grounds saved under more than one name, give them that
