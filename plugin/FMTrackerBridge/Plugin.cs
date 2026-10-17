@@ -16,7 +16,7 @@ namespace FMTrackerBridge
     {
         public const string Guid = "com.fmstats.trackerbridge";
         public const string Name = "FM Tracker Bridge";
-        public const string Version = "0.5.0";
+        public const string Version = "0.7.0";
     }
 
     /// <summary>
@@ -44,6 +44,8 @@ namespace FMTrackerBridge
         private ConfigEntry<bool> _dumpBindings = null!;
         private ConfigEntry<int> _dumpHotkey = null!;
         private ConfigEntry<int> _probeDepth = null!;
+        private ConfigEntry<bool> _autoSend = null!;
+        private ConfigEntry<bool> _sendOnKey = null!;
         private ConfigEntry<int> _probeSnapshots = null!;
 
         // Bump when discovery learns to collect something new, so installs
@@ -83,12 +85,16 @@ namespace FMTrackerBridge
             _fullTimeProbe = Config.Bind("Probe", "FullTimeObjectDump", false,
                 "At the final whistle, write the raw match objects to discovery/fulltime-*.txt.");
             _recordMatches = Config.Bind("Recorder", "Enabled", true,
-                "At the final whistle, write the match (score, players, full event log) to FMTrackerBridge/matches/. Nothing is sent yet.");
+                "At the final whistle, write the match (score, players, full event log) to FMTrackerBridge/matches/.");
             _dumpBindings = Config.Bind("Recorder", "DumpBindingTree", true,
                 "Also write the UI binding tree (where ratings and team stats live) at full time. Can pause the game a few seconds.");
             // New key name so the 0.4 default (F10) doesn't stick in existing configs.
             _dumpHotkey = Config.Bind("Recorder", "DumpKey", 0x91,
                 "Windows virtual-key code that writes the binding tree of the current screen to matches/ (0x91 = Scroll Lock, 0x13 = Pause, 0 = off)."); 
+            _autoSend = Config.Bind("Sender", "AutoSendMatches", true,
+                "After each match, send it to the app — with ratings and team stats, taken from the Full-Time Report once it's open.");
+            _sendOnKey = Config.Bind("Sender", "SendOnKey", true,
+                "The dump key also sends the screen to the app when it's a match report, a league table or a knockout round.");
             _probeDepth = Config.Bind("Probe", "MaxDepth", 4,
                 "How deep the full-time snapshot follows object references.");
             _probeSnapshots = Config.Bind("Probe", "SnapshotsPerSession", 2,
@@ -111,6 +117,9 @@ namespace FMTrackerBridge
             if (_fullTimeProbe.Value) FullTimeProbe.Install(harmony, discoveryDir, _probeDepth.Value, _probeSnapshots.Value);
             if (_recordMatches.Value) MatchRecorder.Install(harmony, Path.Combine(dataDir, "matches"), _dumpBindings.Value);
             if (_dumpHotkey.Value > 0) HotkeyDump.Install(harmony, Path.Combine(dataDir, "matches"), _dumpHotkey.Value);
+            ScreenCapture.AutoSend = _autoSend.Value && _recordMatches.Value && !string.IsNullOrWhiteSpace(_token.Value);
+            ScreenCapture.SendOnKey = _sendOnKey.Value && !string.IsNullOrWhiteSpace(_token.Value);
+            if (ScreenCapture.AutoSend || ScreenCapture.SendOnKey) ScreenCapture.Install(harmony);
 
             Task.Run(CheckConnectionAsync);
             if (_runDiscovery.Value || _discoveryCompleted.Value < DiscoveryVersion)

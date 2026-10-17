@@ -1,0 +1,144 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using HarmonyLib;
+
+namespace FMTrackerBridge
+{
+    /// <summary>
+    /// Sends FM26 screens to the app as binding lines; the server reads them
+    /// (src/pluginScreens.ts), so where FM keeps a rating or a table row is
+    /// known server-side only.
+    ///
+    ///  • After each match: the match recorded at the final whistle waits
+    ///    here until the Full-Time Report is on screen (that's when FM loads
+    ///    ratings and team stats), then goes out together with the report.
+    ///    No report within the timeout, or the next match starts → the match
+    ///    is sent on its own.
+    ///  • The dump key: besides writing the file (unchanged), a recognised
+    ///    screen — a match report, a league table, a knockout round — is sent.
+    /// </summary>
+    public static class ScreenCapture
+    {
+        // Keep in sync with SCREEN_LINE_FILTER in src/pluginScreens.ts.
+        private static readonly Regex LineFilter = new(
+            @"(/MatchResult\d+/0/|AllPlayerStats|/tactic-positions\d+/[0-9A-F]+/2/5/(Person/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats/|/table\d+/Items/|/Stages\d+/|StageName$|PanelTitle$|IsPanelActive$|game/CurrentGameDate$|FixtureSchedule\d+/)",
+            RegexOptions.Compiled);
+        private static readonly Regex ReportResult = new(@"/MatchResult\d+/0/Fixture/Result = (\d+) - (\d+)$", RegexOptions.Compiled);
+
+        private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(30);
+        private static readonly TimeSpan CheckEvery = TimeSpan.FromSeconds(2);
+
+        internal static bool AutoSend = true;
+        internal static bool SendOnKey = true;
+
+        private sealed class Pending
+        {
+            public MatchDto Match = null!;
+            public int HomeGoals, AwayGoals;
+            public DateTime Since;
+        }
+
+        private static Pending? _pending;
+        // Per Bindings instance (by native pointer): several trees may tick.
+        private static readonly Dictionary<IntPtr, DateTime> NextCheck = new();
+
+        public static void Install(Harmony harmony)
+        {
+            var update = AccessTools.Method("SI.Bindable.Bindings:Update");
+            if (update == null)
+            {
+                Plugin.Log.LogWarning("Screen capture: SI.Bindable.Bindings.Update not found — matches are sent without ratings");
+                return;
+            }
+            harmony.Patch(update, postfix: new HarmonyMethod(typeof(ScreenCapture).GetMethod(nameof(OnUpdate), BindingFlags.Static | BindingFlags.NonPublic)));
+            Plugin.Log.LogInfo($"Screen capture armed (auto-send after matches: {AutoSend}, send on key: {SendOnKey})");
+        }
+
+        /// <summary>From the match recorder at the final whistle.</summary>
+        public static void MatchRecorded(MatchDto match, int homeGoals, int awayGoals)
+        {
+            if (!AutoSend) return;
+            Flush("the next match started before its report was opened");
+            _pending = new Pending { Match = match, HomeGoals = homeGoals, AwayGoals = awayGoals, Since = DateTime.UtcNow };
+            Plugin.Log.LogInfo("Match waiting for its Full-Time Report (ratings + team stats) before it is sent");
+        }
+
+        /// <summary>From the dump key, on the main thread.</summary>
+        public static void KeyPressed(object bindings)
+        {
+            if (!SendOnKey) return;
+            try
+            {
+                var lines = Collect(bindings);
+                MatchDto? match = null;
+                var p = _pending;
+                if (p != null && IsReportFor(lines, p)) { match = p.Match; _pending = null; }
+                Send(lines, match, "key");
+            }
+            catch (Exception e) { Plugin.Log.LogError("Sending the screen failed (game unaffected): " + e); }
+        }
+
+        private static void OnUpdate(object __instance)
+        {
+            var p = _pending;
+            if (p == null) return;
+            try
+            {
+                var now = DateTime.UtcNow;
+                if (now - p.Since > Timeout) { Flush("no Full-Time Report within 30 minutes"); return; }
+                var key = Pointer(__instance);
+                if (NextCheck.TryGetValue(key, out var next) && now < next) return;
+                NextCheck[key] = now + CheckEvery;
+
+                var lines = Collect(__instance);
+                if (!IsReportFor(lines, p)) return;
+                _pending = null;
+                Send(lines, p.Match, "auto");
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("Watching for the match report failed (game unaffected): " + e);
+                Flush("error while reading the report");
+            }
+        }
+
+        private static List<string> Collect(object bindings) =>
+            BindingTreeDump.Collect(bindings, p => LineFilter.IsMatch(p));
+
+        /// <summary>The report of the waiting match, with ratings loaded.</summary>
+        private static bool IsReportFor(List<string> lines, Pending p)
+        {
+            var scoreMatches = lines.Any(l =>
+            {
+                var m = ReportResult.Match(l);
+                return m.Success && int.Parse(m.Groups[1].Value) == p.HomeGoals && int.Parse(m.Groups[2].Value) == p.AwayGoals;
+            });
+            return scoreMatches && lines.Any(l => l.Contains("/row/TotalRating = "));
+        }
+
+        private static void Send(List<string> lines, MatchDto? match, string trigger)
+        {
+            if (lines.Count == 0 && match == null) return;
+            MatchCapture.ReportScreen(lines, match, trigger);
+        }
+
+        /// <summary>Sends a waiting match without its report.</summary>
+        private static void Flush(string why)
+        {
+            var p = _pending;
+            if (p == null) return;
+            _pending = null;
+            Plugin.Log.LogWarning($"Sending the match without ratings: {why}");
+            MatchCapture.Report(p.Match);
+        }
+
+        private static IntPtr Pointer(object o)
+        {
+            try { return Refl.Get(o, "Pointer") is IntPtr ptr ? ptr : IntPtr.Zero; }
+            catch { return IntPtr.Zero; }
+        }
+    }
+}

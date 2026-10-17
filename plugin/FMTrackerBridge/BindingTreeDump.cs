@@ -33,15 +33,31 @@ namespace FMTrackerBridge
         public static void RunBindings(object? bindings, ulong matchKey, string path)
         {
             var started = DateTime.Now;
-            var root = Refl.Get(bindings, "m_root");
-            if (root == null) { Plugin.Log.LogWarning("Binding dump: no binding root found"); return; }
+            if (Refl.Get(bindings, "m_root") == null) { Plugin.Log.LogWarning("Binding dump: no binding root found"); return; }
 
             using var w = new StreamWriter(path, false, new UTF8Encoding(false), 1 << 16);
             w.WriteLine($"# FMTrackerBridge binding tree — {DateTime.Now:yyyy-MM-dd HH:mm:ss}  (match key {matchKey})");
             w.WriteLine("# path = value      (⚽ marks the match reference subtree)");
+            var (visited, written) = Walk(bindings, matchKey, (p, value, inMatch) => w.WriteLine($"{(inMatch ? "⚽ " : "")}{p} = {value}"));
+            w.WriteLine($"# visited {visited} nodes, wrote {written}{(visited >= MaxNodes ? " (node cap hit)" : "")}");
+            Plugin.Log.LogInfo($"Binding tree: {written} values from {visited} nodes in {(DateTime.Now - started).TotalSeconds:0.0}s → {Path.GetFileName(path)}");
+        }
 
+        /// <summary>The tree as "path = value" lines (the dump's format),
+        /// keeping only paths the filter accepts.</summary>
+        public static List<string> Collect(object? bindings, Func<string, bool> keepPath)
+        {
+            var lines = new List<string>();
+            Walk(bindings, 0, (p, value, _) => { if (keepPath(p)) lines.Add($"{p} = {value}"); });
+            return lines;
+        }
+
+        /// <summary>Iterative DFS over the tree, calling onValue for every node that holds a value.</summary>
+        private static (int visited, int written) Walk(object? bindings, ulong matchKey, Action<string, string, bool> onValue)
+        {
+            var root = Refl.Get(bindings, "m_root");
+            if (root == null) return (0, 0);
             int visited = 0, written = 0;
-            // Iterative DFS: (node, path, depth, inMatchSubtree).
             var stack = new Stack<(object node, string path, int depth, bool inMatch)>();
             stack.Push((root, "", 0, false));
             while (stack.Count > 0 && visited < MaxNodes)
@@ -55,7 +71,7 @@ namespace FMTrackerBridge
                 var here = inMatch || (matchKey != 0 && KeyValue(SafeGet(_key, node)) == matchKey);
 
                 var value = ValueText(SafeGet(_value, node));
-                if (value != null) { w.WriteLine($"{(here ? "⚽ " : "")}{p} = {value}"); written++; }
+                if (value != null) { onValue(p, value, here); written++; }
 
                 if (depth >= MaxDepth) continue;
                 // Push siblings first so children are visited next (keeps output grouped).
@@ -64,9 +80,7 @@ namespace FMTrackerBridge
                 var child = SafeGet(_firstChild, node);
                 if (child != null) stack.Push((child, p, depth + 1, here));
             }
-
-            w.WriteLine($"# visited {visited} nodes, wrote {written}{(visited >= MaxNodes ? " (node cap hit)" : "")}");
-            Plugin.Log.LogInfo($"Binding tree: {written} values from {visited} nodes in {(DateTime.Now - started).TotalSeconds:0.0}s → {Path.GetFileName(path)}");
+            return (visited, written);
         }
 
         /// <summary>Text value of one node by path ("game/CurrentGameDate"),

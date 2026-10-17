@@ -21,7 +21,8 @@ namespace FMTrackerBridge
     ///
     /// Writes, per match, to BepInEx/FMTrackerBridge/matches/:
     ///   match-&lt;ts&gt;.txt          readable report + the full event log
-    ///   match-&lt;ts&gt;.preview.json what would be sent to the app (NOT sent yet)
+    ///   match-&lt;ts&gt;.preview.json the match as recorded (sent with its
+    ///                          Full-Time Report — see ScreenCapture)
     /// and, once per session, the complete commentary-event enum.
     ///
     /// Ratings and team stats (possession, xG…) aren't on these objects — they
@@ -80,6 +81,7 @@ namespace FMTrackerBridge
                     + (parsed.Notes.Count > 0 ? "  ⚠ " + string.Join("; ", parsed.Notes) : ""));
 
                 if (_dumpBindings) BindingTreeDump.Run(controller, Path.Combine(_outDir, $"bindings-enter-{_lastStamp}.txt"));
+                ScreenCapture.MatchRecorded(parsed.Match, rec.HomeGoals, rec.AwayGoals);
             }
             catch (Exception e)
             {
@@ -221,7 +223,7 @@ namespace FMTrackerBridge
         /// ids the server will key on later and the parser's warnings.</summary>
         private static object Preview(MatchRec r, MatchParser.Result parsed) => new
         {
-            note = "Preview only — not sent. Ratings, positions, team stats and competition name still to come.",
+            note = "As recorded at the final whistle. Sent to the app with the Full-Time Report's ratings and team stats (ScreenCapture).",
             warnings = parsed.Notes,
             match = parsed.Match,
             fm = new

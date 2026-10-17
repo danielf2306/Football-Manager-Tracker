@@ -49,6 +49,7 @@ import {
 import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from './src/auth.ts';
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
+import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, knockoutRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound } from './src/pluginScreens.ts';
 import { findExistingMatch, pairPlayers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, resolvedPlayerName, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
@@ -10298,15 +10299,7 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
   // A match the app already has (same FM id, or the screenshot copy of it)
   // is completed in place instead of skipped. Searched across the whole
   // save, so back-filling last season's matches finds them too.
-  const existingRows = (await db.all(
-    `SELECT m.id, m.fm_match_id, m.match_date, m.goals_for, m.goals_against, m.opponent
-     FROM matches m
-     WHERE m.season_id IN (
-       SELECT s.id FROM seasons s JOIN tenures t ON t.id = s.tenure_id
-       WHERE t.save_id = (SELECT t2.save_id FROM seasons s2 JOIN tenures t2 ON t2.id = s2.tenure_id WHERE s2.id = ?)
-     ) OR m.season_id = ?`,
-    seasonId, seasonId,
-  ) as any[]).map((r) => ({ ...r, fm_match_id: r.fm_match_id != null ? String(r.fm_match_id) : null, oppKey: canonOpp(r.opponent) }));
+  const existingRows = await saveMatchRows(seasonId);
 
   const pending: typeof all = [];
   const enriched: EnrichSummary[] = [];
@@ -10611,11 +10604,18 @@ pluginRouter.post('/events/:kind', async (req, res) => {
  *  screenshot upload uses, plus pushes for what changed (our draw, our
  *  progress / exit, the champion). */
 async function importPluginBracket(inboxId: number, seasonId: number, payload: any) {
-  const norm = normalizePluginBracket(payload?.bracket ?? payload);
-  if ('error' in norm) {
-    await finishPluginEvent(inboxId, 'rejected', null, norm.error);
-    return { status: 400, body: { error: norm.error, inboxId } };
+  const out = await applyPluginBracket(seasonId, payload);
+  if ('error' in out) {
+    await finishPluginEvent(inboxId, 'rejected', null, out.error);
+    return { status: 400, body: { error: out.error, inboxId } };
   }
+  await finishPluginEvent(inboxId, 'done', out, null);
+  return { status: 200, body: { status: 'done', inboxId, ...out } };
+}
+
+async function applyPluginBracket(seasonId: number, payload: any): Promise<{ error: string } | { bracketId: number; competition: string; ties: number; changes: any[] }> {
+  const norm = normalizePluginBracket(payload?.bracket ?? payload);
+  if ('error' in norm) return { error: norm.error };
   const { bracketId, previous } = await saveKnockoutBracket(seasonId, norm.competition, 'In-game', norm.ties);
   const season = await db.get(
     'SELECT s.team_name, t.team_color FROM seasons s LEFT JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?', seasonId,
@@ -10630,9 +10630,189 @@ async function importPluginBracket(inboxId: number, seasonId: number, payload: a
       await sendPush(db, knockoutChangeMessage(c, norm.competition, seasonId, season?.team_name ?? null, season?.team_color ?? null));
     }
   } catch (err: any) { console.warn('[plugin] knockout push failed:', err.message); }
-  const result = { bracketId, competition: norm.competition, ties: norm.ties.length, changes };
-  await finishPluginEvent(inboxId, 'done', result, null);
-  return { status: 200, body: { status: 'done', inboxId, ...result } };
+  return { bracketId, competition: norm.competition, ties: norm.ties.length, changes };
+}
+
+// ── UI screens (Full-Time Report, tables, knockout rounds) ─────────────────
+// The plugin sends the screen's binding lines (see src/pluginScreens.ts) —
+// automatically for the report after each match, and for whatever is on
+// screen when the user presses the dump key. Each recognised screen goes
+// through the same path its screenshot/plugin counterpart already uses, and
+// is logged in plugin_inbox under that kind (parsed, not the raw lines).
+pluginRouter.post('/screens', async (req, res) => {
+  try {
+    const target = await resolvePluginTarget(req.body);
+    if ('error' in target) return res.status(409).json({ error: target.error });
+    const lines = Array.isArray(req.body?.lines) ? req.body.lines.filter((l: unknown): l is string => typeof l === 'string') : [];
+    const screens = parseScreen(filterScreenLines(parseBindingLines(lines)));
+    if (screens.length === 0) return res.json({ status: 'ignored', reason: 'no known screen in these lines' });
+
+    const baseId = typeof req.body?.eventId === 'string' ? req.body.eventId.trim().slice(0, 180) : '';
+    const results: any[] = [];
+    for (const screen of screens) {
+      const eventId = baseId ? `${baseId}:${screen.kind}` : undefined;
+      if (screen.kind === 'match_report') results.push(await importReportScreen(target, screen, req.body, eventId));
+      else if (screen.kind === 'league_table') results.push(await importTableScreen(target, screen, eventId));
+      else results.push(await importKnockoutScreen(target, screen, eventId));
+    }
+    res.json({ status: 'done', screens: results });
+  } catch (err: any) {
+    console.error('[plugin/screens]', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+type PluginTarget = { saveId: number | null; seasonId: number };
+
+/** Every match in the season's save, for findExistingMatch. */
+async function saveMatchRows(seasonId: number) {
+  return (await db.all(
+    `SELECT m.id, m.fm_match_id, m.match_date, m.goals_for, m.goals_against, m.opponent
+     FROM matches m
+     WHERE m.season_id IN (
+       SELECT s.id FROM seasons s JOIN tenures t ON t.id = s.tenure_id
+       WHERE t.save_id = (SELECT t2.save_id FROM seasons s2 JOIN tenures t2 ON t2.id = s2.tenure_id WHERE s2.id = ?)
+     ) OR m.season_id = ?`,
+    seasonId, seasonId,
+  ) as any[]).map((r) => ({ ...r, fm_match_id: r.fm_match_id != null ? String(r.fm_match_id) : null, oppKey: canonOpp(r.opponent) }));
+}
+
+async function ourSeasonTeam(seasonId: number) {
+  return await db.get(
+    'SELECT s.team_name, s.league_name, t.team_color FROM seasons s LEFT JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?', seasonId,
+  ) as any;
+}
+
+/** A Full-Time Report. With the match the plugin recorded at the final
+ *  whistle it completes that match (ratings + team stats) and saves it;
+ *  on its own (the key pressed on an old match) it only back-fills a
+ *  match the app already has — the report has no goal minutes, so it
+ *  never creates one. */
+async function importReportScreen(target: PluginTarget, report: MatchReport, body: any, eventId?: string) {
+  const season = await ourSeasonTeam(target.seasonId);
+  const us = season?.team_name ? canonOpp(season.team_name) : null;
+  const recorded = body?.match && typeof body.match === 'object' ? body.match : null;
+  const side: 'home' | 'away' | null = recorded
+    ? (recorded.venue === 'away' ? 'away' : 'home')
+    : us && canonOpp(report.homeTeam) === us ? 'home'
+    : us && canonOpp(report.awayTeam) === us ? 'away'
+    : null;
+  if (!side) return { kind: 'match_report', status: 'skipped', reason: 'not our match' };
+
+  let match: Record<string, any>;
+  if (recorded) {
+    match = mergeReportIntoMatch(recorded, report, side);
+  } else {
+    match = reportToMatch(report, side);
+    const found = findExistingMatch({
+      fmMatchId: null,
+      date: (match.match_date as string) ?? null,
+      goalsFor: Number(match.goals_for) || 0,
+      goalsAgainst: Number(match.goals_against) || 0,
+      oppKey: canonOpp(match.opponent as string),
+    }, await saveMatchRows(target.seasonId));
+    if (!found) return { kind: 'match_report', status: 'skipped', reason: 'match not in the app yet', date: match.match_date, opponent: match.opponent };
+  }
+  const payload = { eventId, save: body?.save, seasonId: target.seasonId, source: recorded ? 'auto' : 'screen', matches: [match] };
+  const rec = await recordPluginEvent('matches', payload, target);
+  if (rec.existing && rec.existing.status !== 'failed') {
+    return { kind: 'match_report', status: rec.existing.status, inboxId: rec.id, duplicateEvent: true };
+  }
+  const out = await processPluginMatches(rec.id, target.seasonId, payload);
+  return { kind: 'match_report', ...out.body };
+}
+
+/** A league table → a standings snapshot (domestic league, or a UEFA
+ *  league phase), the same rows the screenshot upload writes. */
+async function importTableScreen(target: PluginTarget, table: LeagueTable, eventId?: string) {
+  const season = await ourSeasonTeam(target.seasonId);
+  const sameName = (a: string | null | undefined, b: string | null | undefined) =>
+    !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+  const uefa = uefaCompetition(table.competition);
+  const isLeague = !uefa && (sameName(table.competition, season?.league_name) || !season?.league_name);
+  if (!uefa && !isLeague) return { kind: 'league_table', status: 'skipped', reason: `not a table the app tracks (${table.competition ?? '?'})` };
+  const tag = uefa;
+  const us = season?.team_name ? canonOpp(season.team_name) : null;
+  const ourRow = us ? table.rows.find((r) => canonOpp(r.team) === us) : undefined;
+  const played = ourRow?.played ?? Math.max(...table.rows.map((r) => r.played));
+
+  const same = await db.get(
+    `SELECT id FROM league_table_snapshots WHERE season_id = ? AND matches_played_at_upload = ? AND ${tag ? 'competition = ?' : 'competition IS NULL'}`,
+    ...(tag ? [target.seasonId, played, tag] : [target.seasonId, played]),
+  ) as any;
+  if (same) return { kind: 'league_table', status: 'unchanged', competition: tag ?? table.competition, played };
+
+  const prev = ourRow ? await db.get(
+    `SELECT e.position FROM league_table_entries e JOIN league_table_snapshots s ON s.id = e.snapshot_id
+     WHERE s.season_id = ? AND ${tag ? 's.competition = ?' : 's.competition IS NULL'} AND e.team_name = ?
+     ORDER BY s.matches_played_at_upload DESC, s.id DESC LIMIT 1`,
+    ...(tag ? [target.seasonId, tag, normalizeClubName(ourRow.team)] : [target.seasonId, normalizeClubName(ourRow.team)]),
+  ) as any : null;
+
+  const rec = await recordPluginEvent('league_table', { eventId, seasonId: target.seasonId, table }, target);
+  if (rec.existing) return { kind: 'league_table', status: rec.existing.status, inboxId: rec.id, duplicateEvent: true };
+  let snapshotId = 0;
+  await db.transaction(async (tx) => {
+    const r = await tx.run(
+      'INSERT INTO league_table_snapshots (season_id, matches_played_at_upload, label, competition) VALUES (?, ?, ?, ?)',
+      target.seasonId, played, 'In-game', tag,
+    );
+    snapshotId = Number(r.lastInsertRowid);
+    for (const e of table.rows) {
+      await tx.run(
+        'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, points_deduction, deduction_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        snapshotId, e.position, normalizeClubName(e.team), e.played, e.won ?? 0, e.drawn ?? 0, e.lost ?? 0,
+        e.goalsFor, e.goalsAgainst, e.goalDifference, e.points, null, 0, null,
+      );
+    }
+  });
+  try {
+    if (ourRow) {
+      const { tableUpdateMessage } = await import('./src/pluginPushes.js');
+      const { sendPush } = await import('./src/push.js');
+      await sendPush(db, tableUpdateMessage({
+        seasonId: target.seasonId, competition: tag ?? table.competition ?? 'League', played,
+        position: ourRow.position, points: ourRow.points, previousPosition: prev?.position != null ? Number(prev.position) : null,
+        teamColor: season?.team_color ?? null,
+      }));
+    }
+  } catch (err: any) { console.warn('[plugin] table push failed:', err.message); }
+  const result = { kind: 'league_table', status: 'done', snapshotId, competition: tag ?? table.competition, played, rows: table.rows.length };
+  await finishPluginEvent(rec.id, 'done', result, null);
+  return { ...result, inboxId: rec.id };
+}
+
+/** One knockout round (FM shows one stage at a time) merged into the
+ *  competition's stored tree, then saved and diffed like a whole tree. */
+async function importKnockoutScreen(target: PluginTarget, round: KnockoutRound, eventId?: string) {
+  const competition = uefaCompetition(round.competition);
+  const key = knockoutRoundKey(round.stage);
+  if (!competition || !key) return { kind: 'knockout', status: 'skipped', reason: `not a UEFA knockout round (${round.competition ?? '?'} / ${round.stage ?? '?'})` };
+  const stored = await db.all(
+    `SELECT kt.* FROM knockout_ties kt JOIN knockout_brackets kb ON kb.id = kt.bracket_id
+     WHERE kb.season_id = ? AND kb.competition = ? ORDER BY kt.round_key, kt.slot`,
+    target.seasonId, competition,
+  ) as any[];
+  // Home side = leg-1 host (the app's leg convention). The screen shows one
+  // leg's score, not which leg, so only the aggregate and winner are kept.
+  const ties = [
+    ...stored.filter((t) => t.round_key !== key),
+    ...round.ties.map((t) => ({
+      round_key: key, home_team: t.home, away_team: t.away,
+      agg_home: t.aggregateHome, agg_away: t.aggregateAway,
+      winner_team: t.winner === 'home' ? t.home : t.winner === 'away' ? t.away : null,
+    })),
+  ];
+  const payload = { eventId, seasonId: target.seasonId, competition, stage: round.stage, ties };
+  const rec = await recordPluginEvent('knockout_bracket', payload, target);
+  if (rec.existing) return { kind: 'knockout', status: rec.existing.status, inboxId: rec.id, duplicateEvent: true };
+  const out = await applyPluginBracket(target.seasonId, payload);
+  if ('error' in out) {
+    await finishPluginEvent(rec.id, 'rejected', null, out.error);
+    return { kind: 'knockout', status: 'rejected', error: out.error, inboxId: rec.id };
+  }
+  await finishPluginEvent(rec.id, 'done', out, null);
+  return { kind: 'knockout', status: 'done', round: key, inboxId: rec.id, ...out };
 }
 
 pluginRouter.get('/inbox', async (req, res) => {

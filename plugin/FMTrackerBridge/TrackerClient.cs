@@ -66,6 +66,12 @@ namespace FMTrackerBridge
             Enqueue("plugin/events/" + kind, eventId, JsonSerializer.Serialize(payload, Json));
         }
 
+        /// <summary>Queues a screen (binding lines, maybe with a recorded match) for /api/plugin/screens.</summary>
+        public void EnqueueScreen(string eventId, object payload)
+        {
+            Enqueue("plugin/screens", eventId, JsonSerializer.Serialize(payload, Json));
+        }
+
         /// <summary>GET /api/plugin/ping — returns the raw JSON or null.</summary>
         public async Task<string?> PingAsync()
         {
@@ -173,6 +179,11 @@ namespace FMTrackerBridge
                 var status = r.TryGetProperty("status", out var s) ? s.GetString() : "ok";
                 if (status == "needs_resolution")
                     return "waiting in the app's plugin inbox — some player names need confirming";
+                if (r.TryGetProperty("screens", out var screens) && screens.ValueKind == JsonValueKind.Array)
+                    return string.Join("; ", screens.EnumerateArray().Select(x =>
+                        $"{(x.TryGetProperty("kind", out var k) ? k.GetString() : "?")}: {(x.TryGetProperty("status", out var st) ? st.GetString() : "?")}"
+                        + (x.TryGetProperty("reason", out var why) ? $" ({why.GetString()})" : "")));
+                if (r.TryGetProperty("reason", out var reason)) return $"{status} ({reason.GetString()})";
                 if (r.TryGetProperty("matchesInserted", out var n))
                     return $"{status}, {n.GetInt32()} match(es) saved";
                 return status ?? "ok";

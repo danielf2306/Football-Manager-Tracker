@@ -50,6 +50,26 @@ namespace FMTrackerBridge
             Plugin.Log.LogInfo($"Queued {match.MatchDate} vs {match.Opponent} {match.GoalsFor}-{match.GoalsAgainst} ({match.Players.Count} players)");
         }
 
+        /// <summary>Queues a screen's binding lines for /api/plugin/screens —
+        /// with the match recorded at the final whistle when the screen is
+        /// its Full-Time Report (the server completes it with the ratings).</summary>
+        public static void ReportScreen(List<string> lines, MatchDto? match, string trigger)
+        {
+            if (Client == null) return;
+            var key = string.Join("\n", lines);
+            if (match != null)
+            {
+                var matchKey = $"{match.MatchDate}|{match.Opponent}|{match.GoalsFor}-{match.GoalsAgainst}";
+                lock (Reported) { if (!Reported.Add(matchKey)) match = null; }
+                if (match != null) key += "|" + matchKey;
+            }
+            var eventId = "screen-" + StableHash(key);
+            Client.EnqueueScreen(eventId, new { eventId, save = string.IsNullOrWhiteSpace(SaveName) ? null : SaveName, trigger, match, lines });
+            Plugin.Log.LogInfo(match != null
+                ? $"Queued {match.MatchDate} vs {match.Opponent} {match.GoalsFor}-{match.GoalsAgainst} with its Full-Time Report ({lines.Count} lines)"
+                : $"Queued the screen for the app ({lines.Count} lines, {trigger})");
+        }
+
         /// <summary>Queues a non-match snapshot (league_table, squad, transfers) — stored raw server-side for now.</summary>
         public static void ReportEvent(string kind, string naturalKey, object payload)
         {

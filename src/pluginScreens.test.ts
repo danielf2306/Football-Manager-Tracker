@@ -1,0 +1,178 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'fs';
+import { gunzipSync } from 'zlib';
+import { join } from 'path';
+import {
+  parseBindingLines,
+  parseScreen,
+  parseMatchReport,
+  parseLeagueTables,
+  parseKnockoutRound,
+  decodeLinkText,
+  decodeGameDate,
+  filterScreenLines,
+  knockoutRoundKey,
+  reportToMatch,
+  mergeReportIntoMatch,
+} from './pluginScreens';
+
+// Real FM26 screens (Scroll Lock / INS dumps), already cut down by the
+// plugin's line filter.
+const fixture = (name: string) =>
+  parseBindingLines(gunzipSync(readFileSync(join(__dirname, '__fixtures__/plugin-screens', `${name}.txt.gz`))).toString('utf8'));
+
+describe('decodeLinkText', () => {
+  it('splits FM\'s link blob from the shown name and reads the tooltip', () => {
+    const v = '\u0001BAAAACAxMTEBIgMgMDExHAAAAGRpdUdWrzIAZmVyZB1GAwFmdjFiAQMAWWNPTwEDAXRuaWgBGikAAABDbGljayB0byB2aWV3IE5pdiBNaWNoYWVsIEdhYmF5J3MgcHJvZmlsZQ==\u0002Gabay\u0001';
+    expect(decodeLinkText(v)).toEqual({ display: 'Gabay', full: 'Niv Michael Gabay', refIndex: 214557 });
+  });
+  it('passes plain text through', () => {
+    expect(decodeLinkText('Haifa International Stadium')).toEqual({ display: 'Haifa International Stadium', full: null, refIndex: null });
+  });
+});
+
+describe('decodeGameDate', () => {
+  it('unpacks FM dates', () => {
+    expect(decodeGameDate('GameDate { Data1 = 265696317, Type = FmdateSiDate }')).toBe('2027-02-21');
+    expect(decodeGameDate('GameDate { Data1 = 265603641, Type = FmdateSiDate }')).toBe('2026-07-21');
+    expect(decodeGameDate('nonsense')).toBeNull();
+  });
+});
+
+describe('parseMatchReport — Maccabi Haifa 3-0 Hapoel Jerusalem (Full-Time Report)', () => {
+  const r = parseMatchReport(fixture('report-hapoel-jerusalem'))!;
+
+  it('reads the fixture', () => {
+    expect(r).toMatchObject({
+      date: '2027-02-21', homeTeam: 'Maccabi Haifa', awayTeam: 'Hapoel Jerusalem', homeGoals: 3, awayGoals: 0,
+      competition: "Ligat Ha'Al", stadium: 'Haifa International Stadium', weather: 'Strong Wind',
+    });
+    expect(r.playerOfTheMatch?.fullName).toBe('Niv Michael Gabay');
+  });
+
+  it('reads every rating, with FM ids for the starters', () => {
+    const p = (name: string, side = 'home') => r.players.find((x) => x.name === name && x.side === side)!;
+    expect(r.players.filter((x) => x.side === 'home')).toHaveLength(20);
+    expect(p('Gabay')).toMatchObject({ rating: 9.32, goals: 0, assists: 2, fmId: 2000526346 });
+    expect(p('Daðason')).toMatchObject({ rating: 7.93, goals: 1, yellow: true, subbedOff: true });
+    expect(p('Shtaifman')).toMatchObject({ rating: 6.14, red: true });
+    expect(p('Gallo')).toMatchObject({ rating: 7.52, goals: 1, subbedOn: true, fmId: null });
+    expect(p('Gandelman').rating).toBeNull(); // unused sub
+    // Two "Dappa"s, one per side.
+    expect(p('Dappa').fullName).toBe('Daniel Dappa');
+    expect(p('Dappa', 'away').fullName).toBe('Israel Kwameh Dapaah');
+  });
+
+  it('reads both teams\' stats', () => {
+    expect(r.home).toMatchObject({ possession: 62, shots: 36, shotsOnTarget: 12, clearCutChances: 3, corners: 10, fouls: 8, passAccuracy: 87, distance: 113 });
+    expect(r.home.xg).toBeCloseTo(4.05, 2);
+    expect(r.home.oppda).toBeCloseTo(8.97, 2);
+    expect(r.away).toMatchObject({ possession: 38, shots: 2, corners: 3, fouls: 17 });
+  });
+
+  it('Advanced Stats adds the deeper numbers', () => {
+    const a = parseMatchReport(fixture('advanced-stats-hapoel-jerusalem'))!;
+    expect(a.home).toMatchObject({ passesCompleted: 421, passesAttempted: 480, finalThirdPasses: 138, progressivePasses: 70, longShots: 15, woodwork: 3, shotsBlocked: 10, offsides: 2, crossesAttempted: 27 });
+    expect(a.away).toMatchObject({ passesCompleted: 260, passesAttempted: 324, ballShare: 39 });
+  });
+});
+
+describe('parseMatchReport — an old match (Vardar 0-10, July)', () => {
+  const r = parseMatchReport(fixture('report-vardar-old'))!;
+  it('still carries ratings and stats', () => {
+    expect(r).toMatchObject({ date: '2026-07-21', homeTeam: 'Vardar', awayTeam: 'Maccabi Haifa', homeGoals: 0, awayGoals: 10, competition: 'UEFA Champions League' });
+    const abada = r.players.find((x) => x.side === 'away' && x.name === 'Abada')!;
+    expect(abada.rating).toBe(10);
+    expect(r.away.passesCompleted).toBe(463);
+    expect(r.players.find((x) => x.name === 'Cuestas')!.fullName).toBe('Manuel Cuestas');
+  });
+});
+
+describe('parseLeagueTables', () => {
+  it("reads all 14 rows of Ligat Ha'Al", () => {
+    const [t] = parseLeagueTables(fixture('table-ligat-haal'));
+    expect(t.competition).toBe("Ligat Ha'Al");
+    expect(t.rows).toHaveLength(14);
+    expect(t.rows[0]).toEqual({ position: 1, team: 'Maccabi Haifa', played: 24, won: 23, drawn: 1, lost: 0, goalsFor: 99, goalsAgainst: 14, goalDifference: 85, points: 70 });
+    expect(t.rows[13]).toMatchObject({ position: 14, team: 'Hapoel Jerusalem', points: 9 });
+  });
+  it('reads all 36 rows of the UCL league phase, even off-screen ones', () => {
+    const [t] = parseLeagueTables(fixture('table-ucl-league-phase'));
+    expect(t).toMatchObject({ competition: 'UEFA Champions League', stage: 'League Phase' });
+    expect(t.rows).toHaveLength(36);
+    expect(t.rows[3]).toMatchObject({ position: 4, team: 'Maccabi Haifa', points: 16, goalsFor: 22 });
+  });
+});
+
+describe('parseKnockoutRound', () => {
+  it('reads played ties with aggregates and the shoot-out', () => {
+    const k = parseKnockoutRound(fixture('ko-ucl-playoff'))!;
+    expect(k.stage).toBe('Knock Out Play Off Round');
+    expect(k.ties).toHaveLength(8);
+    expect(k.ties.find((t) => t.away === 'Roma')).toEqual({
+      home: 'Club Brugge', away: 'Roma', homeScore: 0, awayScore: 2, aggregateHome: 1, aggregateAway: 4, decidedOnPenalties: false, winner: 'away',
+    });
+    expect(k.ties.find((t) => t.home === 'Chelsea')).toMatchObject({ aggregateHome: 3, aggregateAway: 3, decidedOnPenalties: true, winner: 'away' });
+  });
+  it('reads an unplayed draw the right way round', () => {
+    const k = parseKnockoutRound(fixture('ko-ucl-r16-draw'))!;
+    expect(k.stage).toBe('Round of 16');
+    expect(k.ties.find((t) => t.away === 'Maccabi Haifa')).toEqual({
+      home: 'Roma', away: 'Maccabi Haifa', homeScore: null, awayScore: null, aggregateHome: null, aggregateAway: null, decidedOnPenalties: false, winner: null,
+    });
+  });
+});
+
+describe('parseScreen', () => {
+  it('recognises each screen', () => {
+    expect(parseScreen(fixture('report-hapoel-jerusalem')).map((s) => s.kind)).toEqual(['match_report']);
+    expect(parseScreen(fixture('table-ligat-haal')).map((s) => s.kind)).toEqual(['league_table']);
+    expect(parseScreen(fixture('ko-ucl-playoff')).map((s) => s.kind)).toEqual(['knockout']);
+  });
+  it('the filter keeps everything the parsers read', () => {
+    const lines = fixture('report-hapoel-jerusalem');
+    expect(filterScreenLines(lines)).toHaveLength(lines.length);
+  });
+});
+
+describe('knockoutRoundKey', () => {
+  it("maps FM's stage names", () => {
+    expect(knockoutRoundKey('Knock Out Play Off Round')).toBe('playoff');
+    expect(knockoutRoundKey('Round of 16')).toBe('r16');
+    expect(knockoutRoundKey('Quarter-Finals')).toBe('qf');
+    expect(knockoutRoundKey('Semi Finals')).toBe('sf');
+    expect(knockoutRoundKey('Final')).toBe('final');
+    expect(knockoutRoundKey('League Phase')).toBeNull();
+  });
+});
+
+describe('report → match', () => {
+  const report = parseMatchReport(fixture('report-vardar-old'))!;
+
+  it('builds our side of an old match for back-fill', () => {
+    const m = reportToMatch(report, 'away');
+    expect(m).toMatchObject({
+      opponent: 'Vardar', competition: 'UEFA Champions League', match_date: '2026-07-21',
+      goals_for: 10, goals_against: 0, venue: 'away', stadium: 'National Arena Todor Proeski',
+      possession: 57, total_shots: 34, shots_on_target: 16, xg: 4.84, pass_accuracy: 90, clear_cut_chances: 4,
+    });
+    const players = m.players as any[];
+    expect(players.every((p) => p.rating > 0)).toBe(true); // unused subs left out
+    expect(players.find((p) => p.name === 'Abada')).toMatchObject({ rating: 10, goals: 2, assists: 1 }); // 41' and 90', assist at 25'
+  });
+
+  it('completes the recorded match without overriding it', () => {
+    const r = parseMatchReport(fixture('report-hapoel-jerusalem'))!;
+    const recorded = {
+      opponent: 'Hapoel Jerusalem', competition: '', goals_for: 3, goals_against: 0, venue: 'home', possession: 61,
+      players: [
+        { name: 'Gabay', fm_id: 2000526346, goals: 0, assists: 2, rating: 0 },
+        { name: 'Gallo', fm_id: 43297394, goals: 1, assists: 0, rating: 0 },  // sub: matched by name
+        { name: 'Daðason', goals: 1, assists: 0, rating: 8.1 },               // already rated: kept
+      ],
+    };
+    const m = mergeReportIntoMatch(recorded, r, 'home');
+    expect(m.players.map((p: any) => p.rating)).toEqual([9.32, 7.52, 8.1]);
+    expect(m).toMatchObject({ possession: 61, total_shots: 36, xg: 4.05, stadium: 'Haifa International Stadium', competition: "Ligat Ha'Al" });
+  });
+});

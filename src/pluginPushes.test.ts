@@ -7,6 +7,7 @@ import {
   needsAttentionMessage,
   matchEnrichedMessage,
   knockoutChangeMessage,
+  tableUpdateMessage,
   type PushMatchContext,
 } from './pluginPushes';
 
@@ -110,5 +111,16 @@ describe('knockoutChangeMessage', () => {
     expect(m({ type: 'champion', winner: 'Porto', runnerUp: 'Roma', isUs: false })).toMatchObject({
       title: '🏆 Porto win the Champions League', eventKey: 'ko:3:Champions League:champion',
     });
+  });
+});
+
+describe('tableUpdateMessage', () => {
+  it('says where we are and how we moved', () => {
+    const base = { seasonId: 3, competition: "Ligat Ha'Al", played: 24, position: 1, points: 70, previousPosition: 2, teamColor: null };
+    expect(tableUpdateMessage(base)).toMatchObject({
+      category: 'league_table_update', title: "📊 Ligat Ha'Al — 1st (up from 2nd)", body: '70 pts after 24 games.', eventKey: "table:3:Ligat Ha'Al:24",
+    });
+    expect(tableUpdateMessage({ ...base, competition: 'Champions League', position: 4, previousPosition: 4, points: 16, played: 8 }).title).toBe('📊 Champions League — 4th');
+    expect(tableUpdateMessage({ ...base, position: 13, previousPosition: 11 }).title).toBe("📊 Ligat Ha'Al — 13th (down from 11th)");
   });
 });
