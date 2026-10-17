@@ -1,0 +1,83 @@
+import { describe, it, expect } from 'vitest';
+import { findExistingMatch, normPlayerName, pairPlayers, fillPlan, describeEnrichment, type ExistingMatchRow } from './pluginEnrich';
+
+const row = (o: Partial<ExistingMatchRow>): ExistingMatchRow => ({
+  id: 1, fm_match_id: null, match_date: '2027-02-13', goals_for: 8, goals_against: 0, oppKey: 'Maccabi Petach Tikva', ...o,
+});
+const cand = { fmMatchId: '3878621162496', date: '2027-02-13', goalsFor: 8, goalsAgainst: 0, oppKey: 'Maccabi Petach Tikva' };
+
+describe('findExistingMatch', () => {
+  it('prefers the FM match id', () => {
+    expect(findExistingMatch(cand, [row({ id: 1 }), row({ id: 2, fm_match_id: '3878621162496', match_date: null })])).toEqual({ id: 2, by: 'fm_match_id' });
+  });
+  it('falls back to date + score + opponent', () => {
+    expect(findExistingMatch(cand, [row({ id: 5 })])).toEqual({ id: 5, by: 'date_score_opponent' });
+  });
+  it('matches an undated OCR match only when it is the only candidate', () => {
+    expect(findExistingMatch(cand, [row({ id: 7, match_date: null })])).toEqual({ id: 7, by: 'score_opponent_undated' });
+    expect(findExistingMatch(cand, [row({ id: 7, match_date: null }), row({ id: 8, match_date: null })])).toBeNull();
+  });
+  it('never merges into a match already linked to another FM match', () => {
+    expect(findExistingMatch(cand, [row({ id: 9, fm_match_id: '111' })])).toBeNull();
+  });
+  it('needs score and opponent to agree', () => {
+    expect(findExistingMatch(cand, [row({ goals_for: 7 })])).toBeNull();
+    expect(findExistingMatch(cand, [row({ oppKey: 'Hapoel Tel Aviv' })])).toBeNull();
+  });
+});
+
+describe('normPlayerName', () => {
+  it('drops initials, accents, case and punctuation', () => {
+    expect(normPlayerName('O. Glazer')).toBe('glazer');
+    expect(normPlayerName('Daðason')).toBe('daðason');
+    expect(normPlayerName('Cortés')).toBe('cortes');
+    expect(normPlayerName("Ben-Haim")).toBe('ben haim');
+  });
+});
+
+describe('pairPlayers', () => {
+  const rows = [
+    { playerId: 10, name: 'Gabai', fmId: 2000526346 },
+    { playerId: 11, name: 'Glazer', fmId: null },
+    { playerId: 12, name: 'Yonatan Cohen', fmId: null },
+    { playerId: 13, name: 'Ido Cohen', fmId: null },
+    { playerId: 14, name: 'Summerville', fmId: null },
+  ];
+  it('pairs by FM id, then name, then a unique surname', () => {
+    const m = pairPlayers([
+      { name: 'Gabay', fmId: 2000526346 },
+      { name: 'Glazer', fmId: 42058059 },
+      { name: 'C. Summerville', fmId: 37065567 },
+      { name: 'Cohen', fmId: 1 },        // two Cohens → ambiguous, left unpaired
+      { name: 'Bruninho', fmId: 19338024 }, // not on the match → added later
+    ], rows);
+    expect([...m.entries()]).toEqual([[0, 10], [1, 11], [2, 14]]);
+  });
+  it('never pairs a row that carries a different FM id', () => {
+    const m = pairPlayers([{ name: 'Gabai', fmId: 999 }], rows);
+    expect(m.size).toBe(0);
+  });
+});
+
+describe('fillPlan', () => {
+  it('fills empties, keeps equal values, reports real differences', () => {
+    const plan = fillPlan(
+      { possession: 0, xg: 4.52, corners: 13, stadium: null, venue: 'away' },
+      { possession: 59, xg: '4.52', corners: 12, stadium: 'HaMoshava', venue: 'AWAY', fouls: 0 },
+      ['possession', 'xg', 'corners', 'stadium', 'venue', 'fouls'],
+    );
+    expect(plan.updates).toEqual({ possession: 59, stadium: 'HaMoshava' });
+    expect(plan.conflicts).toEqual([{ field: 'corners', existing: 13, incoming: 12 }]);
+  });
+});
+
+describe('describeEnrichment', () => {
+  it('summarises what changed', () => {
+    expect(describeEnrichment({
+      matchId: 1, foundBy: 'date_score_opponent', matchFieldsFilled: ['xg', 'possession'], playersUpdated: 15,
+      playersAdded: ['Bruninho'], fmIdsLinked: 3, minutesAdded: 16, goalsAdded: 0, conflicts: [{ field: 'corners', existing: 13, incoming: 12 }],
+    })).toBe('minutes for 16 · 1 player added · 2 stats filled · 1 difference left as they were');
+    expect(describeEnrichment({ matchId: 1, foundBy: 'fm_match_id', matchFieldsFilled: [], playersUpdated: 0, playersAdded: [], fmIdsLinked: 0, minutesAdded: 0, goalsAdded: 0, conflicts: [] }))
+      .toBe('Already complete — nothing to add.');
+  });
+});

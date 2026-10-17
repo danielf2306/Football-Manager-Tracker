@@ -122,6 +122,19 @@ export function fmEventMessage(c: PushMatchContext, e: FmMatchEvent): PushMessag
   }
 }
 
+/** An existing (screenshot) match was completed with in-game data. */
+export function matchEnrichedMessage(c: PushMatchContext, inboxId: number, description: string): PushMessage {
+  const base = matchRecordedMessage(c, []);
+  return {
+    eventKey: `plugin_enrich:${c.matchId}:${inboxId}`,
+    category: 'plugin_match_recorded',
+    title: base.title.replace('📥 Match saved from FM', '🧩 Match completed from FM'),
+    body: description,
+    data: { matchId: String(c.matchId) },
+    teamColor: c.teamColor ?? undefined,
+  };
+}
+
 export function needsAttentionMessage(inboxId: number, opponent: string | null, names: string[]): PushMessage {
   return {
     eventKey: `plugin_inbox:${inboxId}:needs_resolution`,

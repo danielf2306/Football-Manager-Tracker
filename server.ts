@@ -48,6 +48,7 @@ import {
 } from './src/careerUniverse.ts';
 import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from './src/auth.ts';
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
+import { findExistingMatch, pairPlayers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, resolvedPlayerName, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
@@ -10278,38 +10279,62 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
     return { status: 400, body: { error, inboxId } };
   }
 
-  // FM's own match id makes a re-recorded match a certain duplicate,
-  // whichever path saved it first.
-  const pending: Array<{ match: Record<string, unknown>; extras: PluginMatchExtras }> = [];
-  const fmDuplicates: any[] = [];
-  for (let i = 0; i < normalized.length; i++) {
-    const match = (normalized[i] as any).match as Record<string, unknown>;
-    const extras = pluginMatchExtras(rawMatches[i]);
-    if (extras.fmMatchId) {
-      const existing = await db.get('SELECT id FROM matches WHERE fm_match_id = ?', extras.fmMatchId) as any;
-      if (existing) {
-        fmDuplicates.push({ opponent: match.opponent, competition: match.competition, score: `${match.goals_for}-${match.goals_against}`, match_date: match.match_date ?? null, matchId: existing.id });
-        continue;
-      }
-    }
-    pending.push({ match, extras });
-  }
-  if (pending.length === 0) {
-    const result = { matchesInserted: 0, duplicateMatches: fmDuplicates, milestones: [] };
-    await finishPluginEvent(inboxId, 'done', result, null);
-    return { status: 200, body: { status: 'done', inboxId, ...result } };
-  }
-
   // Players we already know by FM id keep the name the app stores for them.
-  const fmIds = [...new Set(pending.flatMap((p) => p.extras.players.map((x) => x.fmId).filter((x): x is number => x != null)))];
+  const all = normalized.map((n: any, i: number) => ({ match: n.match as Record<string, unknown>, extras: pluginMatchExtras(rawMatches[i]) }));
+  const fmIds = [...new Set(all.flatMap((p) => p.extras.players.map((x) => x.fmId).filter((x): x is number => x != null)))];
   const known = fmIds.length > 0
     ? await db.all(`SELECT name, fm_id FROM players WHERE fm_id IN (${fmIds.map(() => '?').join(',')})`, ...fmIds) as any[]
     : [];
   const knownNameByFmId = new Map<number, string>(known.map((r) => [Number(r.fm_id), r.name]));
   const fmResolutions: Record<string, string> = {};
-  for (const p of pending) Object.assign(fmResolutions, applyFmIdentity(p.match, p.extras, knownNameByFmId));
+  for (const p of all) Object.assign(fmResolutions, applyFmIdentity(p.match, p.extras, knownNameByFmId));
   // The user's own answers win over the automatic ones.
   const resolutions = { ...fmResolutions, ...(payload.playerNameResolutions || {}) };
+
+  // A match the app already has (same FM id, or the screenshot copy of it)
+  // is completed in place instead of skipped. Searched across the whole
+  // save, so back-filling last season's matches finds them too.
+  const existingRows = (await db.all(
+    `SELECT m.id, m.fm_match_id, m.match_date, m.goals_for, m.goals_against, m.opponent
+     FROM matches m
+     WHERE m.season_id IN (
+       SELECT s.id FROM seasons s JOIN tenures t ON t.id = s.tenure_id
+       WHERE t.save_id = (SELECT t2.save_id FROM seasons s2 JOIN tenures t2 ON t2.id = s2.tenure_id WHERE s2.id = ?)
+     ) OR m.season_id = ?`,
+    seasonId, seasonId,
+  ) as any[]).map((r) => ({ ...r, fm_match_id: r.fm_match_id != null ? String(r.fm_match_id) : null, oppKey: canonOpp(r.opponent) }));
+
+  const pending: typeof all = [];
+  const enriched: EnrichSummary[] = [];
+  for (const p of all) {
+    const found = findExistingMatch({
+      fmMatchId: p.extras.fmMatchId,
+      date: (p.match.match_date as string) ?? null,
+      goalsFor: Number(p.match.goals_for) || 0,
+      goalsAgainst: Number(p.match.goals_against) || 0,
+      oppKey: canonOpp(p.match.opponent as string),
+    }, existingRows);
+    if (found) enriched.push(await enrichExistingMatch(found.id, found.by, p.match, p.extras));
+    else pending.push(p);
+  }
+  if (enriched.length > 0) {
+    try {
+      const { matchEnrichedMessage, loadPushMatchContext } = await import('./src/pluginPushes.js');
+      const { sendPush } = await import('./src/push.js');
+      for (const e of enriched) {
+        // A resend that adds nothing (only the same old differences) stays quiet.
+        const added = e.matchFieldsFilled.length + e.playersUpdated + e.playersAdded.length + e.fmIdsLinked + e.minutesAdded + e.goalsAdded;
+        if (added === 0) continue;
+        const ctx = await loadPushMatchContext(db, e.matchId);
+        if (ctx) await sendPush(db, matchEnrichedMessage(ctx, inboxId, describeEnrichment(e)));
+      }
+    } catch (err: any) { console.warn('[plugin] enrichment push failed:', err.message); }
+  }
+  if (pending.length === 0) {
+    const result = { matchesInserted: 0, enriched, duplicateMatches: [], milestones: [] };
+    await finishPluginEvent(inboxId, 'done', result, null);
+    return { status: 200, body: { status: 'done', inboxId, ...result } };
+  }
 
   const out = await runHandlerInternally(uploadStatsHandler, {
     seasonId,
@@ -10349,11 +10374,132 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
 
   const result = {
     matchesInserted: out.body?.matchesInserted ?? 0,
-    duplicateMatches: [...fmDuplicates, ...(out.body?.duplicateMatches ?? [])],
+    enriched,
+    duplicateMatches: out.body?.duplicateMatches ?? [],
     milestones: out.body?.milestones ?? [],
   };
   await finishPluginEvent(inboxId, 'done', result, null);
   return { status: 200, body: { status: 'done', inboxId, ...result } };
+}
+
+/** Completes a match the app already has with what the plugin sent —
+ *  fill-only (see src/pluginEnrich.ts). Minutes / sub timings are written
+ *  outright: only the plugin ever has them. */
+async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Record<string, any>, extras: PluginMatchExtras): Promise<EnrichSummary> {
+  const summary: EnrichSummary = {
+    matchId, foundBy, matchFieldsFilled: [], playersUpdated: 0, playersAdded: [],
+    fmIdsLinked: 0, minutesAdded: 0, goalsAdded: 0, conflicts: [],
+  };
+  const existing = await db.get('SELECT * FROM matches WHERE id = ?', matchId) as any;
+  if (!existing) return summary;
+
+  // ── match row ──
+  const mPlan = fillPlan(existing, match, ENRICHABLE_MATCH_FIELDS);
+  summary.conflicts.push(...mPlan.conflicts);
+  const mUpdates: Record<string, unknown> = { ...mPlan.updates };
+  if (extras.fmMatchId && !existing.fm_match_id) mUpdates.fm_match_id = extras.fmMatchId;
+  const mCols = Object.keys(mUpdates); // from the fixed allowlist above — safe to splice
+  if (mCols.length > 0) {
+    await db.run(`UPDATE matches SET ${mCols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...mCols.map((c) => mUpdates[c]), matchId);
+  }
+  summary.matchFieldsFilled = Object.keys(mPlan.updates);
+
+  // ── players ──
+  const rows = await db.all(
+    `SELECT mps.*, p.name AS player_name, p.fm_id AS player_fm_id
+     FROM match_player_stats mps JOIN players p ON p.id = mps.player_id WHERE mps.match_id = ?`,
+    matchId,
+  ) as any[];
+  const incoming: any[] = Array.isArray(match.players) ? match.players : [];
+  const extraByName = new Map(extras.players.map((x) => [x.name, x]));
+  const pairs = pairPlayers(
+    incoming.map((p) => ({ name: p.name, fmId: extraByName.get(p.name)?.fmId ?? null })),
+    rows.map((r) => ({ playerId: r.player_id, name: r.player_name, fmId: r.player_fm_id != null ? Number(r.player_fm_id) : null })),
+  );
+  const idByIncomingName = new Map<string, number>();
+
+  const linkFmId = async (playerId: number, fmId: number | null) => {
+    if (fmId == null) return;
+    const cur = await db.get('SELECT fm_id FROM players WHERE id = ?', playerId) as any;
+    if (cur?.fm_id != null) return;
+    const owner = await db.get('SELECT id FROM players WHERE fm_id = ? AND id != ?', fmId, playerId) as any;
+    if (owner) return;
+    await db.run('UPDATE players SET fm_id = ? WHERE id = ?', fmId, playerId);
+    summary.fmIdsLinked++;
+  };
+
+  for (let i = 0; i < incoming.length; i++) {
+    const inc = incoming[i];
+    const x = extraByName.get(inc.name);
+    const minutes = {
+      minutes_played: x?.minutesPlayed ?? null,
+      started: x?.started == null ? null : (x.started ? 1 : 0),
+      sub_on_minute: x?.subOnMinute ?? null,
+      sub_off_minute: x?.subOffMinute ?? null,
+    };
+    const pairedId = pairs.get(i);
+    if (pairedId != null) {
+      const row = rows.find((r) => r.player_id === pairedId);
+      const plan = fillPlan(row, inc, ENRICHABLE_PLAYER_FIELDS);
+      summary.conflicts.push(...plan.conflicts.map((c) => ({ ...c, player: row.player_name })));
+      const set: Record<string, unknown> = { ...plan.updates };
+      if (minutes.minutes_played != null && row.minutes_played == null) {
+        Object.assign(set, minutes);
+        summary.minutesAdded++;
+      }
+      const cols = Object.keys(set);
+      if (cols.length > 0) {
+        await db.run(`UPDATE match_player_stats SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE match_id = ? AND player_id = ?`,
+          ...cols.map((c) => set[c]), matchId, pairedId);
+        summary.playersUpdated++;
+      }
+      await linkFmId(pairedId, x?.fmId ?? null);
+      idByIncomingName.set(inc.name, pairedId);
+      continue;
+    }
+
+    // Not on the app's copy — the screenshot missed him (often a late sub).
+    let player = x?.fmId != null ? await db.get('SELECT id FROM players WHERE fm_id = ?', x.fmId) as any : null;
+    let nameTaken = false;
+    if (!player) {
+      const byName = await db.get('SELECT id, fm_id FROM players WHERE name = ?', inc.name) as any;
+      // players.name is unique app-wide; a row with that name but another
+      // FM id is a different person (a namesake from another save).
+      if (byName && (byName.fm_id == null || x?.fmId == null || Number(byName.fm_id) === x.fmId)) player = byName;
+      else if (byName) nameTaken = true;
+    }
+    if (!player) {
+      const r = await db.run('INSERT INTO players (name) VALUES (?)', nameTaken ? `${inc.name} (${x?.fmId})` : inc.name);
+      player = { id: Number(r.lastInsertRowid) };
+    }
+    await db.run(
+      `INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards, minutes_played, started, sub_on_minute, sub_off_minute)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      matchId, player.id, inc.goals || 0, inc.assists || 0, inc.rating || 0, inc.yellow_cards || 0, inc.red_cards || 0,
+      minutes.minutes_played, minutes.started, minutes.sub_on_minute, minutes.sub_off_minute,
+    );
+    await linkFmId(player.id, x?.fmId ?? null);
+    idByIncomingName.set(inc.name, player.id);
+    summary.playersAdded.push(inc.name);
+    if (minutes.minutes_played != null) summary.minutesAdded++;
+  }
+
+  // ── goals: only when the app has none recorded for this match ──
+  const goalCount = await db.get('SELECT COUNT(*) AS n FROM match_goals WHERE match_id = ?', matchId) as any;
+  const events: any[] = Array.isArray(match.goal_events) ? match.goal_events : [];
+  if (Number(goalCount?.n) === 0 && events.length > 0) {
+    for (const e of events) {
+      if (e.is_penalty_missed) continue;
+      const scorerId = e.is_own_goal ? null : idByIncomingName.get(e.player_name) ?? null;
+      const assistId = e.is_own_goal || !e.assist_player_name ? null : idByIncomingName.get(e.assist_player_name) ?? null;
+      await db.run(
+        'INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        matchId, scorerId, e.minute ?? null, e.is_own_goal ? 1 : 0, e.is_penalty ? 1 : 0, e.is_own_goal ? e.player_name : null, assistId,
+      );
+      summary.goalsAdded++;
+    }
+  }
+  return summary;
 }
 
 /** After the pipeline saved a plugin match: stamp FM's match id, give each
