@@ -1643,56 +1643,91 @@ export async function checkRivalTableCrossingAndPush(
 }
 
 /* ────────────────────────────────────────────────────────────────────────── */
-/* missing_birth_date — sticky until the player has one                      */
+/* missing_birth_date — one sticky alert per save, until every player has one */
 /* ────────────────────────────────────────────────────────────────────────── */
 
-/** One sticky alert per player; tapping it opens the player (playerName). */
-export function missingBirthDateMessage(p: { id: number; name: string; teamColor?: string | null }): PushMessage {
+/** One alert for every squad player without a birth date. Tapping it
+ *  opens the first of them; the ids ride in data.playerIds so the sweep
+ *  knows when they're all filled in. */
+export function missingBirthDateMessage(m: { saveId: number; players: Array<{ id: number; name: string }>; teamColor?: string | null }): PushMessage {
+  const ids = m.players.map((p) => p.id).sort((a, b) => a - b);
+  const names = m.players.map((p) => p.name);
+  const n = names.length;
+  const listed = n <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} and ${n - 3} more`;
   return {
-    eventKey: `missing_birth_date:player:${p.id}`,
+    eventKey: `missing_birth_date:save:${m.saveId}:${ids.join(',')}`,
     category: 'missing_birth_date',
-    title: '⚠️ Missing birth date',
-    body: `${p.name} — add the birth date to clear this.`,
-    data: { playerName: p.name, playerId: String(p.id) },
-    teamColor: p.teamColor ?? undefined,
+    title: n === 1 ? `⚠️ Missing birth date: ${names[0]}` : `⚠️ ${n} players missing a birth date`,
+    body: `${listed} — add ${n === 1 ? 'it' : 'them'} to clear this.`,
+    data: { saveId: String(m.saveId), playerName: names[0] ?? '', playerIds: ids.join(',') },
+    teamColor: m.teamColor ?? undefined,
   };
 }
 
-/** For the squad the plugin just read: an alert for every player without
- *  a birth date. Dedupes per player, so re-reading the squad is free. */
-export async function checkMissingBirthDateAndPush(db: Db, playerIds: number[], teamColor?: string | null): Promise<number> {
+const alertPlayerIds = (dataJson: string | null): number[] => {
+  try {
+    const d = JSON.parse(dataJson ?? '{}') as Record<string, string>;
+    return String(d.playerIds ?? d.playerId ?? '').split(',').map(Number).filter((x) => x > 0);
+  } catch { return []; }
+};
+
+/** For the squad the plugin just read. Players already in an open alert
+ *  don't raise a new one; anyone new replaces the open alert with one
+ *  covering everybody still missing. */
+export async function checkMissingBirthDateAndPush(db: Db, saveId: number, playerIds: number[], teamColor?: string | null): Promise<number> {
   try {
     if (playerIds.length === 0) return 0;
-    const rows = (await db.all(
+    const missing = (await db.all(
       `SELECT id, name FROM players
        WHERE id IN (${playerIds.map(() => '?').join(',')})
          AND (birth_date IS NULL OR TRIM(birth_date) = '')
-         AND (retired IS NULL OR retired = 0)`,
+         AND (retired IS NULL OR retired = 0)
+       ORDER BY name`,
       ...playerIds,
     )) as Array<{ id: number; name: string }>;
-    for (const r of rows) await sendPush(db, missingBirthDateMessage({ id: Number(r.id), name: r.name, teamColor }));
-    return rows.length;
+    if (missing.length === 0) return 0;
+    const open = (await db.all(
+      `SELECT id, data_json FROM push_events
+       WHERE category = 'missing_birth_date' AND resolved_at IS NULL AND event_key LIKE ?`,
+      `missing_birth_date:save:${saveId}:%`,
+    )) as Array<{ id: number; data_json: string | null }>;
+    const covered = new Set(open.flatMap((o) => alertPlayerIds(o.data_json)));
+    if (missing.every((p) => covered.has(Number(p.id)))) return missing.length;
+    // The new alert replaces the open ones, so it carries their players too.
+    const all = [...new Set([...covered, ...missing.map((p) => Number(p.id))])];
+    const stillMissing = (await db.all(
+      `SELECT id, name FROM players WHERE id IN (${all.map(() => '?').join(',')})
+         AND (birth_date IS NULL OR TRIM(birth_date) = '') ORDER BY name`,
+      ...all,
+    )) as Array<{ id: number; name: string }>;
+    for (const o of open) await db.run('UPDATE push_events SET resolved_at = CURRENT_TIMESTAMP WHERE id = ?', o.id);
+    await sendPush(db, missingBirthDateMessage({ saveId, players: stillMissing.map((p) => ({ id: Number(p.id), name: p.name })), teamColor }));
+    return stillMissing.length;
   } catch (err) {
     console.error('[pushTriggers] checkMissingBirthDateAndPush failed:', err);
     return 0;
   }
 }
 
-/** Resolves every open missing_birth_date alert whose player now has a
- *  birth date — or no longer exists (merged / deleted). */
+/** Resolves every open missing_birth_date alert whose players all have a
+ *  birth date now (or no longer exist — merged / deleted). */
 export async function sweepResolvedBirthDatePushes(db: Db): Promise<{ resolved: number }> {
   try {
-    const res = await db.run(`
-      UPDATE push_events
-         SET resolved_at = CURRENT_TIMESTAMP
-       WHERE category = 'missing_birth_date'
-         AND resolved_at IS NULL
-         AND NOT EXISTS (
-           SELECT 1 FROM players p
-            WHERE ('missing_birth_date:player:' || p.id) = push_events.event_key
-              AND (p.birth_date IS NULL OR TRIM(p.birth_date) = '')
-         )`);
-    return { resolved: Number((res as { changes?: number }).changes ?? 0) };
+    const open = (await db.all(
+      "SELECT id, data_json FROM push_events WHERE category = 'missing_birth_date' AND resolved_at IS NULL",
+    )) as Array<{ id: number; data_json: string | null }>;
+    let resolved = 0;
+    for (const o of open) {
+      const ids = alertPlayerIds(o.data_json);
+      const left = ids.length === 0 ? null : (await db.get(
+        `SELECT COUNT(*) AS n FROM players WHERE id IN (${ids.map(() => '?').join(',')}) AND (birth_date IS NULL OR TRIM(birth_date) = '')`,
+        ...ids,
+      )) as { n: number } | undefined;
+      if (Number(left?.n ?? 0) > 0) continue;
+      await db.run('UPDATE push_events SET resolved_at = CURRENT_TIMESTAMP WHERE id = ?', o.id);
+      resolved += 1;
+    }
+    return { resolved };
   } catch (err) {
     console.error('[pushTriggers] sweepResolvedBirthDatePushes failed:', err);
     return { resolved: 0 };
