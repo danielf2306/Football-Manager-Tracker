@@ -230,6 +230,13 @@ export const PUSH_CATEGORIES = [
     severity: 'regular',
   },
   {
+    key: 'upcoming_fixtures',
+    label: 'Next match',
+    description: 'Who you play next, whenever the FM plugin sees the fixture list change.',
+    defaultEnabled: true,
+    severity: 'regular',
+  },
+  {
     key: 'european_knockouts',
     label: 'European knockouts',
     description: 'Your draw, your progress or exit in a UEFA knockout round — and who wins the final.',

@@ -20,6 +20,9 @@ describe('findExistingMatch', () => {
   it('never merges into a match already linked to another FM match', () => {
     expect(findExistingMatch(cand, [row({ id: 9, fm_match_id: '111' })])).toBeNull();
   });
+  it('a candidate without an FM id (a report screen) finds the recorded match', () => {
+    expect(findExistingMatch({ ...cand, fmMatchId: null }, [row({ id: 9, fm_match_id: '111' })])).toEqual({ id: 9, by: 'date_score_opponent' });
+  });
   it('needs score and opponent to agree', () => {
     expect(findExistingMatch(cand, [row({ goals_for: 7 })])).toBeNull();
     expect(findExistingMatch(cand, [row({ oppKey: 'Hapoel Tel Aviv' })])).toBeNull();

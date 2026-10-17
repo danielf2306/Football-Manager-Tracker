@@ -8,6 +8,7 @@ import {
   parseMatchReport,
   parseLeagueTables,
   parseKnockoutRound,
+  parseSchedule,
   decodeLinkText,
   decodeGameDate,
   filterScreenLines,
@@ -123,9 +124,28 @@ describe('parseKnockoutRound', () => {
   });
 });
 
+describe('parseSchedule', () => {
+  it("reads the home screen's fixture tile: last results and the next matches", () => {
+    const s = parseSchedule(fixture('report-hapoel-jerusalem'))!;
+    expect(s.gameDate).toBe('2027-02-21');
+    const next = s.fixtures.filter((f) => !f.played);
+    expect(next.map((f) => [f.date, f.opponent, f.venue])).toEqual([
+      ['2027-02-24', 'Kiryat-Shmona', 'home'],
+      ['2027-02-27', 'Maccabi Tel-Aviv', 'away'],
+      ['2027-03-03', 'Roma', 'away'],
+      ['2027-03-06', 'Hapoel Haifa', 'home'],
+      ['2027-03-09', 'Roma', 'home'],
+    ]);
+    expect(next[0]).toMatchObject({ kickoff: '20:30', result: null });
+    expect(next[0].competition).toMatch(/Gvia HaMedina/);
+    expect(next[2].competition).toMatch(/Champions League/);
+    expect(s.fixtures.filter((f) => f.played).every((f) => f.result && f.date <= '2027-02-21')).toBe(true);
+  });
+});
+
 describe('parseScreen', () => {
   it('recognises each screen', () => {
-    expect(parseScreen(fixture('report-hapoel-jerusalem')).map((s) => s.kind)).toEqual(['match_report']);
+    expect(parseScreen(fixture('report-hapoel-jerusalem')).map((s) => s.kind)).toEqual(['match_report', 'schedule']);
     expect(parseScreen(fixture('table-ligat-haal')).map((s) => s.kind)).toEqual(['league_table']);
     expect(parseScreen(fixture('ko-ucl-playoff')).map((s) => s.kind)).toEqual(['knockout']);
   });

@@ -595,6 +595,19 @@ const PG_SCHEMA = `
     processed_at TIMESTAMP
   );
 
+  -- The club's next matches as FM lists them (the plugin reads the home
+  -- screen's schedule tile). Replaced per date window on every read.
+  CREATE TABLE IF NOT EXISTS upcoming_fixtures (
+    id SERIAL PRIMARY KEY,
+    season_id INTEGER NOT NULL,
+    match_date TEXT NOT NULL,
+    opponent TEXT NOT NULL,
+    venue TEXT NOT NULL DEFAULT 'home',
+    competition TEXT,
+    kickoff TEXT,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
   -- Registered push targets. One row per install of the Android APK. The
   -- token is the FCM device token; platform is the OS; last_seen tracks
   -- freshness so we can prune stale installs.
@@ -853,6 +866,19 @@ const SQLITE_MIGRATIONS = [
       processed_at DATETIME
     )`,
     label: 'plugin_inbox',
+  },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS upcoming_fixtures (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      season_id INTEGER NOT NULL,
+      match_date TEXT NOT NULL,
+      opponent TEXT NOT NULL,
+      venue TEXT NOT NULL DEFAULT 'home',
+      competition TEXT,
+      kickoff TEXT,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'upcoming_fixtures',
   },
   {
     sql: `CREATE TABLE IF NOT EXISTS push_devices (

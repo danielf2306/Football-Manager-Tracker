@@ -186,6 +186,25 @@ export function tableUpdateMessage(t: {
   };
 }
 
+/** The next match changed (a new one is up after a result, or a draw/
+ *  reschedule moved it). */
+export function nextFixtureMessage(
+  f: { seasonId: number; date: string; opponent: string; venue: 'home' | 'away' | 'neutral'; competition: string | null; kickoff: string | null },
+  teamColor: string | null,
+): PushMessage {
+  const d = new Date(`${f.date}T00:00:00Z`);
+  const when = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) + (f.kickoff ? `, ${f.kickoff}` : '');
+  const where = f.venue === 'home' ? 'H' : f.venue === 'away' ? 'A' : 'N';
+  return {
+    eventKey: `next_fixture:${f.seasonId}:${f.date}:${f.opponent}`,
+    category: 'upcoming_fixtures',
+    title: `📅 Next up: ${f.opponent} (${where})`,
+    body: [f.competition, when].filter(Boolean).join(' · '),
+    data: { seasonId: String(f.seasonId) },
+    teamColor: teamColor ?? undefined,
+  };
+}
+
 export function needsAttentionMessage(inboxId: number, opponent: string | null, names: string[]): PushMessage {
   return {
     eventKey: `plugin_inbox:${inboxId}:needs_resolution`,

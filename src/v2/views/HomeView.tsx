@@ -7,6 +7,7 @@ import { CareerSummaryView } from './CareerSummaryView';
 import { Dashboard, type DashboardProps } from './Dashboard';
 import { FabStack } from './MatchesList';
 import { RivalsHomeSection } from '../components/RivalsHomeSection';
+import { UpcomingFixturesSection } from '../components/UpcomingFixturesSection';
 
 /* ──────────────────────────────────────────────────────────────────────────
    HomeView — the Home tab shell. Wraps the existing Dashboard with a
@@ -140,6 +141,10 @@ export function HomeView(props: HomeViewProps) {
           </span>
           <span aria-hidden style={{ color: 'var(--ink-3)', fontWeight: 800 }}>›</span>
         </button>
+      )}
+
+      {mode === 'season' && !seasonEnded && (
+        <UpcomingFixturesSection seasonId={props.activeSeasonId} onSelectTeam={onSelectTeam} />
       )}
 
       {mode === 'season' ? (

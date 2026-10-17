@@ -8,6 +8,7 @@ import {
   matchEnrichedMessage,
   knockoutChangeMessage,
   tableUpdateMessage,
+  nextFixtureMessage,
   type PushMatchContext,
 } from './pluginPushes';
 
@@ -122,5 +123,15 @@ describe('tableUpdateMessage', () => {
     });
     expect(tableUpdateMessage({ ...base, competition: 'Champions League', position: 4, previousPosition: 4, points: 16, played: 8 }).title).toBe('📊 Champions League — 4th');
     expect(tableUpdateMessage({ ...base, position: 13, previousPosition: 11 }).title).toBe("📊 Ligat Ha'Al — 13th (down from 11th)");
+  });
+});
+
+describe('nextFixtureMessage', () => {
+  it('names the opponent, venue, competition and kick-off', () => {
+    const f = { seasonId: 3, date: '2027-02-24', opponent: 'Kiryat-Shmona', venue: 'home' as const, competition: 'Gvia HaMedina', kickoff: '20:30' };
+    expect(nextFixtureMessage(f, null)).toMatchObject({
+      category: 'upcoming_fixtures', title: '📅 Next up: Kiryat-Shmona (H)', body: 'Gvia HaMedina · Wed 24 Feb, 20:30', eventKey: 'next_fixture:3:2027-02-24:Kiryat-Shmona',
+    });
+    expect(nextFixtureMessage({ ...f, venue: 'away', competition: null, kickoff: null }, null)).toMatchObject({ title: '📅 Next up: Kiryat-Shmona (A)', body: 'Wed 24 Feb' });
   });
 });

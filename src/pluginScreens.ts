@@ -367,9 +367,59 @@ export function parseKnockoutRound(lines: BindingLine[]): KnockoutRound | null {
   return { kind: 'knockout', competition: comp, stage, ties: out };
 }
 
+// ── upcoming fixtures (the home screen's schedule tile) ────────────────
+
+export interface ScheduleFixture {
+  date: string;
+  opponent: string;
+  venue: 'home' | 'away' | 'neutral';
+  competition: string | null;
+  kickoff: string | null;
+  played: boolean;
+  result: string | null; // as FM shows it: home goals first ("0 - 8" away)
+}
+
+export interface Schedule { kind: 'schedule'; gameDate: string | null; fixtures: ScheduleFixture[] }
+
+/** The club's fixture list as FM's schedule tile holds it — the last few
+ *  results and the next few matches. Present on most screens. */
+export function parseSchedule(lines: BindingLine[]): Schedule | null {
+  const items = new Map<string, Record<string, string>>();
+  let gameDate: string | null = null;
+  for (const { path, value } of lines) {
+    if (gameDate == null && /(^|\/)game\/CurrentGameDate$/.test(path)) gameDate = decodeGameDate(value);
+    const m = path.match(/\/FixtureSchedule\d+\/.*?\/items\d+\/([0-9A-F]+)\/(.*)$/);
+    if (!m) continue;
+    const it = items.get(m[1]) ?? {};
+    if (!(m[2] in it)) it[m[2]] = value;
+    items.set(m[1], it);
+  }
+  const fixtures: ScheduleFixture[] = [];
+  for (const it of items.values()) {
+    const date = decodeGameDate(it['Fixture/FixtureDate']);
+    const opp = it['2/Club/ShortName'] ? decodeLinkText(it['2/Club/ShortName']).display : '';
+    if (!date || !opp) continue;
+    const v = (it['Fixture/MatchVenueShort'] ?? '').toUpperCase();
+    const played = bool(it['Fixture/HasResult']);
+    const result = played && it['Fixture/ResultLinkableNoSpaces'] ? decodeLinkText(it['Fixture/ResultLinkableNoSpaces']).display || null : null;
+    fixtures.push({
+      date,
+      opponent: opp,
+      venue: v === 'A' ? 'away' : v === 'N' ? 'neutral' : 'home',
+      competition: it['CompRemapper1/comp/Name'] ? decodeLinkText(it['CompRemapper1/comp/Name']).display || null : null,
+      kickoff: it['Fixture/KickoffTime'] || null,
+      played,
+      result,
+    });
+  }
+  if (fixtures.length === 0) return null;
+  fixtures.sort((a, b) => a.date.localeCompare(b.date));
+  return { kind: 'schedule', gameDate, fixtures };
+}
+
 // ── classify ────────────────────────────────────────────────────────────
 
-export type ParsedScreen = MatchReport | LeagueTable | KnockoutRound;
+export type ParsedScreen = MatchReport | LeagueTable | KnockoutRound | Schedule;
 
 /** Everything recognisable on the screen the lines came from. */
 export function parseScreen(lines: BindingLine[]): ParsedScreen[] {
@@ -379,6 +429,8 @@ export function parseScreen(lines: BindingLine[]): ParsedScreen[] {
   out.push(...parseLeagueTables(lines));
   const ko = parseKnockoutRound(lines);
   if (ko) out.push(ko);
+  const schedule = parseSchedule(lines);
+  if (schedule && schedule.fixtures.some((f) => !f.played)) out.push(schedule);
   return out;
 }
 

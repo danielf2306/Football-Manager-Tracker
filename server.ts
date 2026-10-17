@@ -49,7 +49,7 @@ import {
 import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from './src/auth.ts';
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
-import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, knockoutRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound } from './src/pluginScreens.ts';
+import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, knockoutRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule } from './src/pluginScreens.ts';
 import { findExistingMatch, pairPlayers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, resolvedPlayerName, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
@@ -713,6 +713,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
           }
           await tx.run(`DELETE FROM league_table_snapshots WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM player_transfers WHERE season_id IN (${ph})`, ...seasonIds);
+          await tx.run(`DELETE FROM upcoming_fixtures WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM seasons WHERE id IN (${ph})`, ...seasonIds);
         }
         await tx.run('DELETE FROM player_transfers WHERE save_id = ?', saveId);
@@ -7258,6 +7259,7 @@ app.delete('/api/seasons/:id', async (req, res) => {
       }
       await tx.run('DELETE FROM league_table_snapshots WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM player_transfers WHERE season_id = ?', seasonId);
+      await tx.run('DELETE FROM upcoming_fixtures WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM seasons WHERE id = ?', seasonId);
     });
     try {
@@ -10653,6 +10655,7 @@ pluginRouter.post('/screens', async (req, res) => {
       const eventId = baseId ? `${baseId}:${screen.kind}` : undefined;
       if (screen.kind === 'match_report') results.push(await importReportScreen(target, screen, req.body, eventId));
       else if (screen.kind === 'league_table') results.push(await importTableScreen(target, screen, eventId));
+      else if (screen.kind === 'schedule') results.push(await importScheduleScreen(target, screen));
       else results.push(await importKnockoutScreen(target, screen, eventId));
     }
     res.json({ status: 'done', screens: results });
@@ -10780,6 +10783,40 @@ async function importTableScreen(target: PluginTarget, table: LeagueTable, event
   const result = { kind: 'league_table', status: 'done', snapshotId, competition: tag ?? table.competition, played, rows: table.rows.length };
   await finishPluginEvent(rec.id, 'done', result, null);
   return { ...result, inboxId: rec.id };
+}
+
+/** FM's schedule tile → the season's upcoming fixtures. The tile shows a
+ *  window (a few results, the next few matches); the stored list is
+ *  replaced inside that window, and anything before the game date goes.
+ *  Not logged in plugin_inbox: it rides along with most screens. */
+async function importScheduleScreen(target: PluginTarget, schedule: Schedule) {
+  const upcoming = schedule.fixtures.filter((f) => !f.played && (!schedule.gameDate || f.date >= schedule.gameDate));
+  if (upcoming.length === 0) return { kind: 'schedule', status: 'skipped', reason: 'no upcoming fixtures' };
+  const from = upcoming[0].date;
+  const to = upcoming[upcoming.length - 1].date;
+  const before = await db.get(
+    'SELECT match_date, opponent FROM upcoming_fixtures WHERE season_id = ? ORDER BY match_date ASC LIMIT 1', target.seasonId,
+  ) as any;
+  await db.transaction(async (tx) => {
+    await tx.run('DELETE FROM upcoming_fixtures WHERE season_id = ? AND (match_date < ? OR match_date <= ?)', target.seasonId, schedule.gameDate ?? from, to);
+    for (const f of upcoming) {
+      await tx.run(
+        'INSERT INTO upcoming_fixtures (season_id, match_date, opponent, venue, competition, kickoff) VALUES (?, ?, ?, ?, ?, ?)',
+        target.seasonId, f.date, normalizeClubName(f.opponent), f.venue, f.competition, f.kickoff,
+      );
+    }
+  });
+  const next = upcoming[0];
+  const nextOpp = normalizeClubName(next.opponent);
+  if (!before || before.match_date !== next.date || before.opponent !== nextOpp) {
+    try {
+      const season = await ourSeasonTeam(target.seasonId);
+      const { nextFixtureMessage } = await import('./src/pluginPushes.js');
+      const { sendPush } = await import('./src/push.js');
+      await sendPush(db, nextFixtureMessage({ seasonId: target.seasonId, ...next, opponent: nextOpp }, season?.team_color ?? null));
+    } catch (err: any) { console.warn('[plugin] next-fixture push failed:', err.message); }
+  }
+  return { kind: 'schedule', status: 'done', upcoming: upcoming.length, next: { date: next.date, opponent: nextOpp } };
 }
 
 /** One knockout round (FM shows one stage at a time) merged into the
@@ -11539,6 +11576,22 @@ async function saveKnockoutBracket(seasonId: number, competition: string, label:
   });
   return { bracketId, previous };
 }
+
+// The season's next matches, as the FM plugin last read them.
+app.get('/api/seasons/:id/upcoming-fixtures', async (req, res) => {
+  try {
+    const rows = await db.all(
+      'SELECT match_date, opponent, venue, competition, kickoff, updated_at FROM upcoming_fixtures WHERE season_id = ? ORDER BY match_date ASC, id ASC',
+      Number(req.params.id),
+    ) as any[];
+    // Drop anything the app already has a result for (the tile can lag a match).
+    const played = await db.all('SELECT match_date, opponent FROM matches WHERE season_id = ? AND match_date IS NOT NULL', Number(req.params.id)) as any[];
+    const done = new Set(played.map((m) => `${m.match_date}|${canonOpp(m.opponent)}`));
+    res.json({ fixtures: rows.filter((r) => !done.has(`${r.match_date}|${canonOpp(r.opponent)}`)) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 // List brackets saved for a season (or just one competition).
 app.get('/api/seasons/:id/knockouts', async (req, res) => {

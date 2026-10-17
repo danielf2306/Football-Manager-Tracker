@@ -304,6 +304,18 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   `european_knockouts` pushes (our draw / progress / exit, the champion).
   FM's names for the play-off and R16 stages aren't confirmed yet, so unknown
   rounds are rejected rather than guessed.
+- **Screens** (`POST /api/plugin/screens`, `src/pluginScreens.ts`): the
+  plugin sends raw FM UI binding lines ("path = value"), cut down by a line
+  filter — `SCREEN_LINE_FILTER` here and `LineFilter` in `ScreenCapture.cs`
+  must stay identical. The server parses them (tested against real dumps in
+  `src/__fixtures__/plugin-screens/`): a Full-Time Report (ratings, team
+  stats — merged into the match recorded at the whistle, or back-filling an
+  old one, never creating it), a league table (→ `league_table_snapshots`,
+  `league_table_update` push), a UEFA knockout round (merged into the stored
+  tree → `saveKnockoutBracket`), and the schedule tile (→ `upcoming_fixtures`,
+  shown as "Next matches" on Home, `upcoming_fixtures` push when the next
+  fixture changes). After a match the plugin waits for the report to open
+  and sends it with the match; the dump key sends whatever screen is open.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs
