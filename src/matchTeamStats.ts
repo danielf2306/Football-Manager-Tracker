@@ -92,7 +92,8 @@ const ofAttempts = (made: TeamStatKey, tried: TeamStatKey, pct?: TeamStatKey) =>
   const t = s[tried];
   if (m == null) return '–';
   if (t == null || t === 0) return pct != null && s[pct] != null ? `${m} · ${s[pct]}%` : n(m);
-  return `${m}/${t} · ${Math.round((m / t) * 100)}%`;
+  // FM's own accuracy when it gave one (it rounds its own way).
+  return `${m}/${t} · ${pct != null && s[pct] != null ? s[pct] : Math.round((m / t) * 100)}%`;
 };
 
 const ROWS: RowDef[] = [
@@ -138,6 +139,62 @@ export function comparisonRows(stats: MatchTeamStats): ComparisonRow[] {
       usShare: r.noBar || total <= 0 || a == null || b == null ? null : (a ?? 0) / total,
       headline: !!r.headline,
     });
+  }
+  return out;
+}
+
+// ── for the season ─────────────────────────────────────────────────────
+
+export interface SeasonTeamStats extends MatchTeamStats {
+  /** Matches that carried FM stats — the sample every average is over. */
+  matches: number;
+}
+
+/** Ratios recomputed from the season's totals, not averaged per match. */
+const RATIOS: Array<[TeamStatKey, TeamStatKey, TeamStatKey]> = [
+  ['passAccuracy', 'passesCompleted', 'passesAttempted'],
+  ['crossAccuracy', 'crossesCompleted', 'crossesAttempted'],
+];
+
+function roundAvg(k: TeamStatKey, v: number): number {
+  const d = DECIMALS[k] ?? (v >= 100 ? 0 : 1);
+  return Math.round(v * 10 ** d) / 10 ** d;
+}
+
+/**
+ * Per-game averages for both teams over the matches that carry FM stats
+ * (each key over the matches that have it). Pass / cross accuracy come
+ * from the season's totals. Null when no match has any.
+ */
+export function seasonTeamStats(matches: Array<{ fm_team_stats?: unknown }>): SeasonTeamStats | null {
+  const all = matches.map((m) => sanitizeTeamStats(m.fm_team_stats ?? null)).filter((s): s is MatchTeamStats => s != null);
+  if (all.length === 0) return null;
+  const out: SeasonTeamStats = { matches: all.length, us: {}, them: {} };
+  for (const side of ['us', 'them'] as const) {
+    const sum: TeamStatLine = {};
+    const count: Partial<Record<TeamStatKey, number>> = {};
+    for (const s of all) {
+      for (const [k, v] of Object.entries(s[side]) as Array<[TeamStatKey, number]>) {
+        sum[k] = (sum[k] ?? 0) + v;
+        count[k] = (count[k] ?? 0) + 1;
+      }
+    }
+    for (const k of Object.keys(sum) as TeamStatKey[]) out[side][k] = roundAvg(k, sum[k]! / count[k]!);
+    for (const [pct, made, tried] of RATIOS) {
+      // "made/tried" must come from the same matches: over the ones that
+      // have both halves, with the accuracy from those totals.
+      let m = 0;
+      let t = 0;
+      let games = 0;
+      for (const s of all) {
+        if (s[side][made] != null && s[side][tried] != null) { m += s[side][made]!; t += s[side][tried]!; games++; }
+      }
+      if (t > 0) {
+        out[side][made] = roundAvg(made, m / games);
+        out[side][tried] = roundAvg(tried, t / games);
+        out[side][pct] = Math.round((m / t) * 100);
+      }
+    }
   }
   return out;
 }

@@ -140,6 +140,23 @@ export interface ReportPlayer {
   red: boolean;
   subbedOn: boolean;
   subbedOff: boolean;
+  /** Every other number the row binds (`row/<Key>`), by FM's key —
+   *  match_player_stats.fm_stats (src/playerMatchStats.ts). */
+  stats: Record<string, number>;
+}
+
+/** Row keys the app already keeps in columns, or that aren't stats. */
+const NOT_PLAYER_STATS = new Set(['TotalRating', 'Goals', 'Assists', 'YellowCardedInMatch', 'RedCardedInMatch', 'IncidentType', 'Position', 'MatchTime']);
+
+function rowStats(r: Record<string, string>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(r)) {
+    const m = k.match(/^row\/([A-Z][A-Za-z0-9]+)$/);
+    if (!m || NOT_PLAYER_STATS.has(m[1])) continue;
+    const n = num(v);
+    if (n != null) out[m[1]] = n;
+  }
+  return out;
 }
 
 export interface MatchReport {
@@ -225,6 +242,7 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
       red: bool(r['row/RedCardedInMatch']),
       subbedOn: bool(r['2/WasSubbedOn']),
       subbedOff: bool(r['2/WasSubbedOff']),
+      stats: rowStats(r),
     } });
   }
   // FM's own order: home list then away, each by row index.
@@ -642,6 +660,7 @@ export function reportPlayers(report: MatchReport, side: 'home' | 'away'): Recor
       yellow_cards: p.yellow ? 1 : 0,
       red_cards: p.red ? 1 : 0,
       ...(p.fmId != null ? { fm_id: p.fmId } : {}),
+      ...(Object.keys(p.stats).length ? { fm_stats: p.stats } : {}),
     }));
 }
 
@@ -677,8 +696,10 @@ export function mergeReportIntoMatch(match: Record<string, any>, report: MatchRe
   out.players = (Array.isArray(match.players) ? match.players : []).map((p: any) => {
     const row = rows.find((r) => r.fmId != null && Number(p.fm_id) === r.fmId)
       ?? rows.find((r) => normName(r.name) === normName(String(p.name ?? '')));
-    if (!row || row.rating == null || Number(p.rating) > 0) return p;
-    return { ...p, rating: row.rating };
+    if (!row) return p;
+    const withStats = Object.keys(row.stats).length ? { ...p, fm_stats: { ...row.stats, ...(p.fm_stats ?? {}) } } : p;
+    if (row.rating == null || Number(p.rating) > 0) return withStats;
+    return { ...withStats, rating: row.rating };
   });
   return out;
 }

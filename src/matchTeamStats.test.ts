@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { gunzipSync } from 'zlib';
 import { join } from 'path';
-import { sanitizeTeamStats, mergeTeamStats, comparisonRows } from './matchTeamStats';
+import { sanitizeTeamStats, mergeTeamStats, comparisonRows, seasonTeamStats } from './matchTeamStats';
 import { parseBindingLines, parseMatchReport, reportTeamStats } from './pluginScreens';
 
 const report = (name: string) => parseMatchReport(parseBindingLines(
@@ -39,10 +39,31 @@ describe('comparisonRows', () => {
     const s = mergeTeamStats(reportTeamStats(report('report-hapoel-jerusalem'), 'home'), reportTeamStats(report('advanced-stats-hapoel-jerusalem'), 'home')).merged!;
     const rows = comparisonRows(s);
     const row = (k: string) => rows.find((r) => r.key === k)!;
-    expect(row('passes')).toMatchObject({ us: '421/480 · 88%', them: '260/324 · 80%', headline: true });
+    expect(row('passes')).toMatchObject({ us: '421/480 · 87%', them: '260/324 · 80%', headline: true });
     expect(row('possession')).toMatchObject({ us: '62%', them: '38%' });
     expect(row('shots').usShare).toBeCloseTo(36 / 38, 3);
     expect(row('oppda').usShare).toBeNull();
     expect(rows.find((r) => r.key === 'tackles')).toBeUndefined();
+  });
+});
+
+describe('seasonTeamStats', () => {
+  it('averages per game over the matches that carry FM stats; accuracy from totals', () => {
+    const a = { fm_team_stats: JSON.stringify({ us: { shots: 20, passesCompleted: 400, passesAttempted: 500, xg: 2.5 }, them: { shots: 5 } }) };
+    const b = { fm_team_stats: { us: { shots: 10, passesCompleted: 300, passesAttempted: 300, xg: 1 }, them: { shots: 9, xg: 0.5 } } };
+    const s = seasonTeamStats([a, b, { fm_team_stats: null }])!;
+    expect(s.matches).toBe(2);
+    expect(s.us).toMatchObject({ shots: 15, passesCompleted: 350, passesAttempted: 400, xg: 1.75, passAccuracy: 88 });
+    expect(s.them).toMatchObject({ shots: 7, xg: 0.5 });
+    expect(comparisonRows(s).find((r) => r.key === 'passes')!.us).toBe('350/400 · 88%');
+  });
+  it('made/tried come from the same matches', () => {
+    const a = { fm_team_stats: { us: { passesCompleted: 421, passesAttempted: 480 }, them: {} } };
+    const b = { fm_team_stats: { us: { passesCompleted: 463 }, them: {} } };
+    const s = seasonTeamStats([a, b])!;
+    expect(s.us).toMatchObject({ passesCompleted: 421, passesAttempted: 480, passAccuracy: 88 });
+  });
+  it('is null without any', () => {
+    expect(seasonTeamStats([{}, { fm_team_stats: null }])).toBeNull();
   });
 });

@@ -6,11 +6,14 @@ import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { Select } from '@/src/components/ui/Select';
 import { ALL_KNOWN_COMPETITIONS } from '@/src/leagues';
 import { useToast } from '../hooks/ToastProvider';
+import { useFetch } from '../hooks/useFetch';
 import { Ring } from '../components/motion';
 import { clubAccent } from '../lib/clubColor';
 import { competitionAccent } from '../lib/competitionColor';
 import { ClubCrest } from '../components/ClubCrest';
 import { sanitizeTeamStats, comparisonRows } from '@/src/matchTeamStats';
+import { sanitizePlayerStats, playerStatColumns, playerStatLabel } from '@/src/playerMatchStats';
+import { TeamComparisonCard } from '../components/TeamComparisonCard';
 import { PlayerAvatar } from '../components/PlayerAvatar';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 
@@ -411,6 +414,9 @@ function MatchDetailBody({
           <MatchAnalysisPanel matchId={match.id} />
         </section>
       )}
+
+      {/* FM's per-player numbers, when a report carried them. */}
+      {match.id != null && <PlayerStatsSection matchId={match.id} players={squad} />}
 
       {/* Full matchday squad. */}
       {squad.length > 0 && (
@@ -842,63 +848,63 @@ function StatTile({ label, value }: { label: string; value: string; key?: React.
   );
 }
 
-/** Us vs them, the way FM's match stats screen lays it out: our number,
- *  the stat, theirs, and a share bar. Only for matches whose report the
- *  in-game plugin read (matches.fm_team_stats); the headline rows show
- *  first, the rest behind "Show all". */
+/** Both teams side by side — only matches whose report the in-game plugin
+ *  read (matches.fm_team_stats). */
 function TeamComparisonSection({ match, us }: { match: FullMatch; us: string }) {
-  const [expanded, setExpanded] = React.useState(false);
   const rows = React.useMemo(() => {
     const stats = sanitizeTeamStats(match.fm_team_stats ?? null);
     return stats ? comparisonRows(stats) : [];
   }, [match.fm_team_stats]);
   if (rows.length === 0) return null;
-  const shown = expanded ? rows : rows.filter((r) => r.headline);
-  const more = rows.length - rows.filter((r) => r.headline).length;
   return (
     <section>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-        <SecLabel>Match stats</SecLabel>
-        {more > 0 && (
-          <button
-            type="button"
-            onClick={() => setExpanded((v) => !v)}
-            aria-expanded={expanded}
-            style={{
-              background: 'none', border: 'none', padding: '2px 6px', cursor: 'pointer', fontSize: 10, fontWeight: 800,
-              letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent, var(--team))',
-            }}
-          >
-            {expanded ? 'Show less ↑' : `Show all · +${more} ↓`}
-          </button>
-        )}
-      </div>
-      <div className="rounded-2xl border" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)', padding: '10px 12px' }}>
-        <div className="flex items-center justify-between gap-2" style={{ marginBottom: 6 }}>
-          <span className="flex items-center gap-1.5 min-w-0">
-            <ClubCrest name={us} size={18} radius={5} fontSize={8} />
-            <span className="truncate" style={{ fontSize: 11, fontWeight: 800, color: 'var(--accent-strong, var(--accent))' }}>{us}</span>
-          </span>
-          <span className="flex items-center gap-1.5 min-w-0">
-            <span className="truncate" style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-2)' }}>{match.opponent}</span>
-            <ClubCrest name={match.opponent} size={18} radius={5} fontSize={8} />
-          </span>
-        </div>
-        {shown.map((r) => (
-          <div key={r.key} style={{ padding: '7px 0', borderTop: '1px solid var(--line-soft)' }}>
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="fmx-num" style={{ fontSize: 13, fontWeight: 800, color: 'var(--accent-strong, var(--accent))', minWidth: 0 }}>{r.us}</span>
-              <span style={{ fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink-3)', textAlign: 'center' }}>{r.label}</span>
-              <span className="fmx-num" style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-2)', minWidth: 0, textAlign: 'right' }}>{r.them}</span>
-            </div>
-            {r.usShare != null && (
-              <div aria-hidden className="flex" style={{ height: 4, borderRadius: 2, overflow: 'hidden', marginTop: 5, gap: 2 }}>
-                <span style={{ width: `${r.usShare * 100}%`, background: 'var(--accent)', borderRadius: 2 }} />
-                <span style={{ flex: 1, background: 'var(--ink-4)', borderRadius: 2 }} />
-              </div>
-            )}
-          </div>
-        ))}
+      <SecLabel>Match stats</SecLabel>
+      <TeamComparisonCard rows={rows} us={us} them={match.opponent} />
+    </section>
+  );
+}
+
+/** FM's other per-player numbers (match_player_stats.fm_stats) — every
+ *  key the report carried, in a scrollable table; fetched on open, shown
+ *  only when some player has them. Keys are FM's own (playerStatLabel). */
+function PlayerStatsSection({ matchId, players }: { matchId: number; players: MatchPlayerStat[] }) {
+  const { data } = useFetch<{ players: Record<string, unknown> }>(`/api/matches/${matchId}/fm-player-stats`);
+  const lines = React.useMemo(
+    () => players
+      .map((p) => ({ p, s: sanitizePlayerStats(data?.players?.[String(p.player_id)] ?? null) }))
+      .filter((x) => x.s != null),
+    [players, data],
+  );
+  const cols = React.useMemo(() => playerStatColumns(lines.map((x) => x.s)), [lines]);
+  if (lines.length === 0 || cols.length === 0) return null;
+  return (
+    <section>
+      <SecLabel>Player stats · {lines.length}</SecLabel>
+      <div className="rounded-2xl border overflow-x-auto" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
+        <table style={{ borderCollapse: 'collapse', fontSize: 12, minWidth: '100%' }}>
+          <thead>
+            <tr>
+              <th style={{ position: 'sticky', left: 0, background: 'var(--surface)', textAlign: 'left', padding: '8px 10px', fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink-3)' }}>Player</th>
+              {cols.map((c) => (
+                <th key={c} style={{ padding: '8px 8px', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ink-3)', whiteSpace: 'nowrap', textAlign: 'right' }}>
+                  {playerStatLabel(c)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map(({ p, s }) => (
+              <tr key={p.player_id} style={{ borderTop: '1px solid var(--line-soft)' }}>
+                <td style={{ position: 'sticky', left: 0, background: 'var(--surface)', padding: '7px 10px', fontWeight: 700, color: 'var(--ink)', whiteSpace: 'nowrap' }}>{p.name}</td>
+                {cols.map((c) => (
+                  <td key={c} className="fmx-num" style={{ padding: '7px 8px', textAlign: 'right', color: s![c] == null ? 'var(--ink-4)' : 'var(--ink-2)' }}>
+                    {s![c] == null ? '–' : s![c]}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </section>
   );
