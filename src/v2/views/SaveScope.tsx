@@ -1055,6 +1055,7 @@ export function SaveScope({
         seasonId={activeSeasonId}
         participatingCompetitions={participatingUefaCompetitions}
         defaultCompetition={activeTableCompetition}
+        userTeamName={activeSave?.team_name ?? null}
         onClose={() => setKnockoutBracketOpen(false)}
       />
 
