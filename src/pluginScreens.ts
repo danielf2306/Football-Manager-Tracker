@@ -143,6 +143,35 @@ export interface ReportPlayer {
   /** Every other number the row binds (`row/<Key>`), by FM's key —
    *  match_player_stats.fm_stats (src/playerMatchStats.ts). */
   stats: Record<string, number>;
+  /** The minute of his substitution (row/MatchTime), on or off. */
+  subMinute: number | null;
+  /** FM's incident on the row: 1 came on, 2 went off, 4 sent off. */
+  incident: number | null;
+}
+
+export interface ReportMinutes {
+  started: boolean;
+  minutes_played: number | null;
+  sub_on_minute: number | null;
+  sub_off_minute: number | null;
+}
+
+/** A report has no extra-time flag: a substitution after 90' means 120. */
+export function reportMatchLength(report: MatchReport): number {
+  return report.players.some((p) => (p.subMinute ?? 0) > 90) ? 120 : 90;
+}
+
+/** His minutes as the report shows them (the same columns the plugin fills
+ *  at the whistle); null when he didn't play. A red card's minute isn't on
+ *  the row, so a sent-off player's minutes stay unknown. */
+export function reportMinutes(p: ReportPlayer, matchLength = 90): ReportMinutes | null {
+  if (p.rating == null && !p.subbedOn) return null;
+  const t = p.subMinute;
+  if (p.subbedOn && p.subbedOff) return { started: false, minutes_played: null, sub_on_minute: null, sub_off_minute: null };
+  if (p.subbedOn) return { started: false, minutes_played: t != null ? Math.max(1, matchLength - t) : null, sub_on_minute: t, sub_off_minute: null };
+  if (p.subbedOff) return { started: true, minutes_played: t, sub_on_minute: null, sub_off_minute: t };
+  if (p.red || p.incident === 4) return { started: true, minutes_played: null, sub_on_minute: null, sub_off_minute: null };
+  return { started: true, minutes_played: matchLength, sub_on_minute: null, sub_off_minute: null };
 }
 
 /** Row keys the app already keeps in columns, or that aren't stats. */
@@ -243,6 +272,8 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
       subbedOn: bool(r['2/WasSubbedOn']),
       subbedOff: bool(r['2/WasSubbedOff']),
       stats: rowStats(r),
+      subMinute: num(r['row/MatchTime']),
+      incident: num(r['row/IncidentType']),
     } });
   }
   // FM's own order: home list then away, each by row index.
@@ -650,9 +681,11 @@ const normName = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '
 
 /** Our side's players who played, in the plugin's match-player shape. */
 export function reportPlayers(report: MatchReport, side: 'home' | 'away'): Record<string, unknown>[] {
+  const length = reportMatchLength(report);
   return report.players
     .filter((p) => p.side === side && p.rating != null)
     .map((p) => ({
+      ...(reportMinutes(p, length) ?? {}),
       name: p.name,
       goals: p.goals,
       assists: p.assists,
@@ -697,7 +730,10 @@ export function mergeReportIntoMatch(match: Record<string, any>, report: MatchRe
     const row = rows.find((r) => r.fmId != null && Number(p.fm_id) === r.fmId)
       ?? rows.find((r) => normName(r.name) === normName(String(p.name ?? '')));
     if (!row) return p;
-    const withStats = Object.keys(row.stats).length ? { ...p, fm_stats: { ...row.stats, ...(p.fm_stats ?? {}) } } : p;
+    let withStats = Object.keys(row.stats).length ? { ...p, fm_stats: { ...row.stats, ...(p.fm_stats ?? {}) } } : p;
+    // The recording's own minutes win; the report fills them only when absent.
+    const mins = p.minutes_played == null ? reportMinutes(row, reportMatchLength(report)) : null;
+    if (mins) withStats = { ...mins, ...withStats, minutes_played: mins.minutes_played };
     if (row.rating == null || Number(p.rating) > 0) return withStats;
     return { ...withStats, rating: row.rating };
   });

@@ -20,6 +20,8 @@ import {
   knockoutRoundKey,
   reportToMatch,
   mergeReportIntoMatch,
+  reportMinutes,
+  reportMatchLength,
 } from './pluginScreens';
 
 // Real FM26 screens (Scroll Lock / INS dumps), already cut down by the
@@ -80,6 +82,24 @@ describe('parseMatchReport — Maccabi Haifa 3-0 Hapoel Jerusalem (Full-Time Rep
     const a = parseMatchReport(fixture('advanced-stats-hapoel-jerusalem'))!;
     expect(a.home).toMatchObject({ passesCompleted: 421, passesAttempted: 480, finalThirdPasses: 138, progressivePasses: 70, longShots: 15, woodwork: 3, shotsBlocked: 10, offsides: 2, crossesAttempted: 27 });
     expect(a.away).toMatchObject({ passesCompleted: 260, passesAttempted: 324, ballShare: 39 });
+  });
+});
+
+describe('reportMinutes — sub minutes are on the report, so old matches get minutes too', () => {
+  const r = parseMatchReport(fixture('report-hapoel-jerusalem'))!;
+  const p = (name: string) => r.players.find((x) => x.name === name && x.side === 'home')!;
+  it('starters, subs on and off, a red card, an unused sub', () => {
+    expect(reportMatchLength(r)).toBe(90);
+    expect(reportMinutes(p('Gabay'))).toEqual({ started: true, minutes_played: 90, sub_on_minute: null, sub_off_minute: null });
+    expect(reportMinutes(p('Daðason'))).toEqual({ started: true, minutes_played: 78, sub_on_minute: null, sub_off_minute: 78 });
+    expect(reportMinutes(p('Gallo'))).toEqual({ started: false, minutes_played: 15, sub_on_minute: 75, sub_off_minute: null });
+    expect(reportMinutes(p('Shtaifman'))).toEqual({ started: true, minutes_played: null, sub_on_minute: null, sub_off_minute: null });
+    expect(reportMinutes(p('Gandelman'))).toBeNull();
+  });
+  it('ride along when a report back-fills an old match', () => {
+    const m = reportToMatch(parseMatchReport(fixture('report-vardar-old'))!, 'away');
+    expect((m.players as any[]).find((x) => x.name === 'Gallo')).toMatchObject({ started: false, minutes_played: 45, sub_on_minute: 45 });
+    expect((m.players as any[]).find((x) => x.name === 'Ramsay')).toMatchObject({ started: true, minutes_played: 45, sub_off_minute: 45 });
   });
 });
 

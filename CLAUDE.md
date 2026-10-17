@@ -357,6 +357,14 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   sheet loads them on open (`GET /api/matches/:id/fm-player-stats`) into a
   "Player stats" table. A player-stats tab under the same `AllPlayerStats`
   container needs no plugin change; one elsewhere needs a dump + filter.
+  Minutes come from reports too: `row/MatchTime` is the substitution minute
+  (`row/IncidentType` 1 on / 2 off / 4 sent off) → `reportMinutes()` (90,
+  or 120 when a sub came after 90'; a sent-off player's minutes stay
+  unknown), so back-filling an old match fills its minutes. The plugin
+  screen's "Missing in-game data" (`GET /api/saves/:id/fm-coverage`, pure
+  `src/matchCoverage.ts`) lists the active season's matches still lacking
+  ratings / minutes / team stats / Advanced Stats / player stats, with the
+  FM screens to open for each.
   After a match the plugin waits for the report to open
   and sends it with the match; the dump key sends whatever screen is open.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
