@@ -331,7 +331,8 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   3 sent off) gives goals, minutes and assisters → `reportGoals()`, which
   returns nothing unless each side's goals add up to the score, so a
   partial tile never makes a match; penalty / own-goal codes are still
-  unconfirmed), a league table (→ `league_table_snapshots`,
+  unconfirmed, so a tile with any other code — or penalty xG beyond npxG —
+  makes no goals: a penalty is never saved as a plain goal), a league table (→ `league_table_snapshots`,
   `league_table_update` push), a UEFA knockout round (merged into the stored
   tree → `saveKnockoutBracket`), and the schedule tile (→ `upcoming_fixtures`,
   shown as "Next matches" on Home, `upcoming_fixtures` push when the next

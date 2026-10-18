@@ -25,6 +25,7 @@ import {
   reportMatchLength,
   reportGoals,
   eventMinute,
+  unknownEventCodes,
 } from './pluginScreens';
 
 // Real FM26 screens (Scroll Lock / INS dumps), already cut down by the
@@ -180,6 +181,15 @@ describe("the report's Match Events tile — a missing match from INS alone", ()
     ] }, 'away')!;
     expect(g.goal_events).toEqual([{ player_name: opp.name, assist_player_name: null, minute: 5, is_own_goal: true, is_penalty: false }]);
     expect(g.opposition_goal_events).toEqual([{ scorer_name: opp.name, minute: 60, is_penalty: false }]);
+  });
+  it('never saves a penalty as a plain goal: an unknown event code makes no goals', () => {
+    const events = vardar.events.map((e, i) => (i === 8 ? { ...e, incident: 2 } : e));
+    expect(unknownEventCodes({ ...vardar, events })).toEqual([2]);
+    expect(reportGoals({ ...vardar, events }, 'away')).toBeNull();
+  });
+  it('nor when penalty xG shows a penalty the tile does not mark', () => {
+    expect(reportGoals({ ...vardar, away: { ...vardar.away, npxg: vardar.away.xg! - 0.76 } }, 'away')).toBeNull();
+    expect(reportGoals({ ...vardar, away: { ...vardar.away, npxg: vardar.away.xg } }, 'away')).not.toBeNull();
   });
   it('reads stoppage time', () => {
     expect(eventMinute("45+2'")).toBe(47);

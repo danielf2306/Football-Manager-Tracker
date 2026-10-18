@@ -799,8 +799,24 @@ export function reportPlayers(report: MatchReport, side: 'home' | 'away'): Recor
     }));
 }
 
-/** Red cards in the Match Events tile; everything else there is a goal. */
+/** The Match Events tile's codes seen on real matches. A penalty (or an
+ *  own goal) surely has its own, not confirmed yet — until it is, a tile
+ *  with any other code makes no goals, so a penalty is never saved as a
+ *  plain goal. */
+const EVENT_GOAL = 0;
 const EVENT_SENT_OFF = 3;
+
+/** A penalty was taken (xG beyond non-penalty xG — the Advanced Stats
+ *  tab carries both), which the tile shows no code for: which goal, if
+ *  any, was the penalty can't be told. */
+export function penaltyXg(report: MatchReport): boolean {
+  return [report.home, report.away].some((t) => t.xg != null && t.npxg != null && t.xg - t.npxg > 0.3);
+}
+
+/** The tile's event codes the app doesn't know yet (see EVENT_GOAL). */
+export function unknownEventCodes(report: MatchReport): number[] {
+  return [...new Set(report.events.map((e) => e.incident).filter((c): c is number => c != null && c !== EVENT_GOAL && c !== EVENT_SENT_OFF))];
+}
 
 export interface ReportGoals {
   goal_events: Array<{ player_name: string; assist_player_name: string | null; minute: number; is_own_goal: boolean; is_penalty: boolean }>;
@@ -811,12 +827,15 @@ export interface ReportGoals {
  * The match's goals from the report's Match Events tile, in the upload
  * pipeline's shape — names as the report's player rows have them. Null
  * unless the tile accounts for every goal of the score (each side's count
- * must equal its goals), so a partial or misread tile never makes a match.
- * A goal on our side by one of their players is an own goal in our favour
+ * must equal its goals), so a partial or misread tile never makes a match
+ * — and none while a penalty can't be told from a goal (unknownEventCodes,
+ * penaltyXg): a penalty is never saved as a plain goal. A goal on our side by one of their players is an own goal in our favour
  * (the OCR convention); one of ours on their side isn't listed.
  */
 export function reportGoals(report: MatchReport, side: 'home' | 'away'): ReportGoals | null {
-  const goals = report.events.filter((e) => e.incident !== EVENT_SENT_OFF && e.player && e.side);
+  if (unknownEventCodes(report).length > 0) return null;
+  if (penaltyXg(report)) return null;
+  const goals = report.events.filter((e) => e.incident === EVENT_GOAL && e.player && e.side);
   const count = (s: 'home' | 'away') => goals.filter((e) => e.side === s).length;
   if (report.homeGoals == null || report.awayGoals == null) return null;
   if (count('home') !== report.homeGoals || count('away') !== report.awayGoals) return null;

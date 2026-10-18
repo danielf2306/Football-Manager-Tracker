@@ -50,7 +50,7 @@ import {
 import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from './src/auth.ts';
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
-import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, knockoutRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory } from './src/pluginScreens.ts';
+import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory } from './src/pluginScreens.ts';
 import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, resolvedPlayerName, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
@@ -11037,7 +11037,13 @@ async function importReportScreen(target: PluginTarget, report: MatchReport, bod
       oppKey: canonOpp(match.opponent as string),
     }, await saveMatchRows(target.seasonId));
     if (!found && !Array.isArray(match.goal_events)) {
-      return { kind: 'match_report', status: 'skipped', reason: "match not in the app yet, and the report's goals don't add up to the score", date: match.match_date, opponent: match.opponent };
+      const codes = unknownEventCodes(report);
+      const reason = codes.length
+        ? `match not in the app yet, and its report has an event type the app doesn't know yet (${codes.join(', ')}) — likely a penalty; send that report's dump`
+        : penaltyXg(report)
+          ? "match not in the app yet, and it had a penalty the report doesn't mark — send that report's dump"
+          : "match not in the app yet, and the report's goals don't add up to the score";
+      return { kind: 'match_report', status: 'skipped', reason, date: match.match_date, opponent: match.opponent };
     }
   }
   const payload = { eventId, save: body?.save, seasonId: target.seasonId, source: recorded ? 'auto' : 'screen', matches: [match] };
