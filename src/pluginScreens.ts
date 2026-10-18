@@ -25,7 +25,7 @@ import { sanitizeTeamStats, type MatchTeamStats } from './matchTeamStats';
 
 /** Keep in sync with Plugin's ScreenCapture.LineFilter (C#). */
 export const SCREEN_LINE_FILTER =
-  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDate$|FixtureSchedule\d+\/|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$|\/PlayerStatsExpanded\d+\/.*\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/binding\/Name|\d+\/3\/Person\/UniqueId)$)/;
+  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDate$|FixtureSchedule\d+\/|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$|\/PlayerStatsExpanded\d+\/.*\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/binding\/Name|\d+\/3\/Person\/UniqueId)$|\/MatchEvents\d+\/TileVariables\d+\/IsFixture\d+\/items0\/\d+\/(ReportTeamSetter\d+\/)?row\/(TimeString|IncidentType|TeamSelectionIndex|Player\/InitialSurname|Player2\/InitialSurname)$)/;
 
 export interface BindingLine { path: string; value: string }
 
@@ -247,6 +247,25 @@ export interface MatchReport {
   home: TeamStats;
   away: TeamStats;
   players: ReportPlayer[];
+  /** The report's Match Events tile: goals (with the assister) and red
+   *  cards, in FM's order. */
+  events: ReportEvent[];
+}
+
+export interface ReportEvent {
+  /** "45+2'" → 47. */
+  minute: number | null;
+  side: 'home' | 'away' | null;
+  /** The tile's own codes: 0 goal, 3 sent off. */
+  incident: number | null;
+  player: LinkText | null;
+  assist: LinkText | null;
+}
+
+/** "10'" → 10, "45+2'" → 47. */
+export function eventMinute(s: string | null | undefined): number | null {
+  const m = (s ?? '').match(/^(\d+)(?:\s*\+\s*(\d+))?/);
+  return m ? Number(m[1]) + (m[2] ? Number(m[2]) : 0) : null;
 }
 
 export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
@@ -257,11 +276,20 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
   const indexToFm = new Map<number, number>();
   const tactic = new Map<string, Record<string, string>>();
   const detail = new Map<string, Record<string, string>>();
+  const eventRows = new Map<number, Record<string, string>>();
 
   for (const { path, value } of lines) {
     if (isPortal(path)) continue;
     let m = path.match(/\/MatchResult\d+\/0\/(.*)$/);
     if (m) { if (!(m[1] in fx)) fx[m[1]] = value; continue; }
+
+    m = path.match(/\/MatchEvents\d+\/TileVariables\d+\/IsFixture\d+\/items0\/(\d+)\/(?:ReportTeamSetter\d+\/)?row\/(.+)$/);
+    if (m) {
+      const e = eventRows.get(Number(m[1])) ?? {};
+      if (!(m[2] in e)) e[m[2]] = value;
+      eventRows.set(Number(m[1]), e);
+      continue;
+    }
 
     m = path.match(/\/(Home|Away)(?:Team)?Stats\/([A-Za-z]+)$/);
     if (m) {
@@ -360,6 +388,16 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
     awayManager: manager('3/Fixture/AwayTeamManager/InitialSurname'),
     home,
     away,
+    events: [...eventRows.entries()].sort((a, b) => a[0] - b[0]).map(([, e]) => {
+      const side = num(e.TeamSelectionIndex);
+      return {
+        minute: eventMinute(e.TimeString),
+        side: side === 0 ? 'home' : side === 1 ? 'away' : null,
+        incident: num(e.IncidentType),
+        player: e['Player/InitialSurname'] ? decodeLinkText(e['Player/InitialSurname']) : null,
+        assist: e['Player2/InitialSurname'] ? decodeLinkText(e['Player2/InitialSurname']) : null,
+      } as ReportEvent;
+    }),
     players,
   };
 }
@@ -761,9 +799,62 @@ export function reportPlayers(report: MatchReport, side: 'home' | 'away'): Recor
     }));
 }
 
-/** A whole match (for an existing-match back-fill) from a report alone. */
+/** Red cards in the Match Events tile; everything else there is a goal. */
+const EVENT_SENT_OFF = 3;
+
+export interface ReportGoals {
+  goal_events: Array<{ player_name: string; assist_player_name: string | null; minute: number; is_own_goal: boolean; is_penalty: boolean }>;
+  opposition_goal_events: Array<{ scorer_name: string; minute: number; is_penalty: boolean }>;
+}
+
+/**
+ * The match's goals from the report's Match Events tile, in the upload
+ * pipeline's shape — names as the report's player rows have them. Null
+ * unless the tile accounts for every goal of the score (each side's count
+ * must equal its goals), so a partial or misread tile never makes a match.
+ * A goal on our side by one of their players is an own goal in our favour
+ * (the OCR convention); one of ours on their side isn't listed.
+ */
+export function reportGoals(report: MatchReport, side: 'home' | 'away'): ReportGoals | null {
+  const goals = report.events.filter((e) => e.incident !== EVENT_SENT_OFF && e.player && e.side);
+  const count = (s: 'home' | 'away') => goals.filter((e) => e.side === s).length;
+  if (report.homeGoals == null || report.awayGoals == null) return null;
+  if (count('home') !== report.homeGoals || count('away') !== report.awayGoals) return null;
+  const findIn = (s: 'home' | 'away', l: LinkText | null) => {
+    if (!l) return null;
+    const full = normName(l.full ?? '');
+    const surname = normName(l.display.replace(/^[^\s.]+\.\s*/, ''));
+    const pool = report.players.filter((p) => p.side === s);
+    return (full ? pool.find((p) => normName(p.fullName ?? '') === full) : undefined)
+      ?? pool.find((p) => normName(p.name) === surname) ?? null;
+  };
+  const them = side === 'home' ? 'away' : 'home';
+  const out: ReportGoals = { goal_events: [], opposition_goal_events: [] };
+  for (const e of goals) {
+    const minute = e.minute ?? 0;
+    if (e.side === side) {
+      const ours = findIn(side, e.player);
+      const theirs = ours ? null : findIn(them, e.player);
+      if (!ours && !theirs) return null;
+      out.goal_events.push({
+        player_name: (ours ?? theirs)!.name,
+        assist_player_name: ours ? findIn(side, e.assist)?.name ?? null : null,
+        minute,
+        is_own_goal: !ours,
+        is_penalty: false,
+      });
+    } else if (!findIn(side, e.player)) {
+      out.opposition_goal_events.push({ scorer_name: findIn(them, e.player)?.name ?? e.player!.display, minute, is_penalty: false });
+    }
+  }
+  return out;
+}
+
+/** A whole match from a report alone — back-fills one the app has, or
+ *  creates a missing one when the report's goals add up (reportGoals). */
 export function reportToMatch(report: MatchReport, side: 'home' | 'away'): Record<string, unknown> {
   const us = side === 'home';
+  const goals = reportGoals(report, side);
   return {
     opponent: (us ? report.awayTeam : report.homeTeam) ?? '',
     competition: report.competition ?? '',
@@ -774,6 +865,7 @@ export function reportToMatch(report: MatchReport, side: 'home' | 'away'): Recor
     ...reportMatchFields(report, side),
     fm_team_stats: reportTeamStats(report, side),
     players: reportPlayers(report, side),
+    ...(goals ?? {}),
   };
 }
 

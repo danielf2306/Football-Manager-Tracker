@@ -11009,9 +11009,10 @@ async function ourSeasonTeam(seasonId: number) {
 
 /** A Full-Time Report. With the match the plugin recorded at the final
  *  whistle it completes that match (ratings + team stats) and saves it;
- *  on its own (the key pressed on an old match) it only back-fills a
- *  match the app already has — the report has no goal minutes, so it
- *  never creates one. */
+ *  on its own (the key pressed on an old match) it back-fills the match
+ *  the app has, or — when the app has none — creates it from the report,
+ *  goals and assists from its Match Events tile. A tile whose goals don't
+ *  add up to the score (reportGoals → none) never creates a match. */
 async function importReportScreen(target: PluginTarget, report: MatchReport, body: any, eventId?: string) {
   const season = await ourSeasonTeam(target.seasonId);
   const us = season?.team_name ? canonOpp(season.team_name) : null;
@@ -11035,7 +11036,9 @@ async function importReportScreen(target: PluginTarget, report: MatchReport, bod
       goalsAgainst: Number(match.goals_against) || 0,
       oppKey: canonOpp(match.opponent as string),
     }, await saveMatchRows(target.seasonId));
-    if (!found) return { kind: 'match_report', status: 'skipped', reason: 'match not in the app yet', date: match.match_date, opponent: match.opponent };
+    if (!found && !Array.isArray(match.goal_events)) {
+      return { kind: 'match_report', status: 'skipped', reason: "match not in the app yet, and the report's goals don't add up to the score", date: match.match_date, opponent: match.opponent };
+    }
   }
   const payload = { eventId, save: body?.save, seasonId: target.seasonId, source: recorded ? 'auto' : 'screen', matches: [match] };
   const rec = await recordPluginEvent('matches', payload, target);

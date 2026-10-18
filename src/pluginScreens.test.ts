@@ -23,6 +23,8 @@ import {
   reportMinutes,
   reportPlayers,
   reportMatchLength,
+  reportGoals,
+  eventMinute,
 } from './pluginScreens';
 
 // Real FM26 screens (Scroll Lock / INS dumps), already cut down by the
@@ -137,6 +139,56 @@ describe('Player Stats screen — a match with cards (Maccabi Tel-Aviv 0-1)', ()
   });
   it("keeps the opponent's manager as FM shows him — initial + surname", () => {
     expect(reportToMatch(r, 'away').opponent_manager).toBe('R. Kozuch');
+  });
+});
+
+describe("the report's Match Events tile — a missing match from INS alone", () => {
+  const vardar = parseMatchReport(fixture('report-events-vardar'))!;
+  const mta = parseMatchReport(fixture('report-events-mta'))!;
+  it('reads every goal with its minute, scorer and assister', () => {
+    expect(vardar.events).toHaveLength(10);
+    expect(vardar.events[0]).toMatchObject({ minute: 10, side: 'away', incident: 0 });
+    expect(vardar.events[0].player?.full).toBe('Niv Michael Gabay');
+    expect(vardar.events[0].assist?.full).toBe('Idan Toklomati-Gorno');
+  });
+  it('turns them into the pipeline\'s goal events, by the names the player rows use', () => {
+    const g = reportGoals(vardar, 'away')!;
+    expect(g.goal_events).toHaveLength(10);
+    expect(g.goal_events[0]).toEqual({ player_name: 'Gabay', assist_player_name: 'Toklomati', minute: 10, is_own_goal: false, is_penalty: false });
+    expect(g.goal_events[8]).toMatchObject({ player_name: 'Gabay', assist_player_name: null, minute: 84 });
+    // Every scorer's tally matches his row's Goals.
+    for (const p of vardar.players.filter((x) => x.side === 'away' && x.goals > 0)) {
+      expect(g.goal_events.filter((e) => e.player_name === p.name)).toHaveLength(p.goals);
+    }
+    expect(g.opposition_goal_events).toEqual([]);
+  });
+  it('skips the red cards the tile also lists', () => {
+    expect(mta.events.map((e) => e.incident)).toEqual([3, 0]);
+    expect(reportGoals(mta, 'away')!.goal_events).toEqual([{ player_name: 'Rayan', assist_player_name: null, minute: 81, is_own_goal: false, is_penalty: false }]);
+  });
+  it('makes no goals when the tile does not add up to the score', () => {
+    expect(reportGoals({ ...vardar, events: vardar.events.slice(1) }, 'away')).toBeNull();
+    expect(reportToMatch({ ...vardar, events: [] }, 'away')).not.toHaveProperty('goal_events');
+    expect(reportToMatch(vardar, 'away').goal_events).toHaveLength(10);
+  });
+  it("credits a goal on our side by one of their players as an own goal; theirs go to the opposition", () => {
+    const opp = vardar.players.find((p) => p.side === 'home')!;
+    const lt = (full: string) => ({ display: full, full, refIndex: null });
+    const g = reportGoals({ ...vardar, homeGoals: 1, awayGoals: 1, events: [
+      { minute: 5, side: 'away', incident: 0, player: lt(opp.fullName!), assist: null },
+      { minute: 60, side: 'home', incident: 0, player: lt(opp.fullName!), assist: null },
+    ] }, 'away')!;
+    expect(g.goal_events).toEqual([{ player_name: opp.name, assist_player_name: null, minute: 5, is_own_goal: true, is_penalty: false }]);
+    expect(g.opposition_goal_events).toEqual([{ scorer_name: opp.name, minute: 60, is_penalty: false }]);
+  });
+  it('reads stoppage time', () => {
+    expect(eventMinute("45+2'")).toBe(47);
+    expect(eventMinute("90'")).toBe(90);
+    expect(eventMinute('')).toBeNull();
+  });
+  it('the filter keeps the tile', () => {
+    const lines = fixture('report-events-vardar');
+    expect(filterScreenLines(lines)).toHaveLength(lines.length);
   });
 });
 

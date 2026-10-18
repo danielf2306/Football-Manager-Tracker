@@ -324,8 +324,14 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   `src/__fixtures__/plugin-screens/`): a Full-Time Report (ratings, team
   stats, the opponent's manager from `Fixture/{Home,Away}TeamManager`, kept as
   FM shows it — initial + surname, "R. Kozuch", the app's convention —
-  merged into the match recorded at the whistle, or back-filling an old
-  one, never creating it), a league table (→ `league_table_snapshots`,
+  merged into the match recorded at the whistle, back-filling an old
+  one, or — when the app has none — creating it: the report's Match
+  Events tile (`MatchEvents…/items0/<n>/…row/{TimeString,IncidentType,
+  TeamSelectionIndex,Player,Player2}` — 0 home / 1 away; incident 0 goal,
+  3 sent off) gives goals, minutes and assisters → `reportGoals()`, which
+  returns nothing unless each side's goals add up to the score, so a
+  partial tile never makes a match; penalty / own-goal codes are still
+  unconfirmed), a league table (→ `league_table_snapshots`,
   `league_table_update` push), a UEFA knockout round (merged into the stored
   tree → `saveKnockoutBracket`), and the schedule tile (→ `upcoming_fixtures`,
   shown as "Next matches" on Home, `upcoming_fixtures` push when the next
