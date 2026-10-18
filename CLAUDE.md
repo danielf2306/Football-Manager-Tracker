@@ -291,7 +291,9 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   (a marker over `plugin_inbox` + `upcoming_fixtures`) every 10 s while
   visible (`usePluginLiveRefresh`, mounted in AppV2); when it moves,
   `refreshAllFetches()` makes every mounted `useFetch` re-fetch in the
-  background, so INS results show without reloading.
+  background, so INS results show without reloading. A sheet that loads
+  with its own fetch subscribes with `onDataChanged()` (the knockout
+  bracket does).
 - **FM identity & minutes** (`pluginMatchExtras` / `applyFmIdentity` in
   `src/pluginApi.ts`, `attachFmData` in `server.ts`): players already known
   by `players.fm_id` are renamed to their stored name before the pipeline

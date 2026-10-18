@@ -6,6 +6,7 @@ import {
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
 import { useToast } from '../hooks/ToastProvider';
+import { onDataChanged } from '../hooks/useFetch';
 import { ClubCrest } from '../components/ClubCrest';
 import { clubDisplayName } from '../lib/clubMetaOverrides';
 import '../styles/sheets.css';
@@ -138,13 +139,23 @@ export function KnockoutBracketSheet({
     }
   }, [open, defaultCompetition, participatingCompetitions, availComps]);
 
+  // What the in-game plugin sends re-loads the open bracket in place.
+  const [reloads, setReloads] = React.useState(0);
+  React.useEffect(() => (open ? onDataChanged(() => setReloads((n) => n + 1)) : undefined), [open]);
+  const shownFor = React.useRef<string | null>(null);
+
   // Fetch bracket whenever competition changes.
   React.useEffect(() => {
     if (!open || seasonId === null || !competition) return;
     let cancelled = false;
-    setLoading(true);
-    setBracket(null);
-    setError(null);
+    const key = `${seasonId}|${competition}`;
+    // A reload of the bracket on screen keeps it there until the fresh one lands.
+    if (shownFor.current !== key) {
+      setLoading(true);
+      setBracket(null);
+      setError(null);
+    }
+    shownFor.current = key;
     fetch(`/api/seasons/${seasonId}/knockouts?competition=${encodeURIComponent(competition)}`)
       .then((r) => r.json())
       .then((json) => {
@@ -159,7 +170,9 @@ export function KnockoutBracketSheet({
         setLoading(false);
       });
     return () => { cancelled = true; };
-  }, [open, seasonId, competition]);
+  }, [open, seasonId, competition, reloads]);
+
+  React.useEffect(() => { if (!open) shownFor.current = null; }, [open]);
 
   const addFiles = (list: FileList | null) => {
     if (!list) return;
