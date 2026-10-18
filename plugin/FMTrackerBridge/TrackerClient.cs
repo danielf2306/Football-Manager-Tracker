@@ -72,6 +72,32 @@ namespace FMTrackerBridge
             Enqueue("plugin/screens", eventId, JsonSerializer.Serialize(payload, Json));
         }
 
+        /// <summary>
+        /// While the game runs, GET /api/keepalive every <paramref name="every"/>:
+        /// a free Render instance sleeps after ~15 idle minutes and takes over a
+        /// minute to wake, which a match sent after a quiet spell would otherwise
+        /// wait out (and time out on). Logs only when the app stops / starts answering.
+        /// </summary>
+        public void StartKeepAwake(TimeSpan every) => _ = Task.Run(async () =>
+        {
+            var ok = true;
+            while (!_stop.IsCancellationRequested)
+            {
+                try { await Task.Delay(every, _stop.Token).ConfigureAwait(false); }
+                catch (OperationCanceledException) { return; }
+                bool now;
+                try
+                {
+                    using var res = await _http.GetAsync("api/keepalive", _stop.Token).ConfigureAwait(false);
+                    now = res.IsSuccessStatusCode;
+                }
+                catch (OperationCanceledException) when (_stop.IsCancellationRequested) { return; }
+                catch { now = false; }
+                if (now != ok) _log.LogInfo(now ? "Keep-awake: the web app answers again" : "Keep-awake: the web app didn't answer — will keep trying");
+                ok = now;
+            }
+        });
+
         /// <summary>GET /api/plugin/ping — returns the raw JSON or null.</summary>
         public async Task<string?> PingAsync()
         {
