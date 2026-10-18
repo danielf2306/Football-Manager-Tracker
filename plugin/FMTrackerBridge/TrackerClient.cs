@@ -182,13 +182,22 @@ namespace FMTrackerBridge
                 if (r.TryGetProperty("screens", out var screens) && screens.ValueKind == JsonValueKind.Array)
                     return string.Join("; ", screens.EnumerateArray().Select(x =>
                         $"{(x.TryGetProperty("kind", out var k) ? k.GetString() : "?")}: {(x.TryGetProperty("status", out var st) ? st.GetString() : "?")}"
-                        + (x.TryGetProperty("reason", out var why) ? $" ({why.GetString()})" : "")));
+                        + (x.TryGetProperty("reason", out var why) ? $" ({why.GetString()}{Which(x)})" : "")));
                 if (r.TryGetProperty("reason", out var reason)) return $"{status} ({reason.GetString()})";
                 if (r.TryGetProperty("matchesInserted", out var n))
                     return $"{status}, {n.GetInt32()} match(es) saved";
                 return status ?? "ok";
             }
             catch { return body.Length > 200 ? body.Substring(0, 200) : body; }
+        }
+
+        /// <summary>" — vs Opponent, 2027-02-27" when a screen result names its match.</summary>
+        private static string Which(JsonElement x)
+        {
+            var opp = x.TryGetProperty("opponent", out var o) && o.ValueKind == JsonValueKind.String ? o.GetString() : null;
+            var date = x.TryGetProperty("date", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
+            if (opp == null && date == null) return "";
+            return " — vs " + (opp ?? "?") + (date != null ? ", " + date : "");
         }
 
         private static void Move(string file, string dir)
