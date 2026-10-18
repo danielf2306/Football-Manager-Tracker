@@ -356,8 +356,9 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   Per player, the parser keeps every other numeric `row/<Key>` a report row
   binds (`ReportPlayer.stats`, FM's key names, no list needed in advance) →
   `match_player_stats.fm_stats` (fill-only, `mergePlayerStats`); the match
-  sheet loads them on open (`GET /api/matches/:id/fm-player-stats`) into a
-  "Player stats" table. The report's **Player Stats** screen
+  sheet loads them on open (`GET /api/matches/:id/fm-player-stats`) and
+  shows them on each player's row in its Players list (`formatPlayerStat`,
+  known keys first: xG · xA · pass % · distance). The report's **Player Stats** screen
   (`PlayerStatsExpanded…/StreamedTable…/Items/<k>/binding/<Key>`, one team,
   every player with an FM id) is folded in by `applyPlayerStatsScreen()`:
   xG / xA / pass % / distance join `fm_stats`, subs get their FM id, and
