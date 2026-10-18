@@ -294,9 +294,9 @@ function ordinalParts(n: number): React.ReactNode {
 
 function formatDate(iso: string | null): string {
   if (!iso) return '';
-  const d = new Date(iso);
+  const d = new Date(`${iso}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString(undefined, { weekday: 'short', day: '2-digit', month: 'short' });
+  return d.toLocaleDateString(undefined, { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'UTC' });
 }
 
 function clubInitials(name: string): string {

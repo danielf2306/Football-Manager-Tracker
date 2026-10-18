@@ -740,7 +740,7 @@ function matchLabel(m: MatchForRivals): React.ReactNode {
   return `${m.venue === 'home' ? 'vs' : m.venue === 'neutral' ? 'v' : '@'} ${m.opponent}`;
 }
 function matchSub(m: MatchForRivals): React.ReactNode {
-  const date = m.match_date ? new Date(m.match_date).toLocaleDateString(undefined, { day: '2-digit', month: 'short' }) : null;
+  const date = m.match_date ? new Date(`${m.match_date}T00:00:00Z`).toLocaleDateString(undefined, { day: '2-digit', month: 'short', timeZone: 'UTC' }) : null;
   return [m.competition, date].filter(Boolean).join(' · ') || '—';
 }
 function useMatchDrill(matches: MatchForRivals[]) {
@@ -1711,7 +1711,7 @@ function RivalsSection({ matches }: { matches: MatchForRivals[] }) {
       const drillRows = buildDrillRows(vs, {
         get: (m) => m.goals_for - m.goals_against,
         label: (m) => m.competition || '—',
-        sub: (m) => (m.match_date ? new Date(m.match_date).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: '2-digit' }) : (m.venue === 'home' ? 'Home' : m.venue === 'neutral' ? 'Neutral' : 'Away')),
+        sub: (m) => (m.match_date ? new Date(`${m.match_date}T00:00:00Z`).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: '2-digit', timeZone: 'UTC' }) : (m.venue === 'home' ? 'Home' : m.venue === 'neutral' ? 'Neutral' : 'Away')),
         key: (m, i) => `${m.match_date ?? i}-${i}`,
         display: (_v, m) => `${m.goals_for}–${m.goals_against}`,
         tone: (v) => (v > 0 ? 'var(--pos)' : v < 0 ? 'var(--neg)' : 'var(--ink-2)'),
@@ -3931,7 +3931,7 @@ function GoalContributionsSection({ players, matches }: { players: PlayerForPosi
         const parts: string[] = [];
         if ((ps?.goals ?? 0) > 0) parts.push(`${ps!.goals}G`);
         if ((ps?.assists ?? 0) > 0) parts.push(`${ps!.assists}A`);
-        const date = m.match_date ? new Date(m.match_date).toLocaleDateString(undefined, { day: '2-digit', month: 'short' }) : null;
+        const date = m.match_date ? new Date(`${m.match_date}T00:00:00Z`).toLocaleDateString(undefined, { day: '2-digit', month: 'short', timeZone: 'UTC' }) : null;
         return [m.competition, parts.join(' · '), date].filter(Boolean).join(' · ');
       },
       key: (m, i) => `${m.match_date ?? i}-${i}`,

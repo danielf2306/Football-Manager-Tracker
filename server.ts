@@ -11181,7 +11181,8 @@ async function importSquadScreen(target: PluginTarget, squad: Squad) {
     const cols = Object.keys(u.set).filter((c) => PLAYER_SQUAD_COLUMNS.has(c));
     if (u.set.fm_id != null) {
       const owner = await db.get('SELECT id FROM players WHERE fm_id = ? AND id != ?', u.set.fm_id, u.playerId) as any;
-      if (owner) cols.splice(cols.indexOf('fm_id'), 1);
+      const idx = cols.indexOf('fm_id');
+      if (owner && idx >= 0) cols.splice(idx, 1);
     }
     if (cols.length === 0) continue;
     await db.run(`UPDATE players SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...cols.map((c) => u.set[c]), u.playerId);
