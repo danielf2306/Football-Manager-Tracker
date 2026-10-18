@@ -329,7 +329,9 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   filter — `SCREEN_LINE_FILTER` here and `LineFilter` in `ScreenCapture.cs`
   must stay identical. The server parses them (tested against real dumps in
   `src/__fixtures__/plugin-screens/`): a Full-Time Report (ratings, team
-  stats, the opponent's manager from `Fixture/{Home,Away}TeamManager`, kept as
+  stats — the two team blocks under `MatchResult…/0/<n>/` move (4/3 on a
+  league report, 6/5 on a UEFA one), so each side is found by the manager
+  its block carries —, the opponent's manager from `Fixture/{Home,Away}TeamManager`, kept as
   FM shows it — initial + surname, "R. Kozuch", the app's convention —
   merged into the match recorded at the whistle, back-filling an old
   one, or — when the app has none — creating it: the report's Match

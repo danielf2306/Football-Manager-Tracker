@@ -368,14 +368,24 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
   const potmRaw = fx['Fixture/PlayerOfTheMatch/Name'];
   const potm = potmRaw ? decodeLinkText(potmRaw) : null;
   const team = (k: string) => (fx[k] ? decodeLinkText(fx[k]).display || null : null);
+  // FM numbers the report's two team blocks by position, and the position
+  // moves (4 home / 3 away on a league report, 6 / 5 on a UEFA one). Each
+  // block carries its side's manager (Fixture/HomeTeamManager or
+  // AwayTeamManager); without one, the home block is the higher number.
+  const blocks = [...new Set(Object.keys(fx).map((k) => k.match(/^(\d+)\/Team\/Name$/)?.[1]).filter((x): x is string => !!x))]
+    .sort((a, b) => Number(b) - Number(a));
+  const homeIx = blocks.find((b) => `${b}/Fixture/HomeTeamManager/InitialSurname` in fx)
+    ?? blocks.find((b) => !(`${b}/Fixture/AwayTeamManager/InitialSurname` in fx)) ?? '4';
+  const awayIx = blocks.find((b) => `${b}/Fixture/AwayTeamManager/InitialSurname` in fx)
+    ?? blocks.find((b) => b !== homeIx) ?? '3';
   // The app keeps managers as FM shows them — initial + surname ("R. Kozuch").
   const manager = (k: string) => (fx[k] ? decodeLinkText(fx[k]).display || null : null);
 
   return {
     kind: 'match_report',
     date: decodeGameDate(fx['Fixture/FixtureDate']),
-    homeTeam: team('4/Team/Name'),
-    awayTeam: team('3/Team/Name'),
+    homeTeam: team(`${homeIx}/Team/Name`),
+    awayTeam: team(`${awayIx}/Team/Name`),
     homeGoals: result ? Number(result[1]) : null,
     awayGoals: result ? Number(result[2]) : null,
     competition: fx['comp/Name'] ? decodeLinkText(fx['comp/Name']).display || null : null,
@@ -384,8 +394,8 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
     playerOfTheMatch: potm
       ? { name: potm.display, fullName: potm.full, rating: num(fx['Fixture/PlayerOfTheMatchRating']) }
       : null,
-    homeManager: manager('4/Fixture/HomeTeamManager/InitialSurname'),
-    awayManager: manager('3/Fixture/AwayTeamManager/InitialSurname'),
+    homeManager: manager(`${homeIx}/Fixture/HomeTeamManager/InitialSurname`),
+    awayManager: manager(`${awayIx}/Fixture/AwayTeamManager/InitialSurname`),
     home,
     away,
     events: [...eventRows.entries()].sort((a, b) => a[0] - b[0]).map(([, e]) => {
