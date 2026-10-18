@@ -16,7 +16,7 @@ namespace FMTrackerBridge
     {
         public const string Guid = "com.fmstats.trackerbridge";
         public const string Name = "FM Tracker Bridge";
-        public const string Version = "0.8.0";
+        public const string Version = "0.8.1";
     }
 
     /// <summary>
@@ -46,6 +46,7 @@ namespace FMTrackerBridge
         private ConfigEntry<int> _probeDepth = null!;
         private ConfigEntry<bool> _autoSend = null!;
         private ConfigEntry<bool> _sendOnKey = null!;
+        private ConfigEntry<int> _keepAwakeMinutes = null!;
         private ConfigEntry<int> _probeSnapshots = null!;
 
         // Bump when discovery learns to collect something new, so installs
@@ -95,6 +96,8 @@ namespace FMTrackerBridge
                 "After each match, send it to the app — with ratings and team stats, taken from the Full-Time Report once it's open.");
             _sendOnKey = Config.Bind("Sender", "SendOnKey", true,
                 "The dump key also sends the screen to the app when it's a match report, a league table or a knockout round.");
+            _keepAwakeMinutes = Config.Bind("Sender", "KeepAwakeMinutes", 5,
+                "While the game runs, wake the web app this often (minutes) so a free Render instance isn't asleep when a match arrives. 0 = off.");
             _probeDepth = Config.Bind("Probe", "MaxDepth", 4,
                 "How deep the full-time snapshot follows object references.");
             _probeSnapshots = Config.Bind("Probe", "SnapshotsPerSession", 2,
@@ -110,7 +113,11 @@ namespace FMTrackerBridge
             _client = new TrackerClient(_serverUrl.Value, _token.Value, dataDir, Log);
             MatchCapture.Client = _client;
             MatchCapture.SaveName = _save.Value;
-            if (!string.IsNullOrWhiteSpace(_token.Value)) _client.Start();
+            if (!string.IsNullOrWhiteSpace(_token.Value))
+            {
+                _client.Start();
+                if (_keepAwakeMinutes.Value > 0) _client.StartKeepAwake(TimeSpan.FromMinutes(_keepAwakeMinutes.Value));
+            }
 
             var discoveryDir = Path.Combine(dataDir, "discovery");
             var harmony = new Harmony(PluginInfo.Guid);
