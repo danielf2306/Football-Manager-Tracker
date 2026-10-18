@@ -185,6 +185,24 @@ const COMPETITION_NAME_MAP: Record<string, string> = {
   'ליגת האלופות': 'Champions League',
   'מוקדמות ליגת האלופות': 'CL Qualifiers',
   'אלוף האלופים': 'Super Cup',
+  // FM26's English-UI transliterations (what the in-game plugin sends) —
+  // the same targets the OCR prompt maps them to.
+  'Gvia HaMedina': 'State Cup',
+  'Gvia Ha-Medina': 'State Cup',
+  'Gvia Ha Medina': 'State Cup',
+  'Israel Cup': 'State Cup',
+  'Israeli State Cup': 'State Cup',
+  'Ligat HaAl': "Ligat Ha'Al",
+  'Ligat Ha-Al': "Ligat Ha'Al",
+  'Gvia HaToto': 'Toto Cup',
+  'Aluf HaAlufim': 'Super Cup',
+  'Aluf Ha-Alufim': 'Super Cup',
+  // FM's UEFA names (plugin reports) → the app's; a summer match then
+  // becomes the qualifier variant (applySummerQualifierRule).
+  'UEFA Champions League': 'Champions League',
+  'UEFA Europa League': 'Europa League',
+  'UEFA Conference League': 'Conference League',
+  'UEFA Europa Conference League': 'Conference League',
   // English cup sponsor aliases — every label below has historically been
   // the EFL League Cup (the second-tier English knockout). The cup
   // changes sponsor every few seasons and FM saves carry the era's name.
