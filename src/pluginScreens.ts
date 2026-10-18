@@ -145,7 +145,7 @@ export interface ReportPlayer {
   stats: Record<string, number>;
   /** The minute of his substitution (row/MatchTime), on or off. */
   subMinute: number | null;
-  /** FM's incident on the row: 1 came on, 2 went off, 4 sent off. */
+  /** FM's incident on the row: 1 came on, 2 went off, 3 booked, 4 sent off. */
   incident: number | null;
   /** From the report's Player Stats screen (its Time column). A row shows one
    *  incident — a substitution hides a booking — so a yellow's minute is
@@ -163,8 +163,8 @@ const NOT_DETAIL_STATS = new Set(['TotalRating', 'Goals', 'Assists', 'IncidentTy
  * column (MatchTime + IncidentType). Folded into the report's players by FM
  * id, else by full name; rows that match nobody (the other team's view) are
  * ignored. Its numbers join `stats` (fm_stats); its Time column gives the
- * red card's minute (incident 4), and a yellow's when the player was booked
- * and the row's incident isn't a substitution.
+ * red card's minute (incident 4) and a yellow's (incident 3 — shown only
+ * when the player wasn't also substituted, which the row shows instead).
  */
 function applyPlayerStatsScreen(players: ReportPlayer[], detail: Map<string, Record<string, string>>) {
   for (const r of detail.values()) {
@@ -186,7 +186,7 @@ function applyPlayerStatsScreen(players: ReportPlayer[], detail: Map<string, Rec
     const minute = num(r['binding/MatchTime']);
     if (minute == null) continue;
     if (incident === 4) p.redMinute = minute;
-    else if (incident !== 1 && incident !== 2 && incident !== 0 && p.yellow) p.yellowMinute = minute;
+    else if (incident === 3 && p.yellow) p.yellowMinute = minute;
     if ((incident === 1 || incident === 2) && p.subMinute == null) p.subMinute = minute;
   }
 }
@@ -241,7 +241,7 @@ export interface MatchReport {
   stadium: string | null;
   weather: string | null;
   playerOfTheMatch: { name: string; fullName: string | null; rating: number | null } | null;
-  /** Each side's manager as the report links him ("D. Fisher" → "Daniel Fisher"). */
+  /** Each side's manager as the report shows him: initial + surname ("D. Fisher"). */
   homeManager: string | null;
   awayManager: string | null;
   home: TeamStats;
@@ -340,11 +340,8 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
   const potmRaw = fx['Fixture/PlayerOfTheMatch/Name'];
   const potm = potmRaw ? decodeLinkText(potmRaw) : null;
   const team = (k: string) => (fx[k] ? decodeLinkText(fx[k]).display || null : null);
-  const manager = (k: string) => {
-    if (!fx[k]) return null;
-    const l = decodeLinkText(fx[k]);
-    return l.full || l.display || null;
-  };
+  // The app keeps managers as FM shows them — initial + surname ("R. Kozuch").
+  const manager = (k: string) => (fx[k] ? decodeLinkText(fx[k]).display || null : null);
 
   return {
     kind: 'match_report',

@@ -322,7 +322,8 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   filter — `SCREEN_LINE_FILTER` here and `LineFilter` in `ScreenCapture.cs`
   must stay identical. The server parses them (tested against real dumps in
   `src/__fixtures__/plugin-screens/`): a Full-Time Report (ratings, team
-  stats, the opponent's manager from `Fixture/{Home,Away}TeamManager` —
+  stats, the opponent's manager from `Fixture/{Home,Away}TeamManager`, kept as
+  FM shows it — initial + surname, "R. Kozuch", the app's convention —
   merged into the match recorded at the whistle, or back-filling an old
   one, never creating it), a league table (→ `league_table_snapshots`,
   `league_table_update` push), a UEFA knockout round (merged into the stored
@@ -362,8 +363,9 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   xG / xA / pass % / distance join `fm_stats`, subs get their FM id, and
   its Time column (`binding/MatchTime` + `binding/IncidentType`) gives
   `match_player_stats.red_card_minute` (incident 4, and the sent-off
-  player's minutes) and `yellow_card_minute` (a booked player whose row
-  shows a non-substitution incident — a sub hides the booking). Rows that
+  player's minutes) and `yellow_card_minute` (incident 3 — confirmed on a real
+  match; a booked player who was also substituted shows the sub instead,
+  so his yellow keeps no minute). Rows that
   match no report player (the other team's view) are ignored. Card minutes
   show next to the card chips in the match sheet.
   Minutes come from reports too: `row/MatchTime` is the substitution minute
