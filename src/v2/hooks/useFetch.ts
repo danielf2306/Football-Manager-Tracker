@@ -62,6 +62,13 @@ export function refreshAllFetches(): void {
   try { window.dispatchEvent(new Event(DATA_CHANGED)); } catch { /* SSR */ }
 }
 
+/** For a screen that loads with its own fetch: re-runs `handler` on
+ *  refreshAllFetches(). Returns the unsubscribe, for a useEffect. */
+export function onDataChanged(handler: () => void): () => void {
+  window.addEventListener(DATA_CHANGED, handler);
+  return () => window.removeEventListener(DATA_CHANGED, handler);
+}
+
 function readPersisted<T>(key: string): T | null {
   try {
     const raw = localStorage.getItem(PERSIST_PREFIX + key);
