@@ -18,14 +18,14 @@ namespace FMTrackerBridge
     ///    No report within the timeout, or the next match starts → the match
     ///    is sent on its own.
     ///  • The dump key: besides writing the file (unchanged), a recognised
-    ///    screen — a match report, a league table, a knockout round, the
-    ///    squad, the Transfer History — is sent.
+    ///    screen — a match report (and its Player Stats tab), a league
+    ///    table, a knockout round, the squad, the Transfer History — is sent.
     /// </summary>
     public static class ScreenCapture
     {
         // Keep in sync with SCREEN_LINE_FILTER in src/pluginScreens.ts.
         private static readonly Regex LineFilter = new(
-            @"(/MatchResult\d+/0/|AllPlayerStats|/tactic-positions\d+/[0-9A-F]+/2/5/(Person/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats/|/table\d+/Items/|/Stages\d+/|StageName$|PanelTitle$|IsPanelActive$|game/CurrentGameDate$|FixtureSchedule\d+/|/playertable\d+/Items/[0-9A-F]+/(.*/)?(binding/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person/UniqueId|Team/IsHuman)$|selectedyeartest/(PropertyValue|DisplayValue)$)",
+            @"(/MatchResult\d+/0/|AllPlayerStats|/tactic-positions\d+/[0-9A-F]+/2/5/(Person/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats/|/table\d+/Items/|/Stages\d+/|StageName$|PanelTitle$|IsPanelActive$|game/CurrentGameDate$|FixtureSchedule\d+/|/playertable\d+/Items/[0-9A-F]+/(.*/)?(binding/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person/UniqueId|Team/IsHuman)$|selectedyeartest/(PropertyValue|DisplayValue)$|/PlayerStatsExpanded\d+/.*/Items/[0-9A-F]+/(binding/[A-Za-z]+|\d+/binding/Name|\d+/3/Person/UniqueId)$)",
             RegexOptions.Compiled);
         private static readonly Regex ReportResult = new(@"/MatchResult\d+/0/Fixture/Result = (\d+) - (\d+)$", RegexOptions.Compiled);
 

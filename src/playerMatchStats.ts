@@ -50,6 +50,7 @@ export function mergePlayerStats(existing: unknown, incoming: unknown): { merged
 /** Nicer names for keys we've seen; anything else is split from CamelCase. */
 const LABELS: Record<string, string> = {
   DistanceRan: 'Distance (km)',
+  PassCompletionPercentage: 'Pass %',
   ExpectedGoals: 'xG',
   ExpectedAssists: 'xA',
 };

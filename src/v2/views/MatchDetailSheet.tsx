@@ -46,6 +46,9 @@ export type MatchPlayerStat = {
   started?: number | null;
   sub_on_minute?: number | null;
   sub_off_minute?: number | null;
+  /** Card minutes from the report's Player Stats screen (in-game plugin). */
+  yellow_card_minute?: number | null;
+  red_card_minute?: number | null;
 };
 
 export type FullMatch = {
@@ -985,7 +988,7 @@ function AdvancedStatsSection({ match }: { match: FullMatch }) {
 /** Yellow / red card chip — a thin coloured rectangle matching the football
  *  shorthand. Count is only rendered for the rare multi-card case (defaults
  *  to 1 — the visual itself already says "one card"). */
-function CardChip({ kind, count }: { kind: 'yellow' | 'red'; count: number }) {
+function CardChip({ kind, count, minute }: { kind: 'yellow' | 'red'; count: number; minute?: number | null }) {
   const isYellow = kind === 'yellow';
   return (
     <span
@@ -1006,6 +1009,9 @@ function CardChip({ kind, count }: { kind: 'yellow' | 'red'; count: number }) {
       />
       {count > 1 && (
         <span style={{ fontSize: 9, fontWeight: 800, color: 'var(--ink-3)' }}>×{count}</span>
+      )}
+      {minute != null && (
+        <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-3)' }}>{minute}'</span>
       )}
     </span>
   );
@@ -1079,8 +1085,8 @@ function PlayerRow({
               MOTM
             </span>
           )}
-          {player.yellow_cards > 0 && <CardChip kind="yellow" count={player.yellow_cards} />}
-          {player.red_cards > 0 && <CardChip kind="red" count={player.red_cards} />}
+          {player.yellow_cards > 0 && <CardChip kind="yellow" count={player.yellow_cards} minute={player.yellow_card_minute} />}
+          {player.red_cards > 0 && <CardChip kind="red" count={player.red_cards} minute={player.red_card_minute} />}
         </div>
         {contribs && <div style={{ fontSize: 10.5, color: 'var(--ink-3)', marginTop: 1 }}>{contribs}</div>}
       </div>

@@ -1266,9 +1266,10 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
         const nMatchId = matchIdMap[mps.match_id]; const nPlayerId = playerIdMap[mps.player_id];
         if (!nMatchId || !nPlayerId) return null;
         return [nMatchId, nPlayerId, mps.goals||0, mps.assists||0, mps.rating||0, mps.yellow_cards||0, mps.red_cards||0, mps.position||null,
-          mps.minutes_played ?? null, mps.started ?? null, mps.sub_on_minute ?? null, mps.sub_off_minute ?? null, mps.fm_stats ?? null];
+          mps.minutes_played ?? null, mps.started ?? null, mps.sub_on_minute ?? null, mps.sub_off_minute ?? null, mps.fm_stats ?? null,
+          mps.yellow_card_minute ?? null, mps.red_card_minute ?? null];
       }).filter(Boolean) as any[][];
-    await batchInsert(mpsRows, 'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards, position, minutes_played, started, sub_on_minute, sub_off_minute, fm_stats)', 13);
+    await batchInsert(mpsRows, 'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards, position, minutes_played, started, sub_on_minute, sub_off_minute, fm_stats, yellow_card_minute, red_card_minute)', 15);
 
     const mgRows = (data.match_goals || [])
       .map((g: any) => {
@@ -6682,7 +6683,8 @@ app.get('/api/seasons/:id/lineups', async (req, res) => {
     const rows = await db.all(
       `SELECT mps.match_id, mps.player_id, p.name, mps.goals, mps.assists,
               mps.rating, mps.yellow_cards, mps.red_cards,
-              mps.minutes_played, mps.started, mps.sub_on_minute, mps.sub_off_minute
+              mps.minutes_played, mps.started, mps.sub_on_minute, mps.sub_off_minute,
+              mps.yellow_card_minute, mps.red_card_minute
        FROM match_player_stats mps
        JOIN players p ON mps.player_id = p.id
        JOIN matches m ON mps.match_id = m.id
@@ -6704,6 +6706,8 @@ app.get('/api/seasons/:id/lineups', async (req, res) => {
         started: r.started ?? null,
         sub_on_minute: r.sub_on_minute ?? null,
         sub_off_minute: r.sub_off_minute ?? null,
+        yellow_card_minute: r.yellow_card_minute ?? null,
+        red_card_minute: r.red_card_minute ?? null,
       });
     }
     res.json({ lineups });
@@ -7246,6 +7250,8 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
       started: mps.started ?? null,
       sub_on_minute: mps.sub_on_minute ?? null,
       sub_off_minute: mps.sub_off_minute ?? null,
+      yellow_card_minute: mps.yellow_card_minute ?? null,
+      red_card_minute: mps.red_card_minute ?? null,
     }));
     // `scorers` is only the players who scored — a fraction of the XI, and
     // the match cards on the Dashboard need it, so it always ships.
@@ -8424,7 +8430,7 @@ app.delete('/api/matches/:id', async (req, res) => {
 });
 
 const ALLOWED_MATCH_COLS = new Set(['id','season_id','created_at','opponent','competition','goals_for','goals_against','possession','xg','oppda','shot_conversion','match_date','shots_on_target','total_shots','penalties_won','penalties_scored','corners','fouls','crosses_completed','crosses_total','clear_cut_chances','pass_accuracy','woodwork','final_third_passes','offsides','own_goals','venue','opponent_manager','opponent_formation','has_advanced_stats','stadium','fm_match_id','fm_team_stats']);
-const ALLOWED_PS_COLS = new Set(['id','match_id','player_id','goals','assists','rating','yellow_cards','red_cards','position','minutes_played','sub_on_minute','sub_off_minute','started','fm_stats']);
+const ALLOWED_PS_COLS = new Set(['id','match_id','player_id','goals','assists','rating','yellow_cards','red_cards','position','minutes_played','sub_on_minute','sub_off_minute','started','fm_stats','yellow_card_minute','red_card_minute']);
 const ALLOWED_GE_COLS = new Set(['id','match_id','player_id','minute','is_own_goal','is_penalty','og_player_name','assist_player_id']);
 
 // Restore a deleted match (for undo)
@@ -10709,7 +10715,8 @@ async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Rec
         summary.playersUpdated++;
       }
       await linkFmId(pairedId, x?.fmId ?? null);
-      if (await savePlayerStats(matchId, pairedId, x?.fmStats ?? null) > 0 && cols.length === 0) summary.playersUpdated++;
+      const extra = await savePlayerStats(matchId, pairedId, x?.fmStats ?? null) + await saveCardMinutes(matchId, pairedId, x);
+      if (extra > 0 && cols.length === 0) summary.playersUpdated++;
       idByIncomingName.set(inc.name, pairedId);
       continue;
     }
@@ -10736,6 +10743,7 @@ async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Rec
     );
     await linkFmId(player.id, x?.fmId ?? null);
     await savePlayerStats(matchId, player.id, x?.fmStats ?? null);
+    await saveCardMinutes(matchId, player.id, x);
     idByIncomingName.set(inc.name, player.id);
     summary.playersAdded.push(inc.name);
     if (minutes.minutes_played != null) summary.minutesAdded++;
@@ -10771,6 +10779,20 @@ async function saveTeamStats(matchId: number, incoming: MatchTeamStats | null): 
   return added;
 }
 
+/** Card minutes from the report's Player Stats screen — only where missing. */
+async function saveCardMinutes(matchId: number, playerId: number, x: { yellowCardMinute: number | null; redCardMinute: number | null } | undefined): Promise<number> {
+  let n = 0;
+  if (x?.yellowCardMinute != null) {
+    const r = await db.run('UPDATE match_player_stats SET yellow_card_minute = ? WHERE match_id = ? AND player_id = ? AND yellow_card_minute IS NULL', x.yellowCardMinute, matchId, playerId);
+    n += Number((r as { changes?: number }).changes ?? 0);
+  }
+  if (x?.redCardMinute != null) {
+    const r = await db.run('UPDATE match_player_stats SET red_card_minute = ? WHERE match_id = ? AND player_id = ? AND red_card_minute IS NULL', x.redCardMinute, matchId, playerId);
+    n += Number((r as { changes?: number }).changes ?? 0);
+  }
+  return n;
+}
+
 /** Fill-only merge of a player's FM numbers into his match row. */
 async function savePlayerStats(matchId: number, playerId: number, incoming: PlayerStatLine | null): Promise<number> {
   if (!incoming) return 0;
@@ -10804,6 +10826,7 @@ async function attachFmData(matchId: number, extras: PluginMatchExtras, resoluti
         p.minutesPlayed, p.subOnMinute, p.subOffMinute, p.started == null ? null : (p.started ? 1 : 0), matchId, row.id,
       );
       await savePlayerStats(matchId, row.id, p.fmStats);
+      await saveCardMinutes(matchId, row.id, p);
     }
   } catch (err: any) {
     // The match itself is saved; this is enrichment.

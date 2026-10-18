@@ -21,6 +21,7 @@ import {
   reportToMatch,
   mergeReportIntoMatch,
   reportMinutes,
+  reportPlayers,
   reportMatchLength,
 } from './pluginScreens';
 
@@ -101,6 +102,54 @@ describe('reportMinutes — sub minutes are on the report, so old matches get mi
     const m = reportToMatch(parseMatchReport(fixture('report-vardar-old'))!, 'away');
     expect((m.players as any[]).find((x) => x.name === 'Gallo')).toMatchObject({ started: false, minutes_played: 45, sub_on_minute: 45 });
     expect((m.players as any[]).find((x) => x.name === 'Ramsay')).toMatchObject({ started: true, minutes_played: 45, sub_off_minute: 45 });
+  });
+});
+
+describe("the report's Player Stats screen (PlayerStatsExpanded)", () => {
+  const r = parseMatchReport(fixture('player-stats-vardar'))!;
+  const p = (name: string) => r.players.find((x) => x.side === 'away' && x.name === name)!;
+  it('adds xG, xA, pass completion and distance to every player who played', () => {
+    expect(p('Gabay').stats).toMatchObject({ PassCompletionPercentage: 81 });
+    expect(p('Gabay').stats.ExpectedGoals).toBeCloseTo(2.188, 2);
+    expect(p('Abada').stats.ExpectedAssists).toBeCloseTo(0.914, 2);
+    expect(p('Mora').stats.DistanceRan).toBeCloseTo(12.2, 1);
+  });
+  it('gives the subs their FM id too', () => {
+    expect(p('Gallo')).toMatchObject({ fmId: 43297394, subMinute: 45 });
+    expect(p('Hosoya').fmId).toBe(45114005);
+  });
+  it('the filter keeps every line the screen needs', () => {
+    const lines = fixture('player-stats-vardar');
+    expect(filterScreenLines(lines)).toHaveLength(lines.length);
+  });
+});
+
+describe('card minutes from the Player Stats Time column', () => {
+  const base = 'x/MatchResult1/0';
+  const row = (k: string) => `x/TeamFormationHomeCarousel1/y/AllPlayerStats2/TileVariables3/0/items0/${k}`;
+  const ps = (k: string) => `x/PlayerStatsExpanded1/0/BindingRemapper2/StreamedTable5/Items/${k}`;
+  const lines = parseBindingLines([
+    `${base}/Fixture/Result = 1 - 1`,
+    `${row('1')}/2/row/Player/ShirtName = Shtaifman`, `${row('1')}/row/TotalRating = 7.0`, `${row('1')}/row/YellowCardedInMatch = True`, `${row('1')}/row/IncidentType = 3`,
+    `${row('2')}/2/row/Player/ShirtName = Abada`, `${row('2')}/row/TotalRating = 6.7`, `${row('2')}/row/RedCardedInMatch = True`, `${row('2')}/row/IncidentType = 4`,
+    `${row('3')}/2/row/Player/ShirtName = Daðason`, `${row('3')}/row/TotalRating = 6.7`, `${row('3')}/row/YellowCardedInMatch = True`, `${row('3')}/2/WasSubbedOn = True`, `${row('3')}/row/MatchTime = 71`, `${row('3')}/row/IncidentType = 1`,
+    `${ps('1')}/2/binding/Name = Shtaifman`, `${ps('1')}/2/3/Person/UniqueId = 2000515602`, `${ps('1')}/binding/IncidentType = 3`, `${ps('1')}/binding/MatchTime = 49`,
+    `${ps('2')}/2/binding/Name = Abada`, `${ps('2')}/2/3/Person/UniqueId = 42102601`, `${ps('2')}/binding/IncidentType = 4`, `${ps('2')}/binding/MatchTime = 8`, `${ps('2')}/binding/DistanceRan = 1.2`,
+    `${ps('3')}/2/binding/Name = Daðason`, `${ps('3')}/binding/IncidentType = 1`, `${ps('3')}/binding/MatchTime = 71`,
+  ]);
+  const report = parseMatchReport(lines)!;
+  const q = (n: string) => report.players.find((x) => x.name === n)!;
+  it('a red gives its minute — and so his minutes', () => {
+    expect(q('Abada')).toMatchObject({ redMinute: 8, fmId: 42102601 });
+    expect(reportMinutes(q('Abada'))).toMatchObject({ started: true, minutes_played: 8 });
+    expect(reportPlayers(report, 'home').find((x: any) => x.name === 'Abada')).toMatchObject({ red_card_minute: 8, minutes_played: 8 });
+  });
+  it("a booked player's row shows the yellow's minute", () => {
+    expect(q('Shtaifman')).toMatchObject({ yellowMinute: 49 });
+    expect(reportPlayers(report, 'home').find((x: any) => x.name === 'Shtaifman')).toMatchObject({ yellow_card_minute: 49 });
+  });
+  it('a substitution hides the booking — no yellow minute then', () => {
+    expect(q('Daðason')).toMatchObject({ yellowMinute: null, subMinute: 71 });
   });
 });
 
