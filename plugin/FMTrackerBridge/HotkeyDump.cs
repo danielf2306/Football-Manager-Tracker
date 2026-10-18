@@ -42,7 +42,6 @@ namespace FMTrackerBridge
             new Thread(() =>
             {
                 var wasDown = false;
-                var lastActivity = DateTime.MinValue;
                 GetAsyncKeyState(virtualKey); // clears a stale "pressed since last call" bit
                 while (true)
                 {
@@ -54,18 +53,9 @@ namespace FMTrackerBridge
                     var tapped = !down && (state & 0x0001) != 0;
                     if ((down && !wasDown) || tapped)
                     {
-                        // TeamViewer repeats a key as a stream of taps: only the
-                        // first after a second of quiet counts, so one press is
-                        // one dump.
-                        var now = DateTime.UtcNow;
-                        if ((now - lastActivity).TotalMilliseconds > 1000)
-                        {
-                            _requested = true;
-                            Plugin.Log.LogInfo("Hotkey: binding dump requested — writing on the next UI update");
-                        }
-                        lastActivity = now;
+                        _requested = true;
+                        Plugin.Log.LogInfo("Hotkey: binding dump requested — writing on the next UI update");
                     }
-                    if (down) lastActivity = DateTime.UtcNow;
                     wasDown = down;
                     Thread.Sleep(50);
                 }
