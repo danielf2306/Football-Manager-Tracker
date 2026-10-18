@@ -14,7 +14,8 @@ namespace FMTrackerBridge
     /// the final whistle).
     ///
     /// The key is polled on a background thread (GetAsyncKeyState, no Unity
-    /// references needed); the dump itself runs on the game's main thread,
+    /// references needed; a tap shorter than the poll — remote desktop — is
+    /// caught by the "pressed since last call" bit); the dump itself runs on the game's main thread,
     /// in a postfix on SI.Bindable.Bindings.Update, so it never reads the
     /// tree while the UI is changing it. A screen the app understands is also
     /// sent to it (ScreenCapture.KeyPressed).
@@ -41,10 +42,16 @@ namespace FMTrackerBridge
             new Thread(() =>
             {
                 var wasDown = false;
+                GetAsyncKeyState(virtualKey); // clears a stale "pressed since last call" bit
                 while (true)
                 {
-                    var down = (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
-                    if (down && !wasDown)
+                    var state = GetAsyncKeyState(virtualKey);
+                    var down = (state & 0x8000) != 0;
+                    // A remote-desktop key (TeamViewer) goes down and up within
+                    // one poll, so "is down now" never sees it; the low bit —
+                    // pressed since the last call — still does.
+                    var tapped = !down && (state & 0x0001) != 0;
+                    if ((down && !wasDown) || tapped)
                     {
                         _requested = true;
                         Plugin.Log.LogInfo("Hotkey: binding dump requested — writing on the next UI update");
