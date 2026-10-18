@@ -199,6 +199,9 @@ export interface MatchReport {
   stadium: string | null;
   weather: string | null;
   playerOfTheMatch: { name: string; fullName: string | null; rating: number | null } | null;
+  /** Each side's manager as the report links him ("D. Fisher" → "Daniel Fisher"). */
+  homeManager: string | null;
+  awayManager: string | null;
   home: TeamStats;
   away: TeamStats;
   players: ReportPlayer[];
@@ -283,6 +286,11 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
   const potmRaw = fx['Fixture/PlayerOfTheMatch/Name'];
   const potm = potmRaw ? decodeLinkText(potmRaw) : null;
   const team = (k: string) => (fx[k] ? decodeLinkText(fx[k]).display || null : null);
+  const manager = (k: string) => {
+    if (!fx[k]) return null;
+    const l = decodeLinkText(fx[k]);
+    return l.full || l.display || null;
+  };
 
   return {
     kind: 'match_report',
@@ -297,6 +305,8 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
     playerOfTheMatch: potm
       ? { name: potm.display, fullName: potm.full, rating: num(fx['Fixture/PlayerOfTheMatchRating']) }
       : null,
+    homeManager: manager('4/Fixture/HomeTeamManager/InitialSurname'),
+    awayManager: manager('3/Fixture/AwayTeamManager/InitialSurname'),
     home,
     away,
     players,
@@ -651,6 +661,7 @@ export function reportMatchFields(report: MatchReport, side: 'home' | 'away'): R
   const round1 = (n: number | undefined) => (n == null ? undefined : Math.round(n * 100) / 100);
   const out: Record<string, unknown> = {
     stadium: report.stadium ?? undefined,
+    opponent_manager: (side === 'home' ? report.awayManager : report.homeManager) ?? undefined,
     possession: s.possession,
     xg: round1(s.xg),
     oppda: round1(s.oppda),

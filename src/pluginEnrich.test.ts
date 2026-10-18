@@ -101,3 +101,11 @@ describe('pairSameNameLeftovers', () => {
     expect(pairSameNameLeftovers(incoming, rows, pairPlayers(incoming, rows)).size).toBe(0);
   });
 });
+
+describe('describeEnrichment — team stats', () => {
+  it('names the FM match stats block apart from single fields', () => {
+    const base = { matchId: 1, foundBy: 'fm_match_id' as const, playersUpdated: 0, playersAdded: [], fmIdsLinked: 0, minutesAdded: 0, goalsAdded: 0, conflicts: [] };
+    expect(describeEnrichment({ ...base, matchFieldsFilled: ['fm_team_stats'] })).toBe('match stats added');
+    expect(describeEnrichment({ ...base, matchFieldsFilled: ['offsides', 'fm_team_stats'] })).toBe('match stats added · 1 stat filled');
+  });
+});

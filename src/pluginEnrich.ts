@@ -185,12 +185,17 @@ export interface EnrichSummary {
   conflicts: Array<FieldConflict & { player?: string }>;
 }
 
+const fields = (s: EnrichSummary) => s.matchFieldsFilled.filter((f) => f !== 'fm_team_stats');
+
 /** One-line summary for the push / inbox ("minutes for 16 · 2 players added"). */
 export function describeEnrichment(s: EnrichSummary): string {
   const parts = [
     s.minutesAdded > 0 && `minutes for ${s.minutesAdded}`,
     s.playersAdded.length > 0 && `${s.playersAdded.length} player${s.playersAdded.length === 1 ? '' : 's'} added`,
-    s.matchFieldsFilled.length > 0 && `${s.matchFieldsFilled.length} stat${s.matchFieldsFilled.length === 1 ? '' : 's'} filled`,
+    // fm_team_stats is both teams' whole FM stats block — say so, it's what
+    // tells the user a report (or its Advanced Stats tab) landed.
+    s.matchFieldsFilled.includes('fm_team_stats') && 'match stats added',
+    fields(s).length > 0 && `${fields(s).length} stat${fields(s).length === 1 ? '' : 's'} filled`,
     s.goalsAdded > 0 && `${s.goalsAdded} goal event${s.goalsAdded === 1 ? '' : 's'}`,
     s.conflicts.length > 0 && `${s.conflicts.length} difference${s.conflicts.length === 1 ? '' : 's'} left as they were`,
   ].filter(Boolean);
