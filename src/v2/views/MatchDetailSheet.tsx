@@ -1942,7 +1942,7 @@ function PlayerStatRowEditor({
           <StatNumberInput
             label="Rat"
             value={stat.rating}
-            step={0.1}
+            step={0.01}
             onChange={(v) => onChange({ ...stat, rating: v })}
           />
           <StatNumberInput

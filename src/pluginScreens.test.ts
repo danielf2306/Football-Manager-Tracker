@@ -56,6 +56,7 @@ describe('parseMatchReport — Maccabi Haifa 3-0 Hapoel Jerusalem (Full-Time Rep
       competition: "Ligat Ha'Al", stadium: 'Haifa International Stadium', weather: 'Strong Wind',
     });
     expect(r.playerOfTheMatch?.fullName).toBe('Niv Michael Gabay');
+    expect(r).toMatchObject({ homeManager: 'Daniel Fisher', awayManager: 'Nir Klinger' });
   });
 
   it('reads every rating, with FM ids for the starters', () => {

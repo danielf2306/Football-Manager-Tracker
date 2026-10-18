@@ -322,8 +322,9 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   filter — `SCREEN_LINE_FILTER` here and `LineFilter` in `ScreenCapture.cs`
   must stay identical. The server parses them (tested against real dumps in
   `src/__fixtures__/plugin-screens/`): a Full-Time Report (ratings, team
-  stats — merged into the match recorded at the whistle, or back-filling an
-  old one, never creating it), a league table (→ `league_table_snapshots`,
+  stats, the opponent's manager from `Fixture/{Home,Away}TeamManager` —
+  merged into the match recorded at the whistle, or back-filling an old
+  one, never creating it), a league table (→ `league_table_snapshots`,
   `league_table_update` push), a UEFA knockout round (merged into the stored
   tree → `saveKnockoutBracket`), and the schedule tile (→ `upcoming_fixtures`,
   shown as "Next matches" on Home, `upcoming_fixtures` push when the next
