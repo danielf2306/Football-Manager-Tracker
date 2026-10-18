@@ -12,7 +12,7 @@ import { clubAccent } from '../lib/clubColor';
 import { competitionAccent } from '../lib/competitionColor';
 import { ClubCrest } from '../components/ClubCrest';
 import { sanitizeTeamStats, comparisonRows } from '@/src/matchTeamStats';
-import { sanitizePlayerStats, playerStatColumns, playerStatLabel } from '@/src/playerMatchStats';
+import { sanitizePlayerStats, playerStatColumns, formatPlayerStat, type PlayerStatLine } from '@/src/playerMatchStats';
 import { TeamComparisonCard } from '../components/TeamComparisonCard';
 import { PlayerAvatar } from '../components/PlayerAvatar';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
@@ -258,6 +258,20 @@ function MatchDetailBody({
   );
   const motmId = squad.length > 0 && squad[0].rating > 0 ? squad[0].player_id : null;
 
+  // FM's other per-player numbers (fm_stats), when a report carried them —
+  // shown on each player's row in the squad list.
+  const { data: fmData } = useFetch<{ players: Record<string, unknown> }>(
+    match.id != null ? `/api/matches/${match.id}/fm-player-stats` : null,
+  );
+  const fmStats = React.useMemo(() => {
+    const byId = new Map<number, PlayerStatLine>();
+    for (const p of squad) {
+      const line = sanitizePlayerStats(fmData?.players?.[String(p.player_id)] ?? null);
+      if (line) byId.set(p.player_id, line);
+    }
+    return { byId, cols: playerStatColumns([...byId.values()]) };
+  }, [squad, fmData]);
+
   const goals = React.useMemo(
     () => (match.goal_events ?? []).slice().sort((a, b) => a.minute - b.minute),
     [match.goal_events],
@@ -418,9 +432,6 @@ function MatchDetailBody({
         </section>
       )}
 
-      {/* FM's per-player numbers, when a report carried them. */}
-      {match.id != null && <PlayerStatsSection matchId={match.id} players={squad} />}
-
       {/* Full matchday squad. */}
       {squad.length > 0 && (
         <section>
@@ -433,6 +444,8 @@ function MatchDetailBody({
                   player={p}
                   isMotm={motmId === p.player_id}
                   shirt={shirtByName?.[p.name]}
+                  fmStats={fmStats.byId.get(p.player_id)}
+                  fmCols={fmStats.cols}
                   onSelect={onSelectPlayer ? () => onSelectPlayer(p.name) : undefined}
                 />
               </React.Fragment>
@@ -867,52 +880,6 @@ function TeamComparisonSection({ match, us }: { match: FullMatch; us: string }) 
   );
 }
 
-/** FM's other per-player numbers (match_player_stats.fm_stats) — every
- *  key the report carried, in a scrollable table; fetched on open, shown
- *  only when some player has them. Keys are FM's own (playerStatLabel). */
-function PlayerStatsSection({ matchId, players }: { matchId: number; players: MatchPlayerStat[] }) {
-  const { data } = useFetch<{ players: Record<string, unknown> }>(`/api/matches/${matchId}/fm-player-stats`);
-  const lines = React.useMemo(
-    () => players
-      .map((p) => ({ p, s: sanitizePlayerStats(data?.players?.[String(p.player_id)] ?? null) }))
-      .filter((x) => x.s != null),
-    [players, data],
-  );
-  const cols = React.useMemo(() => playerStatColumns(lines.map((x) => x.s)), [lines]);
-  if (lines.length === 0 || cols.length === 0) return null;
-  return (
-    <section>
-      <SecLabel>Player stats · {lines.length}</SecLabel>
-      <div className="rounded-2xl border overflow-x-auto" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
-        <table style={{ borderCollapse: 'collapse', fontSize: 12, minWidth: '100%' }}>
-          <thead>
-            <tr>
-              <th style={{ position: 'sticky', left: 0, background: 'var(--surface)', textAlign: 'left', padding: '8px 10px', fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink-3)' }}>Player</th>
-              {cols.map((c) => (
-                <th key={c} style={{ padding: '8px 8px', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--ink-3)', whiteSpace: 'nowrap', textAlign: 'right' }}>
-                  {playerStatLabel(c)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map(({ p, s }) => (
-              <tr key={p.player_id} style={{ borderTop: '1px solid var(--line-soft)' }}>
-                <td style={{ position: 'sticky', left: 0, background: 'var(--surface)', padding: '7px 10px', fontWeight: 700, color: 'var(--ink)', whiteSpace: 'nowrap' }}>{p.name}</td>
-                {cols.map((c) => (
-                  <td key={c} className="fmx-num" style={{ padding: '7px 8px', textAlign: 'right', color: s![c] == null ? 'var(--ink-4)' : 'var(--ink-2)' }}>
-                    {s![c] == null ? '–' : s![c]}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
 /** Advanced stats section with a six-tile glance view and a "Show all"
  *  toggle that reveals every stat the match actually carries — shot
  *  conversion, penalties, crosses, clear-cut chances, woodwork, final-
@@ -1021,11 +988,16 @@ function PlayerRow({
   player,
   isMotm,
   shirt,
+  fmStats,
+  fmCols,
   onSelect,
 }: {
   player: MatchPlayerStat;
   isMotm?: boolean;
   shirt?: number;
+  /** FM's other numbers for this player (fm_stats), in the match's key order. */
+  fmStats?: PlayerStatLine;
+  fmCols?: string[];
   onSelect?: () => void;
   key?: React.Key;
 }) {
@@ -1089,6 +1061,11 @@ function PlayerRow({
           {player.red_cards > 0 && <CardChip kind="red" count={player.red_cards} minute={player.red_card_minute} />}
         </div>
         {contribs && <div style={{ fontSize: 10.5, color: 'var(--ink-3)', marginTop: 1 }}>{contribs}</div>}
+        {fmStats && (
+          <div className="fmx-num" style={{ fontSize: 10.5, color: 'var(--ink-3)', marginTop: 1 }}>
+            {(fmCols ?? Object.keys(fmStats)).filter((k) => fmStats[k] != null).map((k) => formatPlayerStat(k, fmStats[k])).join(' · ')}
+          </div>
+        )}
       </div>
       <span
         className="fmx-exp fmx-num shrink-0"

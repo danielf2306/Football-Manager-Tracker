@@ -61,9 +61,26 @@ export function playerStatLabel(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** The columns of a match's player-stats table: keys most players have first. */
+/** The keys we know, in the order a player's line shows them. */
+const ORDER = ['ExpectedGoals', 'ExpectedAssists', 'PassCompletionPercentage', 'DistanceRan'];
+
+/** A match's stat keys: the known ones in ORDER, then the keys most players have. */
 export function playerStatColumns(lines: Array<PlayerStatLine | null>): string[] {
   const freq = new Map<string, number>();
   for (const l of lines) for (const k of Object.keys(l ?? {})) freq.set(k, (freq.get(k) ?? 0) + 1);
-  return [...freq.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k);
+  const rank = (k: string) => (ORDER.includes(k) ? ORDER.indexOf(k) : ORDER.length);
+  return [...freq.entries()]
+    .sort((a, b) => rank(a[0]) - rank(b[0]) || b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([k]) => k);
+}
+
+/** One stat as the player's row in the match sheet shows it ("xG 0.12", "Pass 81%", "12.2 km"). */
+export function formatPlayerStat(key: string, v: number): string {
+  switch (key) {
+    case 'ExpectedGoals': return `xG ${v.toFixed(2)}`;
+    case 'ExpectedAssists': return `xA ${v.toFixed(2)}`;
+    case 'PassCompletionPercentage': return `Pass ${Math.round(v)}%`;
+    case 'DistanceRan': return `${v.toFixed(1)} km`;
+    default: return `${playerStatLabel(key)} ${v}`;
+  }
 }

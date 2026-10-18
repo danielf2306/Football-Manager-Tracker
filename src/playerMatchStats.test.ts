@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sanitizePlayerStats, mergePlayerStats, playerStatLabel, playerStatColumns } from './playerMatchStats';
+import { sanitizePlayerStats, mergePlayerStats, playerStatLabel, playerStatColumns, formatPlayerStat } from './playerMatchStats';
 import { parseMatchReport, mergeReportIntoMatch, reportPlayers, type BindingLine } from './pluginScreens';
 import { pluginMatchExtras } from './pluginApi';
 
@@ -25,6 +25,17 @@ describe('labels and columns', () => {
   });
   it('puts the keys most players have first', () => {
     expect(playerStatColumns([{ A: 1, B: 2 }, { B: 1 }, null])).toEqual(['B', 'A']);
+  });
+  it('puts xG, xA, pass % and distance first, in that order', () => {
+    expect(playerStatColumns([{ DistanceRan: 6.5, Tackles: 2, ExpectedAssists: 0, PassCompletionPercentage: 81, ExpectedGoals: 0.1 }]))
+      .toEqual(['ExpectedGoals', 'ExpectedAssists', 'PassCompletionPercentage', 'DistanceRan', 'Tackles']);
+  });
+  it('formats a stat for the player row', () => {
+    expect(formatPlayerStat('ExpectedGoals', 0.117)).toBe('xG 0.12');
+    expect(formatPlayerStat('ExpectedAssists', 0)).toBe('xA 0.00');
+    expect(formatPlayerStat('PassCompletionPercentage', 81)).toBe('Pass 81%');
+    expect(formatPlayerStat('DistanceRan', 12.23)).toBe('12.2 km');
+    expect(formatPlayerStat('KeyPasses', 3)).toBe('Key passes 3');
   });
 });
 
