@@ -202,6 +202,21 @@ describe("the report's Match Events tile — a missing match from INS alone", ()
   });
 });
 
+describe('a UEFA report — the team blocks sit elsewhere (Maccabi Haifa 2-1 Ferencváros)', () => {
+  const r = parseMatchReport(fixture('report-ucl-ferencvaros'))!;
+  it('finds home and away by their managers, not by position', () => {
+    expect(r).toMatchObject({
+      homeTeam: 'Maccabi Haifa', awayTeam: 'Ferencváros', homeGoals: 2, awayGoals: 1,
+      homeManager: 'D. Fisher', awayManager: 'B. Borbély', date: '2026-08-04',
+    });
+  });
+  it('and its goals add up', () => {
+    const g = reportGoals(r, 'home')!;
+    expect(g.goal_events.map((e) => [e.minute, e.player_name, e.assist_player_name])).toEqual([[16, 'Mora', 'Gandelman'], [22, 'Abada', 'Gabay']]);
+    expect(g.opposition_goal_events).toEqual([{ scorer_name: 'Birmančević', minute: 85, is_penalty: false }]);
+  });
+});
+
 describe('card minutes from the Player Stats Time column', () => {
   const base = 'x/MatchResult1/0';
   const row = (k: string) => `x/TeamFormationHomeCarousel1/y/AllPlayerStats2/TileVariables3/0/items0/${k}`;
