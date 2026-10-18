@@ -57,7 +57,7 @@ describe('parseMatchReport — Maccabi Haifa 3-0 Hapoel Jerusalem (Full-Time Rep
       competition: "Ligat Ha'Al", stadium: 'Haifa International Stadium', weather: 'Strong Wind',
     });
     expect(r.playerOfTheMatch?.fullName).toBe('Niv Michael Gabay');
-    expect(r).toMatchObject({ homeManager: 'Daniel Fisher', awayManager: 'Nir Klinger' });
+    expect(r).toMatchObject({ homeManager: 'D. Fisher', awayManager: 'N. Klinger' });
   });
 
   it('reads every rating, with FM ids for the starters', () => {
@@ -121,6 +121,22 @@ describe("the report's Player Stats screen (PlayerStatsExpanded)", () => {
   it('the filter keeps every line the screen needs', () => {
     const lines = fixture('player-stats-vardar');
     expect(filterScreenLines(lines)).toHaveLength(lines.length);
+  });
+});
+
+describe('Player Stats screen — a match with cards (Maccabi Tel-Aviv 0-1)', () => {
+  const r = parseMatchReport(fixture('player-stats-mta-cards'))!;
+  const p = (name: string) => reportPlayers(r, 'away').find((x: any) => x.name === name) as any;
+  it("reads a yellow's minute and a red's (FM: Shtaifman 49', Abada 8')", () => {
+    expect(p('Shtaifman')).toMatchObject({ yellow_cards: 1, yellow_card_minute: 49 });
+    expect(p('Abada')).toMatchObject({ red_cards: 1, red_card_minute: 8, minutes_played: 8, started: true });
+  });
+  it('a booked player who was also substituted keeps the card without a minute', () => {
+    expect(p('Dappa')).toMatchObject({ yellow_cards: 1, minutes_played: 71 });
+    expect(p('Dappa').yellow_card_minute).toBeUndefined();
+  });
+  it("keeps the opponent's manager as FM shows him — initial + surname", () => {
+    expect(reportToMatch(r, 'away').opponent_manager).toBe('R. Kozuch');
   });
 });
 
