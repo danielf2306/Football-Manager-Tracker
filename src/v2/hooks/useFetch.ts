@@ -48,6 +48,20 @@ function currentGen(url: string): number {
 
 const PERSIST_PREFIX = 'fm-v10-cache:';
 
+const DATA_CHANGED = 'fm-data-changed';
+
+/**
+ * Something changed on the server behind the app's back (the in-game
+ * plugin): every mounted useFetch re-fetches in the background, keeping
+ * its data on screen meanwhile. In-flight requests are dropped first, so
+ * instances sharing a URL share one fresh request.
+ */
+export function refreshAllFetches(): void {
+  inflight.clear();
+  for (const url of cacheGens.keys()) nextGen(url);
+  try { window.dispatchEvent(new Event(DATA_CHANGED)); } catch { /* SSR */ }
+}
+
 function readPersisted<T>(key: string): T | null {
   try {
     const raw = localStorage.getItem(PERSIST_PREFIX + key);
@@ -164,6 +178,13 @@ export function useFetch<T>(url: string | null, options?: FetchOptions): FetchSt
       cancelled = true;
     };
   }, [url, nonce, persistKey]);
+
+  React.useEffect(() => {
+    if (url === null) return;
+    const onChanged = () => setNonce((n) => n + 1);
+    window.addEventListener(DATA_CHANGED, onChanged);
+    return () => window.removeEventListener(DATA_CHANGED, onChanged);
+  }, [url]);
 
   const refetch = React.useCallback(() => {
     if (url !== null) {

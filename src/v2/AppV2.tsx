@@ -25,6 +25,7 @@ import { setAllPlayerFullNames, setAllPlayerFullNamesForSave } from './lib/playe
 import { registerForPush } from './lib/pushClient';
 import { PushCenterProvider } from './hooks/PushCenter';
 import { PushPopStack } from './components/PushPopStack';
+import { usePluginLiveRefresh } from './hooks/usePluginLiveRefresh';
 
 // Apply the saved theme as early as possible so the first paint matches the
 // user's preference instead of flashing dark → light.
@@ -199,6 +200,8 @@ function readStoredSaveId(): number | null {
 
 export default function AppV2() {
   const { data: saves, loading, error, refetch: refetchSaves } = useFetch<Save[]>('/api/saves');
+  // What the in-game plugin sends shows up without reloading the app.
+  usePluginLiveRefresh();
   // Load user-set team colour overrides once at boot. clubBrandHex() /
   // clubBrandColors() check this cache first before falling back to the
   // static registry, so overrides flow through every rendering site.
