@@ -198,6 +198,9 @@ export interface PluginPlayerExtra {
   started: boolean | null;
   /** FM's other per-player numbers from a match report (match_player_stats.fm_stats). */
   fmStats: PlayerStatLine | null;
+  /** Card minutes from the report's Player Stats screen. */
+  yellowCardMinute: number | null;
+  redCardMinute: number | null;
 }
 
 export interface PluginMatchExtras {
@@ -229,6 +232,8 @@ export function pluginMatchExtras(raw: unknown): PluginMatchExtras {
         subOffMinute: toInt(p.sub_off_minute) ?? null,
         started: typeof p.started === 'boolean' ? p.started : null,
         fmStats: sanitizePlayerStats(p.fm_stats),
+        yellowCardMinute: toInt(p.yellow_card_minute) ?? null,
+        redCardMinute: toInt(p.red_card_minute) ?? null,
       };
     });
   const events = (Array.isArray(r.fm_events) ? r.fm_events : [])

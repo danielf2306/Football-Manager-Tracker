@@ -356,12 +356,20 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   binds (`ReportPlayer.stats`, FM's key names, no list needed in advance) →
   `match_player_stats.fm_stats` (fill-only, `mergePlayerStats`); the match
   sheet loads them on open (`GET /api/matches/:id/fm-player-stats`) into a
-  "Player stats" table. A player-stats tab under the same `AllPlayerStats`
-  container needs no plugin change; one elsewhere needs a dump + filter.
+  "Player stats" table. The report's **Player Stats** screen
+  (`PlayerStatsExpanded…/StreamedTable…/Items/<k>/binding/<Key>`, one team,
+  every player with an FM id) is folded in by `applyPlayerStatsScreen()`:
+  xG / xA / pass % / distance join `fm_stats`, subs get their FM id, and
+  its Time column (`binding/MatchTime` + `binding/IncidentType`) gives
+  `match_player_stats.red_card_minute` (incident 4, and the sent-off
+  player's minutes) and `yellow_card_minute` (a booked player whose row
+  shows a non-substitution incident — a sub hides the booking). Rows that
+  match no report player (the other team's view) are ignored. Card minutes
+  show next to the card chips in the match sheet.
   Minutes come from reports too: `row/MatchTime` is the substitution minute
   (`row/IncidentType` 1 on / 2 off / 4 sent off) → `reportMinutes()` (90,
-  or 120 when a sub came after 90'; a sent-off player's minutes stay
-  unknown), so back-filling an old match fills its minutes. The plugin
+  or 120 when a sub came after 90'; a sent-off player's minutes come from
+  the Player Stats screen's red-card minute, else stay unknown), so back-filling an old match fills its minutes. The plugin
   screen's "Missing in-game data" (`GET /api/saves/:id/fm-coverage`, pure
   `src/matchCoverage.ts`) lists the active season's matches still lacking
   ratings / minutes / team stats / Advanced Stats / player stats, with the

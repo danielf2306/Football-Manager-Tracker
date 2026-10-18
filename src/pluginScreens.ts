@@ -25,7 +25,7 @@ import { sanitizeTeamStats, type MatchTeamStats } from './matchTeamStats';
 
 /** Keep in sync with Plugin's ScreenCapture.LineFilter (C#). */
 export const SCREEN_LINE_FILTER =
-  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDate$|FixtureSchedule\d+\/|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$)/;
+  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDate$|FixtureSchedule\d+\/|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$|\/PlayerStatsExpanded\d+\/.*\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/binding\/Name|\d+\/3\/Person\/UniqueId)$)/;
 
 export interface BindingLine { path: string; value: string }
 
@@ -147,6 +147,48 @@ export interface ReportPlayer {
   subMinute: number | null;
   /** FM's incident on the row: 1 came on, 2 went off, 4 sent off. */
   incident: number | null;
+  /** From the report's Player Stats screen (its Time column). A row shows one
+   *  incident — a substitution hides a booking — so a yellow's minute is
+   *  known only for a player booked and not substituted. */
+  yellowMinute: number | null;
+  redMinute: number | null;
+}
+
+/** Player Stats row keys the report rows (or the app's columns) already carry. */
+const NOT_DETAIL_STATS = new Set(['TotalRating', 'Goals', 'Assists', 'IncidentType', 'MatchTime']);
+
+/**
+ * The report's Player Stats screen (PlayerStatsExpanded): every player of
+ * one team with an FM id, xG, xA, pass completion, distance and the Time
+ * column (MatchTime + IncidentType). Folded into the report's players by FM
+ * id, else by full name; rows that match nobody (the other team's view) are
+ * ignored. Its numbers join `stats` (fm_stats); its Time column gives the
+ * red card's minute (incident 4), and a yellow's when the player was booked
+ * and the row's incident isn't a substitution.
+ */
+function applyPlayerStatsScreen(players: ReportPlayer[], detail: Map<string, Record<string, string>>) {
+  for (const r of detail.values()) {
+    const fmId = num(Object.entries(r).find(([k]) => /(^|\/)3\/Person\/UniqueId$/.test(k))?.[1]);
+    const nameRaw = Object.entries(r).find(([k]) => /^\d+\/binding\/Name$/.test(k))?.[1];
+    const link = nameRaw ? decodeLinkText(nameRaw) : null;
+    const full = normName(link?.full ?? link?.display ?? '');
+    const p = (fmId != null ? players.find((x) => x.fmId === fmId) : undefined)
+      ?? (full ? players.find((x) => normName(x.fullName ?? '') === full || normName(x.name) === full) : undefined);
+    if (!p) continue;
+    if (p.fmId == null && fmId != null) p.fmId = fmId;
+    for (const [k, v] of Object.entries(r)) {
+      const m = k.match(/^binding\/([A-Z][A-Za-z0-9]+)$/);
+      if (!m || NOT_DETAIL_STATS.has(m[1])) continue;
+      const n = num(v);
+      if (n != null && p.stats[m[1]] == null) p.stats[m[1]] = n;
+    }
+    const incident = num(r['binding/IncidentType']);
+    const minute = num(r['binding/MatchTime']);
+    if (minute == null) continue;
+    if (incident === 4) p.redMinute = minute;
+    else if (incident !== 1 && incident !== 2 && incident !== 0 && p.yellow) p.yellowMinute = minute;
+    if ((incident === 1 || incident === 2) && p.subMinute == null) p.subMinute = minute;
+  }
 }
 
 export interface ReportMinutes {
@@ -170,7 +212,7 @@ export function reportMinutes(p: ReportPlayer, matchLength = 90): ReportMinutes 
   if (p.subbedOn && p.subbedOff) return { started: false, minutes_played: null, sub_on_minute: null, sub_off_minute: null };
   if (p.subbedOn) return { started: false, minutes_played: t != null ? Math.max(1, matchLength - t) : null, sub_on_minute: t, sub_off_minute: null };
   if (p.subbedOff) return { started: true, minutes_played: t, sub_on_minute: null, sub_off_minute: t };
-  if (p.red || p.incident === 4) return { started: true, minutes_played: null, sub_on_minute: null, sub_off_minute: null };
+  if (p.red || p.incident === 4) return { started: true, minutes_played: p.redMinute, sub_on_minute: null, sub_off_minute: null };
   return { started: true, minutes_played: matchLength, sub_on_minute: null, sub_off_minute: null };
 }
 
@@ -214,6 +256,7 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
   const rows = new Map<string, Record<string, string>>();
   const indexToFm = new Map<number, number>();
   const tactic = new Map<string, Record<string, string>>();
+  const detail = new Map<string, Record<string, string>>();
 
   for (const { path, value } of lines) {
     if (isPortal(path)) continue;
@@ -235,6 +278,14 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
       const row = rows.get(k) ?? {};
       if (!(m[3] in row)) row[m[3]] = value;
       rows.set(k, row);
+      continue;
+    }
+
+    m = path.match(/\/PlayerStatsExpanded\d+\/.*\/Items\/([0-9A-F]+)\/(.*)$/);
+    if (m) {
+      const row = detail.get(m[1]) ?? {};
+      if (!(m[2] in row)) row[m[2]] = value;
+      detail.set(m[1], row);
       continue;
     }
 
@@ -277,10 +328,13 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
       stats: rowStats(r),
       subMinute: num(r['row/MatchTime']),
       incident: num(r['row/IncidentType']),
+      yellowMinute: null,
+      redMinute: null,
     } });
   }
   // FM's own order: home list then away, each by row index.
   const players = keyed.sort((a, b) => a.key - b.key).map((x) => x.p);
+  applyPlayerStatsScreen(players, detail);
 
   const result = (fx['Fixture/Result'] ?? '').match(/^(\d+)\s*-\s*(\d+)$/);
   const potmRaw = fx['Fixture/PlayerOfTheMatch/Name'];
@@ -705,6 +759,8 @@ export function reportPlayers(report: MatchReport, side: 'home' | 'away'): Recor
       red_cards: p.red ? 1 : 0,
       ...(p.fmId != null ? { fm_id: p.fmId } : {}),
       ...(Object.keys(p.stats).length ? { fm_stats: p.stats } : {}),
+      ...(p.yellowMinute != null ? { yellow_card_minute: p.yellowMinute } : {}),
+      ...(p.redMinute != null ? { red_card_minute: p.redMinute } : {}),
     }));
 }
 
@@ -745,6 +801,8 @@ export function mergeReportIntoMatch(match: Record<string, any>, report: MatchRe
     // The recording's own minutes win; the report fills them only when absent.
     const mins = p.minutes_played == null ? reportMinutes(row, reportMatchLength(report)) : null;
     if (mins) withStats = { ...mins, ...withStats, minutes_played: mins.minutes_played };
+    if (row.yellowMinute != null && withStats.yellow_card_minute == null) withStats = { ...withStats, yellow_card_minute: row.yellowMinute };
+    if (row.redMinute != null && withStats.red_card_minute == null) withStats = { ...withStats, red_card_minute: row.redMinute };
     if (row.rating == null || Number(p.rating) > 0) return withStats;
     return { ...withStats, rating: row.rating };
   });

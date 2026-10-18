@@ -141,7 +141,7 @@ describe('pluginMatchExtras', () => {
       ],
     });
     expect(x.fmMatchId).toBe('3878621162496');
-    expect(x.players[0]).toEqual({ name: 'Gallo', fmId: 43297394, minutesPlayed: 28, subOnMinute: 62, subOffMinute: null, started: false, fmStats: null });
+    expect(x.players[0]).toEqual({ name: 'Gallo', fmId: 43297394, minutesPlayed: 28, subOnMinute: 62, subOffMinute: null, started: false, fmStats: null, yellowCardMinute: null, redCardMinute: null });
     expect(x.players[1].fmId).toBe(42058059);
     expect(x.players[2]).toMatchObject({ fmId: null, minutesPlayed: null, started: null });
   });
