@@ -11398,6 +11398,19 @@ pluginRouter.get('/inbox/:id', async (req, res) => {
   }
 });
 
+/** A marker that changes whenever the plugin brought something in (an
+ *  inbox row, the schedule tile) — the open app polls it and refreshes
+ *  what's on screen when it moves (usePluginLiveRefresh). */
+pluginRouter.get('/activity/latest', async (_req, res) => {
+  try {
+    const inbox = await db.get('SELECT MAX(id) AS id, MAX(processed_at) AS at FROM plugin_inbox') as any;
+    const fixtures = await db.get('SELECT MAX(updated_at) AS at FROM upcoming_fixtures') as any;
+    res.json({ version: [inbox?.id ?? 0, inbox?.at ?? '', fixtures?.at ?? ''].map(String).join('|') });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 /** The app's plugin screen: when the plugin last called in, what's waiting
  *  for the user, and a readable line per recent inbox row. ?saveId= keeps
  *  one save's rows (plus discovery dumps, which belong to none). */

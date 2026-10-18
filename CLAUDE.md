@@ -287,6 +287,11 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   With no `APP_PASSWORD`, these app-facing routes (`/activity`, `/inbox*`)
   are open like the rest of `/api`; the plugin's write routes still need
   the token. Squad / transfer reads that changed something are logged too.
+  **Live refresh**: the open app polls `GET /api/plugin/activity/latest`
+  (a marker over `plugin_inbox` + `upcoming_fixtures`) every 10 s while
+  visible (`usePluginLiveRefresh`, mounted in AppV2); when it moves,
+  `refreshAllFetches()` makes every mounted `useFetch` re-fetch in the
+  background, so INS results show without reloading.
 - **FM identity & minutes** (`pluginMatchExtras` / `applyFmIdentity` in
   `src/pluginApi.ts`, `attachFmData` in `server.ts`): players already known
   by `players.fm_id` are renamed to their stored name before the pipeline
