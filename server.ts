@@ -10647,24 +10647,47 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
   return { status: 200, body: { status: 'done', inboxId, ...result } };
 }
 
-/** FM's own name for the State Cup ("Gvia HaMedina") reached the app from
- *  the plugin before COMPETITION_NAME_MAP mapped it, so cup matches sat in
- *  a competition of their own. Folds them (and the season's competition
- *  list, trophies and upcoming fixtures) into State Cup. Idempotent. */
-async function relabelFmCupNames(): Promise<number> {
-  const aliases = Object.keys(COMPETITION_NAME_MAP).filter((k) => COMPETITION_NAME_MAP[k] === 'State Cup' && /^Gvia/i.test(k));
+/** FM's own competition names reached the app from the plugin before
+ *  COMPETITION_NAME_MAP mapped them ("Gvia HaMedina", "UEFA Champions
+ *  League", …), so those matches sat in competitions of their own. Folds
+ *  them into the app's names — a summer UEFA match into its qualifier
+ *  variant, as at ingest (applySummerQualifierRule) — with the season's
+ *  competition list, trophies and upcoming fixtures. Idempotent. */
+async function relabelFmCompetitionNames(): Promise<number> {
+  const aliases = Object.keys(COMPETITION_NAME_MAP).filter((k) => /^(Gvia|UEFA )/i.test(k) && COMPETITION_NAME_MAP[k] !== k);
   if (aliases.length === 0) return 0;
   const inList = aliases.map(() => '?').join(',');
   let changed = 0;
-  changed += (await db.run(`UPDATE matches SET competition = 'State Cup' WHERE competition IN (${inList})`, ...aliases)).changes;
-  changed += (await db.run(`UPDATE upcoming_fixtures SET competition = 'State Cup' WHERE competition IN (${inList})`, ...aliases)).changes;
-  // One row per (season, competition): drop the alias where State Cup is
-  // already listed, rename it where it isn't.
-  for (const table of ['season_competitions', 'season_trophies']) {
+
+  // Matches one by one (the target depends on the date), noting what each
+  // season's alias turned into for its competition list.
+  const seasonTargets = new Map<string, Set<string>>();
+  const rows = await db.all(`SELECT id, season_id, competition, match_date FROM matches WHERE competition IN (${inList})`, ...aliases) as any[];
+  for (const m of rows) {
+    const target = applySummerQualifierRule(COMPETITION_NAME_MAP[m.competition], m.match_date);
+    await db.run('UPDATE matches SET competition = ? WHERE id = ?', target, m.id);
+    const key = `${m.season_id}|${m.competition}`;
+    seasonTargets.set(key, (seasonTargets.get(key) ?? new Set()).add(target));
+    changed++;
+  }
+
+  for (const alias of aliases) {
+    const main = COMPETITION_NAME_MAP[alias];
+    changed += (await db.run('UPDATE upcoming_fixtures SET competition = ? WHERE competition = ?', main, alias)).changes;
+    // The season's competition list: the alias row gives way to what its
+    // matches became (or the main name when it had none).
+    const listed = await db.all('SELECT season_id FROM season_competitions WHERE competition = ?', alias) as any[];
+    for (const r of listed) {
+      const targets = seasonTargets.get(`${r.season_id}|${alias}`) ?? new Set([main]);
+      for (const t of targets) await db.run('INSERT OR IGNORE INTO season_competitions (season_id, competition) VALUES (?, ?)', r.season_id, t);
+      changed += (await db.run('DELETE FROM season_competitions WHERE season_id = ? AND competition = ?', r.season_id, alias)).changes;
+    }
+    // Trophies are the main competition's: drop the alias row where the
+    // season already has one, rename it where it doesn't.
     changed += (await db.run(
-      `DELETE FROM ${table} WHERE competition IN (${inList})
-         AND season_id IN (SELECT season_id FROM ${table} WHERE competition = 'State Cup')`, ...aliases)).changes;
-    changed += (await db.run(`UPDATE ${table} SET competition = 'State Cup' WHERE competition IN (${inList})`, ...aliases)).changes;
+      `DELETE FROM season_trophies WHERE competition = ?
+         AND season_id IN (SELECT season_id FROM season_trophies WHERE competition = ?)`, alias, main)).changes;
+    changed += (await db.run('UPDATE season_trophies SET competition = ? WHERE competition = ?', main, alias)).changes;
   }
   return changed;
 }
@@ -21323,10 +21346,10 @@ async function startServer() {
   }
 
   try {
-    const relabelled = await relabelFmCupNames();
-    if (relabelled > 0) startupLog(`[startup] Relabelled ${relabelled} "Gvia HaMedina" row(s) as State Cup`);
+    const relabelled = await relabelFmCompetitionNames();
+    if (relabelled > 0) startupLog(`[startup] Relabelled ${relabelled} row(s) from FM's competition names to the app's`);
   } catch (err) {
-    console.warn('[startup] relabelFmCupNames failed:', (err as Error)?.message);
+    console.warn('[startup] relabelFmCompetitionNames failed:', (err as Error)?.message);
   }
 
   // Fire-and-forget: bulk-import Wikipedia crests 15s after boot so it
