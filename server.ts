@@ -6701,7 +6701,13 @@ app.get('/api/matches/missing-data', async (req, res) => {
     }
     const forced = typeof req.query.format === 'string' ? req.query.format : null;
     const wantsHtml = forced === 'html' || (forced !== 'json' && req.accepts(['json', 'html']) === 'html');
-    if (wantsHtml) return res.type('text/html; charset=utf-8').send(renderCoveragePage(out, { allSeasons }));
+    if (wantsHtml) {
+      const saveOptions = (await db.all(
+        `SELECT id, name FROM saves WHERE (is_archived IS NULL OR is_archived = 0)${saveId ? ' OR id = ?' : ''} ORDER BY id`,
+        ...(saveId ? [saveId] : []),
+      ) as any[]).map((r) => ({ id: Number(r.id), name: String(r.name) }));
+      return res.type('text/html; charset=utf-8').send(renderCoveragePage(out, { allSeasons, saveOptions, selectedSaveId: saveId }));
+    }
     res.json({ saves: out });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
@@ -10641,6 +10647,28 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
   return { status: 200, body: { status: 'done', inboxId, ...result } };
 }
 
+/** FM's own name for the State Cup ("Gvia HaMedina") reached the app from
+ *  the plugin before COMPETITION_NAME_MAP mapped it, so cup matches sat in
+ *  a competition of their own. Folds them (and the season's competition
+ *  list, trophies and upcoming fixtures) into State Cup. Idempotent. */
+async function relabelFmCupNames(): Promise<number> {
+  const aliases = Object.keys(COMPETITION_NAME_MAP).filter((k) => COMPETITION_NAME_MAP[k] === 'State Cup' && /^Gvia/i.test(k));
+  if (aliases.length === 0) return 0;
+  const inList = aliases.map(() => '?').join(',');
+  let changed = 0;
+  changed += (await db.run(`UPDATE matches SET competition = 'State Cup' WHERE competition IN (${inList})`, ...aliases)).changes;
+  changed += (await db.run(`UPDATE upcoming_fixtures SET competition = 'State Cup' WHERE competition IN (${inList})`, ...aliases)).changes;
+  // One row per (season, competition): drop the alias where State Cup is
+  // already listed, rename it where it isn't.
+  for (const table of ['season_competitions', 'season_trophies']) {
+    changed += (await db.run(
+      `DELETE FROM ${table} WHERE competition IN (${inList})
+         AND season_id IN (SELECT season_id FROM ${table} WHERE competition = 'State Cup')`, ...aliases)).changes;
+    changed += (await db.run(`UPDATE ${table} SET competition = 'State Cup' WHERE competition IN (${inList})`, ...aliases)).changes;
+  }
+  return changed;
+}
+
 /** Completes a match the app already has with what the plugin sent —
  *  fill-only (see src/pluginEnrich.ts). Minutes / sub timings are written
  *  outright: only the plugin ever has them. */
@@ -11183,7 +11211,7 @@ async function importScheduleScreen(target: PluginTarget, schedule: Schedule) {
     for (const f of upcoming) {
       await tx.run(
         'INSERT INTO upcoming_fixtures (season_id, match_date, opponent, venue, competition, kickoff) VALUES (?, ?, ?, ?, ?, ?)',
-        target.seasonId, f.date, normalizeClubName(f.opponent), f.venue, f.competition, f.kickoff,
+        target.seasonId, f.date, normalizeClubName(f.opponent), f.venue, f.competition ? normalizeCompetition(f.competition) : f.competition, f.kickoff,
       );
     }
   });
@@ -21292,6 +21320,13 @@ async function startServer() {
     if (repaired > 0) startupLog(`[startup] Merged ${repaired} duplicate plugin player row(s)`);
   } catch (err) {
     console.warn('[startup] repairFmIdDuplicateRows failed:', (err as Error)?.message);
+  }
+
+  try {
+    const relabelled = await relabelFmCupNames();
+    if (relabelled > 0) startupLog(`[startup] Relabelled ${relabelled} "Gvia HaMedina" row(s) as State Cup`);
+  } catch (err) {
+    console.warn('[startup] relabelFmCupNames failed:', (err as Error)?.message);
   }
 
   // Fire-and-forget: bulk-import Wikipedia crests 15s after boot so it

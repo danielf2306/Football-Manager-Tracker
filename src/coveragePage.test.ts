@@ -18,6 +18,14 @@ describe('renderCoveragePage', () => {
     expect(html).toContain('In FM: Full-Time Report → Advanced Stats tab');
     expect(html).toContain('2/3 complete · 67%');
   });
+  it('offers a button per save, the current one marked, keeping ?season=all', () => {
+    const saveOptions = [{ id: 1, name: 'Maccabi Dynasty' }, { id: 7, name: 'Maccabi Haifa Rebulid' }];
+    const html = renderCoveragePage([save([])], { allSeasons: true, saveOptions, selectedSaveId: 7 });
+    expect(html).toContain('<a class="pick" href="?season=all">All saves</a>');
+    expect(html).toContain('<a class="pick" href="?saveId=1&season=all">Maccabi Dynasty</a>');
+    expect(html).toContain('<a class="pick on" href="?saveId=7&season=all" aria-current="page">Maccabi Haifa Rebulid</a>');
+    expect(renderCoveragePage([save([])], { saveOptions: [saveOptions[0]] })).not.toContain('class="picker"');
+  });
   it('says so when a season is complete', () => {
     expect(renderCoveragePage([save([])])).toContain('Every match has its in-game data');
   });

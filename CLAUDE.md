@@ -400,7 +400,10 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   ratings / minutes / team stats / Advanced Stats / player stats, with the
   FM screens to open for each. The same list is a browser report at
   `GET /api/matches/missing-data` (`src/coveragePage.ts`; HTML or JSON,
-  `?season=all`, `?saveId=`) — both read `seasonCoverage()` in server.ts.
+  `?season=all`, `?saveId=`; the HTML has a button per save) — both read
+  `seasonCoverage()` in server.ts. FM's "Gvia HaMedina" is the app's
+  State Cup (`COMPETITION_NAME_MAP`); rows saved under it before that
+  mapping are folded in on boot (`relabelFmCupNames()`).
   After a match the plugin waits for the report to open
   and sends it with the match; the dump key sends whatever screen is open.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).

@@ -73,7 +73,29 @@ function seasonSection(save: CoverageSave, s: CoverageSeason): string {
   </section>`;
 }
 
-export function renderCoveragePage(saves: CoverageSave[], opts: { allSeasons?: boolean } = {}): string {
+export interface CoveragePageOptions {
+  allSeasons?: boolean;
+  /** The saves to pick from (buttons on top); the current one is selectedSaveId, null = all. */
+  saveOptions?: Array<{ id: number; name: string }>;
+  selectedSaveId?: number | null;
+}
+
+/** "All saves" + one button per save, keeping ?season=all. */
+function savePicker(opts: CoveragePageOptions): string {
+  const list = opts.saveOptions ?? [];
+  if (list.length < 2) return '';
+  const href = (id: number | null) => {
+    const q = [id != null ? `saveId=${id}` : null, opts.allSeasons ? 'season=all' : null].filter(Boolean).join('&');
+    return q ? `?${q}` : '?';
+  };
+  const btn = (id: number | null, label: string) => {
+    const on = (opts.selectedSaveId ?? null) === id;
+    return `<a class="pick${on ? ' on' : ''}" href="${href(id)}"${on ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
+  };
+  return `<nav class="picker" aria-label="Save">${btn(null, 'All saves')}${list.map((o) => btn(o.id, o.name)).join('')}</nav>`;
+}
+
+export function renderCoveragePage(saves: CoverageSave[], opts: CoveragePageOptions = {}): string {
   const seasons = saves.flatMap((sv) => sv.seasons.map((s) => ({ sv, s })));
   const missing = seasons.reduce((n, x) => n + x.s.matches.length, 0);
   const total = seasons.reduce((n, x) => n + x.s.total, 0);
@@ -124,6 +146,9 @@ h1{font-family:var(--font-exp);font-size:22px;font-weight:800;letter-spacing:-.0
 .chip{padding:2px 7px;border-radius:5px;font-size:10px;font-weight:800;background:var(--gold-soft);color:var(--gold)}
 .dim{color:var(--ink-3);margin:0}
 .small{font-size:11.5px}
+.picker{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.pick{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);font-size:12px;font-weight:700;text-decoration:none}
+.pick.on{border-color:var(--accent);color:var(--ink);background:color-mix(in srgb,var(--accent) 18%,var(--surface-2))}
 .foot{margin-top:22px;font-size:11.5px;color:var(--ink-4);line-height:1.7}
 .foot code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--ink-3)}
 </style>
@@ -137,6 +162,7 @@ h1{font-family:var(--font-exp);font-size:22px;font-weight:800;letter-spacing:-.0
       <div class="sub">${missing} of ${total} matches to complete${opts.allSeasons ? ' · all seasons' : ' · active season'}</div>
     </div>
   </div>
+  ${savePicker(opts)}
   <div class="note">
     Open the match in FM (fixtures → the result), then press the dump key (INS) on each screen listed.
     Only what's missing is filled — nothing saved is overwritten. Reload this page to see the list shrink.
