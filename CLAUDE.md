@@ -401,9 +401,10 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   FM screens to open for each. The same list is a browser report at
   `GET /api/matches/missing-data` (`src/coveragePage.ts`; HTML or JSON,
   `?season=all`, `?saveId=`; the HTML has a button per save) — both read
-  `seasonCoverage()` in server.ts. FM's "Gvia HaMedina" is the app's
-  State Cup (`COMPETITION_NAME_MAP`); rows saved under it before that
-  mapping are folded in on boot (`relabelFmCupNames()`).
+  `seasonCoverage()` in server.ts. FM's "Gvia HaMedina" / "UEFA Champions
+  League" … are the app's State Cup / Champions League (`COMPETITION_NAME_MAP`;
+  summer UEFA → the qualifier variant); rows saved under FM's names before
+  that mapping are folded in on boot (`relabelFmCompetitionNames()`).
   After a match the plugin waits for the report to open
   and sends it with the match; the dump key sends whatever screen is open.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
