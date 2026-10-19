@@ -2445,6 +2445,14 @@ export async function initPgDb(): Promise<Db> {
     connectionTimeoutMillis: 5000,
     query_timeout: 10000,
   });
+  // An idle pooled connection the server drops (Neon suspends its compute
+  // after a few idle minutes and closes every connection) is emitted as an
+  // 'error' on the pool. With no listener Node throws it as an uncaught
+  // exception and the process exits — Render's "Exited with status 1". The
+  // pool discards that client by itself; the next query opens a fresh one.
+  pool.on('error', (err) => {
+    console.warn('[db] idle PostgreSQL connection dropped:', err.message);
+  });
 
   const db = createPgDb(pool);
 
