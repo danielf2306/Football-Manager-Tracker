@@ -161,13 +161,14 @@ namespace FMTrackerBridge
             {
                 var json = await File.ReadAllTextAsync(file, ct).ConfigureAwait(false);
                 using var content = new StringContent(json, Encoding.UTF8, "application/json");
+                var clock = System.Diagnostics.Stopwatch.StartNew();
                 using var res = await _http.PostAsync(route, content, ct).ConfigureAwait(false);
                 var body = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
                 var code = (int)res.StatusCode;
 
                 if (res.IsSuccessStatusCode)
                 {
-                    _log.LogInfo($"→ {route}: {Summarize(body)}");
+                    _log.LogInfo($"→ {route}: {Summarize(body)} ({clock.Elapsed.TotalSeconds:0.0} s)");
                     Move(file, _sent);
                     PruneSent();
                     return Outcome.Sent;

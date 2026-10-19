@@ -33,6 +33,8 @@ type ActivityItem = {
   title: string;
   detail: string;
   receivedAt: string | null;
+  /** Where the send's time went (server / database / pushes / wait). */
+  timing?: string | null;
   ambiguousNames?: Record<string, string[]>;
   canRetry: boolean;
   canDismiss: boolean;
@@ -186,6 +188,9 @@ export function PluginSheet({
                   <div className="flex-1 min-w-0">
                     <div className="text-[13px] font-bold truncate" style={{ color: 'var(--ink)' }}>{item.title}</div>
                     <div className="text-[11.5px]" style={{ color: 'var(--ink-3)' }}>{item.detail}</div>
+                    {item.timing && (
+                      <div className="text-[10.5px] fmx-num" style={{ color: 'var(--ink-4)', marginTop: 1 }}>{item.timing}</div>
+                    )}
                   </div>
                   <div className="shrink-0 flex flex-col items-end gap-1">
                     <span className="text-[10.5px]" style={{ color: 'var(--ink-4)' }}>{timeAgo(item.receivedAt)}</span>

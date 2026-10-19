@@ -56,6 +56,7 @@ import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, descri
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, resolvedPlayerName, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
 import { summarizeInboxItem, pluginVersionFromUserAgent } from './src/pluginActivity.ts';
+import { newTally, runWithTiming, summarizeTiming, describeTiming } from './src/requestTiming.ts';
 import { mergeTeamStats, type MatchTeamStats } from './src/matchTeamStats.ts';
 import { mergePlayerStats, type PlayerStatLine } from './src/playerMatchStats.ts';
 import { matchGaps, screensFor } from './src/matchCoverage.ts';
@@ -411,6 +412,39 @@ const pluginLimit = createRateLimiter({
   message: 'Plugin throttle — slow down.',
 });
 const pluginRouter = express.Router();
+
+// Where each plugin write's time goes (src/requestTiming.ts): the request
+// runs inside a tally the database and push layers add to; the answer
+// carries it, and so do the inbox rows it produced (shown on the app's
+// plugin screen).
+pluginRouter.use((req, res, next) => {
+  if (req.method !== 'POST') return next();
+  const tally = newTally();
+  runWithTiming(tally, () => {
+    const json = res.json.bind(res);
+    res.json = ((body: any) => {
+      const timing = summarizeTiming(tally, req.body?.capturedAt);
+      const ids = inboxIdsIn(body);
+      if (ids.length > 0) {
+        void db.run(`UPDATE plugin_inbox SET timing = ? WHERE timing IS NULL AND id IN (${ids.map(() => '?').join(',')})`, JSON.stringify(timing), ...ids)
+          .catch((err) => console.warn('[plugin] timing write failed:', err?.message));
+      }
+      console.log(`[plugin] ${req.path} ${describeTiming(timing)}`);
+      return json(body && typeof body === 'object' && !Array.isArray(body) ? { ...body, timing } : body);
+    }) as typeof res.json;
+    next();
+  });
+});
+
+/** Every inboxId an answer mentions (a /screens answer lists one per screen). */
+function inboxIdsIn(body: any, out: number[] = []): number[] {
+  if (Array.isArray(body)) for (const x of body) inboxIdsIn(x, out);
+  else if (body && typeof body === 'object') {
+    if (Number.isInteger(body.inboxId) && !out.includes(body.inboxId)) out.push(body.inboxId);
+    for (const v of Object.values(body)) if (v && typeof v === 'object') inboxIdsIn(v, out);
+  }
+  return out;
+}
 
 // When the plugin last called in (and its version), for the app's plugin
 // screen. Written at most every 30 s; never blocks the request.
@@ -11419,21 +11453,21 @@ pluginRouter.get('/activity', async (req, res) => {
     const saveId = req.query.saveId ? Number(req.query.saveId) : null;
     const where = saveId ? 'WHERE (save_id = ? OR save_id IS NULL)' : '';
     const rows = await db.all(
-      `SELECT id, kind, status, payload, result, error, received_at, processed_at FROM plugin_inbox ${where} ORDER BY id DESC LIMIT ?`,
+      `SELECT id, kind, status, payload, result, error, received_at, processed_at, timing FROM plugin_inbox ${where} ORDER BY id DESC LIMIT ?`,
       ...(saveId ? [saveId, limit] : [limit]),
     ) as any[];
     const parse = (v: string | null) => { try { return v ? JSON.parse(v) : null; } catch { return null; } };
-    const items = rows.map((r) => summarizeInboxItem({ ...r, payload: parse(r.payload), result: parse(r.result) }));
+    const items = rows.map((r) => summarizeInboxItem({ ...r, payload: parse(r.payload), result: parse(r.result), timing: parse(r.timing) }));
     // Waiting items older than the page still count.
     const waiting = await db.all(
-      `SELECT id, kind, status, payload, result, error, received_at, processed_at FROM plugin_inbox
+      `SELECT id, kind, status, payload, result, error, received_at, processed_at, timing FROM plugin_inbox
        WHERE status IN ('needs_resolution', 'failed')${saveId ? ' AND (save_id = ? OR save_id IS NULL)' : ''} ORDER BY id DESC LIMIT 20`,
       ...(saveId ? [saveId] : []),
     ) as any[];
     const seen = await db.get('SELECT value FROM app_config WHERE key = ?', PLUGIN_SEEN_KEY) as any;
     res.json({
       plugin: seen?.value ? parse(seen.value) : null,
-      attention: waiting.map((r) => summarizeInboxItem({ ...r, payload: parse(r.payload), result: parse(r.result) })),
+      attention: waiting.map((r) => summarizeInboxItem({ ...r, payload: parse(r.payload), result: parse(r.result), timing: parse(r.timing) })),
       items,
     });
   } catch (err: any) {

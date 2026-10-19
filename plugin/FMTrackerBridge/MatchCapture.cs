@@ -45,6 +45,7 @@ namespace FMTrackerBridge
             {
                 EventId = eventId,
                 Save = string.IsNullOrWhiteSpace(SaveName) ? null : SaveName,
+                CapturedAt = DateTime.UtcNow.ToString("o"),
                 Matches = { match },
             });
             Plugin.Log.LogInfo($"Queued {match.MatchDate} vs {match.Opponent} {match.GoalsFor}-{match.GoalsAgainst} ({match.Players.Count} players)");
@@ -64,7 +65,7 @@ namespace FMTrackerBridge
                 if (match != null) key += "|" + matchKey;
             }
             var eventId = "screen-" + StableHash(key);
-            Client.EnqueueScreen(eventId, new { eventId, save = string.IsNullOrWhiteSpace(SaveName) ? null : SaveName, trigger, match, lines });
+            Client.EnqueueScreen(eventId, new { eventId, save = string.IsNullOrWhiteSpace(SaveName) ? null : SaveName, trigger, capturedAt = DateTime.UtcNow.ToString("o"), match, lines });
             Plugin.Log.LogInfo(match != null
                 ? $"Queued {match.MatchDate} vs {match.Opponent} {match.GoalsFor}-{match.GoalsAgainst} with its Full-Time Report ({lines.Count} lines)"
                 : $"Queued the screen for the app ({lines.Count} lines, {trigger})");

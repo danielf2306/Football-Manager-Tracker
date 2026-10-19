@@ -15,6 +15,7 @@
    ────────────────────────────────────────────────────────────────────── */
 
 import type { Db } from './db-wrapper.js';
+import { timed } from './requestTiming.js';
 
 /** The categories the UI + rule engine agree on. Kept in code (not the DB)
  *  so a mistyped category can't silently disable pushes.
@@ -320,7 +321,15 @@ async function alreadySent(db: Db, eventKey: string): Promise<boolean> {
 /** Attempt to deliver a push message. Idempotent by `eventKey`. Returns
  *  `{ delivered: boolean, reason?: string }` so the caller can log why
  *  nothing was sent (dedupe, muted category, no devices, no FCM). */
-export async function sendPush(
+export function sendPush(
+  db: Db,
+  message: PushMessage,
+): Promise<{ delivered: boolean; reason?: string; deviceCount?: number }> {
+  // Counted in a plugin request's timing (src/requestTiming.ts).
+  return timed('push', () => sendPushNow(db, message));
+}
+
+async function sendPushNow(
   db: Db,
   message: PushMessage,
 ): Promise<{ delivered: boolean; reason?: string; deviceCount?: number }> {

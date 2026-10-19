@@ -287,6 +287,12 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   With no `APP_PASSWORD`, these app-facing routes (`/activity`, `/inbox*`)
   are open like the rest of `/api`; the plugin's write routes still need
   the token. Squad / transfer reads that changed something are logged too.
+  **Timing**: every plugin POST runs inside a tally (`src/requestTiming.ts`
+  — AsyncLocalStorage; the db wrapper and `sendPush` add to it via
+  `timed()`); the answer carries `timing` (server / database + query
+  count / pushes / wait since the plugin's `capturedAt`), it's stored on
+  the inbox rows (`plugin_inbox.timing`) and shown under each line of the
+  plugin screen, and logged as `[plugin] /screens ⏱ …`.
   **Live refresh**: the open app polls `GET /api/plugin/activity/latest`
   (a marker over `plugin_inbox` + `upcoming_fixtures`) every 10 s while
   visible (`usePluginLiveRefresh`, mounted in AppV2); when it moves,

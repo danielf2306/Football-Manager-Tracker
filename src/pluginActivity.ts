@@ -7,6 +7,7 @@
    know payload shapes. Pure — tested in pluginActivity.test.ts.
    ────────────────────────────────────────────────────────────────────── */
 import { describeEnrichment, type EnrichSummary } from './pluginEnrich';
+import { describeTiming, type RequestTiming } from './requestTiming';
 
 export interface InboxRow {
   id: number;
@@ -17,6 +18,7 @@ export interface InboxRow {
   error: string | null;
   received_at: string | null;
   processed_at: string | null;
+  timing?: RequestTiming | null;
 }
 
 export type ActivityTone = 'ok' | 'wait' | 'bad' | 'muted';
@@ -30,6 +32,8 @@ export interface ActivityItem {
   title: string;
   detail: string;
   receivedAt: string | null;
+  /** "⏱ 2.4 s on the server — database 1.6 s (85 queries), …" when measured. */
+  timing: string | null;
   /** needs_resolution: each name the plugin sent → the choices (first =
    *  "Create new …", then similar players already in the app). */
   ambiguousNames?: Record<string, string[]>;
@@ -133,6 +137,7 @@ export function summarizeInboxItem(row: InboxRow): ActivityItem {
     title,
     detail,
     receivedAt: row.received_at,
+    timing: describeTiming(row.timing),
     ...(row.status === 'needs_resolution' && r.ambiguousNames ? { ambiguousNames: r.ambiguousNames } : {}),
     canRetry: row.kind === 'matches' && (row.status === 'failed' || row.status === 'needs_resolution'),
     canDismiss: row.status === 'needs_resolution' || row.status === 'failed' || row.status === 'rejected',

@@ -601,6 +601,8 @@ const PG_SCHEMA = `
     received_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     processed_at TIMESTAMP
   );
+  -- Where the request's time went (src/requestTiming.ts), JSON.
+  ALTER TABLE plugin_inbox ADD COLUMN IF NOT EXISTS timing TEXT;
 
   -- The club's next matches as FM lists them (the plugin reads the home
   -- screen's schedule tile). Replaced per date window on every read.
@@ -1109,6 +1111,7 @@ const SQLITE_MIGRATIONS = [
     sql: 'CREATE INDEX IF NOT EXISTS idx_player_save_full_names_save ON player_save_full_names(save_id)',
     label: 'idx_player_save_full_names_save',
   },
+  { sql: 'ALTER TABLE plugin_inbox ADD COLUMN timing TEXT', label: 'plugin_inbox_timing' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
