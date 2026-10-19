@@ -16,6 +16,8 @@ namespace FMTrackerBridge
         /// <summary>Save name or id in the web app. Empty = the only live save.</summary>
         [JsonPropertyName("save")] public string? Save { get; set; }
         [JsonPropertyName("seasonId")] public int? SeasonId { get; set; }
+        /// <summary>When the game produced it (UTC) — the server's timing measures the wait from here.</summary>
+        [JsonPropertyName("capturedAt")] public string? CapturedAt { get; set; }
         [JsonPropertyName("matches")] public List<MatchDto> Matches { get; set; } = new();
     }
 

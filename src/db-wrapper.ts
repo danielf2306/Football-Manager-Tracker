@@ -1,4 +1,5 @@
 // Database abstraction layer supporting both SQLite (better-sqlite3) and PostgreSQL (pg)
+import { timed } from './requestTiming';
 
 export interface DbRunResult {
   lastInsertRowid: number | bigint;
@@ -102,18 +103,18 @@ export function createSqliteDb(sqliteDb: any): Db {
     isPg: false,
 
     async all(sql: string, ...params: any[]): Promise<any[]> {
-      return serialize(() => sqliteDb.prepare(sql).all(...params));
+      return timed('db', () => serialize(() => sqliteDb.prepare(sql).all(...params)));
     },
 
     async get(sql: string, ...params: any[]): Promise<any | undefined> {
-      return serialize(() => sqliteDb.prepare(sql).get(...params));
+      return timed('db', () => serialize(() => sqliteDb.prepare(sql).get(...params)));
     },
 
     async run(sql: string, ...params: any[]): Promise<DbRunResult> {
-      return serialize(() => {
+      return timed('db', () => serialize(() => {
         const result = sqliteDb.prepare(sql).run(...params);
         return { lastInsertRowid: result.lastInsertRowid, changes: result.changes };
-      });
+      }));
     },
 
     async exec(sql: string): Promise<void> {
@@ -208,7 +209,7 @@ function createPgClient(queryFn: (sql: string, params?: any[]) => Promise<any>):
 }
 
 export function createPgDb(pool: any): Db {
-  const poolClient = createPgClient((sql, params) => pool.query(sql, params));
+  const poolClient = createPgClient((sql, params) => timed('db', () => pool.query(sql, params)));
 
   const db: Db = {
     isPg: true,
@@ -225,7 +226,7 @@ export function createPgDb(pool: any): Db {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
-        const txClient = createPgClient((sql, params) => client.query(sql, params));
+        const txClient = createPgClient((sql, params) => timed('db', () => client.query(sql, params)));
         const result = await fn(txClient);
         await client.query('COMMIT');
         return result;
