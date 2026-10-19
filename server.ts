@@ -9326,10 +9326,10 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
       // Restrict to players who have actually appeared so a Hall-of-Fame-only
       // manual entry can't be auto-picked as the "obvious" rename target.
       const allDbPlayers = await db.all(`
-        SELECT DISTINCT p.id, p.name
+        SELECT DISTINCT p.id, p.name, p.retired
         FROM players p
         INNER JOIN match_player_stats mps ON mps.player_id = p.id
-      `) as { id: number; name: string }[];
+      `) as { id: number; name: string; retired: number }[];
       const allDbNameSet = new Set(allDbPlayers.map(p => p.name));
       const autoFixRenames: Array<[string, string]> = [];
       autoFixAmbiguous = {};
@@ -9343,8 +9343,7 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
           autoFixRenames.push([ocrName, dbMatches[0].name]);
           console.log(`[initial-autofix] "${ocrName}" → "${dbMatches[0].name}" (DB has initial)`);
         } else if (dbMatches.length > 1) {
-          // Multiple matches — filter to non-retired, then pick or mark ambiguous
-          const nonRetired = dbMatches; // Retired filtering happens in the ambiguity step below
+          const nonRetired = dbMatches.filter(p => !p.retired);
           if (nonRetired.length === 1) {
             autoFixRenames.push([ocrName, nonRetired[0].name]);
             console.log(`[initial-autofix] "${ocrName}" → "${nonRetired[0].name}" (only non-retired match)`);

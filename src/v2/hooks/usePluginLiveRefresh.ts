@@ -18,8 +18,9 @@ export function usePluginLiveRefresh(): void {
   React.useEffect(() => {
     let last: string | null = null;
     let stopped = false;
+    let timer: number | null = null;
     const check = async () => {
-      if (stopped || document.visibilityState !== 'visible') return;
+      if (stopped) return;
       try {
         const r = await fetch('/api/plugin/activity/latest');
         if (!r.ok) return;
@@ -32,13 +33,25 @@ export function usePluginLiveRefresh(): void {
         last = version;
       } catch { /* offline / locked — try again next tick */ }
     };
+    const start = () => {
+      if (timer != null) return;
+      timer = window.setInterval(check, EVERY_MS);
+    };
+    const stop = () => {
+      if (timer == null) return;
+      window.clearInterval(timer);
+      timer = null;
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') { void check(); start(); }
+      else stop();
+    };
     void check();
-    const timer = window.setInterval(check, EVERY_MS);
-    const onVisible = () => { if (document.visibilityState === 'visible') void check(); };
+    if (document.visibilityState === 'visible') start();
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       stopped = true;
-      window.clearInterval(timer);
+      stop();
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
