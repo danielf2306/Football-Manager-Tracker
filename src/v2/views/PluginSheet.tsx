@@ -313,6 +313,7 @@ function AttentionItem({ item, onChanged }: { item: ActivityItem; onChanged: (im
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
       if (json.status === 'needs_resolution') throw new Error('Still waiting on a name — check the choices again.');
+      setBusy(false);
       onChanged(path === 'retry');
     } catch (e: any) {
       setErr(e.message || 'Failed');
