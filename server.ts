@@ -511,8 +511,12 @@ app.get('/api/admin/migrate-postgres', (_req, res) => {
     .row label.inline { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
     button { margin-top: 16px; padding: 10px 16px; font-size: 13px; font-weight: 700; background: #22c55e; color: #0b1222; border: 0; border-radius: 6px; cursor: pointer; }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
-    pre { background: #0a0d14; color: #d8dde8; padding: 12px; border-radius: 6px; margin-top: 16px; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; max-height: 540px; overflow-y: auto; border: 1px solid #263046; }
+    pre { background: #0a0d14; color: #d8dde8; padding: 12px; border-radius: 6px; margin-top: 0; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; max-height: 540px; overflow-y: auto; border: 1px solid #263046; }
     .warn { background: #442c00; border: 1px solid #a67100; color: #ffd68a; padding: 8px 10px; border-radius: 6px; font-size: 12px; margin-bottom: 12px; }
+    .log-head { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; margin-bottom: 4px; font-size: 11px; color: #99a4b8; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; }
+    .copy-btn { margin: 0; padding: 4px 10px; font-size: 11px; font-weight: 700; background: #263046; color: #e8ecf4; border: 1px solid #3a4968; border-radius: 5px; cursor: pointer; }
+    .copy-btn:hover { background: #324061; }
+    .copy-btn.ok { background: #15543b; border-color: #22c55e; color: #86efac; }
   </style>
 </head>
 <body>
@@ -534,11 +538,38 @@ app.get('/api/admin/migrate-postgres', (_req, res) => {
     </div>
     <button type="submit" id="run-btn">Run</button>
   </form>
+  <div class="log-head" id="log-head" hidden>
+    <span>Log</span>
+    <button type="button" class="copy-btn" id="copy-btn">Copy</button>
+  </div>
   <pre id="output" hidden></pre>
   <script>
     const form = document.getElementById('migrate-form');
     const btn = document.getElementById('run-btn');
     const out = document.getElementById('output');
+    const logHead = document.getElementById('log-head');
+    const copyBtn = document.getElementById('copy-btn');
+    copyBtn.addEventListener('click', async () => {
+      const text = out.textContent || '';
+      try {
+        await navigator.clipboard.writeText(text);
+        const prev = copyBtn.textContent;
+        copyBtn.classList.add('ok');
+        copyBtn.textContent = 'Copied ✓';
+        setTimeout(() => {
+          copyBtn.classList.remove('ok');
+          copyBtn.textContent = prev;
+        }, 1500);
+      } catch (err) {
+        // Clipboard API blocked (non-https, old browser) — fall back to
+        // selecting the text so the user can long-press / Ctrl+C it.
+        const range = document.createRange();
+        range.selectNodeContents(out);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    });
     function sleep(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
     async function pollJob(id, password) {
       // Query ?password=… lets GET authenticate the same way POST does
@@ -577,6 +608,7 @@ app.get('/api/admin/migrate-postgres', (_req, res) => {
       btn.disabled = true;
       btn.textContent = 'Running…';
       out.hidden = false;
+      logHead.hidden = false;
       out.textContent = '';
       try {
         const res = await fetch('/api/admin/migrate-postgres', {
