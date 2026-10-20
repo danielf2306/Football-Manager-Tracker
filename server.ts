@@ -539,6 +539,32 @@ app.get('/api/admin/migrate-postgres', (_req, res) => {
     const form = document.getElementById('migrate-form');
     const btn = document.getElementById('run-btn');
     const out = document.getElementById('output');
+    function sleep(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
+    async function pollJob(id, password) {
+      // Query ?password=… lets GET authenticate the same way POST does
+      // when the browser's session cookie isn't being sent.
+      const qs = password ? '?password=' + encodeURIComponent(password) + '&since=' : '?since=';
+      let since = 0;
+      for (;;) {
+        const r = await fetch('/api/admin/migrate-postgres/jobs/' + id + qs + since, {
+          credentials: 'include',
+          cache: 'no-store',
+        });
+        if (!r.ok) {
+          const body = await r.text();
+          out.textContent += '\\n[poll HTTP ' + r.status + '] ' + body;
+          return 'error';
+        }
+        const data = await r.json();
+        if (Array.isArray(data.log) && data.log.length) {
+          out.textContent += data.log.join('\\n') + '\\n';
+          out.scrollTop = out.scrollHeight;
+        }
+        since = data.nextSince;
+        if (data.status !== 'running') return data.status;
+        await sleep(2000);
+      }
+    }
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const source = document.getElementById('source').value.trim();
@@ -564,18 +590,14 @@ app.get('/api/admin/migrate-postgres', (_req, res) => {
           out.textContent = '[HTTP ' + res.status + '] ' + body;
           return;
         }
-        if (!res.body) {
-          out.textContent = 'No stream from server.';
+        const data = await res.json();
+        if (!data.jobId) {
+          out.textContent = 'No job id returned: ' + JSON.stringify(data);
           return;
         }
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          out.textContent += decoder.decode(value, { stream: true });
-          out.scrollTop = out.scrollHeight;
-        }
+        out.textContent = '[client] job ' + data.jobId + ' started — polling…\\n\\n';
+        const finalStatus = await pollJob(data.jobId, password);
+        out.textContent += '\\n[client] job finished with status: ' + finalStatus + '\\n';
       } catch (err) {
         out.textContent += '\\n[client error] ' + err.message;
       } finally {
@@ -588,46 +610,106 @@ app.get('/api/admin/migrate-postgres', (_req, res) => {
 </html>`);
 });
 
+// In-memory job registry for migration runs. POST starts a job in the
+// background and returns the id immediately; the client polls GET below
+// for the log. This avoids every long-stream failure mode: Render
+// request timeouts, corporate-proxy chunked buffering, mobile network
+// hiccups, Supabase pooler holding a long connection open.
+type MigrationJob = {
+  id: string;
+  startedAt: number;
+  endedAt: number | null;
+  status: 'running' | 'done' | 'error';
+  log: string[];
+  dryRun: boolean;
+};
+const migrationJobs = new Map<string, MigrationJob>();
+function newJobId(): string {
+  return (
+    Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10)
+  );
+}
+
 app.post('/api/admin/migrate-postgres', async (req, res) => {
   const { source, target, dryRun, force, password } = (req.body ?? {}) as {
     source?: string; target?: string; dryRun?: boolean; force?: boolean; password?: string;
   };
-  // Inline auth: either the session cookie is valid, or the body password
-  // matches APP_PASSWORD. Both paths are refused when APP_PASSWORD is set
-  // and neither is supplied.
   if (isAuthEnabled() && !isAuthenticated(req) && !matchesAppPassword(password)) {
     return res.status(401).json({ error: 'Unauthorised — provide the APP_PASSWORD in the form or log in first.' });
   }
   if (!source || !target) {
     return res.status(400).json({ error: 'source and target are required' });
   }
-  // Stream plain-text log back so the browser can show progress live.
-  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('X-Accel-Buffering', 'no');
-  const write = (line: string) => { res.write(line + '\n'); };
-  res.flushHeaders?.();
-  try {
-    const { runPgMigration } = await import('./src/pgMigration.ts');
-    const result = await runPgMigration({
-      sourceUrl: source,
-      targetUrl: target,
-      dryRun: !!dryRun,
-      force: !!force,
-      onLog: write,
-    });
-    write('');
-    write(result.ok ? '[server] migration complete.' : '[server] migration did NOT finish cleanly.');
-    if (result.mismatches.length > 0) {
-      write(`[server] ${result.mismatches.length} table(s) have count mismatches.`);
+
+  const job: MigrationJob = {
+    id: newJobId(),
+    startedAt: Date.now(),
+    endedAt: null,
+    status: 'running',
+    log: [],
+    dryRun: !!dryRun,
+  };
+  migrationJobs.set(job.id, job);
+
+  // Kick off the migration in the background. The HTTP response below
+  // returns the job id immediately — the browser then polls GET
+  // /api/admin/migrate-postgres/jobs/:id for the growing log.
+  void (async () => {
+    const write = (line: string) => { job.log.push(line); };
+    try {
+      const { runPgMigration } = await import('./src/pgMigration.ts');
+      const result = await runPgMigration({
+        sourceUrl: source,
+        targetUrl: target,
+        dryRun: !!dryRun,
+        force: !!force,
+        onLog: write,
+      });
+      write('');
+      write(result.ok ? '[server] migration complete.' : '[server] migration did NOT finish cleanly.');
+      if (result.mismatches.length > 0) {
+        write(`[server] ${result.mismatches.length} table(s) have count mismatches.`);
+      }
+      job.status = result.ok ? 'done' : 'error';
+    } catch (err: any) {
+      write('');
+      write(`[server error] ${err.message || err}`);
+      if (err.stack) write(err.stack);
+      job.status = 'error';
+    } finally {
+      job.endedAt = Date.now();
+      // Keep finished jobs around for 1 h for the browser to finish
+      // reading, then evict so an idle Render process doesn't grow.
+      setTimeout(() => migrationJobs.delete(job.id), 60 * 60 * 1000).unref?.();
     }
-  } catch (err: any) {
-    write('');
-    write(`[server error] ${err.message || err}`);
-    if (err.stack) write(err.stack);
-  } finally {
-    res.end();
+  })();
+
+  res.json({ jobId: job.id, status: job.status });
+  return;
+});
+
+app.get('/api/admin/migrate-postgres/jobs/:id', (req, res) => {
+  // Same auth rule as POST — accept cookie OR ?password=…
+  const pw = typeof req.query.password === 'string' ? req.query.password : undefined;
+  if (isAuthEnabled() && !isAuthenticated(req) && !matchesAppPassword(pw)) {
+    return res.status(401).json({ error: 'Unauthorised' });
   }
+  const job = migrationJobs.get(req.params.id);
+  if (!job) return res.status(404).json({ error: 'Job not found (expired or wrong id)' });
+  const sinceParam = typeof req.query.since === 'string' ? Number(req.query.since) : 0;
+  const since = Number.isFinite(sinceParam) && sinceParam >= 0 ? sinceParam : 0;
+  res.json({
+    id: job.id,
+    status: job.status,
+    startedAt: job.startedAt,
+    endedAt: job.endedAt,
+    dryRun: job.dryRun,
+    totalLines: job.log.length,
+    log: job.log.slice(since),
+    nextSince: job.log.length,
+  });
+  // Keep the handler returning void (TS complains if `return res.json`)
+  return;
 });
 
 app.use('/api', authRequired);
