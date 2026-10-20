@@ -536,6 +536,14 @@ app.get('/api/admin/migrate-postgres', (_req, res) => {
     <div class="row">
       <label class="inline"><input type="checkbox" id="force"> Force (TRUNCATE non-empty target tables)</label>
     </div>
+    <div class="row">
+      <label class="inline"><input type="checkbox" id="skipSchema"> Skip schema recreate (target schema already exists)</label>
+    </div>
+    <div class="row">
+      <label class="inline"><input type="checkbox" id="skipTruncate"> Skip truncation (continuing a partial run)</label>
+    </div>
+    <label for="onlyTables">Only tables (comma-separated — leave empty for all)</label>
+    <input id="onlyTables" name="onlyTables" type="text" placeholder="stadium_images, stadium_merge_decisions, team_aliases" autocomplete="off">
     <button type="submit" id="run-btn">Run</button>
   </form>
   <div class="log-head" id="log-head" hidden>
@@ -603,6 +611,12 @@ app.get('/api/admin/migrate-postgres', (_req, res) => {
       const password = document.getElementById('password').value;
       const dryRun = document.getElementById('dryRun').checked;
       const force = document.getElementById('force').checked;
+      const skipSchema = document.getElementById('skipSchema').checked;
+      const skipTruncate = document.getElementById('skipTruncate').checked;
+      const onlyTablesRaw = document.getElementById('onlyTables').value.trim();
+      const onlyTables = onlyTablesRaw
+        ? onlyTablesRaw.split(',').map((s) => s.trim()).filter(Boolean)
+        : null;
       if (!source || !target) { alert('Both URLs required'); return; }
       if (!dryRun && !confirm('Run for REAL (will write to target)?')) return;
       btn.disabled = true;
@@ -615,7 +629,7 @@ app.get('/api/admin/migrate-postgres', (_req, res) => {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
-          body: JSON.stringify({ source, target, dryRun, force, password }),
+          body: JSON.stringify({ source, target, dryRun, force, password, skipSchema, skipTruncate, onlyTables }),
         });
         if (!res.ok) {
           const body = await res.text();
@@ -663,8 +677,9 @@ function newJobId(): string {
 }
 
 app.post('/api/admin/migrate-postgres', async (req, res) => {
-  const { source, target, dryRun, force, password } = (req.body ?? {}) as {
+  const { source, target, dryRun, force, password, skipSchema, skipTruncate, onlyTables } = (req.body ?? {}) as {
     source?: string; target?: string; dryRun?: boolean; force?: boolean; password?: string;
+    skipSchema?: boolean; skipTruncate?: boolean; onlyTables?: string[] | null;
   };
   if (isAuthEnabled() && !isAuthenticated(req) && !matchesAppPassword(password)) {
     return res.status(401).json({ error: 'Unauthorised — provide the APP_PASSWORD in the form or log in first.' });
@@ -695,6 +710,9 @@ app.post('/api/admin/migrate-postgres', async (req, res) => {
         targetUrl: target,
         dryRun: !!dryRun,
         force: !!force,
+        skipSchema: !!skipSchema,
+        skipTruncate: !!skipTruncate,
+        onlyTables: Array.isArray(onlyTables) && onlyTables.length > 0 ? onlyTables : undefined,
         onLog: write,
       });
       write('');
