@@ -1,9 +1,10 @@
 import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
-import { LEAGUE_FORMATS } from '@/src/leagues';
+import { LEAGUE_FORMATS, UEFA_LEAGUE_PHASE_MATCHES, isCupCompetition } from '@/src/leagues';
 import { QUAL, qualKeyFromLabel, qualKeyFromMarker, type QualKey } from '@/src/leagueThemes';
 import { ClubCrest } from '../components/ClubCrest';
+import { BracketTree, type KnockoutBracket } from './KnockoutBracketSheet';
 
 /* ──────────────────────────────────────────────────────────────────────────
    LeagueTableSection — the freshest league snapshot for the active season.
@@ -69,6 +70,18 @@ export type LeagueTableSectionProps = {
    *  an upload CTA so the user doesn't have to go hunting for the entry
    *  point. Chips driven by snapshots AND participation are merged. */
   participatingCompetitions?: string[];
+  /** Domestic cup competitions the user has at least one match in this
+   *  season — mapped straight into chips next to the league / UEFA chips.
+   *  A cup chip's view is always a BracketTree (no standings). */
+  participatingCups?: string[];
+  /** Number of main-stage matches played per UEFA competition. The
+   *  standings view flips to a BracketTree once this reaches the group
+   *  stage length (CL/EL=8, ECL=6). */
+  uefaMainStageMatchesPlayed?: Record<string, number>;
+  /** Knockout bracket per competition (one bracket per competition per
+   *  season). Rendered inline — the KnockoutBracketSheet now serves only
+   *  for the UPLOAD flow. */
+  bracketsByCompetition?: Record<string, KnockoutBracket>;
   /** Currently-shown competition. null = domestic (the default). */
   activeCompetition?: string | null;
   /** Fired when the user picks a chip in the toggle. The parent owns the
@@ -81,8 +94,8 @@ export type LeagueTableSectionProps = {
   onEditEntry?: (entry: LeagueEntry) => void;
   /** Per-snapshot delete affordance (small ✕ next to each history chip). */
   onDeleteSnapshot?: (snapshotId: number) => void;
-  /** Open the knockout-bracket sheet. Shown only when the active competition
-   *  is a UEFA competition (CL / EL / ECL) and this handler is wired. */
+  /** Open the knockout-bracket UPLOAD sheet. Used by the "Upload bracket"
+   *  button when the inline view is a BracketTree. */
   onOpenKnockoutBracket?: () => void;
 };
 
@@ -94,6 +107,9 @@ export function LeagueTableSection({
   userForm,
   otherCompetitionSnapshots,
   participatingCompetitions,
+  participatingCups,
+  uefaMainStageMatchesPlayed,
+  bracketsByCompetition,
   activeCompetition = null,
   onSelectCompetition,
   onSelectTeam,
@@ -106,17 +122,23 @@ export function LeagueTableSection({
   // The snapshot the user has selected to view. null = follow the latest
   // automatically (so freshly uploaded snapshots show up without a click).
   const [selectedSnapshotId, setSelectedSnapshotId] = React.useState<number | null>(null);
+  // When the user picks the "Bracket" chip in the matchday picker for a
+  // UEFA competition, this flips to true and the standings grid is
+  // replaced by a BracketTree. Cups are always in bracket view, no need
+  // to track separately for them.
+  const [uefaBracketSelected, setUefaBracketSelected] = React.useState(false);
 
   // Build the toggle's chip list — domestic first, then any UEFA
   // competition the user is participating in OR has already uploaded a
-  // snapshot for. The participation signal (a CL/EL/ECL match in the
-  // season) makes the chip appear BEFORE the first table upload so the
-  // user has an entry point to upload from. Preserve the registry order
-  // (CL → EL → ECL) so chips render in the same sequence regardless of
-  // upload / match order.
+  // snapshot for, then any domestic cup the user has played in. The
+  // participation signal (a CL/EL/ECL match in the season) makes the
+  // chip appear BEFORE the first table upload so the user has an entry
+  // point to upload from. Preserve the registry order (CL → EL → ECL)
+  // so chips render in the same sequence regardless of upload / match
+  // order. Cups come at the end.
   const COMP_ORDER = ['Champions League', 'Europa League', 'Conference League'];
   const competitionChips = React.useMemo(() => {
-    const chips: Array<{ key: string | null; label: string }> = [
+    const chips: Array<{ key: string | null; label: string; isCup?: boolean }> = [
       { key: null, label: leagueName ?? 'League' },
     ];
     const participation = new Set(participatingCompetitions ?? []);
@@ -128,8 +150,16 @@ export function LeagueTableSection({
         chips.push({ key: comp, label: shortLabel });
       }
     }
+    // Cups come after UEFA — the one the user plays in most often tends
+    // to be the domestic league, with cups as supporting competitions.
+    for (const cup of participatingCups ?? []) {
+      chips.push({ key: cup, label: shortCupLabel(cup), isCup: true });
+    }
     return chips;
-  }, [leagueName, otherCompetitionSnapshots, participatingCompetitions]);
+  }, [leagueName, otherCompetitionSnapshots, participatingCompetitions, participatingCups]);
+
+  // When the active chip is a cup, the only sensible view is the bracket.
+  const inCupMode = activeCompetition != null && isCupCompetition(activeCompetition);
 
   // Pick which snapshot set drives the rest of the component. When the
   // active chip is a UEFA competition, swap in its snapshots and clear any
@@ -147,6 +177,7 @@ export function LeagueTableSection({
   React.useEffect(() => {
     setSelectedSnapshotId(null);
     setShowAll(false);
+    setUefaBracketSelected(false);
   }, [activeCompetition]);
 
   // Chronologically sorted history — oldest → newest. Drives both the picker
@@ -258,34 +289,34 @@ export function LeagueTableSection({
           );
         })}
       </div>
-      {activeCompetition && onOpenKnockoutBracket && (
-        <button
-          type="button"
-          onClick={onOpenKnockoutBracket}
-          title="Open knockout bracket"
-          style={{
-            marginLeft: 'auto',
-            padding: '4px 10px',
-            borderRadius: 999,
-            fontSize: 10.5,
-            fontWeight: 800,
-            letterSpacing: '0.04em',
-            textTransform: 'uppercase',
-            cursor: 'pointer',
-            border: '1px solid var(--line)',
-            background: 'var(--surface-2)',
-            color: 'var(--ink-2)',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 4,
-          }}
-        >
-          <span aria-hidden>🏆</span>
-          Bracket
-        </button>
-      )}
     </div>
   ) : null;
+
+  // Cup competitions: no standings exist, straight to the BracketTree.
+  if (inCupMode) {
+    return (
+      <section className="mt-3 md:mt-4">
+        {toggleChips}
+        <CupOrUefaBracketView
+          competition={activeCompetition!}
+          bracket={bracketsByCompetition?.[activeCompetition!] ?? null}
+          userTeamName={teamName}
+          onUpload={onOpenKnockoutBracket}
+        />
+      </section>
+    );
+  }
+
+  // UEFA competition where the user has reached (or passed) the group stage
+  // length AND picked the "Bracket" chip in the matchday picker below.
+  const uefaGroupStageLength = activeCompetition
+    ? UEFA_LEAGUE_PHASE_MATCHES[activeCompetition]
+    : undefined;
+  const uefaMatchesPlayed = activeCompetition
+    ? uefaMainStageMatchesPlayed?.[activeCompetition] ?? 0
+    : 0;
+  const uefaBracketUnlocked = uefaGroupStageLength != null && uefaMatchesPlayed >= uefaGroupStageLength;
+  const showBracket = uefaBracketUnlocked && uefaBracketSelected;
 
   // whole section (otherwise there's no entry point to add the first table).
   if (!active || active.entries.length === 0) {
@@ -340,10 +371,13 @@ export function LeagueTableSection({
       {toggleChips}
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>
-          Standings · MD {active.matches_played_at_upload}
-          {!isViewingLatest && <span className="text-[color:var(--ink-3)] normal-case"> · history</span>}
+          {showBracket
+            ? `${activeCompetition} · Bracket`
+            : <>Standings · MD {active.matches_played_at_upload}
+                {!isViewingLatest && <span className="text-[color:var(--ink-3)] normal-case"> · history</span>}
+              </>}
         </LabelTiny>
-        {canExpand && showAll && (
+        {!showBracket && canExpand && showAll && (
           // "Close all" lives where the old "Show all" used to sit —
           // the user asked for the opening handle to live INSIDE the
           // table (see the gap-row button below), and this to be the
@@ -380,7 +414,10 @@ export function LeagueTableSection({
                 >
                   <button
                     type="button"
-                    onClick={() => setSelectedSnapshotId(s.id)}
+                    onClick={() => {
+                      setSelectedSnapshotId(s.id);
+                      setUefaBracketSelected(false);
+                    }}
                     className="px-2 py-1"
                   >
                     MD {s.matches_played_at_upload}
@@ -398,7 +435,29 @@ export function LeagueTableSection({
                 </div>
               );
             })}
-          {onUploadSnapshot && (
+          {/* Bracket chip appears after the group stage, in the same strip
+              as the MD chips — the user picks it like the "next matchday"
+              and the view below swaps from standings to the BracketTree. */}
+          {uefaBracketUnlocked && (
+            <button
+              type="button"
+              onClick={() => {
+                setUefaBracketSelected(true);
+                setSelectedSnapshotId(null);
+              }}
+              title="Knockout bracket"
+              className={
+                'shrink-0 px-2 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider border inline-flex items-center gap-1 ' +
+                (showBracket
+                  ? 'team-bg-soft team-text team-border'
+                  : 'bg-[color:var(--surface-2)] text-[color:var(--ink-2)] border-[color:var(--line-soft)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]')
+              }
+            >
+              <span aria-hidden>🏆</span>
+              Bracket
+            </button>
+          )}
+          {onUploadSnapshot && !showBracket && (
             <button
               type="button"
               onClick={onUploadSnapshot}
@@ -408,9 +467,33 @@ export function LeagueTableSection({
               + Upload
             </button>
           )}
+          {showBracket && onOpenKnockoutBracket && (
+            <button
+              type="button"
+              onClick={onOpenKnockoutBracket}
+              className="shrink-0 px-2 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider border border-dashed border-[color:var(--line)] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]"
+              title="Upload a bracket screenshot"
+            >
+              + Upload bracket
+            </button>
+          )}
         </div>
       )}
 
+      {/* When the user picked the Bracket chip, replace the standings
+          table (and its history header) with the BracketTree. */}
+      {showBracket && (
+        <CupOrUefaBracketView
+          competition={activeCompetition!}
+          bracket={bracketsByCompetition?.[activeCompetition!] ?? null}
+          userTeamName={teamName}
+          onUpload={onOpenKnockoutBracket}
+          hideUploadCta
+        />
+      )}
+      {showBracket && null}
+
+      {!showBracket && (
       <KpiTile noPadding className="overflow-hidden">
         {/* Desktop header */}
         <div className="hidden md:grid grid-cols-[28px_1fr_36px_30px_30px_30px_44px_44px_42px_44px] gap-2 px-3 py-2 text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] border-b border-[color:var(--line-soft)]">
@@ -471,12 +554,13 @@ export function LeagueTableSection({
           )}
         </ul>
       </KpiTile>
+      )}
 
       {/* The bottom "Show less" control is retired — "Close all" lives in
           the header and thumb-reach after scrolling isn't a concern once
           the expanded table already ends with the user's row on-screen. */}
 
-      {legendKeys.length > 0 && (
+      {!showBracket && legendKeys.length > 0 && (
         <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">
           {legendKeys.map((k) => (
             <li key={k} className="flex items-center gap-1.5 text-[10px] text-[color:var(--ink-2)]">
@@ -777,6 +861,74 @@ function buildPreviousPositions(
     if (e.team_name) map[e.team_name] = e.position;
   }
   return map;
+}
+
+/** Short label for a cup chip (3-5 chars) so they fit in the strip
+ *  next to the single-letter league / 2-letter UEFA chips. */
+function shortCupLabel(cup: string): string {
+  // Hebrew cups the app ships with — keep the key word.
+  if (/גביע המדינה/.test(cup)) return 'State';
+  if (/גביע הטוטו/.test(cup)) return 'Toto';
+  if (/גביע הליגה/.test(cup)) return 'League Cup';
+  // Common English ones.
+  if (/FA Cup/i.test(cup)) return 'FA';
+  if (/EFL|League Cup|Carabao/i.test(cup)) return 'EFL';
+  if (/DFB-Pokal/i.test(cup)) return 'DFB';
+  if (/Copa del Rey/i.test(cup)) return 'Copa';
+  if (/Coppa Italia/i.test(cup)) return 'Coppa';
+  if (/Coupe de France/i.test(cup)) return 'Coupe';
+  // Fallback: first word, uppercased, max 6 chars.
+  return cup.split(/\s+/)[0].slice(0, 6);
+}
+
+/** Shared bracket pane used both for cup chips (always) and for the UEFA
+ *  "Bracket" chip post group stage. Either shows the BracketTree if the
+ *  user has uploaded one, or an empty state with an upload CTA. */
+function CupOrUefaBracketView({
+  competition,
+  bracket,
+  userTeamName,
+  onUpload,
+  hideUploadCta = false,
+}: {
+  competition: string;
+  bracket: KnockoutBracket | null;
+  userTeamName: string | null;
+  onUpload: (() => void) | undefined;
+  hideUploadCta?: boolean;
+}) {
+  if (bracket && bracket.ties.length > 0) {
+    return (
+      <KpiTile noPadding className="overflow-hidden">
+        <div className="p-2">
+          <BracketTree ties={bracket.ties} userTeamName={userTeamName} />
+        </div>
+      </KpiTile>
+    );
+  }
+  if (hideUploadCta || !onUpload) {
+    return (
+      <KpiTile className="flex items-center justify-center py-6 text-[11px] text-[color:var(--ink-3)]">
+        No {competition} bracket uploaded yet.
+      </KpiTile>
+    );
+  }
+  return (
+    <KpiTile className="mt-2 flex flex-col items-center text-center gap-2 py-6">
+      <span className="text-2xl" aria-hidden>🏆</span>
+      <p className="text-sm font-semibold text-[color:var(--ink)]">No {competition} bracket yet</p>
+      <p className="text-[11px] text-[color:var(--ink-3)] max-w-[260px]">
+        Upload a screenshot of the knockout tree and we'll read it automatically.
+      </p>
+      <button
+        type="button"
+        onClick={onUpload}
+        className="mt-1 px-3.5 py-2 rounded-md team-bg text-white text-sm font-semibold hover:opacity-90"
+      >
+        ⬆ Upload bracket
+      </button>
+    </KpiTile>
+  );
 }
 
 /**

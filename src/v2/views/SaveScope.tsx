@@ -27,7 +27,7 @@ import { RivalStatsSheet } from './RivalStatsSheet';
 import { UploadStatsSheet } from './UploadStatsSheet';
 import { AddMatchSheet } from './AddMatchSheet';
 import { UploadLeagueTableSheet } from './UploadLeagueTableSheet';
-import { KnockoutBracketSheet } from './KnockoutBracketSheet';
+import { KnockoutBracketSheet, type KnockoutBracket } from './KnockoutBracketSheet';
 import { EditLeagueRowSheet } from './EditLeagueRowSheet';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { Select } from '@/src/components/ui/Select';
@@ -329,6 +329,23 @@ export function SaveScope({
     }
     return map;
   }, [leagueTables]);
+
+  // Knockout brackets for the active season — one per (season, competition)
+  // pairing. The LeagueTableSection renders the BracketTree inline when
+  // the user navigates past the group stage (UEFA) or picks a cup chip.
+  const bracketsUrl = activeSeasonId != null
+    ? `/api/seasons/${activeSeasonId}/knockouts`
+    : null;
+  const { data: bracketsData, refetch: refetchBrackets } = useFetch<{
+    brackets: Array<KnockoutBracket>;
+  }>(bracketsUrl, { persistKey: bracketsUrl ?? undefined });
+  const bracketsByCompetition = React.useMemo(() => {
+    const map: Record<string, KnockoutBracket> = {};
+    for (const b of bracketsData?.brackets ?? []) {
+      map[b.competition] = b;
+    }
+    return map;
+  }, [bracketsData]);
 
   // Per-season qualification rule overrides. Drives the colour band on the
   // league table when the user customises the league's defaults.
@@ -812,6 +829,7 @@ export function SaveScope({
             onSelectTeam={handleSelectTeam}
             leagueSnapshots={domesticSnapshots}
             leagueSnapshotsByCompetition={snapshotsByCompetition}
+            bracketsByCompetition={bracketsByCompetition}
             activeTableCompetition={activeTableCompetition}
             onSelectTableCompetition={setActiveTableCompetition}
             leagueQualOverrides={qualOverrides}
@@ -1056,7 +1074,11 @@ export function SaveScope({
         participatingCompetitions={participatingUefaCompetitions}
         defaultCompetition={activeTableCompetition}
         userTeamName={activeSave?.team_name ?? null}
-        onClose={() => setKnockoutBracketOpen(false)}
+        onClose={() => {
+          setKnockoutBracketOpen(false);
+          // Pick up the fresh bracket in the inline standings view.
+          void refetchBrackets();
+        }}
       />
 
       <ConfirmDialog

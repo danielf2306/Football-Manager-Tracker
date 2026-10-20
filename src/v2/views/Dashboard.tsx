@@ -17,7 +17,7 @@ import {
   type LeagueEntry,
   type LeagueSnapshot,
 } from './LeagueTableSection';
-import { LEAGUE_FORMATS, LEAGUE_COMPETITIONS } from '@/src/leagues';
+import { LEAGUE_FORMATS, LEAGUE_COMPETITIONS, CUP_COMPETITIONS } from '@/src/leagues';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Dashboard — the home screen of a save.
@@ -211,6 +211,10 @@ export type DashboardProps = {
    *  League / Conference League). Powers the LeagueTableSection toggle;
    *  omit when there are no UEFA uploads and the section renders as-was. */
   leagueSnapshotsByCompetition?: Record<string, LeagueSnapshot[]>;
+  /** Knockout bracket per competition — used by LeagueTableSection to
+   *  render the BracketTree inline after the UEFA group stage ends, and
+   *  as the only view for domestic cup competitions. */
+  bracketsByCompetition?: Record<string, import('./KnockoutBracketSheet').KnockoutBracket>;
   /** Currently-shown competition in the table toggle. null = domestic. */
   activeTableCompetition?: string | null;
   /** Fired when the user picks a chip in the table toggle. */
@@ -234,6 +238,7 @@ export function Dashboard({
   onSelectTeam,
   leagueSnapshots,
   leagueSnapshotsByCompetition,
+  bracketsByCompetition,
   activeTableCompetition = null,
   onSelectTableCompetition,
   leagueQualOverrides,
@@ -277,6 +282,30 @@ export function Dashboard({
       if (MAIN_STAGE.has(m.competition)) found.add(m.competition);
     }
     return Array.from(found);
+  }, [sortedMatches]);
+
+  // Domestic cups the user has played in this season. Picked up from the
+  // match ledger — one appearance in the competition is enough to light up
+  // its chip in the LeagueTableSection.
+  const participatingCups = React.useMemo(() => {
+    const found = new Set<string>();
+    for (const m of sortedMatches) {
+      if (CUP_COMPETITIONS.has(m.competition)) found.add(m.competition);
+    }
+    return Array.from(found);
+  }, [sortedMatches]);
+
+  // Per-UEFA-competition count of main-stage matches the user has played.
+  // Drives the "bracket is unlocked" moment in LeagueTableSection — the
+  // table flips to a BracketTree once the user hits the group-stage
+  // length for the competition (CL/EL=8, ECL=6).
+  const uefaMainStageMatchesPlayed = React.useMemo(() => {
+    const map: Record<string, number> = {};
+    const MAIN_STAGE = new Set(['Champions League', 'Europa League', 'Conference League']);
+    for (const m of sortedMatches) {
+      if (MAIN_STAGE.has(m.competition)) map[m.competition] = (map[m.competition] ?? 0) + 1;
+    }
+    return map;
   }, [sortedMatches]);
 
   // User's last 5 league results — drives the W/D/L form pips on the
@@ -415,7 +444,10 @@ export function Dashboard({
             qualOverrides={leagueQualOverrides}
             userForm={userForm}
             otherCompetitionSnapshots={leagueSnapshotsByCompetition}
+            bracketsByCompetition={bracketsByCompetition}
             participatingCompetitions={participatingUefaCompetitions}
+            participatingCups={participatingCups}
+            uefaMainStageMatchesPlayed={uefaMainStageMatchesPlayed}
             activeCompetition={activeTableCompetition}
             onSelectCompetition={onSelectTableCompetition}
             onSelectTeam={onSelectTeam}
