@@ -680,7 +680,7 @@ export function parseTransferHistory(lines: BindingLine[]): TransferHistory | nu
     const m = path.match(/\/table(\d+)\/Items\/([0-9A-F]+)\/(.*)$/);
     if (!m) continue;
     const key = m[3].match(/^(binding\/(?:Date|Fee|IsOnLoan)|\d+\/binding\/Name|\w+\/BindingRemapper1\/Club\/ShortName)$/)?.[1]
-      .replace(/^\d+\/binding\/Name$/, 'name').replace(/^\w+\/BindingRemapper1\/Club\/ShortName$/, 'club');
+      ?.replace(/^\d+\/binding\/Name$/, 'name')?.replace(/^\w+\/BindingRemapper1\/Club\/ShortName$/, 'club');
     if (!key) continue;
     const t = tables.get(Number(m[1])) ?? new Map<string, Record<string, string>>();
     const r = t.get(m[2]) ?? {};

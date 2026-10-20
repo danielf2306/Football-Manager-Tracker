@@ -796,10 +796,17 @@ app.delete('/api/saves/:saveId', async (req, res) => {
           await tx.run(`DELETE FROM league_table_snapshots WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM player_transfers WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM upcoming_fixtures WHERE season_id IN (${ph})`, ...seasonIds);
+          const brackets = await tx.all(`SELECT id FROM knockout_brackets WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+          const bracketIds = brackets.map((b: any) => b.id);
+          if (bracketIds.length) {
+            await tx.run(`DELETE FROM knockout_ties WHERE bracket_id IN (${bracketIds.map(() => '?').join(',')})`, ...bracketIds);
+          }
+          await tx.run(`DELETE FROM knockout_brackets WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM seasons WHERE id IN (${ph})`, ...seasonIds);
         }
         await tx.run('DELETE FROM player_transfers WHERE save_id = ?', saveId);
         await tx.run('DELETE FROM player_save_full_names WHERE save_id = ?', saveId);
+        await tx.run('DELETE FROM save_rivals WHERE save_id = ?', saveId);
         // Null out current_tenure_id before deleting tenures (circular FK in PostgreSQL)
         await tx.run('UPDATE saves SET current_tenure_id = NULL WHERE id = ?', saveId);
         await tx.run(`DELETE FROM tenures WHERE id IN (${tenureIds.map(() => '?').join(',')})`, ...tenureIds);
@@ -7527,6 +7534,11 @@ app.delete('/api/seasons/:id', async (req, res) => {
       await tx.run('DELETE FROM league_table_snapshots WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM player_transfers WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM upcoming_fixtures WHERE season_id = ?', seasonId);
+      const brackets = (await tx.all('SELECT id FROM knockout_brackets WHERE season_id = ?', seasonId) as { id: number }[]).map(b => b.id);
+      if (brackets.length > 0) {
+        await tx.run(`DELETE FROM knockout_ties WHERE bracket_id IN (${brackets.map(() => '?').join(',')})`, ...brackets);
+      }
+      await tx.run('DELETE FROM knockout_brackets WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM seasons WHERE id = ?', seasonId);
     });
     try {
