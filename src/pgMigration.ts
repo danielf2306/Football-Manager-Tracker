@@ -11,7 +11,7 @@
    ────────────────────────────────────────────────────────────────────── */
 
 import { Pool, type PoolClient } from 'pg';
-import { initPgDb } from './db.ts';
+import { PG_SCHEMA } from './db.ts';
 
 export type MigrationLog = (line: string) => void;
 
@@ -231,17 +231,34 @@ export async function runPgMigration(opts: MigrationOptions): Promise<MigrationR
   if (normalisedTarget !== targetUrl) log(`  (target normalised: Transaction pooler → Session pooler)`);
   if (normalisedSource !== sourceUrl) log(`  (source normalised)`);
 
-  // 1. Init TARGET schema via the app's own init.
-  log('[1/5] Initialising target schema via initPgDb()…');
-  const prevUrl = process.env.DATABASE_URL;
-  process.env.DATABASE_URL = normalisedTarget;
+  // 1. Init TARGET schema. We used to call initPgDb() here, which runs
+  // the full boot sequence (PG_SCHEMA + ~40 ALTER TABLE migrations +
+  // seeding + startup repairs). On a fresh Supabase pooler connection
+  // that whole chain hung at step 1 with no error — probably one of
+  // the migration ALTERs on an empty database. PG_SCHEMA already has
+  // every column (migrations are for existing databases), so run just
+  // that; the running app will take care of any boot-time migrations
+  // on its own first boot against the target.
+  log('[1/5] Creating target schema (PG_SCHEMA)…');
+  const bootPool = new Pool({
+    connectionString: normalisedTarget,
+    ssl: { rejectUnauthorized: false },
+    connectionTimeoutMillis: 10000,
+    statement_timeout: 60000,
+    max: 1,
+  });
   try {
-    await initPgDb();
+    const bootClient = await bootPool.connect();
+    try {
+      log('  connected to target');
+      await bootClient.query(PG_SCHEMA);
+      log('  ✓ target schema created');
+    } finally {
+      bootClient.release();
+    }
   } finally {
-    if (prevUrl !== undefined) process.env.DATABASE_URL = prevUrl;
-    else delete process.env.DATABASE_URL;
+    await bootPool.end();
   }
-  log('  ✓ target schema ready');
 
   const srcPool = new Pool({
     connectionString: normalisedSource,

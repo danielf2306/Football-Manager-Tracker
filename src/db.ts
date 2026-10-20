@@ -39,7 +39,7 @@ const INDEXES = `
 
 // ─── PostgreSQL Schema (all columns included from the start) ────────────────
 
-const PG_SCHEMA = `
+export const PG_SCHEMA = `
   CREATE TABLE IF NOT EXISTS saves (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
