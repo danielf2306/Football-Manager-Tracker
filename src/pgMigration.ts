@@ -209,10 +209,32 @@ export async function runPgMigration(opts: MigrationOptions): Promise<MigrationR
   log(`DRY:    ${dryRun ? 'YES (no writes)' : 'no'}`);
   log('');
 
+  // Recent pg-connection-string treats sslmode=require in the URL as
+  // verify-full, which overrides the ssl: { rejectUnauthorized: false }
+  // option below and makes Supabase (whose cert chain isn't in Node's
+  // default trust store) reject the handshake. Strip both so the
+  // explicit option takes effect. Also rewrite the Transaction pooler
+  // (port 6543) to the Session pooler (port 5432) — Transaction pooler
+  // doesn't support Postgres prepared statements, so pg's default
+  // query path hangs on long DDL batches like the initial schema
+  // creation. Session pooler on the same host just works.
+  const stripUrlSsl = (u: string) =>
+    u.replace(/[&?]channel_binding=[^&]*/, '').replace(/[&?]sslmode=[^&]*/, '');
+  const promoteToSessionPooler = (u: string) =>
+    /pooler\.supabase\.com:6543\//.test(u)
+      ? u.replace(/:6543\//, ':5432/')
+      : u;
+  const normalise = (u: string) => promoteToSessionPooler(stripUrlSsl(u));
+
+  const normalisedTarget = normalise(targetUrl);
+  const normalisedSource = normalise(sourceUrl);
+  if (normalisedTarget !== targetUrl) log(`  (target normalised: Transaction pooler → Session pooler)`);
+  if (normalisedSource !== sourceUrl) log(`  (source normalised)`);
+
   // 1. Init TARGET schema via the app's own init.
   log('[1/5] Initialising target schema via initPgDb()…');
   const prevUrl = process.env.DATABASE_URL;
-  process.env.DATABASE_URL = targetUrl;
+  process.env.DATABASE_URL = normalisedTarget;
   try {
     await initPgDb();
   } finally {
@@ -221,20 +243,13 @@ export async function runPgMigration(opts: MigrationOptions): Promise<MigrationR
   }
   log('  ✓ target schema ready');
 
-  // Recent pg-connection-string treats sslmode=require in the URL as
-  // verify-full, which overrides the ssl: { rejectUnauthorized: false }
-  // option below and makes Supabase (whose cert chain isn't in Node's
-  // default trust store) reject the handshake. Strip both so the
-  // explicit option takes effect.
-  const stripUrlSsl = (u: string) =>
-    u.replace(/[&?]channel_binding=[^&]*/, '').replace(/[&?]sslmode=[^&]*/, '');
   const srcPool = new Pool({
-    connectionString: stripUrlSsl(sourceUrl),
+    connectionString: normalisedSource,
     ssl: { rejectUnauthorized: false },
     max: 1,
   });
   const dstPool = new Pool({
-    connectionString: stripUrlSsl(targetUrl),
+    connectionString: normalisedTarget,
     ssl: { rejectUnauthorized: false },
     max: 1,
   });
