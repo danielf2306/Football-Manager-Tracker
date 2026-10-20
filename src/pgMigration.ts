@@ -20,6 +20,19 @@ export type MigrationOptions = {
   targetUrl: string;
   dryRun?: boolean;
   force?: boolean;
+  /** When set, copy ONLY these table names (schema + verify still run on
+   *  the full set). Useful for completing a migration that OOM'd partway
+   *  — run again with just the tables that haven't been copied yet. */
+  onlyTables?: string[];
+  /** When set, SKIP these table names (copy everything else). */
+  skipTables?: string[];
+  /** When set, SKIP the schema recreation step (use when the target
+   *  already has the schema from a previous attempt and just needs the
+   *  remaining tables filled in). */
+  skipSchema?: boolean;
+  /** When set, SKIP the truncation step (use when continuing a partial
+   *  migration — assumes copied tables are already correct). */
+  skipTruncate?: boolean;
   onLog?: MigrationLog;
 };
 
@@ -164,7 +177,10 @@ async function copyTable(
   if (cols.length === 0) return { copied: 0, skipped: true };
   const colList = cols.map((c) => `"${c}"`).join(', ');
 
-  const BATCH = 500;
+  // Small batch so a wide table (match_player_stats has 20+ columns) doesn't
+  // build a 10k-placeholder INSERT that balloons memory on Render Free's
+  // 512 MB cap. 100 rows × 20 cols × ~50 B each ≈ 100 KB per statement.
+  const BATCH = 100;
   let offset = 0;
   let total = 0;
   while (true) {
@@ -199,7 +215,19 @@ async function copyTable(
  *  done. Throws only on unrecoverable errors (bad URL, network).
  */
 export async function runPgMigration(opts: MigrationOptions): Promise<MigrationResult> {
-  const { sourceUrl, targetUrl, dryRun = false, force = false, onLog } = opts;
+  const {
+    sourceUrl,
+    targetUrl,
+    dryRun = false,
+    force = false,
+    onlyTables,
+    skipTables,
+    skipSchema = false,
+    skipTruncate = false,
+    onLog,
+  } = opts;
+  const onlySet = onlyTables && onlyTables.length > 0 ? new Set(onlyTables) : null;
+  const skipSet = skipTables && skipTables.length > 0 ? new Set(skipTables) : null;
   const log = onLog ?? (() => {});
 
   log('── Postgres migration ──');
@@ -239,25 +267,29 @@ export async function runPgMigration(opts: MigrationOptions): Promise<MigrationR
   // every column (migrations are for existing databases), so run just
   // that; the running app will take care of any boot-time migrations
   // on its own first boot against the target.
-  log('[1/5] Creating target schema (PG_SCHEMA)…');
-  const bootPool = new Pool({
-    connectionString: normalisedTarget,
-    ssl: { rejectUnauthorized: false },
-    connectionTimeoutMillis: 10000,
-    statement_timeout: 60000,
-    max: 1,
-  });
-  try {
-    const bootClient = await bootPool.connect();
+  if (skipSchema) {
+    log('[1/5] Skipping schema creation (skipSchema=true)');
+  } else {
+    log('[1/5] Creating target schema (PG_SCHEMA)…');
+    const bootPool = new Pool({
+      connectionString: normalisedTarget,
+      ssl: { rejectUnauthorized: false },
+      connectionTimeoutMillis: 10000,
+      statement_timeout: 60000,
+      max: 1,
+    });
     try {
-      log('  connected to target');
-      await bootClient.query(PG_SCHEMA);
-      log('  ✓ target schema created');
+      const bootClient = await bootPool.connect();
+      try {
+        log('  connected to target');
+        await bootClient.query(PG_SCHEMA);
+        log('  ✓ target schema created');
+      } finally {
+        bootClient.release();
+      }
     } finally {
-      bootClient.release();
+      await bootPool.end();
     }
-  } finally {
-    await bootPool.end();
   }
 
   const srcPool = new Pool({
@@ -287,7 +319,9 @@ export async function runPgMigration(opts: MigrationOptions): Promise<MigrationR
       const n = await countRows(dstClient, t);
       if (n > 0) nonEmptyTargets.push({ table: t, n });
     }
-    if (nonEmptyTargets.length > 0 && !force) {
+    if (skipTruncate) {
+      log('  skipping truncation (skipTruncate=true)');
+    } else if (nonEmptyTargets.length > 0 && !force) {
       log('  ✖ target already has data — aborting.');
       for (const { table, n } of nonEmptyTargets.slice(0, 10)) {
         log(`    ${table}: ${n} rows`);
@@ -295,11 +329,15 @@ export async function runPgMigration(opts: MigrationOptions): Promise<MigrationR
       if (nonEmptyTargets.length > 10) log(`    …and ${nonEmptyTargets.length - 10} more`);
       log('  Pass force=true to TRUNCATE every target table before copying.');
       return { ok: false, copied, srcCounts, mismatches, truncated, dryRun };
-    }
-    if (nonEmptyTargets.length > 0 && force) {
-      log(`  ⚠ truncating ${nonEmptyTargets.length} non-empty target tables…`);
+    } else if (nonEmptyTargets.length > 0 && force) {
+      // When continuing a partial run (onlyTables set), only truncate the
+      // tables we're actually about to re-copy. Preserves everything else.
+      const toTruncate = onlySet
+        ? nonEmptyTargets.filter((e) => onlySet.has(e.table))
+        : nonEmptyTargets;
+      log(`  ⚠ truncating ${toTruncate.length} target table(s)…`);
       if (!dryRun) {
-        for (const { table } of nonEmptyTargets) {
+        for (const { table } of toTruncate) {
           await dstClient.query(`TRUNCATE "${table}" RESTART IDENTITY CASCADE`);
           truncated.push(table);
         }
@@ -324,6 +362,11 @@ export async function runPgMigration(opts: MigrationOptions): Promise<MigrationR
     const order = [...COPY_ORDER, ...unlisted];
     for (const t of order) {
       if (!srcTables.includes(t)) continue;
+      if (onlySet && !onlySet.has(t)) continue;
+      if (skipSet && skipSet.has(t)) {
+        log(`  ${t.padEnd(36)} skipped (skipTables)`);
+        continue;
+      }
       if (dryRun) {
         log(`  ${t.padEnd(36)} would copy ${srcCounts[t] ?? 0} rows`);
         continue;
