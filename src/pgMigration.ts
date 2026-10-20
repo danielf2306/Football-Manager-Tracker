@@ -221,13 +221,20 @@ export async function runPgMigration(opts: MigrationOptions): Promise<MigrationR
   }
   log('  ✓ target schema ready');
 
+  // Recent pg-connection-string treats sslmode=require in the URL as
+  // verify-full, which overrides the ssl: { rejectUnauthorized: false }
+  // option below and makes Supabase (whose cert chain isn't in Node's
+  // default trust store) reject the handshake. Strip both so the
+  // explicit option takes effect.
+  const stripUrlSsl = (u: string) =>
+    u.replace(/[&?]channel_binding=[^&]*/, '').replace(/[&?]sslmode=[^&]*/, '');
   const srcPool = new Pool({
-    connectionString: sourceUrl,
+    connectionString: stripUrlSsl(sourceUrl),
     ssl: { rejectUnauthorized: false },
     max: 1,
   });
   const dstPool = new Pool({
-    connectionString: targetUrl,
+    connectionString: stripUrlSsl(targetUrl),
     ssl: { rejectUnauthorized: false },
     max: 1,
   });

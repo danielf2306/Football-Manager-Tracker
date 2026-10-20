@@ -2439,8 +2439,14 @@ export async function initPgDb(): Promise<Db> {
   const { Pool } = await import('pg');
 
   // Remove channel_binding from connection string (not supported by node-pg)
+  // AND sslmode — recent pg-connection-string treats sslmode=require as
+  // verify-full, which rejects providers whose cert chain Node's trust
+  // store doesn't carry (Supabase pooler, specifically). Stripping both
+  // lets the pool's explicit ssl: { rejectUnauthorized: false } apply.
   let connectionString = process.env.DATABASE_URL!;
-  connectionString = connectionString.replace(/[&?]channel_binding=[^&]*/, '');
+  connectionString = connectionString
+    .replace(/[&?]channel_binding=[^&]*/, '')
+    .replace(/[&?]sslmode=[^&]*/, '');
 
   const pool = new Pool({
     connectionString,
