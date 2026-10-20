@@ -14,6 +14,17 @@ function getPassword(): string | null {
   return p && p.length > 0 ? p : null;
 }
 
+/** Admin-only tools (e.g. the one-shot DB migration page) may need to
+ *  authenticate without a session cookie, so they accept APP_PASSWORD
+ *  passed in the request body as a fallback. Exported for those routes. */
+export function matchesAppPassword(candidate: unknown): boolean {
+  if (typeof candidate !== 'string' || candidate.length === 0) return false;
+  const pw = getPassword();
+  if (!pw) return false;
+  if (candidate.length !== pw.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(candidate), Buffer.from(pw));
+}
+
 function getSecret(): string {
   const s = process.env.SESSION_SECRET;
   if (s && s.length >= 16) return s;
