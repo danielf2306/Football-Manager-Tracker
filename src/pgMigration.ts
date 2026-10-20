@@ -1,0 +1,330 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   pgMigration — one-shot copy of every table from a source Postgres DB
+   (Neon) to a target Postgres DB (Supabase). The core logic is factored
+   out of scripts/migrate_neon_to_supabase.ts so the server can run the
+   same migration via an admin endpoint, from inside Render (which has
+   the outbound network reach the local sandbox lacks).
+
+   Writes to a target that already has rows is refused unless `force` is
+   true (will TRUNCATE RESTART IDENTITY CASCADE on every non-empty table).
+   Dry-run skips every write and just prints the plan.
+   ────────────────────────────────────────────────────────────────────── */
+
+import { Pool, type PoolClient } from 'pg';
+import { initPgDb } from './db.ts';
+
+export type MigrationLog = (line: string) => void;
+
+export type MigrationOptions = {
+  sourceUrl: string;
+  targetUrl: string;
+  dryRun?: boolean;
+  force?: boolean;
+  onLog?: MigrationLog;
+};
+
+export type MigrationResult = {
+  ok: boolean;
+  copied: Record<string, number>;
+  srcCounts: Record<string, number>;
+  mismatches: Array<{ table: string; src: number; dst: number }>;
+  truncated: string[];
+  dryRun: boolean;
+};
+
+/** Tables in DEPENDENCY order (parent → child). A child table's rows can
+ *  only be inserted after their referenced parent rows exist. The order
+ *  below matches what PG_SCHEMA in src/db.ts creates — any new table
+ *  added there must be added here too. */
+export const COPY_ORDER = [
+  // Core hierarchy
+  'saves',
+  'tenures',
+  'seasons',
+  // Global reference data
+  'players',
+  'known_clubs',
+  'stadiums',
+  // Match data
+  'matches',
+  'match_player_stats',
+  'match_goals',
+  // Season config
+  'season_competitions',
+  'season_trophies',
+  'season_league_qualifications',
+  'team_season_qualifications',
+  'team_historical_placements',
+  // League tables
+  'league_table_snapshots',
+  'league_table_entries',
+  // Knockout brackets
+  'knockout_brackets',
+  'knockout_ties',
+  // Career / meta
+  'hall_of_fame',
+  'player_transfers',
+  'preferences',
+  'app_config',
+  // User-set overrides
+  'team_logos',
+  'team_short_names',
+  'team_display_names',
+  'team_color_overrides',
+  'player_photos',
+  'player_full_names',
+  'trophy_image_overrides',
+  'competition_logos',
+  // Rivals
+  'save_rivals',
+  // Managers
+  'managers',
+  'manager_history',
+  // Stadium alias / dedup
+  'stadium_aliases',
+  // Push notifications
+  'push_events',
+  'push_subscriptions',
+  'push_mutes',
+  // Plugin integration
+  'plugin_inbox',
+  'upcoming_fixtures',
+  // Auth sessions
+  'sessions',
+];
+
+async function listTargetTables(client: PoolClient): Promise<string[]> {
+  const r = await client.query(
+    `SELECT table_name
+     FROM information_schema.tables
+     WHERE table_schema = 'public'
+       AND table_type = 'BASE TABLE'
+     ORDER BY table_name`,
+  );
+  return r.rows.map((row: any) => row.table_name as string);
+}
+
+async function countRows(client: PoolClient, table: string): Promise<number> {
+  try {
+    const r = await client.query(`SELECT COUNT(*)::bigint AS n FROM "${table}"`);
+    return Number(r.rows[0]?.n ?? 0);
+  } catch {
+    return -1;
+  }
+}
+
+async function tableColumnNames(client: PoolClient, table: string): Promise<string[]> {
+  const r = await client.query(
+    `SELECT column_name
+     FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = $1
+     ORDER BY ordinal_position`,
+    [table],
+  );
+  return r.rows.map((row: any) => row.column_name as string);
+}
+
+async function resetSequences(client: PoolClient, table: string): Promise<void> {
+  const r = await client.query(
+    `SELECT pg_get_serial_sequence($1, column_name) AS seq, column_name
+     FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = $1
+       AND pg_get_serial_sequence($1, column_name) IS NOT NULL`,
+    [table],
+  );
+  for (const row of r.rows) {
+    const seq = row.seq as string;
+    const col = row.column_name as string;
+    const maxRes = await client.query(`SELECT COALESCE(MAX("${col}"), 0) AS mx FROM "${table}"`);
+    const mx = Number(maxRes.rows[0]?.mx ?? 0);
+    await client.query(`SELECT setval($1, $2, true)`, [seq, Math.max(mx, 1)]);
+  }
+}
+
+async function copyTable(
+  srcClient: PoolClient,
+  dstClient: PoolClient,
+  table: string,
+): Promise<{ copied: number; skipped: boolean }> {
+  const srcPresent = (await srcClient.query(
+    `SELECT EXISTS (
+       SELECT FROM information_schema.tables
+       WHERE table_schema = 'public' AND table_name = $1
+     ) AS present`,
+    [table],
+  )).rows[0]?.present;
+  if (!srcPresent) return { copied: 0, skipped: true };
+
+  const srcCount = await countRows(srcClient, table);
+  if (srcCount === 0) return { copied: 0, skipped: false };
+
+  const srcCols = await tableColumnNames(srcClient, table);
+  const dstCols = new Set(await tableColumnNames(dstClient, table));
+  const cols = srcCols.filter((c) => dstCols.has(c));
+  if (cols.length === 0) return { copied: 0, skipped: true };
+  const colList = cols.map((c) => `"${c}"`).join(', ');
+
+  const BATCH = 500;
+  let offset = 0;
+  let total = 0;
+  while (true) {
+    const rowsRes = await srcClient.query(
+      `SELECT ${colList} FROM "${table}" ORDER BY 1 LIMIT ${BATCH} OFFSET ${offset}`,
+    );
+    if (rowsRes.rows.length === 0) break;
+    const placeholders: string[] = [];
+    const values: any[] = [];
+    let p = 1;
+    for (const row of rowsRes.rows) {
+      const rowPlaceholders: string[] = [];
+      for (const col of cols) {
+        rowPlaceholders.push(`$${p++}`);
+        values.push(row[col]);
+      }
+      placeholders.push(`(${rowPlaceholders.join(', ')})`);
+    }
+    await dstClient.query(
+      `INSERT INTO "${table}" (${colList}) VALUES ${placeholders.join(', ')} ON CONFLICT DO NOTHING`,
+      values,
+    );
+    total += rowsRes.rows.length;
+    offset += BATCH;
+    if (rowsRes.rows.length < BATCH) break;
+  }
+  return { copied: total, skipped: false };
+}
+
+/** Run the full migration. Logs are reported through `onLog` so a caller
+ *  can stream them (SSE / chunked HTTP). Returns a structured result when
+ *  done. Throws only on unrecoverable errors (bad URL, network).
+ */
+export async function runPgMigration(opts: MigrationOptions): Promise<MigrationResult> {
+  const { sourceUrl, targetUrl, dryRun = false, force = false, onLog } = opts;
+  const log = onLog ?? (() => {});
+
+  log('── Postgres migration ──');
+  log(`SOURCE: ${sourceUrl.replace(/:[^@]+@/, ':***@')}`);
+  log(`TARGET: ${targetUrl.replace(/:[^@]+@/, ':***@')}`);
+  log(`FORCE:  ${force ? 'YES (will TRUNCATE target tables)' : 'no'}`);
+  log(`DRY:    ${dryRun ? 'YES (no writes)' : 'no'}`);
+  log('');
+
+  // 1. Init TARGET schema via the app's own init.
+  log('[1/5] Initialising target schema via initPgDb()…');
+  const prevUrl = process.env.DATABASE_URL;
+  process.env.DATABASE_URL = targetUrl;
+  try {
+    await initPgDb();
+  } finally {
+    if (prevUrl !== undefined) process.env.DATABASE_URL = prevUrl;
+    else delete process.env.DATABASE_URL;
+  }
+  log('  ✓ target schema ready');
+
+  const srcPool = new Pool({
+    connectionString: sourceUrl,
+    ssl: { rejectUnauthorized: false },
+    max: 1,
+  });
+  const dstPool = new Pool({
+    connectionString: targetUrl,
+    ssl: { rejectUnauthorized: false },
+    max: 1,
+  });
+  const srcClient = await srcPool.connect();
+  const dstClient = await dstPool.connect();
+
+  const copied: Record<string, number> = {};
+  const srcCounts: Record<string, number> = {};
+  const truncated: string[] = [];
+  const mismatches: Array<{ table: string; src: number; dst: number }> = [];
+
+  try {
+    // 2. Check target state.
+    log('[2/5] Checking target state…');
+    const dstTables = await listTargetTables(dstClient);
+    const nonEmptyTargets: Array<{ table: string; n: number }> = [];
+    for (const t of dstTables) {
+      const n = await countRows(dstClient, t);
+      if (n > 0) nonEmptyTargets.push({ table: t, n });
+    }
+    if (nonEmptyTargets.length > 0 && !force) {
+      log('  ✖ target already has data — aborting.');
+      for (const { table, n } of nonEmptyTargets.slice(0, 10)) {
+        log(`    ${table}: ${n} rows`);
+      }
+      if (nonEmptyTargets.length > 10) log(`    …and ${nonEmptyTargets.length - 10} more`);
+      log('  Pass force=true to TRUNCATE every target table before copying.');
+      return { ok: false, copied, srcCounts, mismatches, truncated, dryRun };
+    }
+    if (nonEmptyTargets.length > 0 && force) {
+      log(`  ⚠ truncating ${nonEmptyTargets.length} non-empty target tables…`);
+      if (!dryRun) {
+        for (const { table } of nonEmptyTargets) {
+          await dstClient.query(`TRUNCATE "${table}" RESTART IDENTITY CASCADE`);
+          truncated.push(table);
+        }
+      }
+      log('  ✓ truncated');
+    } else {
+      log('  ✓ target is empty');
+    }
+
+    // 3. Snapshot source counts.
+    log('[3/5] Counting source rows…');
+    const srcTables = (await srcClient.query(
+      `SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name`,
+    )).rows.map((r: any) => r.table_name as string);
+    for (const t of srcTables) srcCounts[t] = await countRows(srcClient, t);
+    const totalRows = Object.values(srcCounts).reduce((a, b) => a + b, 0);
+    log(`  source has ${srcTables.length} tables, ${totalRows} rows total`);
+
+    // 4. Copy each table in dependency order.
+    log('[4/5] Copying tables…');
+    const unlisted = srcTables.filter((t) => !COPY_ORDER.includes(t));
+    const order = [...COPY_ORDER, ...unlisted];
+    for (const t of order) {
+      if (!srcTables.includes(t)) continue;
+      if (dryRun) {
+        log(`  ${t.padEnd(36)} would copy ${srcCounts[t] ?? 0} rows`);
+        continue;
+      }
+      const { copied: n, skipped } = await copyTable(srcClient, dstClient, t);
+      if (skipped) {
+        log(`  ${t.padEnd(36)} skipped (not on target)`);
+      } else {
+        await resetSequences(dstClient, t);
+        copied[t] = n;
+        const expected = srcCounts[t] ?? 0;
+        const mark = n === expected ? '✓' : '⚠';
+        log(`  ${t.padEnd(36)} ${mark} ${n}/${expected}`);
+      }
+    }
+
+    // 5. Verify.
+    log('[5/5] Verifying…');
+    for (const t of order) {
+      if (!srcTables.includes(t)) continue;
+      const src = srcCounts[t] ?? 0;
+      const dst = await countRows(dstClient, t);
+      if (src !== dst && !dryRun) {
+        mismatches.push({ table: t, src, dst });
+      }
+    }
+    if (mismatches.length === 0) {
+      log('  ✓ all table row counts match source');
+    } else {
+      log('  ⚠ row count mismatches:');
+      for (const m of mismatches) log(`    ${m.table}: source=${m.src} target=${m.dst}`);
+    }
+
+    log('');
+    log('── Migration complete ──');
+    return { ok: mismatches.length === 0, copied, srcCounts, mismatches, truncated, dryRun };
+  } finally {
+    srcClient.release();
+    dstClient.release();
+    await srcPool.end();
+    await dstPool.end();
+  }
+}
