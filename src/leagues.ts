@@ -840,3 +840,30 @@ export const KNOWN_COMPETITIONS = ALL_KNOWN_COMPETITIONS;
 
 // League competitions (show league position, not knockout stage).
 export const LEAGUE_COMPETITIONS = new Set(Object.values(COUNTRIES).flatMap(c => Object.keys(c.leagues)));
+
+// Domestic cups — knockout tournaments with no league phase. The
+// LeagueTableSection renders a BracketTree instead of a standings grid
+// whenever one of these is the active competition.
+export const CUP_COMPETITIONS = new Set(Object.values(COUNTRIES).flatMap(c => c.cups));
+
+// Domestic super-cups (one-off matches at the start of the season — e.g.
+// Community Shield, Supercopa de España). Not usually tracked as a
+// bracket but kept here for completeness; the UI treats them as single
+// matches, not tournaments.
+export const SUPER_CUP_COMPETITIONS = new Set(Object.values(COUNTRIES).flatMap(c => c.superCups));
+
+// UEFA competition league-phase lengths. The user plays this many matches
+// in the Swiss "league phase" before the knockout brackets start, and the
+// standings view flips to a BracketTree the moment they reach the end.
+export const UEFA_LEAGUE_PHASE_MATCHES: Record<string, number> = {
+  'Champions League': 8,
+  'Europa League': 8,
+  'Conference League': 6,
+};
+
+/** True when the competition is a knockout from the start — no group /
+ *  league phase, every round is a bracket. Domestic cups only. */
+export function isCupCompetition(name: string | null | undefined): boolean {
+  if (!name) return false;
+  return CUP_COMPETITIONS.has(name);
+}

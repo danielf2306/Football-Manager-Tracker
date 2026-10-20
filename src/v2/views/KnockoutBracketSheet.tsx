@@ -549,7 +549,7 @@ function stepPath(xA: number, yA: number, xB: number, yB: number): string {
 
 type ConnectorColour = 'default' | 'won' | 'user';
 
-function BracketTree({
+export function BracketTree({
   ties,
   userTeamName,
 }: {
