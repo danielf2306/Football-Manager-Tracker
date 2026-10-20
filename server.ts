@@ -47,7 +47,7 @@ import {
   neverLostCount,
   FORTRESS_MIN,
 } from './src/careerUniverse.ts';
-import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from './src/auth.ts';
+import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated, matchesAppPassword } from './src/auth.ts';
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory } from './src/pluginScreens.ts';
@@ -475,6 +475,152 @@ app.use('/api/plugin', pluginLimit, (req, res, next) => {
   if (!isAuthEnabled() && /^\/(activity|inbox)(\/|$)/.test(req.path)) return next();
   res.status(401).json({ error: 'Invalid or missing plugin token' });
 }, pluginRouter);
+
+// ── One-shot DB migration tool ───────────────────────────────────────────
+// Mounted BEFORE the global authRequired because the POST must accept an
+// APP_PASSWORD passed in the body as a fallback (used when the browser's
+// session cookie can't reach the POST — expired, different tab, APK
+// WebView quirk). The inline check inside the POST handler still refuses
+// anonymous requests when APP_PASSWORD is set. GET is open so the form
+// renders without a login round-trip; the form itself holds no secrets.
+// Intended to be removed in a follow-up once the Neon→Supabase move is done.
+app.get('/api/admin/migrate-postgres', (_req, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, must-revalidate');
+  res.send(`<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DB migration</title>
+  <style>
+    body { font-family: -apple-system, system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; background: #0b1222; color: #e8ecf4; }
+    h1 { font-size: 18px; margin: 0 0 12px; }
+    .note { font-size: 12px; color: #99a4b8; margin-bottom: 16px; line-height: 1.5; }
+    label { display: block; margin: 12px 0 4px; font-size: 12px; font-weight: 700; color: #c8d0e0; }
+    input[type="text"], input[type="password"] { width: 100%; padding: 8px 10px; font-size: 12px; font-family: ui-monospace, Menlo, monospace; background: #182131; color: #e8ecf4; border: 1px solid #263046; border-radius: 6px; box-sizing: border-box; }
+    .row { margin: 12px 0; }
+    .row label.inline { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+    button { margin-top: 16px; padding: 10px 16px; font-size: 13px; font-weight: 700; background: #22c55e; color: #0b1222; border: 0; border-radius: 6px; cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    pre { background: #0a0d14; color: #d8dde8; padding: 12px; border-radius: 6px; margin-top: 16px; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; max-height: 540px; overflow-y: auto; border: 1px solid #263046; }
+    .warn { background: #442c00; border: 1px solid #a67100; color: #ffd68a; padding: 8px 10px; border-radius: 6px; font-size: 12px; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <h1>DB migration</h1>
+  <div class="note">Copies every table from <b>source</b> Postgres to <b>target</b> Postgres. Target must be empty unless you tick Force (which TRUNCATEs every non-empty target table first). Runs from inside the server, so Supabase pooler URLs that your local DNS can't resolve work from here.</div>
+  <div class="warn">This is a destructive admin tool. Only use when you know what you're doing.</div>
+  <form id="migrate-form">
+    <label for="source">Source URL (read-from, e.g. Neon)</label>
+    <input id="source" name="source" type="text" placeholder="postgresql://user:pass@ep-xxx.neon.tech/neondb?sslmode=require" autocomplete="off">
+    <label for="target">Target URL (write-to, e.g. Supabase pooler)</label>
+    <input id="target" name="target" type="text" placeholder="postgresql://postgres.xxx:pass@aws-0-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require" autocomplete="off">
+    <label for="password">APP_PASSWORD (fallback auth; leave empty if logged-in via cookie)</label>
+    <input id="password" name="password" type="password" autocomplete="off">
+    <div class="row">
+      <label class="inline"><input type="checkbox" id="dryRun" checked> Dry run (no writes)</label>
+    </div>
+    <div class="row">
+      <label class="inline"><input type="checkbox" id="force"> Force (TRUNCATE non-empty target tables)</label>
+    </div>
+    <button type="submit" id="run-btn">Run</button>
+  </form>
+  <pre id="output" hidden></pre>
+  <script>
+    const form = document.getElementById('migrate-form');
+    const btn = document.getElementById('run-btn');
+    const out = document.getElementById('output');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const source = document.getElementById('source').value.trim();
+      const target = document.getElementById('target').value.trim();
+      const password = document.getElementById('password').value;
+      const dryRun = document.getElementById('dryRun').checked;
+      const force = document.getElementById('force').checked;
+      if (!source || !target) { alert('Both URLs required'); return; }
+      if (!dryRun && !confirm('Run for REAL (will write to target)?')) return;
+      btn.disabled = true;
+      btn.textContent = 'Running…';
+      out.hidden = false;
+      out.textContent = '';
+      try {
+        const res = await fetch('/api/admin/migrate-postgres', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ source, target, dryRun, force, password }),
+        });
+        if (!res.ok) {
+          const body = await res.text();
+          out.textContent = '[HTTP ' + res.status + '] ' + body;
+          return;
+        }
+        if (!res.body) {
+          out.textContent = 'No stream from server.';
+          return;
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          out.textContent += decoder.decode(value, { stream: true });
+          out.scrollTop = out.scrollHeight;
+        }
+      } catch (err) {
+        out.textContent += '\\n[client error] ' + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Run';
+      }
+    });
+  </script>
+</body>
+</html>`);
+});
+
+app.post('/api/admin/migrate-postgres', async (req, res) => {
+  const { source, target, dryRun, force, password } = (req.body ?? {}) as {
+    source?: string; target?: string; dryRun?: boolean; force?: boolean; password?: string;
+  };
+  // Inline auth: either the session cookie is valid, or the body password
+  // matches APP_PASSWORD. Both paths are refused when APP_PASSWORD is set
+  // and neither is supplied.
+  if (isAuthEnabled() && !isAuthenticated(req) && !matchesAppPassword(password)) {
+    return res.status(401).json({ error: 'Unauthorised — provide the APP_PASSWORD in the form or log in first.' });
+  }
+  if (!source || !target) {
+    return res.status(400).json({ error: 'source and target are required' });
+  }
+  // Stream plain-text log back so the browser can show progress live.
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('X-Accel-Buffering', 'no');
+  const write = (line: string) => { res.write(line + '\n'); };
+  res.flushHeaders?.();
+  try {
+    const { runPgMigration } = await import('./src/pgMigration.ts');
+    const result = await runPgMigration({
+      sourceUrl: source,
+      targetUrl: target,
+      dryRun: !!dryRun,
+      force: !!force,
+      onLog: write,
+    });
+    write('');
+    write(result.ok ? '[server] migration complete.' : '[server] migration did NOT finish cleanly.');
+    if (result.mismatches.length > 0) {
+      write(`[server] ${result.mismatches.length} table(s) have count mismatches.`);
+    }
+  } catch (err: any) {
+    write('');
+    write(`[server error] ${err.message || err}`);
+    if (err.stack) write(err.stack);
+  } finally {
+    res.end();
+  }
+});
 
 app.use('/api', authRequired);
 
@@ -4837,138 +4983,6 @@ app.get('/api/player-matches/:playerName', async (req, res) => {
 });
 
 // Split a player: create a new player and move selected match stats to them
-// One-shot DB migration tool (Neon → Supabase, or any Postgres pair).
-// GET returns a plain HTML form; POST runs the migration from inside
-// the Render service (which can reach Supabase; a user's local sandbox
-// often can't). Streams the log back as it runs so the browser shows
-// progress. Guarded by the normal auth cookie, so a passer-by can't
-// trigger it. Intended to be removed in a follow-up PR once the
-// migration is done — this is a one-shot admin tool, not a feature.
-app.get('/api/admin/migrate-postgres', (_req, res) => {
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.send(`<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DB migration</title>
-  <style>
-    body { font-family: -apple-system, system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; background: #0b1222; color: #e8ecf4; }
-    h1 { font-size: 18px; margin: 0 0 12px; }
-    .note { font-size: 12px; color: #99a4b8; margin-bottom: 16px; line-height: 1.5; }
-    label { display: block; margin: 12px 0 4px; font-size: 12px; font-weight: 700; color: #c8d0e0; }
-    input[type="text"] { width: 100%; padding: 8px 10px; font-size: 12px; font-family: ui-monospace, Menlo, monospace; background: #182131; color: #e8ecf4; border: 1px solid #263046; border-radius: 6px; box-sizing: border-box; }
-    .row { margin: 12px 0; }
-    .row label.inline { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
-    button { margin-top: 16px; padding: 10px 16px; font-size: 13px; font-weight: 700; background: #22c55e; color: #0b1222; border: 0; border-radius: 6px; cursor: pointer; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    pre { background: #0a0d14; color: #d8dde8; padding: 12px; border-radius: 6px; margin-top: 16px; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; max-height: 540px; overflow-y: auto; border: 1px solid #263046; }
-    .warn { background: #442c00; border: 1px solid #a67100; color: #ffd68a; padding: 8px 10px; border-radius: 6px; font-size: 12px; margin-bottom: 12px; }
-  </style>
-</head>
-<body>
-  <h1>DB migration</h1>
-  <div class="note">Copies every table from <b>source</b> Postgres to <b>target</b> Postgres. Target must be empty unless you tick Force (which TRUNCATEs every non-empty target table first). Runs from inside the server, so Supabase pooler URLs that your local DNS can't resolve work from here.</div>
-  <div class="warn">This is a destructive admin tool. Only use when you know what you're doing.</div>
-  <form id="migrate-form">
-    <label for="source">Source URL (read-from, e.g. Neon)</label>
-    <input id="source" name="source" type="text" placeholder="postgresql://user:pass@ep-xxx.neon.tech/neondb?sslmode=require" autocomplete="off">
-    <label for="target">Target URL (write-to, e.g. Supabase pooler)</label>
-    <input id="target" name="target" type="text" placeholder="postgresql://postgres.xxx:pass@aws-0-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require" autocomplete="off">
-    <div class="row">
-      <label class="inline"><input type="checkbox" id="dryRun" checked> Dry run (no writes)</label>
-    </div>
-    <div class="row">
-      <label class="inline"><input type="checkbox" id="force"> Force (TRUNCATE non-empty target tables)</label>
-    </div>
-    <button type="submit" id="run-btn">Run</button>
-  </form>
-  <pre id="output" hidden></pre>
-  <script>
-    const form = document.getElementById('migrate-form');
-    const btn = document.getElementById('run-btn');
-    const out = document.getElementById('output');
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const source = document.getElementById('source').value.trim();
-      const target = document.getElementById('target').value.trim();
-      const dryRun = document.getElementById('dryRun').checked;
-      const force = document.getElementById('force').checked;
-      if (!source || !target) { alert('Both URLs required'); return; }
-      if (!dryRun && !confirm('Run for REAL (will write to target)?')) return;
-      btn.disabled = true;
-      btn.textContent = 'Running…';
-      out.hidden = false;
-      out.textContent = '';
-      try {
-        const res = await fetch('/api/admin/migrate-postgres', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ source, target, dryRun, force }),
-        });
-        if (!res.body) {
-          out.textContent = 'No stream from server.';
-          return;
-        }
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          out.textContent += decoder.decode(value, { stream: true });
-          out.scrollTop = out.scrollHeight;
-        }
-      } catch (err) {
-        out.textContent += '\\n[client error] ' + err.message;
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Run';
-      }
-    });
-  </script>
-</body>
-</html>`);
-});
-
-app.post('/api/admin/migrate-postgres', async (req, res) => {
-  const { source, target, dryRun, force } = (req.body ?? {}) as {
-    source?: string; target?: string; dryRun?: boolean; force?: boolean;
-  };
-  if (!source || !target) {
-    return res.status(400).json({ error: 'source and target are required' });
-  }
-  // Stream plain-text log back so the browser can show progress live.
-  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-cache');
-  res.setHeader('X-Accel-Buffering', 'no');
-  const write = (line: string) => {
-    res.write(line + '\n');
-    // flushHeaders ensures the first chunk ships immediately
-  };
-  res.flushHeaders?.();
-  try {
-    const { runPgMigration } = await import('./src/pgMigration.ts');
-    const result = await runPgMigration({
-      sourceUrl: source,
-      targetUrl: target,
-      dryRun: !!dryRun,
-      force: !!force,
-      onLog: write,
-    });
-    write('');
-    write(result.ok ? '[server] migration complete.' : '[server] migration did NOT finish cleanly.');
-    if (result.mismatches.length > 0) {
-      write(`[server] ${result.mismatches.length} table(s) have count mismatches.`);
-    }
-  } catch (err: any) {
-    write('');
-    write(`[server error] ${err.message || err}`);
-    if (err.stack) write(err.stack);
-  } finally {
-    res.end();
-  }
-});
-
 // Diagnostic — returns every `players` row whose name LIKE %q%, plus
 // per-row apps/goals/assists/photo/HoF-visibility so we can spot
 // "invisible" duplicates that survived a UNIQUE(name) constraint due
