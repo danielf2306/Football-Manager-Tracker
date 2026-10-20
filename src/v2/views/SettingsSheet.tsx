@@ -15,6 +15,7 @@ import { persistLocal } from '../lib/persist';
 import { FmDataImportSheet } from './FmDataImportSheet';
 import { timeAgo } from './PluginSheet';
 import { CompetitionsManagerSheet } from './CompetitionsManagerSheet';
+import { readLocalBackupMeta, captureLocalBackup, downloadLocalBackup } from '../lib/localBackup';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SettingsSheet — app-wide preferences and maintenance actions for V10.
@@ -410,6 +411,8 @@ export function SettingsSheet({
           </div>
         </section>
 
+        <LocalBackupSection />
+
         <DataToolsSection />
 
         <section>
@@ -480,6 +483,103 @@ export function SettingsSheet({
    Both are global (not save-scoped), mirroring V9.
    ────────────────────────────────────────────────────────────────────── */
 type UsedStadium = { stadium: string; matches: number };
+
+/* ──────────────────────────────────────────────────────────────────────────
+   LocalBackupSection — surfaces the per-device auto-backup kept in
+   IndexedDB. Shows when it was last saved + from which device, lets the
+   user trigger a fresh capture, and downloads whatever's stored as a
+   .json file. Works offline (reads from IndexedDB, not the network).
+   ────────────────────────────────────────────────────────────────────── */
+function LocalBackupSection() {
+  const { showToast } = useToast();
+  const [meta, setMeta] = React.useState<Awaited<ReturnType<typeof readLocalBackupMeta>>>(null);
+  const [busy, setBusy] = React.useState<'idle' | 'capturing' | 'downloading'>('idle');
+  const [tick, setTick] = React.useState(0);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    void readLocalBackupMeta().then((m) => { if (!cancelled) setMeta(m); });
+    return () => { cancelled = true; };
+  }, [tick]);
+
+  const handleCapture = async () => {
+    setBusy('capturing');
+    try {
+      const m = await captureLocalBackup();
+      setMeta(m);
+      showToast({ tone: 'success', message: `Local backup saved · ${(m.size / 1024).toFixed(0)} KB` });
+    } catch (err: any) {
+      showToast({ tone: 'error', message: `Backup failed: ${err.message || err}` });
+    } finally {
+      setBusy('idle');
+      setTick((v) => v + 1);
+    }
+  };
+
+  const handleDownload = async () => {
+    setBusy('downloading');
+    try {
+      const ok = await downloadLocalBackup();
+      if (!ok) showToast({ tone: 'info', message: 'No local backup yet — tap Refresh to capture one.' });
+    } catch (err: any) {
+      showToast({ tone: 'error', message: `Download failed: ${err.message || err}` });
+    } finally {
+      setBusy('idle');
+    }
+  };
+
+  return (
+    <section>
+      <LabelTiny className="mb-2">Local backup · this device</LabelTiny>
+      <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 space-y-3">
+        <div>
+          <p className="text-sm text-[color:var(--ink)] font-semibold">
+            Offline copy on {meta?.deviceLabel ?? 'this device'}
+          </p>
+          <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
+            Every time you open the app, if the last backup on THIS device is older than a week, a fresh one is pulled in the background and kept in IndexedDB — so you've got a local safety net even if the server is down. Each device keeps its own copy.
+          </p>
+        </div>
+        <div className="rounded-md border border-[color:var(--line-soft)] bg-[color:var(--surface-2)] p-2 text-[11px]">
+          {meta ? (
+            <>
+              <div>
+                <span className="text-[color:var(--ink-3)]">Last saved: </span>
+                <span className="text-[color:var(--ink)] font-semibold">
+                  {new Date(meta.savedAt).toLocaleString()}
+                </span>
+              </div>
+              <div>
+                <span className="text-[color:var(--ink-3)]">Size: </span>
+                <span className="text-[color:var(--ink)] font-semibold">{(meta.size / 1024).toFixed(0)} KB</span>
+              </div>
+            </>
+          ) : (
+            <span className="text-[color:var(--ink-3)] italic">No local backup saved on this device yet.</span>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={handleCapture}
+            disabled={busy !== 'idle'}
+            className="px-3 py-2 rounded-md team-bg text-white text-sm font-semibold disabled:opacity-50"
+          >
+            {busy === 'capturing' ? 'Capturing…' : 'Refresh now'}
+          </button>
+          <button
+            type="button"
+            onClick={handleDownload}
+            disabled={busy !== 'idle' || !meta}
+            className="px-3 py-2 rounded-md bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-[color:var(--ink)] text-sm font-semibold disabled:opacity-50"
+          >
+            {busy === 'downloading' ? 'Downloading…' : 'Download local copy'}
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 function DataToolsSection() {
   const { showToast } = useToast();

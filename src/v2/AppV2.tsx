@@ -23,6 +23,7 @@ import { setAllTrophyOverrides } from './lib/trophyImages';
 import { setAllCompetitionLogos } from './lib/competitionLogos';
 import { setAllPlayerFullNames, setAllPlayerFullNamesForSave } from './lib/playerDisplay';
 import { registerForPush } from './lib/pushClient';
+import { maybeAutoBackup } from './lib/localBackup';
 import { PushCenterProvider } from './hooks/PushCenter';
 import { PushPopStack } from './components/PushPopStack';
 import { usePluginLiveRefresh } from './hooks/usePluginLiveRefresh';
@@ -322,6 +323,17 @@ export default function AppV2() {
   // Mobile-only: register with FCM for push notifications. No-ops on web.
   React.useEffect(() => {
     void registerForPush();
+  }, []);
+
+  // Per-device offline backup. Checks on every app open whether this
+  // device's last stored backup is older than a week; if so, downloads
+  // /api/saves/export-all in the background and keeps the whole payload
+  // in IndexedDB. Settings exposes a "Download local backup" button that
+  // reads from here. Any error (offline, unauth) is silent — the manual
+  // Settings download of /api/saves/export-all is still the primary path.
+  React.useEffect(() => {
+    const t = window.setTimeout(() => { void maybeAutoBackup(); }, 2500);
+    return () => window.clearTimeout(t);
   }, []);
 
   // Deep-link intent from a tapped push notification. Consumed by
