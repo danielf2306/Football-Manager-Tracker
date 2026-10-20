@@ -8,7 +8,6 @@ import {
 import { useToast } from '../hooks/ToastProvider';
 import { onDataChanged } from '../hooks/useFetch';
 import { ClubCrest } from '../components/ClubCrest';
-import { clubDisplayName } from '../lib/clubMetaOverrides';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -829,7 +828,9 @@ function TieSide({
   isUser: boolean;
   key?: React.Key;
 }) {
-  const display = team ? clubDisplayName(team) : 'TBD';
+  // The full name, not the app-wide first word: a bracket holds Man City and
+  // Man Utd (both "Manchester"), SL Benfica ("SL"), Club Brugge ("Club").
+  const display = team ?? 'TBD';
   const background = isUser
     ? 'color-mix(in srgb, var(--team, var(--accent, #2563eb)) 22%, var(--surface-2))'
     : won
