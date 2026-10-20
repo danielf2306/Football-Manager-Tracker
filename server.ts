@@ -487,6 +487,14 @@ app.use('/api/plugin', pluginLimit, (req, res, next) => {
 app.get('/api/admin/migrate-postgres', (_req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store, must-revalidate');
+  // The global CSP forbids inline scripts in production. This one-shot
+  // admin page is self-contained HTML + inline <script>, so widen CSP
+  // just for this response so the submit handler can run (otherwise the
+  // form falls back to standard HTML POST and refreshes the page).
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'",
+  );
   res.send(`<!doctype html>
 <html>
 <head>
