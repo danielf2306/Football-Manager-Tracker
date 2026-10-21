@@ -161,6 +161,14 @@ export type PlayerForPosition = {
   is_youth?: number | boolean | null;
   yellow_cards?: number;
   red_cards?: number;
+  /** Only set when the match came from the in-game plugin (OCR uploads
+   *  leave it null). Total minutes across the season; drives per-90. */
+  minutes_played?: number | null;
+  starts?: number;
+  sub_apps?: number;
+  goals_per90?: number | null;
+  assists_per90?: number | null;
+  contributions_per90?: number | null;
 };
 
 export type StatisticsProps = {
@@ -225,6 +233,7 @@ const STATS_SECTION_IDS = [
   'xgAnalysis',
   'momentum',
   'goalContributions',
+  'per90Leaderboard',
   'decisiveness',
   'multiGoal',
   'squadReliance',
@@ -313,6 +322,7 @@ const SECTION_TO_CATEGORY: Record<StatSectionId, StatCategoryId> = {
   redCardImpact: 'playingStyleCat',
   // 🎯 Players · Goals — contribution
   goalContributions: 'playersCat',
+  per90Leaderboard: 'playersCat',
   decisiveness: 'playersCat',
   multiGoal: 'playersCat',
   squadReliance: 'playersCat',
@@ -511,6 +521,10 @@ export function Statistics({
     goalContributions: () =>
       players && players.some((p) => p.goals + (p.assists ?? 0) > 0) ? (
         <GoalContributionsSection players={players} matches={(matchesWithGoals ?? matches) as unknown as RichMatch[] | undefined} />
+      ) : null,
+    per90Leaderboard: () =>
+      players && players.some((p) => (p.minutes_played ?? 0) >= 180) ? (
+        <Per90LeaderboardSection players={players} />
       ) : null,
     decisiveness: () =>
       players && players.some((p) => (p.matches_played ?? 0) >= 3 && p.goals + (p.assists ?? 0) > 0) ? (
@@ -3950,6 +3964,124 @@ function GoalContributionsSection({ players, matches }: { players: PlayerForPosi
       />
     </SectionCard>
   );
+}
+
+/* ─── Per-90 Leaderboard ──────────────────────────────────────────────────
+   Top performers by goals / assists / goal involvements per 90 minutes,
+   using minutes_played from the in-game plugin (NULL on OCR-only matches,
+   so a mixed save still shows the correct rate — raw-count rows that
+   don't have minutes simply don't contribute to the denominator). The
+   whole section is hidden when no player on the squad has any minutes
+   recorded at all (fresh save with no plugin uploads yet).
+
+   180 min = ~2 full games is the floor. Below that one lucky cameo goal
+   skews the rate so hard the ranking stops meaning anything.
+   ────────────────────────────────────────────────────────────────────── */
+
+const PER90_MIN_MINUTES = 180;
+
+type Per90Metric = 'goals' | 'assists' | 'contrib';
+
+function Per90LeaderboardSection({ players }: { players: PlayerForPosition[] }) {
+  const [metric, setMetric] = React.useState<Per90Metric>('contrib');
+
+  const rows = React.useMemo(() => {
+    const eligible = players
+      .filter((p) => (p.minutes_played ?? 0) >= PER90_MIN_MINUTES);
+    const picked = eligible
+      .map((p) => {
+        const raw =
+          metric === 'goals' ? (p.goals ?? 0)
+          : metric === 'assists' ? (p.assists ?? 0)
+          : (p.goals ?? 0) + (p.assists ?? 0);
+        const perNinety =
+          metric === 'goals' ? (p.goals_per90 ?? 0)
+          : metric === 'assists' ? (p.assists_per90 ?? 0)
+          : (p.contributions_per90 ?? 0);
+        return {
+          name: p.name,
+          position: p.position,
+          minutes: p.minutes_played ?? 0,
+          raw,
+          perNinety,
+        };
+      })
+      .filter((r) => r.perNinety > 0)
+      .sort((a, b) => b.perNinety - a.perNinety || b.raw - a.raw)
+      .slice(0, 10);
+    return picked;
+  }, [players, metric]);
+
+  const metricMeta: Record<Per90Metric, { label: string; short: string; unit: string; color: string }> = {
+    goals: { label: 'Goals / 90', short: 'G/90', unit: '', color: 'var(--pos)' },
+    assists: { label: 'Assists / 90', short: 'A/90', unit: '', color: 'var(--sky, #38bdf8)' },
+    contrib: { label: 'G+A / 90', short: 'G+A/90', unit: '', color: 'var(--gold)' },
+  };
+  const chosen = metricMeta[metric];
+
+  return (
+    <SectionCard
+      title="Per-90 leaderboard"
+      meta={`min ${PER90_MIN_MINUTES} min · plugin matches only`}
+      span
+    >
+      {/* Metric chips */}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+        {(Object.keys(metricMeta) as Per90Metric[]).map((m) => {
+          const active = m === metric;
+          const meta = metricMeta[m];
+          return (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setMetric(m)}
+              aria-pressed={active}
+              style={{
+                padding: '5px 10px',
+                borderRadius: 999,
+                fontSize: 11,
+                fontWeight: 700,
+                letterSpacing: 0.02,
+                cursor: 'pointer',
+                border: active
+                  ? `1px solid ${meta.color}`
+                  : '1px solid var(--line)',
+                background: active
+                  ? `color-mix(in srgb, ${meta.color} 15%, var(--surface))`
+                  : 'var(--surface-2)',
+                color: active ? meta.color : 'var(--ink-2)',
+              }}
+            >
+              {meta.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {rows.length === 0 ? (
+        <div className="hint" style={{ padding: '12px 0', textAlign: 'center' }}>
+          No eligible players (need at least {PER90_MIN_MINUTES} minutes with a {chosen.short} contribution).
+        </div>
+      ) : (
+        <RankBars
+          color={chosen.color}
+          rows={rows.map((r) => ({
+            name: r.name,
+            value: r.perNinety,
+            sub: `${r.raw} ${metric === 'goals' ? 'G' : metric === 'assists' ? 'A' : 'G+A'} · ${formatMinutes(r.minutes)} · ${r.position ?? '—'}`,
+          }))}
+        />
+      )}
+    </SectionCard>
+  );
+}
+
+/** 1267 → "14h 7m" or "1267 min" depending on whether an hourly figure
+ *  reads more naturally. For a stats panel the "min" form keeps the
+ *  numbers aligned, so stick with that. */
+function formatMinutes(min: number): string {
+  const whole = Math.max(0, Math.round(min));
+  return `${whole} min`;
 }
 
 /* ─── Player milestones (#26) ─────────────────────────────────────────── */
