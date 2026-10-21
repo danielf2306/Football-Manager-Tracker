@@ -31,9 +31,13 @@ export type PlayerSaveRow = {
   rating: number | null;
   /** Appearances that actually carried a rating — the weight for the merge. */
   rated_apps: number;
+  /** Sum of minutes_played across the save's matches. 0 (or omitted —
+   *  older test fixtures predate this field) when the save has no
+   *  plugin-recorded matches at all. */
+  minutes?: number;
 };
 
-export type PlayerSplit = { save_id: number; apps: number; goals: number; assists: number };
+export type PlayerSplit = { save_id: number; apps: number; goals: number; assists: number; minutes: number };
 
 export type MergedPlayer = {
   id: number;
@@ -44,7 +48,22 @@ export type MergedPlayer = {
   rating: number | null;
   save_ids: number[];
   splits: PlayerSplit[];
+  /** Career-wide minutes (sum of per-save minutes, only matches that had
+   *  plugin minutes recorded). 0 when every match of theirs was an
+   *  OCR upload. */
+  minutes: number;
+  /** Rate stats, computed only when the player has >= PER90_MIN_MINUTES
+   *  minutes so a tiny sample doesn't produce an absurd rate. null below
+   *  the floor OR when minutes is 0. */
+  goals_per90: number | null;
+  assists_per90: number | null;
+  contributions_per90: number | null;
 };
+
+/** Minutes floor for career per-90 rates. Set a bit higher than the
+ *  per-season floor since this spans a whole career — a careerless cameo
+ *  of a single 10-minute goal shouldn't appear as "9.0 G/90 career". */
+export const CAREER_PER90_MIN_MINUTES = 450; // 5 full matches
 
 /**
  * Collapse per-save player rows into one career row each.
@@ -60,6 +79,7 @@ export function mergePlayers(rows: PlayerSaveRow[]): MergedPlayer[] {
   for (const r of rows) {
     const id = Number(r.id);
     const apps = num(r.apps);
+    const minutes = num(r.minutes);
     const cur: Acc =
       byId.get(id) ??
       {
@@ -73,10 +93,15 @@ export function mergePlayers(rows: PlayerSaveRow[]): MergedPlayer[] {
         splits: [],
         ratingSum: 0,
         ratedApps: 0,
+        minutes: 0,
+        goals_per90: null,
+        assists_per90: null,
+        contributions_per90: null,
       };
     cur.apps += apps;
     cur.goals += num(r.goals);
     cur.assists += num(r.assists);
+    cur.minutes += minutes;
     const ratedApps = num(r.rated_apps);
     if (r.rating != null && ratedApps > 0) {
       cur.ratingSum += Number(r.rating) * ratedApps;
@@ -84,20 +109,28 @@ export function mergePlayers(rows: PlayerSaveRow[]): MergedPlayer[] {
     }
     const saveId = Number(r.save_id);
     if (!cur.save_ids.includes(saveId)) cur.save_ids.push(saveId);
-    cur.splits.push({ save_id: saveId, apps, goals: num(r.goals), assists: num(r.assists) });
+    cur.splits.push({ save_id: saveId, apps, goals: num(r.goals), assists: num(r.assists), minutes });
     byId.set(id, cur);
   }
 
-  return Array.from(byId.values()).map((p) => ({
-    id: p.id,
-    name: p.name,
-    apps: p.apps,
-    goals: p.goals,
-    assists: p.assists,
-    rating: p.ratedApps > 0 ? round(p.ratingSum / p.ratedApps, 2) : null,
-    save_ids: p.save_ids,
-    splits: p.splits.slice().sort((a, b) => b.apps - a.apps),
-  }));
+  return Array.from(byId.values()).map((p) => {
+    const eligible = p.minutes >= CAREER_PER90_MIN_MINUTES;
+    const per90 = (count: number) => (eligible ? round((count / p.minutes) * 90, 2) : null);
+    return {
+      id: p.id,
+      name: p.name,
+      apps: p.apps,
+      goals: p.goals,
+      assists: p.assists,
+      rating: p.ratedApps > 0 ? round(p.ratingSum / p.ratedApps, 2) : null,
+      save_ids: p.save_ids,
+      splits: p.splits.slice().sort((a, b) => b.apps - a.apps),
+      minutes: p.minutes,
+      goals_per90: per90(p.goals),
+      assists_per90: per90(p.assists),
+      contributions_per90: per90(p.goals + p.assists),
+    };
+  });
 }
 
 /**

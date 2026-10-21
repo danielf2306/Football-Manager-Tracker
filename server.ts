@@ -46,6 +46,7 @@ import {
   pickGraveyard,
   neverLostCount,
   FORTRESS_MIN,
+  CAREER_PER90_MIN_MINUTES,
 } from './src/careerUniverse.ts';
 import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from './src/auth.ts';
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
@@ -1751,7 +1752,8 @@ app.get('/api/career/universe', async (_req, res) => {
         CAST(COALESCE(SUM(mps.goals), 0) AS INTEGER) as goals,
         CAST(COALESCE(SUM(mps.assists), 0) AS INTEGER) as assists,
         AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as rating,
-        CAST(COALESCE(SUM(CASE WHEN mps.rating > 0 THEN 1 ELSE 0 END), 0) AS INTEGER) as rated_apps
+        CAST(COALESCE(SUM(CASE WHEN mps.rating > 0 THEN 1 ELSE 0 END), 0) AS INTEGER) as rated_apps,
+        CAST(COALESCE(SUM(mps.minutes_played), 0) AS INTEGER) as minutes
       FROM players p
       JOIN match_player_stats mps ON mps.player_id = p.id
       JOIN matches m ON m.id = mps.match_id
@@ -1783,6 +1785,22 @@ app.get('/api/career/universe', async (_req, res) => {
         .sort((a, b) => (b.rating as number) - (a.rating as number) || b.apps - a.apps)
         .slice(0, 10),
       rating_min_apps: RATING_MIN_APPS,
+      // Per-90 leaderboards across the whole career. Only players with
+      // >= CAREER_PER90_MIN_MINUTES (450 min, ~5 full games) qualify, so
+      // the Universe doesn't show a 10-minute cameo at the top of G/90.
+      goals_per90: merged
+        .filter((p) => p.goals_per90 != null && p.goals > 0)
+        .sort((a, b) => (b.goals_per90 as number) - (a.goals_per90 as number) || b.goals - a.goals)
+        .slice(0, 10),
+      assists_per90: merged
+        .filter((p) => p.assists_per90 != null && p.assists > 0)
+        .sort((a, b) => (b.assists_per90 as number) - (a.assists_per90 as number) || b.assists - a.assists)
+        .slice(0, 10),
+      contributions_per90: merged
+        .filter((p) => p.contributions_per90 != null && (p.goals + p.assists) > 0)
+        .sort((a, b) => (b.contributions_per90 as number) - (a.contributions_per90 as number) || (b.goals + b.assists) - (a.goals + a.assists))
+        .slice(0, 10),
+      career_per90_min_minutes: CAREER_PER90_MIN_MINUTES,
     };
 
     // ── 4 · Grounds ─────────────────────────────────────────────────────

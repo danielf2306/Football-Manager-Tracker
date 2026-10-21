@@ -71,7 +71,7 @@ type VenueRec = {
   goals_against: number;
 };
 
-type PlayerSplit = { save_id: number; apps: number; goals: number; assists: number };
+type PlayerSplit = { save_id: number; apps: number; goals: number; assists: number; minutes?: number };
 
 type MergedPlayer = {
   id: number;
@@ -82,6 +82,11 @@ type MergedPlayer = {
   rating: number | null;
   save_ids: number[];
   splits: PlayerSplit[];
+  /** Career minutes (plugin-recorded only). */
+  minutes?: number;
+  goals_per90?: number | null;
+  assists_per90?: number | null;
+  contributions_per90?: number | null;
 };
 
 type RivalRec = {
@@ -176,6 +181,10 @@ export type Universe = {
     assists: MergedPlayer[];
     ratings: MergedPlayer[];
     rating_min_apps: number;
+    goals_per90?: MergedPlayer[];
+    assists_per90?: MergedPlayer[];
+    contributions_per90?: MergedPlayer[];
+    career_per90_min_minutes?: number;
   };
   rivals: Rival[];
   grounds: {
@@ -443,6 +452,7 @@ function Sections({
       {show('balance') && <CompetitionsCard rows={data.competitions} />}
       {show('players') && <ScorersCard players={data.players} saveById={saveById} />}
       {show('players') && <RegularsCard players={data.players} saveById={saveById} />}
+      {show('players') && <Per90CareerCard players={data.players} saveById={saveById} />}
       {show('rivals') && <RivalsCard rivals={data.rivals ?? []} />}
       {show('grounds') && <GroundsCard grounds={data.grounds} />}
       {show('matches') && <RecordsCard records={data.records} saveById={saveById} />}
@@ -703,6 +713,85 @@ function RegularsCard({
             }))}
           />
         </>
+      )}
+    </SectionCard>
+  );
+}
+
+/* ── Per-90 across the whole career ─────────────────────────────────────
+   Three leaderboards (G/90, A/90, G+A/90) switchable by chip, built from
+   merged minutes across every save. Hidden entirely when no career row
+   has any recorded minutes (OCR-only saves). */
+function Per90CareerCard({
+  players,
+  saveById,
+}: {
+  players: Universe['players'];
+  saveById: Map<number, UniverseSave>;
+}) {
+  const [metric, setMetric] = React.useState<'contrib' | 'goals' | 'assists'>('contrib');
+  const g90 = players.goals_per90 ?? [];
+  const a90 = players.assists_per90 ?? [];
+  const c90 = players.contributions_per90 ?? [];
+  const anyData = g90.length + a90.length + c90.length > 0;
+  if (!anyData) return null;
+
+  const metricMeta = {
+    goals: { label: 'G/90', color: 'var(--pos)', rows: g90, key: 'goals_per90' as const, raw: (p: MergedPlayer) => p.goals, letter: 'G' },
+    assists: { label: 'A/90', color: 'var(--sky, #38bdf8)', rows: a90, key: 'assists_per90' as const, raw: (p: MergedPlayer) => p.assists, letter: 'A' },
+    contrib: { label: 'G+A/90', color: 'var(--gold)', rows: c90, key: 'contributions_per90' as const, raw: (p: MergedPlayer) => p.goals + p.assists, letter: 'G+A' },
+  };
+  const chosen = metricMeta[metric];
+  const minMinutes = players.career_per90_min_minutes ?? 450;
+
+  return (
+    <SectionCard
+      title="Per-90 leaderboard"
+      meta={`min ${minMinutes} min · plugin matches only`}
+    >
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 11 }}>
+        {(['contrib', 'goals', 'assists'] as const).map((m) => {
+          const active = m === metric;
+          const meta = metricMeta[m];
+          return (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setMetric(m)}
+              aria-pressed={active}
+              style={{
+                padding: '5px 11px',
+                borderRadius: 999,
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: 'pointer',
+                border: active ? `1px solid ${meta.color}` : '1px solid var(--line)',
+                background: active
+                  ? `color-mix(in srgb, ${meta.color} 15%, var(--surface))`
+                  : 'var(--surface-2)',
+                color: active ? meta.color : 'var(--ink-2)',
+              }}
+            >
+              {meta.label}
+            </button>
+          );
+        })}
+      </div>
+      {chosen.rows.length === 0 ? (
+        <div className="hint" style={{ padding: '10px 0', textAlign: 'center' }}>
+          No eligible players for {chosen.label}.
+        </div>
+      ) : (
+        <MergedRanks
+          rows={chosen.rows}
+          saveById={saveById}
+          // Per-90 is a float — RankBars renders r.value verbatim, and the
+          // server already rounds to 2 dp (round(_, 2) in careerUniverse.ts),
+          // so no extra formatting needed here.
+          value={(p) => (p[chosen.key] as number | null) ?? 0}
+          detail={(p) => `${chosen.raw(p)} ${chosen.letter} · ${p.minutes ?? 0} min · ${p.apps} apps`}
+          color={chosen.color}
+        />
       )}
     </SectionCard>
   );
