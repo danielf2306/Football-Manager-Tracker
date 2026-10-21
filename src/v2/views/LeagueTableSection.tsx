@@ -293,6 +293,9 @@ export function LeagueTableSection({
   ) : null;
 
   // Cup competitions: no standings exist, straight to the BracketTree.
+  // Don't offer "Upload bracket" for cups — the screenshot upload and
+  // server only support UEFA knockouts. Cup brackets arrive via the
+  // in-game plugin.
   if (inCupMode) {
     return (
       <section className="mt-3 md:mt-4">
@@ -301,7 +304,6 @@ export function LeagueTableSection({
           competition={activeCompetition!}
           bracket={bracketsByCompetition?.[activeCompetition!] ?? null}
           userTeamName={teamName}
-          onUpload={onOpenKnockoutBracket}
         />
       </section>
     );
@@ -318,8 +320,24 @@ export function LeagueTableSection({
   const uefaBracketUnlocked = uefaGroupStageLength != null && uefaMatchesPlayed >= uefaGroupStageLength;
   const showBracket = uefaBracketUnlocked && uefaBracketSelected;
 
-  // whole section (otherwise there's no entry point to add the first table).
+  // No league table snapshots yet. If the user already picked the Bracket
+  // chip (UEFA post-group stage) we still render the bracket — a bracket
+  // can exist without ever uploading a league table.
   if (!active || active.entries.length === 0) {
+    if (showBracket) {
+      return (
+        <section className="mt-3 md:mt-4">
+          {toggleChips}
+          <CupOrUefaBracketView
+            competition={activeCompetition!}
+            bracket={bracketsByCompetition?.[activeCompetition!] ?? null}
+            userTeamName={teamName}
+            onUpload={onOpenKnockoutBracket}
+            hideUploadCta
+          />
+        </section>
+      );
+    }
     if (!onUploadSnapshot) return null;
     const emptyTitle = activeCompetition
       ? `No ${activeCompetition} table yet`
@@ -332,7 +350,7 @@ export function LeagueTableSection({
           <span className="text-2xl" aria-hidden="true">📊</span>
           <p className="text-sm font-semibold text-[color:var(--ink)]">{emptyTitle}</p>
           <p className="text-[11px] text-[color:var(--ink-3)] max-w-[260px]">
-            Upload a screenshot of the standings and we’ll read the whole table automatically.
+            Upload a screenshot of the standings and we'll read the whole table automatically.
           </p>
           <button
             type="button"
@@ -491,8 +509,6 @@ export function LeagueTableSection({
           hideUploadCta
         />
       )}
-      {showBracket && null}
-
       {!showBracket && (
       <KpiTile noPadding className="overflow-hidden">
         {/* Desktop header */}
@@ -894,7 +910,7 @@ function CupOrUefaBracketView({
   competition: string;
   bracket: KnockoutBracket | null;
   userTeamName: string | null;
-  onUpload: (() => void) | undefined;
+  onUpload?: (() => void);
   hideUploadCta?: boolean;
 }) {
   if (bracket && bracket.ties.length > 0) {
