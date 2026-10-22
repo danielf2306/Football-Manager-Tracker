@@ -631,7 +631,12 @@ a{color:inherit}a:hover{color:inherit}
     <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
       <button type="button" aria-label="Close match details" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
       <div role="dialog" aria-label="match details" style="position: relative; width: 460px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
-        <dc-import name="MatchSheet" match="{{matchInfo}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-stadium="{{openStadium}}" hint-size="460px,100%"></dc-import>
+        <sc-if value="{{matchViewing}}" hint-placeholder-val="{{ true }}">
+          <dc-import name="MatchSheet" on-edit="{{editMatch}}" match="{{matchInfo}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-stadium="{{openStadium}}" hint-size="460px,100%"></dc-import>
+        </sc-if>
+        <sc-if value="{{matchEditing}}" hint-placeholder-val="{{ false }}">
+          <dc-import name="EditMatchSheet" match="{{matchInfo}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-cancel="{{stopEdit}}" on-saved="{{stopEdit}}" hint-size="460px,100%"></dc-import>
+        </sc-if>
       </div>
     </div>
   </sc-if>
@@ -803,11 +808,11 @@ function recruitData(self) {
   const view = self.state.tfView || 'all';
   const IN = [['[Player T]', "Hapoel Be'er Sheva", '2025/26', 3.8], ['[Player U]', 'Partizan', '2024/25', 2.6], ['[Player V]', 'Maccabi Netanya', '2026/27', 1.9], ['[Player W]', 'Genk', '2023/24', 1.5], ['[Player H]', 'Bnei Sakhnin', '2023/24', 1.2], ['[Player AD]', 'Hapoel Haifa', '2026/27', 0.8]];
   const OUT = [['[Player X]', 'Celtic', '2025/26', 7.5], ['[Player Y]', 'Anderlecht', '2024/25', 5.2], ['[Player AA]', 'Red Bull Salzburg', '2023/24', 4.4], ['[Player Z]', 'Maccabi Tel Aviv', '2026/27', 3.1], ['[Player AB]', 'Ferencváros', '2024/25', 2.0], ['[Player AC]', 'Hapoel Haifa', '2025/26', 0.9]];
-  const fmt = (m) => '£' + m.toFixed(1) + 'M';
+  const fmt = (m) => '€' + m.toFixed(1) + 'M';
   const tag = (o) => ({ dir: o ? 'OUT' : 'IN' });
   let list = view === 'incoming' ? IN.map((d) => [d, false]) : view === 'outgoing' ? OUT.map((d) => [d, true]) : IN.map((d) => [d, false]).concat(OUT.map((d) => [d, true])).sort((a, b) => b[0][3] - a[0][3]);
   const total = view === 'incoming' ? 17 : view === 'outgoing' ? 14 : 31;
-  const tiles = [['incoming', 'Spent', '£18.2M', 'var(--neg)'], ['outgoing', 'Received', '£24.6M', 'var(--accent-strong)'], ['all', 'Net', '+£6.4M', 'var(--accent-strong)']];
+  const tiles = [['incoming', 'Spent', '€18.2M', 'var(--neg)'], ['outgoing', 'Received', '€24.6M', 'var(--accent-strong)'], ['all', 'Net', '+€6.4M', 'var(--accent-strong)']];
   const seasons = [['2026/27', 2.5], ['2025/26', 2.2], ['2024/25', 4.8], ['2023/24', -3.1]];
   const max = 5;
   return {
@@ -939,9 +944,13 @@ class Component extends DCLogic {
       openStadium: () => this.setState({ sheet: 'stadium' }),
       openStadiums: () => this.setState({ sheet: 'stadiums' }),
       matchOpen: this.state.sheet === 'match',
-      openMatch: (m) => this.setState({ sheet: 'match', matchInfo: (m && m.opp) ? m : null }),
+      openMatch: (m) => this.setState({ sheet: 'match', matchEditing: false, matchInfo: (m && m.opp) ? m : null }),
+      matchViewing: !this.state.matchEditing,
+      matchEditing: !!this.state.matchEditing,
+      editMatch: () => this.setState({ matchEditing: true }),
+      stopEdit: () => this.setState({ matchEditing: false }),
       matchInfo: this.state.matchInfo || null,
-      closeSheet: () => this.setState({ sheet: null, sheetFull: false }),
+      closeSheet: () => this.setState({ matchEditing: false, sheet: null, sheetFull: false }),
       themeName: this.props.theme ?? 'dark',
       pitchOp: pitch === 'off' ? 0 : pitch === 'subtle' ? 0.4 : 1,
       showBall: pitch !== 'off',
@@ -976,7 +985,7 @@ class Component extends DCLogic {
         statusColor: s.live ? 'var(--accent-strong)' : s.pos === 1 ? 'var(--gold)' : 'var(--ink-3)',
         finish: s.pos + (s.pos === 1 ? 'st' : s.pos === 2 ? 'nd' : 'rd'),
         finishStyle: 'display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 28px; border-radius: 8px; font-family: "Archivo Expanded", Archivo, sans-serif; font-size: 13px; font-weight: 800; ' + (s.pos === 1 ? 'background: var(--gold-soft); color: var(--gold)' : 'background: var(--surface-3); color: var(--ink-2)'),
-        net: (s.net >= 0 ? '+£' : '−£') + Math.abs(s.net).toFixed(1) + 'M',
+        net: (s.net >= 0 ? '+€' : '−€') + Math.abs(s.net).toFixed(1) + 'M',
         netColor: s.net >= 0 ? 'var(--pos)' : 'var(--neg)'
       }))
     };

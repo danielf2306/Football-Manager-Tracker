@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edit league row sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+
+  <div style="position: sticky; top: 0; z-index: 3; flex: none; border-bottom: 1px solid var(--line-soft); background: var(--surface)">
+    <sc-if value="{{isMobile}}" hint-placeholder-val="{{ false }}">
+      <button type="button" aria-label="Toggle full height" onClick="{{toggleExpand}}" style="width: 100%; height: 22px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 40px; height: 4px; border-radius: 999px; background: var(--surface-3)"></span></button>
+    </sc-if>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 12px 16px">
+      <h2 style="flex: 1; margin: 0; font-size: 17px; font-weight: 800">Edit row</h2>
+      <button type="button" aria-label="Close" onClick="{{close}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+    </div>
+  </div>
+
+  <div style="flex: 1; padding: 16px 16px 20px; display: flex; flex-direction: column; gap: 18px">
+
+    <section style="{{heroStyle}}">
+      <span style="{{crestStyle}}">{{short}}</span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 18px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere">{{club}}</span>
+        <span style="font-size: 13px; font-weight: 600; color: var(--ink-3)">Manual standings fix</span>
+      </div>
+      <span style="{{bandStyle}}"></span>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <h3 style="{{h3}}">Position &amp; points</h3>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+        <sc-for list="{{steppers}}" as="s" hint-placeholder-count="2">
+          <div style="display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface-2)">
+            <span style="font-size: 13px; font-weight: 700; color: var(--ink-2)">{{s.label}}</span>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px">
+              <button type="button" aria-label="{{s.downLabel}}" onClick="{{s.down}}" style="{{stepBtn}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"></path></svg></button>
+              <span aria-label="{{s.label}}" style="flex: 1; text-align: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 26px; font-weight: 800">{{s.value}}</span>
+              <button type="button" aria-label="{{s.upLabel}}" onClick="{{s.up}}" style="{{stepPlus}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 10px">
+        <h3 style="{{h3}}">Qualification</h3>
+        <span style="font-size: 12px; font-weight: 600; color: var(--ink-4)">Colours this row</span>
+      </div>
+      <div role="radiogroup" aria-label="Row qualification" style="display: flex; flex-direction: column; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface-2); overflow: hidden">
+        <sc-for list="{{quals}}" as="q" hint-placeholder-count="13">
+          <button type="button" role="radio" aria-checked="{{q.on}}" onClick="{{q.pick}}" style="{{q.rowStyle}}">
+            <span style="{{q.swatch}}"></span>
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; text-align: left">
+              <span style="font-size: 14px; font-weight: 700; color: var(--ink)">{{q.label}}</span>
+              <span style="font-size: 12px; font-weight: 500; color: var(--ink-3)">{{q.sub}}</span>
+            </span>
+            <span style="{{q.radio}}"><span style="{{q.dot}}"></span></span>
+          </button>
+        </sc-for>
+      </div>
+      <p style="margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-3)">Overrides what colour band this team gets on the standings — handy for promotion, European qualification, or relegation that the league default for this position doesn't cover.</p>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 10px">
+        <h3 style="{{h3}}">Points deduction</h3>
+        <span style="font-size: 12px; font-weight: 600; color: var(--ink-4)">Carried forward</span>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface-2)">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+          <span style="font-size: 13px; font-weight: 700; color: var(--ink-2)">Points</span>
+          <div style="display: flex; align-items: center; gap: 6px">
+            <button type="button" aria-label="Smaller deduction" onClick="{{dedDown}}" style="{{stepBtn}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"></path></svg></button>
+            <span aria-label="Points deduction" style="{{dedStyle}}">{{dedLabel}}</span>
+            <button type="button" aria-label="Bigger deduction" onClick="{{dedUp}}" style="{{stepPlus}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+          </div>
+        </div>
+        <input value="{{reason}}" placeholder="Reason (e.g. financial breach)" aria-label="Deduction reason" style="width: 100%; box-sizing: border-box; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 15px Archivo, sans-serif">
+      </div>
+      <p style="margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-3)">Stays attached to this team in future snapshots automatically — no need to re-enter it every upload.</p>
+    </section>
+  </div>
+
+  <div style="position: sticky; bottom: 0; z-index: 3; display: flex; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line-soft); background: var(--surface)">
+    <button type="button" onClick="{{close}}" style="flex: 1; height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 800 14px Archivo, sans-serif; cursor: pointer">Cancel</button>
+    <button type="button" onClick="{{save}}" style="{{saveStyle}}">{{saveLabel}}</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"row":{"editor":null},"onClose":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":460,"height":1407}}'>
+const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
+const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
+// value, label, sub, colour — same 13 options as QUAL_OPTIONS in EditLeagueRowSheet.tsx, colours from QUAL (leagueThemes.ts)
+const QUALS = [
+  ['', 'Auto', 'League default for this position', null],
+  ['none', 'None', 'No qualification', 'none'],
+  ['champion', 'Champions', 'Won the league', '#F5B301'],
+  ['promotion', 'Promoted', 'Moves up a division', '#16A34A'],
+  ['promotion_playoff', 'Promotion playoff place', '', '#65A30D'],
+  ['cl_group', 'Champions League', 'Qualified · group stage', '#1E3A8A'],
+  ['cl_qualifier', 'Champions League', 'Qualified · qualifiers', '#3B82C4'],
+  ['el_group', 'Europa League', 'Qualified · group stage', '#C2410C'],
+  ['el_qualifier', 'Europa League', 'Qualified · qualifiers', '#EA8C4B'],
+  ['ecl_group', 'Conference League', 'Qualified · group stage', '#0F766E'],
+  ['ecl_qualifier', 'Conference League', 'Qualified · qualifiers', '#3F9D94'],
+  ['relegation_playoff', 'Relegation playoff place', '', '#B45309'],
+  ['relegation', 'Relegated', 'Drops down a division', '#DC2626']
+];
+const AUTO = { 1: '#F5B301', 2: '#3F9D94', 3: '#3F9D94', 13: '#DC2626', 14: '#DC2626' };
+const DEFAULT_ROW = { pos: 3, club: "Hapoel Be'er Sheva", short: 'HBS', color: '#c8102e', pts: 23, qual: '', ded: 0, reason: '' };
+const ord = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { key: null, pos: 0, pts: 0, qual: '', ded: 0, saving: false }; }
+  renderVals() {
+    const R = Object.assign({}, DEFAULT_ROW, (this.props.row && this.props.row.club) ? this.props.row : {});
+    let st = this.state;
+    if (st.key !== R.short) {
+      st = { key: R.short, pos: R.pos, pts: R.pts, qual: R.qual || '', ded: R.ded || 0, saving: false };
+      this.state = st;
+    }
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const set = (o) => () => this.setState(o);
+    const q = QUALS.find((x) => x[0] === st.qual);
+    const band = st.qual === '' ? (AUTO[st.pos] || 'transparent') : (q && q[3] !== 'none' ? q[3] : 'transparent');
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' --team: ' + (this.props.accent ?? '#00A651') + '; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums',
+      isMobile: (this.props.variant ?? 'desktop') === 'mobile',
+      close: () => { if (this.props.onClose) this.props.onClose(); },
+      toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
+      save: () => {
+        if (this.state.saving) return;
+        this.setState({ saving: true });
+        setTimeout(() => { this.setState({ saving: false }); if (this.props.onClose) this.props.onClose(); }, 900);
+      },
+      saveLabel: st.saving ? 'Saving…' : 'Save row',
+      saveStyle: 'flex: 1.4; height: 48px; border-radius: 12px; border: 0; background: var(--team); color: var(--on-team); font: 800 14px Archivo, sans-serif; cursor: pointer; opacity: ' + (st.saving ? '.6' : '1'),
+      h3: 'margin: 0; font-size: 11.5px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)',
+      heroStyle: 'position: relative; display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 18px; border: 1px solid var(--line-soft); overflow: hidden; background: linear-gradient(150deg, color-mix(in srgb, ' + R.color + ' 22%, transparent), var(--surface-2) 70%)',
+      crestStyle: 'width: 52px; height: 52px; flex: none; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: linear-gradient(150deg, ' + R.color + ', color-mix(in srgb, ' + R.color + ' 52%, #000)); color: #ffffff; font-family: "Archivo Expanded", Archivo, sans-serif; font-size: 13px; font-weight: 800',
+      bandStyle: 'position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: ' + band,
+      club: R.club, short: R.short,
+      stepBtn: 'width: 42px; height: 42px; flex: none; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer',
+      stepPlus: 'width: 42px; height: 42px; flex: none; border-radius: 10px; border: 0; background: var(--accent-soft); color: var(--accent-strong); display: flex; align-items: center; justify-content: center; cursor: pointer',
+      steppers: [
+        { label: 'Position', value: ord(st.pos), downLabel: 'Move up a place', upLabel: 'Move down a place', down: set({ pos: Math.max(1, st.pos - 1) }), up: set({ pos: Math.min(30, st.pos + 1) }) },
+        { label: 'Points', value: st.pts, downLabel: 'Fewer points', upLabel: 'More points', down: set({ pts: Math.max(0, st.pts - 1) }), up: set({ pts: Math.min(150, st.pts + 1) }) }
+      ],
+      quals: QUALS.map((x, i) => {
+        const on = st.qual === x[0];
+        const autoColor = AUTO[st.pos];
+        const col = x[3] === null ? (autoColor || 'var(--surface-3)') : x[3] === 'none' ? null : x[3];
+        return {
+          label: x[1], sub: x[0] === '' ? x[2] + (autoColor ? '' : ' · none at ' + ord(st.pos)) : x[2] || ' ', on: on ? 'true' : 'false', pick: set({ qual: x[0] }),
+          rowStyle: 'width: 100%; min-height: 54px; display: flex; align-items: center; gap: 12px; padding: 8px 14px; border: 0; color: inherit; font: inherit; cursor: pointer; ' + (i > 0 ? 'border-top: 1px solid var(--line-soft); ' : '') + (on ? 'background: var(--accent-soft)' : 'background: transparent'),
+          swatch: 'width: 6px; height: 30px; flex: none; border-radius: 3px; ' + (col ? 'background: ' + col : 'background: transparent; border: 1px dashed var(--line)') + (x[0] === '' ? '; opacity: .55' : ''),
+          radio: 'width: 20px; height: 20px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 2px solid ' + (on ? 'var(--team)' : 'var(--line)'),
+          dot: 'width: 10px; height: 10px; border-radius: 50%; background: ' + (on ? 'var(--team)' : 'transparent')
+        };
+      }),
+      dedLabel: st.ded > 0 ? '−' + st.ded : '0',
+      dedStyle: 'min-width: 48px; text-align: center; font-family: "Archivo Expanded", Archivo, sans-serif; font-size: 20px; font-weight: 800; color: ' + (st.ded > 0 ? 'var(--neg)' : 'var(--ink)'),
+      dedDown: set({ ded: Math.max(0, st.ded - 1) }), dedUp: set({ ded: Math.min(50, st.ded + 1) }),
+      reason: R.reason || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

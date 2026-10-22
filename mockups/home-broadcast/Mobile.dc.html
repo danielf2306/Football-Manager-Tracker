@@ -271,7 +271,7 @@ a{color:inherit}a:hover{color:inherit}
               </span>
               <span role="cell" style="text-align: right; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 12px; font-weight: 800">{{t.pts}}</span>
               <span role="cell" style="display: flex; justify-content: flex-end">
-                <button type="button" aria-label="Edit {{t.club}}" style="width: 22px; height: 32px; border: 0; background: transparent; color: var(--ink-3); display: flex; align-items: center; justify-content: center">
+                <button type="button" aria-label="Edit {{t.club}}" onClick="{{t.edit}}" style="width: 22px; height: 32px; border: 0; background: transparent; color: var(--ink-3); display: flex; align-items: center; justify-content: center">
                   <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg>
                 </button>
               </span>
@@ -497,7 +497,12 @@ a{color:inherit}a:hover{color:inherit}
     <div style="position: fixed; inset: 0; z-index: 30">
       <button type="button" aria-label="Close match details" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
       <div role="dialog" aria-label="Match details" style="{{sheetFrame}} ">
-        <dc-import name="MatchSheet" match="{{matchInfo}}" on-open-stadium="{{openStadium}}" on-open-competition="{{openCompetition}}" on-open-manager="{{openManager}}" on-open-player="{{openPlayer}}" on-open-team="{{openTeam}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="100%,100%"></dc-import>
+        <sc-if value="{{matchViewing}}" hint-placeholder-val="{{ true }}">
+          <dc-import name="MatchSheet" on-edit="{{editMatch}}" match="{{matchInfo}}" on-open-stadium="{{openStadium}}" on-open-competition="{{openCompetition}}" on-open-manager="{{openManager}}" on-open-player="{{openPlayer}}" on-open-team="{{openTeam}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="100%,100%"></dc-import>
+        </sc-if>
+        <sc-if value="{{matchEditing}}" hint-placeholder-val="{{ false }}">
+          <dc-import name="EditMatchSheet" match="{{matchInfo}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-cancel="{{stopEdit}}" on-saved="{{stopEdit}}" hint-size="100%,100%"></dc-import>
+        </sc-if>
       </div>
     </div>
   </sc-if>
@@ -533,6 +538,14 @@ a{color:inherit}a:hover{color:inherit}
       <button type="button" aria-label="Close team profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
       <div role="dialog" aria-label="Team profile" style="{{sheetFrame}}">
         <dc-import name="TeamSheet" club="{{teamClub}}" on-open-stadium="{{openStadium}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="100%,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{editRowOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 30">
+      <button type="button" aria-label="Close edit row" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div role="dialog" aria-label="Edit league table row" style="{{sheetFrame}}">
+        <dc-import name="EditRowSheet" row="{{editRow}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="100%,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -656,7 +669,7 @@ const CAT_DEFS = [
   ['Honours', 3, 'var(--gold)', 'var(--gold-soft)', 'M7 4h10v5a5 5 0 0 1-10 0z', 'M8 21h8M12 17v4M17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3', 'trophies won', null, '3', null],
   ['Streaks & Records', 2, '#f97316', 'rgba(249,115,22,.14)', 'M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 2 1.2 3 2.5 3 0-3-1-5.5 0-8z', 'M12 3v0', 'best win streak', null, '9 win run', null],
   ['Rivals & Venues', 3, '#f4607a', 'rgba(244,96,122,.13)', 'M14.5 17.5 3 6V3h3l11.5 11.5', 'M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 21 18v3h-3', 'opponents faced', null, '38', null],
-  ['Recruitment', 1, 'var(--pos)', 'var(--pos-soft)', 'M3 7h18v12H3z', 'M16 13h2M3 7l3-4h12l3 4', 'net spend', null, '+£6.4M', null]
+  ['Recruitment', 1, 'var(--pos)', 'var(--pos-soft)', 'M3 7h18v12H3z', 'M16 13h2M3 7l3-4h12l3 4', 'net spend', null, '+€6.4M', null]
 ];
 const CATS = CAT_DEFS.map((c) => ({
   label: c[0], href: c[0] === 'Trajectory' ? 'CategoryMobile.dc.html' : '#', count: c[1], tint: c[2], soft: c[3], d1: c[4], d2: c[5], note: c[6],
@@ -730,11 +743,17 @@ class Component extends DCLogic {
       openReview: () => this.setState({ review: true }),
       closeReview: () => this.setState({ review: false }),
       matchOpen: this.state.sheet === 'match',
-      openMatch: (m) => this.setState({ sheet: 'match', matchInfo: (m && m.opp) ? m : null }),
+      openMatch: (m) => this.setState({ sheet: 'match', matchEditing: false, matchInfo: (m && m.opp) ? m : null }),
+      matchViewing: !this.state.matchEditing,
+      matchEditing: !!this.state.matchEditing,
+      editMatch: () => this.setState({ matchEditing: true }),
+      stopEdit: () => this.setState({ matchEditing: false }),
       matchInfo: this.state.matchInfo || null,
       playerOpen: this.state.sheet === 'player',
       openPlayer: () => this.setState({ sheet: 'player' }),
       teamOpen: this.state.sheet === 'team',
+      editRowOpen: this.state.sheet === 'editRow',
+      editRow: this.state.editRow || null,
       missingOpen: !!this.state.missingOpen,
       missingExpanded: this.state.missingOpen ? 'true' : 'false',
       toggleMissing: () => this.setState({ missingOpen: !this.state.missingOpen }),
@@ -781,7 +800,7 @@ class Component extends DCLogic {
       openTeam: (c) => this.setState({ sheet: 'team', teamClub: typeof c === 'string' ? c : (this.state.teamClub || 'MTA') }),
       teamClub: this.state.teamClub || 'MTA',
       openBeitar: () => this.setState({ sheet: 'team', teamClub: 'BEI' }),
-      closeSheet: () => this.setState({ sheet: null, sheetFull: false }),
+      closeSheet: () => this.setState({ matchEditing: false, sheet: null, sheetFull: false }),
       toggleSheetFull: () => this.setState({ sheetFull: !this.state.sheetFull }),
       sheetFrame: 'position: absolute; left: 0; right: 0; bottom: 0; height: ' + (this.state.sheetFull ? '100%' : '90%') + '; border-radius: ' + (this.state.sheetFull ? '0' : '24px 24px 0 0') + '; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -20px 50px -20px rgba(0,0,0,.8)',
       themeName: this.props.theme ?? 'dark',
@@ -799,7 +818,7 @@ class Component extends DCLogic {
         { cat: 'Streaks', tint: 'var(--pos)', big: '9', sub: 'best win streak' },
         { cat: 'Rivals', tint: '#5aa9ff', big: '38', sub: 'opponents faced' },
         { cat: 'Trajectory · new', tint: 'var(--accent-strong)', big: '84 pts', sub: 'Best league season · 2025/26' },
-        { cat: 'Recruitment · new', tint: 'var(--pos)', big: '+£6.4M', sub: 'Net transfer balance' }
+        { cat: 'Recruitment · new', tint: 'var(--pos)', big: '+€6.4M', sub: 'Net transfer balance' }
       ],
       cats: CATS,
       fixtures: [
@@ -828,6 +847,7 @@ class Component extends DCLogic {
         const gd = r[8] - r[9];
         return {
           isGap: false, isRow: true, open: r[2] === 'MH' ? () => {} : () => this.setState({ sheet: 'team', teamClub: r[2] }),
+          edit: () => this.setState({ sheet: 'editRow', editRow: { pos: r[0], club: r[1], short: r[2], color: r[3] || (this.props.accent ?? '#00A651'), pts: r[11] } }),
           pos: r[0], club: r[1], short: r[2], color: r[3] || 'var(--team)', p: r[4], w: r[5], d: r[6], l: r[7], gf: r[8], ga: r[9], pts: r[11],
           gd: (gd > 0 ? '+' : '') + gd, gdColor: gd < 0 ? 'var(--neg)' : gd > 0 ? 'var(--pos)' : 'var(--ink-2)',
           form: r[10].split('').map((x) => ({ letter: x, title: x === 'W' ? 'Win' : x === 'D' ? 'Draw' : 'Loss',

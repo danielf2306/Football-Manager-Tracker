@@ -2,6 +2,22 @@
   "v": 3,
   "attachments": {},
   "boards": {
+    "AddMatchSheet.dc.html": {
+      "h": 1070,
+      "is_interactive": true,
+      "title": "Form · Add match",
+      "w": 440,
+      "x": 5580,
+      "y": 2802
+    },
+    "BracketTree.dc.html": {
+      "h": 846,
+      "is_interactive": true,
+      "title": "Component · Knockout bracket tree",
+      "w": 1000,
+      "x": 7680,
+      "y": 0
+    },
     "Category.dc.html": {
       "expand": "fill",
       "h": 1560,
@@ -12,13 +28,37 @@
       "y": 3320
     },
     "CategoryMobile.dc.html": {
+      "expand": "fill",
       "h": 1800,
       "is_interactive": true,
       "title": "All stats · Category · Mobile",
       "w": 390,
       "x": 1520,
-      "y": 3320,
-      "expand": "fill"
+      "y": 3320
+    },
+    "CompetitionPage.dc.html": {
+      "h": 1352,
+      "is_interactive": true,
+      "title": "Page · Competition",
+      "w": 960,
+      "x": 6640,
+      "y": 0
+    },
+    "DrillSheet.dc.html": {
+      "h": 655,
+      "is_interactive": true,
+      "title": "Sheet · All stats drill-down",
+      "w": 1071,
+      "x": 7960,
+      "y": 2476
+    },
+    "KnockoutSheet.dc.html": {
+      "h": 1037,
+      "is_interactive": true,
+      "title": "Sheet · Knockout bracket (upload)",
+      "w": 1020,
+      "x": 7680,
+      "y": 900
     },
     "Main.dc.html": {
       "expand": "fill",
@@ -29,8 +69,16 @@
       "x": 0,
       "y": 0
     },
+    "ManagerSheet.dc.html": {
+      "h": 860,
+      "is_interactive": true,
+      "title": "Sheet · Manager profile",
+      "w": 460,
+      "x": 6100,
+      "y": 0
+    },
     "MatchSheet.dc.html": {
-      "h": 2476,
+      "h": 2502,
       "is_interactive": true,
       "title": "Sheet · Match details",
       "w": 460,
@@ -38,133 +86,101 @@
       "y": 0
     },
     "Mobile.dc.html": {
+      "expand": "fill",
       "h": 3000,
       "is_interactive": true,
       "title": "Home · Mobile",
       "w": 390,
       "x": 1520,
-      "y": 0,
-      "expand": "fill"
+      "y": 0
     },
     "PlayerSheet.dc.html": {
-      "x": 2940,
-      "y": 0,
-      "w": 900,
       "h": 2316,
+      "is_interactive": true,
       "title": "Sheet · Player profile",
-      "is_interactive": true
-    },
-    "TeamSheet.dc.html": {
-      "x": 3920,
-      "y": 0,
-      "w": 460,
-      "h": 1615,
-      "title": "Sheet · Team profile",
-      "is_interactive": true
-    },
-    "SeasonReview.dc.html": {
-      "x": 4460,
-      "y": 0,
-      "w": 960,
-      "h": 3872,
-      "title": "Page · Season review",
-      "is_interactive": true
-    },
-    "RivalSheet.dc.html": {
-      "x": 5500,
-      "y": 0,
-      "w": 520,
-      "h": 2470,
-      "title": "Sheet · Head-to-head",
-      "is_interactive": true
-    },
-    "ManagerSheet.dc.html": {
-      "x": 6100,
-      "y": 0,
-      "w": 460,
-      "h": 860,
-      "title": "Sheet · Manager profile",
-      "is_interactive": true
-    },
-    "CompetitionPage.dc.html": {
-      "x": 6640,
-      "y": 0,
-      "w": 960,
-      "h": 1352,
-      "title": "Page · Competition",
-      "is_interactive": true
-    },
-    "BracketTree.dc.html": {
-      "x": 7680,
-      "y": 0,
-      "w": 1000,
-      "h": 846,
-      "title": "Component · Knockout bracket tree",
-      "is_interactive": true
-    },
-    "KnockoutSheet.dc.html": {
-      "x": 7680,
-      "y": 900,
-      "w": 1020,
-      "h": 1037,
-      "title": "Sheet · Knockout bracket (upload)",
-      "is_interactive": true
-    },
-    "StadiumSheet.dc.html": {
-      "x": 8780,
-      "y": 0,
-      "w": 480,
-      "h": 2215,
-      "title": "Sheet · Stadium",
-      "is_interactive": true
-    },
-    "StadiumsList.dc.html": {
-      "x": 9340,
-      "y": 0,
-      "w": 520,
-      "h": 1780,
-      "title": "Sheet · Grounds list",
-      "is_interactive": true
-    },
-    "DrillSheet.dc.html": {
-      "x": 9940,
-      "y": 0,
-      "w": 460,
-      "h": 470,
-      "title": "Sheet · All stats drill-down",
-      "is_interactive": true
-    },
-    "UploadSheet.dc.html": {
-      "x": 10480,
-      "y": 0,
-      "w": 520,
-      "h": 540,
-      "title": "Form · Upload match",
-      "is_interactive": true
-    },
-    "AddMatchSheet.dc.html": {
-      "x": 11080,
-      "y": 0,
-      "w": 440,
-      "h": 1070,
-      "title": "Form · Add match",
-      "is_interactive": true
+      "w": 900,
+      "x": 2940,
+      "y": 0
     },
     "PluginSheet.dc.html": {
-      "x": 11600,
-      "y": 0,
-      "w": 520,
-      "h": 1880,
+      "h": 1705,
+      "is_interactive": true,
       "title": "Sheet · In-game plugin (INS)",
-      "is_interactive": true
+      "w": 1440,
+      "x": 2400,
+      "y": 3020
+    },
+    "RivalSheet.dc.html": {
+      "h": 2470,
+      "is_interactive": true,
+      "title": "Sheet · Head-to-head",
+      "w": 520,
+      "x": 5500,
+      "y": 0
+    },
+    "SeasonReview.dc.html": {
+      "h": 3872,
+      "is_interactive": true,
+      "title": "Page · Season review",
+      "w": 960,
+      "x": 4460,
+      "y": 0
     },
     "SettingsSheet.dc.html": {
-      "x": 12200,
-      "y": 0,
-      "w": 440,
       "h": 3370,
+      "is_interactive": true,
       "title": "Sheet · Settings",
-      "is_interactive": true
+      "w": 440,
+      "x": 12200,
+      "y": 0
+    },
+    "StadiumSheet.dc.html": {
+      "h": 2215,
+      "is_interactive": true,
+      "title": "Sheet · Stadium",
+      "w": 480,
+      "x": 6458,
+      "y": 1937
+    },
+    "StadiumsList.dc.html": {
+      "h": 1780,
+      "is_interactive": true,
+      "title": "Sheet · Grounds list",
+      "w": 520,
+      "x": 7160,
+      "y": 2372
+    },
+    "TeamSheet.dc.html": {
+      "h": 1615,
+      "is_interactive": true,
+      "title": "Sheet · Team profile",
+      "w": 460,
+      "x": 3920,
+      "y": 0
+    },
+    "UploadSheet.dc.html": {
+      "h": 540,
+      "is_interactive": true,
+      "title": "Form · Upload match",
+      "w": 520,
+      "x": 7902,
+      "y": 3603
+    },
+    "EditMatchSheet.dc.html": {
+      "h": 4966,
+      "is_interactive": true,
+      "title": "Form · Edit match",
+      "w": 460,
+      "x": 12720,
+      "y": 0
+    },
+    "EditRowSheet.dc.html": {
+      "h": 1407,
+      "is_interactive": true,
+      "title": "Form · Edit league table row",
+      "w": 460,
+      "x": 13260,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -226,7 +242,9 @@
     "UploadSheet.dc.html",
     "AddMatchSheet.dc.html",
     "PluginSheet.dc.html",
-    "SettingsSheet.dc.html"
+    "SettingsSheet.dc.html",
+    "EditMatchSheet.dc.html",
+    "EditRowSheet.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"

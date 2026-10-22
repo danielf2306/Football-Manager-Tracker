@@ -26,7 +26,7 @@ body{margin:0}
         <h2 style="margin: 0; font-size: 16px; font-weight: 800">Match details</h2>
         <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)"><button type="button" onClick="{{openCompetition}}" style="border: 0; padding: 0; background: transparent; font: inherit; color: var(--accent-strong); cursor: pointer">{{mComp}}</button> · {{mDate}}</span>
       </div>
-      <button type="button" aria-label="Edit match" style="height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 800 11px Archivo, sans-serif; letter-spacing: .1em; text-transform: uppercase; cursor: pointer">Edit</button>
+      <button type="button" aria-label="Edit match" onClick="{{edit}}" style="height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 800 11px Archivo, sans-serif; letter-spacing: .1em; text-transform: uppercase; cursor: pointer">Edit</button>
       <button type="button" aria-label="Delete match" onClick="{{askDelete}}" style="height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--neg) 40%, transparent); background: transparent; color: var(--neg); font: 800 11px Archivo, sans-serif; letter-spacing: .1em; text-transform: uppercase; cursor: pointer">Delete</button>
       <button type="button" aria-label="Close" onClick="{{close}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer">
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
@@ -204,7 +204,7 @@ body{margin:0}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onOpenPlayer":{"editor":null},"onToggleExpand":{"editor":null},"onOpenTeam":{"editor":null},"match":{"editor":null},"onOpenManager":{"editor":null},"onOpenCompetition":{"editor":null},"onOpenStadium":{"editor":null},"$preview":{"width":460,"height":2476}}'>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onOpenPlayer":{"editor":null},"onToggleExpand":{"editor":null},"onOpenTeam":{"editor":null},"match":{"editor":null},"onOpenManager":{"editor":null},"onOpenCompetition":{"editor":null},"onOpenStadium":{"editor":null},"onEdit":{"editor":null},"$preview":{"width":460,"height":2502}}'>
 const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--warn:#f5b945;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
 const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--warn:#a16207;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--gold-soft:rgba(154,111,0,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
 const CMP = [
@@ -293,6 +293,7 @@ class Component extends DCLogic {
       openCompetition: () => { if (this.props.onOpenCompetition) this.props.onOpenCompetition(); },
       openManager: () => { if (this.props.onOpenManager) this.props.onOpenManager(); },
       openTeam: () => { if (this.props.onOpenTeam) this.props.onOpenTeam(MI.short); },
+      edit: () => { if (this.props.onEdit) this.props.onEdit(); },
       askDelete: () => this.setState({ confirming: true }),
       cancelDelete: () => this.setState({ confirming: false }),
       confirming: this.state.confirming,
