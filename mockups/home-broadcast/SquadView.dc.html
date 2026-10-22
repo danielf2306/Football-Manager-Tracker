@@ -190,21 +190,21 @@ const SQUAD = [
   ['[Player L]', 31, 'GK', '', 2, 0, 0, 6.80, 'Israel', true, false, ''],
   ['[Player Q]', 2, 'RB', 'RWB', 15, 0, 2, 7.02, 'Israel', false, false, ''],
   ['[Player N]', 4, 'CB', '', 16, 1, 0, 7.19, 'Serbia', false, true, ''],
-  ['[Player O]', 5, 'CB', 'CDM', 14, 1, 1, 7.08, 'Israel', false, false, ''],
+  ['[Player O]', 5, 'CB', 'CDM', 14, 0, 1, 7.08, 'Israel', false, false, ''],
   ['[Player P]', 3, 'LB', 'LWB', 16, 0, 4, 7.11, 'Portugal', false, true, ''],
   ['[Player K]', 24, 'CB', '', 6, 0, 1, 6.84, 'Israel', true, false, 'Birth date, transfer'],
   ['[Player J]', 23, 'RB', 'CB', 5, 0, 0, 6.71, 'Israel', false, false, ''],
   ['[Player R]', 6, 'CDM', 'CB', 16, 1, 2, 7.30, 'Nigeria', false, true, ''],
-  ['[Player S]', 8, 'CM', 'CDM', 15, 2, 3, 7.22, 'Israel', false, true, ''],
+  ['[Player S]', 8, 'CM', 'CDM', 15, 1, 3, 7.22, 'Israel', false, true, ''],
   ['[Player D]', 10, 'CAM', 'CM', 16, 5, 9, 7.52, 'Brazil', false, true, ''],
-  ['[Player F]', 14, 'CM', '', 11, 1, 1, 6.93, 'Israel', false, false, ''],
-  ['[Player V]', null, 'CM', 'CAM', 8, 1, 0, 6.88, 'Israel', false, false, 'Shirt number, transfer'],
+  ['[Player F]', 14, 'CM', '', 11, 0, 1, 6.93, 'Israel', false, false, ''],
+  ['[Player V]', null, 'CM', 'CAM', 8, 0, 0, 6.88, 'Israel', false, false, 'Shirt number, transfer'],
   ['[Player H]', 21, 'LM', 'LW', 7, 0, 2, 6.90, 'Ghana', false, false, ''],
   ['[Player A]', 9, 'ST', 'CF', 16, 14, 4, 7.48, 'Israel', false, true, ''],
   ['[Player B]', 11, 'LW', 'LM', 15, 9, 7, 7.36, 'France', false, true, ''],
   ['[Player C]', 7, 'RW', 'RM', 13, 4, 3, 7.41, 'Israel', false, true, ''],
-  ['[Player E]', 17, 'RW', 'ST', 12, 2, 1, 6.97, 'Israel', false, false, ''],
-  ['[Player G]', 19, 'ST', '', 19, 6, 2, 7.05, 'Israel', true, false, 'Birth date']
+  ['[Player E]', 17, 'RW', 'ST', 12, 1, 1, 6.97, 'Israel', false, false, ''],
+  ['[Player G]', 19, 'ST', '', 14, 2, 2, 7.05, 'Israel', true, false, 'Birth date']
 ].map((p, i) => ({ id: i + 1, name: p[0], shirt: p[1], pos: p[2], pos2: p[3] ? p[3].split(',') : [], apps: p[4], g: p[5], a: p[6], r: p[7], nation: p[8], youth: p[9], photo: p[10], missing: p[11] }));
 const FORMS = {
   '4-3-3': [['GK', 50, 88], ['LB', 15, 68], ['CB', 38, 72], ['CB', 62, 72], ['RB', 85, 68], ['CDM', 24, 49], ['CM', 50, 49], ['CAM', 76, 49], ['LW', 19, 22], ['ST', 50, 16], ['RW', 81, 22]],

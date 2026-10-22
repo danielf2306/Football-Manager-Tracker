@@ -540,7 +540,7 @@ a{color:inherit}a:hover{color:inherit}
     </sc-if>
     <sc-if value="{{isStats}}" hint-placeholder-val="{{ false }}">
     <main style="width: 100%; max-width: 1152px; margin: 0 auto; box-sizing: border-box; padding: 24px 24px 64px">
-      <dc-import name="StatsView" on-open-match="{{openMatch}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-open-player="{{openPlayerFromTab}}" hint-size="100%,1500px"></dc-import>
+      <dc-import name="StatsView" on-open-team="{{openTeam}}" on-open-manager="{{openManager}}" on-open-stadium="{{openStadium}}" on-open-stadiums="{{openStadiums}}" on-open-match="{{openMatch}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-open-player="{{openPlayerFromTab}}" hint-size="100%,1500px"></dc-import>
     </main>
     </sc-if>
   </div>
