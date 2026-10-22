@@ -109,6 +109,22 @@
       "h": 1300,
       "title": "Sheet · Knockout bracket (upload)",
       "is_interactive": true
+    },
+    "StadiumSheet.dc.html": {
+      "x": 8780,
+      "y": 0,
+      "w": 480,
+      "h": 1900,
+      "title": "Sheet · Stadium",
+      "is_interactive": true
+    },
+    "StadiumsList.dc.html": {
+      "x": 9340,
+      "y": 0,
+      "w": 520,
+      "h": 1700,
+      "title": "Sheet · Grounds list",
+      "is_interactive": true
     }
   },
   "createdOnFiles": {
@@ -163,7 +179,9 @@
     "ManagerSheet.dc.html",
     "CompetitionPage.dc.html",
     "BracketTree.dc.html",
-    "KnockoutSheet.dc.html"
+    "KnockoutSheet.dc.html",
+    "StadiumSheet.dc.html",
+    "StadiumsList.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"

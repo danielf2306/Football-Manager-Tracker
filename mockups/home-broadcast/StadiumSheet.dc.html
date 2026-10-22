@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stadium sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{tokens}} --team: {{accent}}; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums">
+
+  <div style="position: sticky; top: 0; z-index: 3; flex: none; background: linear-gradient(135deg, #1e3a8a, #2563eb 70%, #38bdf8); color: #ffffff">
+    <sc-if value="{{isMobile}}" hint-placeholder-val="{{ false }}">
+      <button type="button" aria-label="Toggle full height" onClick="{{toggleExpand}}" style="width: 100%; height: 22px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer">
+        <span style="width: 40px; height: 4px; border-radius: 999px; background: rgba(255,255,255,.45)"></span>
+      </button>
+    </sc-if>
+    <div style="display: flex; align-items: center; gap: 14px; padding: 16px 16px 18px">
+      <button type="button" onClick="{{openPhoto}}" title="Change the photo" aria-label="Change the photo" style="position: relative; width: 60px; height: 60px; flex: none; padding: 0; border-radius: 15px; overflow: hidden; border: 1px solid rgba(255,255,255,.3); background: linear-gradient(180deg, #7dd3fc 0%, #bae6fd 46%, #15803d 46%, #166534 100%); cursor: pointer; box-shadow: 0 6px 14px rgba(0,0,0,.3)">
+        <span aria-hidden="true" style="position: absolute; left: 8px; right: 8px; top: 18px; height: 12px; border-radius: 6px 6px 0 0; background: rgba(15,23,42,.55)"></span>
+        <span aria-hidden="true" style="position: absolute; right: 3px; bottom: 3px; width: 20px; height: 20px; border-radius: 6px; background: rgba(0,0,0,.6); color: #ffffff; display: flex; align-items: center; justify-content: center"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg></span>
+      </button>
+      <div style="flex: 1; min-width: 0">
+        <div style="font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; opacity: .8">Stadium</div>
+        <h2 style="margin: 2px 0 0; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 19px; font-weight: 800; line-height: 1.1">Sammy Ofer Stadium</h2>
+        <div style="font-size: 12px; font-weight: 600; opacity: .85; margin-top: 3px">Haifa, Israel · 30,780 cap</div>
+      </div>
+      <button type="button" aria-label="Close" onClick="{{close}}" style="width: 40px; height: 40px; flex: none; align-self: flex-start; border-radius: 10px; border: 0; background: rgba(0,0,0,.22); color: #ffffff; display: flex; align-items: center; justify-content: center; cursor: pointer">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+      </button>
+    </div>
+  </div>
+
+  <div style="flex: 1; padding: 16px 16px 28px; display: flex; flex-direction: column; gap: 16px">
+
+    <div style="margin: 0; position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--line)">
+      <button type="button" onClick="{{openPhoto}}" title="Change the photo" style="display: block; width: 100%; aspect-ratio: 3 / 1; max-height: 170px; padding: 0; border: 0; cursor: pointer; background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 38%, #1e293b 38%, #334155 52%, #15803d 52%, #166534 100%); position: relative">
+        <span aria-hidden="true" style="position: absolute; left: 6%; right: 6%; top: 30%; height: 24%; border-radius: 40% 40% 0 0 / 60% 60% 0 0; background: rgba(226,232,240,.85)"></span>
+        <span aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 48%; background: repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 30px, transparent 30px 60px)"></span>
+      </button>
+      <button type="button" onClick="{{openPhoto}}" style="position: absolute; right: 8px; top: 8px; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.28); background: rgba(0,0,0,.55); color: #ffffff; font: 800 11px Archivo, sans-serif; letter-spacing: .04em; cursor: pointer; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px)">Change</button>
+      <div style="padding: 7px 12px; font-size: 11px; color: var(--ink-3); border-top: 1px solid var(--line-soft); background: var(--surface-2)">Photo: club media</div>
+    </div>
+
+    <section style="{{panel}}">
+      <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 2px">
+        <h3 style="{{h3}}; flex: 1">Ground</h3>
+        <button type="button" onClick="{{toggleEdit}}" aria-pressed="{{editing}}" style="height: 34px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 800 11px Archivo, sans-serif; letter-spacing: .1em; text-transform: uppercase; cursor: pointer">{{editLabel}}</button>
+      </div>
+      <sc-if value="{{notEditing}}" hint-placeholder-val="{{ true }}">
+        <sc-for list="{{ground}}" as="g" hint-placeholder-count="4"><div style="{{li}}"><span style="color: var(--ink-3); font-size: 13px; font-weight: 600">{{g.k}}</span><span style="font-size: 13px; font-weight: 700">{{g.v}}</span></div></sc-for>
+      </sc-if>
+      <sc-if value="{{editing}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 6px">
+          <sc-for list="{{groundFields}}" as="f" hint-placeholder-count="4">
+            <label style="display: flex; flex-direction: column; gap: 5px"><span style="{{gl}}">{{f.k}}<sc-if value="{{f.hasOpt}}" hint-placeholder-val="{{ false }}"><span style="{{opt}}">{{f.opt}}</span></sc-if></span><input style="width: 100%; box-sizing: border-box; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 14px Archivo, sans-serif" value="{{f.v}}" placeholder="{{f.ph}}"></label>
+          </sc-for>
+          <button type="button" onClick="{{toggleEdit}}" style="{{pri}}">Save ground details</button>
+        </div>
+      </sc-if>
+    </section>
+
+    <sc-if value="{{photoOpen}}" hint-placeholder-val="{{ false }}">
+      <section style="{{panel}}; gap: 10px">
+        <h3 style="{{h3}}">Photo</h3>
+        <div style="display: flex; gap: 8px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, #5aa9ff 12%, transparent); font-size: 12px; line-height: 1.45; color: var(--ink-2)"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5aa9ff" stroke-width="2.2" stroke-linecap="round" style="flex: none; margin-top: 1px"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>Pick a picture of the ground. It is resized and compressed here before upload, so a phone photo is fine.</div>
+        <label style="display: flex; flex-direction: column; gap: 5px"><span style="{{gl}}">Credit<span style="{{opt}}">optional</span></span><input style="width: 100%; box-sizing: border-box; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 14px Archivo, sans-serif" value="Photo: club media" placeholder="Who took it, or where it's from"></label>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <button type="button" onClick="{{closePhoto}}" style="{{pri}}; flex: 1 1 auto">Replace photo</button>
+          <button type="button" onClick="{{closePhoto}}" style="height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 800 13px Archivo, sans-serif; cursor: pointer">Save caption</button>
+          <button type="button" onClick="{{closePhoto}}" style="height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--neg) 40%, transparent); background: transparent; color: var(--neg); font: 800 13px Archivo, sans-serif; cursor: pointer">Remove photo</button>
+        </div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{editing}}" hint-placeholder-val="{{ false }}">
+      <section style="{{panel}}; gap: 10px">
+        <h3 style="{{h3}}">Real-world record</h3>
+        <div style="display: flex; gap: 8px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, #5aa9ff 12%, transparent); font-size: 12px; line-height: 1.45; color: var(--ink-2)"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5aa9ff" stroke-width="2.2" stroke-linecap="round" style="flex: none; margin-top: 1px"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>Results you played at this ground outside the save. Added on top of the FM record in the Combined block.</div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+          <sc-for list="{{rwFields1}}" as="f" hint-placeholder-count="3"><label style="display: flex; flex-direction: column; gap: 5px"><span style="{{gl}}">{{f.k}}</span><input style="width: 100%; box-sizing: border-box; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 14px Archivo, sans-serif" value="{{f.v}}" placeholder="0"></label></sc-for>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+          <sc-for list="{{rwFields2}}" as="f" hint-placeholder-count="2"><label style="display: flex; flex-direction: column; gap: 5px"><span style="{{gl}}">{{f.k}}</span><input style="width: 100%; box-sizing: border-box; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 14px Archivo, sans-serif" value="{{f.v}}" placeholder="0"></label></sc-for>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 5px"><span style="{{gl}}">Notes<span style="{{opt}}">optional</span></span><input style="width: 100%; box-sizing: border-box; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 14px Archivo, sans-serif" value="Derby days in the stands, 2019–2023." placeholder="Anything worth remembering about this ground"></label>
+        <button type="button" onClick="{{toggleEdit}}" style="{{pri}}">Save real-world record</button>
+      </section>
+    </sc-if>
+
+    <sc-for list="{{aggs}}" as="a" hint-placeholder-count="5">
+      <section style="display: flex; flex-direction: column; gap: 8px">
+        <h3 style="{{h3}}">{{a.label}}<sc-if value="{{a.hasHint}}" hint-placeholder-val="{{ false }}"><span style="{{opt}}"> · {{a.hint}}</span></sc-if></h3>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+          <sc-for list="{{a.cells}}" as="c" hint-placeholder-count="4"><div style="display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 11px 4px; border-radius: 12px; border: 1px solid {{a.border}}; background: {{a.bg}}"><span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: {{c.size}}; font-weight: 800; color: {{c.color}}; white-space: nowrap">{{c.v}}</span><span style="{{lab}}">{{c.l}}</span></div></sc-for>
+        </div>
+      </section>
+    </sc-for>
+
+    <section style="{{panel}}">
+      <h3 style="{{h3}}; margin-bottom: 2px">Visits</h3>
+      <sc-for list="{{visits}}" as="g" hint-placeholder-count="5"><div style="{{li}}"><span style="color: var(--ink-3); font-size: 13px; font-weight: 600">{{g.k}}</span><span style="font-size: 13px; font-weight: 700; text-align: right">{{g.v}}</span></div></sc-for>
+    </section>
+
+    <section style="{{panel}}">
+      <h3 style="{{h3}}; margin-bottom: 2px">Best &amp; worst</h3>
+      <sc-for list="{{extremes}}" as="m" hint-placeholder-count="2"><button type="button" onClick="{{openMatch}}" style="{{rowBtn}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 700">{{m.a}}</span><span style="font-size: 11px; color: var(--ink-3)">{{m.b}}</span></span><span style="{{m.pill}}">{{m.score}}</span></button></sc-for>
+    </section>
+
+    <section style="{{panel}}">
+      <h3 style="{{h3}}; margin-bottom: 2px">By competition <span style="{{ct}}">4</span></h3>
+      <sc-for list="{{comps}}" as="c" hint-placeholder-count="4"><div style="{{li}}"><span style="display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; font-weight: 700"><span style="width: 7px; height: 7px; flex: none; border-radius: 50%; background: {{c.color}}"></span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.name}}</span></span><span style="font-size: 12px; font-weight: 700; color: var(--ink-2); white-space: nowrap">{{c.v}}</span></div></sc-for>
+    </section>
+
+    <section style="{{panel}}">
+      <h3 style="{{h3}}; margin-bottom: 2px">Matches <span style="{{ct}}">78</span></h3>
+      <sc-for list="{{matches}}" as="m" hint-placeholder-count="8"><button type="button" onClick="{{openMatch}}" style="{{rowBtn}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 700">{{m.a}}</span><span style="font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{m.b}}</span></span><span style="{{m.pill}}">{{m.score}}</span></button></sc-for>
+      <div style="padding: 12px 0 6px; border-top: 1px solid var(--line-soft); text-align: center; font-size: 12px; font-weight: 600; color: var(--ink-3)">+ 70 earlier matches</div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onOpenMatch":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":480,"height":1900}}'>
+const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
+const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--gold-soft:rgba(154,111,0,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
+const TONE = { W: ['var(--pos-soft)', 'var(--pos)'], D: ['var(--surface-3)', 'var(--ink-2)'], L: ['var(--neg-soft)', 'var(--neg)'] };
+const res = (s) => { const p = s.split('–').map(Number); return p[0] > p[1] ? 'W' : p[0] === p[1] ? 'D' : 'L'; };
+const PILL = (s) => 'flex: none; min-width: 46px; text-align: center; padding: 5px 8px; border-radius: 8px; font-family: \'Archivo Expanded\', Archivo, sans-serif; font-size: 12px; font-weight: 800; background: ' + TONE[res(s)][0] + '; color: ' + TONE[res(s)][1];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { editing: false, photo: false }; }
+  renderVals() {
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const editing = !!this.state.editing;
+    const agg = (label, hint, p, w, d, l, gf, ga, tint) => ({ label: label, hint: hint, hasHint: !!hint,
+      border: tint ? 'color-mix(in srgb, ' + tint + ' 35%, var(--line-soft))' : 'var(--line-soft)', bg: tint ? 'color-mix(in srgb, ' + tint + ' 8%, var(--surface-2))' : 'var(--surface-2)',
+      cells: [[p, 'Played', 'var(--ink)', '18px'], [w + '–' + d + '–' + l, 'W–D–L', 'var(--ink)', '15px'], [gf + '–' + ga, 'Goals', 'var(--ink)', '15px'], [Math.round(w / p * 100) + '%', 'Win', '#5aa9ff', '18px']].map((c) => ({ v: c[0], l: c[1], color: c[2], size: c[3] })) });
+    return {
+      tokens: light ? LIGHT : DARK,
+      accent: this.props.accent ?? '#00A651',
+      isMobile: (this.props.variant ?? 'desktop') === 'mobile',
+      close: () => { if (this.props.onClose) this.props.onClose(); },
+      toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
+      openMatch: () => { if (this.props.onOpenMatch) this.props.onOpenMatch(); },
+      editing: editing, notEditing: !editing,
+      editLabel: editing ? 'Done' : 'Edit',
+      toggleEdit: () => this.setState({ editing: !editing }),
+      photoOpen: editing || !!this.state.photo,
+      openPhoto: () => this.setState({ photo: true }),
+      closePhoto: () => this.setState({ photo: false }),
+      panel: 'display: flex; flex-direction: column; padding: 14px 14px 6px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface-2)',
+      h3: 'margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 8px',
+      gl: 'display: flex; align-items: baseline; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3)',
+      opt: 'font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink-4)',
+      ct: 'font-size: 10px; font-weight: 800; letter-spacing: 0; padding: 2px 7px; border-radius: 999px; background: var(--surface-3); color: var(--ink-2)',
+      lab: 'font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3)',
+      li: 'display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; border-top: 1px solid var(--line-soft)',
+      rowBtn: 'width: 100%; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 0; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer',
+      pri: 'height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: var(--team); color: var(--on-team); font: 800 13px Archivo, sans-serif; cursor: pointer',
+      ground: [['City', 'Haifa'], ['Country', 'Israel'], ['Capacity', '30,780'], ['Home club', 'Maccabi Haifa']].map((g) => ({ k: g[0], v: g[1] })),
+      groundFields: [['City', 'Haifa', 'e.g. Haifa', '', 'text'], ['Country', 'Israel', 'e.g. Israel', '', 'text'], ['Capacity', '30780', 'e.g. 30870', 'seats', 'numeric'], ['Home club', 'Maccabi Haifa', 'e.g. Maccabi Haifa', '', 'text']].map((f) => ({ k: f[0], v: f[1], ph: f[2], opt: f[3], hasOpt: !!f[3], mode: f[4] })),
+      rwFields1: [['Wins', '2'], ['Draws', '1'], ['Losses', '0']].map((f) => ({ k: f[0], v: f[1] })),
+      rwFields2: [['Goals for', '6'], ['Goals against', '2']].map((f) => ({ k: f[0], v: f[1] })),
+      aggs: [
+        agg('FM record', 'all seasons in this save', 78, 58, 12, 8, 171, 62, 'var(--team)'),
+        agg('Home venue', '', 76, 57, 12, 7, 167, 59, null),
+        agg('Neutral venue', '', 2, 1, 0, 1, 4, 3, null),
+        agg('Real world', '', 3, 2, 1, 0, 6, 2, null),
+        agg('Combined', '', 81, 60, 13, 8, 177, 64, '#5aa9ff')
+      ],
+      visits: [['First visit', '16/09/23'], ['Last visit', '18/10/26'], ['Seasons', '4 seasons'], ['Goals per match', '2.19 scored · 0.79 conceded'], ['Clean sheets', '34']].map((g) => ({ k: g[0], v: g[1] })),
+      extremes: [['Biggest win', 'vs Ironi Tiberias · 03/02/26', '6–0'], ['Heaviest defeat', 'vs Maccabi Tel Aviv · 13/04/24', '1–2']].map((m) => ({ a: m[0], b: m[1], score: m[2], pill: PILL(m[2]) })),
+      comps: [["Ligat Ha'Al", '#10b981', '66 · 49-10-7 · 74%'], ['State Cup', '#f97316', '6 · 5-1-0 · 83%'], ['Conference League', '#84cc16', '4 · 3-1-0 · 75%'], ['Super Cup', '#f59e0b', '2 · 1-0-1 · 50%']].map((c) => ({ name: c[0], color: c[1], v: c[2] })),
+      matches: [["vs Hapoel Be'er Sheva", "Ligat Ha'Al · 18/10/26 · 2026/27", '3–1'], ['vs Hapoel Haifa', "Ligat Ha'Al · 04/10/26 · 2026/27", '2–0'], ['vs Bnei Sakhnin', "Ligat Ha'Al · 21/09/26 · 2026/27", '4–1'], ['vs Ironi Tiberias', "Ligat Ha'Al · 30/08/26 · 2026/27", '2–0'], ['vs Maccabi Netanya', "Ligat Ha'Al · 23/08/26 · 2026/27", '3–0'], ['v Maccabi Tel Aviv', 'Super Cup · 10/08/26 · 2026/27', '2–0'], ['vs Maccabi Tel Aviv', "Ligat Ha'Al · 10/05/26 · 2025/26", '3–2'], ['vs Beitar Jerusalem', "Ligat Ha'Al · 26/04/26 · 2025/26", '1–1']].map((m) => ({ a: m[0], b: m[1], score: m[2], pill: PILL(m[2]) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stadiums list sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{tokens}} --team: {{accent}}; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums">
+
+  <div style="position: sticky; top: 0; z-index: 3; flex: none; background: var(--surface)">
+    <div style="background: linear-gradient(135deg, #1e3a8a, #2563eb 70%, #38bdf8); color: #ffffff">
+      <sc-if value="{{isMobile}}" hint-placeholder-val="{{ false }}">
+        <button type="button" aria-label="Toggle full height" onClick="{{toggleExpand}}" style="width: 100%; height: 22px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer">
+          <span style="width: 40px; height: 4px; border-radius: 999px; background: rgba(255,255,255,.45)"></span>
+        </button>
+      </sc-if>
+      <div style="display: flex; align-items: center; gap: 14px; padding: 16px 16px 18px">
+        <span aria-hidden="true" style="width: 52px; height: 52px; flex: none; border-radius: 15px; background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9c0-2.2 4-4 9-4s9 1.8 9 4-4 4-9 4-9-1.8-9-4z"></path><path d="M3 9v6c0 2.2 4 4 9 4s9-1.8 9-4V9"></path><path d="M8 12.6V18M16 12.6V18M12 13v6"></path></svg></span>
+        <div style="flex: 1; min-width: 0">
+          <h2 style="margin: 0; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 19px; font-weight: 800">Stadiums</h2>
+          <div style="font-size: 12px; font-weight: 600; opacity: .85; margin-top: 3px">{{heroSub}}</div>
+        </div>
+        <button type="button" aria-label="Close" onClick="{{close}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 0; background: rgba(0,0,0,.22); color: #ffffff; display: flex; align-items: center; justify-content: center; cursor: pointer">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+        </button>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line-soft)">
+      <label style="position: relative; display: block">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" stroke-width="2.2" stroke-linecap="round" style="position: absolute; left: 14px; top: 15px"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+        <input style="width: 100%; box-sizing: border-box; height: 46px; padding: 0 14px 0 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 600 14px Archivo, sans-serif" type="text" aria-label="Search stadiums" placeholder="Search ground, city, country or club">
+      </label>
+      <div role="tablist" aria-label="Sort" style="display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none">
+        <sc-for list="{{sorts}}" as="s" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{s.on}}" onClick="{{s.pick}}" style="{{s.style}}">{{s.label}}</button></sc-for>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex: 1; padding: 14px 16px 28px">
+    <sc-if value="{{hasRows}}" hint-placeholder-val="{{ true }}">
+      <section style="display: flex; flex-direction: column; padding: 14px 14px 4px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface-2)">
+        <h3 style="margin: 0 0 4px; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 8px">Grounds <span style="font-size: 10px; font-weight: 800; letter-spacing: 0; padding: 2px 7px; border-radius: 999px; background: var(--surface-3); color: var(--ink-2)">{{count}}</span></h3>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+          <button type="button" onClick="{{openStadium}}" style="width: 100%; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
+            <span style="{{r.thumb}}"><sc-if value="{{r.noPhoto}}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9c0-2.2 4-4 9-4s9 1.8 9 4-4 4-9 4-9-1.8-9-4z"></path><path d="M3 9v6c0 2.2 4 4 9 4s9-1.8 9-4V9"></path></svg></sc-if></span>
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 700; line-height: 1.25">{{r.name}}</span><span style="font-size: 11px; font-weight: 600; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.sub}}</span></span>
+            <span style="flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px"><span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 14px; font-weight: 800; color: {{r.pctColor}}">{{r.pct}}</span><span style="font-size: 11px; font-weight: 700; color: var(--ink-3)">{{r.metric}}</span></span>
+          </button>
+        </sc-for>
+      </section>
+    </sc-if>
+    <sc-if value="{{noRows}}" hint-placeholder-val="{{ false }}">
+      <div style="padding: 28px 12px; text-align: center; font-size: 13px; color: var(--ink-3)">Nothing matches “{{query}}”.</div>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onOpenStadium":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":520,"height":1700}}'>
+const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
+const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
+// name, city, country, capacity, home club, played, W, D, L, GF, photo
+const GROUNDS = [
+  ['Sammy Ofer Stadium', 'Haifa', 'Israel', 30780, 'Maccabi Haifa', 78, 58, 12, 8, 171, true],
+  ['Bloomfield Stadium', 'Tel Aviv', 'Israel', 29400, 'Maccabi Tel Aviv', 22, 11, 5, 6, 34, true],
+  ['Teddy Stadium', 'Jerusalem', 'Israel', 31733, 'Beitar Jerusalem', 10, 6, 2, 2, 17, true],
+  ['Turner Stadium', "Be'er Sheva", 'Israel', 16126, "Hapoel Be'er Sheva", 10, 5, 2, 3, 14, false],
+  ['Netanya Stadium', 'Netanya', 'Israel', 13610, 'Maccabi Netanya', 8, 6, 1, 1, 17, false],
+  ['Doha Stadium', 'Sakhnin', 'Israel', 8500, 'Bnei Sakhnin', 7, 5, 1, 1, 13, false],
+  ['HaMoshava Stadium', 'Petah Tikva', 'Israel', 11500, 'Hapoel Petah Tikva', 7, 5, 1, 1, 12, false],
+  ['Yud-Alef Stadium', 'Ashdod', 'Israel', 7800, 'Ashdod', 6, 4, 1, 1, 11, false],
+  ['Kiryat Shmona Municipal', 'Kiryat Shmona', 'Israel', 5300, 'Ironi Kiryat Shmona', 6, 3, 2, 1, 9, false],
+  ['Green Stadium', 'Nof HaGalil', 'Israel', 5200, 'Maccabi Bnei Reineh', 5, 3, 1, 1, 8, false],
+  ['Tiberias Municipal', 'Tiberias', 'Israel', 7554, 'Ironi Tiberias', 4, 3, 1, 0, 9, false],
+  ['Levita Stadium', 'Kfar Saba', 'Israel', 5800, 'Hapoel Kfar Saba', 2, 2, 0, 0, 6, false],
+  ['Herzliya Municipal', 'Herzliya', 'Israel', 8100, 'Maccabi Herzliya', 2, 2, 0, 0, 4, false],
+  ['Allianz Stadion', 'Vienna', 'Austria', 28345, 'Rapid Wien', 2, 1, 1, 0, 3, true],
+  ['Ramat Gan Stadium', 'Ramat Gan', 'Israel', 41583, null, 1, 1, 0, 0, 2, false],
+  ['Tallaght Stadium', 'Dublin', 'Ireland', 10000, 'Shamrock Rovers', 1, 1, 0, 0, 2, false],
+  ['Stadion Letná', 'Prague', 'Czechia', 18944, 'Sparta Prague', 1, 1, 0, 0, 1, false],
+  ['Stadio Artemio Franchi', 'Florence', 'Italy', 43147, 'Fiorentina', 1, 0, 1, 0, 2, true],
+  ['Selhurst Park', 'London', 'England', 25486, 'Crystal Palace', 1, 0, 0, 1, 1, true],
+  ['Karaiskakis Stadium', 'Piraeus', 'Greece', 32115, 'Olympiacos', 1, 0, 0, 1, 0, false],
+  ['Stadion Miejski', 'Poznań', 'Poland', 42837, 'Lech Poznań', 1, 0, 1, 0, 1, false],
+  ['Haberfeld Stadium', 'Rishon LeZion', 'Israel', 6000, null, 1, 1, 0, 0, 3, false],
+  ['Ilie Oană Stadium', 'Ploiești', 'Romania', 15073, null, 1, 0, 0, 1, 0, false]
+].map((g) => ({ name: g[0], city: g[1], country: g[2], cap: g[3], club: g[4], p: g[5], w: g[6], d: g[7], l: g[8], gf: g[9], photo: g[10], rate: Math.round(g[6] / g[5] * 100) }));
+const SORTS = [['matches', 'Visits'], ['winRate', 'Win %'], ['goalsFor', 'Goals'], ['capacity', 'Capacity']];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { q: '', sort: 'matches' }; }
+  renderVals() {
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const q = (this.state.q || '').trim().toLowerCase();
+    const sort = this.state.sort;
+    const total = GROUNDS.reduce((a, g) => a + g.p, 0);
+    const list = GROUNDS.filter((g) => !q || [g.name, g.city, g.country, g.club].filter(Boolean).some((v) => String(v).toLowerCase().includes(q)))
+      .sort((a, b) => sort === 'winRate' ? (b.rate - a.rate || b.p - a.p) : sort === 'goalsFor' ? (b.gf - a.gf || b.p - a.p) : sort === 'capacity' ? ((b.cap ?? -1) - (a.cap ?? -1) || b.p - a.p) : (b.p - a.p || b.rate - a.rate));
+    return {
+      tokens: light ? LIGHT : DARK,
+      accent: this.props.accent ?? '#00A651',
+      isMobile: (this.props.variant ?? 'desktop') === 'mobile',
+      close: () => { if (this.props.onClose) this.props.onClose(); },
+      toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
+      openStadium: () => { if (this.props.onOpenStadium) this.props.onOpenStadium(); },
+      heroSub: GROUNDS.length + ' grounds · ' + total + ' matches',
+      query: this.state.q || '',
+      onQuery: (e) => this.setState({ q: e && e.target ? e.target.value : '' }),
+      sorts: SORTS.map((s) => ({ label: s[1], on: s[0] === sort ? 'true' : 'false', pick: () => this.setState({ sort: s[0] }),
+        style: 'flex: none; height: 36px; padding: 0 14px; border-radius: 999px; font: 800 12px Archivo, sans-serif; cursor: pointer; ' + (s[0] === sort ? 'background: var(--accent-soft); color: var(--accent-strong); border: 1px solid color-mix(in srgb, var(--team) 45%, transparent)' : 'background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line)') })),
+      hasRows: list.length > 0, noRows: list.length === 0,
+      count: list.length,
+      rows: list.map((g) => ({ name: g.name, noPhoto: !g.photo,
+        sub: [[g.city, g.country].filter(Boolean).join(', '), g.cap ? g.cap.toLocaleString('en-US') + ' cap' : null, g.w + '-' + g.d + '-' + g.l].filter(Boolean).join(' · '),
+        pct: g.rate + '%', pctColor: g.rate >= 60 ? 'var(--pos)' : 'var(--ink-2)',
+        metric: sort === 'goalsFor' ? g.gf + ' goals' : sort === 'capacity' ? (g.cap ? g.cap.toLocaleString('en-US') : '—') : g.p + (g.p === 1 ? ' visit' : ' visits'),
+        thumb: 'width: 46px; height: 46px; flex: none; border-radius: 11px; overflow: hidden; border: 1px solid var(--line-soft); display: flex; align-items: center; justify-content: center; background: ' + (g.photo ? 'linear-gradient(180deg, #7dd3fc 0%, #bae6fd 42%, #334155 42%, #475569 55%, #15803d 55%, #166534 100%)' : 'var(--surface-3)') }))
+    };
+  }
+}
+</script>
+</body>
+</html>

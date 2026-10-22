@@ -482,7 +482,7 @@ a{color:inherit}a:hover{color:inherit}
     <div style="position: fixed; inset: 0; z-index: 30">
       <button type="button" aria-label="Close match details" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
       <div role="dialog" aria-label="Match details" style="{{sheetFrame}} ">
-        <dc-import name="MatchSheet" on-open-competition="{{openCompetition}}" on-open-manager="{{openManager}}" on-open-player="{{openPlayer}}" on-open-team="{{openTeam}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="100%,100%"></dc-import>
+        <dc-import name="MatchSheet" on-open-stadium="{{openStadium}}" on-open-competition="{{openCompetition}}" on-open-manager="{{openManager}}" on-open-player="{{openPlayer}}" on-open-team="{{openTeam}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="100%,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -498,7 +498,23 @@ a{color:inherit}a:hover{color:inherit}
     <div style="position: fixed; inset: 0; z-index: 30">
       <button type="button" aria-label="Close team profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
       <div role="dialog" aria-label="Team profile" style="{{sheetFrame}}">
-        <dc-import name="TeamSheet" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="100%,100%"></dc-import>
+        <dc-import name="TeamSheet" on-open-stadium="{{openStadium}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="100%,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{stadiumOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 30">
+      <button type="button" aria-label="Close stadium" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div role="dialog" aria-label="stadium" style="{{sheetFrame}}">
+        <dc-import name="StadiumSheet" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="100%,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{stadiumsOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 30">
+      <button type="button" aria-label="Close stadiums list" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div role="dialog" aria-label="stadiums list" style="{{sheetFrame}}">
+        <dc-import name="StadiumsList" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-stadium="{{openStadium}}" hint-size="100%,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -643,6 +659,10 @@ class Component extends DCLogic {
       playerOpen: this.state.sheet === 'player',
       openPlayer: () => this.setState({ sheet: 'player' }),
       teamOpen: this.state.sheet === 'team',
+      stadiumOpen: this.state.sheet === 'stadium',
+      stadiumsOpen: this.state.sheet === 'stadiums',
+      openStadium: () => this.setState({ sheet: 'stadium' }),
+      openStadiums: () => this.setState({ sheet: 'stadiums' }),
       tableComp: this.state.tableComp || 'league',
       isLeague: (this.state.tableComp || 'league') === 'league',
       isKnockout: (this.state.tableComp || 'league') !== 'league',

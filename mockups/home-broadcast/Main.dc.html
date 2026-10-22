@@ -529,7 +529,7 @@ a{color:inherit}a:hover{color:inherit}
     <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
       <button type="button" aria-label="Close match details" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
       <div role="dialog" aria-label="Match details" style="position: relative; width: 460px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
-        <dc-import name="MatchSheet" on-open-competition="{{openCompetition}}" on-open-manager="{{openManager}}" on-open-player="{{openPlayer}}" on-open-team="{{openTeam}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="460px,100%"></dc-import>
+        <dc-import name="MatchSheet" on-open-stadium="{{openStadium}}" on-open-competition="{{openCompetition}}" on-open-manager="{{openManager}}" on-open-player="{{openPlayer}}" on-open-team="{{openTeam}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="460px,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -545,7 +545,23 @@ a{color:inherit}a:hover{color:inherit}
     <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
       <button type="button" aria-label="Close team profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
       <div role="dialog" aria-label="Team profile" style="position: relative; width: 460px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
-        <dc-import name="TeamSheet" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="460px,100%"></dc-import>
+        <dc-import name="TeamSheet" on-open-stadium="{{openStadium}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="460px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{stadiumOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
+      <button type="button" aria-label="Close stadium" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
+      <div role="dialog" aria-label="stadium" style="position: relative; width: 480px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
+        <dc-import name="StadiumSheet" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="480px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{stadiumsOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
+      <button type="button" aria-label="Close stadiums list" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
+      <div role="dialog" aria-label="stadiums list" style="position: relative; width: 520px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
+        <dc-import name="StadiumsList" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-stadium="{{openStadium}}" hint-size="520px,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -695,6 +711,10 @@ class Component extends DCLogic {
       playerOpen: this.state.sheet === 'player',
       openPlayer: () => this.setState({ sheet: 'player' }),
       teamOpen: this.state.sheet === 'team',
+      stadiumOpen: this.state.sheet === 'stadium',
+      stadiumsOpen: this.state.sheet === 'stadiums',
+      openStadium: () => this.setState({ sheet: 'stadium' }),
+      openStadiums: () => this.setState({ sheet: 'stadiums' }),
       tableComp: this.state.tableComp || 'league',
       isLeague: (this.state.tableComp || 'league') === 'league',
       isKnockout: (this.state.tableComp || 'league') !== 'league',
