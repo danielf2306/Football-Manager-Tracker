@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Sheet } from '@/src/components/ui/Sheet';
 import { readableForeground } from '@/src/lib/theme';
 import { clubBrandColors } from '../lib/clubColor';
+import { GAME_VERSIONS, DEFAULT_GAME_VERSION, type GameVersion } from '@/src/gameVersion';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -68,6 +69,7 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
     mode === 'switch-club' ? props.currentTeamColor2 ?? DEFAULT_SECONDARY : DEFAULT_SECONDARY;
 
   const [saveName, setSaveName] = React.useState('');
+  const [gameVersion, setGameVersion] = React.useState<GameVersion>(DEFAULT_GAME_VERSION);
   const [teamName, setTeamName] = React.useState(initialTeamName);
   const [teamColor, setTeamColor] = React.useState(initialTeamColor);
   const [teamColor2, setTeamColor2] = React.useState(initialTeamColor2);
@@ -85,6 +87,7 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
   React.useEffect(() => {
     if (open) {
       setSaveName('');
+      setGameVersion(DEFAULT_GAME_VERSION);
       setTeamName(initialTeamName);
       setTeamColor(initialTeamColor);
       setTeamColor2(initialTeamColor2);
@@ -129,7 +132,7 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
         const createRes = await fetch('/api/saves', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: saveName.trim() }),
+          body: JSON.stringify({ name: saveName.trim(), game_version: gameVersion }),
         });
         const createJson = await createRes.json().catch(() => ({}));
         if (!createRes.ok) throw new Error(createJson.error || `HTTP ${createRes.status}`);
@@ -221,6 +224,25 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
             <span className="ul">Save name</span>
             <input className="lf" value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="e.g. Leicester revival" autoFocus />
           </label>
+        )}
+
+        {mode === 'new-save' && (
+          <div className="uline">
+            <span className="ul">Game</span>
+            <div className="vseg" role="radiogroup" aria-label="Game version">
+              {GAME_VERSIONS.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={gameVersion === v}
+                  onClick={() => setGameVersion(v)}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
 
         <label className="uline">

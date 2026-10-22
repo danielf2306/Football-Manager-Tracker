@@ -231,6 +231,20 @@
 .fmsaves .bigsave .prog b { display: block; height: 100%; border-radius: 5px; background: var(--c, var(--accent)); width: var(--p, 0%); }
 .fmsaves .bigsave .progl { display: flex; justify-content: space-between; margin-top: 7px; font-size: 10.5px; font-weight: 600; color: var(--ink-3); }
 
+/* ── FM edition split (src/gameVersion.ts): tabs above the search + a tag on each card ── */
+.fmsaves .vtabs { margin: 14px 20px 0; display: flex; width: fit-content; max-width: calc(100% - 40px); align-self: flex-start; gap: 4px; padding: 4px; border-radius: 13px;
+  background: color-mix(in srgb, var(--surface) 55%, transparent); backdrop-filter: blur(8px); border: 1px solid var(--line-soft); }
+.fmsaves .vtabs button { min-height: 38px; padding: 0 13px; border-radius: 10px; border: none; background: none; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 7px; font-family: inherit; font-size: 13px; font-weight: 800; color: var(--ink-2); }
+.fmsaves .vtabs button[aria-selected='true'] { background: var(--ink); color: var(--bg); }
+.fmsaves .vtabs .ct { min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; display: inline-grid; place-items: center;
+  font-size: 11px; background: var(--surface-3); color: var(--ink-2); }
+.fmsaves .vtabs button[aria-selected='true'] .ct { background: color-mix(in srgb, var(--bg) 18%, transparent); color: inherit; }
+.fmsaves .vtag { display: inline-block; vertical-align: 1px; margin-right: 6px; padding: 1px 6px; border-radius: 5px;
+  font-size: 10px; font-weight: 800; letter-spacing: .04em; background: var(--surface-3); color: var(--ink-2); }
+.fmsaves .vtag.v-FM27 { background: color-mix(in srgb, var(--purple) 20%, transparent); color: var(--purple); }
+.fmsaves .vempty { padding: 26px 18px; border-radius: 16px; border: 1px dashed var(--line); text-align: center; font-size: 13px; color: var(--ink-3); }
+
 /* ── card wrapper + archive affordance ── */
 .fmsaves .savecard { position: relative; }
 .fmsaves .archbtn { position: absolute; top: 11px; right: 11px; z-index: 2; width: 30px; height: 30px;

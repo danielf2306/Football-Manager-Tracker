@@ -123,6 +123,7 @@ async function migrateOpponentNames(database: Db): Promise<void> {
 }
 import { ALL_KNOWN_COMPETITIONS, LEAGUE_FORMATS, EUROPEAN_COMPETITIONS, LEAGUE_COMPETITIONS as LEAGUE_COMPETITIONS_LIST, leagueSeasonLength } from './src/leagues.ts';
 import { applySummerQualifierRule } from './src/competitionRules.ts';
+import { GAME_VERSIONS, DEFAULT_GAME_VERSION, normalizeGameVersion } from './src/gameVersion.ts';
 
 // Startup logger: writes critical startup events to a file Electron can read
 function startupLog(msg: string) {
@@ -707,6 +708,7 @@ app.get('/api/saves', async (req, res) => {
     const saves = await db.all(`
       SELECT s.id, s.name, s.created_at, s.current_tenure_id,
         COALESCE(s.is_archived, 0) as is_archived,
+        COALESCE(s.game_version, 'FM26') as game_version,
         t.id as tenure_id, t.team_name, t.team_color, t.team_color_2,
         CAST((
           SELECT COUNT(DISTINCT se2.id) FROM seasons se2
@@ -867,9 +869,12 @@ app.get('/api/stats/overview', async (_req, res) => {
 
 app.post('/api/saves', async (req, res) => {
   try {
-    const { name } = req.body;
+    const { name, game_version } = req.body;
     if (!name?.trim()) return res.status(400).json({ error: 'name is required' });
-    const saveResult = await db.run('INSERT INTO saves (name) VALUES (?)', name.trim());
+    // FM edition — optional; omitted means the default (FM26). An unknown value is an error, not a silent default.
+    const gameVersion = game_version == null ? DEFAULT_GAME_VERSION : normalizeGameVersion(game_version);
+    if (!gameVersion) return res.status(400).json({ error: `game_version must be one of ${GAME_VERSIONS.join(', ')}` });
+    const saveResult = await db.run('INSERT INTO saves (name, game_version) VALUES (?, ?)', name.trim(), gameVersion);
     res.json({ success: true, saveId: saveResult.lastInsertRowid });
   } catch (err: any) {
     console.error('[saves] POST error:', err.message);
@@ -1186,7 +1191,7 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       : [];
     const data = {
       version: 1, type: 'save', exported_at: new Date().toISOString(),
-      save: { name: save.name },
+      save: { name: save.name, game_version: save.game_version ?? DEFAULT_GAME_VERSION },
       tenures, seasons, players, matches, match_player_stats: matchPlayerStats,
       match_goals: matchGoals, season_competitions: seasonComps,
       season_trophies: seasonTrophies, hall_of_fame: hofEntries,
@@ -1268,7 +1273,8 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
   await db.transaction(async (tx) => {
     const existing = await tx.get('SELECT id FROM saves WHERE name = ?', data.save.name) as any;
     const saveName = existing ? `${data.save.name} (imported)` : data.save.name;
-    const saveRes = await tx.run('INSERT INTO saves (name) VALUES (?)', saveName);
+    const gameVersion = normalizeGameVersion(data.save.game_version) ?? DEFAULT_GAME_VERSION;
+    const saveRes = await tx.run('INSERT INTO saves (name, game_version) VALUES (?, ?)', saveName, gameVersion);
     newSaveId = saveRes.lastInsertRowid;
 
     for (const t of (data.tenures || [])) {
@@ -1435,7 +1441,7 @@ app.post('/api/saves/import', async (req, res) => {
         const playerIds = new Set(mps.map((r: any) => r.player_id));
         const players = allPlayers.filter((p: any) => playerIds.has(p.id));
         const perSave = {
-          type: 'save' as const, save: { name: save.name },
+          type: 'save' as const, save: { name: save.name, game_version: save.game_version },
           tenures, seasons, players, matches,
           match_player_stats: mps, match_goals: mg,
           season_competitions: sc, season_trophies: st,

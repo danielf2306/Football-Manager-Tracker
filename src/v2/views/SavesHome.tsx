@@ -8,6 +8,14 @@ import type { Save, SaveLandingSummary } from '../types/api';
 import { ClubFormSheet } from './ClubFormSheet';
 import { CompareSavesSheet } from './CompareSavesSheet';
 import { useToast } from '../hooks/ToastProvider';
+import {
+  GAME_VERSIONS,
+  countByGameVersion,
+  defaultGameVersionTab,
+  gameVersionOf,
+  matchesGameVersion,
+  type GameVersionFilter,
+} from '@/src/gameVersion';
 import '../styles/saves.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -48,6 +56,11 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
   const [query, setQuery] = React.useState('');
   const [sort, setSort] = React.useState<SortKey>('recent');
   const [showArchived, setShowArchived] = React.useState(false);
+  // FM edition tab (FM26 / FM27 / All). Opens on the version of the save
+  // played most recently; once the user picks a tab it stays put.
+  const [versionTab, setVersionTab] = React.useState<GameVersionFilter | null>(null);
+  const activeVersion: GameVersionFilter = versionTab ?? defaultGameVersionTab(saves);
+  const versionCounts = React.useMemo(() => countByGameVersion(saves), [saves]);
   const [busyId, setBusyId] = React.useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = React.useState<Save | null>(null);
   const [renameTarget, setRenameTarget] = React.useState<Save | null>(null);
@@ -173,9 +186,10 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
 
   const visible = React.useMemo(() => {
     const q = query.trim().toLowerCase();
+    const inVersion = saves.filter((s) => matchesGameVersion(s, activeVersion));
     const filtered = q
-      ? saves.filter((s) => `${s.team_name ?? ''} ${s.name} ${s.league_name ?? ''}`.toLowerCase().includes(q))
-      : saves.slice();
+      ? inVersion.filter((s) => `${s.team_name ?? ''} ${s.name} ${s.league_name ?? ''}`.toLowerCase().includes(q))
+      : inVersion;
     const sumOf = (s: Save) => summaries?.[String(s.id)] ?? null;
     filtered.sort((a, b) => {
       if (sort === 'name') return (a.team_name ?? a.name).localeCompare(b.team_name ?? b.name);
@@ -190,7 +204,7 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
       return tb - ta || Date.parse(b.created_at) - Date.parse(a.created_at);
     });
     return filtered;
-  }, [saves, query, sort, summaries]);
+  }, [saves, query, sort, summaries, activeVersion]);
 
   return (
     <div className="fmsaves">
@@ -243,6 +257,23 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
         </div>
 
         {saves.length > 0 && (
+          <div className="vtabs" role="tablist" aria-label="Game version">
+            {[...GAME_VERSIONS, 'all' as const].map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={activeVersion === v}
+                onClick={() => setVersionTab(v)}
+              >
+                {v === 'all' ? 'All' : v}
+                <span className="ct">{v === 'all' ? saves.length : versionCounts[v]}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {saves.length > 0 && (
           <div className="search">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--ink-4)" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
             <input placeholder="Search saves…" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -273,6 +304,13 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
           </div>
         ) : (
           <div className="list rise">
+            {visible.length === 0 && (
+              <div className="vempty">
+                {query.trim()
+                  ? 'No saves match your search.'
+                  : `No ${activeVersion === 'all' ? '' : activeVersion + ' '}saves yet — start one below.`}
+              </div>
+            )}
             {visible.map((s) => (
               <SaveCard
                 key={s.id}
@@ -325,7 +363,7 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
                     <ClubCrest name={s.team_name ?? s.name} size={36} radius={10} fontSize={12} />
                     <div className="min-w-0">
                       <div className="an">{s.team_name ?? s.name}</div>
-                      <div className="as">{s.league_name ?? s.name} · {s.season_count} {s.season_count === 1 ? 'season' : 'seasons'}</div>
+                      <div className="as"><span className={`vtag v-${gameVersionOf(s)}`}>{gameVersionOf(s)}</span>{s.league_name ?? s.name} · {s.season_count} {s.season_count === 1 ? 'season' : 'seasons'}</div>
                     </div>
                     <div className="archact">
                       <button type="button" disabled={busyId === s.id} onClick={() => setArchived(s, false)}>Restore</button>
@@ -444,7 +482,7 @@ function SaveCard({ save, summary, onOpen, onArchive, onRename, busy }: { save: 
         <ClubCrest name={save.team_name ?? save.name} size={54} radius={14} fontSize={16} />
         <div className="min-w-0">
           <div className="nm">{save.team_name ?? save.name}</div>
-          <div className="lg">{leagueLine}</div>
+          <div className="lg"><span className={`vtag v-${gameVersionOf(save)}`}>{gameVersionOf(save)}</span>{leagueLine}</div>
         </div>
       </div>
       <div className="statrow">

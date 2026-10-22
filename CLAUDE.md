@@ -154,7 +154,7 @@ Tables (the save hierarchy in bold):
 saves → tenures → seasons → matches → match_player_stats / match_goals
 ```
 
-- **saves** (id, name, current_tenure_id, is_archived) — a save file
+- **saves** (id, name, current_tenure_id, is_archived, game_version) — a save file; `game_version` is the FM edition ('FM26' | 'FM27', default FM26 — `src/gameVersion.ts`), which My Saves splits its grid by
 - **tenures** (id, save_id, team_name, team_color[, team_color_2]) — a club spell within a save
 - **seasons** (id, name, tenure_id, team_name, league_name, is_ended, league_position, …)
 - **matches** (id, season_id, opponent, competition, goals_for/against, match_date, venue, stadium, + ~20 advanced-stat columns: possession, xg, oppda, shots, pass_accuracy, corners, …; `fm_team_stats` = JSON `{ us, them }` with both teams' FM stats — `src/matchTeamStats.ts`)

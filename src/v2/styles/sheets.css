@@ -180,6 +180,11 @@
 .bcast .lf:focus { border-bottom-color: var(--club, var(--accent)); }
 .bcast .lf::placeholder { color: var(--ink-4); }
 .bcast .rail { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+/* New save → FM edition picker (src/gameVersion.ts) */
+.bcast .vseg { display: inline-flex; align-self: flex-start; gap: 3px; padding: 3px; border-radius: 11px; background: var(--surface-3); }
+.bcast .vseg button { min-width: 72px; min-height: 38px; padding: 0 14px; border: none; border-radius: 9px; background: none; cursor: pointer;
+  font-family: inherit; font-size: 13px; font-weight: 800; color: var(--ink-3); }
+.bcast .vseg button[aria-checked='true'] { background: var(--club, var(--accent)); color: var(--on-accent, #fff); }
 .bcast .sw { width: 30px; height: 30px; border-radius: 8px; border: 2px solid transparent; position: relative; cursor: pointer; padding: 0; }
 .bcast .sw.on { border-color: #fff; transform: scale(1.08); }
 .bcast .sw.on::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }

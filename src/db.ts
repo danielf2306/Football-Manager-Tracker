@@ -45,6 +45,7 @@ export const PG_SCHEMA = `
     name TEXT NOT NULL,
     current_tenure_id INTEGER,
     is_archived INTEGER DEFAULT 0,
+    game_version TEXT DEFAULT 'FM26',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
@@ -823,6 +824,8 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE seasons ADD COLUMN tenure_id INTEGER', label: 'tenure_id' },
   { sql: 'ALTER TABLE saves ADD COLUMN current_tenure_id INTEGER', label: 'current_tenure_id' },
   { sql: 'ALTER TABLE saves ADD COLUMN is_archived INTEGER DEFAULT 0', label: 'is_archived' },
+  // Which FM edition the save is played in (src/gameVersion.ts). Existing saves are FM26.
+  { sql: "ALTER TABLE saves ADD COLUMN game_version TEXT DEFAULT 'FM26'", label: 'game_version' },
   { sql: 'ALTER TABLE players ADD COLUMN signed_from TEXT', label: 'signed_from' },
   { sql: 'ALTER TABLE players ADD COLUMN transfer_type TEXT', label: 'transfer_type' },
   { sql: 'ALTER TABLE players ADD COLUMN transfer_fee TEXT', label: 'transfer_fee' },
@@ -2281,6 +2284,7 @@ async function initSqliteDb(): Promise<Db> {
     seasons: ['team_name', 'team_color'],
     match_player_stats: ['rating', 'yellow_cards', 'red_cards', 'position'],
     match_goals: ['is_penalty', 'og_player_name', 'assist_player_id'],
+    saves: ['game_version'],
   };
 
   for (const [table, columns] of Object.entries(expectedColumns)) {
@@ -2564,6 +2568,13 @@ export async function initPgDb(): Promise<Db> {
   // Add is_archived to saves if missing (for existing PG databases)
   try {
     await db.run(`ALTER TABLE saves ADD COLUMN IF NOT EXISTS is_archived INTEGER DEFAULT 0`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+
+  // Add game_version to saves if missing — FM edition of the save (src/gameVersion.ts).
+  try {
+    await db.run(`ALTER TABLE saves ADD COLUMN IF NOT EXISTS game_version TEXT DEFAULT 'FM26'`);
   } catch (e: any) {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
   }
