@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Upload match sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{tokens}} --team: {{accent}}; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums">
+
+  <div style="position: sticky; top: 0; z-index: 3; flex: none; border-bottom: 1px solid var(--line-soft); background: var(--surface)">
+    <sc-if value="{{isMobile}}" hint-placeholder-val="{{ false }}">
+      <button type="button" aria-label="Toggle full height" onClick="{{toggleExpand}}" style="width: 100%; height: 22px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 40px; height: 4px; border-radius: 999px; background: var(--surface-3)"></span></button>
+    </sc-if>
+    <div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px">
+      <span style="width: 38px; height: 38px; flex: none; border-radius: 11px; background: var(--team); color: var(--on-team); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"></path><path d="m7 8 5-5 5 5"></path><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"></path></svg></span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 800">Upload Match</h2>
+        <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">Claude OCR · Ligat Ha'Al 2026/27</span>
+      </div>
+      <button type="button" aria-label="Close" onClick="{{close}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+    </div>
+  </div>
+
+  <div style="flex: 1; padding: 16px 16px 28px; display: flex; flex-direction: column; gap: 14px">
+
+    <sc-if value="{{isForm}}" hint-placeholder-val="{{ true }}">
+      <section style="{{panel}}">
+        <h3 style="{{h3}}"><span style="{{num}}">01</span>Screenshots <span style="{{ct}}">{{count}}/21</span></h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px">
+          <sc-for list="{{thumbs}}" as="t" hint-placeholder-count="3">
+            <span style="position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; border: 1px solid var(--line-soft); background: {{t.bg}}">
+              <span style="position: absolute; left: 7px; bottom: 6px; font-size: 10px; font-weight: 800; color: rgba(255,255,255,.85); text-shadow: 0 1px 2px rgba(0,0,0,.6)">{{t.label}}</span>
+              <sc-if value="{{t.idle}}" hint-placeholder-val="{{ true }}">
+                <button type="button" aria-label="Remove {{t.label}}" onClick="{{removeOne}}" style="position: absolute; top: 3px; right: 3px; width: 28px; height: 28px; border-radius: 999px; border: 0; background: rgba(0,0,0,.65); color: #ffffff; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+              </sc-if>
+              <sc-if value="{{t.compressed}}" hint-placeholder-val="{{ false }}">
+                <span aria-label="Compressed" style="position: absolute; top: 5px; right: 5px; width: 22px; height: 22px; border-radius: 999px; background: var(--pos); color: #04120a; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"></path></svg></span>
+              </sc-if>
+            </span>
+          </sc-for>
+          <sc-if value="{{canAdd}}" hint-placeholder-val="{{ true }}">
+            <button type="button" onClick="{{addOne}}" style="aspect-ratio: 16 / 10; border-radius: 10px; border: 1.5px dashed var(--line); background: transparent; color: var(--ink-2); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer">
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+              <span style="font-size: 11px; font-weight: 800">Add</span>
+            </button>
+          </sc-if>
+        </div>
+        <sc-if value="{{canAdd}}" hint-placeholder-val="{{ true }}">
+          <button type="button" onClick="{{addOne}}" style="align-self: flex-start; margin-top: 10px; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 800 12px Archivo, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer">
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><path d="M3 10h18"></path></svg>Google Drive
+          </button>
+        </sc-if>
+        <span style="margin-top: 10px; font-size: 12px; line-height: 1.45; color: var(--ink-3)">Full-Time Report, Player Ratings and Match Stats tabs work best. Images are resized here before upload.</span>
+      </section>
+
+      <section style="{{panel}}">
+        <h3 style="{{h3}}"><span style="{{num}}">02</span>Notes <span style="{{ct}}">optional</span></h3>
+        <label style="display: flex; flex-direction: column; gap: 6px"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Notes for Claude</span><input placeholder="opponent, formation, hints…" style="width: 100%; box-sizing: border-box; height: 46px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 14px Archivo, sans-serif"></label>
+      </section>
+
+      <sc-if value="{{busy}}" hint-placeholder-val="{{ false }}">
+        <section style="{{panel}}; gap: 10px">
+          <div style="display: flex; gap: 6px; flex-wrap: wrap">
+            <sc-for list="{{steps}}" as="s" hint-placeholder-count="3"><span style="{{s.style}}">{{s.label}}</span></sc-for>
+          </div>
+          <div style="position: relative; height: 6px; border-radius: 999px; overflow: hidden; background: var(--surface-3)"><i style="position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--team), color-mix(in srgb, var(--team) 40%, var(--surface-3)))"></i></div>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--accent-soft)">
+            <span aria-hidden="true" style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--team); box-shadow: 0 0 0 5px color-mix(in srgb, var(--team) 25%, transparent)"></span>
+            <span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 800">Extracting match data</span><span style="font-size: 12px; color: var(--ink-3)">{{count}} screenshots · don't close the sheet</span></span>
+          </div>
+        </section>
+      </sc-if>
+
+      <button type="button" onClick="{{submit}}" aria-disabled="{{cantSubmit}}" style="{{submitStyle}}">{{submitLabel}}</button>
+    </sc-if>
+
+    <sc-if value="{{isConfirm}}" hint-placeholder-val="{{ false }}">
+      <section style="{{panel}}; border-color: color-mix(in srgb, var(--gold) 40%, transparent); background: linear-gradient(180deg, var(--gold-soft), var(--surface-2) 60%); gap: 14px">
+        <h3 style="{{h3}}; color: var(--gold)"><span style="{{num}}; background: var(--gold); color: #2a1d00">!</span>Confirm 2 names</h3>
+        <span style="font-size: 12px; line-height: 1.45; color: var(--ink-2)">Claude read names that match more than one player in this save. Pick who each one is.</span>
+        <sc-for list="{{ambig}}" as="a" hint-placeholder-count="2">
+          <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line-soft)">
+            <span style="font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3)">OCR read · <span style="color: var(--ink); letter-spacing: 0; text-transform: none; font-size: 13px">{{a.ocr}}</span></span>
+            <div role="radiogroup" aria-label="Who is {{a.ocr}}" style="display: flex; flex-direction: column; gap: 6px">
+              <sc-for list="{{a.options}}" as="o" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}"><span style="{{o.dot}}"></span><span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 700">{{o.name}}</span><span style="font-size: 11px; color: var(--ink-3)">{{o.sub}}</span></span></button></sc-for>
+            </div>
+            <button type="button" role="checkbox" aria-checked="{{a.remember}}" onClick="{{a.toggle}}" style="align-self: flex-start; min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: transparent; color: var(--ink-3); font: 600 12px Archivo, sans-serif; cursor: pointer"><span style="{{a.box}}"><sc-if value="{{a.remember}}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"></path></svg></sc-if></span>Don't ask about "{{a.ocr}}" again</button>
+          </div>
+        </sc-for>
+      </section>
+      <div style="display: flex; gap: 8px">
+        <button type="button" onClick="{{cancelConfirm}}" style="flex: 1; height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 800 14px Archivo, sans-serif; cursor: pointer">Cancel</button>
+        <button type="button" onClick="{{confirm}}" style="flex: 1; height: 48px; border-radius: 12px; border: 0; background: var(--team); color: var(--on-team); font: 800 14px Archivo, sans-serif; cursor: pointer">Confirm &amp; save</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isDone}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 22px 12px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--pos) 35%, transparent); background: linear-gradient(180deg, var(--pos-soft), var(--surface) 80%)">
+        <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 52px; font-weight: 800; line-height: 1; color: var(--pos)">2</span>
+        <span style="font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2)">Matches Added</span>
+      </div>
+      <sc-for list="{{added}}" as="m" hint-placeholder-count="2">
+        <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); box-shadow: inset 3px 0 0 0 {{m.tone}}">
+          <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap">
+            <span style="font-size: 15px; font-weight: 800">{{m.opp}}</span>
+            <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 18px; font-weight: 800; color: {{m.tone}}">{{m.score}}</span>
+            <span style="font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; background: color-mix(in srgb, {{m.tone}} 18%, transparent); color: {{m.tone}}">{{m.res}}</span>
+          </div>
+          <span style="font-size: 12px; color: var(--ink-3)">{{m.meta}}</span>
+          <span style="font-size: 12px; line-height: 1.5; color: var(--ink-2)"><span style="font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin-right: 6px">Scorers</span>{{m.scorers}}</span>
+          <span style="display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink-3)"><span><b style="color: var(--ink)">{{m.xg}}</b> xG</span><span><b style="color: var(--ink)">{{m.poss}}</b> poss</span><span style="display: flex; align-items: center; gap: 5px"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="var(--gold)" stroke="var(--gold)" stroke-width="1.5" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"></path></svg><b style="color: var(--ink)">{{m.motm}}</b> {{m.rating}}</span></span>
+          <span style="font-size: 11px; color: var(--ink-4)">{{m.players}} players with stats</span>
+        </div>
+      </sc-for>
+      <div style="display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--warn) 13%, transparent); font-size: 13px; line-height: 1.45; color: var(--ink-2)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; margin-top: 2px"><path d="M12 3 2 21h20z"></path><path d="M12 10v5M12 18h.01"></path></svg>Skipped 1 duplicate match already in this season.</div>
+      <div style="display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, #5aa9ff 12%, transparent); font-size: 13px; line-height: 1.45; color: var(--ink-2)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5aa9ff" stroke-width="2.2" stroke-linecap="round" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>1 player has no position set — set it later from the squad list.</div>
+      <button type="button" onClick="{{close}}" style="height: 48px; border-radius: 12px; border: 0; background: var(--team); color: var(--on-team); font: 800 14px Archivo, sans-serif; cursor: pointer">Done</button>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":520,"height":540}}'>
+const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--warn:#f5b945;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
+const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--warn:#a16207;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--gold-soft:rgba(154,111,0,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
+const SHOTS = ['Full-Time Report', 'Player Ratings', 'Match Stats', 'Team Stats', 'Player Stats', 'Match Events'];
+const BGS = ['linear-gradient(160deg, #1e293b, #0f3d2e)', 'linear-gradient(160deg, #1f2a44, #2a1d3d)', 'linear-gradient(160deg, #13324a, #1e293b)'];
+const AMBIG = [['M. Cohen', [['[Player A]', 'ST · #9 · 118 apps'], ['[Player K]', 'CB · #24 · 6 apps · youth']]], ['D. Levi', [['[Player D]', 'AM · #10 · 112 apps'], ['[Player L]', 'GK · #31 · 2 apps']]]];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { count: 3, stage: 'idle', choice: [0, 0], remember: [true, true] }; }
+  componentWillUnmount() { if (this.t) clearTimeout(this.t); }
+  renderVals() {
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const st = this.state;
+    const busy = st.stage === 'busy';
+    const can = st.count > 0 && !busy;
+    const chip = (state) => 'font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; padding: 5px 9px; border-radius: 7px; ' + (state === 'done' ? 'background: var(--pos-soft); color: var(--pos)' : state === 'now' ? 'background: var(--accent-soft); color: var(--accent-strong)' : 'background: var(--surface-3); color: var(--ink-3)');
+    return {
+      tokens: light ? LIGHT : DARK,
+      accent: this.props.accent ?? '#00A651',
+      isMobile: (this.props.variant ?? 'desktop') === 'mobile',
+      close: () => { if (this.props.onClose) this.props.onClose(); },
+      toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
+      panel: 'display: flex; flex-direction: column; padding: 14px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface-2)',
+      h3: 'margin: 0 0 12px; display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)',
+      num: "width: 22px; height: 22px; border-radius: 6px; background: var(--surface-3); color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 9px; letter-spacing: 0",
+      ct: 'font-size: 10px; font-weight: 800; letter-spacing: 0; text-transform: none; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--ink-2)',
+      isForm: st.stage === 'idle' || busy, isConfirm: st.stage === 'confirm', isDone: st.stage === 'done',
+      busy: busy, count: st.count,
+      thumbs: Array.from({ length: st.count }, (_, i) => ({ label: SHOTS[i % SHOTS.length], bg: BGS[i % BGS.length], idle: !busy, compressed: busy })),
+      canAdd: st.count < 21 && !busy,
+      addOne: () => this.setState({ count: Math.min(21, st.count + 1) }),
+      removeOne: () => this.setState({ count: Math.max(0, st.count - 1) }),
+      steps: [['Compress', 'done'], ['Upload', 'done'], ['Read', 'now']].map((s) => ({ label: s[0] + (s[1] === 'done' ? ' ✓' : ''), style: chip(s[1]) })),
+      cantSubmit: !can,
+      submit: () => { if (!can) return; this.setState({ stage: 'busy' }); this.t = setTimeout(() => this.setState({ stage: 'confirm' }), 1800); },
+      submitLabel: busy ? 'Reading with Claude…' : 'Upload →',
+      submitStyle: 'height: 50px; border-radius: 12px; border: 0; font: 800 15px Archivo, sans-serif; cursor: ' + (can ? 'pointer' : 'not-allowed') + '; ' + (can ? 'background: var(--team); color: var(--on-team)' : 'background: var(--surface-3); color: var(--ink-3)'),
+      ambig: AMBIG.map((a, ai) => ({ ocr: a[0], remember: st.remember[ai],
+        toggle: () => { const r = st.remember.slice(); r[ai] = !r[ai]; this.setState({ remember: r }); },
+        box: 'width: 20px; height: 20px; flex: none; border-radius: 6px; display: flex; align-items: center; justify-content: center; ' + (st.remember[ai] ? 'background: var(--team); color: var(--on-team); border: 0' : 'border: 1.5px solid var(--line); background: transparent'),
+        options: a[1].map((o, oi) => { const on = st.choice[ai] === oi; return { name: o[0], sub: o[1], on: on,
+          pick: () => { const c = st.choice.slice(); c[ai] = oi; this.setState({ choice: c }); },
+          style: 'width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 12px; color: inherit; font: inherit; text-align: left; cursor: pointer; ' + (on ? 'border: 1px solid var(--team); background: var(--accent-soft)' : 'border: 1px solid var(--line); background: var(--surface)'),
+          dot: 'width: 18px; height: 18px; flex: none; border-radius: 50%; box-sizing: border-box; ' + (on ? 'border: 6px solid var(--team); background: #ffffff' : 'border: 2px solid var(--line)') }; }) })),
+      cancelConfirm: () => this.setState({ stage: 'idle' }),
+      confirm: () => this.setState({ stage: 'done' }),
+      added: [["vs Hapoel Be'er Sheva", '3-1', 'Won', 'var(--pos)', "Ligat Ha'Al · 18/10/26 · Home · Sammy Ofer Stadium", "[Player A] 12', 81' · [Player D] 54' (pen)", '2.31', '58%', '[Player D]', '8.4', 16], ['vs Hapoel Haifa', '2-0', 'Won', 'var(--pos)', "Ligat Ha'Al · 04/10/26 · Home · Sammy Ofer Stadium", "[Player C] 33' · [Player A] 70'", '1.88', '61%', '[Player C]', '7.9', 15]]
+        .map((m) => ({ opp: m[0], score: m[1], res: m[2], tone: m[3], meta: m[4], scorers: m[5], xg: m[6], poss: m[7], motm: m[8], rating: m[9], players: m[10] }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -64,7 +64,7 @@ body{margin:0}
       <h3 style="{{h3}}">Clubs coached <span style="{{opt}}">· 2</span></h3>
       <div style="display: flex; gap: 8px; flex-wrap: wrap">
         <sc-for list="{{clubs}}" as="c" hint-placeholder-count="2">
-          <button type="button" onClick="{{openTeam}}" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px 6px 6px; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface-2); color: inherit; font: inherit; cursor: pointer"><span style="{{c.crest}}">{{c.short}}</span><span style="font-size: 13px; font-weight: 700">{{c.name}}</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--ink-4)"><path d="m9 18 6-6-6-6"></path></svg></button>
+          <button type="button" onClick="{{c.open}}" style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px 6px 6px; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface-2); color: inherit; font: inherit; cursor: pointer"><span style="{{c.crest}}">{{c.short}}</span><span style="font-size: 13px; font-weight: 700">{{c.name}}</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--ink-4)"><path d="m9 18 6-6-6-6"></path></svg></button>
         </sc-for>
       </div>
     </section>
@@ -72,7 +72,7 @@ body{margin:0}
     <section style="display: flex; flex-direction: column; padding: 14px 14px 6px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface-2)">
       <h3 style="margin: 0 0 4px; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 8px">Every meeting <span style="font-size: 10px; font-weight: 800; letter-spacing: 0; padding: 2px 7px; border-radius: 999px; background: var(--surface-3); color: var(--ink-2)">6</span></h3>
       <sc-for list="{{meetings}}" as="m" hint-placeholder-count="6">
-        <button type="button" onClick="{{openMatch}}" style="width: 100%; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 0; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 700">{{m.a}}</span><span style="font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{m.b}}</span></span><span style="{{m.pill}}">{{m.score}}</span></button>
+        <button type="button" onClick="{{m.open}}" style="width: 100%; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 0; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 700">{{m.a}}</span><span style="font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{m.b}}</span></span><span style="{{m.pill}}">{{m.score}}</span></button>
       </sc-for>
     </section>
   </div>
@@ -91,6 +91,10 @@ const MEET = [
   ["Away · Ligat Ha'Al", '2024/25 · Maccabi Netanya · 08 Mar 2025', '2–2'],
   ["Home · Ligat Ha'Al", '2024/25 · Maccabi Netanya · 03 Nov 2024', '4–0']
 ];
+const CLUBX = { "Hapoel Be'er Sheva": ['HBS', '#c8102e'], 'Maccabi Tel Aviv': ['MTA', '#1d4ed8'], 'Beitar Jerusalem': ['BEI', '#eab308'], 'Hapoel Tel Aviv': ['HTA', '#dc2626'], 'Maccabi Netanya': ['NET', '#eab308'], 'Hapoel Haifa': ['HHA', '#b91c1c'], 'Bnei Sakhnin': ['BNS', '#e11d48'], 'Ironi Tiberias': ['ITB', '#0284c7'], 'Ironi Kiryat Shmona': ['IKS', '#0ea5e9'], 'Olympiacos': ['OLY', '#b91c1c'], 'Sparta Prague': ['SPA', '#991b1b'], 'Rapid Wien': ['RAP', '#16a34a'], 'Ashdod': ['ASH', '#ea580c'], 'Hapoel Petah Tikva': ['HPT', '#1e40af'], 'Hapoel Kfar Saba': ['HKS', '#15803d'], 'Maccabi Petah Tikva': ['MPT', '#2563eb'], 'Hapoel Jerusalem': ['HJE', '#dc2626'] };
+const mkMatch = (label, score, comp, date, venue) => { const away = /^@/.test(label), neutral = /^v /.test(label); const opp = label.replace(/^(vs|@|v)\s+/, ''); const c = CLUBX[opp] || [opp.split(' ').map((w) => w[0]).join('').slice(0, 3).toUpperCase(), '#64748b']; const p = String(score).split(/[–-]/).map(Number); return { opp: opp, short: c[0], color: c[1], gf: p[0], ga: p[1], comp: comp, date: date, venue: venue || (away ? 'Away' : neutral ? 'Neutral' : 'Home'), md: 0, summary: '' }; };
+const COMP_OF = (t) => ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Conference League', 'ECL Qualifiers', 'Super Cup', 'CL Qualifiers'].find((c) => t.indexOf(c) >= 0) || "Ligat Ha'Al";
+const DATE_OF = (t) => { const m = t.match(/\d{2}\/\d{2}\/\d{2}/); if (m) return m[0]; const n = t.match(/(\d{1,2}) (\w{3}) (\d{4})/); if (!n) return ''; const mo = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' }[n[2]]; return (n[1].length < 2 ? '0' : '') + n[1] + '/' + mo + '/' + n[3].slice(2); };
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { rival: false }; }
   renderVals() {
@@ -116,8 +120,8 @@ class Component extends DCLogic {
       kpis: [['W', 3, 'var(--pos)'], ['D', 2, 'var(--ink)'], ['L', 1, 'var(--neg)'], ['GF–GA', '12–5', 'var(--ink)']].map((k) => ({ l: k[0], v: k[1], color: k[2] })),
       form: MEET.slice(0, 5).map((m) => res(m[2])).reverse().map((r) => ({ r: r, style: 'width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; background: ' + TONE[r][0] + '; color: ' + TONE[r][1] })),
       shapes: [['4-3-3', 3], ['4-2-3-1', 2], ['5-3-2', 1]].map((s, i) => ({ f: s[0], n: s[1], style: 'display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 800; ' + (i === 0 ? 'background: var(--accent-soft); color: var(--accent-strong); border: 1px solid color-mix(in srgb, var(--team) 40%, transparent)' : 'background: var(--surface-2); border: 1px solid var(--line-soft)') })),
-      clubs: [["Hapoel Be'er Sheva", 'HBS', '#c8102e', '#ffffff'], ['Maccabi Netanya', 'MNT', '#f59e0b', '#111827']].map((c) => ({ name: c[0], short: c[1], crest: crest(c[2], c[3]) })),
-      meetings: MEET.map((m) => ({ a: m[0], b: m[1], score: m[2], pill: 'flex: none; min-width: 46px; text-align: center; padding: 5px 8px; border-radius: 8px; font-family: \'Archivo Expanded\', Archivo, sans-serif; font-size: 12px; font-weight: 800; background: ' + TONE[res(m[2])][0] + '; color: ' + TONE[res(m[2])][1] }))
+      clubs: [["Hapoel Be'er Sheva", 'HBS', '#c8102e', '#ffffff'], ['Maccabi Netanya', 'MNT', '#f59e0b', '#111827']].map((c) => ({ name: c[0], short: c[1], crest: crest(c[2], c[3]), open: () => { if (this.props.onOpenTeam) this.props.onOpenTeam(c[1] === 'MNT' ? 'NET' : c[1]); } })),
+      meetings: MEET.map((m) => ({ open: () => { const v = m[0].split(' · ')[0]; const info = mkMatch((v === 'Away' ? '@ ' : v === 'Neutral' ? 'v ' : 'vs ') + m[1].split(' · ')[1], m[2], m[0].split(' · ')[1], DATE_OF(m[1])); if (this.props.onOpenMatch) this.props.onOpenMatch(info); }, a: m[0], b: m[1], score: m[2], pill: 'flex: none; min-width: 46px; text-align: center; padding: 5px 8px; border-radius: 8px; font-family: \'Archivo Expanded\', Archivo, sans-serif; font-size: 12px; font-weight: 800; background: ' + TONE[res(m[2])][0] + '; color: ' + TONE[res(m[2])][1] }))
     };
   }
 }

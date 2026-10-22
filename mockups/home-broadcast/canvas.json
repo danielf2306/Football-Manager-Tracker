@@ -130,8 +130,40 @@
       "x": 9940,
       "y": 0,
       "w": 460,
-      "h": 820,
+      "h": 470,
       "title": "Sheet · All stats drill-down",
+      "is_interactive": true
+    },
+    "UploadSheet.dc.html": {
+      "x": 10480,
+      "y": 0,
+      "w": 520,
+      "h": 540,
+      "title": "Form · Upload match",
+      "is_interactive": true
+    },
+    "AddMatchSheet.dc.html": {
+      "x": 11080,
+      "y": 0,
+      "w": 440,
+      "h": 1070,
+      "title": "Form · Add match",
+      "is_interactive": true
+    },
+    "PluginSheet.dc.html": {
+      "x": 11600,
+      "y": 0,
+      "w": 520,
+      "h": 1880,
+      "title": "Sheet · In-game plugin (INS)",
+      "is_interactive": true
+    },
+    "SettingsSheet.dc.html": {
+      "x": 12200,
+      "y": 0,
+      "w": 440,
+      "h": 3370,
+      "title": "Sheet · Settings",
       "is_interactive": true
     }
   },
@@ -190,7 +222,11 @@
     "KnockoutSheet.dc.html",
     "StadiumSheet.dc.html",
     "StadiumsList.dc.html",
-    "DrillSheet.dc.html"
+    "DrillSheet.dc.html",
+    "UploadSheet.dc.html",
+    "AddMatchSheet.dc.html",
+    "PluginSheet.dc.html",
+    "SettingsSheet.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"

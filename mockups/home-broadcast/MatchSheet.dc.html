@@ -24,7 +24,7 @@ body{margin:0}
     <div style="display: flex; align-items: center; gap: 8px; padding: 12px 16px">
       <div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
         <h2 style="margin: 0; font-size: 16px; font-weight: 800">Match details</h2>
-        <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)"><button type="button" onClick="{{openCompetition}}" style="border: 0; padding: 0; background: transparent; font: inherit; color: var(--accent-strong); cursor: pointer">Ligat Ha'Al</button> · 18/10/26</span>
+        <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)"><button type="button" onClick="{{openCompetition}}" style="border: 0; padding: 0; background: transparent; font: inherit; color: var(--accent-strong); cursor: pointer">{{mComp}}</button> · {{mDate}}</span>
       </div>
       <button type="button" aria-label="Edit match" style="height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 800 11px Archivo, sans-serif; letter-spacing: .1em; text-transform: uppercase; cursor: pointer">Edit</button>
       <button type="button" aria-label="Delete match" onClick="{{askDelete}}" style="height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--neg) 40%, transparent); background: transparent; color: var(--neg); font: 800 11px Archivo, sans-serif; letter-spacing: .1em; text-transform: uppercase; cursor: pointer">Delete</button>
@@ -38,26 +38,26 @@ body{margin:0}
 
     <section aria-label="Result" style="border-radius: 18px; overflow: hidden; border: 1px solid var(--line-soft); background: linear-gradient(160deg, var(--accent-soft), var(--surface-2) 65%)">
       <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--line-soft)">
-        <button type="button" onClick="{{openCompetition}}" style="display: flex; align-items: center; gap: 6px; border: 0; padding: 0; background: transparent; font: 800 11px Archivo, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-strong); cursor: pointer"><span style="width: 7px; height: 7px; border-radius: 50%; background: #10b981"></span>Ligat Ha'Al · MD 12</button>
-        <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">Home</span>
+        <button type="button" onClick="{{openCompetition}}" style="display: flex; align-items: center; gap: 6px; border: 0; padding: 0; background: transparent; font: 800 11px Archivo, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-strong); cursor: pointer"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{mCompColor}}"></span>{{mCompLabel}}</button>
+        <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">{{mVenue}}</span>
       </div>
       <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 20px 12px 14px">
         <span style="display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; text-align: center">
           <span style="width: 52px; height: 52px; border-radius: 15px; background: linear-gradient(150deg, var(--team), color-mix(in srgb, var(--team) 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 15px">MH</span>
-          <span style="font-size: 13px; font-weight: 800; color: var(--accent-strong)">Maccabi Haifa</span>
+          <span style="font-size: 13px; font-weight: 800; color: var(--accent-strong)">Maccabi Haifa</span><sc-if value="{{mLeague}}" hint-placeholder-val="{{ true }}"><span style="font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; background: var(--accent-soft); color: var(--accent-strong)">1st · 29 pts</span></sc-if>
         </span>
-        <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 48px; font-weight: 800; line-height: 1; letter-spacing: -.02em">3<span style="color: var(--ink-4); font-size: 30px; padding: 0 6px">–</span>1</span>
-        <button type="button" title="Open Hapoel Be'er Sheva profile" onClick="{{openTeam}}" style="display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; border: 0; padding: 0; background: transparent; font: inherit; color: inherit; cursor: pointer">
-          <span style="width: 52px; height: 52px; border-radius: 15px; background: linear-gradient(150deg, #c8102e, color-mix(in srgb, #c8102e 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 14px">HBS</span>
-          <span style="font-size: 13px; font-weight: 800; color: #f87171">Hapoel Be'er Sheva</span>
+        <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 48px; font-weight: 800; line-height: 1; letter-spacing: -.02em">{{mGf}}<span style="color: var(--ink-4); font-size: 30px; padding: 0 6px">–</span>{{mGa}}</span>
+        <button type="button" title="Open {{mOpp}} profile" onClick="{{openTeam}}" style="display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; border: 0; padding: 0; background: transparent; font: inherit; color: inherit; cursor: pointer">
+          <span style="width: 52px; height: 52px; border-radius: 15px; background: linear-gradient(150deg, {{mColor}}, color-mix(in srgb, {{mColor}} 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 14px">{{mShort}}</span>
+          <span style="font-size: 13px; font-weight: 800; color: color-mix(in srgb, {{mColor}} 55%, var(--ink) 45%)">{{mOpp}}</span><sc-if value="{{mHasOppPos}}" hint-placeholder-val="{{ true }}"><span style="font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; background: var(--surface-3); color: var(--ink-2)">{{mOppPos}}</span></sc-if>
         </button>
       </div>
-      <div style="text-align: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 700; font-size: 11px; letter-spacing: .2em; padding: 8px; color: var(--pos); background: var(--pos-soft)">FULL TIME · WIN</div>
-      <div style="padding: 10px 14px; font-size: 13px; font-weight: 600; color: var(--ink-3); text-align: center">Win · [Player A] brace · <button type="button" onClick="{{openStadium}}" style="border: 0; padding: 0; background: transparent; font: inherit; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer">Sammy Ofer Stadium</button></div>
+      <div style="text-align: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 700; font-size: 11px; letter-spacing: .2em; padding: 8px; color: {{mTone}}; background: {{mToneSoft}}">{{mBanner}}</div>
+      <div style="padding: 10px 14px; font-size: 13px; font-weight: 600; color: var(--ink-3); text-align: center">{{mSummary}} · <button type="button" onClick="{{openStadium}}" style="border: 0; padding: 0; background: transparent; font: inherit; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer">{{mStadium}}</button></div>
     </section>
 
     <section aria-label="Opponent in charge" style="display: flex; flex-direction: column; gap: 8px">
-      <h3 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Hapoel Be'er Sheva · in charge</h3>
+      <h3 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">{{mOpp}} · in charge</h3>
       <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
         <button type="button" onClick="{{openManager}}" style="display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); color: inherit; font: inherit; text-align: left; cursor: pointer">
           <span style="font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3)">Manager</span>
@@ -113,7 +113,7 @@ body{margin:0}
       </div>
       <div style="border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); padding: 12px 14px; display: flex; flex-direction: column; gap: 12px">
         <div style="display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase">
-          <span style="color: var(--accent-strong)">Maccabi Haifa</span><span style="color: #f87171">Hapoel B.S.</span>
+          <span style="color: var(--accent-strong)">Maccabi Haifa</span><span style="color: color-mix(in srgb, {{mColor}} 55%, var(--ink) 45%)">{{mOpp}}</span>
         </div>
         <sc-for list="{{cmpRows}}" as="c" hint-placeholder-count="7">
           <div style="display: flex; flex-direction: column; gap: 5px">
@@ -204,7 +204,7 @@ body{margin:0}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onOpenPlayer":{"editor":null},"onToggleExpand":{"editor":null},"onOpenTeam":{"editor":null},"onOpenManager":{"editor":null},"onOpenCompetition":{"editor":null},"onOpenStadium":{"editor":null},"$preview":{"width":460,"height":2476}}'>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onOpenPlayer":{"editor":null},"onToggleExpand":{"editor":null},"onOpenTeam":{"editor":null},"match":{"editor":null},"onOpenManager":{"editor":null},"onOpenCompetition":{"editor":null},"onOpenStadium":{"editor":null},"$preview":{"width":460,"height":2476}}'>
 const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--warn:#f5b945;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
 const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--warn:#a16207;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--gold-soft:rgba(154,111,0,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
 const CMP = [
@@ -242,12 +242,19 @@ const PLAYERS = [
   ['[Player F]', 14, 'CM', 6.5, "On 80' · 10 min", 'pass 87% · 1.4 km', false, null],
   ['[Player G]', 19, 'ST', 0, "On 85' · 5 min", '', false, null]
 ];
+const POS = { MTA: '2nd · 25 pts', HBS: '3rd · 23 pts', BEI: '4th · 21 pts', HTA: '5th · 19 pts', NET: '6th · 17 pts', HHA: '7th · 16 pts', BNS: '8th · 14 pts', MPT: '9th · 13 pts', IKS: '10th · 12 pts', HPT: '11th · 11 pts', HJE: '12th · 10 pts', HRG: '13th · 9 pts', ITB: '14th · 6 pts' };
+const COMPC = { "Ligat Ha'Al": '#10b981', 'State Cup': '#f97316', 'Toto Cup': '#f97316', 'Conference League': '#84cc16', 'ECL Qualifiers': '#14b8a6', 'Super Cup': '#f59e0b', 'CL Qualifiers': '#38bdf8' };
+const HOME_GROUND = { MTA: 'Bloomfield Stadium', HBS: 'Turner Stadium', BEI: 'Teddy Stadium', HTA: 'Bloomfield Stadium', NET: 'Netanya Stadium', HHA: 'Sammy Ofer Stadium', BNS: 'Doha Stadium', ITB: 'Tiberias Municipal', RAP: 'Allianz Stadion', IKS: 'Kiryat Shmona Municipal' };
+const DEFAULT_MATCH = { opp: "Hapoel Be'er Sheva", short: 'HBS', color: '#c8102e', gf: 3, ga: 1, comp: "Ligat Ha'Al", date: '18/10/26', venue: 'Home', md: 12, summary: '[Player A] brace' };
 class Component extends DCLogic {
   constructor(props) {
     super(props);
     this.state = { cmp: false, adv: false, confirming: false, analysed: false };
   }
   renderVals() {
+    const MI = Object.assign({}, DEFAULT_MATCH, (this.props.match && this.props.match.opp) ? this.props.match : {});
+    const mr = MI.gf > MI.ga ? 'W' : MI.gf === MI.ga ? 'D' : 'L';
+    const mLeague = MI.comp === "Ligat Ha'Al";
     const mobile = (this.props.variant ?? 'desktop') === 'mobile';
     const light = (this.props.theme ?? 'dark') === 'light';
     const openPlayer = (n) => () => { if (this.props.onOpenPlayer) this.props.onOpenPlayer(n); };
@@ -270,6 +277,13 @@ class Component extends DCLogic {
     const advExtra = [['Shot conv.', '17.6%'], ['Pens scored/won', '1/1'], ['Clear-cut', '4'], ['Crosses', '6/21 · 29%'], ['Final-3rd passes', '58'], ['Offsides', '2']];
     const ring = (pct) => 'width: 62px; height: 62px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: conic-gradient(var(--team) 0 ' + pct + '%, var(--surface-3) ' + pct + '% 100%)';
     return {
+      mComp: MI.comp, mDate: MI.date, mCompColor: COMPC[MI.comp] || '#64748b', mCompLabel: MI.comp + (mLeague && MI.md ? ' · MD ' + MI.md : ''),
+      mVenue: MI.venue, mLeague: mLeague, mGf: MI.gf, mGa: MI.ga, mOpp: MI.opp, mShort: MI.short, mColor: MI.color,
+      mHasOppPos: mLeague && !!POS[MI.short], mOppPos: POS[MI.short] || '',
+      mTone: mr === 'W' ? 'var(--pos)' : mr === 'D' ? 'var(--ink-2)' : 'var(--neg)', mToneSoft: mr === 'W' ? 'var(--pos-soft)' : mr === 'D' ? 'var(--surface-3)' : 'var(--neg-soft)',
+      mBanner: 'FULL TIME · ' + (mr === 'W' ? 'WIN' : mr === 'D' ? 'DRAW' : 'LOSS'),
+      mSummary: (mr === 'W' ? 'Win' : mr === 'D' ? 'Draw' : 'Loss') + (MI.summary ? ' · ' + MI.summary : ''),
+      mStadium: MI.stadium || (MI.venue === 'Away' ? (HOME_GROUND[MI.short] || 'Away ground') : 'Sammy Ofer Stadium'),
       tokens: light ? LIGHT : DARK,
       accent: this.props.accent ?? '#00A651',
       isMobile: mobile,
@@ -278,7 +292,7 @@ class Component extends DCLogic {
       openStadium: () => { if (this.props.onOpenStadium) this.props.onOpenStadium(); },
       openCompetition: () => { if (this.props.onOpenCompetition) this.props.onOpenCompetition(); },
       openManager: () => { if (this.props.onOpenManager) this.props.onOpenManager(); },
-      openTeam: () => { if (this.props.onOpenTeam) this.props.onOpenTeam(); },
+      openTeam: () => { if (this.props.onOpenTeam) this.props.onOpenTeam(MI.short); },
       askDelete: () => this.setState({ confirming: true }),
       cancelDelete: () => this.setState({ confirming: false }),
       confirming: this.state.confirming,

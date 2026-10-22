@@ -110,7 +110,7 @@ body{margin:0}
 
     <section style="{{panel}}">
       <h3 style="{{h3}}; margin-bottom: 2px">Best &amp; worst</h3>
-      <sc-for list="{{extremes}}" as="m" hint-placeholder-count="2"><button type="button" onClick="{{openMatch}}" style="{{rowBtn}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 700">{{m.a}}</span><span style="font-size: 11px; color: var(--ink-3)">{{m.b}}</span></span><span style="{{m.pill}}">{{m.score}}</span></button></sc-for>
+      <sc-for list="{{extremes}}" as="m" hint-placeholder-count="2"><button type="button" onClick="{{m.open}}" style="{{rowBtn}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 700">{{m.a}}</span><span style="font-size: 11px; color: var(--ink-3)">{{m.b}}</span></span><span style="{{m.pill}}">{{m.score}}</span></button></sc-for>
     </section>
 
     <section style="{{panel}}">
@@ -120,7 +120,7 @@ body{margin:0}
 
     <section style="{{panel}}">
       <h3 style="{{h3}}; margin-bottom: 2px">Matches <span style="{{ct}}">78</span></h3>
-      <sc-for list="{{matches}}" as="m" hint-placeholder-count="8"><button type="button" onClick="{{openMatch}}" style="{{rowBtn}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 700">{{m.a}}</span><span style="font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{m.b}}</span></span><span style="{{m.pill}}">{{m.score}}</span></button></sc-for>
+      <sc-for list="{{matches}}" as="m" hint-placeholder-count="8"><button type="button" onClick="{{m.open}}" style="{{rowBtn}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 700">{{m.a}}</span><span style="font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{m.b}}</span></span><span style="{{m.pill}}">{{m.score}}</span></button></sc-for>
       <div style="padding: 12px 0 6px; border-top: 1px solid var(--line-soft); text-align: center; font-size: 12px; font-weight: 600; color: var(--ink-3)">+ 70 earlier matches</div>
     </section>
   </div>
@@ -132,6 +132,10 @@ const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e
 const TONE = { W: ['var(--pos-soft)', 'var(--pos)'], D: ['var(--surface-3)', 'var(--ink-2)'], L: ['var(--neg-soft)', 'var(--neg)'] };
 const res = (s) => { const p = s.split('–').map(Number); return p[0] > p[1] ? 'W' : p[0] === p[1] ? 'D' : 'L'; };
 const PILL = (s) => 'flex: none; min-width: 46px; text-align: center; padding: 5px 8px; border-radius: 8px; font-family: \'Archivo Expanded\', Archivo, sans-serif; font-size: 12px; font-weight: 800; background: ' + TONE[res(s)][0] + '; color: ' + TONE[res(s)][1];
+const CLUBX = { "Hapoel Be'er Sheva": ['HBS', '#c8102e'], 'Maccabi Tel Aviv': ['MTA', '#1d4ed8'], 'Beitar Jerusalem': ['BEI', '#eab308'], 'Hapoel Tel Aviv': ['HTA', '#dc2626'], 'Maccabi Netanya': ['NET', '#eab308'], 'Hapoel Haifa': ['HHA', '#b91c1c'], 'Bnei Sakhnin': ['BNS', '#e11d48'], 'Ironi Tiberias': ['ITB', '#0284c7'], 'Ironi Kiryat Shmona': ['IKS', '#0ea5e9'], 'Olympiacos': ['OLY', '#b91c1c'], 'Sparta Prague': ['SPA', '#991b1b'], 'Rapid Wien': ['RAP', '#16a34a'], 'Ashdod': ['ASH', '#ea580c'], 'Hapoel Petah Tikva': ['HPT', '#1e40af'], 'Hapoel Kfar Saba': ['HKS', '#15803d'], 'Maccabi Petah Tikva': ['MPT', '#2563eb'], 'Hapoel Jerusalem': ['HJE', '#dc2626'] };
+const mkMatch = (label, score, comp, date, venue) => { const away = /^@/.test(label), neutral = /^v /.test(label); const opp = label.replace(/^(vs|@|v)\s+/, ''); const c = CLUBX[opp] || [opp.split(' ').map((w) => w[0]).join('').slice(0, 3).toUpperCase(), '#64748b']; const p = String(score).split(/[–-]/).map(Number); return { opp: opp, short: c[0], color: c[1], gf: p[0], ga: p[1], comp: comp, date: date, venue: venue || (away ? 'Away' : neutral ? 'Neutral' : 'Home'), md: 0, summary: '' }; };
+const COMP_OF = (t) => ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Conference League', 'ECL Qualifiers', 'Super Cup', 'CL Qualifiers'].find((c) => t.indexOf(c) >= 0) || "Ligat Ha'Al";
+const DATE_OF = (t) => { const m = t.match(/\d{2}\/\d{2}\/\d{2}/); if (m) return m[0]; const n = t.match(/(\d{1,2}) (\w{3}) (\d{4})/); if (!n) return ''; const mo = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' }[n[2]]; return (n[1].length < 2 ? '0' : '') + n[1] + '/' + mo + '/' + n[3].slice(2); };
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { editing: false, photo: false }; }
   renderVals() {
@@ -174,9 +178,9 @@ class Component extends DCLogic {
         agg('Combined', '', 81, 60, 13, 8, 177, 64, '#5aa9ff')
       ],
       visits: [['First visit', '16/09/23'], ['Last visit', '18/10/26'], ['Seasons', '4 seasons'], ['Goals per match', '2.19 scored · 0.79 conceded'], ['Clean sheets', '34']].map((g) => ({ k: g[0], v: g[1] })),
-      extremes: [['Biggest win', 'vs Ironi Tiberias · 03/02/26', '6–0'], ['Heaviest defeat', 'vs Maccabi Tel Aviv · 13/04/24', '1–2']].map((m) => ({ a: m[0], b: m[1], score: m[2], pill: PILL(m[2]) })),
+      extremes: [['Biggest win', 'vs Ironi Tiberias · 03/02/26', '6–0'], ['Heaviest defeat', 'vs Maccabi Tel Aviv · 13/04/24', '1–2']].map((m) => { const info = mkMatch(m[1].split(' · ')[0], m[2], "Ligat Ha'Al", DATE_OF(m[1])); info.stadium = 'Sammy Ofer Stadium'; return { a: m[0], b: m[1], score: m[2], pill: PILL(m[2]), open: () => { if (this.props.onOpenMatch) this.props.onOpenMatch(info); } }; }),
       comps: [["Ligat Ha'Al", '#10b981', '66 · 49-10-7 · 74%'], ['State Cup', '#f97316', '6 · 5-1-0 · 83%'], ['Conference League', '#84cc16', '4 · 3-1-0 · 75%'], ['Super Cup', '#f59e0b', '2 · 1-0-1 · 50%']].map((c) => ({ name: c[0], color: c[1], v: c[2] })),
-      matches: [["vs Hapoel Be'er Sheva", "Ligat Ha'Al · 18/10/26 · 2026/27", '3–1'], ['vs Hapoel Haifa', "Ligat Ha'Al · 04/10/26 · 2026/27", '2–0'], ['vs Bnei Sakhnin', "Ligat Ha'Al · 21/09/26 · 2026/27", '4–1'], ['vs Ironi Tiberias', "Ligat Ha'Al · 30/08/26 · 2026/27", '2–0'], ['vs Maccabi Netanya', "Ligat Ha'Al · 23/08/26 · 2026/27", '3–0'], ['v Maccabi Tel Aviv', 'Super Cup · 10/08/26 · 2026/27', '2–0'], ['vs Maccabi Tel Aviv', "Ligat Ha'Al · 10/05/26 · 2025/26", '3–2'], ['vs Beitar Jerusalem', "Ligat Ha'Al · 26/04/26 · 2025/26", '1–1']].map((m) => ({ a: m[0], b: m[1], score: m[2], pill: PILL(m[2]) }))
+      matches: [["vs Hapoel Be'er Sheva", "Ligat Ha'Al · 18/10/26 · 2026/27", '3–1'], ['vs Hapoel Haifa', "Ligat Ha'Al · 04/10/26 · 2026/27", '2–0'], ['vs Bnei Sakhnin', "Ligat Ha'Al · 21/09/26 · 2026/27", '4–1'], ['vs Ironi Tiberias', "Ligat Ha'Al · 30/08/26 · 2026/27", '2–0'], ['vs Maccabi Netanya', "Ligat Ha'Al · 23/08/26 · 2026/27", '3–0'], ['v Maccabi Tel Aviv', 'Super Cup · 10/08/26 · 2026/27', '2–0'], ['vs Maccabi Tel Aviv', "Ligat Ha'Al · 10/05/26 · 2025/26", '3–2'], ['vs Beitar Jerusalem', "Ligat Ha'Al · 26/04/26 · 2025/26", '1–1']].map((m) => { const info = mkMatch(m[0], m[2], COMP_OF(m[1]), DATE_OF(m[1])); info.stadium = 'Sammy Ofer Stadium'; return { a: m[0], b: m[1], score: m[2], pill: PILL(m[2]), open: () => { if (this.props.onOpenMatch) this.props.onOpenMatch(info); } }; })
     };
   }
 }

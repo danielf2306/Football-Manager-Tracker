@@ -50,12 +50,12 @@ body{margin:0}
 
   <div style="display: grid; grid-template-columns: {{gridCols}}; gap: 18px">
 
-    <section style="{{wide}}; {{card}}">
+    <section style="{{wideCard}}">
       <div style="{{head}}"><span style="{{iconTile}}; background: rgba(90,169,255,.13); color: #5aa9ff"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7"></path><path d="M22 20H2"></path></svg></span><h2 style="{{h2}}">Biggest results</h2></div>
       <div style="display: grid; grid-template-columns: {{triCols}}; gap: 8px">
         <sc-for list="{{extremes}}" as="x" hint-placeholder-count="3">
           <div style="display: flex; flex-direction: column; gap: 6px"><span style="{{sub}}">{{x.label}}</span>
-            <button type="button" onClick="{{openMatchFn}}" style="{{x.cardStyle}}"><span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 18px; font-weight: 800; min-width: 44px">{{x.score}}</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{x.opp}}</span><span style="font-size: 11px; font-weight: 600; color: var(--ink-3)">{{x.meta}}</span></span></button>
+            <button type="button" onClick="{{x.open}}" style="{{x.cardStyle}}"><span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 18px; font-weight: 800; min-width: 44px">{{x.score}}</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{x.opp}}</span><span style="font-size: 11px; font-weight: 600; color: var(--ink-3)">{{x.meta}}</span></span></button>
           </div>
         </sc-for>
       </div>
@@ -114,7 +114,7 @@ body{margin:0}
       </sc-for>
     </section>
 
-    <section style="{{wide}}; {{card}}">
+    <section style="{{wideCard}}">
       <div style="{{head}}"><span style="{{iconTile}}; background: var(--accent-soft); color: var(--accent-strong)"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"></path><path d="M14 7h7v7"></path></svg></span><h2 style="{{h2}}">Season arc</h2><span style="margin-left: auto; font-size: 12px; font-weight: 700; color: var(--ink-3)">84 pts · 36 matchdays</span></div>
       <div role="img" aria-label="Cumulative league points by matchday, finishing on 84" style="display: flex; align-items: flex-end; gap: 2px; height: 140px; padding-top: 6px">
         <sc-for list="{{arc}}" as="b" hint-placeholder-count="36"><span title="{{b.title}}" style="{{b.style}}"></span></sc-for>
@@ -138,7 +138,7 @@ body{margin:0}
       </section>
     </sc-for>
 
-    <section style="{{wide}}; {{card}}">
+    <section style="{{wideCard}}">
       <div style="{{head}}"><span style="{{iconTile}}; background: var(--surface-3); color: var(--ink-2)"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v17H5z"></path><path d="M5 9h14M9 2v4M15 2v4"></path></svg></span><h2 style="{{h2}}">Month by month</h2></div>
       <div style="display: grid; grid-template-columns: {{monthCols}}; gap: 8px">
         <sc-for list="{{months}}" as="m" hint-placeholder-count="10">
@@ -148,7 +148,7 @@ body{margin:0}
       <span style="{{rule}}">Best / worst month = highest / lowest points per game among months with 3+ matches.</span>
     </section>
 
-    <section style="{{wide}}; {{card}}">
+    <section style="{{wideCard}}">
       <div style="{{head}}"><span style="{{iconTile}}; background: rgba(249,115,22,.14); color: #f97316"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 .3 2 1.2 3 2.5 3 0-3-1-5.5 0-8z"></path><path d="M12 3v0"></path></svg></span><h2 style="{{h2}}">Streaks</h2></div>
       <div style="display: grid; grid-template-columns: {{pairCols}}; gap: 8px">
         <sc-for list="{{streaks}}" as="s" hint-placeholder-count="6">
@@ -162,14 +162,14 @@ body{margin:0}
     </section>
 
     <sc-for list="{{storySections}}" as="st" hint-placeholder-count="3">
-      <section style="{{st.wrap}}; {{card}}">
+      <section style="{{st.style}}">
         <div style="{{head}}"><span style="{{iconTile}}; background: {{st.soft}}; color: {{st.tint}}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{st.d1}}"></path><path d="{{st.d2}}"></path></svg></span><h2 style="{{h2}}">{{st.title}}</h2></div>
         <div style="display: grid; grid-template-columns: {{st.cols}}; gap: 12px">
           <sc-for list="{{st.groups}}" as="g" hint-placeholder-count="2">
             <div style="display: flex; flex-direction: column; gap: 6px">
               <span style="{{sub}}">{{g.sub}}</span>
               <sc-for list="{{g.cards}}" as="c" hint-placeholder-count="2">
-                <button type="button" onClick="{{openMatchFn}}" style="{{c.style}}"><span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 16px; font-weight: 800; min-width: 42px">{{c.score}}</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.opp}}</span><span style="font-size: 11px; font-weight: 600; color: var(--ink-3)">{{c.meta}}</span><span style="font-size: 11px; font-weight: 600; color: var(--ink-2)">{{c.note}}</span></span></button>
+                <button type="button" onClick="{{c.open}}" style="{{c.style}}"><span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 16px; font-weight: 800; min-width: 42px">{{c.score}}</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.opp}}</span><span style="font-size: 11px; font-weight: 600; color: var(--ink-3)">{{c.meta}}</span><span style="font-size: 11px; font-weight: 600; color: var(--ink-2)">{{c.note}}</span></span></button>
               </sc-for>
               <sc-if value="{{g.empty}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: var(--ink-3)">{{g.emptyText}}</span></sc-if>
             </div>
@@ -193,7 +193,7 @@ body{margin:0}
       <sc-for list="{{saveRank}}" as="r" hint-placeholder-count="3"><div style="{{r.style}}"><span style="width: 22px; font-weight: 800; color: var(--ink-3)">{{r.rank}}</span><span style="flex: 1; font-weight: 700">{{r.season}}</span><span style="font-weight: 800">{{r.ppg}} PPG</span></div></sc-for>
     </section>
 
-    <section style="{{wide}}; {{card}}">
+    <section style="{{wideCard}}">
       <div style="{{head}}"><span style="{{iconTile}}; background: var(--accent-soft); color: var(--accent-strong)"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"></path></svg></span><h2 style="{{h2}}">Team of the season</h2><span style="margin-left: auto; font-size: 12px; font-weight: 700; color: var(--ink-3)">4-3-3</span></div>
       <div style="position: relative; border-radius: 14px; overflow: hidden; padding: 16px 8px; display: flex; flex-direction: column; gap: 16px; background: repeating-linear-gradient(to bottom, #134a2d 0 36px, #11432a 36px 72px); border: 1px solid rgba(255,255,255,.08)">
         <span aria-hidden="true" style="position: absolute; left: 50%; top: 50%; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%; border: 2px solid rgba(255,255,255,.14)"></span>
@@ -213,7 +213,7 @@ body{margin:0}
       <span style="{{rule}}">Picked by the same engine as the Squad tab's Best XI, on this season only: regulars (10+ apps) first by average rating.</span>
     </section>
 
-    <section style="{{wide}}; {{card}}">
+    <section style="{{wideCard}}">
       <div style="{{head}}"><span style="{{iconTile}}; background: var(--gold-soft); color: var(--gold)"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12z"></path><path d="M8.2 14.2 7 22l5-3 5 3-1.2-7.8"></path></svg></span><h2 style="{{h2}}">More awards</h2></div>
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px">
         <sc-for list="{{moreAwards}}" as="a" hint-placeholder-count="6">
@@ -238,14 +238,14 @@ body{margin:0}
       <sc-for list="{{milestones}}" as="m" hint-placeholder-count="3"><button type="button" onClick="{{openPlayer}}" style="{{m.style}}"><span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 15px; font-weight: 800; color: var(--accent-strong); min-width: 46px">{{m.n}}</span><span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 800">{{m.name}}</span><span style="font-size: 11px; color: var(--ink-3)">{{m.sub}}</span></span></button></sc-for>
     </section>
 
-    <section style="{{wide}}; {{card}}">
+    <section style="{{wideCard}}">
       <div style="{{head}}"><span style="{{iconTile}}; background: rgba(90,169,255,.13); color: #5aa9ff"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><path d="M7 15l4-4 3 3 5-6"></path></svg></span><h2 style="{{h2}}">Match stats</h2><span style="margin-left: auto; font-size: 12px; font-weight: 700; color: var(--ink-3)">per game · vs 2024/25</span></div>
       <div style="display: grid; grid-template-columns: {{triCols}}; gap: 8px">
         <sc-for list="{{metrics}}" as="m" hint-placeholder-count="6"><div style="display: flex; flex-direction: column; gap: 3px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface-2)"><span style="{{lab}}">{{m.label}}</span><span style="display: flex; align-items: baseline; gap: 8px"><span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 18px; font-weight: 800">{{m.v}}</span><span style="{{m.dStyle}}">{{m.d}}</span></span></div></sc-for>
       </div>
     </section>
 
-    <section style="{{wide}}; {{card}}">
+    <section style="{{wideCard}}">
       <div style="{{head}}"><span style="{{iconTile}}; background: var(--gold-soft); color: var(--gold)"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"></path></svg></span><h2 style="{{h2}}">Did you know?</h2></div>
       <sc-for list="{{facts}}" as="f" hint-placeholder-count="4"><div style="{{f.style}}"><span style="width: 6px; height: 6px; flex: none; margin-top: 6px; border-radius: 50%; background: var(--gold)"></span><span style="font-size: 13px; line-height: 1.5; color: var(--ink-2)">{{f.t}}</span></div></sc-for>
       <span style="{{rule}}">Only facts that clear their bar show up, e.g. 3+ clean sheets or a scoreline seen 3+ times.</span>
@@ -262,11 +262,15 @@ const MCARD = (r) => 'width: 100%; display: flex; align-items: center; gap: 10px
 const ROWB = (i) => 'width: 100%; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 0; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer';
 const card = (score, r, opp, meta, note) => ({ score: score, opp: opp, meta: meta, note: note || '', style: MCARD(r) });
 const RES = 'WWDWWWLWWWDWWWWDWLWWWWWDWWLWWWDWWWLW';
+const CLUBX = { "Hapoel Be'er Sheva": ['HBS', '#c8102e'], 'Maccabi Tel Aviv': ['MTA', '#1d4ed8'], 'Beitar Jerusalem': ['BEI', '#eab308'], 'Hapoel Tel Aviv': ['HTA', '#dc2626'], 'Maccabi Netanya': ['NET', '#eab308'], 'Hapoel Haifa': ['HHA', '#b91c1c'], 'Bnei Sakhnin': ['BNS', '#e11d48'], 'Ironi Tiberias': ['ITB', '#0284c7'], 'Ironi Kiryat Shmona': ['IKS', '#0ea5e9'], 'Olympiacos': ['OLY', '#b91c1c'], 'Sparta Prague': ['SPA', '#991b1b'], 'Rapid Wien': ['RAP', '#16a34a'], 'Ashdod': ['ASH', '#ea580c'], 'Hapoel Petah Tikva': ['HPT', '#1e40af'], 'Hapoel Kfar Saba': ['HKS', '#15803d'], 'Maccabi Petah Tikva': ['MPT', '#2563eb'], 'Hapoel Jerusalem': ['HJE', '#dc2626'] };
+const mkMatch = (label, score, comp, date, venue) => { const away = /^@/.test(label), neutral = /^v /.test(label); const opp = label.replace(/^(vs|@|v)\s+/, ''); const c = CLUBX[opp] || [opp.split(' ').map((w) => w[0]).join('').slice(0, 3).toUpperCase(), '#64748b']; const p = String(score).split(/[–-]/).map(Number); return { opp: opp, short: c[0], color: c[1], gf: p[0], ga: p[1], comp: comp, date: date, venue: venue || (away ? 'Away' : neutral ? 'Neutral' : 'Home'), md: 0, summary: '' }; };
+const COMP_OF = (t) => ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Conference League', 'ECL Qualifiers', 'Super Cup', 'CL Qualifiers'].find((c) => t.indexOf(c) >= 0) || "Ligat Ha'Al";
+const DATE_OF = (t) => { const m = t.match(/\d{2}\/\d{2}\/\d{2}/); if (m) return m[0]; const n = t.match(/(\d{1,2}) (\w{3}) (\d{4})/); if (!n) return ''; const mo = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' }[n[2]]; return (n[1].length < 2 ? '0' : '') + n[1] + '/' + mo + '/' + n[3].slice(2); };
 class Component extends DCLogic {
   renderVals() {
     const mobile = (this.props.variant ?? 'desktop') === 'mobile';
     const light = (this.props.theme ?? 'dark') === 'light';
-    const openMatch = () => { if (this.props.onOpenMatch) this.props.onOpenMatch(); };
+    const openMatch = (m) => { if (this.props.onOpenMatch) this.props.onOpenMatch(m && m.opp ? m : undefined); };
     const openPlayer = () => { if (this.props.onOpenPlayer) this.props.onOpenPlayer(); };
     let pts = 0;
     const arc = RES.split('').map((r, i) => { pts += r === 'W' ? 3 : r === 'D' ? 1 : 0; return { r: r, pts: pts, i: i }; });
@@ -289,6 +293,7 @@ class Component extends DCLogic {
       pairCols: mobile ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))',
       monthCols: mobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(5, minmax(0, 1fr))',
       wide: 'grid-column: 1 / -1',
+      wideCard: 'grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface)',
       card: 'display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface)',
       head: 'display: flex; align-items: center; gap: 10px',
       h2: 'margin: 0; font-size: 15px; font-weight: 800',
@@ -298,7 +303,7 @@ class Component extends DCLogic {
       rule: 'font-size: 11px; line-height: 1.5; color: var(--ink-3)',
       motsTags: ['Comeback from 0–2', "Winner 88'", 'Opponent finished 2nd', '5 goals'],
       extremes: [['Biggest win', '6–0', 'w', 'vs Ironi Tiberias', "Ligat Ha'Al · 03/02/26"], ['Heaviest defeat', '0–3', 'l', '@ Olympiacos', 'CL Qualifiers · 06/08/25'], ['Highest-scoring', '4–3', 'w', '@ Hapoel Tel Aviv', 'State Cup · 11/02/26']]
-        .map((x) => ({ label: x[0], score: x[1], opp: x[3], meta: x[4], cardStyle: MCARD(x[2]) })),
+        .map((x) => { const info = mkMatch(x[3], x[1], COMP_OF(x[4].replace('CL Qualifiers', 'CL Qualifiers')), DATE_OF(x[4])); return { label: x[0], score: x[1], opp: x[3], meta: x[4], cardStyle: MCARD(x[2]), open: () => openMatch(info) }; }),
       trophies: [["Ligat Ha'Al", 'Champions · 84 pts', true], ['State Cup', 'Semi-final', false], ['Conference League', 'League phase', false]].map((t) => ({ comp: t[0], result: t[1],
         style: 'display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px 8px 8px; border-radius: 12px; color: inherit; font: inherit; text-align: left; cursor: pointer; ' + (t[2] ? 'background: var(--gold-soft); border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent)' : 'background: var(--surface); border: 1px solid var(--line-soft)'),
         iconStyle: 'width: 32px; height: 32px; flex: none; border-radius: 9px; display: flex; align-items: center; justify-content: center; ' + (t[2] ? 'background: var(--gold-soft); color: var(--gold)' : 'background: var(--surface-3); color: var(--ink-3)') })),
@@ -325,7 +330,7 @@ class Component extends DCLogic {
           groups: [{ sub: 'Smash & grab wins', cards: [card('1–0', 'w', '@ Beitar Jerusalem', 'xG 0.62 – 1.48', '')] }, { sub: 'Robbed', cards: [card('0–1', 'l', '@ Olympiacos', 'xG 1.71 – 0.58', '')] }] },
         { title: 'Comebacks & late drama', tint: '#f97316', soft: 'rgba(249,115,22,.14)', d1: 'M13 2 4 14h7l-1 8 9-12h-7z', d2: 'M13 2v0', cols: 'minmax(0, 1fr)', wrap: '', rule: "Late = 80th minute or later.",
           groups: [{ sub: 'Late winners', cards: [card('3–2', 'w', 'vs Maccabi Tel Aviv', "88' · [Player A]", '')] }, { sub: 'Comebacks', cards: [card('3–2', 'w', 'vs Maccabi Tel Aviv', 'From 0–2 down', '')] }, { sub: 'Late equalisers', cards: [card('1–1', 'd', '@ Hapoel Haifa', "90+2' · [Player B]", '')] }, { sub: 'Blown leads', cards: [], empty: true, emptyText: 'None — never dropped points from a winning position.' }] }
-      ].map((s) => Object.assign({}, s, { groups: s.groups.map((g) => Object.assign({ empty: false, emptyText: '' }, g)) })),
+      ].map((s) => Object.assign({}, s, { style: (s.wrap ? s.wrap + '; ' : '') + 'display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface)', groups: s.groups.map((g) => Object.assign({ empty: false, emptyText: '' }, g, { cards: g.cards.map((c) => Object.assign({}, c, { open: () => openMatch(mkMatch(c.opp, c.score, COMP_OF(c.meta), DATE_OF(c.meta))) })) })) })),
       timing: [['0–15', 9], ['16–30', 12], ['31–45', 15], ['46–60', 13], ['61–75', 14], ['76–90+', 16]].map((t) => ({ l: t[0], n: t[1], style: 'width: 100%; border-radius: 5px 5px 2px 2px; height: ' + Math.round(t[1] / 16 * 76) + 'px; background: var(--gold)' })),
       saveRank: [['1', '2025/26', '2.33'], ['2', '2024/25', '1.97'], ['3', '2023/24', '1.72']].map((r, i) => ({ rank: r[0], season: r[1], ppg: r[2], style: 'display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 13px; border-top: 1px solid var(--line-soft);' + (i === 0 ? ' color: var(--gold);' : '') })),
       xi: xiRows.map((l) => ({ players: l.map((p) => ({ name: p[0], shirt: p[1], pos: p[2], r: p[3] })) })),

@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{tokens}} --team: {{accent}}; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums">
+
+  <div style="position: sticky; top: 0; z-index: 3; flex: none; border-bottom: 1px solid var(--line-soft); background: var(--surface)">
+    <sc-if value="{{isMobile}}" hint-placeholder-val="{{ false }}">
+      <button type="button" aria-label="Toggle full height" onClick="{{toggleExpand}}" style="width: 100%; height: 22px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 40px; height: 4px; border-radius: 999px; background: var(--surface-3)"></span></button>
+    </sc-if>
+    <div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px">
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 800">Settings</h2>
+        <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">Preferences and maintenance.</span>
+      </div>
+      <button type="button" aria-label="Close" onClick="{{close}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+    </div>
+  </div>
+
+  <div style="flex: 1; padding: 16px 16px 32px; display: flex; flex-direction: column; gap: 22px">
+
+    <span style="{{group}}">Appearance</span>
+
+    <section style="{{sec}}">
+      <h3 style="{{lab}}">Theme</h3>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{themes}}" as="t" hint-placeholder-count="2"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="{{t.style}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.d1}}"></path><path d="{{t.d2}}"></path></svg>{{t.label}}</button></sc-for>
+      </div>
+    </section>
+
+    <sc-for list="{{segs}}" as="g" hint-placeholder-count="2">
+      <section style="{{sec}}">
+        <h3 style="{{lab}}">{{g.title}}</h3>
+        <div role="radiogroup" aria-label="{{g.title}}" style="display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line-soft)">
+          <sc-for list="{{g.opts}}" as="o" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}">{{o.label}}</button></sc-for>
+        </div>
+      </section>
+    </sc-for>
+
+    <section style="{{sec}}">
+      <div style="display: flex; align-items: center; justify-content: space-between"><h3 style="{{lab}}">Card transparency</h3><span style="font-size: 12px; font-weight: 800; color: var(--ink-2)">{{transp}}%</span></div>
+      <div style="display: flex; align-items: center; gap: 10px">
+        <button type="button" aria-label="Less transparent" onClick="{{transpDown}}" style="{{stepBtn}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"></path></svg></button>
+        <span aria-hidden="true" style="flex: 1; height: 8px; border-radius: 999px; background: var(--surface-3); overflow: hidden"><span style="display: block; height: 100%; width: {{transpW}}; border-radius: 999px; background: var(--team)"></span></span>
+        <button type="button" aria-label="More transparent" onClick="{{transpUp}}" style="{{stepBtn}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+      </div>
+      <span style="{{hint}}">How see-through every card is — glass blurs whatever's behind it.</span>
+    </section>
+
+    <section style="{{sec}}">
+      <h3 style="{{lab}}">Background</h3>
+      <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{bgs}}" as="b" hint-placeholder-count="10"><button type="button" aria-pressed="{{b.on}}" aria-label="{{b.label}}" title="{{b.label}}" onClick="{{b.pick}}" style="{{b.style}}"></button></sc-for>
+      </div>
+      <span style="{{hint}}">Overrides the flat base behind every screen. Default follows your theme; the team-coloured glow still rides on top.</span>
+    </section>
+
+    <section style="{{sec}}">
+      <h3 style="{{lab}}">Match ball</h3>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{balls}}" as="b" hint-placeholder-count="9"><button type="button" aria-pressed="{{b.on}}" onClick="{{b.pick}}" style="{{b.style}}"><span aria-hidden="true" style="width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffffff, {{b.tint}} 60%, color-mix(in srgb, {{b.tint}} 60%, #000)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15)"></span><span style="font-size: 11px; font-weight: 700; line-height: 1.2; text-align: center">{{b.label}}</span></button></sc-for>
+      </div>
+      <span style="{{hint}}">Auto picks the ball for the active save's league. Shown rolling in the pitch backdrop.</span>
+    </section>
+
+    <span style="{{group}}">This save</span>
+
+    <section style="{{sec}}">
+      <h3 style="{{lab}}">In-game plugin</h3>
+      <button type="button" onClick="{{openPlugin}}" style="{{card}}; cursor: pointer; text-align: left; font: inherit; color: inherit">
+        <span aria-hidden="true" style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--pos); box-shadow: 0 0 0 4px color-mix(in srgb, var(--pos) 22%, transparent)"></span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 800"><span style="color: var(--pos); letter-spacing: .08em">ONLINE</span> · 2 min ago</span><span style="font-size: 12px; color: var(--ink-3)">Plugin v0.8.0 · 2 things need you</span></span>
+        <span style="min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: var(--gold); color: #2a1d00; font: 800 11px Archivo, sans-serif; display: flex; align-items: center; justify-content: center">2</span>
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink-4)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
+      </button>
+    </section>
+
+    <section style="{{sec}}">
+      <h3 style="{{lab}}">Rivals · Maccabi Haifa</h3>
+      <div style="display: flex; flex-direction: column; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); overflow: hidden">
+        <sc-for list="{{rivals}}" as="r" hint-placeholder-count="3">
+          <div style="{{r.row}}">
+            <span style="{{r.crest}}">{{r.short}}</span>
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 700">{{r.name}}</span><span style="font-size: 12px; color: var(--ink-3)">{{r.sub}}</span></span>
+            <button type="button" aria-label="Remove {{r.name}}" onClick="{{r.remove}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink-3); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+          </div>
+        </sc-for>
+        <sc-if value="{{noRivals}}" hint-placeholder-val="{{ false }}"><span style="padding: 14px; font-size: 12px; font-style: italic; color: var(--ink-3)">No rivals yet.</span></sc-if>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <label style="flex: 1 1 140px; display: flex"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Club name</span><input placeholder="Club name" style="{{field}}"></label>
+        <label style="flex: 1 1 140px; display: flex"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Manager name</span><input placeholder="Manager name" style="{{field}}"></label>
+        <button type="button" onClick="{{addRival}}" style="height: 44px; padding: 0 16px; border-radius: 10px; border: 0; background: var(--team); color: var(--on-team); font: 800 13px Archivo, sans-serif; cursor: pointer">Add rival</button>
+      </div>
+      <span style="{{hint}}">A rival is a club, a manager, or both. Rivals get their own card on Home and their milestones get a push.</span>
+    </section>
+
+    <section style="{{sec}}">
+      <div style="display: flex; align-items: center; justify-content: space-between"><h3 style="{{lab}}">Push notifications</h3><button type="button" role="switch" aria-checked="{{pushOn}}" aria-label="Push notifications" onClick="{{togglePush}}" style="{{pushSwitch}}"><span style="{{pushKnob}}"></span></button></div>
+      <div style="display: flex; flex-direction: column; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); overflow: hidden">
+        <sc-for list="{{cats}}" as="c" hint-placeholder-count="8">
+          <div style="{{c.row}}"><span style="flex: 1; font-size: 13px; font-weight: 600">{{c.label}}</span><button type="button" role="switch" aria-checked="{{c.on}}" aria-label="{{c.label}}" onClick="{{c.toggle}}" style="{{c.sw}}"><span style="{{c.knob}}"></span></button></div>
+        </sc-for>
+        <button type="button" onClick="{{toggleAllCats}}" style="height: 44px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: var(--accent-strong); font: 800 11px Archivo, sans-serif; letter-spacing: .1em; text-transform: uppercase; cursor: pointer">{{catsMore}}</button>
+      </div>
+      <button type="button" style="align-self: flex-start; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 800 12px Archivo, sans-serif; cursor: pointer">Send a test push</button>
+    </section>
+
+    <span style="{{group}}">Data</span>
+
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+      <section style="{{sec}}">
+        <h3 style="{{lab}}">{{r.section}}</h3>
+        <div style="{{card}}">
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 14px; font-weight: 800">{{r.title}}</span><span style="font-size: 12px; line-height: 1.45; color: var(--ink-3)">{{r.sub}}</span></span>
+          <button type="button" style="{{r.btnStyle}}">{{r.action}}</button>
+        </div>
+      </section>
+    </sc-for>
+
+    <section style="{{sec}}">
+      <h3 style="{{lab}}">Advanced metrics</h3>
+      <div style="{{card}}">
+        <span style="flex: 1; min-width: 0; font-size: 12px; line-height: 1.45; color: var(--ink-3)">Show expected-stats figures (xG, OPPDA, pressing) across the app.</span>
+        <button type="button" role="switch" aria-checked="{{advOn}}" aria-label="Advanced metrics" onClick="{{toggleAdv}}" style="{{advSwitch}}"><span style="{{advKnob}}"></span></button>
+      </div>
+    </section>
+
+    <section style="{{sec}}">
+      <h3 style="{{lab}}">Data tools</h3>
+      <div style="display: flex; flex-direction: column; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); overflow: hidden">
+        <sc-for list="{{tools}}" as="t" hint-placeholder-count="3"><button type="button" style="{{t.row}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 700">{{t.title}}</span><span style="font-size: 12px; color: var(--ink-3)">{{t.sub}}</span></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink-4)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></button></sc-for>
+      </div>
+    </section>
+
+    <section style="{{sec}}">
+      <h3 style="{{lab}}">Session</h3>
+      <div style="{{card}}"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 800">Sign out</span><span style="font-size: 12px; color: var(--ink-3)">Ends this device's session. You'll need the app password again.</span></span><button type="button" style="height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--neg) 40%, transparent); background: transparent; color: var(--neg); font: 800 12px Archivo, sans-serif; cursor: pointer">Sign out</button></div>
+    </section>
+
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 4px; font-size: 12px; color: var(--ink-3)"><span style="font-weight: 800; color: var(--ink-2)">FM Stats Tracker</span><span>V10 · Broadcast</span></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onOpenPlugin":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":440,"height":3370}}'>
+const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
+const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
+const BGS = [[null, 'Default (theme)'], ['#1a1a2e', 'Purple Night'], ['#0f172a', 'Navy'], ['#0d1117', 'GitHub Dark'], ['#1e3a5f', 'Steel Blue'], ['#2d1b4e', 'Deep Purple'], ['#1a3c34', 'Dark Teal'], ['#3b1c1c', 'Dark Maroon'], ['#1c1c1c', 'Charcoal'], ['#0a2540', 'Midnight']];
+const BALLS = [['auto', 'Auto (by league)', '#9aa3b3'], ['champions-league', 'Champions League', '#1e3a8a'], ['premier-league', 'Premier League', '#7c3aed'], ['championship', 'Championship', '#16a34a'], ['la-liga', 'La Liga', '#ea580c'], ['bundesliga', 'Bundesliga', '#dc2626'], ['serie-a', 'Serie A', '#2563eb'], ['ligue-1', 'Ligue 1', '#0f766e'], ['ligat-haal', "Ligat Ha'Al", '#10b981']];
+const CATS = ['Match analysis ready', 'Hat-tricks & braces', 'Winning streaks', 'Losing streaks', 'Trophies', 'Player milestones', 'Club records', 'European qualification', 'Relegation danger', 'Upload reminders', 'History caught', 'Rival milestones', 'Transfers', 'Club goal milestones', 'Clean-sheet streaks', 'Unbeaten runs', 'Trophy doubles & trebles', 'Goal-fest wins', 'Save anniversaries', 'Player scoring streaks', 'Youth debuts', 'Retirements', 'Matches recorded in-game', 'In-game upload needs you', 'Super subs', 'Injuries', 'Red cards', 'Player stories', 'League tables from the game', 'Next match'];
+const RIVALS = [['MTA', 'Maccabi Tel Aviv', '#1d4ed8', 'Club · manager [Manager]'], ['HHA', 'Hapoel Haifa', '#b91c1c', 'Club · derby'], ['HBS', "Hapoel Be'er Sheva", '#c8102e', 'Club · manager [Manager]']];
+const SW = (on) => ['width: 46px; height: 28px; flex: none; padding: 3px; box-sizing: border-box; border-radius: 999px; border: 0; cursor: pointer; display: flex; transition: background .15s; ' + (on ? 'background: var(--team); justify-content: flex-end' : 'background: var(--surface-3); justify-content: flex-start'), 'width: 22px; height: 22px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,.35)'];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { theme: 'dark', density: 'regular', pitch: 'bold', transp: 35, bg: 0, ball: 'auto', push: true, cats: {}, allCats: false, adv: true, removed: [] }; }
+  renderVals() {
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const st = this.state;
+    const seg = (key, opts) => opts.map((o) => ({ label: o[1], on: st[key] === o[0] ? 'true' : 'false', pick: () => this.setState({ [key]: o[0] }),
+      style: 'flex: 1; height: 40px; border-radius: 9px; border: 0; font: 800 12px Archivo, sans-serif; cursor: pointer; ' + (st[key] === o[0] ? 'background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.25)' : 'background: transparent; color: var(--ink-3)') }));
+    const rivals = RIVALS.filter((r) => !st.removed.includes(r[0]));
+    const cats = st.allCats ? CATS : CATS.slice(0, 8);
+    const ps = SW(st.push), as = SW(st.adv);
+    return {
+      tokens: light ? LIGHT : DARK,
+      accent: this.props.accent ?? '#00A651',
+      isMobile: (this.props.variant ?? 'desktop') === 'mobile',
+      close: () => { if (this.props.onClose) this.props.onClose(); },
+      toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
+      openPlugin: () => { if (this.props.onOpenPlugin) this.props.onOpenPlugin(); },
+      group: "font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 13px; font-weight: 800; color: var(--ink); padding-top: 4px; border-top: 1px solid var(--line-soft); padding-top: 14px",
+      sec: 'display: flex; flex-direction: column; gap: 10px',
+      lab: 'margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)',
+      hint: 'font-size: 12px; line-height: 1.45; color: var(--ink-3)',
+      card: 'width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2)',
+      field: 'width: 100%; box-sizing: border-box; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 600 14px Archivo, sans-serif',
+      stepBtn: 'width: 40px; height: 40px; flex: none; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); display: flex; align-items: center; justify-content: center; cursor: pointer',
+      themes: [['dark', 'Dark', 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z', 'M21 12.8v0'], ['light', 'Light', 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4']].map((t) => ({ label: t[1], d1: t[2], d2: t[3], on: st.theme === t[0] ? 'true' : 'false', pick: () => this.setState({ theme: t[0] }),
+        style: 'height: 52px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; font: 800 13px Archivo, sans-serif; cursor: pointer; ' + (st.theme === t[0] ? 'border: 1px solid var(--team); background: var(--accent-soft); color: var(--ink)' : 'border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2)') })),
+      segs: [{ title: 'Density', opts: seg('density', [['compact', 'Compact'], ['regular', 'Regular'], ['comfy', 'Comfy']]) }, { title: 'Pitch backdrop', opts: seg('pitch', [['off', 'Off'], ['subtle', 'Subtle'], ['bold', 'Bold']]) }],
+      transp: st.transp, transpW: Math.round(st.transp / 85 * 100) + '%',
+      transpUp: () => this.setState({ transp: Math.min(85, st.transp + 5) }), transpDown: () => this.setState({ transp: Math.max(0, st.transp - 5) }),
+      bgs: BGS.map((b, i) => ({ label: b[1], on: st.bg === i ? 'true' : 'false', pick: () => this.setState({ bg: i }),
+        style: 'height: 40px; border-radius: 10px; cursor: pointer; padding: 0; ' + (b[0] ? 'background: ' + b[0] + ';' : 'background: linear-gradient(135deg, var(--team) 0%, #0a0a0f 100%);') + (st.bg === i ? ' border: 2px solid var(--ink); box-shadow: 0 0 0 3px var(--accent-soft)' : ' border: 2px solid var(--line)') })),
+      balls: BALLS.map((b) => ({ label: b[1], tint: b[2], on: st.ball === b[0] ? 'true' : 'false', pick: () => this.setState({ ball: b[0] }),
+        style: 'min-height: 74px; padding: 8px 4px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: inherit; font: inherit; cursor: pointer; ' + (st.ball === b[0] ? 'border: 1px solid var(--team); background: var(--accent-soft)' : 'border: 1px solid var(--line-soft); background: var(--surface-2)') })),
+      rivals: rivals.map((r, i) => ({ short: r[0], name: r[1], sub: r[3],
+        crest: 'width: 32px; height: 32px; flex: none; border-radius: 9px; background: linear-gradient(150deg, ' + r[2] + ', color-mix(in srgb, ' + r[2] + ' 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800',
+        row: 'display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 8px 6px 12px;' + (i > 0 ? ' border-top: 1px solid var(--line-soft);' : ''),
+        remove: () => this.setState({ removed: st.removed.concat([r[0]]) }) })),
+      noRivals: rivals.length === 0,
+      addRival: () => this.setState({ removed: [] }),
+      pushOn: st.push ? 'true' : 'false', togglePush: () => this.setState({ push: !st.push }), pushSwitch: ps[0], pushKnob: ps[1],
+      cats: cats.map((c, i) => { const on = st.push && st.cats[c] !== false; const sw = SW(on); return { label: c, on: on ? 'true' : 'false', sw: sw[0], knob: sw[1],
+        toggle: () => { const n = Object.assign({}, st.cats); n[c] = !(st.cats[c] !== false); this.setState({ cats: n }); },
+        row: 'display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 12px; opacity: ' + (st.push ? 1 : .5) + ';' + (i > 0 ? ' border-top: 1px solid var(--line-soft);' : '') }; }),
+      catsMore: st.allCats ? 'Show fewer' : 'Show all ' + CATS.length,
+      toggleAllCats: () => this.setState({ allCats: !st.allCats }),
+      advOn: st.adv ? 'true' : 'false', toggleAdv: () => this.setState({ adv: !st.adv }), advSwitch: as[0], advKnob: as[1],
+      rows: [
+        ['Import from FM', 'Player IDs, photos + stadium photos', 'Paste a Squad export with the Unique ID column, then pick your graphics/pictures/players/ folder.', 'Open', false],
+        ['Export', 'Full backup (JSON)', 'Every save, season, match, player, Hall of Fame entry, league table, transfer and preference in one file.', 'Download', true],
+        ['Export', 'Just this save (JSON)', 'Maccabi Haifa · 4 seasons · 161 matches.', 'Download', false],
+        ['Local backup · this device', 'Last saved 2 h ago · 1.8 MB', 'Kept on this device and works offline. Refresh to capture a new one.', 'Refresh', false],
+        ['Maintenance', 'Clear local cache', 'Forgets cached screens on this device. Your data stays on the server.', 'Clear', false]
+      ].map((r) => ({ section: r[0], title: r[1], sub: r[2], action: r[3],
+        btnStyle: 'flex: none; height: 40px; padding: 0 14px; border-radius: 10px; font: 800 12px Archivo, sans-serif; cursor: pointer; ' + (r[4] ? 'border: 0; background: var(--team); color: var(--on-team)' : 'border: 1px solid var(--line); background: var(--surface); color: var(--ink)') })),
+      tools: [['Competition logos & trophies', 'Pick or upload the picture for each competition'], ['Clean up unused players', 'Removes players with no matches, goals or Hall of Fame entries'], ['Merge duplicate stadiums', 'Opens the duplicate grounds report']].map((t, i) => ({ title: t[0], sub: t[1],
+        row: 'width: 100%; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 12px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;' + (i > 0 ? ' border-top: 1px solid var(--line-soft);' : '') }))
+    };
+  }
+}
+</script>
+</body>
+</html>

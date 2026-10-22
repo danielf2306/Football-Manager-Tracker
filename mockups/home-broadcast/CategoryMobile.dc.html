@@ -600,7 +600,7 @@ a{color:inherit}a:hover{color:inherit}
     <div style="position: fixed; inset: 0; z-index: 30">
       <button type="button" aria-label="Close match details" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
       <div role="dialog" aria-label="match details" style="{{sheetFrame}}">
-        <dc-import name="MatchSheet" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-stadium="{{openStadium}}" hint-size="100%,100%"></dc-import>
+        <dc-import name="MatchSheet" match="{{matchInfo}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-stadium="{{openStadium}}" hint-size="100%,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -906,7 +906,8 @@ class Component extends DCLogic {
       openStadium: () => this.setState({ sheet: 'stadium' }),
       openStadiums: () => this.setState({ sheet: 'stadiums' }),
       matchOpen: this.state.sheet === 'match',
-      openMatch: () => this.setState({ sheet: 'match' }),
+      openMatch: (m) => this.setState({ sheet: 'match', matchInfo: (m && m.opp) ? m : null }),
+      matchInfo: this.state.matchInfo || null,
       closeSheet: () => this.setState({ sheet: null, sheetFull: false }),
       themeName: this.props.theme ?? 'dark',
       toggleSheetFull: () => this.setState({ sheetFull: !this.state.sheetFull }),

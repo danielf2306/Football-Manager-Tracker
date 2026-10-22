@@ -67,9 +67,9 @@ a{color:inherit}a:hover{color:inherit}
     <a href="#" class="side-item" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 11px; text-decoration: none; color: var(--ink-2); font-size: 14px; font-weight: 600">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="M7 22l-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg>Switch save
     </a>
-    <a href="#" class="side-item" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 11px; text-decoration: none; color: var(--ink-2); font-size: 14px; font-weight: 600">
+    <button type="button" onClick="{{openSettings}}" class="side-item" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 11px; text-decoration: none; border: 0; background: transparent; font: inherit; width: 100%; text-align: left; cursor: pointer; color: var(--ink-2); font-size: 14px; font-weight: 600">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>Settings
-    </a>
+    </button>
   </aside>
 
   <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
@@ -83,12 +83,18 @@ a{color:inherit}a:hover{color:inherit}
             <span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981"></span>Ligat Ha'Al 2026/27
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
           </button>
-          <button type="button" style="height: 44px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font: 700 13px Archivo, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer">
+          <button type="button" onClick="{{openPlugin}}" title="In-game plugin · online · 2 need you" style="height: 44px; padding: 0 10px 0 14px; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--pos) 45%, var(--line)); background: color-mix(in srgb, var(--pos) 12%, var(--surface-2)); color: var(--ink); font: 700 13px Archivo, sans-serif; display: flex; align-items: center; gap: 9px; cursor: pointer">
+            <span aria-hidden="true" style="position: relative; width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--pos); box-shadow: 0 0 0 4px color-mix(in srgb, var(--pos) 22%, transparent)"></span><span style="display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15"><span style="font-size: 12px; font-weight: 800">FM plugin</span><span style="font-size: 10px; font-weight: 800; letter-spacing: .1em; color: var(--pos)">ONLINE</span></span><span style="min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: var(--gold); color: #2a1d00; font: 800 11px Archivo, sans-serif; display: flex; align-items: center; justify-content: center">2</span>
+          </button>
+          <button type="button" onClick="{{openAdd}}" style="height: 44px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font: 700 13px Archivo, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg>Add manually
           </button>
-          <button type="button" style="height: 44px; padding: 0 16px; border-radius: 11px; border: 0; background: var(--team); color: var(--on-team); font: 800 13px Archivo, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer">
+          <button type="button" onClick="{{openUpload}}" style="height: 44px; padding: 0 16px; border-radius: 11px; border: 0; background: var(--team); color: var(--on-team); font: 800 13px Archivo, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"></path><path d="m6 10 6-6 6 6"></path><path d="M4 20h16"></path></svg>Upload screenshots
           </button>
+          <button type="button" aria-label="4 players missing data" title="4 players missing position, shirt #, birth date, or transfer history" onClick="{{toggleMissing}}" aria-expanded="{{missingExpanded}}" style="position: relative; width: 44px; height: 44px; flex: none; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--neg) 45%, transparent); background: color-mix(in srgb, var(--neg) 12%, var(--surface-2)); color: var(--neg); font: 800 17px Archivo, sans-serif; display: flex; align-items: center; justify-content: center; cursor: pointer">!<span style="position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--neg); color: #ffffff; font: 800 10px Archivo, sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--bg)">4</span></button>
+          <button type="button" aria-label="Notifications (3 unread)" style="position: relative; width: 44px; height: 44px; flex: none; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--team) 45%, var(--line)); background: color-mix(in srgb, var(--team) 15%, var(--surface-2)); color: var(--accent-strong); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg><span style="position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--team); color: #ffffff; font: 800 10px Archivo, sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--bg)">3</span></button>
+          <button type="button" aria-label="Settings" onClick="{{openSettings}}" style="width: 44px; height: 44px; flex: none; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
         </div>
       </div>
     </header>
@@ -129,11 +135,13 @@ a{color:inherit}a:hover{color:inherit}
               <span style="display: flex; flex-direction: column; align-items: center; gap: 10px; flex: 1; min-width: 0">
                 <span style="width: 58px; height: 58px; border-radius: 16px; background: linear-gradient(150deg, var(--team), color-mix(in srgb, var(--team) 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 16px">MH</span>
                 <span style="font-size: 14px; font-weight: 700">Maccabi Haifa</span>
+                <span style="font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; background: var(--accent-soft); color: var(--accent-strong)">1st · 29 pts</span>
               </span>
               <span style="display: flex; align-items: center; gap: 10px; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 56px; letter-spacing: -.02em; line-height: 1">3<span style="color: var(--ink-4); font-size: 34px">–</span>1</span>
               <span style="display: flex; flex-direction: column; align-items: center; gap: 10px; flex: 1; min-width: 0">
                 <span style="width: 58px; height: 58px; border-radius: 16px; background: linear-gradient(150deg, #c8102e, color-mix(in srgb, #c8102e 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 15px">HBS</span>
                 <span style="font-size: 14px; font-weight: 700">Hapoel Be'er Sheva</span>
+                <span style="font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; background: var(--surface-3); color: var(--ink-2)">3rd · 23 pts</span>
               </span>
             </span>
             <span style="text-align: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 700; font-size: 11px; letter-spacing: .2em; padding: 9px; color: var(--pos); background: var(--pos-soft)">FULL TIME · WIN</span>
@@ -184,7 +192,7 @@ a{color:inherit}a:hover{color:inherit}
         </div>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px">
           <sc-for list="{{fixtures}}" as="f" hint-placeholder-count="5">
-            <button type="button" class="glass press" onClick="{{openTeam}}" style="{{f.cardStyle}}">
+            <button type="button" class="glass press" onClick="{{f.open}}" style="{{f.cardStyle}}">
               <span aria-hidden="true" style="height: 3px; background: {{f.compColor}}"></span>
               <span style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 0">
                 <span style="font-size: 12px; font-weight: 800; color: var(--ink-2)">{{f.date}}</span>
@@ -194,7 +202,7 @@ a{color:inherit}a:hover{color:inherit}
                 <span style="width: 34px; height: 34px; flex: none; border-radius: 9px; background: linear-gradient(150deg, {{f.color}}, color-mix(in srgb, {{f.color}} 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 10px">{{f.short}}</span>
                 <span style="display: flex; flex-direction: column; min-width: 0; text-align: left">
                   <span style="font-size: 14px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{f.opp}}</span>
-                  <span style="font-size: 12px; font-weight: 500; color: var(--ink-3)">{{f.comp}}</span>
+                  <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; font-weight: 500; color: var(--ink-3)"><span style="white-space: nowrap">{{f.comp}}</span><sc-if value="{{f.hasPos}}" hint-placeholder-val="{{ false }}"><span style="font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 5px; background: var(--surface-3); color: var(--ink-2); white-space: nowrap">{{f.pos}}</span></sc-if></span>
                 </span>
               </span>
               <span style="display: flex; align-items: center; justify-content: space-between; padding: 0 14px 12px">
@@ -279,7 +287,7 @@ a{color:inherit}a:hover{color:inherit}
                 <sc-if value="{{t.isRow}}" hint-placeholder-val="{{ true }}">
                   <div role="row" style="{{t.rowStyle}}">
                     <span role="cell" style="font-weight: 800; color: var(--ink-2)">{{t.pos}}</span>
-                    <button type="button" role="cell" title="Open {{t.club}}" onClick="{{openTeam}}" style="display: flex; align-items: center; gap: 8px; min-width: 0; border: 0; padding: 0; background: transparent; color: var(--ink); font: inherit; font-weight: {{t.weight}}; text-align: left; cursor: pointer">
+                    <button type="button" role="cell" title="Open {{t.club}}" onClick="{{t.open}}" style="display: flex; align-items: center; gap: 8px; min-width: 0; border: 0; padding: 0; background: transparent; color: var(--ink); font: inherit; font-weight: {{t.weight}}; text-align: left; cursor: pointer">
                       <span style="width: 22px; height: 22px; flex: none; border-radius: 6px; background: linear-gradient(150deg, {{t.color}}, color-mix(in srgb, {{t.color}} 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: 800">{{t.short}}</span>
                       <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.club}}</span>
                       <sc-if value="{{t.hasQual}}" hint-placeholder-val="{{ false }}"><span title="{{t.qualLabel}}" style="{{t.qualStyle}}">{{t.qualLetter}}</span></sc-if>
@@ -485,7 +493,7 @@ a{color:inherit}a:hover{color:inherit}
             <div class="glass" style="border-radius: 14px; overflow: hidden; border-color: {{rv.border}}">
               <button type="button" aria-expanded="{{rv.expanded}}" onClick="{{rv.toggle}}" style="width: 100%; display: flex; align-items: stretch; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
                 <span aria-hidden="true" style="width: 6px; flex: none; background: linear-gradient(180deg, {{rv.color}}, {{rv.color2}})"></span>
-                <span style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 11px 12px">
+                <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 11px 12px"><span style="display: flex; align-items: center; gap: 10px">
                   <span style="width: 34px; height: 34px; flex: none; border-radius: 9px; background: linear-gradient(150deg, {{rv.color}}, color-mix(in srgb, {{rv.color}} 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 10px">{{rv.short}}</span>
                   <span style="display: flex; flex-direction: column; flex: 1; min-width: 0">
                     <span style="font-size: 14px; font-weight: 700">{{rv.name}}</span>
@@ -493,6 +501,12 @@ a{color:inherit}a:hover{color:inherit}
                   </span>
                   <span style="flex: none; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: color-mix(in srgb, {{rv.color}} 14%, var(--surface)); border: 1px solid color-mix(in srgb, {{rv.color}} 35%, transparent)">{{rv.w}}W · {{rv.d}}D · {{rv.l}}L</span>
                   <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink-3)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="{{rv.chevron}}"><path d="m6 9 6 6 6-6"></path></svg>
+                </span>
+                <span style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+                  <span style="display: flex; flex-direction: column; gap: 5px; padding: 7px 9px; border-radius: 9px; background: color-mix(in srgb, var(--surface-2) 75%, transparent); border: 1px solid var(--line-soft)"><span style="font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3)">Win rate</span><span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 15px; font-weight: 800; line-height: 1">{{rv.pct}}</span><span style="display: flex; height: 4px; border-radius: 999px; overflow: hidden; gap: 1px"><span style="flex: {{rv.w}}; background: var(--pos)"></span><span style="flex: {{rv.d}}; background: var(--ink-4)"></span><span style="flex: {{rv.l}}; background: var(--neg)"></span></span></span>
+                  <span style="display: flex; flex-direction: column; gap: 5px; padding: 7px 9px; border-radius: 9px; background: color-mix(in srgb, var(--surface-2) 75%, transparent); border: 1px solid var(--line-soft)"><span style="font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3)">Goals</span><span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 15px; font-weight: 800; line-height: 1">{{rv.goals}}</span><span style="font-size: 10px; font-weight: 700; color: {{rv.gdColor}}">{{rv.gd}}</span></span>
+                  <span style="display: flex; flex-direction: column; gap: 5px; padding: 7px 9px; border-radius: 9px; background: color-mix(in srgb, var(--surface-2) 75%, transparent); border: 1px solid var(--line-soft)"><span style="font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3)">Last 5</span><span style="display: flex; gap: 3px"><sc-for list="{{rv.form}}" as="f" hint-placeholder-count="5"><span title="{{f.title}}" style="{{f.style}}">{{f.r}}</span></sc-for></span></span>
+                </span>
                 </span>
               </button>
               <sc-if value="{{rv.isOpen}}" hint-placeholder-val="{{ false }}">
@@ -505,7 +519,7 @@ a{color:inherit}a:hover{color:inherit}
                   </sc-for>
                   <div style="display: flex; gap: 8px; padding-top: 6px">
                     <button type="button" onClick="{{openRival}}" style="height: 36px; padding: 0 12px; border-radius: 10px; border: 0; background: var(--accent-soft); color: var(--accent-strong); font: 700 12px Archivo, sans-serif; cursor: pointer">Head-to-head stats</button>
-                    <button type="button" onClick="{{openTeam}}" style="height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 700 12px Archivo, sans-serif; cursor: pointer">Club profile</button>
+                    <button type="button" onClick="{{rv.openClub}}" style="height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 700 12px Archivo, sans-serif; cursor: pointer">Club profile</button>
                   </div>
                 </div>
               </sc-if>
@@ -529,7 +543,7 @@ a{color:inherit}a:hover{color:inherit}
     <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
       <button type="button" aria-label="Close match details" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
       <div role="dialog" aria-label="Match details" style="position: relative; width: 460px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
-        <dc-import name="MatchSheet" on-open-stadium="{{openStadium}}" on-open-competition="{{openCompetition}}" on-open-manager="{{openManager}}" on-open-player="{{openPlayer}}" on-open-team="{{openTeam}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="460px,100%"></dc-import>
+        <dc-import name="MatchSheet" match="{{matchInfo}}" on-open-stadium="{{openStadium}}" on-open-competition="{{openCompetition}}" on-open-manager="{{openManager}}" on-open-player="{{openPlayer}}" on-open-team="{{openTeam}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="460px,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -541,11 +555,62 @@ a{color:inherit}a:hover{color:inherit}
       </div>
     </div>
   </sc-if>
+  <sc-if value="{{missingOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 45">
+      <button type="button" aria-label="Close missing data" onClick="{{toggleMissing}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .35); cursor: pointer"></button>
+      <div role="dialog" aria-label="Players missing data" style="position: absolute; top: 68px; right: 12px; width: min(340px, calc(100vw - 24px)); max-height: 70vh; overflow-y: auto; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--neg) 35%, var(--line)); background: var(--surface); box-shadow: 0 24px 60px -16px rgba(0,0,0,.8)">
+        <div style="position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line-soft); background: var(--surface)"><span style="font-size: 14px; font-weight: 800; color: var(--neg)">Missing data · {{missingCount}}</span><button type="button" aria-label="Close" onClick="{{toggleMissing}}" style="width: 36px; height: 36px; border-radius: 9px; border: 0; background: var(--surface-2); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>
+        <sc-for list="{{missing}}" as="p" hint-placeholder-count="5">
+          <div style="{{p.row}}">
+            <button type="button" onClick="{{p.open}}" style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
+              <span style="{{p.nameStyle}}">{{p.name}}</span>
+              <span style="font-size: 11px; color: var(--ink-3)">{{p.stats}}</span>
+              <span style="display: flex; flex-wrap: wrap; gap: 4px"><sc-for list="{{p.tags}}" as="t" hint-placeholder-count="2"><span style="font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 5px; background: var(--neg-soft); color: var(--neg)">{{t}}</span></sc-for></span>
+            </button>
+            <button type="button" aria-label="{{p.muteLabel}}" title="{{p.muteLabel}}" onClick="{{p.toggleMute}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-3); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="{{p.muteD}}"></path></svg></button>
+          </div>
+        </sc-for>
+        <span style="display: block; padding: 10px 14px 14px; font-size: 11px; line-height: 1.45; color: var(--ink-3)">Tap a player to fill in what's missing. The bell mutes the alert for that player.</span>
+      </div>
+    </div>
+  </sc-if>
   <sc-if value="{{teamOpen}}" hint-placeholder-val="{{ false }}">
     <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
       <button type="button" aria-label="Close team profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
       <div role="dialog" aria-label="Team profile" style="position: relative; width: 460px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
-        <dc-import name="TeamSheet" on-open-stadium="{{openStadium}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="460px,100%"></dc-import>
+        <dc-import name="TeamSheet" club="{{teamClub}}" on-open-stadium="{{openStadium}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="460px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{settingsOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
+      <button type="button" aria-label="Close settings" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
+      <div role="dialog" aria-label="settings" style="position: relative; width: 440px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
+        <dc-import name="SettingsSheet" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-plugin="{{openPlugin}}" hint-size="440px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{addOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
+      <button type="button" aria-label="Close add match" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
+      <div role="dialog" aria-label="add match" style="position: relative; width: 440px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
+        <dc-import name="AddMatchSheet" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="440px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{pluginOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
+      <button type="button" aria-label="Close in-game plugin" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
+      <div role="dialog" aria-label="in-game plugin" style="position: relative; width: 520px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
+        <dc-import name="PluginSheet" status="live" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="520px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{uploadOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
+      <button type="button" aria-label="Close upload match" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
+      <div role="dialog" aria-label="upload match" style="position: relative; width: 520px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
+        <dc-import name="UploadSheet" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="520px,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -648,10 +713,11 @@ const CATS = CAT_DEFS.map((c) => ({
   }))
 }));
 const CHIP = (on, c) => 'height: 36px; padding: 0 12px; border-radius: 999px; cursor: pointer; ' + (on ? 'border: 1px solid ' + c + '; background: color-mix(in srgb, ' + c + ' 14%, transparent); color: var(--ink); font: 700 12px Archivo, sans-serif' : 'border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 600 12px Archivo, sans-serif');
+const MISSING = [['[Player K]', '6 apps · 0 G · 1 A', ['No DOB', 'No Transfer']], ['[Player G]', '19 apps · 6 G · 2 A', ['No DOB']], ['[Player V]', '8 apps · 1 G · 0 A', ['No #', 'No Transfer']], ['[Player AD]', '4 apps · 0 G · 0 A', ['No Pos', 'No #', 'No DOB']]];
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { mode: 'season', openRival: 0, sheet: null, review: false };
+    this.state = { mode: 'season', openRival: -1, sheet: null, review: false };
   }
   renderVals() {
     const isSeason = this.state.mode === 'season';
@@ -715,10 +781,29 @@ class Component extends DCLogic {
       openReview: () => this.setState({ review: true }),
       closeReview: () => this.setState({ review: false }),
       matchOpen: this.state.sheet === 'match',
-      openMatch: () => this.setState({ sheet: 'match' }),
+      openMatch: (m) => this.setState({ sheet: 'match', matchInfo: (m && m.opp) ? m : null }),
+      matchInfo: this.state.matchInfo || null,
       playerOpen: this.state.sheet === 'player',
       openPlayer: () => this.setState({ sheet: 'player' }),
       teamOpen: this.state.sheet === 'team',
+      missingOpen: !!this.state.missingOpen,
+      missingExpanded: this.state.missingOpen ? 'true' : 'false',
+      toggleMissing: () => this.setState({ missingOpen: !this.state.missingOpen }),
+      missingCount: MISSING.filter((p) => !(this.state.muted || {})[p[0]]).length,
+      missing: MISSING.slice().sort((a, b) => ((this.state.muted || {})[a[0]] ? 1 : 0) - ((this.state.muted || {})[b[0]] ? 1 : 0)).map((p, i) => { const m = !!(this.state.muted || {})[p[0]]; return { name: p[0], stats: p[1], tags: p[2],
+        row: 'display: flex; align-items: center; gap: 10px; padding: 10px 14px;' + (i > 0 ? ' border-top: 1px solid var(--line-soft);' : '') + (m ? ' opacity: .5;' : ''),
+        nameStyle: 'font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;' + (m ? ' text-decoration: line-through;' : ''),
+        muteLabel: m ? 'Unmute alerts for ' + p[0] : 'Mute alerts for ' + p[0], muteD: m ? 'M3 3l18 18' : 'M12 2v0',
+        open: () => this.setState({ missingOpen: false, sheet: 'player' }),
+        toggleMute: () => { const n = Object.assign({}, this.state.muted || {}); n[p[0]] = !m; this.setState({ muted: n }); } }; }),
+      settingsOpen: this.state.sheet === 'settings',
+      openSettings: () => this.setState({ sheet: 'settings' }),
+      addOpen: this.state.sheet === 'add',
+      openAdd: () => this.setState({ sheet: 'add' }),
+      pluginOpen: this.state.sheet === 'plugin',
+      openPlugin: () => this.setState({ sheet: 'plugin' }),
+      uploadOpen: this.state.sheet === 'upload',
+      openUpload: () => this.setState({ sheet: 'upload' }),
       drillOpen: this.state.sheet === 'drill',
       drillKind: this.state.drillKind || 'season',
       drillItem: this.state.drillItem || '',
@@ -744,7 +829,8 @@ class Component extends DCLogic {
       openManager: () => this.setState({ sheet: 'manager' }),
       rivalOpen: this.state.sheet === 'rival',
       openRival: () => this.setState({ sheet: 'rival' }),
-      openTeam: () => this.setState({ sheet: 'team' }),
+      openTeam: (c) => this.setState({ sheet: 'team', teamClub: typeof c === 'string' ? c : (this.state.teamClub || 'MTA') }),
+      teamClub: this.state.teamClub || 'MTA',
       closeSheet: () => this.setState({ sheet: null }),
       themeName: this.props.theme ?? 'dark',
       seasonOn: isSeason,
@@ -767,6 +853,8 @@ class Component extends DCLogic {
       fixtures: fx.map((f, i) => ({
         date: f[0], opp: f[1], short: f[2], color: f[3], comp: f[4], compColor: comps[f[4]] || '#64748b',
         venue: f[5], venueTitle: f[5] === 'H' ? 'Home' : 'Away', kick: f[6] + ' kickoff',
+        open: () => this.setState({ sheet: 'team', teamClub: f[2] }),
+        hasPos: f[4] === "Ligat Ha'Al", pos: (f[4] === "Ligat Ha'Al" ? { 'Beitar Jerusalem': '4th · 21 pts', 'Maccabi Netanya': '6th · 17 pts', 'Maccabi Tel Aviv': '2nd · 25 pts', 'Hapoel Tel Aviv': '5th · 19 pts' }[f[1]] : '') || '',
         tag: f[7], tagColor: i === 0 ? 'var(--accent-strong)' : 'var(--gold)',
         cardStyle: 'border-radius: 14px; padding: 0; overflow: hidden; color: inherit; font: inherit; cursor: pointer; display: flex; flex-direction: column; text-align: left;' + (i === 0 ? ' box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--team) 55%, transparent); background-color: var(--accent-soft);' : '')
       })),
@@ -795,7 +883,7 @@ class Component extends DCLogic {
         const q = QUAL[r[0]];
         const gd = r[8] - r[9];
         return {
-          isGap: false, isRow: true,
+          isGap: false, isRow: true, open: r[2] === 'MH' ? () => {} : () => this.setState({ sheet: 'team', teamClub: r[2] }),
           pos: r[0], club: r[1], short: r[2], color: r[3] || 'var(--team)', p: r[4], w: r[5], d: r[6], l: r[7], gf: r[8], ga: r[9], pts: r[11],
           gd: (gd > 0 ? '+' : '') + gd, gdColor: gd < 0 ? 'var(--neg)' : gd > 0 ? 'var(--pos)' : 'var(--ink-2)',
           form: r[10].split('').map((x) => ({ letter: x, title: x === 'W' ? 'Win' : x === 'D' ? 'Draw' : 'Loss',
@@ -826,6 +914,12 @@ class Component extends DCLogic {
           toggle: () => this.setState({ openRival: open ? -1 : i }),
           chevron: 'flex: none; transition: transform .2s ease;' + (open ? ' transform: rotate(180deg);' : ''),
           border: 'color-mix(in srgb, ' + r.color + ' 40%, var(--line))',
+          openClub: () => this.setState({ sheet: 'team', teamClub: r.short }),
+          pct: Math.round(r.w / (r.w + r.d + r.l) * 100) + '%',
+          goals: r.details[0].value.replace(/\s/g, ''),
+          gd: (function () { const p = r.details[0].value.split('–').map((x) => Number(x.trim())); const d = p[0] - p[1]; return (d > 0 ? '+' : '') + d + ' GD'; })(),
+          gdColor: (function () { const p = r.details[0].value.split('–').map((x) => Number(x.trim())); return p[0] > p[1] ? 'var(--pos)' : p[0] < p[1] ? 'var(--neg)' : 'var(--ink-3)'; })(),
+          form: ({ MTA: 'WWWDL', HHA: 'WWDWW', HBS: 'WLDWD' }[r.short] || 'WDLWD').split('').map((x) => ({ r: x, title: x === 'W' ? 'Win' : x === 'D' ? 'Draw' : 'Loss', style: 'width: 17px; height: 17px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; ' + (x === 'W' ? 'background: var(--pos-soft); color: var(--pos)' : x === 'D' ? 'background: var(--surface-3); color: var(--ink-2)' : 'background: var(--neg-soft); color: var(--neg)') })),
           rowStyle: typeof listRow === 'function' ? listRow(i) : ''
         });
       })

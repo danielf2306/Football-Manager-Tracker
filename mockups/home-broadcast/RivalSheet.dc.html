@@ -60,7 +60,7 @@ body{margin:0}
     <section style="{{panel}}">
       <h3 style="{{ph}}">Notable meetings</h3>
       <sc-for list="{{notable}}" as="n" hint-placeholder-count="5">
-        <button type="button" onClick="{{openMatch}}" style="{{rowBtn}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 700">{{n.a}}</span><span style="font-size: 11px; color: var(--ink-3)">{{n.b}}</span></span><span style="{{n.pill}}">{{n.score}}</span></button>
+        <button type="button" onClick="{{n.open}}" style="{{rowBtn}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 700">{{n.a}}</span><span style="font-size: 11px; color: var(--ink-3)">{{n.b}}</span></span><span style="{{n.pill}}">{{n.score}}</span></button>
       </sc-for>
     </section>
 
@@ -94,7 +94,7 @@ body{margin:0}
         <sc-if value="{{s.open}}" hint-placeholder-val="{{ false }}">
           <div style="display: flex; flex-direction: column; gap: 6px; padding: 4px 0 10px">
             <sc-for list="{{s.meetings}}" as="m" hint-placeholder-count="3">
-              <button type="button" onClick="{{openMatch}}" style="{{m.style}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; font-weight: 700">{{m.a}}</span><span style="font-size: 11px; color: var(--ink-3)">{{m.b}}</span></span><span style="{{m.pill}}">{{m.score}}</span></button>
+              <button type="button" onClick="{{m.open}}" style="{{m.style}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 12px; font-weight: 700">{{m.a}}</span><span style="font-size: 11px; color: var(--ink-3)">{{m.b}}</span></span><span style="{{m.pill}}">{{m.score}}</span></button>
             </sc-for>
           </div>
         </sc-if>
@@ -114,6 +114,10 @@ const SEASONS = [
   ['2024/25', [["Ligat Ha'Al · Away", '26/04/25 · [Manager]', '0–2'], ["Ligat Ha'Al · Home", '02/02/25 · [Manager]', '2–1'], ["Ligat Ha'Al · Away", '20/10/24 · [Manager]', '1–1']]],
   ['2023/24', [["Ligat Ha'Al · Home", '13/04/24 · [Manager 2]', '1–2'], ["Ligat Ha'Al · Away", '06/01/24 · [Manager 2]', '2–0'], ["Ligat Ha'Al · Home", '16/09/23 · [Manager 2]', '0–1']]]
 ];
+const CLUBX = { "Hapoel Be'er Sheva": ['HBS', '#c8102e'], 'Maccabi Tel Aviv': ['MTA', '#1d4ed8'], 'Beitar Jerusalem': ['BEI', '#eab308'], 'Hapoel Tel Aviv': ['HTA', '#dc2626'], 'Maccabi Netanya': ['NET', '#eab308'], 'Hapoel Haifa': ['HHA', '#b91c1c'], 'Bnei Sakhnin': ['BNS', '#e11d48'], 'Ironi Tiberias': ['ITB', '#0284c7'], 'Ironi Kiryat Shmona': ['IKS', '#0ea5e9'], 'Olympiacos': ['OLY', '#b91c1c'], 'Sparta Prague': ['SPA', '#991b1b'], 'Rapid Wien': ['RAP', '#16a34a'], 'Ashdod': ['ASH', '#ea580c'], 'Hapoel Petah Tikva': ['HPT', '#1e40af'], 'Hapoel Kfar Saba': ['HKS', '#15803d'], 'Maccabi Petah Tikva': ['MPT', '#2563eb'], 'Hapoel Jerusalem': ['HJE', '#dc2626'] };
+const mkMatch = (label, score, comp, date, venue) => { const away = /^@/.test(label), neutral = /^v /.test(label); const opp = label.replace(/^(vs|@|v)\s+/, ''); const c = CLUBX[opp] || [opp.split(' ').map((w) => w[0]).join('').slice(0, 3).toUpperCase(), '#64748b']; const p = String(score).split(/[–-]/).map(Number); return { opp: opp, short: c[0], color: c[1], gf: p[0], ga: p[1], comp: comp, date: date, venue: venue || (away ? 'Away' : neutral ? 'Neutral' : 'Home'), md: 0, summary: '' }; };
+const COMP_OF = (t) => ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Conference League', 'ECL Qualifiers', 'Super Cup', 'CL Qualifiers'].find((c) => t.indexOf(c) >= 0) || "Ligat Ha'Al";
+const DATE_OF = (t) => { const m = t.match(/\d{2}\/\d{2}\/\d{2}/); if (m) return m[0]; const n = t.match(/(\d{1,2}) (\w{3}) (\d{4})/); if (!n) return ''; const mo = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' }[n[2]]; return (n[1].length < 2 ? '0' : '') + n[1] + '/' + mo + '/' + n[3].slice(2); };
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { openSeason: 0 }; }
   renderVals() {
@@ -138,7 +142,7 @@ class Component extends DCLogic {
       kpis: [['W', 5, 'var(--pos)'], ['D', 2, 'var(--ink)'], ['L', 3, 'var(--neg)'], ['GF–GA', '14–11', 'var(--ink)']].map((k) => ({ l: k[0], v: k[1], color: k[2] })),
       form: 'WWWDLWDLWL'.split('').map((r) => ({ r: r, style: 'width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; background: ' + TONE[r][0] + '; color: ' + TONE[r][1] })),
       streaks: [['Current', 'Since the most recent meeting', '3 wins in a row', 'var(--pos)'], ['Longest winning', '', '3', 'var(--pos)'], ['Longest unbeaten', '', '4', 'var(--ink)'], ['Longest losing', '', '1', 'var(--neg)'], ['Longest winless', '', '2', 'var(--ink)']].map((s) => ({ a: s[0], b: s[1], hasB: !!s[1], v: s[2], color: s[3] })),
-      notable: [['Biggest win', "2025/26 · Ligat Ha'Al · 14 Dec 2025 · Away", '2–0'], ['Worst loss', "2024/25 · Ligat Ha'Al · 26 Apr 2025 · Away", '0–2'], ['Highest-scoring', "2025/26 · Ligat Ha'Al · 10 May 2026 · Home", '3–2'], ['First meeting', "2023/24 · Ligat Ha'Al · 16 Sep 2023 · Home", '0–1'], ['Last meeting', "2025/26 · Ligat Ha'Al · 10 May 2026 · Home", '3–2']].map((n) => ({ a: n[0], b: n[1], score: n[2], pill: PILL(res(n[2])) })),
+      notable: [['Biggest win', "2025/26 · Ligat Ha'Al · 14 Dec 2025 · Away", '2–0'], ['Worst loss', "2024/25 · Ligat Ha'Al · 26 Apr 2025 · Away", '0–2'], ['Highest-scoring', "2025/26 · Ligat Ha'Al · 10 May 2026 · Home", '3–2'], ['First meeting', "2023/24 · Ligat Ha'Al · 16 Sep 2023 · Home", '0–1'], ['Last meeting', "2025/26 · Ligat Ha'Al · 10 May 2026 · Home", '3–2']].map((n) => { const v = n[1].split(' · ').pop(); const info = mkMatch((v === 'Away' ? '@ ' : 'vs ') + 'Maccabi Tel Aviv', n[2], COMP_OF(n[1]), DATE_OF(n[1])); return { a: n[0], b: n[1], score: n[2], pill: PILL(res(n[2])), open: () => { if (this.props.onOpenMatch) this.props.onOpenMatch(info); } }; }),
       ours: [['[Player A]', '9 played · 2 assists', 6], ['[Player D]', '10 played · 5 assists', 3], ['[Player B]', '7 played · 1 assist', 3], ['[Player S]', '8 played · 0 assists', 2]].map((p) => ({ name: p[0], sub: p[1], g: p[2] })),
       theirs: [['[Player]', 4], ['[Player 2]', 3], ['[Player 3]', 2]].map((p) => ({ name: p[0], g: p[1] })),
       splits: [
@@ -155,7 +159,7 @@ class Component extends DCLogic {
           sub: ms.length + 'P · ' + rs.filter((r) => r === 'W').length + 'W ' + rs.filter((r) => r === 'D').length + 'D ' + rs.filter((r) => r === 'L').length + 'L · ' + gf + '–' + ga,
           chev: 'flex: none; color: var(--ink-3); transition: transform .2s; transform: rotate(' + (open ? 180 : 0) + 'deg)',
           toggle: () => this.setState({ openSeason: open ? -1 : i }),
-          meetings: ms.map((m) => ({ a: m[0], b: m[1], score: m[2], pill: PILL(res(m[2])), style: 'width: 100%; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line-soft); box-shadow: inset 3px 0 0 0 ' + TONE[res(m[2])][1] + '; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer' })) };
+          meetings: ms.map((m) => ({ open: () => { const v = m[0].split(' · ')[1]; const info = mkMatch((v === 'Away' ? '@ ' : v === 'Neutral' ? 'v ' : 'vs ') + 'Maccabi Tel Aviv', m[2], COMP_OF(m[0]), DATE_OF(m[1])); if (this.props.onOpenMatch) this.props.onOpenMatch(info); }, a: m[0], b: m[1], score: m[2], pill: PILL(res(m[2])), style: 'width: 100%; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line-soft); box-shadow: inset 3px 0 0 0 ' + TONE[res(m[2])][1] + '; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer' })) };
       })
     };
   }
