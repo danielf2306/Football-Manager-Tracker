@@ -233,6 +233,24 @@
       "w": 390,
       "x": 1520,
       "y": 6660
+    },
+    "Boot.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "App opening (boot splash → sign in) · Desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 7700
+    },
+    "BootMobile.dc.html": {
+      "expand": "fill",
+      "h": 844,
+      "is_interactive": true,
+      "title": "App opening (boot splash → sign in) · Mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 7700
     }
   },
   "createdOnFiles": {
@@ -310,7 +328,9 @@
     "Entry.dc.html",
     "EntryMobile.dc.html",
     "Splash.dc.html",
-    "SplashMobile.dc.html"
+    "SplashMobile.dc.html",
+    "Boot.dc.html",
+    "BootMobile.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"
