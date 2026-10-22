@@ -174,7 +174,13 @@ body{margin:0}
 const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--warn:#f5b945;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
 const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--warn:#a16207;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
 // Line identity colours — refreshed (brighter, matched to the app tokens). Same roles as squadPositions.ts LINE.
-const LINE = { GK: { c: '#e0b23e', full: 'Goalkeepers' }, DEF: { c: '#5b9bf0', full: 'Defence' }, MID: { c: '#34c98a', full: 'Midfield' }, ATT: { c: '#ec7bb0', full: 'Attack' } };
+// "Club tone" palette (chosen): the club colour in three depths — DEF deep, MID full, ATT light — and GK gold.
+const LINE = {
+  GK: { c: '#f5c451', ink: '#2a1d00', full: 'Goalkeepers' },
+  DEF: { c: 'color-mix(in srgb, var(--team) 70%, #000)', ink: '#ffffff', full: 'Defence' },
+  MID: { c: 'var(--team)', ink: '#ffffff', full: 'Midfield' },
+  ATT: { c: 'color-mix(in srgb, var(--team) 45%, #fff)', ink: '#04120a', full: 'Attack' }
+};
 const ORDER = ['GK', 'DEF', 'MID', 'ATT'];
 const POS_GROUP = { GK: 'GK', CB: 'DEF', LB: 'DEF', RB: 'DEF', LWB: 'DEF', RWB: 'DEF', CDM: 'MID', CM: 'MID', CAM: 'MID', LM: 'MID', RM: 'MID', LW: 'ATT', RW: 'ATT', ST: 'ATT', CF: 'ATT' };
 const FLAG = { Israel: '🇮🇱', Nigeria: '🇳🇬', Portugal: '🇵🇹', Brazil: '🇧🇷', Serbia: '🇷🇸', France: '🇫🇷', Ghana: '🇬🇭' };
@@ -257,7 +263,7 @@ class Component extends DCLogic {
     const sorted = SQUAD.slice().sort((a, b) => sortKey(b) - sortKey(a) || b.r - a.r);
     const visible = st.line === 'All' ? sorted : sorted.filter((p) => POS_GROUP[p.pos] === st.line);
     const lines = st.line === 'All' ? ORDER : [st.line];
-    const box = (p, size) => { const l = LINE[POS_GROUP[p.pos] || 'MID']; return 'position: relative; width: ' + size + 'px; height: ' + size + 'px; flex: none; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; font-family: "Archivo Expanded", Archivo, sans-serif; font-weight: 800; font-size: 13px; ' + (p.photo ? 'background: linear-gradient(180deg, #cbd5e1, #94a3b8)' : 'background: color-mix(in srgb, ' + l.c + ' 15%, transparent); color: ' + l.c); };
+    const box = (p, size) => { const l = LINE[POS_GROUP[p.pos] || 'MID']; return 'position: relative; width: ' + size + 'px; height: ' + size + 'px; flex: none; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; font-family: "Archivo Expanded", Archivo, sans-serif; font-weight: 800; font-size: 13px; ' + (p.photo ? 'background: linear-gradient(180deg, #cbd5e1, #94a3b8)' : 'background: color-mix(in srgb, ' + l.c + ' 26%, transparent); color: color-mix(in srgb, ' + l.c + ' 55%, var(--ink) 45%)'); };
     const fin = [['in', 'Spent', '€18.2M', 'var(--neg)', st.showIn], ['out', 'Received', '€24.6M', 'var(--pos)', st.showOut], ['net', 'Net', '+€6.4M', 'var(--pos)', st.showIn && st.showOut]];
     const ARR = [['[Player B]', 11, 'LW', 'Bought from Hapoel Haifa · €2.4M', '−€2.4M', false], ['[Player R]', 6, 'CDM', 'Bought from Enyimba · €650K', null, false], ['[Player H]', 21, 'LM', 'Loan from Asante Kotoko', null, false], ['[Player K]', 24, 'CB', 'Youth', null, false]];
     const DEP = [['[Player X]', null, 'ST', 'Sold → Celtic · €9.5M', '+€8.1M', true], ['[Player Y]', null, 'CB', 'Sold → Olympiacos · €4.2M', '+€4.2M', true], ['[Player Z]', null, 'GK', 'Released', null, true]];
@@ -284,8 +290,8 @@ class Component extends DCLogic {
         return { shirt: p.shirt == null ? '–' : p.shirt, name: p.name, flag: FLAG[p.nation] || '', rating: p.r.toFixed(2), photo: p.photo, noPhoto: !p.photo, aria: s.role + ': ' + p.name + ' — tap to swap',
           pick: () => this.setState({ picking: this.state.picking === s.idx ? null : s.idx }),
           pos: 'position: absolute; left: ' + s.x + '%; top: ' + s.y + '%; transform: translate(-50%, -50%); width: 76px; background: none; border: none; padding: 0; cursor: pointer; text-align: center; font-family: inherit',
-          token: "width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 13px; font-weight: 800; color: #ffffff; border: 2px solid rgba(255,255,255,.85); background: " + (p.photo ? 'linear-gradient(180deg, #cbd5e1, #94a3b8)' : l.c) + '; box-shadow: ' + (on ? '0 0 0 3px ' + l.c + ', 0 0 0 5px rgba(255,255,255,.9)' : '0 3px 8px rgba(0,0,0,.32)'),
-          badge: "position: absolute; right: -3px; bottom: -2px; min-width: 14px; height: 14px; padding: 0 2px; box-sizing: border-box; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 8.5px; font-weight: 800; color: #ffffff; border: 1.5px solid rgba(255,255,255,.9); background: " + l.c };
+          token: "width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 13px; font-weight: 800; color: " + l.ink + "; border: 2px solid rgba(255,255,255,.85); background: " + (p.photo ? 'linear-gradient(180deg, #cbd5e1, #94a3b8)' : l.c) + '; box-shadow: ' + (on ? '0 0 0 3px ' + l.c + ', 0 0 0 5px rgba(255,255,255,.9)' : '0 3px 8px rgba(0,0,0,.32)'),
+          badge: "position: absolute; right: -3px; bottom: -2px; min-width: 14px; height: 14px; padding: 0 2px; box-sizing: border-box; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 8.5px; font-weight: 800; color: " + l.ink + "; border: 1.5px solid rgba(255,255,255,.9); background: " + l.c };
       }),
       hasSwap: !!active,
       swapWrap: active ? 'border-radius: 16px; overflow: hidden; background: var(--surface); border: 1.5px solid ' + LINE[active.line].c + '; box-shadow: 0 14px 34px -16px rgba(0,0,0,.3)' : '',
@@ -314,7 +320,7 @@ class Component extends DCLogic {
       lineChips: ['All'].concat(ORDER).map((k) => { const on = st.line === k; const c = k === 'All' ? 'var(--team)' : LINE[k].c;
         return { label: k, on: on ? 'true' : 'false', pick: () => this.setState({ line: k }),
           dot: k === 'All' ? 'display: none' : 'width: 9px; height: 9px; border-radius: 3px; background: ' + (on ? 'currentColor' : c),
-          style: 'flex: none; height: 38px; padding: 0 14px; border-radius: 999px; display: flex; align-items: center; gap: 7px; font: 700 13px Archivo, sans-serif; cursor: pointer; ' + (on ? 'border: 1px solid transparent; background: ' + c + '; color: #04120a' : 'border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2)') }; }),
+          style: 'flex: none; height: 38px; padding: 0 14px; border-radius: 999px; display: flex; align-items: center; gap: 7px; font: 700 13px Archivo, sans-serif; cursor: pointer; ' + (on ? 'border: 1px solid transparent; background: ' + c + '; color: ' + (k === 'All' ? 'var(--on-team)' : LINE[k].ink) : 'border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2)') }; }),
       sortSeg: 'display: flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--line-soft); ' + (mobile ? 'width: 100%' : 'width: 280px; flex: none'),
       sorts: [['apps', 'Apps'], ['goals', 'Goals'], ['assists', 'Assists'], ['rating', 'Rating']].map((s) => ({ label: s[1], on: st.sort === s[0] ? 'true' : 'false', pick: () => this.setState({ sort: s[0] }),
         style: 'flex: 1; height: 34px; border-radius: 8px; border: 0; font: 700 12.5px Archivo, sans-serif; cursor: pointer; ' + (st.sort === s[0] ? 'background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.25)' : 'background: transparent; color: var(--ink-3)') })),
@@ -327,8 +333,8 @@ class Component extends DCLogic {
             open: () => { if (this.props.onOpenPlayer) this.props.onOpenPlayer(p.name); },
             strip: 'position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: ' + l.c,
             badgeBox: box(p, 38),
-            pill: "position: absolute; right: 0; bottom: 0; min-width: 11px; height: 11px; padding: 0 2px; border-radius: 4px; display: flex; align-items: center; justify-content: center; background: " + l.c + "; color: #ffffff; font-size: 8px; font-weight: 800; box-shadow: 0 0 0 1px var(--surface)",
-            posStyle: 'font-size: 11.5px; font-weight: 700; letter-spacing: .04em; color: ' + l.c,
+            pill: "position: absolute; right: 0; bottom: 0; min-width: 11px; height: 11px; padding: 0 2px; border-radius: 4px; display: flex; align-items: center; justify-content: center; background: " + l.c + "; color: " + l.ink + "; font-size: 8px; font-weight: 800; box-shadow: 0 0 0 1px var(--surface)",
+            posStyle: 'font-size: 11.5px; font-weight: 700; letter-spacing: .04em; color: color-mix(in srgb, ' + l.c + ' 55%, var(--ink) 45%)',
             stats: [['APP', p.apps], ['G', p.g], ['A', p.a]].map((t) => ({ l: t[0], v: t[1], vStyle: 'display: block; font-weight: 800; font-size: 14px; color: ' + (t[0] !== 'APP' && !t[1] ? 'var(--ink-4)' : 'var(--ink)') })),
             rating: p.r.toFixed(2), ratingStyle: chipRating(p.r) })) }; }).filter((g) => g.count > 0),
       txCount: ARR.length + ' in · ' + DEP.length + ' out',
