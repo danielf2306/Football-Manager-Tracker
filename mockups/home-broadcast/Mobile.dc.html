@@ -466,6 +466,11 @@ a{color:inherit}a:hover{color:inherit}
     <dc-import name="MatchesView" on-select-mode="{{matchSelectMode}}" variant="mobile" theme="{{themeName}}" accent="{{accent}}" on-open-match="{{openMatch}}" hint-size="100%,2400px"></dc-import>
   </div>
   </sc-if>
+  <sc-if value="{{isSquad}}" hint-placeholder-val="{{ false }}">
+  <div style="padding: 16px 12px 120px">
+    <dc-import name="SquadView" variant="mobile" theme="{{themeName}}" accent="{{accent}}" on-open-player="{{openPlayerFromTab}}" hint-size="100%,2800px"></dc-import>
+  </div>
+  </sc-if>
 
   </div>
 
@@ -987,7 +992,7 @@ class Component extends DCLogic {
           rowStyle: typeof listRow === 'function' ? listRow(i) : ''
         });
       }),
-      isHome: (this.state.tab || 'home') === 'home', isMatches: this.state.tab === 'matches',
+      isHome: (this.state.tab || 'home') === 'home', isMatches: this.state.tab === 'matches', isSquad: this.state.tab === 'squad', openPlayerFromTab: () => this.setState({ sheet: 'player' }),
       fabVisible: !(this.state.tab === 'matches' && this.state.matchSelecting),
       matchSelectMode: (on) => this.setState({ matchSelecting: !!on }),
       tabs: tabDefs.map((t, i0) => { const keys = ['home', 'matches', 'squad', 'stats', 'records']; const i = keys.indexOf(this.state.tab || 'home') === i0 ? 0 : 1; return ({

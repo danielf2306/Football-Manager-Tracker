@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Squad tab</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <div style="{{gridStyle}}">
+
+    <!-- ===== Left: Best XI + Change Player ===== -->
+    <div style="{{leftStyle}}">
+      <div style="border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface); padding: 12px">
+        <div style="display: flex; align-items: flex-start; justify-content: space-between; margin: 2px 4px 11px">
+          <div>
+            <div style="display: flex; align-items: center; gap: 7px">
+              <span style="font-size: 10.5px; font-weight: 800; letter-spacing: .13em; color: var(--ink-3)">BEST XI</span>
+              <sc-if value="{{hasPicks}}" hint-placeholder-val="{{ false }}"><span style="font-size: 9.5px; font-weight: 800; letter-spacing: .04em; padding: 1px 6px; border-radius: 999px; background: var(--surface-3); color: var(--ink-3)">{{pickCount}} PICKED</span></sc-if>
+            </div>
+            <div style="font-size: 12px; color: var(--ink-3); font-weight: 600; margin-top: 2px">
+              <sc-if value="{{hasPicks}}" hint-placeholder-val="{{ false }}"><span>Your picks are saved. <button type="button" onClick="{{resetPicks}}" style="background: none; border: none; padding: 0; font: inherit; color: var(--accent-strong); font-weight: 700; cursor: pointer; text-decoration: underline">Reset to auto</button></span></sc-if>
+              <sc-if value="{{noPicks}}" hint-placeholder-val="{{ true }}"><span>Tap a number to swap a player</span></sc-if>
+            </div>
+          </div>
+          <div style="text-align: right">
+            <div style="font-size: 10.5px; font-weight: 800; letter-spacing: .1em; color: var(--ink-3)">AVG RATING</div>
+            <div style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 19px; font-weight: 800; color: var(--pos); margin-top: 1px">{{avg}}</div>
+          </div>
+        </div>
+
+        <div style="margin: 0 2px 11px">
+          <div style="display: flex; flex-wrap: wrap; gap: 6px">
+            <sc-for list="{{forms}}" as="f" hint-placeholder-count="4"><button type="button" aria-pressed="{{f.on}}" onClick="{{f.pick}}" style="{{f.style}}">{{f.label}}</button></sc-for>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px; margin-top: 7px">
+            <input value="{{customTxt}}" onChange="{{onCustom}}" placeholder="Custom — e.g. 3-4-1-2" inputmode="numeric" aria-label="Custom formation" style="{{customStyle}}">
+            <button type="button" onClick="{{applyCustom}}" style="flex: none; height: 38px; padding: 0 16px; border-radius: 10px; border: none; background: var(--team); color: var(--on-team); font: 700 13px Archivo, sans-serif; cursor: pointer">Set</button>
+          </div>
+          <div style="{{hintStyle}}">{{hintText}}</div>
+        </div>
+
+        <div style="position: relative; overflow: hidden; height: 392px; border-radius: 13px; background: radial-gradient(120% 90% at 50% 40%, color-mix(in srgb, var(--team) 30%, #1d7a45), #0f4a2a)">
+          <div aria-hidden="true" style="position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 28px, transparent 28px 56px)"></div>
+          <div aria-hidden="true" style="position: absolute; inset: 8px; border: 2px solid rgba(255,255,255,.42); border-radius: 6px"></div>
+          <div aria-hidden="true" style="position: absolute; left: 8px; right: 8px; top: 50%; height: 2px; background: rgba(255,255,255,.42)"></div>
+          <div aria-hidden="true" style="position: absolute; left: 50%; top: 50%; width: 74px; height: 74px; margin-left: -37px; margin-top: -37px; border: 2px solid rgba(255,255,255,.42); border-radius: 50%"></div>
+          <div aria-hidden="true" style="position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; background: rgba(255,255,255,.42); border-radius: 50%"></div>
+          <div aria-hidden="true" style="position: absolute; left: 50%; top: 8px; width: 120px; height: 56px; margin-left: -60px; border: 2px solid rgba(255,255,255,.42); border-top: 0; border-radius: 0 0 5px 5px"></div>
+          <div aria-hidden="true" style="position: absolute; left: 50%; bottom: 8px; width: 120px; height: 56px; margin-left: -60px; border: 2px solid rgba(255,255,255,.42); border-bottom: 0; border-radius: 5px 5px 0 0"></div>
+          <sc-for list="{{slots}}" as="s" hint-placeholder-count="11">
+            <button type="button" onClick="{{s.pick}}" aria-label="{{s.aria}}" style="{{s.pos}}">
+              <span style="position: relative; display: block; width: 36px; height: 36px; margin: 0 auto">
+                <span style="{{s.token}}">
+                  <sc-if value="{{s.photo}}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" style="display: block; margin-top: 4px"><circle cx="12" cy="9" r="4.6" fill="#475569"></circle><path d="M3 24c.8-5.3 4.4-8.2 9-8.2s8.2 2.9 9 8.2z" fill="#475569"></path></svg></sc-if>
+                  <sc-if value="{{s.noPhoto}}" hint-placeholder-val="{{ true }}"><span>{{s.shirt}}</span></sc-if>
+                </span>
+                <sc-if value="{{s.photo}}" hint-placeholder-val="{{ false }}"><span style="{{s.badge}}">{{s.shirt}}</span></sc-if>
+              </span>
+              <span style="display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 3px"><span aria-hidden="true" style="font-size: 11px; line-height: 1">{{s.flag}}</span><span style="font-size: 11px; font-weight: 700; color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,.65); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0">{{s.name}}</span></span>
+              <span style="display: block; font-size: 10px; font-weight: 800; color: #ffe8a3; text-shadow: 0 1px 2px rgba(0,0,0,.65)">{{s.rating}}</span>
+            </button>
+          </sc-for>
+        </div>
+      </div>
+
+      <sc-if value="{{hasSwap}}" hint-placeholder-val="{{ false }}">
+        <div style="{{swapWrap}}">
+          <div style="display: flex; align-items: center; gap: 9px; padding: 12px 14px; border-bottom: 1px solid var(--line-soft)">
+            <i style="{{swapDot}}"></i>
+            <div style="flex: 1; min-width: 0">
+              <div style="font-size: 10.5px; font-weight: 800; letter-spacing: .1em; color: var(--ink-3)">CHANGE PLAYER</div>
+              <div style="font-weight: 800; font-size: 15px">{{swapLine}} · <span style="{{swapRoleStyle}}">{{swapRole}}</span></div>
+            </div>
+            <button type="button" aria-label="Close" onClick="{{closeSwap}}" style="width: 36px; height: 36px; flex: none; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+          </div>
+          <div style="max-height: 296px; overflow-y: auto">
+            <sc-for list="{{cands}}" as="c" hint-placeholder-count="5">
+              <button type="button" onClick="{{c.choose}}" style="{{c.row}}">
+                <span style="{{c.badge}}">{{c.shirt}}</span>
+                <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                  <span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap"><span aria-hidden="true" style="font-size: 13px; line-height: 1">{{c.flag}}</span><span style="font-weight: 700; font-size: 14px">{{c.name}}</span><sc-if value="{{c.youth}}" hint-placeholder-val="{{ false }}"><span style="height: 17px; padding: 0 6px; font-size: 10px; border-radius: 999px; background: color-mix(in srgb, #38bdf8 16%, transparent); color: #38bdf8; font-weight: 700; display: inline-flex; align-items: center">U21</span></sc-if><sc-if value="{{c.hasTag}}" hint-placeholder-val="{{ false }}"><span style="{{c.tagStyle}}">{{c.tag}}</span></sc-if><sc-if value="{{c.elsewhere}}" hint-placeholder-val="{{ false }}"><span style="height: 17px; padding: 0 6px; font-size: 10px; border-radius: 999px; background: var(--surface-3); color: var(--ink-3); font-weight: 700; display: inline-flex; align-items: center">on pitch</span></sc-if></span>
+                  <span style="font-size: 11.5px; color: var(--ink-3); font-weight: 700"><span style="{{c.posStyle}}">{{c.pos}}</span> · {{c.apps}} apps</span>
+                </span>
+                <sc-if value="{{c.isCur}}" hint-placeholder-val="{{ false }}"><span style="{{c.curStyle}}">Current</span></sc-if>
+                <sc-if value="{{c.notCur}}" hint-placeholder-val="{{ true }}"><span style="{{c.ratingStyle}}">{{c.rating}}</span></sc-if>
+              </button>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+    </div>
+
+    <!-- ===== Right: filters + roster ===== -->
+    <div style="min-width: 0">
+      <div style="{{filterRow}}">
+        <div role="tablist" aria-label="Position line" style="{{chipRow}}">
+          <sc-for list="{{lineChips}}" as="l" hint-placeholder-count="5"><button type="button" role="tab" aria-selected="{{l.on}}" onClick="{{l.pick}}" style="{{l.style}}"><i style="{{l.dot}}"></i>{{l.label}}</button></sc-for>
+        </div>
+        <div role="tablist" aria-label="Sort" style="{{sortSeg}}">
+          <sc-for list="{{sorts}}" as="s" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{s.on}}" onClick="{{s.pick}}" style="{{s.style}}">{{s.label}}</button></sc-for>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px">
+        <span style="font-size: 12.5px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">{{countLabel}}</span>
+        <button type="button" onClick="{{byNation}}" aria-label="View players grouped by nation" style="min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-soft); background: transparent; color: var(--ink-2); font: 700 11.5px Archivo, sans-serif; letter-spacing: .1em; text-transform: uppercase; cursor: pointer">🌐 By nation</button>
+      </div>
+
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+        <div style="margin-top: 16px">
+          <div style="display: flex; align-items: center; gap: 9px; margin: 0 2px 10px">
+            <i style="{{g.dot}}"></i>
+            <span style="font-weight: 800; font-size: 14px; letter-spacing: .04em; color: var(--ink)">{{g.label}}</span>
+            <span style="font-size: 11.5px; font-weight: 700; color: var(--ink-3); background: var(--surface-3); padding: 1px 7px; border-radius: 999px">{{g.count}}</span>
+            <div style="flex: 1; height: 1px; background: var(--line-soft)"></div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <sc-for list="{{g.players}}" as="p" hint-placeholder-count="4">
+              <button type="button" onClick="{{p.open}}" aria-label="{{p.aria}}" style="position: relative; overflow: hidden; width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 12px 11px 13px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer">
+                <i style="{{p.strip}}"></i>
+                <span style="{{p.badgeBox}}">
+                  <sc-if value="{{p.photo}}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" style="display: block; margin-top: 5px"><circle cx="12" cy="9" r="4.6" fill="#475569"></circle><path d="M3 24c.8-5.3 4.4-8.2 9-8.2s8.2 2.9 9 8.2z" fill="#475569"></path></svg><span style="{{p.pill}}">{{p.shirt}}</span></sc-if>
+                  <sc-if value="{{p.noPhoto}}" hint-placeholder-val="{{ true }}"><span>{{p.shirt}}</span></sc-if>
+                </span>
+                <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                  <span style="display: flex; align-items: center; gap: 6px; min-width: 0"><span aria-hidden="true" title="{{p.nation}}" style="font-size: 15px; line-height: 1; flex: none">{{p.flag}}</span><span style="font-weight: 700; font-size: 15px; color: var(--ink); overflow-wrap: anywhere">{{p.name}}</span><sc-if value="{{p.youth}}" hint-placeholder-val="{{ false }}"><span style="flex: none; height: 17px; padding: 0 6px; font-size: 10px; border-radius: 999px; background: color-mix(in srgb, #38bdf8 16%, transparent); color: #38bdf8; font-weight: 700; display: inline-flex; align-items: center">U21</span></sc-if><sc-if value="{{p.missing}}" hint-placeholder-val="{{ false }}"><span role="img" aria-label="{{p.missingLabel}}" title="{{p.missingLabel}}" style="flex: none; width: 18px; height: 18px; border-radius: 999px; background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); font-size: 11px; font-weight: 800; border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); display: inline-flex; align-items: center; justify-content: center">!</span></sc-if></span>
+                  <span style="{{p.posStyle}}">{{p.pos}}</span>
+                </span>
+                <span style="flex: none; display: flex; align-items: center; gap: 10px">
+                  <sc-for list="{{p.stats}}" as="t" hint-placeholder-count="3"><span style="text-align: center; min-width: 22px"><span style="{{t.vStyle}}">{{t.v}}</span><span style="display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .05em; color: var(--ink-4); margin-top: 1px">{{t.l}}</span></span></sc-for>
+                  <span style="{{p.ratingStyle}}">{{p.rating}}</span>
+                </span>
+              </button>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <!-- ===== Transfer window ===== -->
+  <section style="display: flex; flex-direction: column; gap: 12px; margin-top: 22px">
+    <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 10px"><span style="font-size: 12px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Transfer window</span><span style="font-size: 12.5px; font-weight: 700; color: var(--ink-3)">{{txCount}}</span></div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <sc-for list="{{fin}}" as="f" hint-placeholder-count="3"><button type="button" aria-pressed="{{f.on}}" onClick="{{f.toggle}}" style="{{f.style}}"><span style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3)">{{f.label}}<span style="color: var(--ink-4)">{{f.chev}}</span></span><span style="{{f.vStyle}}">{{f.value}}</span></button></sc-for>
+    </div>
+    <sc-if value="{{showCols}}" hint-placeholder-val="{{ false }}">
+      <div style="{{txCols}}">
+        <sc-for list="{{txColumns}}" as="col" hint-placeholder-count="2">
+          <div style="border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface); overflow: hidden">
+            <div style="padding: 12px 14px; border-bottom: 1px solid var(--line-soft); display: flex; align-items: center; gap: 8px"><span style="{{col.titleStyle}}">{{col.title}}</span><span style="font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: var(--surface-3); color: var(--ink-2)">{{col.count}}</span></div>
+            <sc-for list="{{col.rows}}" as="r" hint-placeholder-count="3">
+              <div style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line-soft)">
+                <span style="{{r.shirtStyle}}">{{r.shirt}}</span>
+                <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 700">{{r.name}}<span style="color: var(--ink-3); font-weight: 400"> · {{r.pos}}</span></span><span style="font-size: 12px; color: var(--ink-3)">{{r.meta}}</span></span>
+                <sc-if value="{{r.hasPL}}" hint-placeholder-val="{{ false }}"><span title="Career P/L vs this club" style="{{r.plStyle}}">{{r.pl}}</span></sc-if>
+              </div>
+            </sc-for>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onOpenPlayer":{"editor":null},"onOpenByNation":{"editor":null},"$preview":{"width":1100,"height":1700}}'>
+const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--warn:#f5b945;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
+const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--warn:#a16207;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
+// Line identity colours — refreshed (brighter, matched to the app tokens). Same roles as squadPositions.ts LINE.
+const LINE = { GK: { c: '#e0b23e', full: 'Goalkeepers' }, DEF: { c: '#5b9bf0', full: 'Defence' }, MID: { c: '#34c98a', full: 'Midfield' }, ATT: { c: '#ec7bb0', full: 'Attack' } };
+const ORDER = ['GK', 'DEF', 'MID', 'ATT'];
+const POS_GROUP = { GK: 'GK', CB: 'DEF', LB: 'DEF', RB: 'DEF', LWB: 'DEF', RWB: 'DEF', CDM: 'MID', CM: 'MID', CAM: 'MID', LM: 'MID', RM: 'MID', LW: 'ATT', RW: 'ATT', ST: 'ATT', CF: 'ATT' };
+const FLAG = { Israel: '🇮🇱', Nigeria: '🇳🇬', Portugal: '🇵🇹', Brazil: '🇧🇷', Serbia: '🇷🇸', France: '🇫🇷', Ghana: '🇬🇭' };
+// name, shirt, pos, secondary, apps, G, A, rating, nation, youth, photo, missing
+const SQUAD = [
+  ['[Player M]', 1, 'GK', '', 16, 0, 0, 7.15, 'Israel', false, true, ''],
+  ['[Player L]', 31, 'GK', '', 2, 0, 0, 6.80, 'Israel', true, false, ''],
+  ['[Player Q]', 2, 'RB', 'RWB', 15, 0, 2, 7.02, 'Israel', false, false, ''],
+  ['[Player N]', 4, 'CB', '', 16, 1, 0, 7.19, 'Serbia', false, true, ''],
+  ['[Player O]', 5, 'CB', 'CDM', 14, 1, 1, 7.08, 'Israel', false, false, ''],
+  ['[Player P]', 3, 'LB', 'LWB', 16, 0, 4, 7.11, 'Portugal', false, true, ''],
+  ['[Player K]', 24, 'CB', '', 6, 0, 1, 6.84, 'Israel', true, false, 'Birth date, transfer'],
+  ['[Player J]', 23, 'RB', 'CB', 5, 0, 0, 6.71, 'Israel', false, false, ''],
+  ['[Player R]', 6, 'CDM', 'CB', 16, 1, 2, 7.30, 'Nigeria', false, true, ''],
+  ['[Player S]', 8, 'CM', 'CDM', 15, 2, 3, 7.22, 'Israel', false, true, ''],
+  ['[Player D]', 10, 'CAM', 'CM', 16, 5, 9, 7.52, 'Brazil', false, true, ''],
+  ['[Player F]', 14, 'CM', '', 11, 1, 1, 6.93, 'Israel', false, false, ''],
+  ['[Player V]', null, 'CM', 'CAM', 8, 1, 0, 6.88, 'Israel', false, false, 'Shirt number, transfer'],
+  ['[Player H]', 21, 'LM', 'LW', 7, 0, 2, 6.90, 'Ghana', false, false, ''],
+  ['[Player A]', 9, 'ST', 'CF', 16, 14, 4, 7.48, 'Israel', false, true, ''],
+  ['[Player B]', 11, 'LW', 'LM', 15, 9, 7, 7.36, 'France', false, true, ''],
+  ['[Player C]', 7, 'RW', 'RM', 13, 4, 3, 7.41, 'Israel', false, true, ''],
+  ['[Player E]', 17, 'RW', 'ST', 12, 2, 1, 6.97, 'Israel', false, false, ''],
+  ['[Player G]', 19, 'ST', '', 19, 6, 2, 7.05, 'Israel', true, false, 'Birth date']
+].map((p, i) => ({ id: i + 1, name: p[0], shirt: p[1], pos: p[2], pos2: p[3] ? p[3].split(',') : [], apps: p[4], g: p[5], a: p[6], r: p[7], nation: p[8], youth: p[9], photo: p[10], missing: p[11] }));
+const FORMS = {
+  '4-3-3': [['GK', 50, 88], ['LB', 15, 68], ['CB', 38, 72], ['CB', 62, 72], ['RB', 85, 68], ['CDM', 24, 49], ['CM', 50, 49], ['CAM', 76, 49], ['LW', 19, 22], ['ST', 50, 16], ['RW', 81, 22]],
+  '4-2-3-1': [['GK', 50, 89], ['LB', 15, 70], ['CB', 38, 73], ['CB', 62, 73], ['RB', 85, 70], ['CDM', 36, 54], ['CDM', 64, 54], ['LM', 19, 34], ['CAM', 50, 31], ['RM', 81, 34], ['ST', 50, 15]],
+  '4-4-2': [['GK', 50, 89], ['LB', 15, 70], ['CB', 38, 72], ['CB', 62, 72], ['RB', 85, 70], ['LM', 15, 47], ['CM', 38, 50], ['CM', 62, 50], ['RM', 85, 47], ['ST', 36, 17], ['ST', 64, 17]],
+  '3-5-2': [['GK', 50, 89], ['CB', 28, 72], ['CB', 50, 74], ['CB', 72, 72], ['LM', 11, 50], ['CDM', 35, 55], ['CAM', 50, 44], ['CDM', 65, 55], ['RM', 89, 50], ['ST', 36, 18], ['ST', 64, 18]]
+};
+const FORM_KEYS = Object.keys(FORMS);
+const parseBands = (s) => String(s).split(/[^0-9]+/).filter(Boolean).map(Number).filter((n) => n > 0);
+function bandRoles(line, n, mi, mc) {
+  if (line === 'DEF') return n <= 3 ? Array(n).fill('CB') : ['LB'].concat(Array(n - 2).fill('CB'), ['RB']);
+  if (line === 'ATT') return n === 1 ? ['ST'] : n === 2 ? ['ST', 'ST'] : ['LW'].concat(Array(n - 2).fill('ST'), ['RW']);
+  const c = mc <= 1 ? 'CM' : mi === 0 ? 'CDM' : mi === mc - 1 ? 'CAM' : 'CM';
+  return n === 1 ? [c] : n === 2 ? [c, c] : ['LM'].concat(Array(n - 2).fill(c), ['RM']);
+}
+function slotsFor(form) {
+  if (FORMS[form]) return FORMS[form].map((s, idx) => ({ idx: idx, role: s[0], x: s[1], y: s[2], line: POS_GROUP[s[0]] }));
+  const bands = parseBands(form); const k = bands.length; const out = [{ idx: 0, role: 'GK', x: 50, y: 89, line: 'GK' }];
+  bands.forEach((n, i) => {
+    const line = i === 0 ? 'DEF' : i === k - 1 ? 'ATT' : 'MID'; const y = k > 1 ? 70 - 53 * (i / (k - 1)) : 50;
+    const m = n >= 5 ? 9 : n >= 4 ? 14 : n >= 3 ? 19 : 31; const roles = bandRoles(line, n, i - 1, Math.max(0, k - 2));
+    for (let j = 0; j < n; j++) out.push({ idx: out.length, role: roles[j], x: n > 1 ? m + (100 - 2 * m) * (j / (n - 1)) : 50, y: y, line: line });
+  });
+  return out;
+}
+const validCustom = (s) => { const b = parseBands(s); return b.length >= 2 && b.reduce((a, n) => a + n, 0) === 10; };
+const rank = (p, slot) => (p.pos === slot.role ? 0 : p.pos2.indexOf(slot.role) >= 0 ? 1 : POS_GROUP[p.pos] === slot.line ? 2 : 3);
+function autoPick(slots, picks) {
+  const used = {}; const res = {};
+  slots.forEach((s) => { const pk = picks[s.idx]; if (pk) { res[s.idx] = pk; used[pk] = true; } });
+  slots.forEach((s) => {
+    if (res[s.idx]) return;
+    const best = SQUAD.filter((p) => !used[p.name] && rank(p, s) < 3).sort((a, b) => rank(a, s) - rank(b, s) || Number(b.apps >= 10) - Number(a.apps >= 10) || b.r - a.r)[0];
+    if (best) { res[s.idx] = best.name; used[best.name] = true; }
+  });
+  return res;
+}
+const tier = (r) => (r >= 7.4 ? ['var(--pos)', 'var(--pos-soft)'] : r >= 7.0 ? ['#6aa7ff', 'rgba(106,167,255,.15)'] : r >= 6.85 ? ['var(--warn)', 'color-mix(in srgb, var(--warn) 16%, transparent)'] : ['var(--ink-3)', 'var(--surface-3)']);
+const chipRating = (r) => { const t = tier(r); return "flex: none; min-width: 44px; padding: 5px 6px; box-sizing: border-box; border-radius: 8px; text-align: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 13.5px; font-weight: 800; background: " + t[1] + '; color: ' + t[0]; };
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { form: '4-3-3', picks: {}, picking: null, customTxt: '', customErr: false, line: 'All', sort: 'apps', showIn: false, showOut: false }; }
+  renderVals() {
+    const st = this.state;
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const mobile = (this.props.variant ?? 'desktop') === 'mobile';
+    const slots = slotsFor(st.form);
+    const lineup = autoPick(slots, st.picks);
+    const byName = {}; SQUAD.forEach((p) => { byName[p.name] = p; });
+    const onPitch = {}; Object.keys(lineup).forEach((k) => { onPitch[lineup[k]] = Number(k); });
+    const ratings = Object.keys(lineup).map((k) => byName[lineup[k]].r);
+    const avg = ratings.length ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(2) : '—';
+    const pickCount = Object.keys(st.picks).length;
+    const active = st.picking != null ? slots.find((s) => s.idx === st.picking) : null;
+    const presets = FORM_KEYS.indexOf(st.form) >= 0 ? FORM_KEYS : FORM_KEYS.concat([st.form]);
+    const sortKey = { apps: (p) => p.apps, goals: (p) => p.g, assists: (p) => p.a, rating: (p) => p.r }[st.sort];
+    const sorted = SQUAD.slice().sort((a, b) => sortKey(b) - sortKey(a) || b.r - a.r);
+    const visible = st.line === 'All' ? sorted : sorted.filter((p) => POS_GROUP[p.pos] === st.line);
+    const lines = st.line === 'All' ? ORDER : [st.line];
+    const box = (p, size) => { const l = LINE[POS_GROUP[p.pos] || 'MID']; return 'position: relative; width: ' + size + 'px; height: ' + size + 'px; flex: none; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; font-family: "Archivo Expanded", Archivo, sans-serif; font-weight: 800; font-size: 13px; ' + (p.photo ? 'background: linear-gradient(180deg, #cbd5e1, #94a3b8)' : 'background: color-mix(in srgb, ' + l.c + ' 15%, transparent); color: ' + l.c); };
+    const fin = [['in', 'Spent', '€18.2M', 'var(--neg)', st.showIn], ['out', 'Received', '€24.6M', 'var(--pos)', st.showOut], ['net', 'Net', '+€6.4M', 'var(--pos)', st.showIn && st.showOut]];
+    const ARR = [['[Player B]', 11, 'LW', 'Bought from Hapoel Haifa · €2.4M', '−€2.4M', false], ['[Player R]', 6, 'CDM', 'Bought from Enyimba · €650K', null, false], ['[Player H]', 21, 'LM', 'Loan from Asante Kotoko', null, false], ['[Player K]', 24, 'CB', 'Youth', null, false]];
+    const DEP = [['[Player X]', null, 'ST', 'Sold → Celtic · €9.5M', '+€8.1M', true], ['[Player Y]', null, 'CB', 'Sold → Olympiacos · €4.2M', '+€4.2M', true], ['[Player Z]', null, 'GK', 'Released', null, true]];
+    const txRow = (t, dir) => ({ name: t[0], shirt: t[1] == null ? '–' : t[1], pos: t[2], meta: t[3], hasPL: !!t[4], pl: t[4] || '',
+      plStyle: 'flex: none; font-size: 12px; font-weight: 800; padding: 4px 8px; border-radius: 8px; ' + ((t[4] || '').indexOf('+') === 0 ? 'background: var(--pos-soft); color: var(--pos)' : 'background: var(--neg-soft); color: var(--neg)'),
+      shirtStyle: "width: 30px; height: 30px; flex: none; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 11.5px; font-weight: 800; " + (dir === 'in' ? 'background: var(--accent-soft); color: var(--accent-strong)' : 'background: var(--surface-3); color: var(--ink-3)') });
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' --team: ' + (this.props.accent ?? '#00A651') + '; color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums',
+      gridStyle: mobile ? 'display: flex; flex-direction: column; gap: 14px' : 'display: grid; grid-template-columns: 404px minmax(0, 1fr); gap: 22px; align-items: start',
+      leftStyle: 'display: flex; flex-direction: column; gap: 14px;' + (mobile ? '' : ' position: sticky; top: 76px'),
+      hasPicks: pickCount > 0, noPicks: pickCount === 0, pickCount: pickCount,
+      resetPicks: () => this.setState({ picks: {}, picking: null }),
+      avg: avg,
+      forms: presets.map((k) => ({ label: k, on: st.form === k ? 'true' : 'false', pick: () => this.setState({ form: k, picks: {}, picking: null }),
+        style: 'flex: 1 1 0; min-width: 58px; height: 34px; border-radius: 9px; cursor: pointer; font: 800 12.5px Archivo, sans-serif; ' + (st.form === k ? 'border: 1px solid transparent; background: var(--team); color: var(--on-team)' : 'border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2)') })),
+      customTxt: st.customTxt,
+      onCustom: (e) => this.setState({ customTxt: e && e.target ? e.target.value : '', customErr: false }),
+      applyCustom: () => { const v = (this.state.customTxt || '').trim(); if (validCustom(v)) this.setState({ form: parseBands(v).join('-'), customTxt: '', customErr: false, picks: {}, picking: null }); else this.setState({ customErr: true }); },
+      customStyle: 'flex: 1; min-width: 0; height: 38px; font: 600 14px Archivo, sans-serif; padding: 0 12px; border-radius: 10px; background: var(--surface-2); color: var(--ink); outline: none; border: 1px solid ' + (st.customErr ? 'var(--neg)' : 'var(--line)'),
+      hintStyle: 'font-size: 11.5px; font-weight: 600; margin: 5px 0 0 2px; color: ' + (st.customErr ? 'var(--neg)' : 'var(--ink-4)'),
+      hintText: st.customErr ? 'Outfield numbers must add up to 10 (GK is automatic).' : 'GK is always 1 — type the 10 outfielders, e.g. 4-2-3-1.',
+      slots: slots.filter((s) => lineup[s.idx]).map((s) => {
+        const p = byName[lineup[s.idx]]; const l = LINE[s.line]; const on = st.picking === s.idx;
+        return { shirt: p.shirt == null ? '–' : p.shirt, name: p.name, flag: FLAG[p.nation] || '', rating: p.r.toFixed(2), photo: p.photo, noPhoto: !p.photo, aria: s.role + ': ' + p.name + ' — tap to swap',
+          pick: () => this.setState({ picking: this.state.picking === s.idx ? null : s.idx }),
+          pos: 'position: absolute; left: ' + s.x + '%; top: ' + s.y + '%; transform: translate(-50%, -50%); width: 76px; background: none; border: none; padding: 0; cursor: pointer; text-align: center; font-family: inherit',
+          token: "width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 13px; font-weight: 800; color: #ffffff; border: 2px solid rgba(255,255,255,.85); background: " + (p.photo ? 'linear-gradient(180deg, #cbd5e1, #94a3b8)' : l.c) + '; box-shadow: ' + (on ? '0 0 0 3px ' + l.c + ', 0 0 0 5px rgba(255,255,255,.9)' : '0 3px 8px rgba(0,0,0,.32)'),
+          badge: "position: absolute; right: -3px; bottom: -2px; min-width: 14px; height: 14px; padding: 0 2px; box-sizing: border-box; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 8.5px; font-weight: 800; color: #ffffff; border: 1.5px solid rgba(255,255,255,.9); background: " + l.c };
+      }),
+      hasSwap: !!active,
+      swapWrap: active ? 'border-radius: 16px; overflow: hidden; background: var(--surface); border: 1.5px solid ' + LINE[active.line].c + '; box-shadow: 0 14px 34px -16px rgba(0,0,0,.3)' : '',
+      swapDot: active ? 'width: 10px; height: 10px; border-radius: 3px; background: ' + LINE[active.line].c : '',
+      swapLine: active ? LINE[active.line].full : '', swapRole: active ? active.role : '', swapRoleStyle: active ? 'color: ' + LINE[active.line].c : '',
+      closeSwap: () => this.setState({ picking: null }),
+      cands: active ? SQUAD.filter((p) => rank(p, active) < 3).sort((a, b) => rank(a, active) - rank(b, active) || Number(b.apps >= 10) - Number(a.apps >= 10) || b.r - a.r).map((p, i) => {
+        const r = rank(p, active); const l = LINE[active.line]; const cur = lineup[active.idx] === p.name; const pl = LINE[POS_GROUP[p.pos] || active.line];
+        return { name: p.name, flag: FLAG[p.nation] || '', youth: p.youth, shirt: p.shirt == null ? '–' : p.shirt, pos: p.pos, apps: p.apps, rating: p.r.toFixed(2),
+          hasTag: r > 0, tag: r === 1 ? active.role + ' · 2nd' : 'cover', elsewhere: !cur && onPitch[p.name] != null, isCur: cur, notCur: !cur,
+          tagStyle: 'height: 17px; padding: 0 6px; font-size: 10px; border-radius: 999px; font-weight: 700; display: inline-flex; align-items: center; ' + (r === 1 ? 'background: color-mix(in srgb, ' + l.c + ' 15%, transparent); color: ' + l.c : 'background: var(--surface-3); color: var(--ink-3)'),
+          posStyle: 'color: ' + pl.c, ratingStyle: chipRating(p.r),
+          curStyle: 'flex: none; height: 24px; padding: 0 9px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 11.5px; font-weight: 700; background: color-mix(in srgb, ' + l.c + ' 15%, transparent); color: ' + l.c,
+          badge: "width: 32px; height: 32px; flex: none; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 12px; font-weight: 800; background: color-mix(in srgb, " + pl.c + ' 15%, transparent); color: ' + pl.c,
+          row: 'width: 100%; display: flex; align-items: center; gap: 11px; padding: 10px 14px; border: none; text-align: left; color: inherit; font: inherit; cursor: pointer; ' + (i ? 'border-top: 1px solid var(--line-soft); ' : '') + (cur ? 'background: color-mix(in srgb, ' + l.c + ' 12%, transparent)' : 'background: transparent'),
+          choose: () => {
+            const picks = Object.assign({}, this.state.picks);
+            const from = onPitch[p.name];
+            if (from != null && from !== active.idx) picks[from] = lineup[active.idx];
+            picks[active.idx] = p.name;
+            this.setState({ picks: picks, picking: null });
+          } };
+      }) : [],
+      filterRow: mobile ? 'display: flex; flex-direction: column; gap: 10px' : 'display: flex; align-items: center; gap: 10px',
+      chipRow: 'display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;' + (mobile ? '' : ' flex: 1'),
+      lineChips: ['All'].concat(ORDER).map((k) => { const on = st.line === k; const c = k === 'All' ? 'var(--team)' : LINE[k].c;
+        return { label: k, on: on ? 'true' : 'false', pick: () => this.setState({ line: k }),
+          dot: k === 'All' ? 'display: none' : 'width: 9px; height: 9px; border-radius: 3px; background: ' + (on ? 'currentColor' : c),
+          style: 'flex: none; height: 38px; padding: 0 14px; border-radius: 999px; display: flex; align-items: center; gap: 7px; font: 700 13px Archivo, sans-serif; cursor: pointer; ' + (on ? 'border: 1px solid transparent; background: ' + c + '; color: #04120a' : 'border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2)') }; }),
+      sortSeg: 'display: flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--line-soft); ' + (mobile ? 'width: 100%' : 'width: 280px; flex: none'),
+      sorts: [['apps', 'Apps'], ['goals', 'Goals'], ['assists', 'Assists'], ['rating', 'Rating']].map((s) => ({ label: s[1], on: st.sort === s[0] ? 'true' : 'false', pick: () => this.setState({ sort: s[0] }),
+        style: 'flex: 1; height: 34px; border-radius: 8px; border: 0; font: 700 12.5px Archivo, sans-serif; cursor: pointer; ' + (st.sort === s[0] ? 'background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.25)' : 'background: transparent; color: var(--ink-3)') })),
+      countLabel: visible.length + (visible.length === 1 ? ' player' : ' players'),
+      byNation: () => { if (this.props.onOpenByNation) this.props.onOpenByNation(); },
+      groups: lines.map((L) => { const members = sorted.filter((p) => POS_GROUP[p.pos] === L); const l = LINE[L];
+        return { label: l.full, count: members.length, dot: 'width: 10px; height: 10px; border-radius: 3px; background: ' + l.c,
+          players: members.map((p) => ({ name: p.name, nation: p.nation, flag: FLAG[p.nation] || '', youth: p.youth, missing: !!p.missing, missingLabel: 'Missing data: ' + p.missing,
+            shirt: p.shirt == null ? '–' : p.shirt, photo: p.photo, noPhoto: !p.photo, pos: p.pos, aria: 'Open ' + p.name,
+            open: () => { if (this.props.onOpenPlayer) this.props.onOpenPlayer(p.name); },
+            strip: 'position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: ' + l.c,
+            badgeBox: box(p, 38),
+            pill: "position: absolute; right: 0; bottom: 0; min-width: 11px; height: 11px; padding: 0 2px; border-radius: 4px; display: flex; align-items: center; justify-content: center; background: " + l.c + "; color: #ffffff; font-size: 8px; font-weight: 800; box-shadow: 0 0 0 1px var(--surface)",
+            posStyle: 'font-size: 11.5px; font-weight: 700; letter-spacing: .04em; color: ' + l.c,
+            stats: [['APP', p.apps], ['G', p.g], ['A', p.a]].map((t) => ({ l: t[0], v: t[1], vStyle: 'display: block; font-weight: 800; font-size: 14px; color: ' + (t[0] !== 'APP' && !t[1] ? 'var(--ink-4)' : 'var(--ink)') })),
+            rating: p.r.toFixed(2), ratingStyle: chipRating(p.r) })) }; }).filter((g) => g.count > 0),
+      txCount: ARR.length + ' in · ' + DEP.length + ' out',
+      fin: fin.map((f) => ({ label: f[1], value: f[2], on: f[4] ? 'true' : 'false', chev: f[4] ? '▴' : '▾',
+        toggle: () => { if (f[0] === 'in') this.setState({ showIn: !this.state.showIn }); else if (f[0] === 'out') this.setState({ showOut: !this.state.showOut }); else { const any = this.state.showIn || this.state.showOut; this.setState({ showIn: !any, showOut: !any }); } },
+        style: 'display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px; text-align: left; font: inherit; color: inherit; cursor: pointer; ' + (f[4] ? 'border: 1px solid var(--team); background: var(--accent-soft)' : 'border: 1px solid var(--line-soft); background: var(--surface)'),
+        vStyle: "font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 20px; font-weight: 800; color: " + f[3] })),
+      showCols: st.showIn || st.showOut,
+      txCols: 'display: grid; grid-template-columns: ' + (mobile || !(st.showIn && st.showOut) ? '1fr' : '1fr 1fr') + '; gap: 10px',
+      txColumns: [].concat(st.showIn ? [{ title: '↓ Arrivals', count: ARR.length, titleStyle: 'font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--pos)', rows: ARR.map((t) => txRow(t, 'in')) }] : [],
+        st.showOut ? [{ title: '↑ Departures', count: DEP.length, titleStyle: 'font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--neg)', rows: DEP.map((t) => txRow(t, 'out')) }] : [])
+    };
+  }
+}
+</script>
+</body>
+</html>
