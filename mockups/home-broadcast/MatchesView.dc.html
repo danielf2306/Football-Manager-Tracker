@@ -49,6 +49,7 @@ body{margin:0}
             <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
               <span style="display: flex; align-items: center; gap: 7px; min-width: 0"><span style="{{m.venueStyle}}">{{m.venue}}</span><span style="font-size: 15px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere">{{m.opp}}</span></span>
               <span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--ink-3)"><span style="{{m.compDot}}"></span><span style="{{m.compStyle}}">{{m.comp}}</span><span>· {{m.date}}</span></span>
+              <span title="Man of the match — highest rating" style="display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-2)"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="var(--gold)" stroke="var(--gold)" stroke-width="1.5" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"></path></svg><span style="font-weight: 700; color: var(--ink)">{{m.motm}}</span><span style="{{m.motmRatingStyle}}">{{m.motmRating}}</span></span>
             </span>
             <span style="{{m.scoreStyle}}">{{m.gf}}<span style="color: var(--ink-4); margin: 0 3px">–</span>{{m.ga}}</span>
           </button>
@@ -110,6 +111,8 @@ const MATCHES = [
   [2, '2026-08-20', 'Shamrock Rovers', 'SHA', '#15803d', 'ECL Qualifiers', 'away', 0, 1, null],
   [1, '2026-08-09', 'Maccabi Tel Aviv', 'MTA', '#1d4ed8', 'Super Cup', 'neutral', 2, 0, null]
 ].map((m) => ({ id: m[0], iso: m[1], opp: m[2], short: m[3], color: m[4], comp: m[5], venue: m[6], gf: m[7], ga: m[8], md: m[9] }));
+// Man of the match per match id — the top-rated player in match_player_stats.
+const MOTM = { 16: ['[Player A]', 8.4], 15: ['[Player M]', 7.3], 14: ['[Player D]', 7.6], 13: ['[Player B]', 7.9], 12: ['[Player C]', 7.8], 11: ['[Player A]', 9.1], 10: ['[Player R]', 7.5], 9: ['[Player C]', 9.3], 8: ['[Player D]', 8.0], 7: ['[Player B]', 7.7], 6: ['[Player A]', 8.2], 5: ['[Player S]', 7.4], 4: ['[Player A]', 8.6], 3: ['[Player B]', 8.5], 2: ['[Player M]', 7.2], 1: ['[Player D]', 8.1] };
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const res = (m) => (m.gf > m.ga ? 'W' : m.gf < m.ga ? 'L' : 'D');
 const rc = (r) => (r === 'W' ? 'var(--pos)' : r === 'L' ? 'var(--neg)' : 'var(--ink-2)');
@@ -162,7 +165,7 @@ class Component extends DCLogic {
             const r = res(m); const checked = !!st.sel[m.id]; const cc = COMPC[m.comp] || 'var(--ink-3)';
             const v = m.venue === 'home' ? 'H' : m.venue === 'neutral' ? 'N' : 'A';
             return {
-              opp: m.opp, short: m.short, venue: v, comp: m.comp, date: ddmmyy(m.iso), gf: m.gf, ga: m.ga, checked: st.selecting && checked, showBox: st.selecting,
+              opp: m.opp, short: m.short, venue: v, comp: m.comp, date: ddmmyy(m.iso), gf: m.gf, ga: m.ga, motm: (MOTM[m.id] || ['—', 0])[0], motmRating: (MOTM[m.id] || ['—', 0])[1].toFixed(1), motmRatingStyle: 'font-weight: 800; padding: 1px 6px; border-radius: 6px; ' + ((MOTM[m.id] || [0, 0])[1] >= 8 ? 'background: var(--pos-soft); color: var(--pos)' : 'background: var(--surface-3); color: var(--ink-2)'), checked: st.selecting && checked, showBox: st.selecting,
               box: 'width: 24px; height: 24px; flex: none; border-radius: 7px; display: flex; align-items: center; justify-content: center; ' + (checked ? 'background: var(--team); color: var(--on-team)' : 'border: 2px solid var(--line)'),
               pressed: st.selecting ? (checked ? 'true' : 'false') : 'false',
               aria: (m.venue === 'home' ? 'vs ' : m.venue === 'neutral' ? 'v ' : 'at ') + m.opp + ', ' + m.gf + '–' + m.ga + ', ' + m.comp,
@@ -170,7 +173,7 @@ class Component extends DCLogic {
                 if (this.state.selecting) { this.setState({ sel: Object.assign({}, this.state.sel, { [m.id]: !this.state.sel[m.id] }) }); return; }
                 if (this.props.onOpenMatch) this.props.onOpenMatch({ opp: m.opp, short: m.short, color: m.color, gf: m.gf, ga: m.ga, comp: m.comp, date: ddmmyy(m.iso), venue: m.venue === 'home' ? 'Home' : m.venue === 'neutral' ? 'Neutral' : 'Away', md: m.md });
               },
-              rowStyle: 'position: relative; width: 100%; min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 16px; border-radius: 16px; overflow: hidden; color: inherit; font: inherit; text-align: left; cursor: pointer; ' + (st.selecting && checked ? 'border: 1px solid var(--team); background: var(--accent-soft)' : 'border: 1px solid var(--line-soft); background: color-mix(in srgb, var(--surface) 88%, transparent)'),
+              rowStyle: 'position: relative; width: 100%; min-height: 76px; display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 16px; border-radius: 16px; overflow: hidden; color: inherit; font: inherit; text-align: left; cursor: pointer; ' + (st.selecting && checked ? 'border: 1px solid var(--team); background: var(--accent-soft)' : 'border: 1px solid var(--line-soft); background: color-mix(in srgb, var(--surface) 88%, transparent)'),
               strip: 'position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: ' + rc(r),
               crest: "width: 38px; height: 38px; flex: none; border-radius: 11px; display: flex; align-items: center; justify-content: center; background: linear-gradient(150deg, " + m.color + ', color-mix(in srgb, ' + m.color + " 52%, #000)); color: #ffffff; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 11px; font-weight: 800",
               venueStyle: "flex: none; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; color: " + rc(r) + '; background: color-mix(in srgb, ' + rc(r) + ' 14%, transparent)',
