@@ -30,7 +30,7 @@
       "y": 0
     },
     "MatchSheet.dc.html": {
-      "h": 1500,
+      "h": 2476,
       "is_interactive": true,
       "title": "Sheet · Match details",
       "w": 460,
@@ -50,7 +50,7 @@
       "x": 2940,
       "y": 0,
       "w": 900,
-      "h": 2000,
+      "h": 2316,
       "title": "Sheet · Player profile",
       "is_interactive": true
     },
@@ -58,7 +58,7 @@
       "x": 3920,
       "y": 0,
       "w": 460,
-      "h": 1700,
+      "h": 1615,
       "title": "Sheet · Team profile",
       "is_interactive": true
     },
@@ -66,7 +66,7 @@
       "x": 4460,
       "y": 0,
       "w": 960,
-      "h": 4200,
+      "h": 3872,
       "title": "Page · Season review",
       "is_interactive": true
     },
@@ -74,7 +74,7 @@
       "x": 5500,
       "y": 0,
       "w": 520,
-      "h": 1800,
+      "h": 2470,
       "title": "Sheet · Head-to-head",
       "is_interactive": true
     },
@@ -82,7 +82,7 @@
       "x": 6100,
       "y": 0,
       "w": 460,
-      "h": 1100,
+      "h": 860,
       "title": "Sheet · Manager profile",
       "is_interactive": true
     },
@@ -90,7 +90,7 @@
       "x": 6640,
       "y": 0,
       "w": 960,
-      "h": 1700,
+      "h": 1352,
       "title": "Page · Competition",
       "is_interactive": true
     },
@@ -98,7 +98,7 @@
       "x": 7680,
       "y": 0,
       "w": 1000,
-      "h": 820,
+      "h": 846,
       "title": "Component · Knockout bracket tree",
       "is_interactive": true
     },
@@ -106,7 +106,7 @@
       "x": 7680,
       "y": 900,
       "w": 1020,
-      "h": 1300,
+      "h": 1037,
       "title": "Sheet · Knockout bracket (upload)",
       "is_interactive": true
     },
@@ -114,7 +114,7 @@
       "x": 8780,
       "y": 0,
       "w": 480,
-      "h": 1900,
+      "h": 2215,
       "title": "Sheet · Stadium",
       "is_interactive": true
     },
@@ -122,8 +122,16 @@
       "x": 9340,
       "y": 0,
       "w": 520,
-      "h": 1700,
+      "h": 1780,
       "title": "Sheet · Grounds list",
+      "is_interactive": true
+    },
+    "DrillSheet.dc.html": {
+      "x": 9940,
+      "y": 0,
+      "w": 460,
+      "h": 820,
+      "title": "Sheet · All stats drill-down",
       "is_interactive": true
     }
   },
@@ -181,7 +189,8 @@
     "BracketTree.dc.html",
     "KnockoutSheet.dc.html",
     "StadiumSheet.dc.html",
-    "StadiumsList.dc.html"
+    "StadiumsList.dc.html",
+    "DrillSheet.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"

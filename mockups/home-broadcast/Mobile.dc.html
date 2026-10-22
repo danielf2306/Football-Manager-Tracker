@@ -344,7 +344,7 @@ a{color:inherit}a:hover{color:inherit}
         <h2 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Headline</h2>
         <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px">
           <sc-for list="{{headline}}" as="h" hint-placeholder-count="4">
-            <button type="button" class="glass" style="border-radius: 12px; padding: 11px 4px; text-align: center; color: inherit; font: inherit">
+            <button type="button" onClick="{{h.drill}}" class="glass" style="border-radius: 12px; padding: 11px 4px; text-align: center; color: inherit; font: inherit">
               <span style="display: block; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3)">{{h.short}}</span>
               <span style="display: block; margin-top: 3px; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 18px; font-weight: 800; color: {{h.color}}">{{h.value}}</span>
             </button>
@@ -499,6 +499,14 @@ a{color:inherit}a:hover{color:inherit}
       <button type="button" aria-label="Close team profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
       <div role="dialog" aria-label="Team profile" style="{{sheetFrame}}">
         <dc-import name="TeamSheet" on-open-stadium="{{openStadium}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="100%,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{drillOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 30">
+      <button type="button" aria-label="Close stat details" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div role="dialog" aria-label="stat details" style="{{sheetFrame}}">
+        <dc-import name="DrillSheet" kind="{{drillKind}}" item="{{drillItem}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" on-open-player="{{openPlayer}}" on-open-competition="{{openCompetition}}" on-select-season="{{selectSeason}}" hint-size="100%,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -659,6 +667,9 @@ class Component extends DCLogic {
       playerOpen: this.state.sheet === 'player',
       openPlayer: () => this.setState({ sheet: 'player' }),
       teamOpen: this.state.sheet === 'team',
+      drillOpen: this.state.sheet === 'drill',
+      drillKind: this.state.drillKind || 'season',
+      drillItem: this.state.drillItem || '',
       stadiumOpen: this.state.sheet === 'stadium',
       stadiumsOpen: this.state.sheet === 'stadiums',
       openStadium: () => this.setState({ sheet: 'stadium' }),
@@ -693,7 +704,7 @@ class Component extends DCLogic {
         { short: 'Wins', value: '102', color: 'var(--accent-strong)' },
         { short: 'CS', value: '64', color: 'var(--accent-strong)' },
         { short: 'GF', value: '318', color: 'var(--ink)' }
-      ],
+      ].map((h) => Object.assign({}, h, { drill: () => this.setState({ sheet: 'drill', drillKind: 'season', drillItem: { Matches: 'Matches', Wins: 'Wins', CS: 'Clean sheets', GF: 'Goals for' }[h.short] }) })),
       standouts: [
         { cat: 'Legends', tint: 'var(--gold)', big: '61', sub: '[Player] — top scorer' },
         { cat: 'Honours', tint: 'var(--accent-strong)', big: '3', sub: 'trophies won' },

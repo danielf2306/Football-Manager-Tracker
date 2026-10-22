@@ -123,7 +123,7 @@ a{color:inherit}a:hover{color:inherit}
         <div style="display: flex; align-items: baseline; gap: 8px">
           <h2 style="margin: 0; font-size: 14px; font-weight: 800">Points per match</h2>
           <span style="font-size: 11px; font-weight: 600; color: var(--ink-3)">Ligat Ha'Al</span>
-          <a href="#" style="margin-left: auto; font-size: 12px; font-weight: 700; color: var(--accent-strong); text-decoration: none; padding: 10px 0">Per season</a>
+          <button type="button" onClick="{{openPpm}}" style="border: 0; padding: 10px 0; background: transparent; font: inherit; cursor: pointer; margin-left: auto; font-size: 12px; font-weight: 700; color: var(--accent-strong); padding: 10px 0">Per season</button>
         </div>
         <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px">
           <div style="background: var(--accent-soft); border-radius: 12px; padding: 10px 6px; text-align: center"><div style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 19px; font-weight: 800; color: var(--accent-strong)">2.05</div><div style="font-size: 10px; font-weight: 700; color: var(--ink-3); text-transform: uppercase">Career</div></div>
@@ -266,7 +266,7 @@ a{color:inherit}a:hover{color:inherit}
           </div>
           <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
             <sc-for list="{{cabinet}}" as="tc" hint-placeholder-count="4">
-              <button type="button" style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px 12px; border-radius: 14px; border: 1px solid rgba(251,191,36,.30); background: linear-gradient(180deg, rgba(251,191,36,.12), color-mix(in srgb, var(--surface-2) 60%, transparent)); color: inherit; font: inherit; text-align: center; cursor: pointer">
+              <button type="button" onClick="{{tc.drill}}" style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px 12px; border-radius: 14px; border: 1px solid rgba(251,191,36,.30); background: linear-gradient(180deg, rgba(251,191,36,.12), color-mix(in srgb, var(--surface-2) 60%, transparent)); color: inherit; font: inherit; text-align: center; cursor: pointer">
                 <span style="width: 48px; height: 48px; border-radius: 14px; background: var(--gold-soft); color: var(--gold); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"></path><path d="M8 21h8M12 17v4M17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3"></path></svg></span>
                 <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 26px; font-weight: 800; line-height: 1; color: var(--gold)">×{{tc.total}}</span>
                 <span style="font-size: 13px; font-weight: 800">{{tc.name}}</span>
@@ -340,7 +340,7 @@ a{color:inherit}a:hover{color:inherit}
           </div>
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px">
             <sc-for list="{{streakRows}}" as="st" hint-placeholder-count="4">
-              <button type="button" style="display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px; border: 1px solid {{st.border}}; background: {{st.bg}}; color: inherit; font: inherit; text-align: left; cursor: pointer">
+              <button type="button" onClick="{{st.drill}}" style="display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px; border: 1px solid {{st.border}}; background: {{st.bg}}; color: inherit; font: inherit; text-align: left; cursor: pointer">
                 <span style="display: flex; align-items: center; gap: 12px">
                   <span style="{{st.iconStyle}}">
                     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{st.d1}}"></path><path d="{{st.d2}}"></path></svg>
@@ -485,7 +485,7 @@ a{color:inherit}a:hover{color:inherit}
           </div>
           <div style="display: flex; flex-direction: column">
             <sc-for list="{{deals}}" as="d" hint-placeholder-count="6">
-              <button type="button" style="width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 9px 2px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
+              <button type="button" onClick="{{openPlayer}}" style="width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 9px 2px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
                 <span style="{{d.tagStyle}}">{{d.dir}}</span>
                 <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
                   <span style="font-size: 14px; font-weight: 700">{{d.name}}</span>
@@ -555,7 +555,7 @@ a{color:inherit}a:hover{color:inherit}
               <span style="font-size: 11px; font-weight: 600; color: var(--ink-3)">tap · per season</span>
             </div>
             <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="4">
-              <button type="button" style="width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 10px 2px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
+              <button type="button" onClick="{{r.drill}}" style="width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 10px 2px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
                 <span style="flex: 1; min-width: 0; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2)">{{r.label}}</span>
                 <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 15px; font-weight: 800; color: {{r.color}}">{{r.value}}</span>
                 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink-4)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg>
@@ -602,6 +602,27 @@ a{color:inherit}a:hover{color:inherit}
       <div role="dialog" aria-label="match details" style="{{sheetFrame}}">
         <dc-import name="MatchSheet" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-stadium="{{openStadium}}" hint-size="100%,100%"></dc-import>
       </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{drillOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 30">
+      <button type="button" aria-label="Close stat details" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div role="dialog" aria-label="stat details" style="{{sheetFrame}}">
+        <dc-import name="DrillSheet" kind="{{drillKind}}" item="{{drillItem}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" on-open-player="{{openPlayer}}" on-open-competition="{{openCompetition}}" on-select-season="{{selectSeason}}" hint-size="100%,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{playerOpen2}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 30">
+      <button type="button" aria-label="Close player profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div role="dialog" aria-label="player profile" style="{{sheetFrame}}">
+        <dc-import name="PlayerSheet" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="100%,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{compOpen}}" hint-placeholder-val="{{ false }}">
+    <div role="dialog" aria-label="Competition" style="position: fixed; inset: 0; z-index: 26; height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; background: var(--bg)">
+      <dc-import name="CompetitionPage" variant="mobile" theme="{{themeName}}" accent="{{accent}}" on-back="{{closeComp}}" on-open-player="{{openPlayer}}" on-select-season="{{closeComp}}" hint-size="100%,100%"></dc-import>
     </div>
   </sc-if>
 </div>
@@ -654,7 +675,7 @@ const LB = {
 };
 const LB_COL = { goals: 2, assists: 3, apps: 1, rating: 4 };
 function lbFmt(key, v) { return key === 'rating' ? v.toFixed(2) : String(v); }
-function honoursData() {
+function honoursData(self) {
   const tone = (t) => 'display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 8px; font-size: 12px; font-weight: 700; ' + (t === 'g' ? 'background: var(--gold-soft); color: var(--gold); border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent)' : t === 's' ? 'background: rgba(203,213,225,.10); color: #cbd5e1; border: 1px solid rgba(203,213,225,.30)' : 'background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line)');
   const cab = [["Ligat Ha'Al", 15, 1], ['State Cup', 6, 1], ['Super Cup', 5, 1], ['Toto Cup', 6, 0]];
   const tl = [
@@ -666,7 +687,7 @@ function honoursData() {
   const comps = [["Ligat Ha'Al", '#10b981', 74, 24, 22, 230, 82], ['Toto Cup', '#f97316', 8, 3, 1, 26, 10], ['State Cup', '#f97316', 7, 1, 1, 21, 6], ['Conference League', '#84cc16', 5, 1, 2, 15, 11], ['ECL Qualifiers', '#14b8a6', 4, 1, 1, 12, 5], ['CL Qualifiers', '#38bdf8', 2, 1, 1, 6, 5], ['Super Cup', '#f59e0b', 2, 0, 0, 5, 1]];
   return {
     cabinetTotal: cab.reduce((a, c) => a + c[1] + c[2], 0),
-    cabinet: cab.map((c) => ({ name: c[0], total: c[1] + c[2], fm: c[2] > 0 ? c[2] + ' in this save' : 'Historical only',
+    cabinet: cab.map((c) => ({ name: c[0], drill: () => self.setState({ sheet: 'drill', drillKind: 'trophy', drillItem: c[0] }), total: c[1] + c[2], fm: c[2] > 0 ? c[2] + ' in this save' : 'Historical only',
       fmStyle: 'font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; ' + (c[2] > 0 ? 'background: var(--accent-soft); color: var(--accent-strong)' : 'background: var(--surface-3); color: var(--ink-3)') })),
     timeline: tl.map((t, i) => ({ season: t[0], count: t[1].length,
       items: t[1].map((x) => ({ name: x[0], style: tone(x[1]) })),
@@ -696,6 +717,7 @@ function streaksData(self) {
       const isPlayer = !!r[8];
       const left = r[2] - r[1];
       return {
+        drill: isPlayer ? () => self.setState({ sheet: 'player' }) : () => self.setState({ sheet: 'drill', drillKind: 'streak', drillItem: r[0] }),
         label: r[0], current: isPlayer ? r[2] : r[1], best: r[2], d1: r[5], d2: r[6],
         status: isPlayer ? r[8] : running ? 'Running' : 'No active streak',
         statusColor: running && !isPlayer ? r[3] : 'var(--ink-3)',
@@ -756,7 +778,7 @@ function recruitData(self) {
   const seasons = [['2026/27', 2.5], ['2025/26', 2.2], ['2024/25', 4.8], ['2023/24', -3.1]];
   const max = 5;
   return {
-    tfTiles: tiles.map((t) => ({ label: t[1], value: t[2], color: t[3], selected: t[0] === view ? 'true' : 'false', pick: () => self.setState({ tfView: t[0] }),
+    tfTiles: tiles.map((t) => ({ label: t[1], value: t[2], color: t[3], selected: t[0] === view ? 'true' : 'false', pick: () => self.setState({ tfView: t[0], sheet: 'drill', drillKind: 'transfers', drillItem: t[0] }),
       style: 'display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 6px; border-radius: 12px; cursor: pointer; font: inherit; ' + (t[0] === view ? 'background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--team) 50%, transparent)' : 'background: color-mix(in srgb, var(--surface-2) 70%, transparent); border: 1px solid var(--line-soft)') })),
     deals: list.slice(0, 6).map((x) => ({ name: x[0][0], sub: (x[1] ? 'to ' : 'from ') + x[0][1] + ' · ' + x[0][2], dir: x[1] ? 'OUT' : 'IN',
       fee: (x[1] ? '+' : '−') + fmt(x[0][3]), feeColor: x[1] ? 'var(--pos)' : 'var(--neg)',
@@ -829,7 +851,7 @@ function fmtAdv(k, v) {
   if (k === 'penalties_scored' || k === 'penalties_won' || k === 'own_goals') return String(Math.round(v));
   return v.toFixed(1) + unit;
 }
-function styleData() {
+function styleData(self) {
   const poss = Math.round(ADV.avg_possession), conv = Math.round(ADV.avg_shot_conversion), oppda = Math.round(ADV.avg_oppda * 10) / 10, xgm = ADV.avg_xg;
   return {
     styleTags: [
@@ -845,7 +867,7 @@ function styleData() {
     ],
     styleGroups: GROUPS.map((g) => ({
       title: g[0], tint: g[2], soft: g[3], d1: g[4], d2: g[5],
-      rows: g[1].map((k) => ({ label: META[k][0], value: fmtAdv(k, ADV[k]), color: META[k][2] ? 'var(--accent-strong)' : 'var(--ink)' }))
+      rows: g[1].map((k) => ({ drill: () => self.setState({ sheet: 'drill', drillKind: 'advanced', drillItem: META[k][0] }), label: META[k][0], value: fmtAdv(k, ADV[k]), color: META[k][2] ? 'var(--accent-strong)' : 'var(--ink)' }))
     }))
   };
 }
@@ -869,6 +891,16 @@ class Component extends DCLogic {
     return {
       accent: this.props.accent ?? '#00A651',
       themeClass: (this.props.theme ?? 'dark') === 'light' ? 'light' : '',
+      drillOpen: this.state.sheet === 'drill',
+      drillKind: this.state.drillKind || 'season',
+      drillItem: this.state.drillItem || '',
+      playerOpen2: this.state.sheet === 'player',
+      openPlayer: () => this.setState({ sheet: 'player' }),
+      compOpen: !!this.state.comp,
+      openCompetition: () => this.setState({ comp: true, sheet: null, sheetFull: false }),
+      closeComp: () => this.setState({ comp: false }),
+      selectSeason: () => this.setState({ sheet: null, comp: false }),
+      openPpm: () => this.setState({ sheet: 'drill', drillKind: 'ppm', drillItem: '' }),
       stadiumOpen: this.state.sheet === 'stadium',
       stadiumsOpen: this.state.sheet === 'stadiums',
       openStadium: () => this.setState({ sheet: 'stadium' }),
@@ -886,9 +918,9 @@ class Component extends DCLogic {
       ...recruitData(this),
       ...rivalsData(this),
       ...streaksData(this),
-      ...honoursData(),
+      ...honoursData(this),
       ...legendsData(this),
-      ...styleData(),
+      ...styleData(this),
       cats: CAT_DEFS.map((c, i) => ({
         short: c[0], d1: c[3], d2: c[4], current: i === ci ? 'true' : 'false',
         pick: () => { if (CAT_SUB[CAT_KEYS[i]]) this.setState({ cat: CAT_KEYS[i] }); },
