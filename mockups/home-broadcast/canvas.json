@@ -181,6 +181,14 @@
       "w": 460,
       "x": 13260,
       "y": 0
+    },
+    "UploadTableSheet.dc.html": {
+      "h": 671,
+      "is_interactive": true,
+      "title": "Form · Upload league table",
+      "w": 460,
+      "x": 13800,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -244,7 +252,8 @@
     "PluginSheet.dc.html",
     "SettingsSheet.dc.html",
     "EditMatchSheet.dc.html",
-    "EditRowSheet.dc.html"
+    "EditRowSheet.dc.html",
+    "UploadTableSheet.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"

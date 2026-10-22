@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Upload league table sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+
+  <div style="position: sticky; top: 0; z-index: 3; flex: none; border-bottom: 1px solid var(--line-soft); background: var(--surface)">
+    <sc-if value="{{isMobile}}" hint-placeholder-val="{{ false }}">
+      <button type="button" aria-label="Toggle full height" onClick="{{toggleExpand}}" style="width: 100%; height: 22px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 40px; height: 4px; border-radius: 999px; background: var(--surface-3)"></span></button>
+    </sc-if>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 12px 16px">
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 800">League Table</h2>
+        <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">Standings OCR</span>
+      </div>
+      <button type="button" aria-label="Close" onClick="{{close}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+    </div>
+  </div>
+
+  <div style="flex: 1; padding: 16px 16px 24px; display: flex; flex-direction: column; gap: 14px">
+
+    <section style="{{panel}}">
+      <h3 style="{{h3}}"><span style="{{num}}">01</span>Competition</h3>
+      <div role="radiogroup" aria-label="Competition" style="display: flex; flex-wrap: wrap; gap: 6px">
+        <sc-for list="{{comps}}" as="c" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}" style="{{c.style}}"><span style="{{c.dot}}"></span>{{c.label}}</button></sc-for>
+      </div>
+      <span style="margin-top: 10px; font-size: 12.5px; line-height: 1.45; color: var(--ink-3)">{{compHint}}</span>
+    </section>
+
+    <section style="{{panel}}">
+      <h3 style="{{h3}}"><span style="{{num}}">02</span>Screenshots <span style="{{ct}}">{{countLabel}}</span></h3>
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px">
+        <sc-for list="{{thumbs}}" as="t" hint-placeholder-count="2">
+          <span style="{{t.style}}">
+            <span style="position: absolute; inset: 8px 8px auto 8px; display: flex; flex-direction: column; gap: 4px; opacity: .7"><sc-for list="{{t.lines}}" as="l" hint-placeholder-count="5"><i style="{{l.s}}"></i></sc-for></span>
+            <span style="position: absolute; left: 7px; bottom: 6px; font-size: 11px; font-weight: 800; color: rgba(255,255,255,.9); text-shadow: 0 1px 2px rgba(0,0,0,.6)">{{t.label}}</span>
+            <sc-if value="{{t.idle}}" hint-placeholder-val="{{ true }}">
+              <button type="button" aria-label="{{t.removeLabel}}" onClick="{{t.remove}}" style="position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; border-radius: 999px; border: 0; background: rgba(0,0,0,.65); color: #ffffff; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+            </sc-if>
+            <sc-if value="{{t.compressed}}" hint-placeholder-val="{{ false }}">
+              <span aria-label="Compressed" style="position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 999px; background: var(--pos); color: #04120a; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"></path></svg></span>
+            </sc-if>
+          </span>
+        </sc-for>
+      </div>
+      <sc-if value="{{canAdd}}" hint-placeholder-val="{{ true }}">
+        <button type="button" onClick="{{addOne}}" style="{{dropStyle}}">
+          <span style="width: 40px; height: 40px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-strong); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></span>
+          <span style="font-size: 14px; font-weight: 800; color: var(--ink)">{{addTitle}}</span>
+          <span style="font-size: 12.5px; color: var(--ink-3)">{{addSub}}</span>
+        </button>
+      </sc-if>
+    </section>
+
+    <section style="{{panel}}">
+      <h3 style="{{h3}}"><span style="{{num}}">03</span>Snapshot marker</h3>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 13px; font-weight: 700; color: var(--ink-2)">Matches played</span>
+          <div style="display: flex; align-items: center; gap: 4px; height: 46px; padding: 0 2px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface)">
+            <button type="button" aria-label="Fewer matches" onClick="{{mpDown}}" style="{{miniBtn}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"></path></svg></button>
+            <span aria-label="Matches played" style="flex: 1; text-align: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 18px; font-weight: 800">{{mp}}</span>
+            <button type="button" aria-label="More matches" onClick="{{mpUp}}" style="{{miniBtn}}"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+          </div>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+          <span style="font-size: 13px; font-weight: 700; color: var(--ink-2)">Label <span style="font-weight: 600; color: var(--ink-4)">· optional</span></span>
+          <input placeholder="{{labelPh}}" style="width: 100%; box-sizing: border-box; height: 46px; padding: 0 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 15px Archivo, sans-serif">
+        </label>
+      </div>
+      <span style="margin-top: 10px; font-size: 12.5px; color: var(--ink-3)">Keeps snapshots in chronological order.</span>
+    </section>
+
+    <sc-if value="{{busy}}" hint-placeholder-val="{{ false }}">
+      <section style="{{panel}}; gap: 10px">
+        <div style="display: flex; gap: 6px; flex-wrap: wrap">
+          <sc-for list="{{steps}}" as="s" hint-placeholder-count="2"><span style="{{s.style}}">{{s.label}}</span></sc-for>
+        </div>
+        <div style="position: relative; height: 6px; border-radius: 999px; overflow: hidden; background: var(--surface-3)"><i style="position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--team), color-mix(in srgb, var(--team) 40%, var(--surface-3)))"></i></div>
+        <span style="font-size: 12.5px; color: var(--ink-3)">{{readCap}}</span>
+        <div style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--accent-soft)">
+          <span aria-hidden="true" style="width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--team); box-shadow: 0 0 0 5px color-mix(in srgb, var(--team) 25%, transparent)"></span>
+          <span style="display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 800">Reading standings</span><span style="font-size: 12px; color: var(--ink-3)">You can close this — we'll let you know when it's in</span></span>
+        </div>
+        <button type="button" onClick="{{toBackground}}" style="height: 44px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 800 13px Archivo, sans-serif; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg>Keep reading in background</button>
+      </section>
+    </sc-if>
+
+    <button type="button" onClick="{{submit}}" aria-disabled="{{cantSubmit}}" style="{{submitStyle}}">{{submitLabel}}</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"competition":{"editor":"enum","options":["League","Conference League"],"default":"League"},"onClose":{"editor":null},"onUploaded":{"editor":null},"onBackground":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":460,"height":671}}'>
+const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
+const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
+// Only the domestic League chip + the UEFA competitions this save plays in (participatingCompetitions).
+const COMPS = [
+  { key: null, label: 'League', color: '#10b981', hint: 'Domestic league table (14-24 teams, 1 image)', mp: 12 },
+  { key: 'Conference League', label: 'Conference League', color: '#84cc16', hint: '36-team Swiss phase · usually 2 images', mp: 4 }
+];
+const MAX = 6;
+const BGS = ['linear-gradient(160deg, #1e293b, #0f3d2e)', 'linear-gradient(160deg, #1f2a44, #12303f)', 'linear-gradient(160deg, #13324a, #1e293b)'];
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    const ci = p.competition === 'Conference League' ? 1 : 0;
+    this.state = { comp: ci, count: 0, mp: COMPS[ci].mp, edited: false, stage: 'idle' };
+  }
+  componentWillUnmount() { if (this.t) clearTimeout(this.t); }
+  goBackground() {
+    if (this.t) clearTimeout(this.t);
+    const comp = COMPS[this.state.comp];
+    if (this.props.onBackground) this.props.onBackground(comp.key, this.state.count);
+    else if (this.props.onClose) this.props.onClose();
+  }
+  renderVals() {
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const st = this.state;
+    const c = COMPS[st.comp];
+    const busy = st.stage === 'compress' || st.stage === 'read';
+    const can = st.count > 0 && !busy;
+    const chip = (state) => 'font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; padding: 5px 9px; border-radius: 7px; ' + (state === 'done' ? 'background: var(--pos-soft); color: var(--pos)' : state === 'now' ? 'background: var(--accent-soft); color: var(--accent-strong)' : 'background: var(--surface-3); color: var(--ink-3)');
+    const uefa = c.key !== null;
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' --team: ' + (this.props.accent ?? '#00A651') + '; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums',
+      isMobile: (this.props.variant ?? 'desktop') === 'mobile',
+      close: () => { if (busy) { this.goBackground(); return; } if (this.props.onClose) this.props.onClose(); },
+      toBackground: () => this.goBackground(),
+      toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
+      panel: 'display: flex; flex-direction: column; padding: 14px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface-2)',
+      h3: 'margin: 0 0 12px; display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)',
+      num: "width: 22px; height: 22px; border-radius: 6px; background: var(--surface-3); color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 9px; letter-spacing: 0",
+      ct: 'font-size: 11px; font-weight: 800; letter-spacing: 0; text-transform: none; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--ink-2)',
+      comps: COMPS.map((x, i) => {
+        const on = st.comp === i;
+        return { label: x.label, on: on ? 'true' : 'false',
+          pick: () => { if (busy) return; this.setState(this.state.edited ? { comp: i } : { comp: i, mp: x.mp }); },
+          dot: 'width: 8px; height: 8px; border-radius: 50%; background: ' + x.color,
+          style: 'height: 38px; padding: 0 14px; border-radius: 999px; display: flex; align-items: center; gap: 7px; font: 700 13px Archivo, sans-serif; cursor: pointer; ' + (on ? 'border: 1px solid var(--team); background: var(--accent-soft); color: var(--ink)' : 'border: 1px solid var(--line); background: var(--surface); color: var(--ink-2)') };
+      }),
+      compHint: c.hint,
+      countLabel: st.count + '/' + MAX,
+      thumbs: Array.from({ length: st.count }, (_, i) => ({
+        label: (uefa ? ['Top', 'Middle', 'Bottom', 'Extra', 'Extra', 'Extra'][i] : 'Table ' + (i + 1)),
+        style: 'position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; border: 1px solid var(--line-soft); background: ' + BGS[i % BGS.length],
+        lines: [0, 1, 2, 3, 4].map((k) => ({ s: 'display: block; height: 4px; border-radius: 2px; background: rgba(255,255,255,' + (k === 0 ? '.45' : '.18') + '); width: ' + (k === 0 ? 60 : 92 - k * 6) + '%' })),
+        idle: !busy, compressed: busy, removeLabel: 'Remove screenshot ' + (i + 1),
+        remove: () => this.setState({ count: Math.max(0, this.state.count - 1) })
+      })),
+      canAdd: st.count < MAX && !busy,
+      addOne: () => this.setState({ count: Math.min(MAX, this.state.count + 1) }),
+      addTitle: st.count === 0 ? 'Add table' : 'Add another screenshot',
+      addSub: uefa ? 'top of the table, then middle / bottom if it scrolls' : 'single full screenshot usually enough',
+      dropStyle: 'margin-top: ' + (st.count ? '10px' : '0') + '; min-height: 120px; border-radius: 14px; border: 1.5px dashed var(--line); background: var(--surface); color: inherit; font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 14px; text-align: center; cursor: pointer',
+      miniBtn: 'width: 40px; height: 40px; flex: none; border-radius: 9px; border: 0; background: transparent; color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer',
+      mp: st.mp,
+      mpDown: () => this.setState({ mp: Math.max(0, this.state.mp - 1), edited: true }),
+      mpUp: () => this.setState({ mp: Math.min(60, this.state.mp + 1), edited: true }),
+      labelPh: uefa ? 'League phase' : 'Regular phase',
+      busy: busy,
+      steps: [['Compress', st.stage === 'compress' ? 'now' : 'done'], ['Read', st.stage === 'read' ? 'now' : '']].map((s) => ({ label: s[0] + (s[1] === 'done' ? ' ✓' : ''), style: chip(s[1]) })),
+      readCap: st.stage === 'compress' ? 'Compressing ' + st.count + ' image' + (st.count === 1 ? '' : 's') + '…' : 'Reading with Claude… ' + (st.count === 1 ? '10–30s' : '20–60s'),
+      cantSubmit: !can,
+      submit: () => {
+        if (!can) return;
+        this.setState({ stage: 'compress' });
+        this.t = setTimeout(() => { this.setState({ stage: 'read' }); this.t = setTimeout(() => { const comp = COMPS[this.state.comp]; this.setState({ stage: 'idle', count: 0 }); if (this.props.onUploaded) this.props.onUploaded(comp.key, comp.key ? 36 : 14); if (this.props.onClose) this.props.onClose(); }, 1600); }, 900);
+      },
+      submitLabel: st.stage === 'compress' ? 'Compressing…' : st.stage === 'read' ? 'Reading with Claude…' : 'Upload →',
+      submitStyle: 'height: 50px; flex: none; border-radius: 12px; border: 0; font: 800 15px Archivo, sans-serif; cursor: ' + (can ? 'pointer' : 'not-allowed') + '; ' + (can ? 'background: var(--team); color: var(--on-team)' : 'background: var(--surface-3); color: var(--ink-3)')
+    };
+  }
+}
+</script>
+</body>
+</html>
