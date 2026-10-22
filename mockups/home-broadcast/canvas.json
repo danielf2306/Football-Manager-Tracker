@@ -197,6 +197,42 @@
       "w": 460,
       "x": 14340,
       "y": 0
+    },
+    "Entry.dc.html": {
+      "expand": "fill",
+      "h": 1000,
+      "is_interactive": true,
+      "title": "My Saves · Desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 5500
+    },
+    "EntryMobile.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "title": "My Saves · Mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 5500
+    },
+    "Splash.dc.html": {
+      "expand": "fill",
+      "h": 980,
+      "is_interactive": true,
+      "title": "Save splash (opening screen) · Desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 6600
+    },
+    "SplashMobile.dc.html": {
+      "expand": "fill",
+      "h": 844,
+      "is_interactive": true,
+      "title": "Save splash (opening screen) · Mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 6660
     }
   },
   "createdOnFiles": {
@@ -236,6 +272,14 @@
       "w": 240,
       "x": 0,
       "y": 3020
+    },
+    "t3": {
+      "kind": "title1",
+      "maxW": 1910,
+      "text": "Entry — My Saves & save splash (the app opens on the splash)",
+      "w": 240,
+      "x": 0,
+      "y": 5200
     }
   },
   "order": [
@@ -262,7 +306,11 @@
     "EditMatchSheet.dc.html",
     "EditRowSheet.dc.html",
     "UploadTableSheet.dc.html",
-    "EditPlayerSheet.dc.html"
+    "EditPlayerSheet.dc.html",
+    "Entry.dc.html",
+    "EntryMobile.dc.html",
+    "Splash.dc.html",
+    "SplashMobile.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"
