@@ -202,7 +202,15 @@ body{margin:0}
           <div style="position: relative; display: flex; justify-content: space-around; gap: 6px">
             <sc-for list="{{line.players}}" as="p" hint-placeholder-count="3">
               <button type="button" onClick="{{openPlayer}}" style="display: flex; flex-direction: column; align-items: center; gap: 4px; width: 84px; border: 0; padding: 0; background: transparent; color: #ffffff; font: inherit; cursor: pointer">
-                <span style="width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(150deg, var(--team), color-mix(in srgb, var(--team) 52%, #000)); border: 2px solid rgba(255,255,255,.8); display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 13px; font-weight: 800">{{p.shirt}}</span>
+                <span style="position: relative; width: 46px; height: 46px; flex: none">
+                  <sc-if value="{{p.hasPhoto}}" hint-placeholder-val="{{ true }}">
+                    <span aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; overflow: hidden; border: 2px solid rgba(255,255,255,.85); background: linear-gradient(180deg, #cbd5e1, #94a3b8); display: flex; align-items: flex-end; justify-content: center"><svg width="40" height="40" viewBox="0 0 24 24" fill="#475569"><circle cx="12" cy="9" r="4.6"></circle><path d="M3 24c.8-5.3 4.4-8.2 9-8.2s8.2 2.9 9 8.2z"></path></svg></span>
+                    <span style="position: absolute; right: -6px; bottom: -4px; min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: var(--team); border: 2px solid #134a2d; color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 9.5px; font-weight: 800">{{p.shirt}}</span>
+                  </sc-if>
+                  <sc-if value="{{p.noPhoto}}" hint-placeholder-val="{{ false }}">
+                    <span style="position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(150deg, var(--team), color-mix(in srgb, var(--team) 52%, #000)); border: 2px solid rgba(255,255,255,.8); display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 13px; font-weight: 800">{{p.shirt}}</span>
+                  </sc-if>
+                </span>
                 <span style="font-size: 11px; font-weight: 800; text-shadow: 0 1px 2px rgba(0,0,0,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 84px">{{p.name}}</span>
                 <span style="font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 5px; background: rgba(0,0,0,.45)">{{p.pos}} · {{p.r}}</span>
               </button>
@@ -333,7 +341,8 @@ class Component extends DCLogic {
       ].map((s) => Object.assign({}, s, { style: (s.wrap ? s.wrap + '; ' : '') + 'display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface)', groups: s.groups.map((g) => Object.assign({ empty: false, emptyText: '' }, g, { cards: g.cards.map((c) => Object.assign({}, c, { open: () => openMatch(mkMatch(c.opp, c.score, COMP_OF(c.meta), DATE_OF(c.meta))) })) })) })),
       timing: [['0–15', 9], ['16–30', 12], ['31–45', 15], ['46–60', 13], ['61–75', 14], ['76–90+', 16]].map((t) => ({ l: t[0], n: t[1], style: 'width: 100%; border-radius: 5px 5px 2px 2px; height: ' + Math.round(t[1] / 16 * 76) + 'px; background: var(--gold)' })),
       saveRank: [['1', '2025/26', '2.33'], ['2', '2024/25', '1.97'], ['3', '2023/24', '1.72']].map((r, i) => ({ rank: r[0], season: r[1], ppg: r[2], style: 'display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 13px; border-top: 1px solid var(--line-soft);' + (i === 0 ? ' color: var(--gold);' : '') })),
-      xi: xiRows.map((l) => ({ players: l.map((p) => ({ name: p[0], shirt: p[1], pos: p[2], r: p[3] })) })),
+      // Photo when the player has one (PlayerAvatar), shirt number otherwise — Q and O have no photo here.
+      xi: xiRows.map((l) => ({ players: l.map((p) => { const ph = ['[Player Q]', '[Player O]'].indexOf(p[0]) < 0; return { name: p[0], shirt: p[1], pos: p[2], r: p[3], hasPhoto: ph, noPhoto: !ph }; }) })),
       moreAwards: [['Signing of the season', '[Player T]', '7.34 avg', 'Best first season at the save · 30+ apps'], ['Match winner', '[Player A]', '9 winners', 'Most game-winning goals · 2+ needed'], ['Super-sub', '[Player E]', '6 G+A off the bench', 'Most goal involvements as a substitute'], ['Ever-present', '[Player M]', '52 / 52', 'Played every match of the season'], ['Late show', '[Player A]', "7 goals 80'+", 'Most goals from the 80th minute'], ['Duo of the season', '[Player D] → [Player A]', '9 goals', 'Most assist → goal combinations']]
         .map((a) => ({ title: a[0], player: a[1], value: a[2], note: a[3] })),
       breakthrough: [['[Player G]', 'ST · 19 apps · 6G 2A · Age 19', '7.12'], ['[Player H]', 'CB · 14 apps · Age 20', '6.98']].map((b, i) => ({ name: b[0], sub: b[1], r: b[2], style: ROWB(i) })),

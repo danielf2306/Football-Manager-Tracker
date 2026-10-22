@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Matches tab</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+
+  <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+    <div role="tablist" aria-label="Competition" style="flex: 1 1 320px; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px">
+      <sc-for list="{{chips}}" as="c" hint-placeholder-count="5"><button type="button" role="tab" aria-selected="{{c.on}}" onClick="{{c.pick}}" style="{{c.style}}"><span style="{{c.dot}}"></span>{{c.label}}<span style="{{c.countStyle}}">{{c.count}}</span></button></sc-for>
+    </div>
+    <div style="flex: none; display: flex; gap: 6px">
+      <sc-if value="{{notSelecting}}" hint-placeholder-val="{{ true }}">
+        <button type="button" onClick="{{downloadCsv}}" title="Download every match in this season as CSV" style="height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font: 800 12px Archivo, sans-serif; display: flex; align-items: center; gap: 6px; cursor: pointer"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path></svg>CSV</button>
+      </sc-if>
+      <button type="button" onClick="{{toggleSelect}}" aria-pressed="{{selectingStr}}" style="{{selectBtnStyle}}">{{selectLabel}}</button>
+    </div>
+  </div>
+
+  <div style="{{summaryGrid}}">
+    <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4"><div style="display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line-soft); background: color-mix(in srgb, var(--surface) 85%, transparent)"><span style="{{k.valStyle}}">{{k.v}}</span><span style="font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3)">{{k.l}}</span></div></sc-for>
+  </div>
+
+  <sc-for list="{{months}}" as="mo" hint-placeholder-count="3">
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; flex-direction: column; gap: 10px; padding: 13px 15px; border-radius: 16px; border: 1px solid var(--line-soft); background: color-mix(in srgb, var(--surface) 88%, transparent)">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+          <h3 style="margin: 0; font-size: 15px; font-weight: 800">{{mo.label}}</h3>
+          <span style="font-size: 12.5px; font-weight: 700; color: var(--ink-3)"><b style="color: var(--pos)">{{mo.w}}W</b> {{mo.d}}D <b style="color: var(--neg)">{{mo.l}}L</b> · <span style="{{mo.gdStyle}}">{{mo.gd}}</span></span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 5px"><sc-for list="{{mo.dots}}" as="d" hint-placeholder-count="5"><span title="{{d.title}}" style="{{d.style}}">{{d.r}}</span></sc-for></div>
+      </div>
+      <div style="{{rowsGrid}}">
+        <sc-for list="{{mo.rows}}" as="m" hint-placeholder-count="4">
+          <button type="button" onClick="{{m.open}}" aria-pressed="{{m.pressed}}" aria-label="{{m.aria}}" style="{{m.rowStyle}}">
+            <span aria-hidden="true" style="{{m.strip}}"></span>
+            <sc-if value="{{m.showBox}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="{{m.box}}"><sc-if value="{{m.checked}}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"></path></svg></sc-if></span></sc-if>
+            <span style="{{m.crest}}">{{m.short}}</span>
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+              <span style="display: flex; align-items: center; gap: 7px; min-width: 0"><span style="{{m.venueStyle}}">{{m.venue}}</span><span style="font-size: 15px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere">{{m.opp}}</span></span>
+              <span style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--ink-3)"><span style="{{m.compDot}}"></span><span style="{{m.compStyle}}">{{m.comp}}</span><span>· {{m.date}}</span></span>
+            </span>
+            <span style="{{m.scoreStyle}}">{{m.gf}}<span style="color: var(--ink-4); margin: 0 3px">–</span>{{m.ga}}</span>
+          </button>
+        </sc-for>
+      </div>
+    </section>
+  </sc-for>
+
+  <sc-if value="{{selecting}}" hint-placeholder-val="{{ false }}">
+    <div style="{{selBarWrap}}">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-radius: 18px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 94%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 16px 40px rgba(0,0,0,.45)">
+        <span style="flex: 1; font-size: 14px; font-weight: 700">{{selCount}} selected</span>
+        <button type="button" onClick="{{toggleSelect}}" style="height: 40px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font: 800 13px Archivo, sans-serif; cursor: pointer">Cancel</button>
+        <button type="button" onClick="{{askDelete}}" aria-disabled="{{noneSelected}}" style="{{deleteBtnStyle}}">{{deleteLabel}}</button>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{confirming}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 16px">
+      <button type="button" aria-label="Cancel" onClick="{{cancelDelete}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div role="alertdialog" aria-label="{{confirmTitle}}" style="position: relative; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 24px 60px rgba(0,0,0,.5)">
+        <span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 12px; background: var(--neg-soft); display: flex; align-items: center; justify-content: center; font-size: 20px">🗑</span>
+        <span style="font-size: 17px; font-weight: 800">{{confirmTitle}}</span>
+        <span style="font-size: 13.5px; line-height: 1.5; color: var(--ink-2)">The selected matches and their player stats are permanently removed. This cannot be undone.</span>
+        <div style="display: flex; gap: 10px; margin-top: 8px">
+          <button type="button" onClick="{{cancelDelete}}" style="flex: 1; height: 46px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 800 14px Archivo, sans-serif; cursor: pointer">Cancel</button>
+          <button type="button" onClick="{{doDelete}}" style="flex: 1; height: 46px; border-radius: 11px; border: 0; background: var(--neg); color: #ffffff; font: 800 14px Archivo, sans-serif; cursor: pointer">Delete</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
+    <div aria-live="polite" style="{{selBarWrap}}"><div role="status" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--pos) 40%, transparent); background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 14px; font-weight: 600">{{toast}}</div></div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onOpenMatch":{"editor":null},"onSelectMode":{"editor":null},"$preview":{"width":1100,"height":1500}}'>
+const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
+const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
+const COMPC = { "Ligat Ha'Al": '#10b981', 'Conference League': '#84cc16', 'ECL Qualifiers': '#14b8a6', 'Super Cup': '#f59e0b', 'State Cup': '#f97316' };
+// id, date (iso), opponent, short, colour, competition, venue, gf, ga, matchday
+const MATCHES = [
+  [16, '2026-10-18', "Hapoel Be'er Sheva", 'HBS', '#c8102e', "Ligat Ha'Al", 'home', 3, 1, 12],
+  [15, '2026-10-14', 'Hapoel Petah Tikva', 'HPT', '#1e40af', "Ligat Ha'Al", 'away', 1, 4, 11],
+  [14, '2026-10-11', 'Hapoel Tel Aviv', 'HTA', '#dc2626', "Ligat Ha'Al", 'home', 1, 1, 10],
+  [13, '2026-10-08', 'Ironi Tiberias', 'ITB', '#0284c7', "Ligat Ha'Al", 'away', 2, 0, 9],
+  [12, '2026-10-04', 'Hapoel Haifa', 'HHA', '#b91c1c', "Ligat Ha'Al", 'home', 2, 0, 8],
+  [11, '2026-10-02', 'Omonoia', 'OMO', '#15803d', 'Conference League', 'home', 5, 1, null],
+  [10, '2026-09-30', 'Maccabi Petah Tikva', 'MPT', '#2563eb', "Ligat Ha'Al", 'home', 1, 0, 7],
+  [9, '2026-09-27', 'Maccabi Netanya', 'NET', '#eab308', "Ligat Ha'Al", 'away', 4, 0, 6],
+  [8, '2026-09-24', 'Hapoel Jerusalem', 'HJE', '#dc2626', "Ligat Ha'Al", 'home', 2, 1, 5],
+  [7, '2026-09-20', 'Hapoel Ramat Gan', 'HRG', '#b91c1c', "Ligat Ha'Al", 'away', 2, 0, 4],
+  [6, '2026-09-13', 'Ironi Kiryat Shmona', 'IKS', '#0ea5e9', "Ligat Ha'Al", 'home', 3, 0, 3],
+  [5, '2026-08-30', 'Maccabi Tel Aviv', 'MTA', '#1d4ed8', "Ligat Ha'Al", 'away', 2, 2, 2],
+  [4, '2026-08-27', 'Shamrock Rovers', 'SHA', '#15803d', 'ECL Qualifiers', 'home', 4, 1, null],
+  [3, '2026-08-23', 'Bnei Sakhnin', 'BNS', '#e11d48', "Ligat Ha'Al", 'home', 4, 1, 1],
+  [2, '2026-08-20', 'Shamrock Rovers', 'SHA', '#15803d', 'ECL Qualifiers', 'away', 0, 1, null],
+  [1, '2026-08-09', 'Maccabi Tel Aviv', 'MTA', '#1d4ed8', 'Super Cup', 'neutral', 2, 0, null]
+].map((m) => ({ id: m[0], iso: m[1], opp: m[2], short: m[3], color: m[4], comp: m[5], venue: m[6], gf: m[7], ga: m[8], md: m[9] }));
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const res = (m) => (m.gf > m.ga ? 'W' : m.gf < m.ga ? 'L' : 'D');
+const rc = (r) => (r === 'W' ? 'var(--pos)' : r === 'L' ? 'var(--neg)' : 'var(--ink-2)');
+const ddmmyy = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(2, 4);
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { filter: 'All', selecting: false, sel: {}, confirming: false, deleted: {}, toast: null }; }
+  componentWillUnmount() { if (this.t) clearTimeout(this.t); }
+  renderVals() {
+    const st = this.state;
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const mobile = (this.props.variant ?? 'desktop') === 'mobile';
+    const all = MATCHES.filter((m) => !st.deleted[m.id]);
+    const comps = ['All'].concat(Object.keys(COMPC).filter((c) => all.some((m) => m.comp === c)));
+    const shown = all.filter((m) => st.filter === 'All' || m.comp === st.filter);
+    const groups = [];
+    for (const m of shown) {
+      const label = MONTHS[Number(m.iso.slice(5, 7)) - 1] + ' ' + m.iso.slice(0, 4);
+      let g = groups.find((x) => x.label === label);
+      if (!g) { g = { label: label, items: [] }; groups.push(g); }
+      g.items.push(m);
+    }
+    const nSel = Object.keys(st.sel).filter((k) => st.sel[k]).length;
+    const tot = shown.reduce((a, m) => { const r = res(m); a[r] += 1; a.gf += m.gf; a.ga += m.ga; return a; }, { W: 0, D: 0, L: 0, gf: 0, ga: 0 });
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' --team: ' + (this.props.accent ?? '#00A651') + '; display: flex; flex-direction: column; gap: ' + (mobile ? '14px' : '18px') + '; color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums',
+      chips: comps.map((c) => {
+        const on = st.filter === c; const col = c === 'All' ? 'var(--team)' : COMPC[c];
+        return { label: c, on: on ? 'true' : 'false', count: c === 'All' ? all.length : all.filter((m) => m.comp === c).length,
+          pick: () => this.setState({ filter: c, sel: {} }),
+          dot: c === 'All' ? 'display: none' : 'width: 8px; height: 8px; border-radius: 50%; background: ' + (on ? 'currentColor' : col),
+          style: 'flex: none; height: 38px; padding: 0 12px; border-radius: 999px; display: flex; align-items: center; gap: 7px; font: 700 13px Archivo, sans-serif; white-space: nowrap; cursor: pointer; ' + (on ? 'border: 1px solid transparent; background: ' + col + '; color: #04120a' : 'border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2)'),
+          countStyle: 'font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 999px; ' + (on ? 'background: rgba(4,18,10,.16)' : 'background: var(--surface-3); color: var(--ink-3)') };
+      }),
+      notSelecting: !st.selecting, selecting: st.selecting, selectingStr: st.selecting ? 'true' : 'false',
+      toggleSelect: () => { const on = !this.state.selecting; this.setState({ selecting: on, sel: {} }); if (this.props.onSelectMode) this.props.onSelectMode(on); },
+      selectLabel: st.selecting ? 'Done · ' + nSel : 'Select',
+      selectBtnStyle: 'height: 38px; padding: 0 14px; border-radius: 10px; font: 800 12px Archivo, sans-serif; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; ' + (st.selecting ? 'border: 1px solid var(--team); background: var(--accent-soft); color: var(--ink)' : 'border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2)'),
+      downloadCsv: () => { this.setState({ toast: 'Downloading 2026-27 matches.csv' }); if (this.t) clearTimeout(this.t); this.t = setTimeout(() => this.setState({ toast: null }), 2200); },
+      summaryGrid: 'display: grid; grid-template-columns: repeat(' + (mobile ? 2 : 4) + ', minmax(0, 1fr)); gap: 8px',
+      kpis: [[shown.length, 'Played', 'var(--ink)'], [tot.W + '-' + tot.D + '-' + tot.L, 'W-D-L', 'var(--ink)'], [tot.gf + '–' + tot.ga, 'Goals', 'var(--ink)'], [(tot.gf - tot.ga >= 0 ? '+' : '') + (tot.gf - tot.ga), 'Goal diff', tot.gf >= tot.ga ? 'var(--pos)' : 'var(--neg)']].map((k) => ({ v: k[0], l: k[1],
+        valStyle: "font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 20px; font-weight: 800; color: " + k[2] })),
+      rowsGrid: 'display: grid; grid-template-columns: ' + (mobile ? '1fr' : 'repeat(2, minmax(0, 1fr))') + '; gap: 8px',
+      months: groups.map((g) => {
+        const rec = g.items.reduce((a, m) => { a[res(m)] += 1; a.gd += m.gf - m.ga; return a; }, { W: 0, D: 0, L: 0, gd: 0 });
+        return {
+          label: g.label, w: rec.W, d: rec.D, l: rec.L, gd: (rec.gd >= 0 ? '+' : '') + rec.gd, gdStyle: 'color: ' + (rec.gd >= 0 ? 'var(--pos)' : 'var(--neg)'),
+          dots: g.items.slice().reverse().map((m) => { const r = res(m); return { r: r, title: r + ' ' + m.gf + '–' + m.ga + ' vs ' + m.opp,
+            style: "width: 24px; height: 24px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 10.5px; font-weight: 800; " + (r === 'W' ? 'background: var(--pos-soft); color: var(--pos)' : r === 'L' ? 'background: var(--neg-soft); color: var(--neg)' : 'background: var(--surface-3); color: var(--ink-2)') }; }),
+          rows: g.items.map((m) => {
+            const r = res(m); const checked = !!st.sel[m.id]; const cc = COMPC[m.comp] || 'var(--ink-3)';
+            const v = m.venue === 'home' ? 'H' : m.venue === 'neutral' ? 'N' : 'A';
+            return {
+              opp: m.opp, short: m.short, venue: v, comp: m.comp, date: ddmmyy(m.iso), gf: m.gf, ga: m.ga, checked: st.selecting && checked, showBox: st.selecting,
+              box: 'width: 24px; height: 24px; flex: none; border-radius: 7px; display: flex; align-items: center; justify-content: center; ' + (checked ? 'background: var(--team); color: var(--on-team)' : 'border: 2px solid var(--line)'),
+              pressed: st.selecting ? (checked ? 'true' : 'false') : 'false',
+              aria: (m.venue === 'home' ? 'vs ' : m.venue === 'neutral' ? 'v ' : 'at ') + m.opp + ', ' + m.gf + '–' + m.ga + ', ' + m.comp,
+              open: () => {
+                if (this.state.selecting) { this.setState({ sel: Object.assign({}, this.state.sel, { [m.id]: !this.state.sel[m.id] }) }); return; }
+                if (this.props.onOpenMatch) this.props.onOpenMatch({ opp: m.opp, short: m.short, color: m.color, gf: m.gf, ga: m.ga, comp: m.comp, date: ddmmyy(m.iso), venue: m.venue === 'home' ? 'Home' : m.venue === 'neutral' ? 'Neutral' : 'Away', md: m.md });
+              },
+              rowStyle: 'position: relative; width: 100%; min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 16px; border-radius: 16px; overflow: hidden; color: inherit; font: inherit; text-align: left; cursor: pointer; ' + (st.selecting && checked ? 'border: 1px solid var(--team); background: var(--accent-soft)' : 'border: 1px solid var(--line-soft); background: color-mix(in srgb, var(--surface) 88%, transparent)'),
+              strip: 'position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: ' + rc(r),
+              crest: "width: 38px; height: 38px; flex: none; border-radius: 11px; display: flex; align-items: center; justify-content: center; background: linear-gradient(150deg, " + m.color + ', color-mix(in srgb, ' + m.color + " 52%, #000)); color: #ffffff; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 11px; font-weight: 800",
+              venueStyle: "flex: none; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px; color: " + rc(r) + '; background: color-mix(in srgb, ' + rc(r) + ' 14%, transparent)',
+              compDot: 'width: 7px; height: 7px; flex: none; border-radius: 50%; background: ' + cc,
+              compStyle: 'font-weight: 700; color: ' + cc,
+              scoreStyle: "flex: none; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 22px; font-weight: 800; white-space: nowrap; color: " + rc(r)
+            };
+          })
+        };
+      }),
+      selCount: nSel, noneSelected: nSel === 0 ? 'true' : 'false',
+      selBarWrap: 'position: fixed; z-index: 45; left: 50%; transform: translateX(-50%); bottom: ' + (mobile ? '96px' : '24px') + '; width: calc(100% - 32px); max-width: 440px',
+      deleteLabel: 'Delete' + (nSel ? ' ' + nSel : ''),
+      deleteBtnStyle: 'height: 40px; padding: 0 14px; border-radius: 11px; border: 0; font: 800 13px Archivo, sans-serif; cursor: ' + (nSel ? 'pointer' : 'not-allowed') + '; ' + (nSel ? 'background: var(--neg); color: #ffffff' : 'background: var(--surface-3); color: var(--ink-3)'),
+      askDelete: () => { if (nSel) this.setState({ confirming: true }); },
+      confirming: st.confirming, confirmTitle: 'Delete ' + nSel + ' match' + (nSel === 1 ? '' : 'es') + '?',
+      cancelDelete: () => this.setState({ confirming: false }),
+      doDelete: () => {
+        const del = Object.assign({}, this.state.deleted); Object.keys(this.state.sel).forEach((k) => { if (this.state.sel[k]) del[k] = true; });
+        if (this.props.onSelectMode) this.props.onSelectMode(false);
+        this.setState({ deleted: del, sel: {}, selecting: false, confirming: false, toast: 'Deleted ' + nSel + ' match' + (nSel === 1 ? '' : 'es') });
+        if (this.t) clearTimeout(this.t); this.t = setTimeout(() => this.setState({ toast: null }), 2600);
+      },
+      hasToast: !!st.toast, toast: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

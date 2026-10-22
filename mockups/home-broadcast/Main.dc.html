@@ -48,19 +48,19 @@ a{color:inherit}a:hover{color:inherit}
         <span style="font-size: 12px; font-weight: 500; color: var(--ink-3)">2026/27</span>
       </span>
     </button>
-    <a href="#" aria-current="page" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 11px; text-decoration: none; background: var(--accent-soft); color: var(--accent-strong); font-size: 14px; font-weight: 700">
+    <a href="#" onClick="{{nav.home.go}}" aria-current="{{nav.home.cur}}" class="side-item" style="{{nav.home.style}}">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V21h14V9.5"></path></svg>Home
     </a>
-    <a href="#" class="side-item" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 11px; text-decoration: none; color: var(--ink-2); font-size: 14px; font-weight: 600">
+    <a href="#" onClick="{{nav.matches.go}}" aria-current="{{nav.matches.cur}}" class="side-item" style="{{nav.matches.style}}">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"></rect><path d="M9 8h6"></path><path d="M9 12h6"></path><path d="M9 16h4"></path></svg>Matches
     </a>
-    <a href="#" class="side-item" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 11px; text-decoration: none; color: var(--ink-2); font-size: 14px; font-weight: 600">
+    <a href="#" onClick="{{nav.squad.go}}" aria-current="{{nav.squad.cur}}" class="side-item" style="{{nav.squad.style}}">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"></path><path d="M16 4.5a3.5 3.5 0 0 1 0 7"></path><path d="M18 14.8c1.9.7 3.1 2.5 3.5 5.2"></path></svg>Squad
     </a>
-    <a href="#" class="side-item" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 11px; text-decoration: none; color: var(--ink-2); font-size: 14px; font-weight: 600">
+    <a href="#" onClick="{{nav.stats.go}}" aria-current="{{nav.stats.cur}}" class="side-item" style="{{nav.stats.style}}">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"></path><path d="M10 20V4"></path><path d="M16 20v-7"></path><path d="M22 20H2"></path></svg>Stats
     </a>
-    <a href="#" class="side-item" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 11px; text-decoration: none; color: var(--ink-2); font-size: 14px; font-weight: 600">
+    <a href="#" onClick="{{nav.records.go}}" aria-current="{{nav.records.cur}}" class="side-item" style="{{nav.records.style}}">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"></path><path d="M12 17v4"></path><path d="M7 4h10v5a5 5 0 0 1-10 0z"></path><path d="M17 6h3v2a3 3 0 0 1-3 3"></path><path d="M7 6H4v2a3 3 0 0 0 3 3"></path></svg>Records
     </a>
     <div style="flex: 1; min-height: 40px"></div>
@@ -77,7 +77,7 @@ a{color:inherit}a:hover{color:inherit}
       <span aria-hidden="true" style="display: block; height: 3px; background: var(--ribbon)"></span>
       <div style="display: flex; align-items: center; flex-wrap: wrap">
         <span aria-hidden="true" style="align-self: stretch; width: 3px; background: var(--ribbon-v)"></span>
-        <h1 style="flex: 1; margin: 0; padding: 15px 4px 15px 16px; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 19px; font-weight: 800">Home</h1>
+        <h1 style="flex: 1; margin: 0; padding: 15px 4px 15px 16px; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 19px; font-weight: 800">{{tabTitle}}</h1>
         <div style="display: flex; align-items: center; gap: 8px; padding: 8px 16px">
           <button type="button" style="height: 44px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 700 13px Archivo, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer">
             <span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981"></span>Ligat Ha'Al 2026/27
@@ -99,6 +99,7 @@ a{color:inherit}a:hover{color:inherit}
       </div>
     </header>
 
+    <sc-if value="{{isHome}}" hint-placeholder-val="{{ true }}">
     <main style="width: 100%; max-width: 1152px; margin: 0 auto; box-sizing: border-box; padding: 24px 24px 64px; display: flex; flex-direction: column; gap: 22px">
 
       <section style="display: flex; flex-direction: column; gap: 12px">
@@ -526,6 +527,12 @@ a{color:inherit}a:hover{color:inherit}
         </div>
       </section>
     </main>
+    </sc-if>
+    <sc-if value="{{isMatches}}" hint-placeholder-val="{{ false }}">
+    <main style="width: 100%; max-width: 1152px; margin: 0 auto; box-sizing: border-box; padding: 24px 24px 64px">
+      <dc-import name="MatchesView" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-open-match="{{openMatch}}" hint-size="100%,1600px"></dc-import>
+    </main>
+    </sc-if>
   </div>
   <sc-if value="{{reviewOpen}}" hint-placeholder-val="{{ false }}">
     <div role="dialog" aria-label="Season review" style="position: fixed; inset: 0; z-index: 35; height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; background: var(--bg)">
@@ -854,6 +861,10 @@ class Component extends DCLogic {
       selectSeason: () => this.setState({ comp: false, review: false, sheet: null, mode: 'season' }),
       openReview: () => this.setState({ review: true }),
       closeReview: () => this.setState({ review: false }),
+      tabTitle: { home: 'Home', matches: 'Matches', squad: 'Squad', stats: 'Stats', records: 'Records' }[this.state.tab || 'home'],
+      isHome: (this.state.tab || 'home') === 'home', isMatches: this.state.tab === 'matches',
+      nav: ['home', 'matches', 'squad', 'stats', 'records'].reduce((o, k) => { const on = (this.state.tab || 'home') === k; o[k] = { cur: on ? 'page' : 'false', go: (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ tab: k }); },
+        style: 'display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 11px; text-decoration: none; font-size: 14px; ' + (on ? 'background: var(--accent-soft); color: var(--accent-strong); font-weight: 700' : 'color: var(--ink-2); font-weight: 600') }; return o; }, {}),
       matchOpen: this.state.sheet === 'match',
       openMatch: (m) => this.setState({ sheet: 'match', matchEditing: false, matchInfo: (m && m.opp) ? m : null }),
       matchViewing: !this.state.matchEditing,
