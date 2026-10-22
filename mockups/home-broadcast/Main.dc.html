@@ -556,7 +556,15 @@ a{color:inherit}a:hover{color:inherit}
     <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
       <button type="button" aria-label="Close player profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
       <div role="dialog" aria-label="Player profile" style="position: relative; width: 900px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
-        <dc-import name="PlayerSheet" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="900px,100%"></dc-import>
+        <dc-import name="PlayerSheet" on-edit="{{editPlayer}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="900px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{editPlayerOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
+      <button type="button" aria-label="Close edit player" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
+      <div role="dialog" aria-label="Edit player" style="position: relative; width: 460px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
+        <dc-import name="EditPlayerSheet" player="{{editPlayerInfo}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-deleted="{{closeSheet}}" hint-size="460px,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -847,6 +855,9 @@ class Component extends DCLogic {
       editMatch: () => this.setState({ matchEditing: true }),
       stopEdit: () => this.setState({ matchEditing: false }),
       matchInfo: this.state.matchInfo || null,
+      editPlayerOpen: this.state.sheet === 'editPlayer',
+      editPlayerInfo: this.state.editPlayer || null,
+      editPlayer: (n) => this.setState({ sheet: 'editPlayer', editPlayer: { name: typeof n === 'string' ? n : '[Player A]' } }),
       playerOpen: this.state.sheet === 'player',
       openPlayer: () => this.setState({ sheet: 'player' }),
       teamOpen: this.state.sheet === 'team',
@@ -883,7 +894,7 @@ class Component extends DCLogic {
         row: 'display: flex; align-items: center; gap: 10px; padding: 10px 14px;' + (i > 0 ? ' border-top: 1px solid var(--line-soft);' : '') + (m ? ' opacity: .5;' : ''),
         nameStyle: 'font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;' + (m ? ' text-decoration: line-through;' : ''),
         muteLabel: m ? 'Unmute alerts for ' + p[0] : 'Mute alerts for ' + p[0], muteD: m ? 'M3 3l18 18' : 'M12 2v0',
-        open: () => this.setState({ missingOpen: false, sheet: 'player' }),
+        open: () => this.setState({ missingOpen: false, sheet: 'editPlayer', editPlayer: { name: p[0], tags: p[2] } }),
         toggleMute: () => { const n = Object.assign({}, this.state.muted || {}); n[p[0]] = !m; this.setState({ muted: n }); } }; }),
       settingsOpen: this.state.sheet === 'settings',
       openSettings: () => this.setState({ sheet: 'settings' }),

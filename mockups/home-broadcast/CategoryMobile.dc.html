@@ -621,7 +621,15 @@ a{color:inherit}a:hover{color:inherit}
     <div style="position: fixed; inset: 0; z-index: 30">
       <button type="button" aria-label="Close player profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
       <div role="dialog" aria-label="player profile" style="{{sheetFrame}}">
-        <dc-import name="PlayerSheet" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="100%,100%"></dc-import>
+        <dc-import name="PlayerSheet" on-edit="{{editPlayer}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="100%,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{editPlayerOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 30">
+      <button type="button" aria-label="Close edit player" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div role="dialog" aria-label="player profile" style="{{sheetFrame}}">
+        <dc-import name="EditPlayerSheet" player="{{editPlayerInfo}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-deleted="{{closeSheet}}" hint-size="100%,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -899,6 +907,9 @@ class Component extends DCLogic {
       drillOpen: this.state.sheet === 'drill',
       drillKind: this.state.drillKind || 'season',
       drillItem: this.state.drillItem || '',
+      editPlayerOpen: this.state.sheet === 'editPlayer',
+      editPlayerInfo: this.state.editPlayer || null,
+      editPlayer: (n) => this.setState({ sheet: 'editPlayer', editPlayer: { name: typeof n === 'string' ? n : '[Player A]' } }),
       playerOpen2: this.state.sheet === 'player',
       openPlayer: () => this.setState({ sheet: 'player' }),
       compOpen: !!this.state.comp,

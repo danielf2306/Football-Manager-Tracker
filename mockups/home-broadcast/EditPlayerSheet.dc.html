@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edit player sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+
+  <div style="position: sticky; top: 0; z-index: 3; flex: none; border-bottom: 1px solid var(--line-soft); background: var(--surface)">
+    <sc-if value="{{isMobile}}" hint-placeholder-val="{{ false }}">
+      <button type="button" aria-label="Toggle full height" onClick="{{toggleExpand}}" style="width: 100%; height: 22px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 40px; height: 4px; border-radius: 999px; background: var(--surface-3)"></span></button>
+    </sc-if>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 12px 16px">
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 800">Edit Player</h2>
+        <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">{{name}}</span>
+      </div>
+      <button type="button" aria-label="Close" onClick="{{close}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+    </div>
+  </div>
+
+  <div style="flex: 1; padding: 16px 16px 20px; display: flex; flex-direction: column; gap: 14px">
+
+    <section style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--line-soft); background: linear-gradient(150deg, var(--accent-soft), var(--surface-2) 70%)">
+      <span style="{{shirtStyle}}">{{shirt}}</span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 18px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere">{{name}}</span>
+        <span style="font-size: 13px; font-weight: 600; color: var(--ink-3)">{{meta}}</span>
+      </div>
+    </section>
+
+    <sc-if value="{{hasMissing}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--neg) 10%, transparent); border: 1px solid color-mix(in srgb, var(--neg) 30%, transparent)">
+        <span style="font-size: 12.5px; font-weight: 700; color: var(--ink-2)">Missing:</span>
+        <sc-for list="{{missingTags}}" as="t" hint-placeholder-count="2"><span style="font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 4px 8px; border-radius: 6px; background: var(--neg-soft); color: var(--neg)">{{t.label}}</span></sc-for>
+      </div>
+    </sc-if>
+
+    <section style="{{panel}}">
+      <h3 style="{{h3}}"><span style="{{num}}">01</span>Identity</h3>
+      <label style="{{uin}}"><span style="{{ul}}">Name</span><input value="{{name}}" aria-label="Name" style="{{field}}"></label>
+      <div style="{{g2}}">
+        <label style="{{uin}}"><span style="{{ul}}">Shirt # <sc-if value="{{missShirt}}" hint-placeholder-val="{{ false }}"><span style="{{missTag}}">missing</span></sc-if></span><input value="{{shirtVal}}" placeholder="—" inputmode="numeric" aria-label="Shirt number" style="{{shirtField}}"></label>
+        <label style="{{uin}}"><span style="{{ul}}">Birth date <sc-if value="{{missDob}}" hint-placeholder-val="{{ false }}"><span style="{{missTag}}">missing</span></sc-if></span><input value="{{dob}}" placeholder="DD/MM/YYYY" inputmode="numeric" aria-label="Birth date" style="{{dobField}}"></label>
+      </div>
+      <span style="{{hint}}">Renaming to an existing player asks you to merge. Shirt # propagates to every Hall-of-Fame row; use 0 for no number.</span>
+      <div style="{{g2}}; margin-top: 12px">
+        <label style="{{uin}}"><span style="{{ul}}">Nation</span><input value="{{nation}}" placeholder="e.g. Israel" aria-label="Nation" style="{{field}}"></label>
+        <label style="{{uin}}"><span style="{{ul}}">Second nation</span><input placeholder="e.g. Austria" aria-label="Second nation" style="{{field}}"></label>
+      </div>
+      <span style="{{hint}}">Primary nationality (senior international side) and, optionally, a second passport for dual nationals.</span>
+
+      <div style="{{sep}}"></div>
+      <sc-for list="{{inlineSaves}}" as="f" hint-placeholder-count="3">
+        <div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px">
+          <span style="{{ul}}">{{f.label}}</span>
+          <div style="display: flex; gap: 8px">
+            <input value="{{f.value}}" placeholder="{{f.ph}}" aria-label="{{f.label}}" style="{{field}}">
+            <button type="button" onClick="{{f.save}}" style="{{f.btnStyle}}">{{f.btn}}</button>
+          </div>
+          <span style="font-size: 12px; line-height: 1.45; color: var(--ink-3)">{{f.hint}}</span>
+        </div>
+      </sc-for>
+      <div style="display: flex; align-items: center; gap: 12px; min-height: 52px">
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 700">FM newgen / regen</span><span style="font-size: 12px; color: var(--ink-3)">{{regenSub}}</span></span>
+        <button type="button" role="switch" aria-checked="{{regenOn}}" aria-label="FM newgen / regen" onClick="{{toggleRegen}}" style="{{regenSw}}"><span style="{{regenKnob}}"></span></button>
+      </div>
+      <span style="{{hint}}">Mark a player as a regen when they're an FM-generated youth without a real-world identity. They're then skipped by the bulk photo importer.</span>
+    </section>
+
+    <section style="{{panel}}">
+      <h3 style="{{h3}}">Photo <span style="{{ct}}">headshot</span></h3>
+      <div style="display: flex; align-items: center; gap: 14px">
+        <span style="width: 64px; height: 64px; flex: none; border-radius: 50%; background: linear-gradient(150deg, var(--surface-3), var(--surface)); border: 1px solid var(--line); color: var(--ink-3); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg></span>
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 8px">
+          <button type="button" style="height: 42px; border-radius: 10px; border: 0; background: var(--team); color: var(--on-team); font: 800 13px Archivo, sans-serif; cursor: pointer">Upload photo</button>
+        </div>
+      </div>
+      <span style="{{hint}}">Shown next to {{name}} everywhere the app renders their avatar. Downsized to 96 px WEBP on save — pick a square-ish shot for the best result.</span>
+    </section>
+
+    <section style="{{panelGold}}">
+      <h3 style="{{h3gold}}"><span style="{{numGold}}">02</span>Hall of Fame</h3>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{hof}}" as="h" hint-placeholder-count="3"><label style="{{uin}}"><span style="{{ul}}">{{h.k}}</span><input value="{{h.v}}" placeholder="0" inputmode="numeric" aria-label="{{h.aria}}" style="{{numField}}"></label></sc-for>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; min-height: 56px; margin-top: 8px">
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 700">⭐ Club legend</span><span style="font-size: 12px; color: var(--ink-3)">Show in the club's legends showcase.</span></span>
+        <button type="button" role="switch" aria-checked="{{legendOn}}" aria-label="Club legend" onClick="{{toggleLegend}}" style="{{legendSw}}"><span style="{{legendKnob}}"></span></button>
+      </div>
+      <span style="{{hint}}">Historical totals for a past or squad player — added on top of this save's FM stats.</span>
+    </section>
+
+    <section style="{{panel}}">
+      <h3 style="{{h3}}"><span style="{{num}}">03</span>Positions <sc-if value="{{missPos}}" hint-placeholder-val="{{ false }}"><span style="{{missTag}}">missing</span></sc-if></h3>
+      <span style="{{ul}}">Primary</span>
+      <div role="radiogroup" aria-label="Primary position" style="display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 14px">
+        <sc-for list="{{primary}}" as="p" hint-placeholder-count="15"><button type="button" role="radio" aria-checked="{{p.on}}" onClick="{{p.pick}}" style="{{p.style}}">{{p.label}}</button></sc-for>
+      </div>
+      <span style="{{ul}}">Secondary</span>
+      <div aria-label="Secondary positions" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px">
+        <sc-for list="{{secondary}}" as="p" hint-placeholder-count="14"><button type="button" aria-pressed="{{p.on}}" onClick="{{p.pick}}" style="{{p.style}}">{{p.label}}</button></sc-for>
+      </div>
+    </section>
+
+    <section style="{{panel}}">
+      <h3 style="{{h3}}"><span style="{{num}}">04</span>Status</h3>
+      <sc-for list="{{statusRows}}" as="s" hint-placeholder-count="3">
+        <div style="{{s.row}}">
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 700">{{s.title}}</span><span style="font-size: 12px; color: var(--ink-3)">{{s.sub}}</span></span>
+          <button type="button" role="switch" aria-checked="{{s.on}}" aria-label="{{s.title}}" onClick="{{s.toggle}}" style="{{s.sw}}"><span style="{{s.knob}}"></span></button>
+        </div>
+      </sc-for>
+    </section>
+
+    <section style="{{panel}}">
+      <h3 style="{{h3}}"><span style="{{num}}">05</span>Transfers <sc-if value="{{missTransfer}}" hint-placeholder-val="{{ false }}"><span style="{{missTag}}">missing</span></sc-if></h3>
+      <sc-if value="{{hasTransfers}}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface); overflow: hidden; margin-bottom: 12px">
+          <sc-for list="{{transfers}}" as="t" hint-placeholder-count="2">
+            <div style="{{t.row}}">
+              <span style="{{t.tag}}">{{t.type}}</span>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 700; overflow-wrap: anywhere">{{t.club}}</span><span style="font-size: 12px; color: var(--ink-3)">{{t.meta}}</span></span>
+              <button type="button" aria-label="Remove transfer" onClick="{{t.remove}}" style="width: 36px; height: 36px; flex: none; border-radius: 9px; border: 0; background: transparent; color: var(--ink-3); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+      <span style="{{ul}}">Type</span>
+      <div role="radiogroup" aria-label="Transfer type" style="display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px">
+        <sc-for list="{{types}}" as="t" hint-placeholder-count="9"><button type="button" role="radio" aria-checked="{{t.on}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+      </div>
+      <div style="{{g2}}">
+        <label style="{{uin}}"><span style="{{ul}}">{{clubLabel}}</span><input placeholder="Club" aria-label="Club" style="{{field}}"></label>
+        <label style="{{uin}}"><span style="{{ul}}">Season</span>
+          <span style="position: relative; display: flex"><select aria-label="Season" style="{{selectStyle}}"><option>2026/27 Season</option><option>2025/26 Season</option><option>2024/25 Season</option><option>+ Historical season…</option></select><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; right: 12px; top: 15px; color: var(--ink-3); pointer-events: none"><path d="m6 9 6 6 6-6"></path></svg></span>
+        </label>
+      </div>
+      <sc-if value="{{hasFee}}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 12px">
+          <span style="{{ul}}">Fee</span>
+          <div style="display: flex; gap: 8px">
+            <span style="width: 42px; height: 44px; flex: none; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); display: flex; align-items: center; justify-content: center; font-weight: 800">€</span>
+            <input placeholder="0" inputmode="decimal" aria-label="Fee amount" style="{{numField}}">
+            <div role="radiogroup" aria-label="Fee unit" style="display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface-3)">
+              <sc-for list="{{units}}" as="u" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{u.on}}" onClick="{{u.pick}}" style="{{u.style}}">{{u.label}}</button></sc-for>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+      <button type="button" onClick="{{addTransfer}}" style="{{ghostBtn}}; margin-top: 12px">+ Add transfer</button>
+      <span style="{{hint}}">Arrivals &amp; departures feed the ledger and clear the "missing transfer" alert.</span>
+    </section>
+
+    <section style="{{panel}}">
+      <h3 style="{{h3}}"><span style="{{num}}">06</span>Reset 2026/27 stats</h3>
+      <div style="{{g2}}">
+        <button type="button" onClick="{{askResetGoals}}" style="{{dangerSm}}">Reset goals</button>
+        <button type="button" onClick="{{askResetAssists}}" style="{{dangerSm}}">Reset assists</button>
+      </div>
+      <span style="{{hint}}">Wipes this season only. Career totals from other seasons stay intact.</span>
+    </section>
+
+    <section style="{{panel}}">
+      <h3 style="{{h3}}"><span style="{{num}}">07</span>Split player</h3>
+      <sc-if value="{{splitClosed}}" hint-placeholder-val="{{ true }}">
+        <button type="button" onClick="{{openSplit}}" style="{{ghostBtn}}">Move some matches to a different player…</button>
+      </sc-if>
+      <sc-if value="{{splitOpen}}" hint-placeholder-val="{{ false }}">
+        <input placeholder="New player name" aria-label="New player name" style="{{field}}">
+        <div style="display: flex; flex-direction: column; margin-top: 10px; max-height: 320px; overflow-y: auto; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface)">
+          <sc-for list="{{splitRows}}" as="m" hint-placeholder-count="6">
+            <button type="button" role="checkbox" aria-checked="{{m.on}}" onClick="{{m.toggle}}" style="{{m.row}}">
+              <span style="{{m.box}}"><sc-if value="{{m.checked}}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"></path></svg></sc-if></span>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; text-align: left"><span style="font-size: 14px; font-weight: 700">{{m.opp}} <span style="font-weight: 600; color: var(--ink-3)">{{m.comp}}</span></span><span style="font-size: 12px; color: var(--ink-3)">{{m.meta}}</span></span>
+            </button>
+          </sc-for>
+        </div>
+        <div style="{{g2}}; margin-top: 10px">
+          <button type="button" onClick="{{closeSplit}}" style="{{ghostBtn}}">Cancel</button>
+          <button type="button" onClick="{{closeSplit}}" style="{{moveStyle}}">{{moveLabel}}</button>
+        </div>
+        <span style="{{hint}}">Creates the new player if needed and moves the selected matches' goals / assists / ratings to them.</span>
+      </sc-if>
+    </section>
+
+    <section style="{{panelDanger}}">
+      <h3 style="{{h3danger}}"><span style="{{numDanger}}">!</span>Danger zone</h3>
+      <button type="button" onClick="{{askDelete}}" style="height: 46px; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--neg) 45%, transparent); background: var(--neg-soft); color: var(--neg); font: 800 14px Archivo, sans-serif; cursor: pointer">Delete player</button>
+      <span style="{{hint}}">Permanently removes the player and all stats, transfers and Hall-of-Fame entries. Match scores unaffected. Cannot be undone.</span>
+    </section>
+  </div>
+
+  <div style="position: sticky; bottom: 0; z-index: 3; display: flex; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line-soft); background: var(--surface)">
+    <button type="button" onClick="{{close}}" style="flex: 1; height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 800 14px Archivo, sans-serif; cursor: pointer">Cancel</button>
+    <button type="button" onClick="{{save}}" style="{{saveStyle}}">{{saveLabel}}</button>
+  </div>
+
+  <sc-if value="{{hasConfirm}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 16px">
+      <button type="button" aria-label="Cancel" onClick="{{cancelConfirm}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div role="alertdialog" aria-label="{{confirmTitle}}" style="position: relative; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 24px 60px rgba(0,0,0,.5)">
+        <span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 12px; background: var(--neg-soft); display: flex; align-items: center; justify-content: center; font-size: 20px">{{confirmIcon}}</span>
+        <span style="font-size: 17px; font-weight: 800">{{confirmTitle}}</span>
+        <span style="font-size: 13.5px; line-height: 1.5; color: var(--ink-2)">{{confirmDesc}}</span>
+        <div style="display: flex; gap: 10px; margin-top: 8px">
+          <button type="button" onClick="{{cancelConfirm}}" style="flex: 1; height: 46px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 800 14px Archivo, sans-serif; cursor: pointer">Cancel</button>
+          <button type="button" onClick="{{doConfirm}}" style="flex: 1; height: 46px; border-radius: 11px; border: 0; background: var(--neg); color: #ffffff; font: 800 14px Archivo, sans-serif; cursor: pointer">{{confirmLabel}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"player":{"editor":null},"onClose":{"editor":null},"onDeleted":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":460,"height":3256}}'>
+const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
+const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--gold-soft:rgba(154,111,0,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
+const POSITIONS = ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'CF', 'ST'];
+const TYPES = ['Bought', 'Free', 'Loan', 'Youth', 'Returned', 'Sold', 'Released', 'Loan Out', 'Retired'];
+const ARRIVAL = ['Bought', 'Free', 'Loan', 'Youth', 'Returned'];
+const NO_FEE = ['Free', 'Youth', 'Released', 'Retired', 'Returned'];
+// name → shirt, pos, secondary, dob, nation, youth, transfers, missing tags
+const PLAYERS = {
+  '[Player A]': [9, 'ST', ['CF'], '14/03/2001', 'Israel', false, [['Bought', 'Hapoel Haifa', '€1.8M', '2023/24 Season']], []],
+  '[Player K]': [24, 'CB', [], '', 'Israel', false, [], ['No DOB', 'No Transfer']],
+  '[Player G]': [19, 'ST', ['RW'], '', 'Israel', true, [['Youth', 'Maccabi Haifa U19', '', '2025/26 Season']], ['No DOB']],
+  '[Player V]': ['', 'CM', [], '02/11/2003', 'Israel', false, [], ['No #', 'No Transfer']],
+  '[Player AD]': ['', '', [], '', '', false, [], ['No Pos', 'No #', 'No DOB']]
+};
+const SPLIT = [["Hapoel Be'er Sheva", "Ligat Ha'Al", '2026/27 · 18/10/2026 · 2G 0A · 8.4'], ['Hapoel Haifa', "Ligat Ha'Al", '2026/27 · 04/10/2026 · 1G 0A · 7.6'], ['Rapid Wien', 'Conference League', '2026/27 · 01/10/2026 · 0G 1A · 7.1'], ['Hapoel Tel Aviv', 'State Cup', '2026/27 · 24/09/2026 · 1G 0A · 7.4'], ['Beitar Jerusalem', "Ligat Ha'Al", '2026/27 · 20/09/2026 · 0G 0A · 6.8'], ['Maccabi Netanya', "Ligat Ha'Al", '2026/27 · 13/09/2026 · 2G 1A · 8.9']];
+function sw(on) {
+  return ['width: 50px; height: 30px; flex: none; border-radius: 999px; border: 0; padding: 3px; display: flex; cursor: pointer; justify-content: ' + (on ? 'flex-end' : 'flex-start') + '; background: ' + (on ? 'var(--team)' : 'var(--surface-3)'),
+    'width: 24px; height: 24px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,.35)'];
+}
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { key: null }; }
+  init(name) {
+    const d = PLAYERS[name] || PLAYERS['[Player A]'];
+    return { key: name, pos: d[1], sec: d[2].slice(), youth: d[5], retired: false, alerts: true, regen: d[5], legend: false,
+      transfers: d[6].map((t, i) => ({ id: i, type: t[0], club: t[1], fee: t[2], season: t[3] })), newType: 'Bought', unit: 'M',
+      split: false, picked: {}, confirm: null, saving: false, saved: {} };
+  }
+  componentWillUnmount() { if (this.t) clearTimeout(this.t); }
+  renderVals() {
+    const name = (this.props.player && this.props.player.name) || '[Player A]';
+    if (this.state.key !== name) this.state = this.init(name);
+    const st = this.state;
+    const d = PLAYERS[name] || PLAYERS['[Player A]'];
+    const tags = (this.props.player && this.props.player.tags) || d[7];
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const set = (o) => () => this.setState(o);
+    const chip = (on) => 'min-width: 44px; height: 36px; padding: 0 10px; border-radius: 9px; font: 800 12.5px Archivo, sans-serif; cursor: pointer; ' + (on ? 'border: 1px solid var(--team); background: var(--team); color: var(--on-team)' : 'border: 1px solid var(--line); background: var(--surface); color: var(--ink-2)');
+    const missTagStyle = 'margin-left: 6px; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 2px 6px; border-radius: 5px; background: var(--neg-soft); color: var(--neg)';
+    const field = 'flex: 1 1 auto; min-width: 0; width: 100%; box-sizing: border-box; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 15px Archivo, sans-serif';
+    const missField = field + '; border-color: color-mix(in srgb, var(--neg) 55%, transparent)';
+    const confirms = {
+      goals: ['⚽', 'Reset ' + name + "'s goals?", "Every goal this player scored in 2026/27 is wiped, and the affected matches' goals-for totals are recalculated. Cannot be undone.", 'Reset goals'],
+      assists: ['🎯', 'Reset ' + name + "'s assists?", 'Every assist this player recorded in 2026/27 is wiped. Cannot be undone.', 'Reset assists'],
+      del: ['🗑️', 'Delete ' + name + '?', 'Permanently removes this player along with every stat, transfer and Hall-of-Fame entry. Match scores stay intact. This cannot be undone.', 'Delete player']
+    };
+    const c = st.confirm ? confirms[st.confirm] : null;
+    const rs = sw(st.regen), ls = sw(st.legend);
+    const nPicked = Object.keys(st.picked).filter((k) => st.picked[k]).length;
+    const inlineBtn = (k) => 'flex: none; height: 44px; padding: 0 16px; border-radius: 10px; border: 0; font: 800 13px Archivo, sans-serif; cursor: pointer; ' + (st.saved[k] ? 'background: var(--pos-soft); color: var(--pos)' : 'background: var(--team); color: var(--on-team)');
+    const saveInline = (k) => () => this.setState({ saved: Object.assign({}, this.state.saved, { [k]: true }) });
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' --team: ' + (this.props.accent ?? '#00A651') + '; position: relative; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums',
+      isMobile: (this.props.variant ?? 'desktop') === 'mobile',
+      close: () => { if (this.props.onClose) this.props.onClose(); },
+      toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
+      save: () => { if (this.state.saving) return; this.setState({ saving: true }); this.t = setTimeout(() => { this.setState({ saving: false }); if (this.props.onClose) this.props.onClose(); }, 800); },
+      saveLabel: st.saving ? 'Saving…' : 'Save',
+      saveStyle: 'flex: 1; height: 48px; border-radius: 12px; border: 0; background: var(--team); color: var(--on-team); font: 800 14px Archivo, sans-serif; cursor: pointer; opacity: ' + (st.saving ? '.6' : '1'),
+      panel: 'display: flex; flex-direction: column; padding: 14px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface-2)',
+      panelGold: 'display: flex; flex-direction: column; padding: 14px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent); background: linear-gradient(180deg, var(--gold-soft), var(--surface-2) 60%)',
+      panelDanger: 'display: flex; flex-direction: column; padding: 14px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--neg) 35%, transparent); background: linear-gradient(180deg, var(--neg-soft), var(--surface-2) 60%)',
+      h3: 'margin: 0 0 12px; display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)',
+      h3gold: 'margin: 0 0 12px; display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--gold)',
+      h3danger: 'margin: 0 0 12px; display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--neg)',
+      num: "width: 22px; height: 22px; border-radius: 6px; background: var(--surface-3); color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 9px; letter-spacing: 0",
+      numGold: "width: 22px; height: 22px; border-radius: 6px; background: var(--gold); color: #2a1d00; display: inline-flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 9px; letter-spacing: 0",
+      numDanger: "width: 22px; height: 22px; border-radius: 6px; background: var(--neg); color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 11px; letter-spacing: 0",
+      ct: 'font-size: 11px; font-weight: 800; letter-spacing: 0; text-transform: none; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--ink-2)',
+      uin: 'display: flex; flex-direction: column; gap: 6px; min-width: 0; margin-bottom: 4px',
+      ul: 'display: flex; align-items: center; font-size: 13px; font-weight: 700; color: var(--ink-2)',
+      g2: 'display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px',
+      hint: 'margin-top: 8px; font-size: 12px; line-height: 1.45; color: var(--ink-3)',
+      sep: 'height: 1px; margin: 16px 0 14px; background: var(--line-soft)',
+      field: field,
+      numField: field + '; text-align: center; font-weight: 700',
+      selectStyle: field + '; appearance: none; -webkit-appearance: none; padding-right: 32px; cursor: pointer',
+      missTag: missTagStyle,
+      name: name,
+      shirt: d[0] === '' ? '—' : d[0], shirtVal: d[0] === '' ? '' : String(d[0]),
+      shirtStyle: "width: 52px; height: 52px; flex: none; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: linear-gradient(150deg, var(--team), color-mix(in srgb, var(--team) 52%, #000)); color: #ffffff; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 20px; font-weight: 800",
+      meta: [st.pos || null, st.youth ? 'Youth' : null].filter(Boolean).join(' · ') || 'No position yet',
+      hasMissing: tags.length > 0,
+      missingTags: tags.map((t) => ({ label: t })),
+      missShirt: tags.indexOf('No #') >= 0, missDob: tags.indexOf('No DOB') >= 0, missPos: tags.indexOf('No Pos') >= 0, missTransfer: tags.indexOf('No Transfer') >= 0,
+      shirtField: tags.indexOf('No #') >= 0 ? missField + '; text-align: center' : field + '; text-align: center',
+      dobField: tags.indexOf('No DOB') >= 0 ? missField : field,
+      dob: d[3], nation: d[4],
+      inlineSaves: [
+        ['full', 'Full name', '', 'e.g. Yair ' + name, 'Real world / FM name in full. Match reports still key on "' + name + '" (the OCR value) — this is display-only. Leave empty to show the last name.'],
+        ['saveFull', 'Full name in this save (overrides global)', '', 'e.g. Iyad ' + name, 'Use this when the same OCR last name belongs to different real players across saves. Overrides the global full name for this save only. Leave empty to fall back to the global.'],
+        ['fmId', 'FM Unique ID', name === '[Player A]' ? '2000123456' : '', 'e.g. 19012345', 'The FM database ID. In FM: add a "Unique ID" column to any squad view. Used to bulk-import photos from your facepack.']
+      ].map((f) => ({ label: f[1], value: f[2], ph: f[3], hint: f[4], save: saveInline(f[0]), btn: st.saved[f[0]] ? 'Saved ✓' : 'Save', btnStyle: inlineBtn(f[0]) })),
+      regenOn: st.regen ? 'true' : 'false', toggleRegen: set({ regen: !st.regen }), regenSw: rs[0], regenKnob: rs[1],
+      regenSub: st.regen ? 'Excluded from photo search' : 'Real-world player',
+      hof: [['Goals', ''], ['Assists', ''], ['Apps', '']].map((h) => ({ k: h[0], v: h[1], aria: 'Hall of Fame ' + h[0].toLowerCase() })),
+      legendOn: st.legend ? 'true' : 'false', toggleLegend: set({ legend: !st.legend }), legendSw: ls[0], legendKnob: ls[1],
+      primary: POSITIONS.map((p) => ({ label: p, on: st.pos === p ? 'true' : 'false', style: chip(st.pos === p),
+        pick: () => this.setState({ pos: this.state.pos === p ? '' : p, sec: this.state.sec.filter((x) => x !== p) }) })),
+      secondary: POSITIONS.filter((p) => p !== st.pos).map((p) => { const on = st.sec.indexOf(p) >= 0; return { label: p, on: on ? 'true' : 'false',
+        style: 'min-width: 44px; height: 36px; padding: 0 10px; border-radius: 9px; font: 800 12.5px Archivo, sans-serif; cursor: pointer; ' + (on ? 'border: 1px solid var(--team); background: var(--accent-soft); color: var(--ink)' : 'border: 1px solid var(--line); background: var(--surface); color: var(--ink-3)'),
+        pick: () => this.setState({ sec: on ? this.state.sec.filter((x) => x !== p) : this.state.sec.concat([p]) }) }; }),
+      statusRows: [['retired', 'Retired', 'Hides from active squad views; keeps every stat.', st.retired], ['youth', 'Youth product', 'Academy graduate — exempt from the "missing transfer" alert.', st.youth], ['alerts', 'Show in data alerts', "Off for a past / Hall-of-Fame player that can't have a full profile.", st.alerts]].map((r, i) => { const s = sw(r[3]); return {
+        title: r[1], sub: r[2], on: r[3] ? 'true' : 'false', sw: s[0], knob: s[1], toggle: set({ [r[0]]: !r[3] }),
+        row: 'display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 6px 0;' + (i > 0 ? ' border-top: 1px solid var(--line-soft)' : '') }; }),
+      hasTransfers: st.transfers.length > 0,
+      transfers: st.transfers.map((t, i) => { const arr = ARRIVAL.indexOf(t.type) >= 0; return {
+        type: t.type, club: t.club, meta: [t.fee, t.season].filter(Boolean).join(' · '),
+        tag: 'flex: none; min-width: 64px; text-align: center; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 5px 8px; border-radius: 7px; ' + (arr ? 'background: var(--pos-soft); color: var(--pos)' : 'background: var(--neg-soft); color: var(--neg)'),
+        row: 'display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 6px 6px 6px 12px;' + (i > 0 ? ' border-top: 1px solid var(--line-soft)' : ''),
+        remove: () => this.setState({ transfers: this.state.transfers.filter((x) => x.id !== t.id) }) }; }),
+      types: TYPES.map((t) => ({ label: t, on: st.newType === t ? 'true' : 'false', pick: set({ newType: t }),
+        style: 'height: 36px; padding: 0 12px; border-radius: 999px; font: 700 12.5px Archivo, sans-serif; cursor: pointer; ' + (st.newType === t ? 'border: 1px solid ' + (ARRIVAL.indexOf(t) >= 0 ? 'var(--pos)' : 'var(--neg)') + '; background: ' + (ARRIVAL.indexOf(t) >= 0 ? 'var(--pos-soft)' : 'var(--neg-soft)') + '; color: var(--ink)' : 'border: 1px solid var(--line); background: var(--surface); color: var(--ink-2)') })),
+      clubLabel: ARRIVAL.indexOf(st.newType) >= 0 ? 'From club' : 'To club',
+      hasFee: NO_FEE.indexOf(st.newType) < 0,
+      units: ['K', 'M'].map((u) => ({ label: u, on: st.unit === u ? 'true' : 'false', pick: set({ unit: u }),
+        style: 'width: 40px; height: 38px; border-radius: 8px; border: 0; font: 800 13px Archivo, sans-serif; cursor: pointer; ' + (st.unit === u ? 'background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.25)' : 'background: transparent; color: var(--ink-3)') })),
+      addTransfer: () => this.setState({ transfers: this.state.transfers.concat([{ id: Date.now(), type: this.state.newType, club: 'Hapoel Haifa', fee: NO_FEE.indexOf(this.state.newType) < 0 ? '€500K' : '', season: '2026/27 Season' }]) }),
+      ghostBtn: 'height: 44px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 800 13px Archivo, sans-serif; cursor: pointer',
+      dangerSm: 'height: 44px; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--neg) 40%, transparent); background: transparent; color: var(--neg); font: 800 13px Archivo, sans-serif; cursor: pointer',
+      askResetGoals: set({ confirm: 'goals' }), askResetAssists: set({ confirm: 'assists' }), askDelete: set({ confirm: 'del' }),
+      hasConfirm: !!c, confirmIcon: c ? c[0] : '', confirmTitle: c ? c[1] : '', confirmDesc: c ? c[2] : '', confirmLabel: c ? c[3] : '',
+      cancelConfirm: set({ confirm: null }),
+      doConfirm: () => { const wasDel = this.state.confirm === 'del'; this.setState({ confirm: null }); if (wasDel) { if (this.props.onDeleted) this.props.onDeleted(); else if (this.props.onClose) this.props.onClose(); } },
+      splitClosed: !st.split, splitOpen: st.split,
+      openSplit: set({ split: true }), closeSplit: set({ split: false, picked: {} }),
+      splitRows: SPLIT.map((m, i) => { const on = !!st.picked[i]; return { opp: m[0], comp: m[1], meta: m[2], on: on ? 'true' : 'false', checked: on,
+        toggle: () => this.setState({ picked: Object.assign({}, this.state.picked, { [i]: !on }) }),
+        box: 'width: 22px; height: 22px; flex: none; border-radius: 6px; display: flex; align-items: center; justify-content: center; ' + (on ? 'background: var(--team); color: var(--on-team)' : 'border: 1.5px solid var(--line)'),
+        row: 'width: 100%; min-height: 58px; display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 0; color: inherit; font: inherit; cursor: pointer; ' + (i > 0 ? 'border-top: 1px solid var(--line-soft); ' : '') + (on ? 'background: var(--accent-soft)' : 'background: transparent') }; }),
+      moveLabel: 'Move ' + nPicked + ' ' + (nPicked === 1 ? 'match' : 'matches'),
+      moveStyle: 'height: 44px; border-radius: 11px; border: 0; font: 800 13px Archivo, sans-serif; cursor: pointer; ' + (nPicked ? 'background: var(--team); color: var(--on-team)' : 'background: var(--surface-3); color: var(--ink-3)')
+    };
+  }
+}
+</script>
+</body>
+</html>

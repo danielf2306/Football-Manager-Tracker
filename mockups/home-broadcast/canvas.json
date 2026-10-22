@@ -189,6 +189,14 @@
       "w": 460,
       "x": 13800,
       "y": 0
+    },
+    "EditPlayerSheet.dc.html": {
+      "h": 3256,
+      "is_interactive": true,
+      "title": "Form · Edit player",
+      "w": 460,
+      "x": 14340,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -253,7 +261,8 @@
     "SettingsSheet.dc.html",
     "EditMatchSheet.dc.html",
     "EditRowSheet.dc.html",
-    "UploadTableSheet.dc.html"
+    "UploadTableSheet.dc.html",
+    "EditPlayerSheet.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"
