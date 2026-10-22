@@ -62,7 +62,7 @@ a{color:inherit}a:hover{color:inherit}
       <button type="button" style="height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 700 12px Archivo, sans-serif; display: flex; align-items: center; gap: 6px; white-space: nowrap"><span style="width: 7px; height: 7px; border-radius: 50%; background: #10b981"></span>Ligat Ha'Al 2026/27
         <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
       </button>
-        <button type="button" aria-label="{{bellLabel}}" style="position: relative; width: 36px; height: 36px; flex: none; margin-left: auto; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--team) 45%, var(--line)); background: color-mix(in srgb, var(--team) 15%, var(--surface-2)); color: var(--accent-strong); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg><span style="position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--team); color: #ffffff; font: 800 10px Archivo, sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--bg)">{{bellCount}}</span></button>
+        <button type="button" aria-label="{{bellLabel}}" onClick="{{openBell}}" style="position: relative; width: 36px; height: 36px; flex: none; margin-left: auto; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--team) 45%, var(--line)); background: color-mix(in srgb, var(--team) 15%, var(--surface-2)); color: var(--accent-strong); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg><sc-if value="{{hasBellBadge}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--team); color: #ffffff; font: 800 10px Archivo, sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--bg)">{{bellCount}}</span></sc-if></button>
         <button type="button" aria-label="In-game plugin: online, 2 need you" onClick="{{openPlugin}}" style="position: relative; height: 36px; flex: none; padding: 0 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--pos) 45%, var(--line)); background: color-mix(in srgb, var(--pos) 12%, var(--surface-2)); color: var(--ink); display: flex; align-items: center; gap: 7px; cursor: pointer">
           <span aria-hidden="true" style="width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--pos); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pos) 25%, transparent)"></span>
           <span style="font: 800 11px Archivo, sans-serif; letter-spacing: .1em; color: var(--pos)">ONLINE</span>
@@ -96,7 +96,7 @@ a{color:inherit}a:hover{color:inherit}
         <h2 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Last match</h2>
         <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">Sat 18 Oct</span>
       </div>
-      <button type="button" onClick="{{openMatch}}" class="glass" style="border-radius: 16px; padding: 0; overflow: hidden; color: inherit; font: inherit; text-align: left; display: flex; flex-direction: column">
+      <div class="glass" style="border-radius: 16px; padding: 0; overflow: hidden; color: inherit; font: inherit; text-align: left; display: flex; flex-direction: column"><button type="button" onClick="{{openMatch}}" aria-label="Open match details" style="padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; width: 100%; flex: 1">
         <span style="display: flex; justify-content: space-between; align-items: center; padding: 11px 15px; border-bottom: 1px solid var(--line-soft)">
           <span style="font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-strong)">Ligat Ha'Al</span>
           <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">Home</span>
@@ -114,12 +114,11 @@ a{color:inherit}a:hover{color:inherit}
             <span style="font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; background: var(--surface-3); color: var(--ink-2)">3rd · 23 pts</span>
           </span>
         </span>
-        <span style="text-align: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 700; font-size: 11px; letter-spacing: .2em; padding: 9px; color: var(--pos); background: var(--pos-soft)">FULL TIME · WIN</span>
-        <span style="display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 14px; justify-content: center">
-          <span style="font-size: 12px; font-weight: 600; color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 999px; padding: 5px 10px"><b style="color: var(--ink)">[Scorer]</b> 12', 81'</span>
-          <span style="font-size: 12px; font-weight: 600; color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 999px; padding: 5px 10px"><b style="color: var(--ink)">[Scorer]</b> 54' (pen)</span>
-        </span>
-      </button>
+        <span style="text-align: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 700; font-size: 11px; letter-spacing: .2em; padding: 9px; color: var(--pos); background: var(--pos-soft)">FULL TIME · WIN</span></button>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 14px; justify-content: center">
+              <sc-for list="{{scorerChips}}" as="c" hint-placeholder-count="2"><button type="button" onClick="{{c.open}}" aria-label="{{c.label}}" style="min-height: 36px; display: inline-flex; align-items: center; gap: 6px; font: 600 12.5px Archivo, sans-serif; color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 999px; padding: 0 12px; cursor: pointer"><b style="color: var(--ink); font-weight: 700">{{c.name}}</b> {{c.mins}}</button></sc-for>
+            </div>
+          </div>
     </section>
 
     <section aria-label="Next matches" style="display: flex; flex-direction: column; gap: 8px">
@@ -557,6 +556,14 @@ a{color:inherit}a:hover{color:inherit}
       </div>
     </div>
   </sc-if>
+  <sc-if value="{{bellOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 30">
+      <button type="button" aria-label="Close notifications" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div role="dialog" aria-label="Notifications" style="{{sheetFrame}}">
+        <dc-import name="NotificationsSheet" on-navigate="{{bellNavigate}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="100%,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
   <sc-if value="{{tableUploadOpen}}" hint-placeholder-val="{{ false }}">
     <div style="position: fixed; inset: 0; z-index: 30">
       <button type="button" aria-label="Close upload league table" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
@@ -797,6 +804,7 @@ class Component extends DCLogic {
       selectSeason: () => this.setState({ comp: false, review: false, sheet: null, mode: 'season' }),
       openReview: () => this.setState({ review: true }),
       closeReview: () => this.setState({ review: false }),
+      scorerChips: [['[Player A]', "12', 81'"], ['[Player B]', "54' (pen)"]].map((c) => ({ name: c[0], mins: c[1], label: 'Open ' + c[0], open: () => this.setState({ sheet: 'player' }) })),
       matchOpen: this.state.sheet === 'match',
       openMatch: (m) => this.setState({ sheet: 'match', matchEditing: false, matchInfo: (m && m.opp) ? m : null }),
       matchViewing: !this.state.matchEditing,
@@ -810,6 +818,10 @@ class Component extends DCLogic {
       playerOpen: this.state.sheet === 'player',
       openPlayer: () => this.setState({ sheet: 'player' }),
       teamOpen: this.state.sheet === 'team',
+      bellOpen: this.state.sheet === 'bell',
+      openBell: () => this.setState({ sheet: 'bell', bellSeen: true, extraPush: 0 }),
+      hasBellBadge: !this.state.bellSeen || (this.state.extraPush || 0) > 0,
+      bellNavigate: (go) => this.setState(go === 'player' ? { sheet: 'player' } : go === 'match' ? { sheet: 'match', matchEditing: false, matchInfo: null } : go === 'plugin' ? { sheet: 'plugin' } : { sheet: null, tableComp: 'league' }),
       editRowOpen: this.state.sheet === 'editRow',
       tableUploadOpen: this.state.sheet === 'tableUpload',
       tableUploadComp: this.state.tableComp === 'ecl' ? 'Conference League' : 'League',
@@ -828,8 +840,8 @@ class Component extends DCLogic {
       pushBody: this.state.push ? this.state.push[1] : '',
       dismissPush: () => this.setState({ push: null }),
       pushWrap: 'position: fixed; z-index: 70; top: 8px; left: 8px; right: 8px',
-      bellCount: 3 + (this.state.extraPush || 0),
-      bellLabel: 'Notifications (' + (3 + (this.state.extraPush || 0)) + ' unread)',
+      bellCount: (this.state.bellSeen ? 0 : 3) + (this.state.extraPush || 0),
+      bellLabel: 'Notifications (' + ((this.state.bellSeen ? 0 : 3) + (this.state.extraPush || 0)) + ' unread)',
       hasToast: !!this.state.toast,
       toastMsg: this.state.toast || '',
       dismissToast: () => this.setState({ toast: null }),

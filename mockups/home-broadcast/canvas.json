@@ -251,6 +251,14 @@
       "w": 390,
       "x": 1520,
       "y": 7700
+    },
+    "NotificationsSheet.dc.html": {
+      "h": 440,
+      "is_interactive": true,
+      "title": "Sheet · Notifications (bell)",
+      "w": 460,
+      "x": 14880,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -330,7 +338,8 @@
     "Splash.dc.html",
     "SplashMobile.dc.html",
     "Boot.dc.html",
-    "BootMobile.dc.html"
+    "BootMobile.dc.html",
+    "NotificationsSheet.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"

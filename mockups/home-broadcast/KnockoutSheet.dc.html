@@ -54,6 +54,9 @@ body{margin:0}
       <button type="button" onClick="{{askDelete}}" style="flex: none; height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--neg) 40%, transparent); background: transparent; color: var(--neg); font: 800 13px Archivo, sans-serif; cursor: pointer">Delete</button>
     </div>
 
+    <sc-if value="{{savedNote}}" hint-placeholder-val="{{ false }}">
+      <div role="status" style="display: flex; align-items: center; gap: 10px; margin: 0 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--pos) 40%, transparent); background: var(--pos-soft); font-size: 13.5px; font-weight: 700; color: var(--ink)"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--pos)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"></path></svg>Bracket saved — the tree below is updated.</div>
+    </sc-if>
     <sc-if value="{{uploadOpen}}" hint-placeholder-val="{{ false }}">
       <section style="display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface-2)">
         <h3 style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Screenshots <span style="font-size: 11px; letter-spacing: 0; color: var(--ink-2)">{{count}}/4</span></h3>
@@ -74,9 +77,9 @@ body{margin:0}
         </sc-if>
         <sc-if value="{{busy}}" hint-placeholder-val="{{ false }}">
           <div style="display: flex; flex-direction: column; gap: 8px">
-            <div style="display: flex; gap: 6px"><span style="font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; padding: 4px 8px; border-radius: 6px; background: var(--pos-soft); color: var(--pos)">Compress ✓</span><span style="font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; padding: 4px 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent-strong)">Read</span></div>
-            <div style="position: relative; height: 6px; border-radius: 999px; overflow: hidden; background: var(--surface-3)"><i style="position: absolute; left: 0; top: 0; bottom: 0; width: 55%; border-radius: 999px; background: var(--team)"></i></div>
-            <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">Reading with Claude… {{eta}}</span>
+            <div style="display: flex; gap: 6px"><sc-for list="{{stageTags}}" as="g" hint-placeholder-count="2"><span style="{{g.style}}">{{g.label}}</span></sc-for></div>
+            <div role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{progNow}}" style="position: relative; height: 6px; border-radius: 999px; overflow: hidden; background: var(--surface-3)"><i style="{{progStyle}}"></i></div>
+            <span style="display: flex; justify-content: space-between; gap: 10px; font-size: 12px; font-weight: 600; color: var(--ink-3)"><span>{{progCap}}</span><span>{{progPct}}</span></span>
           </div>
         </sc-if>
         <button type="button" onClick="{{submit}}" aria-disabled="{{cantSubmit}}" style="{{submitStyle}}">{{submitLabel}}</button>
@@ -89,7 +92,8 @@ body{margin:0}
 const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
 const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--gold-soft:rgba(154,111,0,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { uploadOpen: false, count: 2, busy: false, confirming: false }; }
+  constructor(p) { super(p); this.state = { uploadOpen: false, count: 2, busy: false, confirming: false, stage: 'compress', prog: 0, savedNote: false }; }
+  componentWillUnmount() { if (this.kt) clearTimeout(this.kt); }
   renderVals() {
     const light = (this.props.theme ?? 'dark') === 'light';
     const st = this.state;
@@ -118,8 +122,26 @@ class Component extends DCLogic {
       busy: st.busy,
       eta: n === 1 ? '10–30s' : '20–60s',
       cantSubmit: !can,
-      submit: () => { if (can) this.setState({ busy: true }); },
-      submitLabel: st.busy ? 'Reading with Claude…' : 'Upload bracket →',
+      submit: () => {
+        if (!can) return;
+        this.setState({ busy: true, stage: 'compress', prog: 8 });
+        const tick = () => {
+          const cur = this.state;
+          if (!cur.busy) return;
+          if (cur.stage === 'compress' && cur.prog >= 30) { this.setState({ stage: 'read', prog: 34 }); this.kt = setTimeout(tick, 450); return; }
+          if (cur.prog >= 96) { this.setState({ busy: false, uploadOpen: false, savedNote: true }); this.kt = setTimeout(() => this.setState({ savedNote: false }), 3200); return; }
+          this.setState({ prog: Math.min(96, cur.prog + (cur.stage === 'compress' ? 11 : 9)) });
+          this.kt = setTimeout(tick, 450);
+        };
+        this.kt = setTimeout(tick, 450);
+      },
+      stageTags: [['Compress', st.stage === 'compress' ? 'now' : 'done'], ['Read', st.stage === 'read' ? 'now' : '']].map((g) => ({ label: g[0] + (g[1] === 'done' ? ' ✓' : ''),
+        style: 'font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; padding: 4px 8px; border-radius: 6px; ' + (g[1] === 'done' ? 'background: var(--pos-soft); color: var(--pos)' : g[1] === 'now' ? 'background: var(--accent-soft); color: var(--accent-strong)' : 'background: var(--surface-3); color: var(--ink-3)') })),
+      progNow: st.prog || 0, progPct: (st.prog || 0) + '%',
+      progStyle: 'position: absolute; left: 0; top: 0; bottom: 0; width: ' + (st.prog || 0) + '%; border-radius: 999px; background: linear-gradient(90deg, var(--team), color-mix(in srgb, var(--team) 55%, var(--gold))); transition: width .4s ease',
+      progCap: st.stage === 'compress' ? 'Compressing ' + n + ' image' + (n === 1 ? '' : 's') + '…' : 'Reading with Claude… ' + (n === 1 ? '10–30s' : '20–60s'),
+      savedNote: !!st.savedNote,
+      submitLabel: st.busy ? (st.stage === 'compress' ? 'Compressing…' : 'Reading with Claude…') : 'Upload bracket →',
       submitStyle: 'height: 48px; border-radius: 12px; border: 0; font: 800 14px Archivo, sans-serif; cursor: ' + (can ? 'pointer' : 'not-allowed') + '; ' + (can ? 'background: var(--team); color: var(--on-team)' : 'background: var(--surface-3); color: var(--ink-3)')
     };
   }

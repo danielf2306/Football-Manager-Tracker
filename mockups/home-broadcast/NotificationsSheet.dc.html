@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notifications sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <div style="position: sticky; top: 0; z-index: 3; flex: none; border-bottom: 1px solid var(--line-soft); background: var(--surface)">
+    <sc-if value="{{isMobile}}" hint-placeholder-val="{{ false }}">
+      <button type="button" aria-label="Toggle full height" onClick="{{toggleExpand}}" style="width: 100%; height: 22px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 40px; height: 4px; border-radius: 999px; background: var(--surface-3)"></span></button>
+    </sc-if>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 12px 16px 10px">
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 800">Notifications</h2>
+        <span style="font-size: 12.5px; font-weight: 500; color: var(--ink-3)">Your recent match, player, and club alerts.</span>
+      </div>
+      <sc-if value="{{canClear}}" hint-placeholder-val="{{ true }}">
+        <button type="button" onClick="{{clear}}" style="{{clearStyle}}">{{clearLabel}}</button>
+      </sc-if>
+      <button type="button" aria-label="Close" onClick="{{close}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+    </div>
+    <div role="tablist" aria-label="Notification type" style="display: flex; gap: 4px; margin: 0 16px 12px; padding: 4px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line-soft)">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="2"><button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}<span style="{{t.countStyle}}">{{t.count}}</span></button></sc-for>
+    </div>
+  </div>
+
+  <div style="flex: 1; padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 8px">
+    <sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 40px 16px; text-align: center">
+        <span aria-hidden="true" style="width: 48px; height: 48px; border-radius: 14px; background: var(--surface-2); color: var(--ink-3); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg></span>
+        <span style="font-size: 15px; font-weight: 700; color: var(--ink-2)">{{emptyTitle}}</span>
+        <span style="max-width: 280px; font-size: 13px; line-height: 1.5; color: var(--ink-3)">{{emptyText}}</span>
+      </div>
+    </sc-if>
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+      <button type="button" onClick="{{r.open}}" aria-label="{{r.aria}}" style="{{r.rowStyle}}">
+        <span aria-hidden="true" style="{{r.stripe}}"></span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+          <span style="display: flex; align-items: flex-start; gap: 8px">
+            <span style="flex: 1; min-width: 0; font-size: 14.5px; font-weight: 700; line-height: 1.35; color: var(--ink)">{{r.title}}</span>
+            <sc-if value="{{r.action}}" hint-placeholder-val="{{ false }}"><span style="flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 3px 7px; border-radius: 6px; background: var(--neg-soft); color: var(--neg); border: 1px solid color-mix(in srgb, var(--neg) 45%, transparent)">Action</span></sc-if>
+            <sc-if value="{{r.unread}}" hint-placeholder-val="{{ false }}"><span aria-label="Unread" style="{{r.dot}}"></span></sc-if>
+          </span>
+          <span style="font-size: 13px; line-height: 1.45; color: var(--ink-2)">{{r.body}}</span>
+          <span style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink-3)"><span style="{{r.catStyle}}">{{r.cat}}</span><span>·</span><span>{{r.when}}</span></span>
+        </span>
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none; align-self: center; color: var(--ink-4)"><path d="m9 6 6 6-6 6"></path></svg>
+      </button>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onNavigate":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":460,"height":440}}'>
+const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
+const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
+// severity, title, body, category, when, unread, sticky (Action), go
+const ITEMS = [
+  ['critical', '🎯 [Player A] — 100 goals for Maccabi Haifa', "Reached the century with a brace vs Hapoel Be'er Sheva.", 'player_milestones', '2h ago', true, false, 'player'],
+  ['critical', "Add Hapoel Be'er Sheva's formation", "The 3–1 win on 18/10 has no opponent formation yet.", 'missing_opponent_formation', '2h ago', false, true, 'match'],
+  ['critical', '⚽ Hat-trick! [Player C]', 'Three in the 4–0 win over Maccabi Netanya.', 'hat_tricks', '3d ago', false, false, 'player'],
+  ['regular', "📊 Ligat Ha'Al — 1st", '29 pts after 12 games.', 'league_table_update', '1h ago', true, false, 'table'],
+  ['regular', "✅ Recorded in-game: 3–1 vs Hapoel Be'er Sheva", 'Ratings, minutes and team stats from the Full-Time Report.', 'match_recorded_ingame', '2h ago', false, false, 'match'],
+  ['regular', 'In-game upload needs you', '2 names to confirm before the match can be saved.', 'plugin_needs_you', '5h ago', true, false, 'plugin'],
+  ['regular', '📅 Next match — Beitar Jerusalem (H)', "Sat 25 Oct · 20:30 · Ligat Ha'Al", 'upcoming_fixtures', '2h ago', false, false, 'match'],
+  ['regular', '🔥 3 wins in a row', 'Best run this season is 7.', 'winning_streaks', '2h ago', false, false, 'match'],
+  ['regular', '🏆 Super Cup winners', '2–0 vs Maccabi Tel Aviv.', 'trophies', '3w ago', false, false, 'match']
+];
+const fmtCat = (k) => k.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 'critical', arming: false, cleared: false }; }
+  componentWillUnmount() { if (this.t) clearTimeout(this.t); }
+  renderVals() {
+    const st = this.state;
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const items = st.cleared ? ITEMS.filter((x) => x[6]) : ITEMS;
+    const crit = items.filter((x) => x[0] === 'critical');
+    const reg = items.filter((x) => x[0] !== 'critical');
+    const list = st.tab === 'critical' ? crit : reg;
+    const tabs = [['critical', 'Critical', crit.length, 'var(--neg)'], ['regular', 'All updates', reg.length, 'var(--team)']];
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' --team: ' + (this.props.accent ?? '#00A651') + '; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font-family: Archivo, system-ui, sans-serif',
+      isMobile: (this.props.variant ?? 'desktop') === 'mobile',
+      close: () => { if (this.props.onClose) this.props.onClose(); },
+      toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
+      canClear: crit.length + reg.length > 0 && !st.cleared,
+      clearLabel: st.arming ? 'Tap to confirm' : 'Clear',
+      clearStyle: 'flex: none; height: 36px; padding: 0 12px; border-radius: 9px; font: 800 11.5px Archivo, sans-serif; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; ' + (st.arming ? 'border: 1px solid var(--neg); background: var(--neg-soft); color: var(--neg)' : 'border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--ink-2)'),
+      clear: () => {
+        if (this.t) clearTimeout(this.t);
+        if (!this.state.arming) { this.setState({ arming: true }); this.t = setTimeout(() => this.setState({ arming: false }), 3500); return; }
+        this.setState({ arming: false, cleared: true });
+      },
+      tabs: tabs.map((t) => { const on = st.tab === t[0]; return { label: t[1], count: t[2], on: on ? 'true' : 'false', pick: () => this.setState({ tab: t[0] }),
+        style: 'flex: 1; min-height: 38px; border-radius: 9px; display: flex; align-items: center; justify-content: center; gap: 7px; font: 700 13px Archivo, sans-serif; cursor: pointer; ' + (on ? 'border: 1px solid ' + t[3] + '; background: color-mix(in srgb, ' + t[3] + ' 16%, var(--surface)); color: ' + (t[0] === 'critical' ? 'var(--neg)' : 'var(--accent-strong)') : 'border: 1px solid transparent; background: transparent; color: var(--ink-2)'),
+        countStyle: 'min-width: 20px; height: 18px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 800; ' + (on ? 'background: ' + t[3] + '; color: #ffffff' : 'background: var(--line); color: var(--ink-3)') }; }),
+      isEmpty: list.length === 0,
+      emptyTitle: st.tab === 'critical' ? 'No critical alerts yet' : 'No updates yet',
+      emptyText: st.tab === 'critical' ? 'Player milestones, hat-tricks and history-catching moments will land here.' : 'Trophies, streaks, records and match analyses will land here.',
+      rows: list.map((x) => {
+        const crit = x[0] === 'critical';
+        const tint = 'var(--team)';
+        return {
+          title: x[1], body: x[2], cat: fmtCat(x[3]), when: x[4], unread: x[5] && !x[6], action: x[6], aria: x[1] + ' — open',
+          open: () => { if (this.props.onNavigate) this.props.onNavigate(x[7]); else if (this.props.onClose) this.props.onClose(); },
+          rowStyle: 'position: relative; width: 100%; display: flex; gap: 10px; padding: 12px 12px 12px 16px; border-radius: 14px; border: 1px solid var(--line-soft); background: ' + (x[5] && !x[6] ? 'color-mix(in srgb, var(--team) 6%, var(--surface-2))' : 'var(--surface-2)') + '; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden',
+          stripe: 'position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: ' + tint,
+          dot: 'flex: none; margin-top: 6px; width: 8px; height: 8px; border-radius: 50%; background: ' + tint + '; box-shadow: 0 0 0 3px color-mix(in srgb, var(--team) 22%, transparent)',
+          catStyle: 'font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: ' + (crit ? 'var(--neg)' : 'var(--accent-strong)')
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

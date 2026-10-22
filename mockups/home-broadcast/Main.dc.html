@@ -93,7 +93,7 @@ a{color:inherit}a:hover{color:inherit}
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"></path><path d="m6 10 6-6 6 6"></path><path d="M4 20h16"></path></svg>Upload screenshots
           </button>
           <button type="button" aria-label="4 players missing data" title="4 players missing position, shirt #, birth date, or transfer history" onClick="{{toggleMissing}}" aria-expanded="{{missingExpanded}}" style="position: relative; width: 44px; height: 44px; flex: none; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--neg) 45%, transparent); background: color-mix(in srgb, var(--neg) 12%, var(--surface-2)); color: var(--neg); font: 800 17px Archivo, sans-serif; display: flex; align-items: center; justify-content: center; cursor: pointer">!<span style="position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--neg); color: #ffffff; font: 800 10px Archivo, sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--bg)">4</span></button>
-          <button type="button" aria-label="{{bellLabel}}" style="position: relative; width: 44px; height: 44px; flex: none; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--team) 45%, var(--line)); background: color-mix(in srgb, var(--team) 15%, var(--surface-2)); color: var(--accent-strong); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg><span style="position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--team); color: #ffffff; font: 800 10px Archivo, sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--bg)">{{bellCount}}</span></button>
+          <button type="button" aria-label="{{bellLabel}}" onClick="{{openBell}}" style="position: relative; width: 44px; height: 44px; flex: none; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--team) 45%, var(--line)); background: color-mix(in srgb, var(--team) 15%, var(--surface-2)); color: var(--accent-strong); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg><sc-if value="{{hasBellBadge}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--team); color: #ffffff; font: 800 10px Archivo, sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--bg)">{{bellCount}}</span></sc-if></button>
           <button type="button" aria-label="Settings" onClick="{{openSettings}}" style="width: 44px; height: 44px; flex: none; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg></button>
         </div>
       </div>
@@ -126,7 +126,7 @@ a{color:inherit}a:hover{color:inherit}
             <h2 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Last match</h2>
             <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">Sat 18 Oct</span>
           </div>
-          <button type="button" onClick="{{openMatch}}" class="glass press" style="padding: 0; border-radius: 16px; overflow: hidden; color: inherit; font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; flex: 1">
+          <div class="glass press" style="padding: 0; border-radius: 16px; overflow: hidden; color: inherit; font: inherit; text-align: left; display: flex; flex-direction: column; flex: 1"><button type="button" onClick="{{openMatch}}" aria-label="Open match details" style="padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; width: 100%; flex: 1">
             <span style="display: flex; justify-content: space-between; align-items: center; padding: 11px 15px; border-bottom: 1px solid var(--line-soft)">
               <span style="font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-strong)">Ligat Ha'Al · Matchday 12</span>
               <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">Home · Sammy Ofer</span>
@@ -144,13 +144,11 @@ a{color:inherit}a:hover{color:inherit}
                 <span style="font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; background: var(--surface-3); color: var(--ink-2)">3rd · 23 pts</span>
               </span>
             </span>
-            <span style="text-align: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 700; font-size: 11px; letter-spacing: .2em; padding: 9px; color: var(--pos); background: var(--pos-soft)">FULL TIME · WIN</span>
-            <span style="display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 14px; justify-content: center">
-              <sc-for list="{{scorerChips}}" as="c" hint-placeholder-count="3">
-                <span style="font-size: 12px; font-weight: 600; color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 999px; padding: 5px 10px"><b style="color: var(--ink); font-weight: 700">{{c.name}}</b> {{c.mins}}</span>
-              </sc-for>
-            </span>
-          </button>
+            <span style="text-align: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 700; font-size: 11px; letter-spacing: .2em; padding: 9px; color: var(--pos); background: var(--pos-soft)">FULL TIME · WIN</span></button>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 14px; justify-content: center">
+              <sc-for list="{{scorerChips}}" as="c" hint-placeholder-count="2"><button type="button" onClick="{{c.open}}" aria-label="{{c.label}}" style="min-height: 36px; display: inline-flex; align-items: center; gap: 6px; font: 600 12.5px Archivo, sans-serif; color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 999px; padding: 0 12px; cursor: pointer"><b style="color: var(--ink); font-weight: 700">{{c.name}}</b> {{c.mins}}</button></sc-for>
+            </div>
+          </div>
         </section>
 
         <section aria-label="Season summary" style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
@@ -603,6 +601,14 @@ a{color:inherit}a:hover{color:inherit}
       </div>
     </div>
   </sc-if>
+  <sc-if value="{{bellOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
+      <button type="button" aria-label="Close notifications" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
+      <div role="dialog" aria-label="Notifications" style="position: relative; width: 460px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
+        <dc-import name="NotificationsSheet" on-navigate="{{bellNavigate}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="460px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
   <sc-if value="{{tableUploadOpen}}" hint-placeholder-val="{{ false }}">
     <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
       <button type="button" aria-label="Close upload league table" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
@@ -861,6 +867,10 @@ class Component extends DCLogic {
       playerOpen: this.state.sheet === 'player',
       openPlayer: () => this.setState({ sheet: 'player' }),
       teamOpen: this.state.sheet === 'team',
+      bellOpen: this.state.sheet === 'bell',
+      openBell: () => this.setState({ sheet: 'bell', bellSeen: true, extraPush: 0 }),
+      hasBellBadge: !this.state.bellSeen || (this.state.extraPush || 0) > 0,
+      bellNavigate: (go) => this.setState(go === 'player' ? { sheet: 'player' } : go === 'match' ? { sheet: 'match', matchEditing: false, matchInfo: null } : go === 'plugin' ? { sheet: 'plugin' } : { sheet: null, tableComp: 'league' }),
       editRowOpen: this.state.sheet === 'editRow',
       tableUploadOpen: this.state.sheet === 'tableUpload',
       tableUploadComp: this.state.tableComp === 'ecl' ? 'Conference League' : 'League',
@@ -879,8 +889,8 @@ class Component extends DCLogic {
       pushBody: this.state.push ? this.state.push[1] : '',
       dismissPush: () => this.setState({ push: null }),
       pushWrap: 'position: fixed; z-index: 70; top: 16px; right: 16px; width: 360px',
-      bellCount: 3 + (this.state.extraPush || 0),
-      bellLabel: 'Notifications (' + (3 + (this.state.extraPush || 0)) + ' unread)',
+      bellCount: (this.state.bellSeen ? 0 : 3) + (this.state.extraPush || 0),
+      bellLabel: 'Notifications (' + ((this.state.bellSeen ? 0 : 3) + (this.state.extraPush || 0)) + ' unread)',
       hasToast: !!this.state.toast,
       toastMsg: this.state.toast || '',
       dismissToast: () => this.setState({ toast: null }),
@@ -958,7 +968,7 @@ class Component extends DCLogic {
         tag: f[7], tagColor: i === 0 ? 'var(--accent-strong)' : 'var(--gold)',
         cardStyle: 'border-radius: 14px; padding: 0; overflow: hidden; color: inherit; font: inherit; cursor: pointer; display: flex; flex-direction: column; text-align: left;' + (i === 0 ? ' box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--team) 55%, transparent); background-color: var(--accent-soft);' : '')
       })),
-      scorerChips: [{ name: '[Scorer]', mins: "12', 81'" }, { name: '[Scorer]', mins: "54' (pen)" }],
+      scorerChips: [['[Player A]', "12', 81'"], ['[Player B]', "54' (pen)"]].map((c) => ({ name: c[0], mins: c[1], label: 'Open ' + c[0], open: () => this.setState({ sheet: 'player' }) })),
       ladder: [
         { pos: 1, team: 'Maccabi Haifa', pts: 29, style: 'display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 700; color: var(--accent-strong)' },
         { pos: 2, team: 'Maccabi Tel Aviv', pts: 25, style: 'display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; color: var(--ink-2)' },
