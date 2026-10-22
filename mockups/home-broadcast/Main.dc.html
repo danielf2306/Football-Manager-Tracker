@@ -538,6 +538,11 @@ a{color:inherit}a:hover{color:inherit}
       <dc-import name="SquadView" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-open-player="{{openPlayerFromTab}}" hint-size="100%,1800px"></dc-import>
     </main>
     </sc-if>
+    <sc-if value="{{isStats}}" hint-placeholder-val="{{ false }}">
+    <main style="width: 100%; max-width: 1152px; margin: 0 auto; box-sizing: border-box; padding: 24px 24px 64px">
+      <dc-import name="StatsView" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-open-player="{{openPlayerFromTab}}" hint-size="100%,1500px"></dc-import>
+    </main>
+    </sc-if>
   </div>
   <sc-if value="{{reviewOpen}}" hint-placeholder-val="{{ false }}">
     <div role="dialog" aria-label="Season review" style="position: fixed; inset: 0; z-index: 35; height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; background: var(--bg)">
@@ -867,7 +872,7 @@ class Component extends DCLogic {
       openReview: () => this.setState({ review: true }),
       closeReview: () => this.setState({ review: false }),
       tabTitle: { home: 'Home', matches: 'Matches', squad: 'Squad', stats: 'Stats', records: 'Records' }[this.state.tab || 'home'],
-      isHome: (this.state.tab || 'home') === 'home', isMatches: this.state.tab === 'matches', isSquad: this.state.tab === 'squad', openPlayerFromTab: () => this.setState({ sheet: 'player' }),
+      isHome: (this.state.tab || 'home') === 'home', isMatches: this.state.tab === 'matches', isSquad: this.state.tab === 'squad', isStats: this.state.tab === 'stats', openPlayerFromTab: () => this.setState({ sheet: 'player' }),
       nav: ['home', 'matches', 'squad', 'stats', 'records'].reduce((o, k) => { const on = (this.state.tab || 'home') === k; o[k] = { cur: on ? 'page' : 'false', go: (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ tab: k }); },
         style: 'display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 11px; text-decoration: none; font-size: 14px; ' + (on ? 'background: var(--accent-soft); color: var(--accent-strong); font-weight: 700' : 'color: var(--ink-2); font-weight: 600') }; return o; }, {}),
       matchOpen: this.state.sheet === 'match',

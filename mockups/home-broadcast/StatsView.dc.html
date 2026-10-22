@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stats tab</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div id="fm-stats-root" style="{{rootStyle}}">
+
+  <sc-if value="{{showSide}}" hint-placeholder-val="{{ true }}">
+    <aside aria-label="Statistics categories" style="position: sticky; top: 8px; align-self: start; padding: 14px 11px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--card-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px)">
+      <div style="padding: 0 6px 16px">
+        <div style="font-size: 14px; font-weight: 700">Statistics</div>
+        <div style="font-size: 11px; color: var(--ink-3)">{{totalLabel}}</div>
+      </div>
+      <nav style="display: flex; flex-direction: column; gap: 3px">
+        <button type="button" onClick="{{goSummary}}" aria-current="{{summaryCur}}" style="{{summaryNavStyle}}"><span aria-hidden="true">✦</span>Summary</button>
+        <div style="height: 1px; background: var(--line-soft); margin: 8px 4px"></div>
+        <sc-for list="{{sideCats}}" as="c" hint-placeholder-count="10"><button type="button" onClick="{{c.go}}" aria-current="{{c.cur}}" style="{{c.style}}"><span aria-hidden="true">{{c.emoji}}</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{c.label}}</span><span style="{{c.ctStyle}}">{{c.count}}</span></button></sc-for>
+      </nav>
+    </aside>
+  </sc-if>
+
+  <div style="min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+    <sc-if value="{{isSummary}}" hint-placeholder-val="{{ true }}">
+
+      <section aria-label="Season verdict" style="display: flex; gap: 15px; align-items: center; padding: 15px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--card-bg); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px)">
+        <div role="img" aria-label="{{ringAria}}" style="{{ringStyle}}">
+          <div style="position: absolute; inset: 7px; border-radius: 50%; background: var(--surface)"></div>
+          <div style="position: absolute; inset: 0; display: grid; place-content: center; text-align: center; z-index: 1">
+            <b style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 20px; letter-spacing: -.02em; line-height: 1">{{v.winPct}}</b>
+            <small style="display: block; font-size: 8px; font-weight: 800; letter-spacing: .1em; color: var(--ink-3); margin-top: 2px">WIN RATE</small>
+          </div>
+        </div>
+        <div style="flex: 1; min-width: 0">
+          <div style="{{lab}}">Season so far</div>
+          <div style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 27px; font-weight: 800; letter-spacing: -.02em; margin: 3px 0 8px">{{v.record}}</div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap">
+            <span style="{{pillW}}">{{v.pts}}</span>
+            <span style="{{pillGold}}">{{v.gd}}</span>
+            <span style="{{pillAccent}}">{{v.ppg}}</span>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div style="{{labMb}}">Headline</div>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px">
+          <sc-for list="{{headline}}" as="h" hint-placeholder-count="4"><div style="padding: 11px 6px; text-align: center; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--card-bg)"><div style="font-size: 8.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; font-weight: 700">{{h.label}}</div><div style="{{h.vStyle}}">{{h.value}}</div></div></sc-for>
+        </div>
+      </section>
+
+      <section>
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px">
+          <div style="{{lab}}">Standouts this season</div>
+          <span style="font-size: 10.5px; font-weight: 700; color: var(--accent-strong)">{{standNote}}</span>
+        </div>
+        <div style="{{standGrid}}">
+          <sc-for list="{{standouts}}" as="s" hint-placeholder-count="4"><button type="button" onClick="{{s.go}}" style="padding: 12px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--card-bg); color: var(--ink); text-align: left; cursor: pointer; font: inherit; min-width: 0"><div style="{{s.pinStyle}}"><span style="width: 5px; height: 5px; border-radius: 50%; background: currentColor"></span>{{s.cat}}</div><div style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 23px; font-weight: 800; margin: 6px 0 1px; letter-spacing: -.01em">{{s.big}}</div><div style="font-size: 11.5px; color: var(--ink-2); font-weight: 600; line-height: 1.3">{{s.sub}}</div></button></sc-for>
+        </div>
+      </section>
+
+      <section>
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0 10px">
+          <div style="{{lab}}">{{browseLabel}}</div>
+          <button type="button" onClick="{{toggleCustomize}}" aria-pressed="{{customizingStr}}" style="flex: none; border: 0; background: transparent; padding: 4px 0; cursor: pointer; font: 700 11px Archivo, sans-serif; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-3)">{{customizeLabel}}</button>
+        </div>
+
+        <sc-if value="{{notCustomizing}}" hint-placeholder-val="{{ true }}">
+          <div style="{{catGrid}}">
+            <sc-for list="{{gridCats}}" as="c" hint-placeholder-count="10"><button type="button" onClick="{{c.go}}" style="padding: 13px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--card-bg); color: var(--ink); text-align: left; cursor: pointer; font: inherit; display: flex; flex-direction: column; min-width: 0">
+              <div style="display: flex; justify-content: space-between; align-items: center"><span aria-hidden="true" style="font-size: 19px">{{c.emoji}}</span><span style="font-size: 10px; color: var(--ink-3); background: var(--surface-2); padding: 2px 8px; border-radius: 999px">{{c.count}}</span></div>
+              <div style="font-weight: 800; font-size: 13.5px; margin: 9px 0">{{c.label}}</div>
+              <div style="min-height: 30px; display: flex; align-items: flex-end">
+                <sc-if value="{{c.pv.isStat}}" hint-placeholder-val="{{ true }}"><div style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 22px; font-weight: 800; letter-spacing: -.01em">{{c.pv.text}}</div></sc-if>
+                <sc-if value="{{c.pv.isPill}}" hint-placeholder-val="{{ false }}"><span style="{{c.pv.pillStyle}}">{{c.pv.text}}</span></sc-if>
+                <sc-if value="{{c.pv.isBar}}" hint-placeholder-val="{{ false }}"><div style="height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; width: 100%; margin-bottom: 4px"><i style="{{c.pv.barStyle}}"></i></div></sc-if>
+                <sc-if value="{{c.pv.isForm}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 4px"><sc-for list="{{c.pv.form}}" as="f" hint-placeholder-count="5"><span style="{{f.style}}">{{f.r}}</span></sc-for></div></sc-if>
+                <sc-if value="{{c.pv.isSpark}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true" style="width: 100%; height: 30px; overflow: visible"><polyline points="{{c.pv.spark}}" fill="none" stroke="var(--accent-strong)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"></polyline></svg></sc-if>
+              </div>
+              <div style="font-size: 10.5px; color: var(--ink-3); margin-top: 8px; font-weight: 600">{{c.pv.note}}</div>
+            </button></sc-for>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{customizing}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 14px">
+            <div>
+              <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px">
+                <div style="{{lab}}">Show on summary</div>
+                <sc-if value="{{canReset}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{resetLayout}}" style="border: 0; background: transparent; cursor: pointer; padding: 2px 0; font: 600 11px Archivo, sans-serif; color: var(--ink-3)">Reset</button></sc-if>
+              </div>
+              <div style="display: flex; flex-wrap: wrap; gap: 6px">
+                <sc-for list="{{toggleCats}}" as="c" hint-placeholder-count="10"><button type="button" onClick="{{c.toggle}}" aria-pressed="{{c.onStr}}" style="{{c.style}}"><span aria-hidden="true" style="font-size: 14px">{{c.emoji}}</span><span style="max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{c.label}}</span><sc-if value="{{c.on}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="color: var(--accent-strong)">✓</span></sc-if></button></sc-for>
+              </div>
+            </div>
+            <sc-if value="{{showOrder}}" hint-placeholder-val="{{ true }}">
+              <div>
+                <div style="{{labMb}}">Order</div>
+                <sc-for list="{{orderCats}}" as="c" hint-placeholder-count="10"><div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: 6px; border-radius: 10px; border: 1px solid var(--line-soft); background: var(--surface-2); font-size: 12.5px">
+                  <span aria-hidden="true" style="display: flex; flex-direction: column; gap: 2px; flex: none; color: var(--ink-4)"><i style="display: block; width: 13px; height: 2px; border-radius: 1px; background: currentColor"></i><i style="display: block; width: 13px; height: 2px; border-radius: 1px; background: currentColor"></i><i style="display: block; width: 13px; height: 2px; border-radius: 1px; background: currentColor"></i></span>
+                  <span aria-hidden="true" style="font-size: 16px; flex: none">{{c.emoji}}</span>
+                  <span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600">{{c.label}}</span>
+                  <span style="font-size: 11px; color: var(--ink-3); flex: none">{{c.count}}</span>
+                  <button type="button" aria-label="Move up" title="Move up" onClick="{{c.up}}" disabled="{{c.upOff}}" style="{{c.upStyle}}">▲</button>
+                  <button type="button" aria-label="Move down" title="Move down" onClick="{{c.down}}" disabled="{{c.downOff}}" style="{{c.downStyle}}">▼</button>
+                </div></sc-for>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{isCategory}}" hint-placeholder-val="{{ false }}">
+      <div>
+        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px">
+          <button type="button" onClick="{{goSummary}}" aria-label="Back to summary" style="width: 34px; height: 34px; flex: none; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 800 20px Archivo, sans-serif; line-height: 1; cursor: pointer; display: grid; place-items: center; padding-bottom: 3px">‹</button>
+          <h3 style="margin: 0; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 20px; font-weight: 800; display: flex; align-items: center; gap: 8px; min-width: 0"><span aria-hidden="true">{{cat.emoji}}</span>{{cat.label}}</h3>
+          <span style="margin-left: auto; flex: none; font-size: 10px; color: var(--ink-3); background: var(--surface-2); padding: 2px 8px; border-radius: 999px">{{cat.countLabel}}</span>
+        </div>
+        <div role="tablist" aria-label="Categories" style="{{indexStyle}}">
+          <sc-for list="{{chipCats}}" as="c" hint-placeholder-count="10"><button type="button" role="tab" aria-selected="{{c.cur}}" onClick="{{c.go}}" style="{{c.style}}"><span aria-hidden="true">{{c.emoji}}</span>{{c.short}}</button></sc-for>
+        </div>
+        <div style="{{secGrid}}">
+          <sc-for list="{{sections}}" as="s" hint-placeholder-count="6"><section style="{{s.style}}">
+            <div style="display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; margin-bottom: 12px"><span style="font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2)">{{s.title}}</span><span style="font-size: 10.5px; color: var(--ink-3); font-weight: 600">{{s.meta}}</span></div>
+            <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 8px">
+              <div style="height: 8px; width: 82%; border-radius: 999px; background: var(--surface-3)"></div>
+              <div style="height: 8px; width: 64%; border-radius: 999px; background: var(--surface-3)"></div>
+              <div style="height: 8px; width: 46%; border-radius: 999px; background: var(--surface-3)"></div>
+            </div>
+            <div style="margin-top: 12px; font-size: 10.5px; font-weight: 700; color: var(--ink-4)">Content arrives in the next design step</div>
+          </section></sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+  </div>
+</div>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onOpenPlayer":{"editor":null},"$preview":{"width":1100,"height":1500}}'>
+const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--sky:#38bdf8;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--sky-soft:rgba(56,189,248,.13);--on-team:#04120a;--card-bg:color-mix(in srgb,var(--surface) 86%,transparent);--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
+const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--sky:#0369a1;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--gold-soft:rgba(154,111,0,.12);--sky-soft:rgba(3,105,161,.1);--on-team:#04120a;--card-bg:color-mix(in srgb,var(--surface) 92%,transparent);--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
+
+// The ten categories, in code order (Statistics.tsx STAT_CATEGORIES), with the
+// sections SECTION_TO_CATEGORY routes into each. `span` = full-width card.
+const CATS = [
+  { id: 'analysisCat', label: 'Match Analysis', emoji: '📊', secs: [['Home vs Away'], ['Performance by month'], ['By competition'], ['Winning margins'], ['Result rates'], ['Momentum'], ['Fixture congestion']] },
+  { id: 'playingStyleCat', label: 'Playing Style', emoji: '🎮', secs: [['Playing style', 'identity', 1], ['Match stats · us vs them', 'per game', 1], ['Attack & build-up'], ['Defence & discipline'], ['Goal timing'], ['Goal source'], ['Tactical DNA'], ['Red-card impact']] },
+  { id: 'playersCat', label: 'Players · Goals', emoji: '🎯', secs: [['Goal contributions', '', 1], ['Per-90 leaderboard'], ['Decisiveness'], ['Multi-goal games'], ['Squad reliance'], ['Penalty specialists'], ['Academy & youth'], ['Impact score']] },
+  { id: 'playersFormCat', label: 'Players · Form', emoji: '⭐', secs: [['Ratings distribution'], ['Rating consistency'], ['Hot players'], ['Power rankings'], ['Compare players', '', 1], ['Discipline'], ['Player milestones']] },
+  { id: 'leagueAnalysisCat', label: 'League Analysis', emoji: '📈', secs: [['League analysis', '', 1], ['League position'], ['Strength of schedule'], ['Rolling form'], ['xG analysis']] },
+  { id: 'streaksCat', label: 'Streaks & Records', emoji: '🔥', secs: [['Season timeline', '', 1], ['Season milestones'], ['Half-season split'], ['Dominance index'], ['Season streaks'], ['Season highs']] },
+  { id: 'projectionsCat', label: 'Projections', emoji: '📐', secs: [['League projection', '', 1], ['Goals projection'], ['Outcome projection'], ['Top-scorer pace'], ['xG projection']] },
+  { id: 'lineupCat', label: 'Lineup & Partnerships', emoji: '🤝', secs: [['Goals by position'], ['Goal partnerships', 'assist → goal', 1], ['Squad usage'], ['Lineup core'], ['Top creators']] },
+  { id: 'rivalsCat', label: 'Rivals', emoji: '⚔️', secs: [['Rival managers'], ['Rivals', '14 faced', 1], ['Formations faced'], ['Bogey teams']] },
+  { id: 'stadiumsCat', label: 'Stadiums', emoji: '🏟️', secs: [['Stadiums', '15 visited', 1]] }
+];
+const TOTAL = CATS.reduce((s, c) => s + c.secs.length, 0);
+
+// Same 16 matches as the Home & Matches tabs, chronological — for the previews.
+const CHRONO = [[2, 0], [0, 1], [4, 1], [4, 1], [2, 2], [3, 0], [2, 0], [2, 1], [4, 0], [1, 0], [5, 1], [2, 0], [2, 0], [1, 1], [1, 4], [3, 1]];
+let acc = 0;
+const PTS = CHRONO.map((m) => (acc += m[0] > m[1] ? 3 : m[0] === m[1] ? 1 : 0));
+const SPARK = PTS.map((p, i) => ((i / (PTS.length - 1)) * 100).toFixed(1) + ',' + (30 - (p / PTS[PTS.length - 1]) * 28).toFixed(1)).join(' ');
+const FORM5 = CHRONO.slice(-5).map((m) => (m[0] > m[1] ? 'W' : m[0] < m[1] ? 'L' : 'D'));
+
+const pill = (bg, fg) => 'display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; background: ' + bg + '; color: ' + fg;
+const PREVIEW = {
+  analysisCat: { isStat: true, text: '89%', note: 'home win rate' },
+  playingStyleCat: { isBar: true, barStyle: 'display: block; height: 100%; width: 57%; border-radius: 999px; background: var(--accent-strong)', note: '57% avg possession' },
+  playersCat: { isPill: true, pillStyle: pill('var(--gold-soft)', 'var(--gold)'), text: '⚽ [Player A] 14', note: '38 scored total' },
+  playersFormCat: { isForm: true, form: FORM5.map((r) => ({ r: r, style: 'width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; font-size: 9px; font-weight: 800; color: #fff; background: ' + (r === 'W' ? 'var(--pos)' : r === 'L' ? 'var(--neg)' : 'var(--ink-4)') })), note: 'recent form' },
+  leagueAnalysisCat: { isSpark: true, spark: SPARK, note: 'points trend' },
+  streaksCat: { isPill: true, pillStyle: pill('var(--pos-soft)', 'var(--pos)'), text: '8 win run', note: 'longest win streak' },
+  projectionsCat: { isStat: true, text: '38', note: '2.38 ppg pace' },
+  lineupCat: { isPill: true, pillStyle: pill('var(--accent-soft)', 'var(--accent-strong)'), text: '[Player A] 16', note: 'most appearances' },
+  rivalsCat: { isStat: true, text: '14', note: 'opponents faced' },
+  stadiumsCat: { isStat: true, text: '15', note: 'grounds visited' }
+};
+const STANDOUTS = [
+  { cat: 'Players · Goals', to: 'playersCat', tint: 'var(--gold)', big: '14', sub: '[Player A] goals — top scorer' },
+  { cat: 'Match Analysis', to: 'analysisCat', tint: 'var(--sky)', big: '89%', sub: 'Home win rate' },
+  { cat: 'Streaks & Records', to: 'streaksCat', tint: 'var(--pos)', big: '5–1', sub: 'Biggest win · Omonoia' },
+  { cat: 'Playing Style', to: 'playingStyleCat', tint: 'var(--accent-strong)', big: '7', sub: 'Clean sheets in 16' }
+];
+const HEADLINE = [['Poss', '57%', true], ['xG/m', '2.05', true], ['Conv', '16%', false], ['PPDA', '9.4', false]];
+
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { view: 'summary', customizing: false, order: [], hidden: {} }; }
+  setView(v) { this.setState({ view: v }); try { const el = document.getElementById('fm-stats-root'); if (el) el.scrollIntoView({ block: 'start', behavior: 'auto' }); } catch (e) {} }
+  renderVals() {
+    const st = this.state;
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const mobile = (this.props.variant ?? 'desktop') === 'mobile';
+    const byId = {}; CATS.forEach((c) => { byId[c.id] = c; });
+    const ordered = [];
+    st.order.forEach((id) => { if (byId[id] && ordered.indexOf(byId[id]) < 0) ordered.push(byId[id]); });
+    CATS.forEach((c) => { if (ordered.indexOf(c) < 0) ordered.push(c); });
+    const visible = ordered.filter((c) => !st.hidden[c.id]);
+    const active = st.view !== 'summary' ? visible.find((c) => c.id === st.view) : null;
+    const isCat = Boolean(active);
+    const persist = (order, hidden) => this.setState({ order: order, hidden: hidden });
+    const move = (id, dir) => {
+      const ids = ordered.map((c) => c.id);
+      const i = ids.indexOf(id);
+      let j = i + dir;
+      while (j >= 0 && j < ids.length && st.hidden[ids[j]]) j += dir;
+      if (i < 0 || j < 0 || j >= ids.length) return;
+      const t = ids[i]; ids[i] = ids[j]; ids[j] = t;
+      persist(ids, st.hidden);
+    };
+    const lab = 'font-size: 10px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)';
+    const navBtn = (on) => 'display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 10px; border: 0; width: 100%; text-align: left; cursor: pointer; font: ' + (on ? '700' : '600') + ' 13px Archivo, sans-serif; background: ' + (on ? 'var(--accent-soft)' : 'transparent') + '; color: ' + (on ? 'var(--accent-strong)' : 'var(--ink-2)');
+    const ctrl = (off) => 'width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font-size: 11px; cursor: ' + (off ? 'default' : 'pointer') + '; opacity: ' + (off ? '.3' : '1');
+    const ringColor = 75 >= 55 ? 'var(--pos)' : 'var(--accent-strong)';
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' --team: ' + (this.props.accent ?? '#00A651') + '; display: ' + (mobile ? 'block' : 'grid') + '; grid-template-columns: 210px minmax(0, 1fr); gap: 24px; align-items: start; scroll-margin-top: ' + (mobile ? '140px' : '16px') + '; color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums',
+      showSide: !mobile,
+      totalLabel: TOTAL + ' stats',
+      lab: lab,
+      labMb: lab + '; margin-bottom: 8px',
+      goSummary: () => this.setView('summary'),
+      summaryCur: isCat ? 'false' : 'page',
+      summaryNavStyle: navBtn(!isCat),
+      sideCats: visible.map((c) => ({
+        emoji: c.emoji, label: c.label, count: c.secs.length,
+        cur: active && active.id === c.id ? 'page' : 'false',
+        style: navBtn(active && active.id === c.id),
+        ctStyle: 'flex: none; font-size: 10px; color: ' + (active && active.id === c.id ? 'var(--accent-strong)' : 'var(--ink-4)'),
+        go: () => this.setView(c.id)
+      })),
+      isSummary: !isCat,
+      isCategory: isCat,
+      ringAria: 'Win rate 75%',
+      ringStyle: 'position: relative; flex: none; width: 84px; height: 84px; border-radius: 50%; background: conic-gradient(' + ringColor + ' 75%, var(--surface-3) 0)',
+      v: { winPct: '75%', record: '9–2–1', pts: '29 PTS', gd: '+17 GD', ppg: '2.42 PPG' },
+      pillW: pill('var(--pos-soft)', 'var(--pos)'),
+      pillGold: pill('var(--gold-soft)', 'var(--gold)'),
+      pillAccent: pill('var(--accent-soft)', 'var(--accent-strong)'),
+      headline: HEADLINE.map((h) => ({ label: h[0], value: h[1], vStyle: 'font-size: 17px; font-weight: 800; margin-top: 3px; color: ' + (h[2] ? 'var(--accent-strong)' : 'var(--ink)') })),
+      standNote: 'from ' + TOTAL + ' stats →',
+      standGrid: 'display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px',
+      standouts: STANDOUTS.map((s) => ({
+        cat: s.cat, big: s.big, sub: s.sub,
+        pinStyle: 'display: inline-flex; align-items: center; gap: 5px; font-size: 9.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: ' + s.tint,
+        go: () => { if (!st.hidden[s.to]) this.setView(s.to); }
+      })),
+      browseLabel: 'Browse all ' + TOTAL + ' stats',
+      customizing: st.customizing,
+      notCustomizing: !st.customizing,
+      customizingStr: st.customizing ? 'true' : 'false',
+      customizeLabel: st.customizing ? 'Done' : 'Customize',
+      toggleCustomize: () => this.setState({ customizing: !st.customizing }),
+      catGrid: 'display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px',
+      gridCats: visible.map((c) => ({ emoji: c.emoji, label: c.label, count: c.secs.length, pv: Object.assign({ isStat: false, isPill: false, isBar: false, isForm: false, isSpark: false, form: [] }, PREVIEW[c.id]), go: () => this.setView(c.id) })),
+      canReset: st.order.length > 0 || Object.keys(st.hidden).some((k) => st.hidden[k]),
+      resetLayout: () => persist([], {}),
+      toggleCats: ordered.map((c) => {
+        const on = !st.hidden[c.id];
+        return {
+          emoji: c.emoji, label: c.label, on: on, onStr: on ? 'true' : 'false',
+          style: 'display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px; cursor: pointer; font: 600 12px Archivo, sans-serif; border: 1px solid ' + (on ? 'color-mix(in srgb, var(--team) 45%, transparent)' : 'var(--line)') + '; background: ' + (on ? 'var(--accent-soft)' : 'var(--surface-2)') + '; color: ' + (on ? 'var(--ink)' : 'var(--ink-3)'),
+          toggle: () => { const h = Object.assign({}, st.hidden); h[c.id] = !h[c.id]; persist(ordered.map((x) => x.id), h); }
+        };
+      }),
+      showOrder: visible.length > 1,
+      orderCats: visible.map((c, i) => ({
+        emoji: c.emoji, label: c.label, count: c.secs.length,
+        upOff: i === 0, downOff: i === visible.length - 1,
+        upStyle: ctrl(i === 0), downStyle: ctrl(i === visible.length - 1),
+        up: () => move(c.id, -1), down: () => move(c.id, 1)
+      })),
+      cat: active ? { emoji: active.emoji, label: active.label, countLabel: active.secs.length + ' stats' } : { emoji: '', label: '', countLabel: '' },
+      indexStyle: 'position: sticky; top: ' + (mobile ? '122px' : '0') + '; z-index: 5; display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 9px 24px 9px 0; margin-bottom: 4px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%)',
+      chipCats: visible.map((c) => {
+        const on = active && active.id === c.id;
+        return {
+          emoji: c.emoji, short: c.label.split(' ·')[0].split(' &')[0], cur: on ? 'true' : 'false',
+          style: 'flex: none; height: 30px; padding: 0 12px; display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; cursor: pointer; white-space: nowrap; font: 700 12px Archivo, sans-serif; border: 1px solid ' + (on ? 'transparent' : 'var(--line)') + '; background: ' + (on ? 'var(--team)' : 'var(--surface-2)') + '; color: ' + (on ? 'var(--on-team)' : 'var(--ink-2)'),
+          go: () => this.setView(c.id)
+        };
+      }),
+      secGrid: 'display: grid; grid-template-columns: ' + (mobile ? 'minmax(0, 1fr)' : 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))') + '; gap: 11px; margin-top: 8px',
+      sections: active ? active.secs.map((s) => ({
+        title: s[0], meta: s[1] || '',
+        style: 'min-width: 0; padding: 15px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--card-bg)' + (s[2] ? '; grid-column: 1 / -1' : '')
+      })) : []
+    };
+  }
+}
+</script>
+</x-dc>
+</body>
+</html>
