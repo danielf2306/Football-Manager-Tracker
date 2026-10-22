@@ -77,6 +77,22 @@
       "h": 1800,
       "title": "Sheet · Head-to-head",
       "is_interactive": true
+    },
+    "ManagerSheet.dc.html": {
+      "x": 6100,
+      "y": 0,
+      "w": 460,
+      "h": 1100,
+      "title": "Sheet · Manager profile",
+      "is_interactive": true
+    },
+    "CompetitionPage.dc.html": {
+      "x": 6640,
+      "y": 0,
+      "w": 960,
+      "h": 1700,
+      "title": "Page · Competition",
+      "is_interactive": true
     }
   },
   "createdOnFiles": {
@@ -127,7 +143,9 @@
     "PlayerSheet.dc.html",
     "TeamSheet.dc.html",
     "SeasonReview.dc.html",
-    "RivalSheet.dc.html"
+    "RivalSheet.dc.html",
+    "ManagerSheet.dc.html",
+    "CompetitionPage.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"

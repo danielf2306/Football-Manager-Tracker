@@ -210,7 +210,7 @@ a{color:inherit}a:hover{color:inherit}
         <h2 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Trophies this season</h2>
         <div style="display: flex; flex-wrap: wrap; gap: 8px">
           <sc-for list="{{trophies}}" as="tr" hint-placeholder-count="2">
-            <button type="button" style="display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px 8px 8px; border-radius: 12px; background: rgba(251,191,36,.10); border: 1px solid rgba(251,191,36,.35); color: inherit; font: inherit; text-align: left; cursor: pointer">
+            <button type="button" onClick="{{openCompetition}}" style="display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px 8px 8px; border-radius: 12px; background: rgba(251,191,36,.10); border: 1px solid rgba(251,191,36,.35); color: inherit; font: inherit; text-align: left; cursor: pointer">
               <span style="{{tr.iconStyle}}">
                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{tr.d1}}"></path><path d="{{tr.d2}}"></path></svg>
               </span>
@@ -505,14 +505,19 @@ a{color:inherit}a:hover{color:inherit}
   </div>
   <sc-if value="{{reviewOpen}}" hint-placeholder-val="{{ false }}">
     <div role="dialog" aria-label="Season review" style="position: fixed; inset: 0; z-index: 35; height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; background: var(--bg)">
-      <dc-import name="SeasonReview" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-back="{{closeReview}}" on-open-match="{{openMatch}}" on-open-player="{{openPlayer}}" hint-size="100%,100%"></dc-import>
+      <dc-import name="SeasonReview" on-open-competition="{{openCompetition}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-back="{{closeReview}}" on-open-match="{{openMatch}}" on-open-player="{{openPlayer}}" hint-size="100%,100%"></dc-import>
+    </div>
+  </sc-if>
+  <sc-if value="{{compOpen}}" hint-placeholder-val="{{ false }}">
+    <div role="dialog" aria-label="Competition" style="position: fixed; inset: 0; z-index: 36; height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; background: var(--bg)">
+      <dc-import name="CompetitionPage" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-back="{{closeComp}}" on-open-player="{{openPlayer}}" on-select-season="{{selectSeason}}" hint-size="100%,100%"></dc-import>
     </div>
   </sc-if>
   <sc-if value="{{matchOpen}}" hint-placeholder-val="{{ false }}">
     <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
       <button type="button" aria-label="Close match details" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
       <div role="dialog" aria-label="Match details" style="position: relative; width: 460px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
-        <dc-import name="MatchSheet" on-open-player="{{openPlayer}}" on-open-team="{{openTeam}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="460px,100%"></dc-import>
+        <dc-import name="MatchSheet" on-open-competition="{{openCompetition}}" on-open-manager="{{openManager}}" on-open-player="{{openPlayer}}" on-open-team="{{openTeam}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="460px,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -529,6 +534,14 @@ a{color:inherit}a:hover{color:inherit}
       <button type="button" aria-label="Close team profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
       <div role="dialog" aria-label="Team profile" style="position: relative; width: 460px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
         <dc-import name="TeamSheet" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="460px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{managerOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
+      <button type="button" aria-label="Close manager profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
+      <div role="dialog" aria-label="Manager profile" style="position: relative; width: 460px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
+        <dc-import name="ManagerSheet" on-open-team="{{openTeam}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="460px,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -650,6 +663,10 @@ class Component extends DCLogic {
       showSeason: () => this.setState({ mode: 'season' }),
       showAll: () => this.setState({ mode: 'all' }),
       reviewOpen: !!this.state.review,
+      compOpen: !!this.state.comp,
+      openCompetition: () => this.setState({ comp: true, sheet: null, sheetFull: false }),
+      closeComp: () => this.setState({ comp: false }),
+      selectSeason: () => this.setState({ comp: false, review: false, sheet: null, mode: 'season' }),
       openReview: () => this.setState({ review: true }),
       closeReview: () => this.setState({ review: false }),
       matchOpen: this.state.sheet === 'match',
@@ -657,6 +674,8 @@ class Component extends DCLogic {
       playerOpen: this.state.sheet === 'player',
       openPlayer: () => this.setState({ sheet: 'player' }),
       teamOpen: this.state.sheet === 'team',
+      managerOpen: this.state.sheet === 'manager',
+      openManager: () => this.setState({ sheet: 'manager' }),
       rivalOpen: this.state.sheet === 'rival',
       openRival: () => this.setState({ sheet: 'rival' }),
       openTeam: () => this.setState({ sheet: 'team' }),
