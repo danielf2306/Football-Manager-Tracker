@@ -1,1 +1,98 @@
-{"v":3,"createdOnFiles":{"v":1,"at":"2026-10-22T03:50:00Z"},"title":"FM Tracker — Home refresh","launch":{"view":"canvas"},"pages":[],"boards":{"Main.dc.html":{"x":0,"y":0,"w":1440,"h":1900,"title":"Home · Desktop","expand":"fill","is_interactive":true},"Mobile.dc.html":{"x":1520,"y":0,"w":390,"h":844,"title":"Home · Mobile","is_interactive":true},"Category.dc.html":{"x":0,"y":2320,"w":1440,"h":1560,"title":"All stats · Trajectory · Desktop","expand":"fill","is_interactive":true},"CategoryMobile.dc.html":{"x":1520,"y":2320,"w":390,"h":844,"title":"All stats · Trajectory · Mobile","is_interactive":true}},"order":["Main.dc.html","Mobile.dc.html","Category.dc.html","CategoryMobile.dc.html"],"notes":{"t1":{"x":0,"y":-300,"text":"Home — Broadcast refresh","kind":"title1","maxW":1910},"t2":{"x":0,"y":2020,"text":"All stats — category view","kind":"title1","maxW":1910},"n1":{"x":1990,"y":0,"text":"Mobile frames are a real 390×844 phone: press Play and scroll. Header stays pinned, the tab bar is fixed, and the last card stops 16px above it.","w":280}},"designSystems":[]}
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Category.dc.html": {
+      "expand": "fill",
+      "h": 1560,
+      "is_interactive": true,
+      "title": "All stats · Category · Desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 3320
+    },
+    "CategoryMobile.dc.html": {
+      "h": 1800,
+      "is_interactive": true,
+      "title": "All stats · Category · Mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 3320,
+      "expand": "fill"
+    },
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 1900,
+      "is_interactive": true,
+      "title": "Home · Desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "MatchSheet.dc.html": {
+      "h": 1500,
+      "is_interactive": true,
+      "title": "Sheet · Match details",
+      "w": 460,
+      "x": 2400,
+      "y": 0
+    },
+    "Mobile.dc.html": {
+      "h": 3000,
+      "is_interactive": true,
+      "title": "Home · Mobile",
+      "w": 390,
+      "x": 1520,
+      "y": 0,
+      "expand": "fill"
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-10-22T03:50:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "n1": {
+      "text": "Mobile frames are a phone-width page (390): they scroll like the app. Header pinned on top; tab bar and the + buttons pinned at the bottom; sheets open as 90% bottom sheets.",
+      "w": 280,
+      "x": 1990,
+      "y": 0
+    },
+    "n2": {
+      "maxH": 110,
+      "text": "Shared sheets — imported by every screen. Desktop opens them as a right-hand panel, mobile as a 90% bottom sheet.",
+      "w": 460,
+      "x": 1910,
+      "y": -570
+    },
+    "t1": {
+      "kind": "title1",
+      "maxW": 1910,
+      "text": "Home — Broadcast refresh",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "t2": {
+      "kind": "title1",
+      "maxW": 1910,
+      "text": "All stats — category view",
+      "w": 240,
+      "x": 0,
+      "y": 3020
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Mobile.dc.html",
+    "Category.dc.html",
+    "CategoryMobile.dc.html",
+    "MatchSheet.dc.html"
+  ],
+  "pages": [],
+  "title": "FM Tracker — Home refresh"
+}

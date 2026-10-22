@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Match details sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{tokens}} --team: {{accent}}; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums; position: relative">
+
+  <div style="position: sticky; top: 0; z-index: 3; flex: none; border-bottom: 1px solid var(--line-soft); background: var(--surface)">
+    <sc-if value="{{isMobile}}" hint-placeholder-val="{{ false }}">
+      <button type="button" aria-label="Toggle full height" onClick="{{toggleExpand}}" style="width: 100%; height: 22px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer">
+        <span style="width: 40px; height: 4px; border-radius: 999px; background: var(--surface-3)"></span>
+      </button>
+    </sc-if>
+    <div style="display: flex; align-items: center; gap: 8px; padding: 12px 16px">
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 800">Match details</h2>
+        <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)"><button type="button" style="border: 0; padding: 0; background: transparent; font: inherit; color: var(--accent-strong); cursor: pointer">Ligat Ha'Al</button> · 18/10/26</span>
+      </div>
+      <button type="button" aria-label="Edit match" style="height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 800 11px Archivo, sans-serif; letter-spacing: .1em; text-transform: uppercase; cursor: pointer">Edit</button>
+      <button type="button" aria-label="Delete match" onClick="{{askDelete}}" style="height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--neg) 40%, transparent); background: transparent; color: var(--neg); font: 800 11px Archivo, sans-serif; letter-spacing: .1em; text-transform: uppercase; cursor: pointer">Delete</button>
+      <button type="button" aria-label="Close" onClick="{{close}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+      </button>
+    </div>
+  </div>
+
+  <div style="flex: 1; padding: 16px 16px 28px; display: flex; flex-direction: column; gap: 18px">
+
+    <section aria-label="Result" style="border-radius: 18px; overflow: hidden; border: 1px solid var(--line-soft); background: linear-gradient(160deg, var(--accent-soft), var(--surface-2) 65%)">
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--line-soft)">
+        <button type="button" style="display: flex; align-items: center; gap: 6px; border: 0; padding: 0; background: transparent; font: 800 11px Archivo, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-strong); cursor: pointer"><span style="width: 7px; height: 7px; border-radius: 50%; background: #10b981"></span>Ligat Ha'Al · MD 12</button>
+        <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">Home</span>
+      </div>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 20px 12px 14px">
+        <span style="display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; text-align: center">
+          <span style="width: 52px; height: 52px; border-radius: 15px; background: linear-gradient(150deg, var(--team), color-mix(in srgb, var(--team) 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 15px">MH</span>
+          <span style="font-size: 13px; font-weight: 800; color: var(--accent-strong)">Maccabi Haifa</span>
+        </span>
+        <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 48px; font-weight: 800; line-height: 1; letter-spacing: -.02em">3<span style="color: var(--ink-4); font-size: 30px; padding: 0 6px">–</span>1</span>
+        <button type="button" title="Open Hapoel Be'er Sheva profile" style="display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; border: 0; padding: 0; background: transparent; font: inherit; color: inherit; cursor: pointer">
+          <span style="width: 52px; height: 52px; border-radius: 15px; background: linear-gradient(150deg, #c8102e, color-mix(in srgb, #c8102e 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 14px">HBS</span>
+          <span style="font-size: 13px; font-weight: 800; color: #f87171">Hapoel Be'er Sheva</span>
+        </button>
+      </div>
+      <div style="text-align: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 700; font-size: 11px; letter-spacing: .2em; padding: 8px; color: var(--pos); background: var(--pos-soft)">FULL TIME · WIN</div>
+      <div style="padding: 10px 14px; font-size: 13px; font-weight: 600; color: var(--ink-3); text-align: center">Win · [Player A] brace · <button type="button" style="border: 0; padding: 0; background: transparent; font: inherit; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer">Sammy Ofer Stadium</button></div>
+    </section>
+
+    <section aria-label="Opponent in charge" style="display: flex; flex-direction: column; gap: 8px">
+      <h3 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Hapoel Be'er Sheva · in charge</h3>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <button type="button" style="display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); color: inherit; font: inherit; text-align: left; cursor: pointer">
+          <span style="font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3)">Manager</span>
+          <span style="font-size: 14px; font-weight: 700">[Manager] <span style="color: var(--ink-4)">›</span></span>
+        </button>
+        <div style="display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2)">
+          <span style="font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3)">Formation</span>
+          <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 14px; font-weight: 800">4-3-3</span>
+        </div>
+      </div>
+    </section>
+
+    <section aria-label="Key moments" style="display: flex; flex-direction: column; gap: 6px">
+      <h3 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Key moments</h3>
+      <div>
+        <sc-for list="{{goals}}" as="g" hint-placeholder-count="3">
+          <div style="display: flex; gap: 12px">
+            <span aria-hidden="true" style="width: 16px; flex: none; position: relative">
+              <span style="{{g.lineStyle}}"></span>
+              <span style="position: absolute; left: 2px; top: 50%; transform: translateY(-50%); width: 12px; height: 12px; border-radius: 50%; background: var(--team); box-shadow: 0 0 0 3px var(--accent-soft)"></span>
+            </span>
+            <span style="{{g.rowStyle}}">
+              <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; width: 34px; font-size: 13px; font-weight: 800; color: var(--accent-strong)">{{g.min}}'</span>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink-2)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="m12 7 4 3-1.5 5h-5L8 10z"></path></svg>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+                <span style="font-size: 14px; font-weight: 700"><button type="button" onClick="{{g.openScorer}}" style="border: 0; padding: 0; background: transparent; font: inherit; color: var(--ink); cursor: pointer">{{g.scorer}}</button> <span style="font-size: 11px; font-weight: 700; color: var(--warn)">{{g.tag}}</span></span>
+                <sc-if value="{{g.hasAssist}}" hint-placeholder-val="{{ true }}"><span style="font-size: 12px; color: var(--ink-3)">assist · <button type="button" style="border: 0; padding: 0; background: transparent; font: inherit; color: var(--ink-2); cursor: pointer">{{g.assist}}</button></span></sc-if>
+              </span>
+            </span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <section aria-label="Performance" style="display: flex; flex-direction: column; gap: 8px">
+      <h3 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Performance</h3>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{rings}}" as="r" hint-placeholder-count="3">
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px 12px; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2)">
+            <span role="img" aria-label="{{r.label}} {{r.value}}" style="{{r.ringStyle}}">
+              <span style="width: 48px; height: 48px; border-radius: 50%; background: var(--surface-2); display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 13px; font-weight: 800">{{r.value}}</span>
+            </span>
+            <span style="font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3)">{{r.label}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <section aria-label="Match stats" style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <h3 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Match stats</h3>
+        <button type="button" aria-expanded="{{cmpExpanded}}" onClick="{{toggleCmp}}" style="height: 32px; border: 0; background: transparent; font: 800 11px Archivo, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-strong); cursor: pointer">{{cmpMore}}</button>
+      </div>
+      <div style="border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); padding: 12px 14px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase">
+          <span style="color: var(--accent-strong)">Maccabi Haifa</span><span style="color: #f87171">Hapoel B.S.</span>
+        </div>
+        <sc-for list="{{cmpRows}}" as="c" hint-placeholder-count="7">
+          <div style="display: flex; flex-direction: column; gap: 5px">
+            <div style="display: flex; align-items: baseline; gap: 8px; font-size: 13px">
+              <span style="min-width: 70px; font-weight: {{c.usWeight}}; color: var(--ink)">{{c.us}}</span>
+              <span style="flex: 1; text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3)">{{c.label}}</span>
+              <span style="min-width: 70px; text-align: right; font-weight: {{c.themWeight}}; color: var(--ink)">{{c.them}}</span>
+            </div>
+            <sc-if value="{{c.hasBar}}" hint-placeholder-val="{{ true }}">
+              <div style="display: flex; gap: 3px; height: 5px">
+                <span style="{{c.usBar}}"></span><span style="{{c.themBar}}"></span>
+              </div>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <section aria-label="Advanced stats" style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <h3 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Advanced stats</h3>
+        <button type="button" aria-expanded="{{advExpanded}}" onClick="{{toggleAdv}}" style="height: 32px; border: 0; background: transparent; font: 800 11px Archivo, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-strong); cursor: pointer">{{advMore}}</button>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{advTiles}}" as="t" hint-placeholder-count="6">
+          <div style="display: flex; flex-direction: column; gap: 4px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface-2)">
+            <span style="font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3)">{{t.label}}</span>
+            <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 17px; font-weight: 800; color: var(--accent-strong)">{{t.value}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <section aria-label="Match analysis" style="display: flex; flex-direction: column; gap: 8px">
+      <h3 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Match analysis</h3>
+      <div style="border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); padding: 14px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start">
+        <sc-if value="{{noAnalysis}}" hint-placeholder-val="{{ true }}">
+          <span style="font-size: 13px; line-height: 1.5; color: var(--ink-2)">Get a Claude-written breakdown: tactical read, match summary, and how to improve.</span>
+          <button type="button" onClick="{{analyze}}" style="height: 44px; padding: 0 16px; border-radius: 11px; border: 0; background: var(--team); color: var(--on-team); font: 800 13px Archivo, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"></path></svg>
+            Analyze this match
+          </button>
+        </sc-if>
+        <sc-if value="{{hasAnalysis}}" hint-placeholder-val="{{ false }}">
+          <span style="font-size: 13px; line-height: 1.6; color: var(--ink-2)">[Claude's analysis appears here: tactical read, match summary and how to improve. Cached per match.]</span>
+          <button type="button" onClick="{{analyze}}" style="align-self: flex-end; height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 700 12px Archivo, sans-serif; cursor: pointer">Regenerate</button>
+        </sc-if>
+      </div>
+    </section>
+
+    <section aria-label="Players" style="display: flex; flex-direction: column; gap: 8px">
+      <h3 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Players · 14</h3>
+      <div style="border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); overflow: hidden">
+        <sc-for list="{{players}}" as="p" hint-placeholder-count="14">
+          <button type="button" onClick="{{p.open}}" style="{{p.rowStyle}}">
+            <span style="width: 30px; height: 30px; flex: none; border-radius: 8px; background: var(--surface-3); border: 1px solid var(--line-soft); display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 12px; font-weight: 800; color: var(--ink-2)">{{p.shirt}}</span>
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+              <span style="display: flex; align-items: center; gap: 6px; min-width: 0">
+                <span style="font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.name}}</span>
+                <span style="font-size: 10px; font-weight: 700; color: var(--ink-3)">{{p.pos}}</span>
+                <sc-if value="{{p.motm}}" hint-placeholder-val="{{ false }}"><span style="font-size: 9px; font-weight: 800; letter-spacing: .06em; padding: 2px 5px; border-radius: 5px; background: var(--gold-soft); color: var(--gold)">MOTM</span></sc-if>
+                <sc-if value="{{p.yellow}}" hint-placeholder-val="{{ false }}"><span title="Yellow card" style="display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 700; color: var(--ink-3)"><span style="width: 9px; height: 12px; border-radius: 1.5px; background: #facc15; box-shadow: 0 0 0 1px #b88806 inset"></span>{{p.yellowMin}}</span></sc-if>
+              </span>
+              <span style="font-size: 11px; color: var(--ink-3)">{{p.contribs}}</span>
+              <span style="font-size: 11px; color: var(--ink-3)">{{p.fm}}</span>
+            </span>
+            <span style="{{p.ratingStyle}}">{{p.rating}}</span>
+          </button>
+        </sc-for>
+      </div>
+    </section>
+  </div>
+
+  <sc-if value="{{confirming}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(4, 8, 14, .6)">
+      <div role="alertdialog" aria-label="Delete this match?" style="width: 100%; max-width: 340px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 50px -20px rgba(0,0,0,.8)">
+        <span style="width: 44px; height: 44px; border-radius: 12px; background: var(--neg-soft); color: var(--neg); display: flex; align-items: center; justify-content: center">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"></path><path d="M10 11v6M14 11v6"></path><path d="M5 7l1 13h12l1-13"></path><path d="M9 7V4h6v3"></path></svg>
+        </span>
+        <span style="font-size: 17px; font-weight: 800">Delete this match?</span>
+        <span style="font-size: 13px; line-height: 1.5; color: var(--ink-2)">Hapoel Be'er Sheva · 3-1. This also removes player ratings and goal events recorded against it.</span>
+        <div style="display: flex; gap: 8px; justify-content: flex-end; padding-top: 4px">
+          <button type="button" onClick="{{cancelDelete}}" style="height: 44px; padding: 0 16px; border-radius: 11px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: 700 13px Archivo, sans-serif; cursor: pointer">Cancel</button>
+          <button type="button" onClick="{{cancelDelete}}" style="height: 44px; padding: 0 16px; border-radius: 11px; border: 0; background: var(--neg); color: #ffffff; font: 800 13px Archivo, sans-serif; cursor: pointer">Delete</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onOpenPlayer":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":460,"height":1500}}'>
+const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--warn:#f5b945;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
+const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--warn:#a16207;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--gold-soft:rgba(154,111,0,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
+const CMP = [
+  ['Possession', 58, 42, '58%', '42%', true],
+  ['xG', 2.31, 0.84, '2.31', '0.84', true],
+  ['Shots', 17, 8, '17', '8', true],
+  ['On target', 9, 3, '9', '3', true],
+  ['Clear-cut chances', 4, 1, '4', '1', true],
+  ['Passes', 512, 341, '512/604 · 85%', '341/436 · 78%', true],
+  ['Corners', 7, 3, '7', '3', true],
+  ['Progressive passes', 46, 28, '46', '28', false],
+  ['Final-third passes', 58, 31, '58', '31', false],
+  ['Crosses', 6, 4, '6/21 · 29%', '4/15 · 27%', false],
+  ['Tackles won', 18, 14, '18/24', '14/22', false],
+  ['Headers won', 21, 17, '21/34', '17/34', false],
+  ['Fouls', 9, 13, '9', '13', false],
+  ['Yellow cards', 1, 3, '1', '3', false],
+  ['Distance (km)', 112.4, 109.8, '112.4', '109.8', false],
+  ['OPPDA', null, null, '14.2', '19.8', false, true],
+  ['Average rating', null, null, '7.21', '6.64', false, true]
+];
+const PLAYERS = [
+  ['[Player A]', 9, 'ST', 8.4, '2G · 90 min', 'xG 1.12 · xA 0.10 · pass 79% · 10.4 km', true, null],
+  ['[Player D]', 10, 'AM', 7.9, '1A · 90 min', 'xG 0.21 · xA 0.48 · pass 88% · 11.6 km', false, null],
+  ['[Player B]', 11, 'LW', 7.6, '1G · 1A · 90 min', 'xG 0.79 · xA 0.31 · pass 83% · 10.9 km', false, null],
+  ['[Player R]', 6, 'DM', 7.3, '90 min', 'pass 92% · 11.8 km', false, null],
+  ['[Player C]', 7, 'RW', 7.2, "Off 72' · 72 min", 'xG 0.12 · pass 81% · 8.7 km', false, null],
+  ['[Player N]', 4, 'CB', 7.1, '90 min', 'pass 91% · 9.6 km', false, "38'"],
+  ['[Player S]', 8, 'CM', 7.1, '90 min', 'pass 89% · 11.2 km', false, null],
+  ['[Player M]', 1, 'GK', 7.0, '90 min', 'pass 71% · 4.9 km', false, null],
+  ['[Player P]', 3, 'LB', 7.0, '90 min', 'xA 0.05 · pass 86% · 10.7 km', false, null],
+  ['[Player O]', 5, 'CB', 6.9, '90 min', 'pass 90% · 9.3 km', false, null],
+  ['[Player Q]', 2, 'RB', 6.8, '90 min', 'pass 84% · 10.4 km', false, null],
+  ['[Player E]', 17, 'RW', 6.7, "On 72' · 18 min", 'pass 80% · 2.6 km', false, null],
+  ['[Player F]', 14, 'CM', 6.5, "On 80' · 10 min", 'pass 87% · 1.4 km', false, null],
+  ['[Player G]', 19, 'ST', 0, "On 85' · 5 min", '', false, null]
+];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { cmp: false, adv: false, confirming: false, analysed: false };
+  }
+  renderVals() {
+    const mobile = (this.props.variant ?? 'desktop') === 'mobile';
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const openPlayer = (n) => () => { if (this.props.onOpenPlayer) this.props.onOpenPlayer(n); };
+    const goals = [
+      { min: 12, scorer: '[Player A]', assist: '[Player D]', tag: '' },
+      { min: 54, scorer: '[Player B]', assist: '', tag: '(pen)' },
+      { min: 81, scorer: '[Player A]', assist: '[Player B]', tag: '' }
+    ];
+    const cmpRows = CMP.filter((c) => this.state.cmp || c[5]).map((c) => {
+      const total = (c[1] || 0) + (c[2] || 0);
+      const usShare = total > 0 ? c[1] / total : 0.5;
+      return {
+        label: c[0], us: c[3], them: c[4], hasBar: !c[6],
+        usWeight: c[1] != null && c[1] >= c[2] ? 800 : 500, themWeight: c[2] != null && c[2] > c[1] ? 800 : 500,
+        usBar: 'flex: ' + Math.round(usShare * 100) + '; border-radius: 3px; background: var(--team)',
+        themBar: 'flex: ' + Math.round((1 - usShare) * 100) + '; border-radius: 3px; background: #f87171'
+      };
+    });
+    const advBase = [['Shots', '17'], ['On target', '9'], ['OPPDA', '14.2'], ['Corners', '7'], ['Fouls', '9'], ['Pass %', '86']];
+    const advExtra = [['Shot conv.', '17.6%'], ['Pens scored/won', '1/1'], ['Clear-cut', '4'], ['Crosses', '6/21 · 29%'], ['Final-3rd passes', '58'], ['Offsides', '2']];
+    const ring = (pct) => 'width: 62px; height: 62px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: conic-gradient(var(--team) 0 ' + pct + '%, var(--surface-3) ' + pct + '% 100%)';
+    return {
+      tokens: light ? LIGHT : DARK,
+      accent: this.props.accent ?? '#00A651',
+      isMobile: mobile,
+      close: () => { if (this.props.onClose) this.props.onClose(); },
+      toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
+      askDelete: () => this.setState({ confirming: true }),
+      cancelDelete: () => this.setState({ confirming: false }),
+      confirming: this.state.confirming,
+      goals: goals.map((g, i) => ({
+        min: g.min, scorer: g.scorer, assist: g.assist, hasAssist: !!g.assist, tag: g.tag, openScorer: openPlayer(g.scorer),
+        lineStyle: 'position: absolute; left: 7px; width: 2px; background: var(--line); top: ' + (i === 0 ? '50%' : '0') + '; bottom: ' + (i === goals.length - 1 ? '50%' : '0'),
+        rowStyle: 'flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 11px 0;' + (i < goals.length - 1 ? ' border-bottom: 1px solid var(--line-soft);' : '')
+      })),
+      rings: [{ label: 'Poss', value: '58%', ringStyle: ring(58) }, { label: 'Pass', value: '86%', ringStyle: ring(86) }, { label: 'xG', value: '2.31', ringStyle: ring(77) }],
+      cmpRows: cmpRows,
+      cmpExpanded: this.state.cmp ? 'true' : 'false',
+      cmpMore: this.state.cmp ? 'Show less' : 'Show all · +' + CMP.filter((c) => !c[5]).length,
+      toggleCmp: () => this.setState({ cmp: !this.state.cmp }),
+      advTiles: (this.state.adv ? advBase.concat(advExtra) : advBase).map((t) => ({ label: t[0], value: t[1] })),
+      advExpanded: this.state.adv ? 'true' : 'false',
+      advMore: this.state.adv ? 'Show less' : 'Show all · +' + advExtra.length,
+      toggleAdv: () => this.setState({ adv: !this.state.adv }),
+      noAnalysis: !this.state.analysed,
+      hasAnalysis: this.state.analysed,
+      analyze: () => this.setState({ analysed: true }),
+      players: PLAYERS.map((p, i) => {
+        const r = p[3];
+        const col = r >= 8 ? 'var(--pos)' : r >= 7.3 ? 'var(--accent-strong)' : 'var(--warn)';
+        return {
+          name: p[0], shirt: p[1], pos: p[2], rating: r > 0 ? r.toFixed(1) : '–', contribs: p[4], fm: p[5], motm: p[6], yellow: !!p[7], yellowMin: p[7] || '',
+          open: openPlayer(p[0]),
+          rowStyle: 'width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;' + (i > 0 ? ' border-top: 1px solid var(--line-soft);' : ''),
+          ratingStyle: 'flex: none; min-width: 44px; padding: 5px 0; border-radius: 8px; text-align: center; font-family: "Archivo Expanded", Archivo, sans-serif; font-size: 13px; font-weight: 800; ' + (r > 0 ? 'background: color-mix(in srgb, ' + col + ' 14%, transparent); color: ' + col : 'background: var(--surface-3); color: var(--ink-4)')
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>
