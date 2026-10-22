@@ -69,6 +69,14 @@
       "h": 4200,
       "title": "Page · Season review",
       "is_interactive": true
+    },
+    "RivalSheet.dc.html": {
+      "x": 5500,
+      "y": 0,
+      "w": 520,
+      "h": 1800,
+      "title": "Sheet · Head-to-head",
+      "is_interactive": true
     }
   },
   "createdOnFiles": {
@@ -118,7 +126,8 @@
     "MatchSheet.dc.html",
     "PlayerSheet.dc.html",
     "TeamSheet.dc.html",
-    "SeasonReview.dc.html"
+    "SeasonReview.dc.html",
+    "RivalSheet.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"

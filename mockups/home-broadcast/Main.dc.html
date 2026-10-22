@@ -492,7 +492,7 @@ a{color:inherit}a:hover{color:inherit}
                     </div>
                   </sc-for>
                   <div style="display: flex; gap: 8px; padding-top: 6px">
-                    <button type="button" style="height: 36px; padding: 0 12px; border-radius: 10px; border: 0; background: var(--accent-soft); color: var(--accent-strong); font: 700 12px Archivo, sans-serif; cursor: pointer">Head-to-head stats</button>
+                    <button type="button" onClick="{{openRival}}" style="height: 36px; padding: 0 12px; border-radius: 10px; border: 0; background: var(--accent-soft); color: var(--accent-strong); font: 700 12px Archivo, sans-serif; cursor: pointer">Head-to-head stats</button>
                     <button type="button" onClick="{{openTeam}}" style="height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 700 12px Archivo, sans-serif; cursor: pointer">Club profile</button>
                   </div>
                 </div>
@@ -529,6 +529,14 @@ a{color:inherit}a:hover{color:inherit}
       <button type="button" aria-label="Close team profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
       <div role="dialog" aria-label="Team profile" style="position: relative; width: 460px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
         <dc-import name="TeamSheet" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="460px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{rivalOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
+      <button type="button" aria-label="Close head-to-head" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
+      <div role="dialog" aria-label="Head-to-head" style="position: relative; width: 520px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
+        <dc-import name="RivalSheet" on-open-player="{{openPlayer}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="520px,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -649,6 +657,8 @@ class Component extends DCLogic {
       playerOpen: this.state.sheet === 'player',
       openPlayer: () => this.setState({ sheet: 'player' }),
       teamOpen: this.state.sheet === 'team',
+      rivalOpen: this.state.sheet === 'rival',
+      openRival: () => this.setState({ sheet: 'rival' }),
       openTeam: () => this.setState({ sheet: 'team' }),
       closeSheet: () => this.setState({ sheet: null }),
       themeName: this.props.theme ?? 'dark',

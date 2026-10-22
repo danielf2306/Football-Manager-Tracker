@@ -422,7 +422,7 @@ a{color:inherit}a:hover{color:inherit}
                 </div>
               </sc-for>
               <div style="display: flex; gap: 8px; padding-top: 6px">
-                <button type="button" style="flex: 1; height: 40px; border-radius: 10px; border: 0; background: var(--accent-soft); color: var(--accent-strong); font: 700 12px Archivo, sans-serif">Head-to-head stats</button>
+                <button type="button" onClick="{{openRival}}" style="flex: 1; height: 40px; border-radius: 10px; border: 0; background: var(--accent-soft); color: var(--accent-strong); font: 700 12px Archivo, sans-serif">Head-to-head stats</button>
                 <button type="button" onClick="{{openTeam}}" style="flex: 1; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 700 12px Archivo, sans-serif">Club profile</button>
               </div>
             </div>
@@ -480,6 +480,14 @@ a{color:inherit}a:hover{color:inherit}
       <button type="button" aria-label="Close team profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
       <div role="dialog" aria-label="Team profile" style="{{sheetFrame}}">
         <dc-import name="TeamSheet" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="100%,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{rivalOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 30">
+      <button type="button" aria-label="Close head-to-head" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div role="dialog" aria-label="Head-to-head" style="{{sheetFrame}}">
+        <dc-import name="RivalSheet" on-open-player="{{openPlayer}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="100%,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -595,6 +603,8 @@ class Component extends DCLogic {
       playerOpen: this.state.sheet === 'player',
       openPlayer: () => this.setState({ sheet: 'player' }),
       teamOpen: this.state.sheet === 'team',
+      rivalOpen: this.state.sheet === 'rival',
+      openRival: () => this.setState({ sheet: 'rival' }),
       openTeam: () => this.setState({ sheet: 'team' }),
       closeSheet: () => this.setState({ sheet: null, sheetFull: false }),
       toggleSheetFull: () => this.setState({ sheetFull: !this.state.sheetFull }),
