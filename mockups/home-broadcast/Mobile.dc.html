@@ -290,7 +290,7 @@ a{color:inherit}a:hover{color:inherit}
     <section aria-label="Top scorers" class="glass" style="border-radius: 16px; overflow: hidden">
       <div style="padding: 12px 14px; border-bottom: 1px solid var(--line-soft)"><h2 style="margin: 0; font-size: 15px; font-weight: 700">Top scorers</h2></div>
       <sc-for list="{{scorers}}" as="s" hint-placeholder-count="4">
-        <a href="#" style="{{s.rowStyle}}">
+        <button type="button" onClick="{{openPlayer}}" style="{{s.rowStyle}}">
           <span style="width: 16px; font-size: 13px; font-weight: 800; color: {{s.rankColor}}">{{s.rank}}</span>
           <span style="width: 26px; font-size: 12px; font-weight: 800; color: var(--ink-3); text-align: center">#{{s.shirt}}</span>
           <span style="display: flex; flex-direction: column; flex: 1; min-width: 0">
@@ -299,7 +299,7 @@ a{color:inherit}a:hover{color:inherit}
           </span>
           <span style="font-size: 12px; font-weight: 700; color: var(--ink-3)">{{s.gap}}</span>
           <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 18px; font-weight: 800; color: var(--ink); min-width: 22px; text-align: right">{{s.goals}}</span>
-        </a>
+        </button>
       </sc-for>
     </section>
 
@@ -458,7 +458,15 @@ a{color:inherit}a:hover{color:inherit}
     <div style="position: fixed; inset: 0; z-index: 30">
       <button type="button" aria-label="Close match details" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
       <div role="dialog" aria-label="Match details" style="{{sheetFrame}} ">
-        <dc-import name="MatchSheet" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="100%,100%"></dc-import>
+        <dc-import name="MatchSheet" on-open-player="{{openPlayer}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="100%,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{playerOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 30">
+      <button type="button" aria-label="Close player profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div role="dialog" aria-label="Player profile" style="{{sheetFrame}}">
+        <dc-import name="PlayerSheet" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="100%,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -568,6 +576,8 @@ class Component extends DCLogic {
       showAll: () => this.setState({ mode: 'all' }),
       matchOpen: this.state.sheet === 'match',
       openMatch: () => this.setState({ sheet: 'match' }),
+      playerOpen: this.state.sheet === 'player',
+      openPlayer: () => this.setState({ sheet: 'player' }),
       closeSheet: () => this.setState({ sheet: null, sheetFull: false }),
       toggleSheetFull: () => this.setState({ sheetFull: !this.state.sheetFull }),
       sheetFrame: 'position: absolute; left: 0; right: 0; bottom: 0; height: ' + (this.state.sheetFull ? '100%' : '90%') + '; border-radius: ' + (this.state.sheetFull ? '0' : '24px 24px 0 0') + '; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -20px 50px -20px rgba(0,0,0,.8)',

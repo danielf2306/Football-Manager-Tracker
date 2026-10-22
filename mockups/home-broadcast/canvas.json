@@ -45,6 +45,14 @@
       "x": 1520,
       "y": 0,
       "expand": "fill"
+    },
+    "PlayerSheet.dc.html": {
+      "x": 2940,
+      "y": 0,
+      "w": 900,
+      "h": 2000,
+      "title": "Sheet · Player profile",
+      "is_interactive": true
     }
   },
   "createdOnFiles": {
@@ -91,7 +99,8 @@
     "Mobile.dc.html",
     "Category.dc.html",
     "CategoryMobile.dc.html",
-    "MatchSheet.dc.html"
+    "MatchSheet.dc.html",
+    "PlayerSheet.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"
