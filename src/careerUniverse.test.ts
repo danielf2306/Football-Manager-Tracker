@@ -101,6 +101,34 @@ describe('mergePlayers', () => {
     const out = mergePlayers([P({ id: 1, name: 'A' }), P({ id: 2, name: 'B' })]);
     expect(out).toHaveLength(2);
   });
+
+  it('computes per-90 from minutes-recorded goals only, not total goals', () => {
+    // 10 goals total but only 3 from plugin matches (with minutes).
+    // 450 minutes recorded. Per-90 should be (3/450)*90 = 0.6, NOT (10/450)*90 = 2.0.
+    const [p] = mergePlayers([P({
+      id: 1, goals: 10, assists: 4, minutes: 450,
+      goals_with_minutes: 3, assists_with_minutes: 1,
+    })]);
+    expect(p.goals_per90).toBeCloseTo(0.6, 2);
+    expect(p.assists_per90).toBeCloseTo(0.2, 2);
+    expect(p.contributions_per90).toBeCloseTo(0.8, 2);
+  });
+
+  it('returns null per-90 when below the minutes floor', () => {
+    const [p] = mergePlayers([P({ id: 1, goals: 5, minutes: 200, goals_with_minutes: 5 })]);
+    expect(p.goals_per90).toBeNull();
+  });
+
+  it('sums minutes-recorded goals across saves for per-90', () => {
+    const [p] = mergePlayers([
+      P({ id: 1, save_id: 1, goals: 8, assists: 2, minutes: 300, goals_with_minutes: 4, assists_with_minutes: 1 }),
+      P({ id: 1, save_id: 2, goals: 6, assists: 3, minutes: 200, goals_with_minutes: 3, assists_with_minutes: 2 }),
+    ]);
+    // 500 min total, 7 goals with minutes, 3 assists with minutes
+    expect(p.goals_per90).toBeCloseTo((7 / 500) * 90, 2);
+    expect(p.assists_per90).toBeCloseTo((3 / 500) * 90, 2);
+    expect(p.contributions_per90).toBeCloseTo((10 / 500) * 90, 2);
+  });
 });
 
 describe('ratingMinApps', () => {

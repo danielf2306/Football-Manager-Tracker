@@ -491,8 +491,6 @@ export function LeagueTableSection({
           hideUploadCta
         />
       )}
-      {showBracket && null}
-
       {!showBracket && (
       <KpiTile noPadding className="overflow-hidden">
         {/* Desktop header */}
