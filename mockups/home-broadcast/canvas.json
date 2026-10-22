@@ -93,6 +93,22 @@
       "h": 1700,
       "title": "Page · Competition",
       "is_interactive": true
+    },
+    "BracketTree.dc.html": {
+      "x": 7680,
+      "y": 0,
+      "w": 1000,
+      "h": 820,
+      "title": "Component · Knockout bracket tree",
+      "is_interactive": true
+    },
+    "KnockoutSheet.dc.html": {
+      "x": 7680,
+      "y": 900,
+      "w": 1020,
+      "h": 1300,
+      "title": "Sheet · Knockout bracket (upload)",
+      "is_interactive": true
     }
   },
   "createdOnFiles": {
@@ -145,7 +161,9 @@
     "SeasonReview.dc.html",
     "RivalSheet.dc.html",
     "ManagerSheet.dc.html",
-    "CompetitionPage.dc.html"
+    "CompetitionPage.dc.html",
+    "BracketTree.dc.html",
+    "KnockoutSheet.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"

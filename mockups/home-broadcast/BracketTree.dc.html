@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Knockout bracket tree</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{tokens}} --team: {{accent}}; box-sizing: border-box; background: {{bg}}; color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums">
+  <sc-if value="{{isMobile}}" hint-placeholder-val="{{ false }}">
+    <div style="display: flex; justify-content: flex-end; padding: 0 2px 8px">
+      <button type="button" onClick="{{toggleZoom}}" aria-pressed="{{zoomed}}" style="height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 800 12px Archivo, sans-serif; display: flex; align-items: center; gap: 6px; cursor: pointer">
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5M8 11h6"></path><path d="{{zoomPlus}}"></path></svg>{{zoomLabel}}
+      </button>
+    </div>
+  </sc-if>
+  <div style="overflow-x: {{overflowX}}; padding-bottom: 12px; -webkit-overflow-scrolling: touch">
+   <div style="width: {{outerW}}px; height: {{outerH}}px; margin: 0 auto">
+    <div role="img" aria-label="{{aria}}" style="position: relative; width: {{totalW}}px; height: {{totalH}}px; transform: scale({{scale}}); transform-origin: top left">
+      <sc-for list="{{heads}}" as="h" hint-placeholder-count="5">
+        <div style="{{h.style}}">{{h.label}}</div>
+      </sc-for>
+      <svg aria-hidden="true" width="{{totalW}}" height="{{svgH}}" viewBox="{{viewBox}}" style="position: absolute; left: 0; top: 28px; pointer-events: none">
+        <sc-for list="{{paths}}" as="p" hint-placeholder-count="20"><path d="{{p.d}}" fill="none" stroke="{{p.stroke}}" stroke-width="{{p.w}}" stroke-linejoin="round"></path></sc-for>
+      </svg>
+      <sc-for list="{{cards}}" as="c" hint-placeholder-count="23">
+        <div style="{{c.pos}}">
+          <sc-if value="{{c.ghost}}" hint-placeholder-val="{{ false }}">
+            <div style="height: 48px; box-sizing: border-box; border: 1px dashed var(--line); border-radius: 9px; opacity: .55; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; letter-spacing: .1em; color: var(--ink-3)">TBD</div>
+          </sc-if>
+          <sc-if value="{{c.real}}" hint-placeholder-val="{{ true }}">
+            <div style="{{c.frame}}">
+              <sc-for list="{{c.sides}}" as="s" hint-placeholder-count="2">
+                <div style="{{s.row}}">
+                  <span style="{{s.crest}}">{{s.short}}</span>
+                  <span title="{{s.name}}" style="{{s.nameStyle}}">{{s.name}}</span>
+                  <span style="{{s.scoreStyle}}">{{s.score}}<sc-if value="{{s.hasPens}}" hint-placeholder-val="{{ false }}"><span style="font-size: 9px; font-weight: 700; color: var(--ink-3); margin-left: 2px">({{s.pens}})</span></sc-if></span>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+        </div>
+      </sc-for>
+      <div style="{{trophyPos}}">
+        <span style="width: 34px; height: 34px; border-radius: 10px; background: var(--gold-soft); color: var(--gold); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"></path><path d="M8 21h8M12 17v4M17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3"></path></svg></span>
+        <span style="font-size: 9px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3)">Champion</span>
+      </div>
+    </div>
+   </div>
+  </div>
+  <div style="display: flex; gap: 14px; flex-wrap: wrap; padding: 0 2px; font-size: 11px; font-weight: 600; color: var(--ink-3)">
+    <span style="display: flex; align-items: center; gap: 6px"><i style="width: 16px; height: 2px; border-radius: 2px; background: var(--team)"></i>Your road</span>
+    <span style="display: flex; align-items: center; gap: 6px"><i style="width: 16px; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--pos) 55%, var(--line))"></i>Decided</span>
+    <span style="display: flex; align-items: center; gap: 6px"><i style="width: 16px; height: 1px; background: var(--line)"></i>Not played</span>
+    <span>Scores are aggregate · (pens)</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"competition":{"editor":"enum","options":["Conference League","State Cup"],"default":"Conference League"},"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"bg":{"editor":"text","default":"var(--surface)"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"$preview":{"width":1000,"height":820}}'>
+const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--gold-soft:rgba(245,196,81,.14);';
+const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--gold-soft:rgba(154,111,0,.12);';
+const CARD_W = 180, CARD_H = 48, GUT = 22, SPAN = CARD_W + GUT, STEP = 88, TOP = 18, HEAD = 28;
+const TOTAL_W = 5 * SPAN - GUT, TREE_H = TOP + 8 * STEP;
+const ROUNDS = [['playoff', 'Playoff', 0, 8], ['r16', 'Round of 16', 1, 8], ['qf', 'Quarter-Final', 2, 4], ['sf', 'Semi-Final', 3, 2], ['final', 'Final', 4, 1]];
+const yOf = (r, s) => r === 'playoff' || r === 'r16' ? TOP + s * STEP : r === 'qf' ? TOP + (s * 2 + .5) * STEP : r === 'sf' ? TOP + (s * 4 + 1.5) * STEP : TOP + 3.5 * STEP;
+const ME = 'Maccabi Haifa';
+const CLUBS = { 'Maccabi Haifa': ['MH', '#00A651'], 'Shamrock Rovers': ['SHA', '#15803d'], 'Legia Warsaw': ['LEG', '#047857'], 'Celje': ['CEL', '#f59e0b'], 'Rapid Wien': ['RAP', '#16a34a'], 'Mladá Boleslav': ['MBO', '#1d4ed8'], 'Omonoia': ['OMO', '#15803d'], 'Lech Poznań': ['LPO', '#1e40af'], 'AZ Alkmaar': ['AZ', '#dc2626'], 'Noah': ['NOA', '#111827'], 'Jagiellonia': ['JAG', '#facc15'], 'Shakhtar Donetsk': ['SHK', '#f97316'], 'Lausanne-Sport': ['LS', '#1e3a8a'], 'Hamrun Spartans': ['HAM', '#b91c1c'], 'Samsunspor': ['SAM', '#dc2626'], 'Shkëndija': ['SHK', '#e11d48'], 'Sparta Prague': ['SPA', '#991b1b'], 'Fiorentina': ['FIO', '#7c3aed'], 'Crystal Palace': ['CRY', '#1d4ed8'], 'Strasbourg': ['STR', '#2563eb'], 'Mainz 05': ['M05', '#dc2626'], 'Rayo Vallecano': ['RAY', '#ef4444'], 'Rijeka': ['RIJ', '#0ea5e9'], 'Dynamo Kyiv': ['DYN', '#2563eb'],
+  "Hapoel Be'er Sheva": ['HBS', '#c8102e'], 'Maccabi Tel Aviv': ['MTA', '#1d4ed8'], 'Beitar Jerusalem': ['BEI', '#eab308'], 'Hapoel Tel Aviv': ['HTA', '#dc2626'], 'Maccabi Netanya': ['MNT', '#f59e0b'], 'Bnei Sakhnin': ['SAK', '#dc2626'], 'Hapoel Haifa': ['HHA', '#b91c1c'], 'Ironi Kiryat Shmona': ['IKS', '#0284c7'], 'Hapoel Jerusalem': ['HJE', '#dc2626'], 'Maccabi Bnei Reineh': ['MBR', '#16a34a'], 'Ashdod': ['ASH', '#ea580c'], 'Hapoel Petah Tikva': ['HPT', '#1d4ed8'], 'Ironi Tiberias': ['TIB', '#0ea5e9'], 'Hapoel Kfar Saba': ['HKS', '#15803d'], 'Maccabi Herzliya': ['HER', '#eab308'], 'Hapoel Ra\'anana': ['RAA', '#dc2626'] };
+// [round, slot, home, away, aggHome, aggAway, pensHome, pensAway, winner]
+const TIES = {
+  'Conference League': [
+    ['playoff', 0, ME, 'Shamrock Rovers', 3, 2, null, null, ME], ['playoff', 1, 'Legia Warsaw', 'Celje', 4, 1, null, null, 'Legia Warsaw'], ['playoff', 2, 'Rapid Wien', 'Mladá Boleslav', 2, 2, 4, 3, 'Rapid Wien'], ['playoff', 3, 'Omonoia', 'Lech Poznań', 1, 3, null, null, 'Lech Poznań'],
+    ['playoff', 4, 'AZ Alkmaar', 'Noah', 5, 1, null, null, 'AZ Alkmaar'], ['playoff', 5, 'Jagiellonia', 'Shakhtar Donetsk', 2, 3, null, null, 'Shakhtar Donetsk'], ['playoff', 6, 'Lausanne-Sport', 'Hamrun Spartans', 2, 1, null, null, 'Lausanne-Sport'], ['playoff', 7, 'Samsunspor', 'Shkëndija', 3, 0, null, null, 'Samsunspor'],
+    ['r16', 0, ME, 'Sparta Prague', 2, 1, null, null, ME], ['r16', 1, 'Legia Warsaw', 'Fiorentina', 1, 3, null, null, 'Fiorentina'], ['r16', 2, 'Rapid Wien', 'Crystal Palace', 1, 2, null, null, 'Crystal Palace'], ['r16', 3, 'Lech Poznań', 'Strasbourg', 2, 2, 3, 5, 'Strasbourg'],
+    ['r16', 4, 'AZ Alkmaar', 'Mainz 05', 3, 1, null, null, 'AZ Alkmaar'], ['r16', 5, 'Shakhtar Donetsk', 'Rayo Vallecano', 2, 1, null, null, 'Shakhtar Donetsk'], ['r16', 6, 'Lausanne-Sport', 'Rijeka', 1, 3, null, null, 'Rijeka'], ['r16', 7, 'Samsunspor', 'Dynamo Kyiv', 1, 1, 2, 4, 'Dynamo Kyiv'],
+    ['qf', 0, ME, 'Fiorentina', 3, 2, null, null, ME], ['qf', 1, 'Crystal Palace', 'Strasbourg', 4, 2, null, null, 'Crystal Palace'], ['qf', 2, 'AZ Alkmaar', 'Shakhtar Donetsk', 1, 2, null, null, 'Shakhtar Donetsk'], ['qf', 3, 'Rijeka', 'Dynamo Kyiv', 1, 3, null, null, 'Dynamo Kyiv'],
+    ['sf', 0, ME, 'Crystal Palace', 2, 3, null, null, 'Crystal Palace'], ['sf', 1, 'Shakhtar Donetsk', 'Dynamo Kyiv', 2, 0, null, null, 'Shakhtar Donetsk'],
+    ['final', 0, 'Crystal Palace', 'Shakhtar Donetsk', 1, 0, null, null, 'Crystal Palace']
+  ],
+  'State Cup': [
+    ['r16', 0, ME, 'Hapoel Kfar Saba', 4, 0, null, null, ME], ['r16', 1, 'Bnei Sakhnin', 'Ashdod', 1, 1, 5, 4, 'Bnei Sakhnin'], ['r16', 2, 'Maccabi Tel Aviv', 'Ironi Tiberias', 3, 1, null, null, 'Maccabi Tel Aviv'], ['r16', 3, 'Hapoel Haifa', 'Maccabi Herzliya', 2, 0, null, null, 'Hapoel Haifa'],
+    ['r16', 4, "Hapoel Be'er Sheva", 'Hapoel Petah Tikva', 2, 1, null, null, "Hapoel Be'er Sheva"], ['r16', 5, 'Beitar Jerusalem', "Hapoel Ra'anana", 3, 0, null, null, 'Beitar Jerusalem'], ['r16', 6, 'Hapoel Tel Aviv', 'Maccabi Bnei Reineh', 0, 1, null, null, 'Maccabi Bnei Reineh'], ['r16', 7, 'Maccabi Netanya', 'Hapoel Jerusalem', 2, 2, 3, 2, 'Maccabi Netanya'],
+    ['qf', 0, ME, 'Bnei Sakhnin', null, null, null, null, null], ['qf', 1, 'Maccabi Tel Aviv', 'Hapoel Haifa', 2, 0, null, null, 'Maccabi Tel Aviv'], ['qf', 2, "Hapoel Be'er Sheva", 'Beitar Jerusalem', null, null, null, null, null]
+  ]
+};
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { zoomed: false }; }
+  renderVals() {
+    const mobile = (this.props.variant ?? 'desktop') === 'mobile';
+    const zoomed = mobile && !!this.state.zoomed;
+    const scale = zoomed ? 0.34 : 1;
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const comp = this.props.competition ?? 'Conference League';
+    const ties = (TIES[comp] || TIES['Conference League']).map((t) => ({ round: t[0], slot: t[1], home: t[2], away: t[3], ah: t[4], aa: t[5], ph: t[6], pa: t[7], winner: t[8] }));
+    const find = (r, s) => ties.find((t) => t.round === r && t.slot === s);
+    const isMe = (t) => !!t && (t.home === ME || t.away === ME);
+    const paths = [];
+    [['playoff', 'r16'], ['r16', 'qf'], ['qf', 'sf'], ['sf', 'final']].forEach((pair) => {
+      const f = ROUNDS.find((r) => r[0] === pair[0]), to = ROUNDS.find((r) => r[0] === pair[1]);
+      const conv = f[3] > to[3];
+      for (let s = 0; s < f[3]; s++) {
+        const src = find(pair[0], s);
+        const yA = yOf(pair[0], s) + CARD_H / 2, yB = yOf(pair[1], conv ? Math.floor(s / 2) : s) + CARD_H / 2;
+        const xA = f[2] * SPAN + CARD_W, xB = to[2] * SPAN, xm = (xA + xB) / 2;
+        const kind = isMe(src) ? 'user' : src && src.winner ? 'won' : 'default';
+        paths.push({ d: 'M ' + xA + ' ' + yA + ' L ' + xm + ' ' + yA + ' L ' + xm + ' ' + yB + ' L ' + xB + ' ' + yB, kind: kind });
+      }
+    });
+    paths.sort((a, b) => (a.kind === 'user') - (b.kind === 'user'));
+    const side = (t, team, agg, pens, won, lost) => {
+      const user = team === ME;
+      const c = CLUBS[team] || ['?', '#64748b'];
+      return {
+        name: team || 'TBD', short: c[0], score: agg == null ? '—' : String(agg), hasPens: pens != null, pens: pens,
+        row: 'display: flex; align-items: center; gap: 6px; height: 23px; padding: 0 7px; opacity: ' + (lost ? .5 : 1) + '; background: ' + (user ? 'color-mix(in srgb, var(--team) 22%, var(--surface-2))' : won ? 'color-mix(in srgb, var(--pos) 14%, var(--surface-2))' : 'var(--surface-2)'),
+        crest: 'width: 16px; height: 16px; flex: none; border-radius: 4px; background: linear-gradient(150deg, ' + c[1] + ', color-mix(in srgb, ' + c[1] + ' 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 6px; font-weight: 800',
+        nameStyle: 'flex: 1; min-width: 0; font-size: 11.5px; font-weight: ' + (user || won ? 800 : 600) + '; color: ' + (user ? 'var(--team)' : won ? 'var(--ink)' : 'var(--ink-2)') + '; white-space: nowrap; overflow: hidden; text-overflow: ellipsis',
+        scoreStyle: 'flex: none; min-width: 18px; text-align: right; font-size: 12px; font-weight: 800; color: ' + (won ? 'var(--pos)' : user ? 'var(--team)' : 'var(--ink-2)')
+      };
+    };
+    const cards = [];
+    ROUNDS.forEach((r) => {
+      for (let s = 0; s < r[3]; s++) {
+        const t = find(r[0], s);
+        const pos = 'position: absolute; left: ' + (r[2] * SPAN) + 'px; top: ' + (HEAD + yOf(r[0], s)) + 'px; width: ' + CARD_W + 'px';
+        if (!t) { cards.push({ pos: pos, ghost: true, real: false, frame: '', sides: [] }); continue; }
+        const u = isMe(t);
+        const hw = t.winner && t.winner === t.home, aw = t.winner && t.winner === t.away;
+        cards.push({ pos: pos, ghost: false, real: true,
+          frame: 'border-radius: 9px; overflow: hidden; display: flex; flex-direction: column; gap: 1px; background: var(--line-soft); border: 1px solid ' + (u ? 'var(--team)' : 'var(--line)') + '; box-shadow: ' + (u ? '0 0 0 1px color-mix(in srgb, var(--team) 55%, transparent), 0 4px 12px -2px color-mix(in srgb, var(--team) 45%, transparent)' : '0 1px 2px rgba(0,0,0,.2)'),
+          sides: [side(t, t.home, t.ah, t.ph, hw, aw), side(t, t.away, t.aa, t.pa, aw, hw)] });
+      }
+    });
+    return {
+      tokens: light ? LIGHT : DARK,
+      accent: this.props.accent ?? '#00A651',
+      aria: comp + ' knockout bracket',
+      bg: this.props.bg ?? 'var(--surface)',
+      isMobile: mobile,
+      zoomed: zoomed,
+      toggleZoom: () => this.setState({ zoomed: !zoomed }),
+      zoomLabel: zoomed ? 'Zoom in' : 'Zoom out',
+      zoomPlus: zoomed ? 'M11 8v6' : 'M11 11h0',
+      scale: scale,
+      overflowX: zoomed ? 'hidden' : 'auto',
+      outerW: Math.round(TOTAL_W * scale), outerH: Math.round((TREE_H + HEAD + 70) * scale),
+      totalW: TOTAL_W, totalH: TREE_H + HEAD + 70, svgH: TREE_H, viewBox: '0 0 ' + TOTAL_W + ' ' + TREE_H,
+      heads: ROUNDS.map((r) => ({ label: r[1], style: 'position: absolute; left: ' + (r[2] * SPAN) + 'px; top: 0; width: ' + CARD_W + 'px; padding-bottom: 5px; border-bottom: 1px solid var(--line-soft); text-align: center; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3)' })),
+      paths: paths.map((p) => ({ d: p.d, stroke: p.kind === 'user' ? 'var(--team)' : p.kind === 'won' ? 'color-mix(in srgb, var(--pos) 55%, var(--line))' : 'var(--line)', w: p.kind === 'default' ? 1.2 : p.kind === 'user' ? 2.2 : 1.6 })),
+      cards: cards,
+      trophyPos: 'position: absolute; left: ' + (4 * SPAN) + 'px; top: ' + (HEAD + yOf('final', 0) + CARD_H + 10) + 'px; width: ' + CARD_W + 'px; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none'
+    };
+  }
+}
+</script>
+</body>
+</html>

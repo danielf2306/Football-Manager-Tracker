@@ -248,11 +248,12 @@ a{color:inherit}a:hover{color:inherit}
           <div style="display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line-soft); flex-wrap: wrap">
             <h2 style="margin: 0; font-size: 15px; font-weight: 700">League table</h2>
             <div style="display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap">
-              <button type="button" style="height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #10b981; background: rgba(16,185,129,.14); color: var(--ink); font: 700 12px Archivo, sans-serif">Ligat Ha'Al</button>
-              <button type="button" style="height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 600 12px Archivo, sans-serif">Conference League</button>
-              <button type="button" style="height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 600 12px Archivo, sans-serif">State Cup</button>
+              <button type="button" onClick="{{pickLeague}}" aria-pressed="{{isLeague}}" style="{{chipLeague}}">Ligat Ha'Al</button>
+              <button type="button" onClick="{{pickEcl}}" aria-pressed="{{isEcl}}" style="{{chipEcl}}">Conference League</button>
+              <button type="button" onClick="{{pickCup}}" aria-pressed="{{isCup}}" style="{{chipCup}}">State Cup</button>
             </div>
           </div>
+          <sc-if value="{{isLeague}}" hint-placeholder-val="{{ true }}">
           <div style="display: flex; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--line-soft); flex-wrap: wrap; align-items: center">
             <span style="font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); margin-right: 4px">Snapshot</span>
             <sc-for list="{{snaps}}" as="sn" hint-placeholder-count="3">
@@ -312,6 +313,17 @@ a{color:inherit}a:hover{color:inherit}
             <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #3F9D94"></span>Conference League Qualifiers</span>
             <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #DC2626"></span>Relegation</span>
           </div>
+          </sc-if>
+          <sc-if value="{{isKnockout}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--line-soft); flex-wrap: wrap; align-items: center">
+            <span style="font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); margin-right: 4px">Knockout</span>
+            <sc-if value="{{isEcl}}" hint-placeholder-val="{{ false }}"><button type="button" aria-pressed="true" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--team); background: var(--accent-soft); color: var(--accent-strong); font: 800 12px Archivo, sans-serif; display: flex; align-items: center; gap: 6px; cursor: pointer"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"></path><path d="M8 21h8M12 17v4"></path></svg>Bracket</button></sc-if>
+            <button type="button" onClick="{{openKnockout}}" style="margin-left: auto; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--accent-strong); font: 700 12px Archivo, sans-serif; cursor: pointer">+ Upload bracket</button>
+          </div>
+          <div style="padding: 12px 12px 4px">
+        <dc-import name="BracketTree" competition="{{bracketComp}}" variant="desktop" bg="var(--surface)" theme="{{themeName}}" accent="{{accent}}" hint-size="100%,820px"></dc-import>
+      </div>
+          </sc-if>
         </section>
 
         <div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
@@ -537,6 +549,14 @@ a{color:inherit}a:hover{color:inherit}
       </div>
     </div>
   </sc-if>
+  <sc-if value="{{knockoutOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
+      <button type="button" aria-label="Close knockout bracket" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
+      <div role="dialog" aria-label="Knockout bracket" style="position: relative; width: 1020px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
+        <dc-import name="KnockoutSheet" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="1020px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
   <sc-if value="{{managerOpen}}" hint-placeholder-val="{{ false }}">
     <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
       <button type="button" aria-label="Close manager profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
@@ -603,6 +623,7 @@ const CATS = CAT_DEFS.map((c) => ({
     style: 'flex: 1; border-radius: 4px 4px 2px 2px; height: ' + Math.round((v / 84) * 34) + 'px; background: ' + (i === all.length - 1 ? 'color-mix(in srgb, var(--team) 45%, transparent)' : 'var(--accent-strong)')
   }))
 }));
+const CHIP = (on, c) => 'height: 36px; padding: 0 12px; border-radius: 999px; cursor: pointer; ' + (on ? 'border: 1px solid ' + c + '; background: color-mix(in srgb, ' + c + ' 14%, transparent); color: var(--ink); font: 700 12px Archivo, sans-serif' : 'border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 600 12px Archivo, sans-serif');
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -674,6 +695,20 @@ class Component extends DCLogic {
       playerOpen: this.state.sheet === 'player',
       openPlayer: () => this.setState({ sheet: 'player' }),
       teamOpen: this.state.sheet === 'team',
+      tableComp: this.state.tableComp || 'league',
+      isLeague: (this.state.tableComp || 'league') === 'league',
+      isKnockout: (this.state.tableComp || 'league') !== 'league',
+      isEcl: this.state.tableComp === 'ecl',
+      isCup: this.state.tableComp === 'cup',
+      bracketComp: this.state.tableComp === 'cup' ? 'State Cup' : 'Conference League',
+      pickLeague: () => this.setState({ tableComp: 'league' }),
+      pickEcl: () => this.setState({ tableComp: 'ecl' }),
+      pickCup: () => this.setState({ tableComp: 'cup' }),
+      chipLeague: CHIP((this.state.tableComp || 'league') === 'league', '#10b981'),
+      chipEcl: CHIP(this.state.tableComp === 'ecl', '#84cc16'),
+      chipCup: CHIP(this.state.tableComp === 'cup', '#f97316'),
+      knockoutOpen: this.state.sheet === 'knockout',
+      openKnockout: () => this.setState({ sheet: 'knockout' }),
       managerOpen: this.state.sheet === 'manager',
       openManager: () => this.setState({ sheet: 'manager' }),
       rivalOpen: this.state.sheet === 'rival',
