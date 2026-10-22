@@ -47,7 +47,7 @@ body{margin:0}
           <span style="font-size: 13px; font-weight: 800; color: var(--accent-strong)">Maccabi Haifa</span>
         </span>
         <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 48px; font-weight: 800; line-height: 1; letter-spacing: -.02em">3<span style="color: var(--ink-4); font-size: 30px; padding: 0 6px">–</span>1</span>
-        <button type="button" title="Open Hapoel Be'er Sheva profile" style="display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; border: 0; padding: 0; background: transparent; font: inherit; color: inherit; cursor: pointer">
+        <button type="button" title="Open Hapoel Be'er Sheva profile" onClick="{{openTeam}}" style="display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; border: 0; padding: 0; background: transparent; font: inherit; color: inherit; cursor: pointer">
           <span style="width: 52px; height: 52px; border-radius: 15px; background: linear-gradient(150deg, #c8102e, color-mix(in srgb, #c8102e 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 14px">HBS</span>
           <span style="font-size: 13px; font-weight: 800; color: #f87171">Hapoel Be'er Sheva</span>
         </button>
@@ -204,7 +204,7 @@ body{margin:0}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onOpenPlayer":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":460,"height":1500}}'>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onOpenPlayer":{"editor":null},"onToggleExpand":{"editor":null},"onOpenTeam":{"editor":null},"$preview":{"width":460,"height":1500}}'>
 const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--warn:#f5b945;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
 const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--warn:#a16207;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--gold-soft:rgba(154,111,0,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
 const CMP = [
@@ -275,6 +275,7 @@ class Component extends DCLogic {
       isMobile: mobile,
       close: () => { if (this.props.onClose) this.props.onClose(); },
       toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
+      openTeam: () => { if (this.props.onOpenTeam) this.props.onOpenTeam(); },
       askDelete: () => this.setState({ confirming: true }),
       cancelDelete: () => this.setState({ confirming: false }),
       confirming: this.state.confirming,

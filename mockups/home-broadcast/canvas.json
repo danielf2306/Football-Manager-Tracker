@@ -53,6 +53,22 @@
       "h": 2000,
       "title": "Sheet · Player profile",
       "is_interactive": true
+    },
+    "TeamSheet.dc.html": {
+      "x": 3920,
+      "y": 0,
+      "w": 460,
+      "h": 1700,
+      "title": "Sheet · Team profile",
+      "is_interactive": true
+    },
+    "SeasonReview.dc.html": {
+      "x": 4460,
+      "y": 0,
+      "w": 960,
+      "h": 4200,
+      "title": "Page · Season review",
+      "is_interactive": true
     }
   },
   "createdOnFiles": {
@@ -100,7 +116,9 @@
     "Category.dc.html",
     "CategoryMobile.dc.html",
     "MatchSheet.dc.html",
-    "PlayerSheet.dc.html"
+    "PlayerSheet.dc.html",
+    "TeamSheet.dc.html",
+    "SeasonReview.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"

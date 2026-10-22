@@ -72,7 +72,7 @@ a{color:inherit}a:hover{color:inherit}
           <span style="font-size: 16px; font-weight: 700">Home</span>
           <span style="font-size: 12px; font-weight: 500; color: var(--ink-3)">{{heroSub}}</span>
         </span>
-        <button type="button" style="height: 44px; padding: 0 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 700 12px Archivo, sans-serif; display: flex; align-items: center; gap: 6px">
+        <button type="button" onClick="{{openReview}}" style="height: 44px; padding: 0 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 700 12px Archivo, sans-serif; display: flex; align-items: center; gap: 6px">
           <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"></path><path d="M10 20V4"></path><path d="M16 20v-7"></path><path d="M22 20H2"></path></svg>Season review
         </button>
       </div>
@@ -115,7 +115,7 @@ a{color:inherit}a:hover{color:inherit}
 
     <section aria-label="Next matches" style="display: flex; flex-direction: column; gap: 8px">
       <h2 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Next matches</h2>
-      <button type="button" class="glass" style="border-radius: 16px; padding: 0; overflow: hidden; color: inherit; font: inherit; text-align: left; display: flex; flex-direction: column; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--team) 55%, transparent); background-color: var(--accent-soft)">
+      <button type="button" class="glass" onClick="{{openTeam}}" style="border-radius: 16px; padding: 0; overflow: hidden; color: inherit; font: inherit; text-align: left; display: flex; flex-direction: column; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--team) 55%, transparent); background-color: var(--accent-soft)">
         <span aria-hidden="true" style="height: 3px; background: #10b981"></span>
         <span style="display: flex; justify-content: space-between; align-items: center; padding: 11px 14px 0">
           <span style="font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-strong)">Next up · In 3 days</span>
@@ -135,7 +135,7 @@ a{color:inherit}a:hover{color:inherit}
       </button>
       <div class="glass" style="border-radius: 16px; overflow: hidden">
         <sc-for list="{{fixtures}}" as="f" hint-placeholder-count="4">
-          <button type="button" style="{{f.rowStyle}}">
+          <button type="button" onClick="{{openTeam}}" style="{{f.rowStyle}}">
             <span style="width: 54px; flex: none; display: flex; flex-direction: column; text-align: left">
               <span style="font-size: 12px; font-weight: 800; color: var(--ink-2)">{{f.date}}</span>
               <span style="font-size: 11px; font-weight: 500; color: var(--ink-3)">{{f.day}} {{f.kick}}</span>
@@ -234,7 +234,7 @@ a{color:inherit}a:hover{color:inherit}
         <sc-for list="{{table}}" as="t" hint-placeholder-count="9">
           <sc-if value="{{t.isRow}}" hint-placeholder-val="{{ true }}">
             <div role="row" style="{{t.rowStyle}}">
-              <button type="button" role="cell" title="Open {{t.club}}" style="display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left">
+              <button type="button" role="cell" title="Open {{t.club}}" onClick="{{openTeam}}" style="display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left">
                 <span style="width: 14px; flex: none; font-size: 11px; font-weight: 800; color: var(--ink-2)">{{t.pos}}</span>
                 <span style="width: 18px; height: 18px; flex: none; border-radius: 5px; background: linear-gradient(150deg, {{t.color}}, color-mix(in srgb, {{t.color}} 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 7px; font-weight: 800">{{t.short}}</span>
                 <span style="min-width: 0; display: flex; flex-direction: column; gap: 2px">
@@ -423,7 +423,7 @@ a{color:inherit}a:hover{color:inherit}
               </sc-for>
               <div style="display: flex; gap: 8px; padding-top: 6px">
                 <button type="button" style="flex: 1; height: 40px; border-radius: 10px; border: 0; background: var(--accent-soft); color: var(--accent-strong); font: 700 12px Archivo, sans-serif">Head-to-head stats</button>
-                <button type="button" style="flex: 1; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 700 12px Archivo, sans-serif">Club profile</button>
+                <button type="button" onClick="{{openTeam}}" style="flex: 1; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 700 12px Archivo, sans-serif">Club profile</button>
               </div>
             </div>
           </sc-if>
@@ -454,11 +454,16 @@ a{color:inherit}a:hover{color:inherit}
     </sc-for>
   </nav>
   </div>
+  <sc-if value="{{reviewOpen}}" hint-placeholder-val="{{ false }}">
+    <div role="dialog" aria-label="Season review" style="position: fixed; inset: 0; z-index: 25; height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; background: var(--bg)">
+      <dc-import name="SeasonReview" variant="mobile" theme="{{themeName}}" accent="{{accent}}" on-back="{{closeReview}}" on-open-match="{{openMatch}}" on-open-player="{{openPlayer}}" hint-size="100%,100%"></dc-import>
+    </div>
+  </sc-if>
   <sc-if value="{{matchOpen}}" hint-placeholder-val="{{ false }}">
     <div style="position: fixed; inset: 0; z-index: 30">
       <button type="button" aria-label="Close match details" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
       <div role="dialog" aria-label="Match details" style="{{sheetFrame}} ">
-        <dc-import name="MatchSheet" on-open-player="{{openPlayer}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="100%,100%"></dc-import>
+        <dc-import name="MatchSheet" on-open-player="{{openPlayer}}" on-open-team="{{openTeam}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="100%,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -467,6 +472,14 @@ a{color:inherit}a:hover{color:inherit}
       <button type="button" aria-label="Close player profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
       <div role="dialog" aria-label="Player profile" style="{{sheetFrame}}">
         <dc-import name="PlayerSheet" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="100%,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{teamOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 30">
+      <button type="button" aria-label="Close team profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div role="dialog" aria-label="Team profile" style="{{sheetFrame}}">
+        <dc-import name="TeamSheet" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="100%,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -523,7 +536,7 @@ const CATS = CAT_DEFS.map((c) => ({
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { mode: 'season', openRival: 0, sheet: null };
+    this.state = { mode: 'season', openRival: 0, sheet: null, review: false };
   }
   renderVals() {
     const isSeason = this.state.mode === 'season';
@@ -574,10 +587,15 @@ class Component extends DCLogic {
       segAll: isSeason ? segOff : segOn,
       showSeason: () => this.setState({ mode: 'season' }),
       showAll: () => this.setState({ mode: 'all' }),
+      reviewOpen: !!this.state.review,
+      openReview: () => this.setState({ review: true }),
+      closeReview: () => this.setState({ review: false }),
       matchOpen: this.state.sheet === 'match',
       openMatch: () => this.setState({ sheet: 'match' }),
       playerOpen: this.state.sheet === 'player',
       openPlayer: () => this.setState({ sheet: 'player' }),
+      teamOpen: this.state.sheet === 'team',
+      openTeam: () => this.setState({ sheet: 'team' }),
       closeSheet: () => this.setState({ sheet: null, sheetFull: false }),
       toggleSheetFull: () => this.setState({ sheetFull: !this.state.sheetFull }),
       sheetFrame: 'position: absolute; left: 0; right: 0; bottom: 0; height: ' + (this.state.sheetFull ? '100%' : '90%') + '; border-radius: ' + (this.state.sheetFull ? '0' : '24px 24px 0 0') + '; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -20px 50px -20px rgba(0,0,0,.8)',
