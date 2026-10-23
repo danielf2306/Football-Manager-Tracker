@@ -101,6 +101,35 @@ describe('mergePlayers', () => {
     const out = mergePlayers([P({ id: 1, name: 'A' }), P({ id: 2, name: 'B' })]);
     expect(out).toHaveLength(2);
   });
+
+  it('computes per-90 from plugin-only goals, not total goals', () => {
+    // Player has 20 total goals but only 10 from plugin matches (with minutes).
+    // 900 minutes from plugin. Rate should be (10/900)*90 = 1.0, not (20/900)*90 = 2.0.
+    const [p] = mergePlayers([P({
+      id: 1, apps: 30, goals: 20, assists: 6,
+      minutes: 900,
+      goals_with_minutes: 10,
+      assists_with_minutes: 4,
+    })]);
+    expect(p.goals).toBe(20);
+    expect(p.minutes).toBe(900);
+    expect(p.goals_per90).toBe(1);
+    expect(p.assists_per90).toBeCloseTo(0.4, 2);
+    expect(p.contributions_per90).toBeCloseTo(1.4, 2);
+  });
+
+  it('returns null per-90 when minutes are below the career floor', () => {
+    const [p] = mergePlayers([P({
+      id: 1, goals: 5, minutes: 100, goals_with_minutes: 5, assists_with_minutes: 0,
+    })]);
+    expect(p.goals_per90).toBeNull();
+  });
+
+  it('falls back gracefully when goals_with_minutes is not provided', () => {
+    // Older test fixtures / data without the new columns.
+    const [p] = mergePlayers([P({ id: 1, goals: 5, minutes: 900 })]);
+    expect(p.goals_per90).toBe(0);
+  });
 });
 
 describe('ratingMinApps', () => {

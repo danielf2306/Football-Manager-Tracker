@@ -1753,7 +1753,9 @@ app.get('/api/career/universe', async (_req, res) => {
         CAST(COALESCE(SUM(mps.assists), 0) AS INTEGER) as assists,
         AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as rating,
         CAST(COALESCE(SUM(CASE WHEN mps.rating > 0 THEN 1 ELSE 0 END), 0) AS INTEGER) as rated_apps,
-        CAST(COALESCE(SUM(mps.minutes_played), 0) AS INTEGER) as minutes
+        CAST(COALESCE(SUM(mps.minutes_played), 0) AS INTEGER) as minutes,
+        CAST(COALESCE(SUM(CASE WHEN mps.minutes_played IS NOT NULL THEN mps.goals ELSE 0 END), 0) AS INTEGER) as goals_with_minutes,
+        CAST(COALESCE(SUM(CASE WHEN mps.minutes_played IS NOT NULL THEN mps.assists ELSE 0 END), 0) AS INTEGER) as assists_with_minutes
       FROM players p
       JOIN match_player_stats mps ON mps.player_id = p.id
       JOIN matches m ON m.id = mps.match_id

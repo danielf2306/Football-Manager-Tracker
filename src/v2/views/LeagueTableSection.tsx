@@ -491,7 +491,6 @@ export function LeagueTableSection({
           hideUploadCta
         />
       )}
-      {showBracket && null}
 
       {!showBracket && (
       <KpiTile noPadding className="overflow-hidden">
@@ -872,6 +871,7 @@ function shortCupLabel(cup: string): string {
   if (/גביע הליגה/.test(cup)) return 'League Cup';
   // Common English ones.
   if (/FA Cup/i.test(cup)) return 'FA';
+  if (/Scottish League Cup/i.test(cup)) return 'SLC';
   if (/EFL|League Cup|Carabao/i.test(cup)) return 'EFL';
   if (/DFB-Pokal/i.test(cup)) return 'DFB';
   if (/Copa del Rey/i.test(cup)) return 'Copa';

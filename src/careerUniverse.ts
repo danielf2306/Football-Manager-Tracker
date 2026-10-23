@@ -35,6 +35,11 @@ export type PlayerSaveRow = {
    *  older test fixtures predate this field) when the save has no
    *  plugin-recorded matches at all. */
   minutes?: number;
+  /** Goals only from matches that had plugin minutes — the numerator
+   *  for per-90 rates. Without this, the rate would be inflated by
+   *  OCR-only goals whose minutes aren't in the denominator. */
+  goals_with_minutes?: number;
+  assists_with_minutes?: number;
 };
 
 export type PlayerSplit = { save_id: number; apps: number; goals: number; assists: number; minutes: number };
@@ -73,7 +78,7 @@ export const CAREER_PER90_MIN_MINUTES = 450; // 5 full matches
  * a merged row reads "Newcastle 49 · Lens 17".
  */
 export function mergePlayers(rows: PlayerSaveRow[]): MergedPlayer[] {
-  type Acc = MergedPlayer & { ratingSum: number; ratedApps: number };
+  type Acc = MergedPlayer & { ratingSum: number; ratedApps: number; _minGoals: number; _minAssists: number };
   const byId = new Map<number, Acc>();
 
   for (const r of rows) {
@@ -94,6 +99,8 @@ export function mergePlayers(rows: PlayerSaveRow[]): MergedPlayer[] {
         ratingSum: 0,
         ratedApps: 0,
         minutes: 0,
+        _minGoals: 0,
+        _minAssists: 0,
         goals_per90: null,
         assists_per90: null,
         contributions_per90: null,
@@ -102,6 +109,8 @@ export function mergePlayers(rows: PlayerSaveRow[]): MergedPlayer[] {
     cur.goals += num(r.goals);
     cur.assists += num(r.assists);
     cur.minutes += minutes;
+    cur._minGoals += num(r.goals_with_minutes);
+    cur._minAssists += num(r.assists_with_minutes);
     const ratedApps = num(r.rated_apps);
     if (r.rating != null && ratedApps > 0) {
       cur.ratingSum += Number(r.rating) * ratedApps;
@@ -113,7 +122,7 @@ export function mergePlayers(rows: PlayerSaveRow[]): MergedPlayer[] {
     byId.set(id, cur);
   }
 
-  return Array.from(byId.values()).map((p) => {
+  return Array.from(byId.values()).map(({ _minGoals, _minAssists, ...p }) => {
     const eligible = p.minutes >= CAREER_PER90_MIN_MINUTES;
     const per90 = (count: number) => (eligible ? round((count / p.minutes) * 90, 2) : null);
     return {
@@ -126,9 +135,9 @@ export function mergePlayers(rows: PlayerSaveRow[]): MergedPlayer[] {
       save_ids: p.save_ids,
       splits: p.splits.slice().sort((a, b) => b.apps - a.apps),
       minutes: p.minutes,
-      goals_per90: per90(p.goals),
-      assists_per90: per90(p.assists),
-      contributions_per90: per90(p.goals + p.assists),
+      goals_per90: per90(_minGoals),
+      assists_per90: per90(_minAssists),
+      contributions_per90: per90(_minGoals + _minAssists),
     };
   });
 }
