@@ -259,6 +259,14 @@
       "w": 460,
       "x": 14880,
       "y": 0
+    },
+    "SeasonSheet.dc.html": {
+      "h": 1500,
+      "is_interactive": true,
+      "title": "Sheet · Seasons (season ⋯ menu)",
+      "w": 460,
+      "x": 15420,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -339,7 +347,8 @@
     "SplashMobile.dc.html",
     "Boot.dc.html",
     "BootMobile.dc.html",
-    "NotificationsSheet.dc.html"
+    "NotificationsSheet.dc.html",
+    "SeasonSheet.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"

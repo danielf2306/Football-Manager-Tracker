@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Seasons sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <div style="position: sticky; top: 0; z-index: 3; flex: none; border-bottom: 1px solid var(--line-soft); background: var(--surface)">
+    <sc-if value="{{isMobile}}" hint-placeholder-val="{{ false }}">
+      <button type="button" aria-label="Toggle full height" onClick="{{toggleExpand}}" style="width: 100%; height: 22px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 40px; height: 4px; border-radius: 999px; background: var(--line)"></span></button>
+    </sc-if>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 12px 16px">
+      <sc-if value="{{notMenu}}" hint-placeholder-val="{{ false }}">
+        <button type="button" aria-label="Back to seasons" onClick="{{back}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); font: 800 20px Archivo, sans-serif; cursor: pointer; padding-bottom: 3px">‹</button>
+      </sc-if>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 800">{{title}}</h2>
+        <span style="font-size: 12.5px; font-weight: 500; color: var(--ink-3)">{{desc}}</span>
+      </div>
+      <button type="button" aria-label="Close" onClick="{{close}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+    </div>
+  </div>
+
+  <div style="flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+
+    <sc-if value="{{isMenu}}" hint-placeholder-val="{{ true }}">
+      <div style="position: relative; overflow: hidden; padding: 14px 16px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--team) 35%, var(--line-soft)); background: linear-gradient(135deg, color-mix(in srgb, var(--team) 22%, var(--surface-2)), var(--surface-2))">
+        <div style="font-size: 10px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Active season</div>
+        <div style="display: flex; align-items: center; gap: 10px; margin-top: 4px">
+          <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 22px; font-weight: 800">{{seasonName}}</span>
+          <span style="{{statusStyle}}">{{statusLabel}}</span>
+        </div>
+        <div style="font-size: 12px; color: var(--ink-3); margin-top: 4px">{{seasonSub}}</div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <sc-for list="{{actions}}" as="a" hint-placeholder-count="10">
+          <sc-if value="{{a.isHead}}" hint-placeholder-val="{{ false }}"><div style="font-size: 10px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3); margin: 8px 2px 0">{{a.title}}</div></sc-if>
+          <sc-if value="{{a.isRow}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{a.go}}" style="{{a.rowStyle}}">
+            <span aria-hidden="true" style="{{a.iconStyle}}">{{a.icon}}</span>
+            <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px; font-weight: 700; color: var(--ink)">{{a.title}}</span><span style="display: block; font-size: 11.5px; color: var(--ink-3); margin-top: 2px; line-height: 1.35">{{a.desc}}</span></span>
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: var(--ink-4)"><path d="m9 6 6 6-6 6"></path></svg>
+          </button></sc-if>
+        </sc-for>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isCreate}}" hint-placeholder-val="{{ false }}">
+      <label style="display: flex; flex-direction: column; gap: 6px">
+        <span style="{{lab}}">Season name</span>
+        <input type="text" value="{{newName}}" onChange="{{setNewName}}" placeholder="e.g. 26/27 Season" style="{{field}}">
+        <span style="font-size: 11.5px; color: var(--ink-3)">Suggested from the latest season. The squad carries over.</span>
+      </label>
+      <div style="display: flex; gap: 8px; margin-top: 4px">
+        <button type="button" onClick="{{back}}" style="{{btnGhost}}">Back</button>
+        <button type="button" onClick="{{doCreate}}" disabled="{{createOff}}" style="{{btnTeam}}">Create</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isEnd}}" hint-placeholder-val="{{ false }}">
+      <p style="margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-2)">Lock <b style="color: var(--ink)">{{seasonName}}</b>. You can still browse the season — new matches just won't go into it.</p>
+      <label style="display: flex; flex-direction: column; gap: 6px">
+        <span style="{{lab}}">Final league position (optional)</span>
+        <input type="number" inputmode="numeric" min="1" max="50" value="{{endPos}}" onChange="{{setEndPos}}" placeholder="e.g. 4" style="{{field}}">
+        <span style="font-size: 11.5px; color: var(--ink-3)">Current table: 1st after 12 games.</span>
+      </label>
+      <div style="display: flex; gap: 8px; margin-top: 4px">
+        <button type="button" onClick="{{back}}" style="{{btnGhost}}">Back</button>
+        <button type="button" onClick="{{doEnd}}" style="{{btnTeam}}">End season</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isReopen}}" hint-placeholder-val="{{ false }}">
+      <p style="margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-2)">Unlock <b style="color: var(--ink)">{{seasonName}}</b> so you can keep entering matches into it.</p>
+      <div style="display: flex; gap: 8px; margin-top: 4px">
+        <button type="button" onClick="{{back}}" style="{{btnGhost}}">Back</button>
+        <button type="button" onClick="{{doReopen}}" style="{{btnGold}}">Reopen</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isComps}}" hint-placeholder-val="{{ false }}">
+      <p style="margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-2)">Pick every competition that runs this season. Trophy results and the match-filter chips both use this list.</p>
+      <div style="position: relative">
+        <input type="search" aria-label="Search competitions" value="{{search}}" onChange="{{setSearch}}" placeholder="{{searchPh}}" style="{{field}}">
+        <sc-if value="{{hasSearch}}" hint-placeholder-val="{{ false }}"><button type="button" aria-label="Clear search" onClick="{{clearSearch}}" style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--ink-3); font-size: 15px; cursor: pointer">✕</button></sc-if>
+      </div>
+      <sc-if value="{{hasHidden}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11px; color: var(--ink-3)"><span>Selected outside this search:</span><sc-for list="{{hiddenSel}}" as="h" hint-placeholder-count="2"><button type="button" onClick="{{h.go}}" title="Remove from this season" style="display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--ink-2); font: 600 11px Archivo, sans-serif; cursor: pointer">{{h.name}}<span style="opacity: .6">✕</span></button></sc-for></div>
+      </sc-if>
+      <sc-if value="{{noMatch}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 12px; font-style: italic; color: var(--ink-3)">{{noMatchText}}</p></sc-if>
+      <div style="max-height: 300px; overflow-y: auto; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface-2)">
+        <sc-for list="{{compRows}}" as="c" hint-placeholder-count="8"><label style="{{c.style}}"><input type="checkbox" checked="{{c.on}}" onChange="{{c.toggle}}" style="width: 16px; height: 16px; accent-color: var(--team)"><span style="width: 8px; height: 8px; border-radius: 50%; flex: none; background: {{c.dot}}"></span><span style="flex: 1; font-size: 13.5px; color: var(--ink)">{{c.name}}</span></label></sc-for>
+      </div>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px">
+        <input type="text" value="{{extra}}" onChange="{{setExtra}}" placeholder="Add custom competition" style="{{field}}">
+        <button type="button" onClick="{{addExtra}}" style="{{btnSmall}}">Add</button>
+      </div>
+      <div style="display: flex; gap: 8px; margin-top: 4px">
+        <button type="button" onClick="{{back}}" style="{{btnGhost}}">Back</button>
+        <button type="button" onClick="{{saveComps}}" style="{{btnTeam}}">Save · {{selCount}}</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isTrophies}}" hint-placeholder-val="{{ false }}">
+      <p style="margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-2)">Record how each competition finished. Wins surface in the Records cabinet and the dashboard trophies strip.</p>
+      <sc-if value="{{noTrophies}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 12px; font-style: italic; color: var(--ink-3)">No trophies recorded yet.</p></sc-if>
+      <div style="border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface-2); overflow: hidden">
+        <sc-for list="{{trophyRows}}" as="t" hint-placeholder-count="2"><div style="{{t.style}}">
+          <span aria-hidden="true" style="{{t.iconStyle}}">{{t.icon}}</span>
+          <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.comp}}</span><span style="display: block; font-size: 11.5px; color: var(--ink-3)">{{t.result}}</span></span>
+          <button type="button" aria-label="Remove trophy" onClick="{{t.remove}}" style="width: 32px; height: 32px; flex: none; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--neg) 35%, transparent); background: var(--neg-soft); color: var(--neg); cursor: pointer; font-size: 12px">✕</button>
+        </div></sc-for>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; border: 1px dashed var(--line)">
+        <span style="{{lab}}">Add trophy</span>
+        <select aria-label="Competition" value="{{newComp}}" onChange="{{setNewComp}}" style="{{field}}"><sc-for list="{{seasonComps}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}">{{o.v}}</option></sc-for></select>
+        <select aria-label="Result" value="{{newResult}}" onChange="{{setNewResult}}" style="{{field}}"><sc-for list="{{resultOpts}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}">{{o.l}}</option></sc-for></select>
+        <input type="text" value="{{newDetails}}" onChange="{{setNewDetails}}" placeholder="Details (optional, e.g. final vs X)" style="{{field}}">
+        <button type="button" onClick="{{addTrophy}}" style="{{btnTeamFull}}">+ Add trophy</button>
+      </div>
+      <div style="display: flex; gap: 8px; margin-top: 4px">
+        <button type="button" onClick="{{back}}" style="{{btnGhost}}">Back</button>
+        <button type="button" onClick="{{doneTrophies}}" style="{{btnTeam}}">Done</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isQual}}" hint-placeholder-val="{{ false }}">
+      <p style="margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-2)">Override the league's default qualification for this season only. Leave a position at "Use default" to fall back to the standard rule.</p>
+      <div style="font-size: 12px; color: var(--ink-3)">League: <b style="color: var(--ink)">Ligat Ha'Al</b> · 14 teams</div>
+      <div style="max-height: 420px; overflow-y: auto; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface-2)">
+        <sc-for list="{{qualRows}}" as="q" hint-placeholder-count="6"><div style="{{q.style}}">
+          <span style="{{q.posStyle}}">{{q.pos}}</span>
+          <select aria-label="{{q.aria}}" value="{{q.value}}" onChange="{{q.set}}" style="{{q.selStyle}}"><sc-for list="{{q.opts}}" as="o" hint-placeholder-count="3"><option value="{{o.v}}">{{o.l}}</option></sc-for></select>
+        </div></sc-for>
+      </div>
+      <div style="display: flex; gap: 8px; margin-top: 4px">
+        <button type="button" onClick="{{back}}" style="{{btnGhost}}">Back</button>
+        <button type="button" onClick="{{saveQual}}" style="{{btnTeam}}">Save · {{overrideCount}}</button>
+      </div>
+    </sc-if>
+  </div>
+
+  <sc-if value="{{confirming}}" hint-placeholder-val="{{ false }}">
+    <div role="alertdialog" aria-modal="true" aria-label="Delete season" style="position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 20px">
+      <button type="button" aria-label="Cancel" onClick="{{cancelDelete}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div style="position: relative; width: 100%; max-width: 380px; padding: 20px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 24px 60px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 12px">
+        <span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; background: var(--neg-soft); border: 1px solid color-mix(in srgb, var(--neg) 35%, transparent)">🗑</span>
+        <h3 style="margin: 0; font-size: 17px; font-weight: 800">Delete {{seasonName}}?</h3>
+        <p style="margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-2)">Every match, player stat, and goal event in this season is removed. The save itself stays.</p>
+        <div style="display: flex; gap: 8px; margin-top: 4px">
+          <button type="button" onClick="{{cancelDelete}}" style="{{btnGhost}}">Cancel</button>
+          <button type="button" onClick="{{doDelete}}" style="{{btnNeg}}">Delete season</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"ended":{"editor":"boolean","default":false},"onClose":{"editor":null},"onToggleExpand":{"editor":null},"onAction":{"editor":null},"$preview":{"width":460,"height":1300}}'>
+const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
+const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--gold-soft:rgba(154,111,0,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
+const SEASON = '2026/27';
+const SEASONS = ['2026/27', '2025/26', '2024/25', '2023/24'];
+// A slice of ALL_KNOWN_COMPETITIONS (leagues.ts) — enough to search through.
+const KNOWN = ["Ligat Ha'Al", 'Liga Leumit', 'State Cup', 'Toto Cup', 'Super Cup', 'Champions League', 'CL Qualifiers', 'Europa League', 'EL Qualifiers', 'Conference League', 'ECL Qualifiers', 'UEFA Super Cup', 'Premier League', 'Championship', 'FA Cup', 'EFL Cup', 'La Liga', 'Copa del Rey', 'Bundesliga', 'DFB-Pokal', 'Serie A', 'Coppa Italia', 'Ligue 1', 'Coupe de France', 'Scottish Premiership', 'Scottish Cup', 'Eredivisie', 'KNVB Cup', 'Primeira Liga', 'Taça de Portugal', 'Club World Cup', 'Friendly'];
+const COMP_DOT = { "Ligat Ha'Al": '#10b981', 'State Cup': '#f97316', 'Toto Cup': '#a855f7', 'Super Cup': '#f59e0b', 'Conference League': '#84cc16', 'ECL Qualifiers': '#14b8a6' };
+const LEAGUES = { "Ligat Ha'Al": 14, 'Liga Leumit': 16, 'Premier League': 20, 'Championship': 24, 'La Liga': 20, 'Bundesliga': 18, 'Serie A': 20, 'Ligue 1': 18, 'Scottish Premiership': 12, 'Eredivisie': 18, 'Primeira Liga': 18 };
+const TROPHY_RESULTS = [['winner', 'Winner'], ['runner-up', 'Runner Up'], ['semi-final', 'Semi-final'], ['quarter-final', 'Quarter-final'], ['round-of-16', 'Round of 16'], ['playoff', 'Playoff'], ['group-stage', 'Group / League stage'], ['qualifying-round', 'Qualifying round'], ['qualified', 'Qualified'], ['not-qualified', 'Not qualified'], ['other', 'Other']];
+const QUAL = ['Champion', 'Champions League Group Stage', 'Champions League Qualifiers', 'Europa League Group Stage', 'Europa League Qualifiers', 'Conference League Group Stage', 'Conference League Qualifiers', 'Promotion', 'Promotion Playoff', 'Relegation Playoff', 'Relegation', 'Round of 16', 'Knockout Playoff', 'Eliminated'];
+const QUAL_COLOR = { Champion: '#F5B301', 'Europa League Qualifiers': '#EA8C4B', 'Conference League Qualifiers': '#3F9D94', Relegation: '#DC2626', 'Champions League Qualifiers': '#3B82C4', 'Champions League Group Stage': '#1E3A8A', 'Europa League Group Stage': '#C2410C', 'Conference League Group Stage': '#0F766E', Promotion: '#16A34A', 'Promotion Playoff': '#65A30D', 'Relegation Playoff': '#B45309', 'Round of 16': '#F5B301', 'Knockout Playoff': '#D97706', Eliminated: '#DC2626' };
+const DEFAULTS = { 1: 'Champion', 2: 'Europa League Qualifiers', 3: 'Conference League Qualifiers', 4: 'Conference League Qualifiers', 13: 'Relegation', 14: 'Relegation' };
+const ord = (n) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+const resultsFor = (comp) => {
+  if (!LEAGUES[comp]) return TROPHY_RESULTS;
+  const out = [['winner', 'Winner (Champion)'], ['runner-up', 'Runner Up (2nd)']];
+  for (let p = 3; p <= LEAGUES[comp]; p++) out.push(['position-' + p, ord(p) + ' place']);
+  return out;
+};
+const labelFor = (v) => { const k = TROPHY_RESULTS.find((r) => r[0] === v); if (k) return k[1]; const m = /^position-(\d+)$/.exec(v); return m ? ord(Number(m[1])) + ' place' : v; };
+const nextName = (n) => { const m = /(\d{2,4})\s*\/\s*(\d{2,4})/.exec(n); return m ? n.replace(m[0], String(Number(m[1]) + 1).padStart(m[1].length, '0') + '/' + String(Number(m[2]) + 1).padStart(m[2].length, '0')) : ''; };
+const val = (e) => (e && e.target ? e.target.value : e);
+const TITLES = { menu: 'Seasons', create: 'New season', end: 'End season', reopen: 'Reopen season', competitions: 'Competitions', trophies: 'Trophies', qualifications: 'Qualification rules' };
+
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { mode: 'menu', confirming: false, newName: nextName(SEASON), endPos: '', search: '', extra: '',
+      sel: { "Ligat Ha'Al": true, 'State Cup': true, 'Toto Cup': true, 'Super Cup': true, 'Conference League': true, 'ECL Qualifiers': true },
+      trophies: [{ id: 1, comp: 'Super Cup', result: 'winner', details: 'vs Maccabi Tel Aviv, 2–0' }, { id: 2, comp: 'ECL Qualifiers', result: 'qualified', details: 'Beat Shamrock Rovers 4–2 on agg.' }],
+      newComp: "Ligat Ha'Al", newResult: 'winner', newDetails: '', over: { 3: 'Europa League Qualifiers' } };
+  }
+  act(name, data) { if (this.props.onAction) this.props.onAction({ name: name, data: data }); }
+  renderVals() {
+    const st = this.state;
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const mobile = (this.props.variant ?? 'desktop') === 'mobile';
+    const ended = !!this.props.ended;
+    const go = (mode) => () => this.setState({ mode: mode });
+    const tool = (name) => () => this.act(name);
+    const ACC = 'var(--accent-strong)';
+    const row = (o) => ({ isHead: false, isRow: true, title: o.t, desc: o.d, icon: o.i, go: o.go,
+      rowStyle: 'display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px; border-radius: 14px; cursor: pointer; font: inherit; color: inherit; background: var(--surface-2); border: 1px solid ' + (o.tone === 'neg' ? 'color-mix(in srgb, var(--neg) 30%, var(--line-soft))' : 'var(--line-soft)'),
+      iconStyle: 'width: 38px; height: 38px; flex: none; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800; ' + (o.tone === 'gold' ? 'background: var(--gold-soft); color: var(--gold); border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent)' : o.tone === 'neg' ? 'background: var(--neg-soft); color: var(--neg); border: 1px solid color-mix(in srgb, var(--neg) 35%, transparent)' : 'background: var(--accent-soft); color: ' + ACC + '; border: 1px solid color-mix(in srgb, var(--team) 35%, transparent)') });
+    const head = (t) => ({ isHead: true, isRow: false, title: t, desc: '', icon: '', go: () => {}, rowStyle: '', iconStyle: '' });
+    const actions = [].concat(
+      ended ? [row({ t: 'Season review', d: 'Match of the season, upsets, comebacks, streaks, awards, Team of the season and a share card.', i: '📊', go: tool('review') })] : [],
+      [head('Season')],
+      [row({ t: 'Create new season', d: 'Carry the squad into next year.', i: '＋', go: go('create') })],
+      ended ? [row({ t: 'Reopen this season', d: "Unlock the stats — use if you've still got matches to enter.", i: '↺', tone: 'gold', go: go('reopen') })] : [row({ t: 'End this season', d: 'Lock the stats, optionally with a final league position.', i: '✓', go: go('end') })],
+      [row({ t: 'Edit competitions', d: 'Pick which competitions this season includes — drives trophy + filter options.', i: '🏟', go: go('competitions') }),
+        row({ t: 'Manage trophies', d: "Add, edit, or remove the season's silverware and finishes.", i: '🏆', go: go('trophies') }),
+        row({ t: 'Qualification rules', d: "Override the default Champion / CL / EL slots for this season's league.", i: '🏅', go: go('qualifications') })],
+      [head('Insights')],
+      [row({ t: 'Achievements', d: 'Unlocked badges, in-progress targets, and the locked ones still to chase.', i: '🏅', go: tool('achievements') }),
+        row({ t: 'Monthly summary', d: 'Month-by-month recap — record, averages, Player of the Month, best & worst result.', i: '🗓', go: tool('monthly') }),
+        row({ t: 'Clutch players', d: 'Who delivers late, scores winners, and shows up in the big games.', i: '⚡', go: tool('clutch') }),
+        row({ t: 'Compare seasons', d: 'Side-by-side stats for any two or more seasons of this save.', i: '⇄', go: tool('compare') }),
+        row({ t: 'What if — league only', d: 'Flip any league result to W/D/L and watch your points total move.', i: '✨', go: tool('whatif') })],
+      [head('Export & import')],
+      [row({ t: 'Share card (PNG)', d: "Download a 1080×1080 image of this season's headline stats.", i: '📸', go: tool('share') }),
+        row({ t: 'Import matches (CSV)', d: 'Add matches from a CSV in the same shape as the Matches-tab export.', i: '⬆', go: tool('csv') })],
+      [head('Danger zone')],
+      [row({ t: 'Delete this season', d: 'Permanently removes the season and every match in it.', i: '🗑', tone: 'neg', go: () => this.setState({ confirming: true }) })]
+    );
+    // competitions
+    const all = KNOWN.concat(Object.keys(st.sel).filter((c) => st.sel[c] && KNOWN.indexOf(c) < 0)).sort();
+    const q = st.search.trim().toLowerCase();
+    const vis = q ? all.filter((c) => c.toLowerCase().indexOf(q) >= 0) : all;
+    const hidden = q ? Object.keys(st.sel).filter((c) => st.sel[c] && vis.indexOf(c) < 0).sort() : [];
+    const toggle = (c) => () => { const s = Object.assign({}, st.sel); s[c] = !s[c]; this.setState({ sel: s }); };
+    const seasonComps = Object.keys(st.sel).filter((c) => st.sel[c]);
+    // qualification
+    const over = st.over;
+    const field = 'width: 100%; box-sizing: border-box; height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 600 14px Archivo, sans-serif';
+    const btn = (bg, fg, border) => 'flex: 1; height: 44px; border-radius: 11px; border: ' + (border || '0') + '; background: ' + bg + '; color: ' + fg + '; font: 800 14px Archivo, sans-serif; cursor: pointer';
+    const resOpts = resultsFor(st.newComp);
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' --team: ' + (this.props.accent ?? '#00A651') + '; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums',
+      isMobile: mobile,
+      toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
+      close: () => { if (this.props.onClose) this.props.onClose(); },
+      back: go('menu'),
+      notMenu: st.mode !== 'menu',
+      title: TITLES[st.mode],
+      desc: st.mode === 'menu' ? 'Create the next season, or end / reopen the active one.' : SEASON,
+      isMenu: st.mode === 'menu', isCreate: st.mode === 'create', isEnd: st.mode === 'end', isReopen: st.mode === 'reopen', isComps: st.mode === 'competitions', isTrophies: st.mode === 'trophies', isQual: st.mode === 'qualifications',
+      seasonName: SEASON,
+      statusLabel: ended ? 'Ended' : 'In progress',
+      statusStyle: 'display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11px; font-weight: 800; ' + (ended ? 'background: var(--gold-soft); color: var(--gold)' : 'background: var(--pos-soft); color: var(--pos)'),
+      seasonSub: ended ? "Ended · finished 1st · Ligat Ha'Al" : "Ligat Ha'Al · 1st · 12 of 36 league games · 4 seasons in this save",
+      actions: actions,
+      lab: 'font-size: 10px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)',
+      field: field,
+      btnGhost: btn('var(--surface-2)', 'var(--ink-2)', '1px solid var(--line)'),
+      btnTeam: btn('var(--team)', 'var(--on-team)'),
+      btnTeamFull: 'width: 100%; height: 42px; border-radius: 10px; border: 0; background: var(--team); color: var(--on-team); font: 800 13.5px Archivo, sans-serif; cursor: pointer',
+      btnGold: btn('var(--gold)', '#1a1300'),
+      btnNeg: btn('var(--neg)', '#ffffff'),
+      btnSmall: 'height: 42px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font: 700 13px Archivo, sans-serif; cursor: pointer',
+      // create
+      newName: st.newName, setNewName: (e) => this.setState({ newName: val(e) }), createOff: !st.newName.trim(),
+      doCreate: () => { if (!st.newName.trim()) return; this.act('created', st.newName.trim()); },
+      // end / reopen
+      endPos: st.endPos, setEndPos: (e) => this.setState({ endPos: val(e) }),
+      doEnd: () => { this.setState({ mode: 'menu' }); this.act('ended', st.endPos); },
+      doReopen: () => { this.setState({ mode: 'menu' }); this.act('reopened'); },
+      // competitions
+      search: st.search, setSearch: (e) => this.setState({ search: val(e) }), clearSearch: () => this.setState({ search: '' }), hasSearch: !!st.search,
+      searchPh: 'Search ' + all.length + ' competitions…',
+      hasHidden: hidden.length > 0, hiddenSel: hidden.map((c) => ({ name: c, go: toggle(c) })),
+      noMatch: vis.length === 0, noMatchText: 'No competitions match "' + st.search + '". Add it as a custom competition below.',
+      compRows: vis.map((c, i) => ({ name: c, on: !!st.sel[c], toggle: toggle(c), dot: COMP_DOT[c] || 'var(--ink-4)', style: 'display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer' + (i ? '; border-top: 1px solid var(--line-soft)' : '') + (st.sel[c] ? '; background: var(--accent-soft)' : '') })),
+      extra: st.extra, setExtra: (e) => this.setState({ extra: val(e) }),
+      addExtra: () => { const v = st.extra.trim(); if (!v) return; const s = Object.assign({}, st.sel); s[v] = true; this.setState({ sel: s, extra: '' }); },
+      selCount: seasonComps.length + ' selected',
+      saveComps: () => { this.setState({ mode: 'menu' }); this.act('toast', 'Competitions saved'); },
+      // trophies
+      noTrophies: st.trophies.length === 0,
+      trophyRows: st.trophies.map((t, i) => ({ comp: t.comp, result: labelFor(t.result) + (t.details ? ' · ' + t.details : ''), icon: t.result === 'winner' ? '🏆' : t.result === 'runner-up' ? '🥈' : '🏅',
+        iconStyle: 'width: 34px; height: 34px; flex: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 16px; background: ' + (t.result === 'winner' ? 'var(--gold-soft)' : 'var(--surface-3)'),
+        style: 'display: flex; align-items: center; gap: 10px; padding: 10px 12px' + (i ? '; border-top: 1px solid var(--line-soft)' : ''),
+        remove: () => this.setState({ trophies: st.trophies.filter((x) => x.id !== t.id) }) })),
+      seasonComps: seasonComps.map((c) => ({ v: c })),
+      newComp: st.newComp, setNewComp: (e) => { const c = val(e); const ok = resultsFor(c).some((r) => r[0] === st.newResult); this.setState({ newComp: c, newResult: ok ? st.newResult : 'winner' }); },
+      resultOpts: resOpts.map((r) => ({ v: r[0], l: r[1] })), newResult: st.newResult, setNewResult: (e) => this.setState({ newResult: val(e) }),
+      newDetails: st.newDetails, setNewDetails: (e) => this.setState({ newDetails: val(e) }),
+      addTrophy: () => { if (!st.newComp) return; this.setState({ trophies: st.trophies.concat([{ id: Date.now(), comp: st.newComp, result: st.newResult, details: st.newDetails.trim() }]), newDetails: '' }); },
+      doneTrophies: () => { this.setState({ mode: 'menu' }); this.act('toast', 'Trophies updated'); },
+      // qualifications
+      qualRows: Array.from({ length: 14 }, (_, i) => i + 1).map((p) => {
+        const v = over[p] || ''; const eff = v === 'None' ? '' : v || DEFAULTS[p] || '';
+        return {
+          pos: '#' + p, aria: 'Position ' + p, value: v,
+          set: (e) => { const o = Object.assign({}, over); o[p] = val(e); this.setState({ over: o }); },
+          opts: [{ v: '', l: DEFAULTS[p] ? '— Default: ' + DEFAULTS[p] + ' —' : '— Use default —' }, { v: 'None', l: '— None —' }].concat(QUAL.map((x) => ({ v: x, l: x }))),
+          style: 'display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px 12px' + (p > 1 ? '; border-top: 1px solid var(--line-soft)' : '') + (v ? '; background: var(--accent-soft)' : ''),
+          posStyle: 'font-size: 12.5px; font-weight: 800; color: var(--ink-2); padding-left: 8px; line-height: 22px; border-left: 3px solid ' + (QUAL_COLOR[eff] || 'transparent'),
+          selStyle: 'width: 100%; height: 36px; padding: 0 8px; border-radius: 8px; border: 1px solid ' + (v ? 'color-mix(in srgb, var(--team) 45%, var(--line))' : 'var(--line-soft)') + '; background: var(--surface); color: var(--ink); font: 600 12.5px Archivo, sans-serif'
+        };
+      }),
+      overrideCount: Object.keys(over).filter((k) => over[k]).length + ' override' + (Object.keys(over).filter((k) => over[k]).length === 1 ? '' : 's'),
+      saveQual: () => { this.setState({ mode: 'menu' }); this.act('toast', 'Rules saved'); },
+      // delete
+      confirming: st.confirming,
+      cancelDelete: () => this.setState({ confirming: false }),
+      doDelete: () => { this.setState({ confirming: false }); this.act('deleted'); }
+    };
+  }
+}
+</script>
+</x-dc>
+</body>
+</html>
