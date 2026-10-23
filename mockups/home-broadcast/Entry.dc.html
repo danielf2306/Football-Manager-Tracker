@@ -261,7 +261,7 @@ body{margin:0}
     <div style="position: fixed; inset: 0; z-index: 40">
       <button type="button" aria-label="Close settings" onClick="{{closeSettings}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); cursor: pointer"></button>
       <div role="dialog" aria-label="Settings" style="{{sheetFrame}}">
-        <dc-import name="SettingsSheet" variant="desktop" theme="{{themeName}}" accent="{{accentC}}" on-close="{{closeSettings}}" hint-size="440px,100%"></dc-import>
+        <dc-import name="SettingsSheet" legacy="{{legacyOn}}" on-theme="{{setTheme}}" on-legacy="{{setLegacy}}" variant="desktop" theme="{{themeName}}" accent="{{accentC}}" on-close="{{closeSettings}}" hint-size="440px,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -269,6 +269,7 @@ body{margin:0}
   <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
     <div aria-live="polite" style="{{toastWrap}}"><div role="status" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--pos) 40%, transparent); background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 14px; font-weight: 600"><span aria-hidden="true" style="width: 26px; height: 26px; flex: none; border-radius: 8px; background: var(--pos-soft); color: var(--pos); display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"></path></svg></span>{{toast}}</div></div>
   </sc-if>
+  <sc-if value="{{legacyOn}}" hint-placeholder-val="{{ false }}"><div role="status" style="position: fixed; z-index: 85; left: 12px; right: 12px; margin: 0 auto; width: fit-content; top: 12px; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); box-sizing: border-box; padding: 10px 12px 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 14px 34px -12px rgba(0,0,0,.6); font: 600 13px Archivo, sans-serif; color: var(--ink)"><span aria-hidden="true">🕰</span><span style="flex: 1; min-width: 0">Legacy design is on — the app shows its classic look.</span><button type="button" onClick="{{legacyOff}}" style="flex: none; height: 34px; padding: 0 12px; border-radius: 9px; border: 0; background: var(--team); color: #fff; font: 800 12.5px Archivo, sans-serif; cursor: pointer">Switch back</button></div></sc-if>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"start":{"editor":"enum","options":["saves","landing"],"default":"saves"},"$preview":{"width":1440,"height":1000}}'>
@@ -298,7 +299,7 @@ class Component extends DCLogic {
   flash(msg) { if (this.t) clearTimeout(this.t); this.setState({ toast: msg }); this.t = setTimeout(() => this.setState({ toast: null }), 2600); }
   renderVals() {
     const st = this.state;
-    const light = (this.props.theme ?? 'dark') === 'light';
+    const light = (st.theme || this.props.theme || 'dark') === 'light';
     const ALL = SAVES.concat(st.created).map((x) => Object.assign({}, x, st.ov[x.id] || {}));
     const S = ALL.find((x) => x.id === st.sel) || ALL[0];
     const sorted = ALL.filter((x) => st.ed === 'all' || x.ed === st.ed).sort((a, b) => st.sort === 1 ? a.club.localeCompare(b.club) : st.sort === 2 ? (a.pos || 99) - (b.pos || 99) : (b.fresh ? 1 : 0) - (a.fresh ? 1 : 0));
@@ -366,6 +367,7 @@ class Component extends DCLogic {
         tagStyle: 'flex: none; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; padding: 6px 9px; border-radius: 8px; ' + (S.fresh ? 'background: var(--surface-3); color: var(--ink-2)' : S.last[0] === 'W' ? 'background: var(--pos-soft); color: var(--pos)' : S.last[0] === 'L' ? 'background: var(--neg-soft); color: var(--neg)' : 'background: var(--surface-3); color: var(--ink-2)'),
         topName: S.top[0], topShirt: S.top[1], topGoals: S.top[2]
       },
+      legacyOn: !!st.legacy, legacyOff: () => this.setState({ legacy: false }), setTheme: (t) => this.setState({ theme: t }), setLegacy: (v) => this.setState({ legacy: v }),
       openSettings: set({ settings: true }), closeSettings: set({ settings: false }), settingsOpen: st.settings,
       sheetFrame: MOBILE ? 'position: absolute; left: 0; right: 0; bottom: 0; height: 90%; border-radius: 24px 24px 0 0; overflow-y: auto; background: var(--surface); border-top: 1px solid var(--line)' : 'position: absolute; top: 0; right: 0; width: 440px; max-width: 100%; height: 100%; overflow-y: auto; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px rgba(0,0,0,.45)',
       backToSaves: set({ step: 'saves' }), backToLanding: set({ step: 'landing' }), enter: set({ step: 'entered' }),

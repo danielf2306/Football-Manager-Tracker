@@ -47,7 +47,7 @@ a{color:inherit}a:hover{color:inherit}
         <span style="display: flex; flex-direction: column; min-width: 0">
           <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 17px; font-weight: 800; line-height: 1">Maccabi Haifa</span>
           <span style="display: flex; align-items: center; gap: 6px; margin-top: 5px; font-size: 11px; font-weight: 700; color: var(--ink-3)">
-            <span style="display: flex; align-items: center; gap: 4px; color: var(--pos); font-weight: 800; letter-spacing: .08em; text-transform: uppercase"><span style="width: 6px; height: 6px; border-radius: 50%; background: var(--pos)"></span>Live</span>· 2026/27
+            <span style="display: flex; align-items: center; gap: 4px; color: {{liveColor}}; font-weight: 800; letter-spacing: .08em; text-transform: uppercase"><span style="width: 6px; height: 6px; border-radius: 50%; background: {{liveColor}}"></span>{{liveLabel}}</span>· {{seasonLabel}}
           </span>
         </span>
       </div>
@@ -59,9 +59,9 @@ a{color:inherit}a:hover{color:inherit}
       </div>
     </div>
     <div style="display: flex; gap: 8px; padding: 9px 13px; border-top: 1px solid var(--line-soft); background: color-mix(in srgb, var(--surface) 30%, transparent)">
-      <button type="button" style="height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 700 12px Archivo, sans-serif; display: flex; align-items: center; gap: 6px; white-space: nowrap"><span style="width: 7px; height: 7px; border-radius: 50%; background: #10b981"></span>Ligat Ha'Al 2026/27
+      <span style="position: relative; display: inline-flex; flex: none"><button type="button" onClick="{{togglePicker}}" aria-haspopup="listbox" aria-expanded="{{pickerOpenStr}}" aria-label="Season · {{seasonLabel}}" style="height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 700 12px Archivo, sans-serif; display: flex; align-items: center; gap: 6px; white-space: nowrap"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{pickerDot}}"></span>Ligat Ha'Al {{seasonLabel}}
         <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
-      </button>
+      </button><sc-if value="{{pickerOpen}}" hint-placeholder-val="{{ false }}"><span role="listbox" aria-label="Season" style="position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; min-width: 230px; padding: 6px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 18px 40px -12px rgba(0,0,0,.6); display: flex; flex-direction: column; gap: 2px"><sc-for list="{{seasonOpts}}" as="o" hint-placeholder-count="4"><button type="button" role="option" aria-selected="{{o.on}}" onClick="{{o.go}}" style="{{o.style}}"><span style="{{o.dot}}"></span><span style="flex: 1; text-align: left">{{o.name}}</span><span style="font-size: 11px; font-weight: 700; color: var(--ink-3)">{{o.tag}}</span></button></sc-for></span></sc-if></span>
       <button type="button" onClick="{{openSeasons}}" aria-label="Manage seasons" title="Manage seasons" style="width: 36px; height: 36px; flex: none; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font: 800 16px Archivo, sans-serif; cursor: pointer; display: flex; align-items: center; justify-content: center; padding-bottom: 5px">⋯</button>
         <button type="button" aria-label="{{bellLabel}}" onClick="{{openBell}}" style="position: relative; width: 36px; height: 36px; flex: none; margin-left: auto; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--team) 45%, var(--line)); background: color-mix(in srgb, var(--team) 15%, var(--surface-2)); color: var(--accent-strong); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg><sc-if value="{{hasBellBadge}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--team); color: #ffffff; font: 800 10px Archivo, sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--bg)">{{bellCount}}</span></sc-if></button>
         <button type="button" aria-label="In-game plugin: online, 2 need you" onClick="{{openPlugin}}" style="position: relative; height: 36px; flex: none; padding: 0 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--pos) 45%, var(--line)); background: color-mix(in srgb, var(--pos) 12%, var(--surface-2)); color: var(--ink); display: flex; align-items: center; gap: 7px; cursor: pointer">
@@ -93,28 +93,28 @@ a{color:inherit}a:hover{color:inherit}
 
     <sc-if value="{{seasonOn}}" hint-placeholder-val="{{ true }}">
     <div style="display: flex; flex-direction: column; gap: 18px">
-      <sc-if value="{{seasonEnded}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{openReview}}" style="width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); border: 1px solid var(--team); color: var(--ink); font: inherit; cursor: pointer"><span aria-hidden="true" style="font-size: 24px; line-height: 1">🏁</span><span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px; font-weight: 700">2026/27 is over</span><span style="display: block; font-size: 11.5px; font-weight: 500; color: var(--ink-2); margin-top: 2px">See the season review — match of the season, upsets, streaks, awards and more.</span></span><span aria-hidden="true" style="color: var(--ink-3); font-weight: 800">›</span></button></sc-if>
+      <sc-if value="{{seasonEnded}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{openReview}}" style="width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); border: 1px solid var(--team); color: var(--ink); font: inherit; cursor: pointer"><span aria-hidden="true" style="font-size: 24px; line-height: 1">🏁</span><span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px; font-weight: 700">{{endedName}} is over</span><span style="display: block; font-size: 11.5px; font-weight: 500; color: var(--ink-2); margin-top: 2px">See the season review — match of the season, upsets, streaks, awards and more.</span></span><span aria-hidden="true" style="color: var(--ink-3); font-weight: 800">›</span></button></sc-if>
     <section aria-label="Last match" style="display: flex; flex-direction: column; gap: 8px">
       <div style="display: flex; justify-content: space-between">
         <h2 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Last match</h2>
-        <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">Sat 18 Oct</span>
+        <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">{{lm.date}}</span>
       </div>
       <div class="glass" style="border-radius: 16px; padding: 0; overflow: hidden; color: inherit; font: inherit; text-align: left; display: flex; flex-direction: column"><button type="button" onClick="{{openMatch}}" aria-label="Open match details" style="padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; width: 100%; flex: 1">
         <span style="display: flex; justify-content: space-between; align-items: center; padding: 11px 15px; border-bottom: 1px solid var(--line-soft)">
-          <span style="font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-strong)">Ligat Ha'Al</span>
-          <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">Home</span>
+          <span style="font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-strong)">{{lm.comp}}</span>
+          <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">{{lm.venue}}</span>
         </span>
         <span style="display: flex; align-items: center; justify-content: center; gap: 14px; padding: 20px 14px 16px">
           <span style="display: flex; flex-direction: column; align-items: center; gap: 9px; flex: 1; min-width: 0">
             <span style="width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(150deg, var(--team), color-mix(in srgb, var(--team) 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 14px">MH</span>
             <span style="font-size: 13px; font-weight: 700">Maccabi Haifa</span>
-            <span style="font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; background: var(--accent-soft); color: var(--accent-strong)">1st · 29 pts</span>
+            <span style="font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; background: var(--accent-soft); color: var(--accent-strong)">{{lm.myPos}}</span>
           </span>
-          <span style="display: flex; align-items: center; gap: 8px; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 46px; letter-spacing: -.02em; line-height: 1">3<span style="color: var(--ink-4); font-size: 28px">–</span>1</span>
+          <span style="display: flex; align-items: center; gap: 8px; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 46px; letter-spacing: -.02em; line-height: 1">{{lm.gf}}<span style="color: var(--ink-4); font-size: 28px">–</span>{{lm.ga}}</span>
           <span style="display: flex; flex-direction: column; align-items: center; gap: 9px; flex: 1; min-width: 0">
-            <span style="width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(150deg, #c8102e, color-mix(in srgb, #c8102e 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 13px">HBS</span>
-            <span style="font-size: 13px; font-weight: 700; text-align: center">Hapoel Be'er Sheva</span>
-            <span style="font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; background: var(--surface-3); color: var(--ink-2)">3rd · 23 pts</span>
+            <span style="width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(150deg, {{lm.color}}, color-mix(in srgb, {{lm.color}} 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 13px">{{lm.short}}</span>
+            <span style="font-size: 13px; font-weight: 700; text-align: center">{{lm.opp}}</span>
+            <span style="font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; background: var(--surface-3); color: var(--ink-2)">{{lm.oppPos}}</span>
           </span>
         </span>
         <span style="text-align: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 700; font-size: 11px; letter-spacing: .2em; padding: 9px; color: var(--pos); background: var(--pos-soft)">FULL TIME · WIN</span></button>
@@ -185,23 +185,21 @@ a{color:inherit}a:hover{color:inherit}
         <div style="display: flex; justify-content: space-between; align-items: flex-start">
           <div>
             <div style="font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-strong)">League position</div>
-            <div style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 44px; line-height: .9; letter-spacing: -.03em; margin: 6px 0 10px">1<span style="font-size: 17px; color: var(--ink-3)">st</span> <span style="font-size: 13px; color: var(--ink-3)">/ 14</span></div>
-            <span style="display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .05em; color: var(--pos); background: var(--pos-soft); padding: 3px 8px; border-radius: 999px">+4 PTS CLEAR · TOP</span>
+            <div style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 44px; line-height: .9; letter-spacing: -.03em; margin: 6px 0 10px">{{sum.pos}}<span style="font-size: 17px; color: var(--ink-3)">{{sum.suf}}</span> <span style="font-size: 13px; color: var(--ink-3)">/ 14</span></div>
+            <span style="display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .05em; color: var(--pos); background: var(--pos-soft); padding: 3px 8px; border-radius: 999px">{{sum.clear}}</span>
           </div>
-          <div role="img" aria-label="75% wins" style="width: 64px; height: 64px; border-radius: 50%; background: conic-gradient(var(--pos) 0 75%, var(--surface-3) 75% 100%); display: flex; align-items: center; justify-content: center">
+          <div role="img" aria-label="{{sum.pct}}% wins" style="width: 64px; height: 64px; border-radius: 50%; background: conic-gradient(var(--pos) 0 {{sum.pct}}%, var(--surface-3) {{sum.pct}}% 100%); display: flex; align-items: center; justify-content: center">
             <span style="width: 50px; height: 50px; border-radius: 50%; background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center">
-              <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 14px; font-weight: 800; line-height: 1">75%</span>
+              <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 14px; font-weight: 800; line-height: 1">{{sum.pct}}%</span>
               <span style="font-size: 8px; font-weight: 700; color: var(--ink-3)">WINS</span>
             </span>
           </div>
         </div>
         <div style="margin-top: 15px; border-top: 1px solid var(--line-soft); padding-top: 11px; display: flex; flex-direction: column; gap: 7px; font-size: 13px">
-          <div style="display: flex; gap: 9px; font-weight: 700; color: var(--accent-strong)"><span style="width: 16px">1</span><span style="flex: 1">Maccabi Haifa</span><b>29</b></div>
-          <div style="display: flex; gap: 9px; font-weight: 600; color: var(--ink-2)"><span style="width: 16px">2</span><span style="flex: 1">Maccabi Tel Aviv</span><b>25</b></div>
-          <div style="display: flex; gap: 9px; font-weight: 600; color: var(--ink-2)"><span style="width: 16px">3</span><span style="flex: 1">Hapoel Be'er Sheva</span><b>23</b></div>
+          <sc-for list="{{ladder}}" as="r" hint-placeholder-count="3"><div style="{{r.style}}"><span style="width: 16px">{{r.pos}}</span><span style="flex: 1">{{r.team}}</span><b>{{r.pts}}</b></div></sc-for>
         </div>
-        <div style="height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin: 14px 0 9px"><div style="width: 33%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--team), var(--pos))"></div></div>
-        <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--ink-3)"><span>Matchday 12 / 36</span><span>2.42 PPG</span></div>
+        <div style="height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin: 14px 0 9px"><div style="width: {{sum.prog}}; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--team), var(--pos))"></div></div>
+        <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--ink-3)"><span>{{sum.md}}</span><span>{{sum.ppg}}</span></div>
       </div>
     </section>
 
@@ -215,12 +213,12 @@ a{color:inherit}a:hover{color:inherit}
         </sc-for>
       </div>
       <div style="padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line-soft)">
-        <div role="img" aria-label="Won 12, drawn 2, lost 2" style="display: flex; height: 24px; border-radius: 7px; overflow: hidden; gap: 2px; font-size: 11px; font-weight: 800">
-          <span style="width: 75%; background: var(--pos-soft); color: var(--pos); display: flex; align-items: center; padding-left: 8px">12 W</span>
-          <span style="width: 12.5%; background: var(--surface-3); color: var(--ink-2); display: flex; align-items: center; justify-content: center">2</span>
-          <span style="width: 12.5%; background: var(--neg-soft); color: var(--neg); display: flex; align-items: center; justify-content: center">2</span>
+        <div role="img" aria-label="Won {{wdl.w}}, drawn {{wdl.d}}, lost {{wdl.l}}" style="display: flex; height: 24px; border-radius: 7px; overflow: hidden; gap: 2px; font-size: 11px; font-weight: 800">
+          <span style="width: {{wdl.wp}}%; background: var(--pos-soft); color: var(--pos); display: flex; align-items: center; padding-left: 8px">{{wdl.w}} W</span>
+          <span style="width: {{wdl.dp}}%; background: var(--surface-3); color: var(--ink-2); display: flex; align-items: center; justify-content: center">{{wdl.d}}</span>
+          <span style="width: {{wdl.lp}}%; background: var(--neg-soft); color: var(--neg); display: flex; align-items: center; justify-content: center">{{wdl.l}}</span>
         </div>
-        <div style="display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: var(--ink-3)"><span>Won 12</span><span>Drawn 2</span><span>Lost 2</span></div>
+        <div style="display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: var(--ink-3)"><span>Won {{wdl.w}}</span><span>Drawn {{wdl.d}}</span><span>Lost {{wdl.l}}</span></div>
       </div>
     </section>
 
@@ -672,7 +670,7 @@ a{color:inherit}a:hover{color:inherit}
     <div style="position: fixed; inset: 0; z-index: 30">
       <button type="button" aria-label="Close settings" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
       <div role="dialog" aria-label="settings" style="{{sheetFrame}}">
-        <dc-import name="SettingsSheet" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-plugin="{{openPlugin}}" hint-size="100%,100%"></dc-import>
+        <dc-import name="SettingsSheet" legacy="{{legacyOn}}" on-theme="{{setTheme}}" on-legacy="{{setLegacy}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-plugin="{{openPlugin}}" hint-size="100%,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -748,6 +746,7 @@ a{color:inherit}a:hover{color:inherit}
       </div>
     </div>
   </sc-if>
+  <sc-if value="{{legacyOn}}" hint-placeholder-val="{{ false }}"><div role="status" style="position: fixed; z-index: 85; left: 12px; right: 12px; margin: 0 auto; width: fit-content; top: 12px; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); box-sizing: border-box; padding: 10px 12px 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 14px 34px -12px rgba(0,0,0,.6); font: 600 13px Archivo, sans-serif; color: var(--ink)"><span aria-hidden="true">🕰</span><span style="flex: 1; min-width: 0">Legacy design is on — the app shows its classic look.</span><button type="button" onClick="{{legacyOff}}" style="flex: none; height: 34px; padding: 0 12px; border-radius: 9px; border: 0; background: var(--team); color: #fff; font: 800 12.5px Archivo, sans-serif; cursor: pointer">Switch back</button></div></sc-if>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#00A651","options":["#00A651","#FFD100","#C8102E","#2563EB"]},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"seasonState":{"editor":"enum","options":["live","ended"],"default":"live"},"pitch":{"editor":"enum","options":["bold","subtle","off"],"default":"bold"},"$preview":{"width":390,"height":3000}}'>
@@ -800,6 +799,14 @@ const CATS = CAT_DEFS.map((c) => ({
 }));
 const CHIP = (on, c) => 'flex: none; height: 32px; padding: 0 12px; border-radius: 999px; cursor: pointer; ' + (on ? 'border: 1px solid ' + c + '; background: color-mix(in srgb, ' + c + ' 14%, transparent); color: var(--ink); font: 700 12px Archivo, sans-serif' : 'border: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 600 12px Archivo, sans-serif');
 const MISSING = [['[Player K]', '6 apps · 0 G · 1 A', ['No DOB', 'No Transfer']], ['[Player G]', '19 apps · 6 G · 2 A', ['No DOB']], ['[Player V]', '8 apps · 1 G · 0 A', ['No #', 'No Transfer']], ['[Player AD]', '4 apps · 0 G · 0 A', ['No Pos', 'No #', 'No DOB']]];
+const LM_NOW = { date: 'Sat 18 Oct', comp: "Ligat Ha'Al", venue: 'Home', myPos: '1st · 29 pts', oppPos: '3rd · 23 pts', short: 'HBS', color: '#c8102e', opp: "Hapoel Be'er Sheva", gf: 3, ga: 1 };
+const SUM_NOW = { pos: 1, suf: 'st', clear: '+4 PTS CLEAR · TOP', pct: 75, md: 'Matchday 12 / 36', ppg: '2.42 PPG', prog: '33%' };
+// Past seasons from the season picker — the final match and the final table of each.
+const PAST = {
+  '2025/26': { name: '2025/26', kpis: ['50', '111', '101', '40', '+61', '2.22'], wdl: [34, 9, 7], trophies: [{ comp: "Ligat Ha'Al", result: 'Champions · +9 pts', icon: SHARED_TROPHY, gold: true }], sub: '2025/26 · 50 matches', lm: { date: 'Sat 23 May', comp: "Ligat Ha'Al", venue: 'Home', myPos: '1st · 81 pts', oppPos: '6th · 49 pts', short: 'NET', color: '#eab308', opp: 'Maccabi Netanya', gf: 2, ga: 0 }, sum: { pos: 1, suf: 'st', clear: 'CHAMPIONS · +9 PTS', pct: 68, md: 'Matchday 36 / 36', ppg: '2.25 PPG', prog: '100%' }, scorers: [['[Player A]', "33'"], ['[Player D]', "71'"]], ladder: [[1, 'Maccabi Haifa', 81], [2, 'Maccabi Tel Aviv', 72], [3, "Hapoel Be'er Sheva", 66]] },
+  '2024/25': { name: '2024/25', kpis: ['48', '102', '88', '43', '+45', '2.13'], wdl: [31, 9, 8], trophies: [{ comp: 'State Cup', result: 'Winner · 2–1 vs Hapoel Be\'er Sheva', icon: SHARED_TROPHY, gold: true }, { comp: 'Toto Cup', result: 'Runner-up', icon: SHARED_MEDAL, gold: false }], sub: '2024/25 · 48 matches', lm: { date: 'Sat 17 May', comp: "Ligat Ha'Al", venue: 'Away', myPos: '2nd · 74 pts', oppPos: '1st · 77 pts', short: 'MTA', color: '#1d4ed8', opp: 'Maccabi Tel Aviv', gf: 2, ga: 1 }, sum: { pos: 2, suf: 'nd', clear: 'RUNNER-UP · −3 PTS', pct: 65, md: 'Matchday 36 / 36', ppg: '2.06 PPG', prog: '100%' }, scorers: [['[Player B]', "18'"], ['[Player A]', "77'"]], ladder: [[1, 'Maccabi Tel Aviv', 77], [2, 'Maccabi Haifa', 74], [3, "Hapoel Be'er Sheva", 63]] },
+  '2023/24': { name: '2023/24', kpis: ['47', '86', '74', '49', '+25', '1.83'], wdl: [25, 11, 11], trophies: [{ comp: 'Conference League', result: 'Qualified · Qualifiers', icon: SHARED_MEDAL, gold: false }], sub: '2023/24 · 47 matches', lm: { date: 'Sat 25 May', comp: "Ligat Ha'Al", venue: 'Home', myPos: '3rd · 64 pts', oppPos: '5th · 52 pts', short: 'BEI', color: '#eab308', opp: 'Beitar Jerusalem', gf: 3, ga: 2 }, sum: { pos: 3, suf: 'rd', clear: '3RD · EUROPE', pct: 53, md: 'Matchday 36 / 36', ppg: '1.83 PPG', prog: '100%' }, scorers: [['[Player C]', "9'"], ['[Player A]', "52', 88'"]], ladder: [[1, 'Maccabi Tel Aviv', 79], [2, "Hapoel Be'er Sheva", 70], [3, 'Maccabi Haifa', 64]] }
+};
 class Component extends DCLogic {
   finishTable(comp, teams) {
     if (this.toastT) clearTimeout(this.toastT);
@@ -815,6 +822,7 @@ class Component extends DCLogic {
     this.state = { mode: 'season', openRival: -1, sheet: null, review: false, seasonEnded: props.seasonState === 'ended' };
   }
   renderVals() {
+    const PS = PAST[this.state.pastSeason] || null;
     const isSeason = this.state.mode === 'season';
     const COLS = 3;
     const pitch = this.props.pitch ?? 'bold';
@@ -853,10 +861,11 @@ class Component extends DCLogic {
     ];
     return {
       accent: this.props.accent ?? '#00A651',
-      themeClass: (this.props.theme ?? 'dark') === 'light' ? 'light' : '',
+      themeClass: (this.state.theme || this.props.theme || 'dark') === 'light' ? 'light' : '',
+      legacyOn: !!this.state.legacy, legacyOff: () => this.setState({ legacy: false }), setTheme: (t) => this.setState({ theme: t }), setLegacy: (v) => this.setState({ legacy: v }),
       pitchOp: pitch === 'off' ? 0 : pitch === 'subtle' ? 0.4 : 1,
       showBall: pitch !== 'off',
-      heroSub: isSeason ? '16 matches this season' : '4 seasons · 3 titles · 63.4% win rate',
+      heroSub: isSeason ? (PS ? PS.sub : '16 matches this season') : '4 seasons · 3 titles · 63.4% win rate',
       isSeason: isSeason ? 'true' : 'false',
       isAll: isSeason ? 'false' : 'true',
       segSeason: isSeason ? segOn : segOff,
@@ -870,7 +879,7 @@ class Component extends DCLogic {
       selectSeason: () => this.setState({ comp: false, review: false, sheet: null, mode: 'season' }),
       openReview: () => this.setState({ review: true }),
       closeReview: () => this.setState({ review: false }),
-      scorerChips: [['[Player A]', "12', 81'"], ['[Player B]', "54' (pen)"]].map((c) => ({ name: c[0], mins: c[1], label: 'Open ' + c[0], open: () => this.setState({ sheet: 'player' }) })),
+      scorerChips: (PS ? PS.scorers : [['[Player A]', "12', 81'"], ['[Player B]', "54' (pen)"]]).map((c) => ({ name: c[0], mins: c[1], label: 'Open ' + c[0], open: () => this.setState({ sheet: 'player' }) })),
       matchOpen: this.state.sheet === 'match',
       openMatch: (m) => this.setState({ sheet: 'match', matchEditing: false, matchInfo: (m && m.opp) ? m : null }),
       matchViewing: !this.state.matchEditing,
@@ -897,7 +906,11 @@ class Component extends DCLogic {
       toolToast: (msg) => { if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: msg }); this.toastT = setTimeout(() => this.setState({ toast: null }), 4000); },
       seasonsOpen: this.state.sheet === 'seasons',
       openSeasons: () => this.setState({ sheet: 'seasons' }),
-      seasonEnded: !!this.state.seasonEnded, notEnded: !this.state.seasonEnded,
+      seasonEnded: !!this.state.seasonEnded || !!PS, notEnded: !this.state.seasonEnded && !PS, endedName: PS ? PS.name : '2026/27',
+      seasonLabel: PS ? PS.name : '2026/27', pickerDot: PS ? 'var(--ink-4)' : '#10b981', liveLabel: PS ? 'Ended' : 'Live', liveColor: PS ? 'var(--ink-3)' : 'var(--pos)',
+      pickerOpen: !!this.state.picker, pickerOpenStr: this.state.picker ? 'true' : 'false', togglePicker: () => this.setState({ picker: !this.state.picker }),
+      seasonOpts: [['2026/27', 'Live', null], ['2025/26', 'Champions', '2025/26'], ['2024/25', '2nd · State Cup', '2024/25'], ['2023/24', '3rd', '2023/24']].map((o) => { const on = (this.state.pastSeason || null) === o[2]; return { name: o[0], tag: o[1], on: on ? 'true' : 'false', go: () => this.setState({ pastSeason: o[2], picker: false, mode: 'season', tab: 'home' }), dot: 'width: 8px; height: 8px; border-radius: 50%; flex: none; background: ' + (o[2] ? 'var(--ink-4)' : '#10b981'), style: 'display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 9px; cursor: pointer; font: 700 13px Archivo, sans-serif; color: var(--ink); background: ' + (on ? 'var(--accent-soft)' : 'transparent') }; }),
+      lm: PS ? PS.lm : LM_NOW, wdl: (function (a) { const t = a[0] + a[1] + a[2]; return { w: a[0], d: a[1], l: a[2], wp: (a[0] / t * 100).toFixed(1), dp: (a[1] / t * 100).toFixed(1), lp: (a[2] / t * 100).toFixed(1) }; })(PS ? PS.wdl : [12, 2, 2]), sum: PS ? PS.sum : SUM_NOW,
       seasonAction: (a) => {
         const say = (msg) => { if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: msg }); this.toastT = setTimeout(() => this.setState({ toast: null }), 4000); };
         const n = a && a.name;
@@ -989,7 +1002,7 @@ class Component extends DCLogic {
       closeSheet: () => this.setState({ matchEditing: false, sheet: null, sheetFull: false }),
       toggleSheetFull: () => this.setState({ sheetFull: !this.state.sheetFull }),
       sheetFrame: 'position: absolute; left: 0; right: 0; bottom: 0; height: ' + (this.state.sheetFull ? '100%' : '90%') + '; border-radius: ' + (this.state.sheetFull ? '0' : '24px 24px 0 0') + '; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -20px 50px -20px rgba(0,0,0,.8)',
-      themeName: this.props.theme ?? 'dark',
+      themeName: this.state.theme || this.props.theme || 'dark',
       seasonOn: isSeason,
       allOn: !isSeason,
       headline: [
@@ -1013,15 +1026,16 @@ class Component extends DCLogic {
         ['6 Nov', 'Thu', '22:00', 'Rapid Wien', 'RAP', '#16a34a', 'Conference League', 'A'],
         ['10 Nov', 'Mon', '20:30', 'Maccabi Tel Aviv', 'MTA', '#1d4ed8', "Ligat Ha'Al", 'A']
       ].map((f, i) => ({ date: f[0], day: f[1], kick: f[2], opp: f[3], short: f[4], color: f[5], comp: f[6], compColor: comps[f[6]], venue: f[7], venueTitle: f[7] === 'H' ? 'Home' : 'Away', rowStyle: listRow(i), open: () => this.setState({ sheet: 'team', teamClub: f[4] === 'RAP' ? 'RAP' : f[4] }), hasPos: f[6] === "Ligat Ha'Al", pos: (f[6] === "Ligat Ha'Al" ? { 'Beitar Jerusalem': '4th · 21 pts', 'Maccabi Netanya': '6th · 17 pts', 'Maccabi Tel Aviv': '2nd · 25 pts', 'Hapoel Tel Aviv': '5th · 19 pts' }[f[3]] : '') || '' })),
+      ladder: (PS ? PS.ladder : [[1, 'Maccabi Haifa', 29], [2, 'Maccabi Tel Aviv', 25], [3, "Hapoel Be'er Sheva", 23]]).map((r) => ({ pos: r[0], team: r[1], pts: r[2], style: 'display: flex; gap: 9px; font-weight: ' + (r[1] === 'Maccabi Haifa' ? 700 : 600) + '; color: ' + (r[1] === 'Maccabi Haifa' ? 'var(--accent-strong)' : 'var(--ink-2)') })),
       kpis: [
-        { label: 'Played', value: '16', color: 'var(--ink)' },
-        { label: 'Points', value: '29', color: 'var(--accent-strong)' },
-        { label: 'Scored', value: '38', color: 'var(--gold)' },
-        { label: 'Conceded', value: '13', color: '#5aa9ff' },
-        { label: 'Goal diff', value: '+25', color: 'var(--pos)' },
-        { label: 'PPG', value: '2.42', color: 'var(--ink)' }
+        { label: 'Played', value: PS ? PS.kpis[0] : '16', color: 'var(--ink)' },
+        { label: 'Points', value: PS ? PS.kpis[1] : '29', color: 'var(--accent-strong)' },
+        { label: 'Scored', value: PS ? PS.kpis[2] : '38', color: 'var(--gold)' },
+        { label: 'Conceded', value: PS ? PS.kpis[3] : '13', color: '#5aa9ff' },
+        { label: 'Goal diff', value: PS ? PS.kpis[4] : '+25', color: 'var(--pos)' },
+        { label: 'PPG', value: PS ? PS.kpis[5] : '2.42', color: 'var(--ink)' }
       ].map((k, i) => Object.assign({ cellStyle: 'display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 4px; text-align: center;' + (i % COLS ? ' border-left: 1px solid var(--line-soft);' : '') + (i >= COLS ? ' border-top: 1px solid var(--line-soft);' : '') }, k)),
-      trophies: TROPHIES.map((t) => ({ comp: t.comp, result: t.result, d1: t.icon[0], d2: t.icon[1],
+      trophies: (PS ? PS.trophies : TROPHIES).map((t) => ({ comp: t.comp, result: t.result, d1: t.icon[0], d2: t.icon[1],
         iconStyle: 'width: 32px; height: 32px; flex: none; border-radius: 9px; display: flex; align-items: center; justify-content: center; ' + (t.gold ? 'background: var(--gold-soft); color: var(--gold)' : 'background: var(--surface-3); color: var(--ink-2)') })),
       snaps: ['MD 12', 'MD 8', 'MD 4'].map((l, i) => ({ label: l,
         style: 'display: inline-flex; align-items: center; border-radius: 999px; font: 700 12px Archivo, sans-serif; ' + (i === 0 ? 'background: var(--accent-soft); color: var(--accent-strong); border: 1px solid color-mix(in srgb, var(--team) 45%, transparent)' : 'background: transparent; color: var(--ink-2); border: 1px solid var(--line)') })),

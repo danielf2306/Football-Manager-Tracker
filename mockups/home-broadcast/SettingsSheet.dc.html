@@ -39,6 +39,10 @@ body{margin:0}
       </div>
     </section>
 
+    <section style="{{sec}}">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><span><h3 style="{{lab}}">Legacy design</h3><span style="{{hint}}; display: block; margin-top: 4px">Switch back to the classic look in one tap. Your data stays the same — only the design changes, and you can switch again any time.</span></span><button type="button" role="switch" aria-checked="{{legacyOn}}" aria-label="Legacy design" onClick="{{toggleLegacy}}" style="{{legacySwitch}}"><span style="{{legacyKnob}}"></span></button></div>
+    </section>
+
     <sc-for list="{{segs}}" as="g" hint-placeholder-count="2">
       <section style="{{sec}}">
         <h3 style="{{lab}}">{{g.title}}</h3>
@@ -153,7 +157,7 @@ body{margin:0}
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onOpenPlugin":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":440,"height":3370}}'>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"legacy":{"editor":"boolean","default":false},"onClose":{"editor":null},"onTheme":{"editor":null},"onLegacy":{"editor":null},"onOpenPlugin":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":440,"height":3370}}'>
 const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
 const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
 const BGS = [[null, 'Default (theme)'], ['#1a1a2e', 'Purple Night'], ['#0f172a', 'Navy'], ['#0d1117', 'GitHub Dark'], ['#1e3a5f', 'Steel Blue'], ['#2d1b4e', 'Deep Purple'], ['#1a3c34', 'Dark Teal'], ['#3b1c1c', 'Dark Maroon'], ['#1c1c1c', 'Charcoal'], ['#0a2540', 'Midnight']];
@@ -162,7 +166,7 @@ const CATS = ['Match analysis ready', 'Hat-tricks & braces', 'Winning streaks', 
 const RIVALS = [['MTA', 'Maccabi Tel Aviv', '#1d4ed8', 'Club · manager [Manager]'], ['HHA', 'Hapoel Haifa', '#b91c1c', 'Club · derby'], ['HBS', "Hapoel Be'er Sheva", '#c8102e', 'Club · manager [Manager]']];
 const SW = (on) => ['width: 46px; height: 28px; flex: none; padding: 3px; box-sizing: border-box; border-radius: 999px; border: 0; cursor: pointer; display: flex; transition: background .15s; ' + (on ? 'background: var(--team); justify-content: flex-end' : 'background: var(--surface-3); justify-content: flex-start'), 'width: 22px; height: 22px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,.35)'];
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { theme: 'dark', density: 'regular', pitch: 'bold', transp: 35, bg: 0, ball: 'auto', push: true, cats: {}, allCats: false, adv: true, removed: [] }; }
+  constructor(p) { super(p); this.state = { theme: p.theme || 'dark', legacy: !!p.legacy, density: 'regular', pitch: 'bold', transp: 35, bg: 0, ball: 'auto', push: true, cats: {}, allCats: false, adv: true, removed: [] }; }
   renderVals() {
     const light = (this.props.theme ?? 'dark') === 'light';
     const st = this.state;
@@ -170,7 +174,7 @@ class Component extends DCLogic {
       style: 'flex: 1; height: 40px; border-radius: 9px; border: 0; font: 800 12px Archivo, sans-serif; cursor: pointer; ' + (st[key] === o[0] ? 'background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.25)' : 'background: transparent; color: var(--ink-3)') }));
     const rivals = RIVALS.filter((r) => !st.removed.includes(r[0]));
     const cats = st.allCats ? CATS : CATS.slice(0, 8);
-    const ps = SW(st.push), as = SW(st.adv);
+    const ps = SW(st.push), as = SW(st.adv), lg = SW(st.legacy);
     return {
       tokens: light ? LIGHT : DARK,
       accent: this.props.accent ?? '#00A651',
@@ -185,7 +189,7 @@ class Component extends DCLogic {
       card: 'width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2)',
       field: 'width: 100%; box-sizing: border-box; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 600 14px Archivo, sans-serif',
       stepBtn: 'width: 40px; height: 40px; flex: none; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); display: flex; align-items: center; justify-content: center; cursor: pointer',
-      themes: [['dark', 'Dark', 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z', 'M21 12.8v0'], ['light', 'Light', 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4']].map((t) => ({ label: t[1], d1: t[2], d2: t[3], on: st.theme === t[0] ? 'true' : 'false', pick: () => this.setState({ theme: t[0] }),
+      themes: [['dark', 'Dark', 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z', 'M21 12.8v0'], ['light', 'Light', 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4']].map((t) => ({ label: t[1], d1: t[2], d2: t[3], on: st.theme === t[0] ? 'true' : 'false', pick: () => { this.setState({ theme: t[0] }); if (this.props.onTheme) this.props.onTheme(t[0]); },
         style: 'height: 52px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; font: 800 13px Archivo, sans-serif; cursor: pointer; ' + (st.theme === t[0] ? 'border: 1px solid var(--team); background: var(--accent-soft); color: var(--ink)' : 'border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2)') })),
       segs: [{ title: 'Density', opts: seg('density', [['compact', 'Compact'], ['regular', 'Regular'], ['comfy', 'Comfy']]) }, { title: 'Pitch backdrop', opts: seg('pitch', [['off', 'Off'], ['subtle', 'Subtle'], ['bold', 'Bold']]) }],
       transp: st.transp, transpW: Math.round(st.transp / 85 * 100) + '%',
@@ -200,6 +204,7 @@ class Component extends DCLogic {
         remove: () => this.setState({ removed: st.removed.concat([r[0]]) }) })),
       noRivals: rivals.length === 0,
       addRival: () => this.setState({ removed: [] }),
+      legacyOn: st.legacy ? 'true' : 'false', legacySwitch: lg[0], legacyKnob: lg[1], toggleLegacy: () => { const v = !st.legacy; this.setState({ legacy: v }); if (this.props.onLegacy) this.props.onLegacy(v); },
       pushOn: st.push ? 'true' : 'false', togglePush: () => this.setState({ push: !st.push }), pushSwitch: ps[0], pushKnob: ps[1],
       cats: cats.map((c, i) => { const on = st.push && st.cats[c] !== false; const sw = SW(on); return { label: c, on: on ? 'true' : 'false', sw: sw[0], knob: sw[1],
         toggle: () => { const n = Object.assign({}, st.cats); n[c] = !(st.cats[c] !== false); this.setState({ cats: n }); },
