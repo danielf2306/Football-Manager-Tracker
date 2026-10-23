@@ -37,9 +37,9 @@ body{margin:0}
         <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px">
           <sc-for list="{{thumbs}}" as="t" hint-placeholder-count="3">
             <span style="position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; border: 1px solid var(--line-soft); background: {{t.bg}}">
-              <span style="position: absolute; left: 7px; bottom: 6px; font-size: 10px; font-weight: 800; color: rgba(255,255,255,.85); text-shadow: 0 1px 2px rgba(0,0,0,.6)">{{t.label}}</span>
+              <sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ false }}"><img src="{{t.img}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></sc-if><sc-if value="{{t.fromDrive}}" hint-placeholder-val="{{ false }}"><span title="From Google Drive" style="position: absolute; left: 5px; top: 5px; height: 18px; padding: 0 5px; border-radius: 5px; background: rgba(0,0,0,.6); color: #fff; font-size: 9px; font-weight: 800; display: flex; align-items: center">Drive</span></sc-if><span style="position: absolute; left: 7px; bottom: 6px; font-size: 10px; font-weight: 800; color: rgba(255,255,255,.85); text-shadow: 0 1px 2px rgba(0,0,0,.6)">{{t.label}}</span>
               <sc-if value="{{t.idle}}" hint-placeholder-val="{{ true }}">
-                <button type="button" aria-label="Remove {{t.label}}" onClick="{{removeOne}}" style="position: absolute; top: 3px; right: 3px; width: 28px; height: 28px; border-radius: 999px; border: 0; background: rgba(0,0,0,.65); color: #ffffff; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+                <button type="button" aria-label="Remove {{t.label}}" onClick="{{t.remove}}" style="position: absolute; top: 3px; right: 3px; width: 28px; height: 28px; border-radius: 999px; border: 0; background: rgba(0,0,0,.65); color: #ffffff; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
               </sc-if>
               <sc-if value="{{t.compressed}}" hint-placeholder-val="{{ false }}">
                 <span aria-label="Compressed" style="position: absolute; top: 5px; right: 5px; width: 22px; height: 22px; border-radius: 999px; background: var(--pos); color: #04120a; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"></path></svg></span>
@@ -54,7 +54,7 @@ body{margin:0}
           </sc-if>
         </div>
         <sc-if value="{{canAdd}}" hint-placeholder-val="{{ true }}">
-          <button type="button" onClick="{{addOne}}" style="align-self: flex-start; margin-top: 10px; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 800 12px Archivo, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer">
+          <button type="button" onClick="{{openDrive}}" style="align-self: flex-start; margin-top: 10px; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 800 12px Archivo, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer">
             <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><path d="M3 10h18"></path></svg>Google Drive
           </button>
         </sc-if>
@@ -125,6 +125,14 @@ body{margin:0}
       <button type="button" onClick="{{close}}" style="height: 48px; border-radius: 12px; border: 0; background: var(--team); color: var(--on-team); font: 800 14px Archivo, sans-serif; cursor: pointer">Done</button>
     </sc-if>
   </div>
+  <sc-if value="{{driveOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 60; display: flex; {{driveWrap}}">
+      <button type="button" aria-label="Close Drive picker" onClick="{{closeDrive}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); cursor: pointer"></button>
+      <div role="dialog" aria-label="Pick screenshots from Drive" style="{{drivePanel}}">
+        <dc-import name="DriveSheet" variant="{{variantName}}" theme="{{themeName}}" accent="{{accent}}" status="{{driveStatus}}" max-pick="{{driveMax}}" on-close="{{closeDrive}}" on-picked="{{drivePicked}}" on-connected="{{driveConnected}}" hint-size="100%,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":520,"height":540}}'>
@@ -134,13 +142,14 @@ const SHOTS = ['Full-Time Report', 'Player Ratings', 'Match Stats', 'Team Stats'
 const BGS = ['linear-gradient(160deg, #1e293b, #0f3d2e)', 'linear-gradient(160deg, #1f2a44, #2a1d3d)', 'linear-gradient(160deg, #13324a, #1e293b)'];
 const AMBIG = [['M. Cohen', [['[Player A]', 'ST · #9 · 118 apps'], ['[Player K]', 'CB · #24 · 6 apps · youth']]], ['D. Levi', [['[Player D]', 'AM · #10 · 112 apps'], ['[Player L]', 'GK · #31 · 2 apps']]]];
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { count: 3, stage: 'idle', choice: [0, 0], remember: [true, true] }; }
+  constructor(p) { super(p); this.state = { items: [0, 1, 2].map((i) => ({ label: SHOTS[i], bg: BGS[i] })), stage: 'idle', choice: [0, 0], remember: [true, true], drive: false, driveConnected: false }; }
   componentWillUnmount() { if (this.t) clearTimeout(this.t); }
   renderVals() {
     const light = (this.props.theme ?? 'dark') === 'light';
     const st = this.state;
     const busy = st.stage === 'busy';
-    const can = st.count > 0 && !busy;
+    const count = st.items.length; const mobile = (this.props.variant ?? 'desktop') === 'mobile';
+    const can = count > 0 && !busy;
     const chip = (state) => 'font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; padding: 5px 9px; border-radius: 7px; ' + (state === 'done' ? 'background: var(--pos-soft); color: var(--pos)' : state === 'now' ? 'background: var(--accent-soft); color: var(--accent-strong)' : 'background: var(--surface-3); color: var(--ink-3)');
     return {
       tokens: light ? LIGHT : DARK,
@@ -153,11 +162,17 @@ class Component extends DCLogic {
       num: "width: 22px; height: 22px; border-radius: 6px; background: var(--surface-3); color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 9px; letter-spacing: 0",
       ct: 'font-size: 10px; font-weight: 800; letter-spacing: 0; text-transform: none; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--ink-2)',
       isForm: st.stage === 'idle' || busy, isConfirm: st.stage === 'confirm', isDone: st.stage === 'done',
-      busy: busy, count: st.count,
-      thumbs: Array.from({ length: st.count }, (_, i) => ({ label: SHOTS[i % SHOTS.length], bg: BGS[i % BGS.length], idle: !busy, compressed: busy })),
-      canAdd: st.count < 21 && !busy,
-      addOne: () => this.setState({ count: Math.min(21, st.count + 1) }),
-      removeOne: () => this.setState({ count: Math.max(0, st.count - 1) }),
+      busy: busy, count: count,
+      thumbs: st.items.map((it, i) => ({ label: it.label, bg: it.bg, img: it.img || '', hasImg: !!it.img, fromDrive: !!it.drive, idle: !busy, compressed: busy, remove: () => this.setState({ items: this.state.items.filter((_, j) => j !== i) }) })),
+      canAdd: count < 21 && !busy,
+      addOne: () => { if (count >= 21) return; const i = count; this.setState({ items: st.items.concat([{ label: SHOTS[i % SHOTS.length], bg: BGS[i % BGS.length] }]) }); },
+      openDrive: () => this.setState({ drive: true }), closeDrive: () => this.setState({ drive: false }),
+      driveOpen: st.drive, driveStatus: st.driveConnected ? 'connected' : 'connect', driveMax: 21 - count,
+      driveConnected: () => this.setState({ driveConnected: true }),
+      drivePicked: (picked) => this.setState({ drive: false, items: this.state.items.concat(picked.map((p) => ({ label: p.title, img: p.dataUrl, drive: true, bg: '#0d1117' }))).slice(0, 21) }),
+      variantName: mobile ? 'mobile' : 'desktop', themeName: light ? 'light' : 'dark',
+      driveWrap: mobile ? 'align-items: flex-end' : 'justify-content: flex-end',
+      drivePanel: 'position: relative; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); ' + (mobile ? 'width: 100%; height: 88%; border-radius: 20px 20px 0 0; border-top: 1px solid var(--line)' : 'width: 480px; max-width: 100%; height: 100%; border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)'),
       steps: [['Compress', 'done'], ['Upload', 'done'], ['Read', 'now']].map((s) => ({ label: s[0] + (s[1] === 'done' ? ' ✓' : ''), style: chip(s[1]) })),
       cantSubmit: !can,
       submit: () => { if (!can) return; this.setState({ stage: 'busy' }); this.t = setTimeout(() => this.setState({ stage: 'confirm' }), 1800); },
