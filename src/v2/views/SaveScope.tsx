@@ -897,6 +897,7 @@ export function SaveScope({
             shirtByName={shirtByName}
             leagueSnapshots={domesticSnapshots}
             teamName={activeSave.team_name ?? null}
+            onSelectMatch={setSelectedMatchId}
           />
         )}
         {!reviewOpen && !competitionOpen && tab === 'records' && (

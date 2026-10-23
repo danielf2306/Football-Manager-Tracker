@@ -192,6 +192,8 @@ export type StatisticsProps = {
   leagueSnapshots?: LeagueSnapshot[] | null;
   /** Used to exclude the user's own row when defining zone membership. */
   teamName?: string | null;
+  /** Opens a match sheet — the drill bars and rows tap through to it. */
+  onSelectMatch?: (matchId: number) => void;
 };
 
 const BUCKET_ORDER: Array<keyof GoalTimingBuckets> = [
@@ -397,6 +399,7 @@ export function Statistics({
   shirtByName,
   leagueSnapshots,
   teamName,
+  onSelectMatch,
 }: StatisticsProps) {
   usePlayerFullNameVersion();
   const { advanced } = usePreferences();
@@ -408,7 +411,7 @@ export function Statistics({
           <EmptyState
             icon={<span>📊</span>}
             title="No statistics yet"
-            description="Upload a match in the legacy app to populate this season's advanced metrics."
+            description="Upload a match to populate this season's advanced metrics."
           />
         </KpiTile>
       </div>
@@ -680,7 +683,7 @@ export function Statistics({
 
   return (
     <PlayerClickDelegator>
-      <StatDrillProvider>
+      <StatDrillProvider onOpenMatch={onSelectMatch}>
         <StatsShell
           title="Statistics"
           storageKey={STATS_VIEW_KEY}
@@ -757,8 +760,42 @@ function matchSub(m: MatchForRivals): React.ReactNode {
   const date = m.match_date ? new Date(m.match_date).toLocaleDateString(undefined, { day: '2-digit', month: 'short' }) : null;
   return [m.competition, date].filter(Boolean).join(' · ') || '—';
 }
+/** 3-letter tag under a drill bar — initials of a multi-word club, else its first letters. */
+function clubTag(name: string): string {
+  const w = name.replace(/[^A-Za-z0-9' ]/g, ' ').split(/\s+/).filter(Boolean);
+  return (w.length >= 2 ? w.map((x) => x[0]).join('') : (w[0] ?? name)).slice(0, 3).toUpperCase();
+}
+/** Shared per-match extras for a drill: chronological order, bar tag, open-the-match tap. */
+function matchDrillExtras(openMatch?: (id: number) => void) {
+  return {
+    seq: (m: MatchForRivals) => `${m.match_date ?? ''}#${String((m as { id?: number }).id ?? 0).padStart(8, '0')}`,
+    tag: (m: MatchForRivals) => clubTag(m.opponent),
+    onClick: openMatch ? (m: MatchForRivals) => { const id = (m as { id?: number }).id; if (id != null) openMatch(id); } : undefined,
+  };
+}
+/** A list of matches as a results breakdown — bar = goal difference, value =
+ *  the score, coloured by result. Used by the record splits and rows. */
+function useResultDrill() {
+  const { open, openMatch } = useStatDrill();
+  return React.useCallback(
+    (title: React.ReactNode, list: MatchForRivals[]) => {
+      const rows = buildDrillRows(list, {
+        get: (m) => m.goals_for - m.goals_against,
+        label: matchLabel,
+        sub: matchSub,
+        key: (m, i) => `${m.opponent}-${m.match_date ?? i}-${i}`,
+        display: (_v, m) => `${m.goals_for}–${m.goals_against}`,
+        tone: (v) => (v > 0 ? 'var(--pos)' : v < 0 ? 'var(--neg)' : 'var(--ink-3)'),
+        higherIsBetter: true,
+        ...matchDrillExtras(openMatch),
+      }).map((r) => (r.bar === 0 ? { ...r, bar: 0.04 } : r));
+      open({ title, note: `${list.length} ${list.length === 1 ? 'match' : 'matches'}`, rows });
+    },
+    [open, openMatch],
+  );
+}
 function useMatchDrill(matches: MatchForRivals[]) {
-  const { open } = useStatDrill();
+  const { open, openMatch } = useStatDrill();
   return React.useCallback(
     (cfg: {
       title: React.ReactNode;
@@ -775,10 +812,11 @@ function useMatchDrill(matches: MatchForRivals[]) {
         display: cfg.display,
         tone: cfg.tone,
         higherIsBetter: cfg.higherIsBetter,
+        ...matchDrillExtras(openMatch),
       });
       open({ title: cfg.title, note: `per match · ${rows.length} games`, rows });
     },
-    [matches, open],
+    [matches, open, openMatch],
   );
 }
 
@@ -2027,11 +2065,18 @@ function RivalRowItem({ row, onClick }: { row: RivalRow; onClick?: () => void; k
 /* ─── Home vs Away (#21) ──────────────────────────────────────────────── */
 
 function HomeAwaySection({ matches }: { matches: MatchForRivals[] }) {
-  const home = recordOf(matches.filter((m) => m.venue === 'home'));
-  const away = recordOf(matches.filter((m) => m.venue === 'away'));
+  const homeM = matches.filter((m) => m.venue === 'home');
+  const awayM = matches.filter((m) => m.venue === 'away');
+  const home = recordOf(homeM);
+  const away = recordOf(awayM);
+  const drill = useResultDrill();
+  const { legacy } = usePreferences();
   return (
     <SectionCard title="Home vs Away">
-      <RecordSplit cols={[{ label: 'Home', rec: home }, { label: 'Away', rec: away }]} />
+      <RecordSplit cols={[
+        { label: 'Home', rec: home, onClick: !legacy && homeM.length ? () => drill('Home matches', homeM) : undefined },
+        { label: 'Away', rec: away, onClick: !legacy && awayM.length ? () => drill('Away matches', awayM) : undefined },
+      ]} />
     </SectionCard>
   );
 }
@@ -2066,9 +2111,11 @@ function PerformanceByMonthSection({ matches }: { matches: MatchForRivals[] }) {
     slot.ga += m.goals_against;
     buckets.set(key, slot);
   }
+  const drill = useResultDrill();
+  const { legacy } = usePreferences();
   const rows = Array.from(buckets.values())
     .sort((a, b) => a.key.localeCompare(b.key))
-    .map((r) => ({ label: r.label, ppg: r.played > 0 ? (r.wins * 3 + r.draws) / r.played : 0 }));
+    .map((r) => ({ key: r.key, label: r.label, ppg: r.played > 0 ? (r.wins * 3 + r.draws) / r.played : 0 }));
   if (rows.length === 0) return null;
   return (
     <SectionCard
@@ -2083,6 +2130,7 @@ function PerformanceByMonthSection({ matches }: { matches: MatchForRivals[] }) {
           pct: (r.ppg / 3) * 100,
           value: r.ppg.toFixed(2),
           color: r.ppg >= 2 ? 'var(--pos)' : r.ppg >= 1 ? 'var(--accent-strong, var(--accent))' : 'var(--neg)',
+          onClick: legacy ? undefined : () => drill(r.label, matches.filter((m) => (m.match_date ?? '').startsWith(r.key))),
         }))}
       />
     </SectionCard>
@@ -2117,12 +2165,22 @@ function PerCompetitionSection({ matches }: { matches: MatchForRivals[] }) {
   const rows = Array.from(map.values())
     .map((r) => ({ ...r, winRate: r.p > 0 ? (r.w / r.p) * 100 : 0, gd: r.gf - r.ga }))
     .sort((a, b) => b.p - a.p || b.winRate - a.winRate);
+  const drill = useResultDrill();
+  const { legacy } = usePreferences();
   if (rows.length === 0) return null;
   return (
     <SectionCard title="By competition" meta={`${rows.length} comps`}>
       <div className="rank">
         {rows.map((r) => (
-          <div className="rank-row" key={r.comp} style={{ alignItems: 'center' }}>
+          <div
+            className={'rank-row' + (legacy ? '' : ' fmx-press')}
+            key={r.comp}
+            style={{ alignItems: 'center', cursor: legacy ? undefined : 'pointer' }}
+            role={legacy ? undefined : 'button'}
+            tabIndex={legacy ? undefined : 0}
+            onClick={legacy ? undefined : () => drill(r.comp, matches.filter((m) => (m.competition || 'Other') === r.comp))}
+            onKeyDown={legacy ? undefined : (e) => { if (e.key === 'Enter') drill(r.comp, matches.filter((m) => (m.competition || 'Other') === r.comp)); }}
+          >
             <div className="rank-mid">
               <div className="rank-top">
                 <span className="rank-name">{r.comp}</span>
@@ -2176,13 +2234,17 @@ function ResultRatesSection({ matches }: { matches: MatchForRivals[] }) {
     return { n, cs: (cs / n) * 100, fts: (fts / n) * 100, btts: (btts / n) * 100 };
   };
   const all = calc(matches);
+  const drill = useResultDrill();
+  const { legacy } = usePreferences();
+  const tap = (title: string, pick: (m: MatchForRivals) => boolean) =>
+    legacy ? undefined : () => drill(title, matches.filter(pick));
   return (
     <SectionCard title="Result rates" meta="clean sheets · BTTS">
       <HBars
         rows={[
-          { label: 'CS', pct: all.cs, value: `${all.cs.toFixed(0)}%`, color: 'var(--pos)' },
-          { label: 'FTS', pct: all.fts, value: `${all.fts.toFixed(0)}%`, color: 'var(--neg)' },
-          { label: 'BTTS', pct: all.btts, value: `${all.btts.toFixed(0)}%`, color: 'var(--accent-strong, var(--accent))' },
+          { label: 'CS', pct: all.cs, value: `${all.cs.toFixed(0)}%`, color: 'var(--pos)', onClick: tap('Clean sheets', (m) => m.goals_against === 0) },
+          { label: 'FTS', pct: all.fts, value: `${all.fts.toFixed(0)}%`, color: 'var(--neg)', onClick: tap('Failed to score', (m) => m.goals_for === 0) },
+          { label: 'BTTS', pct: all.btts, value: `${all.btts.toFixed(0)}%`, color: 'var(--accent-strong, var(--accent))', onClick: tap('Both teams scored', (m) => m.goals_for > 0 && m.goals_against > 0) },
         ]}
       />
     </SectionCard>

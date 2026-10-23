@@ -153,11 +153,13 @@ export function WDLBar({ w, d, l, height = 22 }: { w: number; d: number; l: numb
 export type Rec = { w: number; d: number; l: number; winPct: number; ppg: number };
 
 /** Venue/record split columns. */
-export function RecordSplit({ cols }: { cols: { label: React.ReactNode; rec: Rec }[] }) {
+export function RecordSplit({ cols }: { cols: { label: React.ReactNode; rec: Rec; onClick?: () => void }[] }) {
   return (
     <div className="rsplit">
-      {cols.map((c, i) => (
-        <div className="rsplit-c" key={i}>
+      {cols.map((c, i) => {
+        const Tag: any = c.onClick ? 'button' : 'div';
+        return (
+        <Tag className={'rsplit-c' + (c.onClick ? ' fmx-press' : '')} key={i} type={c.onClick ? 'button' : undefined} onClick={c.onClick} style={c.onClick ? { textAlign: 'left', font: 'inherit', color: 'inherit', cursor: 'pointer' } : undefined}>
           <div className="rsplit-l">{c.label}</div>
           <div className="exp rsplit-v fmx-num">{c.rec.w}–{c.rec.d}–{c.rec.l}</div>
           <div className="rsplit-meta">
@@ -165,8 +167,9 @@ export function RecordSplit({ cols }: { cols: { label: React.ReactNode; rec: Rec
             <span className="fmx-num">{c.rec.ppg.toFixed(2)} ppg</span>
           </div>
           <WDLBar w={c.rec.w} d={c.rec.d} l={c.rec.l} height={6} />
-        </div>
-      ))}
+        </Tag>
+        );
+      })}
     </div>
   );
 }

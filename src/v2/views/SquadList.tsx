@@ -179,7 +179,7 @@ export const SquadList = React.memo(function SquadList({
           <EmptyState
             icon={<span>👥</span>}
             title="No players yet"
-            description="Upload a match in the legacy app to populate the squad."
+            description="Upload a match to populate the squad."
           />
         </KpiTile>
       </div>
