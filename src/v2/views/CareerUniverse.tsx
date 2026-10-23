@@ -1115,7 +1115,7 @@ function RecordsCard({
 }) {
   const { biggest_win: win, heaviest_defeat: loss, streaks, distribution } = records;
   const mode = distribution.indexOf(Math.max(...distribution));
-  const peak = mode > 0 ? mode : -1;
+  const peak = distribution[mode] > 0 ? mode : -1;
   return (
     <SectionCard title="Match records" meta="all-time">
       {(win || loss) && (
