@@ -98,11 +98,14 @@ body{margin:0}
           </button>
         </sc-for>
       </section>
-      <span style="text-align: center; font-size: 12px; color: var(--ink-3)">Picture: Wikipedia (he) · Israeli Premier League trophy — free licence. Not the right cup? Upload your own below.</span>
-      <section style="{{panel}}; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px">
-        <span style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 800">Trophy picture</span><span style="font-size: 12px; color: var(--ink-3)">Pick one from Wikimedia Commons, or upload your own.</span></span>
-        <button type="button" style="height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 800 12px Archivo, sans-serif; cursor: pointer">Search Commons</button>
-        <button type="button" style="height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 800 12px Archivo, sans-serif; cursor: pointer">Upload</button>
+      <span style="text-align: center; font-size: 12px; color: var(--ink-3)">{{trophyCredit}}</span>
+      <section style="{{panel}}; gap: 10px; padding: 14px">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+          <span style="width: 48px; height: 48px; flex: none; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface); display: grid; place-items: center; overflow: hidden"><sc-if value="{{hasTrophyImg}}" hint-placeholder-val="{{ false }}"><img src="{{trophyImg}}" alt="{{title}} trophy" style="width: 40px; height: 40px; object-fit: contain"></sc-if><sc-if value="{{noTrophyImg}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="font-size: 24px">🏆</span></sc-if></span>
+          <span style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 800">Trophy picture</span><span style="font-size: 12px; color: var(--ink-3)">Pick one from Wikimedia Commons, or upload your own.</span></span>
+          <button type="button" onClick="{{uploadTrophy}}" style="height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 800 12px Archivo, sans-serif; cursor: pointer">{{uploadLabel}}</button>
+        </div>
+        <dc-import name="CommonsPicker" competition="{{title}}" theme="{{themeName}}" start-open="{{ false }}" on-picked="{{trophyPicked}}" hint-size="100%,34px"></dc-import>
       </section>
     </sc-if>
 
@@ -159,11 +162,13 @@ const mkMatch = (label, score, comp, date, venue) => { const away = /^@/.test(la
 const COMP_OF = (t) => ["Ligat Ha'Al", 'State Cup', 'Toto Cup', 'Conference League', 'ECL Qualifiers', 'Super Cup', 'CL Qualifiers'].find((c) => t.indexOf(c) >= 0) || "Ligat Ha'Al";
 const DATE_OF = (t) => { const m = t.match(/\d{2}\/\d{2}\/\d{2}/); if (m) return m[0]; const n = t.match(/(\d{1,2}) (\w{3}) (\d{4})/); if (!n) return ''; const mo = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' }[n[2]]; return (n[1].length < 2 ? '0' : '') + n[1] + '/' + mo + '/' + n[3].slice(2); };
 class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tImg: null, tCredit: null, tItem: null }; }
   renderVals() {
     const light = (this.props.theme ?? 'dark') === 'light';
     const kind = this.props.kind ?? 'season';
     const item = this.props.item ?? '';
     const call = (k) => () => { if (this.props[k]) this.props[k](); };
+    const st = this.state || {}; const tImg = st.tItem === item ? st.tImg : null; const tCredit = st.tItem === item ? st.tCredit : null;
     const selectSeason = call('onSelectSeason');
     const base = {
       tokens: light ? LIGHT : DARK,
@@ -172,6 +177,11 @@ class Component extends DCLogic {
       close: call('onClose'), toggleExpand: call('onToggleExpand'),
       openMatch: call('onOpenMatch'), openPlayer: call('onOpenPlayer'),
       openCompetition: () => { if (this.props.onOpenCompetition) this.props.onOpenCompetition(); },
+      themeName: light ? 'light' : 'dark',
+      hasTrophyImg: !!tImg, noTrophyImg: !tImg, trophyImg: tImg || '', uploadLabel: tImg ? 'Replace' : 'Upload',
+      trophyCredit: tCredit ? 'Picture: ' + tCredit + ' — free licence. Not the right cup? Upload your own below.' : tImg ? 'Picture: your upload.' : 'Picture: Wikipedia (he) · Israeli Premier League trophy — free licence. Not the right cup? Upload your own below.',
+      trophyPicked: (o) => this.setState({ tImg: o.src, tCredit: o.credit, tItem: item }),
+      uploadTrophy: () => { try { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => this.setState({ tImg: String(r.result), tCredit: null, tItem: item }); r.readAsDataURL(f); }; inp.click(); } catch (e) {} },
       panel: 'display: flex; flex-direction: column; padding: 12px 14px 4px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface-2)',
       h3: 'margin: 0 0 4px; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 8px',
       ct: 'font-size: 10px; font-weight: 800; letter-spacing: 0; text-transform: none; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--ink-2)',

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wikimedia trophy picker</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+@keyframes cp-spin{to{transform:rotate(360deg)}}
+.cp-spin{animation:cp-spin .9s linear infinite}
+@media (prefers-reduced-motion: reduce){.cp-spin{animation:none}}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <button type="button" onClick="{{toggle}}" aria-expanded="{{openStr}}" style="{{toggleStyle}}">{{toggleLabel}}</button>
+
+  <sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <sc-if value="{{loading}}" hint-placeholder-val="{{ false }}"><div aria-busy="true" style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--ink-3)"><span aria-hidden="true" class="cp-spin" style="width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--surface-3); border-top-color: var(--gold)"></span>Searching Wikimedia Commons…</div></sc-if>
+      <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}"><div style="font-size: 11.5px; line-height: 1.45; color: var(--ink-3)">No trophy photos found for “{{competition}}” on Wikimedia Commons. Upload your own picture instead.</div></sc-if>
+      <sc-if value="{{hasItems}}" hint-placeholder-val="{{ true }}">
+        <div style="font-size: 11.5px; line-height: 1.45; color: var(--ink-3)">Freely licensed photos from Wikimedia Commons. Pick the one that shows the cup — it replaces the current picture.</div>
+        <div role="list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px">
+          <sc-for list="{{items}}" as="c" hint-placeholder-count="6">
+            <button type="button" role="listitem" onClick="{{c.pick}}" title="{{c.tip}}" aria-label="{{c.aria}}" style="{{c.style}}">
+              <span style="width: 100%; aspect-ratio: 1 / 1; border-radius: 7px; overflow: hidden; background: var(--surface-3); display: block"><img src="{{c.src}}" alt="{{c.alt}}" style="width: 100%; height: 100%; object-fit: contain; display: block"></span>
+              <span style="font-size: 9.5px; font-weight: 700; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{c.label}}</span>
+            </button>
+          </sc-for>
+        </div>
+      </sc-if>
+    </div>
+  </sc-if>
+</div>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"competition":{"editor":"text","default":"State Cup"},"compact":{"editor":"boolean","default":false},"startOpen":{"editor":"boolean","default":true},"onPicked":{"editor":null},"$preview":{"width":440,"height":420}}'>
+const DARK = '--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--gold:#fbbf24;';
+const LIGHT = '--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--gold:#b7791f;';
+// Mock "Commons photos": generic silver/gold cups drawn as SVG, standing in for upload.wikimedia.org thumbnails.
+const SHAPES = {
+  cup: '<path d="M38 22h44v14c0 17-10 28-22 28S38 53 38 36z" fill="url(#m)"/><path d="M38 28H26c0 12 6 18 14 18M82 28h12c0 12-6 18-14 18" fill="none" stroke="url(#m)" stroke-width="5"/><rect x="55" y="62" width="10" height="16" fill="url(#m)"/><rect x="42" y="78" width="36" height="8" rx="2" fill="url(#m)"/><rect x="38" y="86" width="44" height="10" rx="2" fill="#2b2b2b"/>',
+  tall: '<path d="M44 14h32v10c0 22-6 36-16 36S44 46 44 24z" fill="url(#m)"/><path d="M44 20c-12 2-14 14-6 22M76 20c12 2 14 14 6 22" fill="none" stroke="url(#m)" stroke-width="4"/><rect x="56" y="60" width="8" height="20" fill="url(#m)"/><path d="M42 80h36l4 16H38z" fill="#2b2b2b"/>',
+  plate: '<circle cx="60" cy="54" r="34" fill="url(#m)"/><circle cx="60" cy="54" r="24" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="2"/><circle cx="60" cy="54" r="10" fill="rgba(255,255,255,.35)"/>',
+  bowl: '<path d="M28 34h64c0 18-14 30-32 30S28 52 28 34z" fill="url(#m)"/><rect x="55" y="64" width="10" height="14" fill="url(#m)"/><ellipse cx="60" cy="84" rx="22" ry="6" fill="url(#m)"/><rect x="40" y="86" width="40" height="10" rx="2" fill="#2b2b2b"/>',
+  shield: '<path d="M60 16l28 10v22c0 22-14 36-28 42-14-6-28-20-28-42V26z" fill="url(#m)"/><path d="M60 28l16 6v14c0 12-8 22-16 26-8-4-16-14-16-26V34z" fill="rgba(0,0,0,.18)"/>'
+};
+const photo = (shape, metal, bg) => 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="m" x1="0" x2="1"><stop offset="0" stop-color="' + (metal === 'gold' ? '#8a6414' : '#7b838e') + '"/><stop offset=".45" stop-color="' + (metal === 'gold' ? '#ffe08a' : '#f4f6f8') + '"/><stop offset="1" stop-color="' + (metal === 'gold' ? '#a87b1c' : '#8e97a3') + '"/></linearGradient><radialGradient id="b" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="' + bg + '"/><stop offset="1" stop-color="#101418"/></radialGradient></defs><rect width="120" height="120" fill="url(#b)"/>' + SHAPES[shape] + '</svg>');
+// Per competition: [file title, shape, metal, background, licence, author]. Empty = Commons has nothing.
+const CANDIDATES = {
+  "Ligat Ha'Al": [['Israeli Premier League trophy.jpg', 'cup', 'silver', '#2c4a3a', 'CC BY-SA 4.0', 'Commons user'], ['Ligat HaAl trophy 2021.jpg', 'tall', 'silver', '#3a3f4a', 'CC BY 2.0', 'Commons user'], ['Championship trophy close-up.jpg', 'cup', 'gold', '#40301c', 'CC0', 'Commons user'], ['Trophy celebration Haifa.jpg', 'bowl', 'silver', '#2a3550', 'CC BY-SA 3.0', 'Commons user']],
+  'State Cup': [['Israel State Cup trophy.jpg', 'tall', 'silver', '#4a3624', 'CC BY-SA 4.0', 'Commons user'], ['State Cup 2019 trophy.jpg', 'cup', 'silver', '#33323e', 'CC BY 2.0', 'Commons user'], ['Gvia HaMedina.jpg', 'tall', 'gold', '#442e1a', 'CC BY-SA 3.0', 'Commons user'], ['Cup final trophy stand.jpg', 'bowl', 'silver', '#253446', 'CC0', 'Commons user'], ['State Cup trophy (cropped).jpg', 'cup', 'gold', '#3b2a20', 'CC BY-SA 4.0', 'Commons user'], ['Trophy on display, Tel Aviv.jpg', 'shield', 'silver', '#2f3a32', 'CC BY 4.0', 'Commons user']],
+  'Toto Cup': [['Toto Cup trophy.jpg', 'bowl', 'silver', '#3a2f44', 'CC BY-SA 4.0', 'Commons user'], ['Toto Cup Al trophy.jpg', 'cup', 'silver', '#22323f', 'CC BY 2.0', 'Commons user']],
+  'Super Cup': [['Israel Super Cup trophy.jpg', 'plate', 'silver', '#40302a', 'CC BY-SA 4.0', 'Commons user'], ['Champions of Champions cup.jpg', 'cup', 'gold', '#2e3346', 'CC0', 'Commons user'], ['Super Cup 2023.jpg', 'shield', 'gold', '#3c2c24', 'CC BY 2.0', 'Commons user']],
+  'Conference League': [['UEFA Europa Conference League trophy.jpg', 'tall', 'silver', '#1f3b2c', 'CC BY-SA 4.0', 'Commons user'], ['Conference League trophy, Prague.jpg', 'tall', 'silver', '#2a2f3c', 'CC BY 4.0', 'Commons user'], ['Trophy tour stop.jpg', 'cup', 'silver', '#36302a', 'CC BY-SA 2.0', 'Commons user']]
+};
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { open: p.startOpen === true, loading: false, items: null, saving: null }; if (this.state.open) this.state.items = this.find(); }
+  componentWillUnmount() { if (this.t) clearTimeout(this.t); }
+  find() { return CANDIDATES[this.props.competition ?? 'State Cup'] || []; }
+  renderVals() {
+    const st = this.state;
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const compact = this.props.compact === true;
+    const comp = this.props.competition ?? 'State Cup';
+    const load = () => { this.setState({ loading: true }); this.t = setTimeout(() => this.setState({ loading: false, items: this.find() }), 700); };
+    const items = st.items || [];
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' display: flex; flex-direction: column; gap: 8px; color: var(--ink); font-family: Archivo, system-ui, sans-serif',
+      competition: comp,
+      open: st.open, openStr: st.open ? 'true' : 'false',
+      toggleLabel: st.open ? 'Close' : '🔎 Find trophy picture on Wikimedia',
+      toggleStyle: 'align-self: flex-start; height: ' + (compact ? 30 : 34) + 'px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line); background: ' + (st.open ? 'var(--surface-3)' : 'var(--surface-2)') + '; color: var(--ink); font: 800 12px Archivo, sans-serif; cursor: pointer',
+      toggle: () => { const next = !st.open; this.setState({ open: next }); if (next && st.items === null && !st.loading) load(); },
+      loading: st.loading, empty: !st.loading && !!st.items && items.length === 0, hasItems: items.length > 0,
+      items: items.map((c) => {
+        const src = photo(c[1], c[2], c[3]); const busy = !!st.saving; const mine = st.saving === c[0];
+        return {
+          src: src, alt: c[0].replace(/\.jpg$/, ''), label: mine ? 'Saving…' : c[4],
+          tip: 'File:' + c[0] + ' · ' + c[4] + ' · ' + c[5], aria: 'Use ' + c[0] + ' (' + c[4] + ')',
+          style: 'display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 10px; border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--ink); text-align: left; cursor: ' + (busy ? 'wait' : 'pointer') + '; opacity: ' + (busy && !mine ? 0.5 : 1),
+          pick: () => { if (busy) return; this.setState({ saving: c[0] }); this.t = setTimeout(() => { this.setState({ saving: null, open: false }); if (this.props.onPicked) this.props.onPicked({ src: src, credit: 'Wikimedia Commons · ' + c[0].replace(/\.jpg$/, ''), message: 'Trophy picture set for ' + comp }); }, 650); }
+        };
+      })
+    };
+  }
+}
+</script>
+</x-dc>
+</body>
+</html>

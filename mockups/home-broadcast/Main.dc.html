@@ -724,6 +724,14 @@ a{color:inherit}a:hover{color:inherit}
       </div>
     </div>
   </sc-if>
+  <sc-if value="{{compsOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
+      <button type="button" aria-label="Close competitions" onClick="{{closeComps}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
+      <div role="dialog" aria-label="competitions" style="position: relative; width: 440px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
+        <dc-import name="CompetitionsSheet" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeComps}}" hint-size="440px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
   <sc-if value="{{addOpen}}" hint-placeholder-val="{{ false }}">
     <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
       <button type="button" aria-label="Close add match" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
@@ -924,7 +932,7 @@ class Component extends DCLogic {
       accent: this.props.accent ?? '#00A651',
       themeClass: (this.state.theme || this.props.theme || 'dark') === 'light' ? 'light' : '',
       legacyOn: !!this.state.legacy, legacyOff: () => this.setState({ legacy: false }), setTheme: (t) => this.setState({ theme: t }), setLegacy: (v) => this.setState({ legacy: v }),
-      settingsAction: (n) => { const m = { signout: 'Signed out — the next visit asks for the app password', fmImport: 'Import from FM — designed in the next step', comps: 'Competition logos & trophies — designed in the next step' }[n]; if (m) { if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: m }); this.toastT = setTimeout(() => this.setState({ toast: null }), 3000); } },
+      settingsAction: (n) => { const m = { signout: 'Signed out — the next visit asks for the app password', fmImport: 'Import from FM — designed in the next step', }[n]; if (n === 'comps') { this.setState({ sheet: 'comps' }); return; } if (m) { if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: m }); this.toastT = setTimeout(() => this.setState({ toast: null }), 3000); } },
       pitchOp: pitch === 'off' ? 0 : pitch === 'subtle' ? 0.4 : 1,
       showBall: pitch !== 'off',
       heroSub: isSeason ? (PS ? PS.sub : '2026/27 · 16 matches') : '4 seasons · 3 titles · 63.4% win rate',
@@ -1031,7 +1039,7 @@ class Component extends DCLogic {
         muteLabel: m ? 'Unmute alerts for ' + p[0] : 'Mute alerts for ' + p[0], muteD: m ? 'M3 3l18 18' : 'M12 2v0',
         open: () => this.setState({ missingOpen: false, sheet: 'editPlayer', editPlayer: { name: p[0], tags: p[2] } }),
         toggleMute: () => { const n = Object.assign({}, this.state.muted || {}); n[p[0]] = !m; this.setState({ muted: n }); } }; }),
-      settingsOpen: this.state.sheet === 'settings',
+      settingsOpen: this.state.sheet === 'settings', compsOpen: this.state.sheet === 'comps', closeComps: () => this.setState({ sheet: 'settings' }),
       openSettings: () => this.setState({ sheet: 'settings' }),
       addOpen: this.state.sheet === 'add',
       openAdd: () => this.setState({ sheet: 'add' }),

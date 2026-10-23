@@ -23,7 +23,7 @@ body{margin:0}
   <section aria-label="Competition" style="position: relative; overflow: hidden; display: flex; align-items: center; gap: 16px; padding: {{heroPad}}; border-radius: 20px; border: 1px solid color-mix(in srgb, var(--gold) 38%, transparent); background: linear-gradient(140deg, color-mix(in srgb, var(--gold) 22%, var(--surface)) 0%, var(--surface) 62%)">
     <span aria-hidden="true" style="position: absolute; right: -40px; top: -40px; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--gold) 26%, transparent), transparent 70%)"></span>
     <span title="TrophyImage — the competition's uploaded trophy picture" style="position: relative; width: {{emblem}}; height: {{emblem}}; flex: none; border-radius: 18px; background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 30%, var(--surface-2)), var(--surface-2)); border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent); color: var(--gold); display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 24px -12px rgba(0,0,0,.6)">
-      <svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"></path><path d="M8 21h8M12 17v4M17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3"></path></svg>
+      <sc-if value="{{hasTImg}}" hint-placeholder-val="{{ false }}"><img src="{{tImg}}" alt="" style="width: 76%; height: 76%; object-fit: contain"></sc-if><sc-if value="{{noTImg}}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"></path><path d="M8 21h8M12 17v4M17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3"></path></svg></sc-if>
     </span>
     <div style="position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
       <span style="display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--gold)"><span style="width: 7px; height: 7px; border-radius: 50%; background: var(--comp)"></span>Competition</span>
@@ -94,9 +94,9 @@ body{margin:0}
   </section>
 
   <section style="{{panel}}; flex-direction: row; align-items: center; gap: 14px; padding: 14px">
-    <span style="width: 56px; height: 56px; flex: none; border-radius: 14px; border: 1px dashed var(--line); background: var(--surface-2); color: var(--ink-3); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-5-5L5 21"></path></svg></span>
+    <span style="width: 56px; height: 56px; flex: none; border-radius: 14px; border: 1px dashed var(--line); background: var(--surface-2); color: var(--ink-3); display: flex; align-items: center; justify-content: center; overflow: hidden"><sc-if value="{{hasTImg}}" hint-placeholder-val="{{ false }}"><img src="{{tImg}}" alt="Trophy image" style="width: 44px; height: 44px; object-fit: contain"></sc-if><sc-if value="{{noTImg}}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-5-5L5 21"></path></svg></sc-if></span>
     <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 800">Trophy image</span><span style="font-size: 12px; color: var(--ink-3)">Shown on this page, on Home and in the trophy cabinet.</span></span>
-    <button type="button" style="height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 800 12px Archivo, sans-serif; cursor: pointer">Upload</button>
+    <button type="button" onClick="{{uploadTImg}}" style="height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 800 12px Archivo, sans-serif; cursor: pointer">{{tImgLabel}}</button><sc-if value="{{hasTImg}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{clearTImg}}" aria-label="Remove trophy image" style="height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--neg) 30%, transparent); background: transparent; color: var(--neg); font: 800 12px Archivo, sans-serif; cursor: pointer">✕</button></sc-if>
   </section>
 </div>
 </div>
@@ -105,11 +105,15 @@ body{margin:0}
 const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
 const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--gold-soft:rgba(154,111,0,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
 class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tImg: null }; }
   renderVals() {
     const mobile = (this.props.variant ?? 'desktop') === 'mobile';
     const light = (this.props.theme ?? 'dark') === 'light';
     const lead = (label, unit, rows) => ({ label: label, unit: unit, rows: rows.map((r, i) => ({ i: i + 1, name: r[0], shirt: r[1], sub: r[2], v: r[3] })) });
+    const tImg = this.state.tImg;
     return {
+      hasTImg: !!tImg, noTImg: !tImg, tImg: tImg || '', tImgLabel: tImg ? 'Replace' : 'Upload', clearTImg: () => this.setState({ tImg: null }),
+      uploadTImg: () => { try { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => this.setState({ tImg: String(r.result) }); r.readAsDataURL(f); }; inp.click(); } catch (e) {} },
       tokens: light ? LIGHT : DARK,
       accent: this.props.accent ?? '#00A651',
       back: () => { if (this.props.onBack) this.props.onBack(); },

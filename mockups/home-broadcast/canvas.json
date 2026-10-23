@@ -1,472 +1,490 @@
 {
-  "v": 3,
-  "attachments": {},
-  "boards": {
-    "AddMatchSheet.dc.html": {
-      "h": 1070,
-      "is_interactive": true,
-      "title": "Form · Add match",
-      "w": 440,
-      "x": 5580,
-      "y": 2802
-    },
-    "BracketTree.dc.html": {
-      "h": 846,
-      "is_interactive": true,
-      "title": "Component · Knockout bracket tree",
-      "w": 1000,
-      "x": 7680,
-      "y": 0
-    },
-    "Category.dc.html": {
-      "expand": "fill",
-      "h": 1560,
-      "is_interactive": true,
-      "title": "All stats · Category · Desktop",
-      "w": 1440,
-      "x": 0,
-      "y": 3320
-    },
-    "CategoryMobile.dc.html": {
-      "expand": "fill",
-      "h": 1800,
-      "is_interactive": true,
-      "title": "All stats · Category · Mobile",
-      "w": 390,
-      "x": 1520,
-      "y": 3320
-    },
-    "CompetitionPage.dc.html": {
-      "h": 1352,
-      "is_interactive": true,
-      "title": "Page · Competition",
-      "w": 960,
-      "x": 6640,
-      "y": 0
-    },
-    "DrillSheet.dc.html": {
-      "h": 655,
-      "is_interactive": true,
-      "title": "Sheet · All stats drill-down",
-      "w": 1071,
-      "x": 7960,
-      "y": 2476
-    },
-    "KnockoutSheet.dc.html": {
-      "h": 1037,
-      "is_interactive": true,
-      "title": "Sheet · Knockout bracket (upload)",
-      "w": 1020,
-      "x": 7680,
-      "y": 900
-    },
-    "Main.dc.html": {
-      "expand": "fill",
-      "h": 1900,
-      "is_interactive": true,
-      "title": "Home · Desktop",
-      "w": 1440,
-      "x": 0,
-      "y": 0
-    },
-    "ManagerSheet.dc.html": {
-      "h": 860,
-      "is_interactive": true,
-      "title": "Sheet · Manager profile",
-      "w": 460,
-      "x": 6100,
-      "y": 0
-    },
-    "MatchSheet.dc.html": {
-      "h": 2502,
-      "is_interactive": true,
-      "title": "Sheet · Match details",
-      "w": 460,
-      "x": 2400,
-      "y": 0
-    },
-    "Mobile.dc.html": {
-      "expand": "fill",
-      "h": 3000,
-      "is_interactive": true,
-      "title": "Home · Mobile",
-      "w": 390,
-      "x": 1520,
-      "y": 0
-    },
-    "PlayerSheet.dc.html": {
-      "h": 2316,
-      "is_interactive": true,
-      "title": "Sheet · Player profile",
-      "w": 900,
-      "x": 2940,
-      "y": 0
-    },
-    "PluginSheet.dc.html": {
-      "h": 1705,
-      "is_interactive": true,
-      "title": "Sheet · In-game plugin (INS)",
-      "w": 1440,
-      "x": 2400,
-      "y": 3020
-    },
-    "RivalSheet.dc.html": {
-      "h": 2470,
-      "is_interactive": true,
-      "title": "Sheet · Head-to-head",
-      "w": 520,
-      "x": 5500,
-      "y": 0
-    },
-    "SeasonReview.dc.html": {
-      "h": 3872,
-      "is_interactive": true,
-      "title": "Page · Season review",
-      "w": 960,
-      "x": 4460,
-      "y": 0
-    },
-    "SettingsSheet.dc.html": {
-      "h": 3370,
-      "is_interactive": true,
-      "title": "Sheet · Settings",
-      "w": 440,
-      "x": 12200,
-      "y": 0
-    },
-    "StadiumSheet.dc.html": {
-      "h": 2215,
-      "is_interactive": true,
-      "title": "Sheet · Stadium",
-      "w": 480,
-      "x": 6458,
-      "y": 1937
-    },
-    "StadiumsList.dc.html": {
-      "h": 1780,
-      "is_interactive": true,
-      "title": "Sheet · Grounds list",
-      "w": 520,
-      "x": 7160,
-      "y": 2372
-    },
-    "TeamSheet.dc.html": {
-      "h": 1615,
-      "is_interactive": true,
-      "title": "Sheet · Team profile",
-      "w": 460,
-      "x": 3920,
-      "y": 0
-    },
-    "UploadSheet.dc.html": {
-      "h": 540,
-      "is_interactive": true,
-      "title": "Form · Upload match",
-      "w": 520,
-      "x": 7902,
-      "y": 3603
-    },
-    "EditMatchSheet.dc.html": {
-      "h": 4966,
-      "is_interactive": true,
-      "title": "Form · Edit match",
-      "w": 460,
-      "x": 12720,
-      "y": 0
-    },
-    "EditRowSheet.dc.html": {
-      "h": 1407,
-      "is_interactive": true,
-      "title": "Form · Edit league table row",
-      "w": 460,
-      "x": 13260,
-      "y": 0
-    },
-    "UploadTableSheet.dc.html": {
-      "h": 671,
-      "is_interactive": true,
-      "title": "Form · Upload league table",
-      "w": 460,
-      "x": 13800,
-      "y": 0
-    },
-    "EditPlayerSheet.dc.html": {
-      "h": 3256,
-      "is_interactive": true,
-      "title": "Form · Edit player",
-      "w": 460,
-      "x": 14340,
-      "y": 0
-    },
-    "Entry.dc.html": {
-      "expand": "fill",
-      "h": 1000,
-      "is_interactive": true,
-      "title": "My Saves · Desktop",
-      "w": 1440,
-      "x": 0,
-      "y": 5500
-    },
-    "EntryMobile.dc.html": {
-      "expand": "fill",
-      "h": 1080,
-      "is_interactive": true,
-      "title": "My Saves · Mobile",
-      "w": 390,
-      "x": 1520,
-      "y": 5500
-    },
-    "Splash.dc.html": {
-      "expand": "fill",
-      "h": 980,
-      "is_interactive": true,
-      "title": "Save splash (opening screen) · Desktop",
-      "w": 1440,
-      "x": 0,
-      "y": 6600
-    },
-    "SplashMobile.dc.html": {
-      "expand": "fill",
-      "h": 844,
-      "is_interactive": true,
-      "title": "Save splash (opening screen) · Mobile",
-      "w": 390,
-      "x": 1520,
-      "y": 6660
-    },
-    "Boot.dc.html": {
-      "expand": "fill",
-      "h": 900,
-      "is_interactive": true,
-      "title": "App opening (boot splash → sign in) · Desktop",
-      "w": 1440,
-      "x": 0,
-      "y": 7700
-    },
-    "BootMobile.dc.html": {
-      "expand": "fill",
-      "h": 844,
-      "is_interactive": true,
-      "title": "App opening (boot splash → sign in) · Mobile",
-      "w": 390,
-      "x": 1520,
-      "y": 7700
-    },
-    "NotificationsSheet.dc.html": {
-      "h": 440,
-      "is_interactive": true,
-      "title": "Sheet · Notifications (bell)",
-      "w": 460,
-      "x": 14880,
-      "y": 0
-    },
-    "SeasonSheet.dc.html": {
-      "h": 1500,
-      "is_interactive": true,
-      "title": "Sheet · Seasons (season ⋯ menu)",
-      "w": 460,
-      "x": 15420,
-      "y": 0
-    },
-    "SeasonTools.dc.html": {
-      "h": 1400,
-      "is_interactive": true,
-      "title": "Sheet · Season tools (achievements, monthly, clutch, compare, what if, share card)",
-      "w": 520,
-      "x": 15960,
-      "y": 0
-    },
-    "RecordsView.dc.html": {
-      "h": 1800,
-      "is_interactive": true,
-      "title": "Tab · Records (honours, record holders, legends, milestones)",
-      "w": 1100,
-      "x": 16560,
-      "y": 0
-    },
-    "HofSheet.dc.html": {
-      "h": 1100,
-      "is_interactive": true,
-      "title": "Sheet · Hall of Fame manager (players, legends, trophies, records)",
-      "w": 520,
-      "x": 17720,
-      "y": 0
-    },
-    "ClubFormSheet.dc.html": {
-      "h": 900,
-      "is_interactive": true,
-      "title": "Sheet · New save / Switch club (FM26 · FM27 picker)",
-      "w": 460,
-      "x": 18300,
-      "y": 0
-    },
-    "CrestSheet.dc.html": {
-      "h": 900,
-      "is_interactive": true,
-      "title": "Sheet · Edit crest (logo, display name, tile label)",
-      "w": 440,
-      "x": 18820,
-      "y": 0
-    },
-    "CompareSavesSheet.dc.html": {
-      "h": 900,
-      "is_interactive": true,
-      "title": "Sheet · Compare saves (careers side by side)",
-      "w": 760,
-      "x": 19320,
-      "y": 0
-    },
-    "CareerUniverse.dc.html": {
-      "h": 2000,
-      "is_interactive": true,
-      "title": "Screen · Career Universe (every save at once)",
-      "w": 1180,
-      "x": 20140,
-      "y": 0
-    },
-    "CareerAtlas.dc.html": {
-      "h": 2200,
-      "is_interactive": true,
-      "title": "Screen · Career Atlas (nations map + missing info)",
-      "w": 900,
-      "x": 21400,
-      "y": 0
-    },
-    "PlayerUniverse.dc.html": {
-      "h": 1400,
-      "is_interactive": true,
-      "title": "Screen · Player Universe (every player, cross-save profile)",
-      "w": 880,
-      "x": 22380,
-      "y": 0
-    },
-    "NationsSheet.dc.html": {
-      "h": 1500,
-      "is_interactive": true,
-      "title": "Sheet · Players by nation (Squad → By nation)",
-      "w": 720,
-      "x": 23320,
-      "y": 0
-    },
-    "EmptyStates.dc.html": {
-      "h": 700,
-      "is_interactive": true,
-      "title": "State · Empty save (no matches yet) — every tab",
-      "w": 900,
-      "x": 24100,
-      "y": 0
-    },
-    "UefaTable.dc.html": {
-      "h": 760,
-      "is_interactive": true,
-      "title": "State · UEFA league phase table (36 teams, Swiss bands)",
-      "w": 760,
-      "x": 25080,
-      "y": 0
-    },
-    "LoadingStates.dc.html": {
-      "h": 520,
-      "is_interactive": true,
-      "title": "State · Loading (Home skeleton, All stats, sheets)",
-      "w": 900,
-      "x": 25900,
-      "y": 0
-    }
+ "v": 3,
+ "attachments": {},
+ "boards": {
+  "AddMatchSheet.dc.html": {
+   "h": 1070,
+   "is_interactive": true,
+   "title": "Form · Add match",
+   "w": 440,
+   "x": 5580,
+   "y": 2802
   },
-  "createdOnFiles": {
-    "at": "2026-10-22T03:50:00Z",
-    "v": 1
+  "BracketTree.dc.html": {
+   "h": 846,
+   "is_interactive": true,
+   "title": "Component · Knockout bracket tree",
+   "w": 1000,
+   "x": 7680,
+   "y": 0
   },
-  "designSystems": [],
-  "launch": {
-    "view": "canvas"
+  "Category.dc.html": {
+   "expand": "fill",
+   "h": 1560,
+   "is_interactive": true,
+   "title": "All stats · Category · Desktop",
+   "w": 1440,
+   "x": 0,
+   "y": 3320
   },
-  "notes": {
-    "n1": {
-      "text": "Mobile frames are a phone-width page (390): they scroll like the app. Header pinned on top; tab bar and the + buttons pinned at the bottom; sheets open as 90% bottom sheets.",
-      "w": 280,
-      "x": 1990,
-      "y": 0
-    },
-    "n2": {
-      "maxH": 110,
-      "text": "Shared sheets — imported by every screen. Desktop opens them as a right-hand panel, mobile as a 90% bottom sheet.",
-      "w": 460,
-      "x": 1910,
-      "y": -570
-    },
-    "t1": {
-      "kind": "title1",
-      "maxW": 1910,
-      "text": "Home — Broadcast refresh",
-      "w": 240,
-      "x": 0,
-      "y": -300
-    },
-    "t2": {
-      "kind": "title1",
-      "maxW": 1910,
-      "text": "All stats — category view",
-      "w": 240,
-      "x": 0,
-      "y": 3020
-    },
-    "t3": {
-      "kind": "title1",
-      "maxW": 1910,
-      "text": "Entry — My Saves & save splash (the app opens on the splash)",
-      "w": 240,
-      "x": 0,
-      "y": 5200
-    }
+  "CategoryMobile.dc.html": {
+   "expand": "fill",
+   "h": 1800,
+   "is_interactive": true,
+   "title": "All stats · Category · Mobile",
+   "w": 390,
+   "x": 1520,
+   "y": 3320
   },
-  "order": [
-    "Main.dc.html",
-    "Mobile.dc.html",
-    "Category.dc.html",
-    "CategoryMobile.dc.html",
-    "MatchSheet.dc.html",
-    "PlayerSheet.dc.html",
-    "TeamSheet.dc.html",
-    "SeasonReview.dc.html",
-    "RivalSheet.dc.html",
-    "ManagerSheet.dc.html",
-    "CompetitionPage.dc.html",
-    "BracketTree.dc.html",
-    "KnockoutSheet.dc.html",
-    "StadiumSheet.dc.html",
-    "StadiumsList.dc.html",
-    "DrillSheet.dc.html",
-    "UploadSheet.dc.html",
-    "AddMatchSheet.dc.html",
-    "PluginSheet.dc.html",
-    "SettingsSheet.dc.html",
-    "EditMatchSheet.dc.html",
-    "EditRowSheet.dc.html",
-    "UploadTableSheet.dc.html",
-    "EditPlayerSheet.dc.html",
-    "Entry.dc.html",
-    "EntryMobile.dc.html",
-    "Splash.dc.html",
-    "SplashMobile.dc.html",
-    "Boot.dc.html",
-    "BootMobile.dc.html",
-    "NotificationsSheet.dc.html",
-    "SeasonSheet.dc.html",
-    "SeasonTools.dc.html",
-    "RecordsView.dc.html",
-    "HofSheet.dc.html",
-    "ClubFormSheet.dc.html",
-    "CrestSheet.dc.html",
-    "CompareSavesSheet.dc.html",
-    "CareerUniverse.dc.html",
-    "CareerAtlas.dc.html",
-    "PlayerUniverse.dc.html",
-    "NationsSheet.dc.html",
-    "EmptyStates.dc.html",
-    "UefaTable.dc.html",
-    "LoadingStates.dc.html"
-  ],
-  "pages": [],
-  "title": "FM Tracker — Home refresh"
+  "CompetitionPage.dc.html": {
+   "h": 1352,
+   "is_interactive": true,
+   "title": "Page · Competition",
+   "w": 960,
+   "x": 6640,
+   "y": 0
+  },
+  "DrillSheet.dc.html": {
+   "h": 655,
+   "is_interactive": true,
+   "title": "Sheet · All stats drill-down",
+   "w": 1071,
+   "x": 7960,
+   "y": 2476
+  },
+  "KnockoutSheet.dc.html": {
+   "h": 1037,
+   "is_interactive": true,
+   "title": "Sheet · Knockout bracket (upload)",
+   "w": 1020,
+   "x": 7680,
+   "y": 900
+  },
+  "Main.dc.html": {
+   "expand": "fill",
+   "h": 1900,
+   "is_interactive": true,
+   "title": "Home · Desktop",
+   "w": 1440,
+   "x": 0,
+   "y": 0
+  },
+  "ManagerSheet.dc.html": {
+   "h": 860,
+   "is_interactive": true,
+   "title": "Sheet · Manager profile",
+   "w": 460,
+   "x": 6100,
+   "y": 0
+  },
+  "MatchSheet.dc.html": {
+   "h": 2502,
+   "is_interactive": true,
+   "title": "Sheet · Match details",
+   "w": 460,
+   "x": 2400,
+   "y": 0
+  },
+  "Mobile.dc.html": {
+   "expand": "fill",
+   "h": 3000,
+   "is_interactive": true,
+   "title": "Home · Mobile",
+   "w": 390,
+   "x": 1520,
+   "y": 0
+  },
+  "PlayerSheet.dc.html": {
+   "h": 2316,
+   "is_interactive": true,
+   "title": "Sheet · Player profile",
+   "w": 900,
+   "x": 2940,
+   "y": 0
+  },
+  "PluginSheet.dc.html": {
+   "h": 1705,
+   "is_interactive": true,
+   "title": "Sheet · In-game plugin (INS)",
+   "w": 1440,
+   "x": 2400,
+   "y": 3020
+  },
+  "RivalSheet.dc.html": {
+   "h": 2470,
+   "is_interactive": true,
+   "title": "Sheet · Head-to-head",
+   "w": 520,
+   "x": 5500,
+   "y": 0
+  },
+  "SeasonReview.dc.html": {
+   "h": 3872,
+   "is_interactive": true,
+   "title": "Page · Season review",
+   "w": 960,
+   "x": 4460,
+   "y": 0
+  },
+  "SettingsSheet.dc.html": {
+   "h": 3370,
+   "is_interactive": true,
+   "title": "Sheet · Settings",
+   "w": 440,
+   "x": 12200,
+   "y": 0
+  },
+  "StadiumSheet.dc.html": {
+   "h": 2215,
+   "is_interactive": true,
+   "title": "Sheet · Stadium",
+   "w": 480,
+   "x": 6458,
+   "y": 1937
+  },
+  "StadiumsList.dc.html": {
+   "h": 1780,
+   "is_interactive": true,
+   "title": "Sheet · Grounds list",
+   "w": 520,
+   "x": 7160,
+   "y": 2372
+  },
+  "TeamSheet.dc.html": {
+   "h": 1615,
+   "is_interactive": true,
+   "title": "Sheet · Team profile",
+   "w": 460,
+   "x": 3920,
+   "y": 0
+  },
+  "UploadSheet.dc.html": {
+   "h": 540,
+   "is_interactive": true,
+   "title": "Form · Upload match",
+   "w": 520,
+   "x": 7902,
+   "y": 3603
+  },
+  "EditMatchSheet.dc.html": {
+   "h": 4966,
+   "is_interactive": true,
+   "title": "Form · Edit match",
+   "w": 460,
+   "x": 12720,
+   "y": 0
+  },
+  "EditRowSheet.dc.html": {
+   "h": 1407,
+   "is_interactive": true,
+   "title": "Form · Edit league table row",
+   "w": 460,
+   "x": 13260,
+   "y": 0
+  },
+  "UploadTableSheet.dc.html": {
+   "h": 671,
+   "is_interactive": true,
+   "title": "Form · Upload league table",
+   "w": 460,
+   "x": 13800,
+   "y": 0
+  },
+  "EditPlayerSheet.dc.html": {
+   "h": 3256,
+   "is_interactive": true,
+   "title": "Form · Edit player",
+   "w": 460,
+   "x": 14340,
+   "y": 0
+  },
+  "Entry.dc.html": {
+   "expand": "fill",
+   "h": 1000,
+   "is_interactive": true,
+   "title": "My Saves · Desktop",
+   "w": 1440,
+   "x": 0,
+   "y": 5500
+  },
+  "EntryMobile.dc.html": {
+   "expand": "fill",
+   "h": 1080,
+   "is_interactive": true,
+   "title": "My Saves · Mobile",
+   "w": 390,
+   "x": 1520,
+   "y": 5500
+  },
+  "Splash.dc.html": {
+   "expand": "fill",
+   "h": 980,
+   "is_interactive": true,
+   "title": "Save splash (opening screen) · Desktop",
+   "w": 1440,
+   "x": 0,
+   "y": 6600
+  },
+  "SplashMobile.dc.html": {
+   "expand": "fill",
+   "h": 844,
+   "is_interactive": true,
+   "title": "Save splash (opening screen) · Mobile",
+   "w": 390,
+   "x": 1520,
+   "y": 6660
+  },
+  "Boot.dc.html": {
+   "expand": "fill",
+   "h": 900,
+   "is_interactive": true,
+   "title": "App opening (boot splash → sign in) · Desktop",
+   "w": 1440,
+   "x": 0,
+   "y": 7700
+  },
+  "BootMobile.dc.html": {
+   "expand": "fill",
+   "h": 844,
+   "is_interactive": true,
+   "title": "App opening (boot splash → sign in) · Mobile",
+   "w": 390,
+   "x": 1520,
+   "y": 7700
+  },
+  "NotificationsSheet.dc.html": {
+   "h": 440,
+   "is_interactive": true,
+   "title": "Sheet · Notifications (bell)",
+   "w": 460,
+   "x": 14880,
+   "y": 0
+  },
+  "SeasonSheet.dc.html": {
+   "h": 1500,
+   "is_interactive": true,
+   "title": "Sheet · Seasons (season ⋯ menu)",
+   "w": 460,
+   "x": 15420,
+   "y": 0
+  },
+  "SeasonTools.dc.html": {
+   "h": 1400,
+   "is_interactive": true,
+   "title": "Sheet · Season tools (achievements, monthly, clutch, compare, what if, share card)",
+   "w": 520,
+   "x": 15960,
+   "y": 0
+  },
+  "RecordsView.dc.html": {
+   "h": 1800,
+   "is_interactive": true,
+   "title": "Tab · Records (honours, record holders, legends, milestones)",
+   "w": 1100,
+   "x": 16560,
+   "y": 0
+  },
+  "HofSheet.dc.html": {
+   "h": 1100,
+   "is_interactive": true,
+   "title": "Sheet · Hall of Fame manager (players, legends, trophies, records)",
+   "w": 520,
+   "x": 17720,
+   "y": 0
+  },
+  "ClubFormSheet.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "title": "Sheet · New save / Switch club (FM26 · FM27 picker)",
+   "w": 460,
+   "x": 18300,
+   "y": 0
+  },
+  "CrestSheet.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "title": "Sheet · Edit crest (logo, display name, tile label)",
+   "w": 440,
+   "x": 18820,
+   "y": 0
+  },
+  "CompareSavesSheet.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "title": "Sheet · Compare saves (careers side by side)",
+   "w": 760,
+   "x": 19320,
+   "y": 0
+  },
+  "CareerUniverse.dc.html": {
+   "h": 2000,
+   "is_interactive": true,
+   "title": "Screen · Career Universe (every save at once)",
+   "w": 1180,
+   "x": 20140,
+   "y": 0
+  },
+  "CareerAtlas.dc.html": {
+   "h": 2200,
+   "is_interactive": true,
+   "title": "Screen · Career Atlas (nations map + missing info)",
+   "w": 900,
+   "x": 21400,
+   "y": 0
+  },
+  "PlayerUniverse.dc.html": {
+   "h": 1400,
+   "is_interactive": true,
+   "title": "Screen · Player Universe (every player, cross-save profile)",
+   "w": 880,
+   "x": 22380,
+   "y": 0
+  },
+  "NationsSheet.dc.html": {
+   "h": 1500,
+   "is_interactive": true,
+   "title": "Sheet · Players by nation (Squad → By nation)",
+   "w": 720,
+   "x": 23320,
+   "y": 0
+  },
+  "EmptyStates.dc.html": {
+   "h": 700,
+   "is_interactive": true,
+   "title": "State · Empty save (no matches yet) — every tab",
+   "w": 900,
+   "x": 24100,
+   "y": 0
+  },
+  "UefaTable.dc.html": {
+   "h": 760,
+   "is_interactive": true,
+   "title": "State · UEFA league phase table (36 teams, Swiss bands)",
+   "w": 760,
+   "x": 25080,
+   "y": 0
+  },
+  "LoadingStates.dc.html": {
+   "h": 520,
+   "is_interactive": true,
+   "title": "State · Loading (Home skeleton, All stats, sheets)",
+   "w": 900,
+   "x": 25900,
+   "y": 0
+  },
+  "CompetitionsSheet.dc.html": {
+   "h": 1500,
+   "is_interactive": true,
+   "title": "Sheet · Competitions art (logos & trophies)",
+   "w": 520,
+   "x": 26900,
+   "y": 0
+  },
+  "CommonsPicker.dc.html": {
+   "h": 420,
+   "is_interactive": true,
+   "title": "Component · Wikimedia trophy picker",
+   "w": 440,
+   "x": 27500,
+   "y": 0
+  }
+ },
+ "createdOnFiles": {
+  "at": "2026-10-22T03:50:00Z",
+  "v": 1
+ },
+ "designSystems": [],
+ "launch": {
+  "view": "canvas"
+ },
+ "notes": {
+  "n1": {
+   "text": "Mobile frames are a phone-width page (390): they scroll like the app. Header pinned on top; tab bar and the + buttons pinned at the bottom; sheets open as 90% bottom sheets.",
+   "w": 280,
+   "x": 1990,
+   "y": 0
+  },
+  "n2": {
+   "maxH": 110,
+   "text": "Shared sheets — imported by every screen. Desktop opens them as a right-hand panel, mobile as a 90% bottom sheet.",
+   "w": 460,
+   "x": 1910,
+   "y": -570
+  },
+  "t1": {
+   "kind": "title1",
+   "maxW": 1910,
+   "text": "Home — Broadcast refresh",
+   "w": 240,
+   "x": 0,
+   "y": -300
+  },
+  "t2": {
+   "kind": "title1",
+   "maxW": 1910,
+   "text": "All stats — category view",
+   "w": 240,
+   "x": 0,
+   "y": 3020
+  },
+  "t3": {
+   "kind": "title1",
+   "maxW": 1910,
+   "text": "Entry — My Saves & save splash (the app opens on the splash)",
+   "w": 240,
+   "x": 0,
+   "y": 5200
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Mobile.dc.html",
+  "Category.dc.html",
+  "CategoryMobile.dc.html",
+  "MatchSheet.dc.html",
+  "PlayerSheet.dc.html",
+  "TeamSheet.dc.html",
+  "SeasonReview.dc.html",
+  "RivalSheet.dc.html",
+  "ManagerSheet.dc.html",
+  "CompetitionPage.dc.html",
+  "BracketTree.dc.html",
+  "KnockoutSheet.dc.html",
+  "StadiumSheet.dc.html",
+  "StadiumsList.dc.html",
+  "DrillSheet.dc.html",
+  "UploadSheet.dc.html",
+  "AddMatchSheet.dc.html",
+  "PluginSheet.dc.html",
+  "SettingsSheet.dc.html",
+  "EditMatchSheet.dc.html",
+  "EditRowSheet.dc.html",
+  "UploadTableSheet.dc.html",
+  "EditPlayerSheet.dc.html",
+  "Entry.dc.html",
+  "EntryMobile.dc.html",
+  "Splash.dc.html",
+  "SplashMobile.dc.html",
+  "Boot.dc.html",
+  "BootMobile.dc.html",
+  "NotificationsSheet.dc.html",
+  "SeasonSheet.dc.html",
+  "SeasonTools.dc.html",
+  "RecordsView.dc.html",
+  "HofSheet.dc.html",
+  "ClubFormSheet.dc.html",
+  "CrestSheet.dc.html",
+  "CompareSavesSheet.dc.html",
+  "CareerUniverse.dc.html",
+  "CareerAtlas.dc.html",
+  "PlayerUniverse.dc.html",
+  "NationsSheet.dc.html",
+  "EmptyStates.dc.html",
+  "UefaTable.dc.html",
+  "LoadingStates.dc.html",
+  "CompetitionsSheet.dc.html",
+  "CommonsPicker.dc.html"
+ ],
+ "pages": [],
+ "title": "FM Tracker — Home refresh"
 }

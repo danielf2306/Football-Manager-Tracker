@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Competitions art</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+@keyframes cs-spin{to{transform:rotate(360deg)}}
+.cs-spin{animation:cs-spin .9s linear infinite}
+@media (prefers-reduced-motion: reduce){.cs-spin{animation:none}}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <div style="position: sticky; top: 0; z-index: 3; flex: none; border-bottom: 1px solid var(--line-soft); background: var(--surface)">
+    <sc-if value="{{isMobile}}" hint-placeholder-val="{{ false }}">
+      <button type="button" aria-label="Toggle full height" onClick="{{toggleExpand}}" style="width: 100%; height: 22px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 40px; height: 4px; border-radius: 999px; background: var(--line)"></span></button>
+    </sc-if>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 12px 16px">
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 800; line-height: 1.15">Competitions</h2>
+        <span style="font-size: 12px; color: var(--ink-3)">{{summary}}</span>
+      </div>
+      <button type="button" aria-label="Close" onClick="{{close}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+    </div>
+  </div>
+
+  <div style="padding: 14px 14px 32px; display: flex; flex-direction: column; gap: 12px">
+    <div role="tablist" aria-label="Filter" style="display: flex; gap: 8px; flex-wrap: wrap">
+      <sc-for list="{{filters}}" as="f" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{f.on}}" onClick="{{f.go}}" style="{{f.style}}">{{f.label}}</button></sc-for>
+    </div>
+
+    <sc-if value="{{isWon}}" hint-placeholder-val="{{ true }}">
+      <section style="{{panel}}; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+        <div style="font-size: 11px; line-height: 1.5; color: var(--ink-3)">Competitions you've won that still show 🏆. "Fetch from Wikipedia" fills in what it can automatically (only when an article leads with a free photo of the cup). For the rest, tap "Find trophy picture on Wikimedia" on a competition below and pick the right photo — or upload your own.</div>
+        <button type="button" onClick="{{runImport}}" aria-busy="{{importingStr}}" style="{{importStyle}}"><sc-if value="{{importing}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" class="cs-spin" style="width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff"></span></sc-if>{{importLabel}}</button>
+        <sc-if value="{{hasReport}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <sc-for list="{{report}}" as="r" hint-placeholder-count="3"><div style="font-size: 11px; font-weight: 600; color: var(--ink-2)"><b>{{r.label}}:</b> {{r.items}}</div></sc-for>
+          </div>
+        </sc-if>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{noneShown}}" hint-placeholder-val="{{ false }}"><div style="padding: 20px; text-align: center; font-size: 12px; color: var(--ink-3)">{{emptyText}}</div></sc-if>
+
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+        <section style="{{panel}}; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: center; gap: 10px">
+            <span aria-hidden="true" style="{{r.bar}}"></span>
+            <div style="flex: 1; min-width: 0">
+              <div style="font-size: 13.5px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{r.name}}</div>
+              <div style="font-size: 10px; font-weight: 700; color: var(--ink-3); margin-top: 2px">{{r.meta}}</div>
+              <sc-if value="{{r.hasCredit}}" hint-placeholder-val="{{ false }}"><div style="font-size: 10px; font-weight: 600; color: var(--ink-4); margin-top: 2px">Trophy picture: {{r.credit}}</div></sc-if>
+            </div>
+            <span style="{{r.logoPill}}">{{r.logoPillText}}</span>
+            <span style="{{r.trophyPill}}">{{r.trophyPillText}}</span>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+            <sc-for list="{{r.slots}}" as="s" hint-placeholder-count="2">
+              <div style="background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: center; min-width: 0">
+                <div style="font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); font-weight: 800">{{s.label}}</div>
+                <div style="width: 56px; height: 56px; border-radius: 12px; background: var(--field); border: 1px solid var(--line-soft); display: flex; align-items: center; justify-content: center; overflow: hidden">
+                  <sc-if value="{{s.hasImg}}" hint-placeholder-val="{{ false }}"><img src="{{s.img}}" alt="{{s.alt}}" style="width: 40px; height: 40px; object-fit: contain"></sc-if>
+                  <sc-if value="{{s.noImg}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="{{s.emojiStyle}}">{{s.emoji}}</span></sc-if>
+                </div>
+                <div style="display: flex; gap: 6px; width: 100%">
+                  <button type="button" onClick="{{s.pick}}" style="flex: 1; height: 30px; padding: 0 8px; border-radius: 8px; border: 0; background: var(--team); color: var(--on-team); font: 700 11px Archivo, sans-serif; cursor: pointer">{{s.pickLabel}}</button>
+                  <sc-if value="{{s.hasImg}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{s.clear}}" title="Remove" aria-label="{{s.clearLabel}}" style="height: 30px; padding: 0 9px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--neg) 30%, transparent); background: var(--neg-soft); color: var(--neg); font: 700 11px Archivo, sans-serif; cursor: pointer">✕</button></sc-if>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+
+          <dc-import name="CommonsPicker" competition="{{r.name}}" compact="{{ true }}" start-open="{{ false }}" theme="{{themeName}}" on-picked="{{r.picked}}" hint-size="100%,30px"></dc-import>
+
+          <div style="display: flex; align-items: center; gap: 8px">
+            <span style="font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); font-weight: 800; flex: none">FM ID</span>
+            <input type="text" aria-label="{{r.fmAria}}" value="{{r.fm}}" onChange="{{r.setFm}}" onBlur="{{r.saveFm}}" onKeyDown="{{r.fmKey}}" placeholder="e.g. 12 · from FM graphics folder" style="flex: 1; min-width: 0; background: var(--field); border: 1px solid var(--line-soft); border-radius: 8px; padding: 6px 10px; font: 500 12px Archivo, sans-serif; color: var(--ink)">
+          </div>
+        </section>
+      </sc-for>
+    </div>
+  </div>
+
+  <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: sticky; bottom: 14px; z-index: 5; margin: 0 16px 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid {{toastBorder}}; background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 13.5px; font-weight: 600">{{toast}}</div></sc-if>
+</div>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"focus":{"editor":"text","default":""},"onClose":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":520,"height":1500}}'>
+const DARK = '--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--neg-soft:rgba(244,96,122,.13);--gold:#fbbf24;--field:#141b27;';
+const LIGHT = '--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--neg-soft:rgba(194,47,75,.12);--gold:#b7791f;--field:#ffffff;';
+// competitionAccent() — src/v2/lib/competitionColor.ts
+const ACC = { "Ligat Ha'Al": '#10b981', 'State Cup': '#f97316', 'Toto Cup': '#f97316', 'Super Cup': '#eab308', 'Conference League': '#84cc16', 'ECL Qualifiers': '#84cc16', 'CL Qualifiers': '#3b82f6' };
+const cupSvg = (metal) => 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="m" x1="0" x2="1"><stop offset="0" stop-color="' + (metal === 'gold' ? '#8a6414' : '#7b838e') + '"/><stop offset=".45" stop-color="' + (metal === 'gold' ? '#ffe08a' : '#f4f6f8') + '"/><stop offset="1" stop-color="' + (metal === 'gold' ? '#a87b1c' : '#8e97a3') + '"/></linearGradient></defs><path d="M38 22h44v14c0 17-10 28-22 28S38 53 38 36z" fill="url(#m)"/><path d="M38 28H26c0 12 6 18 14 18M82 28h12c0 12-6 18-14 18" fill="none" stroke="url(#m)" stroke-width="5"/><rect x="55" y="62" width="10" height="16" fill="url(#m)"/><rect x="42" y="78" width="36" height="8" rx="2" fill="url(#m)"/><rect x="38" y="86" width="44" height="10" rx="2" fill="#2b2b2b"/></svg>');
+const badgeSvg = (name, color) => { const t = name.replace(/'/g, '').split(/\s+/).map((w) => w[0]).join('').slice(0, 3).toUpperCase(); return 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="' + color + '"/><circle cx="32" cy="32" r="24" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2"/><text x="32" y="38" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="16" fill="#fff">' + t + '</text></svg>'); };
+// GET /api/competitions/manager — [competition, matches, title records, won, logo?, trophy?, fm_id, credit]
+const ROWS = [
+  ["Ligat Ha'Al", 112, 3, 2, true, true, '1301', 'Wikipedia (he) · Israeli Premier League trophy'],
+  ['State Cup', 24, 2, 1, true, false, '', null],
+  ['Toto Cup', 18, 1, 1, false, false, '', null],
+  ['Super Cup', 3, 1, 1, false, false, '', null],
+  ['Conference League', 10, 0, 0, true, false, '139', null],
+  ['ECL Qualifiers', 8, 0, 0, false, false, '', null],
+  ['CL Qualifiers', 6, 0, 0, false, false, '', null]
+];
+const val = (e) => (e && e.target ? e.target.value : e);
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    const data = {};
+    ROWS.forEach((r) => { data[r[0]] = { logo: r[4] ? badgeSvg(r[0], ACC[r[0]] || '#64748b') : null, trophy: r[5] ? cupSvg('silver') : null, credit: r[7], fm: r[6], fmDraft: r[6] }; });
+    const wonMissing = ROWS.filter((r) => r[3] > 0 && !r[5]).length;
+    this.state = { data: data, filter: wonMissing > 0 ? 'won' : 'missing', importing: false, report: null, toast: null, tone: 'pos' };
+  }
+  componentWillUnmount() { if (this.tm) clearTimeout(this.tm); if (this.ti) clearTimeout(this.ti); }
+  flash(m, tone) { if (this.tm) clearTimeout(this.tm); this.setState({ toast: m, tone: tone || 'pos' }); this.tm = setTimeout(() => this.setState({ toast: null }), 2600); }
+  patch(name, o) { const d = Object.assign({}, this.state.data); d[name] = Object.assign({}, d[name], o); this.setState({ data: d }); }
+  upload(name, kind) {
+    try {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+      inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f || !/^image\//.test(f.type)) return; const r = new FileReader(); r.onload = () => { this.patch(name, kind === 'logo' ? { logo: String(r.result) } : { trophy: String(r.result), credit: null }); this.flash(kind === 'logo' ? 'Logo updated' : 'Trophy image updated'); }; r.readAsDataURL(f); };
+      inp.click();
+    } catch (e) {}
+  }
+  renderVals() {
+    const st = this.state;
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const mobile = (this.props.variant ?? 'desktop') === 'mobile';
+    const accent = this.props.accent ?? '#00A651';
+    const D = st.data;
+    const all = ROWS.map((r) => ({ r: r, d: D[r[0]] }));
+    const wonMissing = all.filter((x) => x.r[3] > 0 && !x.d.trophy);
+    const shown = st.filter === 'all' ? all : st.filter === 'won' ? wonMissing : all.filter((x) => !x.d.trophy || !x.d.logo);
+    const missingBoth = all.filter((x) => !x.d.trophy && !x.d.logo).length;
+    const missingOne = all.filter((x) => (!x.d.trophy || !x.d.logo) && !(!x.d.trophy && !x.d.logo)).length;
+    const pill = (on) => 'font-size: 9px; letter-spacing: .14em; text-transform: uppercase; font-weight: 800; padding: 3px 7px; border-radius: 999px; white-space: nowrap; flex: none; background: ' + (on ? 'color-mix(in srgb, var(--pos) 18%, transparent)' : 'var(--surface-2)') + '; color: ' + (on ? 'var(--pos)' : 'var(--ink-4)') + '; border: 1px solid ' + (on ? 'color-mix(in srgb, var(--pos) 35%, transparent)' : 'var(--line-soft)');
+    const chip = (on) => 'padding: 6px 12px; min-height: 32px; border-radius: 999px; border: 1px solid ' + (on ? 'var(--accent)' : 'var(--line-soft)') + '; background: ' + (on ? 'color-mix(in srgb, var(--accent) 15%, transparent)' : 'var(--surface-2)') + '; color: ' + (on ? 'var(--accent)' : 'var(--ink-2)') + '; font: 700 11px Archivo, sans-serif; letter-spacing: .06em; text-transform: uppercase; cursor: pointer';
+    const runImport = () => {
+      if (st.importing) return;
+      this.setState({ importing: true });
+      this.ti = setTimeout(() => {
+        const d = Object.assign({}, this.state.data);
+        d['State Cup'] = Object.assign({}, d['State Cup'], { trophy: cupSvg('silver'), credit: 'Wikipedia (he) · Israel State Cup' });
+        this.setState({ importing: false, data: d, report: [['Imported', 'State Cup (38 KB · Wikipedia (he))'], ['No free picture found — upload by hand', 'Toto Cup'], ['Not in the lookup list — upload by hand', 'Super Cup'], ['Already had a picture', "Ligat Ha'Al"]] });
+        this.flash('1 trophy picture imported');
+      }, 1400);
+    };
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' --accent: ' + accent + '; --team: ' + accent + '; --on-team: #fff; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font-family: Archivo, system-ui, sans-serif',
+      themeName: light ? 'light' : 'dark',
+      isMobile: mobile,
+      close: () => { if (this.props.onClose) this.props.onClose(); },
+      toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
+      summary: missingBoth + ' missing everything · ' + missingOne + ' half-done · ' + (all.length - missingBoth - missingOne) + ' done',
+      panel: 'border-radius: 14px; border: 1px solid var(--line); background: var(--surface)',
+      filters: [['won', '🏆 Won · no picture (' + wonMissing.length + ')'], ['missing', 'Missing art'], ['all', 'All (' + all.length + ')']].map((f) => ({ label: f[1], on: st.filter === f[0] ? 'true' : 'false', go: () => this.setState({ filter: f[0] }), style: chip(st.filter === f[0]) })),
+      isWon: st.filter === 'won',
+      runImport: runImport, importing: st.importing, importingStr: st.importing ? 'true' : 'false', importLabel: st.importing ? 'Fetching…' : '🌐 Fetch from Wikipedia',
+      importStyle: 'align-self: flex-start; height: 34px; padding: 0 14px; border-radius: 9px; border: 0; display: inline-flex; align-items: center; gap: 8px; background: var(--accent); color: #fff; font: 800 12px Archivo, sans-serif; cursor: ' + (st.importing ? 'wait' : 'pointer') + '; opacity: ' + (st.importing ? 0.6 : 1),
+      hasReport: !!st.report, report: (st.report || []).map((x) => ({ label: x[0], items: x[1] })),
+      noneShown: shown.length === 0,
+      emptyText: st.filter === 'won' ? 'Every competition you have won already has a trophy picture. 🎉' : st.filter === 'missing' ? 'Every competition already has a logo and trophy image.' : 'No competitions on record yet — upload a match to get started.',
+      rows: shown.map((x) => {
+        const r = x.r, d = x.d, name = r[0];
+        return {
+          name: name,
+          bar: 'width: 4px; align-self: stretch; border-radius: 3px; flex: none; background: ' + (ACC[name] || '#64748b'),
+          meta: r[1] + ' match' + (r[1] === 1 ? '' : 'es') + (r[2] > 0 ? ' · ' + r[2] + ' title record' + (r[2] === 1 ? '' : 's') : '') + (r[3] > 0 ? ' · 🏆 won ' + r[3] + '×' : ''),
+          hasCredit: !!(d.credit && d.trophy), credit: d.credit || '',
+          logoPill: pill(!!d.logo), logoPillText: (d.logo ? '✓ ' : '· ') + 'Logo',
+          trophyPill: pill(!!d.trophy), trophyPillText: (d.trophy ? '✓ ' : '· ') + 'Trophy',
+          slots: [
+            { label: 'Logo', hasImg: !!d.logo, noImg: !d.logo, img: d.logo || '', alt: name + ' logo', emoji: '🏅', emojiStyle: 'font-size: 22px', pickLabel: d.logo ? 'Replace' : 'Upload', clearLabel: 'Remove ' + name + ' logo', pick: () => this.upload(name, 'logo'), clear: () => { this.patch(name, { logo: null }); this.flash('Logo cleared'); } },
+            { label: 'Trophy', hasImg: !!d.trophy, noImg: !d.trophy, img: d.trophy || '', alt: name + ' trophy', emoji: '🏆', emojiStyle: 'font-size: 24px; filter: grayscale(.35)', pickLabel: d.trophy ? 'Replace' : 'Upload', clearLabel: 'Remove ' + name + ' trophy picture', pick: () => this.upload(name, 'trophy'), clear: () => { this.patch(name, { trophy: null, credit: null }); this.flash('Trophy image cleared'); } }
+          ],
+          picked: (o) => { this.patch(name, { trophy: o.src, credit: o.credit }); this.flash(o.message); },
+          fm: d.fmDraft, fmAria: 'FM ID for ' + name,
+          setFm: (e) => this.patch(name, { fmDraft: val(e) }),
+          saveFm: () => { const t = (this.state.data[name].fmDraft || '').trim(); if (t === (this.state.data[name].fm || '').trim()) return; this.patch(name, { fm: t, fmDraft: t }); this.flash(t ? 'FM ID saved' : 'FM ID cleared'); },
+          fmKey: (e) => { if (e && e.key === 'Enter' && e.target && e.target.blur) e.target.blur(); }
+        };
+      }),
+      hasToast: !!st.toast, toast: st.toast || '', toastBorder: 'color-mix(in srgb, var(--pos) 40%, transparent)'
+    };
+  }
+}
+</script>
+</x-dc>
+</body>
+</html>
