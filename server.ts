@@ -7423,9 +7423,17 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
         assist_player_name: ge.assist_player_name || null,
       }));
     const opposition_goal_events = oppGoalsByMatch.get(match.id) ?? [];
+    // Man of the match — the best rating, only when the upload carried the
+    // whole XI's ratings (a basic upload rates its scorers a flat 7).
+    let motm: { name: string; rating: number } | null = null;
+    if (match.has_advanced_stats) {
+      for (const p of player_stats) {
+        if (p.rating > 0 && (!motm || p.rating > motm.rating)) motm = { name: p.name, rating: p.rating };
+      }
+    }
     return wantLineups
-      ? { ...match, scorers, player_stats, goal_events, opposition_goal_events }
-      : { ...match, scorers, goal_events, opposition_goal_events };
+      ? { ...match, scorers, motm, player_stats, goal_events, opposition_goal_events }
+      : { ...match, scorers, motm, goal_events, opposition_goal_events };
   });
 
   const lastMatchData = matchesWithScorers.length > 0 ? matchesWithScorers[matchesWithScorers.length - 1] : null;

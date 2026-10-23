@@ -50,8 +50,8 @@ describe('the season stats / lineups split stays in sync', () => {
 
 describe('the split actually splits', () => {
   it('omits player_stats from the default stats payload', () => {
-    expect(server).toContain('? { ...match, scorers, player_stats, goal_events, opposition_goal_events }');
-    expect(server).toContain(': { ...match, scorers, goal_events, opposition_goal_events }');
+    expect(server).toContain('? { ...match, scorers, motm, player_stats, goal_events, opposition_goal_events }');
+    expect(server).toContain(': { ...match, scorers, motm, goal_events, opposition_goal_events }');
   });
 
   it('keeps goal_events and scorers in it — the Dashboard match cards need them', () => {
