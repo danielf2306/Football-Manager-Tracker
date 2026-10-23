@@ -109,14 +109,16 @@ body{margin:0}
 <script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"onBack":{"editor":null},"onOpenSave":{"editor":null},"$preview":{"width":1180,"height":2000}}'>
 const DARK = '--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--sky:#5aa9ff;--warn:#f59e0b;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
 const LIGHT = '--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--sky:#1f6fd1;--warn:#b45309;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--gold-soft:rgba(154,111,0,.12);--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
-// GET /api/career/universe — every save at once. The accent is the save with the most matches (Hapoel Tel Aviv, 214).
-const ACCENT = '#d1202f';
+// GET /api/career/universe — every save at once.
 const SAVES = {
   1: { id: 1, name: 'Maccabi Haifa', short: 'MH', c: '#00A651', league: "Ligat Ha'Al", seasons: 4, matches: 161, w: 102, d: 31, l: 28, rate: 63.4, arch: false },
   2: { id: 2, name: 'Hapoel Tel Aviv', short: 'HTA', c: '#d1202f', league: 'Liga Leumit', seasons: 6, matches: 214, w: 118, d: 52, l: 44, rate: 55.1, arch: false },
   3: { id: 3, name: 'Rapid Wien', short: 'RAP', c: '#00843d', league: 'Bundesliga', seasons: 3, matches: 107, w: 49, d: 25, l: 33, rate: 45.8, arch: false },
   4: { id: 4, name: 'Hapoel Haifa', short: 'HHA', c: '#b91c1c', league: "Ligat Ha'Al", seasons: 3, matches: 118, w: 51, d: 30, l: 37, rate: 43.2, arch: true }
 };
+// The screen adopts the colours of the save with the most seasons (ties → most matches). Changed from the code's "most matches" rule.
+const ACCENT_SAVE = Object.values(SAVES).slice().sort((a, b) => b.seasons - a.seasons || b.matches - a.matches)[0];
+const ACCENT = ACCENT_SAVE.c;
 const BAL = [['Home', 300, 182, 62, 56], ['Away', 288, 132, 72, 84], ['Neutral', 12, 6, 4, 2]];
 const COMPS = [['Super Cup', 3, 66.7], ['State Cup', 25, 64.0], ['Liga Leumit', 152, 61.2], ['ÖFB-Cup', 7, 57.1], ["Ligat Ha'Al", 260, 55.8], ['Toto Cup', 38, 52.6], ['Conference League', 12, 50.0], ['Bundesliga', 93, 44.1]];
 // name, apps, goals, assists, rating, splits [saveId, apps, goals, assists]
