@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Player Universe</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <div>
+    <button type="button" onClick="{{back}}" style="border: 0; background: none; padding: 0; cursor: pointer; font: 700 11px Archivo, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3)">← Back</button>
+    <h1 style="{{h1}}">Player Universe</h1>
+    <div style="font-size: 13.5px; font-weight: 600; color: var(--ink-3); margin-top: 4px">Every player you've managed, across every save</div>
+  </div>
+
+  <div style="display: flex; gap: 8px; align-items: center">
+    <div style="flex: 1; min-width: 0; position: relative">
+      <input type="search" value="{{query}}" onChange="{{setQuery}}" placeholder="Search a player…" aria-label="Search a player" style="width: 100%; box-sizing: border-box; height: 42px; background: color-mix(in srgb, var(--surface-2) 92%, transparent); border: 1px solid var(--line); border-radius: 10px; padding: 0 12px 0 34px; font: 600 14px Archivo, sans-serif; color: var(--ink); outline: none">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ink-4)" stroke-width="2" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%)"><circle cx="11" cy="11" r="7"></circle><path d="m21 21-4.3-4.3"></path></svg>
+    </div>
+    <select aria-label="Sort players" value="{{sort}}" onChange="{{setSort}}" style="height: 42px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; font: 700 12px Archivo, sans-serif; color: var(--ink-2); cursor: pointer"><sc-for list="{{sorts}}" as="o" hint-placeholder-count="5"><option value="{{o.v}}">Sort · {{o.l}}</option></sc-for></select>
+  </div>
+
+  <sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}"><div style="padding: 24px; text-align: center; font-size: 12.5px; color: var(--ink-3)">{{emptyText}}</div></sc-if>
+
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="10"><button type="button" onClick="{{r.go}}" aria-label="{{r.aria}}" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: color-mix(in srgb, var(--surface-2) 92%, transparent); border: 1px solid var(--line-soft); border-radius: 12px; color: inherit; text-align: left; font: inherit; cursor: pointer; min-width: 0">
+      <span style="width: 22px; font-size: 11px; font-weight: 800; color: var(--ink-4); text-align: center; flex: none">{{r.rank}}</span>
+      <span style="position: relative; width: 36px; height: 36px; flex: none"><sc-if value="{{r.av.photo}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: linear-gradient(180deg, #cbd5e1, #94a3b8); display: flex; align-items: flex-end; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="#475569"><circle cx="12" cy="9" r="4.6"></circle><path d="M3 24c.8-5.3 4.4-8.2 9-8.2s8.2 2.9 9 8.2z"></path></svg></span></sc-if><sc-if value="{{r.av.noPhoto}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(150deg, var(--team), color-mix(in srgb, var(--team) 52%, #000)); color: #fff; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 12px; font-weight: 800">{{r.av.shirt}}</span></sc-if></span>
+      <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 13.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}<span style="margin-left: 6px; font-size: 13px">{{r.flag}}</span></span><span style="display: block; font-size: 10.5px; color: var(--ink-3); font-weight: 700; margin-top: 1px">{{r.sub}}</span></span>
+      <span style="font-size: 13px; font-weight: 800; flex: none; text-align: right"><span style="color: var(--gold)">{{r.g}}</span><span style="font-size: 9px; color: var(--ink-3); margin-left: 3px; letter-spacing: .08em">G</span><sc-if value="{{r.hasA}}" hint-placeholder-val="{{ true }}"> <span style="color: var(--accent-strong)">{{r.a}}</span><span style="font-size: 9px; color: var(--ink-3); margin-left: 3px; letter-spacing: .08em">A</span></sc-if></span>
+    </button></sc-for>
+  </div>
+
+  <!-- cross-save profile -->
+  <sc-if value="{{hasSel}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 60">
+      <button type="button" aria-label="Close profile" onClick="{{closeSel}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); cursor: pointer"></button>
+      <div role="dialog" aria-label="{{P.aria}}" style="{{sheetFrame}}">
+        <div style="position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line-soft); background: var(--surface)">
+          <span style="position: relative; width: 48px; height: 48px; flex: none"><sc-if value="{{P.av.photo}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: linear-gradient(180deg, #cbd5e1, #94a3b8); display: flex; align-items: flex-end; justify-content: center"><svg width="40" height="40" viewBox="0 0 24 24" fill="#475569"><circle cx="12" cy="9" r="4.6"></circle><path d="M3 24c.8-5.3 4.4-8.2 9-8.2s8.2 2.9 9 8.2z"></path></svg></span></sc-if><sc-if value="{{P.av.noPhoto}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(150deg, var(--team), color-mix(in srgb, var(--team) 52%, #000)); color: #fff; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 15px; font-weight: 800">{{P.av.shirt}}</span></sc-if></span>
+          <div style="flex: 1; min-width: 0"><div style="font-size: 18px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{P.name}} <span style="font-size: 16px">{{P.flag}}</span><span style="font-size: 13px; opacity: .85">{{P.flag2}}</span></div><div style="font-size: 12px; color: var(--ink-3); font-weight: 600">{{P.line}}</div></div>
+          <button type="button" aria-label="Close" onClick="{{closeSel}}" style="width: 38px; height: 38px; flex: none; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); cursor: pointer; font-size: 14px">✕</button>
+        </div>
+        <div style="padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 16px">
+          <div style="display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-strong); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase">👥 All saves · {{P.saveCount}}</div>
+          <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px"><sc-for list="{{P.tiles}}" as="t" hint-placeholder-count="4"><div style="padding: 10px 6px; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface-2); text-align: center"><div style="{{t.vStyle}}">{{t.v}}</div><div style="font-size: 9px; font-weight: 800; letter-spacing: .08em; color: var(--ink-3); margin-top: 3px">{{t.l}}</div></div></sc-for></div>
+
+          <section style="display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; justify-content: space-between; align-items: baseline"><h3 style="{{h3}}">By save</h3><span style="font-size: 11px; color: var(--ink-4); font-weight: 700">{{P.saveCount}}</span></div>
+            <div style="border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); overflow: hidden"><sc-for list="{{P.bySave}}" as="s" hint-placeholder-count="2"><button type="button" onClick="{{s.go}}" title="Open this player in the save" style="{{s.style}}">
+              <span style="{{s.dot}}"></span>
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{s.team}}</span><sc-if value="{{s.hasSave}}" hint-placeholder-val="{{ true }}"><span style="display: block; font-size: 10.5px; color: var(--ink-3); font-weight: 700; margin-top: 1px">Save · {{s.save}}</span></sc-if><span style="display: block; font-size: 10.5px; color: var(--ink-3); font-weight: 600; margin-top: 2px">{{s.meta}}</span></span>
+              <span style="font-size: 12px; font-weight: 800; flex: none"><span style="color: var(--gold)">{{s.g}}<span style="font-size: 9px; color: var(--ink-3); margin-left: 3px">G</span></span> <span style="color: var(--accent-strong)">{{s.a}}<span style="font-size: 9px; color: var(--ink-3); margin-left: 3px">A</span></span><span style="{{s.rStyle}}">{{s.r}}</span></span>
+              <span aria-hidden="true" style="color: var(--ink-4); flex: none">›</span>
+            </button></sc-for></div>
+          </section>
+
+          <section style="display: flex; flex-direction: column; gap: 8px">
+            <h3 style="{{h3}}">Recent matches</h3>
+            <div style="border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); overflow: hidden"><sc-for list="{{P.matches}}" as="m" hint-placeholder-count="5"><button type="button" onClick="{{m.go}}" title="Open the match in its save" style="{{m.style}}">
+              <span style="{{m.resStyle}}">{{m.res}}</span>
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{m.opp}}</span><span style="display: block; font-size: 10.5px; color: var(--ink-3); font-weight: 600; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{m.meta}}</span><span style="display: block; font-size: 10.5px; color: var(--ink-3); font-weight: 700; margin-top: 1px">📁 {{m.save}}</span></span>
+              <span style="text-align: right; flex: none"><span style="display: block; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 14px; font-weight: 800">{{m.score}}</span><span style="display: block; font-size: 10.5px; font-weight: 800; color: var(--ink-3)">{{m.contrib}}</span></span>
+              <span style="{{m.rStyle}}">{{m.r}}</span>
+            </button></sc-for></div>
+          </section>
+
+          <section style="display: flex; flex-direction: column; gap: 8px">
+            <h3 style="{{h3}}">By competition</h3>
+            <p style="margin: -4px 0 0; font-size: 10px; color: var(--ink-4); font-weight: 700; text-transform: uppercase; letter-spacing: .1em">Aggregated across every save</p>
+            <div style="border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); overflow: hidden">
+              <div style="display: grid; grid-template-columns: minmax(0, 1fr) 44px 40px 40px 48px; gap: 6px; padding: 9px 12px; font-size: 9.5px; font-weight: 800; letter-spacing: .08em; color: var(--ink-3)"><span>COMPETITION</span><span style="text-align: right">APPS</span><span style="text-align: right">G</span><span style="text-align: right">A</span><span style="text-align: right">AVG</span></div>
+              <sc-for list="{{P.comps}}" as="c" hint-placeholder-count="4"><div style="display: grid; grid-template-columns: minmax(0, 1fr) 44px 40px 40px 48px; gap: 6px; padding: 9px 12px; border-top: 1px solid var(--line-soft); font-size: 12.5px; font-weight: 700"><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px"><i style="{{c.dot}}"></i>{{c.comp}}</span><span style="text-align: right">{{c.apps}}</span><span style="text-align: right; color: var(--gold)">{{c.g}}</span><span style="text-align: right; color: var(--accent-strong)">{{c.a}}</span><span style="{{c.rStyle}}">{{c.r}}</span></div></sc-for>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"initialPlayer":{"editor":"text","default":""},"onBack":{"editor":null},"onOpenInSave":{"editor":null},"onOpenMatchInSave":{"editor":null},"$preview":{"width":880,"height":1400}}'>
+const DARK = '--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
+const LIGHT = '--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
+// GET /api/players-universe — the same 24 players as the Career Atlas.
+const SAVES = { 1: ['Maccabi Haifa', 'Maccabi Haifa Rebuild', '#00A651', 4], 2: ['Hapoel Tel Aviv', 'Back to the top', '#d1202f', 6], 3: ['Rapid Wien', 'Rapid Wien', '#00843d', 3], 4: ['Hapoel Haifa', 'Hapoel Haifa', '#b91c1c', 3] };
+const ISO = { Israel: 'IL', Brazil: 'BR', Portugal: 'PT', Nigeria: 'NG', Serbia: 'RS', Georgia: 'GE', Austria: 'AT', Germany: 'DE', Croatia: 'HR', Argentina: 'AR', Ghana: 'GH' };
+// name, pos, shirt, nation, second, photo, splits [save, seasons, apps, goals, assists, rating]
+const PLAYERS = [
+  ['[Player A]', 'ST', 9, 'Israel', null, 1, [[1, 4, 148, 61, 22, 7.31]]], ['[Player B]', 'AM', 11, 'Israel', null, 1, [[1, 4, 121, 43, 31, 7.18], [4, 3, 88, 19, 14, 7.01]]],
+  ['[Player C]', 'CM', 8, 'Israel', null, 1, [[1, 4, 139, 34, 12, 6.92]]], ['[Player D]', 'AM', 10, 'Brazil', 'Portugal', 1, [[1, 3, 98, 27, 40, 7.28]]],
+  ['[Player E]', 'W', 17, 'Nigeria', null, 0, [[1, 3, 86, 21, 9, 6.95]]], ['[Player F]', 'ST', 19, 'Israel', null, 1, [[1, 2, 64, 18, 7, 6.81]]],
+  ['[Player G]', 'DM', 14, 'Israel', null, 0, [[1, 4, 117, 8, 26, 6.88]]], ['[Player H]', 'LB', 3, 'Israel', null, 1, [[1, 3, 95, 4, 19, 6.84]]],
+  ['[Player M]', 'GK', 1, 'Serbia', null, 1, [[1, 3, 112, 0, 0, 7.02]]], ['[Player N]', 'CB', 5, 'Israel', null, 1, [[1, 3, 103, 9, 3, 6.9]]],
+  ['[Player T]', 'ST', 9, 'Israel', null, 1, [[2, 5, 187, 74, 46, 7.42]]], ['[Player Q]', 'CM', 6, 'Georgia', 'Israel', 1, [[2, 4, 140, 39, 21, 6.99], [3, 2, 60, 12, 8, 6.96]]],
+  ['[Player R]', 'W', 7, 'Israel', null, 0, [[4, 3, 102, 33, 11, 6.95]]], ['[Player W]', 'ST', 9, 'Austria', null, 1, [[3, 3, 96, 31, 14, 7.19]]],
+  ['[Player S]', 'CB', 4, 'Austria', null, 1, [[3, 3, 88, 4, 2, 6.9]]], ['[Player U]', 'CM', 8, 'Germany', null, 0, [[3, 2, 71, 9, 12, 6.86]]],
+  ['[Player V]', 'GK', 1, 'Croatia', null, 1, [[3, 3, 99, 0, 0, 6.97]]], ['[Player L]', 'CB', 15, 'Portugal', null, 1, [[2, 4, 120, 6, 4, 6.89]]],
+  ['[Player O]', 'AM', 20, 'Argentina', null, 0, [[2, 2, 58, 12, 15, 6.93]]], ['[Player P]', 'GK', 1, 'Israel', null, 1, [[2, 4, 140, 0, 0, 6.94]]],
+  ['[Player J]', 'ST', 18, 'Nigeria', null, 1, [[4, 2, 45, 13, 3, 6.82]]], ['[Player X]', 'W', 11, 'Ghana', null, 1, [[2, 2, 64, 14, 10, 6.79]]],
+  ['[Player Y]', 'RB', 2, null, null, 0, [[2, 1, 40, 1, 5, 6.7]]], ['[Player Z]', 'DM', 16, null, null, 1, [[2, 1, 33, 2, 3, 6.75]]]
+];
+// Recent matches per save: label, score, competition, date, rating.
+const POOL = {
+  1: [['vs Hapoel Be\'er Sheva', '3–1', "Ligat Ha'Al", '18 Oct 2026', 7.6], ['@ Hapoel Petah Tikva', '2–0', "Ligat Ha'Al", '11 Oct 2026', 7.2], ['vs Omonoia', '5–1', 'Conference League', '2 Oct 2026', 8.1], ['@ Maccabi Tel Aviv', '1–1', "Ligat Ha'Al", '27 Sep 2026', 6.9]],
+  2: [['vs Maccabi Petah Tikva', '2–1', 'Liga Leumit', '12 Mar 2032', 7.4], ['@ Hapoel Rishon', '0–0', 'Liga Leumit', '5 Mar 2032', 6.6], ['vs Hapoel Kfar Saba', '3–0', 'State Cup', '27 Feb 2032', 7.8]],
+  3: [['vs Sturm Graz', '2–0', 'Bundesliga', '23 Nov 2028', 7.3], ['@ Austria Wien', '1–1', 'Bundesliga', '16 Nov 2028', 6.8], ['vs LASK', '3–2', 'ÖFB-Cup', '9 Nov 2028', 7.5]],
+  4: [['vs Bnei Sakhnin', '2–1', "Ligat Ha'Al", '14 May 2029', 7.1], ['@ Maccabi Haifa', '0–2', "Ligat Ha'Al", '7 May 2029', 6.2]]
+};
+const COMPS = { 1: [["Ligat Ha'Al", 0.72, '#10b981'], ['State Cup', 0.12, '#f97316'], ['Conference League', 0.1, '#84cc16'], ['Super Cup', 0.06, '#f59e0b']], 2: [['Liga Leumit', 0.8, '#0ea5e9'], ['State Cup', 0.12, '#f97316'], ['Toto Cup', 0.08, '#a855f7']], 3: [['Bundesliga', 0.88, '#dc2626'], ['ÖFB-Cup', 0.12, '#64748b']], 4: [["Ligat Ha'Al", 0.86, '#10b981'], ['State Cup', 0.14, '#f97316']] };
+const flagOf = (n) => { const iso = n && ISO[n]; return iso ? String.fromCodePoint(0x1f1e6 + iso.charCodeAt(0) - 65, 0x1f1e6 + iso.charCodeAt(1) - 65) : ''; };
+const ratingCol = (r) => (r >= 7.2 ? 'var(--pos)' : r >= 6.8 ? 'var(--ink)' : 'var(--neg)');
+const CLUBX = { "Hapoel Be'er Sheva": ['HBS', '#d1202f'], 'Hapoel Petah Tikva': ['HPT', '#1d4ed8'], Omonoia: ['OMO', '#15803d'], 'Maccabi Tel Aviv': ['MTA', '#f5c400'], 'Maccabi Haifa': ['MH', '#00A651'] };
+const mkMatch = (label, score, comp, date) => { const away = /^@/.test(label); const opp = label.replace(/^(vs|@|v)\s+/, ''); const c = CLUBX[opp] || [opp.split(' ').map((w) => w[0]).join('').slice(0, 3).toUpperCase(), '#64748b']; const p = String(score).split(/[–-]/).map(Number); return { opp: opp, short: c[0], color: c[1], gf: p[0], ga: p[1], comp: comp, date: date, venue: away ? 'Away' : 'Home', md: 0, summary: '' }; };
+const SORTS = [['goals', 'Goals'], ['apps', 'Apps'], ['rating', 'Rating'], ['saves', 'Saves'], ['name', 'Name']];
+const val = (e) => (e && e.target ? e.target.value : e);
+const total = (p) => { const s = p[6]; const apps = s.reduce((a, x) => a + x[2], 0); return { apps: apps, g: s.reduce((a, x) => a + x[3], 0), a: s.reduce((a, x) => a + x[4], 0), r: s.reduce((a, x) => a + x[5] * x[2], 0) / apps, saves: s.length, seasons: s.reduce((a, x) => a + x[1], 0) }; };
+
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { query: '', sort: 'goals', sel: p.initialPlayer || null }; }
+  renderVals() {
+    const st = this.state;
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const mobile = (this.props.variant ?? 'desktop') === 'mobile';
+    const avatar = (p, size) => ({ photo: !!p[5], noPhoto: !p[5], shirt: p[2], size: size });
+    const q = st.query.trim().toLowerCase();
+    let list = PLAYERS.filter((p) => !q || p[0].toLowerCase().indexOf(q) >= 0);
+    list = list.slice().sort((a, b) => { const A = total(a), Bt = total(b); return st.sort === 'apps' ? Bt.apps - A.apps || Bt.g - A.g : st.sort === 'rating' ? Bt.r - A.r || Bt.apps - A.apps : st.sort === 'saves' ? Bt.saves - A.saves || Bt.g - A.g : st.sort === 'name' ? a[0].localeCompare(b[0]) : Bt.g - A.g || Bt.apps - A.apps; });
+    const sel = st.sel ? PLAYERS.find((p) => p[0] === st.sel) : null;
+    let P = { aria: '', name: '', flag: '', flag2: '', line: '', saveCount: '', tiles: [], bySave: [], matches: [], comps: [], av: avatar(PLAYERS[0], 48) };
+    if (sel) {
+      const T = total(sel);
+      const comps = {};
+      sel[6].forEach((s) => COMPS[s[0]].forEach((c) => { const x = comps[c[0]] = comps[c[0]] || { apps: 0, g: 0, a: 0, rw: 0, color: c[2] }; const ap = Math.round(s[2] * c[1]); x.apps += ap; x.g += Math.round(s[3] * c[1]); x.a += Math.round(s[4] * c[1]); x.rw += s[5] * ap; }));
+      const ms = []; sel[6].forEach((s) => POOL[s[0]].forEach((m, i) => ms.push({ s: s[0], m: m, i: i })));
+      P = { aria: sel[0] + ' — across all saves', name: sel[0], flag: flagOf(sel[3]), flag2: flagOf(sel[4]), av: avatar(sel, 48),
+        line: [sel[1], sel[3], T.seasons + ' seasons'].filter(Boolean).join(' · '), saveCount: T.saves + (T.saves === 1 ? ' save' : ' saves'),
+        tiles: [[T.apps, 'APPS', 'var(--ink)'], [T.g, 'GOALS', 'var(--gold)'], [T.a, 'ASSISTS', 'var(--accent-strong)'], [T.r.toFixed(2), 'AVG', ratingCol(T.r)]].map((t) => ({ v: t[0], l: t[1], vStyle: "font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 20px; font-weight: 800; color: " + t[2] })),
+        bySave: sel[6].map((s, i) => { const S = SAVES[s[0]]; return { team: S[0], save: S[1], hasSave: S[1] !== S[0], meta: s[1] + ' seasons · ' + s[2] + ' apps', g: s[3], a: s[4], r: s[5].toFixed(2),
+          rStyle: "margin-left: 10px; font-family: 'Archivo Expanded', Archivo, sans-serif; color: " + ratingCol(s[5]), dot: 'width: 10px; height: 10px; border-radius: 3px; flex: none; background: ' + S[2],
+          go: () => { const n = sel[0]; this.setState({ sel: null }); if (this.props.onOpenInSave) this.props.onOpenInSave({ saveId: s[0], name: n, saveName: S[0] }); },
+          style: 'display: flex; align-items: center; gap: 11px; width: 100%; padding: 11px 14px; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer' + (i ? '; border-top: 1px solid var(--line-soft)' : '') }; }),
+        matches: ms.slice(0, 5).map((x, i) => { const sc = x.m[1].split('–').map(Number); const res = sc[0] > sc[1] ? 'W' : sc[0] < sc[1] ? 'L' : 'D'; const g = sel[3] && sel[1] !== 'GK' && (sel[1] === 'ST' || sel[1] === 'W' || sel[1] === 'AM') && sc[0] > 1 && i % 2 === 0 ? 1 : 0; const a = sc[0] > 2 && i % 3 === 0 ? 1 : 0;
+          return { opp: x.m[0], score: x.m[1], res: res, meta: x.m[2] + ' · ' + x.m[3], save: SAVES[x.s][0], contrib: [g ? g + 'G' : null, a ? a + 'A' : null].filter(Boolean).join(' ') || '—', r: x.m[4].toFixed(1),
+            rStyle: "flex: none; width: 36px; text-align: right; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 13px; font-weight: 800; color: " + ratingCol(x.m[4]),
+            resStyle: 'width: 24px; height: 24px; flex: none; border-radius: 7px; display: grid; place-items: center; font-size: 11px; font-weight: 800; ' + (res === 'W' ? 'background: var(--pos-soft); color: var(--pos)' : res === 'L' ? 'background: var(--neg-soft); color: var(--neg)' : 'background: var(--surface-3); color: var(--ink-2)'),
+            go: () => { this.setState({ sel: null }); if (this.props.onOpenMatchInSave) this.props.onOpenMatchInSave({ saveId: x.s, saveName: SAVES[x.s][0], match: mkMatch(x.m[0], x.m[1], x.m[2], x.m[3]) }); },
+            style: 'display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer' + (i ? '; border-top: 1px solid var(--line-soft)' : '') }; }),
+        comps: Object.keys(comps).sort((a, b) => comps[b].apps - comps[a].apps).map((k) => { const c = comps[k]; const r = c.rw / Math.max(1, c.apps); return { comp: k, apps: c.apps, g: c.g, a: c.a, r: r.toFixed(2), dot: 'width: 8px; height: 8px; border-radius: 50%; flex: none; background: ' + c.color, rStyle: 'text-align: right; color: ' + ratingCol(r) }; }) };
+    }
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' --team: #00A651; width: 100%; max-width: 880px; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums',
+      h1: "margin: 8px 0 0; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: " + (mobile ? '26px' : '34px') + '; font-weight: 800; line-height: 1.05',
+      h3: 'margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)',
+      back: () => { if (this.props.onBack) this.props.onBack(); },
+      query: st.query, setQuery: (e) => this.setState({ query: val(e) }),
+      sort: st.sort, setSort: (e) => this.setState({ sort: val(e) }), sorts: SORTS.map((s) => ({ v: s[0], l: s[1] })),
+      isEmpty: list.length === 0, emptyText: 'No player matches "' + st.query + '".',
+      rows: list.map((p, i) => { const T = total(p); return { rank: i + 1, name: p[0], flag: flagOf(p[3]), aria: 'Open ' + p[0], av: avatar(p, 36), g: T.g, a: T.a, hasA: T.a > 0,
+        sub: (p[1] ? p[1] + ' · ' : '') + T.apps + ' apps · ' + T.saves + (T.saves === 1 ? ' save' : ' saves') + ' · ' + T.r.toFixed(2) + ' avg', go: () => this.setState({ sel: p[0] }) }; }),
+      hasSel: !!sel, closeSel: () => this.setState({ sel: null }), P: P,
+      sheetFrame: mobile ? 'position: absolute; left: 0; right: 0; bottom: 0; height: 90%; border-radius: 24px 24px 0 0; overflow-y: auto; background: var(--surface); border-top: 1px solid var(--line)' : 'position: absolute; top: 0; right: 0; width: 520px; max-width: 100%; height: 100%; overflow-y: auto; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px rgba(0,0,0,.45)'
+    };
+  }
+}
+</script>
+</x-dc>
+</body>
+</html>

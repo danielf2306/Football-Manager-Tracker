@@ -331,6 +331,14 @@
       "w": 900,
       "x": 21400,
       "y": 0
+    },
+    "PlayerUniverse.dc.html": {
+      "h": 1400,
+      "is_interactive": true,
+      "title": "Screen · Player Universe (every player, cross-save profile)",
+      "w": 880,
+      "x": 22380,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -420,7 +428,8 @@
     "CrestSheet.dc.html",
     "CompareSavesSheet.dc.html",
     "CareerUniverse.dc.html",
-    "CareerAtlas.dc.html"
+    "CareerAtlas.dc.html",
+    "PlayerUniverse.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"

@@ -72,7 +72,7 @@ body{margin:0}
         </span>
       </div>
 
-      <button type="button" style="order: 4; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--team) 35%, transparent); background: var(--accent-soft); color: var(--accent-strong); font: 700 12px Archivo, sans-serif; letter-spacing: .08em; cursor: pointer">
+      <button type="button" onClick="{{acrossSaves}}" style="order: 4; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--team) 35%, transparent); background: var(--accent-soft); color: var(--accent-strong); font: 700 12px Archivo, sans-serif; letter-spacing: .08em; cursor: pointer">
         <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"></path><path d="M16 4.5a3.5 3.5 0 0 1 0 7"></path><path d="M18 14.8c1.9.7 3.1 2.5 3.5 5.2"></path></svg>View across all saves →
       </button>
 
@@ -319,7 +319,7 @@ body{margin:0}
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onEdit":{"editor":null},"onOpenMatch":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":900,"height":2316}}'>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onEdit":{"editor":null},"onOpenMatch":{"editor":null},"onAcrossSaves":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":900,"height":2316}}'>
 const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--warn:#f5b945;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
 const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--warn:#a16207;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--gold-soft:rgba(154,111,0,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
 const rc = (r) => r >= 8 ? 'var(--pos)' : r >= 7.3 ? 'var(--accent-strong)' : 'var(--warn)';
@@ -347,6 +347,7 @@ class Component extends DCLogic {
       isMobile: mobile,
       editPlayer: () => { if (this.props.onEdit) this.props.onEdit('[Player A]'); },
       close: () => { if (this.props.onClose) this.props.onClose(); },
+      acrossSaves: () => { if (this.props.onAcrossSaves) this.props.onAcrossSaves('[Player A]'); },
       toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
       bodyStyle: mobile ? 'padding: 16px 16px 28px; display: flex; flex-direction: column; gap: 16px' : 'padding: 18px 20px 32px; display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; align-items: start',
       colStyle: mobile ? 'display: contents' : 'display: flex; flex-direction: column; gap: 16px; min-width: 0',
