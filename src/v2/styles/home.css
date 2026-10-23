@@ -177,3 +177,65 @@
 }
 .rc-bcast .tr-head .meta { color: var(--gold); }
 .tro-yrs { font-size: 11px; font-weight: 800; color: var(--gold); margin-top: 7px; letter-spacing: .02em; }
+
+/* ─── Team profile (Broadcast) ──────────────────────────────────────── */
+.tp-b { display: flex; flex-direction: column; gap: 16px; }
+.tp-b > section { display: flex; flex-direction: column; gap: 8px; }
+.tp-h { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3); }
+.tp-h .opt { color: var(--ink-4); }
+.tp-b .kpis { margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)) 1.4fr; }
+.tp-small .kpi { padding-top: 9px; padding-bottom: 9px; }
+.tp-small .kpi .v { font-size: 16px; }
+.tp-wdl { display: flex; height: 8px; border-radius: 999px; overflow: hidden; gap: 2px; }
+.tp-box { border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); overflow: hidden; }
+.tp-box > .rrow + .rrow { border-top: 1px solid var(--line-soft); }
+.tp-more { padding: 10px 13px; border-top: 1px solid var(--line-soft); text-align: center; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.tp-acc-i + .tp-acc-i { border-top: 1px solid var(--line-soft); }
+.tp-acc-i.open { background: color-mix(in srgb, var(--surface-3) 40%, transparent); }
+.tp-acc-h { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 8px 14px;
+  border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tp-acc-ic { width: 30px; height: 30px; flex: none; border-radius: 9px; background: var(--surface-3); color: var(--ink-2);
+  display: flex; align-items: center; justify-content: center; }
+.tp-acc-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tp-acc-t .a { font-size: 14px; font-weight: 700; }
+.tp-acc-t .b { font-size: 11px; font-weight: 600; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-acc-chev { flex: none; color: var(--ink-3); transition: transform .2s ease; }
+.tp-acc-i.open .tp-acc-chev { transform: rotate(180deg); }
+.tp-acc-body { padding: 0 4px 10px; }
+/* The editor keeps its own fields; drop its frame + heading inside the row. */
+.tp-acc-body .panel { background: transparent; border: 0; border-radius: 0; margin: 0; }
+.tp-acc-body .panel > .ph { display: none; }
+.tp-wdl.mini { height: 4px; width: 146px; max-width: 100%; margin-top: 6px; gap: 1px; }
+.bcast > .tp-wdl:not(.mini) { margin: -4px 0 0; }
+.rv-eyebrow { font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
+.rv-swords { position: absolute; right: -5px; bottom: -5px; width: 20px; height: 20px; border-radius: 6px;
+  background: var(--surface); color: var(--ink); font-size: 11px; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+/* Manager profile (Broadcast) — the manager's own red hero. */
+.bcast .rhero.mgr-hero { background: linear-gradient(120deg, color-mix(in srgb, var(--neg) 82%, black) 0%, var(--neg) 100%); color: #fff; }
+.bcast .mgr-hero .rt, .bcast .mgr-hero .rs { color: #fff; }
+.mgr-emblem { background: rgba(255,255,255,.16) !important; color: #fff; display: flex; align-items: center; justify-content: center; }
+.bcast .chip.mgr-top { background: var(--pos-soft); color: var(--pos); border-color: color-mix(in srgb, var(--pos) 40%, transparent); }
+.bcast .chip.mgr-club { display: inline-flex; align-items: center; gap: 8px; padding-left: 6px; }
+/* Competition page (Broadcast) */
+.cd-hero .rt { font-size: 26px; }
+.cd-eyebrow { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--gold); margin-bottom: 2px; }
+.cd-eyebrow i { width: 7px; height: 7px; border-radius: 999px; }
+@media (min-width: 640px) { .bcast .kpis.cd-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.cd-kpis .tp-wdl.mini { width: 100%; margin: 6px 0 2px; }
+@media (min-width: 768px) {
+  .cd-leaders { display: grid; grid-template-columns: 1fr 1fr; }
+  .cd-leaders > div:nth-child(even) { border-left: 1px solid var(--line-soft); }
+}
+.bcast .rhero.cd-hero { background: radial-gradient(60% 120% at 92% 10%, color-mix(in srgb, var(--gold) 22%, transparent), transparent 60%),
+  linear-gradient(120deg, color-mix(in srgb, var(--gold) 14%, var(--surface-2)), var(--surface-2) 70%);
+  border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent); }
+.bcast .cd-hero .rt { font-size: 26px; color: var(--ink); }
+.bcast .cd-hero .rs { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+/* Stadium sheet (Broadcast) */
+.bcast .rhero.sd-hero { background: linear-gradient(110deg, color-mix(in srgb, var(--sky) 45%, black), color-mix(in srgb, var(--sky) 80%, black)); border-color: transparent; color: #fff; }
+.bcast .sd-hero .rt { color: #fff; }
+.bcast .sd-hero .rs { color: rgba(255,255,255,.85); }
+.sd-dot { display: inline-block; width: 7px; height: 7px; border-radius: 999px; margin-right: 8px; vertical-align: 1px; }
+.bcast .sd-fm .kpi { background: color-mix(in srgb, var(--pos) 10%, var(--surface-2)); border-color: color-mix(in srgb, var(--pos) 28%, transparent); }

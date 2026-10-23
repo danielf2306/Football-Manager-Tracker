@@ -5,7 +5,11 @@ import { TrophyUploader } from '../components/TrophyUploader';
 import { PlayerAvatar } from '../components/PlayerAvatar';
 import { playerDisplayName } from '../lib/playerDisplay';
 import { useOpenPlayer } from '../hooks/PlayerNav';
+import { usePreferences } from '../hooks/PreferencesProvider';
+import { competitionAccent } from '../lib/competitionColor';
+import { WdlBar } from '../components/WdlBar';
 import '../styles/sheets.css';
+import '../styles/home.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
    CompetitionDetailPage — a full page inside SaveScope that tells one
@@ -115,6 +119,7 @@ export function CompetitionDetailPage({
 
   const winRate = t && t.matches > 0 ? (t.wins / t.matches) * 100 : 0;
   const gd = t ? t.goals_for - t.goals_against : 0;
+  const { legacy } = usePreferences();
 
   return (
     <div style={{ maxWidth: 880, width: '100%', margin: '0 auto', overflowX: 'clip' }}>
@@ -132,11 +137,16 @@ export function CompetitionDetailPage({
           </button>
         </div>
 
-        <div className="rhero gold">
+        <div className={'rhero gold' + (legacy ? '' : ' cd-hero')}>
           <div className="emblem" aria-hidden>
             <TrophyImage competition={competition} size={44} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
+            {!legacy && (
+              <div className="cd-eyebrow">
+                <i style={{ background: competitionAccent(competition) }} />Competition
+              </div>
+            )}
             <div className="rt">{competition}</div>
             <div className="rs">
               {t && t.titles > 0
@@ -160,12 +170,12 @@ export function CompetitionDetailPage({
         )}
 
         {t && t.matches > 0 && (
-          <div className="kpis">
+          <div className={'kpis' + (legacy ? '' : ' cd-kpis')}>
             <div className="kpi"><div className="v">{t.matches}</div><div className="l">Matches</div></div>
             <div className="kpi">
               <div className="v" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 10 }}>
                 <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1 }}>
-                  <span>{t.wins}</span>
+                  <span style={legacy ? undefined : { color: 'var(--pos)' }}>{t.wins}</span>
                   <span style={{ fontSize: '.34em', color: 'var(--ink-3)', letterSpacing: '.14em', fontWeight: 700, marginTop: 3 }}>W</span>
                 </span>
                 <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1 }}>
@@ -173,17 +183,18 @@ export function CompetitionDetailPage({
                   <span style={{ fontSize: '.34em', color: 'var(--ink-3)', letterSpacing: '.14em', fontWeight: 700, marginTop: 3 }}>D</span>
                 </span>
                 <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1 }}>
-                  <span>{t.losses}</span>
+                  <span style={legacy ? undefined : { color: 'var(--neg)' }}>{t.losses}</span>
                   <span style={{ fontSize: '.34em', color: 'var(--ink-3)', letterSpacing: '.14em', fontWeight: 700, marginTop: 3 }}>L</span>
                 </span>
               </div>
+              {!legacy && <WdlBar w={t.wins} d={t.draws} l={t.losses} mini />}
               <div className="l">{winRate.toFixed(0)}% win rate</div>
             </div>
             <div className="kpi">
               <div className="v">{t.goals_for}–{t.goals_against}</div>
               <div className="l">GF · GA ({gd >= 0 ? '+' : ''}{gd})</div>
             </div>
-            <div className="kpi"><div className="v">{t.clean_sheets}</div><div className="l">Clean sheets</div></div>
+            <div className="kpi"><div className="v" style={legacy ? undefined : { color: 'var(--accent-strong, var(--accent))' }}>{t.clean_sheets}</div><div className="l">Clean sheets</div></div>
           </div>
         )}
 
@@ -314,16 +325,19 @@ export function CompetitionDetailPage({
         {(topScorers.length > 0 || topAssisters.length > 0 || bestRated.length > 0 || mostApps.length > 0) && (
           <div className="panel">
             <div className="ph"><span className="pt">Top players in {competition}</span></div>
-            <PlayerLeaderList label="Top scorers" unit="G" rows={topScorers} valueOf={(p) => p.goals} openPlayer={openPlayer} />
-            <PlayerLeaderList label="Top assisters" unit="A" rows={topAssisters} valueOf={(p) => p.assists} openPlayer={openPlayer} />
+            {/* Broadcast: a 2×2 grid on desktop, top 3 of each list. */}
+            <div className={legacy ? undefined : 'cd-leaders'}>
+            <PlayerLeaderList label="Top scorers" unit="G" rows={legacy ? topScorers : topScorers.slice(0, 3)} valueOf={(p) => p.goals} openPlayer={openPlayer} />
+            <PlayerLeaderList label="Top assisters" unit="A" rows={legacy ? topAssisters : topAssisters.slice(0, 3)} valueOf={(p) => p.assists} openPlayer={openPlayer} />
             <PlayerLeaderList
               label="Best rated"
               unit="AVG"
-              rows={bestRated}
+              rows={legacy ? bestRated : bestRated.slice(0, 3)}
               valueOf={(p) => (p.avg_rating != null ? Number(p.avg_rating.toFixed(2)) : 0)}
               openPlayer={openPlayer}
             />
-            <PlayerLeaderList label="Most apps" unit="APPS" rows={mostApps} valueOf={(p) => p.apps} openPlayer={openPlayer} />
+            <PlayerLeaderList label="Most apps" unit="APPS" rows={legacy ? mostApps : mostApps.slice(0, 3)} valueOf={(p) => p.apps} openPlayer={openPlayer} />
+            </div>
           </div>
         )}
 

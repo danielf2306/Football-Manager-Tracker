@@ -3,7 +3,10 @@ import { Sheet } from '@/src/components/ui/Sheet';
 import { useFetch } from '../hooks/useFetch';
 import { useToast } from '../hooks/ToastProvider';
 import { fitImageToBudget } from '../lib/fitImage';
+import { usePreferences } from '../hooks/PreferencesProvider';
+import { competitionAccent } from '../lib/competitionColor';
 import '../styles/sheets.css';
+import '../styles/home.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
    StadiumDetailSheet — a venue's full record in the Broadcast layout: a blue
@@ -107,10 +110,11 @@ export function StadiumDetailSheet({
   const cap = data?.stadium?.capacity ? `${data.stadium.capacity.toLocaleString()} cap` : null;
   const sub = [location, cap].filter(Boolean).join(' · ') || (data ? `${data.matches?.length ?? 0} matches` : '');
 
+  const { legacy } = usePreferences();
   return (
     <Sheet open={open} onClose={onClose} desktopWidth={480} ariaLabel="Stadium details">
       <div className="bcast">
-        <div className="rhero blue">
+        <div className={'rhero blue' + (legacy ? '' : ' sd-hero')}>
           <button type="button" className="bc-x" style={{ position: 'absolute', top: 12, right: 12 }} onClick={onClose} aria-label="Close">✕</button>
           <StadiumEmblem
             name={stadiumName}
@@ -119,6 +123,7 @@ export function StadiumDetailSheet({
             onEdit={stadiumName ? () => setPhotoEditing(true) : undefined}
           />
           <div style={{ flex: 1, minWidth: 0 }}>
+            {!legacy && <div className="rv-eyebrow">Stadium</div>}
             <div className="rt">{stadiumName ?? 'Stadium'}</div>
             <div className="rs">{sub}</div>
           </div>
@@ -165,7 +170,7 @@ export function StadiumDetailSheet({
               />
             )}
 
-            <AggBlock label="FM record" hint={scopeHint(data.scope)} agg={data.fm.all} />
+            <AggBlock label="FM record" hint={scopeHint(data.scope)} agg={data.fm.all} tone="fm" />
             {data.fm.home.matches > 0 && <AggBlock label="Home venue" agg={data.fm.home} />}
             {data.fm.away.matches > 0 && <AggBlock label="Away venue" agg={data.fm.away} />}
             {data.fm.neutral.matches > 0 && <AggBlock label="Neutral venue" agg={data.fm.neutral} />}
@@ -773,6 +778,7 @@ function ExtremesBlock({
 /* ── Per-competition split ─────────────────────────────────────────────── */
 
 function CompetitionsPanel({ rows }: { rows: CompetitionSplit[] | undefined }) {
+  const { legacy } = usePreferences();
   if (!rows || rows.length < 2) return null;
   return (
     <div className="panel">
@@ -781,6 +787,7 @@ function CompetitionsPanel({ rows }: { rows: CompetitionSplit[] | undefined }) {
         {rows.map((r) => (
           <div className="li" key={r.competition}>
             <span className="k" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {!legacy && <i className="sd-dot" style={{ background: competitionAccent(r.competition) }} />}
               {r.competition}
             </span>
             <span className="v" style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -793,9 +800,10 @@ function CompetitionsPanel({ rows }: { rows: CompetitionSplit[] | undefined }) {
   );
 }
 
-function AggBlock({ label, hint, agg }: { label: string; hint?: string; agg: Aggregate }) {
+function AggBlock({ label, hint, agg, tone }: { label: string; hint?: string; agg: Aggregate; tone?: 'fm' }) {
+  const { legacy } = usePreferences();
   return (
-    <div className="grp">
+    <div className={'grp' + (!legacy && tone ? ' sd-' + tone : '')}>
       <span className="gl">{label}{hint && <span className="opt">{hint}</span>}</span>
       <div className="kpis four">
         <div className="kpi"><div className="v">{agg.matches}</div><div className="l">Played</div></div>
