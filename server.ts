@@ -53,6 +53,7 @@ import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory } from './src/pluginScreens.ts';
 import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
+import { topScorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, resolvedPlayerName, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
@@ -74,6 +75,57 @@ import { securityHeaders } from './src/securityHeaders.ts';
  *  and by the startup canonicalisation pass. */
 function canonOpp(name: string | null | undefined): string {
   return canonicalClubName(normalizeClubName(name));
+}
+
+/** Every goal scored against us in one save (match_opposition_goals),
+ *  keyed by canonical opponent — "Next matches" and the repeat-scorer push. */
+async function oppositionGoalsOfSave(saveId: number): Promise<Array<OppositionGoalRow & { matchId: number; minute: number | null; isPenalty: boolean }>> {
+  const rows = await db.all(
+    `SELECT g.match_id, g.scorer_name, g.minute, g.is_penalty, m.opponent
+     FROM match_opposition_goals g
+     JOIN matches m ON m.id = g.match_id
+     JOIN seasons s ON s.id = m.season_id
+     JOIN tenures t ON t.id = s.tenure_id
+     WHERE t.save_id = ?`,
+    saveId,
+  ) as any[];
+  return rows.map((r) => ({
+    matchId: Number(r.match_id), opponentKey: canonOpp(r.opponent), scorer: String(r.scorer_name ?? ''),
+    minute: r.minute == null ? null : Number(r.minute), isPenalty: !!Number(r.is_penalty),
+  }));
+}
+
+/** Push for each of their scorers in this match who had already scored
+ *  against us in another match of the save. Best-effort; dedupes per match. */
+async function checkRepeatOppositionScorersAndPush(matchId: number): Promise<void> {
+  try {
+    const m = await db.get(
+      `SELECT t.save_id FROM matches m JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id WHERE m.id = ?`,
+      matchId,
+    ) as any;
+    if (!m?.save_id) return;
+    const all = await oppositionGoalsOfSave(Number(m.save_id));
+    const here = all.filter((g) => g.matchId === matchId);
+    if (here.length === 0) return;
+    const others = all.filter((g) => g.matchId !== matchId);
+    const { repeatOppositionScorerMessage, loadPushMatchContext } = await import('./src/pluginPushes.js');
+    const { sendPush } = await import('./src/push.js');
+    const ctx = await loadPushMatchContext(db, matchId);
+    if (!ctx) return;
+    const byScorer = new Map<string, typeof here>();
+    for (const g of here) byScorer.set(scorerKey(g.scorer), [...(byScorer.get(scorerKey(g.scorer)) ?? []), g]);
+    for (const goals of byScorer.values()) {
+      const msg = repeatOppositionScorerMessage(ctx, {
+        name: goals[0].scorer.trim(),
+        earlier: goalsAgainstUs(others, goals[0].opponentKey, goals[0].scorer),
+        minutes: goals.map((g) => g.minute),
+        penalties: goals.filter((g) => g.isPenalty).length,
+      });
+      if (msg) await sendPush(db, msg);
+    }
+  } catch (err: any) {
+    console.warn('[push] repeat opposition scorer check failed for match', matchId, err?.message);
+  }
 }
 
 /** One-time-per-boot pass: stamp legacy save_rivals rows with the club their
@@ -10341,6 +10393,7 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
       for (const mid of freshMatchIds) {
         await p.checkGoalFestMatchAndPush(db, mid);
         await checkRedCardsAndPush(db, mid);
+        await checkRepeatOppositionScorersAndPush(mid);
       }
     } catch (err) {
       console.warn('[push] extra match/season triggers failed for season', seasonId, err);
@@ -10592,10 +10645,11 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
       const { sendPush } = await import('./src/push.js');
       for (const e of enriched) {
         // A resend that adds nothing (only the same old differences) stays quiet.
-        const added = e.matchFieldsFilled.length + e.playersUpdated + e.playersAdded.length + e.fmIdsLinked + e.minutesAdded + e.goalsAdded;
+        const added = e.matchFieldsFilled.length + e.playersUpdated + e.playersAdded.length + e.fmIdsLinked + e.minutesAdded + e.goalsAdded + (e.oppositionGoalsAdded ?? 0);
         if (added === 0) continue;
         const ctx = await loadPushMatchContext(db, e.matchId);
         if (ctx) await sendPush(db, matchEnrichedMessage(ctx, inboxId, describeEnrichment(e)));
+        if ((e.oppositionGoalsAdded ?? 0) > 0) await checkRepeatOppositionScorersAndPush(e.matchId);
       }
     } catch (err: any) { console.warn('[plugin] enrichment push failed:', err.message); }
   }
@@ -12268,7 +12322,11 @@ app.get('/api/seasons/:id/upcoming-fixtures', async (req, res) => {
     // Drop anything the app already has a result for (the tile can lag a match).
     const played = await db.all('SELECT match_date, opponent FROM matches WHERE season_id = ? AND match_date IS NOT NULL', Number(req.params.id)) as any[];
     const done = new Set(played.map((m) => `${m.match_date}|${canonOpp(m.opponent)}`));
-    res.json({ fixtures: rows.filter((r) => !done.has(`${r.match_date}|${canonOpp(r.opponent)}`)) });
+    const fixtures = rows.filter((r) => !done.has(`${r.match_date}|${canonOpp(r.opponent)}`));
+    // Their top scorers against us (this save), for each fixture's card.
+    const save = await db.get('SELECT t.save_id FROM seasons s JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?', Number(req.params.id)) as any;
+    const oppGoals = save?.save_id ? await oppositionGoalsOfSave(Number(save.save_id)) : [];
+    res.json({ fixtures: fixtures.map((f) => ({ ...f, top_scorers: topScorersAgainst(oppGoals, canonOpp(f.opponent), 3) })) });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }

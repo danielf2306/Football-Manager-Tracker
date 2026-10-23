@@ -7,8 +7,9 @@ import { competitionAccent } from '../lib/competitionColor';
    UpcomingFixturesSection — "Next matches" on the Home tab. The FM26
    plugin sends the club's schedule tile (src/pluginScreens.ts →
    upcoming_fixtures); fixtures the app already has a result for are
-   dropped server-side. Hidden when there's nothing to show (OCR-only
-   saves never have a schedule).
+   dropped server-side. Under each one: their top scorers against you in
+   this save (match_opposition_goals). Hidden when there's nothing to show
+   (OCR-only saves never have a schedule).
    ────────────────────────────────────────────────────────────────────── */
 
 type Fixture = {
@@ -17,6 +18,8 @@ type Fixture = {
   venue: 'home' | 'away' | 'neutral';
   competition: string | null;
   kickoff: string | null;
+  /** Their top scorers against us in this save (most goals first). */
+  top_scorers?: Array<{ name: string; goals: number }>;
 };
 
 const MAX_ROWS = 5;
@@ -69,6 +72,15 @@ export function UpcomingFixturesSection({
                 <span className="block truncate text-[13.5px] font-bold text-[color:var(--ink)]">{f.opponent}</span>
                 {f.competition && (
                   <span className="block truncate text-[11px] font-medium text-[color:var(--ink-3)]">{f.competition}</span>
+                )}
+                {f.top_scorers && f.top_scorers.length > 0 && (
+                  <span
+                    className="block truncate text-[11px] font-medium text-[color:var(--ink-2)]"
+                    title="Their top scorers against you"
+                  >
+                    <span aria-hidden>⚽ </span>
+                    {f.top_scorers.map((t) => `${t.name} ${t.goals}`).join(' · ')}
+                  </span>
                 )}
               </span>
               <span

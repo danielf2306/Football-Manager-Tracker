@@ -85,6 +85,29 @@ export function redCardMessage(c: PushMatchContext, p: { playerId: number; name:
   };
 }
 
+/** One of theirs scored against us again — he already had goals against us
+ *  from another match (this save). Once per scorer per match. */
+export function repeatOppositionScorerMessage(
+  c: PushMatchContext,
+  s: { name: string; earlier: number; minutes: Array<number | null>; penalties: number },
+): PushMessage | null {
+  const now = s.minutes.length;
+  if (s.earlier < 1 || now < 1) return null;
+  const mins = s.minutes.filter((m): m is number => m != null && m > 0).map((m) => `${m}'`);
+  return {
+    eventKey: `opp_repeat_scorer:match:${c.matchId}:${s.name.toLowerCase()}`,
+    category: 'opposition_repeat_scorer',
+    title: `🎯 ${s.name} scores against us again`,
+    body: [
+      `${s.earlier + now} goals against you for ${c.opponent ?? 'the opposition'}`,
+      [mins.join(', '), s.penalties > 0 && (s.penalties > 1 ? `${s.penalties} pens` : 'pen')].filter(Boolean).join(' · '),
+      c.competition,
+    ].filter(Boolean).join(' · ') + '.',
+    data: { matchId: String(c.matchId) },
+    teamColor: c.teamColor ?? undefined,
+  };
+}
+
 /** Injury / FM-moment events → messages. Red cards are handled from
  *  match_player_stats (redCardMessage) so they also work for OCR uploads. */
 export function fmEventMessage(c: PushMatchContext, e: FmMatchEvent): PushMessage | null {

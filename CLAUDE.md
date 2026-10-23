@@ -272,6 +272,12 @@ season stats payload carries them as `matches[].opposition_goal_events`;
 the match sheet merges them into Key moments (`src/v2/lib/matchTimeline.ts`)
 and the opponent's page lists them as "N vs you"
 (`/api/teams/:team/opposition-players`, `source: 'discovered'`).
+Per save (`oppositionGoalsOfSave()` in server.ts, grouped by the pure
+`src/oppositionScorers.ts` — accents/case ignored), "Next matches" on Home
+shows each fixture's top 3 scorers against us (`top_scorers` on
+`/api/seasons/:id/upcoming-fixtures`), and a scorer who already scored
+against us in another match gets an `opposition_repeat_scorer` push
+(`repeatOppositionScorerMessage`; never on a first meeting, even a brace).
 
 ### In-game plugin (`plugin/`)
 
