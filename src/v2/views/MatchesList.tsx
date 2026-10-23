@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { playerDisplayName } from '../lib/playerDisplay';
+import '../styles/home.css';
 import { usePreferences } from '../hooks/PreferencesProvider';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { EmptyState } from '@/src/components/ui/EmptyState';
@@ -28,6 +30,8 @@ export type MatchRow = {
   goals_against: number;
   match_date: string | null;
   venue: 'home' | 'away' | 'neutral';
+  /** Best-rated player (server: only when the upload rated the whole XI). */
+  motm?: { name: string; rating: number } | null;
 };
 
 export type MatchesListProps = {
@@ -62,6 +66,7 @@ export function MatchesList({
 }: MatchesListProps) {
   const [filter, setFilter] = React.useState<string>('All');
   const { showToast } = useToast();
+  const { legacy } = usePreferences();
   // Selection / bulk-delete state.
   const [selecting, setSelecting] = React.useState(false);
   const [selected, setSelected] = React.useState<Set<number>>(() => new Set());
@@ -111,11 +116,18 @@ export function MatchesList({
     }
   }, [selected, onMatchesChanged, showToast, exitSelect]);
 
-  const competitions = React.useMemo(() => {
-    const seen = new Set<string>();
-    for (const m of matches) seen.add(m.competition);
-    return ['All', ...Array.from(seen).sort()];
+  // Per-competition counts. Broadcast orders the chips by how many matches
+  // each holds (the league first); legacy keeps the alphabetical order.
+  const compCounts = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const m of matches) counts.set(m.competition, (counts.get(m.competition) ?? 0) + 1);
+    return counts;
   }, [matches]);
+  const competitions = React.useMemo(() => {
+    const names = Array.from(compCounts.keys());
+    names.sort(legacy ? undefined : (a: string, b: string) => (compCounts.get(b)! - compCounts.get(a)!) || a.localeCompare(b));
+    return ['All', ...names];
+  }, [compCounts, legacy]);
 
   React.useEffect(() => {
     if (filter !== 'All' && !competitions.includes(filter)) setFilter('All');
@@ -211,7 +223,7 @@ export function MatchesList({
         {competitions.length > 2 ? (
           <div className="flex-1 flex items-center gap-2 overflow-x-auto -ml-4 pl-4 pr-1 md:ml-0 md:pl-0 md:pr-0" style={{ scrollbarWidth: 'none' }}>
             {competitions.map((c) => (
-              <CompChip key={c} comp={c} active={c === filter} onClick={() => setFilter(c)}>
+              <CompChip key={c} comp={c} active={c === filter} onClick={() => setFilter(c)} count={legacy ? undefined : c === 'All' ? matches.length : compCounts.get(c)}>
                 {c}
               </CompChip>
             ))}
@@ -245,12 +257,14 @@ export function MatchesList({
         </div>
       </div>
 
+      {!legacy && <FilterKpis items={shown} />}
+
       {/* key={filter} remounts the list so the sweep replays on filter change. */}
       <div key={filter} className="space-y-5">
         {groups.map(([month, items]) => (
           <section key={month}>
             <MonthSummaryCard month={month} items={items} />
-            <div className="space-y-2 mt-2.5">
+            <div className={legacy ? 'space-y-2 mt-2.5' : 'ml-grid'}>
               {items.map((m) => (
                 <ResultRow
                   key={m.id}
@@ -274,11 +288,14 @@ function CompChip({
   comp,
   onClick,
   children,
+  count,
 }: {
   active: boolean;
   comp: string;
   onClick: () => void;
   children: React.ReactNode;
+  /** Broadcast: the number of matches in this competition. */
+  count?: number;
   key?: React.Key;
 }) {
   // Active chip carries the competition's own colour (V9 parity); "All" keeps
@@ -295,8 +312,43 @@ function CompChip({
           : { background: 'var(--surface-2)', color: 'var(--ink-2)', border: '1px solid var(--line)' }
       }
     >
+      {count != null && comp !== 'All' && (
+        <span aria-hidden className="inline-block align-middle mr-1.5" style={{ width: 7, height: 7, borderRadius: '50%', background: active ? 'var(--on-accent)' : competitionAccent(comp) }} />
+      )}
       {children}
+      {count != null && (
+        <span className="ml-1.5 fmx-num" style={{ fontSize: 10.5, fontWeight: 800, padding: '1px 6px', borderRadius: 999, background: active ? 'color-mix(in srgb, var(--on-accent) 18%, transparent)' : 'var(--surface-3)' }}>
+          {count}
+        </span>
+      )}
     </button>
+  );
+}
+
+/* ─── Broadcast KPI tiles (follow the competition filter) ─────────────── */
+
+function FilterKpis({ items }: { items: MatchRow[] }) {
+  const w = items.filter((m) => m.goals_for > m.goals_against).length;
+  const d = items.filter((m) => m.goals_for === m.goals_against).length;
+  const l = items.length - w - d;
+  const gf = items.reduce((a, m) => a + m.goals_for, 0);
+  const ga = items.reduce((a, m) => a + m.goals_against, 0);
+  const gd = gf - ga;
+  const tiles: Array<[string, string, string]> = [
+    [String(items.length), 'Played', 'var(--ink)'],
+    [`${w}-${d}-${l}`, 'W-D-L', 'var(--ink)'],
+    [`${gf}–${ga}`, 'Goals', 'var(--ink)'],
+    [`${gd > 0 ? '+' : ''}${gd}`, 'Goal diff', gd > 0 ? 'var(--pos)' : gd < 0 ? 'var(--neg)' : 'var(--ink)'],
+  ];
+  return (
+    <div className="ml-kpis">
+      {tiles.map(([v, l2, c]) => (
+        <div key={l2} className="ml-kpi">
+          <b className="fmx-exp fmx-num" style={{ color: c }}>{v}</b>
+          <span>{l2}</span>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -379,6 +431,7 @@ function ResultRow({
   const r = resultOf(match);
   const rc = resultColor(r);
   const accent = clubAccent(match.opponent);
+  const { legacy } = usePreferences();
 
   return (
     <button
@@ -429,10 +482,13 @@ function ResultRow({
       />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="fmx-exp shrink-0" style={{ fontSize: 9.5, fontWeight: 800, color: rc, letterSpacing: '0.04em' }}>
+          <span
+            className={'fmx-exp shrink-0' + (legacy ? '' : ' ml-venue')}
+            style={legacy ? { fontSize: 9.5, fontWeight: 800, color: rc, letterSpacing: '0.04em' } : { color: rc, background: `color-mix(in srgb, ${rc} 15%, transparent)` }}
+          >
             {match.venue === 'home' ? 'H' : match.venue === 'neutral' ? 'N' : 'A'}
           </span>
-          <span className="fmx-club-name truncate" style={{ fontWeight: 700, fontSize: 14.5 }}>
+          <span className={(legacy ? 'fmx-club-name ' : '') + 'truncate'} style={{ fontWeight: 700, fontSize: 14.5, color: legacy ? undefined : 'var(--ink)' }}>
             {match.opponent}
           </span>
         </div>
@@ -441,6 +497,13 @@ function ResultRow({
           <span className="truncate" style={{ color: competitionAccent(match.competition), fontWeight: 600 }}>{compShort(match.competition)}</span>
           {match.match_date && <span className="shrink-0">· {formatDate(match.match_date)}</span>}
         </div>
+        {!legacy && match.motm && (
+          <div className="ml-motm truncate" title="Man of the match">
+            <span aria-hidden style={{ color: 'var(--gold)' }}>★</span>
+            <b className="truncate">{playerDisplayName(match.motm.name)}</b>
+            <span className="rt fmx-num">{match.motm.rating.toFixed(1)}</span>
+          </div>
+        )}
       </div>
       <span
         className="fmx-exp fmx-num shrink-0"

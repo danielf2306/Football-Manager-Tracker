@@ -1,4 +1,6 @@
 import * as React from 'react';
+import '../styles/home.css';
+import { usePreferences } from '../hooks/PreferencesProvider';
 import { Sheet, SheetTitle, SheetDescription, SheetCloseButton } from '@/src/components/ui/Sheet';
 import { useOpenStadium, useOpenCompetition } from '../hooks/PlayerNav';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
@@ -253,6 +255,7 @@ function MatchDetailBody({
 }) {
   const us = clubName ?? 'You';
   const oppAccent = clubAccent(match.opponent);
+  const { legacy } = usePreferences();
 
   // Full squad, best-rated first; MOTM = the top-rated player with a real rating.
   const squad = React.useMemo(
@@ -300,8 +303,55 @@ function MatchDetailBody({
 
   return (
     <div className="p-4 flex flex-col gap-4" style={{ fontFamily: 'var(--font-sans)' }}>
+      {/* Broadcast scoreboard hero (legacy keeps the editorial line below). */}
+      {!legacy && (
+        <div className="bc rounded-2xl border mh-hero" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
+          <div className="bc-top">
+            <span className="comp" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span aria-hidden style={{ width: 6, height: 6, borderRadius: '50%', background: competitionAccent(match.competition) }} />
+              {match.competition}
+            </span>
+            <span className="vn">{match.venue === 'home' ? 'Home' : match.venue === 'neutral' ? 'Neutral' : 'Away'}</span>
+          </div>
+          <div className="bc-main">
+            <div className="bc-team">
+              <ClubCrest name={us} size={46} radius={14} fontSize={15} className="fmx-exp" />
+              <div className="bc-tn" style={{ color: 'var(--accent-strong, var(--accent))' }}>{us}</div>
+            </div>
+            <div className="bc-score">
+              {match.goals_for}
+              <span className="bc-dash">–</span>
+              {match.goals_against}
+            </div>
+            <div className="bc-team">
+              <ClubCrest name={match.opponent} size={46} radius={14} fontSize={15} className="fmx-exp" />
+              {onSelectTeam ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectTeam(match.opponent)}
+                  className="bc-tn fmx-club-name"
+                  title={`Open ${match.opponent} profile`}
+                  style={{ ['--club-h' as never]: oppAccent.h, ['--club-s' as never]: oppAccent.s, background: 'transparent', border: 0, padding: 0, fontFamily: 'inherit', cursor: 'pointer' }}
+                >
+                  {match.opponent}
+                </button>
+              ) : (
+                <div className="bc-tn fmx-club-name" style={{ ['--club-h' as never]: oppAccent.h, ['--club-s' as never]: oppAccent.s }}>{match.opponent}</div>
+              )}
+            </div>
+          </div>
+          <div className={'bc-result ' + (match.goals_for > match.goals_against ? 'bc-win' : match.goals_for < match.goals_against ? 'bc-loss' : 'bc-draw')}>
+            FULL TIME · {match.goals_for > match.goals_against ? 'WIN' : match.goals_for < match.goals_against ? 'LOSS' : 'DRAW'}
+          </div>
+          <div className="text-[12.5px] font-semibold text-center" style={{ color: 'var(--ink-3)', padding: '10px 14px 12px' }}>
+            {buildSubline(match, squad)}
+            <StadiumLink name={matchStadiumName(match)} />
+          </div>
+        </div>
+      )}
+
       {/* Editorial header — your club in accent, opponent in its club colour. */}
-      <div>
+      {legacy && <div>
         <CompetitionEyebrow name={match.competition} />
         <div
           className="fmx-exp"
@@ -347,7 +397,7 @@ function MatchDetailBody({
           {buildSubline(match, squad)}
           <StadiumLink name={matchStadiumName(match)} />
         </div>
-      </div>
+      </div>}
 
       {/* Opponent context — coach, formation and (when set) club link. */}
       {(match.opponent_manager || match.opponent_formation) && (
