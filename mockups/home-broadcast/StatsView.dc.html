@@ -385,6 +385,14 @@ body{margin:0}
           <div style="min-width: 0"><div style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 16px; font-weight: 800; letter-spacing: -.01em">{{drill.title}}</div><div style="font-size: 10px; color: var(--ink-3); margin-top: 3px; text-transform: uppercase; letter-spacing: .1em; font-weight: 800">{{drill.note}}</div></div>
           <button type="button" onClick="{{closeDrill}}" aria-label="Close" style="width: 30px; height: 30px; flex: none; border-radius: 9px; border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--ink-2); font-size: 12px; cursor: pointer">✕</button>
         </div>
+        <sc-if value="{{drill.hasChart}}" hint-placeholder-val="{{ true }}">
+          <div style="flex: none; padding: 14px 16px 30px; border-bottom: 1px solid var(--line-soft)">
+            <div style="display: flex; justify-content: space-between; font-size: 9.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 8px"><span>{{drill.chartLabel}}</span><span>{{drill.chartHint}}</span></div>
+            <div role="list" aria-label="Chart" style="display: flex; align-items: flex-end; gap: 4px; height: 120px; border-bottom: 1px solid var(--line-soft)">
+              <sc-for list="{{drill.bars}}" as="c" hint-placeholder-count="9"><button type="button" role="listitem" onClick="{{c.go}}" title="{{c.tip}}" aria-label="{{c.tip}}" style="{{c.style}}"><i style="{{c.fill}}"></i><span style="{{c.lblStyle}}">{{c.lbl}}</span></button></sc-for>
+            </div>
+          </div>
+        </sc-if>
         <div style="overflow-y: auto; padding: 6px 8px">
           <sc-for list="{{drill.rows}}" as="r" hint-placeholder-count="6"><button type="button" onClick="{{r.go}}" title="{{r.hint}}" style="{{r.style}}">
             <div style="flex: 1; min-width: 0"><div style="font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.label}}</div><div style="font-size: 10.5px; color: var(--ink-3); margin-top: 1px">{{r.sub}}</div><div style="height: 5px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin-top: 6px"><i style="{{r.barStyle}}"></i></div></div>
@@ -639,7 +647,7 @@ class Component extends DCLogic {
     this.overlay(true);
     this.setState({ drill: {
       title: title, note: o.note || ('per match · ' + rows.length + ' games'),
-      rows: rows.map((r, i) => ({ m: r.m, label: o.label ? o.label(r.m) : mLabel(r.m), sub: o.sub ? o.sub(r.m) : mSub(r.m), display: display(r.v, r.m), bar: Math.abs(r.v) / maxAbs, tone: typeof o.tone === 'function' ? o.tone(r.v) : o.tone, best: !o.keep && i === 0 && rows.length > 1 }))
+      rows: rows.map((r, i) => ({ m: r.m, v: r.v, label: o.label ? o.label(r.m) : mLabel(r.m), sub: o.sub ? o.sub(r.m) : mSub(r.m), display: display(r.v, r.m), bar: Math.abs(r.v) / maxAbs, tone: typeof o.tone === 'function' ? o.tone(r.v) : o.tone, best: !o.keep && i === 0 && rows.length > 1 }))
     } });
   }
   // Generic drill: rows {label, sub, v, display, tone, m? (opens match), player? (opens profile)}.
@@ -1222,9 +1230,31 @@ class Component extends DCLogic {
       drillOpen: !!dr,
       closeDrill: () => { this.setState({ drill: null }); this.overlay(false); },
       drillBackdrop: 'position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.55); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); display: flex; align-items: ' + (mobile ? 'flex-end' : 'center') + '; justify-content: center; padding: ' + (mobile ? '0' : '24px'),
-      drillPanel: 'position: relative; width: 100%; max-width: 520px; max-height: 86vh; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); border: 1px solid var(--line-soft); overflow: hidden; border-radius: ' + (mobile ? '18px 18px 0 0' : '18px') + '; box-shadow: 0 -12px 40px -12px rgba(0,0,0,.55)',
+      drillPanel: 'position: relative; width: 100%; max-width: 560px; max-height: 88vh; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); border: 1px solid var(--line-soft); overflow: hidden; border-radius: ' + (mobile ? '18px 18px 0 0' : '18px') + '; box-shadow: 0 -12px 40px -12px rgba(0,0,0,.55)',
       drill: dr ? {
         title: dr.title, note: dr.note, foot: dr.rows.length + (dr.rows.length === 1 ? ' entry' : ' entries'),
+        ...(() => {
+          // Chart: one bar per row, matches in date order, capped so bars stay tappable.
+          const pts = dr.rows.slice();
+          if (pts.every((r) => r.m)) pts.sort((a, b) => a.m.id - b.m.id || (a.v || 0) - (b.v || 0));
+          const ok = pts.length >= 2 && pts.length <= (mobile ? 16 : 24);
+          const mx = Math.max.apply(null, pts.map((r) => Math.abs(r.v || 0)).concat([0.0001]));
+          const short = (r) => (r.m ? r.m.short : String(r.label).replace(/[\[\]]/g, '').split(' ').map((w) => w[0]).join('').slice(0, 3).toUpperCase());
+          return {
+            hasChart: ok,
+            chartLabel: pts.every((r) => r.m) ? 'Match by match' : 'Compared',
+            chartHint: pts.some((r) => r.m || r.player) ? 'Tap a bar to open' : '',
+            bars: ok ? pts.map((r) => {
+              const col = r.tone || ((r.v || 0) < 0 ? 'var(--neg)' : ACC);
+              return {
+                go: () => this.openDrillTarget(r), tip: r.label + ' · ' + r.display, lbl: short(r),
+                style: 'flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; position: relative; border: 0; background: transparent; padding: 0; cursor: ' + (r.m || r.player ? 'pointer' : 'default'),
+                fill: 'display: block; width: 100%; border-radius: 4px 4px 0 0; min-height: 3px; height: ' + Math.max(3, (Math.abs(r.v || 0) / mx) * 100) + '%; background: ' + col + (r.best ? '; box-shadow: 0 0 0 2px var(--gold)' : ''),
+                lblStyle: 'position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font-size: ' + (pts.length > 14 ? 7.5 : 9) + 'px; font-weight: 700; color: var(--ink-3); white-space: nowrap'
+              };
+            }) : []
+          };
+        })(),
         rows: dr.rows.map((r) => ({
           label: r.label, sub: r.sub, display: r.display,
           style: 'display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 9px 8px; border: 0; border-top: 1px solid var(--line-soft); color: var(--ink); border-radius: 10px; cursor: ' + (r.m || r.player ? 'pointer' : 'default') + '; font: inherit; background: ' + (r.best ? 'var(--gold-soft)' : 'transparent'),
@@ -1232,10 +1262,18 @@ class Component extends DCLogic {
           valStyle: 'font-weight: 800; font-size: 15px; flex: none' + (r.tone ? '; color: ' + r.tone : ''),
           hint: r.m ? 'Open this match' : r.player ? 'Open player profile' : '',
           chev: 'flex: none; color: var(--ink-4); font-size: 14px' + (r.m || r.player ? '' : '; visibility: hidden'),
-          go: () => { if (!r.m && !r.player) return; this.setState({ drill: null }); this.overlay(false); if (r.player) { this.openPlayer(r.player); return; } if (this.props.onOpenMatch) this.props.onOpenMatch({ opp: r.m.opp, short: r.m.short, color: r.m.color, gf: r.m.gf, ga: r.m.ga, comp: r.m.comp, date: r.m.iso.slice(8, 10) + '/' + r.m.iso.slice(5, 7) + '/' + r.m.iso.slice(2, 4), venue: r.m.venue === 'home' ? 'Home' : r.m.venue === 'neutral' ? 'Neutral' : 'Away', md: r.m.md }); }
+          go: () => this.openDrillTarget(r)
         }))
-      } : { title: '', note: '', foot: '', rows: [] }
+      } : { title: '', note: '', foot: '', rows: [], hasChart: false, bars: [], chartLabel: '', chartHint: '' }
     };
+  }
+  // A drill row / bar → its match sheet or player profile.
+  openDrillTarget(r) {
+    if (!r.m && !r.player) return;
+    this.setState({ drill: null }); this.overlay(false);
+    if (r.player) { this.openPlayer(r.player); return; }
+    const m = r.m;
+    if (this.props.onOpenMatch) this.props.onOpenMatch({ opp: m.opp, short: m.short, color: m.color, gf: m.gf, ga: m.ga, comp: m.comp, date: m.iso.slice(8, 10) + '/' + m.iso.slice(5, 7) + '/' + m.iso.slice(2, 4), venue: m.venue === 'home' ? 'Home' : m.venue === 'neutral' ? 'Neutral' : 'Away', md: m.md });
   }
   // Rivals row → every meeting with that club.
   drillRival(r) {
