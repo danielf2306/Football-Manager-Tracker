@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { usePreferences } from '../hooks/PreferencesProvider';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
@@ -522,9 +523,11 @@ export function FabStack({
   onUpload?: () => void;
   onAddManually?: () => void;
 }) {
+  // Broadcast desktop carries Add / Upload in the title bar instead.
+  const { legacy } = usePreferences();
   if (!onUpload && !onAddManually) return null;
   return (
-    <div className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-30 flex flex-col items-end gap-2.5">
+    <div className={'fixed bottom-24 right-4 md:bottom-6 md:right-6 z-30 flex flex-col items-end gap-2.5' + (legacy ? '' : ' md:hidden')}>
       {onAddManually && (
         <button
           type="button"

@@ -8,6 +8,7 @@ import { Dashboard, type DashboardProps } from './Dashboard';
 import { FabStack } from './MatchesList';
 import { RivalsHomeSection } from '../components/RivalsHomeSection';
 import { UpcomingFixturesSection } from '../components/UpcomingFixturesSection';
+import { usePreferences } from '../hooks/PreferencesProvider';
 
 /* ──────────────────────────────────────────────────────────────────────────
    HomeView — the Home tab shell. Wraps the existing Dashboard with a
@@ -82,6 +83,7 @@ export function HomeView(props: HomeViewProps) {
     seasonEnded,
   } = props;
   const [mode, setMode] = useHomeMode(activeSave.id);
+  const { legacy } = usePreferences();
 
   // Jumping to a season from the Career Summary should land the user on
   // that season's Dashboard, not on All Stats.
@@ -143,12 +145,12 @@ export function HomeView(props: HomeViewProps) {
         </button>
       )}
 
-      {mode === 'season' && !seasonEnded && (
+      {mode === 'season' && !seasonEnded && legacy && (
         <UpcomingFixturesSection seasonId={props.activeSeasonId} onSelectTeam={onSelectTeam} />
       )}
 
       {mode === 'season' ? (
-        <Dashboard {...props} chromeless />
+        <Dashboard {...props} chromeless fixturesSeasonId={!seasonEnded ? props.activeSeasonId ?? null : null} />
       ) : (
         <CareerSummaryView
           saveId={activeSave.id}

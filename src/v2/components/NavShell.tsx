@@ -1,5 +1,12 @@
 import * as React from 'react';
 import { ClubCrest } from './ClubCrest';
+import { Home, ClipboardList, Users, BarChart3, Trophy, Repeat, Settings as SettingsIcon } from 'lucide-react';
+import { usePreferences } from '../hooks/PreferencesProvider';
+
+/** Broadcast line icons for the five tabs (legacy keeps the emoji). */
+const TAB_ICONS: Record<string, React.ComponentType<{ size?: number; strokeWidth?: number }>> = {
+  home: Home, matches: ClipboardList, squad: Users, stats: BarChart3, records: Trophy,
+};
 
 /* ──────────────────────────────────────────────────────────────────────────
    NavShell — the chrome that wraps every in-save screen, in the "Broadcast
@@ -45,6 +52,9 @@ export type NavShellProps = {
   /** Optional buttons rendered in the header just before the Settings cog
    *  (e.g. missing-data badge, match-count anomaly badge). */
   headerActions?: React.ReactNode;
+  /** Broadcast desktop only: extra tools in the title bar (plugin status,
+   *  Add manually, Upload screenshots). Hidden on mobile, where the FABs stay. */
+  desktopTools?: React.ReactNode;
   /** Optional: when set, the club crest + name lockup in the header and
    *  sidebar becomes a button that fires this — for opening the Edit
    *  crest sheet on the user's own club. */
@@ -105,9 +115,15 @@ export function NavShell({
   onBackToHome,
   onOpenSettings,
   headerActions,
+  desktopTools,
   onEditClub,
   children,
 }: NavShellProps) {
+  const { legacy } = usePreferences();
+  const iconFor = (value: string, emoji: string, size = 18) => {
+    const I = TAB_ICONS[value];
+    return legacy || !I ? emoji : <I size={size} strokeWidth={2} />;
+  };
   const screenTitle = NAV_TABS.find((t) => t.value === active)?.label ?? saveTitle;
 
   return (
@@ -150,13 +166,13 @@ export function NavShell({
         )}
 
         {NAV_TABS.map((t) => (
-          <SideNavItem key={t.value} icon={t.emoji} label={t.label} active={t.value === active} onClick={() => onTabChange(t.value)} />
+          <SideNavItem key={t.value} icon={iconFor(t.value, t.emoji)} label={t.label} active={t.value === active} onClick={() => onTabChange(t.value)} />
         ))}
 
         <div className="flex-1" />
 
-        <SideNavItem icon="🔁" label="Switch save" onClick={onBackToHome} />
-        {onOpenSettings && <SideNavItem icon="⚙" label="Settings" onClick={onOpenSettings} />}
+        <SideNavItem icon={legacy ? '🔁' : <Repeat size={18} strokeWidth={2} />} label="Switch save" onClick={onBackToHome} />
+        {onOpenSettings && <SideNavItem icon={legacy ? '⚙' : <SettingsIcon size={18} strokeWidth={2} />} label="Settings" onClick={onOpenSettings} />}
       </aside>
 
       {/* ─── Main column ─────────────────────────────────────────────── */}
@@ -257,8 +273,9 @@ export function NavShell({
             </h1>
             <div className="flex items-center gap-2" style={{ padding: '0 16px' }}>
               {pickers}
+              {!legacy && desktopTools}
               {headerActions}
-              {onOpenSettings && (
+              {onOpenSettings && legacy && (
                 <button
                   type="button"
                   onClick={onOpenSettings}
@@ -284,7 +301,7 @@ export function NavShell({
       >
         <div className="grid grid-cols-5">
           {NAV_TABS.map((t) => (
-            <BottomNavButton key={t.value} tab={t} active={t.value === active} onClick={() => onTabChange(t.value)} />
+            <BottomNavButton key={t.value} tab={t} icon={iconFor(t.value, t.emoji, 20)} active={t.value === active} onClick={() => onTabChange(t.value)} />
           ))}
         </div>
       </nav>
@@ -299,7 +316,7 @@ function SideNavItem({
   active,
   onClick,
 }: {
-  icon: string;
+  icon: React.ReactNode;
   label: string;
   active?: boolean;
   onClick?: () => void;
@@ -324,7 +341,7 @@ function SideNavItem({
           : { color: 'var(--ink-2)' }
       }
     >
-      <span className="w-5 text-center text-base leading-none">{icon}</span>
+      <span className="w-5 text-center text-base leading-none grid place-items-center">{icon}</span>
       <span className="truncate">{label}</span>
     </button>
   );
@@ -333,10 +350,12 @@ function SideNavItem({
 /* Mobile bottom-bar tab. */
 function BottomNavButton({
   tab,
+  icon,
   active,
   onClick,
 }: {
   tab: { value: NavTab; label: string; emoji: string };
+  icon?: React.ReactNode;
   active: boolean;
   onClick: () => void;
   key?: React.Key;
@@ -348,7 +367,7 @@ function BottomNavButton({
       className={'fmx-tab relative flex flex-col items-center gap-1 py-2.5 ' + (active ? 'is-active' : '')}
       style={{ color: active ? 'var(--accent-strong, var(--accent))' : 'var(--ink-4)' }}
     >
-      <span className="fmx-tab-ico text-base leading-none">{tab.emoji}</span>
+      <span className="fmx-tab-ico text-base leading-none grid place-items-center">{icon ?? tab.emoji}</span>
       <span className="text-[10px] font-semibold">{tab.label}</span>
       <span className="fmx-tab-dot" style={{ position: 'absolute', bottom: 2, left: '50%', marginLeft: -2.5 }} />
     </button>

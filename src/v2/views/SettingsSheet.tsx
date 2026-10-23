@@ -6,6 +6,7 @@ import {
   SheetCloseButton,
 } from '@/src/components/ui/Sheet';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
+import { Toggle } from '../components/Toggle';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { Select } from '@/src/components/ui/Select';
 import { usePreferences, type Density, type Pitch, type Ball } from '../hooks/PreferencesProvider';
@@ -76,7 +77,7 @@ export function SettingsSheet({
   const [authGated, setAuthGated] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
   const [fmImportOpen, setFmImportOpen] = React.useState(false);
-  const { density, pitch, advanced, ball, cardOp, bgTint, setPref } = usePreferences();
+  const { density, pitch, advanced, ball, cardOp, bgTint, legacy, setPref } = usePreferences();
 
   const rivalsSectionRef = React.useRef<HTMLElement | null>(null);
 
@@ -179,6 +180,18 @@ export function SettingsSheet({
               active={theme === 'light'}
               onClick={() => handleThemeChange('light')}
             />
+          </div>
+        </section>
+
+        <section>
+          <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm text-[color:var(--ink)] font-semibold">Legacy design</p>
+              <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
+                Switch back to the classic look. Your data stays the same.
+              </p>
+            </div>
+            <Toggle checked={legacy} onChange={(v) => setPref('legacy', v)} ariaLabel="Legacy design" />
           </div>
         </section>
 

@@ -747,6 +747,7 @@ export default function AppV2() {
                 : null
             }
             onPushNavConsumed={() => setPendingPushNav(null)}
+            onOpenPlugin={() => setPluginOpen(true)}
             onOpenPlayerUniverse={(playerName) => {
               setPendingPlayerName(playerName);
               setShowingPlayers(true);

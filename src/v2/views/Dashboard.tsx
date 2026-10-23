@@ -18,6 +18,9 @@ import {
   type LeagueSnapshot,
 } from './LeagueTableSection';
 import { LEAGUE_FORMATS, LEAGUE_COMPETITIONS, CUP_COMPETITIONS } from '@/src/leagues';
+import { usePreferences } from '../hooks/PreferencesProvider';
+import { NextMatchesCards } from '../components/UpcomingFixturesSection';
+import '../styles/home.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Dashboard — the home screen of a save.
@@ -41,6 +44,7 @@ type Match = {
   match_date: string | null;
   venue: 'home' | 'away' | 'neutral';
   created_at?: string;
+  stadium?: string | null;
   /** Present on the cached season payload — used for the broadcast scorers. */
   goal_events?: Array<{ player_name: string; minute: number; is_own_goal?: boolean }>;
 };
@@ -225,6 +229,9 @@ export type DashboardProps = {
   onDeleteLeagueSnapshot?: (snapshotId: number) => void;
   /** Open the knockout-bracket sheet from the LeagueTableSection UEFA chip. */
   onOpenKnockoutBracket?: () => void;
+  /** Broadcast layout only: the season whose "Next matches" cards render
+   *  under the top row (null hides them — e.g. the season has ended). */
+  fixturesSeasonId?: number | null;
 };
 
 export function Dashboard({
@@ -247,7 +254,9 @@ export function Dashboard({
   onDeleteLeagueSnapshot,
   onOpenKnockoutBracket,
   chromeless = false,
+  fixturesSeasonId = null,
 }: DashboardProps) {
+  const { legacy } = usePreferences();
   const stats = statsProp ?? null;
   const shirtByName = shirtProp ?? {};
   const sortedMatches = React.useMemo(
@@ -370,6 +379,14 @@ export function Dashboard({
     return [...sorted[0].entries].sort((x, y) => x.position - y.position);
   }, [snapshots]);
 
+  // Team → "1st · 29 pts" from the freshest snapshot. Feeds the chips
+  // under each side of the last match and on the next-matches cards.
+  const positions = React.useMemo(() => {
+    const out: Record<string, { position: number; points: number }> = {};
+    for (const r of ladder) out[r.team_name.toLowerCase()] = { position: r.position, points: r.points ?? 0 };
+    return out;
+  }, [ladder]);
+
   // displayPoints prefers the uploaded snapshot (authoritative on real
   // standings) and falls back to the match-derived LEAGUE points. It is
   // null when neither source has anything — the Points cells then render
@@ -410,6 +427,68 @@ export function Dashboard({
             description="Upload a Football Manager screenshot in the legacy app to see this season come to life."
           />
         </KpiTile>
+      ) : !legacy ? (
+        <div className="hb">
+          <div className="hb-top">
+            {lastMatch && (
+              <LastMatchBroadcast
+                match={lastMatch}
+                clubName={activeSave.team_name}
+                onClick={onSelectMatch ? () => onSelectMatch(lastMatch.id) : undefined}
+                matchday={matchdayOf(lastMatch, sortedMatches, leagueName)}
+                positions={positions}
+              />
+            )}
+            <LeaguePulse
+              standing={standing}
+              displayPoints={displayPoints}
+              winRate={winRate}
+              played={agg.played}
+              leaguePlayed={leaguePoints?.played ?? 0}
+              leagueAggPoints={leaguePoints?.points ?? null}
+              ladder={ladder}
+              leagueName={leagueName}
+            />
+          </div>
+
+          {fixturesSeasonId != null && (
+            <NextMatchesCards seasonId={fixturesSeasonId} saveId={activeSave.id} positions={positions} refDate={lastMatch?.match_date ?? null} onSelectTeam={onSelectTeam} />
+          )}
+
+          {stats?.seasonTrophies && stats.seasonTrophies.length > 0 && (
+            <TrophiesStrip trophies={stats.seasonTrophies} />
+          )}
+
+          <StatBoard agg={agg} displayPoints={displayPoints} leaguePlayed={leaguePoints?.played ?? 0} leagueAggPoints={leaguePoints?.points ?? null} />
+
+          <div className="hb-mid">
+            <div className="hb-main">
+              <LeagueTableSection
+                snapshots={snapshots}
+                teamName={activeSave?.team_name ?? null}
+                leagueName={leagueName}
+                qualOverrides={leagueQualOverrides}
+                userForm={userForm}
+                otherCompetitionSnapshots={leagueSnapshotsByCompetition}
+                bracketsByCompetition={bracketsByCompetition}
+                participatingCompetitions={participatingUefaCompetitions}
+                participatingCups={participatingCups}
+                uefaMainStageMatchesPlayed={uefaMainStageMatchesPlayed}
+                activeCompetition={activeTableCompetition}
+                onSelectCompetition={onSelectTableCompetition}
+                onSelectTeam={onSelectTeam}
+                onUploadSnapshot={onUploadLeagueTable}
+                onEditEntry={onEditLeagueEntry}
+                onDeleteSnapshot={onDeleteLeagueSnapshot}
+                onOpenKnockoutBracket={onOpenKnockoutBracket}
+              />
+            </div>
+            <aside className="hb-side">
+              <StreaksGrid streaks={stats?.streaks} />
+              <TopScorersBoard players={stats?.playerStats ?? []} shirtByName={shirtByName} />
+            </aside>
+          </div>
+        </div>
       ) : (
         <>
           {lastMatch && (
@@ -493,10 +572,16 @@ function LastMatchBroadcast({
   match,
   clubName,
   onClick,
+  matchday,
+  positions,
 }: {
   match: Match;
   clubName: string | null;
   onClick?: () => void;
+  /** League matchday number ("Matchday 12" in the header) — broadcast only. */
+  matchday?: number | null;
+  /** Team (lower-case) → table position, for the chips under each side. */
+  positions?: Record<string, { position: number; points: number }>;
 }) {
   const openPlayer = useOpenPlayer();
   useMetaVersion(); // re-render when short-name overrides change
@@ -535,13 +620,14 @@ function LastMatchBroadcast({
         style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}
       >
         <div className="bc-top">
-          <span className="comp">{match.competition}</span>
-          <span className="vn">{match.venue === 'home' ? 'Home' : match.venue === 'neutral' ? 'Neutral' : 'Away'}</span>
+          <span className="comp">{match.competition}{matchday ? ` · Matchday ${matchday}` : ''}</span>
+          <span className="vn">{match.venue === 'home' ? 'Home' : match.venue === 'neutral' ? 'Neutral' : 'Away'}{positions && match.stadium ? ` · ${shortStadium(match.stadium)}` : ''}</span>
         </div>
         <div className="bc-main">
           <div className="bc-team">
             <ClubCrest name={club} size={46} radius={14} fontSize={15} className="fmx-exp" />
             <div className="bc-tn" style={{ color: 'var(--ink)' }}>{clubDisplayName(club)}</div>
+            {positions && <PosChip p={positions[club.toLowerCase()]} me />}
           </div>
           <div className="bc-score">
             {match.goals_for}
@@ -551,6 +637,7 @@ function LastMatchBroadcast({
           <div className="bc-team">
             <ClubCrest name={match.opponent} size={46} radius={14} fontSize={15} className="fmx-exp" />
             <div className="bc-tn fmx-club-name" style={{ ['--club-h' as never]: accent.h, ['--club-s' as never]: accent.s }}>{clubDisplayName(match.opponent)}</div>
+            {positions && <PosChip p={positions[match.opponent.toLowerCase()]} />}
           </div>
         </div>
         <div className={'bc-result ' + resCls}>FULL TIME · {res}</div>
@@ -570,6 +657,31 @@ function LastMatchBroadcast({
       </div>
     </section>
   );
+}
+
+function PosChip({ p, me }: { p?: { position: number; points: number }; me?: boolean }) {
+  if (!p) return null;
+  return (
+    <span className={'hb-pos' + (me ? ' me' : '')}>
+      {p.position}{ordinalSuffix(p.position)} · {p.points} pts
+    </span>
+  );
+}
+
+/** "Sammy Ofer Stadium" → "Sammy Ofer" for the compact header line. */
+function shortStadium(name: string): string {
+  return name.replace(/\s+(Stadium|Arena|Stadion|Estadio)$/i, '').trim() || name;
+}
+
+/** League matchday of `m` — its 1-based index among the season's league
+ *  matches in date order. Null for cup / European matches. */
+export function matchdayOf(m: Match, all: Match[], leagueName: string | null): number | null {
+  if (!leagueName || m.competition !== leagueName) return null;
+  const league = all
+    .filter((x) => x.competition === leagueName)
+    .sort((a, b) => (a.match_date ?? '').localeCompare(b.match_date ?? '') || a.id - b.id);
+  const i = league.findIndex((x) => x.id === m.id);
+  return i >= 0 ? i + 1 : null;
 }
 
 /* ─── Season Summary — League Pulse ───────────────────────────────────── */
@@ -951,6 +1063,82 @@ function TopScorersSection({
           })}
         </ul>
       </KpiTile>
+    </section>
+  );
+}
+
+/* ─── Broadcast: streaks 2×2 + top scorers board ──────────────────────── */
+
+function StreaksGrid({ streaks }: { streaks?: Streaks }) {
+  if (!streaks) return null;
+  const items: Array<{ label: string; value: number; best: number; tone: string }> = [
+    { label: 'Win streak', value: streaks.overallWinStreak, best: streaks.bestOverallWinStreak ?? 0, tone: 'pos' },
+    { label: 'Unbeaten', value: streaks.unbeatenStreak, best: streaks.bestUnbeatenStreak ?? 0, tone: 'team' },
+    { label: 'Scoring', value: streaks.scoringStreak, best: streaks.bestScoringRunStreak ?? 0, tone: 'gold' },
+    { label: 'Clean sheets', value: streaks.cleanSheetStreak, best: streaks.bestCleanSheetStreak ?? 0, tone: 'sky' },
+  ];
+  return (
+    <section>
+      <LabelTiny className="mb-2">Current streaks</LabelTiny>
+      <div className="hb-streaks">
+        {items.map((i) => (
+          <div key={i.label} className="hb-streak">
+            <span className={'hb-streak-v ' + i.tone}>{i.value}</span>
+            <span className="hb-streak-t">
+              <b>{i.label}</b>
+              <span>Best {Math.max(i.best, i.value)}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function TopScorersBoard({
+  players,
+  shirtByName,
+}: {
+  players: Player[];
+  shirtByName: Record<string, number>;
+}) {
+  usePlayerFullNameVersion();
+  const openPlayer = useOpenPlayer();
+  const top = React.useMemo(
+    () =>
+      [...players]
+        .filter((p) => (p.goals ?? 0) > 0)
+        .sort((a, b) => b.goals - a.goals || b.assists - a.assists)
+        .slice(0, 5),
+    [players]
+  );
+  if (top.length === 0) return null;
+  const lead = top[0].goals;
+  return (
+    <section className="hb-scorers">
+      <div className="hb-scorers-h">
+        <span>Top scorers</span>
+      </div>
+      <ol>
+        {top.map((p, i) => {
+          const shirt = shirtByName[p.name];
+          const tap = openPlayer ? () => openPlayer(p.name) : undefined;
+          return (
+            <li key={p.id}>
+              <button type="button" onClick={tap} disabled={!tap} className="hb-scorer">
+                <span className={'rk' + (i === 0 ? ' first' : '')}>{i + 1}</span>
+                <span className="no">{shirt != null ? `#${shirt}` : ''}</span>
+                <span className="who">
+                  <b>{playerDisplayName(p.name)}</b>
+                  <span>{[p.position, `${p.matches_played} ${p.matches_played === 1 ? 'app' : 'apps'}`, `${p.assists} ast`].filter(Boolean).join(' · ')}</span>
+                </span>
+                <span className="gap">{i === 0 ? 'Leader' : `−${lead - p.goals}`}</span>
+                <span className="v">{p.goals}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }
