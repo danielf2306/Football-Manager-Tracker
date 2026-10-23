@@ -3859,15 +3859,18 @@ app.get('/api/saves/:saveId/compare-summary', async (req, res) => {
         ) as any[];
 
         // Trophies = winners + super-cups by kind
-        const trophyCounter: Record<string, { kind: 'league' | 'cup' | 'european' | 'super_cup'; competition: string; count: number }> = {};
+        const trophyCounter: Record<string, { kind: 'league' | 'cup' | 'european' | 'super_cup'; competition: string; count: number; seasons: string[] }> = {};
+        const seasonNameById = new Map<number, string>(seasonRows.map((r: any) => [r.id, r.name]));
         for (const t of trophyRows) {
           const result = (t.result || '').toLowerCase();
           const isWinner = result.includes('winner') || result === 'position-1';
           if (!isWinner) continue;
           const kind = classifyTrophyKind(t.competition);
           const key = `${kind}|${t.competition}`;
-          if (!trophyCounter[key]) trophyCounter[key] = { kind, competition: t.competition, count: 0 };
+          if (!trophyCounter[key]) trophyCounter[key] = { kind, competition: t.competition, count: 0, seasons: [] };
           trophyCounter[key].count += 1;
+          const sn = seasonNameById.get(t.season_id);
+          if (sn && !trophyCounter[key].seasons.includes(sn)) trophyCounter[key].seasons.push(sn);
         }
         achievements.trophies = Object.values(trophyCounter).sort((a, b) => b.count - a.count);
 

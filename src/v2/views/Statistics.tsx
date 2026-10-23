@@ -2207,9 +2207,16 @@ function WinningMarginSection({ matches }: { matches: MatchForRivals[] }) {
     winMargins[Math.min(diff, 3) - 1] += 1;
   }
   const totalWins = winMargins.reduce((a, b) => a + b, 0);
+  const drill = useResultDrill();
+  const { legacy } = usePreferences();
+  const MARGIN = ['Won by 1', 'Won by 2', 'Won by 3+'];
   return (
     <SectionCard title="Winning margins" meta="how games are decided">
       <Histogram
+        onBarClick={legacy ? undefined : (i) => drill(MARGIN[i], matches.filter((m) => {
+          const d = m.goals_for - m.goals_against;
+          return d > 0 && Math.min(d, 3) - 1 === i;
+        }))}
         height={64}
         values={winMargins}
         labels={['by 1', 'by 2', 'by 3+']}
