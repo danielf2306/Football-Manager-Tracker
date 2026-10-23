@@ -190,9 +190,9 @@ const C_TABS = [['overview', 'Clutch', 'Overall clutch score — late goals, win
 // /api/seasons/compare — one row per season of this save.
 const SEASONS = [
   { id: 4, name: '2026/27', m: 16, w: 12, d: 2, l: 2, wr: 75.0, gf: 38, ga: 13, cs: 7, poss: 57.0, xg: 2.05, sacc: 41.0, pass: 84.6, ts: '[Player A] 14G', ta: '[Player D] 9A', tr: 1 },
-  { id: 3, name: '2025/26', m: 48, w: 31, d: 9, l: 8, wr: 64.6, gf: 96, ga: 41, cs: 19, poss: 55.2, xg: 1.86, sacc: 38.4, pass: 83.1, ts: '[Player A] 24G', ta: '[Player D] 15A', tr: 2 },
-  { id: 2, name: '2024/25', m: 46, w: 27, d: 10, l: 9, wr: 58.7, gf: 81, ga: 44, cs: 15, poss: 53.8, xg: 1.71, sacc: 36.9, pass: 82.4, ts: '[Player A] 19G', ta: '[Player B] 11A', tr: 1 },
-  { id: 1, name: '2023/24', m: 44, w: 22, d: 11, l: 11, wr: 50.0, gf: 70, ga: 48, cs: 12, poss: 51.6, xg: 1.55, sacc: 35.2, pass: 81.0, ts: '[Player B] 12G', ta: '[Player D] 10A', tr: 0 }
+  { id: 3, name: '2025/26', m: 50, w: 34, d: 9, l: 7, wr: 68.0, gf: 101, ga: 40, cs: 19, poss: 55.2, xg: 1.86, sacc: 38.4, pass: 83.1, ts: '[Player A] 24G', ta: '[Player D] 15A', tr: 1 },
+  { id: 2, name: '2024/25', m: 48, w: 31, d: 9, l: 8, wr: 64.6, gf: 88, ga: 43, cs: 15, poss: 53.8, xg: 1.71, sacc: 36.9, pass: 82.4, ts: '[Player A] 19G', ta: '[Player B] 11A', tr: 1 },
+  { id: 1, name: '2023/24', m: 47, w: 25, d: 11, l: 11, wr: 53.2, gf: 74, ga: 49, cs: 12, poss: 51.6, xg: 1.55, sacc: 35.2, pass: 81.0, ts: '[Player B] 12G', ta: '[Player D] 10A', tr: 0 }
 ];
 const ROWS = [['Matches', 'm', 'high', (v) => String(v)], ['W-D-L', null, 'none', null], ['Win rate', 'wr', 'high', (v) => v.toFixed(1) + '%'], ['Goals for', 'gf', 'high', (v) => String(v)], ['Goals against', 'ga', 'low', (v) => String(v)], ['Clean sheets', 'cs', 'high', (v) => String(v)], ['Avg possession', 'poss', 'high', (v) => v.toFixed(1) + '%'], ['Avg xG', 'xg', 'high', (v) => v.toFixed(2)], ['Shot accuracy', 'sacc', 'high', (v) => v.toFixed(1) + '%'], ['Avg pass %', 'pass', 'high', (v) => v.toFixed(1) + '%']];
 const res = (m) => (m.gf > m.ga ? 'W' : m.gf < m.ga ? 'L' : 'D');

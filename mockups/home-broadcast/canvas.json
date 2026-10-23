@@ -275,6 +275,14 @@
       "w": 520,
       "x": 15960,
       "y": 0
+    },
+    "RecordsView.dc.html": {
+      "h": 1800,
+      "is_interactive": true,
+      "title": "Tab · Records (honours, record holders, legends, milestones)",
+      "w": 1100,
+      "x": 16560,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -357,7 +365,8 @@
     "BootMobile.dc.html",
     "NotificationsSheet.dc.html",
     "SeasonSheet.dc.html",
-    "SeasonTools.dc.html"
+    "SeasonTools.dc.html",
+    "RecordsView.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"
