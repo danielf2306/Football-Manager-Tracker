@@ -55,7 +55,7 @@ body{margin:0}
       <section>
         <div style="{{labMb}}">Headline</div>
         <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px">
-          <sc-for list="{{headline}}" as="h" hint-placeholder-count="4"><div style="padding: 11px 6px; text-align: center; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--card-bg)"><div style="font-size: 8.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; font-weight: 700">{{h.label}}</div><div style="{{h.vStyle}}">{{h.value}}</div></div></sc-for>
+          <sc-for list="{{headline}}" as="h" hint-placeholder-count="4"><button type="button" onClick="{{h.go}}" title="See every match" style="padding: 11px 6px; text-align: center; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--card-bg); color: var(--ink); font: inherit; cursor: pointer; min-width: 0"><div style="font-size: 8.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; font-weight: 700">{{h.label}}</div><div style="{{h.vStyle}}">{{h.value}}</div></button></sc-for>
         </div>
       </section>
 
@@ -170,16 +170,16 @@ body{margin:0}
               </div></sc-if>
 
               <sc-if value="{{b.isRsplit}}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
-                <sc-for list="{{b.cols}}" as="c" hint-placeholder-count="2"><div style="background: var(--surface-2); border-radius: 12px; padding: 11px">
+                <sc-for list="{{b.cols}}" as="c" hint-placeholder-count="2"><button type="button" onClick="{{c.go}}" title="{{c.hint}}" style="{{c.style}}">
                   <div style="font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3)">{{c.label}}</div>
                   <div style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 19px; font-weight: 800; margin: 3px 0 5px; letter-spacing: -.01em">{{c.rec}}</div>
                   <div style="display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; margin-bottom: 7px"><span style="{{c.winStyle}}">{{c.win}}</span><span>{{c.ppg}}</span></div>
                   <div style="display: flex; gap: 2px; height: 6px; border-radius: 6px; overflow: hidden"><sc-for list="{{c.wdl}}" as="w" hint-placeholder-count="3"><span style="{{w.style}}"></span></sc-for></div>
-                </div></sc-for>
+                </button></sc-for>
               </div></sc-if>
 
               <sc-if value="{{b.isHisto}}" hint-placeholder-val="{{ false }}"><div>
-                <div style="{{b.histoStyle}}"><sc-for list="{{b.cols}}" as="c" hint-placeholder-count="5"><div style="flex: 1; height: 100%; display: flex; align-items: flex-end; position: relative"><sc-if value="{{c.tag}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 800; color: var(--pos)">{{c.v}}</span></sc-if><i style="{{c.barStyle}}"></i></div></sc-for></div>
+                <div style="{{b.histoStyle}}"><sc-for list="{{b.cols}}" as="c" hint-placeholder-count="5"><button type="button" onClick="{{c.go}}" title="{{c.hint}}" style="{{c.colStyle}}"><sc-if value="{{c.tag}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 800; color: var(--pos)">{{c.v}}</span></sc-if><i style="{{c.barStyle}}"></i></button></sc-for></div>
                 <div style="display: flex; margin-top: 7px"><sc-for list="{{b.labels}}" as="l" hint-placeholder-count="5"><span style="flex: 1; text-align: center; font-size: 9px; color: var(--ink-4); font-weight: 600">{{l.t}}</span></sc-for></div>
               </div></sc-if>
 
@@ -191,18 +191,18 @@ body{margin:0}
               </div></sc-if>
 
               <sc-if value="{{b.isCmp}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 8px">
-                <sc-for list="{{b.rows}}" as="r" hint-placeholder-count="2"><div style="display: flex; align-items: baseline; gap: 10px; padding: 9px 11px; background: var(--surface-2); border-radius: 11px"><span style="font-size: 12px; color: var(--ink-2); font-weight: 600; flex: 1; line-height: 1.25">{{r.label}}</span><span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 17px; font-weight: 800">{{r.value}}</span><span style="font-size: 10.5px; color: var(--ink-3)">{{r.sub}}</span></div></sc-for>
+                <sc-for list="{{b.rows}}" as="r" hint-placeholder-count="2"><button type="button" onClick="{{r.go}}" title="{{r.hint}}" style="{{r.style}}"><span style="font-size: 12px; color: var(--ink-2); font-weight: 600; flex: 1; line-height: 1.25">{{r.label}}</span><span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 17px; font-weight: 800">{{r.value}}</span><span style="font-size: 10.5px; color: var(--ink-3)">{{r.sub}}</span></button></sc-for>
               </div></sc-if>
 
-              <sc-if value="{{b.isNote}}" hint-placeholder-val="{{ false }}"><div style="{{b.style}}">{{b.text}}</div></sc-if>
+              <sc-if value="{{b.isNote}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{b.go}}" title="{{b.hint}}" style="{{b.style}}">{{b.text}}</button></sc-if>
 
-              <sc-if value="{{b.isMomentum}}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+              <sc-if value="{{b.isMomentum}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{b.go}}" title="{{b.hint}}" style="{{b.style}}">
                 <div style="display: flex; gap: 5px"><sc-for list="{{b.form}}" as="f" hint-placeholder-count="5"><span style="{{f.style}}">{{f.r}}</span></sc-for></div>
                 <div style="text-align: right"><div style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 16px">{{b.rec}}</div><div style="font-size: 10.5px; color: var(--ink-3)">{{b.sub}}</div></div>
-              </div></sc-if>
+              </button></sc-if>
 
               <sc-if value="{{b.isRingBars}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 14px; align-items: center">
-                <div role="img" aria-label="{{b.ring.aria}}" style="{{b.ring.style}}"><div style="position: absolute; inset: 7px; border-radius: 50%; background: var(--surface)"></div><div style="position: absolute; inset: 0; display: grid; place-content: center; text-align: center; z-index: 1"><b style="{{b.ring.bigStyle}}">{{b.ring.big}}</b><small style="display: block; font-size: 8px; font-weight: 800; letter-spacing: .1em; color: var(--ink-3); margin-top: 2px">{{b.ring.sub}}</small></div></div>
+                <button type="button" onClick="{{b.ring.go}}" aria-label="{{b.ring.aria}}" title="{{b.ring.hint}}" style="{{b.ring.style}}"><div style="position: absolute; inset: 7px; border-radius: 50%; background: var(--surface)"></div><div style="position: absolute; inset: 0; display: grid; place-content: center; text-align: center; z-index: 1"><b style="{{b.ring.bigStyle}}">{{b.ring.big}}</b><small style="display: block; font-size: 8px; font-weight: 800; letter-spacing: .1em; color: var(--ink-3); margin-top: 2px">{{b.ring.sub}}</small></div></button>
                 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
                   <sc-for list="{{b.rows}}" as="r" hint-placeholder-count="3">
                     <sc-if value="{{r.tap}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{r.go}}" title="{{r.hint}}" style="{{r.rowStyle}}"><span style="color: var(--ink-3); font-weight: 700; text-align: left">{{r.label}}</span><span style="display: block; height: 8px; border-radius: 999px; background: var(--surface-3); overflow: hidden"><i style="{{r.barStyle}}"></i></span><span style="font-weight: 800; text-align: right; min-width: 34px">{{r.value}}</span></button></sc-if>
@@ -212,12 +212,12 @@ body{margin:0}
               </div></sc-if>
 
               <sc-if value="{{b.isRingText}}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; gap: 14px">
-                <div role="img" aria-label="{{b.ring.aria}}" style="{{b.ring.style}}"><div style="position: absolute; inset: 7px; border-radius: 50%; background: var(--surface)"></div><div style="position: absolute; inset: 0; display: grid; place-content: center; text-align: center; z-index: 1"><b style="{{b.ring.bigStyle}}">{{b.ring.big}}</b><small style="display: block; font-size: 8px; font-weight: 800; letter-spacing: .1em; color: var(--ink-3); margin-top: 2px">{{b.ring.sub}}</small></div></div>
-                <div style="font-size: 12.5px; color: var(--ink-2); line-height: 1.5"><sc-for list="{{b.parts}}" as="p" hint-placeholder-count="3"><span style="{{p.style}}">{{p.t}}</span></sc-for></div>
+                <button type="button" onClick="{{b.ring.go}}" aria-label="{{b.ring.aria}}" title="{{b.ring.hint}}" style="{{b.ring.style}}"><div style="position: absolute; inset: 7px; border-radius: 50%; background: var(--surface)"></div><div style="position: absolute; inset: 0; display: grid; place-content: center; text-align: center; z-index: 1"><b style="{{b.ring.bigStyle}}">{{b.ring.big}}</b><small style="display: block; font-size: 8px; font-weight: 800; letter-spacing: .1em; color: var(--ink-3); margin-top: 2px">{{b.ring.sub}}</small></div></button>
+                <button type="button" onClick="{{b.ring.go}}" title="{{b.ring.hint}}" style="border: 0; background: transparent; padding: 0; text-align: left; cursor: pointer; font: inherit; font-size: 12.5px; color: var(--ink-2); line-height: 1.5"><sc-for list="{{b.parts}}" as="p" hint-placeholder-count="3"><span style="{{p.style}}">{{p.t}}</span></sc-for></button>
               </div></sc-if>
 
               <sc-if value="{{b.isBigTiles}}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; gap: 14px">
-                <div style="flex: none"><div style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1; color: var(--pos)">{{b.big}}</div><div style="font-size: 11.5px; color: var(--ink-3); margin-top: 5px; font-weight: 600">{{b.caption}}</div></div>
+                <button type="button" onClick="{{b.bigGo}}" title="See every match" style="flex: none; border: 0; background: transparent; padding: 0; text-align: left; cursor: pointer; font: inherit; color: inherit"><div style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1; color: var(--pos)">{{b.big}}</div><div style="font-size: 11.5px; color: var(--ink-3); margin-top: 5px; font-weight: 600">{{b.caption}}</div></button>
                 <div style="flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
                   <sc-for list="{{b.tiles}}" as="t" hint-placeholder-count="3">
                     <sc-if value="{{t.tap}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{t.go}}" title="{{t.hint}}" style="position: relative; min-width: 0; background: var(--surface-2); border-radius: 11px; padding: 11px 8px; text-align: center; border: 0; font: inherit; color: inherit; cursor: pointer"><span aria-hidden="true" style="position: absolute; top: 5px; right: 8px; font-size: 12px; line-height: 1; color: var(--ink-4)">›</span><div style="{{t.vStyle}}">{{t.v}}</div><div style="font-size: 8.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; margin-top: 3px; font-weight: 700">{{t.l}}</div></button></sc-if>
@@ -226,17 +226,17 @@ body{margin:0}
                 </div>
               </div></sc-if>
 
-              <sc-if value="{{b.isPills}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap; gap: 5px"><sc-for list="{{b.pills}}" as="p" hint-placeholder-count="3"><span style="{{p.style}}">{{p.t}}</span></sc-for></div></sc-if>
+              <sc-if value="{{b.isPills}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap; gap: 5px"><sc-for list="{{b.pills}}" as="p" hint-placeholder-count="3"><button type="button" onClick="{{p.go}}" title="{{p.hint}}" style="{{p.style}}">{{p.t}}</button></sc-for></div></sc-if>
 
-              <sc-if value="{{b.isLine}}" hint-placeholder-val="{{ false }}"><div>
+              <sc-if value="{{b.isLine}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{b.go}}" title="{{b.hint}}" style="{{b.style}}">
                 <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" style="{{b.svgStyle}}"><polygon points="{{b.area}}" style="{{b.areaStyle}}"></polygon><polyline points="{{b.line}}" fill="none" style="{{b.lineStyle}}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"></polyline></svg>
                 <sc-if value="{{b.hasDots}}" hint-placeholder-val="{{ false }}"><div style="position: relative; height: 0"><sc-for list="{{b.dots}}" as="d" hint-placeholder-count="3"><span style="{{d.style}}"></span></sc-for></div></sc-if>
                 <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px; color: var(--ink-3); margin-top: 4px; font-weight: 700"><span>{{b.left}}</span><span style="{{b.rightStyle}}">{{b.right}}</span></div>
-              </div></sc-if>
+              </button></sc-if>
 
               <sc-if value="{{b.isHalves}}" hint-placeholder-val="{{ false }}"><div style="display: flex">
-                <div style="flex: 1; text-align: center; border-right: 1px solid var(--line-soft)"><div style="font-size: 9px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em">1st half</div><div style="font-weight: 800; font-size: 15px">{{b.first}}</div></div>
-                <div style="flex: 1; text-align: center"><div style="font-size: 9px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em">2nd half</div><div style="font-weight: 800; font-size: 15px; color: var(--pos)">{{b.second}}</div></div>
+                <button type="button" onClick="{{b.go1}}" title="Goals in the first half" style="flex: 1; text-align: center; border: 0; border-right: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; cursor: pointer; padding: 0"><div style="font-size: 9px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em">1st half</div><div style="font-weight: 800; font-size: 15px">{{b.first}}</div></button>
+                <button type="button" onClick="{{b.go2}}" title="Goals in the second half" style="flex: 1; text-align: center; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; padding: 0"><div style="font-size: 9px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em">2nd half</div><div style="font-weight: 800; font-size: 15px; color: var(--pos)">{{b.second}}</div></button>
               </div></sc-if>
 
               <sc-if value="{{b.isPlayStyle}}" hint-placeholder-val="{{ false }}"><div>
@@ -245,11 +245,11 @@ body{margin:0}
                   <div style="display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px"><sc-for list="{{b.tags}}" as="t" hint-placeholder-count="3"><span style="font-size: 12.5px; font-weight: 800; color: var(--team); background: color-mix(in srgb, var(--team) 14%, transparent); border-radius: 999px; padding: 6px 13px">{{t.t}}</span></sc-for></div>
                 </div>
                 <div style="border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface); overflow: hidden">
-                  <sc-for list="{{b.metrics}}" as="m" hint-placeholder-count="4"><div style="{{m.style}}">
+                  <sc-for list="{{b.metrics}}" as="m" hint-placeholder-count="4"><button type="button" onClick="{{m.go}}" title="{{m.hint}}" style="{{m.style}}">
                     <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px"><span style="font-size: 12.5px; font-weight: 700">{{m.label}}</span><span style="font-size: 15px; font-weight: 800; color: var(--team)">{{m.raw}}</span></div>
                     <div style="height: 7px; border-radius: 999px; background: var(--surface-3); overflow: hidden"><div style="{{m.barStyle}}"></div></div>
                     <div style="font-size: 10px; font-weight: 600; margin-top: 6px; color: var(--ink-3)">{{m.note}}</div>
-                  </div></sc-for>
+                  </button></sc-for>
                 </div>
               </div></sc-if>
 
@@ -258,10 +258,10 @@ body{margin:0}
                   <span style="display: flex; align-items: center; gap: 6px; min-width: 0"><span style="width: 18px; height: 18px; border-radius: 5px; flex: none; display: grid; place-items: center; font-size: 8px; font-weight: 800; background: var(--team); color: var(--on-team)">MH</span><span style="font-size: 11px; font-weight: 800; color: var(--accent-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Maccabi Haifa</span></span>
                   <span style="font-size: 11px; font-weight: 800; color: var(--ink-2)">Opponents</span>
                 </div>
-                <sc-for list="{{b.rows}}" as="r" hint-placeholder-count="6"><div style="padding: 7px 0; border-top: 1px solid var(--line-soft)">
+                <sc-for list="{{b.rows}}" as="r" hint-placeholder-count="6"><button type="button" onClick="{{r.go}}" title="{{r.hint}}" style="{{r.style}}">
                   <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px"><span style="font-size: 13px; font-weight: 800; color: var(--accent-strong)">{{r.us}}</span><span style="font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); text-align: center">{{r.label}}</span><span style="font-size: 13px; font-weight: 800; color: var(--ink-2); text-align: right">{{r.them}}</span></div>
                   <sc-if value="{{r.hasBar}}" hint-placeholder-val="{{ true }}"><div aria-hidden="true" style="display: flex; height: 4px; border-radius: 2px; overflow: hidden; margin-top: 5px; gap: 2px"><span style="{{r.usStyle}}"></span><span style="flex: 1; background: var(--ink-4); border-radius: 2px"></span></div></sc-if>
-                </div></sc-for>
+                </button></sc-for>
                 <button type="button" onClick="{{b.toggle}}" aria-expanded="{{b.expandedStr}}" style="width: 100%; background: none; border: 0; border-top: 1px solid var(--line-soft); padding: 8px 0 2px; cursor: pointer; font: 800 10px Archivo, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-strong)">{{b.toggleLabel}}</button>
               </div></sc-if>
 
@@ -276,32 +276,38 @@ body{margin:0}
               </div></sc-if>
 
               <sc-if value="{{b.isMilestones}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 8px">
-                <sc-for list="{{b.items}}" as="m" hint-placeholder-count="3"><div style="display: flex; gap: 11px; align-items: center; padding: 8px 11px; background: var(--surface-2); border-radius: 11px"><span style="{{m.crestStyle}}">{{m.crest}}</span><div style="flex: 1; min-width: 0"><div style="font-weight: 700; font-size: 13px">{{m.label}}</div><div style="font-size: 10.5px; color: var(--ink-3)">{{m.detail}}</div></div></div></sc-for>
+                <sc-for list="{{b.items}}" as="m" hint-placeholder-count="3"><button type="button" onClick="{{m.go}}" title="{{m.hint}}" style="{{m.style}}"><span style="{{m.crestStyle}}">{{m.crest}}</span><div style="flex: 1; min-width: 0"><div style="font-weight: 700; font-size: 13px">{{m.label}}</div><div style="font-size: 10.5px; color: var(--ink-3)">{{m.detail}}</div></div></button></sc-for>
               </div></sc-if>
 
               <sc-if value="{{b.isLeague}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 12px">
                 <div role="tablist" aria-label="League table snapshot" style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{b.snaps}}" as="p" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{p.on}}" onClick="{{p.go}}" style="{{p.style}}">{{p.label}}</button></sc-for></div>
                 <div style="font-size: 10px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .12em">{{b.header}}</div>
-                <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><sc-for list="{{b.minis}}" as="m" hint-placeholder-count="6"><div style="text-align: center; padding: 8px; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface-2)"><div style="font-size: 9px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .12em">{{m.l}}</div><div style="{{m.vStyle}}">{{m.v}}</div></div></sc-for></div>
-                <div style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface-2)"><sc-for list="{{b.bars}}" as="z" hint-placeholder-count="4"><div style="display: flex; align-items: center; gap: 8px"><span style="font-size: 10px; color: var(--ink-2); width: 80px; flex: none">{{z.label}}</span><div style="flex: 1; height: 20px; background: var(--surface-3); border-radius: 4px; overflow: hidden"><div style="{{z.style}}"></div></div><span style="font-size: 12px; width: 48px; text-align: right; font-weight: 700">{{z.v}}</span></div></sc-for></div>
+                <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><sc-for list="{{b.minis}}" as="m" hint-placeholder-count="6"><button type="button" onClick="{{m.go}}" title="{{m.hint}}" style="{{m.style}}"><div style="font-size: 9px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .12em">{{m.l}}</div><div style="{{m.vStyle}}">{{m.v}}</div></button></sc-for></div>
+                <div style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface-2)"><sc-for list="{{b.bars}}" as="z" hint-placeholder-count="4"><button type="button" onClick="{{z.go}}" title="{{z.hint}}" style="{{z.rowStyle}}"><span style="font-size: 10px; color: var(--ink-2); width: 80px; flex: none">{{z.label}}</span><div style="flex: 1; height: 20px; background: var(--surface-3); border-radius: 4px; overflow: hidden"><div style="{{z.style}}"></div></div><span style="font-size: 12px; width: 48px; text-align: right; font-weight: 700">{{z.v}}</span></button></sc-for></div>
                 <sc-for list="{{b.zones}}" as="z" hint-placeholder-count="3"><div style="{{z.cardStyle}}">
                   <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px"><span aria-hidden="true">{{z.emoji}}</span>{{z.title}}<span style="font-size: 10px; color: var(--ink-3); font-weight: 400">{{z.range}}</span></span><span style="font-size: 10px; color: var(--ink-3)">{{z.count}}</span></div>
-                  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px"><sc-for list="{{z.minis}}" as="m" hint-placeholder-count="4"><div style="text-align: center; padding: 8px; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface)"><div style="font-size: 9px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .12em">{{m.l}}</div><div style="{{m.vStyle}}">{{m.v}}</div></div></sc-for></div>
+                  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px"><sc-for list="{{z.minis}}" as="m" hint-placeholder-count="4"><button type="button" onClick="{{m.go}}" title="{{m.hint}}" style="{{m.style}}"><div style="font-size: 9px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .12em">{{m.l}}</div><div style="{{m.vStyle}}">{{m.v}}</div></button></sc-for></div>
                   <div style="display: flex; align-items: center; gap: 8px"><span style="font-size: 10px; color: var(--ink-2); width: 48px; flex: none">PPM</span><div style="flex: 1; height: 16px; background: var(--surface-3); border-radius: 4px; overflow: hidden"><div style="{{z.ppmStyle}}"></div></div><span style="font-size: 12px; font-weight: 700; width: 48px; text-align: right">{{z.ppm}}</span><span style="{{z.deltaStyle}}">{{z.delta}}</span></div>
                   <div><div style="font-size: 10px; text-transform: uppercase; letter-spacing: .12em; color: var(--ink-3); margin: 8px 0 4px">Head-to-head</div>
-                    <sc-for list="{{z.h2h}}" as="h" hint-placeholder-count="3"><div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line-soft)"><span style="font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{h.team}}</span><span style="font-size: 11px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex: none"><span style="color: var(--pos)">{{h.w}}</span><span style="color: var(--ink-3)">-</span><span style="color: var(--ink-2)">{{h.d}}</span><span style="color: var(--ink-3)">-</span><span style="color: var(--neg)">{{h.l}}</span><span style="color: var(--ink-3); width: 48px; text-align: right">{{h.score}}</span></span></div></sc-for>
+                    <sc-for list="{{z.h2h}}" as="h" hint-placeholder-count="3"><button type="button" onClick="{{h.go}}" title="{{h.hint}}" style="{{h.style}}"><span style="font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{h.team}}</span><span style="font-size: 11px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex: none"><span style="color: var(--pos)">{{h.w}}</span><span style="color: var(--ink-3)">-</span><span style="color: var(--ink-2)">{{h.d}}</span><span style="color: var(--ink-3)">-</span><span style="color: var(--neg)">{{h.l}}</span><span style="color: var(--ink-3); width: 48px; text-align: right">{{h.score}}</span></span></button></sc-for>
                   </div>
                 </div></sc-for>
               </div></sc-if>
 
               <sc-if value="{{b.isHighlights}}" hint-placeholder-val="{{ false }}"><div style="{{b.gridStyle}}">
-                <sc-for list="{{b.cards}}" as="c" hint-placeholder-count="3"><div style="{{c.cardStyle}}">
+                <sc-for list="{{b.cards}}" as="c" hint-placeholder-count="3"><sc-if value="{{c.cardTap}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{c.cardGo}}" title="{{c.cardHint}}" style="{{c.cardBtnStyle}}">
+                  <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px"><span aria-hidden="true" style="font-size: 18px">{{c.icon}}</span><span style="font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); font-weight: 600">{{c.label}}</span></div>
+                  
+                  <sc-if value="{{c.nameStill}}" hint-placeholder-val="{{ true }}"><div style="font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.name}}</div></sc-if>
+                  <div style="{{c.valueStyle}}">{{c.value}}</div>
+                  <div style="font-size: 10px; color: var(--ink-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.sub}}</div>
+                </button></sc-if><sc-if value="{{c.cardStill}}" hint-placeholder-val="{{ true }}"><div style="{{c.cardStyle}}">
                   <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px"><span aria-hidden="true" style="font-size: 18px">{{c.icon}}</span><span style="font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); font-weight: 600">{{c.label}}</span></div>
                   <sc-if value="{{c.nameTap}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{c.go}}" title="{{c.hint}}" style="display: block; max-width: 100%; padding: 0; border: 0; background: transparent; color: var(--ink); font: 600 14px Archivo, sans-serif; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px">{{c.name}}</button></sc-if>
                   <sc-if value="{{c.nameStill}}" hint-placeholder-val="{{ true }}"><div style="font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.name}}</div></sc-if>
                   <div style="{{c.valueStyle}}">{{c.value}}</div>
                   <div style="font-size: 10px; color: var(--ink-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.sub}}</div>
-                </div></sc-for>
+                </div></sc-if></sc-for>
               </div></sc-if>
 
               <sc-if value="{{b.isSortBar}}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3)">
@@ -319,25 +325,25 @@ body{margin:0}
                   </button></sc-if>
                   <sc-if value="{{r.still}}" hint-placeholder-val="{{ false }}"><div style="{{r.rowStyle}}">
                     <div style="min-width: 0"><button type="button" onClick="{{r.nameGo}}" title="{{r.hint}}" style="display: block; max-width: 100%; padding: 0; border: 0; background: transparent; color: var(--ink); font: 400 14px Archivo, sans-serif; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</button><div style="font-size: 10px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.sub}}</div></div>
-                    <sc-for list="{{r.cols}}" as="c" hint-placeholder-count="4"><span style="{{c.style}}">{{c.t}}</span></sc-for>
+                    <button type="button" onClick="{{r.go}}" title="Every match here" style="{{r.colsBtn}}"><sc-for list="{{r.cols}}" as="c" hint-placeholder-count="4"><span style="{{c.style}}">{{c.t}}</span></sc-for></button>
                   </div></sc-if>
                 </sc-for>
               </div></sc-if>
 
               <sc-if value="{{b.isLines}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column">
-                <sc-for list="{{b.rows}}" as="r" hint-placeholder-count="3"><div style="{{r.style}}"><div style="min-width: 0"><sc-if value="{{r.hasK}}" hint-placeholder-val="{{ false }}"><div style="font-size: 10px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; font-weight: 700">{{r.k}}</div></sc-if><div style="{{r.tStyle}}">{{r.t}}</div></div><span style="{{r.vStyle}}">{{r.v}}</span></div></sc-for>
+                <sc-for list="{{b.rows}}" as="r" hint-placeholder-count="3"><button type="button" onClick="{{r.go}}" title="{{r.hint}}" style="{{r.style}}"><div style="min-width: 0"><sc-if value="{{r.hasK}}" hint-placeholder-val="{{ false }}"><div style="font-size: 10px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; font-weight: 700">{{r.k}}</div></sc-if><div style="{{r.tStyle}}">{{r.t}}</div></div><span style="{{r.vStyle}}">{{r.v}}</span></button></sc-for>
               </div></sc-if>
 
-              <sc-if value="{{b.isBigText}}" hint-placeholder-val="{{ false }}"><div style="{{b.wrapStyle}}">
+              <sc-if value="{{b.isBigText}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{b.go}}" title="{{b.hint}}" style="{{b.wrapStyle}}">
                 <div style="flex: none"><div style="{{b.bigStyle}}">{{b.big}}</div><div style="font-size: 11.5px; color: var(--ink-3); margin-top: 5px; font-weight: 600">{{b.caption}}</div></div>
                 <sc-if value="{{b.hasParts}}" hint-placeholder-val="{{ true }}"><div style="font-size: 12px; color: var(--ink-2)"><sc-for list="{{b.parts}}" as="p" hint-placeholder-count="3"><span style="{{p.style}}">{{p.t}}</span></sc-for></div></sc-if>
                 <sc-if value="{{b.hasSide}}" hint-placeholder-val="{{ false }}"><div style="text-align: right"><div style="font-weight: 800; font-size: 15px">{{b.sideV}}</div><div style="font-size: 10px; color: var(--ink-3)">{{b.sideL}}</div></div></sc-if>
-              </div></sc-if>
+              </button></sc-if>
 
               <sc-if value="{{b.isBar}}" hint-placeholder-val="{{ false }}"><div style="height: 8px; border-radius: 999px; background: var(--surface-3); overflow: hidden"><i style="{{b.style}}"></i></div></sc-if>
 
               <sc-if value="{{b.isWdlBig}}" hint-placeholder-val="{{ false }}"><div>
-                <div style="display: flex; gap: 2px; height: 26px; border-radius: 6px; overflow: hidden"><sc-for list="{{b.segs}}" as="w" hint-placeholder-count="3"><span style="{{w.style}}">{{w.n}}</span></sc-for></div>
+                <div style="display: flex; gap: 2px; height: 26px; border-radius: 6px; overflow: hidden"><sc-for list="{{b.segs}}" as="w" hint-placeholder-count="3"><button type="button" onClick="{{w.go}}" title="{{w.hint}}" style="{{w.style}}">{{w.n}}</button></sc-for></div>
                 <div style="display: flex; justify-content: space-between; font-size: 10.5px; color: var(--ink-3); margin-top: 7px; font-weight: 700"><sc-for list="{{b.labels}}" as="l" hint-placeholder-count="3"><span>{{l.t}}</span></sc-for></div>
               </div></sc-if>
 
@@ -350,12 +356,12 @@ body{margin:0}
               <sc-if value="{{b.isPairs}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 8px">
                 <div style="border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); overflow: hidden">
                   <sc-if value="{{b.showHead}}" hint-placeholder-val="{{ true }}"><div style="display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 60px; gap: 12px; padding: 8px 12px; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); border-bottom: 1px solid var(--line-soft)"><span>Assist</span><span></span><span>Goal</span><span style="text-align: right">Together</span></div></sc-if>
-                  <sc-for list="{{b.rows}}" as="r" hint-placeholder-count="3"><div style="{{r.style}}">
+                  <sc-for list="{{b.rows}}" as="r" hint-placeholder-count="3"><button type="button" onClick="{{r.go}}" title="{{r.hint}}" style="{{r.style}}">
                     <span style="display: flex; align-items: center; gap: 8px; min-width: 0"><span style="{{r.aShirt}}">{{r.an}}</span><span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.a}}</span></span>
                     <span aria-hidden="true" style="color: var(--ink-4); font-size: 14px">→</span>
                     <span style="display: flex; align-items: center; gap: 8px; min-width: 0"><span style="{{r.sShirt}}">{{r.sn}}</span><span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.s}}</span></span>
                     <span style="text-align: right; font-size: 14px; font-weight: 700; color: var(--accent-strong)">{{r.n}}</span>
-                  </div></sc-for>
+                  </button></sc-for>
                 </div>
                 <div style="display: flex; align-items: center; justify-content: space-between; font-size: 10px; color: var(--ink-3)"><span>{{b.foot}}</span><button type="button" onClick="{{b.toggle}}" style="border: 0; background: transparent; padding: 0; cursor: pointer; font: 400 10px Archivo, sans-serif; color: var(--ink-2)">{{b.toggleLabel}}</button></div>
                 <sc-if value="{{b.expanded}}" hint-placeholder-val="{{ false }}"><div style="display: flex; justify-content: center"><button type="button" onClick="{{b.toggle}}" style="font: 600 10px Archivo, sans-serif; text-transform: uppercase; letter-spacing: .12em; color: var(--ink-2); padding: 6px 12px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line-soft); cursor: pointer">Show less</button></div></sc-if>
@@ -380,10 +386,10 @@ body{margin:0}
           <button type="button" onClick="{{closeDrill}}" aria-label="Close" style="width: 30px; height: 30px; flex: none; border-radius: 9px; border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--ink-2); font-size: 12px; cursor: pointer">✕</button>
         </div>
         <div style="overflow-y: auto; padding: 6px 8px">
-          <sc-for list="{{drill.rows}}" as="r" hint-placeholder-count="6"><button type="button" onClick="{{r.go}}" title="Open this match" style="{{r.style}}">
+          <sc-for list="{{drill.rows}}" as="r" hint-placeholder-count="6"><button type="button" onClick="{{r.go}}" title="{{r.hint}}" style="{{r.style}}">
             <div style="flex: 1; min-width: 0"><div style="font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.label}}</div><div style="font-size: 10.5px; color: var(--ink-3); margin-top: 1px">{{r.sub}}</div><div style="height: 5px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin-top: 6px"><i style="{{r.barStyle}}"></i></div></div>
             <div style="{{r.valStyle}}">{{r.display}}</div>
-            <span aria-hidden="true" style="flex: none; color: var(--ink-4); font-size: 14px">›</span>
+            <span aria-hidden="true" style="{{r.chev}}">›</span>
           </button></sc-for>
         </div>
         <div style="padding: 10px 16px; border-top: 1px solid var(--line-soft); font-size: 11px; color: var(--ink-3); font-weight: 600">{{drill.foot}}</div>
@@ -497,6 +503,41 @@ const STADIUM_OF = (m) => (m.venue === 'home' ? 'Sammy Ofer Stadium' : m.venue =
 
 const TEAM = { mp: 16, gf: 38, ga: 13, poss: 57, xg: 2.05, conv: 16, oppda: 14.2, shots: 234, yellow: 27, red: 1, fouls: 11.2, onTarget: 41, pass: 84.6, ccc: 2.6, f3: 62.6, cross: 27, corners: 6.1, wood: 0.4, offs: 1.8, pens: 4 };
 
+// Every goal of the season (scorer, minute window) — what the goal-timing,
+// goal-source and partnership drill-downs list. Spread deterministically.
+const BUCKET_START = [0, 15, 30, 45, 45, 60, 75, 90];
+const GOALS = (() => {
+  const scorers = []; SQUAD.forEach((p) => { for (let i = 0; i < p.g; i++) scorers.push(p.name); });
+  const n = scorers.length;
+  const who = scorers.map((x, i) => ({ x: x, k: (i * 7) % n })).sort((a, b) => a.k - b.k).map((o) => o.x);
+  const bk = []; TIMING.forEach((c, i) => { for (let j = 0; j < c; j++) bk.push(i); });
+  const when = bk.map((x, i) => ({ x: x, k: (i * 11) % bk.length })).sort((a, b) => a.k - b.k).map((o) => o.x);
+  const out = []; let g = 0;
+  MATCHES.forEach((m) => {
+    for (let i = 0; i < m.gf; i++) {
+      const b = when[g % when.length]; const off = 1 + ((g * 7) % 14);
+      const min = b === 3 ? '45+' + (1 + (g % 3)) : b === 7 ? '90+' + (1 + (g % 4)) : String(BUCKET_START[b] + off);
+      out.push({ m: m, scorer: who[g % who.length], bucket: b, min: min, minN: b === 3 ? 45 + (1 + (g % 3)) / 10 : b === 7 ? 90 + (1 + (g % 4)) / 10 : BUCKET_START[b] + off, pen: false, og: false });
+      g += 1;
+    }
+  });
+  let pens = { '[Player A]': 3, '[Player D]': 1 };
+  out.forEach((x) => { if (pens[x.scorer] > 0) { x.pen = true; pens[x.scorer] -= 1; } });
+  const ogi = out.findIndex((x) => !x.pen && x.scorer === '[Player G]'); if (ogi >= 0) { out[ogi].og = true; out[ogi].scorer = 'Own goal'; }
+  return out;
+})();
+// Every rated performance, bucketed like the ratings histogram.
+const PERFS = (() => {
+  const out = []; let k = 0;
+  HISTO.forEach((c, b) => { for (let i = 0; i < c; i++) { const r = b === 0 ? 5.4 + (k % 5) / 10 : b === 6 ? 8.5 + (k % 6) / 10 : 5.5 + b * 0.5 + (k % 5) / 10; out.push({ p: SQUAD[(k * 5) % SQUAD.length].name, m: MATCHES[(k * 3) % MATCHES.length], r: +r.toFixed(1), b: b }); k += 1; } });
+  return out;
+})();
+// Per-match discipline (fouls, yellows) and the plugin-report matches.
+const FOULS = { 1: 12, 2: 14, 3: 10, 4: 11, 5: 13, 6: 9, 7: 12, 8: 10, 9: 11, 10: 12, 11: 9, 12: 11, 13: 12, 14: 10, 15: 15, 16: 9 };
+const YELLOWS = { 1: 2, 2: 3, 3: 1, 4: 1, 5: 2, 6: 1, 7: 2, 8: 2, 9: 1, 10: 2, 11: 1, 12: 2, 13: 2, 14: 2, 15: 3, 16: 2 };
+const PLUGIN_IDS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+const CMP_FIELD = { Possession: 'poss', xG: 'xg', Shots: 'shots', 'On target': 'sot', 'Clear-cut chances': 'ccc', Corners: 'corners', Woodwork: 'wood', Offsides: 'offs', OPPDA: 'oppda' };
+
 let acc = 0;
 const PTS = MATCHES.map((m) => (acc += ptsOf(m)));
 const SPARK = PTS.map((p, i) => ((i / (PTS.length - 1)) * 100).toFixed(1) + ',' + (30 - (p / PTS[PTS.length - 1]) * 28).toFixed(1)).join(' ');
@@ -533,6 +574,9 @@ const HEADLINE = [['Poss', TEAM.poss + '%', true], ['xG/m', TEAM.xg.toFixed(2), 
 const KINDS = ['Hbars', 'Rank', 'Rsplit', 'Histo', 'Tiles', 'Cmp', 'Note', 'Momentum', 'RingBars', 'RingText', 'BigTiles', 'Pills', 'Line', 'Halves', 'PlayStyle', 'TeamCmp', 'Chips', 'Selects', 'Milestones', 'League', 'Skel', 'Highlights', 'SortBar', 'Table', 'Lines', 'BigText', 'Bar', 'WdlBig', 'Scorer', 'Pairs'];
 const blk = (k, d) => { const o = {}; KINDS.forEach((x) => { o['is' + x] = x === k; }); return Object.assign(o, d); };
 const noop = () => {};
+// Reset a <button> so it can carry any layout; base styles come after.
+const BTN = 'border: 0; background: transparent; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; box-sizing: border-box; ';
+const btn = (base) => BTN + base;
 const ACC = 'var(--accent-strong)';
 const hrow = (label, pct, value, color, go, lw) => ({
   label: label, value: value, tap: !!go, still: !go, go: go || noop, hint: go ? 'See every match' : '',
@@ -553,15 +597,15 @@ const val = (t, color) => ({ text: t, style: 'font-weight: 800; white-space: now
 const wdlSegs = (w, d, l) => [[w, 'var(--pos)'], [d, 'var(--surface-3)'], [l, 'var(--neg)']].filter((x) => x[0] > 0).map((x) => ({ style: 'flex: ' + x[0] + '; background: ' + x[1] }));
 const tile = (v, l, tone, go) => ({ v: v, l: l, tap: !!go, still: !go, go: go || noop, hint: go ? 'See every match' : '', vStyle: 'font-weight: 800; font-size: 18px; letter-spacing: -.01em' + (tone ? '; color: ' + tone : '') });
 const tiles = (list, cols) => blk('Tiles', { tiles: list, gridStyle: 'display: grid; grid-template-columns: repeat(' + cols + ', minmax(0, 1fr)); gap: 8px' });
-const ring = (pct, big, sub, color, size) => ({ aria: sub + ' ' + big, big: big, sub: sub, bigStyle: 'font-family: \'Archivo Expanded\', Archivo, sans-serif; font-weight: 800; letter-spacing: -.02em; line-height: 1; font-size: ' + Math.round(size * 0.26) + 'px', style: 'position: relative; flex: none; width: ' + size + 'px; height: ' + size + 'px; border-radius: 50%; background: conic-gradient(' + color + ' ' + pct + '%, var(--surface-3) 0)' });
-const note = (text, mt) => blk('Note', { text: text, style: 'font-size: 11px; color: var(--ink-3); font-weight: 600' + (mt ? '; margin-top: -2px' : '') });
-const cmp = (rows) => blk('Cmp', { rows: rows });
-const histo = (values, labels, height) => {
+const ring = (pct, big, sub, color, size, go) => ({ go: go || noop, hint: go ? 'See the breakdown' : '', aria: sub + ' ' + big, big: big, sub: sub, bigStyle: 'font-family: \'Archivo Expanded\', Archivo, sans-serif; font-weight: 800; letter-spacing: -.02em; line-height: 1; font-size: ' + Math.round(size * 0.26) + 'px', style: BTN + 'position: relative; flex: none; width: ' + size + 'px; height: ' + size + 'px; border-radius: 50%; background: conic-gradient(' + color + ' ' + pct + '%, var(--surface-3) 0)' });
+const note = (text, mt) => blk('Note', { text: text, go: noop, hint: '', style: BTN + 'cursor: default; font-size: 11px; color: var(--ink-3); font-weight: 600' + (mt ? '; margin-top: -2px' : '') });
+const cmp = (rows) => blk('Cmp', { rows: rows.map((r) => Object.assign({ go: noop, hint: 'See the matches' }, r, { style: btn('display: flex; align-items: baseline; gap: 10px; padding: 9px 11px; background: var(--surface-2); border-radius: 11px') })) });
+const histo = (values, labels, height, gos) => {
   const mx = Math.max.apply(null, values.concat([1]));
   const hi = values.indexOf(Math.max.apply(null, values));
   return blk('Histo', {
     histoStyle: 'display: flex; align-items: flex-end; gap: 5px; margin-top: 14px; height: ' + height + 'px',
-    cols: values.map((v, i) => ({ v: v, tag: i === hi, barStyle: 'display: block; width: 100%; border-radius: 4px 4px 0 0; height: ' + (v / mx) * 100 + '%; background: ' + (i === hi ? 'linear-gradient(var(--pos), #1f9d6f)' : 'linear-gradient(var(--accent-strong), var(--accent-deep))') })),
+    cols: values.map((v, i) => ({ v: v, tag: i === hi, go: (gos && gos[i]) || noop, hint: 'See the list', colStyle: btn('flex: 1; height: 100%; display: flex; align-items: flex-end; position: relative'), barStyle: 'display: block; width: 100%; border-radius: 4px 4px 0 0; height: ' + (v / mx) * 100 + '%; background: ' + (i === hi ? 'linear-gradient(var(--pos), #1f9d6f)' : 'linear-gradient(var(--accent-strong), var(--accent-deep))') })),
     labels: labels.map((t) => ({ t: t }))
   });
 };
@@ -576,7 +620,7 @@ const line = (points, color, height, opts) => {
     svgStyle: 'display: block; width: 100%; height: ' + height + 'px; overflow: visible',
     line: pts, area: '0,40 ' + pts + ' 100,40', lineStyle: 'stroke: ' + color, areaStyle: 'fill: color-mix(in srgb, ' + color + ' 16%, transparent); stroke: none',
     hasDots: !!o.dots, dots: o.dots ? xy.map((p) => ({ style: 'position: absolute; width: 8px; height: 8px; border-radius: 50%; background: ' + color + '; border: 2px solid var(--surface); left: calc(' + p[0] + '% - 6px); top: ' + (-height + (p[1] / 40) * height - 6) + 'px' })) : [],
-    left: o.left || '', right: o.right || '', rightStyle: o.rightStyle || ''
+    left: o.left || '', right: o.right || '', rightStyle: o.rightStyle || '', go: o.go || noop, hint: o.go ? 'See every point' : '', style: btn('display: block')
   });
 };
 
@@ -590,13 +634,22 @@ class Component extends DCLogic {
     const o = opts || {};
     const rows = MATCHES.map((m) => ({ m: m, v: get(m) })).filter((x) => x.v != null && isFinite(x.v));
     const hib = o.higherIsBetter !== false;
-    rows.sort((a, b) => (hib ? b.v - a.v : a.v - b.v));
+    if (!o.keep) rows.sort((a, b) => (hib ? b.v - a.v : a.v - b.v));
     const maxAbs = Math.max.apply(null, rows.map((r) => Math.abs(r.v)).concat([0.0001]));
     this.overlay(true);
     this.setState({ drill: {
       title: title, note: o.note || ('per match · ' + rows.length + ' games'),
-      rows: rows.map((r, i) => ({ m: r.m, label: o.label ? o.label(r.m) : mLabel(r.m), sub: o.sub ? o.sub(r.m) : mSub(r.m), display: display(r.v, r.m), bar: Math.abs(r.v) / maxAbs, tone: typeof o.tone === 'function' ? o.tone(r.v) : o.tone, best: i === 0 && rows.length > 1 }))
+      rows: rows.map((r, i) => ({ m: r.m, label: o.label ? o.label(r.m) : mLabel(r.m), sub: o.sub ? o.sub(r.m) : mSub(r.m), display: display(r.v, r.m), bar: Math.abs(r.v) / maxAbs, tone: typeof o.tone === 'function' ? o.tone(r.v) : o.tone, best: !o.keep && i === 0 && rows.length > 1 }))
     } });
+  }
+  // Generic drill: rows {label, sub, v, display, tone, m? (opens match), player? (opens profile)}.
+  drillList(title, note, rows, opts) {
+    const o = opts || {};
+    const list = rows.slice();
+    if (!o.keep) list.sort((a, b) => b.v - a.v);
+    const maxAbs = Math.max.apply(null, list.map((r) => Math.abs(r.v || 0)).concat([0.0001]));
+    this.overlay(true);
+    this.setState({ drill: { title: title, note: note, rows: list.map((r, i) => Object.assign({}, r, { bar: Math.abs(r.v || 0) / maxAbs, best: !o.keep && i === 0 && list.length > 1 })) } });
   }
   renderVals() {
     const st = this.state;
@@ -629,60 +682,98 @@ class Component extends DCLogic {
 
     // ── every section, in code order ──
     const S = {};
+    // A list of matches (newest first) with the score — the window most
+    // record-style numbers open.
+    const L = (title, filter, opts) => () => {
+      const o = opts || {};
+      const ms = MATCHES.filter(filter);
+      this.drillList(title, o.note || (ms.length + (ms.length === 1 ? ' match' : ' matches')), ms.slice().reverse().map((m) => ({
+        m: m, label: mLabel(m), sub: o.sub ? o.sub(m) : mSub(m), v: o.v ? o.v(m) : m.gf - m.ga, display: o.display ? o.display(m) : m.gf + '–' + m.ga,
+        tone: o.tone ? o.tone(m) : (m.gf > m.ga ? 'var(--pos)' : m.gf < m.ga ? 'var(--neg)' : 'var(--ink-2)')
+      })), { keep: true });
+    };
+    // Goals (scorer · minute) matching a filter.
+    const G = (title, filter) => () => {
+      const gs = GOALS.filter(filter);
+      this.drillList(title, gs.length + (gs.length === 1 ? ' goal' : ' goals'), gs.slice().reverse().map((x) => ({
+        m: x.m, label: x.min + "' " + x.scorer + (x.pen ? ' (pen)' : ''), sub: mLabel(x.m) + ' · ' + mSub(x.m), v: 1, display: x.m.gf + '–' + x.m.ga, tone: ACC
+      })), { keep: true });
+    };
+    // Players with a value (opens the profile).
+    const PL = (title, note, rows) => () => this.drillList(title, note, rows.map((r) => ({ player: r[0], label: r[0], sub: r[2] || '', v: r[1], display: r[3] != null ? r[3] : String(r[1]), tone: ACC })));
+    const recLabel = (r) => r.w + '-' + r.d + '-' + r.l;
+
     S.homeAway = () => {
-      const col = (label, r) => ({ label: label, rec: r.w + '–' + r.d + '–' + r.l, win: r.winPct + '% win', winStyle: 'color: ' + (r.winPct >= 60 ? 'var(--pos)' : 'var(--ink-3)'), ppg: r.ppg.toFixed(2) + ' ppg', wdl: wdlSegs(r.w, r.d, r.l) });
-      return { title: 'Home vs Away', blocks: [blk('Rsplit', { cols: [col('Home', HOME_REC), col('Away', rec(MATCHES.filter((m) => m.venue === 'away')))] })] };
+      const col = (label, r, venue) => ({ label: label, rec: r.w + '–' + r.d + '–' + r.l, win: r.winPct + '% win', winStyle: 'color: ' + (r.winPct >= 60 ? 'var(--pos)' : 'var(--ink-3)'), ppg: r.ppg.toFixed(2) + ' ppg', wdl: wdlSegs(r.w, r.d, r.l), go: L(label + ' matches', (m) => m.venue === venue), hint: 'See the matches', style: btn('display: block; background: var(--surface-2); border-radius: 12px; padding: 11px') });
+      return { title: 'Home vs Away', blocks: [blk('Rsplit', { cols: [col('Home', HOME_REC, 'home'), col('Away', rec(MATCHES.filter((m) => m.venue === 'away')), 'away')] })] };
     };
     S.perfMonth = () => {
       const keys = []; const by = {};
       MATCHES.forEach((m) => { const k = m.iso.slice(0, 7); if (!by[k]) { by[k] = []; keys.push(k); } by[k].push(m); });
       keys.sort();
-      return { title: 'By month', meta: keys.length + ' months', span: 1, blocks: [hbars(keys.map((k) => { const r = rec(by[k]); return hrow(MON[Number(k.slice(5)) - 1] + ' ' + k.slice(2, 4), (r.ppg / 3) * 100, r.ppg.toFixed(2), r.ppg >= 2 ? 'var(--pos)' : r.ppg >= 1 ? ACC : 'var(--neg)', null, 48); }))] };
+      return { title: 'By month', meta: keys.length + ' months', span: 1, blocks: [hbars(keys.map((k) => { const r = rec(by[k]); const lbl = MON[Number(k.slice(5)) - 1] + ' ' + k.slice(2, 4); return hrow(lbl, (r.ppg / 3) * 100, r.ppg.toFixed(2), r.ppg >= 2 ? 'var(--pos)' : r.ppg >= 1 ? ACC : 'var(--neg)', L(MON[Number(k.slice(5)) - 1] + ' 20' + k.slice(2, 4), (m) => m.iso.slice(0, 7) === k, { note: recLabel(r) + ' · ' + r.ppg.toFixed(2) + ' ppg' }), 48); }))] };
     };
     S.perCompetition = () => {
       const by = {}; MATCHES.forEach((m) => { (by[m.comp] = by[m.comp] || []).push(m); });
       const rows = Object.keys(by).map((c) => Object.assign({ comp: c }, rec(by[c]))).sort((a, b) => b.p - a.p || b.winPct - a.winPct);
-      return { title: 'By competition', meta: rows.length + ' comps', blocks: [blk('Rank', { rows: rows.map((r) => rrow({ name: r.comp, center: true, right: [val(r.w + '-' + r.d + '-' + r.l)], wdl: wdlSegs(r.w, r.d, r.l) })).map((r) => Object.assign(r, { hasRk: false })) })] };
+      return { title: 'By competition', meta: rows.length + ' comps', blocks: [blk('Rank', { rows: rows.map((r) => Object.assign(rrow({ name: r.comp, center: true, right: [val(recLabel(r))], wdl: wdlSegs(r.w, r.d, r.l), hint: 'See the matches', go: L(r.comp, (m) => m.comp === r.comp, { note: recLabel(r) + ' · ' + r.gf + '–' + r.ga }) }), { hasRk: false })) })] };
     };
     S.winMargin = () => {
       const wm = [0, 0, 0]; MATCHES.forEach((m) => { const d = m.gf - m.ga; if (d > 0) wm[Math.min(d, 3) - 1] += 1; });
       const tw = wm[0] + wm[1] + wm[2];
-      return { title: 'Winning margins', meta: 'how games are decided', blocks: [histo(wm, ['by 1', 'by 2', 'by 3+'], 64), note(tw + ' wins · ' + wm[2] + ' by 3+ goals')] };
+      const by = (n) => (m) => { const d = m.gf - m.ga; return n === 3 ? d >= 3 : d === n; };
+      return { title: 'Winning margins', meta: 'how games are decided', blocks: [histo(wm, ['by 1', 'by 2', 'by 3+'], 64, [L('Won by 1', by(1)), L('Won by 2', by(2)), L('Won by 3+', by(3))]), note(tw + ' wins · ' + wm[2] + ' by 3+ goals')] };
     };
     S.resultRates = () => {
       const n = MATCHES.length;
       const pc = (f) => (MATCHES.filter(f).length / n) * 100;
-      const cs = pc((m) => m.ga === 0), fts = pc((m) => m.gf === 0), btts = pc((m) => m.gf > 0 && m.ga > 0);
-      return { title: 'Result rates', meta: 'clean sheets · BTTS', blocks: [hbars([hrow('CS', cs, cs.toFixed(0) + '%', 'var(--pos)'), hrow('FTS', fts, fts.toFixed(0) + '%', 'var(--neg)'), hrow('BTTS', btts, btts.toFixed(0) + '%', ACC)])] };
+      const fCs = (m) => m.ga === 0, fFts = (m) => m.gf === 0, fB = (m) => m.gf > 0 && m.ga > 0;
+      const cs = pc(fCs), fts = pc(fFts), btts = pc(fB);
+      return { title: 'Result rates', meta: 'clean sheets · BTTS', blocks: [hbars([hrow('CS', cs, cs.toFixed(0) + '%', 'var(--pos)', L('Clean sheets', fCs)), hrow('FTS', fts, fts.toFixed(0) + '%', 'var(--neg)', L('Failed to score', fFts)), hrow('BTTS', btts, btts.toFixed(0) + '%', ACC, L('Both teams scored', fB))])] };
     };
     S.fixtureCongestion = () => {
-      const b = { r: [], n: [], c: [] };
-      for (let i = 1; i < MATCHES.length; i++) { const gap = Math.round((new Date(MATCHES[i].iso) - new Date(MATCHES[i - 1].iso)) / 86400000); (gap <= 3 ? b.c : gap >= 6 ? b.r : b.n).push(MATCHES[i]); }
-      const rows = [['Rested ≥6d rest', b.r], ['Normal 4–5d rest', b.n], ['Congested ≤3d rest', b.c]].filter((x) => x[1].length).map((x) => { const r = rec(x[1]); return { label: x[0], value: r.ppg.toFixed(2), sub: 'ppg · ' + r.p }; });
+      const b = { r: [], n: [], c: [] }; const rest = {};
+      for (let i = 1; i < MATCHES.length; i++) { const gap = Math.round((new Date(MATCHES[i].iso) - new Date(MATCHES[i - 1].iso)) / 86400000); rest[MATCHES[i].id] = gap; (gap <= 3 ? b.c : gap >= 6 ? b.r : b.n).push(MATCHES[i]); }
+      const rows = [['Rested ≥6d rest', b.r], ['Normal 4–5d rest', b.n], ['Congested ≤3d rest', b.c]].filter((x) => x[1].length).map((x) => { const r = rec(x[1]); const ids = x[1].map((m) => m.id); return { label: x[0], value: r.ppg.toFixed(2), sub: 'ppg · ' + r.p, go: L(x[0], (m) => ids.indexOf(m.id) >= 0, { sub: (m) => mSub(m) + ' · ' + rest[m.id] + 'd rest' }) }; });
       return { title: 'Fixture congestion', meta: 'form by rest', blocks: [cmp(rows)] };
     };
     S.momentum = () => {
-      const last = MATCHES.slice(-5); const r = rec(last); const gd = r.gf - r.ga;
-      return { title: 'Momentum', meta: 'last 5', blocks: [blk('Momentum', { form: last.map((m) => ({ r: res(m), style: formDot(res(m), 20) })), rec: r.w + '-' + r.d + '-' + r.l, sub: r.gf + '–' + r.ga + ' · ' + (gd >= 0 ? '+' : '') + gd + ' GD' })] };
+      const last = MATCHES.slice(-5); const r = rec(last); const gd = r.gf - r.ga; const ids = last.map((m) => m.id);
+      return { title: 'Momentum', meta: 'last 5', blocks: [blk('Momentum', { form: last.map((m) => ({ r: res(m), style: formDot(res(m), 20) })), rec: recLabel(r), sub: r.gf + '–' + r.ga + ' · ' + (gd >= 0 ? '+' : '') + gd + ' GD', go: L('Last 5 matches', (m) => ids.indexOf(m.id) >= 0), hint: 'See the matches', style: btn('display: flex; align-items: center; justify-content: space-between; gap: 10px') })] };
     };
-    S.lead = () => ({ title: 'Playing style', lead: true, span: 1, blocks: [blk('PlayStyle', {
-      tags: [{ t: TEAM.poss > 55 ? 'Possession-Dominant' : TEAM.poss >= 45 ? 'Balanced Build-Up' : 'Counter-Attacking' }, { t: TEAM.oppda <= 18 ? 'High Press' : TEAM.oppda <= 26 ? 'Mid Block' : 'Low Block' }, { t: TEAM.conv >= 14 ? 'Clinical' : TEAM.conv >= 10 ? 'Efficient' : 'Wasteful' }],
-      metrics: [['Possession', TEAM.poss / 100, TEAM.poss + '%', 'Controls the ball'], ['xG / match', TEAM.xg / 4, TEAM.xg.toFixed(2), 'Quality of chances created'], ['Conversion', TEAM.conv / 25, TEAM.conv + '%', 'Shots turned into goals'], ['Pressing', Math.max(0.05, Math.min(1, (40 - TEAM.oppda) / 30)), TEAM.oppda + ' PPDA', 'Lower PPDA = presses higher']]
-        .map((x, i) => ({ label: x[0], raw: x[2], note: x[3], style: 'padding: 13px 15px' + (i ? '; border-top: 1px solid var(--line-soft)' : ''), barStyle: 'height: 100%; border-radius: 999px; background: var(--team); width: ' + Math.min(1, x[1]) * 100 + '%' }))
-    })] });
+    S.lead = () => {
+      const press = (m) => Math.round(Math.max(5, Math.min(100, ((40 - m.oppda) / 30) * 100)));
+      const gos = [D('Possession', (m) => m.poss, (v) => v + '%'), D('xG', (m) => m.xg, (v) => v.toFixed(2)), D('Shot conversion', (m) => (m.gf / m.shots) * 100, (v) => v.toFixed(0) + '%'), D('OPPDA', (m) => m.oppda, (v) => v.toFixed(1), { higherIsBetter: false, note: 'per match · lower = presses higher' })];
+      return { title: 'Playing style', lead: true, span: 1, blocks: [blk('PlayStyle', {
+        tags: [{ t: TEAM.poss > 55 ? 'Possession-Dominant' : TEAM.poss >= 45 ? 'Balanced Build-Up' : 'Counter-Attacking' }, { t: TEAM.oppda <= 18 ? 'High Press' : TEAM.oppda <= 26 ? 'Mid Block' : 'Low Block' }, { t: TEAM.conv >= 14 ? 'Clinical' : TEAM.conv >= 10 ? 'Efficient' : 'Wasteful' }],
+        metrics: [['Possession', TEAM.poss / 100, TEAM.poss + '%', 'Controls the ball'], ['xG / match', TEAM.xg / 4, TEAM.xg.toFixed(2), 'Quality of chances created'], ['Conversion', TEAM.conv / 25, TEAM.conv + '%', 'Shots turned into goals'], ['Pressing', Math.max(0.05, Math.min(1, (40 - TEAM.oppda) / 30)), TEAM.oppda + ' PPDA', 'Lower PPDA = presses higher']]
+          .map((x, i) => ({ label: x[0], raw: x[2], note: x[3], go: gos[i], hint: 'See every match', style: btn('display: block; padding: 13px 15px' + (i ? '; border-top: 1px solid var(--line-soft)' : '')), barStyle: 'height: 100%; border-radius: 999px; background: var(--team); width: ' + Math.min(1, x[1]) * 100 + '%' }))
+      })] };
+    };
     S.goalSource = () => {
       const t = GOAL_SOURCE.open + GOAL_SOURCE.pen + GOAL_SOURCE.og;
-      return { title: 'Goal source', meta: 'open · penalty', blocks: [hbars([hrow('Open', (GOAL_SOURCE.open / t) * 100, GOAL_SOURCE.open, ACC), hrow('Pen', (GOAL_SOURCE.pen / t) * 100, GOAL_SOURCE.pen, 'var(--gold)'), hrow('OG', (GOAL_SOURCE.og / t) * 100, GOAL_SOURCE.og, 'var(--sky)')])] };
+      return { title: 'Goal source', meta: 'open · penalty', blocks: [hbars([hrow('Open', (GOAL_SOURCE.open / t) * 100, GOAL_SOURCE.open, ACC, G('Open-play goals', (x) => !x.pen && !x.og)), hrow('Pen', (GOAL_SOURCE.pen / t) * 100, GOAL_SOURCE.pen, 'var(--gold)', G('Penalty goals', (x) => x.pen)), hrow('OG', (GOAL_SOURCE.og / t) * 100, GOAL_SOURCE.og, 'var(--sky)', G('Own goals', (x) => x.og))])] };
     };
     S.timing = () => {
       const t = TIMING.reduce((a, b) => a + b, 0);
-      return { title: 'Goal timing', meta: t + ' goals', span: 1, blocks: [histo(TIMING, TIMING_LBL, 92), blk('Halves', { first: TIMING[0] + TIMING[1] + TIMING[2] + TIMING[3], second: TIMING[4] + TIMING[5] + TIMING[6] + TIMING[7] })] };
+      const h = blk('Halves', { first: TIMING[0] + TIMING[1] + TIMING[2] + TIMING[3], second: TIMING[4] + TIMING[5] + TIMING[6] + TIMING[7], go1: G('1st-half goals', (x) => x.bucket <= 3), go2: G('2nd-half goals', (x) => x.bucket >= 4) });
+      return { title: 'Goal timing', meta: t + ' goals', span: 1, blocks: [histo(TIMING, TIMING_LBL, 92, TIMING_LBL.map((l, i) => G("Goals · " + l + "'", (x) => x.bucket === i))), h] };
     };
     S.fmMatchStats = () => {
       const rows = TEAM_CMP.filter((r) => st.tcAll || r[5]);
       const more = TEAM_CMP.length - TEAM_CMP.filter((r) => r[5]).length;
+      const perMatch = (r) => () => {
+        const f = CMP_FIELD[r[0]];
+        const usBase = r[3] != null ? r[3] : parseFloat(r[1]), themBase = r[4] != null ? r[4] : parseFloat(r[2]);
+        const dec = String(r[1]).indexOf('.') >= 0 ? 1 : 0;
+        this.drillList(r[0] + ' · us vs them', 'per match · ' + PLUGIN_IDS.length + ' plugin reports', MATCHES.filter((m) => PLUGIN_IDS.indexOf(m.id) >= 0).reverse().map((m) => {
+          const k = 0.8 + ((m.id * 13) % 40) / 100;
+          const us = f ? m[f] : +(usBase * k).toFixed(dec), them = f === 'poss' ? 100 - m.poss : +(themBase * (1.8 - k)).toFixed(dec);
+          return { m: m, label: mLabel(m), sub: mSub(m), v: us, display: us + (f === 'poss' ? '%' : '') + ' – ' + them + (f === 'poss' ? '%' : ''), tone: us >= them ? ACC : 'var(--ink-2)' };
+        }));
+      };
       return { title: 'Match stats · us vs them', meta: 'per game · 11 of 16 matches', span: 1, blocks: [blk('TeamCmp', {
-        rows: rows.map((r) => ({ label: r[0], us: r[1], them: r[2], hasBar: r[3] != null, usStyle: r[3] != null ? 'width: ' + (r[3] / (r[3] + r[4])) * 100 + '%; background: var(--team); border-radius: 2px' : '' })),
+        rows: rows.map((r) => ({ label: r[0], us: r[1], them: r[2], hasBar: r[3] != null, go: perMatch(r), hint: 'Every report', style: btn('display: block; padding: 7px 0; border-top: 1px solid var(--line-soft)'), usStyle: r[3] != null ? 'width: ' + (r[3] / (r[3] + r[4])) * 100 + '%; background: var(--team); border-radius: 2px' : '' })),
         toggle: () => this.setState({ tcAll: !st.tcAll }), expandedStr: st.tcAll ? 'true' : 'false', toggleLabel: st.tcAll ? 'Show less ↑' : 'Show all · +' + more + ' ↓'
       }), note('Only matches the in-game plugin sent a report for. Older ones join when you open their report in FM and press the dump key.')] };
     };
@@ -699,10 +790,10 @@ class Component extends DCLogic {
         [String(TEAM.corners), 'Corners/m', D('Corners', (m) => m.corners, (v) => String(v))],
         [String(TEAM.wood), 'Woodwork/m', D('Woodwork hit', (m) => m.wood, (v) => String(v))],
         [String(TEAM.offs), 'Offside/m', D('Offsides', (m) => m.offs, (v) => String(v))],
-        [String(TEAM.pens), 'Pens', null]
+        [String(TEAM.pens), 'Pens', G('Penalty goals', (x) => x.pen)]
       ];
       return { title: 'Attack & build-up', span: 1, blocks: [
-        blk('RingBars', { ring: ring(TEAM.poss, TEAM.poss + '%', 'POSS', ACC, 66), rows: [
+        blk('RingBars', { ring: ring(TEAM.poss, TEAM.poss + '%', 'POSS', ACC, 66, D('Possession', (m) => m.poss, (v) => v + '%')), rows: [
           hrow('xG/m', Math.min(100, (TEAM.xg / 3) * 100), TEAM.xg.toFixed(2), ACC, D('xG', (m) => m.xg, (v) => v.toFixed(2))),
           hrow('Shots', Math.min(100, (shotsPg / 20) * 100), shotsPg.toFixed(1), ACC, D('Shots', (m) => m.shots, (v) => String(v))),
           hrow('Conv', TEAM.conv, TEAM.conv + '%', 'var(--gold)', D('Shot conversion', conv, (v) => v.toFixed(0) + '%'))
@@ -715,13 +806,13 @@ class Component extends DCLogic {
       const cs = MATCHES.filter((m) => m.ga === 0).length, gd = TEAM.gf - TEAM.ga;
       const conceded = D('Goals conceded', (m) => m.ga, (v) => String(v), { higherIsBetter: false, tone: (v) => (v === 0 ? 'var(--pos)' : undefined) });
       return { title: 'Defence & discipline', blocks: [
-        blk('BigTiles', { big: cs, caption: 'clean sheets', tiles: [tile(TEAM.ga, 'Conceded', null, conceded), tile((TEAM.ga / TEAM.mp).toFixed(2), 'GA/game', null, conceded), tile(TEAM.oppda, 'OPPDA', null, null)] }),
-        tiles([tile((gd >= 0 ? '+' : '') + gd, 'GD', gd >= 0 ? 'var(--pos)' : 'var(--neg)', D('Goal difference', (m) => m.gf - m.ga, (v) => (v >= 0 ? '+' : '') + v, { tone: (v) => (v > 0 ? 'var(--pos)' : v < 0 ? 'var(--neg)' : undefined) })), tile(TEAM.fouls, 'Fouls/m'), tile(TEAM.yellow, 'Yellow'), tile(TEAM.red, 'Red', 'var(--neg)')], 4)
+        blk('BigTiles', { big: cs, caption: 'clean sheets', bigGo: L('Clean sheets', (m) => m.ga === 0), tiles: [tile(TEAM.ga, 'Conceded', null, conceded), tile((TEAM.ga / TEAM.mp).toFixed(2), 'GA/game', null, conceded), tile(TEAM.oppda, 'OPPDA', null, D('OPPDA', (m) => m.oppda, (v) => v.toFixed(1), { higherIsBetter: false, note: 'per match · lower = presses higher' }))] }),
+        tiles([tile((gd >= 0 ? '+' : '') + gd, 'GD', gd >= 0 ? 'var(--pos)' : 'var(--neg)', D('Goal difference', (m) => m.gf - m.ga, (v) => (v >= 0 ? '+' : '') + v, { tone: (v) => (v > 0 ? 'var(--pos)' : v < 0 ? 'var(--neg)' : undefined) })), tile(TEAM.fouls, 'Fouls/m', null, D('Fouls', (m) => FOULS[m.id], (v) => String(v), { higherIsBetter: false })), tile(TEAM.yellow, 'Yellow', null, D('Yellow cards', (m) => YELLOWS[m.id], (v) => String(v), { tone: 'var(--gold)' })), tile(TEAM.red, 'Red', 'var(--neg)', L('Red cards', (m) => m.id === RED_MATCH))], 4)
       ] };
     };
     S.redCardImpact = () => {
       const w = rec(MATCHES.filter((m) => m.id === RED_MATCH)), wo = rec(MATCHES.filter((m) => m.id !== RED_MATCH));
-      return { title: 'Red-card impact', meta: 'with vs without', blocks: [cmp([{ label: 'No red card', value: wo.ppg.toFixed(2), sub: wo.p + ' games' }, { label: 'After a red', value: w.ppg.toFixed(2), sub: w.p + ' game' + (w.p === 1 ? '' : 's') }])] };
+      return { title: 'Red-card impact', meta: 'with vs without', blocks: [cmp([{ label: 'No red card', value: wo.ppg.toFixed(2), sub: wo.p + ' games', go: L('No red card', (m) => m.id !== RED_MATCH) }, { label: 'After a red', value: w.ppg.toFixed(2), sub: w.p + ' game' + (w.p === 1 ? '' : 's'), go: L('After a red', (m) => m.id === RED_MATCH) }])] };
     };
     S.tacticalDna = () => {
       const press = Math.round(Math.max(5, Math.min(100, ((40 - TEAM.oppda) / 30) * 100)));
@@ -729,7 +820,7 @@ class Component extends DCLogic {
       if (TEAM.oppda <= 18) tags.push('High press'); else if (TEAM.oppda > 26) tags.push('Low block');
       if (TEAM.conv >= 15) tags.push('Clinical');
       return { title: 'Tactical DNA', meta: 'playing identity', blocks: [
-        blk('Pills', { pills: tags.map((t, i) => ({ t: t, style: tonePill(['accent', 'sky', 'gold', 'pos'][i % 4]) })) }),
+        blk('Pills', { pills: tags.map((t, i) => ({ t: t, go: noop, hint: '', style: BTN + 'width: auto; cursor: default; ' + tonePill(['accent', 'sky', 'gold', 'pos'][i % 4]) })) }),
         hbars([
           hrow('Poss', TEAM.poss, TEAM.poss + '%', ACC, D('Possession', (m) => m.poss, (v) => v + '%')),
           hrow('Press', press, press + '%', ACC, D('Press intensity', (m) => Math.round(Math.max(5, Math.min(100, ((40 - m.oppda) / 30) * 100))), (v) => v + '%')),
@@ -739,9 +830,9 @@ class Component extends DCLogic {
     };
     // Players · Goals
     S.goalContributions = () => {
-      const rows = SQUAD.map((p) => ({ name: p.name, g: p.g, a: p.a, v: p.g + p.a })).filter((p) => p.v > 0).sort((a, b) => b.v - a.v || b.g - a.g).slice(0, 6);
+      const rows = SQUAD.map((p) => ({ name: p.name, g: p.g, a: p.a, v: p.g + p.a, p: p })).filter((p) => p.v > 0).sort((a, b) => b.v - a.v || b.g - a.g).slice(0, 6);
       const mx = rows[0].v;
-      return { title: 'Goal contributions', meta: 'G + A', span: 1, blocks: [blk('Rank', { rows: rows.map((p, i) => rrow({ rk: i + 1, name: p.name, right: [val(p.v)], bar: [(p.v / mx) * 100, 'var(--gold)'], sub: p.g + 'G · ' + p.a + 'A', hint: 'Goal involvements per match', go: () => this.drillPlayer(p) })) })] };
+      return { title: 'Goal contributions', meta: 'G + A', span: 1, blocks: [blk('Rank', { rows: rows.map((p, i) => rrow({ rk: i + 1, name: p.name, right: [val(p.v)], bar: [(p.v / mx) * 100, 'var(--gold)'], sub: p.g + 'G · ' + p.a + 'A', hint: 'Goal involvements per match', go: () => this.drillPlayer(p.p) })) })] };
     };
     S.per90Leaderboard = () => {
       const META = { goals: ['Goals / 90', 'G', 'var(--pos)'], assists: ['Assists / 90', 'A', 'var(--sky)'], contrib: ['G+A / 90', 'G+A', 'var(--gold)'] };
@@ -750,7 +841,7 @@ class Component extends DCLogic {
       const mx = rows.length ? rows[0].v : 1;
       return { title: 'Per-90 leaderboard', meta: 'min 180 min · plugin matches only', span: 1, blocks: [
         blk('Chips', { chips: Object.keys(META).map((key) => { const on = key === k; const c = META[key][2]; return { label: META[key][0], on: on ? 'true' : 'false', go: () => this.setState({ p90: key }), style: 'padding: 5px 10px; border-radius: 999px; font: 700 11px Archivo, sans-serif; cursor: pointer; border: 1px solid ' + (on ? c : 'var(--line)') + '; background: ' + (on ? 'color-mix(in srgb, ' + c + ' 15%, var(--surface))' : 'var(--surface-2)') + '; color: ' + (on ? c : 'var(--ink-2)') }; }) }),
-        blk('Rank', { rows: rows.map((r, i) => rrow({ rk: i + 1, name: r.p.name, right: [val(r.v)], bar: [(r.v / mx) * 100, META[k][2]], sub: r.raw + ' ' + META[k][1] + ' · ' + MINUTES[r.p.name] + ' min · ' + r.p.pos })) })
+        blk('Rank', { rows: rows.map((r, i) => rrow({ rk: i + 1, name: r.p.name, right: [val(r.v)], bar: [(r.v / mx) * 100, META[k][2]], sub: r.raw + ' ' + META[k][1] + ' · ' + MINUTES[r.p.name] + ' min · ' + r.p.pos, hint: 'Goal involvements per match', go: () => this.drillPlayer(r.p) })) })
       ] };
     };
     S.decisiveness = () => {
@@ -763,7 +854,8 @@ class Component extends DCLogic {
       const sc = SQUAD.filter((p) => p.g > 0).sort((a, b) => b.g - a.g);
       const top3 = sc[0].g + sc[1].g + sc[2].g; const pct = Math.round((top3 / TEAM.gf) * 100);
       const b = 'font-weight: 700; color: var(--ink)';
-      return { title: 'Squad reliance', meta: 'goal concentration', blocks: [blk('RingText', { ring: ring(pct, pct + '%', 'TOP 3', 'var(--gold)', 66), parts: [{ t: 'Top 3 scorers make ', style: '' }, { t: pct + '%', style: b }, { t: ' of goals. ', style: '' }, { t: String(sc.length), style: b }, { t: ' different scorers.', style: '' }] })] };
+      const go = PL('Scorers', sc.length + ' different scorers · ' + TEAM.gf + ' goals', sc.map((p) => [p.name, p.g, Math.round((p.g / TEAM.gf) * 100) + '% of goals · ' + p.pos]));
+      return { title: 'Squad reliance', meta: 'goal concentration', blocks: [blk('RingText', { ring: ring(pct, pct + '%', 'TOP 3', 'var(--gold)', 66, go), parts: [{ t: 'Top 3 scorers make ', style: '' }, { t: pct + '%', style: b }, { t: ' of goals. ', style: '' }, { t: String(sc.length), style: b }, { t: ' different scorers.', style: '' }] })] };
     };
     S.penaltySpecialists = () => ({ title: 'Penalty specialists', meta: 'spot-kicks', blocks: [blk('Rank', { rows: PENS.map((r, i) => rrow({ rk: i + 1, name: r[0], right: [val(r[1])], bar: [(r[1] / PENS[0][1]) * 100, 'var(--gold)'], hint: 'Open player profile', go: P(r[0]) })) })] });
     S.youthImpact = () => {
@@ -782,15 +874,16 @@ class Component extends DCLogic {
     S.playerMilestones = () => {
       const items = [];
       SQUAD.forEach((p) => {
-        const g = [50, 30, 20, 10, 5].find((t) => p.g >= t); if (g) items.push({ n: g, player: p.name, label: g + ' goals', detail: p.g + ' this season' });
-        const a = [20, 10, 5].find((t) => p.a >= t); if (a) items.push({ n: a, player: p.name, label: a + ' assists', detail: p.a + ' this season' });
+        const g = [50, 30, 20, 10, 5].find((t) => p.g >= t); if (g) items.push({ n: g, p: p, label: g + ' goals', detail: p.g + ' this season' });
+        const a = [20, 10, 5].find((t) => p.a >= t); if (a) items.push({ n: a, p: p, label: a + ' assists', detail: p.a + ' this season' });
       });
       items.sort((x, y) => y.n - x.n);
-      return { title: 'Player milestones', meta: 'this season', span: 1, blocks: [blk('Milestones', { items: items.slice(0, 8).map((m) => ({ crest: crestOf(m.player), crestStyle: crestStyle(30), label: m.label, detail: m.player + ' · ' + m.detail })) })] };
+      return { title: 'Player milestones', meta: 'this season', span: 1, blocks: [blk('Milestones', { items: items.slice(0, 8).map((m) => ({ crest: crestOf(m.p.name), crestStyle: crestStyle(30), label: m.label, detail: m.p.name + ' · ' + m.detail, go: () => this.drillPlayer(m.p), hint: 'Goal involvements per match', style: btn('display: flex; gap: 11px; align-items: center; padding: 8px 11px; background: var(--surface-2); border-radius: 11px') })) })] };
     };
     S.ratingsHistogram = () => {
       const n = HISTO.reduce((a, b) => a + b, 0); const p7 = Math.round(((HISTO[3] + HISTO[4] + HISTO[5] + HISTO[6]) / n) * 100);
-      return { title: 'Ratings distribution', meta: 'avg 7.12', span: 1, blocks: [histo(HISTO, HISTO_LBL, 80), note(p7 + '% of ratings were 7.0+ across ' + n + ' performances')] };
+      const gos = HISTO_LBL.map((l, i) => () => { const rows = PERFS.filter((x) => x.b === i); this.drillList('Ratings · ' + l, rows.length + ' performances', rows.map((x) => ({ m: x.m, label: x.p, sub: mLabel(x.m) + ' · ' + mSub(x.m), v: x.r, display: x.r.toFixed(1), tone: x.r >= 7 ? 'var(--pos)' : x.r < 6 ? 'var(--neg)' : ACC }))); });
+      return { title: 'Ratings distribution', meta: 'avg 7.12', span: 1, blocks: [histo(HISTO, HISTO_LBL, 80, gos), note(p7 + '% of ratings were 7.0+ across ' + n + ' performances')] };
     };
     S.hotPlayers = () => {
       const rows = HOT.map((h) => ({ name: h[0], avg: h[1], g: h[2], a: h[3], heat: h[1] * 10 + h[2] * 5 + h[3] * 3 })).sort((a, b) => b.heat - a.heat);
@@ -815,26 +908,29 @@ class Component extends DCLogic {
       const n = TABLE.length, cut = n >= 14 ? 6 : Math.max(2, Math.floor(n / 4));
       const zoneOf = {}; const teams = { top: [], middle: [], bottom: [] };
       TABLE.forEach((t, idx) => { if (t[0] === 'Maccabi Haifa') return; const z = idx < cut ? 'top' : idx >= n - cut ? 'bottom' : 'middle'; zoneOf[t[0]] = z; teams[z].push(t[0]); });
-      const lm = MATCHES.filter((m) => m.comp === LEAGUE);
+      const isLg = (m) => m.comp === LEAGUE;
+      const lm = MATCHES.filter(isLg);
       const ov = rec(lm);
       const ppmOf = (r) => (r.p ? (r.w * 3 + r.d) / r.p : 0);
-      const mini = (l, v, tone) => ({ l: l, v: v, vStyle: 'font-size: 16px; font-weight: 700; margin-top: 2px; color: ' + (tone === 'team' ? 'var(--accent-strong)' : tone === 'loss' ? 'var(--neg)' : 'var(--ink)') });
+      const mini = (l, v, tone, go, bg) => ({ l: l, v: v, go: go || noop, hint: 'See the matches', style: btn('display: block; text-align: center; padding: 8px; border-radius: 12px; border: 1px solid var(--line-soft); background: ' + (bg || 'var(--surface-2)')), vStyle: 'font-size: 16px; font-weight: 700; margin-top: 2px; color: ' + (tone === 'team' ? 'var(--accent-strong)' : tone === 'loss' ? 'var(--neg)' : 'var(--ink)') });
       const zr = {}; ['top', 'middle', 'bottom'].forEach((z) => { zr[z] = rec(lm.filter((m) => zoneOf[m.opp] === z)); });
-      const bar = (label, ppm, color) => ({ label: label, v: ppm.toFixed(2), style: 'height: 100%; background: ' + color + '; width: ' + Math.min(100, (ppm / 3) * 100) + '%' });
+      const inZone = (z) => (m) => isLg(m) && zoneOf[m.opp] === z;
+      const bar = (label, ppm, color, go) => ({ label: label, v: ppm.toFixed(2), go: go, hint: 'See the matches', rowStyle: btn('display: flex; align-items: center; gap: 8px'), style: 'height: 100%; background: ' + color + '; width: ' + Math.min(100, (ppm / 3) * 100) + '%' });
       const sizes = { top: teams.top.length, middle: teams.middle.length, bottom: teams.bottom.length };
       const ZD = [['top', 'Top', '🏆', 'var(--gold)', '(1–' + sizes.top + ')'], ['middle', 'Middle', '📊', 'var(--sky)', '(' + (sizes.top + 1) + '–' + (sizes.top + sizes.middle) + ')'], ['bottom', 'Bottom', '📉', 'var(--neg)', '(' + (sizes.top + sizes.middle + 1) + '–' + n + ')']];
+      const allLg = L(LEAGUE + ' matches', isLg, { note: recLabel(ov) + ' · ' + ov.pts + ' pts' });
       return { title: 'League analysis', meta: 'by table zone', span: 1, blocks: [blk('League', {
         snaps: SNAPS.map((s) => { const on = s.md === snap.md; return { label: s.md + 'M', on: on ? 'true' : 'false', go: () => this.setState({ snap: s.md }), style: 'padding: 4px 10px; border-radius: 999px; font: 600 11px Archivo, sans-serif; cursor: pointer; border: 1px solid ' + (on ? 'color-mix(in srgb, var(--team) 55%, transparent)' : 'var(--line)') + '; background: ' + (on ? 'var(--accent-soft)' : 'var(--surface-2)') + '; color: ' + (on ? 'var(--accent-strong)' : 'var(--ink-2)') }; }),
         header: LEAGUE + ' · zones defined by matchday ' + snap.md,
-        minis: [mini('W-D-L', ov.w + '-' + ov.d + '-' + ov.l), mini('GF:GA', ov.gf + ':' + ov.ga), mini('GD', (ov.gf - ov.ga >= 0 ? '+' : '') + (ov.gf - ov.ga), ov.gf >= ov.ga ? 'team' : 'loss'), mini('PTS', ov.pts, 'team'), mini('Deduction', '—'), mini('PPM', ov.ppg.toFixed(2))],
-        bars: [bar('Overall', ov.ppg, 'var(--team)'), bar('vs Top', ppmOf(zr.top), 'var(--gold)'), bar('vs Middle', ppmOf(zr.middle), 'var(--sky)'), bar('vs Bottom', ppmOf(zr.bottom), 'var(--neg)')],
+        minis: [mini('W-D-L', recLabel(ov), null, allLg), mini('GF:GA', ov.gf + ':' + ov.ga, null, allLg), mini('GD', (ov.gf - ov.ga >= 0 ? '+' : '') + (ov.gf - ov.ga), ov.gf >= ov.ga ? 'team' : 'loss', allLg), mini('PTS', ov.pts, 'team', allLg), mini('Deduction', '—', null, allLg), mini('PPM', ov.ppg.toFixed(2), null, allLg)],
+        bars: [bar('Overall', ov.ppg, 'var(--team)', allLg), bar('vs Top', ppmOf(zr.top), 'var(--gold)', L('vs top zone', inZone('top'))), bar('vs Middle', ppmOf(zr.middle), 'var(--sky)', L('vs middle zone', inZone('middle'))), bar('vs Bottom', ppmOf(zr.bottom), 'var(--neg)', L('vs bottom zone', inZone('bottom')))],
         zones: ZD.map((z) => {
-          const r = zr[z[0]]; const ppm = ppmOf(r); const d = ppm - ov.ppg; const gd = r.gf - r.ga;
-          const h2h = teams[z[0]].map((t) => ({ t: t, r: rec(lm.filter((m) => m.opp === t)) })).filter((x) => x.r.p > 0).map((x) => ({ team: x.t, w: x.r.w, d: x.r.d, l: x.r.l, score: x.r.gf + ':' + x.r.ga }));
+          const r = zr[z[0]]; const ppm = ppmOf(r); const d = ppm - ov.ppg; const gd = r.gf - r.ga; const zg = L(z[1] + ' zone · ' + LEAGUE, inZone(z[0]), { note: recLabel(r) + ' · ' + r.pts + ' pts' });
+          const h2h = teams[z[0]].map((t) => ({ t: t, r: rec(lm.filter((m) => m.opp === t)) })).filter((x) => x.r.p > 0).map((x) => ({ team: x.t, w: x.r.w, d: x.r.d, l: x.r.l, score: x.r.gf + ':' + x.r.ga, go: L('vs ' + x.t, (m) => isLg(m) && m.opp === x.t), hint: 'See the meetings', style: btn('display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line-soft)') }));
           return {
             title: z[1], emoji: z[2], range: z[4], count: sizes[z[0]] + ' clubs · ' + r.p + ' played',
             cardStyle: 'display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid var(--line-soft); border-left: 4px solid color-mix(in srgb, ' + z[3] + ' 60%, transparent); background: var(--surface-2)',
-            minis: [mini('W-D-L', r.w + '-' + r.d + '-' + r.l), mini('GF:GA', r.gf + ':' + r.ga), mini('GD', (gd >= 0 ? '+' : '') + gd, gd >= 0 ? 'team' : 'loss'), mini('PTS', r.pts, 'team')],
+            minis: [mini('W-D-L', recLabel(r), null, zg, 'var(--surface)'), mini('GF:GA', r.gf + ':' + r.ga, null, zg, 'var(--surface)'), mini('GD', (gd >= 0 ? '+' : '') + gd, gd >= 0 ? 'team' : 'loss', zg, 'var(--surface)'), mini('PTS', r.pts, 'team', zg, 'var(--surface)')],
             ppm: ppm.toFixed(2), ppmStyle: 'height: 100%; background: var(--team); width: ' + Math.min(100, (ppm / 3) * 100) + '%',
             delta: (d >= 0 ? '+' : '') + d.toFixed(2), deltaStyle: 'font-size: 10px; padding: 2px 6px; border-radius: 4px; color: ' + (d > 0 ? 'var(--pos)' : d < 0 ? 'var(--neg)' : 'var(--ink-3)') + '; background: ' + (d > 0 ? 'var(--pos-soft)' : d < 0 ? 'var(--neg-soft)' : 'var(--surface-3)'),
             h2h: h2h
@@ -844,53 +940,60 @@ class Component extends DCLogic {
     };
     S.positionTimeline = () => {
       const s0 = SNAPS[0], s1 = SNAPS[SNAPS.length - 1];
-      return { title: 'League position', meta: 'matchday by matchday', span: 1, blocks: [line(SNAPS.map((s) => s.pos), 'var(--team)', 64, { invert: true, dots: true, left: 'Started ' + ord(s0.pos), right: 'Now ' + ord(s1.pos), rightStyle: 'color: ' + (s1.pos <= s0.pos ? 'var(--pos)' : 'var(--ink-3)') })] };
+      const go = () => this.drillList('League position', 'by uploaded table', SNAPS.slice().reverse().map((s) => ({ label: 'Matchday ' + s.md, sub: LEAGUE + ' table', v: TABLE.length + 1 - s.pos, display: ord(s.pos), tone: s.pos <= 1 ? 'var(--gold)' : ACC })), { keep: true });
+      return { title: 'League position', meta: 'matchday by matchday', span: 1, blocks: [line(SNAPS.map((s) => s.pos), 'var(--team)', 64, { go: go, invert: true, dots: true, left: 'Started ' + ord(s0.pos), right: 'Now ' + ord(s1.pos), rightStyle: 'color: ' + (s1.pos <= s0.pos ? 'var(--pos)' : 'var(--ink-3)') })] };
     };
     S.strengthOfSchedule = () => {
       const pos = {}; TABLE.forEach((t) => { if (t[0] !== 'Maccabi Haifa') pos[t[0]] = t[1]; });
-      const top = rec(MATCHES.filter((m) => pos[m.opp] != null && pos[m.opp] <= 6)), rest = rec(MATCHES.filter((m) => pos[m.opp] != null && pos[m.opp] > 6));
-      return { title: 'Strength of schedule', meta: 'by opponent tier', blocks: [cmp([{ label: 'vs top 6', value: top.ppg.toFixed(2), sub: top.p + ' games' }, { label: 'vs the rest', value: rest.ppg.toFixed(2), sub: rest.p + ' games' }])] };
+      const fTop = (m) => pos[m.opp] != null && pos[m.opp] <= 6, fRest = (m) => pos[m.opp] != null && pos[m.opp] > 6;
+      const top = rec(MATCHES.filter(fTop)), rest = rec(MATCHES.filter(fRest));
+      const sub = (m) => mSub(m) + ' · ' + ord(pos[m.opp]) + ' in table';
+      return { title: 'Strength of schedule', meta: 'by opponent tier', blocks: [cmp([{ label: 'vs top 6', value: top.ppg.toFixed(2), sub: top.p + ' games', go: L('vs the top 6', fTop, { sub: sub }) }, { label: 'vs the rest', value: rest.ppg.toFixed(2), sub: rest.p + ' games', go: L('vs the rest', fRest, { sub: sub }) }])] };
     };
     S.rollingForm = () => {
       const series = MATCHES.map((m, i) => { const w = MATCHES.slice(Math.max(0, i - 4), i + 1); return w.reduce((s, x) => s + ptsOf(x), 0) / w.length; });
-      return { title: 'Rolling form', meta: '5-match PPG', span: 1, blocks: [line(series, 'var(--pos)', 56, { left: 'Peak ' + Math.max.apply(null, series).toFixed(2) + ' ppg · now ' + series[series.length - 1].toFixed(2) })] };
+      const go = () => this.drillList('Rolling form', '5-match PPG after each game', MATCHES.map((m, i) => ({ m: m, label: mLabel(m), sub: mSub(m) + ' · ' + m.gf + '–' + m.ga, v: series[i], display: series[i].toFixed(2), tone: series[i] >= 2 ? 'var(--pos)' : series[i] >= 1 ? ACC : 'var(--neg)' })).reverse(), { keep: true });
+      return { title: 'Rolling form', meta: '5-match PPG', span: 1, blocks: [line(series, 'var(--pos)', 56, { go: go, left: 'Peak ' + Math.max.apply(null, series).toFixed(2) + ' ppg · now ' + series[series.length - 1].toFixed(2) })] };
     };
     S.xgAnalysis = () => {
       const xf = MATCHES.reduce((s, m) => s + m.xg, 0) / MATCHES.length, af = TEAM.gf / MATCHES.length, d = af - xf, mx = Math.max(xf, af);
-      return { title: 'xG analysis', meta: 'xG vs actual', blocks: [hbars([hrow('xG/m', (xf / mx) * 100, xf.toFixed(2), 'var(--ink-3)'), hrow('Actual', (af / mx) * 100, af.toFixed(2), d >= 0 ? 'var(--pos)' : 'var(--neg)')]), note((d >= 0 ? 'Overperforming' : 'Underperforming') + ' xG by ' + Math.abs(d).toFixed(2) + ' per game')] };
+      return { title: 'xG analysis', meta: 'xG vs actual', blocks: [hbars([hrow('xG/m', (xf / mx) * 100, xf.toFixed(2), 'var(--ink-3)', D('xG', (m) => m.xg, (v) => v.toFixed(2))), hrow('Actual', (af / mx) * 100, af.toFixed(2), d >= 0 ? 'var(--pos)' : 'var(--neg)', D('Goals vs xG', (m) => m.gf - m.xg, (v, m) => m.gf + ' vs ' + m.xg.toFixed(1), { tone: (v) => (v >= 0 ? 'var(--pos)' : 'var(--neg)') }))]), note((d >= 0 ? 'Overperforming' : 'Underperforming') + ' xG by ' + Math.abs(d).toFixed(2) + ' per game')] };
     };
-
     // ── Streaks & Records ──
-    const lineRow = (o) => ({ k: o.k || '', hasK: !!o.k, t: o.t, v: o.v, tStyle: o.tStyle || 'font-size: 12.5px; font-weight: 600; margin-top: 2px', vStyle: o.vStyle || 'font-size: 11px; color: var(--ink-3); text-align: right', style: 'display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: ' + (o.pad || '9px 0') + (o.last ? '' : '; border-bottom: 1px solid var(--line-soft)') });
+    const lineRow = (o) => ({ go: o.go || noop, hint: o.hint || 'See the match', k: o.k || '', hasK: !!o.k, t: o.t, v: o.v, tStyle: o.tStyle || 'font-size: 12.5px; font-weight: 600; margin-top: 2px', vStyle: o.vStyle || 'font-size: 11px; color: var(--ink-3); text-align: right', style: btn('display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: ' + (o.pad || '9px 0') + (o.last ? '' : '; border-bottom: 1px solid var(--line-soft)') + (o.go ? '' : '; cursor: default')) });
     S.timeline = () => {
       const gd = TEAM.gf - TEAM.ga;
-      return { title: 'Season timeline', meta: 'cumulative points', span: 1, blocks: [line(PTS, 'var(--team)', 60, { left: PTS[PTS.length - 1] + ' points from ' + PTS.length + ' games · ' + (gd >= 0 ? '+' : '') + gd + ' GD' })] };
+      const go = () => this.drillList('Season timeline', 'points after each game', MATCHES.map((m, i) => ({ m: m, label: mLabel(m), sub: mSub(m) + ' · ' + m.gf + '–' + m.ga, v: PTS[i], display: PTS[i] + ' pts', tone: res(m) === 'W' ? 'var(--pos)' : res(m) === 'L' ? 'var(--neg)' : ACC })).reverse(), { keep: true });
+      return { title: 'Season timeline', meta: 'cumulative points', span: 1, blocks: [line(PTS, 'var(--team)', 60, { go: go, left: PTS[PTS.length - 1] + ' points from ' + PTS.length + ' games · ' + (gd >= 0 ? '+' : '') + gd + ' GD' })] };
     };
     S.milestones = () => {
       const cum = []; let c = 0; MATCHES.forEach((m) => { c += m.gf; cum.push(c); });
       const fw = MATCHES.findIndex((m) => m.gf > m.ga), fc = MATCHES.findIndex((m) => m.ga === 0);
-      const items = [['First win', fw >= 0 ? MATCHES[fw].opp + ' · MD ' + (fw + 1) : 'Not yet', fw >= 0], ['First clean sheet', fc >= 0 ? MATCHES[fc].opp + ' · MD ' + (fc + 1) : 'Not yet', fc >= 0]];
-      [10, 25, 50, 100].forEach((t) => { const i = cum.findIndex((x) => x >= t); items.push([t + ' goals scored', i >= 0 ? 'MD ' + (i + 1) : 'Not yet', i >= 0]); });
-      items.push(['Leading scorer', '[Player A] · 14 goals', true]);
-      return { title: 'Season milestones', blocks: [blk('Lines', { rows: items.map((x, i) => lineRow({ t: x[0], v: x[1], pad: '8px 0', last: i === items.length - 1, tStyle: 'font-weight: 700; font-size: 13px; opacity: ' + (x[2] ? 1 : 0.5) })) })] };
+      const one = (i, t) => (i >= 0 ? L(t, (m) => m.id === MATCHES[i].id) : null);
+      const items = [['First win', fw >= 0 ? MATCHES[fw].opp + ' · MD ' + (fw + 1) : 'Not yet', fw >= 0, one(fw, 'First win')], ['First clean sheet', fc >= 0 ? MATCHES[fc].opp + ' · MD ' + (fc + 1) : 'Not yet', fc >= 0, one(fc, 'First clean sheet')]];
+      [10, 25, 50, 100].forEach((t) => { const i = cum.findIndex((x) => x >= t); items.push([t + ' goals scored', i >= 0 ? 'MD ' + (i + 1) : 'Not yet', i >= 0, i >= 0 ? G(t + ' goals scored', (x) => x.m.id <= MATCHES[i].id) : null]); });
+      items.push(['Leading scorer', '[Player A] · 14 goals', true, () => this.drillPlayer(SQUAD.find((p) => p.name === '[Player A]'))]);
+      return { title: 'Season milestones', blocks: [blk('Lines', { rows: items.map((x, i) => lineRow({ go: x[3], hint: x[3] ? 'See it' : '', t: x[0], v: x[1], pad: '8px 0', last: i === items.length - 1, tStyle: 'font-weight: 700; font-size: 13px; opacity: ' + (x[2] ? 1 : 0.5) })) })] };
     };
     S.halfSeason = () => {
       const mid = Math.floor(MATCHES.length / 2); const a = rec(MATCHES.slice(0, mid)), b = rec(MATCHES.slice(mid));
-      return { title: 'Half-season split', blocks: [cmp([{ label: 'First half (' + a.p + ')', value: a.ppg.toFixed(2), sub: a.w + 'W · ' + a.winPct + '%' }, { label: 'Second half (' + b.p + ')', value: b.ppg.toFixed(2), sub: b.w + 'W · ' + b.winPct + '%' }])] };
+      return { title: 'Half-season split', blocks: [cmp([{ label: 'First half (' + a.p + ')', value: a.ppg.toFixed(2), sub: a.w + 'W · ' + a.winPct + '%', go: L('First half', (m) => MATCHES.indexOf(m) < mid) }, { label: 'Second half (' + b.p + ')', value: b.ppg.toFixed(2), sub: b.w + 'W · ' + b.winPct + '%', go: L('Second half', (m) => MATCHES.indexOf(m) >= mid) }])] };
     };
     S.dominance = () => {
-      const parts = { Possession: [], xG: [], 'Pass accuracy': [], Shots: [], CCC: [] }; let sum = 0;
+      const parts = { Possession: [], xG: [], 'Pass accuracy': [], Shots: [], CCC: [] }; let sum = 0; const per = {};
       MATCHES.forEach((m) => {
         const p = [m.poss / 100, Math.min(m.xg / 3, 1), m.pass / 100, Math.min(m.shots / 20, 1), Math.min(m.ccc / 5, 1)];
         Object.keys(parts).forEach((k, i) => parts[k].push(Math.round(p[i] * 100)));
-        sum += (p.reduce((s, x) => s + x, 0) / p.length) * 100;
+        per[m.id] = (p.reduce((s, x) => s + x, 0) / p.length) * 100; sum += per[m.id];
       });
       const avg = sum / MATCHES.length;
-      return { title: 'Dominance index', blocks: [blk('RingBars', { ring: ring(avg, avg.toFixed(0), 'INDEX', 'var(--gold)', 66), rows: Object.keys(parts).map((k) => { const v = parts[k].reduce((s, x) => s + x, 0) / parts[k].length; return hrow(k, v, v.toFixed(0) + '%', ACC, null, 64); }) })] };
+      return { title: 'Dominance index', blocks: [blk('RingBars', { ring: ring(avg, avg.toFixed(0), 'INDEX', 'var(--gold)', 66, D('Dominance index', (m) => per[m.id], (v) => v.toFixed(0))), rows: Object.keys(parts).map((k, ki) => { const v = parts[k].reduce((s, x) => s + x, 0) / parts[k].length; return hrow(k, v, v.toFixed(0) + '%', ACC, D(k + ' · dominance', (m) => parts[k][MATCHES.indexOf(m)], (x) => x + '%'), 64); }) })] };
     };
     S.seasonStreaks = () => {
       const longest = (f) => { let b = 0, c = 0; MATCHES.forEach((m) => { if (f(m)) { c += 1; b = Math.max(b, c); } else c = 0; }); return b; };
-      return { title: 'Season streaks', meta: 'longest runs', blocks: [tiles([tile(longest((m) => m.gf > m.ga), 'Win', 'var(--pos)'), tile(longest((m) => m.gf >= m.ga), 'Unbeaten', ACC), tile(longest((m) => m.gf > 0), 'Scoring', 'var(--gold)'), tile(longest((m) => m.ga === 0), 'CS', 'var(--sky)')], 4)] };
+      const run = (f, t) => { let b = [], c = []; MATCHES.forEach((m) => { if (f(m)) { c = c.concat([m.id]); if (c.length > b.length) b = c; } else c = []; }); return L(t + ' · ' + b.length + ' in a row', (m) => b.indexOf(m.id) >= 0); };
+      const fW = (m) => m.gf > m.ga, fU = (m) => m.gf >= m.ga, fS = (m) => m.gf > 0, fC = (m) => m.ga === 0;
+      return { title: 'Season streaks', meta: 'longest runs', blocks: [tiles([tile(longest(fW), 'Win', 'var(--pos)', run(fW, 'Win streak')), tile(longest(fU), 'Unbeaten', ACC, run(fU, 'Unbeaten run')), tile(longest(fS), 'Scoring', 'var(--gold)', run(fS, 'Scoring run')), tile(longest(fC), 'CS', 'var(--sky)', run(fC, 'Clean-sheet run'))], 4)] };
     };
     S.seasonHighs = () => {
       let bw = null, hl = null, hi = null;
@@ -901,29 +1004,30 @@ class Component extends DCLogic {
         if (!hi || t > hi.gf + hi.ga) hi = m;
       });
       const items = [['Biggest win', bw, 'var(--pos)'], ['Highest scoring', hi, 'var(--ink)'], ['Worst loss', hl, 'var(--neg)']].filter((x) => x[1]);
-      return { title: 'Season highs', meta: 'biggest results', span: 1, blocks: [blk('Lines', { rows: items.map((x, i) => lineRow({ k: x[0], t: (x[1].venue === 'home' ? 'vs ' : '@ ') + x[1].opp, v: x[1].gf + '–' + x[1].ga, last: i === items.length - 1, vStyle: "font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 18px; color: " + x[2] })) })] };
+      return { title: 'Season highs', meta: 'biggest results', span: 1, blocks: [blk('Lines', { rows: items.map((x, i) => lineRow({ go: L(x[0], (m) => m.id === x[1].id), k: x[0], t: (x[1].venue === 'home' ? 'vs ' : '@ ') + x[1].opp, v: x[1].gf + '–' + x[1].ga, last: i === items.length - 1, vStyle: "font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 18px; color: " + x[2] })) })] };
     };
     // ── Projections (Ligat Ha'Al plays 36 games) ──
     const LG_TOTAL = 36, LG_PLAYED = LEAGUE_REC.p;
     S.leagueProjection = () => {
       const ppm = LEAGUE_REC.pts / LG_PLAYED, proj = Math.round(LEAGUE_REC.pts + ppm * (LG_TOTAL - LG_PLAYED));
       return { title: 'League projection', meta: 'full season', span: 1, blocks: [
-        blk('BigText', { wrapStyle: 'display: flex; align-items: flex-end; justify-content: space-between', big: proj, caption: 'projected pts · now ' + LEAGUE_REC.pts, bigStyle: "font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1; color: var(--accent-strong)", hasParts: false, parts: [], hasSide: true, sideV: ppm.toFixed(2), sideL: 'ppg pace' }),
+        blk('BigText', { go: L(LEAGUE + ' so far', (m) => m.comp === LEAGUE, { v: (m) => ptsOf(m), display: (m) => m.gf + '–' + m.ga + ' · ' + ptsOf(m) + ' pts', note: LEAGUE_REC.pts + ' pts from ' + LG_PLAYED + ' games' }), hint: 'See the league games', wrapStyle: btn('display: flex; align-items: flex-end; justify-content: space-between'), big: proj, caption: 'projected pts · now ' + LEAGUE_REC.pts, bigStyle: "font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1; color: var(--accent-strong)", hasParts: false, parts: [], hasSide: true, sideV: ppm.toFixed(2), sideL: 'ppg pace' }),
         blk('Bar', { style: 'display: block; height: 100%; border-radius: 999px; background: var(--accent-strong); width: ' + (LG_PLAYED / LG_TOTAL) * 100 + '%' }),
         note(LG_PLAYED + ' of ' + LG_TOTAL + ' ' + LEAGUE + ' games played', 1)
       ] };
     };
-    S.goalsProjection = () => ({ title: 'Goals projection', meta: 'full-season pace', blocks: [blk('BigText', { wrapStyle: 'display: flex; align-items: center; gap: 14px', big: Math.round((LEAGUE_REC.gf / LG_PLAYED) * LG_TOTAL), caption: 'projected goals', bigStyle: "font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1; color: var(--gold)", hasParts: true, hasSide: false, parts: [{ t: LEAGUE_REC.gf + ' so far at ', style: '' }, { t: (LEAGUE_REC.gf / LG_PLAYED).toFixed(2), style: 'font-weight: 700; color: var(--ink)' }, { t: '/game', style: '' }] })] });
+    S.goalsProjection = () => ({ title: 'Goals projection', meta: 'full-season pace', blocks: [blk('BigText', { go: D('Goals per league game', (m) => (m.comp === LEAGUE ? m.gf : null), (v) => String(v)), hint: 'See the league games', wrapStyle: btn('display: flex; align-items: center; gap: 14px'), big: Math.round((LEAGUE_REC.gf / LG_PLAYED) * LG_TOTAL), caption: 'projected goals', bigStyle: "font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1; color: var(--gold)", hasParts: true, hasSide: false, parts: [{ t: LEAGUE_REC.gf + ' so far at ', style: '' }, { t: (LEAGUE_REC.gf / LG_PLAYED).toFixed(2), style: 'font-weight: 700; color: var(--ink)' }, { t: '/game', style: '' }] })] });
     S.outcomeProjection = () => {
       const sc = LG_TOTAL / LG_PLAYED; const w = Math.round(LEAGUE_REC.w * sc), d = Math.round(LEAGUE_REC.d * sc), l = Math.round(LEAGUE_REC.l * sc);
-      return { title: 'Outcome projection', meta: 'projected W-D-L', blocks: [blk('WdlBig', { segs: [[w, 'var(--pos)', '#fff'], [d, 'var(--surface-3)', 'var(--ink-2)'], [l, 'var(--neg)', '#fff']].filter((x) => x[0] > 0).map((x) => ({ n: x[0], style: 'flex: ' + x[0] + '; display: grid; place-items: center; font-size: 10px; font-weight: 800; background: ' + x[1] + '; color: ' + x[2] })), labels: [{ t: w + ' W' }, { t: d + ' D' }, { t: l + ' L' }] })] };
+      return { title: 'Outcome projection', meta: 'projected W-D-L', blocks: [blk('WdlBig', { segs: [[w, 'var(--pos)', '#fff'], [d, 'var(--surface-3)', 'var(--ink-2)'], [l, 'var(--neg)', '#fff']].filter((x) => x[0] > 0).map((x, i) => ({ n: x[0], hint: 'See the league games', go: L([LEAGUE + ' wins', LEAGUE + ' draws', LEAGUE + ' losses'][i], (m) => m.comp === LEAGUE && res(m) === ['W', 'D', 'L'][i]), style: btn('flex: ' + x[0] + '; width: auto; display: grid; place-items: center; text-align: center; font-size: 10px; font-weight: 800; background: ' + x[1] + '; color: ' + x[2]) })), labels: [{ t: w + ' W' }, { t: d + ' D' }, { t: l + ' L' }] })] };
     };
     S.topScorerPace = () => ({ title: 'Top-scorer pace', meta: 'on current rate', blocks: [blk('Scorer', { crest: crestOf('[Player A]'), crestStyle: crestStyle(38), name: '[Player A]', sub: '14G in 16 apps', proj: Math.round((14 / LG_PLAYED) * LG_TOTAL), go: P('[Player A]') })] });
     S.xgProjection = () => {
       const lm = MATCHES.filter((m) => m.comp === LEAGUE);
       const px = Math.round((lm.reduce((s, m) => s + m.xg, 0) / lm.length) * LG_TOTAL), pa = Math.round((lm.reduce((s, m) => s + m.gf, 0) / lm.length) * LG_TOTAL), d = pa - px;
       const txt = d > 0 ? 'Projecting ' + pa + ' goals vs ' + px + ' expected — finishing above xG, some regression likely.' : d < 0 ? 'Projecting ' + pa + ' goals vs ' + px + ' expected — under xG, more goals may come.' : 'Projecting ' + pa + ' goals, in line with xG — looks sustainable.';
-      return { title: 'xG projection', meta: 'sustainability', blocks: [blk('Pills', { pills: [{ t: (d >= 0 ? '+' : '') + d + ' vs xG', style: tonePill(d > 0 ? 'gold' : 'pos') }] }), blk('Note', { text: txt, style: 'font-size: 12px; color: var(--ink-2); line-height: 1.45' })] };
+      const go = D('League goals vs xG', (m) => (m.comp === LEAGUE ? m.gf - m.xg : null), (v, m) => m.gf + ' vs ' + m.xg.toFixed(1), { tone: (v) => (v >= 0 ? 'var(--pos)' : 'var(--neg)') });
+      return { title: 'xG projection', meta: 'sustainability', blocks: [blk('Pills', { pills: [{ t: (d >= 0 ? '+' : '') + d + ' vs xG', go: go, hint: 'See every league game', style: btn('width: auto; ' + tonePill(d > 0 ? 'gold' : 'pos')) }] }), blk('Note', { text: txt, go: go, hint: 'See every league game', style: btn('font-size: 12px; color: var(--ink-2); line-height: 1.45') })] };
     };
     // ── Lineup & Partnerships ──
     const zoneOfPos = (p) => (p === 'GK' ? 'Goalkeeper' : /^(C?B|LB|RB|LWB|RWB)$/.test(p) ? 'Defence' : /^(CDM|CM|CAM|LM|RM)$/.test(p) ? 'Midfield' : 'Attack');
@@ -931,13 +1035,13 @@ class Component extends DCLogic {
       const G = [['Forward', /^(ST|CF|LW|RW)$/, 'var(--neg)'], ['Midfield', /^(CAM|CM|CDM|LM|RM)$/, 'var(--gold)'], ['Defence', /^(C?B|LB|RB)$/, 'var(--sky)'], ['Goalkeeper', /^GK$/, 'var(--ink-3)']];
       const tot = SQUAD.reduce((s, p) => s + p.g, 0);
       const rows = G.map((g) => ({ g: g, n: SQUAD.filter((p) => g[1].test(p.pos)).reduce((s, p) => s + p.g, 0) })).filter((r) => r.n > 0).sort((a, b) => b.n - a.n);
-      return { title: 'Goals by position', meta: tot + ' scored', blocks: [hbars(rows.map((r) => hrow(r.g[0], (r.n / tot) * 100, r.n, r.g[2], null, 64)))] };
+      return { title: 'Goals by position', meta: tot + ' scored', blocks: [hbars(rows.map((r) => hrow(r.g[0], (r.n / tot) * 100, r.n, r.g[2], PL(r.g[0] + ' goals', r.n + ' goals', SQUAD.filter((p) => r.g[1].test(p.pos) && p.g > 0).sort((a, b) => b.g - a.g).map((p) => [p.name, p.g, p.pos + ' · ' + p.apps + ' apps'])), 64)))] };
     };
     S.squadUsage = () => {
       const col = { Defence: 'var(--sky)', Midfield: ACC, Attack: 'var(--gold)', Goalkeeper: 'var(--ink-3)' };
       const rows = ['Defence', 'Midfield', 'Attack', 'Goalkeeper'].map((z) => ({ z: z, apps: SQUAD.filter((p) => zoneOfPos(p.pos) === z).reduce((s, p) => s + p.apps, 0) }));
       const tot = rows.reduce((s, r) => s + r.apps, 0);
-      return { title: 'Squad usage', meta: 'apps by zone', blocks: [hbars(rows.map((r) => hrow(r.z, (r.apps / tot) * 100, r.apps, col[r.z], null, 64)))] };
+      return { title: 'Squad usage', meta: 'apps by zone', blocks: [hbars(rows.map((r) => hrow(r.z, (r.apps / tot) * 100, r.apps, col[r.z], PL(r.z + ' · appearances', r.apps + ' apps', SQUAD.filter((p) => zoneOfPos(p.pos) === r.z).sort((a, b) => b.apps - a.apps).map((p) => [p.name, p.apps, p.pos + ' · ' + p.r.toFixed(2) + ' avg', p.apps + ' apps'])), 64)))] };
     };
     S.lineupCore = () => {
       const rows = SQUAD.slice().sort((a, b) => b.apps - a.apps).slice(0, 11); const mx = rows[0].apps;
@@ -954,7 +1058,7 @@ class Component extends DCLogic {
       const shirt = (team) => 'width: 24px; height: 24px; flex: none; border-radius: 7px; display: grid; place-items: center; font-size: 10px; font-weight: 800; ' + (team ? 'background: var(--team); color: var(--on-team)' : 'background: var(--surface-3); color: var(--ink-2)');
       return { title: 'Goal partnerships', meta: 'assist → goal', span: 1, blocks: [blk('Pairs', {
         showHead: !mobile,
-        rows: shown.map((p, i) => ({ a: p[0], an: SHIRT[p[0]] || '–', s: p[1], sn: SHIRT[p[1]] || '–', n: p[2], aShirt: shirt(false), sShirt: shirt(true), style: 'display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) ' + (mobile ? 'auto' : '60px') + '; gap: 12px; align-items: center; padding: 10px 12px' + (i ? '; border-top: 1px solid var(--line-soft)' : '') })),
+        rows: shown.map((p, i) => ({ go: G(p[0] + ' → ' + p[1], (x) => x.scorer === p[1] && GOALS.filter((y) => y.scorer === p[1]).indexOf(x) < p[2]), hint: 'See the goals', a: p[0], an: SHIRT[p[0]] || '–', s: p[1], sn: SHIRT[p[1]] || '–', n: p[2], aShirt: shirt(false), sShirt: shirt(true), style: btn('display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) ' + (mobile ? 'auto' : '60px') + '; gap: 12px; align-items: center; padding: 10px 12px' + (i ? '; border-top: 1px solid var(--line-soft)' : '')) })),
         foot: tot + ' assisted goals · ' + all.length + ' pairs', toggle: () => this.setState({ pairsAll: !st.pairsAll }), toggleLabel: st.pairsAll ? 'Show less' : 'Show all (+' + below + ')', expanded: st.pairsAll
       })] };
     };
@@ -967,7 +1071,7 @@ class Component extends DCLogic {
     const openTeam = (short) => () => { if (this.props.onOpenTeam) this.props.onOpenTeam(short); };
     const sortTabs = (list, cur, key) => list.map((x) => ({ label: x[1], on: cur === x[0] ? 'true' : 'false', go: () => { const o = {}; o[key] = x[0]; this.setState(o); }, style: 'border: 0; background: transparent; padding: 0; cursor: pointer; font: ' + (cur === x[0] ? '700' : '400') + ' 11px Archivo, sans-serif; text-transform: uppercase; letter-spacing: .08em; color: ' + (cur === x[0] ? 'var(--accent-strong)' : 'var(--ink-2)') }));
     const linkBtn = (label, go, accent) => ({ label: label, go: go, style: 'border: 0; background: transparent; padding: 0; cursor: pointer; font: ' + (accent ? '600' : '400') + ' 10px Archivo, sans-serif; color: ' + (accent ? 'var(--accent-strong)' : 'var(--ink-2)') });
-    const hlCard = (o) => ({ icon: o.icon, label: o.label, name: o.name, value: o.value, sub: o.sub || '', nameTap: !!o.go, nameStill: !o.go, go: o.go || noop, hint: o.hint || '', valueStyle: 'font-size: 20px; font-weight: 700; margin-top: 4px; color: ' + (o.tone === 'team' ? 'var(--accent-strong)' : o.tone === 'rose' ? 'var(--neg)' : 'var(--ink)'), cardStyle: 'min-width: 0; padding: 12px; border-radius: 14px; border: 1px solid ' + (o.soft ? 'color-mix(in srgb, var(--team) 45%, transparent)' : 'var(--line-soft)') + '; background: ' + (o.soft ? 'var(--accent-soft)' : 'var(--surface-2)') });
+    const hlCard = (o) => ({ cardTap: !!o.cardGo, cardStill: !o.cardGo, cardGo: o.cardGo || noop, cardHint: o.cardHint || '', never: false, icon: o.icon, label: o.label, name: o.name, value: o.value, sub: o.sub || '', nameTap: !!o.go, nameStill: !o.go, go: o.go || noop, hint: o.hint || '', valueStyle: 'font-size: 20px; font-weight: 700; margin-top: 4px; color: ' + (o.tone === 'team' ? 'var(--accent-strong)' : o.tone === 'rose' ? 'var(--neg)' : 'var(--ink)'), cardStyle: 'min-width: 0; padding: 12px; border-radius: 14px; border: 1px solid ' + (o.soft ? 'color-mix(in srgb, var(--team) 45%, transparent)' : 'var(--line-soft)') + '; background: ' + (o.soft ? 'var(--accent-soft)' : 'var(--surface-2)'), cardBtnStyle: btn('display: block; min-width: 0; padding: 12px; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2)') });
     const winCol = (w) => (w >= 60 ? 'var(--accent-strong)' : w >= 40 ? 'var(--ink)' : 'var(--neg)');
     const tableCols = (r, name) => (mobile ? [{ t: r.winPct + '%', style: 'font-size: 14px; font-weight: 700; color: ' + winCol(r.winPct) }] : [
       { t: r.p, style: 'text-align: right; font-size: 14px' }, { t: r.w + '-' + r.d + '-' + r.l, style: 'text-align: right; font-size: 14px; color: var(--ink-2); font-family: ui-monospace, monospace' },
@@ -975,10 +1079,10 @@ class Component extends DCLogic {
     const gridCols = mobile ? 'minmax(0, 1fr) auto' : 'minmax(0, 1fr) 60px 80px 80px 60px';
     const headCols = (first) => [first, 'Apps', 'W-D-L', 'Goals', 'Win %'].map((t, i) => ({ t: t, style: i ? 'text-align: right' : '' }));
     const tableHead = 'display: grid; grid-template-columns: ' + gridCols + '; gap: 8px; padding: 8px 16px; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); border-bottom: 1px solid var(--line-soft)';
-    const rowStyleT = (i, tap) => 'box-sizing: border-box; display: grid; grid-template-columns: ' + gridCols + '; gap: 8px; align-items: center; width: 100%; padding: 10px 16px; text-align: left; color: var(--ink)' + (i ? '; border-top: 1px solid var(--line-soft)' : '') + (tap ? '; border-left: 0; border-right: 0; border-bottom: 0; background: transparent; font: inherit; cursor: pointer' : '');
+    const rowStyleT = (i, tap) => 'display: grid; grid-template-columns: ' + gridCols + '; gap: 8px; align-items: center; width: 100%; padding: 10px 16px; text-align: left; color: var(--ink)' + (i ? '; border-top: 1px solid var(--line-soft)' : '') + (tap ? '; border-left: 0; border-right: 0; border-bottom: 0; background: transparent; font: inherit; cursor: pointer' : '');
     S.rivalManager = () => {
       const rows = rivals().map((r) => Object.assign({ mgr: MANAGERS[r.short] || '[Manager]' }, r)).sort((a, b) => b.p - a.p).slice(0, 8);
-      return { title: 'Rival managers', blocks: [blk('Rank', { rows: rows.map((r) => Object.assign(rrow({ name: r.mgr + ' · ' + r.opp, center: true, hint: 'Open manager profile', go: () => { if (this.props.onOpenManager) this.props.onOpenManager(r.mgr); }, right: [{ text: String(r.w), style: 'font-weight: 800; color: var(--pos)' }, { text: '-' + r.d + '-', style: 'font-weight: 800; margin: 0 -4px' }, { text: String(r.l), style: 'font-weight: 800; color: var(--neg)' }] }), { hasRk: false })) })] };
+      return { title: 'Rival managers', blocks: [blk('Rank', { rows: rows.map((r) => Object.assign(rrow({ name: r.mgr + ' · ' + r.opp, center: true, hint: 'Open manager profile', go: () => { if (this.props.onOpenManager) this.props.onOpenManager(r.mgr); }, right: [{ text: String(r.w), style: 'font-weight: 800; color: var(--pos)' }, { text: '-' + r.d + '-', style: 'font-weight: 800' }, { text: String(r.l), style: 'font-weight: 800; color: var(--neg)' }] }), { hasRk: false })) })] };
     };
     S.rivals = () => {
       const all = rivals();
@@ -990,9 +1094,9 @@ class Component extends DCLogic {
       const fav = many.slice().sort((a, b) => b.winPct - a.winPct)[0], tough = many.slice().sort((a, b) => a.winPct - b.winPct)[0];
       let big = null; all.forEach((r) => { if (r.big && (!big || r.big.gf - r.big.ga > big.m.gf - big.m.ga)) big = { r: r, m: r.big }; });
       const cards = [];
-      if (fav) cards.push(hlCard({ icon: '🍰', label: 'Favourite opponent', name: fav.opp, value: fav.winPct + '%', sub: fav.w + '-' + fav.d + '-' + fav.l + ' in ' + fav.p, tone: 'team' }));
-      if (tough) cards.push(hlCard({ icon: '😤', label: 'Toughest opponent', name: tough.opp, value: tough.winPct + '%', sub: tough.w + '-' + tough.d + '-' + tough.l + ' in ' + tough.p, tone: 'rose' }));
-      if (big) cards.push(hlCard({ icon: '💥', label: 'Biggest win', name: big.r.opp, value: big.m.gf + '–' + big.m.ga, sub: big.m.iso, tone: 'team' }));
+      if (fav) cards.push(hlCard({ cardGo: () => this.drillRival(fav), cardHint: 'Every meeting', icon: '🍰', label: 'Favourite opponent', name: fav.opp, value: fav.winPct + '%', sub: fav.w + '-' + fav.d + '-' + fav.l + ' in ' + fav.p, tone: 'team' }));
+      if (tough) cards.push(hlCard({ cardGo: () => this.drillRival(tough), cardHint: 'Every meeting', icon: '😤', label: 'Toughest opponent', name: tough.opp, value: tough.winPct + '%', sub: tough.w + '-' + tough.d + '-' + tough.l + ' in ' + tough.p, tone: 'rose' }));
+      if (big) cards.push(hlCard({ cardGo: L('Biggest win', (m) => m.id === big.m.id), cardHint: 'See the match', icon: '💥', label: 'Biggest win', name: big.r.opp, value: big.m.gf + '–' + big.m.ga, sub: big.m.iso, tone: 'team' }));
       const extra = [];
       if (hidden > 0) extra.push(linkBtn('Show all (+' + hidden + ')', () => this.setState({ rvAll: true })));
       if (st.rvAll && all.some((r) => r.p < 2)) extra.push(linkBtn('Hide one-off', () => this.setState({ rvAll: false })));
@@ -1005,7 +1109,7 @@ class Component extends DCLogic {
     S.formationsFaced = () => {
       const by = {}; MATCHES.forEach((m) => { const f = FORMATION[m.id]; (by[f] = by[f] || []).push(m); });
       const rows = Object.keys(by).map((f) => Object.assign({ f: f }, rec(by[f]))).sort((a, b) => b.p - a.p || b.winPct - a.winPct);
-      return { title: 'Formations faced', meta: 'record vs shape', span: 1, blocks: [blk('Rank', { rows: rows.map((r) => Object.assign(rrow({ name: r.f, center: true, sub: r.p + ' games', right: [{ text: String(r.w), style: 'font-weight: 800; color: var(--pos)' }, { text: '-' + r.d + '-', style: 'font-weight: 800; margin: 0 -4px' }, { text: String(r.l), style: 'font-weight: 800; color: var(--neg)' }, { text: '· ' + r.winPct + '%', style: 'font-weight: 600; color: var(--ink-3)' }] }), { hasRk: false })) })] };
+      return { title: 'Formations faced', meta: 'record vs shape', span: 1, blocks: [blk('Rank', { rows: rows.map((r) => Object.assign(rrow({ name: r.f, center: true, sub: r.p + ' games', hint: 'See the matches', go: L('vs ' + r.f, (m) => FORMATION[m.id] === r.f, { note: recLabel(r) + ' · ' + r.winPct + '% win' }), right: [{ text: String(r.w), style: 'font-weight: 800; color: var(--pos)' }, { text: '-' + r.d + '-', style: 'font-weight: 800' }, { text: String(r.l), style: 'font-weight: 800; color: var(--neg)' }, { text: '· ' + r.winPct + '%', style: 'font-weight: 600; color: var(--ink-3)' }] }), { hasRk: false })) })] };
     };
     S.bogeyTeams = () => {
       const rows = rivals().filter((r) => r.p >= 2).sort((a, b) => a.winPct - b.winPct || b.p - a.p).slice(0, 4);
@@ -1030,7 +1134,7 @@ class Component extends DCLogic {
           hlCard({ icon: '🧤', label: 'Most clean sheets', name: mc.s, value: mc.cs, sub: 'across ' + mc.p + ' matches', go: openSt, hint: 'Open stadium' })
         ] }),
         blk('SortBar', { tabs: sortTabs([['matches', 'Matches'], ['winRate', 'Win %'], ['goalsFor', 'Goals']], st.stSort, 'stSort'), extra: extra }),
-        blk('Table', { hasHead: !mobile, headStyle: tableHead, head: headCols('Stadium'), rows: sorted.map((r, i) => ({ tap: false, still: true, go: noop, nameGo: openSt, hint: 'Open stadium', name: (r.s === fort.s ? '🏰 ' : '') + r.s, sub: mobile ? r.p + ' apps · ' + r.w + '-' + r.d + '-' + r.l + ' · ' + r.gf + '–' + r.ga : '', cols: tableCols(r), rowStyle: rowStyleT(i, false) })) })
+        blk('Table', { hasHead: !mobile, headStyle: tableHead, head: headCols('Stadium'), rows: sorted.map((r, i) => ({ tap: false, still: true, go: L(r.s, (m) => STADIUM_OF(m) === r.s, { note: recLabel(r) + ' · ' + r.gf + '–' + r.ga }), colsBtn: btn('grid-column: 2 / -1; display: grid; grid-template-columns: ' + (mobile ? 'auto' : '60px 80px 80px 60px') + '; gap: 8px; align-items: center'), nameGo: openSt, hint: 'Open stadium', name: (r.s === fort.s ? '🏰 ' : '') + r.s, sub: mobile ? r.p + ' apps · ' + r.w + '-' + r.d + '-' + r.l + ' · ' + r.gf + '–' + r.ga : '', cols: tableCols(r), rowStyle: rowStyleT(i, false) })) })
       ] };
     };
 
@@ -1070,7 +1174,7 @@ class Component extends DCLogic {
       pillW: pill('var(--pos-soft)', 'var(--pos)'),
       pillGold: pill('var(--gold-soft)', 'var(--gold)'),
       pillAccent: pill('var(--accent-soft)', 'var(--accent-strong)'),
-      headline: HEADLINE.map((h) => ({ label: h[0], value: h[1], vStyle: 'font-size: 17px; font-weight: 800; margin-top: 3px; color: ' + (h[2] ? 'var(--accent-strong)' : 'var(--ink)') })),
+      headline: HEADLINE.map((h, hi) => ({ go: [D('Possession', (m) => m.poss, (v) => v + '%'), D('xG', (m) => m.xg, (v) => v.toFixed(2)), D('Shot conversion', (m) => (m.gf / m.shots) * 100, (v) => v.toFixed(0) + '%'), D('OPPDA', (m) => m.oppda, (v) => v.toFixed(1), { higherIsBetter: false, note: 'per match · lower = presses higher' })][hi], label: h[0], value: h[1], vStyle: 'font-size: 17px; font-weight: 800; margin-top: 3px; color: ' + (h[2] ? 'var(--accent-strong)' : 'var(--ink)') })),
       standNote: 'from ' + TOTAL + ' stats →',
       standGrid: 'display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px',
       standouts: STANDOUTS.map((s) => ({
@@ -1123,10 +1227,12 @@ class Component extends DCLogic {
         title: dr.title, note: dr.note, foot: dr.rows.length + (dr.rows.length === 1 ? ' entry' : ' entries'),
         rows: dr.rows.map((r) => ({
           label: r.label, sub: r.sub, display: r.display,
-          style: 'display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 9px 8px; border: 0; border-top: 1px solid var(--line-soft); color: var(--ink); border-radius: 10px; cursor: pointer; font: inherit; background: ' + (r.best ? 'var(--gold-soft)' : 'transparent'),
+          style: 'display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 9px 8px; border: 0; border-top: 1px solid var(--line-soft); color: var(--ink); border-radius: 10px; cursor: ' + (r.m || r.player ? 'pointer' : 'default') + '; font: inherit; background: ' + (r.best ? 'var(--gold-soft)' : 'transparent'),
           barStyle: 'display: block; height: 100%; border-radius: 999px; width: ' + Math.max(2, Math.min(100, r.bar * 100)) + '%; background: ' + (r.tone || ACC),
           valStyle: 'font-weight: 800; font-size: 15px; flex: none' + (r.tone ? '; color: ' + r.tone : ''),
-          go: () => { this.setState({ drill: null }); this.overlay(false); if (this.props.onOpenMatch) this.props.onOpenMatch({ opp: r.m.opp, short: r.m.short, color: r.m.color, gf: r.m.gf, ga: r.m.ga, comp: r.m.comp, date: r.m.iso.slice(8, 10) + '/' + r.m.iso.slice(5, 7) + '/' + r.m.iso.slice(2, 4), venue: r.m.venue === 'home' ? 'Home' : r.m.venue === 'neutral' ? 'Neutral' : 'Away', md: r.m.md }); }
+          hint: r.m ? 'Open this match' : r.player ? 'Open player profile' : '',
+          chev: 'flex: none; color: var(--ink-4); font-size: 14px' + (r.m || r.player ? '' : '; visibility: hidden'),
+          go: () => { if (!r.m && !r.player) return; this.setState({ drill: null }); this.overlay(false); if (r.player) { this.openPlayer(r.player); return; } if (this.props.onOpenMatch) this.props.onOpenMatch({ opp: r.m.opp, short: r.m.short, color: r.m.color, gf: r.m.gf, ga: r.m.ga, comp: r.m.comp, date: r.m.iso.slice(8, 10) + '/' + r.m.iso.slice(5, 7) + '/' + r.m.iso.slice(2, 4), venue: r.m.venue === 'home' ? 'Home' : r.m.venue === 'neutral' ? 'Neutral' : 'Away', md: r.m.md }); }
         }))
       } : { title: '', note: '', foot: '', rows: [] }
     };
