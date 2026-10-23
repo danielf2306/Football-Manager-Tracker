@@ -14,6 +14,7 @@ import { parseColorInput, readableForeground } from '../lib/colorNames';
 import { useToast } from '../hooks/ToastProvider';
 import { RivalToggleButton } from '../components/RivalToggleButton';
 import { ClubCrest } from '../components/ClubCrest';
+import { WdlBar } from '../components/WdlBar';
 import { StadiumSuggestInput } from '../components/StadiumSuggestInput';
 import {
   getClubShortNameOverride,
@@ -31,7 +32,10 @@ import {
 import { POSITIONS } from './EditPlayerSheet';
 import { playerDisplayName } from '../lib/playerDisplay';
 import { downscaleImage } from '../lib/imageDownscale';
+import { usePreferences } from '../hooks/PreferencesProvider';
+import { Palette, Type, AlignLeft, Shield, Home, Building2, Users, PenLine, ChevronDown, ChevronRight } from 'lucide-react';
 import '../styles/sheets.css';
+import '../styles/home.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
    TeamProfileSheet — head-to-head vs one opponent, in the Broadcast blue
@@ -143,6 +147,10 @@ function Body({
     .reverse();
 
   const empty = matches.length === 0 && allTimeMatches.length === 0;
+  const { legacy } = usePreferences();
+  useMetaVersion();
+  // Where they usually host us — the most common ground of our away games.
+  const theirGround = aggregate(projectedMatches.filter((m) => m.venue === 'away'), (m) => m.stadium ?? null)[0]?.label ?? null;
 
   // Paint the profile hero with the opponent's actual colour so the
   // sheet itself reflects any override the user just saved (the shared
@@ -176,6 +184,9 @@ function Body({
         >
           ✕
         </button>
+        {!legacy ? (
+          <ClubCrest name={teamName} size={60} radius={16} fontSize={17} style={{ boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.2), 0 8px 18px rgba(0,0,0,.35)' }} />
+        ) : (
         <div
           className="emblem"
           aria-hidden
@@ -187,10 +198,12 @@ function Body({
         >
           ⚔️
         </div>
+        )}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="rt" style={{ color: heroInk }}>vs {teamName}</div>
           <div className="rs" style={{ color: heroInk, opacity: 0.85 }}>
             {isSelf ? 'This is your club' : `${primary.total} ${primary.total === 1 ? 'meeting' : 'meetings'}`}
+            {!legacy && !isSelf && theirGround ? ` · ${theirGround}` : ''}
           </div>
           {!isSelf && (
             <div style={{ marginTop: 8 }}>
@@ -220,6 +233,68 @@ function Body({
             </>
           )}
         </>
+      ) : !legacy ? (
+        <div className="tp-b">
+          <section>
+            <h3 className="tp-h">{useAllTime ? 'All-time record' : 'Record'}</h3>
+            <div className="kpis four">
+              <div className="kpi"><div className="v pos">{primary.w}</div><div className="l">W</div></div>
+              <div className="kpi"><div className="v">{primary.d}</div><div className="l">D</div></div>
+              <div className="kpi"><div className="v neg">{primary.l}</div><div className="l">L</div></div>
+              <div className="kpi"><div className="v">{primary.gf}–{primary.ga}</div><div className="l">GF–GA</div></div>
+            </div>
+            <WdlBar w={primary.w} d={primary.d} l={primary.l} />
+          </section>
+
+          {useAllTime && matches.length > 0 && (
+            <section>
+              <h3 className="tp-h">This season <span className="opt">· {matches.length}</span></h3>
+              <div className="kpis four tp-small">
+                <div className="kpi"><div className="v pos">{summary.wins}</div><div className="l">W</div></div>
+                <div className="kpi"><div className="v">{summary.draws}</div><div className="l">D</div></div>
+                <div className="kpi"><div className="v neg">{summary.losses}</div><div className="l">L</div></div>
+                <div className="kpi"><div className="v">{summary.goals_for}–{summary.goals_against}</div><div className="l">GF–GA</div></div>
+              </div>
+            </section>
+          )}
+
+          {lastFive.length > 0 && (
+            <section>
+              <h3 className="tp-h">Form <span className="opt">· last {lastFive.length}</span></h3>
+              <div className="row" style={{ gap: 6 }}>
+                {lastFive.map((r, i) => (
+                  <span key={i} className={`score-pill ${r}`} style={{ minWidth: 40 }}>{r.toUpperCase()}</span>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {stadiumSplits.length > 0 && (
+            <section>
+              <h3 className="tp-h">Stadium splits</h3>
+              <div className="tp-box">{stadiumSplits.map((s) => <SplitRow key={s.label} row={s} openStadium toned />)}</div>
+            </section>
+          )}
+
+          {managerSplits.length > 0 && (
+            <section>
+              <h3 className="tp-h">Manager splits</h3>
+              <div className="tp-box">{managerSplits.map((s) => <SplitRow key={s.label} row={s} />)}</div>
+            </section>
+          )}
+
+          <section>
+            <h3 className="tp-h">Every meeting <span className="opt">· {projectedMatches.length}</span></h3>
+            <div className="tp-box">
+              <MeetingRows matches={projectedMatches} onSelectMatch={onSelectMatch} />
+            </div>
+          </section>
+
+          <section>
+            <h3 className="tp-h">Club settings</h3>
+            <ClubSettings teamName={teamName} theirGround={theirGround} onSaved={onColourSaved} />
+          </section>
+        </div>
       ) : (
         <>
           <div className="kpis four">
@@ -314,10 +389,13 @@ function Body({
 function SplitRow({
   row,
   openStadium: asStadium,
+  toned,
 }: {
   row: { label: string; played: number; wins: number; draws: number; losses: number; gf: number; ga: number; winRate: number };
   /** When set, the row's label is a ground and taps through to its page. */
   openStadium?: boolean;
+  /** Broadcast: colour the win rate (≥60% pos, <40% neg). */
+  toned?: boolean;
   key?: React.Key;
 }) {
   const open = useOpenStadium();
@@ -329,8 +407,84 @@ function SplitRow({
         <div className="a">{row.label}</div>
         <div className="b">{row.played}P · {row.wins}W {row.draws}D {row.losses}L · {row.gf}–{row.ga}</div>
       </div>
-      <span className="rval">{row.winRate.toFixed(0)}%</span>
+      <span className="rval" style={toned ? { color: row.winRate >= 60 ? 'var(--pos)' : row.winRate < 40 ? 'var(--neg)' : undefined } : undefined}>{row.winRate.toFixed(0)}%</span>
+      {tap && toned && <ChevronRight size={14} color="var(--ink-4)" aria-hidden />}
     </Tag>
+  );
+}
+
+/** Every meeting, newest first, capped at 50 (Broadcast list). */
+function MeetingRows({ matches, onSelectMatch }: { matches: H2HMatch[] | FullMatch[]; onSelectMatch?: (id: number) => void }) {
+  const list = [...(matches as any[])].sort((a, b) => {
+    const ad = a.match_date ?? '';
+    const bd = b.match_date ?? '';
+    if (ad === bd) return (b.id ?? 0) - (a.id ?? 0);
+    return bd.localeCompare(ad);
+  });
+  return (
+    <>
+      {list.slice(0, 50).map((m) => {
+        const result = m.goals_for > m.goals_against ? 'w' : m.goals_for === m.goals_against ? 'd' : 'l';
+        const tap = onSelectMatch && m.id != null ? () => onSelectMatch(m.id) : undefined;
+        const Tag: any = tap ? 'button' : 'div';
+        return (
+          <Tag key={m.id ?? `${m.match_date}-${m.competition}-${m.goals_for}`} type={tap ? 'button' : undefined} className="rrow" onClick={tap}>
+            <div className="rmain">
+              <div className="a">{m.venue === 'home' ? 'Home' : m.venue === 'neutral' ? 'Neutral' : 'Away'} · {m.competition}</div>
+              <div className="b">{[m.season_name ? String(m.season_name).replace(/\s*season\s*/i, '') : null, m.match_date ? formatDate(m.match_date) : null].filter(Boolean).join(' · ')}</div>
+            </div>
+            <span className={`score-pill ${result}`} style={{ minWidth: 48, textAlign: 'center' }}>{m.goals_for}–{m.goals_against}</span>
+          </Tag>
+        );
+      })}
+      {list.length > 50 && <div className="tp-more">+ {list.length - 50} earlier</div>}
+    </>
+  );
+}
+
+/** Broadcast: the club's editors folded into one list — a row per setting
+ *  (icon, what it is, its current value); tapping opens that editor. */
+function ClubSettings({ teamName, theirGround, onSaved }: { teamName: string; theirGround: string | null; onSaved?: () => void }) {
+  useOverrideVersion();
+  useMetaVersion();
+  const [openKey, setOpenKey] = React.useState<string | null>(null);
+  const colours = clubBrandColors(teamName);
+  const swatch = (c?: string | null) =>
+    c ? <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: c, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.2)', verticalAlign: '-1px' }} /> : null;
+  const short = getClubShortNameOverride(teamName);
+  const display = getClubDisplayNameOverride(teamName);
+  const logo = getClubLogoOverride(teamName);
+  const items: Array<{ key: string; title: string; sub: React.ReactNode; icon: React.ReactNode; node: React.ReactNode }> = [
+    { key: 'colour', title: 'Edit team colour', icon: <Palette size={15} />,
+      sub: colours ? <span style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}>{swatch(colours.primary)}{swatch(colours.secondary)}{getOverrideFor(teamName) ? 'Custom colours' : 'Default colours'}</span> : 'Default colours',
+      node: <ColorEditorPanel teamName={teamName} onSaved={onSaved} /> },
+    { key: 'short', title: 'Tile label', icon: <Type size={15} />, sub: short ? short : 'Auto initials', node: <ShortNamePanel teamName={teamName} /> },
+    { key: 'display', title: 'Display name', icon: <AlignLeft size={15} />, sub: display ?? clubDisplayName(teamName), node: <DisplayNamePanel teamName={teamName} /> },
+    { key: 'crest', title: 'Crest image', icon: <Shield size={15} />, sub: logo ? 'Crest uploaded' : 'No crest uploaded', node: <LogoPanel teamName={teamName} /> },
+    { key: 'home', title: 'Home ground', icon: <Home size={15} />, sub: theirGround ? `Usually ${theirGround}` : 'Not set', node: <HomeStadiumPanel teamName={teamName} onSaved={onSaved} /> },
+    { key: 'alt', title: 'Alternate grounds', icon: <Building2 size={15} />, sub: 'Other grounds they play at', node: <AlternateStadiumsPanel teamName={teamName} /> },
+    { key: 'squad', title: 'Their squad', icon: <Users size={15} />, sub: 'Key players to watch', node: <OppositionSquadPanel teamName={teamName} /> },
+    { key: 'rename', title: 'Rename club', icon: <PenLine size={15} />, sub: 'Fixes the name on every match', node: <RenameTeamPanel teamName={teamName} onRenamed={onSaved ? () => onSaved() : () => {}} /> },
+  ];
+  return (
+    <div className="tp-box tp-acc">
+      {items.map((it) => {
+        const open = openKey === it.key;
+        return (
+          <div key={it.key} className={'tp-acc-i' + (open ? ' open' : '')}>
+            <button type="button" className="tp-acc-h" aria-expanded={open} onClick={() => setOpenKey(open ? null : it.key)}>
+              <span className="tp-acc-ic">{it.icon}</span>
+              <span className="tp-acc-t">
+                <span className="a">{it.title}</span>
+                <span className="b">{it.sub}</span>
+              </span>
+              <ChevronDown size={14} className="tp-acc-chev" aria-hidden />
+            </button>
+            {open && <div className="tp-acc-body">{it.node}</div>}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

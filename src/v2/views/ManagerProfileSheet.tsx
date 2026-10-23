@@ -2,7 +2,12 @@ import * as React from 'react';
 import { Sheet } from '@/src/components/ui/Sheet';
 import { useFetch } from '../hooks/useFetch';
 import { RivalToggleButton } from '../components/RivalToggleButton';
+import { usePreferences } from '../hooks/PreferencesProvider';
+import { ClubCrest } from '../components/ClubCrest';
+import { WdlBar } from '../components/WdlBar';
+import { UserRound, ChevronRight } from 'lucide-react';
 import '../styles/sheets.css';
+import '../styles/home.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
    ManagerProfileSheet — head-to-head record against a rival manager.
@@ -97,13 +102,15 @@ function Body({
     .reverse();
 
   const topFormation = data?.formations?.[0] ?? null;
+  const { legacy } = usePreferences();
 
   return (
     <div className="bcast">
-      <div className="rhero blue">
+      <div className={'rhero blue' + (legacy ? '' : ' mgr-hero')}>
         <button type="button" className="bc-x" style={{ position: 'absolute', top: 12, right: 12 }} onClick={onClose} aria-label="Close">✕</button>
-        <div className="emblem" aria-hidden>🎩</div>
+        {legacy ? <div className="emblem" aria-hidden>🎩</div> : <div className="emblem mgr-emblem" aria-hidden><UserRound size={24} /></div>}
         <div style={{ flex: 1, minWidth: 0 }}>
+          {!legacy && <div className="rv-eyebrow">Manager</div>}
           <div className="rt">{managerName}</div>
           <div className="rs">{total} {total === 1 ? 'meeting' : 'meetings'}</div>
           <div style={{ marginTop: 8 }}>
@@ -124,6 +131,7 @@ function Body({
             <div className="kpi"><div className="v neg">{s!.losses}</div><div className="l">L</div></div>
             <div className="kpi"><div className="v">{s!.goalsFor}–{s!.goalsAgainst}</div><div className="l">GF–GA</div></div>
           </div>
+          {!legacy && <WdlBar w={s!.wins} d={s!.draws} l={s!.losses} />}
 
           {lastFive.length > 0 && (
             <div className="grp">
@@ -140,8 +148,8 @@ function Body({
             <div className="grp">
               <span className="gl">Favourite shape <span className="opt">vs us</span></span>
               <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                {data!.formations.slice(0, 4).map((f) => (
-                  <span key={f.formation} className="chip">
+                {data!.formations.slice(0, 4).map((f, i) => (
+                  <span key={f.formation} className={'chip' + (!legacy && i === 0 ? ' mgr-top' : '')}>
                     {f.formation} <span className="opt">· {f.count}</span>
                   </span>
                 ))}
@@ -157,8 +165,10 @@ function Body({
                   const tap = onSelectTeam ? () => onSelectTeam(t) : undefined;
                   const Tag: any = tap ? 'button' : 'span';
                   return (
-                    <Tag key={t} type={tap ? 'button' : undefined} onClick={tap} className="chip">
+                    <Tag key={t} type={tap ? 'button' : undefined} onClick={tap} className={'chip' + (legacy ? '' : ' mgr-club')}>
+                      {!legacy && <ClubCrest name={t} size={22} radius={6} fontSize={8} />}
                       {t}
+                      {!legacy && tap && <ChevronRight size={13} color="var(--ink-4)" aria-hidden />}
                     </Tag>
                   );
                 })}

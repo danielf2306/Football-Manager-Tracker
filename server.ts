@@ -903,7 +903,7 @@ app.get('/api/stats/overview', async (_req, res) => {
     `) as any;
     const trophyCount = await db.get(`
       SELECT CAST(COUNT(*) AS INTEGER) as cnt FROM season_trophies st
-      WHERE (st.result = 'winner' OR st.result = 'position-1')
+      WHERE (LOWER(st.result) = 'winner' OR st.result = 'position-1')
         AND (st.season_id IS NULL OR EXISTS (
           SELECT 1 FROM seasons se
           JOIN tenures t ON se.tenure_id = t.id
@@ -1772,7 +1772,7 @@ app.get('/api/career/universe', async (_req, res) => {
         FROM season_trophies st
         JOIN seasons se ON se.id = st.season_id
         JOIN tenures t ON t.id = se.tenure_id
-        WHERE (st.result = 'winner' OR st.result = 'position-1')
+        WHERE (LOWER(st.result) = 'winner' OR st.result = 'position-1')
         ORDER BY se.created_at ASC, se.id ASC
       `) as any[];
     } catch (e: any) {
@@ -2203,7 +2203,7 @@ app.get('/api/saves/:saveId/stats', async (req, res) => {
         SELECT CAST(COUNT(*) AS INTEGER) as cnt
         FROM season_trophies st
         JOIN seasons se ON se.id = st.season_id
-        WHERE (st.result = 'winner' OR st.result = 'position-1')
+        WHERE (LOWER(st.result) = 'winner' OR st.result = 'position-1')
           AND (
             se.tenure_id IN (SELECT id FROM tenures WHERE save_id = ?)
             OR (se.tenure_id IS NULL AND se.team_name = (
@@ -4496,7 +4496,7 @@ app.get('/api/hall-of-fame/:teamName', async (req, res) => {
     });
 
     // Add FM trophies (winners only)
-    fmTrophies.filter(t => t.result === 'winner' || t.result === 'position-1').forEach(t => {
+    fmTrophies.filter(t => String(t.result ?? '').toLowerCase() === 'winner' || t.result === 'position-1').forEach(t => {
       const comp = t.competition;
       const year = toSeasonLabel(t.season_name || '');
       const catKey = comp === "Ligat Ha'Al" ? 'trophy_league' : comp === 'State Cup' ? 'trophy_cup' : comp === 'Toto Cup' ? 'trophy_toto' : comp === 'Super Cup' ? 'trophy_super' : `trophy_${comp.toLowerCase().replace(/\s+/g, '_')}`;
@@ -15097,7 +15097,7 @@ app.get('/api/saves/:saveId/competitions/:comp', async (req, res) => {
 
     // ── Trophy years ─────────────────────────────────────────────────────
     const trophyYears = trophies
-      .filter((t) => t.result === 'winner' || t.result === 'position-1')
+      .filter((t) => String(t.result ?? '').toLowerCase() === 'winner' || t.result === 'position-1')
       .map((t) => ({
         season_id: t.season_id,
         season_name: String(t.season_name ?? t.season_label ?? ''),

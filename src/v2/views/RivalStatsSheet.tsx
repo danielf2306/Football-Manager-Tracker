@@ -3,7 +3,11 @@ import { Sheet } from '@/src/components/ui/Sheet';
 import { clubBrandColors } from '../lib/clubColor';
 import { readableForeground } from '../lib/colorNames';
 import { playerDisplayName } from '../lib/playerDisplay';
+import { usePreferences } from '../hooks/PreferencesProvider';
+import { ClubCrest } from '../components/ClubCrest';
+import { WdlBar } from '../components/WdlBar';
 import '../styles/sheets.css';
+import '../styles/home.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
    RivalStatsSheet — the deep dive on one save-scoped rival. Loads
@@ -168,6 +172,7 @@ function Body({
   const heroBg = `linear-gradient(135deg, ${heroPrimary} 0%, color-mix(in srgb, ${heroPrimary} 70%, ${heroSecondary} 30%) 100%)`;
 
   const totalMeetings = data.overall.totalMatches;
+  const { legacy } = usePreferences();
 
   return (
     <div className="bcast">
@@ -180,12 +185,20 @@ function Body({
         }}
       >
         <button type="button" className="bc-x" style={{ position: 'absolute', top: 12, right: 12, color: heroInk }} onClick={onClose} aria-label="Close">✕</button>
+        {!legacy && rival.club_name ? (
+          <span style={{ position: 'relative', flex: 'none' }}>
+            <ClubCrest name={rival.club_name} size={52} radius={14} fontSize={15} style={{ boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.2), 0 8px 18px rgba(0,0,0,.35)' }} />
+            <span className="rv-swords" aria-hidden>⚔</span>
+          </span>
+        ) : (
         <div className="emblem" aria-hidden style={{
           background: `linear-gradient(135deg, ${heroSecondary}, ${heroPrimary})`,
           color: readableForeground(heroSecondary),
           boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.15), 0 6px 14px rgba(0,0,0,.35)',
         }}>⚔️</div>
+        )}
         <div style={{ flex: 1, minWidth: 0 }}>
+          {!legacy && <div className="rv-eyebrow" style={{ color: heroInk }}>Head-to-head</div>}
           <div className="rt" style={{ color: heroInk }}>{displayName}</div>
           <div className="rs" style={{ color: heroInk, opacity: 0.85 }}>
             {totalMeetings} {totalMeetings === 1 ? 'meeting' : 'meetings'}
@@ -206,6 +219,7 @@ function Body({
             <div className="kpi"><div className="v neg">{data.overall.losses}</div><div className="l">L</div></div>
             <div className="kpi"><div className="v">{data.overall.goalsFor}–{data.overall.goalsAgainst}</div><div className="l">GF–GA</div></div>
           </div>
+          {!legacy && <WdlBar w={data.overall.wins} d={data.overall.draws} l={data.overall.losses} />}
 
           {data.form.length > 0 && (
             <div className="grp">
@@ -446,11 +460,13 @@ function SplitRow({
   row: { played: number; wins: number; draws: number; losses: number; gf: number; ga: number };
 }) {
   const winRate = row.played > 0 ? (row.wins / row.played) * 100 : 0;
+  const { legacy } = usePreferences();
   return (
     <div className="rrow">
       <div className="rmain">
         <div className="a">{label}</div>
         <div className="b">{row.played}P · {row.wins}W {row.draws}D {row.losses}L · {row.gf}–{row.ga}</div>
+        {!legacy && row.played > 0 && <WdlBar w={row.wins} d={row.draws} l={row.losses} mini />}
       </div>
       <span className="rval">{winRate.toFixed(0)}%</span>
     </div>
@@ -467,3 +483,4 @@ function formatDate(iso: string): string {
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
 }
+
