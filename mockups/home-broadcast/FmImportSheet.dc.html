@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Import from FM</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+.fi code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;padding:1px 4px;border-radius:4px;background:var(--surface-3);color:var(--ink-2)}
+.fi summary{cursor:pointer}
+.fi textarea::placeholder,.fi input::placeholder{color:var(--ink-4)}
+@keyframes fi-spin{to{transform:rotate(360deg)}}
+.fi-spin{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:fi-spin .9s linear infinite;vertical-align:-1px;margin-right:6px}
+@media (prefers-reduced-motion: reduce){.fi-spin{animation:none}}
+</style>
+</helmet>
+<div class="fi" style="{{rootStyle}}">
+  <div style="position: sticky; top: 0; z-index: 3; flex: none; border-bottom: 1px solid var(--line-soft); background: var(--surface)">
+    <sc-if value="{{isMobile}}" hint-placeholder-val="{{ false }}">
+      <button type="button" aria-label="Toggle full height" onClick="{{toggleExpand}}" style="width: 100%; height: 22px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 40px; height: 4px; border-radius: 999px; background: var(--line)"></span></button>
+    </sc-if>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 12px 16px">
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 800; line-height: 1.15">Import from FM</h2>
+        <span style="font-size: 12px; color: var(--ink-3)">One-time setup so photos from your Football Manager facepack land on the right players.</span>
+      </div>
+      <button type="button" aria-label="Close" onClick="{{close}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+    </div>
+  </div>
+
+  <div style="padding: 12px 14px 28px; display: flex; flex-direction: column; gap: 10px">
+
+    <!-- Step 0 · full names -->
+    <section style="{{panel}}">
+      <button type="button" onClick="{{H.full.go}}" aria-expanded="{{H.full.exp}}" style="{{head}}"><span style="{{badge}}">0</span><span style="{{ht}}">Full names<span style="{{hs}}">FM Squad HTML export</span></span><span style="{{H.full.chev}}">⌄</span></button>
+      <sc-if value="{{H.full.open}}" hint-placeholder-val="{{ true }}"><div style="{{body}}">
+        <div style="{{help}}">Open the FM Squad HTML you exported and paste its contents below. Each player's full name (e.g. "Cédric Don") replaces the last-name-only value OCR captured, so photo-search LLM prompts get a much cleaner identifier. Plain-text mode is fine too — one full name per line.</div>
+        <textarea aria-label="FM Squad export or full names" value="{{T.full}}" onChange="{{S.full}}" rows="7" placeholder="Paste the FM Squad export HTML here, or one full name per line." style="{{ta}}"></textarea>
+        <button type="button" onClick="{{R.full}}" aria-disabled="{{D.full}}" style="{{B.full}}"><sc-if value="{{busy.full}}" hint-placeholder-val="{{ false }}"><span class="fi-spin" aria-hidden="true"></span></sc-if>{{L.full}}</button>
+        <sc-if value="{{has.full}}" hint-placeholder-val="{{ false }}"><div style="{{resBox}}">
+          <div style="color: var(--pos)">Matched: {{res.full.matched}}</div>
+          <details style="color: var(--neg)"><summary>Unmatched: {{res.full.nUn}}</summary><ul style="{{ul}}"><sc-for list="{{res.full.un}}" as="u" hint-placeholder-count="2"><li>{{u}}</li></sc-for></ul></details>
+        </div></sc-if>
+      </div></sc-if>
+    </section>
+
+    <!-- Step 0.5 · sorted sheet -->
+    <section style="{{panel}}">
+      <button type="button" onClick="{{H.sorted.go}}" aria-expanded="{{H.sorted.exp}}" style="{{head}}"><span style="{{badge}}">0.5</span><span style="{{ht}}">Apply sorted sheet<span style="{{hs}}">id · full name · REAL / REGEN</span></span><span style="{{H.sorted.chev}}">⌄</span></button>
+      <sc-if value="{{H.sorted.open}}" hint-placeholder-val="{{ false }}"><div style="{{body}}">
+        <div style="{{help}}">Paste the sorted spreadsheet (columns: id, ocr_name, full_name, status, main_team, note). Every row updates the player at that exact id — full_name is set, and status = REGEN flips is_regen so the player is excluded from the photo-search prompt on the next pass.</div>
+        <textarea aria-label="Sorted sheet rows" value="{{T.sorted}}" onChange="{{S.sorted}}" rows="7" placeholder="123	[Player A]	[Player A full name]	REAL	Maccabi Haifa&#10;415	[Player B]	[Player B full name]	REAL	Maccabi Haifa&#10;7	[Player C]		REGEN	Maccabi Haifa&#10;…" style="{{ta}}"></textarea>
+        <button type="button" onClick="{{R.sorted}}" aria-disabled="{{D.sorted}}" style="{{B.sorted}}"><sc-if value="{{busy.sorted}}" hint-placeholder-val="{{ false }}"><span class="fi-spin" aria-hidden="true"></span></sc-if>{{L.sorted}}</button>
+        <sc-if value="{{has.sorted}}" hint-placeholder-val="{{ false }}"><div style="{{resBox}}">
+          <div style="color: var(--pos)">Updated: {{res.sorted.updated}}</div>
+          <details style="color: var(--neg)"><summary>Not found (ids no longer in DB): {{res.sorted.nNf}}</summary><div style="margin-top: 6px; color: var(--ink-3); font-family: ui-monospace, monospace">{{res.sorted.nf}}</div></details>
+        </div></sc-if>
+      </div></sc-if>
+    </section>
+
+    <!-- Step 1 · FM ID mapping -->
+    <section style="{{panel}}">
+      <button type="button" onClick="{{H.ids.go}}" aria-expanded="{{H.ids.exp}}" style="{{head}}"><span style="{{badge}}">1</span><span style="{{ht}}">FM ID mapping<span style="{{hs}}">Name + Unique ID</span></span><span style="{{H.ids.chev}}">⌄</span></button>
+      <sc-if value="{{H.ids.open}}" hint-placeholder-val="{{ false }}"><div style="{{body}}">
+        <div style="{{help}}">In FM: open Squad → add a "Unique ID" column via the column picker → Ctrl+A → Ctrl+C → paste below. We keep only two cells per row (name + numeric UID) and match to your tracker players by name.</div>
+        <textarea aria-label="Name and UID rows" value="{{T.ids}}" onChange="{{S.ids}}" rows="7" placeholder="[Player A]	19012345&#10;[Player B]	158761&#10;…" style="{{ta}}"></textarea>
+        <button type="button" onClick="{{R.ids}}" aria-disabled="{{D.ids}}" style="{{B.ids}}"><sc-if value="{{busy.ids}}" hint-placeholder-val="{{ false }}"><span class="fi-spin" aria-hidden="true"></span></sc-if>{{L.ids}}</button>
+        <sc-if value="{{has.ids}}" hint-placeholder-val="{{ false }}"><div style="{{resBox}}">
+          <div style="color: var(--pos)">Matched: {{res.ids.matched}}</div>
+          <details style="color: var(--neg)"><summary>Unmatched: {{res.ids.nUn}}</summary><ul style="{{ul}}"><sc-for list="{{res.ids.un}}" as="u" hint-placeholder-count="2"><li>{{u}}</li></sc-for></ul></details>
+        </div></sc-if>
+      </div></sc-if>
+    </section>
+
+    <!-- Step 1.5 · unmatched cleanup -->
+    <section style="{{panel}}">
+      <button type="button" onClick="{{H.unm.go}}" aria-expanded="{{H.unm.exp}}" style="{{head}}"><span style="{{badge}}">1.5</span><span style="{{ht}}">Unmatched cleanup<span style="{{hs}}">coverage · create · regens · duplicates</span></span><span style="{{H.unm.chev}}">⌄</span></button>
+      <sc-if value="{{H.unm.open}}" hint-placeholder-val="{{ false }}"><div style="{{body}}">
+        <div style="{{help}}">When Step 1 leaves rows Unmatched, they're usually one of two things: real players who haven't played a captured match yet, or regens FM generated. Paste the corresponding block below and click.</div>
+
+        <div style="{{sub}}">Coverage check</div>
+        <div style="{{help}}">Lists real (non-regen, non-retired) players who still have no fm_id — the ones who won't get a photo through Step 2. Legend-only rows with zero apps are hidden.</div>
+        <button type="button" onClick="{{R.cov}}" style="{{B.cov}}">{{L.cov}}</button>
+        <sc-if value="{{has.cov}}" hint-placeholder-val="{{ false }}"><details open style="font-size: 12px; color: var(--ink-2)"><summary>{{res.cov.n}} players missing fm_id</summary><textarea readonly value="{{res.cov.tsv}}" aria-label="Players missing an FM ID" rows="5" style="{{taRo}}"></textarea></details></sc-if>
+        <div style="{{rule}}"></div>
+
+        <div style="{{sub}}">Create as new players (real)</div>
+        <textarea aria-label="Players to create" value="{{T.create}}" onChange="{{S.create}}" rows="5" placeholder="[Player N]	2002047449	ST&#10;[Player O]	2000332868	DM/M C&#10;…" style="{{ta}}"></textarea>
+        <button type="button" onClick="{{R.create}}" aria-disabled="{{D.create}}" style="{{B.create}}"><sc-if value="{{busy.create}}" hint-placeholder-val="{{ false }}"><span class="fi-spin" aria-hidden="true"></span></sc-if>{{L.create}}</button>
+        <sc-if value="{{has.create}}" hint-placeholder-val="{{ false }}"><div style="{{resBox}}">
+          <div style="color: var(--pos)">Created: {{res.create.created}}</div>
+          <details style="color: var(--pos)"><summary>Enriched existing: 1</summary><ul style="{{ul}}"><li>[Player D] — matched by surname</li></ul></details>
+          <details style="color: var(--ink-3)"><summary>Kept existing: 1</summary><ul style="{{ul}}"><li>[Player E] — already has fm_id</li></ul></details>
+        </div></sc-if>
+        <div style="{{rule}}"></div>
+
+        <div style="{{sub}}">Mark as regens</div>
+        <textarea aria-label="Players to mark as regens" value="{{T.regen}}" onChange="{{S.regen}}" rows="5" placeholder="[Regen A]	2000000001	D C&#10;[Regen B]	2000000002	AM L&#10;…" style="{{ta}}"></textarea>
+        <button type="button" onClick="{{R.regen}}" aria-disabled="{{D.regen}}" style="{{B.regen}}"><sc-if value="{{busy.regen}}" hint-placeholder-val="{{ false }}"><span class="fi-spin" aria-hidden="true"></span></sc-if>{{L.regen}}</button>
+        <sc-if value="{{has.regen}}" hint-placeholder-val="{{ false }}"><div style="{{resBox}}">
+          <div style="color: var(--pos)">Marked: {{res.regen.marked}}</div>
+          <div style="color: var(--pos)">Created: {{res.regen.created}}</div>
+        </div></sc-if>
+        <div style="{{rule}}"></div>
+
+        <div style="{{sub}}">Merge duplicate rows</div>
+        <div style="{{help}}">Cleanup for duplicates created before the enrichment fix. Each line pairs the extra row with the original one. The extra row's fm_id / full_name / position / is_regen is carried over, its match stats &amp; goals are moved, then the extra row is deleted.</div>
+        <textarea aria-label="Duplicate pairs" value="{{T.pairs}}" onChange="{{S.pairs}}" rows="4" placeholder="[Player F full name]	[Player F]&#10;…" style="{{ta}}"></textarea>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <button type="button" onClick="{{R.scan}}" style="{{B.scan}}">{{L.scan}}</button>
+          <button type="button" onClick="{{R.pairs}}" aria-disabled="{{D.pairs}}" style="{{B.pairs}}"><sc-if value="{{busy.pairs}}" hint-placeholder-val="{{ false }}"><span class="fi-spin" aria-hidden="true"></span></sc-if>{{L.pairs}}</button>
+        </div>
+        <sc-if value="{{has.pairs}}" hint-placeholder-val="{{ false }}"><div style="{{resBox}}"><div style="color: var(--pos)">Merged: {{res.pairs.merged}}</div></div></sc-if>
+      </div></sc-if>
+    </section>
+
+    <!-- Step 2 · facepack -->
+    <section style="{{panel}}">
+      <button type="button" onClick="{{H.face.go}}" aria-expanded="{{H.face.exp}}" style="{{head}}"><span style="{{badge}}">2</span><span style="{{ht}}">Facepack upload<span style="{{hs}}">files named &lt;fm_id&gt;.png</span></span><span style="{{H.face.chev}}">⌄</span></button>
+      <sc-if value="{{H.face.open}}" hint-placeholder-val="{{ false }}"><div style="{{body}}">
+        <div style="{{help}}">Pick every file in your <code>graphics/pictures/players/</code> folder that matches a player we know. Files must be named <code>&lt;fm_id&gt;.png</code> (or .jpg/.webp). Each is downsized to 96 px WEBP before upload; existing photos are preserved.</div>
+        <div style="font-size: 11px; line-height: 1.5; color: var(--ink-2); padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent); background: color-mix(in srgb, var(--gold) 10%, transparent)"><strong>Script writes "Nothing to do"?</strong> That means no player has an <code>fm_id</code> set yet — the script only targets players whose UID we already know. Use Step 1 above (or the Edit Player sheet's "FM Unique ID" field) to attach UIDs first, then re-run the script. The two lists just below show exactly who needs what.</div>
+        <details style="font-size: 11px; color: var(--ink-3)"><summary style="font-weight: 700">Big facepack? Use the local script instead.</summary>
+          <div style="margin-top: 6px; line-height: 1.5">A full 15 GB facepack is too big for the browser picker. Run <code>scripts/upload_facepack.py</code> on the machine that has the facepack — it asks the app for the list of UIDs still missing a photo, matches only those files, downsizes them, and uploads. Missing UIDs are printed at the end so you can add them by hand from the Edit Player sheet.</div>
+          <pre style="{{pre}}">pip install requests Pillow
+python scripts/upload_facepack.py \
+  --facepack-dir "/path/to/facepack" \
+  --api-url https://football-manager-tracker.onrender.com</pre>
+        </details>
+        <button type="button" onClick="{{R.face}}" aria-busy="{{busyStr.face}}" style="{{B.face}}"><sc-if value="{{busy.face}}" hint-placeholder-val="{{ false }}"><span class="fi-spin" aria-hidden="true"></span></sc-if>{{L.face}}</button>
+        <sc-if value="{{has.face}}" hint-placeholder-val="{{ false }}"><div style="{{resBox}}">
+          <div style="color: var(--pos)">Imported: {{res.face.imported}}</div>
+          <div style="color: var(--ink-3)">Kept existing: {{res.face.kept}}</div>
+          <details style="color: var(--ink-3)"><summary>Unmapped FM IDs (no tracker player found): {{res.face.nUnmapped}}</summary><div style="margin-top: 6px; font-family: ui-monospace, monospace; font-size: 11px">{{res.face.unmapped}}</div></details>
+        </div></sc-if>
+        <div style="{{rule}}"></div>
+        <div style="{{sub}}">Still need a photo</div>
+        <div style="{{help}}">Real (non-regen, non-retired) players who <em>have</em> an fm_id but still have no photo — the ones you're hunting for in your facepack. Each row lists the fm_id and the player's name.</div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <button type="button" onClick="{{R.need}}" style="{{B.need}}">{{L.need}}</button>
+          <sc-if value="{{has.need}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{copyNeed}}" style="{{btnS}}">Copy TSV</button></sc-if>
+        </div>
+        <sc-if value="{{has.need}}" hint-placeholder-val="{{ false }}"><details open style="font-size: 12px; color: var(--ink-2)"><summary>{{res.need.n}} players missing a photo</summary><textarea readonly value="{{res.need.tsv}}" aria-label="Players missing a photo" rows="5" style="{{taRo}}"></textarea></details></sc-if>
+      </div></sc-if>
+    </section>
+
+    <!-- Step 3 · photo search prompt -->
+    <section style="{{panel}}">
+      <button type="button" onClick="{{H.prompt.go}}" aria-expanded="{{H.prompt.exp}}" style="{{head}}"><span style="{{badge}}">3</span><span style="{{ht}}">Photo search prompt<span style="{{hs}}">for Claude · Gemini · ChatGPT</span></span><span style="{{H.prompt.chev}}">⌄</span></button>
+      <sc-if value="{{H.prompt.open}}" hint-placeholder-val="{{ false }}"><div style="{{body}}">
+        <div style="{{help}}">Loads the list of real players (non-regen) who still need a photo, bundles it with the search instructions, and lets you copy the whole prompt to your LLM (Claude, Gemini, ChatGPT with web browsing). Paste the JSON response back and hit Import.</div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <button type="button" onClick="{{R.ctx}}" style="{{B.ctx}}">{{L.ctx}}</button>
+          <button type="button" onClick="{{copyPrompt}}" aria-disabled="{{noCtx}}" style="{{btnCopyPrompt}}">2. Copy full prompt</button>
+        </div>
+        <sc-if value="{{has.ctx}}" hint-placeholder-val="{{ false }}"><details><summary style="font-size: 11px; color: var(--ink-3)">Preview the prompt (7 players)</summary><textarea readonly value="{{promptText}}" aria-label="Full prompt" rows="10" style="{{taRo}}"></textarea></details></sc-if>
+        <div style="{{rule}}"></div>
+        <div style="{{help}}">Paste the LLM's JSON response below. Each URL is downloaded server-side, size-capped, and stored as a player photo. Existing photos are never overwritten.</div>
+        <textarea aria-label="LLM JSON response" value="{{T.json}}" onChange="{{S.json}}" rows="6" placeholder='[&#10;  { "player_id": 123, "image_url": "https://..." },&#10;  { "player_id": 415, "image_url": "https://..." }&#10;]' style="{{ta}}"></textarea>
+        <button type="button" onClick="{{R.json}}" aria-disabled="{{D.json}}" style="{{B.json}}"><sc-if value="{{busy.json}}" hint-placeholder-val="{{ false }}"><span class="fi-spin" aria-hidden="true"></span></sc-if>{{L.json}}</button>
+        <sc-if value="{{has.json}}" hint-placeholder-val="{{ false }}"><div style="{{resBox}}">
+          <div style="color: var(--pos)">Imported: {{res.json.imported}}</div>
+          <div style="color: var(--ink-3)">Kept existing: 0</div>
+          <details style="color: var(--neg)"><summary>Failed: 1</summary><ul style="{{ul}}"><li>#415 — not an image (text/html)</li></ul></details>
+        </div></sc-if>
+      </div></sc-if>
+    </section>
+
+    <!-- Stadiums · ground photos -->
+    <section style="{{panel}}">
+      <button type="button" onClick="{{H.stad.go}}" aria-expanded="{{H.stad.exp}}" style="{{head}}"><span style="{{badge}}">🏟</span><span style="{{ht}}">Stadiums<span style="{{hs}}">ground photos</span></span><span style="{{H.stad.chev}}">⌄</span></button>
+      <sc-if value="{{H.stad.open}}" hint-placeholder-val="{{ false }}"><div style="{{body}}">
+        <div style="{{help}}">Pick photos of your grounds. Unlike facepack headshots, a stadium has no UID here — so each file must be <strong>named after the ground</strong>, e.g. <code>Old Trafford.jpg</code>. Case, underscores, accents and a trailing <code>(1)</code> are all forgiven. Each photo is resized and compressed here before upload.</div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <button type="button" onClick="{{R.miss}}" style="{{B.miss}}">{{L.miss}}</button>
+          <sc-if value="{{has.miss}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{copyMiss}}" style="{{btnS}}">Copy the names</button></sc-if>
+        </div>
+        <sc-if value="{{has.miss}}" hint-placeholder-val="{{ false }}"><details style="font-size: 11px; color: var(--ink-3)"><summary style="font-weight: 700">{{res.miss.n}} grounds still without a photo</summary><div style="margin-top: 6px; line-height: 1.6">{{res.miss.list}}</div></details></sc-if>
+        <label style="display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 11.5px; color: var(--ink-3); cursor: pointer"><input type="checkbox" checked="{{overwrite}}" onChange="{{toggleOverwrite}}" style="width: 16px; height: 16px; accent-color: var(--team)">Replace photos that are already set</label>
+        <button type="button" onClick="{{R.stad}}" aria-busy="{{busyStr.stad}}" style="{{B.stad}}"><sc-if value="{{busy.stad}}" hint-placeholder-val="{{ false }}"><span class="fi-spin" aria-hidden="true"></span></sc-if>{{L.stad}}</button>
+        <sc-if value="{{has.stad}}" hint-placeholder-val="{{ false }}"><div style="{{resBox}}">
+          <div style="color: var(--pos)">Imported: {{res.stad.imported}}</div>
+          <div style="color: var(--ink-3)">Kept existing: {{res.stad.kept}}</div>
+          <details style="color: var(--ink-3)"><summary>No ground with that name: 1 — rename and retry</summary><div style="margin-top: 6px">{{res.stad.unmapped}}</div></details>
+        </div></sc-if>
+      </div></sc-if>
+    </section>
+
+    <!-- Player maintenance -->
+    <section style="{{panel}}">
+      <button type="button" onClick="{{H.maint.go}}" aria-expanded="{{H.maint.exp}}" style="{{head}}"><span style="{{badge}}">🛠</span><span style="{{ht}}">Player maintenance<span style="{{hs}}">search · merge · conditional split</span></span><span style="{{H.maint.chev}}">⌄</span></button>
+      <sc-if value="{{H.maint.open}}" hint-placeholder-val="{{ false }}"><div style="{{body}}">
+        <div style="{{help}}">Search across every <code>players</code> row (including zero-app HoF stubs). Use the ids from the results to run a duplicate merge or a season-conditional split — the same admin endpoints the PowerShell workflow calls.</div>
+        <div style="display: flex; gap: 6px">
+          <input type="text" aria-label="Name contains" value="{{T.q}}" onChange="{{S.q}}" onKeyDown="{{qKey}}" placeholder="Name contains…  (e.g. halaili)" style="{{inp}}; flex: 1">
+          <button type="button" onClick="{{R.q}}" style="{{btnP}}; flex: none">{{L.q}}</button>
+        </div>
+        <sc-if value="{{has.q}}" hint-placeholder-val="{{ false }}">
+          <div style="font-size: 11px; font-weight: 700; color: var(--ink-2)">{{res.q.n}} rows — pick two ids for a merge, or a source name for a split.</div>
+          <div style="border: 1px solid var(--line-soft); border-radius: 10px; background: var(--surface-2); overflow: hidden">
+            <sc-for list="{{res.q.rows}}" as="r" hint-placeholder-count="3">
+              <div style="{{r.style}}">
+                <span style="min-width: 40px; color: var(--ink-4); font-weight: 700; font-variant-numeric: tabular-nums">#{{r.id}}</span>
+                <span style="flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 800; color: var(--ink)">{{r.name}}</span><span style="color: var(--ink-3)">{{r.meta}}</span></span>
+                <span style="display: flex; gap: 4px; flex-wrap: wrap"><sc-for list="{{r.chips}}" as="c" hint-placeholder-count="2"><span style="font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: var(--surface-3); color: var(--ink-3); border: 1px solid var(--line-soft)">{{c}}</span></sc-for></span>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <div style="{{card}}">
+          <div style="{{sub}}">Merge duplicate</div>
+          <div style="{{help}}">Fold every match, goal, assist, transfer, photo and HoF entry from the duplicate onto the keeper, then delete the duplicate.</div>
+          <div style="display: flex; gap: 6px">
+            <input type="text" inputmode="numeric" aria-label="Keeper id" value="{{T.keeper}}" onChange="{{S.keeper}}" placeholder="Keeper id" style="{{inp}}; flex: 1; min-width: 0">
+            <input type="text" inputmode="numeric" aria-label="Duplicate id" value="{{T.dup}}" onChange="{{S.dup}}" placeholder="Duplicate id" style="{{inp}}; flex: 1; min-width: 0">
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <button type="button" onClick="{{R.mergeP}}" style="{{btnS}}">Preview</button>
+            <button type="button" onClick="{{R.mergeX}}" style="{{btnP}}">Execute merge</button>
+          </div>
+          <sc-if value="{{has.merge}}" hint-placeholder-val="{{ false }}"><pre style="{{pre}}; max-height: 200px">{{res.merge}}</pre></sc-if>
+        </div>
+
+        <div style="{{card}}">
+          <div style="{{sub}}">Conditional split</div>
+          <div style="{{help}}">Move every match that lives in a season matching one of the conditions from source → target. Optionally rename the source row (typical: turn an OCR last name into the full name of who stays behind).</div>
+          <input type="text" aria-label="Source name" value="{{T.src}}" onChange="{{S.src}}" placeholder="Source name (existing player)" style="{{inp}}">
+          <input type="text" aria-label="Target name" value="{{T.tgt}}" onChange="{{S.tgt}}" placeholder="Target name (new player, will be created)" style="{{inp}}">
+          <input type="text" aria-label="Rename source to" value="{{T.ren}}" onChange="{{S.ren}}" placeholder="Rename source to (optional)" style="{{inp}}">
+          <div style="font-size: 10.5px; color: var(--ink-3); margin-top: 2px">Conditions (any match):</div>
+          <sc-for list="{{conds}}" as="c" hint-placeholder-count="1">
+            <div style="display: flex; gap: 6px">
+              <input type="text" aria-label="Season name contains" value="{{c.s}}" onChange="{{c.setS}}" placeholder='Season name contains…  (e.g. "25/26")' style="{{inp}}; flex: 1; min-width: 0">
+              <input type="text" aria-label="Team name" value="{{c.t}}" onChange="{{c.setT}}" placeholder="Team name (optional)" style="{{inp}}; flex: 1; min-width: 0">
+              <sc-if value="{{c.canRemove}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{c.remove}}" aria-label="Remove condition" style="{{btnS}}; flex: none; width: 36px; padding: 0">×</button></sc-if>
+            </div>
+          </sc-for>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <button type="button" onClick="{{addCond}}" style="{{btnS}}">+ Add condition</button>
+            <button type="button" onClick="{{R.splitP}}" style="{{btnS}}">Preview</button>
+            <button type="button" onClick="{{R.splitX}}" style="{{btnP}}">Execute split</button>
+          </div>
+          <sc-if value="{{has.split}}" hint-placeholder-val="{{ false }}"><pre style="{{pre}}; max-height: 240px">{{res.split}}</pre></sc-if>
+        </div>
+      </div></sc-if>
+    </section>
+
+    <!-- Quick commands -->
+    <section style="{{panel}}">
+      <button type="button" onClick="{{H.cmds.go}}" aria-expanded="{{H.cmds.exp}}" style="{{head}}"><span style="{{badge}}">&gt;_</span><span style="{{ht}}">Quick commands<span style="{{hs}}">PowerShell snippets</span></span><span style="{{H.cmds.chev}}">⌄</span></button>
+      <sc-if value="{{H.cmds.open}}" hint-placeholder-val="{{ false }}"><div style="{{body}}">
+        <div style="{{help}}">Handy PowerShell one-liners for the utilities that live outside the app. Each URL is pre-filled with this instance's origin. Replace <code>&lt;APP_PASSWORD&gt;</code> with your own before running.</div>
+        <sc-for list="{{cmds}}" as="c" hint-placeholder-count="4">
+          <div style="{{card}}">
+            <div style="display: flex; align-items: center; gap: 6px"><span style="font-size: 12px; font-weight: 800">{{c.title}}</span><button type="button" onClick="{{c.copy}}" style="margin-left: auto; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font: 700 11px Archivo, sans-serif; cursor: pointer">Copy</button></div>
+            <div style="{{help}}">{{c.desc}}</div>
+            <pre style="{{pre}}">{{c.code}}</pre>
+          </div>
+        </sc-for>
+      </div></sc-if>
+    </section>
+  </div>
+
+  <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="{{toastStyle}}">{{toast}}</div></sc-if>
+</div>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":520,"height":1600}}'>
+const DARK = '--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#fbbf24;--field:#141b27;';
+const LIGHT = '--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--field:#ffffff;';
+const ORIGIN = 'https://football-manager-tracker.onrender.com';
+const PROMPT = 'You are helping enrich a Football Manager save with real-world player headshots.\n\nFor every row in the PLAYERS list below, find one square (or squarish) headshot photograph of that real footballer on the open web and return it as a URL.\n\nRules — read carefully:\n- The URL must be a **direct link to an image file** (.jpg / .jpeg / .png / .webp / .gif). Never link to a page — only the raw image.\n- Prefer Wikipedia Commons, the player\'s club official site, or a well-known football database.\n- Portraits / head-and-shoulders are best; a cropped action shot is fine as long as the face is clear.\n- If you cannot find a confident match for a row, **skip it** — do not guess.\n- Never invent URLs.\n\nOutput **only** valid JSON — an array of objects, no prose, no code fences:\n\n[\n  { "player_id": 123, "image_url": "https://..." }\n]\n\nPLAYERS (id → name and context):\n';
+const CTX = '123 → [Player A full name] · ST · Maccabi Haifa\n415 → [Player B full name] · LW · Maccabi Haifa\n88 → [Player G full name] · CB · Maccabi Haifa\n91 → [Player H full name] · GK · Maccabi Haifa\n140 → [Player I full name] · DM · Maccabi Haifa\n152 → [Player J full name] · RB · Maccabi Haifa\n177 → [Player K full name] · AM · Maccabi Haifa';
+const CMDS = [
+  ['Enable script execution (once per shell)', 'If PowerShell refuses to run a downloaded .ps1 with "not digitally signed", run this once — it only affects the current window.', 'Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force\nUnblock-File -Path .\\upload_facepack.ps1\nUnblock-File -Path .\\fetch_photos_from_wikipedia.ps1'],
+  ['Upload photos from your local FM facepack', 'Walks graphics\\faces looking for <fm_id>.png, resizes, uploads. Re-runnable — only touches players who still need a photo.', 'cd C:\\Users\\USER\\Downloads\n\n.\\upload_facepack.ps1 `\n  -FacepackDir "C:\\Users\\USER\\OneDrive\\Documents\\Sports Interactive\\Football Manager 26\\graphics\\faces" `\n  -ApiUrl "' + ORIGIN + '" `\n  -Password "<APP_PASSWORD>"'],
+  ['Fetch remaining photos from Wikipedia', 'For notable players your facepack does not cover — searches Wikipedia (en → he), pulls the page lead image, uploads. Add -DryRun at the end to preview.', 'cd C:\\Users\\USER\\Downloads\n\n.\\fetch_photos_from_wikipedia.ps1 `\n  -ApiUrl "' + ORIGIN + '" `\n  -Password "<APP_PASSWORD>" `\n  -FromApi'],
+  ['Log in for ad-hoc API calls', 'Sets $s to a session cookie so subsequent Invoke-RestMethod calls hit /api/admin/*. Only needed when APP_PASSWORD is set.', '$s = New-Object Microsoft.PowerShell.Commands.WebRequestSession\nInvoke-RestMethod `\n  -Uri "' + ORIGIN + '/api/auth/login" `\n  -Method Post `\n  -Body (@{ password = "<APP_PASSWORD>" } | ConvertTo-Json) `\n  -ContentType "application/json" `\n  -WebSession $s']
+];
+const LOOKUP = [[412, '[Player F]', '[Player F full name]', '64A · 21G · 9Ast · ST · #9 · FM 2000412233', ['📷', '9c']], [1188, '[Player F full name]', null, '3A · 1G · 0Ast · ST · FM 2000412233', ['20c']], [77, '[Player F]', null, '0A · 0G · 0Ast', ['HoF', 'Retired', '9c']]];
+const lines = (t) => (t || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).length;
+const val = (e) => (e && e.target ? e.target.value : e);
+const KEYS = ['full', 'sorted', 'ids', 'unm', 'face', 'prompt', 'stad', 'maint', 'cmds'];
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { open: 'full', T: { full: '', sorted: '', ids: '', create: '', regen: '', pairs: '', json: '', q: '', keeper: '', dup: '', src: '', tgt: '', ren: '' }, conds: [{ s: '', t: '' }], busy: {}, res: {}, overwrite: false, progress: null, toast: null, tone: 'pos' };
+  }
+  componentWillUnmount() { if (this.tm) clearTimeout(this.tm); (this.tt || []).forEach((t) => clearTimeout(t)); }
+  flash(m, tone) { if (this.tm) clearTimeout(this.tm); this.setState({ toast: m, tone: tone || 'pos' }); this.tm = setTimeout(() => this.setState({ toast: null }), 2800); }
+  later(fn, ms) { this.tt = this.tt || []; this.tt.push(setTimeout(fn, ms)); }
+  setT(k, v) { this.setState({ T: Object.assign({}, this.state.T, { [k]: v }) }); }
+  setRes(k, v) { this.setState({ res: Object.assign({}, this.state.res, { [k]: v }) }); }
+  setBusy(k, v) { this.setState({ busy: Object.assign({}, this.state.busy, { [k]: v }) }); }
+  run(k, ms, make, toast) {
+    if (this.state.busy[k]) return;
+    this.setBusy(k, true);
+    this.later(() => { const r = make(); this.setState({ busy: Object.assign({}, this.state.busy, { [k]: false }), res: Object.assign({}, this.state.res, { [k]: r }) }); if (toast) this.flash(typeof toast === 'function' ? toast(r) : toast); }, ms);
+  }
+  pickFiles(k, accept, make) {
+    if (this.state.busy[k]) return;
+    try {
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = accept; inp.multiple = true;
+      inp.onchange = () => {
+        const n = (inp.files && inp.files.length) || 0; if (!n) return;
+        this.setState({ busy: Object.assign({}, this.state.busy, { [k]: true }), progress: Object.assign({}, this.state.progress, { [k]: [0, n] }) });
+        let done = 0; const step = () => { done = Math.min(n, done + Math.max(1, Math.ceil(n / 4))); this.setState({ progress: Object.assign({}, this.state.progress, { [k]: [done, n] }) }); if (done < n) this.later(step, 350); else { const r = make(n); this.setState({ busy: Object.assign({}, this.state.busy, { [k]: false }), res: Object.assign({}, this.state.res, { [k]: r }) }); this.flash(r.toast); } };
+        this.later(step, 350);
+      };
+      inp.click();
+    } catch (e) {}
+  }
+  copy(text, msg) { try { if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => this.flash(msg), () => this.flash('Clipboard blocked — select the block manually', 'neg')); else this.flash(msg); } catch (e) { this.flash('Clipboard blocked — select the block manually', 'neg'); } }
+  renderVals() {
+    const st = this.state, T = st.T, res = st.res, busy = st.busy;
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const mobile = (this.props.variant ?? 'desktop') === 'mobile';
+    const accent = this.props.accent ?? '#00A651';
+    const btnBase = 'min-height: 36px; padding: 0 12px; border-radius: 10px; font: 700 12.5px Archivo, sans-serif; display: inline-flex; align-items: center; justify-content: center; ';
+    const btnP = btnBase + 'border: 0; background: var(--team); color: #fff; cursor: pointer';
+    const btnS = btnBase + 'border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); cursor: pointer';
+    const prim = (off, b) => btnBase + 'align-self: flex-start; border: 0; background: var(--team); color: #fff; cursor: ' + (b ? 'wait' : off ? 'not-allowed' : 'pointer') + '; opacity: ' + (off || b ? 0.55 : 1);
+    const sec = (b) => btnBase + 'align-self: flex-start; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); cursor: ' + (b ? 'wait' : 'pointer') + '; opacity: ' + (b ? 0.55 : 1);
+    const prog = (k) => (st.progress && st.progress[k]) ? st.progress[k][0] + '/' + st.progress[k][1] : '';
+    // the paste-and-run actions
+    const P = {
+      full: ['Match and save full names', 'Matching…', 1100, () => { const n = lines(T.full); return { matched: Math.max(0, n - 1), nUn: n > 0 ? 1 : 0, un: n > 0 ? ['[Player Z full name] — no tracker player with that surname'] : [] }; }, (r) => r.matched + ' matched, ' + r.nUn + ' skipped', 'No full names found — paste the FM Squad HTML export'],
+      sorted: ['Apply sheet', 'Applying…', 900, () => { const n = lines(T.sorted); return { updated: Math.max(0, n - 1), nNf: 1, nf: '1204' }; }, (r) => r.updated + ' players updated', 'No rows parsed — paste the sorted TSV (id + full_name + status)'],
+      ids: ['Match and save FM IDs', 'Matching…', 1100, () => { const n = lines(T.ids); return { matched: Math.max(0, n - 2), nUn: Math.min(2, n), un: ['[Player N] — no tracker player with that name', '[Regen A] — no tracker player with that name'].slice(0, Math.min(2, n)) }; }, (r) => r.matched + ' matched, ' + r.nUn + ' skipped', 'Could not parse any rows — paste FM squad export with UID column'],
+      create: ['Create these players', 'Creating…', 1000, () => ({ created: Math.max(0, lines(T.create) - 2) }), (r) => r.created + ' created, 1 enriched, 1 kept, 0 failed', 'No rows parsed — paste Name<TAB>UID rows (position optional)'],
+      regen: ['Mark these as regens', 'Marking…', 900, () => ({ marked: Math.max(0, lines(T.regen) - 1), created: Math.min(1, lines(T.regen)) }), (r) => r.marked + ' marked, ' + r.created + ' created, 0 unmatched', 'Paste Name<TAB>UID<TAB>Position rows (or one name per line)'],
+      pairs: ['2. Merge these pairs', 'Merging…', 1000, () => ({ merged: lines(T.pairs) }), (r) => r.merged + ' merged, 0 failed', 'Paste one pair per line: source<TAB>target'],
+      json: ['3. Import photos', 'Importing…', 1300, () => ({ imported: Math.max(0, (T.json.match(/player_id/g) || []).length - 1) }), (r) => r.imported + ' imported, 0 kept, 1 failed', 'Response is not valid JSON']
+    };
+    const R = {}, L = {}, D = {}, B = {}, S = {};
+    Object.keys(P).forEach((k) => {
+      const p = P[k]; const empty = !T[k].trim();
+      L[k] = busy[k] ? p[1] : p[0]; D[k] = empty || busy[k] ? 'true' : 'false'; B[k] = prim(empty, busy[k]);
+      R[k] = () => { if (busy[k]) return; if (!T[k].trim()) { this.flash(p[5], 'neg'); return; } if (k === 'json' && !/^\s*\[/.test(T.json)) { this.flash(p[5], 'neg'); return; } this.run(k, p[2], p[3], p[4]); };
+    });
+    Object.keys(T).forEach((k) => { S[k] = (e) => this.setT(k, val(e)); });
+    // look-ups and file pickers
+    const look = (k, idle, again, ms, make, toast) => { L[k] = busy[k] ? 'Loading…' : res[k] ? again(res[k]) : idle; B[k] = sec(busy[k]); R[k] = () => this.run(k, ms, make, toast); };
+    look('cov', 'Check coverage', (r) => 'Refresh (' + r.n + ')', 800, () => ({ n: 4, tsv: 'id\tname\tapps\n88\t[Player G]\t31\n140\t[Player I]\t12\n152\t[Player J]\t6\n177\t[Player K]\t2' }), '4 real players are still missing fm_id');
+    look('need', 'Show list', (r) => 'Refresh (' + r.n + ')', 800, () => ({ n: 3, tsv: 'fm_id\tname\n2000412233\t[Player F]\n2002047449\t[Player N]\n19012345\t[Player A]' }), '3 players still need a photo');
+    look('ctx', '1. Load player list', () => 'Reload player list', 800, () => ({ ok: true }), null);
+    look('miss', 'Show grounds without a photo', (r) => 'Refresh (' + r.n + ' left)', 700, () => ({ n: 4, list: 'Turner Stadium · Teddy Stadium · Netanya Stadium · Green Stadium' }), null);
+    L.scan = busy.scan ? 'Scanning…' : '1. Find duplicates'; B.scan = sec(busy.scan);
+    R.scan = () => this.run('scan', 800, () => { this.setT('pairs', '[Player F full name]\t[Player F]\n[Player L full name]\t[Player L]'); return { n: 2 }; }, 'Loaded 2 duplicate pairs');
+    L.face = busy.face ? 'Uploading… ' + prog('face') : 'Choose facepack files'; B.face = prim(false, busy.face);
+    R.face = () => this.pickFiles('face', 'image/png,image/jpeg,image/webp', (n) => { const imp = Math.max(0, n - 2); return { imported: imp, kept: Math.min(1, n), nUnmapped: n > 1 ? 1 : 0, unmapped: n > 1 ? '2000990011' : '', toast: imp + ' imported, ' + Math.min(1, n) + ' kept, ' + (n > 1 ? 1 : 0) + ' unmapped' }; });
+    L.stad = busy.stad ? 'Uploading… ' + prog('stad') : 'Choose stadium photos'; B.stad = prim(false, busy.stad);
+    R.stad = () => this.pickFiles('stad', 'image/*', (n) => { const imp = Math.max(0, n - 1); return { imported: imp, kept: st.overwrite ? 0 : Math.min(1, n - imp), unmapped: 'Bloomfeld.jpg', toast: imp + ' imported, ' + (st.overwrite ? 0 : 1) + ' kept, 1 unmatched' }; });
+    L.q = busy.q ? 'Searching…' : 'Search';
+    R.q = () => { if (T.q.trim().length < 2) { this.flash('Search needs at least 2 characters', 'neg'); return; } this.run('q', 700, () => ({ n: LOOKUP.length, rows: LOOKUP.map((r, i) => ({ id: r[0], name: r[1] + (r[2] ? ' (' + r[2] + ')' : ''), meta: r[3], chips: r[4], style: 'display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 9px 12px; font-size: 12px; color: var(--ink-2);' + (i ? ' border-top: 1px solid var(--line-soft)' : '') })) }), null); };
+    const merge = (preview) => () => { const k = Number(T.keeper), d = Number(T.dup); if (!T.keeper || !T.dup || !Number.isInteger(k) || !Number.isInteger(d) || k === d) { this.flash('Keeper and duplicate must be distinct ids', 'neg'); return; } this.run('merge', 800, () => JSON.stringify(preview ? { previewOnly: true, keeper: { id: k, name: '[Player F]' }, duplicate: { id: d, name: '[Player F full name]' }, wouldMove: { match_player_stats: 3, match_goals: 1, player_transfers: 0, hall_of_fame: 0 } } : { merged: true, keeperId: k, removedId: d, moved: { match_player_stats: 3, match_goals: 1 } }, null, 2), preview ? 'Preview loaded — review below' : 'Merged successfully. Refresh (Ctrl+Shift+R) to see it.'); };
+    R.mergeP = merge(true); R.mergeX = merge(false);
+    const split = (preview) => () => { if (!T.src.trim() || !T.tgt.trim()) { this.flash('Source and target name are required', 'neg'); return; } const valid = st.conds.filter((c) => c.s.trim()); if (!valid.length) { this.flash('At least one condition with a season pattern is required', 'neg'); return; } this.run('split', 900, () => JSON.stringify(preview ? { previewOnly: true, source: T.src.trim(), target: T.tgt.trim(), wouldMove: 14, seasons: valid.map((c) => c.s.trim()) } : { source: T.src.trim(), target: T.tgt.trim(), renamedSourceTo: T.ren.trim() || null, matchesMoved: 14 }, null, 2), preview ? 'Preview: would move 14 matches' : 'Split complete — moved 14 matches'); };
+    R.splitP = split(true); R.splitX = split(false);
+    const H = {};
+    KEYS.forEach((k) => { const o = st.open === k; H[k] = { open: o, exp: o ? 'true' : 'false', go: () => this.setState({ open: o ? null : k }), chev: 'flex: none; font-size: 16px; color: var(--ink-3); line-height: 1; transition: transform .2s ease;' + (o ? ' transform: rotate(180deg)' : '') }; });
+    const has = {}; const busyB = {}; const busyStr = {};
+    ['full', 'sorted', 'ids', 'create', 'regen', 'pairs', 'json', 'cov', 'need', 'ctx', 'miss', 'face', 'stad', 'q', 'merge', 'split'].forEach((k) => { has[k] = !!res[k]; busyB[k] = !!busy[k]; busyStr[k] = busy[k] ? 'true' : 'false'; });
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' --team: ' + accent + '; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font-family: Archivo, system-ui, sans-serif',
+      isMobile: mobile,
+      close: () => { if (this.props.onClose) this.props.onClose(); },
+      toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
+      panel: 'border-radius: 14px; border: 1px solid var(--line); background: var(--surface); overflow: hidden',
+      head: 'width: 100%; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; background: transparent; color: var(--ink); text-align: left; cursor: pointer; font-family: inherit',
+      badge: "flex: none; min-width: 30px; height: 26px; padding: 0 6px; box-sizing: border-box; border-radius: 8px; display: grid; place-items: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 10.5px; font-weight: 800; color: var(--team); background: color-mix(in srgb, var(--team) 15%, transparent); border: 1px solid color-mix(in srgb, var(--team) 35%, transparent)",
+      ht: 'flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13.5px; font-weight: 800',
+      hs: 'font-size: 10.5px; font-weight: 600; color: var(--ink-3); margin-top: 1px',
+      body: 'padding: 2px 14px 14px; display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line-soft); padding-top: 12px',
+      help: 'font-size: 11px; line-height: 1.45; color: var(--ink-3)',
+      sub: 'font-size: 11.5px; font-weight: 800; color: var(--ink-2)',
+      rule: 'height: 1px; background: var(--line-soft); margin: 2px 0',
+      card: 'border: 1px solid var(--line-soft); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px',
+      ta: 'width: 100%; box-sizing: border-box; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--ink); font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical',
+      taRo: 'width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--ink); font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical',
+      inp: 'height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--ink); font: 500 13px Archivo, sans-serif',
+      pre: 'margin: 0; padding: 10px; border-radius: 8px; background: var(--surface-3); color: var(--ink-2); font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-word; border: 1px solid var(--line-soft); overflow: auto',
+      resBox: 'display: flex; flex-direction: column; gap: 6px; font-size: 12px',
+      ul: 'margin: 6px 0 0; padding-left: 18px; color: var(--ink-3)',
+      btnP: btnP, btnS: btnS,
+      H: H, T: T, S: S, R: R, L: L, D: D, B: B, res: Object.assign({ full: { un: [] }, sorted: {}, ids: { un: [] }, create: {}, regen: {}, pairs: {}, json: {}, cov: {}, need: {}, miss: {}, face: {}, stad: {}, q: { rows: [] }, merge: '', split: '' }, res), has: has, busy: busyB, busyStr: busyStr,
+      copyNeed: () => this.copy(res.need ? res.need.tsv : '', 'Copied — paste into a spreadsheet'),
+      copyMiss: () => this.copy(res.miss ? res.miss.list.split(' · ').join('\n') : '', '4 ground names copied'),
+      noCtx: res.ctx ? 'false' : 'true',
+      btnCopyPrompt: btnBase + 'border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); cursor: ' + (res.ctx ? 'pointer' : 'not-allowed') + '; opacity: ' + (res.ctx ? 1 : 0.5),
+      copyPrompt: () => { if (!res.ctx) { this.flash('Load the player list first', 'neg'); return; } this.copy(PROMPT + CTX, 'Prompt copied — paste it into your LLM'); },
+      promptText: PROMPT + CTX,
+      overwrite: st.overwrite, toggleOverwrite: () => this.setState({ overwrite: !st.overwrite }),
+      qKey: (e) => { if (e && e.key === 'Enter') R.q(); },
+      conds: st.conds.map((c, i) => ({ s: c.s, t: c.t, canRemove: st.conds.length > 1,
+        setS: (e) => this.setState({ conds: this.state.conds.map((x, j) => (j === i ? { s: val(e), t: x.t } : x)) }),
+        setT: (e) => this.setState({ conds: this.state.conds.map((x, j) => (j === i ? { s: x.s, t: val(e) } : x)) }),
+        remove: () => this.setState({ conds: this.state.conds.filter((_, j) => j !== i) }) })),
+      addCond: () => this.setState({ conds: st.conds.concat([{ s: '', t: '' }]) }),
+      cmds: CMDS.map((c) => ({ title: c[0], desc: c[1], code: c[2], copy: () => this.copy(c[2], 'Copied to clipboard') })),
+      hasToast: !!st.toast, toast: (st.tone === 'neg' ? '⚠ ' : '✓ ') + (st.toast || ''),
+      toastStyle: 'position: sticky; bottom: 14px; z-index: 5; margin: 0 16px 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, ' + (st.tone === 'neg' ? 'var(--neg)' : 'var(--pos)') + ' 40%, transparent); background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 13.5px; font-weight: 600'
+    };
+  }
+}
+</script>
+</x-dc>
+</body>
+</html>
