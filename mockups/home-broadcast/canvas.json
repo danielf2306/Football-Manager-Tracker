@@ -323,6 +323,14 @@
       "w": 1180,
       "x": 20140,
       "y": 0
+    },
+    "CareerAtlas.dc.html": {
+      "h": 2200,
+      "is_interactive": true,
+      "title": "Screen · Career Atlas (nations map + missing info)",
+      "w": 900,
+      "x": 21400,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -411,7 +419,8 @@
     "ClubFormSheet.dc.html",
     "CrestSheet.dc.html",
     "CompareSavesSheet.dc.html",
-    "CareerUniverse.dc.html"
+    "CareerUniverse.dc.html",
+    "CareerAtlas.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"
