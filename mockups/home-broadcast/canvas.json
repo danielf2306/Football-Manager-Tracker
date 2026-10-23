@@ -339,6 +339,14 @@
       "w": 880,
       "x": 22380,
       "y": 0
+    },
+    "NationsSheet.dc.html": {
+      "h": 1500,
+      "is_interactive": true,
+      "title": "Sheet · Players by nation (Squad → By nation)",
+      "w": 720,
+      "x": 23320,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -429,7 +437,8 @@
     "CompareSavesSheet.dc.html",
     "CareerUniverse.dc.html",
     "CareerAtlas.dc.html",
-    "PlayerUniverse.dc.html"
+    "PlayerUniverse.dc.html",
+    "NationsSheet.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"
