@@ -67,6 +67,7 @@ body{margin:0}
       <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px">
         <sc-for list="{{bgs}}" as="b" hint-placeholder-count="10"><button type="button" aria-pressed="{{b.on}}" aria-label="{{b.label}}" title="{{b.label}}" onClick="{{b.pick}}" style="{{b.style}}"></button></sc-for>
       </div>
+      <label style="display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer"><span style="font-size: 12px; font-weight: 700; color: var(--ink-3)">Custom</span><input type="color" value="{{customBg}}" onChange="{{setCustomBg}}" aria-label="Custom background colour" style="width: 36px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: transparent; cursor: pointer"><sc-if value="{{hasCustomBg}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{resetBg}}" style="margin-left: auto; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--ink-3); font: 700 12px Archivo, sans-serif; cursor: pointer">Reset</button></sc-if></label>
       <span style="{{hint}}">Overrides the flat base behind every screen. Default follows your theme; the team-coloured glow still rides on top.</span>
     </section>
 
@@ -159,7 +160,10 @@ body{margin:0}
       <div style="{{card}}"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 800">Sign out</span><span style="font-size: 12px; color: var(--ink-3)">Ends this device's session. You'll need the app password again.</span></span><button type="button" style="height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--neg) 40%, transparent); background: transparent; color: var(--neg); font: 800 12px Archivo, sans-serif; cursor: pointer" onClick="{{signOut}}">Sign out</button></div>
     </section>
 
-    <div style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 4px; font-size: 12px; color: var(--ink-3)"><span style="font-weight: 800; color: var(--ink-2)">FM Stats Tracker</span><span>V10 · Broadcast</span></div>
+    <section style="{{sec}}">
+      <h3 style="{{lab}}">About</h3>
+      <div style="{{card}}"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 800">FM Stats Tracker</span><span style="font-size: 12px; color: var(--ink-3)">Track Football Manager seasons, players, and matches.</span></span></div>
+    </section>
   </div>
   <sc-if value="{{hasConfirm}}" hint-placeholder-val="{{ false }}">
     <div role="alertdialog" aria-modal="true" aria-label="{{cf.title}}" style="position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 20px">
@@ -186,7 +190,7 @@ const SW = (on) => ['width: 46px; height: 28px; flex: none; padding: 3px; box-si
 // GET /api/stadiums/used — grounds with at least one match, and how many.
 const STADS = [['Sammy Ofer Stadium', 41], ['Sammy Ofer', 3], ['Bloomfield Stadium', 12], ['Teddy Stadium', 9], ['Turner Stadium', 8], ['HaMoshava Stadium', 7], ['Haifa International Stadium', 2]];
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { theme: p.theme || 'dark', legacy: !!p.legacy, density: 'regular', pitch: 'bold', transp: 35, bg: 0, ball: 'auto', push: true, cats: {}, allCats: false, adv: true, removed: [] }; }
+  constructor(p) { super(p); this.state = { theme: p.theme || 'dark', legacy: !!p.legacy, density: 'regular', pitch: 'bold', transp: 35, bg: 0, customBg: null, ball: 'auto', push: true, cats: {}, allCats: false, adv: true, removed: [] }; }
   componentWillUnmount() { if (this.tm) clearTimeout(this.tm); }
   flash(m) { if (this.tm) clearTimeout(this.tm); this.setState({ toast: m }); this.tm = setTimeout(() => this.setState({ toast: null }), 2600); }
   renderVals() {
@@ -222,7 +226,10 @@ class Component extends DCLogic {
       segs: [{ title: 'Density', opts: seg('density', [['compact', 'Compact'], ['regular', 'Regular'], ['comfy', 'Comfy']]) }, { title: 'Pitch backdrop', opts: seg('pitch', [['off', 'Off'], ['subtle', 'Subtle'], ['bold', 'Bold']]) }],
       transp: st.transp, transpW: Math.round(st.transp / 85 * 100) + '%',
       transpUp: () => this.setState({ transp: Math.min(85, st.transp + 5) }), transpDown: () => this.setState({ transp: Math.max(0, st.transp - 5) }),
-      bgs: BGS.map((b, i) => ({ label: b[1], on: st.bg === i ? 'true' : 'false', pick: () => this.setState({ bg: i }),
+      customBg: st.customBg || '#0a0a0f', hasCustomBg: !!st.customBg,
+      setCustomBg: (e) => this.setState({ customBg: e && e.target ? e.target.value : e, bg: -1 }),
+      resetBg: () => this.setState({ customBg: null, bg: 0 }),
+      bgs: BGS.map((b, i) => ({ label: b[1], on: st.bg === i ? 'true' : 'false', pick: () => this.setState({ bg: i, customBg: null }),
         style: 'height: 40px; border-radius: 10px; cursor: pointer; padding: 0; ' + (b[0] ? 'background: ' + b[0] + ';' : 'background: linear-gradient(135deg, var(--team) 0%, #0a0a0f 100%);') + (st.bg === i ? ' border: 2px solid var(--ink); box-shadow: 0 0 0 3px var(--accent-soft)' : ' border: 2px solid var(--line)') })),
       balls: BALLS.map((b) => ({ label: b[1], tint: b[2], on: st.ball === b[0] ? 'true' : 'false', pick: () => this.setState({ ball: b[0] }),
         style: 'min-height: 74px; padding: 8px 4px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: inherit; font: inherit; cursor: pointer; ' + (st.ball === b[0] ? 'border: 1px solid var(--team); background: var(--accent-soft)' : 'border: 1px solid var(--line-soft); background: var(--surface-2)') })),

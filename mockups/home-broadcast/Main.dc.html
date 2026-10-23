@@ -44,10 +44,10 @@ a{color:inherit}a:hover{color:inherit}
 
   <aside style="flex: 1 1 236px; max-width: 236px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 4px; position: relative; border-right: 1px solid var(--line-soft); background: color-mix(in srgb, var(--surface) 55%, transparent)">
     <span aria-hidden="true" style="position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ribbon-v)"></span>
-    <button onClick="{{toSplash}}" aria-label="Back to the save splash" type="button" class="side-item" style="display: flex; align-items: center; gap: 12px; padding: 4px 8px 20px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; border-radius: 10px; cursor: pointer">
-      <span style="width: 36px; height: 36px; flex: none; border-radius: 11px; background: linear-gradient(150deg, var(--team), color-mix(in srgb, var(--team) 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 12px; box-shadow: 0 0 0 2px var(--surface), 0 6px 16px -6px var(--team)">MH</span>
+    <button onClick="{{editCrest}}" aria-label="Edit crest" title="Edit crest" type="button" class="side-item" style="display: flex; align-items: center; gap: 12px; padding: 4px 8px 20px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; border-radius: 10px; cursor: pointer">
+      <span style="width: 36px; height: 36px; flex: none; border-radius: 11px; background: linear-gradient(150deg, var(--team), color-mix(in srgb, var(--team) 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 12px; box-shadow: 0 0 0 2px var(--surface), 0 6px 16px -6px var(--team)">{{saveShort}}</span>
       <span style="display: flex; flex-direction: column; min-width: 0">
-        <span style="font-size: 14px; font-weight: 700; line-height: 1.2">Maccabi Haifa</span>
+        <span style="font-size: 14px; font-weight: 700; line-height: 1.2">{{saveName}}</span>
         <span style="font-size: 12px; font-weight: 500; color: var(--ink-3)">{{seasonLabel}}</span>
       </span>
     </button>
@@ -82,6 +82,7 @@ a{color:inherit}a:hover{color:inherit}
         <span aria-hidden="true" style="align-self: stretch; width: 3px; background: var(--ribbon-v)"></span>
         <h1 style="flex: 1; margin: 0; padding: 15px 4px 15px 16px; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 19px; font-weight: 800">{{tabTitle}}</h1>
         <div style="display: flex; align-items: center; gap: 8px; padding: 8px 16px">
+          <span style="position: relative; display: inline-flex; flex: none"><button type="button" onClick="{{toggleSavePick}}" aria-haspopup="listbox" aria-expanded="{{savePickStr}}" aria-label="Save · {{saveName}}" style="height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 700 13px Archivo, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: var(--team)"></span>{{saveName}}<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></button><sc-if value="{{savePickOpen}}" hint-placeholder-val="{{ false }}"><span role="listbox" aria-label="Save" style="position: absolute; top: calc(100% + 6px); right: 0; z-index: 50; min-width: 210px; padding: 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 18px 40px -12px rgba(0,0,0,.7); display: flex; flex-direction: column; gap: 2px"><sc-for list="{{saveOpts}}" as="o" hint-placeholder-count="3"><button type="button" role="option" aria-selected="{{o.on}}" onClick="{{o.go}}" style="{{o.style}}"><span aria-hidden="true" style="{{o.dot}}"></span>{{o.name}}</button></sc-for></span></sc-if></span>
           <span style="position: relative; display: inline-flex; flex: none"><button type="button" onClick="{{togglePicker}}" aria-haspopup="listbox" aria-expanded="{{pickerOpenStr}}" aria-label="Season · {{seasonLabel}}" style="height: 44px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 700 13px Archivo, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer">
             <span style="width: 8px; height: 8px; border-radius: 50%; background: {{pickerDot}}"></span>Ligat Ha'Al {{seasonLabel}}
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
@@ -263,6 +264,7 @@ a{color:inherit}a:hover{color:inherit}
               <button type="button" onClick="{{pickLeague}}" aria-pressed="{{isLeague}}" style="{{chipLeague}}">Ligat Ha'Al</button>
               <button type="button" onClick="{{pickEcl}}" aria-pressed="{{isEcl}}" style="{{chipEcl}}">Conference League</button>
               <button type="button" onClick="{{pickCup}}" aria-pressed="{{isCup}}" style="{{chipCup}}">State Cup</button>
+              <button type="button" onClick="{{pickToto}}" aria-pressed="{{isTotoStr}}" style="{{chipToto}}">Toto Cup</button>
             </div>
           </div>
           <sc-if value="{{isLeague}}" hint-placeholder-val="{{ true }}">
@@ -328,6 +330,14 @@ a{color:inherit}a:hover{color:inherit}
           </sc-if>
           <sc-if value="{{isEclTable}}" hint-placeholder-val="{{ false }}">
           <dc-import name="UefaTable" on-bracket="{{eclBracket}}" on-upload="{{openTableUpload}}" on-open-team="{{openTeam}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" hint-size="100%,640px"></dc-import>
+          </sc-if>
+          <sc-if value="{{isToto}}" hint-placeholder-val="{{ false }}">
+          <div style="margin: 12px; padding: 24px 16px; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px">
+            <span aria-hidden="true" style="font-size: 24px">🏆</span>
+            <span style="font-size: 14px; font-weight: 700">No Toto Cup bracket yet</span>
+            <span style="max-width: 260px; font-size: 11.5px; line-height: 1.45; color: var(--ink-3)">Upload a screenshot of the knockout tree and we'll read it automatically.</span>
+            <button type="button" onClick="{{openKnockout}}" style="margin-top: 4px; height: 40px; padding: 0 16px; border-radius: 10px; border: 0; background: var(--team); color: #fff; font: 700 13px Archivo, sans-serif; cursor: pointer">⬆ Upload bracket</button>
+          </div>
           </sc-if>
           <sc-if value="{{isKnockout}}" hint-placeholder-val="{{ false }}">
           <div style="display: flex; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--line-soft); flex-wrap: wrap; align-items: center">
@@ -617,6 +627,19 @@ a{color:inherit}a:hover{color:inherit}
       </div>
     </div>
   </sc-if>
+  <sc-if value="{{snapAsking}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 16px">
+      <button type="button" aria-label="Cancel" onClick="{{snapCancel}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div role="alertdialog" aria-label="Delete snapshot?" style="position: relative; width: min(380px, 100%); padding: 20px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 24px 60px -16px rgba(0,0,0,.8); display: flex; flex-direction: column; gap: 12px">
+        <span style="font-size: 16px; font-weight: 800">Delete snapshot?</span>
+        <span style="font-size: 13px; line-height: 1.5; color: var(--ink-2)">The {{snapAskLabel}} league table will be removed from this season's history. Other snapshots stay. Cannot be undone.</span>
+        <div style="display: flex; gap: 10px; margin-top: 4px">
+          <button type="button" onClick="{{snapCancel}}" style="flex: 1; height: 44px; border-radius: 11px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: 800 13px Archivo, sans-serif; cursor: pointer">Cancel</button>
+          <button type="button" onClick="{{snapConfirm}}" style="flex: 1; height: 44px; border-radius: 11px; border: 0; background: var(--neg); color: #fff; font: 800 13px Archivo, sans-serif; cursor: pointer">Delete</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
   <sc-if value="{{missingOpen}}" hint-placeholder-val="{{ false }}">
     <div style="position: fixed; inset: 0; z-index: 45">
       <button type="button" aria-label="Close missing data" onClick="{{toggleMissing}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .35); cursor: pointer"></button>
@@ -732,6 +755,14 @@ a{color:inherit}a:hover{color:inherit}
         <span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--pos-soft); color: var(--pos); border: 1px solid color-mix(in srgb, var(--pos) 40%, transparent)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"></path></svg></span>
         <span style="flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--ink)">{{toastMsg}}</span>
         <button type="button" aria-label="Dismiss" onClick="{{dismissToast}}" style="width: 32px; height: 32px; flex: none; border-radius: 8px; border: 0; background: transparent; color: var(--ink-3); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{crestOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
+      <button type="button" aria-label="Close edit crest" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
+      <div role="dialog" aria-label="edit crest" style="position: relative; width: 440px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
+        <dc-import name="CrestSheet" team-name="{{saveName}}" color="{{accent}}" color2="{{saveColor2}}" short="{{saveShort}}" display-name="{{saveDisplay}}" variant="desktop" theme="{{themeName}}" on-toast="{{hostToast}}" on-close="{{closeSheet}}" hint-size="440px,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -908,6 +939,7 @@ const PAST = {
   '2024/25': { name: '2024/25', kpis: ['48', '102', '88', '43', '+45', '2.13'], wdl: [31, 9, 8], trophies: [{ comp: 'State Cup', result: 'Winner · 2–1 vs Hapoel Be\'er Sheva', icon: SHARED_TROPHY, gold: true }, { comp: 'Toto Cup', result: 'Runner-up', icon: SHARED_MEDAL, gold: false }], sub: '2024/25 · 48 matches', lm: { date: 'Sat 17 May', comp: "Ligat Ha'Al · Matchday 36", venue: 'Away · Bloomfield', myPos: '2nd · 74 pts', oppPos: '1st · 77 pts', short: 'MTA', color: '#1d4ed8', opp: 'Maccabi Tel Aviv', gf: 2, ga: 1 }, sum: { pos: 2, suf: 'nd', clear: 'RUNNER-UP · −3 PTS', pct: 65, md: 'Matchday 36 / 36', ppg: '2.06 PPG', prog: '100%' }, scorers: [['[Player B]', "18'"], ['[Player A]', "77'"]], ladder: [[1, 'Maccabi Tel Aviv', 77], [2, 'Maccabi Haifa', 74], [3, "Hapoel Be'er Sheva", 63]] },
   '2023/24': { name: '2023/24', kpis: ['47', '86', '74', '49', '+25', '1.83'], wdl: [25, 11, 11], trophies: [{ comp: 'Conference League', result: 'Qualified · Qualifiers', icon: SHARED_MEDAL, gold: false }], sub: '2023/24 · 47 matches', lm: { date: 'Sat 25 May', comp: "Ligat Ha'Al · Matchday 36", venue: 'Home · Sammy Ofer', myPos: '3rd · 64 pts', oppPos: '5th · 52 pts', short: 'BEI', color: '#eab308', opp: 'Beitar Jerusalem', gf: 3, ga: 2 }, sum: { pos: 3, suf: 'rd', clear: '3RD · EUROPE', pct: 53, md: 'Matchday 36 / 36', ppg: '1.83 PPG', prog: '100%' }, scorers: [['[Player C]', "9'"], ['[Player A]', "52', 88'"]], ladder: [[1, 'Maccabi Tel Aviv', 79], [2, "Hapoel Be'er Sheva", 70], [3, 'Maccabi Haifa', 64]] }
 };
+const SAVES = [['Maccabi Haifa', 'MH', '#00A651', '#ffffff', 'M. Haifa'], ['Hapoel Tel Aviv', 'HTA', '#dc2626', '#ffffff', 'H. Tel Aviv'], ['Leicester City', 'LC', '#003090', '#fdbe11', 'Leicester']];
 class Component extends DCLogic {
   pushPop(title, body) { const id = Date.now() + Math.random(); this.setState({ pops: (this.state.pops || []).concat([{ id: id, title: title, body: body, tint: '#00A651' }]) }); setTimeout(() => this.setState({ pops: (this.state.pops || []).filter((x) => x.id !== id) }), 6300); }
   finishTable(comp, teams) {
@@ -972,7 +1004,13 @@ class Component extends DCLogic {
     const scorerRows = [['[Player]', 9, 'ST · 16 apps · 4 ast', 14], ['[Player]', 11, 'LW · 15 apps · 7 ast', 9], ['[Player]', 10, 'AM · 16 apps · 9 ast', 6], ['[Player]', 7, 'RW · 13 apps · 3 ast', 4], ['[Player]', 4, 'CB · 16 apps · 0 ast', 2]];
     const badge = (bg, fg) => 'width: 40px; height: 40px; flex: none; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-family: "Archivo Expanded", Archivo, sans-serif; font-size: 17px; font-weight: 800; background: ' + bg + '; color: ' + fg;
     return {
-      accent: this.props.accent ?? '#00A651',
+      accent: (this.state.saveIdx ? SAVES[this.state.saveIdx][2] : null) || (this.props.accent ?? '#00A651'),
+      saveName: SAVES[this.state.saveIdx || 0][0], saveShort: SAVES[this.state.saveIdx || 0][1], saveColor2: SAVES[this.state.saveIdx || 0][3], saveDisplay: SAVES[this.state.saveIdx || 0][4],
+      crestOpen: this.state.sheet === 'crest', editCrest: () => this.setState({ sheet: 'crest', sheetFull: false }),
+      hostToast: (m) => { if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: m }); this.toastT = setTimeout(() => this.setState({ toast: null }), 2600); },
+      savePickOpen: !!this.state.savePick, savePickStr: this.state.savePick ? 'true' : 'false', toggleSavePick: () => this.setState({ savePick: !this.state.savePick, picker: false }),
+      saveOpts: SAVES.map((sv, i) => { const on = (this.state.saveIdx || 0) === i; return { name: sv[0], on: on ? 'true' : 'false', go: () => this.setState({ saveIdx: i, savePick: false }), dot: 'width: 10px; height: 10px; border-radius: 50%; flex: none; background: ' + sv[2], style: 'display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 9px; cursor: pointer; font: 700 13px Archivo, sans-serif; color: var(--ink); text-align: left; background: ' + (on ? 'var(--surface-2)' : 'transparent') }; }),
+
       themeClass: (this.state.theme || this.props.theme || 'dark') === 'light' ? 'light' : '',
       legacyOn: !!this.state.legacy, legacyOff: () => this.setState({ legacy: false }), setTheme: (t) => this.setState({ theme: t }), setLegacy: (v) => this.setState({ legacy: v }),
       hasPops: (this.state.pops || []).length > 0,
@@ -1121,6 +1159,7 @@ class Component extends DCLogic {
       pickLeague: () => this.setState({ tableComp: 'league' }),
       pickEcl: () => this.setState({ tableComp: 'ecl', eclView: 'table' }),
       pickCup: () => this.setState({ tableComp: 'cup' }),
+      pickToto: () => this.setState({ tableComp: 'toto' }), isToto: this.state.tableComp === 'toto', isTotoStr: this.state.tableComp === 'toto' ? 'true' : 'false', chipToto: CHIP(this.state.tableComp === 'toto', '#f97316'),
       chipLeague: CHIP((this.state.tableComp || 'league') === 'league', '#10b981'),
       chipEcl: CHIP(this.state.tableComp === 'ecl', '#84cc16'),
       chipCup: CHIP(this.state.tableComp === 'cup', '#f97316'),
@@ -1180,8 +1219,11 @@ class Component extends DCLogic {
       ].map((k, i) => Object.assign({ cellStyle: 'display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 16px 8px; text-align: center;' + (i % COLS ? ' border-left: 1px solid var(--line-soft);' : '') + (i >= COLS ? ' border-top: 1px solid var(--line-soft);' : '') }, k)),
       trophies: (PS ? PS.trophies : TROPHIES).map((t) => ({ comp: t.comp, result: t.result, d1: t.icon[0], d2: t.icon[1],
         iconStyle: 'width: 32px; height: 32px; flex: none; border-radius: 9px; display: flex; align-items: center; justify-content: center; ' + (t.gold ? 'background: var(--gold-soft); color: var(--gold)' : 'background: var(--surface-3); color: var(--ink-2)') })),
+      snapAsking: this.state.snapAsk != null, snapAskLabel: 'MD ' + this.state.snapAsk,
+      snapCancel: () => this.setState({ snapAsk: null }),
+      snapConfirm: () => { const m = this.state.snapAsk; const dl = (this.state.snapDel || []).concat([m]); this.setState({ snapDel: dl, snapAsk: null }); if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: 'MD ' + m + ' snapshot deleted' }); this.toastT = setTimeout(() => this.setState({ toast: null }), 2600); },
       snapHeading: 'MD ' + snapMd + (snapMd === snapList[0] ? '' : ' · history'),
-      snaps: snapList.map((m, i) => ({ label: 'MD ' + m, on: m === snapMd ? 'true' : 'false', go: () => this.setState({ snap: m, tableAll: false }), del: () => { const dl = (this.state.snapDel || []).concat([m]); if (dl.length >= 3) return; this.setState({ snapDel: dl }); if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: 'MD ' + m + ' snapshot deleted' }); this.toastT = setTimeout(() => this.setState({ toast: null }), 2600); },
+      snaps: snapList.map((m, i) => ({ label: 'MD ' + m, on: m === snapMd ? 'true' : 'false', go: () => this.setState({ snap: m, tableAll: false }), del: () => { if (snapList.length <= 1) return; this.setState({ snapAsk: m }); }, delNow: () => { const dl = (this.state.snapDel || []).concat([m]); if (dl.length >= 3) return; this.setState({ snapDel: dl, snapAsk: null }); if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: 'MD ' + m + ' snapshot deleted' }); this.toastT = setTimeout(() => this.setState({ toast: null }), 2600); },
         style: 'display: inline-flex; align-items: center; border-radius: 999px; font: 700 12px Archivo, sans-serif; ' + (m === snapMd ? 'background: var(--accent-soft); color: var(--accent-strong); border: 1px solid color-mix(in srgb, var(--team) 45%, transparent)' : 'background: transparent; color: var(--ink-2); border: 1px solid var(--line)') })),
       tableExpanded: tableAll,
       tableCloseAll: () => this.setState({ tableAll: false }),

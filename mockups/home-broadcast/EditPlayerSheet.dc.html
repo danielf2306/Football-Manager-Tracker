@@ -47,7 +47,7 @@ body{margin:0}
 
     <section style="{{panel}}">
       <h3 style="{{h3}}"><span style="{{num}}">01</span>Identity</h3>
-      <label style="{{uin}}"><span style="{{ul}}">Name</span><input value="{{name}}" aria-label="Name" style="{{field}}"></label>
+      <label style="{{uin}}"><span style="{{ul}}">Name</span><input value="{{nameVal}}" onChange="{{setName}}" aria-label="Name" style="{{field}}"></label>
       <div style="{{g2}}">
         <label style="{{uin}}"><span style="{{ul}}">Shirt # <sc-if value="{{missShirt}}" hint-placeholder-val="{{ false }}"><span style="{{missTag}}">missing</span></sc-if></span><input value="{{shirtVal}}" placeholder="—" inputmode="numeric" aria-label="Shirt number" style="{{shirtField}}"></label>
         <label style="{{uin}}"><span style="{{ul}}">Birth date <sc-if value="{{missDob}}" hint-placeholder-val="{{ false }}"><span style="{{missTag}}">missing</span></sc-if></span><input value="{{dob}}" placeholder="DD/MM/YYYY" inputmode="numeric" aria-label="Birth date" style="{{dobField}}"></label>
@@ -206,6 +206,21 @@ body{margin:0}
     <button type="button" onClick="{{save}}" style="{{saveStyle}}">{{saveLabel}}</button>
   </div>
 
+  <sc-if value="{{hasMerge}}" hint-placeholder-val="{{ false }}">
+    <div role="dialog" aria-label="Merge players" style="position: fixed; inset: 0; z-index: 70; display: flex; align-items: {{mergeAlign}}; justify-content: center; background: rgba(0,0,0,.7); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px)">
+      <div style="{{mergeBox}}">
+        <div><div style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 16px; font-weight: 800">Merge players?</div><div style="font-size: 11.5px; line-height: 1.45; color: var(--ink-3); margin-top: 4px">A player named "{{mergeName}}" already exists. Pick whose row survives — the other one's matches, goals, assists, transfers and photo are folded into it.</div></div>
+        <sc-for list="{{mergeOpts}}" as="o" hint-placeholder-count="2">
+          <button type="button" onClick="{{o.pick}}" aria-disabled="{{mergeBusyStr}}" style="{{o.style}}">
+            <span style="font-size: 13px; font-weight: 800; color: var(--ink)">{{o.label}}</span>
+            <span style="font-size: 11px; color: var(--ink-3)">{{o.sub}}</span>
+            <span style="font-size: 11px; font-weight: 700; color: var(--ink-2)">{{o.stats}}</span>
+          </button>
+        </sc-for>
+        <button type="button" onClick="{{mergeCancel}}" style="width: 100%; height: 42px; border-radius: 10px; border: 1px solid var(--line); background: var(--field, var(--surface-2)); color: var(--ink-2); font: 700 13px Archivo, sans-serif; cursor: pointer">{{mergeCancelLabel}}</button>
+      </div>
+    </div>
+  </sc-if>
   <sc-if value="{{hasConfirm}}" hint-placeholder-val="{{ false }}">
     <div style="position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 16px">
       <button type="button" aria-label="Cancel" onClick="{{cancelConfirm}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
@@ -248,7 +263,7 @@ class Component extends DCLogic {
     const d = PLAYERS[name] || PLAYERS['[Player A]'];
     return { key: name, pos: d[1], sec: d[2].slice(), youth: d[5], retired: false, alerts: true, regen: d[5], legend: false,
       transfers: d[6].map((t, i) => ({ id: i, type: t[0], club: t[1], fee: t[2], season: t[3] })), newType: 'Bought', unit: 'M',
-      split: false, picked: {}, confirm: null, saving: false, saved: {}, photo: null };
+      split: false, picked: {}, confirm: null, saving: false, saved: {}, photo: null, nameDraft: name, merge: null, mergeBusy: null };
   }
   componentWillUnmount() { if (this.t) clearTimeout(this.t); }
   renderVals() {
@@ -280,7 +295,16 @@ class Component extends DCLogic {
       isMobile: (this.props.variant ?? 'desktop') === 'mobile',
       close: () => { if (this.props.onClose) this.props.onClose(); },
       toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
-      save: () => { if (this.state.saving) return; this.setState({ saving: true }); this.t = setTimeout(() => { this.setState({ saving: false }); if (this.props.onClose) this.props.onClose(); }, 800); },
+      nameVal: st.nameDraft, setName: (e) => this.setState({ nameDraft: e && e.target ? e.target.value : e }),
+      hasMerge: !!st.merge, mergeName: st.merge || '', mergeBusyStr: st.mergeBusy ? 'true' : 'false',
+      mergeAlign: (this.props.variant ?? 'desktop') === 'mobile' ? 'flex-end' : 'center',
+      mergeBox: 'width: 100%; max-width: 440px; box-sizing: border-box; padding: 18px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--line); ' + ((this.props.variant ?? 'desktop') === 'mobile' ? 'border-radius: 20px 20px 0 0' : 'border-radius: 18px; margin: 16px'),
+      mergeCancelLabel: st.mergeBusy ? 'Merging…' : 'Cancel',
+      mergeCancel: () => { if (!st.mergeBusy) this.setState({ merge: null }); },
+      mergeOpts: st.merge ? [['cur', 'Keep this player\'s stats as "' + st.merge + '"', 'Existing player will be deleted, their stats merged into the current player.', name + ' · 118 apps · 71 G · 22 A'], ['ex', 'Merge into the existing "' + st.merge + '"', 'Current player is deleted, their stats merged into the existing player.', st.merge + ' · 6 apps · 0 G · 0 A']].map((o) => ({ label: o[1], sub: o[2], stats: o[3],
+        style: 'width: 100%; display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 12px; border: 1px solid ' + (st.mergeBusy === o[0] ? 'var(--team)' : 'var(--line)') + '; background: var(--surface-2); text-align: left; font: inherit; cursor: ' + (st.mergeBusy ? 'wait' : 'pointer') + '; opacity: ' + (st.mergeBusy && st.mergeBusy !== o[0] ? 0.5 : 1),
+        pick: () => { if (st.mergeBusy) return; this.setState({ mergeBusy: o[0] }); this.t = setTimeout(() => { this.setState({ mergeBusy: null, merge: null }); if (this.props.onClose) this.props.onClose(); }, 900); } })) : [],
+      save: () => { if (this.state.saving) return; const nn = String(st.nameDraft || '').trim(); if (nn && nn !== name && PLAYERS[nn]) { this.setState({ merge: nn }); return; } this.setState({ saving: true }); this.t = setTimeout(() => { this.setState({ saving: false }); if (this.props.onClose) this.props.onClose(); }, 800); },
       saveLabel: st.saving ? 'Saving…' : 'Save',
       saveStyle: 'flex: 1; height: 48px; border-radius: 12px; border: 0; background: var(--team); color: var(--on-team); font: 800 14px Archivo, sans-serif; cursor: pointer; opacity: ' + (st.saving ? '.6' : '1'),
       panel: 'display: flex; flex-direction: column; padding: 14px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface-2)',

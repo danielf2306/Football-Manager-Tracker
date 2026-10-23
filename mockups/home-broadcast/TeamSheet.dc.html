@@ -104,7 +104,7 @@ body{margin:0}
                   </div>
                 </sc-if>
                 <sc-if value="{{pn.isText}}" hint-placeholder-val="{{ false }}">
-                  <input aria-label="{{pn.title}}" placeholder="{{pn.placeholder}}" value="{{pn.value}}" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 14px Archivo, sans-serif; outline: none">
+                  <input aria-label="{{pn.title}}" placeholder="{{pn.placeholder}}" value="{{pn.value}}" onChange="{{pn.setVal}}" onFocus="{{pn.focus}}" onBlur="{{pn.blur}}" autocomplete="off" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 14px Archivo, sans-serif; outline: none"><sc-if value="{{pn.hasSug}}" hint-placeholder-val="{{ false }}"><div role="listbox" aria-label="Stadium suggestions" style="margin-top: -6px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 12px 28px -12px rgba(0,0,0,.6); overflow: hidden"><sc-for list="{{pn.sug}}" as="sg" hint-placeholder-count="3"><button type="button" role="option" aria-selected="false" onMouseDown="{{sg.pick}}" onClick="{{sg.pick}}" style="width: 100%; min-height: 40px; display: block; padding: 0 12px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: var(--ink); font: 600 13px Archivo, sans-serif; text-align: left; cursor: pointer">{{sg.name}}</button></sc-for></div></sc-if>
                 </sc-if>
                 <sc-if value="{{pn.isList}}" hint-placeholder-val="{{ false }}">
                   <sc-for list="{{pn.items}}" as="it" hint-placeholder-count="2">
@@ -113,7 +113,7 @@ body{margin:0}
                       <button type="button" onClick="{{it.remove}}" aria-label="Remove {{it.name}}" style="width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: var(--ink-3); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
                     </div>
                   </sc-for>
-                  <input aria-label="{{pn.title}}" placeholder="{{pn.placeholder}}" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 14px Archivo, sans-serif; outline: none">
+                  <input aria-label="{{pn.title}}" placeholder="{{pn.placeholder}}" value="{{pn.value}}" onChange="{{pn.setVal}}" onFocus="{{pn.focus}}" onBlur="{{pn.blur}}" autocomplete="off" style="height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 14px Archivo, sans-serif; outline: none"><sc-if value="{{pn.hasSug}}" hint-placeholder-val="{{ false }}"><div role="listbox" aria-label="Stadium suggestions" style="margin-top: -6px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 12px 28px -12px rgba(0,0,0,.6); overflow: hidden"><sc-for list="{{pn.sug}}" as="sg" hint-placeholder-count="3"><button type="button" role="option" aria-selected="false" onMouseDown="{{sg.pick}}" onClick="{{sg.pick}}" style="width: 100%; min-height: 40px; display: block; padding: 0 12px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: var(--ink); font: 600 13px Archivo, sans-serif; text-align: left; cursor: pointer">{{sg.name}}</button></sc-for></div></sc-if>
                 </sc-if>
                 <sc-if value="{{pn.isCrest}}" hint-placeholder-val="{{ false }}">
                   <div style="display: flex; align-items: center; gap: 12px">
@@ -139,6 +139,8 @@ const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#20
 const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--warn:#a16207;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--gold-soft:rgba(154,111,0,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
 const PILL = (r) => 'flex: none; min-width: 48px; text-align: center; padding: 5px 8px; border-radius: 8px; font-family: "Archivo Expanded", Archivo, sans-serif; font-size: 12px; font-weight: 800; ' + (r === 'w' ? 'background: var(--pos-soft); color: var(--pos)' : r === 'd' ? 'background: var(--surface-3); color: var(--ink-2)' : 'background: var(--neg-soft); color: var(--neg)');
 const ROW = (i) => 'width: 100%; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 8px 13px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;' + (i > 0 ? ' border-top: 1px solid var(--line-soft);' : '');
+// Every ground the save has seen — StadiumSuggestInput's candidates.
+const STADIUMS = ['Sammy Ofer Stadium', 'Bloomfield Stadium', 'Turner Stadium', 'Teddy Stadium', 'Netanya Stadium', 'Green Stadium', 'HaMoshava Stadium', 'Doha Stadium', 'Toto Jacob Turner Stadium', 'Kiryat Shmona Municipal Stadium', 'Ramat Gan Stadium', 'Haifa International Stadium'];
 const PANELS_FOR = (c) => [
   ['colour', 'Edit team colour', c.colours, 'M12 3a9 9 0 0 0 0 18c1.5 0 2-1 2-2 0-1.5-1-2-1-3s1-2 3-2h2a3 3 0 0 0 3-3c0-4.4-4-8-9-8z', 'M7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01', 'Reset', 'Save'],
   ['text', 'Tile label', c.short + ' · auto initials', 'M4 7V4h16v3', 'M9 20h6M12 4v16', 'Clear', 'Save', 'e.g. BNS', c.short],
@@ -194,7 +196,7 @@ const DATE_OF = (t) => { const m = t.match(/\d{2}\/\d{2}\/\d{2}/); if (m) return
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { rival: true, open: -1, removed: {}, done: {} };
+    this.state = { rival: true, open: -1, removed: {}, done: {}, draft: {}, focus: -1, added: {} };
   }
   renderVals() {
     const mobile = (this.props.variant ?? 'desktop') === 'mobile';
@@ -232,13 +234,21 @@ class Component extends DCLogic {
         ).slice(1).map((m, i) => { const v = m[0].split(' · ')[0]; const info = mkMatch((v === 'Away' ? '@ ' : v === 'Neutral' ? 'v ' : 'vs ') + C.name, m[2], m[0].split(' · ')[1], DATE_OF(m[1])); info.short = C.short; info.color = C.color; return { a: m[0], b: m[1], score: m[2], pill: PILL(m[3]), open: () => { if (this.props.onOpenMatch) this.props.onOpenMatch(info); }, rowStyle: ROW(i) }; }),
       panels: PANELS_FOR(C).map((p, i) => {
         const open = this.state.open === i;
+        const isStad = /ground/i.test(p[1]);
+        const q = String(this.state.draft[i] != null ? this.state.draft[i] : (p[0] === 'list' ? '' : (p[8] || ''))).trim().toLowerCase();
+        const sug = !q ? [] : STADIUMS.filter((n) => n.toLowerCase().indexOf(q) === 0).concat(STADIUMS.filter((n) => n.toLowerCase().indexOf(q) > 0)).filter((n) => n.toLowerCase() !== q).slice(0, 6);
         return {
-          title: p[1], current: this.state.done[i] || p[2], d1: p[3], d2: p[4], secondary: p[5], primary: p[6], placeholder: p[7] || '', value: p[8] || '', items: (p[9] || []).map((it, j) => ({ name: it.name, note: it.note, k: i + ':' + j })).filter((it) => !this.state.removed[it.k]).map((it) => ({ name: it.name, note: it.note, remove: () => this.setState({ removed: Object.assign({}, this.state.removed, { [it.k]: true }) }) })),
+          title: p[1], current: this.state.done[i] || p[2], d1: p[3], d2: p[4], secondary: p[5], primary: p[6], placeholder: p[7] || '', value: this.state.draft[i] != null ? this.state.draft[i] : (p[0] === 'list' ? '' : (p[8] || '')), items: (p[9] || []).concat(this.state.added[i] || []).map((it, j) => ({ name: it.name, note: it.note, k: i + ':' + j })).filter((it) => !this.state.removed[it.k]).map((it) => ({ name: it.name, note: it.note, remove: () => this.setState({ removed: Object.assign({}, this.state.removed, { [it.k]: true }) }) })),
           isColour: p[0] === 'colour', isText: p[0] === 'text', isList: p[0] === 'list', isCrest: p[0] === 'crest',
           isOpen: open, expanded: open ? 'true' : 'false',
           toggle: () => this.setState({ open: open ? -1 : i }),
+          setVal: (e) => this.setState({ draft: Object.assign({}, this.state.draft, { [i]: e && e.target ? e.target.value : e }) }),
+          focus: () => this.setState({ focus: i }),
+          blur: () => { this.bt = setTimeout(() => { if (this.state.focus === i) this.setState({ focus: -1 }); }, 150); },
+          hasSug: isStad && this.state.focus === i && sug.length > 0,
+          sug: sug.map((n) => ({ name: n, pick: () => { if (this.bt) clearTimeout(this.bt); this.setState({ draft: Object.assign({}, this.state.draft, { [i]: n }), focus: -1 }); } })),
           doSecondary: () => this.setState({ open: -1, done: Object.assign({}, this.state.done, { [i]: /^(Cancel)$/.test(p[5]) ? undefined : (p[5] === 'Reset' ? 'Reset to the default colours' : p[5] === 'Remove' ? 'No crest uploaded' : 'Cleared · using the default') }) }),
-          doPrimary: () => { if (p[6] === 'Upload') { try { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = () => { if (inp.files && inp.files[0]) this.setState({ open: -1, done: Object.assign({}, this.state.done, { [i]: 'Uploaded · ' + inp.files[0].name }) }); }; inp.click(); } catch (e) {} return; } this.setState({ open: -1, done: Object.assign({}, this.state.done, { [i]: (p[6] === 'Add' ? 'Added ✓' : p[6] === 'Rename' ? 'Renamed on every match ✓' : 'Saved ✓') }) }); },
+          doPrimary: () => { if (p[6] === 'Upload') { try { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = () => { if (inp.files && inp.files[0]) this.setState({ open: -1, done: Object.assign({}, this.state.done, { [i]: 'Uploaded · ' + inp.files[0].name }) }); }; inp.click(); } catch (e) {} return; } if (p[6] === 'Add') { const v = String(this.state.draft[i] || '').trim(); if (v) { this.setState({ added: Object.assign({}, this.state.added, { [i]: (this.state.added[i] || []).concat([{ name: v, note: 'added just now' }]) }), draft: Object.assign({}, this.state.draft, { [i]: '' }), done: Object.assign({}, this.state.done, { [i]: 'Added ✓' }) }); return; } } this.setState({ open: -1, done: Object.assign({}, this.state.done, { [i]: (p[6] === 'Add' ? 'Added ✓' : p[6] === 'Rename' ? 'Renamed on every match ✓' : 'Saved ✓') }) }); },
           chev: 'flex: none; transition: transform .2s ease;' + (open ? ' transform: rotate(180deg);' : ''),
           wrapStyle: (i > 0 ? 'border-top: 1px solid var(--line-soft);' : '') + (open ? ' background: color-mix(in srgb, var(--surface-3) 40%, transparent);' : '')
         };

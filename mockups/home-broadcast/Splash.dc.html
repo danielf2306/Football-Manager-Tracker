@@ -10,6 +10,9 @@
 <helmet>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
 <style>
+@keyframes fmPushPopIn{0%{opacity:0;transform:translate3d(0,-14px,0) scale(.98)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes fmPushPopBar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media (prefers-reduced-motion: reduce){.pp-pop,.pp-bar{animation:none!important}}
 body{margin:0}
 .fx{--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);--pitch-grass:radial-gradient(ellipse 130% 90% at 50% 40%,#155232 0%,#103f25 58%,#0a2f1a 100%);--pitch-stripe:rgba(255,255,255,.045);--pitch-line:rgba(255,255,255,.16);--pitch-stripe-w:56px;--ribbon:linear-gradient(90deg,var(--team),color-mix(in srgb,var(--team) 40%,var(--gold)))}
 .fx.light{--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--pitch-grass:radial-gradient(ellipse 130% 90% at 50% 40%,#f8fbf9 0%,#eaf3ee 58%,#e2ede7 100%);--pitch-stripe:rgba(70,150,100,.10);--pitch-line:rgba(45,70,80,.16);--pitch-stripe-w:52px}
@@ -44,6 +47,21 @@ body{margin:0}
   <div class="viewport" aria-hidden="true"><div class="ball"></div></div>
 
   <!-- ===================== MY SAVES ===================== -->
+  <sc-if value="{{isUniverse}}" hint-placeholder-val="{{ false }}">
+    <div style="{{pageStyle}}">
+      <dc-import name="CareerUniverse" variant="desktop" theme="{{themeName}}" on-back="{{backToSaves}}" on-open-save="{{openSaveFromUniverse}}" hint-size="100%,2400px"></dc-import>
+    </div>
+  </sc-if>
+  <sc-if value="{{isAtlas}}" hint-placeholder-val="{{ false }}">
+    <div style="{{pageStyle}}">
+      <dc-import name="CareerAtlas" variant="desktop" theme="{{themeName}}" on-back="{{backToSaves}}" hint-size="100%,2600px"></dc-import>
+    </div>
+  </sc-if>
+  <sc-if value="{{isPlayersU}}" hint-placeholder-val="{{ false }}">
+    <div style="{{pageStyle}}">
+      <dc-import name="PlayerUniverse" variant="desktop" theme="{{themeName}}" on-back="{{backToSaves}}" on-open-in-save="{{puOpenInSave}}" on-open-match-in-save="{{puOpenMatch}}" hint-size="100%,2000px"></dc-import>
+    </div>
+  </sc-if>
   <sc-if value="{{isSaves}}" hint-placeholder-val="{{ true }}">
     <div style="{{pageStyle}}">
       <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap">
@@ -77,7 +95,7 @@ body{margin:0}
             </div>
             <button type="button" onClick="{{s.open}}" aria-label="{{s.openLabel}}" style="width: 100%; display: flex; flex-direction: column; gap: 14px; padding: 18px 16px 16px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
               <div style="display: flex; align-items: center; gap: 12px; padding-right: 84px">
-                <span class="crest" style="width: 54px; height: 54px; border-radius: 15px; font-size: 15px">{{s.short}}</span>
+                <span class="crest" style="width: 54px; height: 54px; border-radius: 15px; font-size: 15px; overflow: hidden; position: relative">{{s.short}}<sc-if value="{{s.hasLogo}}" hint-placeholder-val="{{ false }}"><img src="{{s.logo}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--surface-3)"></sc-if></span>
                 <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
                   <span style="font-size: 18px; font-weight: 800; line-height: 1.2">{{s.club}}</span>
                   <span style="font-size: 12.5px; font-weight: 600; color: var(--ink-3); line-height: 1.35"><span style="{{s.edStyle}}">{{s.ed}}</span> {{s.line}}</span>
@@ -133,7 +151,7 @@ body{margin:0}
 
       <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 12px 0">
         <button type="button" onClick="{{openCrest}}" aria-label="Edit crest, tile label and display name" style="{{identStyle}}">
-          <span class="crest" style="{{bigCrest}}">{{L.short}}</span>
+          <span class="crest" style="{{bigCrest}}; overflow: hidden; position: relative">{{L.short}}<sc-if value="{{L.hasLogo}}" hint-placeholder-val="{{ false }}"><img src="{{L.logo}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--surface-3)"></sc-if></span>
           <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
             <span style="{{clubNameStyle}}">{{L.club}}</span>
             <span style="font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--ink-2)"><span style="{{L.edStyle}}">{{L.ed}}</span> {{L.line}}</span>
@@ -186,7 +204,13 @@ body{margin:0}
   </sc-if>
 
   <!-- ===================== ENTERED (hand-off note) ===================== -->
-  <sc-if value="{{isEntered}}" hint-placeholder-val="{{ false }}">
+  <sc-if value="{{isEnteredFresh}}" hint-placeholder-val="{{ false }}">
+    <div style="{{pageStyle}}">
+      <button type="button" onClick="{{backToLanding}}" style="align-self: flex-start; border: 0; background: none; padding: 0; cursor: pointer; font: 800 11px Archivo, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-3)">← Back to the splash</button>
+      <dc-import name="EmptyStates" bg="none" club="{{L.club}}" short="{{L.short}}" color="{{L.c}}" line="{{freshLine}}" variant="desktop" theme="{{themeName}}" hint-size="100%,700px"></dc-import>
+    </div>
+  </sc-if>
+  <sc-if value="{{isEnteredFull}}" hint-placeholder-val="{{ false }}">
     <div style="{{landingStyle}}; justify-content: center; align-items: center; text-align: center; gap: 14px">
       <span class="crest" style="{{bigCrest}}">{{L.short}}</span>
       <span style="font-size: 20px; font-weight: 800">Opening {{L.club}}…</span>
@@ -212,11 +236,51 @@ body{margin:0}
     </div>
   </sc-if>
 
+  <sc-if value="{{clubFormOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40">
+      <button type="button" aria-label="Close" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); cursor: pointer"></button>
+      <div role="dialog" aria-label="{{clubFormTitle}}" style="{{sheetFrame}}">
+        <dc-import name="ClubFormSheet" mode="{{clubFormMode}}" current-team-name="{{L.club}}" current-team-color="{{L.c}}" current-team-color2="{{L.c2}}" variant="desktop" theme="{{themeName}}" on-done="{{clubFormDone}}" on-close="{{closeSheet}}" hint-size="460px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{crestOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40">
+      <button type="button" aria-label="Close" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); cursor: pointer"></button>
+      <div role="dialog" aria-label="Edit crest" style="{{sheetFrame}}">
+        <dc-import name="CrestSheet" team-name="{{L.club}}" color="{{L.c}}" color2="{{L.c2}}" short="{{L.short}}" display-name="{{L.display}}" variant="desktop" theme="{{themeName}}" on-change="{{crestChanged}}" on-toast="{{flashMsg}}" on-close="{{closeSheet}}" hint-size="440px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{compareOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40">
+      <button type="button" aria-label="Close" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); cursor: pointer"></button>
+      <div role="dialog" aria-label="Compare saves" style="{{compareFrame}}">
+        <dc-import name="CompareSavesSheet" saves="{{compareSaves}}" variant="desktop" theme="{{themeName}}" on-close="{{closeSheet}}" hint-size="760px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
   <sc-if value="{{settingsOpen}}" hint-placeholder-val="{{ false }}">
     <div style="position: fixed; inset: 0; z-index: 40">
       <button type="button" aria-label="Close settings" onClick="{{closeSettings}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); cursor: pointer"></button>
       <div role="dialog" aria-label="Settings" style="{{sheetFrame}}">
-        <dc-import name="SettingsSheet" variant="desktop" theme="{{themeName}}" accent="{{accentC}}" on-close="{{closeSettings}}" hint-size="440px,100%"></dc-import>
+        <dc-import name="SettingsSheet" on-action="{{settingsAction}}" legacy="{{legacyOn}}" on-theme="{{setTheme}}" on-legacy="{{setLegacy}}" variant="desktop" theme="{{themeName}}" accent="{{accentC}}" on-close="{{closeSettings}}" hint-size="440px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{compsOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40">
+      <button type="button" aria-label="Close competitions" onClick="{{closeComps}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); cursor: pointer"></button>
+      <div role="dialog" aria-label="Settings" style="{{sheetFrame}}">
+        <dc-import name="CompetitionsSheet" variant="desktop" theme="{{themeName}}" accent="{{accentC}}" on-close="{{closeComps}}" hint-size="440px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{fmiOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40">
+      <button type="button" aria-label="Close import from FM" onClick="{{closeFmi}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); cursor: pointer"></button>
+      <div role="dialog" aria-label="Settings" style="{{sheetFrame}}">
+        <dc-import name="FmImportSheet" variant="desktop" theme="{{themeName}}" accent="{{accentC}}" on-close="{{closeFmi}}" hint-size="440px,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -224,14 +288,30 @@ body{margin:0}
   <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
     <div aria-live="polite" style="{{toastWrap}}"><div role="status" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--pos) 40%, transparent); background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 14px; font-weight: 600"><span aria-hidden="true" style="width: 26px; height: 26px; flex: none; border-radius: 8px; background: var(--pos-soft); color: var(--pos); display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"></path></svg></span>{{toast}}</div></div>
   </sc-if>
+  <sc-if value="{{legacyOn}}" hint-placeholder-val="{{ false }}"><div role="status" style="position: fixed; z-index: 85; left: 12px; right: 12px; margin: 0 auto; width: fit-content; top: 12px; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); box-sizing: border-box; padding: 10px 12px 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 14px 34px -12px rgba(0,0,0,.6); font: 600 13px Archivo, sans-serif; color: var(--ink)"><span aria-hidden="true">🕰</span><span style="flex: 1; min-width: 0">Legacy design is on — the app shows its classic look.</span><button type="button" onClick="{{legacyOff}}" style="flex: none; height: 34px; padding: 0 12px; border-radius: 9px; border: 0; background: var(--team); color: #fff; font: 800 12.5px Archivo, sans-serif; cursor: pointer">Switch back</button></div></sc-if>
+  <sc-if value="{{hasPops}}" hint-placeholder-val="{{ false }}">
+    <div aria-live="polite" style="position: fixed; left: 0; right: 0; top: 0; z-index: 80; padding: 8px 12px 0; pointer-events: none; display: flex; flex-direction: column; gap: 8px; align-items: center">
+      <sc-for list="{{pops}}" as="pp" hint-placeholder-count="1">
+        <button type="button" class="pp-pop" onClick="{{pp.dismiss}}" aria-label="{{pp.aria}}" style="{{pp.style}}">
+          <span aria-hidden="true" style="{{pp.line}}"></span>
+          <span aria-hidden="true" style="{{pp.glow}}"></span>
+          <span style="position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px">
+            <span aria-hidden="true" style="{{pp.icon}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 3 L15 8 L21 9"></path><path d="M12 3 L9 8 L3 9"></path><path d="M15 8 L12 12 L9 8"></path><path d="M12 12 L9 17 L3 15"></path><path d="M12 12 L15 17 L21 15"></path><path d="M9 17 L12 21 L15 17"></path></svg></span>
+            <span style="min-width: 0; flex: 1; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 700; line-height: 1.3; color: var(--ink)">{{pp.title}}</span><span style="font-size: 12px; line-height: 1.35; margin-top: 2px; color: var(--ink-2)">{{pp.body}}</span></span>
+          </span>
+          <span aria-hidden="true" class="pp-bar" style="{{pp.bar}}"></span>
+        </button>
+      </sc-for>
+    </div>
+  </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"start":{"editor":"enum","options":["saves","landing"],"default":"landing"},"$preview":{"width":1440,"height":980}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"start":{"editor":"enum","options":["saves","landing"],"default":"landing"},"$preview":{"width":1440,"height":1000}}'>
 const MOBILE = false;
 const SAVES = [
-  { id: 1, ed: 'FM26', club: 'Maccabi Haifa', short: 'MH', name: 'Maccabi Haifa Rebuild', league: "Ligat Ha'Al", season: '2026/27', c: '#00A651', c2: '#ffffff', pos: 1, pts: 29, form: 'WWDWL', played: 16, total: 36, goals: 38, winRate: 75, last: ['W', 3, 1, 'home', "Hapoel Be'er Sheva", 'Sammy Ofer Stadium', 'Sat 18 Oct'], top: ['[Player A]', 9, 14] },
-  { id: 2, ed: 'FM26', club: 'Hapoel Tel Aviv', short: 'HTA', name: 'Back to the top', league: 'Liga Leumit', season: '2031/32', c: '#d1202f', c2: '#111111', pos: 3, pts: 41, form: 'WDWWD', played: 21, total: 30, goals: 37, winRate: 57, last: ['D', 1, 1, 'away', 'Hapoel Petah Tikva', 'HaMoshava Stadium', 'Sat 12 Mar'], top: ['[Player T]', 11, 12] },
-  { id: 3, ed: 'FM27', club: 'Rapid Wien', short: 'RAP', name: 'Rapid Wien', league: 'Bundesliga', season: '2028/29', c: '#00843d', c2: '#ffffff', pos: 6, pts: 22, form: 'LWLDW', played: 15, total: 32, goals: 21, winRate: 40, last: ['W', 2, 0, 'home', 'Sturm Graz', 'Allianz Stadion', 'Sun 23 Nov'], top: ['[Player W]', 9, 7] }
+  { id: 1, seasons: 4, matches: 161, ed: 'FM26', club: 'Maccabi Haifa', short: 'MH', name: 'Maccabi Haifa Rebuild', league: "Ligat Ha'Al", season: '2026/27', c: '#00A651', c2: '#ffffff', pos: 1, pts: 29, form: 'WWDWL', played: 16, total: 36, goals: 38, winRate: 75, last: ['W', 3, 1, 'home', "Hapoel Be'er Sheva", 'Sammy Ofer Stadium', 'Sat 18 Oct'], top: ['[Player A]', 9, 14] },
+  { id: 2, seasons: 6, matches: 214, ed: 'FM26', club: 'Hapoel Tel Aviv', short: 'HTA', name: 'Back to the top', league: 'Liga Leumit', season: '2031/32', c: '#d1202f', c2: '#111111', pos: 3, pts: 41, form: 'WDWWD', played: 21, total: 30, goals: 37, winRate: 57, last: ['D', 1, 1, 'away', 'Hapoel Petah Tikva', 'HaMoshava Stadium', 'Sat 12 Mar'], top: ['[Player T]', 11, 12] },
+  { id: 3, seasons: 3, matches: 107, ed: 'FM27', club: 'Rapid Wien', short: 'RAP', name: 'Rapid Wien', league: 'Bundesliga', season: '2028/29', c: '#00843d', c2: '#ffffff', pos: 6, pts: 22, form: 'LWLDW', played: 15, total: 32, goals: 21, winRate: 40, last: ['W', 2, 0, 'home', 'Sturm Graz', 'Allianz Stadion', 'Sun 23 Nov'], top: ['[Player W]', 9, 7] }
 ];
 const ARCHIVED = [{ ed: 'FM26', club: 'Hapoel Haifa', short: 'HHA', c: '#b91c1c', line: "FM26 · Ligat Ha'Al · 3 seasons" }];
 const SORTS = ['Recent', 'Name', 'Position'];
@@ -248,14 +328,16 @@ const inkOn = (hex) => { const h = hex.replace('#', ''); const r = parseInt(h.sl
 const vars = (s) => '--c: ' + s.c + '; --c2: ' + s.c2 + '; --c-ink: ' + inkOn(s.c) + '; --c2-ink: ' + inkOn(s.c2) + '; --accent-c: color-mix(in srgb, ' + s.c + ' 60%, var(--ink) 40%)';
 const pips = (form) => form.split('').map((r) => ({ r: r, cls: 'pip ' + r }));
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { step: p.start === 'landing' ? 'landing' : 'saves', sel: 1, sort: 0, ed: 'FM26', arch: false, dialog: null, settings: false, toast: null, exporting: false }; }
+  pushPop(title, body) { const id = Date.now() + Math.random(); this.setState({ pops: (this.state.pops || []).concat([{ id: id, title: title, body: body, tint: '#00A651' }]) }); setTimeout(() => this.setState({ pops: (this.state.pops || []).filter((x) => x.id !== id) }), 6300); }
+  constructor(p) { super(p); let hl = false; try { hl = (window.location.hash || '') === '#landing'; } catch (e) {} this.state = { step: (p.start ?? 'landing') === 'landing' || hl ? 'landing' : 'saves', sel: 1, sort: 0, ed: 'FM26', arch: false, dialog: null, settings: false, toast: null, exporting: false, sheet: null, ov: {}, created: [] }; }
   componentWillUnmount() { if (this.t) clearTimeout(this.t); }
   flash(msg) { if (this.t) clearTimeout(this.t); this.setState({ toast: msg }); this.t = setTimeout(() => this.setState({ toast: null }), 2600); }
   renderVals() {
     const st = this.state;
-    const light = (this.props.theme ?? 'dark') === 'light';
-    const S = SAVES.find((x) => x.id === st.sel) || SAVES[0];
-    const sorted = SAVES.filter((x) => st.ed === 'all' || x.ed === st.ed).sort((a, b) => st.sort === 1 ? a.club.localeCompare(b.club) : st.sort === 2 ? a.pos - b.pos : 0);
+    const light = (st.theme || this.props.theme || 'dark') === 'light';
+    const ALL = SAVES.concat(st.created).map((x) => Object.assign({}, x, st.ov[x.id] || {}));
+    const S = ALL.find((x) => x.id === st.sel) || ALL[0];
+    const sorted = ALL.filter((x) => st.ed === 'all' || x.ed === st.ed).sort((a, b) => st.sort === 1 ? a.club.localeCompare(b.club) : st.sort === 2 ? (a.pos || 99) - (b.pos || 99) : (b.fresh ? 1 : 0) - (a.fresh ? 1 : 0));
     const set = (o) => () => this.setState(o);
     const venueWord = (v) => v === 'home' ? 'vs' : v === 'neutral' ? 'v' : '@';
     const resWord = (r) => r === 'W' ? 'Won' : r === 'L' ? 'Lost' : 'Drew';
@@ -272,31 +354,35 @@ class Component extends DCLogic {
     const pageMax = MOBILE ? '100%' : '1180px';
     return {
       themeClass: light ? 'light' : '', themeName: light ? 'light' : 'dark', accentC: S.c,
-      rootStyle: vars(S) + '; --team: ' + (st.step === 'saves' ? '#00A651' : S.c) + '; position: relative; width: 100%; ' + (MOBILE ? 'max-width: 430px; margin: 0 auto; ' : '') + 'min-height: 100vh; min-height: 100dvh; box-sizing: border-box; overflow-x: hidden; background: var(--bg); color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column',
+      rootStyle: vars(S) + '; --team: ' + (st.step === 'universe' ? ALL.filter((x) => !x.fresh).concat([{ seasons: 3, matches: 118, c: '#b91c1c' }]).sort((a, b) => (b.seasons || 0) - (a.seasons || 0) || (b.matches || 0) - (a.matches || 0))[0].c : st.step === 'saves' ? '#00A651' : S.c) + '; position: relative; width: 100%; ' + (MOBILE ? 'max-width: 430px; margin: 0 auto; ' : '') + 'min-height: 100vh; min-height: 100dvh; box-sizing: border-box; overflow-x: hidden; background: var(--bg); color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column',
       pageStyle: 'position: relative; z-index: 1; width: 100%; max-width: ' + pageMax + '; margin: 0 auto; box-sizing: border-box; padding: ' + (MOBILE ? '24px 16px 40px' : '48px 32px 64px') + '; display: flex; flex-direction: column; gap: ' + (MOBILE ? '18px' : '24px'),
       h1Style: "margin: 0; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: " + (MOBILE ? '30px' : '40px') + '; font-weight: 800; line-height: 1.05',
       gridStyle: 'display: grid; grid-template-columns: ' + (MOBILE ? '1fr' : 'repeat(3, minmax(0, 1fr))') + '; gap: 14px',
-      isSaves: st.step === 'saves', isLanding: st.step === 'landing', isEntered: st.step === 'entered',
-      noneInEd: false, savesCount: SAVES.length + ' saves tracked · ' + SAVES.filter((x) => x.ed === 'FM26').length + ' in FM26 · ' + SAVES.filter((x) => x.ed === 'FM27').length + ' in FM27',
+      isSaves: st.step === 'saves', isUniverse: st.step === 'universe', isAtlas: st.step === 'atlas', isPlayersU: st.step === 'players',
+      puOpenInSave: (r) => { if (ALL.some((x) => x.id === r.saveId)) { this.setState({ step: 'landing', sel: r.saveId }); this.flash('Enter save to see ' + r.name + ' in ' + r.saveName); } else this.flash('Archived save — restore it from My Saves to open'); },
+      puOpenMatch: (r) => { if (ALL.some((x) => x.id === r.saveId)) { this.setState({ step: 'landing', sel: r.saveId }); this.flash('Enter save to open the match vs ' + r.match.opp); } else this.flash('Archived save — restore it from My Saves to open'); },
+      openSaveFromUniverse: (id) => { if (ALL.some((x) => x.id === id)) this.setState({ step: 'landing', sel: id }); else this.flash('Archived save — restore it from My Saves to open'); }, isLanding: st.step === 'landing', isEntered: st.step === 'entered', isEnteredFull: st.step === 'entered' && !S.fresh, isEnteredFresh: st.step === 'entered' && !!S.fresh, freshLine: S.ed + ' · ' + S.name + ' · no matches yet',
+      noneInEd: false, savesCount: ALL.length + ' saves tracked · ' + ALL.filter((x) => x.ed === 'FM26').length + ' in FM26 · ' + ALL.filter((x) => x.ed === 'FM27').length + ' in FM27',
       eds: [['FM26', 'FM26'], ['FM27', 'FM27'], ['all', 'All']].map((e) => { const on = st.ed === e[0]; return { label: e[1], on: on ? 'true' : 'false', pick: () => this.setState({ ed: e[0] }),
-        count: e[0] === 'all' ? SAVES.length : SAVES.filter((x) => x.ed === e[0]).length,
+        count: e[0] === 'all' ? ALL.length : ALL.filter((x) => x.ed === e[0]).length,
         style: 'height: 40px; padding: 0 14px; border-radius: 10px; border: 0; display: flex; align-items: center; gap: 8px; font: 800 13.5px Archivo, sans-serif; cursor: pointer; ' + (on ? 'background: var(--team); color: #04120a' : 'background: transparent; color: var(--ink-2)'),
         countStyle: 'min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; ' + (on ? 'background: rgba(4,18,10,.18); color: #04120a' : 'background: var(--surface-3); color: var(--ink-2)') }; }),
       topIcons: ICONS.map((b) => ({ label: b[0].split(' — ')[0], d: b[1], d2: b[2], style: b[3] === 'new' ? 'background: var(--team); color: #04120a; border-color: transparent' : '',
-        open: b[3] === 'settings' ? set({ settings: true }) : b[3] === 'new' ? set({ dialog: { kind: 'newSave' } }) : set({ dialog: { kind: 'soon', title: b[0].split(' — ')[0] } }) })),
+        open: b[3] === 'settings' ? set({ settings: true }) : b[3] === 'new' ? set({ sheet: 'new' }) : b[3] === 'compare' ? set({ sheet: 'compare' }) : b[3] === 'players' ? () => { this.setState({ step: 'players' }); try { window.scrollTo(0, 0); } catch (e) {} } : b[3] === 'atlas' ? () => { this.setState({ step: 'atlas' }); try { window.scrollTo(0, 0); } catch (e) {} } : b[3] === 'universe' ? () => { this.setState({ step: 'universe' }); try { window.scrollTo(0, 0); } catch (e) {} } : set({ dialog: { kind: 'soon', title: b[0].split(' — ')[0] } }) })),
       sortLabel: SORTS[st.sort], cycleSort: set({ sort: (st.sort + 1) % 3 }),
       saves: sorted.map((s) => ({
         vars: vars(s), short: s.short, club: s.club, ed: s.ed, edStyle: 'font-size: 10.5px; font-weight: 800; letter-spacing: .04em; padding: 2px 6px; border-radius: 5px; margin-right: 2px; ' + (s.ed === 'FM27' ? 'background: rgba(124,92,255,.18); color: #b6a3ff' : 'background: var(--surface-3); color: var(--ink-2)'), openLabel: 'Open ' + s.club,
-        line: [s.name !== s.club ? s.name : null, s.league, s.season + ' Season'].filter(Boolean).join(' · '),
-        pos: s.pos + ord(s.pos), pts: s.pts, form: pips(s.form),
-        lastScore: s.last[1] + '–' + s.last[2], lastText: resWord(s.last[0]) + ' ' + venueWord(s.last[3]) + ' ' + s.last[4],
-        progStyle: 'width: ' + Math.round(s.played / s.total * 100) + '%; border-radius: 999px; background: linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 50%, var(--gold)))',
-        played: s.played + ' of ' + s.total + ' played', toGo: (s.total - s.played) + ' to go',
+        line: [s.name !== s.club ? s.name : null, s.league, s.season ? s.season + ' Season' : null].filter(Boolean).join(' · '),
+        hasLogo: !!s.logo, logo: s.logo || '',
+        pos: s.fresh ? '—' : s.pos + ord(s.pos), pts: s.pts, form: pips(s.form),
+        lastScore: s.fresh ? '' : s.last[1] + '–' + s.last[2], lastText: s.fresh ? 'No matches yet' : resWord(s.last[0]) + ' ' + venueWord(s.last[3]) + ' ' + s.last[4],
+        progStyle: 'width: ' + (s.total ? Math.round(s.played / s.total * 100) : 0) + '%; border-radius: 999px; background: linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 50%, var(--gold)))',
+        played: s.fresh ? 'No seasons yet' : s.played + ' of ' + s.total + ' played', toGo: s.fresh ? '' : (s.total - s.played) + ' to go',
         open: () => this.setState({ step: 'landing', sel: s.id }),
         rename: set({ dialog: { kind: 'rename', save: s } }),
         archive: () => this.flash('Save archived')
       })),
-      openNew: set({ dialog: { kind: 'newSave' } }),
+      openNew: set({ sheet: 'new' }),
       archLabel: 'Archived (' + ARCHIVED.length + ')', archOpen: st.arch ? 'true' : 'false', showArch: st.arch, toggleArch: set({ arch: !st.arch }),
       archChev: 'transform: rotate(' + (st.arch ? '180' : '0') + 'deg)',
       archived: ARCHIVED.map((a) => ({ club: a.club, short: a.short, line: a.line,
@@ -309,16 +395,35 @@ class Component extends DCLogic {
       clubNameStyle: "font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: " + (MOBILE ? '26px' : '38px') + '; font-weight: 800; line-height: 1.05; overflow-wrap: anywhere',
       twoCol: 'display: grid; grid-template-columns: ' + (MOBILE ? '1fr' : '1fr 1fr') + '; gap: 12px',
       L: {
-        club: S.club, short: S.short, ed: S.ed, edStyle: 'font-size: 10.5px; font-weight: 800; letter-spacing: .04em; padding: 2px 6px; border-radius: 5px; margin-right: 2px; ' + (S.ed === 'FM27' ? 'background: rgba(124,92,255,.18); color: #b6a3ff' : 'background: var(--surface-3); color: var(--ink-2)'), line: [S.name !== S.club ? S.name : null, S.league, S.season + ' Season'].filter(Boolean).join(' · '),
-        posN: S.pos, posSuf: ord(S.pos).toUpperCase(), pts: S.pts, form: pips(S.form), goals: S.goals, winRate: S.winRate, played: S.played,
-        lastOpp: venueWord(S.last[3]) + ' ' + S.last[4], lastMeta: S.last[5] + ' · ' + resWord(S.last[0]), lastScore: S.last[1] + '–' + S.last[2], lastDate: S.last[6],
-        tagStyle: 'flex: none; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; padding: 6px 9px; border-radius: 8px; ' + (S.last[0] === 'W' ? 'background: var(--pos-soft); color: var(--pos)' : S.last[0] === 'L' ? 'background: var(--neg-soft); color: var(--neg)' : 'background: var(--surface-3); color: var(--ink-2)'),
+        club: S.club, short: S.short, ed: S.ed, edStyle: 'font-size: 10.5px; font-weight: 800; letter-spacing: .04em; padding: 2px 6px; border-radius: 5px; margin-right: 2px; ' + (S.ed === 'FM27' ? 'background: rgba(124,92,255,.18); color: #b6a3ff' : 'background: var(--surface-3); color: var(--ink-2)'), line: [S.name !== S.club ? S.name : null, S.league, S.season ? S.season + ' Season' : null].filter(Boolean).join(' · '),
+        c: S.c, c2: S.c2, display: S.display || S.club.split(' ')[0], hasLogo: !!S.logo, logo: S.logo || '',
+        posN: S.fresh ? '—' : S.pos, posSuf: S.fresh ? '' : ord(S.pos).toUpperCase(), pts: S.pts, form: pips(S.form), goals: S.goals, winRate: S.winRate, played: S.played,
+        lastOpp: S.fresh ? 'No matches yet' : venueWord(S.last[3]) + ' ' + S.last[4], lastMeta: S.fresh ? 'Upload a screenshot or add one manually' : S.last[5] + ' · ' + resWord(S.last[0]), lastScore: S.fresh ? '—' : S.last[1] + '–' + S.last[2], lastDate: S.fresh ? '' : S.last[6],
+        tagStyle: 'flex: none; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; padding: 6px 9px; border-radius: 8px; ' + (S.fresh ? 'background: var(--surface-3); color: var(--ink-2)' : S.last[0] === 'W' ? 'background: var(--pos-soft); color: var(--pos)' : S.last[0] === 'L' ? 'background: var(--neg-soft); color: var(--neg)' : 'background: var(--surface-3); color: var(--ink-2)'),
         topName: S.top[0], topShirt: S.top[1], topGoals: S.top[2]
       },
-      openSettings: set({ settings: true }), closeSettings: set({ settings: false }), settingsOpen: st.settings,
+      legacyOn: !!st.legacy, legacyOff: () => this.setState({ legacy: false }), setTheme: (t) => this.setState({ theme: t }), setLegacy: (v) => this.setState({ legacy: v }),
+      hasPops: (this.state.pops || []).length > 0,
+      pops: (this.state.pops || []).map((p) => ({ title: p.title, body: p.body, aria: p.title + ' — tap to dismiss',
+        dismiss: () => this.setState({ pops: (this.state.pops || []).filter((x) => x.id !== p.id) }),
+        style: 'pointer-events: auto; position: relative; overflow: hidden; width: 100%; max-width: 440px; padding: 0; border-radius: 12px; text-align: left; font: inherit; color: inherit; cursor: pointer; background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid color-mix(in srgb, ' + p.tint + ' 55%, var(--line)); box-shadow: 0 12px 32px -12px color-mix(in srgb, ' + p.tint + ' 60%, transparent), 0 2px 10px rgba(0,0,0,.35); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: fmPushPopIn 320ms cubic-bezier(.16,1,.3,1) both',
+        line: 'position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent 0%, ' + p.tint + ' 20%, ' + p.tint + ' 80%, transparent 100%)',
+        glow: 'position: absolute; left: -32px; right: -32px; top: -32px; height: 64px; pointer-events: none; filter: blur(6px); background: radial-gradient(closest-side, color-mix(in srgb, ' + p.tint + ' 45%, transparent), transparent 70%)',
+        icon: 'margin-top: 2px; width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 8px; color: ' + p.tint + '; background: color-mix(in srgb, ' + p.tint + ' 22%, transparent); border: 1px solid color-mix(in srgb, ' + p.tint + ' 50%, transparent)',
+        bar: 'position: absolute; bottom: 0; left: 0; width: 100%; height: 2px; background: ' + p.tint + '; transform-origin: left center; animation: fmPushPopBar 6300ms linear forwards' })),
+      settingsAction: (n) => { if (n === 'testPush') { setTimeout(() => this.pushPop('FM Stats Tracker — test', 'This is a test push. If you see it, FCM is wired up correctly.'), 900); return; } const m = { signout: 'Signed out — the next visit asks for the app password', }[n]; if (n === 'fmImport') { this.setState({ settings: false, fmi: true }); return; } if (n === 'comps') { this.setState({ settings: false, comps: true }); return; } if (m) { this.flash(m); } },
+      openSettings: set({ settings: true }), closeSettings: set({ settings: false }), settingsOpen: st.settings, compsOpen: !!st.comps, fmiOpen: !!st.fmi, closeFmi: set({ fmi: false, settings: true }), closeComps: set({ comps: false, settings: true }),
       sheetFrame: MOBILE ? 'position: absolute; left: 0; right: 0; bottom: 0; height: 90%; border-radius: 24px 24px 0 0; overflow-y: auto; background: var(--surface); border-top: 1px solid var(--line)' : 'position: absolute; top: 0; right: 0; width: 440px; max-width: 100%; height: 100%; overflow-y: auto; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px rgba(0,0,0,.45)',
       backToSaves: set({ step: 'saves' }), backToLanding: set({ step: 'landing' }), enter: set({ step: 'entered' }),
-      openCrest: set({ dialog: { kind: 'crest' } }), openSwitch: set({ dialog: { kind: 'sw' } }), askDelete: set({ dialog: { kind: 'delSave' } }),
+      openCrest: set({ sheet: 'crest' }), openSwitch: set({ sheet: 'switch' }),
+      clubFormOpen: st.sheet === 'new' || st.sheet === 'switch', clubFormMode: st.sheet === 'switch' ? 'switch-club' : 'new-save', clubFormTitle: st.sheet === 'switch' ? 'Switch club' : 'New save', crestOpen: st.sheet === 'crest', compareOpen: st.sheet === 'compare', compareSaves: ALL.map((x) => ({ id: x.id, club: x.club, short: x.short, league: x.fresh ? '' : x.league, ed: x.ed, c: x.c })),
+      compareFrame: MOBILE ? 'position: absolute; left: 0; right: 0; bottom: 0; height: 90%; border-radius: 24px 24px 0 0; overflow-y: auto; background: var(--surface); border-top: 1px solid var(--line)' : 'position: absolute; top: 0; right: 0; width: 760px; max-width: 100%; height: 100%; overflow-y: auto; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px rgba(0,0,0,.45)',
+      closeSheet: set({ sheet: null }), flashMsg: (m) => this.flash(m),
+      clubFormDone: (r) => {
+        if (r.mode === 'new-save') { const id = 100 + st.created.length; const fresh = { id: id, fresh: true, ed: r.version, club: r.teamName, short: r.short, name: r.saveName, league: 'No seasons yet', season: '', c: r.color, c2: r.color2, pos: 0, pts: 0, form: '', played: 0, total: 0, goals: 0, winRate: 0, last: ['', 0, 0, '', '', '', ''], top: ['—', '–', 0] }; this.setState({ created: st.created.concat([fresh]), sheet: null, sel: id, ed: r.version, step: 'landing' }); this.flash('Save created'); return; }
+        const ov = Object.assign({}, st.ov); ov[S.id] = Object.assign({}, ov[S.id] || {}, { club: r.teamName, short: r.short, c: r.color, c2: r.color2, logo: null, display: null }); this.setState({ ov: ov, sheet: null }); this.flash('Club switched');
+      },
+      crestChanged: (r) => { const ov = Object.assign({}, this.state.ov); ov[S.id] = Object.assign({}, ov[S.id] || {}, { short: r.short, logo: r.logo, display: r.displayName }); this.setState({ ov: ov }); }, askDelete: set({ dialog: { kind: 'delSave' } }),
       exportSave: () => { if (this.state.exporting) return; this.setState({ exporting: true }); setTimeout(() => { this.setState({ exporting: false }); this.flash('Save exported'); }, 900); },
       exportLabel: st.exporting ? 'Exporting…' : 'Export save',
       hasDialog: !!d, dIcon: d ? d[0] : '', dTitle: d ? d[1] : '', dDesc: d ? d[2] : '', dLabel: d ? d[3] : '',
