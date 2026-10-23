@@ -10,6 +10,9 @@
 <helmet>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
 <style>
+@keyframes fmPushPopIn{0%{opacity:0;transform:translate3d(0,-14px,0) scale(.98)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes fmPushPopBar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media (prefers-reduced-motion: reduce){.pp-pop,.pp-bar{animation:none!important}}
 body{margin:0}
 .fx{--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);--pitch-grass:radial-gradient(ellipse 130% 90% at 50% 40%,#155232 0%,#103f25 58%,#0a2f1a 100%);--pitch-stripe:rgba(255,255,255,.045);--pitch-line:rgba(255,255,255,.16);--pitch-stripe-w:56px;--ribbon:linear-gradient(90deg,var(--team),color-mix(in srgb,var(--team) 40%,var(--gold)))}
 .fx.light{--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--pitch-grass:radial-gradient(ellipse 130% 90% at 50% 40%,#f8fbf9 0%,#eaf3ee 58%,#e2ede7 100%);--pitch-stripe:rgba(70,150,100,.10);--pitch-line:rgba(45,70,80,.16);--pitch-stripe-w:52px}
@@ -286,6 +289,21 @@ body{margin:0}
     <div aria-live="polite" style="{{toastWrap}}"><div role="status" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--pos) 40%, transparent); background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 14px; font-weight: 600"><span aria-hidden="true" style="width: 26px; height: 26px; flex: none; border-radius: 8px; background: var(--pos-soft); color: var(--pos); display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"></path></svg></span>{{toast}}</div></div>
   </sc-if>
   <sc-if value="{{legacyOn}}" hint-placeholder-val="{{ false }}"><div role="status" style="position: fixed; z-index: 85; left: 12px; right: 12px; margin: 0 auto; width: fit-content; top: 12px; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); box-sizing: border-box; padding: 10px 12px 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 14px 34px -12px rgba(0,0,0,.6); font: 600 13px Archivo, sans-serif; color: var(--ink)"><span aria-hidden="true">🕰</span><span style="flex: 1; min-width: 0">Legacy design is on — the app shows its classic look.</span><button type="button" onClick="{{legacyOff}}" style="flex: none; height: 34px; padding: 0 12px; border-radius: 9px; border: 0; background: var(--team); color: #fff; font: 800 12.5px Archivo, sans-serif; cursor: pointer">Switch back</button></div></sc-if>
+  <sc-if value="{{hasPops}}" hint-placeholder-val="{{ false }}">
+    <div aria-live="polite" style="position: fixed; left: 0; right: 0; top: 0; z-index: 80; padding: 8px 12px 0; pointer-events: none; display: flex; flex-direction: column; gap: 8px; align-items: center">
+      <sc-for list="{{pops}}" as="pp" hint-placeholder-count="1">
+        <button type="button" class="pp-pop" onClick="{{pp.dismiss}}" aria-label="{{pp.aria}}" style="{{pp.style}}">
+          <span aria-hidden="true" style="{{pp.line}}"></span>
+          <span aria-hidden="true" style="{{pp.glow}}"></span>
+          <span style="position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px">
+            <span aria-hidden="true" style="{{pp.icon}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 3 L15 8 L21 9"></path><path d="M12 3 L9 8 L3 9"></path><path d="M15 8 L12 12 L9 8"></path><path d="M12 12 L9 17 L3 15"></path><path d="M12 12 L15 17 L21 15"></path><path d="M9 17 L12 21 L15 17"></path></svg></span>
+            <span style="min-width: 0; flex: 1; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 700; line-height: 1.3; color: var(--ink)">{{pp.title}}</span><span style="font-size: 12px; line-height: 1.35; margin-top: 2px; color: var(--ink-2)">{{pp.body}}</span></span>
+          </span>
+          <span aria-hidden="true" class="pp-bar" style="{{pp.bar}}"></span>
+        </button>
+      </sc-for>
+    </div>
+  </sc-if>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"start":{"editor":"enum","options":["saves","landing"],"default":"saves"},"$preview":{"width":390,"height":1080}}'>
@@ -310,6 +328,7 @@ const inkOn = (hex) => { const h = hex.replace('#', ''); const r = parseInt(h.sl
 const vars = (s) => '--c: ' + s.c + '; --c2: ' + s.c2 + '; --c-ink: ' + inkOn(s.c) + '; --c2-ink: ' + inkOn(s.c2) + '; --accent-c: color-mix(in srgb, ' + s.c + ' 60%, var(--ink) 40%)';
 const pips = (form) => form.split('').map((r) => ({ r: r, cls: 'pip ' + r }));
 class Component extends DCLogic {
+  pushPop(title, body) { const id = Date.now() + Math.random(); this.setState({ pops: (this.state.pops || []).concat([{ id: id, title: title, body: body, tint: '#00A651' }]) }); setTimeout(() => this.setState({ pops: (this.state.pops || []).filter((x) => x.id !== id) }), 6300); }
   constructor(p) { super(p); let hl = false; try { hl = (window.location.hash || '') === '#landing'; } catch (e) {} this.state = { step: p.start === 'landing' || hl ? 'landing' : 'saves', sel: 1, sort: 0, ed: 'FM26', arch: false, dialog: null, settings: false, toast: null, exporting: false, sheet: null, ov: {}, created: [] }; }
   componentWillUnmount() { if (this.t) clearTimeout(this.t); }
   flash(msg) { if (this.t) clearTimeout(this.t); this.setState({ toast: msg }); this.t = setTimeout(() => this.setState({ toast: null }), 2600); }
@@ -384,7 +403,15 @@ class Component extends DCLogic {
         topName: S.top[0], topShirt: S.top[1], topGoals: S.top[2]
       },
       legacyOn: !!st.legacy, legacyOff: () => this.setState({ legacy: false }), setTheme: (t) => this.setState({ theme: t }), setLegacy: (v) => this.setState({ legacy: v }),
-      settingsAction: (n) => { const m = { signout: 'Signed out — the next visit asks for the app password', }[n]; if (n === 'fmImport') { this.setState({ settings: false, fmi: true }); return; } if (n === 'comps') { this.setState({ settings: false, comps: true }); return; } if (m) { if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: m }); this.toastT = setTimeout(() => this.setState({ toast: null }), 3000); } },
+      hasPops: (this.state.pops || []).length > 0,
+      pops: (this.state.pops || []).map((p) => ({ title: p.title, body: p.body, aria: p.title + ' — tap to dismiss',
+        dismiss: () => this.setState({ pops: (this.state.pops || []).filter((x) => x.id !== p.id) }),
+        style: 'pointer-events: auto; position: relative; overflow: hidden; width: 100%; max-width: 440px; padding: 0; border-radius: 12px; text-align: left; font: inherit; color: inherit; cursor: pointer; background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid color-mix(in srgb, ' + p.tint + ' 55%, var(--line)); box-shadow: 0 12px 32px -12px color-mix(in srgb, ' + p.tint + ' 60%, transparent), 0 2px 10px rgba(0,0,0,.35); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: fmPushPopIn 320ms cubic-bezier(.16,1,.3,1) both',
+        line: 'position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent 0%, ' + p.tint + ' 20%, ' + p.tint + ' 80%, transparent 100%)',
+        glow: 'position: absolute; left: -32px; right: -32px; top: -32px; height: 64px; pointer-events: none; filter: blur(6px); background: radial-gradient(closest-side, color-mix(in srgb, ' + p.tint + ' 45%, transparent), transparent 70%)',
+        icon: 'margin-top: 2px; width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 8px; color: ' + p.tint + '; background: color-mix(in srgb, ' + p.tint + ' 22%, transparent); border: 1px solid color-mix(in srgb, ' + p.tint + ' 50%, transparent)',
+        bar: 'position: absolute; bottom: 0; left: 0; width: 100%; height: 2px; background: ' + p.tint + '; transform-origin: left center; animation: fmPushPopBar 6300ms linear forwards' })),
+      settingsAction: (n) => { if (n === 'testPush') { setTimeout(() => this.pushPop('FM Stats Tracker — test', 'This is a test push. If you see it, FCM is wired up correctly.'), 900); return; } const m = { signout: 'Signed out — the next visit asks for the app password', }[n]; if (n === 'fmImport') { this.setState({ settings: false, fmi: true }); return; } if (n === 'comps') { this.setState({ settings: false, comps: true }); return; } if (m) { if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: m }); this.toastT = setTimeout(() => this.setState({ toast: null }), 3000); } },
       openSettings: set({ settings: true }), closeSettings: set({ settings: false }), settingsOpen: st.settings, compsOpen: !!st.comps, fmiOpen: !!st.fmi, closeFmi: set({ fmi: false, settings: true }), closeComps: set({ comps: false, settings: true }),
       sheetFrame: MOBILE ? 'position: absolute; left: 0; right: 0; bottom: 0; height: 90%; border-radius: 24px 24px 0 0; overflow-y: auto; background: var(--surface); border-top: 1px solid var(--line)' : 'position: absolute; top: 0; right: 0; width: 440px; max-width: 100%; height: 100%; overflow-y: auto; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px rgba(0,0,0,.45)',
       backToSaves: set({ step: 'saves' }), backToLanding: set({ step: 'landing' }), enter: set({ step: 'entered' }),

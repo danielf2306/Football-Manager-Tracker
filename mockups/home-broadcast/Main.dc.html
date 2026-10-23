@@ -10,6 +10,9 @@
 <helmet>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
 <style>
+@keyframes fmPushPopIn{0%{opacity:0;transform:translate3d(0,-14px,0) scale(.98)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes fmPushPopBar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media (prefers-reduced-motion: reduce){.pp-pop,.pp-bar{animation:none!important}}
 body{margin:0;background:#0a0e14}
 a{color:inherit}a:hover{color:inherit}
 .fx{--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);--card-op:65;--pitch-grass:radial-gradient(ellipse 130% 90% at 50% 40%,#155232 0%,#103f25 58%,#0a2f1a 100%);--pitch-stripe:rgba(255,255,255,.045);--pitch-line:rgba(255,255,255,.16);--pitch-stripe-w:56px;--ribbon:linear-gradient(90deg,var(--team),color-mix(in srgb,var(--team) 40%,var(--gold)));--ribbon-v:linear-gradient(180deg,var(--team),color-mix(in srgb,var(--team) 40%,var(--gold)))}
@@ -93,6 +96,7 @@ a{color:inherit}a:hover{color:inherit}
           <button type="button" onClick="{{openUpload}}" style="height: 44px; padding: 0 16px; border-radius: 11px; border: 0; background: var(--team); color: var(--on-team); font: 800 13px Archivo, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"></path><path d="m6 10 6-6 6 6"></path><path d="M4 20h16"></path></svg>Upload screenshots
           </button>
+          <button type="button" aria-label="{{anomLabel}}" title="{{anomTitle}}" onClick="{{toggleAnom}}" aria-expanded="{{anomExpanded}}" style="position: relative; width: 44px; height: 44px; flex: none; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); background: color-mix(in srgb, var(--gold) 12%, var(--surface-2)); color: var(--gold); font: 800 17px Archivo, sans-serif; display: flex; align-items: center; justify-content: center; cursor: pointer"><span aria-hidden="true">⚠</span><span style="position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--gold); color: #1a1200; font: 800 10px Archivo, sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--bg)">{{anomCount}}</span></button>
           <button type="button" aria-label="4 players missing data" title="4 players missing position, shirt #, birth date, or transfer history" onClick="{{toggleMissing}}" aria-expanded="{{missingExpanded}}" style="position: relative; width: 44px; height: 44px; flex: none; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--neg) 45%, transparent); background: color-mix(in srgb, var(--neg) 12%, var(--surface-2)); color: var(--neg); font: 800 17px Archivo, sans-serif; display: flex; align-items: center; justify-content: center; cursor: pointer">!<span style="position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--neg); color: #ffffff; font: 800 10px Archivo, sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--bg)">4</span></button>
           <button type="button" aria-label="{{bellLabel}}" onClick="{{openBell}}" style="position: relative; width: 44px; height: 44px; flex: none; border-radius: 11px; border: 1px solid color-mix(in srgb, var(--team) 45%, var(--line)); background: color-mix(in srgb, var(--team) 15%, var(--surface-2)); color: var(--accent-strong); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg><sc-if value="{{hasBellBadge}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: var(--team); color: #ffffff; font: 800 10px Archivo, sans-serif; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--bg)">{{bellCount}}</span></sc-if></button>
         </div>
@@ -598,6 +602,21 @@ a{color:inherit}a:hover{color:inherit}
       </div>
     </div>
   </sc-if>
+  <sc-if value="{{anomOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 45">
+      <button type="button" aria-label="Close match-count anomalies" onClick="{{toggleAnom}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .35); cursor: pointer"></button>
+      <div role="dialog" aria-label="Match-count anomalies" style="position: absolute; top: 68px; right: 12px; width: min(320px, calc(100vw - 24px)); max-height: 70vh; overflow-y: auto; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--gold) 35%, var(--line)); background: var(--surface); box-shadow: 0 24px 60px -16px rgba(0,0,0,.8)">
+        <div style="position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line-soft); background: var(--surface)"><span style="font-size: 14px; font-weight: 800; color: var(--gold)">Match-count anomalies · {{anomCount}}</span><button type="button" aria-label="Close" onClick="{{toggleAnom}}" style="width: 36px; height: 36px; border-radius: 9px; border: 0; background: var(--surface-2); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>
+        <sc-for list="{{anoms}}" as="a" hint-placeholder-count="2">
+          <button type="button" onClick="{{a.open}}" style="width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
+            <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 13.5px; font-weight: 700">{{a.season}}</span><span style="font-size: 11px; color: var(--ink-2)">{{a.comp}} — <span style="font-variant-numeric: tabular-nums">{{a.count}}</span> <span style="color: var(--gold); font-weight: 800">({{a.excess}})</span></span></span>
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink-4)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="m9 6 6 6-6 6"></path></svg>
+          </button>
+        </sc-for>
+        <span style="display: block; padding: 10px 14px 14px; border-top: 1px solid var(--line-soft); font-size: 11px; line-height: 1.45; color: var(--ink-3)">Delete the extra match from the Matches tab to clear the alert.</span>
+      </div>
+    </div>
+  </sc-if>
   <sc-if value="{{missingOpen}}" hint-placeholder-val="{{ false }}">
     <div style="position: fixed; inset: 0; z-index: 45">
       <button type="button" aria-label="Close missing data" onClick="{{toggleMissing}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .35); cursor: pointer"></button>
@@ -813,6 +832,21 @@ a{color:inherit}a:hover{color:inherit}
     </div>
   </sc-if>
   <sc-if value="{{legacyOn}}" hint-placeholder-val="{{ false }}"><div role="status" style="position: fixed; z-index: 85; left: 12px; right: 12px; margin: 0 auto; width: fit-content; top: 12px; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); box-sizing: border-box; padding: 10px 12px 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 14px 34px -12px rgba(0,0,0,.6); font: 600 13px Archivo, sans-serif; color: var(--ink)"><span aria-hidden="true">🕰</span><span style="flex: 1; min-width: 0">Legacy design is on — the app shows its classic look.</span><button type="button" onClick="{{legacyOff}}" style="flex: none; height: 34px; padding: 0 12px; border-radius: 9px; border: 0; background: var(--team); color: #fff; font: 800 12.5px Archivo, sans-serif; cursor: pointer">Switch back</button></div></sc-if>
+  <sc-if value="{{hasPops}}" hint-placeholder-val="{{ false }}">
+    <div aria-live="polite" style="position: fixed; left: 0; right: 0; top: 0; z-index: 80; padding: 8px 12px 0; pointer-events: none; display: flex; flex-direction: column; gap: 8px; align-items: center">
+      <sc-for list="{{pops}}" as="pp" hint-placeholder-count="1">
+        <button type="button" class="pp-pop" onClick="{{pp.dismiss}}" aria-label="{{pp.aria}}" style="{{pp.style}}">
+          <span aria-hidden="true" style="{{pp.line}}"></span>
+          <span aria-hidden="true" style="{{pp.glow}}"></span>
+          <span style="position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px">
+            <span aria-hidden="true" style="{{pp.icon}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 3 L15 8 L21 9"></path><path d="M12 3 L9 8 L3 9"></path><path d="M15 8 L12 12 L9 8"></path><path d="M12 12 L9 17 L3 15"></path><path d="M12 12 L15 17 L21 15"></path><path d="M9 17 L12 21 L15 17"></path></svg></span>
+            <span style="min-width: 0; flex: 1; display: flex; flex-direction: column"><span style="font-size: 13px; font-weight: 700; line-height: 1.3; color: var(--ink)">{{pp.title}}</span><span style="font-size: 12px; line-height: 1.35; margin-top: 2px; color: var(--ink-2)">{{pp.body}}</span></span>
+          </span>
+          <span aria-hidden="true" class="pp-bar" style="{{pp.bar}}"></span>
+        </button>
+      </sc-for>
+    </div>
+  </sc-if>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#00A651","options":["#00A651","#FFD100","#C8102E","#2563EB"]},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"seasonState":{"editor":"enum","options":["live","ended"],"default":"live"},"pitch":{"editor":"enum","options":["bold","subtle","off"],"default":"bold"},"$preview":{"width":1440,"height":1900}}'>
@@ -875,6 +909,7 @@ const PAST = {
   '2023/24': { name: '2023/24', kpis: ['47', '86', '74', '49', '+25', '1.83'], wdl: [25, 11, 11], trophies: [{ comp: 'Conference League', result: 'Qualified · Qualifiers', icon: SHARED_MEDAL, gold: false }], sub: '2023/24 · 47 matches', lm: { date: 'Sat 25 May', comp: "Ligat Ha'Al · Matchday 36", venue: 'Home · Sammy Ofer', myPos: '3rd · 64 pts', oppPos: '5th · 52 pts', short: 'BEI', color: '#eab308', opp: 'Beitar Jerusalem', gf: 3, ga: 2 }, sum: { pos: 3, suf: 'rd', clear: '3RD · EUROPE', pct: 53, md: 'Matchday 36 / 36', ppg: '1.83 PPG', prog: '100%' }, scorers: [['[Player C]', "9'"], ['[Player A]', "52', 88'"]], ladder: [[1, 'Maccabi Tel Aviv', 79], [2, "Hapoel Be'er Sheva", 70], [3, 'Maccabi Haifa', 64]] }
 };
 class Component extends DCLogic {
+  pushPop(title, body) { const id = Date.now() + Math.random(); this.setState({ pops: (this.state.pops || []).concat([{ id: id, title: title, body: body, tint: '#00A651' }]) }); setTimeout(() => this.setState({ pops: (this.state.pops || []).filter((x) => x.id !== id) }), 6300); }
   finishTable(comp, teams) {
     if (this.toastT) clearTimeout(this.toastT);
     if (this.pushT) clearTimeout(this.pushT);
@@ -940,7 +975,15 @@ class Component extends DCLogic {
       accent: this.props.accent ?? '#00A651',
       themeClass: (this.state.theme || this.props.theme || 'dark') === 'light' ? 'light' : '',
       legacyOn: !!this.state.legacy, legacyOff: () => this.setState({ legacy: false }), setTheme: (t) => this.setState({ theme: t }), setLegacy: (v) => this.setState({ legacy: v }),
-      settingsAction: (n) => { const m = { signout: 'Signed out — the next visit asks for the app password', }[n]; if (n === 'fmImport') { this.setState({ sheet: 'fmImport' }); return; } if (n === 'comps') { this.setState({ sheet: 'comps' }); return; } if (m) { if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: m }); this.toastT = setTimeout(() => this.setState({ toast: null }), 3000); } },
+      hasPops: (this.state.pops || []).length > 0,
+      pops: (this.state.pops || []).map((p) => ({ title: p.title, body: p.body, aria: p.title + ' — tap to dismiss',
+        dismiss: () => this.setState({ pops: (this.state.pops || []).filter((x) => x.id !== p.id) }),
+        style: 'pointer-events: auto; position: relative; overflow: hidden; width: 100%; max-width: 440px; padding: 0; border-radius: 12px; text-align: left; font: inherit; color: inherit; cursor: pointer; background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid color-mix(in srgb, ' + p.tint + ' 55%, var(--line)); box-shadow: 0 12px 32px -12px color-mix(in srgb, ' + p.tint + ' 60%, transparent), 0 2px 10px rgba(0,0,0,.35); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: fmPushPopIn 320ms cubic-bezier(.16,1,.3,1) both',
+        line: 'position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent 0%, ' + p.tint + ' 20%, ' + p.tint + ' 80%, transparent 100%)',
+        glow: 'position: absolute; left: -32px; right: -32px; top: -32px; height: 64px; pointer-events: none; filter: blur(6px); background: radial-gradient(closest-side, color-mix(in srgb, ' + p.tint + ' 45%, transparent), transparent 70%)',
+        icon: 'margin-top: 2px; width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 8px; color: ' + p.tint + '; background: color-mix(in srgb, ' + p.tint + ' 22%, transparent); border: 1px solid color-mix(in srgb, ' + p.tint + ' 50%, transparent)',
+        bar: 'position: absolute; bottom: 0; left: 0; width: 100%; height: 2px; background: ' + p.tint + '; transform-origin: left center; animation: fmPushPopBar 6300ms linear forwards' })),
+      settingsAction: (n) => { if (n === 'testPush') { setTimeout(() => this.pushPop('FM Stats Tracker — test', 'This is a test push. If you see it, FCM is wired up correctly.'), 900); return; } const m = { signout: 'Signed out — the next visit asks for the app password', }[n]; if (n === 'fmImport') { this.setState({ sheet: 'fmImport' }); return; } if (n === 'comps') { this.setState({ sheet: 'comps' }); return; } if (m) { if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: m }); this.toastT = setTimeout(() => this.setState({ toast: null }), 3000); } },
       pitchOp: pitch === 'off' ? 0 : pitch === 'subtle' ? 0.4 : 1,
       showBall: pitch !== 'off',
       heroSub: isSeason ? (PS ? PS.sub : '2026/27 · 16 matches') : '4 seasons · 3 titles · 63.4% win rate',
@@ -1037,6 +1080,11 @@ class Component extends DCLogic {
       dismissToast: () => this.setState({ toast: null }),
       toastWrap: 'position: fixed; z-index: 60; right: 24px; bottom: 24px; width: 380px; max-width: calc(100% - 32px)',
       editRow: this.state.editRow || null,
+      anomOpen: !!this.state.anomOpen, anomExpanded: this.state.anomOpen ? 'true' : 'false', anomCount: 2,
+      anomLabel: '2 match-count anomalies', anomTitle: '2 season(s) with over-limit match counts',
+      toggleAnom: () => this.setState({ anomOpen: !this.state.anomOpen, missingOpen: false }),
+      anoms: [['2025/26', "Ligat Ha'Al", 37, 36], ['2024/25', 'State Cup', 7, 6]].map((a) => ({ season: a[0] + ' Season · Maccabi Haifa', comp: a[1], count: a[2] + '/' + a[3], excess: '+' + (a[2] - a[3]),
+        open: () => this.setState({ anomOpen: false, pastSeason: a[0], mode: 'season', tab: 'matches', picker: false }) })),
       missingOpen: !!this.state.missingOpen,
       missingExpanded: this.state.missingOpen ? 'true' : 'false',
       toggleMissing: () => this.setState({ missingOpen: !this.state.missingOpen }),
