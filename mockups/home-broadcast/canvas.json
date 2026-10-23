@@ -283,6 +283,14 @@
       "w": 1100,
       "x": 16560,
       "y": 0
+    },
+    "HofSheet.dc.html": {
+      "h": 1100,
+      "is_interactive": true,
+      "title": "Sheet · Hall of Fame manager (players, legends, trophies, records)",
+      "w": 520,
+      "x": 17720,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -366,7 +374,8 @@
     "NotificationsSheet.dc.html",
     "SeasonSheet.dc.html",
     "SeasonTools.dc.html",
-    "RecordsView.dc.html"
+    "RecordsView.dc.html",
+    "HofSheet.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"

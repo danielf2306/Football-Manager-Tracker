@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hall of Fame sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <div style="position: sticky; top: 0; z-index: 3; flex: none; border-bottom: 1px solid var(--line-soft); background: var(--surface)">
+    <sc-if value="{{isMobile}}" hint-placeholder-val="{{ false }}">
+      <button type="button" aria-label="Toggle full height" onClick="{{toggleExpand}}" style="width: 100%; height: 22px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 40px; height: 4px; border-radius: 999px; background: var(--line)"></span></button>
+    </sc-if>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 12px 16px">
+      <sc-if value="{{editing}}" hint-placeholder-val="{{ false }}">
+        <button type="button" aria-label="Back to Hall of Fame" onClick="{{cancel}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); font: 800 20px Archivo, sans-serif; cursor: pointer; padding-bottom: 3px">‹</button>
+      </sc-if>
+      <sc-if value="{{notEditing}}" hint-placeholder-val="{{ true }}">
+        <span aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-size: 18px; background: var(--gold-soft); border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent)">👑</span>
+      </sc-if>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 800">{{title}}</h2>
+        <span style="font-size: 12.5px; font-weight: 500; color: var(--ink-3)">Maccabi Haifa</span>
+      </div>
+      <button type="button" aria-label="Close" onClick="{{close}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+    </div>
+  </div>
+
+  <div style="flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+
+    <!-- ─── list view ─── -->
+    <sc-if value="{{notEditing}}" hint-placeholder-val="{{ true }}">
+      <div role="tablist" aria-label="Hall of Fame category" style="display: flex; flex-wrap: wrap; gap: 6px">
+        <sc-for list="{{chips}}" as="c" hint-placeholder-count="6"><button type="button" role="tab" aria-selected="{{c.on}}" onClick="{{c.go}}" style="{{c.style}}">{{c.label}}</button></sc-for>
+      </div>
+      <button type="button" onClick="{{startAdd}}" style="width: 100%; height: 42px; border-radius: 11px; border: 1px dashed var(--line); background: transparent; color: var(--ink-2); font: 800 11px Archivo, sans-serif; letter-spacing: .14em; text-transform: uppercase; cursor: pointer">+ Add {{noun}}</button>
+
+      <sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 24px 0; text-align: center; font-size: 11.5px; color: var(--ink-3)">{{emptyText}}</p></sc-if>
+
+      <sc-if value="{{hasRows}}" hint-placeholder-val="{{ true }}">
+        <div style="border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); overflow: hidden">
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="8"><div style="{{r.style}}">
+            <sc-if value="{{r.ranked}}" hint-placeholder-val="{{ true }}"><span style="{{r.rankStyle}}">{{r.rank}}</span></sc-if>
+            <sc-if value="{{r.icon}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="width: 32px; height: 32px; flex: none; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 15px; background: var(--gold-soft)">{{r.icon}}</span></sc-if>
+            <button type="button" onClick="{{r.open}}" aria-label="{{r.aria}}" title="{{r.hint}}" style="{{r.mainStyle}}">
+              <span style="{{r.nameStyle}}">{{r.name}}<sc-if value="{{r.hasFm}}" hint-placeholder-val="{{ false }}"><span title="Includes stats from the save" style="color: var(--accent-strong)"> ★</span></sc-if><sc-if value="{{r.hasShirt}}" hint-placeholder-val="{{ true }}"><span style="margin-left: 6px; font-size: 10.5px; font-weight: 500; color: var(--ink-3)">#{{r.shirt}}</span></sc-if></span>
+              <span style="display: block; font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px">{{r.sub}}</span>
+            </button>
+            <sc-if value="{{r.hasTotal}}" hint-placeholder-val="{{ true }}"><span style="{{r.totalStyle}}">{{r.total}}</span></sc-if>
+            <div style="display: flex; align-items: center; gap: 2px; flex: none">
+              <sc-if value="{{r.canProfile}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{r.profile}}" aria-label="Edit player profile" title="Edit player profile (positions, birth date, transfers…)" style="{{iconBtn}}">👤</button></sc-if>
+              <button type="button" onClick="{{r.edit}}" aria-label="{{r.editAria}}" title="{{r.editHint}}" style="{{iconBtn}}">✎</button>
+              <sc-if value="{{r.canDelete}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{r.del}}" aria-label="{{r.delAria}}" title="{{r.delHint}}" style="{{iconBtnNeg}}">✕</button></sc-if>
+            </div>
+          </div></sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{isStat}}" hint-placeholder-val="{{ true }}"><p style="margin: 0; font-size: 11px; line-height: 1.5; color: var(--ink-3)"><span style="color: var(--accent-strong)">★</span> includes stats from this save, added on top of the real-world totals automatically. ✕ removes only the real-world entry — the FM total stays.</p></sc-if>
+    </sc-if>
+
+    <!-- ─── player form (goals / assists / apps at once) ─── -->
+    <sc-if value="{{isPlayerForm}}" hint-placeholder-val="{{ false }}">
+      <label style="display: flex; flex-direction: column; gap: 6px"><span style="{{lab}}">Player name</span><input type="text" value="{{fName}}" onChange="{{setName}}" style="{{field}}"></label>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <label style="display: flex; flex-direction: column; gap: 6px"><span style="{{lab}}">Goals</span><input type="number" inputmode="numeric" min="0" value="{{fGoals}}" onChange="{{setGoals}}" placeholder="0" style="{{field}}"></label>
+        <label style="display: flex; flex-direction: column; gap: 6px"><span style="{{lab}}">Assists</span><input type="number" inputmode="numeric" min="0" value="{{fAssists}}" onChange="{{setAssists}}" placeholder="0" style="{{field}}"></label>
+        <label style="display: flex; flex-direction: column; gap: 6px"><span style="{{lab}}">Apps</span><input type="number" inputmode="numeric" min="0" value="{{fApps}}" onChange="{{setApps}}" placeholder="0" style="{{field}}"></label>
+      </div>
+      <span style="font-size: 11px; color: var(--ink-3); margin-top: -4px">Real-world totals. FM totals from current saves are added on top automatically. Leave a stat blank to skip it.</span>
+      <sc-if value="{{hasFmNote}}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 10px; background: var(--accent-soft); font-size: 12px; color: var(--ink-2)"><span style="color: var(--accent-strong)">★</span>{{fmNote}}</div></sc-if>
+      <label style="display: flex; flex-direction: column; gap: 6px"><span style="{{lab}}">Detail / description</span><input type="text" value="{{fDetail}}" onChange="{{setDetail}}" placeholder="e.g. 2023 – present" style="{{field}}"></label>
+      <label style="display: flex; flex-direction: column; gap: 6px"><span style="{{lab}}">Shirt number (optional)</span><input type="number" inputmode="numeric" min="0" max="99" value="{{fShirt}}" onChange="{{setShirt}}" style="{{field}}"></label>
+      <label style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; border-radius: 11px; border: 1px solid var(--line-soft); background: var(--surface-2); cursor: pointer">
+        <span><span style="display: block; font-size: 14px; font-weight: 700">⭐ Club legend</span><span style="display: block; font-size: 11.5px; color: var(--ink-3); margin-top: 2px">Show in the club's legends showcase.</span></span>
+        <input type="checkbox" checked="{{fLegend}}" onChange="{{toggleLegend}}" style="width: 18px; height: 18px; accent-color: var(--team)">
+      </label>
+    </sc-if>
+
+    <!-- ─── entry form (legend / trophy / record) ─── -->
+    <sc-if value="{{isEntryForm}}" hint-placeholder-val="{{ false }}">
+      <sc-if value="{{eIsLegend}}" hint-placeholder-val="{{ false }}"><label style="display: flex; flex-direction: column; gap: 6px"><span style="{{lab}}">Player name</span><input type="text" value="{{fName}}" onChange="{{setName}}" style="{{field}}"></label></sc-if>
+      <sc-if value="{{eTrophyPick}}" hint-placeholder-val="{{ false }}"><label style="display: flex; flex-direction: column; gap: 6px"><span style="{{lab}}">Trophy type</span><select value="{{fSlug}}" onChange="{{setSlug}}" style="{{field}}"><sc-for list="{{trophyOpts}}" as="o" hint-placeholder-count="4"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></label></sc-if>
+      <sc-if value="{{eValueText}}" hint-placeholder-val="{{ false }}"><label style="display: flex; flex-direction: column; gap: 6px"><span style="{{lab}}">{{valueTextLabel}}</span><input type="text" value="{{fValue}}" onChange="{{setValue}}" placeholder="{{valueTextPh}}" style="{{field}}"><sc-if value="{{eIsTrophy}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; color: var(--ink-3)">Editing an existing trophy keeps its original slug.</span></sc-if></label></sc-if>
+      <sc-if value="{{eHasNum}}" hint-placeholder-val="{{ false }}"><label style="display: flex; flex-direction: column; gap: 6px"><span style="{{lab}}">{{numLabel}}</span><input type="number" inputmode="numeric" min="0" value="{{fNum}}" onChange="{{setNum}}" placeholder="{{numPh}}" style="{{field}}"><span style="font-size: 11px; color: var(--ink-3)">{{numHelp}}</span></label></sc-if>
+      <label style="display: flex; flex-direction: column; gap: 6px"><span style="{{lab}}">{{detailLabel}}</span><input type="text" value="{{fDetail}}" onChange="{{setDetail}}" placeholder="{{detailPh}}" style="{{field}}"></label>
+      <sc-if value="{{eIsLegend}}" hint-placeholder-val="{{ false }}"><label style="display: flex; flex-direction: column; gap: 6px"><span style="{{lab}}">Shirt number (optional)</span><input type="number" inputmode="numeric" min="0" max="99" value="{{fShirt}}" onChange="{{setShirt}}" style="{{field}}"><span style="font-size: 11px; color: var(--ink-3)">Carries over to every category for this player, so the shirt chip lines up everywhere.</span></label></sc-if>
+    </sc-if>
+
+    <sc-if value="{{editing}}" hint-placeholder-val="{{ false }}">
+      <sc-if value="{{hasError}}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 0; padding: 9px 12px; border-radius: 10px; font-size: 12.5px; color: var(--neg); background: var(--neg-soft); border: 1px solid color-mix(in srgb, var(--neg) 35%, transparent)">{{error}}</p></sc-if>
+      <div style="display: flex; gap: 8px; margin-top: 4px">
+        <button type="button" onClick="{{cancel}}" style="{{btnGhost}}">Cancel</button>
+        <button type="button" onClick="{{save}}" style="{{btnTeam}}">{{saveLabel}}</button>
+      </div>
+    </sc-if>
+  </div>
+
+  <sc-if value="{{confirming}}" hint-placeholder-val="{{ false }}">
+    <div role="alertdialog" aria-modal="true" aria-label="Delete entry" style="position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 20px">
+      <button type="button" aria-label="Cancel" onClick="{{cancelDelete}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div style="position: relative; width: 100%; max-width: 380px; padding: 20px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 24px 60px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 12px">
+        <span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; background: var(--neg-soft); border: 1px solid color-mix(in srgb, var(--neg) 35%, transparent)">🗑</span>
+        <h3 style="margin: 0; font-size: 17px; font-weight: 800">Delete {{delLabel}}?</h3>
+        <p style="margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-2)">The Hall-of-Fame row is permanently removed from this club. FM-derived data (from current saves) is still merged automatically and won't be affected.</p>
+        <div style="display: flex; gap: 8px; margin-top: 4px">
+          <button type="button" onClick="{{cancelDelete}}" style="{{btnGhost}}">Cancel</button>
+          <button type="button" onClick="{{doDelete}}" style="{{btnNeg}}">Delete</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onToggleExpand":{"editor":null},"onOpenPlayer":{"editor":null},"onEditProfile":{"editor":null},"onToast":{"editor":null},"$preview":{"width":520,"height":1100}}'>
+const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
+const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--gold-soft:rgba(154,111,0,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
+// GET /api/hall-of-fame/:team?saveId= — FM totals of this save (merged by the server).
+const FM = {
+  '[Player A]': { g: 52, a: 22, ap: 148, shirt: 9 }, '[Player B]': { g: 43, a: 31, ap: 121, shirt: 11 }, '[Player C]': { g: 34, a: 12, ap: 139, shirt: 8 }, '[Player D]': { g: 27, a: 40, ap: 98, shirt: 10 },
+  '[Player E]': { g: 21, a: 9, ap: 86, shirt: 17 }, '[Player F]': { g: 18, a: 7, ap: 64, shirt: 19 }, '[Player G]': { g: 8, a: 26, ap: 117, shirt: 14 }, '[Player H]': { g: 4, a: 19, ap: 95, shirt: 3 }
+};
+// ([Player A]'s 9 pre-save goals are a manual real-world entry → 61 total, as on the Records tab.)
+const CATS = [['top_scorer', 'Top scorers', 'g', 'goals'], ['top_assister', 'Top assisters', 'a', 'assists'], ['most_appearances', 'Most apps', 'ap', 'apps'], ['legend', 'Legends'], ['trophy', 'Trophies'], ['record', 'Records']];
+const TROPHY_OPTS = [['trophy_league', "Ligat Ha'Al"], ['trophy_cup', 'State Cup'], ['trophy_toto', 'Toto Cup'], ['trophy_super', 'Super Cup']];
+const val = (e) => (e && e.target ? e.target.value : e);
+const num = (s) => Number(s) || 0;
+
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = {
+      cat: 'top_scorer', form: null, confirm: null, error: '',
+      // manual real-world rows: name → { g, a, ap, detail, shirt }
+      manual: { '[Player A]': { g: 9, a: 0, ap: 0, detail: 'Pre-save spell, 2019–2021', shirt: 9 }, '[Player K]': { g: 12, a: 5, ap: 70, detail: 'Before the save · 2018–2022', shirt: 21 } },
+      legends: [{ id: 1, name: '[Player A]', honours: 3, detail: 'Club icon · 2023 – present', shirt: 9 }, { id: 2, name: '[Player B]', honours: 3, detail: '2023 – present', shirt: 11 }, { id: 3, name: '[Player D]', honours: 2, detail: '2024 – present', shirt: 10 }],
+      trophies: [{ id: 11, slug: 'trophy_league', name: "Ligat Ha'Al", years: '2025/26', fm: true }, { id: 12, slug: 'trophy_cup', name: 'State Cup', years: '2024/25', fm: true }, { id: 13, slug: 'trophy_super', name: 'Super Cup', years: '2026/27', fm: true }],
+      records: [{ id: 21, name: 'Most goals in a season', player: '[Player A]', num: 28, detail: '2025/26' }, { id: 22, name: 'Most clean sheets in a season', player: '[Player M]', num: 21, detail: '2025/26' }]
+    };
+  }
+  toast(m) { if (this.props.onToast) this.props.onToast(m); }
+  renderVals() {
+    const st = this.state;
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const mobile = (this.props.variant ?? 'desktop') === 'mobile';
+    const cat = CATS.find((c) => c[0] === st.cat);
+    const isStat = !!cat[2];
+    const openP = (n) => () => { if (this.props.onOpenPlayer) this.props.onOpenPlayer(n); };
+    const prof = (n) => () => { if (this.props.onEditProfile) this.props.onEditProfile(n); };
+    const f = st.form;
+    const set = (k) => (e) => this.setState({ form: Object.assign({}, st.form, { [k]: val(e) }), error: '' });
+    const rowBase = (i) => 'display: flex; align-items: center; gap: 10px; padding: 10px 12px' + (i ? '; border-top: 1px solid var(--line-soft)' : '');
+    const mainStyle = 'flex: 1; min-width: 0; border: 0; padding: 0; margin: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer';
+    let rows = [];
+    if (isStat) {
+      const names = Object.keys(FM).concat(Object.keys(st.manual).filter((n) => !FM[n]));
+      const list = names.map((n) => { const fm = FM[n] ? FM[n][cat[2]] : 0; const rw = st.manual[n] ? st.manual[n][cat[2]] || 0 : 0; return { n: n, fm: fm, rw: rw, t: fm + rw, shirt: (st.manual[n] && st.manual[n].shirt) || (FM[n] && FM[n].shirt) || null }; }).filter((r) => r.t > 0).sort((a, b) => b.t - a.t).slice(0, 10);
+      rows = list.map((r, i) => {
+        const hasFm = r.fm > 0; const manual = !!(st.manual[r.n] && st.manual[r.n][cat[2]]);
+        return { ranked: true, rank: i + 1, icon: '', name: r.n, hasFm: hasFm, shirt: r.shirt, hasShirt: r.shirt != null,
+          sub: [hasFm ? r.fm + ' FM Stats' : null, r.rw ? r.rw + ' real-world' : null].filter(Boolean).join(' · '),
+          hasTotal: true, total: r.t, open: openP(r.n), aria: 'Open ' + r.n, hint: 'Open player profile',
+          canProfile: true, profile: prof(r.n), canDelete: manual,
+          edit: () => { const m = st.manual[r.n] || {}; this.setState({ error: '', form: { kind: 'player', orig: st.manual[r.n] ? r.n : null, name: r.n, g: m.g ? String(m.g) : '', a: m.a ? String(m.a) : '', ap: m.ap ? String(m.ap) : '', detail: m.detail || '', shirt: r.shirt != null ? String(r.shirt) : '', legend: st.legends.some((l) => l.name === r.n), fm: FM[r.n] || null } }); },
+          editAria: 'Edit real-world totals', editHint: 'Edit real-world goals / assists / apps',
+          del: () => this.setState({ confirm: { kind: 'stat', name: r.n, label: r.n } }), delAria: 'Delete real-world entry', delHint: 'Remove the real-world entry (FM total stays)',
+          style: rowBase(i), rankStyle: 'width: 20px; flex: none; text-align: right; font-size: 11.5px; font-weight: 800; color: ' + (i < 3 ? 'var(--gold)' : 'var(--ink-3)'),
+          nameStyle: 'display: block; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: ' + (hasFm ? 'var(--accent-strong)' : 'var(--ink)'),
+          totalStyle: 'flex: none; font-size: 15px; font-weight: 800; color: ' + (hasFm ? 'var(--accent-strong)' : 'var(--ink)') };
+      });
+    } else {
+      const src = st.cat === 'legend' ? st.legends : st.cat === 'trophy' ? st.trophies : st.records;
+      rows = src.map((e, i) => {
+        const isLeg = st.cat === 'legend';
+        const m = st.manual[e.name]; const fm = FM[e.name];
+        const rw = m ? [m.g ? m.g + 'G' : null, m.a ? m.a + 'A' : null, m.ap ? m.ap + ' apps' : null].filter(Boolean).join(' · ') : '';
+        const sub = isLeg ? [e.honours ? e.honours + ' honours' : null, e.detail].filter(Boolean).join(' · ') + (fm ? ' · in the save: ' + fm.g + 'G ' + fm.a + 'A ' + fm.ap + ' apps' : rw ? ' · ' + rw : '')
+          : st.cat === 'trophy' ? (e.years ? 'Years: ' + e.years : 'No years recorded') + (e.fm ? ' · ★ won in this save' : '')
+          : [e.num ? String(e.num) : null, e.player, e.detail].filter(Boolean).join(' · ');
+        return { ranked: false, rank: '', icon: isLeg ? '' : st.cat === 'trophy' ? '🏆' : '📜', name: isLeg ? e.name : e.name, hasFm: false, shirt: e.shirt, hasShirt: isLeg && e.shirt != null,
+          sub: sub || '—', hasTotal: st.cat === 'trophy', total: '×' + (e.years ? e.years.split(',').length : 0),
+          open: isLeg ? openP(e.name) : st.cat === 'record' && e.player ? openP(e.player) : () => {}, aria: isLeg ? 'Open ' + e.name : e.name, hint: isLeg ? 'Open player profile' : st.cat === 'record' && e.player ? 'Open ' + e.player : '',
+          canProfile: isLeg, profile: prof(e.name), canDelete: true,
+          edit: () => this.setState({ error: '', form: { kind: 'entry', id: e.id, name: isLeg ? e.name : '', value: isLeg ? '' : e.name, slug: e.slug || '', num: isLeg ? (e.honours ? String(e.honours) : '') : e.num ? String(e.num) : '', detail: st.cat === 'trophy' ? e.years : e.detail || '', shirt: e.shirt != null ? String(e.shirt) : '', player: e.player || '' } }),
+          editAria: 'Edit', editHint: 'Edit',
+          del: () => this.setState({ confirm: { kind: st.cat, id: e.id, label: e.name } }), delAria: 'Delete', delHint: 'Delete',
+          style: rowBase(i), rankStyle: '',
+          nameStyle: 'display: block; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink)',
+          totalStyle: 'flex: none; font-family: \'Archivo Expanded\', Archivo, sans-serif; font-size: 15px; font-weight: 800; color: var(--gold)',
+          mainCursor: '' };
+      });
+    }
+    rows.forEach((r) => { r.mainStyle = mainStyle.replace('cursor: pointer', 'cursor: ' + (r.hint ? 'pointer' : 'default')); });
+    const noun = isStat ? 'player' : st.cat === 'trophy' ? 'trophy' : st.cat === 'record' ? 'record' : 'legend';
+    const isNew = f && (f.kind === 'player' ? !f.orig : !f.id);
+    const field = 'width: 100%; box-sizing: border-box; height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 600 14px Archivo, sans-serif';
+    const btn = (bg, fg, border) => 'flex: 1; height: 44px; border-radius: 11px; border: ' + (border || '0') + '; background: ' + bg + '; color: ' + fg + '; font: 800 14px Archivo, sans-serif; cursor: pointer';
+    const iconBtn = 'width: 30px; height: 30px; border-radius: 8px; border: 0; background: transparent; color: var(--ink-3); font-size: 13px; cursor: pointer';
+    const save = () => {
+      if (!f) return;
+      if (f.kind === 'player') {
+        const n = f.name.trim(); if (!n) return this.setState({ error: 'Player name is required.' });
+        if (!f.orig && !num(f.g) && !num(f.a) && !num(f.ap)) return this.setState({ error: 'Enter at least one of goals, assists or appearances.' });
+        const manual = Object.assign({}, st.manual); if (f.orig && f.orig !== n) delete manual[f.orig];
+        if (num(f.g) || num(f.a) || num(f.ap)) manual[n] = { g: num(f.g), a: num(f.a), ap: num(f.ap), detail: f.detail.trim(), shirt: f.shirt ? num(f.shirt) : null }; else delete manual[n];
+        let legends = st.legends.filter((l) => l.name !== n && l.name !== f.orig);
+        if (f.legend) { const old = st.legends.find((l) => l.name === n || l.name === f.orig); legends = old ? st.legends.map((l) => (l === old ? Object.assign({}, l, { name: n }) : l)) : legends.concat([{ id: Date.now(), name: n, honours: 0, detail: f.detail.trim(), shirt: f.shirt ? num(f.shirt) : null }]); }
+        this.setState({ manual: manual, legends: legends, form: null, error: '' });
+        return;
+      }
+      const c = st.cat;
+      if (c === 'legend' && !f.name.trim()) return this.setState({ error: 'Player name is required.' });
+      if (c !== 'legend' && !f.value.trim()) return this.setState({ error: c === 'trophy' ? 'Trophy name is required.' : 'Record description is required.' });
+      if (c === 'legend') { const e = { id: f.id || Date.now(), name: f.name.trim(), honours: num(f.num), detail: f.detail.trim(), shirt: f.shirt ? num(f.shirt) : null }; this.setState({ legends: f.id ? st.legends.map((l) => (l.id === f.id ? e : l)) : st.legends.concat([e]), form: null }); }
+      if (c === 'trophy') { const old = st.trophies.find((t) => t.id === f.id); const e = { id: f.id || Date.now(), slug: f.slug, name: f.value.trim(), years: f.detail.trim(), fm: old ? old.fm : false }; this.setState({ trophies: f.id ? st.trophies.map((t) => (t.id === f.id ? e : t)) : st.trophies.concat([e]), form: null }); }
+      if (c === 'record') { const e = { id: f.id || Date.now(), name: f.value.trim(), player: f.player || '', num: num(f.num), detail: f.detail.trim() }; this.setState({ records: f.id ? st.records.map((r) => (r.id === f.id ? e : r)) : st.records.concat([e]), form: null }); }
+      this.toast(f.id ? 'Entry updated' : 'Entry added');
+    };
+    const formTitle = f ? (isNew ? 'Add ' : 'Edit ') + noun : 'Hall of Fame';
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' --team: ' + (this.props.accent ?? '#00A651') + '; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums',
+      isMobile: mobile,
+      toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
+      close: () => { if (this.props.onClose) this.props.onClose(); },
+      title: formTitle,
+      editing: !!f, notEditing: !f,
+      chips: CATS.map((c) => { const on = st.cat === c[0]; return { label: c[1], on: on ? 'true' : 'false', go: () => this.setState({ cat: c[0] }), style: 'padding: 6px 11px; border-radius: 8px; font: 800 10.5px Archivo, sans-serif; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; border: 1px solid ' + (on ? 'color-mix(in srgb, var(--team) 50%, transparent)' : 'var(--line-soft)') + '; background: ' + (on ? 'var(--accent-soft)' : 'var(--surface-2)') + '; color: ' + (on ? 'var(--accent-strong)' : 'var(--ink-2)') }; }),
+      noun: noun,
+      startAdd: () => this.setState({ error: '', form: isStat ? { kind: 'player', orig: null, name: '', g: '', a: '', ap: '', detail: '', shirt: '', legend: false, fm: null } : { kind: 'entry', id: null, name: '', value: st.cat === 'trophy' ? TROPHY_OPTS[0][1] : '', slug: TROPHY_OPTS[0][0], num: '', detail: '', shirt: '', player: '' } }),
+      isEmpty: rows.length === 0, hasRows: rows.length > 0,
+      emptyText: isStat ? 'No players yet. Add real-world totals above — FM players from this save appear here automatically.' : 'Nothing seeded yet. Add the first entry above.',
+      rows: rows, isStat: isStat,
+      iconBtn: iconBtn, iconBtnNeg: iconBtn.replace('var(--ink-3)', 'var(--neg)'),
+      // forms
+      isPlayerForm: !!f && f.kind === 'player', isEntryForm: !!f && f.kind === 'entry',
+      lab: 'font-size: 10px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)', field: field,
+      fName: f ? f.name : '', setName: set('name'), fGoals: f ? f.g || '' : '', setGoals: set('g'), fAssists: f ? f.a || '' : '', setAssists: set('a'), fApps: f ? f.ap || '' : '', setApps: set('ap'),
+      fDetail: f ? f.detail : '', setDetail: set('detail'), fShirt: f ? f.shirt : '', setShirt: set('shirt'),
+      fLegend: !!(f && f.legend), toggleLegend: () => this.setState({ form: Object.assign({}, f, { legend: !f.legend }) }),
+      hasFmNote: !!(f && f.fm), fmNote: f && f.fm ? 'From this save: ' + f.fm.g + ' goals · ' + f.fm.a + ' assists · ' + f.fm.ap + ' apps — added on top.' : '',
+      eIsLegend: st.cat === 'legend', eIsTrophy: st.cat === 'trophy', eTrophyPick: !!f && st.cat === 'trophy' && !f.id,
+      eValueText: st.cat === 'record' || (st.cat === 'trophy' && !!f && !!f.id),
+      valueTextLabel: st.cat === 'trophy' ? 'Trophy name' : 'Record description', valueTextPh: st.cat === 'trophy' ? 'State Cup' : 'Most wins in a season',
+      fValue: f ? f.value : '', setValue: set('value'),
+      trophyOpts: TROPHY_OPTS.map((o) => ({ v: o[0], l: o[1] })), fSlug: f ? f.slug : '', setSlug: (e) => { const s = val(e); const o = TROPHY_OPTS.find((x) => x[0] === s); this.setState({ form: Object.assign({}, f, { slug: s, value: o ? o[1] : f.value }) }); },
+      eHasNum: st.cat !== 'trophy', numLabel: st.cat === 'record' ? 'Value' : 'Honours', numPh: st.cat === 'record' ? 'e.g. 28' : '0',
+      numHelp: st.cat === 'record' ? 'The record figure (optional).' : 'Real-world total. FM totals from current saves are added on top automatically.',
+      fNum: f ? f.num : '', setNum: set('num'),
+      detailLabel: st.cat === 'trophy' ? 'Years (comma-separated)' : st.cat === 'record' ? 'Season' : 'Detail / description',
+      detailPh: st.cat === 'trophy' ? '1995/96, 1996/97, 2001/02' : st.cat === 'record' ? '1993/94' : '',
+      hasError: !!st.error, error: st.error,
+      cancel: () => this.setState({ form: null, error: '' }),
+      save: save, saveLabel: isNew ? 'Add' : 'Save changes',
+      btnGhost: btn('var(--surface-2)', 'var(--ink-2)', '1px solid var(--line)'), btnTeam: btn('var(--team)', 'var(--on-team)'), btnNeg: btn('var(--neg)', '#ffffff'),
+      // delete
+      confirming: !!st.confirm, delLabel: st.confirm ? st.confirm.label : '',
+      cancelDelete: () => this.setState({ confirm: null }),
+      doDelete: () => {
+        const c = st.confirm; if (!c) return;
+        if (c.kind === 'stat') { const m = Object.assign({}, st.manual); const e = Object.assign({}, m[c.name]); e[cat[2]] = 0; if (!e.g && !e.a && !e.ap) delete m[c.name]; else m[c.name] = e; this.setState({ manual: m, confirm: null }); }
+        if (c.kind === 'legend') this.setState({ legends: st.legends.filter((x) => x.id !== c.id), confirm: null });
+        if (c.kind === 'trophy') this.setState({ trophies: st.trophies.filter((x) => x.id !== c.id), confirm: null });
+        if (c.kind === 'record') this.setState({ records: st.records.filter((x) => x.id !== c.id), confirm: null });
+        this.toast('Entry deleted');
+      }
+    };
+  }
+}
+</script>
+</x-dc>
+</body>
+</html>

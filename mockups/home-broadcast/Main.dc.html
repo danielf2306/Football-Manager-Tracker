@@ -631,6 +631,14 @@ a{color:inherit}a:hover{color:inherit}
       </div>
     </div>
   </sc-if>
+  <sc-if value="{{hofOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
+      <button type="button" aria-label="Close Hall of Fame" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
+      <div role="dialog" aria-label="Manage Hall of Fame" style="position: relative; width: 520px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px rgba(0,0,0,.45)">
+        <dc-import name="HofSheet" on-open-player="{{openPlayer}}" on-edit-profile="{{editPlayer}}" on-toast="{{toolToast}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="520px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
   <sc-if value="{{seasonsOpen}}" hint-placeholder-val="{{ false }}">
     <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
       <button type="button" aria-label="Close seasons" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
@@ -893,7 +901,7 @@ class Component extends DCLogic {
       openReview: () => this.setState({ review: true }),
       closeReview: () => this.setState({ review: false }),
       tabTitle: { home: 'Home', matches: 'Matches', squad: 'Squad', stats: 'Stats', records: 'Records' }[this.state.tab || 'home'],
-      isHome: (this.state.tab || 'home') === 'home', isMatches: this.state.tab === 'matches', isSquad: this.state.tab === 'squad', isStats: this.state.tab === 'stats', isRecords: this.state.tab === 'records', openHof: () => { if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: 'Hall of Fame manager — next step' }); this.toastT = setTimeout(() => this.setState({ toast: null }), 3000); }, openPlayerFromTab: () => this.setState({ sheet: 'player' }),
+      isHome: (this.state.tab || 'home') === 'home', isMatches: this.state.tab === 'matches', isSquad: this.state.tab === 'squad', isStats: this.state.tab === 'stats', isRecords: this.state.tab === 'records', openHof: () => this.setState({ sheet: 'hof', sheetFull: false }), hofOpen: this.state.sheet === 'hof', openPlayerFromTab: () => this.setState({ sheet: 'player' }),
       nav: ['home', 'matches', 'squad', 'stats', 'records'].reduce((o, k) => { const on = (this.state.tab || 'home') === k; o[k] = { cur: on ? 'page' : 'false', go: (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ tab: k }); },
         style: 'display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 11px; text-decoration: none; font-size: 14px; ' + (on ? 'background: var(--accent-soft); color: var(--accent-strong); font-weight: 700' : 'color: var(--ink-2); font-weight: 600') }; return o; }, {}),
       matchOpen: this.state.sheet === 'match',

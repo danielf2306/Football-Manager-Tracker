@@ -589,6 +589,14 @@ a{color:inherit}a:hover{color:inherit}
       </div>
     </div>
   </sc-if>
+  <sc-if value="{{hofOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 30">
+      <button type="button" aria-label="Close Hall of Fame" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div role="dialog" aria-label="Manage Hall of Fame" style="{{sheetFrame}}">
+        <dc-import name="HofSheet" on-open-player="{{openPlayer}}" on-edit-profile="{{editPlayer}}" on-toast="{{toolToast}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="100%,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
   <sc-if value="{{seasonsOpen}}" hint-placeholder-val="{{ false }}">
     <div style="position: fixed; inset: 0; z-index: 30">
       <button type="button" aria-label="Close seasons" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
@@ -1039,7 +1047,7 @@ class Component extends DCLogic {
           rowStyle: typeof listRow === 'function' ? listRow(i) : ''
         });
       }),
-      isHome: (this.state.tab || 'home') === 'home', isMatches: this.state.tab === 'matches', isSquad: this.state.tab === 'squad', isStats: this.state.tab === 'stats', isRecords: this.state.tab === 'records', openHof: () => { if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: 'Hall of Fame manager — next step' }); this.toastT = setTimeout(() => this.setState({ toast: null }), 3000); }, openPlayerFromTab: () => this.setState({ sheet: 'player' }),
+      isHome: (this.state.tab || 'home') === 'home', isMatches: this.state.tab === 'matches', isSquad: this.state.tab === 'squad', isStats: this.state.tab === 'stats', isRecords: this.state.tab === 'records', openHof: () => this.setState({ sheet: 'hof', sheetFull: false }), hofOpen: this.state.sheet === 'hof', openPlayerFromTab: () => this.setState({ sheet: 'player' }),
       fabVisible: !(this.state.tab === 'matches' && this.state.matchSelecting),
       matchSelectMode: (on) => this.setState({ matchSelecting: !!on }),
       statsOverlay: (on) => this.setState({ statsDrill: !!on }),
