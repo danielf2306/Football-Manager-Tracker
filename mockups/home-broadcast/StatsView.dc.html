@@ -1104,7 +1104,7 @@ class Component extends DCLogic {
         up: () => move(c.id, -1), down: () => move(c.id, 1)
       })),
       cat: active ? { emoji: active.emoji, label: active.label, countLabel: active.secs.length + ' stats' } : { emoji: '', label: '', countLabel: '' },
-      indexStyle: 'position: sticky; top: ' + (mobile ? '122px' : '0') + '; z-index: 5; display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 9px 24px 9px 0; margin-bottom: 4px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%)',
+      indexStyle: 'position: sticky; top: ' + (mobile ? '122px' : '0') + '; z-index: 5; display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 9px 24px 9px 0; margin-bottom: 4px' + (mobile ? '; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px)' : '') + '; -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%); mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%)',
       chipCats: visible.map((c) => {
         const on = active && active.id === c.id;
         return {
