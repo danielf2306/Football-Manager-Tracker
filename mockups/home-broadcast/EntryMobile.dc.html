@@ -261,7 +261,7 @@ body{margin:0}
     <div style="position: fixed; inset: 0; z-index: 40">
       <button type="button" aria-label="Close settings" onClick="{{closeSettings}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); cursor: pointer"></button>
       <div role="dialog" aria-label="Settings" style="{{sheetFrame}}">
-        <dc-import name="SettingsSheet" legacy="{{legacyOn}}" on-theme="{{setTheme}}" on-legacy="{{setLegacy}}" variant="mobile" theme="{{themeName}}" accent="{{accentC}}" on-close="{{closeSettings}}" hint-size="100%,100%"></dc-import>
+        <dc-import name="SettingsSheet" on-action="{{settingsAction}}" legacy="{{legacyOn}}" on-theme="{{setTheme}}" on-legacy="{{setLegacy}}" variant="mobile" theme="{{themeName}}" accent="{{accentC}}" on-close="{{closeSettings}}" hint-size="100%,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -294,7 +294,7 @@ const inkOn = (hex) => { const h = hex.replace('#', ''); const r = parseInt(h.sl
 const vars = (s) => '--c: ' + s.c + '; --c2: ' + s.c2 + '; --c-ink: ' + inkOn(s.c) + '; --c2-ink: ' + inkOn(s.c2) + '; --accent-c: color-mix(in srgb, ' + s.c + ' 60%, var(--ink) 40%)';
 const pips = (form) => form.split('').map((r) => ({ r: r, cls: 'pip ' + r }));
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { step: p.start === 'landing' ? 'landing' : 'saves', sel: 1, sort: 0, ed: 'FM26', arch: false, dialog: null, settings: false, toast: null, exporting: false, sheet: null, ov: {}, created: [] }; }
+  constructor(p) { super(p); let hl = false; try { hl = (window.location.hash || '') === '#landing'; } catch (e) {} this.state = { step: p.start === 'landing' || hl ? 'landing' : 'saves', sel: 1, sort: 0, ed: 'FM26', arch: false, dialog: null, settings: false, toast: null, exporting: false, sheet: null, ov: {}, created: [] }; }
   componentWillUnmount() { if (this.t) clearTimeout(this.t); }
   flash(msg) { if (this.t) clearTimeout(this.t); this.setState({ toast: msg }); this.t = setTimeout(() => this.setState({ toast: null }), 2600); }
   renderVals() {
@@ -368,6 +368,7 @@ class Component extends DCLogic {
         topName: S.top[0], topShirt: S.top[1], topGoals: S.top[2]
       },
       legacyOn: !!st.legacy, legacyOff: () => this.setState({ legacy: false }), setTheme: (t) => this.setState({ theme: t }), setLegacy: (v) => this.setState({ legacy: v }),
+      settingsAction: (n) => { const m = { signout: 'Signed out — the next visit asks for the app password', fmImport: 'Import from FM — designed in the next step', comps: 'Competition logos & trophies — designed in the next step' }[n]; if (m) { if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: m }); this.toastT = setTimeout(() => this.setState({ toast: null }), 3000); } },
       openSettings: set({ settings: true }), closeSettings: set({ settings: false }), settingsOpen: st.settings,
       sheetFrame: MOBILE ? 'position: absolute; left: 0; right: 0; bottom: 0; height: 90%; border-radius: 24px 24px 0 0; overflow-y: auto; background: var(--surface); border-top: 1px solid var(--line)' : 'position: absolute; top: 0; right: 0; width: 440px; max-width: 100%; height: 100%; overflow-y: auto; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px rgba(0,0,0,.45)',
       backToSaves: set({ step: 'saves' }), backToLanding: set({ step: 'landing' }), enter: set({ step: 'entered' }),

@@ -39,7 +39,7 @@ a{color:inherit}a:hover{color:inherit}
   <header style="position: sticky; top: 0; z-index: 5; background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 86%, transparent), color-mix(in srgb, var(--bg) 72%, transparent)); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line)">
     <span aria-hidden="true" style="display: block; height: 3px; background: var(--ribbon)"></span>
     <div style="display: flex; align-items: stretch">
-      <button type="button" aria-label="Back to saves" style="width: 46px; border: 0; border-right: 1px solid var(--line-soft); background: transparent; color: var(--ink-3); display: flex; align-items: center; justify-content: center">
+      <button onClick="{{switchSave}}" type="button" aria-label="Back to saves" style="width: 46px; border: 0; border-right: 1px solid var(--line-soft); background: transparent; color: var(--ink-3); display: flex; align-items: center; justify-content: center">
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"></path><path d="m12 19-7-7 7-7"></path></svg>
       </button>
       <div style="display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 11px 14px">
@@ -225,7 +225,7 @@ a{color:inherit}a:hover{color:inherit}
     <section aria-label="League table" class="glass" style="border-radius: 16px; overflow: hidden">
       <div style="display: flex; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line-soft)">
         <h2 style="margin: 0; font-size: 15px; font-weight: 700">League table</h2>
-        <span style="margin-left: 8px; font-size: 11px; font-weight: 700; color: var(--ink-3)">MD 12</span>
+        <span style="margin-left: 8px; font-size: 11px; font-weight: 700; color: var(--ink-3)">{{snapHeading}}</span>
         <sc-if value="{{tableExpanded}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{tableCloseAll}}" style="margin-left: auto; height: 40px; border: 0; background: transparent; font: 800 11px Archivo, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2)">Close all</button></sc-if>
       </div>
       <div style="display: flex; gap: 6px; overflow-x: auto; padding: 10px 14px; border-bottom: 1px solid var(--line-soft); scrollbar-width: none">
@@ -234,7 +234,7 @@ a{color:inherit}a:hover{color:inherit}
         <button type="button" onClick="{{pickCup}}" aria-pressed="{{isCup}}" style="{{chipCup}}">State Cup</button>
         <sc-if value="{{isLeague}}" hint-placeholder-val="{{ true }}">
         <span style="flex: none; width: 1px; background: var(--line); margin: 4px 2px"></span>
-        <sc-for list="{{snaps}}" as="sn" hint-placeholder-count="3"><button type="button" style="{{sn.style}}">{{sn.label}}</button></sc-for>
+        <sc-for list="{{snaps}}" as="sn" hint-placeholder-count="3"><button type="button" onClick="{{sn.go}}" aria-pressed="{{sn.on}}" style="{{sn.style}}">{{sn.label}}</button></sc-for>
         <button type="button" onClick="{{openTableUpload}}" style="flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--accent-strong); font: 700 12px Archivo, sans-serif">+ Upload</button>
         </sc-if>
         <sc-if value="{{isKnockout}}" hint-placeholder-val="{{ false }}">
@@ -377,7 +377,7 @@ a{color:inherit}a:hover{color:inherit}
         </div>
         <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
           <sc-for list="{{standouts}}" as="s" hint-placeholder-count="6">
-            <button type="button" class="glass" style="border-radius: 16px; padding: 12px; text-align: left; color: inherit; font: inherit; display: flex; flex-direction: column">
+            <button type="button" onClick="{{s.go}}" class="glass" style="border-radius: 16px; padding: 12px; text-align: left; color: inherit; font: inherit; display: flex; flex-direction: column">
               <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: {{s.tint}}"><span style="width: 5px; height: 5px; border-radius: 50%; background: {{s.tint}}"></span>{{s.cat}}</span>
               <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 21px; font-weight: 800; margin: 6px 0 1px">{{s.big}}</span>
               <span style="font-size: 12px; font-weight: 600; color: var(--ink-2); line-height: 1.3">{{s.sub}}</span>
@@ -389,9 +389,15 @@ a{color:inherit}a:hover{color:inherit}
       <section aria-label="Browse all stats" style="display: flex; flex-direction: column; gap: 8px">
         <div style="display: flex; align-items: center; justify-content: space-between">
           <h2 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Browse all 23 stats</h2>
-          <button type="button" style="height: 36px; padding: 0 4px; border: 0; background: transparent; font: 800 11px Archivo, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3)">Customize</button>
+          <button type="button" onClick="{{toggleCustom}}" aria-pressed="{{customizingStr}}" style="height: 36px; padding: 0 4px; border: 0; background: transparent; font: 800 11px Archivo, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3)">{{customLabel}}</button>
         </div>
-        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <sc-if value="{{customizing}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 14px">
+  <div><div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px"><span style="font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Show on summary</span><sc-if value="{{canReset}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{resetLayout}}" style="border: 0; background: none; padding: 0; color: var(--ink-3); font: 700 11.5px Archivo, sans-serif; cursor: pointer">Reset</button></sc-if></div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{custChips}}" as="c" hint-placeholder-count="7"><button type="button" aria-pressed="{{c.on}}" onClick="{{c.go}}" style="{{c.style}}">{{c.label}}</button></sc-for></div></div>
+  <div><span style="display: block; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 8px">Order</span>
+    <div class="glass" style="border-radius: 14px; overflow: hidden"><sc-for list="{{custOrder}}" as="o" hint-placeholder-count="7"><div style="{{o.row}}"><span style="width: 22px; text-align: center; font-size: 12px; font-weight: 800; color: var(--ink-3)">{{o.n}}</span><span style="flex: 1; font-size: 13.5px; font-weight: 700">{{o.label}}</span><button type="button" aria-label="Move {{o.label}} up" onClick="{{o.up}}" style="{{o.upStyle}}">▲</button><button type="button" aria-label="Move {{o.label}} down" onClick="{{o.down}}" style="{{o.downStyle}}">▼</button></div></sc-for></div></div>
+</div></sc-if>
+<sc-if value="{{notCustomizing}}" hint-placeholder-val="{{ true }}"><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
           <sc-for list="{{cats}}" as="c" hint-placeholder-count="7">
             <a href="{{c.href}}" class="glass" style="border-radius: 16px; padding: 12px; text-align: left; color: inherit; font: inherit; text-decoration: none; display: flex; flex-direction: column">
               <span style="display: flex; justify-content: space-between; align-items: center">
@@ -415,7 +421,7 @@ a{color:inherit}a:hover{color:inherit}
               <span style="font-size: 11px; font-weight: 600; color: var(--ink-3); margin-top: 8px">{{c.note}}</span>
             </a>
           </sc-for>
-        </div>
+        </div></sc-if>
       </section>
     </div>
     </sc-if>
@@ -423,7 +429,7 @@ a{color:inherit}a:hover{color:inherit}
     <section aria-label="Rivals" style="display: flex; flex-direction: column; gap: 8px">
       <div style="display: flex; align-items: center">
         <h2 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Rivals</h2>
-        <a href="#" style="margin-left: auto; font-size: 13px; font-weight: 700; color: var(--accent-strong); text-decoration: none; padding: 12px 0">Manage</a>
+        <a onClick="{{manageRivals}}" href="#" style="margin-left: auto; font-size: 13px; font-weight: 700; color: var(--accent-strong); text-decoration: none; padding: 12px 0">Manage</a>
       </div>
       <sc-for list="{{rivals}}" as="rv" hint-placeholder-count="3">
         <div class="glass" style="border-radius: 14px; overflow: hidden; border-color: {{rv.border}}">
@@ -511,7 +517,7 @@ a{color:inherit}a:hover{color:inherit}
   </div>
   <sc-if value="{{reviewOpen}}" hint-placeholder-val="{{ false }}">
     <div role="dialog" aria-label="Season review" style="position: fixed; inset: 0; z-index: 25; height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; background: var(--bg)">
-      <dc-import name="SeasonReview" on-open-competition="{{openCompetition}}" variant="mobile" theme="{{themeName}}" accent="{{accent}}" on-back="{{closeReview}}" on-open-match="{{openMatch}}" on-open-player="{{openPlayer}}" hint-size="100%,100%"></dc-import>
+      <dc-import name="SeasonReview" on-share="{{reviewShare}}" on-open-competition="{{openCompetition}}" variant="mobile" theme="{{themeName}}" accent="{{accent}}" on-back="{{closeReview}}" on-open-match="{{openMatch}}" on-open-player="{{openPlayer}}" hint-size="100%,100%"></dc-import>
     </div>
   </sc-if>
   <sc-if value="{{compOpen}}" hint-placeholder-val="{{ false }}">
@@ -536,7 +542,7 @@ a{color:inherit}a:hover{color:inherit}
     <div style="position: fixed; inset: 0; z-index: 30">
       <button type="button" aria-label="Close player profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
       <div role="dialog" aria-label="Player profile" style="{{sheetFrame}}">
-        <dc-import name="PlayerSheet" on-across-saves="{{openPlayerUniverse}}" on-edit="{{editPlayer}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="100%,100%"></dc-import>
+        <dc-import name="PlayerSheet" on-open-player="{{openPlayer}}" on-open-competition="{{openCompetition}}" on-across-saves="{{openPlayerUniverse}}" on-edit="{{editPlayer}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="100%,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -670,7 +676,7 @@ a{color:inherit}a:hover{color:inherit}
     <div style="position: fixed; inset: 0; z-index: 30">
       <button type="button" aria-label="Close settings" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
       <div role="dialog" aria-label="settings" style="{{sheetFrame}}">
-        <dc-import name="SettingsSheet" legacy="{{legacyOn}}" on-theme="{{setTheme}}" on-legacy="{{setLegacy}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-plugin="{{openPlugin}}" hint-size="100%,100%"></dc-import>
+        <dc-import name="SettingsSheet" on-action="{{settingsAction}}" legacy="{{legacyOn}}" on-theme="{{setTheme}}" on-legacy="{{setLegacy}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-plugin="{{openPlugin}}" hint-size="100%,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -789,8 +795,9 @@ const CAT_DEFS = [
   ['Rivals & Venues', 3, '#f4607a', 'rgba(244,96,122,.13)', 'M14.5 17.5 3 6V3h3l11.5 11.5', 'M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 21 18v3h-3', 'opponents faced', null, '38', null],
   ['Recruitment', 1, 'var(--pos)', 'var(--pos-soft)', 'M3 7h18v12H3z', 'M16 13h2M3 7l3-4h12l3 4', 'net spend', null, '+€6.4M', null]
 ];
+const CAT_ID = { Trajectory: 'trajectory', 'Playing Style': 'style', Legends: 'legends', Honours: 'honours', 'Streaks & Records': 'streaks', 'Rivals & Venues': 'rivals', Recruitment: 'recruitment' };
 const CATS = CAT_DEFS.map((c) => ({
-  label: c[0], href: c[0] === 'Trajectory' ? 'CategoryMobile.dc.html' : '#', count: c[1], tint: c[2], soft: c[3], d1: c[4], d2: c[5], note: c[6],
+  label: c[0], href: 'CategoryMobile.dc.html#' + CAT_ID[c[0]], go: () => { try { window.location.href = 'CategoryMobile.dc.html#' + CAT_ID[c[0]]; } catch (e) {} }, count: c[1], tint: c[2], soft: c[3], d1: c[4], d2: c[5], note: c[6],
   hasBars: !!c[7], hasStat: !c[7], stat: c[8], pct: c[9] || '0%', hasPct: !!c[9],
   bars: (c[7] || []).map((v, i, all) => ({
     title: v + ' pts',
@@ -820,6 +827,7 @@ class Component extends DCLogic {
   constructor(props) {
     super(props);
     this.state = { mode: 'season', openRival: -1, sheet: null, review: false, seasonEnded: props.seasonState === 'ended' };
+    try { const h = (window.location.hash || '').replace('#', ''); const m = /^season=(.+)$/.exec(decodeURIComponent(h)); if (m && m[1] !== '2026/27') this.state.pastSeason = m[1]; if (h === 'tab=matches') this.state.tab = 'matches'; if (h === 'picker') this.state.picker = true; } catch (e) {}
   }
   renderVals() {
     const PS = PAST[this.state.pastSeason] || null;
@@ -847,8 +855,12 @@ class Component extends DCLogic {
       [14, 'Ironi Tiberias', 'ITB', '#0284c7', 12, 1, 3, 8, 8, 23, 'LLDLL', 6]
     ];
     const QUAL = { 1: ['C', 'Champion', '#F5B301'], 2: ['COQ', 'Conference League Qualifiers', '#3F9D94'], 3: ['COQ', 'Conference League Qualifiers', '#3F9D94'], 13: ['R', 'Relegation', '#DC2626'], 14: ['R', 'Relegation', '#DC2626'] };
+    const snapList = [12, 8, 4].filter((m) => (this.state.snapDel || []).indexOf(m) < 0);
+    const snapMd = snapList.indexOf(this.state.snap) >= 0 ? this.state.snap : snapList[0];
+    const TEAMS_AT = snapMd === 12 ? TEAMS : TEAMS.map((r) => { const fct = snapMd / 12; const w = Math.round(r[5] * fct), d = Math.min(snapMd - w, Math.round(r[6] * fct)), l = snapMd - w - d; return [0, r[1], r[2], r[3], snapMd, w, d, l, Math.round(r[8] * fct), Math.round(r[9] * fct), r[10].slice(0, Math.min(5, snapMd)), w * 3 + d]; })
+      .sort((a, b) => b[11] - a[11] || (b[8] - b[9]) - (a[8] - a[9]) || b[8] - a[8]).map((r, i) => { const x = r.slice(); x[0] = i + 1; return x; });
     const tableAll = !!this.state.tableAll;
-    const windowRows = tableAll ? TEAMS : TEAMS.slice(0, 6).concat([null], TEAMS.slice(-2));
+    const windowRows = tableAll ? TEAMS_AT : TEAMS_AT.slice(0, 6).concat([null], TEAMS_AT.slice(-2));
     const badge = (bg, fg) => 'width: 38px; height: 38px; flex: none; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-family: "Archivo Expanded", Archivo, sans-serif; font-size: 16px; font-weight: 800; background: ' + bg + '; color: ' + fg;
     const ranks = ['var(--gold)', 'var(--ink-2)', 'var(--ink-2)', 'var(--ink-3)'];
     const sc = [['[Player]', 9, 'ST · 4 ast', 14], ['[Player]', 11, 'LW · 7 ast', 9], ['[Player]', 10, 'AM · 9 ast', 6], ['[Player]', 7, 'RW · 3 ast', 4]];
@@ -863,6 +875,7 @@ class Component extends DCLogic {
       accent: this.props.accent ?? '#00A651',
       themeClass: (this.state.theme || this.props.theme || 'dark') === 'light' ? 'light' : '',
       legacyOn: !!this.state.legacy, legacyOff: () => this.setState({ legacy: false }), setTheme: (t) => this.setState({ theme: t }), setLegacy: (v) => this.setState({ legacy: v }),
+      settingsAction: (n) => { const m = { signout: 'Signed out — the next visit asks for the app password', fmImport: 'Import from FM — designed in the next step', comps: 'Competition logos & trophies — designed in the next step' }[n]; if (m) { if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: m }); this.toastT = setTimeout(() => this.setState({ toast: null }), 3000); } },
       pitchOp: pitch === 'off' ? 0 : pitch === 'subtle' ? 0.4 : 1,
       showBall: pitch !== 'off',
       heroSub: isSeason ? (PS ? PS.sub : '16 matches this season') : '4 seasons · 3 titles · 63.4% win rate',
@@ -874,6 +887,7 @@ class Component extends DCLogic {
       showAll: () => this.setState({ mode: 'all' }),
       reviewOpen: !!this.state.review,
       compOpen: !!this.state.comp,
+      reviewShare: () => this.setState({ review: false, sheet: 'tool', tool: 'share' }),
       openCompetition: () => this.setState({ comp: true, sheet: null, sheetFull: false }),
       closeComp: () => this.setState({ comp: false }),
       selectSeason: () => this.setState({ comp: false, review: false, sheet: null, mode: 'season' }),
@@ -890,7 +904,11 @@ class Component extends DCLogic {
       editPlayerOpen: this.state.sheet === 'editPlayer',
       editPlayerInfo: this.state.editPlayer || null,
       editPlayer: (n) => this.setState({ sheet: 'editPlayer', editPlayer: { name: typeof n === 'string' ? n : '[Player A]' } }),
-      playerOpen: this.state.sheet === 'player', nationsOpen: this.state.sheet === 'nations', openNations: () => this.setState({ sheet: 'nations', sheetFull: false }),
+      playerOpen: this.state.sheet === 'player',
+      manageRivals: (ev) => { if (ev && ev.preventDefault) ev.preventDefault(); this.setState({ sheet: 'settings' }); },
+      allScorers: (ev) => { if (ev && ev.preventDefault) ev.preventDefault(); this.setState({ tab: 'squad' }); },
+      switchSave: (ev) => { if (ev && ev.preventDefault) ev.preventDefault(); try { window.location.href = 'EntryMobile.dc.html'; } catch (e) {} },
+      toSplash: () => { try { window.location.href = 'EntryMobile.dc.html#landing'; } catch (e) {} }, nationsOpen: this.state.sheet === 'nations', openNations: () => this.setState({ sheet: 'nations', sheetFull: false }),
       puOpen: !!this.state.pu, puPlayer: this.state.pu || '',
       openPlayerUniverse: (n) => this.setState({ pu: typeof n === 'string' ? n : '[Player A]', sheet: null }),
       closePU: () => this.setState({ pu: null }),
@@ -1012,14 +1030,19 @@ class Component extends DCLogic {
         { short: 'GF', value: '318', color: 'var(--ink)' }
       ].map((h) => Object.assign({}, h, { drill: () => this.setState({ sheet: 'drill', drillKind: 'season', drillItem: { Matches: 'Matches', Wins: 'Wins', CS: 'Clean sheets', GF: 'Goals for' }[h.short] }) })),
       standouts: [
-        { cat: 'Legends', tint: 'var(--gold)', big: '61', sub: '[Player] — top scorer' },
-        { cat: 'Honours', tint: 'var(--accent-strong)', big: '3', sub: 'trophies won' },
-        { cat: 'Streaks', tint: 'var(--pos)', big: '9', sub: 'best win streak' },
-        { cat: 'Rivals', tint: '#5aa9ff', big: '38', sub: 'opponents faced' },
-        { cat: 'Trajectory · new', tint: 'var(--accent-strong)', big: '84 pts', sub: 'Best league season · 2025/26' },
-        { cat: 'Recruitment · new', tint: 'var(--pos)', big: '+€6.4M', sub: 'Net transfer balance' }
+        { cat: 'Legends', go: () => { try { window.location.href = 'CategoryMobile.dc.html#legends'; } catch (e) {} }, tint: 'var(--gold)', big: '61', sub: '[Player] — top scorer' },
+        { cat: 'Honours', go: () => { try { window.location.href = 'CategoryMobile.dc.html#honours'; } catch (e) {} }, tint: 'var(--accent-strong)', big: '3', sub: 'trophies won' },
+        { cat: 'Streaks', go: () => { try { window.location.href = 'CategoryMobile.dc.html#streaks'; } catch (e) {} }, tint: 'var(--pos)', big: '9', sub: 'best win streak' },
+        { cat: 'Rivals', go: () => { try { window.location.href = 'CategoryMobile.dc.html#rivals'; } catch (e) {} }, tint: '#5aa9ff', big: '38', sub: 'opponents faced' },
+        { cat: 'Trajectory · new', go: () => { try { window.location.href = 'CategoryMobile.dc.html#trajectory'; } catch (e) {} }, tint: 'var(--accent-strong)', big: '84 pts', sub: 'Best league season · 2025/26' },
+        { cat: 'Recruitment · new', go: () => { try { window.location.href = 'CategoryMobile.dc.html#recruitment'; } catch (e) {} }, tint: 'var(--pos)', big: '+€6.4M', sub: 'Net transfer balance' }
       ],
-      cats: CATS,
+      cats: (function (self) { const ord = self.state.catOrder || CATS.map((c) => c.label); const hid = self.state.catHidden || []; return ord.map((l) => CATS.find((c) => c.label === l)).filter((c) => c && hid.indexOf(c.label) < 0); })(this),
+      customizing: !!this.state.customizing, notCustomizing: !this.state.customizing, customizingStr: this.state.customizing ? 'true' : 'false', customLabel: this.state.customizing ? 'Done' : 'Customize',
+      toggleCustom: () => this.setState({ customizing: !this.state.customizing }),
+      canReset: !!(this.state.catOrder || (this.state.catHidden && this.state.catHidden.length)), resetLayout: () => this.setState({ catOrder: null, catHidden: [] }),
+      custChips: (this.state.catOrder || CATS.map((c) => c.label)).map((l) => { const on = (this.state.catHidden || []).indexOf(l) < 0; return { label: l, on: on ? 'true' : 'false', go: () => { const h = (this.state.catHidden || []).slice(); const i = h.indexOf(l); if (i >= 0) h.splice(i, 1); else h.push(l); this.setState({ catHidden: h }); }, style: 'height: 36px; padding: 0 12px; border-radius: 10px; cursor: pointer; font: 700 12px Archivo, sans-serif; border: 1px solid ' + (on ? 'color-mix(in srgb, var(--team) 45%, transparent)' : 'var(--line)') + '; background: ' + (on ? 'var(--accent-soft)' : 'transparent') + '; color: ' + (on ? 'var(--ink)' : 'var(--ink-3)') }; }),
+      custOrder: (function (self) { const ord = self.state.catOrder || CATS.map((c) => c.label); const hid = self.state.catHidden || []; const vis = ord.filter((l) => hid.indexOf(l) < 0); const mv = (l, dir) => () => { const o = ord.slice(); const i = o.indexOf(l); let j = i + dir; while (j >= 0 && j < o.length && hid.indexOf(o[j]) >= 0) j += dir; if (j < 0 || j >= o.length) return; const t = o[i]; o[i] = o[j]; o[j] = t; self.setState({ catOrder: o }); }; const bs = (off) => 'width: 34px; height: 34px; border-radius: 8px; border: 0; background: transparent; color: var(--ink-3); font-size: 11px; cursor: ' + (off ? 'default' : 'pointer') + '; opacity: ' + (off ? .3 : 1); return vis.map((l, i) => ({ n: i + 1, label: l, up: mv(l, -1), down: mv(l, 1), upStyle: bs(i === 0), downStyle: bs(i === vis.length - 1), row: 'display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px 0 10px' + (i ? '; border-top: 1px solid var(--line-soft)' : '') })); })(this),
       fixtures: [
         ['29 Oct', 'Wed', '19:00', 'Hapoel Tel Aviv', 'HTA', '#dc2626', 'State Cup', 'A'],
         ['2 Nov', 'Sun', '20:00', 'Maccabi Netanya', 'NET', '#eab308', "Ligat Ha'Al", 'H'],
@@ -1037,8 +1060,9 @@ class Component extends DCLogic {
       ].map((k, i) => Object.assign({ cellStyle: 'display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 4px; text-align: center;' + (i % COLS ? ' border-left: 1px solid var(--line-soft);' : '') + (i >= COLS ? ' border-top: 1px solid var(--line-soft);' : '') }, k)),
       trophies: (PS ? PS.trophies : TROPHIES).map((t) => ({ comp: t.comp, result: t.result, d1: t.icon[0], d2: t.icon[1],
         iconStyle: 'width: 32px; height: 32px; flex: none; border-radius: 9px; display: flex; align-items: center; justify-content: center; ' + (t.gold ? 'background: var(--gold-soft); color: var(--gold)' : 'background: var(--surface-3); color: var(--ink-2)') })),
-      snaps: ['MD 12', 'MD 8', 'MD 4'].map((l, i) => ({ label: l,
-        style: 'display: inline-flex; align-items: center; border-radius: 999px; font: 700 12px Archivo, sans-serif; ' + (i === 0 ? 'background: var(--accent-soft); color: var(--accent-strong); border: 1px solid color-mix(in srgb, var(--team) 45%, transparent)' : 'background: transparent; color: var(--ink-2); border: 1px solid var(--line)') })),
+      snapHeading: 'MD ' + snapMd + (snapMd === snapList[0] ? '' : ' · history'),
+      snaps: snapList.map((m, i) => ({ label: 'MD ' + m, on: m === snapMd ? 'true' : 'false', go: () => this.setState({ snap: m, tableAll: false }), del: () => { const dl = (this.state.snapDel || []).concat([m]); if (dl.length >= 3) return; this.setState({ snapDel: dl }); if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: 'MD ' + m + ' snapshot deleted' }); this.toastT = setTimeout(() => this.setState({ toast: null }), 2600); },
+        style: 'display: inline-flex; align-items: center; border-radius: 999px; font: 700 12px Archivo, sans-serif; ' + (m === snapMd ? 'background: var(--accent-soft); color: var(--accent-strong); border: 1px solid color-mix(in srgb, var(--team) 45%, transparent)' : 'background: transparent; color: var(--ink-2); border: 1px solid var(--line)') })),
       tableExpanded: tableAll,
       tableCloseAll: () => this.setState({ tableAll: false }),
       table: windowRows.map((r) => {

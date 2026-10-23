@@ -25,7 +25,7 @@ body{margin:0}
         <h1 style="margin: 0; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: {{titleSize}}; font-weight: 800; line-height: 1.05">Season review</h1>
         <div style="margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--ink-3)">2025/26 · finished 1st of 14 · vs 2024/25</div>
       </div>
-      <button type="button" title="Download a PNG card of the season" style="height: 44px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 800 12px Archivo, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer">
+      <button type="button" onClick="{{share}}" title="Download a PNG card of the season" style="height: 44px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 800 12px Archivo, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer">
         <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"></path><path d="m7 8 5-5 5 5"></path><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"></path></svg>Share card
       </button>
     </div>
@@ -280,8 +280,10 @@ class Component extends DCLogic {
     const light = (this.props.theme ?? 'dark') === 'light';
     const openMatch = (m) => { if (this.props.onOpenMatch) this.props.onOpenMatch(m && m.opp ? m : undefined); };
     const openPlayer = () => { if (this.props.onOpenPlayer) this.props.onOpenPlayer(); };
+    const share = () => { if (this.props.onShare) this.props.onShare(); };
     let pts = 0;
-    const arc = RES.split('').map((r, i) => { pts += r === 'W' ? 3 : r === 'D' ? 1 : 0; return { r: r, pts: pts, i: i }; });
+    const arc = RES.split('').map((r, i) => { pts += r === 'W' ? 3 : r === 'D' ? 1 : 0; return {
+      share: share, r: r, pts: pts, i: i }; });
     const xiRows = [
       [['[Player C]', 7, 'RW', '7.41'], ['[Player A]', 9, 'ST', '7.48'], ['[Player B]', 11, 'LW', '7.36']],
       [['[Player S]', 8, 'CM', '7.22'], ['[Player R]', 6, 'DM', '7.30'], ['[Player D]', 10, 'AM', '7.52']],

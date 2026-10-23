@@ -61,7 +61,7 @@ a{color:inherit}a:hover{color:inherit}
         <span aria-hidden="true" style="align-self: stretch; width: 3px; background: var(--ribbon-v)"></span>
         <h1 style="flex: 1; margin: 0; padding: 15px 4px 15px 16px; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 19px; font-weight: 800">Home</h1>
         <div style="display: flex; align-items: center; gap: 8px; padding: 8px 16px">
-          <button type="button" style="height: 44px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 700 13px Archivo, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer">
+          <button type="button" onClick="{{toSeason}}" aria-label="Season · opens the season picker" style="height: 44px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 700 13px Archivo, sans-serif; display: flex; align-items: center; gap: 8px; cursor: pointer">
             <span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981"></span>Ligat Ha'Al 2026/27
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
           </button>
@@ -180,7 +180,7 @@ a{color:inherit}a:hover{color:inherit}
                 <span>Season</span><span>Finish</span><span style="text-align: right">Pts</span><span style="text-align: right">W</span><span style="text-align: right">D</span><span style="text-align: right">L</span><span style="text-align: right">Goals</span><span>Honours</span><span style="text-align: right">Net spend</span>
               </div>
               <sc-for list="{{seasons}}" as="s" hint-placeholder-count="4">
-                <button type="button" class="row" style="width: 100%; display: grid; grid-template-columns: minmax(120px, 1.4fr) 64px repeat(4, minmax(36px, .5fr)) minmax(70px, .8fr) minmax(150px, 2fr) minmax(70px, .8fr); gap: 8px; align-items: center; padding: 12px 16px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
+                <button onClick="{{s.go}}" type="button" class="row" style="width: 100%; display: grid; grid-template-columns: minmax(120px, 1.4fr) 64px repeat(4, minmax(36px, .5fr)) minmax(70px, .8fr) minmax(150px, 2fr) minmax(70px, .8fr); gap: 8px; align-items: center; padding: 12px 16px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
                   <span style="display: flex; flex-direction: column; min-width: 0">
                     <span style="font-size: 14px; font-weight: 800">{{s.name}}</span>
                     <span style="font-size: 11px; font-weight: 700; color: {{s.statusColor}}">{{s.league}} · {{s.status}}</span>
@@ -218,7 +218,7 @@ a{color:inherit}a:hover{color:inherit}
               </div>
               <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end">
                 <sc-for list="{{podium}}" as="pd" hint-placeholder-count="3">
-                  <button type="button" style="{{pd.cardStyle}}">
+                  <button onClick="{{pd.go}}" type="button" style="{{pd.cardStyle}}">
                     <span style="{{pd.medalStyle}}">{{pd.rank}}</span>
                     <span style="font-size: 14px; font-weight: 800; color: var(--ink); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{pd.name}}</span>
                     <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 30px; font-weight: 800; line-height: 1; color: {{pd.valueColor}}">{{pd.value}}</span>
@@ -229,7 +229,7 @@ a{color:inherit}a:hover{color:inherit}
               </div>
               <div style="display: flex; flex-direction: column">
                 <sc-for list="{{lbRest}}" as="r" hint-placeholder-count="3">
-                  <button type="button" style="width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 8px 4px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
+                  <button onClick="{{r.go}}" type="button" style="width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 8px 4px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
                     <span style="width: 20px; font-size: 13px; font-weight: 800; color: var(--ink-3)">{{r.rank}}</span>
                     <span style="display: flex; flex-direction: column; flex: 1; min-width: 0">
                       <span style="font-size: 14px; font-weight: 700">{{r.name}}</span>
@@ -249,7 +249,7 @@ a{color:inherit}a:hover{color:inherit}
               </div>
               <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px">
                 <sc-for list="{{involvement}}" as="g" hint-placeholder-count="6">
-                  <button type="button" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 0; background: color-mix(in srgb, var(--surface-2) 70%, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer">
+                  <button onClick="{{g.go}}" type="button" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 0; background: color-mix(in srgb, var(--surface-2) 70%, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer">
                     <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 20px; font-weight: 800; color: var(--gold); min-width: 34px">{{g.ga}}</span>
                     <span style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0">
                       <span style="font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{g.name}}</span>
@@ -270,7 +270,7 @@ a{color:inherit}a:hover{color:inherit}
                 <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">all time</span>
               </div>
               <sc-for list="{{clutch}}" as="c" hint-placeholder-count="6">
-                <button type="button" style="width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 8px 2px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
+                <button onClick="{{c.go}}" type="button" style="width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 8px 2px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
                   <span style="width: 18px; font-size: 13px; font-weight: 800; color: {{c.rankColor}}">{{c.rank}}</span>
                   <span style="display: flex; flex-direction: column; flex: 1; min-width: 0">
                     <span style="font-size: 14px; font-weight: 700">{{c.name}}</span>
@@ -288,9 +288,9 @@ a{color:inherit}a:hover{color:inherit}
               </div>
               <sc-for list="{{partners}}" as="pt" hint-placeholder-count="6">
                 <div style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 6px 4px 10px; border-radius: 11px; background: color-mix(in srgb, var(--surface-2) 70%, transparent)">
-                  <button type="button" style="border: 0; background: transparent; padding: 6px 0; font: 700 13px Archivo, sans-serif; color: #5aa9ff; cursor: pointer">{{pt.from}}</button>
+                  <button onClick="{{pt.goFrom}}" type="button" style="border: 0; background: transparent; padding: 6px 0; font: 700 13px Archivo, sans-serif; color: #5aa9ff; cursor: pointer">{{pt.from}}</button>
                   <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink-4)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg>
-                  <button type="button" style="border: 0; background: transparent; padding: 6px 0; font: 700 13px Archivo, sans-serif; color: var(--accent-strong); cursor: pointer">{{pt.to}}</button>
+                  <button onClick="{{pt.goTo}}" type="button" style="border: 0; background: transparent; padding: 6px 0; font: 700 13px Archivo, sans-serif; color: var(--accent-strong); cursor: pointer">{{pt.to}}</button>
                   <span style="margin-left: auto; flex: none; height: 24px; padding: 0 9px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; background: var(--gold-soft); color: var(--gold)">{{pt.goals}} goals</span>
                 </div>
               </sc-for>
@@ -323,7 +323,7 @@ a{color:inherit}a:hover{color:inherit}
                 <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">4 seasons with honours</span>
               </div>
               <sc-for list="{{timeline}}" as="tl" hint-placeholder-count="4">
-                <button type="button" style="width: 100%; display: flex; gap: 14px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
+                <button onClick="{{tl.go}}" type="button" style="width: 100%; display: flex; gap: 14px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
                   <span aria-hidden="true" style="width: 14px; flex: none; display: flex; flex-direction: column; align-items: center">
                     <span style="{{tl.dotStyle}}"></span>
                     <span style="{{tl.lineStyle}}"></span>
@@ -349,7 +349,7 @@ a{color:inherit}a:hover{color:inherit}
                 <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">7 comps · tap to open Matches</span>
               </div>
               <sc-for list="{{byComp}}" as="bc" hint-placeholder-count="7">
-                <button type="button" title="Open Matches tab" style="width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 10px 2px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
+                <button onClick="{{bc.go}}" type="button" title="Open Matches tab" style="width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 10px 2px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
                   <span aria-hidden="true" style="width: 8px; height: 8px; flex: none; border-radius: 50%; background: {{bc.color}}"></span>
                   <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
                     <span style="display: flex; align-items: baseline; gap: 8px">
@@ -414,7 +414,7 @@ a{color:inherit}a:hover{color:inherit}
               </div>
               <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
                 <sc-for list="{{bestWorst}}" as="bw" hint-placeholder-count="4">
-                  <button type="button" style="{{bw.cardStyle}}">
+                  <button onClick="{{bw.go}}" type="button" style="{{bw.cardStyle}}">
                     <span style="font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: {{bw.tone}}">{{bw.label}}</span>
                     <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 22px; font-weight: 800">{{bw.season}}</span>
                     <span style="font-size: 12px; font-weight: 700; color: {{bw.tone}}">{{bw.detail}}</span>
@@ -433,7 +433,7 @@ a{color:inherit}a:hover{color:inherit}
                 <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">this save · win %</span>
               </div>
               <sc-for list="{{rivalRows}}" as="r" hint-placeholder-count="6">
-                <button type="button" title="Open {{r.name}}" style="width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 9px 2px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
+                <button onClick="{{r.go}}" type="button" title="Open {{r.name}}" style="width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 9px 2px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
                   <span style="width: 32px; height: 32px; flex: none; border-radius: 8px; background: linear-gradient(150deg, {{r.color}}, color-mix(in srgb, {{r.color}} 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 10px">{{r.short}}</span>
                   <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
                     <span style="display: flex; align-items: baseline; gap: 8px">
@@ -456,7 +456,7 @@ a{color:inherit}a:hover{color:inherit}
                 <span style="font-size: 12px; font-weight: 600; color: var(--ink-3)">lowest win rate</span>
               </div>
               <sc-for list="{{bogey}}" as="b" hint-placeholder-count="4">
-                <button type="button" style="width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 9px 2px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
+                <button onClick="{{b.go}}" type="button" style="width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 9px 2px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
                   <span style="width: 30px; height: 30px; flex: none; border-radius: 8px; background: linear-gradient(150deg, {{b.color}}, color-mix(in srgb, {{b.color}} 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 9px">{{b.short}}</span>
                   <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
                     <span style="font-size: 14px; font-weight: 700">{{b.name}}</span>
@@ -536,7 +536,7 @@ a{color:inherit}a:hover{color:inherit}
                   </button>
                 </sc-for>
               </div>
-              <button type="button" style="align-self: flex-start; height: 36px; padding: 0 4px; border: 0; background: transparent; color: var(--ink-3); font: 800 11px Archivo, sans-serif; letter-spacing: .12em; text-transform: uppercase; cursor: pointer">{{tfMore}}</button>
+              <button onClick="{{tfAll}}" type="button" style="align-self: flex-start; height: 36px; padding: 0 4px; border: 0; background: transparent; color: var(--ink-3); font: 800 11px Archivo, sans-serif; letter-spacing: .12em; text-transform: uppercase; cursor: pointer">{{tfMore}}</button>
             </section>
 
             <section class="glass" aria-label="Net spend by season" style="border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
@@ -546,7 +546,7 @@ a{color:inherit}a:hover{color:inherit}
               </div>
               <div style="display: flex; flex-direction: column; gap: 10px">
                 <sc-for list="{{netSeasons}}" as="n" hint-placeholder-count="4">
-                  <button type="button" style="display: grid; grid-template-columns: 62px minmax(0, 1fr) 64px; align-items: center; gap: 10px; min-height: 36px; border: 0; padding: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
+                  <button onClick="{{n.go}}" type="button" style="display: grid; grid-template-columns: 62px minmax(0, 1fr) 64px; align-items: center; gap: 10px; min-height: 36px; border: 0; padding: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
                     <span style="font-size: 12px; font-weight: 700; color: var(--ink-2)">{{n.season}}</span>
                     <span style="position: relative; height: 10px; border-radius: 999px; background: var(--surface-3)">
                       <span aria-hidden="true" style="position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--ink-4)"></span>
@@ -648,11 +648,19 @@ a{color:inherit}a:hover{color:inherit}
       </div>
     </div>
   </sc-if>
+  <sc-if value="{{teamOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
+      <button type="button" aria-label="Close team" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); cursor: pointer"></button>
+      <div role="dialog" aria-label="Team profile" style="position: relative; width: 460px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px rgba(0,0,0,.45)">
+        <dc-import name="TeamSheet" club="{{teamClub}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" on-open-stadium="{{openStadium}}" hint-size="460px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
   <sc-if value="{{playerOpen2}}" hint-placeholder-val="{{ false }}">
     <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
       <button type="button" aria-label="Close player profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
       <div role="dialog" aria-label="player profile" style="position: relative; width: 900px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
-        <dc-import name="PlayerSheet" on-edit="{{editPlayer}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="900px,100%"></dc-import>
+        <dc-import name="PlayerSheet" on-open-player="{{openPlayer}}" on-open-competition="{{openCompetition}}" on-edit="{{editPlayer}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="900px,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -920,9 +928,30 @@ function styleData(self) {
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { cat: 'trajectory' };
+    let c0 = 'trajectory'; try { const h = (window.location.hash || '').replace('#', ''); if (['trajectory', 'style', 'legends', 'honours', 'streaks', 'rivals', 'recruitment'].indexOf(h) >= 0) c0 = h; } catch (e) {}
+    this.state = { cat: c0 };
   }
   renderVals() {
+    const v = this._rv();
+    const P = (n) => () => this.setState({ sheet: 'player', playerName: n });
+    const KNOWN = ['MTA', 'HBS', 'BEI', 'HTA', 'NET', 'HHA', 'BNS', 'MPT', 'IKS', 'HPT', 'HJE', 'HRG', 'ITB', 'RAP'];
+    const team = (r) => () => this.setState({ sheet: 'team', teamClub: KNOWN.indexOf(r.short) >= 0 ? r.short : r.name });
+    const jump = (h) => () => { try { window.location.href = 'Main.dc.html#' + h; } catch (e) {} };
+    const add = (k, fn) => { if (Array.isArray(v[k])) v[k] = v[k].map((x) => Object.assign({}, x, fn(x))); };
+    add('seasons', (x) => ({ go: jump('season=' + x.name) }));
+    add('podium', (x) => ({ go: P(x.name) })); add('lbRest', (x) => ({ go: P(x.name) })); add('involvement', (x) => ({ go: P(x.name) })); add('clutch', (x) => ({ go: P(x.name) }));
+    add('partners', (x) => ({ goFrom: P(x.from), goTo: P(x.to) }));
+    add('timeline', (x) => ({ go: () => this.setState({ sheet: 'drill', drillKind: 'trophy', drillItem: (x.items && x.items[0] ? x.items[0].name.split(' · ')[0] : '') }) }));
+    add('byComp', (x) => ({ go: jump('tab=matches') }));
+    add('bestWorst', (x) => ({ go: jump('season=' + x.season) }));
+    add('rivalRows', (x) => ({ go: team(x) })); add('bogey', (x) => ({ go: team(x) }));
+    add('deals', (x) => ({ go: P(x.name) }));
+    add('netSeasons', (x) => ({ go: () => this.setState({ sheet: 'drill', drillKind: 'transfers', drillItem: x.season }) }));
+    v.tfAll = () => this.setState({ sheet: 'drill', drillKind: 'transfers', drillItem: 'All deals' });
+    v.teamOpen = this.state.sheet === 'team'; v.teamClub = this.state.teamClub || 'MTA';
+    return v;
+  }
+  _rv() {
     const cat = this.state.cat;
     const ci = Math.max(0, CAT_KEYS.indexOf(cat));
     const cdef = CAT_DEFS[ci];
@@ -935,6 +964,7 @@ class Component extends DCLogic {
       ['Records', '#', 'M7 4h10v5a5 5 0 0 1-10 0z', 'M8 21h8M12 17v4M17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3']
     ];
     return {
+      toSeason: () => { window.location.href = 'Main.dc.html#picker'; },
       accent: this.props.accent ?? '#00A651',
       themeClass: (this.props.theme ?? 'dark') === 'light' ? 'light' : '',
       drillOpen: this.state.sheet === 'drill',

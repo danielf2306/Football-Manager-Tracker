@@ -118,7 +118,7 @@ body{margin:0}
         </sc-for>
         <button type="button" onClick="{{toggleAllCats}}" style="height: 44px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: var(--accent-strong); font: 800 11px Archivo, sans-serif; letter-spacing: .1em; text-transform: uppercase; cursor: pointer">{{catsMore}}</button>
       </div>
-      <button type="button" style="align-self: flex-start; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 800 12px Archivo, sans-serif; cursor: pointer">Send a test push</button>
+      <button type="button" onClick="{{testPush}}" style="align-self: flex-start; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 800 12px Archivo, sans-serif; cursor: pointer">Send a test push</button>
     </section>
 
     <span style="{{group}}">Data</span>
@@ -128,7 +128,7 @@ body{margin:0}
         <h3 style="{{lab}}">{{r.section}}</h3>
         <div style="{{card}}">
           <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 14px; font-weight: 800">{{r.title}}</span><span style="font-size: 12px; line-height: 1.45; color: var(--ink-3)">{{r.sub}}</span></span>
-          <button type="button" style="{{r.btnStyle}}">{{r.action}}</button>
+          <button type="button" onClick="{{r.go}}" style="{{r.btnStyle}}">{{r.action}}</button>
         </div>
       </section>
     </sc-for>
@@ -144,20 +144,38 @@ body{margin:0}
     <section style="{{sec}}">
       <h3 style="{{lab}}">Data tools</h3>
       <div style="display: flex; flex-direction: column; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); overflow: hidden">
-        <sc-for list="{{tools}}" as="t" hint-placeholder-count="3"><button type="button" style="{{t.row}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 700">{{t.title}}</span><span style="font-size: 12px; color: var(--ink-3)">{{t.sub}}</span></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink-4)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></button></sc-for>
+        <sc-for list="{{tools}}" as="t" hint-placeholder-count="3"><button type="button" onClick="{{t.go}}" aria-expanded="{{t.exp}}" style="{{t.row}}"><span aria-hidden="true" style="width: 32px; height: 32px; flex: none; border-radius: 9px; display: grid; place-items: center; font-size: 15px; background: var(--surface); border: 1px solid var(--line-soft)">{{t.icon}}</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; font-weight: 700">{{t.title}}</span><span style="font-size: 12px; color: var(--ink-3)">{{t.sub}}</span></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ink-4)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.chev}}"></path></svg></button></sc-for>
+        <sc-if value="{{mergeOpen}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 10px; padding: 4px 12px 14px">
+          <label style="display: flex; flex-direction: column; gap: 5px"><span style="{{lab}}">Merge this (duplicate)</span><select value="{{src}}" onChange="{{setSrc}}" style="{{field}}"><option value="">Select a stadium…</option><sc-for list="{{stads}}" as="o" hint-placeholder-count="6"><option value="{{o.v}}">{{o.l}}</option></sc-for></select></label>
+          <label style="display: flex; flex-direction: column; gap: 5px"><span style="{{lab}}">Into this (keep)</span><select value="{{tgt}}" onChange="{{setTgt}}" style="{{field}}"><option value="">Select a stadium…</option><sc-for list="{{stadsTgt}}" as="o" hint-placeholder-count="6"><option value="{{o.v}}" disabled="{{o.dis}}">{{o.l}}</option></sc-for></select></label>
+          <button type="button" onClick="{{askMerge}}" aria-disabled="{{mergeOffStr}}" style="{{mergeBtn}}">Merge stadiums</button>
+          <span style="{{hint}}">Every match at the duplicate moves to the ground you keep, and the old name is remembered so a later upload lands on the right one.</span>
+        </div></sc-if>
       </div>
     </section>
 
     <section style="{{sec}}">
       <h3 style="{{lab}}">Session</h3>
-      <div style="{{card}}"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 800">Sign out</span><span style="font-size: 12px; color: var(--ink-3)">Ends this device's session. You'll need the app password again.</span></span><button type="button" style="height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--neg) 40%, transparent); background: transparent; color: var(--neg); font: 800 12px Archivo, sans-serif; cursor: pointer">Sign out</button></div>
+      <div style="{{card}}"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 800">Sign out</span><span style="font-size: 12px; color: var(--ink-3)">Ends this device's session. You'll need the app password again.</span></span><button type="button" style="height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--neg) 40%, transparent); background: transparent; color: var(--neg); font: 800 12px Archivo, sans-serif; cursor: pointer" onClick="{{signOut}}">Sign out</button></div>
     </section>
 
     <div style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 4px; font-size: 12px; color: var(--ink-3)"><span style="font-weight: 800; color: var(--ink-2)">FM Stats Tracker</span><span>V10 · Broadcast</span></div>
   </div>
+  <sc-if value="{{hasConfirm}}" hint-placeholder-val="{{ false }}">
+    <div role="alertdialog" aria-modal="true" aria-label="{{cf.title}}" style="position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 20px">
+      <button type="button" aria-label="Cancel" onClick="{{cancelConfirm}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div style="position: relative; width: 100%; max-width: 380px; padding: 20px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 24px 60px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 12px">
+        <span aria-hidden="true" style="{{cf.iconStyle}}">{{cf.icon}}</span>
+        <h3 style="margin: 0; font-size: 17px; font-weight: 800">{{cf.title}}</h3>
+        <p style="margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-2)">{{cf.desc}}</p>
+        <div style="display: flex; gap: 8px; margin-top: 4px"><button type="button" onClick="{{cancelConfirm}}" style="flex: 1; height: 44px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font: 800 14px Archivo, sans-serif; cursor: pointer">Cancel</button><button type="button" onClick="{{doConfirm}}" style="{{cf.btnStyle}}">{{cf.label}}</button></div>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: sticky; bottom: 14px; z-index: 5; margin: 0 16px 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--pos) 40%, transparent); background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 13.5px; font-weight: 600">✓ {{toast}}</div></sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"legacy":{"editor":"boolean","default":false},"onClose":{"editor":null},"onTheme":{"editor":null},"onLegacy":{"editor":null},"onOpenPlugin":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":440,"height":3370}}'>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"legacy":{"editor":"boolean","default":false},"onClose":{"editor":null},"onTheme":{"editor":null},"onLegacy":{"editor":null},"onAction":{"editor":null},"onOpenPlugin":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":440,"height":3370}}'>
 const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
 const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
 const BGS = [[null, 'Default (theme)'], ['#1a1a2e', 'Purple Night'], ['#0f172a', 'Navy'], ['#0d1117', 'GitHub Dark'], ['#1e3a5f', 'Steel Blue'], ['#2d1b4e', 'Deep Purple'], ['#1a3c34', 'Dark Teal'], ['#3b1c1c', 'Dark Maroon'], ['#1c1c1c', 'Charcoal'], ['#0a2540', 'Midnight']];
@@ -165,9 +183,19 @@ const BALLS = [['auto', 'Auto (by league)', '#9aa3b3'], ['champions-league', 'Ch
 const CATS = ['Match analysis ready', 'Hat-tricks & braces', 'Winning streaks', 'Losing streaks', 'Trophies', 'Player milestones', 'Club records', 'European qualification', 'Relegation danger', 'Upload reminders', 'History caught', 'Rival milestones', 'Transfers', 'Club goal milestones', 'Clean-sheet streaks', 'Unbeaten runs', 'Trophy doubles & trebles', 'Goal-fest wins', 'Save anniversaries', 'Player scoring streaks', 'Youth debuts', 'Retirements', 'Matches recorded in-game', 'In-game upload needs you', 'Super subs', 'Injuries', 'Red cards', 'Player stories', 'League tables (in-game & uploads)', 'Next match'];
 const RIVALS = [['MTA', 'Maccabi Tel Aviv', '#1d4ed8', 'Club · manager [Manager]'], ['HHA', 'Hapoel Haifa', '#b91c1c', 'Club · derby'], ['HBS', "Hapoel Be'er Sheva", '#c8102e', 'Club · manager [Manager]']];
 const SW = (on) => ['width: 46px; height: 28px; flex: none; padding: 3px; box-sizing: border-box; border-radius: 999px; border: 0; cursor: pointer; display: flex; transition: background .15s; ' + (on ? 'background: var(--team); justify-content: flex-end' : 'background: var(--surface-3); justify-content: flex-start'), 'width: 22px; height: 22px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,.35)'];
+// GET /api/stadiums/used — grounds with at least one match, and how many.
+const STADS = [['Sammy Ofer Stadium', 41], ['Sammy Ofer', 3], ['Bloomfield Stadium', 12], ['Teddy Stadium', 9], ['Turner Stadium', 8], ['HaMoshava Stadium', 7], ['Haifa International Stadium', 2]];
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { theme: p.theme || 'dark', legacy: !!p.legacy, density: 'regular', pitch: 'bold', transp: 35, bg: 0, ball: 'auto', push: true, cats: {}, allCats: false, adv: true, removed: [] }; }
+  componentWillUnmount() { if (this.tm) clearTimeout(this.tm); }
+  flash(m) { if (this.tm) clearTimeout(this.tm); this.setState({ toast: m }); this.tm = setTimeout(() => this.setState({ toast: null }), 2600); }
   renderVals() {
+    const canMerge = !!this.state.src && !!this.state.tgt && this.state.src !== this.state.tgt;
+    const CF = { cleanup: ['🧹', 'Clean up unused players?', 'Removes every player with no matches, goals, assists, or Hall-of-Fame entry. This cannot be undone.', 'Clean up', 'neg'],
+      merge: ['🏟', 'Merge stadiums?', 'All matches at "' + (this.state.src || '') + '" will move to "' + (this.state.tgt || '') + '", and "' + (this.state.src || '') + '" will be removed. This cannot be undone.', 'Merge', 'gold'],
+      cache: ['🗑', 'Clear local cache?', 'Wipes the cached screens on this device so the next load fetches everything fresh from the server. The page will reload.', 'Clear cache', 'neg'] };
+    const c0 = CF[this.state.confirm];
+    const cf = c0 ? { icon: c0[0], title: c0[1], desc: c0[2], label: c0[3], iconStyle: 'width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; background: ' + (c0[4] === 'neg' ? 'color-mix(in srgb, var(--neg) 14%, transparent)' : 'color-mix(in srgb, var(--gold) 14%, transparent)'), btnStyle: 'flex: 1; height: 44px; border-radius: 11px; border: 0; font: 800 14px Archivo, sans-serif; cursor: pointer; ' + (c0[4] === 'neg' ? 'color: #fff; background: var(--neg)' : 'color: #1a1300; background: var(--gold)') } : null;
     const light = (this.props.theme ?? 'dark') === 'light';
     const st = this.state;
     const seg = (key, opts) => opts.map((o) => ({ label: o[1], on: st[key] === o[0] ? 'true' : 'false', pick: () => this.setState({ [key]: o[0] }),
@@ -212,16 +240,28 @@ class Component extends DCLogic {
       catsMore: st.allCats ? 'Show fewer' : 'Show all ' + CATS.length,
       toggleAllCats: () => this.setState({ allCats: !st.allCats }),
       advOn: st.adv ? 'true' : 'false', toggleAdv: () => this.setState({ adv: !st.adv }), advSwitch: as[0], advKnob: as[1],
+      testPush: () => { this.flash('Test push sent to this device'); if (this.props.onAction) this.props.onAction('testPush'); },
       rows: [
         ['Import from FM', 'Player IDs, photos + stadium photos', 'Paste a Squad export with the Unique ID column, then pick your graphics/pictures/players/ folder.', 'Open', false],
         ['Export', 'Full backup (JSON)', 'Every save, season, match, player, Hall of Fame entry, league table, transfer and preference in one file.', 'Download', true],
         ['Export', 'Just this save (JSON)', 'Maccabi Haifa · 4 seasons · 161 matches.', 'Download', false],
         ['Local backup · this device', 'Last saved 2 h ago · 1.8 MB', 'Kept on this device and works offline. Refresh to capture a new one.', 'Refresh', false],
         ['Maintenance', 'Clear local cache', 'Forgets cached screens on this device. Your data stays on the server.', 'Clear', false]
-      ].map((r) => ({ section: r[0], title: r[1], sub: r[2], action: r[3],
+      ].map((r, i) => ({ section: r[0], title: r[1], sub: r[2], action: r[3], go: [() => { if (this.props.onAction) this.props.onAction('fmImport'); }, () => this.flash('Downloading fm-stats-backup.json'), () => this.flash('Downloading maccabi-haifa-save.json'), () => this.flash('Local backup refreshed · 1.8 MB'), () => this.setState({ confirm: 'cache' })][i],
         btnStyle: 'flex: none; height: 40px; padding: 0 14px; border-radius: 10px; font: 800 12px Archivo, sans-serif; cursor: pointer; ' + (r[4] ? 'border: 0; background: var(--team); color: var(--on-team)' : 'border: 1px solid var(--line); background: var(--surface); color: var(--ink)') })),
-      tools: [['Competition logos & trophies', 'Pick or upload the picture for each competition'], ['Clean up unused players', 'Removes players with no matches, goals or Hall of Fame entries'], ['Merge duplicate stadiums', 'Opens the duplicate grounds report']].map((t, i) => ({ title: t[0], sub: t[1],
-        row: 'width: 100%; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 12px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;' + (i > 0 ? ' border-top: 1px solid var(--line-soft);' : '') }))
+      tools: [['🏆', 'Competition logos & trophies', 'Upload a badge and a trophy photo for every competition on record.', 'comps'], ['🧹', 'Clean up unused players', 'Remove players with no stats or Hall-of-Fame entry.', 'cleanup'], ['🏟️', 'Merge duplicate stadiums', 'Fold a mistyped or duplicate venue into the right one.', 'merge']].map((t, i) => ({ icon: t[0], title: t[1], sub: t[2], exp: t[3] === 'merge' ? (st.mergeOpen ? 'true' : 'false') : 'false',
+        chev: t[3] === 'merge' ? (st.mergeOpen ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6') : 'm9 18 6-6-6-6',
+        go: t[3] === 'comps' ? () => { if (this.props.onAction) this.props.onAction('comps'); } : t[3] === 'cleanup' ? () => this.setState({ confirm: 'cleanup' }) : () => this.setState({ mergeOpen: !st.mergeOpen }),
+        row: 'width: 100%; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 12px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;' + (i > 0 ? ' border-top: 1px solid var(--line-soft);' : '') })),
+      mergeOpen: !!st.mergeOpen, src: st.src || '', tgt: st.tgt || '',
+      setSrc: (e) => this.setState({ src: e && e.target ? e.target.value : e }), setTgt: (e) => this.setState({ tgt: e && e.target ? e.target.value : e }),
+      stads: STADS.map((x) => ({ v: x[0], l: x[0] + ' (' + x[1] + ')' })), stadsTgt: STADS.map((x) => ({ v: x[0], l: x[0] + ' (' + x[1] + ')', dis: x[0] === st.src })),
+      mergeOffStr: canMerge ? 'false' : 'true', askMerge: () => { if (canMerge) this.setState({ confirm: 'merge' }); },
+      mergeBtn: 'height: 42px; border-radius: 10px; border: 0; background: var(--team); color: var(--on-team); font: 800 13.5px Archivo, sans-serif; cursor: ' + (canMerge ? 'pointer' : 'not-allowed') + '; opacity: ' + (canMerge ? 1 : .5),
+      signOut: () => { if (this.props.onAction) this.props.onAction('signout'); },
+      hasConfirm: !!cf, cf: cf || { title: '', desc: '', icon: '', label: '', iconStyle: '', btnStyle: '' }, cancelConfirm: () => this.setState({ confirm: null }),
+      doConfirm: () => { const k = st.confirm; this.setState({ confirm: null }); if (k === 'cleanup') this.flash('Removed 7 unused players'); if (k === 'cache') this.flash('Cache cleared — reloading…'); if (k === 'merge') { const n = (STADS.find((x) => x[0] === st.src) || [0, 0])[1]; this.setState({ src: '', tgt: '' }); this.flash('Merged — ' + n + ' match' + (n === 1 ? '' : 'es') + ' moved'); } },
+      hasToast: !!st.toast, toast: st.toast || ''
     };
   }
 }

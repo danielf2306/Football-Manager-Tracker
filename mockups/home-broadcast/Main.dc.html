@@ -41,7 +41,7 @@ a{color:inherit}a:hover{color:inherit}
 
   <aside style="flex: 1 1 236px; max-width: 236px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 4px; position: relative; border-right: 1px solid var(--line-soft); background: color-mix(in srgb, var(--surface) 55%, transparent)">
     <span aria-hidden="true" style="position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ribbon-v)"></span>
-    <button type="button" class="side-item" style="display: flex; align-items: center; gap: 12px; padding: 4px 8px 20px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; border-radius: 10px; cursor: pointer">
+    <button onClick="{{toSplash}}" aria-label="Back to the save splash" type="button" class="side-item" style="display: flex; align-items: center; gap: 12px; padding: 4px 8px 20px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; border-radius: 10px; cursor: pointer">
       <span style="width: 36px; height: 36px; flex: none; border-radius: 11px; background: linear-gradient(150deg, var(--team), color-mix(in srgb, var(--team) 52%, #000)); color: #ffffff; display: flex; align-items: center; justify-content: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 12px; box-shadow: 0 0 0 2px var(--surface), 0 6px 16px -6px var(--team)">MH</span>
       <span style="display: flex; flex-direction: column; min-width: 0">
         <span style="font-size: 14px; font-weight: 700; line-height: 1.2">Maccabi Haifa</span>
@@ -64,7 +64,7 @@ a{color:inherit}a:hover{color:inherit}
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"></path><path d="M12 17v4"></path><path d="M7 4h10v5a5 5 0 0 1-10 0z"></path><path d="M17 6h3v2a3 3 0 0 1-3 3"></path><path d="M7 6H4v2a3 3 0 0 0 3 3"></path></svg>Records
     </a>
     <div style="flex: 1; min-height: 40px"></div>
-    <a href="#" class="side-item" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 11px; text-decoration: none; color: var(--ink-2); font-size: 14px; font-weight: 600">
+    <a onClick="{{switchSave}}" href="#" class="side-item" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 11px; text-decoration: none; color: var(--ink-2); font-size: 14px; font-weight: 600">
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="M7 22l-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></svg>Switch save
     </a>
     <button type="button" onClick="{{openSettings}}" class="side-item" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 11px; text-decoration: none; border: 0; background: transparent; font: inherit; width: 100%; text-align: left; cursor: pointer; color: var(--ink-2); font-size: 14px; font-weight: 600">
@@ -266,8 +266,8 @@ a{color:inherit}a:hover{color:inherit}
             <span style="font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); margin-right: 4px">Snapshot</span>
             <sc-for list="{{snaps}}" as="sn" hint-placeholder-count="3">
               <span style="{{sn.style}}">
-                <button type="button" style="height: 32px; padding: 0 10px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer">{{sn.label}}</button>
-                <button type="button" aria-label="Delete {{sn.label}} snapshot" style="width: 28px; height: 32px; border: 0; background: transparent; color: var(--ink-3); cursor: pointer; display: flex; align-items: center; justify-content: center">
+                <button type="button" onClick="{{sn.go}}" aria-pressed="{{sn.on}}" style="height: 32px; padding: 0 10px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer">{{sn.label}}</button>
+                <button type="button" aria-label="Delete {{sn.label}} snapshot" onClick="{{sn.del}}" style="width: 28px; height: 32px; border: 0; background: transparent; color: var(--ink-3); cursor: pointer; display: flex; align-items: center; justify-content: center">
                   <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
                 </button>
               </span>
@@ -275,7 +275,7 @@ a{color:inherit}a:hover{color:inherit}
             <button type="button" onClick="{{openTableUpload}}" style="margin-left: auto; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--accent-strong); font: 700 12px Archivo, sans-serif; cursor: pointer">+ Upload</button>
           </div>
           <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 16px 0">
-            <span style="font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3)">Standings · MD 12</span>
+            <span style="font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3)">Standings · {{snapHeading}}</span>
             <sc-if value="{{tableExpanded}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{tableCloseAll}}" style="height: 32px; border: 0; background: transparent; font: 800 11px Archivo, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); cursor: pointer">Close all</button></sc-if>
           </div>
           <div style="overflow-x: auto">
@@ -356,7 +356,7 @@ a{color:inherit}a:hover{color:inherit}
           <section aria-label="Top scorers" class="glass" style="border-radius: 16px; overflow: hidden">
             <div style="display: flex; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line-soft)">
               <h2 style="margin: 0; font-size: 15px; font-weight: 700">Top scorers</h2>
-              <a href="#" style="margin-left: auto; font-size: 13px; font-weight: 700; color: var(--accent-strong); text-decoration: none; padding: 12px 0">All</a>
+              <a onClick="{{allScorers}}" href="#" style="margin-left: auto; font-size: 13px; font-weight: 700; color: var(--accent-strong); text-decoration: none; padding: 12px 0">All</a>
             </div>
             <sc-for list="{{scorers}}" as="s" hint-placeholder-count="5">
               <button type="button" onClick="{{openPlayer}}" style="{{s.rowStyle}}">
@@ -389,7 +389,7 @@ a{color:inherit}a:hover{color:inherit}
           </button>
           <div style="height: 1px; background: var(--line-soft); margin: 8px 4px"></div>
           <sc-for list="{{cats}}" as="c" hint-placeholder-count="7">
-            <button type="button" class="side-item" style="display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 11px; border-radius: 10px; border: 0; background: transparent; color: var(--ink-2); font: 600 13px Archivo, sans-serif; text-align: left; cursor: pointer">
+            <button type="button" onClick="{{c.go}}" class="side-item" style="display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 11px; border-radius: 10px; border: 0; background: transparent; color: var(--ink-2); font: 600 13px Archivo, sans-serif; text-align: left; cursor: pointer">
               <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{c.tint}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{c.d1}}"></path><path d="{{c.d2}}"></path></svg>
               <span style="flex: 1">{{c.label}}</span>
               <span style="font-size: 11px; color: var(--ink-3)">{{c.count}}</span>
@@ -442,7 +442,7 @@ a{color:inherit}a:hover{color:inherit}
             </div>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px">
               <sc-for list="{{standouts}}" as="s" hint-placeholder-count="6">
-                <button type="button" class="glass press" style="border-radius: 16px; padding: 14px; text-align: left; color: inherit; font: inherit; cursor: pointer; display: flex; flex-direction: column">
+                <button type="button" onClick="{{s.go}}" class="glass press" style="border-radius: 16px; padding: 14px; text-align: left; color: inherit; font: inherit; cursor: pointer; display: flex; flex-direction: column">
                   <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: {{s.tint}}"><span style="width: 6px; height: 6px; border-radius: 50%; background: {{s.tint}}"></span>{{s.cat}}</span>
                   <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 24px; font-weight: 800; margin: 8px 0 2px">{{s.big}}</span>
                   <span style="font-size: 12px; font-weight: 600; color: var(--ink-2); line-height: 1.35">{{s.sub}}</span>
@@ -454,9 +454,15 @@ a{color:inherit}a:hover{color:inherit}
           <section aria-label="Browse all stats" style="display: flex; flex-direction: column; gap: 10px">
             <div style="display: flex; align-items: baseline; justify-content: space-between">
               <h2 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Browse all 23 stats</h2>
-              <button type="button" style="height: 36px; padding: 0 4px; border: 0; background: transparent; font: 800 11px Archivo, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); cursor: pointer">Customize</button>
+              <button type="button" onClick="{{toggleCustom}}" aria-pressed="{{customizingStr}}" style="height: 36px; padding: 0 4px; border: 0; background: transparent; font: 800 11px Archivo, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); cursor: pointer">{{customLabel}}</button>
             </div>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px">
+            <sc-if value="{{customizing}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 14px">
+  <div><div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px"><span style="font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Show on summary</span><sc-if value="{{canReset}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{resetLayout}}" style="border: 0; background: none; padding: 0; color: var(--ink-3); font: 700 11.5px Archivo, sans-serif; cursor: pointer">Reset</button></sc-if></div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{custChips}}" as="c" hint-placeholder-count="7"><button type="button" aria-pressed="{{c.on}}" onClick="{{c.go}}" style="{{c.style}}">{{c.label}}</button></sc-for></div></div>
+  <div><span style="display: block; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 8px">Order</span>
+    <div class="glass" style="border-radius: 14px; overflow: hidden"><sc-for list="{{custOrder}}" as="o" hint-placeholder-count="7"><div style="{{o.row}}"><span style="width: 22px; text-align: center; font-size: 12px; font-weight: 800; color: var(--ink-3)">{{o.n}}</span><span style="flex: 1; font-size: 13.5px; font-weight: 700">{{o.label}}</span><button type="button" aria-label="Move {{o.label}} up" onClick="{{o.up}}" style="{{o.upStyle}}">▲</button><button type="button" aria-label="Move {{o.label}} down" onClick="{{o.down}}" style="{{o.downStyle}}">▼</button></div></sc-for></div></div>
+</div></sc-if>
+<sc-if value="{{notCustomizing}}" hint-placeholder-val="{{ true }}"><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px">
               <sc-for list="{{cats}}" as="c" hint-placeholder-count="7">
                 <a href="{{c.href}}" class="glass press" style="border-radius: 16px; padding: 14px; text-align: left; color: inherit; font: inherit; text-decoration: none; cursor: pointer; display: flex; flex-direction: column">
                   <span style="display: flex; justify-content: space-between; align-items: center">
@@ -480,7 +486,7 @@ a{color:inherit}a:hover{color:inherit}
                   <span style="font-size: 12px; font-weight: 600; color: var(--ink-3); margin-top: 10px">{{c.note}}</span>
                 </a>
               </sc-for>
-            </div>
+            </div></sc-if>
           </section>
         </div>
       </div>
@@ -489,7 +495,7 @@ a{color:inherit}a:hover{color:inherit}
       <section aria-label="Rivals" style="display: flex; flex-direction: column; gap: 8px">
         <div style="display: flex; align-items: center">
           <h2 style="margin: 0; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">Rivals</h2>
-          <a href="#" style="margin-left: auto; font-size: 13px; font-weight: 700; color: var(--accent-strong); text-decoration: none; padding: 12px 0">Manage</a>
+          <a onClick="{{manageRivals}}" href="#" style="margin-left: auto; font-size: 13px; font-weight: 700; color: var(--accent-strong); text-decoration: none; padding: 12px 0">Manage</a>
         </div>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; align-items: start">
           <sc-for list="{{rivals}}" as="rv" hint-placeholder-count="3">
@@ -555,7 +561,7 @@ a{color:inherit}a:hover{color:inherit}
   </div>
   <sc-if value="{{reviewOpen}}" hint-placeholder-val="{{ false }}">
     <div role="dialog" aria-label="Season review" style="position: fixed; inset: 0; z-index: 35; height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; background: var(--bg)">
-      <dc-import name="SeasonReview" on-open-competition="{{openCompetition}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-back="{{closeReview}}" on-open-match="{{openMatch}}" on-open-player="{{openPlayer}}" hint-size="100%,100%"></dc-import>
+      <dc-import name="SeasonReview" on-share="{{reviewShare}}" on-open-competition="{{openCompetition}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-back="{{closeReview}}" on-open-match="{{openMatch}}" on-open-player="{{openPlayer}}" hint-size="100%,100%"></dc-import>
     </div>
   </sc-if>
   <sc-if value="{{compOpen}}" hint-placeholder-val="{{ false }}">
@@ -580,7 +586,7 @@ a{color:inherit}a:hover{color:inherit}
     <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
       <button type="button" aria-label="Close player profile" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
       <div role="dialog" aria-label="Player profile" style="position: relative; width: 900px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
-        <dc-import name="PlayerSheet" on-across-saves="{{openPlayerUniverse}}" on-edit="{{editPlayer}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="900px,100%"></dc-import>
+        <dc-import name="PlayerSheet" on-open-player="{{openPlayer}}" on-open-competition="{{openCompetition}}" on-across-saves="{{openPlayerUniverse}}" on-edit="{{editPlayer}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-match="{{openMatch}}" hint-size="900px,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -714,7 +720,7 @@ a{color:inherit}a:hover{color:inherit}
     <div style="position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end">
       <button type="button" aria-label="Close settings" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: pointer"></button>
       <div role="dialog" aria-label="settings" style="position: relative; width: 440px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px -20px rgba(0,0,0,.7)">
-        <dc-import name="SettingsSheet" legacy="{{legacyOn}}" on-theme="{{setTheme}}" on-legacy="{{setLegacy}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-plugin="{{openPlugin}}" hint-size="440px,100%"></dc-import>
+        <dc-import name="SettingsSheet" on-action="{{settingsAction}}" legacy="{{legacyOn}}" on-theme="{{setTheme}}" on-legacy="{{setLegacy}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" on-open-plugin="{{openPlugin}}" hint-size="440px,100%"></dc-import>
       </div>
     </div>
   </sc-if>
@@ -833,8 +839,9 @@ const CAT_DEFS = [
   ['Rivals & Venues', 3, '#f4607a', 'rgba(244,96,122,.13)', 'M14.5 17.5 3 6V3h3l11.5 11.5', 'M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 21 18v3h-3', 'opponents faced', null, '38', null],
   ['Recruitment', 1, 'var(--pos)', 'var(--pos-soft)', 'M3 7h18v12H3z', 'M16 13h2M3 7l3-4h12l3 4', 'net spend', null, '+€6.4M', null]
 ];
+const CAT_ID = { Trajectory: 'trajectory', 'Playing Style': 'style', Legends: 'legends', Honours: 'honours', 'Streaks & Records': 'streaks', 'Rivals & Venues': 'rivals', Recruitment: 'recruitment' };
 const CATS = CAT_DEFS.map((c) => ({
-  label: c[0], href: c[0] === 'Trajectory' ? 'Category.dc.html' : '#', count: c[1], tint: c[2], soft: c[3], d1: c[4], d2: c[5], note: c[6],
+  label: c[0], href: 'Category.dc.html#' + CAT_ID[c[0]], go: () => { try { window.location.href = 'Category.dc.html#' + CAT_ID[c[0]]; } catch (e) {} }, count: c[1], tint: c[2], soft: c[3], d1: c[4], d2: c[5], note: c[6],
   hasBars: !!c[7], hasStat: !c[7], stat: c[8], pct: c[9] || '0%', hasPct: !!c[9],
   bars: (c[7] || []).map((v, i, all) => ({
     title: v + ' pts',
@@ -864,6 +871,7 @@ class Component extends DCLogic {
   constructor(props) {
     super(props);
     this.state = { mode: 'season', openRival: -1, sheet: null, review: false, seasonEnded: props.seasonState === 'ended' };
+    try { const h = (window.location.hash || '').replace('#', ''); const m = /^season=(.+)$/.exec(decodeURIComponent(h)); if (m && m[1] !== '2026/27') this.state.pastSeason = m[1]; if (h === 'tab=matches') this.state.tab = 'matches'; if (h === 'picker') this.state.picker = true; } catch (e) {}
   }
   renderVals() {
     const PS = PAST[this.state.pastSeason] || null;
@@ -903,8 +911,12 @@ class Component extends DCLogic {
       [14, 'Ironi Tiberias', 'ITB', '#0284c7', 12, 1, 3, 8, 8, 23, 'LLDLL', 6]
     ];
     const QUAL = { 1: ['C', 'Champion', '#F5B301'], 2: ['COQ', 'Conference League Qualifiers', '#3F9D94'], 3: ['COQ', 'Conference League Qualifiers', '#3F9D94'], 13: ['R', 'Relegation', '#DC2626'], 14: ['R', 'Relegation', '#DC2626'] };
+    const snapList = [12, 8, 4].filter((m) => (this.state.snapDel || []).indexOf(m) < 0);
+    const snapMd = snapList.indexOf(this.state.snap) >= 0 ? this.state.snap : snapList[0];
+    const TEAMS_AT = snapMd === 12 ? TEAMS : TEAMS.map((r) => { const fct = snapMd / 12; const w = Math.round(r[5] * fct), d = Math.min(snapMd - w, Math.round(r[6] * fct)), l = snapMd - w - d; return [0, r[1], r[2], r[3], snapMd, w, d, l, Math.round(r[8] * fct), Math.round(r[9] * fct), r[10].slice(0, Math.min(5, snapMd)), w * 3 + d]; })
+      .sort((a, b) => b[11] - a[11] || (b[8] - b[9]) - (a[8] - a[9]) || b[8] - a[8]).map((r, i) => { const x = r.slice(); x[0] = i + 1; return x; });
     const tableAll = !!this.state.tableAll;
-    const windowRows = tableAll ? TEAMS : TEAMS.slice(0, 6).concat([null], TEAMS.slice(-2));
+    const windowRows = tableAll ? TEAMS_AT : TEAMS_AT.slice(0, 6).concat([null], TEAMS_AT.slice(-2));
     const ranks = ['var(--gold)', 'var(--ink-2)', 'var(--ink-2)', 'var(--ink-3)', 'var(--ink-3)'];
     const scorerRows = [['[Player]', 9, 'ST · 16 apps · 4 ast', 14], ['[Player]', 11, 'LW · 15 apps · 7 ast', 9], ['[Player]', 10, 'AM · 16 apps · 9 ast', 6], ['[Player]', 7, 'RW · 13 apps · 3 ast', 4], ['[Player]', 4, 'CB · 16 apps · 0 ast', 2]];
     const badge = (bg, fg) => 'width: 40px; height: 40px; flex: none; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-family: "Archivo Expanded", Archivo, sans-serif; font-size: 17px; font-weight: 800; background: ' + bg + '; color: ' + fg;
@@ -912,6 +924,7 @@ class Component extends DCLogic {
       accent: this.props.accent ?? '#00A651',
       themeClass: (this.state.theme || this.props.theme || 'dark') === 'light' ? 'light' : '',
       legacyOn: !!this.state.legacy, legacyOff: () => this.setState({ legacy: false }), setTheme: (t) => this.setState({ theme: t }), setLegacy: (v) => this.setState({ legacy: v }),
+      settingsAction: (n) => { const m = { signout: 'Signed out — the next visit asks for the app password', fmImport: 'Import from FM — designed in the next step', comps: 'Competition logos & trophies — designed in the next step' }[n]; if (m) { if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: m }); this.toastT = setTimeout(() => this.setState({ toast: null }), 3000); } },
       pitchOp: pitch === 'off' ? 0 : pitch === 'subtle' ? 0.4 : 1,
       showBall: pitch !== 'off',
       heroSub: isSeason ? (PS ? PS.sub : '2026/27 · 16 matches') : '4 seasons · 3 titles · 63.4% win rate',
@@ -923,6 +936,7 @@ class Component extends DCLogic {
       showAll: () => this.setState({ mode: 'all' }),
       reviewOpen: !!this.state.review,
       compOpen: !!this.state.comp,
+      reviewShare: () => this.setState({ review: false, sheet: 'tool', tool: 'share' }),
       openCompetition: () => this.setState({ comp: true, sheet: null, sheetFull: false }),
       closeComp: () => this.setState({ comp: false }),
       selectSeason: () => this.setState({ comp: false, review: false, sheet: null, mode: 'season' }),
@@ -942,7 +956,11 @@ class Component extends DCLogic {
       editPlayerOpen: this.state.sheet === 'editPlayer',
       editPlayerInfo: this.state.editPlayer || null,
       editPlayer: (n) => this.setState({ sheet: 'editPlayer', editPlayer: { name: typeof n === 'string' ? n : '[Player A]' } }),
-      playerOpen: this.state.sheet === 'player', nationsOpen: this.state.sheet === 'nations', openNations: () => this.setState({ sheet: 'nations', sheetFull: false }),
+      playerOpen: this.state.sheet === 'player',
+      manageRivals: (ev) => { if (ev && ev.preventDefault) ev.preventDefault(); this.setState({ sheet: 'settings' }); },
+      allScorers: (ev) => { if (ev && ev.preventDefault) ev.preventDefault(); this.setState({ tab: 'squad' }); },
+      switchSave: (ev) => { if (ev && ev.preventDefault) ev.preventDefault(); try { window.location.href = 'Entry.dc.html'; } catch (e) {} },
+      toSplash: () => { try { window.location.href = 'Entry.dc.html#landing'; } catch (e) {} }, nationsOpen: this.state.sheet === 'nations', openNations: () => this.setState({ sheet: 'nations', sheetFull: false }),
       puOpen: !!this.state.pu, puPlayer: this.state.pu || '',
       openPlayerUniverse: (n) => this.setState({ pu: typeof n === 'string' ? n : '[Player A]', sheet: null }),
       closePU: () => this.setState({ pu: null }),
@@ -1061,14 +1079,19 @@ class Component extends DCLogic {
         { label: 'Goals for', value: '318', color: 'var(--ink)' }
       ].map((h) => Object.assign({}, h, { drill: () => this.setState({ sheet: 'drill', drillKind: 'season', drillItem: h.label }) })),
       standouts: [
-        { cat: 'Legends', tint: 'var(--gold)', big: '61', sub: '[Player] — top scorer' },
-        { cat: 'Honours', tint: 'var(--accent-strong)', big: '3', sub: 'trophies won' },
-        { cat: 'Streaks', tint: 'var(--pos)', big: '9', sub: 'best win streak' },
-        { cat: 'Rivals', tint: '#5aa9ff', big: '38', sub: 'opponents faced' },
-        { cat: 'Trajectory · new', tint: 'var(--accent-strong)', big: '84 pts', sub: 'Best league season · 2025/26' },
-        { cat: 'Recruitment · new', tint: 'var(--pos)', big: '+€6.4M', sub: 'Net transfer balance' }
+        { cat: 'Legends', go: () => { try { window.location.href = 'Category.dc.html#legends'; } catch (e) {} }, tint: 'var(--gold)', big: '61', sub: '[Player] — top scorer' },
+        { cat: 'Honours', go: () => { try { window.location.href = 'Category.dc.html#honours'; } catch (e) {} }, tint: 'var(--accent-strong)', big: '3', sub: 'trophies won' },
+        { cat: 'Streaks', go: () => { try { window.location.href = 'Category.dc.html#streaks'; } catch (e) {} }, tint: 'var(--pos)', big: '9', sub: 'best win streak' },
+        { cat: 'Rivals', go: () => { try { window.location.href = 'Category.dc.html#rivals'; } catch (e) {} }, tint: '#5aa9ff', big: '38', sub: 'opponents faced' },
+        { cat: 'Trajectory · new', go: () => { try { window.location.href = 'Category.dc.html#trajectory'; } catch (e) {} }, tint: 'var(--accent-strong)', big: '84 pts', sub: 'Best league season · 2025/26' },
+        { cat: 'Recruitment · new', go: () => { try { window.location.href = 'Category.dc.html#recruitment'; } catch (e) {} }, tint: 'var(--pos)', big: '+€6.4M', sub: 'Net transfer balance' }
       ],
-      cats: CATS,
+      cats: (function (self) { const ord = self.state.catOrder || CATS.map((c) => c.label); const hid = self.state.catHidden || []; return ord.map((l) => CATS.find((c) => c.label === l)).filter((c) => c && hid.indexOf(c.label) < 0); })(this),
+      customizing: !!this.state.customizing, notCustomizing: !this.state.customizing, customizingStr: this.state.customizing ? 'true' : 'false', customLabel: this.state.customizing ? 'Done' : 'Customize',
+      toggleCustom: () => this.setState({ customizing: !this.state.customizing }),
+      canReset: !!(this.state.catOrder || (this.state.catHidden && this.state.catHidden.length)), resetLayout: () => this.setState({ catOrder: null, catHidden: [] }),
+      custChips: (this.state.catOrder || CATS.map((c) => c.label)).map((l) => { const on = (this.state.catHidden || []).indexOf(l) < 0; return { label: l, on: on ? 'true' : 'false', go: () => { const h = (this.state.catHidden || []).slice(); const i = h.indexOf(l); if (i >= 0) h.splice(i, 1); else h.push(l); this.setState({ catHidden: h }); }, style: 'height: 36px; padding: 0 12px; border-radius: 10px; cursor: pointer; font: 700 12px Archivo, sans-serif; border: 1px solid ' + (on ? 'color-mix(in srgb, var(--team) 45%, transparent)' : 'var(--line)') + '; background: ' + (on ? 'var(--accent-soft)' : 'transparent') + '; color: ' + (on ? 'var(--ink)' : 'var(--ink-3)') }; }),
+      custOrder: (function (self) { const ord = self.state.catOrder || CATS.map((c) => c.label); const hid = self.state.catHidden || []; const vis = ord.filter((l) => hid.indexOf(l) < 0); const mv = (l, dir) => () => { const o = ord.slice(); const i = o.indexOf(l); let j = i + dir; while (j >= 0 && j < o.length && hid.indexOf(o[j]) >= 0) j += dir; if (j < 0 || j >= o.length) return; const t = o[i]; o[i] = o[j]; o[j] = t; self.setState({ catOrder: o }); }; const bs = (off) => 'width: 34px; height: 34px; border-radius: 8px; border: 0; background: transparent; color: var(--ink-3); font-size: 11px; cursor: ' + (off ? 'default' : 'pointer') + '; opacity: ' + (off ? .3 : 1); return vis.map((l, i) => ({ n: i + 1, label: l, up: mv(l, -1), down: mv(l, 1), upStyle: bs(i === 0), downStyle: bs(i === vis.length - 1), row: 'display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px 0 10px' + (i ? '; border-top: 1px solid var(--line-soft)' : '') })); })(this),
       fixtures: fx.map((f, i) => ({
         date: f[0], opp: f[1], short: f[2], color: f[3], comp: f[4], compColor: comps[f[4]] || '#64748b',
         venue: f[5], venueTitle: f[5] === 'H' ? 'Home' : 'Away', kick: f[6] + ' kickoff',
@@ -1093,8 +1116,9 @@ class Component extends DCLogic {
       ].map((k, i) => Object.assign({ cellStyle: 'display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 16px 8px; text-align: center;' + (i % COLS ? ' border-left: 1px solid var(--line-soft);' : '') + (i >= COLS ? ' border-top: 1px solid var(--line-soft);' : '') }, k)),
       trophies: (PS ? PS.trophies : TROPHIES).map((t) => ({ comp: t.comp, result: t.result, d1: t.icon[0], d2: t.icon[1],
         iconStyle: 'width: 32px; height: 32px; flex: none; border-radius: 9px; display: flex; align-items: center; justify-content: center; ' + (t.gold ? 'background: var(--gold-soft); color: var(--gold)' : 'background: var(--surface-3); color: var(--ink-2)') })),
-      snaps: ['MD 12', 'MD 8', 'MD 4'].map((l, i) => ({ label: l,
-        style: 'display: inline-flex; align-items: center; border-radius: 999px; font: 700 12px Archivo, sans-serif; ' + (i === 0 ? 'background: var(--accent-soft); color: var(--accent-strong); border: 1px solid color-mix(in srgb, var(--team) 45%, transparent)' : 'background: transparent; color: var(--ink-2); border: 1px solid var(--line)') })),
+      snapHeading: 'MD ' + snapMd + (snapMd === snapList[0] ? '' : ' · history'),
+      snaps: snapList.map((m, i) => ({ label: 'MD ' + m, on: m === snapMd ? 'true' : 'false', go: () => this.setState({ snap: m, tableAll: false }), del: () => { const dl = (this.state.snapDel || []).concat([m]); if (dl.length >= 3) return; this.setState({ snapDel: dl }); if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: 'MD ' + m + ' snapshot deleted' }); this.toastT = setTimeout(() => this.setState({ toast: null }), 2600); },
+        style: 'display: inline-flex; align-items: center; border-radius: 999px; font: 700 12px Archivo, sans-serif; ' + (m === snapMd ? 'background: var(--accent-soft); color: var(--accent-strong); border: 1px solid color-mix(in srgb, var(--team) 45%, transparent)' : 'background: transparent; color: var(--ink-2); border: 1px solid var(--line)') })),
       tableExpanded: tableAll,
       tableCloseAll: () => this.setState({ tableAll: false }),
       table: windowRows.map((r) => {

@@ -44,7 +44,7 @@ body{margin:0}
         <div style="display: flex; align-items: center; gap: 8px">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 21h20z"></path><path d="M12 10v5M12 18h.01"></path></svg>
           <span style="font-size: 13px; font-weight: 800">Missing data</span>
-          <button type="button" style="margin-left: auto; height: 32px; padding: 0 10px; border-radius: 8px; border: 0; background: var(--warn); color: #0b0b12; font: 800 11px Archivo, sans-serif; letter-spacing: .08em; text-transform: uppercase; cursor: pointer">Add now</button>
+          <button onClick="{{edit}}" type="button" style="margin-left: auto; height: 32px; padding: 0 10px; border-radius: 8px; border: 0; background: var(--warn); color: #0b0b12; font: 800 11px Archivo, sans-serif; letter-spacing: .08em; text-transform: uppercase; cursor: pointer">Add now</button>
         </div>
         <div style="display: flex; flex-wrap: wrap; gap: 6px">
           <span style="font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line-soft); color: var(--ink-2)">Birth date</span>
@@ -85,7 +85,7 @@ body{margin:0}
 
       <section style="order: 12; display: flex; flex-direction: column; gap: 8px">
         <h3 style="{{h3}}">Best season</h3>
-        <button type="button" style="display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--team) 40%, transparent); background: var(--accent-soft); color: inherit; font: inherit; text-align: left; cursor: pointer">
+        <div style="display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--team) 40%, transparent); background: var(--accent-soft); color: inherit; font: inherit; text-align: left; cursor: pointer">
           <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
             <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 18px; font-weight: 800">2025/26</span>
             <span style="font-size: 12px; font-weight: 600; color: var(--ink-2)">41 apps · avg 7.48</span>
@@ -94,7 +94,7 @@ body{margin:0}
             <span style="display: flex; flex-direction: column; align-items: center"><span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 20px; font-weight: 800; color: var(--gold)">24</span><span style="{{tileLabel}}">Goals</span></span>
             <span style="display: flex; flex-direction: column; align-items: center"><span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 20px; font-weight: 800; color: #5aa9ff">9</span><span style="{{tileLabel}}">Assists</span></span>
           </span>
-        </button>
+        </div>
       </section>
 
       <section style="order: 13; display: flex; flex-direction: column; gap: 8px">
@@ -131,7 +131,7 @@ body{margin:0}
             <div style="border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface-2); overflow: hidden">
               <div style="padding: 9px 11px 4px; {{tileLabel}}">{{g.label}}</div>
               <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3">
-                <button type="button" style="width: 100%; min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 11px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: var(--ink-2); font: 600 12px Archivo, sans-serif; text-align: left; cursor: pointer"><span>{{r.name}}</span><b style="color: var(--accent-strong)">{{r.n}}</b></button>
+                <button onClick="{{r.go}}" type="button" style="width: 100%; min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 11px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: var(--ink-2); font: 600 12px Archivo, sans-serif; text-align: left; cursor: pointer"><span>{{r.name}}</span><b style="color: var(--accent-strong)">{{r.n}}</b></button>
               </sc-for>
             </div>
           </sc-for>
@@ -259,7 +259,7 @@ body{margin:0}
           <h3 style="{{h3}}">Favourite opponents</h3>
           <div style="border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); overflow: hidden">
             <sc-for list="{{favOpp}}" as="o" hint-placeholder-count="3">
-              <button type="button" style="{{o.rowStyle}}"><span style="width: 24px; height: 24px; flex: none; border-radius: 6px; background: linear-gradient(150deg, {{o.color}}, color-mix(in srgb, {{o.color}} 52%, #000)); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: 800">{{o.short}}</span><span style="flex: 1; font-size: 13px; font-weight: 700">{{o.name}}</span><span style="font-size: 12px; font-weight: 800; color: var(--gold)">{{o.g}} G</span></button>
+              <div style="{{o.rowStyle}}"><span style="width: 24px; height: 24px; flex: none; border-radius: 6px; background: linear-gradient(150deg, {{o.color}}, color-mix(in srgb, {{o.color}} 52%, #000)); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: 800">{{o.short}}</span><span style="flex: 1; font-size: 13px; font-weight: 700">{{o.name}}</span><span style="font-size: 12px; font-weight: 800; color: var(--gold)">{{o.g}} G</span></div>
             </sc-for>
           </div>
         </section>
@@ -298,7 +298,7 @@ body{margin:0}
         <div style="border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); overflow: hidden">
           <div style="display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 44px) 52px; padding: 8px 12px; font-size: 11px; font-weight: 700; color: var(--ink-3); text-align: right"><span style="text-align: left">Season</span><span>Apps</span><span>G</span><span>A</span><span>Rating</span></div>
           <sc-for list="{{seasonRows}}" as="s" hint-placeholder-count="4">
-            <button type="button" style="width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 44px) 52px; align-items: center; min-height: 44px; padding: 0 12px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: var(--ink); font: 600 13px Archivo, sans-serif; text-align: right; cursor: pointer"><span style="text-align: left; font-weight: 800">{{s.name}}</span><span style="color: var(--ink-2)">{{s.apps}}</span><span style="color: var(--gold); font-weight: 800">{{s.g}}</span><span style="color: #5aa9ff; font-weight: 800">{{s.a}}</span><span style="font-weight: 800; color: {{s.rc}}">{{s.r}}</span></button>
+            <div style="width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 44px) 52px; align-items: center; min-height: 44px; padding: 0 12px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: var(--ink); font: 600 13px Archivo, sans-serif; text-align: right; cursor: pointer"><span style="text-align: left; font-weight: 800">{{s.name}}</span><span style="color: var(--ink-2)">{{s.apps}}</span><span style="color: var(--gold); font-weight: 800">{{s.g}}</span><span style="color: #5aa9ff; font-weight: 800">{{s.a}}</span><span style="font-weight: 800; color: {{s.rc}}">{{s.r}}</span></div>
           </sc-for>
         </div>
       </section>
@@ -311,7 +311,7 @@ body{margin:0}
         <div style="border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); overflow: hidden">
           <div style="display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 44px) 52px; padding: 8px 12px; font-size: 11px; font-weight: 700; color: var(--ink-3); text-align: right"><span style="text-align: left">Competition</span><span>Apps</span><span>G</span><span>A</span><span>Rating</span></div>
           <sc-for list="{{compRows}}" as="s" hint-placeholder-count="4">
-            <button type="button" style="width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 44px) 52px; align-items: center; min-height: 44px; padding: 0 12px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: var(--ink); font: 600 13px Archivo, sans-serif; text-align: right; cursor: pointer"><span style="text-align: left; display: flex; align-items: center; gap: 7px; font-weight: 700"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{s.color}}"></span>{{s.name}}</span><span style="color: var(--ink-2)">{{s.apps}}</span><span style="color: var(--gold); font-weight: 800">{{s.g}}</span><span style="color: #5aa9ff; font-weight: 800">{{s.a}}</span><span style="font-weight: 800; color: {{s.rc}}">{{s.r}}</span></button>
+            <button onClick="{{s.go}}" type="button" style="width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 44px) 52px; align-items: center; min-height: 44px; padding: 0 12px; border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: var(--ink); font: 600 13px Archivo, sans-serif; text-align: right; cursor: pointer"><span style="text-align: left; display: flex; align-items: center; gap: 7px; font-weight: 700"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{s.color}}"></span>{{s.name}}</span><span style="color: var(--ink-2)">{{s.apps}}</span><span style="color: var(--gold); font-weight: 800">{{s.g}}</span><span style="color: #5aa9ff; font-weight: 800">{{s.a}}</span><span style="font-weight: 800; color: {{s.rc}}">{{s.r}}</span></button>
           </sc-for>
         </div>
       </section>
@@ -319,7 +319,7 @@ body{margin:0}
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onEdit":{"editor":null},"onOpenMatch":{"editor":null},"onAcrossSaves":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":900,"height":2316}}'>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"onClose":{"editor":null},"onEdit":{"editor":null},"onOpenMatch":{"editor":null},"onOpenPlayer":{"editor":null},"onOpenCompetition":{"editor":null},"onAcrossSaves":{"editor":null},"onToggleExpand":{"editor":null},"$preview":{"width":900,"height":2316}}'>
 const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--warn:#f5b945;--gold:#f5c451;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
 const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--warn:#a16207;--gold:#9a6f00;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--gold-soft:rgba(154,111,0,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
 const rc = (r) => r >= 8 ? 'var(--pos)' : r >= 7.3 ? 'var(--accent-strong)' : 'var(--warn)';
@@ -331,6 +331,7 @@ class Component extends DCLogic {
     this.state = { legend: true, comp: 'all' };
   }
   renderVals() {
+    const self = this;
     const mobile = (this.props.variant ?? 'desktop') === 'mobile';
     const light = (this.props.theme ?? 'dark') === 'light';
     const openMatch = () => { if (this.props.onOpenMatch) this.props.onOpenMatch(); };
@@ -364,7 +365,7 @@ class Component extends DCLogic {
       debut: [{ label: 'Debut', opp: 'vs Maccabi Netanya', sub: '12/08/23 · W 2–0 · 6.9', open: openMatch }, { label: 'Last match', opp: "vs Hapoel Be'er Sheva", sub: '18/10/26 · W 3–1 · 8.4', open: openMatch }],
       clutch: [{ label: 'Late goals', value: 12, color: 'var(--accent-strong)' }, { label: 'Goals in wins', value: 48, color: 'var(--accent-strong)' }, { label: 'Penalties', value: 9, color: 'var(--ink)' }],
       minutes: [['Minutes', '11,840', true], ['Starts', '134'], ['Off bench', '14'], ['Goals / 90', '0.46', true], ['Assists / 90', '0.17'], ['Mins / goal', '194']].map((m) => ({ label: m[0], value: m[1], color: m[2] ? 'var(--accent-strong)' : 'var(--ink)' })),
-      partners: [{ label: 'Set up by', rows: [{ name: '[Player D]', n: 14 }, { name: '[Player B]', n: 11 }, { name: '[Player G]', n: 6 }] }, { label: 'Assists for', rows: [{ name: '[Player C]', n: 6 }, { name: '[Player B]', n: 5 }, { name: '[Player E]', n: 3 }] }],
+      partners: ((gs) => gs.map((g) => Object.assign({}, g, { rows: g.rows.map((r) => Object.assign({}, r, { go: () => { if (self.props.onOpenPlayer) self.props.onOpenPlayer(r.name); } })) })))([{ label: 'Set up by', rows: [{ name: '[Player D]', n: 14 }, { name: '[Player B]', n: 11 }, { name: '[Player G]', n: 6 }] }, { label: 'Assists for', rows: [{ name: '[Player C]', n: 6 }, { name: '[Player B]', n: 5 }, { name: '[Player E]', n: 3 }] }]),
       milestones: [['50th goal', '12/03/26 · vs Beitar Jerusalem', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'], ['100th appearance', '02/11/25 · vs Hapoel Tel Aviv', 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', 'M12 3v0'], ['20th assist', '14/09/26 · vs Bnei Sakhnin', 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z', 'M12 3v0'], ['First hat-trick', '03/02/25 · vs Ironi Tiberias', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z']]
         .map((m, i) => ({ title: m[0], sub: m[1], d1: m[2], d2: m[3], rowStyle: 'display: flex; align-items: center; gap: 10px; min-height: 48px;' + (i > 0 ? ' border-top: 1px solid var(--line-soft);' : ''), iconStyle: 'width: 30px; height: 30px; flex: none; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent-strong)' })),
       statGrid: [{ label: 'Apps', value: 148, color: 'var(--ink)' }, { label: 'Goals', value: 61, color: 'var(--gold)' }, { label: 'Assists', value: 22, color: '#5aa9ff' }, { label: 'Rating', value: '7.31', color: rc(7.31) }],
@@ -376,6 +377,7 @@ class Component extends DCLogic {
           resStyle: 'flex: none; font-size: 11px; font-weight: 800; padding: 3px 7px; border-radius: 6px; ' + (r[7] === 'w' ? 'background: var(--pos-soft); color: var(--pos)' : r[7] === 'd' ? 'background: var(--surface-3); color: var(--ink-2)' : 'background: var(--neg-soft); color: var(--neg)') })),
       homeAway: [{ label: 'HOME', apps: 74, g: 35, a: 12, wdl: '52W · 12D · 10L', tone: 'var(--pos)' }, { label: 'AWAY', apps: 74, g: 26, a: 10, wdl: '40W · 15D · 19L', tone: 'var(--accent-strong)' }],
       minutesBars: minutes.map((m) => ({ l: m[0], n: m[1], style: 'width: 100%; border-radius: 5px 5px 2px 2px; height: ' + Math.round(m[1] / 13 * 46) + 'px; background: var(--gold)' })),
+      edit: () => { if (this.props.onEdit) this.props.onEdit('[Player A]'); },
       favOpp: [['HHA', 'Hapoel Haifa', '#b91c1c', 8], ['BEI', 'Beitar Jerusalem', '#ca8a04', 7], ['NET', 'Maccabi Netanya', '#eab308', 6]].map((o, i) => ({ short: o[0], name: o[1], color: o[2], g: o[3], rowStyle: ROW(i) })),
       hauls: [[4, 'Ironi Tiberias', '03/02/25 · W 5–0'], [3, 'Hapoel Jerusalem', '19/04/26 · W 4–1'], [3, 'Bnei Sakhnin', '07/12/25 · W 3–2']].map((h, i) => ({ n: h[0], opp: h[1], sub: h[2], open: openMatch, rowStyle: ROW(i) })),
       streak: [['24/08', 'NET', '1', 7.6], ['31/08', 'HTA', '2', 8.3], ['14/09', 'BNS', '1', 7.4], ['21/09', 'NET', '1', 8.1], ['04/10', 'RAP', '1', 7.6], ['11/10', 'HHA', '1', 7.2], ['18/10', 'HBS', '2', 8.4]].map((s) => ({ date: s[0], short: s[1], g: s[2] + 'G', rating: s[3].toFixed(1), ratingStyle: chip(s[3], 34) + '; margin-top: 3px; font-size: 11px; padding: 3px 0', open: openMatch })),
@@ -384,7 +386,7 @@ class Component extends DCLogic {
       seasonRows: [['2026/27', 13, 10, 3, 7.55], ['2025/26', 41, 24, 9, 7.48], ['2024/25', 47, 17, 6, 7.22], ['2023/24', 47, 10, 4, 7.08]].map((s) => ({ name: s[0], apps: s[1], g: s[2], a: s[3], r: s[4].toFixed(2), rc: rc(s[4]) })),
       compChips: ['all', '2026/27', '2025/26', '2024/25', '2023/24'].map((k) => ({ label: k === 'all' ? 'All seasons' : k, pressed: comp === k ? 'true' : 'false', pick: () => this.setState({ comp: k }),
         style: 'flex: none; height: 34px; padding: 0 12px; border-radius: 999px; font: 700 12px Archivo, sans-serif; cursor: pointer; ' + (comp === k ? 'background: var(--team); color: var(--on-team); border: 1px solid transparent' : 'background: transparent; color: var(--ink-2); border: 1px solid var(--line)') })),
-      compRows: (COMP[comp] || COMP['all']).map((c) => ({ name: c[0], color: c[1], apps: c[2], g: c[3], a: c[4], r: c[5].toFixed(2), rc: rc(c[5]) }))
+      compRows: (COMP[comp] || COMP['all']).map((c) => ({ go: () => { if (this.props.onOpenCompetition) this.props.onOpenCompetition(c[0]); }, name: c[0], color: c[1], apps: c[2], g: c[3], a: c[4], r: c[5].toFixed(2), rc: rc(c[5]) }))
     };
   }
 }
