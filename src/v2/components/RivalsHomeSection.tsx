@@ -4,6 +4,7 @@ import { clubBrandColors } from '../lib/clubColor';
 import { readableForeground } from '../lib/colorNames';
 import { ClubCrest } from './ClubCrest';
 import { playerDisplayName } from '../lib/playerDisplay';
+import { usePreferences } from '../hooks/PreferencesProvider';
 
 /* ──────────────────────────────────────────────────────────────────────────
    RivalsHomeSection — a summary card at the bottom of the Home tab that
@@ -25,6 +26,8 @@ type Record = {
   goalsFor: number;
   goalsAgainst: number;
   totalMatches: number;
+  /** Last five meetings, oldest → newest. */
+  last5?: Array<'W' | 'D' | 'L'>;
 };
 
 type EnrichedRival = {
@@ -59,6 +62,7 @@ export function RivalsHomeSection({
 }) {
   const [rivals, setRivals] = React.useState<EnrichedRival[] | null>(null);
   const [expandedId, setExpandedId] = React.useState<number | null>(null);
+  const { legacy } = usePreferences();
 
   const load = React.useCallback(async () => {
     try {
@@ -86,15 +90,15 @@ export function RivalsHomeSection({
 
   return (
     <section
-      className="rounded-lg p-3 mt-3"
-      style={{
+      className={legacy ? 'rounded-lg p-3 mt-3' : 'hb-rivals mt-6'}
+      style={legacy ? {
         background: 'var(--surface-2, var(--surface))',
         border: '1px solid var(--line-soft)',
-      }}
+      } : undefined}
     >
       <div className="flex items-center justify-between gap-2 mb-2">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-[color:var(--ink-3)]">
-          Rivals · {rivals.length}
+          {legacy ? `Rivals · ${rivals.length}` : 'Rivals'}
         </p>
         {onOpenSettings && (
           <button
@@ -110,7 +114,7 @@ export function RivalsHomeSection({
       {rivals.length === 0 ? (
         <EmptyState onOpenSettings={onOpenSettings} />
       ) : (
-        <ul className="space-y-2">
+        <ul className={legacy ? 'space-y-2' : 'hb-rivals-grid'}>
           {rivals.map((r) => (
             <li key={r.id}>
               <RivalCard
@@ -160,6 +164,7 @@ function RivalCard({
   userClubName: string | null;
   onOpenStats?: (rivalId: number) => void;
 }) {
+  const { legacy } = usePreferences();
   const clubName = rival.club_name;
   const managerName = rival.manager_name;
   const displayName = clubName ?? managerName ?? 'Unknown rival';
@@ -251,6 +256,34 @@ function RivalCard({
           </div>
         </button>
 
+        {!legacy && h2h && h2h.totalMatches > 0 && (
+          <div className="hb-rv-tiles">
+            <div>
+              <span className="l">Win rate</span>
+              <b>{Math.round((h2h.wins / h2h.totalMatches) * 100)}%</b>
+              <span className="bar" aria-hidden>
+                <i className="w" style={{ flex: h2h.wins }} />
+                <i className="d" style={{ flex: h2h.draws }} />
+                <i className="lo" style={{ flex: h2h.losses }} />
+              </span>
+            </div>
+            <div>
+              <span className="l">Goals</span>
+              <b>{h2h.goalsFor}–{h2h.goalsAgainst}</b>
+              <span className={'gd ' + (h2h.goalsFor - h2h.goalsAgainst >= 0 ? 'pos' : 'neg')}>
+                {h2h.goalsFor - h2h.goalsAgainst >= 0 ? '+' : ''}{h2h.goalsFor - h2h.goalsAgainst} GD
+              </span>
+            </div>
+            {h2h.last5 && h2h.last5.length > 0 && (
+              <div>
+                <span className="l">Last {h2h.last5.length}</span>
+                <span className="pips">
+                  {h2h.last5.map((r, i) => <span key={i} className={'pip ' + r.toLowerCase()}>{r}</span>)}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
         {expanded && (
           <div
             className="px-3 pb-3 pt-1 space-y-2"

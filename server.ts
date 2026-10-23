@@ -13457,7 +13457,7 @@ app.get('/api/saves/:saveId/rivals', async (req, res) => {
         r.club_name,
       )) as Array<{ id: number; stadium_name: string; note: string | null }>;
       const matches = (await db.all(
-        `SELECT m.venue, m.goals_for, m.goals_against, m.stadium,
+        `SELECT m.id, m.match_date, m.venue, m.goals_for, m.goals_against, m.stadium,
                 m.opponent_formation, m.opponent_manager
          FROM matches m
          JOIN seasons s ON s.id = m.season_id
@@ -13465,6 +13465,8 @@ app.get('/api/saves/:saveId/rivals', async (req, res) => {
          WHERE t.save_id = ? AND m.opponent = ?`,
         saveId, r.club_name,
       )) as Array<{
+        id: number;
+        match_date: string | null;
         venue: string | null;
         goals_for: number | null;
         goals_against: number | null;
@@ -13498,6 +13500,15 @@ app.get('/api/saves/:saveId/rivals', async (req, res) => {
         bump(formations, m.opponent_formation);
         bump(managers, m.opponent_manager);
       }
+      // Last five meetings, oldest → newest — the form pips on the Home card.
+      const last5 = [...matches]
+        .sort((x, y) => String(x.match_date ?? '').localeCompare(String(y.match_date ?? '')) || x.id - y.id)
+        .slice(-5)
+        .map((m) => {
+          const gf = Number(m.goals_for ?? 0); const ga = Number(m.goals_against ?? 0);
+          return gf > ga ? 'W' : gf < ga ? 'L' : 'D';
+        });
+      (h2h as H2H & { last5?: string[] }).last5 = last5;
       const pickTop = (m: Map<string, number>): string | null => {
         let best: string | null = null;
         let bestCount = 0;

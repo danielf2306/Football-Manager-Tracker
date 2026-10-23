@@ -42,6 +42,7 @@ import { MonthlySummarySheet } from './MonthlySummarySheet';
 import { ClutchSheet } from './ClutchSheet';
 import { downloadSeasonCard } from '../lib/seasonCard';
 import { useToast } from '../hooks/ToastProvider';
+import { HeaderTools } from '../components/HeaderTools';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SaveScope — the in-save shell. Owns:
@@ -186,6 +187,8 @@ export type SaveScopeProps = {
    *  PlayerProfileSheet. AppV2 flips to Player Universe with that
    *  player pre-selected. */
   onOpenPlayerUniverse?: (playerName: string) => void;
+  /** Opens the in-game plugin screen (owned by AppV2) — the header chip. */
+  onOpenPlugin?: () => void;
 };
 
 export function SaveScope({
@@ -197,6 +200,7 @@ export function SaveScope({
   initialPushNav,
   onPushNavConsumed,
   onOpenPlayerUniverse,
+  onOpenPlugin,
 }: SaveScopeProps) {
   // Subscribe to team-colour override changes at the root of the in-save
   // shell so every descendant (matches list, dashboard, KPIs, medallions)
@@ -775,6 +779,14 @@ export function SaveScope({
         onBackToHome={onBackToHome}
         onOpenSettings={onOpenSettings}
         onEditClub={activeSave.team_name ? () => setEditingClub(true) : undefined}
+        desktopTools={
+          <HeaderTools
+            saveId={activeSave.id}
+            onOpenPlugin={onOpenPlugin}
+            onAddManually={() => setAddMatchOpen(true)}
+            onUpload={() => setUploadOpen(true)}
+          />
+        }
         headerActions={
           <>
             <MatchCountAnomalyBadge />

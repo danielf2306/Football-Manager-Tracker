@@ -46,6 +46,9 @@ export type Preferences = {
    *  (the default dark/light page surface). When set it overrides the flat
    *  base behind every screen via the --app-bg token + data-bg attribute. */
   bgTint: string | null;
+  /** Legacy design: true shows the classic V10 layouts; false (default) the
+   *  Broadcast refresh. Mirrored onto <html data-design> for the CSS. */
+  legacy: boolean;
 };
 
 const DENSITY_KEY = 'fm-v10-density';
@@ -54,6 +57,7 @@ const ADVANCED_KEY = 'fm-v10-advanced';
 const BALL_KEY = 'fm-v10-ball';
 const CARDOP_KEY = 'fm-v10-cardop';
 const BGTINT_KEY = 'fm-v10-bgtint';
+const LEGACY_KEY = 'fm-v10-legacy';
 
 export const PREFERENCE_DEFAULTS: Preferences = {
   density: 'regular',
@@ -62,6 +66,7 @@ export const PREFERENCE_DEFAULTS: Preferences = {
   ball: 'auto',
   cardOp: 65,
   bgTint: null,
+  legacy: false,
 };
 
 const BALL_VALUES: readonly Ball[] = [
@@ -169,14 +174,24 @@ function readBgTint(): string | null {
   return PREFERENCE_DEFAULTS.bgTint;
 }
 
+function readLegacy(): boolean {
+  try {
+    return localStorage.getItem(LEGACY_KEY) === 'true';
+  } catch {
+    /* ignore */
+  }
+  return PREFERENCE_DEFAULTS.legacy;
+}
+
 // data-ball is intentionally NOT written here — it's resolved separately by
 // BallController (auto needs the active save's league, unknown at boot).
-function writeAttributes(prefs: Pick<Preferences, 'density' | 'pitch' | 'advanced' | 'cardOp' | 'bgTint'>): void {
+function writeAttributes(prefs: Pick<Preferences, 'density' | 'pitch' | 'advanced' | 'cardOp' | 'bgTint' | 'legacy'>): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   root.setAttribute('data-density', prefs.density);
   root.setAttribute('data-pitch', prefs.pitch);
   root.setAttribute('data-adv', prefs.advanced ? 'on' : 'off');
+  root.setAttribute('data-design', prefs.legacy ? 'legacy' : 'broadcast');
   // The glass card token: scales every .fmx-glass / var(--card-bg) surface live.
   root.style.setProperty('--card-op', String(prefs.cardOp));
   // Custom background tint: the --app-bg token + data-bg='custom' switch the
@@ -199,6 +214,7 @@ export function applyStoredPreferences(): void {
     advanced: readAdvanced(),
     cardOp: readCardOp(),
     bgTint: readBgTint(),
+    legacy: readLegacy(),
   });
 }
 
@@ -216,6 +232,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     ball: readBall(),
     cardOp: readCardOp(),
     bgTint: readBgTint(),
+    legacy: readLegacy(),
   }));
 
   // Keep <html> data-* attributes in sync with state on every change.
@@ -240,7 +257,9 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
                     ? CARDOP_KEY
                     : key === 'bgTint'
                       ? BGTINT_KEY
-                      : ADVANCED_KEY;
+                      : key === 'legacy'
+                        ? LEGACY_KEY
+                        : ADVANCED_KEY;
           // bgTint is nullable: clear the key on reset instead of storing "null".
           if (key === 'bgTint' && !value) {
             try { localStorage.removeItem(BGTINT_KEY); } catch { /* private mode */ }
