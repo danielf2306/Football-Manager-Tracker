@@ -262,6 +262,17 @@ When reading match screenshots that show goal events with scorer and assister:
 
 This is critical for correctly attributing goals and assists from Football Manager screenshots.
 
+### Opposition scorers
+
+Their goals are stored per match in `match_opposition_goals` (scorer name,
+minute, penalty) for **every** opponent — from the OCR tool's
+`opposition_goal_events`, the plugin's match, or a report's Match Events
+tile; back-filling an existing match adds them only when it has none. The
+season stats payload carries them as `matches[].opposition_goal_events`;
+the match sheet merges them into Key moments (`src/v2/lib/matchTimeline.ts`)
+and the opponent's page lists them as "N vs you"
+(`/api/teams/:team/opposition-players`, `source: 'discovered'`).
+
 ### In-game plugin (`plugin/`)
 
 `plugin/FMTrackerBridge` is a BepInEx 6 IL2CPP plugin that runs inside FM26

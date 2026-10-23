@@ -16,6 +16,7 @@ import { sanitizePlayerStats, playerStatColumns, formatPlayerStat, type PlayerSt
 import { TeamComparisonCard } from '../components/TeamComparisonCard';
 import { PlayerAvatar } from '../components/PlayerAvatar';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
+import { matchTimeline, type OppositionGoal } from '../lib/matchTimeline';
 
 /* ──────────────────────────────────────────────────────────────────────────
    MatchDetailSheet — slides up (mobile) / in (desktop) when a match is
@@ -81,6 +82,8 @@ export type FullMatch = {
   opponent_formation?: string | null;
   stadium?: string | null;
   goal_events?: GoalEvent[];
+  /** Their scorers (match_opposition_goals). */
+  opposition_goal_events?: OppositionGoal[];
   player_stats?: MatchPlayerStat[];
   /** Both teams' stats from FM's match report (in-game plugin) — JSON. */
   fm_team_stats?: string | null;
@@ -272,9 +275,10 @@ function MatchDetailBody({
     return { byId, cols: playerStatColumns([...byId.values()]) };
   }, [squad, fmData]);
 
-  const goals = React.useMemo(
-    () => (match.goal_events ?? []).slice().sort((a, b) => a.minute - b.minute),
-    [match.goal_events],
+  // Key moments: our goals and theirs, by minute.
+  const timeline = React.useMemo(
+    () => matchTimeline(match.goal_events, match.opposition_goal_events),
+    [match.goal_events, match.opposition_goal_events],
   );
 
   // Performance metrics — rings only; the advanced-stats tiles live in
@@ -385,19 +389,29 @@ function MatchDetailBody({
       )}
 
       {/* Key moments — goal timeline. */}
-      {goals.length > 0 && (
+      {timeline.length > 0 && (
         <section>
           <SecLabel>Key moments</SecLabel>
           <div className="relative">
-            {goals.map((g, i) => (
-              <GoalMoment
-                key={g.id}
-                event={g}
-                first={i === 0}
-                last={i === goals.length - 1}
-                onSelectPlayer={onSelectPlayer}
-              />
-            ))}
+            {timeline.map((t, i) =>
+              t.side === 'us' ? (
+                <GoalMoment
+                  key={t.key}
+                  event={t.event}
+                  first={i === 0}
+                  last={i === timeline.length - 1}
+                  onSelectPlayer={onSelectPlayer}
+                />
+              ) : (
+                <OppositionGoalMoment
+                  key={t.key}
+                  event={t.event}
+                  opponent={match.opponent}
+                  first={i === 0}
+                  last={i === timeline.length - 1}
+                />
+              ),
+            )}
           </div>
         </section>
       )}
@@ -832,6 +846,45 @@ function GoalMoment({
               )}
             </div>
           )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A goal against us in the Key moments timeline: their colour, the
+ *  scorer and the club, not tappable (not one of our players). */
+function OppositionGoalMoment({
+  event,
+  opponent,
+  first,
+  last,
+}: {
+  event: OppositionGoal;
+  opponent: string;
+  first: boolean;
+  last: boolean;
+  key?: React.Key;
+}) {
+  return (
+    <div className="flex gap-3">
+      <div className="relative flex-none" style={{ width: 16 }}>
+        <div style={{ position: 'absolute', left: 7, top: first ? '50%' : 0, bottom: last ? '50%' : 0, width: 2, background: 'var(--line-soft)' }} />
+        <div
+          style={{ position: 'absolute', left: 2, top: '50%', transform: 'translateY(-50%)', width: 12, height: 12, borderRadius: '50%', background: 'var(--neg)', boxShadow: '0 0 0 3px var(--surface)' }}
+        />
+      </div>
+      <div className="flex-1 flex items-center gap-2" style={{ padding: '11px 0', borderBottom: last ? 'none' : '1px solid var(--line-soft)' }}>
+        <span className="fmx-num" style={{ fontWeight: 800, fontSize: 12.5, color: 'var(--neg)', width: 30 }}>
+          {event.minute != null ? `${event.minute}'` : '–'}
+        </span>
+        <span aria-hidden style={{ fontSize: 13, opacity: 0.7 }}>⚽</span>
+        <div className="flex-1 min-w-0">
+          <div className="truncate" style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--ink-2)' }}>
+            {event.scorer_name}
+            {event.is_penalty && <span style={{ color: 'var(--warn)', marginLeft: 4, fontSize: 11, fontWeight: 600 }}>(pen)</span>}
+          </div>
+          <div className="truncate" style={{ fontSize: 11, color: 'var(--ink-3)' }}>{opponent}</div>
         </div>
       </div>
     </div>
