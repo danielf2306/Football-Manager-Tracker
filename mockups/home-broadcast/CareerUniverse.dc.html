@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Career Universe</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <!-- header -->
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <button type="button" onClick="{{back}}" style="align-self: flex-start; border: 0; background: none; padding: 0; cursor: pointer; font: 800 11px Archivo, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-3)">← My Saves</button>
+    <h1 style="{{h1}}">Career Universe</h1>
+    <div style="font-size: 14px; font-weight: 600; color: var(--ink-3)">4 saves · 16 seasons · all-time</div>
+  </div>
+
+  <!-- hero lower-third -->
+  <div style="border-radius: 16px; overflow: hidden; border: 1px solid var(--line-soft); background: color-mix(in srgb, var(--surface) 82%, transparent); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px)">
+    <div style="height: 4px; background: linear-gradient(90deg, var(--team), color-mix(in srgb, var(--team) 40%, var(--gold)))"></div>
+    <div style="{{segRow}}">
+      <sc-for list="{{segs}}" as="s" hint-placeholder-count="6"><div style="{{s.style}}"><div style="font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3)">{{s.k}}</div><div style="{{s.vStyle}}">{{s.v}}</div></div></sc-for>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 16px 12px; border-top: 1px solid var(--line-soft); font-size: 13px; font-weight: 600; color: var(--ink-3)">
+      <span><b style="color: var(--ink)">320</b>W · <b style="color: var(--ink)">138</b>D · <b style="color: var(--ink)">142</b>L</span>
+      <span>GD <b style="color: var(--pos)">+362</b></span>
+      <span><b style="color: var(--ink)">1.83</b> PPM</span>
+      <sc-if value="{{notMobile}}" hint-placeholder-val="{{ true }}"><span><b style="color: var(--ink)">213</b> clean sheets</span><span><b style="color: var(--ink)">74</b> grounds visited</span></sc-if>
+    </div>
+  </div>
+
+  <!-- category chips -->
+  <div style="{{chipBar}}">
+    <sc-for list="{{cats}}" as="c" hint-placeholder-count="7"><button type="button" aria-pressed="{{c.on}}" onClick="{{c.go}}" style="{{c.style}}"><span aria-hidden="true">{{c.emoji}}</span>{{c.label}}</button></sc-for>
+  </div>
+
+  <!-- feed -->
+  <div style="{{feed}}">
+    <sc-for list="{{cards}}" as="card" hint-placeholder-count="6">
+      <section style="{{cardStyle}}">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px"><h2 style="margin: 0; font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2)">{{card.title}}</h2><span style="font-size: 11px; font-weight: 600; color: var(--ink-3); text-align: right">{{card.meta}}</span></div>
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <sc-for list="{{card.blocks}}" as="b" hint-placeholder-count="2">
+            <!-- saves ladder -->
+            <sc-if value="{{b.isLadder}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 6px"><sc-for list="{{b.rows}}" as="r" hint-placeholder-count="4"><button type="button" onClick="{{r.go}}" title="Open this save" style="{{r.style}}">
+              <span style="{{r.crest}}">{{r.short}}</span>
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</span><span style="display: block; font-size: 11.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.meta}}</span></span>
+              <span style="text-align: right; flex: none"><span style="display: block; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 16px; font-weight: 800; color: var(--c)">{{r.rate}}</span><span style="display: block; font-size: 11px; color: var(--ink-3)">{{r.rec}}</span></span>
+            </button></sc-for></div></sc-if>
+            <!-- verdict -->
+            <sc-if value="{{b.isVerdict}}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; gap: 16px">
+              <div role="img" aria-label="{{b.aria}}" style="{{b.ring}}"><div style="position: absolute; inset: 8px; border-radius: 50%; background: var(--surface)"></div><div style="position: relative; text-align: center"><div style="{{b.bigStyle}}">{{b.big}}</div><div style="font-size: 9px; font-weight: 800; letter-spacing: .12em; color: var(--ink-3); margin-top: 2px">WIN</div></div></div>
+              <div style="flex: 1; min-width: 0"><div style="font-size: 10px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">{{b.lab}}</div><div style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 24px; font-weight: 800; margin: 2px 0 7px">{{b.rec}}</div><div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{b.pills}}" as="p" hint-placeholder-count="3"><span style="{{p.style}}">{{p.t}}</span></sc-for></div></div>
+            </div></sc-if>
+            <!-- WDL bar -->
+            <sc-if value="{{b.isWdl}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 2px; height: 9px; border-radius: 6px; overflow: hidden"><span style="{{b.w}}"></span><span style="{{b.d}}"></span><span style="{{b.l}}"></span></div></sc-if>
+            <!-- split cells -->
+            <sc-if value="{{b.isSplit}}" hint-placeholder-val="{{ false }}"><div style="{{b.grid}}"><sc-for list="{{b.cells}}" as="c" hint-placeholder-count="2"><div style="{{c.style}}">
+              <div style="{{c.labStyle}}">{{c.l}}</div>
+              <div title="{{c.title}}" style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 20px; font-weight: 800; margin: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.v}}</div>
+              <div style="display: flex; justify-content: space-between; gap: 6px; font-size: 11.5px; font-weight: 700"><span style="color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.m1}}</span><span style="{{c.m2Style}}">{{c.m2}}</span></div>
+              <sc-if value="{{c.hasSub}}" hint-placeholder-val="{{ false }}"><div style="font-size: 10.5px; color: var(--ink-3); margin-top: 3px; display: flex; align-items: center; gap: 5px"><span style="{{c.dot}}"></span>{{c.sub}}</div></sc-if>
+              <sc-if value="{{c.hasBar}}" hint-placeholder-val="{{ true }}"><div style="height: 5px; border-radius: 5px; background: var(--surface-3); margin-top: 7px; overflow: hidden"><i style="{{c.bar}}"></i></div></sc-if>
+            </div></sc-for></div></sc-if>
+            <!-- label -->
+            <sc-if value="{{b.isLab}}" hint-placeholder-val="{{ false }}"><div style="font-size: 10px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)">{{b.t}}<span style="color: var(--ink-4); letter-spacing: 0; text-transform: none; font-weight: 600">{{b.sub}}</span></div></sc-if>
+            <!-- hbars -->
+            <sc-if value="{{b.isHbars}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 8px"><sc-for list="{{b.rows}}" as="r" hint-placeholder-count="5"><div style="{{r.grid}}">
+              <span style="font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 5px"><sc-for list="{{r.dots}}" as="d" hint-placeholder-count="1"><i style="{{d.style}}"></i></sc-for>{{r.label}}</span>
+              <span style="height: 8px; border-radius: 6px; background: var(--surface-3); overflow: hidden"><i style="{{r.bar}}"></i></span>
+              <span style="font-size: 12.5px; font-weight: 800; text-align: right">{{r.value}}</span>
+            </div></sc-for></div></sc-if>
+            <!-- metric chips -->
+            <sc-if value="{{b.isChips}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{b.chips}}" as="c" hint-placeholder-count="3"><button type="button" aria-pressed="{{c.on}}" onClick="{{c.go}}" style="{{c.style}}">{{c.t}}</button></sc-for></div></sc-if>
+            <!-- rank rows (expandable) -->
+            <sc-if value="{{b.isRank}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 4px"><sc-for list="{{b.rows}}" as="r" hint-placeholder-count="6"><button type="button" onClick="{{r.go}}" aria-expanded="{{r.exp}}" title="{{r.hint}}" style="{{r.style}}">
+              <span style="width: 18px; flex: none; font-size: 12px; font-weight: 800; color: var(--ink-3); text-align: right; padding-top: 1px">{{r.rk}}</span>
+              <span style="flex: 1; min-width: 0">
+                <span style="display: flex; justify-content: space-between; gap: 8px; align-items: baseline"><span style="font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}<sc-if value="{{r.hasTag}}" hint-placeholder-val="{{ false }}"><span style="margin-left: 6px; font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: var(--gold-soft); color: var(--gold)">{{r.tag}}</span></sc-if></span><b style="{{r.vStyle}}">{{r.value}}</b></span>
+                <span style="display: block; height: 6px; border-radius: 5px; background: var(--surface-3); overflow: hidden; margin: 5px 0 4px"><sc-if value="{{r.isWdl}}" hint-placeholder-val="{{ false }}"><span style="display: flex; gap: 2px; height: 100%"><span style="{{r.w}}"></span><span style="{{r.d}}"></span><span style="{{r.l}}"></span></span></sc-if><sc-if value="{{r.notWdl}}" hint-placeholder-val="{{ true }}"><i style="{{r.bar}}"></i></sc-if></span>
+                <sc-for list="{{r.subs}}" as="s" hint-placeholder-count="1"><span style="display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--ink-3); line-height: 1.5"><sc-for list="{{s.dots}}" as="d" hint-placeholder-count="1"><i style="{{d.style}}"></i></sc-for>{{s.t}}</span></sc-for>
+              </span>
+            </button></sc-for></div></sc-if>
+            <!-- note -->
+            <sc-if value="{{b.isNote}}" hint-placeholder-val="{{ false }}"><div style="font-size: 11px; color: var(--ink-3)">{{b.t}}</div></sc-if>
+            <!-- key/value -->
+            <sc-if value="{{b.isKv}}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line-soft)"><span style="font-size: 12.5px; color: var(--ink-2); font-weight: 600">{{b.k}}</span><span style="text-align: right"><span style="{{b.vStyle}}">{{b.v}}</span><sc-if value="{{b.hasSmall}}" hint-placeholder-val="{{ false }}"><small style="display: block; font-size: 10px; color: var(--ink-3)">{{b.small}}</small></sc-if></span></div></sc-if>
+            <!-- tiles -->
+            <sc-if value="{{b.isTiles}}" hint-placeholder-val="{{ false }}"><div style="{{b.grid}}"><sc-for list="{{b.tiles}}" as="t" hint-placeholder-count="3"><div style="padding: 11px 10px; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface-2)"><div style="{{t.vStyle}}">{{t.v}}</div><div style="font-size: 9.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); margin-top: 3px">{{t.l}}</div></div></sc-for></div></sc-if>
+            <!-- histogram -->
+            <sc-if value="{{b.isHisto}}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: flex-end; gap: 6px; height: 96px; padding-top: 16px"><sc-for list="{{b.bars}}" as="h" hint-placeholder-count="7"><div style="flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px"><span style="font-size: 10px; font-weight: 800; color: var(--ink-3)">{{h.n}}</span><span style="{{h.style}}"></span><span style="font-size: 10.5px; font-weight: 700; color: var(--ink-3)">{{h.l}}</span></div></sc-for></div></sc-if>
+            <!-- trophy rows -->
+            <sc-if value="{{b.isTrophies}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column"><sc-for list="{{b.rows}}" as="t" hint-placeholder-count="4"><div style="{{t.style}}">
+              <span style="display: flex; justify-content: space-between; gap: 8px"><span style="font-size: 13.5px; font-weight: 700; display: flex; align-items: center; gap: 6px"><i style="{{t.dot}}"></i>{{t.comp}}</span><b style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 15px; color: var(--gold)">×{{t.count}}</b></span>
+              <span style="font-size: 11px; color: var(--ink-3)">{{t.seasons}}</span>
+            </div></sc-for></div></sc-if>
+          </sc-for>
+        </div>
+      </section>
+    </sc-for>
+  </div>
+</div>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"onBack":{"editor":null},"onOpenSave":{"editor":null},"$preview":{"width":1180,"height":2000}}'>
+const DARK = '--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--sky:#5aa9ff;--warn:#f59e0b;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
+const LIGHT = '--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--sky:#1f6fd1;--warn:#b45309;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--gold-soft:rgba(154,111,0,.12);--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
+// GET /api/career/universe — every save at once. The accent is the save with the most matches (Hapoel Tel Aviv, 214).
+const ACCENT = '#d1202f';
+const SAVES = {
+  1: { id: 1, name: 'Maccabi Haifa', short: 'MH', c: '#00A651', league: "Ligat Ha'Al", seasons: 4, matches: 161, w: 102, d: 31, l: 28, rate: 63.4, arch: false },
+  2: { id: 2, name: 'Hapoel Tel Aviv', short: 'HTA', c: '#d1202f', league: 'Liga Leumit', seasons: 6, matches: 214, w: 118, d: 52, l: 44, rate: 55.1, arch: false },
+  3: { id: 3, name: 'Rapid Wien', short: 'RAP', c: '#00843d', league: 'Bundesliga', seasons: 3, matches: 107, w: 49, d: 25, l: 33, rate: 45.8, arch: false },
+  4: { id: 4, name: 'Hapoel Haifa', short: 'HHA', c: '#b91c1c', league: "Ligat Ha'Al", seasons: 3, matches: 118, w: 51, d: 30, l: 37, rate: 43.2, arch: true }
+};
+const BAL = [['Home', 300, 182, 62, 56], ['Away', 288, 132, 72, 84], ['Neutral', 12, 6, 4, 2]];
+const COMPS = [['Super Cup', 3, 66.7], ['State Cup', 25, 64.0], ['Liga Leumit', 152, 61.2], ['ÖFB-Cup', 7, 57.1], ["Ligat Ha'Al", 260, 55.8], ['Toto Cup', 38, 52.6], ['Conference League', 12, 50.0], ['Bundesliga', 93, 44.1]];
+// name, apps, goals, assists, rating, splits [saveId, apps, goals, assists]
+const P = {
+  '[Player T]': [187, 74, 46, 7.42, [[2, 187, 74, 46]]], '[Player B]': [209, 62, 45, 7.11, [[1, 121, 43, 31], [4, 88, 19, 14]]], '[Player A]': [148, 61, 22, 7.31, [[1, 148, 61, 22]]],
+  '[Player Q]': [200, 51, 29, 6.98, [[2, 140, 39, 21], [3, 60, 12, 8]]], '[Player C]': [139, 34, 12, 6.92, [[1, 139, 34, 12]]], '[Player R]': [102, 33, 11, 6.95, [[4, 102, 33, 11]]],
+  '[Player D]': [98, 27, 40, 7.28, [[1, 98, 27, 40]]], '[Player W]': [96, 31, 14, 7.19, [[3, 96, 31, 14]]], '[Player G]': [117, 8, 26, 6.88, [[1, 117, 8, 26]]]
+};
+const PER90 = { contrib: [['[Player A]', 0.94, 83, 7920], ['[Player D]', 0.81, 67, 7440], ['[Player B]', 0.72, 74, 9250], ['[Player E]', 0.55, 30, 4910], ['[Player C]', 0.51, 46, 8120]], goals: [['[Player A]', 0.71, 61, 7920], ['[Player B]', 0.44, 43, 9250], ['[Player C]', 0.40, 34, 7650], ['[Player E]', 0.38, 21, 4910], ['[Player F]', 0.33, 18, 4900]], assists: [['[Player D]', 0.58, 40, 6210], ['[Player G]', 0.31, 26, 7550], ['[Player B]', 0.28, 31, 9960], ['[Player H]', 0.26, 19, 6580], ['[Player A]', 0.23, 22, 8610]] };
+// rival, flagged_by save ids, [W,D,L,GF,GA], home [W,D,L,GF,GA], away
+const RIVALS = [['Maccabi Tel Aviv', [1, 2], [6, 4, 4, 21, 17], [4, 2, 1, 12, 7], [2, 2, 3, 9, 10]], ['Hapoel Haifa', [1], [5, 2, 1, 15, 7], [3, 1, 0, 9, 3], [2, 1, 1, 6, 4]], ['Hapoel Tel Aviv', [1], [4, 3, 1, 12, 8], [3, 1, 0, 7, 3], [1, 2, 1, 5, 5]], ['Austria Wien', [3], [3, 3, 3, 11, 12], [2, 2, 0, 7, 4], [1, 1, 3, 4, 8]], ['Maccabi Haifa', [4], [2, 2, 5, 8, 14], [1, 2, 1, 4, 4], [1, 0, 4, 4, 10]]];
+const GROUNDS = [['Bloomfield Stadium', 118, 71, 27, 20, 60.2], ['Sammy Ofer Stadium', 92, 64, 16, 12, 69.6], ['Allianz Stadion', 54, 30, 11, 13, 55.6], ['Teddy Stadium', 21, 9, 6, 6, 42.9], ['Turner Stadium', 14, 7, 3, 4, 50.0]];
+const DIST = [118, 196, 150, 82, 36, 12, 6];
+const TROPHIES = [['State Cup', 2, ['24/25', '30/31'], [1, 2]], ["Ligat Ha'Al", 1, ['25/26'], [1]], ['Liga Leumit', 1, ['28/29'], [2]], ['Super Cup', 1, ['26/27'], [1]]];
+const CATS = [['all', 'Overview', '🌍'], ['balance', 'Balance', '⚖'], ['players', 'Players', '👤'], ['rivals', 'Rivals', '⚔️'], ['grounds', 'Grounds', '🏟'], ['matches', 'Matches', '⚽'], ['data', 'Data', '📊']];
+const lum = (hex) => { const h = hex.replace('#', ''); return (parseInt(h.slice(0, 2), 16) * 299 + parseInt(h.slice(2, 4), 16) * 587 + parseInt(h.slice(4, 6), 16) * 114) / 1000; };
+const dotStyle = (id) => ({ style: 'display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: ' + SAVES[id].c + '; box-shadow: 0 0 0 1.5px var(--surface)' });
+const noop = () => {};
+const B = (k, o) => Object.assign({ isLadder: false, isVerdict: false, isWdl: false, isSplit: false, isLab: false, isHbars: false, isChips: false, isRank: false, isNote: false, isKv: false, isTiles: false, isHisto: false, isTrophies: false }, { ['is' + k]: true }, o);
+const pill = (t, tone) => ({ t: t, style: 'display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 11.5px; font-weight: 800; ' + (tone === 'pos' ? 'background: var(--pos-soft); color: var(--pos)' : tone === 'neg' ? 'background: var(--neg-soft); color: var(--neg)' : tone === 'gold' ? 'background: var(--gold-soft); color: var(--gold)' : 'background: var(--accent-soft); color: var(--accent-strong)') });
+const verdict = (pct, rec, lab, pills, size) => B('Verdict', { aria: 'Win rate ' + pct + '%', big: pct + '%', rec: rec, lab: lab, pills: pills, bigStyle: "font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: " + Math.round(size * 0.2) + 'px',
+  ring: 'position: relative; flex: none; width: ' + size + 'px; height: ' + size + 'px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(' + (pct >= 50 ? 'var(--pos)' : 'var(--neg)') + ' ' + pct + '%, var(--surface-3) 0)' });
+const wdl = (w, d, l) => { const t = w + d + l || 1; return B('Wdl', { w: 'flex: ' + w + '; background: var(--pos)', d: 'flex: ' + d + '; background: var(--ink-4)', l: 'flex: ' + l + '; background: var(--neg)', _t: t }); };
+const hbars = (rows, lw) => B('Hbars', { rows: rows.map((r) => ({ label: r[0], value: r[2], dots: r[4] || [], grid: 'display: grid; grid-template-columns: ' + lw + 'px minmax(0, 1fr) 46px; gap: 10px; align-items: center', bar: 'display: block; height: 100%; border-radius: 6px; width: ' + Math.max(2, Math.min(100, r[1])) + '%; background: ' + r[3] })) });
+const tiles = (list, cols) => B('Tiles', { grid: 'display: grid; grid-template-columns: repeat(' + cols + ', minmax(0, 1fr)); gap: 8px', tiles: list.map((t) => ({ v: t[0], l: t[1], vStyle: "font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 18px; font-weight: 800; color: " + (t[2] ? 'var(--' + t[2] + ')' : 'var(--ink)') })) });
+const kv = (k, v, small, tone) => B('Kv', { k: k, v: v, small: small || '', hasSmall: !!small, vStyle: 'font-size: 15px; font-weight: 800; color: ' + (tone || 'var(--ink)') });
+
+class Component extends DCLogic {
+  constructor(p) { super(p); let v = 'all'; try { const r = localStorage.getItem('fm-v10-universe-cat'); if (CATS.some((c) => c[0] === r)) v = r; } catch (e) {} this.state = { view: v, open: {}, metric: 'contrib' }; }
+  renderVals() {
+    const st = this.state;
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const mobile = (this.props.variant ?? 'desktop') === 'mobile';
+    const toggle = (key) => () => { const o = Object.assign({}, st.open); o[key] = !o[key]; this.setState({ open: o }); };
+    const openSave = (id) => () => { if (this.props.onOpenSave) this.props.onOpenSave(id); };
+    const merged = (list, valueOf, detail, color, grp) => {
+      const max = Math.max.apply(null, list.map((n) => valueOf(n)));
+      return B('Rank', { rows: list.slice(0, 6).map((n, i) => {
+        const p = P[n]; const multi = p[4].length > 1; const key = grp + n; const exp = !!st.open[key];
+        const subs = multi && exp ? p[4].map((s) => ({ dots: [dotStyle(s[0])], t: SAVES[s[0]].name + ' — ' + s[2] + ' goals · ' + s[1] + ' apps · ' + s[3] + ' assists' }))
+          : [{ dots: p[4].map((s) => dotStyle(s[0])), t: p[4].map((s) => SAVES[s[0]].name).join(' + ') + ' · ' + detail(p) }];
+        return { rk: i + 1, name: n, hasTag: multi, tag: p[4].length + ' saves', value: valueOf(n), go: multi ? toggle(key) : noop, exp: multi ? (exp ? 'true' : 'false') : 'false', hint: multi ? 'Split this total per save' : '',
+          vStyle: 'font-size: 14px; font-weight: 800; color: ' + color, isWdl: false, notWdl: true, bar: 'display: block; height: 100%; border-radius: 5px; width: ' + (valueOf(n) / max) * 100 + '%; background: ' + color, subs: subs,
+          style: 'display: flex; align-items: flex-start; gap: 10px; width: 100%; text-align: left; padding: 8px; border-radius: 10px; border: 0; background: ' + (exp ? 'var(--surface-2)' : 'transparent') + '; color: inherit; font: inherit; cursor: ' + (multi ? 'pointer' : 'default') };
+      }) });
+    };
+    const byApps = Object.keys(P).sort((a, b) => P[b][0] - P[a][0]);
+    const byGoals = Object.keys(P).sort((a, b) => P[b][1] - P[a][1]);
+    const byAst = Object.keys(P).sort((a, b) => P[b][2] - P[a][2]);
+    const byRat = Object.keys(P).sort((a, b) => P[b][3] - P[a][3]);
+    const M = { contrib: ['G+A/90', 'var(--gold)', 'G+A'], goals: ['G/90', 'var(--pos)', 'G'], assists: ['A/90', 'var(--sky)', 'A'] };
+    const m = M[st.metric]; const p90 = PER90[st.metric];
+    const rv = RIVALS.map((r) => ({ name: r[0], by: r[1], w: r[2][0], d: r[2][1], l: r[2][2], gf: r[2][3], ga: r[2][4], h: r[3], a: r[4] }));
+    const RT = rv.reduce((t, r) => ({ w: t.w + r.w, d: t.d + r.d, l: t.l + r.l, gf: t.gf + r.gf, ga: t.ga + r.ga }), { w: 0, d: 0, l: 0, gf: 0, ga: 0 });
+    const rp = RT.w + RT.d + RT.l; const rRate = Math.round((RT.w / rp) * 1000) / 10;
+    const vl = (lab, x) => lab + ' ' + x[0] + '-' + x[1] + '-' + x[2] + ' · ' + x[3] + '–' + x[4] + ' (' + (x[3] - x[4] >= 0 ? '+' : '') + (x[3] - x[4]) + ')';
+    const splitCell = (o) => ({ l: o.l, v: o.v, title: o.title || o.v, m1: o.m1, m2: o.m2, hasSub: !!o.sub, sub: o.sub || '', dot: o.save ? dotStyle(o.save).style : '', hasBar: o.bar != null,
+      labStyle: 'font-size: 10px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: ' + (o.tone || 'var(--ink-3)'),
+      m2Style: 'color: ' + (o.m2tone || 'var(--ink-3)'), bar: 'display: block; height: 100%; border-radius: 5px; width: ' + Math.max(2, o.bar || 0) + '%; background: ' + (o.barColor || 'var(--pos)'),
+      style: 'min-width: 0; padding: 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid ' + (o.border || 'var(--line-soft)') });
+    const split = (cells) => B('Split', { grid: 'display: grid; grid-template-columns: repeat(' + cells.length + ', minmax(0, 1fr)); gap: 8px', cells: cells.map(splitCell) });
+    const S = {
+      ladder: { title: 'The saves', meta: 'by win rate', cat: 'balance', blocks: [B('Ladder', { rows: Object.values(SAVES).sort((a, b) => b.rate - a.rate).map((s) => ({ name: s.name, short: s.short, rate: s.rate + '%', rec: s.w + '-' + s.d + '-' + s.l, go: openSave(s.id),
+        meta: [s.league, s.seasons + ' seasons', s.arch ? 'Archived' : s.matches + ' matches'].join(' · '),
+        crest: "width: 34px; height: 34px; border-radius: 10px; flex: none; display: grid; place-items: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 10px; font-weight: 800; color: " + (lum(s.c) > 150 ? '#0a0e14' : '#fff') + '; background: linear-gradient(150deg, var(--c), color-mix(in srgb, var(--c) 55%, #000))',
+        style: '--c: ' + s.c + '; display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; cursor: pointer; font: inherit; color: inherit; background: color-mix(in srgb, var(--c) 9%, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--c) 30%, var(--line-soft)); border-left: 3px solid var(--c); opacity: ' + (s.arch ? 0.7 : 1) })) })] },
+      balance: { title: 'All-time balance', meta: '600 matches', cat: 'balance', blocks: [verdict(53.3, '320-138-142', 'Career record', [pill('+362 GD', 'pos'), pill('1.83 PPM'), pill('5 trophies', 'gold')], 84), wdl(320, 138, 142),
+        split(BAL.map((b) => { const r = Math.round((b[2] / b[1]) * 1000) / 10; return { l: b[0], v: r + '%', m1: b[2] + '-' + b[3] + '-' + b[4], m2: String(b[1]), bar: r, barColor: b[0] === 'Home' ? 'var(--pos)' : 'var(--sky)' }; }))] },
+      comps: { title: 'By competition', meta: 'win % · 9 competitions', cat: 'balance', blocks: [hbars(COMPS.map((c) => [c[0], c[2], Math.round(c[2]) + '%', c[2] >= 60 ? 'var(--pos)' : c[2] >= 45 ? 'var(--accent-strong)' : 'var(--warn)']), mobile ? 104 : 128)] },
+      scorers: { title: 'All-time scorers', meta: 'merged across saves', cat: 'players', blocks: [merged(byGoals, (n) => P[n][1], (p) => p[0] + ' apps · ' + (p[1] / p[0]).toFixed(2) + '/game', 'var(--accent-strong)', 'g'), kv('Played for more than one save', '7', 'tap a row to split it per save', 'var(--gold)')] },
+      regulars: { title: 'The regulars', meta: '312 players tracked', cat: 'players', blocks: [tiles([['312', 'Players'], ['147', 'Goalscorers'], ['7', 'In 2+ saves', 'gold']], 3), B('Lab', { t: 'Most appearances', sub: '' }), merged(byApps, (n) => P[n][0], (p) => p[1] + ' goals · ' + p[2] + ' assists', 'var(--sky)', 'a'),
+        B('Lab', { t: 'Best average rating ', sub: '· min 20 apps, weighted' }), hbars(byRat.slice(0, 5).map((n) => [n, ((P[n][3] - 5) / 4) * 100, P[n][3].toFixed(2), 'var(--gold)', P[n][4].map((s) => dotStyle(s[0]))]), mobile ? 120 : 140),
+        B('Lab', { t: 'Most assists', sub: '' }), hbars(byAst.slice(0, 5).map((n) => [n, (P[n][2] / P[byAst[0]][2]) * 100, String(P[n][2]), 'var(--sky)', P[n][4].map((s) => dotStyle(s[0]))]), mobile ? 120 : 140)] },
+      per90: { title: 'Per-90 leaderboard', meta: 'min 450 min · plugin matches only', cat: 'players', blocks: [B('Chips', { chips: ['contrib', 'goals', 'assists'].map((k) => { const on = st.metric === k; return { t: M[k][0], on: on ? 'true' : 'false', go: () => this.setState({ metric: k }), style: 'padding: 6px 12px; border-radius: 999px; font: 700 11.5px Archivo, sans-serif; cursor: pointer; border: 1px solid ' + (on ? M[k][1] : 'var(--line)') + '; background: ' + (on ? 'color-mix(in srgb, ' + M[k][1] + ' 15%, var(--surface))' : 'var(--surface-2)') + '; color: ' + (on ? M[k][1] : 'var(--ink-2)') }; }) }),
+        B('Rank', { rows: p90.map((r, i) => ({ rk: i + 1, name: r[0], hasTag: false, tag: '', value: r[1].toFixed(2), go: noop, exp: 'false', hint: '', vStyle: 'font-size: 14px; font-weight: 800; color: ' + m[1], isWdl: false, notWdl: true, bar: 'display: block; height: 100%; border-radius: 5px; width: ' + (r[1] / p90[0][1]) * 100 + '%; background: ' + m[1],
+          subs: [{ dots: [dotStyle(1)], t: 'Maccabi Haifa · ' + r[2] + ' ' + m[2] + ' · ' + r[3] + ' min' }], style: 'display: flex; align-items: flex-start; gap: 10px; width: 100%; text-align: left; padding: 8px; border-radius: 10px; border: 0; background: transparent; color: inherit; font: inherit; cursor: default' })) })] },
+      rivals: { title: 'Rivals', meta: '6 marked · every save', cat: 'rivals', blocks: [verdict(rRate, RT.w + '-' + RT.d + '-' + RT.l, 'Against the rivals', [pill((RT.gf - RT.ga >= 0 ? '+' : '') + (RT.gf - RT.ga) + ' GD', RT.gf >= RT.ga ? 'pos' : 'neg'), pill(rp + ' played')], 72), wdl(RT.w, RT.d, RT.l),
+        B('Rank', { rows: rv.map((r, i) => { const key = 'r' + r.name; const exp = !!st.open[key]; const gd = r.gf - r.ga; const t = r.w + r.d + r.l;
+          return { rk: i + 1, name: r.name, hasTag: r.by.length > 1, tag: r.by.length + ' clubs', value: r.w + '-' + r.d + '-' + r.l, go: toggle(key), exp: exp ? 'true' : 'false', hint: 'Home / away breakdown',
+            vStyle: 'font-size: 14px; font-weight: 800; color: ' + (r.w > r.l ? 'var(--pos)' : r.l > r.w ? 'var(--neg)' : 'var(--ink)'), isWdl: true, notWdl: false, w: 'flex: ' + r.w + '; background: var(--pos)', d: 'flex: ' + r.d + '; background: var(--ink-4)', l: 'flex: ' + r.l + '; background: var(--neg)', bar: '',
+            subs: exp ? [{ dots: [], t: 'Goals ' + r.gf + '–' + r.ga + ' (' + (gd >= 0 ? '+' : '') + gd + ') · ' + t + ' played' }, { dots: [], t: vl('Home', r.h) }, { dots: [], t: vl('Away', r.a) }] : [{ dots: r.by.map(dotStyle), t: r.gf + '–' + r.ga + ' goals (' + (gd >= 0 ? '+' : '') + gd + ') · H ' + r.h.slice(0, 3).join('-') + ' · A ' + r.a.slice(0, 3).join('-') }],
+            style: 'display: flex; align-items: flex-start; gap: 10px; width: 100%; text-align: left; padding: 8px; border-radius: 10px; border: 0; background: ' + (exp ? 'var(--surface-2)' : 'transparent') + '; color: inherit; font: inherit; cursor: pointer' }; }) }),
+        kv('Marked but never met', '1', '', 'var(--ink-3)')] },
+      grounds: { title: 'Grounds', meta: '74 visited', cat: 'grounds', blocks: [B('Rank', { rows: GROUNDS.map((g, i) => ({ rk: i + 1, name: g[0], hasTag: false, tag: '', value: g[1], go: noop, exp: 'false', hint: '', vStyle: 'font-size: 14px; font-weight: 800; color: var(--accent-strong)', isWdl: false, notWdl: true, bar: 'display: block; height: 100%; border-radius: 5px; width: ' + (g[1] / 118) * 100 + '%; background: var(--accent-strong)', subs: [{ dots: [], t: g[2] + '-' + g[3] + '-' + g[4] + ' · ' + g[5] + '% win' }], style: 'display: flex; align-items: flex-start; gap: 10px; width: 100%; text-align: left; padding: 8px; border-radius: 10px; border: 0; background: transparent; color: inherit; font: inherit; cursor: default' })) }),
+        split([{ l: 'Fortress', tone: 'var(--pos)', v: 'HaMoshava Stadium', m1: '9-2-0', m2: '81.8%', m2tone: 'var(--pos)', bar: 81.8, barColor: 'var(--pos)', border: 'color-mix(in srgb, var(--pos) 26%, transparent)' }, { l: 'Graveyard', tone: 'var(--neg)', v: 'Ernst-Happel-Stadion', m1: '1-1-4', m2: '16.7%', m2tone: 'var(--neg)', bar: 16.7, barColor: 'var(--neg)', border: 'color-mix(in srgb, var(--neg) 26%, transparent)' }]),
+        kv('Never lost at', '9 grounds', 'min 3 visits')] },
+      records: { title: 'Match records', meta: 'all-time', cat: 'matches', blocks: [split([{ l: 'Biggest win', tone: 'var(--pos)', v: '7–0', m1: 'Hapoel Hadera', m2: '', save: 1, sub: "Ligat Ha'Al · 2025/26" }, { l: 'Heaviest defeat', tone: 'var(--neg)', v: '0–5', m1: 'Red Bull Salzburg', m2: '', save: 3, sub: 'Bundesliga · 2027/28' }]),
+        tiles([['11', 'Win streak', 'pos'], ['23', 'Unbeaten'], ['7', 'CS streak'], ['31', 'Scoring run']], mobile ? 2 : 4), B('Lab', { t: 'Goals scored per match', sub: '' }),
+        B('Histo', { bars: DIST.map((v, i) => ({ n: v, l: i === 6 ? '6+' : String(i), style: 'display: block; width: 100%; border-radius: 5px 5px 0 0; height: ' + (v / 196) * 62 + 'px; background: ' + (i === 1 ? 'var(--accent-strong)' : 'color-mix(in srgb, var(--accent-strong) 40%, var(--surface-3))') })) })] },
+      trophies: { title: 'Trophy cabinet', meta: '5 across 2 saves', cat: 'matches', blocks: [B('Trophies', { rows: TROPHIES.map((t, i) => ({ comp: t[0], count: t[1], seasons: t[2].join(', '), dot: dotStyle(t[3][0]).style, style: 'display: flex; flex-direction: column; gap: 3px; padding: 10px 0' + (i ? '; border-top: 1px solid var(--line-soft)' : '') })) })] },
+      data: { title: 'The data', meta: 'career averages', cat: 'data', blocks: [tiles([['53.2%', 'Possession'], ['1.63', 'xG'], ['81.9%', 'Pass acc.'], ['13.4', 'Shots'], ['38.6%', 'On target'], ['12.4%', 'Conversion']], 3), B('Lab', { t: 'Coverage ', sub: '· how complete the tracking is' }),
+        hbars([['Player stats', 92, '92%', 'var(--pos)'], ['Advanced', 71, '71%', 'var(--warn)'], ['Stadium', 88, '88%', 'var(--pos)']], 104), kv('Matches without advanced stats', '174', 'of 600', 'var(--warn)')] }
+    };
+    const order = ['ladder', 'balance', 'comps', 'scorers', 'regulars', 'per90', 'rivals', 'grounds', 'records', 'trophies', 'data'];
+    const cards = order.map((k) => S[k]).filter((c) => st.view === 'all' || c.cat === st.view);
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' --team: ' + ACCENT + '; width: 100%; max-width: 1180px; margin: 0 auto; box-sizing: border-box; display: flex; flex-direction: column; gap: ' + (mobile ? '16px' : '20px') + '; color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums',
+      h1: "margin: 0; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: " + (mobile ? '28px' : '38px') + '; font-weight: 800; line-height: 1.05',
+      back: () => { if (this.props.onBack) this.props.onBack(); },
+      notMobile: !mobile,
+      segRow: 'display: grid; grid-template-columns: repeat(' + (mobile ? 4 : 6) + ', minmax(0, 1fr))',
+      segs: [['Saves', '4'], ['Seasons', '16'], ['Matches', '600'], ['Goals', '978', '', true], ['Players', '312', '', true], ['Trophies', '5', 'var(--gold)']].filter((s) => !(mobile && s[3])).map((s, i) => ({ k: s[0], v: s[1], style: 'padding: 12px 14px' + (i ? '; border-left: 1px solid var(--line-soft)' : ''), vStyle: "font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: " + (mobile ? '20px' : '26px') + '; font-weight: 800; margin-top: 2px; color: ' + (s[2] || 'var(--ink)') })),
+      chipBar: 'position: sticky; top: 0; z-index: 4; display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; ' + (mobile ? 'margin: 0 -16px; padding: 8px 16px; background: color-mix(in srgb, var(--surface) 70%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px)' : ''),
+      cats: CATS.map((c) => { const on = st.view === c[0]; return { label: c[1], emoji: c[2], on: on ? 'true' : 'false', go: () => { this.setState({ view: c[0] }); try { localStorage.setItem('fm-v10-universe-cat', c[0]); } catch (e) {} },
+        style: 'flex: none; display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: 999px; cursor: pointer; font: 700 13px Archivo, sans-serif; border: 1px solid ' + (on ? 'color-mix(in srgb, var(--team) 55%, transparent)' : 'var(--line)') + '; background: ' + (on ? 'var(--accent-soft)' : 'color-mix(in srgb, var(--surface) 80%, transparent)') + '; color: ' + (on ? 'var(--ink)' : 'var(--ink-2)') }; }),
+      feed: mobile ? 'display: flex; flex-direction: column; gap: 12px' : 'column-count: 2; column-gap: 14px',
+      cardStyle: 'break-inside: avoid; display: block; margin-bottom: 14px; padding: 16px; border-radius: 18px; border: 1px solid var(--line-soft); background: color-mix(in srgb, var(--surface) 86%, transparent); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px)',
+      cards: cards
+    };
+  }
+}
+</script>
+</x-dc>
+</body>
+</html>

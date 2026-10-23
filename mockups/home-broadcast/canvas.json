@@ -315,6 +315,14 @@
       "w": 760,
       "x": 19320,
       "y": 0
+    },
+    "CareerUniverse.dc.html": {
+      "h": 2000,
+      "is_interactive": true,
+      "title": "Screen · Career Universe (every save at once)",
+      "w": 1180,
+      "x": 20140,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -402,7 +410,8 @@
     "HofSheet.dc.html",
     "ClubFormSheet.dc.html",
     "CrestSheet.dc.html",
-    "CompareSavesSheet.dc.html"
+    "CompareSavesSheet.dc.html",
+    "CareerUniverse.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"

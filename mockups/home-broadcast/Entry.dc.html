@@ -44,6 +44,11 @@ body{margin:0}
   <div class="viewport" aria-hidden="true"><div class="ball"></div></div>
 
   <!-- ===================== MY SAVES ===================== -->
+  <sc-if value="{{isUniverse}}" hint-placeholder-val="{{ false }}">
+    <div style="{{pageStyle}}">
+      <dc-import name="CareerUniverse" variant="desktop" theme="{{themeName}}" on-back="{{backToSaves}}" on-open-save="{{openSaveFromUniverse}}" hint-size="100%,2400px"></dc-import>
+    </div>
+  </sc-if>
   <sc-if value="{{isSaves}}" hint-placeholder-val="{{ true }}">
     <div style="{{pageStyle}}">
       <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap">
@@ -297,18 +302,19 @@ class Component extends DCLogic {
     const pageMax = MOBILE ? '100%' : '1180px';
     return {
       themeClass: light ? 'light' : '', themeName: light ? 'light' : 'dark', accentC: S.c,
-      rootStyle: vars(S) + '; --team: ' + (st.step === 'saves' ? '#00A651' : S.c) + '; position: relative; width: 100%; ' + (MOBILE ? 'max-width: 430px; margin: 0 auto; ' : '') + 'min-height: 100vh; min-height: 100dvh; box-sizing: border-box; overflow-x: hidden; background: var(--bg); color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column',
+      rootStyle: vars(S) + '; --team: ' + (st.step === 'universe' ? '#d1202f' : st.step === 'saves' ? '#00A651' : S.c) + '; position: relative; width: 100%; ' + (MOBILE ? 'max-width: 430px; margin: 0 auto; ' : '') + 'min-height: 100vh; min-height: 100dvh; box-sizing: border-box; overflow-x: hidden; background: var(--bg); color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column',
       pageStyle: 'position: relative; z-index: 1; width: 100%; max-width: ' + pageMax + '; margin: 0 auto; box-sizing: border-box; padding: ' + (MOBILE ? '24px 16px 40px' : '48px 32px 64px') + '; display: flex; flex-direction: column; gap: ' + (MOBILE ? '18px' : '24px'),
       h1Style: "margin: 0; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: " + (MOBILE ? '30px' : '40px') + '; font-weight: 800; line-height: 1.05',
       gridStyle: 'display: grid; grid-template-columns: ' + (MOBILE ? '1fr' : 'repeat(3, minmax(0, 1fr))') + '; gap: 14px',
-      isSaves: st.step === 'saves', isLanding: st.step === 'landing', isEntered: st.step === 'entered',
+      isSaves: st.step === 'saves', isUniverse: st.step === 'universe',
+      openSaveFromUniverse: (id) => { if (ALL.some((x) => x.id === id)) this.setState({ step: 'landing', sel: id }); else this.flash('Archived save — restore it from My Saves to open'); }, isLanding: st.step === 'landing', isEntered: st.step === 'entered',
       noneInEd: false, savesCount: ALL.length + ' saves tracked · ' + ALL.filter((x) => x.ed === 'FM26').length + ' in FM26 · ' + ALL.filter((x) => x.ed === 'FM27').length + ' in FM27',
       eds: [['FM26', 'FM26'], ['FM27', 'FM27'], ['all', 'All']].map((e) => { const on = st.ed === e[0]; return { label: e[1], on: on ? 'true' : 'false', pick: () => this.setState({ ed: e[0] }),
         count: e[0] === 'all' ? ALL.length : ALL.filter((x) => x.ed === e[0]).length,
         style: 'height: 40px; padding: 0 14px; border-radius: 10px; border: 0; display: flex; align-items: center; gap: 8px; font: 800 13.5px Archivo, sans-serif; cursor: pointer; ' + (on ? 'background: var(--team); color: #04120a' : 'background: transparent; color: var(--ink-2)'),
         countStyle: 'min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; ' + (on ? 'background: rgba(4,18,10,.18); color: #04120a' : 'background: var(--surface-3); color: var(--ink-2)') }; }),
       topIcons: ICONS.map((b) => ({ label: b[0].split(' — ')[0], d: b[1], d2: b[2], style: b[3] === 'new' ? 'background: var(--team); color: #04120a; border-color: transparent' : '',
-        open: b[3] === 'settings' ? set({ settings: true }) : b[3] === 'new' ? set({ sheet: 'new' }) : b[3] === 'compare' ? set({ sheet: 'compare' }) : set({ dialog: { kind: 'soon', title: b[0].split(' — ')[0] } }) })),
+        open: b[3] === 'settings' ? set({ settings: true }) : b[3] === 'new' ? set({ sheet: 'new' }) : b[3] === 'compare' ? set({ sheet: 'compare' }) : b[3] === 'universe' ? () => { this.setState({ step: 'universe' }); try { window.scrollTo(0, 0); } catch (e) {} } : set({ dialog: { kind: 'soon', title: b[0].split(' — ')[0] } }) })),
       sortLabel: SORTS[st.sort], cycleSort: set({ sort: (st.sort + 1) % 3 }),
       saves: sorted.map((s) => ({
         vars: vars(s), short: s.short, club: s.club, ed: s.ed, edStyle: 'font-size: 10.5px; font-weight: 800; letter-spacing: .04em; padding: 2px 6px; border-radius: 5px; margin-right: 2px; ' + (s.ed === 'FM27' ? 'background: rgba(124,92,255,.18); color: #b6a3ff' : 'background: var(--surface-3); color: var(--ink-2)'), openLabel: 'Open ' + s.club,
