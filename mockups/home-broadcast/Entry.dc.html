@@ -201,7 +201,13 @@ body{margin:0}
   </sc-if>
 
   <!-- ===================== ENTERED (hand-off note) ===================== -->
-  <sc-if value="{{isEntered}}" hint-placeholder-val="{{ false }}">
+  <sc-if value="{{isEnteredFresh}}" hint-placeholder-val="{{ false }}">
+    <div style="{{pageStyle}}">
+      <button type="button" onClick="{{backToLanding}}" style="align-self: flex-start; border: 0; background: none; padding: 0; cursor: pointer; font: 800 11px Archivo, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-3)">← Back to the splash</button>
+      <dc-import name="EmptyStates" club="{{L.club}}" short="{{L.short}}" color="{{L.c}}" line="{{freshLine}}" variant="desktop" theme="{{themeName}}" hint-size="100%,700px"></dc-import>
+    </div>
+  </sc-if>
+  <sc-if value="{{isEnteredFull}}" hint-placeholder-val="{{ false }}">
     <div style="{{landingStyle}}; justify-content: center; align-items: center; text-align: center; gap: 14px">
       <span class="crest" style="{{bigCrest}}">{{L.short}}</span>
       <span style="font-size: 20px; font-weight: 800">Opening {{L.club}}…</span>
@@ -319,7 +325,7 @@ class Component extends DCLogic {
       isSaves: st.step === 'saves', isUniverse: st.step === 'universe', isAtlas: st.step === 'atlas', isPlayersU: st.step === 'players',
       puOpenInSave: (r) => { if (ALL.some((x) => x.id === r.saveId)) { this.setState({ step: 'landing', sel: r.saveId }); this.flash('Enter save to see ' + r.name + ' in ' + r.saveName); } else this.flash('Archived save — restore it from My Saves to open'); },
       puOpenMatch: (r) => { if (ALL.some((x) => x.id === r.saveId)) { this.setState({ step: 'landing', sel: r.saveId }); this.flash('Enter save to open the match vs ' + r.match.opp); } else this.flash('Archived save — restore it from My Saves to open'); },
-      openSaveFromUniverse: (id) => { if (ALL.some((x) => x.id === id)) this.setState({ step: 'landing', sel: id }); else this.flash('Archived save — restore it from My Saves to open'); }, isLanding: st.step === 'landing', isEntered: st.step === 'entered',
+      openSaveFromUniverse: (id) => { if (ALL.some((x) => x.id === id)) this.setState({ step: 'landing', sel: id }); else this.flash('Archived save — restore it from My Saves to open'); }, isLanding: st.step === 'landing', isEntered: st.step === 'entered', isEnteredFull: st.step === 'entered' && !S.fresh, isEnteredFresh: st.step === 'entered' && !!S.fresh, freshLine: S.ed + ' · ' + S.name + ' · no matches yet',
       noneInEd: false, savesCount: ALL.length + ' saves tracked · ' + ALL.filter((x) => x.ed === 'FM26').length + ' in FM26 · ' + ALL.filter((x) => x.ed === 'FM27').length + ' in FM27',
       eds: [['FM26', 'FM26'], ['FM27', 'FM27'], ['all', 'All']].map((e) => { const on = st.ed === e[0]; return { label: e[1], on: on ? 'true' : 'false', pick: () => this.setState({ ed: e[0] }),
         count: e[0] === 'all' ? ALL.length : ALL.filter((x) => x.ed === e[0]).length,

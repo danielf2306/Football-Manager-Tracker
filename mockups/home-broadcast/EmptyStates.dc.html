@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Empty save states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <div style="display: flex; align-items: center; gap: 12px">
+    <span style="width: 42px; height: 42px; flex: none; border-radius: 12px; display: grid; place-items: center; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 13px; font-weight: 800; color: #fff; background: linear-gradient(150deg, var(--team), color-mix(in srgb, var(--team) 52%, #000))">{{short}}</span>
+    <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 16px; font-weight: 700">{{club}}</span><span style="display: block; font-size: 12px; color: var(--ink-3)">{{line}}</span></span>
+  </div>
+  <div role="tablist" aria-label="Tab" style="display: flex; gap: 4px; overflow-x: auto; padding: 4px; border-radius: 12px; background: color-mix(in srgb, var(--surface-2) 90%, transparent); border: 1px solid var(--line-soft)">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="6"><button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.go}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+  </div>
+
+  <div style="border-radius: 18px; border: 1px solid var(--line-soft); background: color-mix(in srgb, var(--surface) 86%, transparent); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); text-align: center; padding: 40px 16px">
+    <div style="position: relative; width: 80px; height: 80px; margin: 0 auto 16px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle, color-mix(in srgb, var(--team) 22%, transparent) 0%, transparent 70%)">
+      <span aria-hidden="true" style="position: absolute; inset: -8px; border-radius: 50%; border: 1px dashed color-mix(in srgb, var(--ink) 12%, transparent)"></span>
+      <span aria-hidden="true" style="font-size: 30px">{{E.icon}}</span>
+    </div>
+    <h3 style="margin: 0 0 4px; font-size: 16px; font-weight: 800">{{E.title}}</h3>
+    <p style="margin: 0 auto 20px; max-width: 360px; font-size: 12.5px; line-height: 1.5; color: var(--ink-2)">{{E.desc}}</p>
+    <sc-if value="{{hasCta}}" hint-placeholder-val="{{ false }}">    <div style="display: flex; justify-content: center; gap: 8px; flex-wrap: wrap">
+      <button type="button" onClick="{{upload}}" style="height: 44px; padding: 0 18px; border-radius: 11px; border: 0; background: var(--team); color: #fff; font: 800 14px Archivo, sans-serif; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 10px 24px -12px var(--team)"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"></path></svg>Upload screenshots</button>
+          </div>
+</sc-if>
+  </div>
+
+  <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; z-index: 90; right: 20px; bottom: 20px; max-width: calc(100% - 40px); padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--pos) 40%, transparent); background: var(--surface); box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 14px; font-weight: 600">{{toast}}</div></sc-if>
+</div>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"tab":{"editor":"enum","options":["home","all","matches","squad","stats","records"],"default":"home"},"club":{"editor":"text","default":"Leicester City"},"short":{"editor":"text","default":"LC"},"color":{"editor":"color","default":"#003090"},"line":{"editor":"text","default":"FM27 · Foxes revival · no matches yet"},"$preview":{"width":900,"height":700}}'>
+const DARK = '--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;';
+const LIGHT = '--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;';
+// The EmptyState copy each screen shows on a save with no matches (Dashboard, CareerSummaryView, MatchesList, SquadList, Statistics, Records).
+// "in the legacy app" is dropped from the code's copy — V9 is retired, uploads happen right here.
+const E = {
+  home: ['⚽', 'No matches yet', 'Upload a Football Manager screenshot to see this season come to life.'],
+  all: ['🌍', 'No matches yet', "Upload your first Football Manager screenshots to start building this save's all-time picture."],
+  matches: ['📋', 'No matches yet', 'Upload a Football Manager screenshot to populate this season.'],
+  squad: ['👥', 'No players yet', 'Upload a match to populate the squad.'],
+  stats: ['📊', 'No statistics yet', "Upload a match to populate this season's advanced metrics."],
+  records: ['🏆', 'No records yet', "Upload a match to start building this save's all-time picture."]
+};
+const TABS = [['home', 'Home · Season'], ['all', 'Home · All stats'], ['matches', 'Matches'], ['squad', 'Squad'], ['stats', 'Stats'], ['records', 'Records']];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: p.tab || 'home', toast: null }; }
+  componentWillUnmount() { if (this.tm) clearTimeout(this.tm); }
+  flash(m) { if (this.tm) clearTimeout(this.tm); this.setState({ toast: m }); this.tm = setTimeout(() => this.setState({ toast: null }), 2400); }
+  renderVals() {
+    const st = this.state;
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const mobile = (this.props.variant ?? 'desktop') === 'mobile';
+    const e = E[st.tab];
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' --team: ' + (this.props.color || '#003090') + '; width: 100%; max-width: 900px; margin: 0 auto; box-sizing: border-box; padding: ' + (mobile ? '16px' : '24px') + '; display: flex; flex-direction: column; gap: 16px; color: var(--ink); font-family: Archivo, system-ui, sans-serif',
+      tabs: TABS.map((t) => { const on = st.tab === t[0]; return { label: t[1], on: on ? 'true' : 'false', go: () => this.setState({ tab: t[0] }), style: 'flex: none; height: 36px; padding: 0 12px; border-radius: 9px; border: 0; cursor: pointer; font: 800 12px Archivo, sans-serif; white-space: nowrap; background: ' + (on ? 'var(--surface)' : 'transparent') + '; color: ' + (on ? 'var(--ink)' : 'var(--ink-3)') + '; box-shadow: ' + (on ? '0 1px 3px rgba(0,0,0,.18)' : 'none') }; }),
+      E: { icon: e[0], title: e[1], desc: e[2] }, hasCta: st.tab === 'matches',
+      upload: () => this.flash('Opens Upload screenshots'),
+      club: this.props.club || 'Leicester City', short: this.props.short || 'LC', line: this.props.line || 'FM27 · Foxes revival · no matches yet',
+      hasToast: !!st.toast, toast: st.toast || ''
+    };
+  }
+}
+</script>
+</x-dc>
+</body>
+</html>

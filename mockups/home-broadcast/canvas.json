@@ -347,6 +347,14 @@
       "w": 720,
       "x": 23320,
       "y": 0
+    },
+    "EmptyStates.dc.html": {
+      "h": 700,
+      "is_interactive": true,
+      "title": "State · Empty save (no matches yet) — every tab",
+      "w": 900,
+      "x": 24100,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -438,7 +446,8 @@
     "CareerUniverse.dc.html",
     "CareerAtlas.dc.html",
     "PlayerUniverse.dc.html",
-    "NationsSheet.dc.html"
+    "NationsSheet.dc.html",
+    "EmptyStates.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"
