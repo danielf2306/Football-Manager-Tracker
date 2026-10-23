@@ -228,6 +228,14 @@ body{margin:0}
       </div>
     </div>
   </sc-if>
+  <sc-if value="{{compareOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40">
+      <button type="button" aria-label="Close" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); cursor: pointer"></button>
+      <div role="dialog" aria-label="Compare saves" style="{{compareFrame}}">
+        <dc-import name="CompareSavesSheet" saves="{{compareSaves}}" variant="mobile" theme="{{themeName}}" on-close="{{closeSheet}}" hint-size="100%,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
   <sc-if value="{{settingsOpen}}" hint-placeholder-val="{{ false }}">
     <div style="position: fixed; inset: 0; z-index: 40">
       <button type="button" aria-label="Close settings" onClick="{{closeSettings}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); cursor: pointer"></button>
@@ -300,7 +308,7 @@ class Component extends DCLogic {
         style: 'height: 40px; padding: 0 14px; border-radius: 10px; border: 0; display: flex; align-items: center; gap: 8px; font: 800 13.5px Archivo, sans-serif; cursor: pointer; ' + (on ? 'background: var(--team); color: #04120a' : 'background: transparent; color: var(--ink-2)'),
         countStyle: 'min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; ' + (on ? 'background: rgba(4,18,10,.18); color: #04120a' : 'background: var(--surface-3); color: var(--ink-2)') }; }),
       topIcons: ICONS.map((b) => ({ label: b[0].split(' — ')[0], d: b[1], d2: b[2], style: b[3] === 'new' ? 'background: var(--team); color: #04120a; border-color: transparent' : '',
-        open: b[3] === 'settings' ? set({ settings: true }) : b[3] === 'new' ? set({ sheet: 'new' }) : set({ dialog: { kind: 'soon', title: b[0].split(' — ')[0] } }) })),
+        open: b[3] === 'settings' ? set({ settings: true }) : b[3] === 'new' ? set({ sheet: 'new' }) : b[3] === 'compare' ? set({ sheet: 'compare' }) : set({ dialog: { kind: 'soon', title: b[0].split(' — ')[0] } }) })),
       sortLabel: SORTS[st.sort], cycleSort: set({ sort: (st.sort + 1) % 3 }),
       saves: sorted.map((s) => ({
         vars: vars(s), short: s.short, club: s.club, ed: s.ed, edStyle: 'font-size: 10.5px; font-weight: 800; letter-spacing: .04em; padding: 2px 6px; border-radius: 5px; margin-right: 2px; ' + (s.ed === 'FM27' ? 'background: rgba(124,92,255,.18); color: #b6a3ff' : 'background: var(--surface-3); color: var(--ink-2)'), openLabel: 'Open ' + s.club,
@@ -338,7 +346,8 @@ class Component extends DCLogic {
       sheetFrame: MOBILE ? 'position: absolute; left: 0; right: 0; bottom: 0; height: 90%; border-radius: 24px 24px 0 0; overflow-y: auto; background: var(--surface); border-top: 1px solid var(--line)' : 'position: absolute; top: 0; right: 0; width: 440px; max-width: 100%; height: 100%; overflow-y: auto; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px rgba(0,0,0,.45)',
       backToSaves: set({ step: 'saves' }), backToLanding: set({ step: 'landing' }), enter: set({ step: 'entered' }),
       openCrest: set({ sheet: 'crest' }), openSwitch: set({ sheet: 'switch' }),
-      clubFormOpen: st.sheet === 'new' || st.sheet === 'switch', clubFormMode: st.sheet === 'switch' ? 'switch-club' : 'new-save', clubFormTitle: st.sheet === 'switch' ? 'Switch club' : 'New save', crestOpen: st.sheet === 'crest',
+      clubFormOpen: st.sheet === 'new' || st.sheet === 'switch', clubFormMode: st.sheet === 'switch' ? 'switch-club' : 'new-save', clubFormTitle: st.sheet === 'switch' ? 'Switch club' : 'New save', crestOpen: st.sheet === 'crest', compareOpen: st.sheet === 'compare', compareSaves: ALL.map((x) => ({ id: x.id, club: x.club, short: x.short, league: x.fresh ? '' : x.league, ed: x.ed, c: x.c })),
+      compareFrame: MOBILE ? 'position: absolute; left: 0; right: 0; bottom: 0; height: 90%; border-radius: 24px 24px 0 0; overflow-y: auto; background: var(--surface); border-top: 1px solid var(--line)' : 'position: absolute; top: 0; right: 0; width: 760px; max-width: 100%; height: 100%; overflow-y: auto; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px rgba(0,0,0,.45)',
       closeSheet: set({ sheet: null }), flashMsg: (m) => this.flash(m),
       clubFormDone: (r) => {
         if (r.mode === 'new-save') { const id = 100 + st.created.length; const fresh = { id: id, fresh: true, ed: r.version, club: r.teamName, short: r.short, name: r.saveName, league: 'No seasons yet', season: '', c: r.color, c2: r.color2, pos: 0, pts: 0, form: '', played: 0, total: 0, goals: 0, winRate: 0, last: ['', 0, 0, '', '', '', ''], top: ['—', '–', 0] }; this.setState({ created: st.created.concat([fresh]), sheet: null, sel: id, ed: r.version, step: 'landing' }); this.flash('Save created'); return; }

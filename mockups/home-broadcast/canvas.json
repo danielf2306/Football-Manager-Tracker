@@ -307,6 +307,14 @@
       "w": 440,
       "x": 18820,
       "y": 0
+    },
+    "CompareSavesSheet.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "Sheet · Compare saves (careers side by side)",
+      "w": 760,
+      "x": 19320,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -393,7 +401,8 @@
     "RecordsView.dc.html",
     "HofSheet.dc.html",
     "ClubFormSheet.dc.html",
-    "CrestSheet.dc.html"
+    "CrestSheet.dc.html",
+    "CompareSavesSheet.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"
