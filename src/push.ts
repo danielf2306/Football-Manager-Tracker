@@ -252,6 +252,13 @@ export const PUSH_CATEGORIES = [
     severity: 'regular',
   },
   {
+    key: 'opposition_repeat_scorer',
+    label: 'Repeat opposition scorers',
+    description: 'A player from the other side scores against you again — with his total against you.',
+    defaultEnabled: true,
+    severity: 'regular',
+  },
+  {
     key: 'missing_opponent_formation',
     label: 'Missing opponent formation',
     description: 'A match landed without the opponent formation set. Stays in the bell until you fill it in.',

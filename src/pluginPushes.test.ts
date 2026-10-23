@@ -11,6 +11,7 @@ import {
   nextFixtureMessage,
   squadUpdateMessage,
   transfersSyncedMessage,
+  repeatOppositionScorerMessage,
   type PushMatchContext,
 } from './pluginPushes';
 
@@ -172,5 +173,24 @@ describe('missingBirthDateMessage', () => {
       title: '⚠️ Missing birth date: Rayan', body: 'Rayan — add it to clear this.',
     });
     expect(isStickyCategory(m.category)).toBe(true);
+  });
+});
+
+describe('repeatOppositionScorerMessage', () => {
+  const c = { ...away, opponent: 'Ferencvaros', competition: 'CL Qualifiers' };
+  it('fires when he already scored against us in another match', () => {
+    const m = repeatOppositionScorerMessage(c, { name: 'Birmančević', earlier: 2, minutes: [85], penalties: 0 })!;
+    expect(m.title).toBe('🎯 Birmančević scores against us again');
+    expect(m.body).toBe("3 goals against you for Ferencvaros · 85' · CL Qualifiers.");
+    expect(m.category).toBe('opposition_repeat_scorer');
+    expect(m.eventKey).toBe('opp_repeat_scorer:match:42:birmančević');
+    expect(m.data).toEqual({ matchId: '42' });
+  });
+  it('marks penalties and lists every minute', () => {
+    const m = repeatOppositionScorerMessage({ ...c, competition: null }, { name: 'Varga', earlier: 1, minutes: [12, 70], penalties: 1 })!;
+    expect(m.body).toBe("3 goals against you for Ferencvaros · 12', 70' · pen.");
+  });
+  it('stays quiet on a first meeting, even after a brace', () => {
+    expect(repeatOppositionScorerMessage(c, { name: 'Varga', earlier: 0, minutes: [12, 70], penalties: 0 })).toBeNull();
   });
 });
