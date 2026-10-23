@@ -267,6 +267,14 @@
       "w": 460,
       "x": 15420,
       "y": 0
+    },
+    "SeasonTools.dc.html": {
+      "h": 1400,
+      "is_interactive": true,
+      "title": "Sheet · Season tools (achievements, monthly, clutch, compare, what if, share card)",
+      "w": 520,
+      "x": 15960,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -348,7 +356,8 @@
     "Boot.dc.html",
     "BootMobile.dc.html",
     "NotificationsSheet.dc.html",
-    "SeasonSheet.dc.html"
+    "SeasonSheet.dc.html",
+    "SeasonTools.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"

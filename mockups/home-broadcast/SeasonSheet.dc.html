@@ -148,6 +148,7 @@ body{margin:0}
     </sc-if>
   </div>
 
+  <input id="season-csv-input" type="file" accept=".csv,text/csv" aria-label="CSV file" onChange="{{csvPicked}}" style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none">
   <sc-if value="{{confirming}}" hint-placeholder-val="{{ false }}">
     <div role="alertdialog" aria-modal="true" aria-label="Delete season" style="position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 20px">
       <button type="button" aria-label="Cancel" onClick="{{cancelDelete}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
@@ -225,7 +226,7 @@ class Component extends DCLogic {
         row({ t: 'What if — league only', d: 'Flip any league result to W/D/L and watch your points total move.', i: '✨', go: tool('whatif') })],
       [head('Export & import')],
       [row({ t: 'Share card (PNG)', d: "Download a 1080×1080 image of this season's headline stats.", i: '📸', go: tool('share') }),
-        row({ t: 'Import matches (CSV)', d: 'Add matches from a CSV in the same shape as the Matches-tab export.', i: '⬆', go: tool('csv') })],
+        row({ t: 'Import matches (CSV)', d: 'Add matches from a CSV in the same shape as the Matches-tab export.', i: '⬆', go: () => { try { const el = document.getElementById('season-csv-input'); if (el) { el.value = ''; el.click(); } } catch (e) {} } })],
       [head('Danger zone')],
       [row({ t: 'Delete this season', d: 'Permanently removes the season and every match in it.', i: '🗑', tone: 'neg', go: () => this.setState({ confirming: true }) })]
     );
@@ -307,6 +308,7 @@ class Component extends DCLogic {
       }),
       overrideCount: Object.keys(over).filter((k) => over[k]).length + ' override' + (Object.keys(over).filter((k) => over[k]).length === 1 ? '' : 's'),
       saveQual: () => { this.setState({ mode: 'menu' }); this.act('toast', 'Rules saved'); },
+      csvPicked: (e) => { const f = e && e.target && e.target.files && e.target.files[0]; if (!f) return; this.act('toast', 'Imported 3 matches · 1 skipped (' + f.name + ')'); },
       // delete
       confirming: st.confirming,
       cancelDelete: () => this.setState({ confirming: false }),

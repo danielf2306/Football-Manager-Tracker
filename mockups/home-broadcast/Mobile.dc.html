@@ -576,6 +576,14 @@ a{color:inherit}a:hover{color:inherit}
       </div>
     </div>
   </sc-if>
+  <sc-if value="{{toolOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 30">
+      <button type="button" aria-label="Close" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
+      <div role="dialog" aria-label="{{toolLabel}}" style="{{sheetFrame}}">
+        <dc-import name="SeasonTools" tool="{{toolName}}" on-back="{{toolBack}}" on-toast="{{toolToast}}" on-open-player="{{openPlayer}}" on-open-match="{{openMatch}}" variant="mobile" on-toggle-expand="{{toggleSheetFull}}" theme="{{themeName}}" accent="{{accent}}" on-close="{{closeSheet}}" hint-size="100%,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
   <sc-if value="{{seasonsOpen}}" hint-placeholder-val="{{ false }}">
     <div style="position: fixed; inset: 0; z-index: 30">
       <button type="button" aria-label="Close seasons" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .6); cursor: pointer"></button>
@@ -846,6 +854,12 @@ class Component extends DCLogic {
       playerOpen: this.state.sheet === 'player',
       openPlayer: () => this.setState({ sheet: 'player' }),
       teamOpen: this.state.sheet === 'team',
+      toolOpen: this.state.sheet === 'tool',
+      toolName: this.state.tool || 'achievements',
+      toolLabel: ({ achievements: 'Achievements', monthly: 'Monthly summary', clutch: 'Clutch players', compare: 'Compare seasons', whatif: 'What if simulator', share: 'Share card' })[this.state.tool || 'achievements'],
+      toolPanel: 'position: relative; width: ' + (this.state.tool === 'compare' ? 760 : 520) + 'px; max-width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px rgba(0,0,0,.45)',
+      toolBack: () => this.setState({ sheet: 'seasons' }),
+      toolToast: (msg) => { if (this.toastT) clearTimeout(this.toastT); this.setState({ toast: msg }); this.toastT = setTimeout(() => this.setState({ toast: null }), 4000); },
       seasonsOpen: this.state.sheet === 'seasons',
       openSeasons: () => this.setState({ sheet: 'seasons' }),
       seasonEnded: !!this.state.seasonEnded,
@@ -857,9 +871,8 @@ class Component extends DCLogic {
         if (n === 'ended') { this.setState({ sheet: null, seasonEnded: true }); const p = Number(a.data); const sfx = (p % 100 >= 11 && p % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[p % 10] || 'th'; say('Season ended' + (p ? ' · finished ' + p + sfx : '')); return; }
         if (n === 'reopened') { this.setState({ sheet: null, seasonEnded: false }); say('Season reopened'); return; }
         if (n === 'deleted') { this.setState({ sheet: null }); say('Season deleted'); return; }
-        if (n === 'share') { say('Share card downloaded'); return; }
         if (n === 'toast') { say(a.data); return; }
-        say('Opens in the next step of the redesign');
+        if (['achievements', 'monthly', 'clutch', 'compare', 'whatif', 'share'].indexOf(n) >= 0) { this.setState({ sheet: 'tool', tool: n }); return; }
       },
       bellOpen: this.state.sheet === 'bell',
       openBell: () => this.setState({ sheet: 'bell', bellSeen: true, extraPush: 0 }),

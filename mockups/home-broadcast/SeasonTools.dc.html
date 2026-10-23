@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Season tools</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <div style="position: sticky; top: 0; z-index: 3; flex: none; border-bottom: 1px solid var(--line-soft); background: var(--surface)">
+    <sc-if value="{{isMobile}}" hint-placeholder-val="{{ false }}">
+      <button type="button" aria-label="Toggle full height" onClick="{{toggleExpand}}" style="width: 100%; height: 22px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 40px; height: 4px; border-radius: 999px; background: var(--line)"></span></button>
+    </sc-if>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 12px 16px">
+      <button type="button" aria-label="Back to seasons" title="Back to seasons" onClick="{{back}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); font: 800 20px Archivo, sans-serif; cursor: pointer; padding-bottom: 3px">‹</button>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 800">{{title}}</h2>
+        <span style="font-size: 12.5px; font-weight: 500; color: var(--ink-3)">{{desc}}</span>
+      </div>
+      <button type="button" aria-label="Close" onClick="{{close}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+    </div>
+  </div>
+
+  <div style="flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+
+    <!-- Achievements -->
+    <sc-if value="{{isAch}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--gold) 40%, var(--line-soft)); background: linear-gradient(135deg, color-mix(in srgb, var(--gold) 20%, var(--surface-2)), var(--surface-2))">
+        <span aria-hidden="true" style="width: 52px; height: 52px; flex: none; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 26px; background: var(--gold-soft); border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent)">🎖️</span>
+        <div style="flex: 1; min-width: 0">
+          <div style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 18px; font-weight: 800">Achievements</div>
+          <div style="font-size: 12.5px; color: var(--ink-2); margin-top: 2px">{{achSub}}</div>
+          <div style="height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; margin-top: 8px"><i style="{{achBar}}"></i></div>
+        </div>
+      </div>
+      <div role="tablist" aria-label="Achievement filter" style="display: flex; gap: 6px; flex-wrap: wrap">
+        <sc-for list="{{achTabs}}" as="t" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.go}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+      </div>
+      <div style="{{achGrid}}">
+        <sc-for list="{{achCards}}" as="a" hint-placeholder-count="6"><div style="{{a.style}}">
+          <sc-if value="{{a.unlocked}}" hint-placeholder-val="{{ true }}"><span aria-label="Unlocked" style="position: absolute; top: 8px; right: 10px; color: var(--gold); font-size: 13px">★</span></sc-if>
+          <span aria-hidden="true" style="{{a.iconStyle}}">{{a.icon}}</span>
+          <span style="font-size: 13.5px; font-weight: 800; line-height: 1.25">{{a.title}}</span>
+          <span style="font-size: 11.5px; color: var(--ink-3); line-height: 1.35">{{a.desc}}</span>
+          <sc-if value="{{a.hasProg}}" hint-placeholder-val="{{ true }}"><div style="margin-top: auto; padding-top: 6px"><div style="display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; color: var(--ink-3); margin-bottom: 4px"><span>{{a.progLabel}}</span><span>{{a.pct}}</span></div><div style="height: 5px; border-radius: 999px; background: var(--surface-3); overflow: hidden"><i style="{{a.barStyle}}"></i></div></div></sc-if>
+        </div></sc-for>
+      </div>
+    </sc-if>
+
+    <!-- Monthly summary -->
+    <sc-if value="{{isMonthly}}" hint-placeholder-val="{{ false }}">
+      <div>
+        <div style="{{lab}}">Month</div>
+        <div role="tablist" aria-label="Month" style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px"><sc-for list="{{months}}" as="m" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{m.on}}" onClick="{{m.go}}" style="{{m.style}}">{{m.label}}</button></sc-for></div>
+      </div>
+      <div>
+        <div style="{{lab}}">Record</div>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px"><sc-for list="{{mKpis}}" as="k" hint-placeholder-count="8"><div style="padding: 10px 6px; text-align: center; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line-soft)"><div style="{{k.vStyle}}">{{k.v}}</div><div style="font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin-top: 2px">{{k.l}}</div></div></sc-for></div>
+      </div>
+      <div>
+        <div style="{{lab}}">Standouts</div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px"><sc-for list="{{awards}}" as="w" hint-placeholder-count="3"><button type="button" onClick="{{w.go}}" title="Open player profile" style="min-width: 0; padding: 10px; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--ink); text-align: left; cursor: pointer; font: inherit; display: flex; flex-direction: column; gap: 3px"><span style="{{w.roleStyle}}">{{w.role}}</span><span style="font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{w.name}}</span><span style="{{w.valStyle}}">{{w.val}}</span></button></sc-for></div>
+      </div>
+      <div>
+        <div style="{{lab}}">Result of the month</div>
+        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px"><sc-for list="{{bestWorst}}" as="r" hint-placeholder-count="2"><button type="button" onClick="{{r.go}}" title="Open this match" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--ink); text-align: left; cursor: pointer; font: inherit"><span><span style="display: block; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3)">{{r.label}}</span><span style="display: block; font-size: 14px; font-weight: 700; margin-top: 2px">{{r.opp}}</span><span style="display: block; font-size: 11px; color: var(--ink-3)">{{r.date}}</span></span><span style="{{r.pill}}">{{r.score}}</span></button></sc-for></div>
+      </div>
+      <div>
+        <div style="{{lab}}">{{mListLabel}}</div>
+        <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px"><sc-for list="{{mList}}" as="r" hint-placeholder-count="5"><button type="button" onClick="{{r.go}}" title="Open this match" style="display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 11px; border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--ink); text-align: left; cursor: pointer; font: inherit"><span style="font-size: 11.5px; color: var(--ink-3)">{{r.date}}</span><span style="{{r.oppStyle}}">{{r.opp}}</span><span style="{{r.scoreStyle}}">{{r.score}}</span></button></sc-for></div>
+      </div>
+    </sc-if>
+
+    <!-- Clutch -->
+    <sc-if value="{{isClutch}}" hint-placeholder-val="{{ false }}">
+      <div role="tablist" aria-label="Clutch list" style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{cTabs}}" as="t" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.go}}" style="{{t.style}}">{{t.label}}</button></sc-for></div>
+      <div style="font-size: 12px; color: var(--ink-3)">{{cHint}}</div>
+      <div style="display: flex; flex-direction: column; gap: 6px"><sc-for list="{{cRows}}" as="r" hint-placeholder-count="5"><button type="button" onClick="{{r.go}}" title="Open player profile" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--ink); text-align: left; cursor: pointer; font: inherit">
+        <span style="{{r.rkStyle}}">{{r.rk}}</span>
+        <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px; font-weight: 700">{{r.name}}</span><span style="display: block; font-size: 11.5px; color: var(--ink-3); margin-top: 1px">{{r.main}}</span></span>
+        <span style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 18px; font-weight: 800; color: var(--gold)">{{r.val}}<small style="font-size: 10px; color: var(--ink-3); margin-left: 2px">{{r.unit}}</small></span>
+      </button></sc-for></div>
+    </sc-if>
+
+    <!-- Compare seasons -->
+    <sc-if value="{{isCompare}}" hint-placeholder-val="{{ false }}">
+      <div>
+        <div style="display: flex; align-items: baseline; justify-content: space-between"><span style="{{lab}}">Seasons</span><sc-if value="{{canClear}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{clearSel}}" style="border: 0; background: transparent; color: var(--ink-3); font: 700 11px Archivo, sans-serif; cursor: pointer">Clear</button></sc-if></div>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px"><sc-for list="{{sChips}}" as="c" hint-placeholder-count="4"><button type="button" aria-pressed="{{c.on}}" onClick="{{c.go}}" style="{{c.style}}">{{c.label}}</button></sc-for></div>
+      </div>
+      <sc-if value="{{needTwo}}" hint-placeholder-val="{{ false }}"><div style="padding: 24px 12px; text-align: center; font-size: 13px; color: var(--ink-3); border-radius: 12px; border: 1px dashed var(--line)">Tap two or more seasons above to compare them.</div></sc-if>
+      <sc-if value="{{hasGrid}}" hint-placeholder-val="{{ true }}">
+        <div style="overflow-x: auto">
+          <div style="{{gridStyle}}">
+            <div></div>
+            <sc-for list="{{gHeads}}" as="h" hint-placeholder-count="2"><div style="padding: 10px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--team) 40%, var(--line-soft)); background: var(--accent-soft); text-align: center"><div style="font-size: 14px; font-weight: 800">{{h.name}}</div><div style="font-size: 11px; color: var(--ink-3)">Maccabi Haifa</div></div></sc-for>
+            <sc-for list="{{gCells}}" as="c" hint-placeholder-count="12"><div style="{{c.style}}">{{c.t}}</div></sc-for>
+          </div>
+        </div>
+        <div style="font-size: 11px; color: var(--ink-3)">Gold = best value in the row.</div>
+      </sc-if>
+    </sc-if>
+
+    <!-- What if -->
+    <sc-if value="{{isWhatIf}}" hint-placeholder-val="{{ false }}">
+      <div style="{{lab}}">Result</div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+        <div style="position: relative; overflow: hidden; padding: 16px; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); text-align: center"><span style="position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--ink-4)"></span><div style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 38px; font-weight: 800; line-height: 1">{{curPts}}</div><div style="font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin-top: 6px">Current pts</div></div>
+        <div style="position: relative; overflow: hidden; padding: 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--gold) 40%, var(--line-soft)); background: var(--surface-2); text-align: center"><span style="position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--gold)"></span><div style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 38px; font-weight: 800; line-height: 1">{{simPts}}<sc-if value="{{hasDiff}}" hint-placeholder-val="{{ false }}"><span style="{{diffStyle}}">{{diff}}</span></sc-if></div><div style="font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin-top: 6px">Simulated</div></div>
+      </div>
+      <div style="text-align: center; font-size: 13px; font-weight: 600; color: var(--ink-2)"><b style="color: var(--pos)">{{cw}}W</b> {{cd}}D <b style="color: var(--neg)">{{cl}}L</b><span style="margin: 0 10px; color: var(--ink-4)">→</span><b style="color: var(--pos)">{{sw}}W</b> {{sd}}D <b style="color: var(--neg)">{{sl}}L</b></div>
+      <div style="display: flex; align-items: baseline; justify-content: space-between"><span style="{{lab}}">Ligat Ha'Al matches</span><sc-if value="{{hasChanges}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{resetSim}}" style="border: 0; background: transparent; color: var(--gold); font: 800 11px Archivo, sans-serif; cursor: pointer">{{resetLabel}}</button></sc-if></div>
+      <div style="display: flex; flex-direction: column; gap: 6px"><sc-for list="{{wRows}}" as="r" hint-placeholder-count="6"><div style="{{r.style}}">
+        <span style="font-size: 11.5px; color: var(--ink-3)">{{r.date}}</span>
+        <span style="font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.opp}}</span>
+        <span style="font-size: 13px; font-weight: 800; color: var(--ink-2)">{{r.score}}</span>
+        <div role="group" aria-label="{{r.aria}}" style="display: flex; gap: 3px"><sc-for list="{{r.opts}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.go}}" style="{{o.style}}">{{o.r}}</button></sc-for></div>
+      </div></sc-for></div>
+    </sc-if>
+
+    <!-- Share card -->
+    <sc-if value="{{isShare}}" hint-placeholder-val="{{ false }}">
+      <div style="font-size: 12.5px; color: var(--ink-2); line-height: 1.5">The 1080×1080 image that downloads — same layout as the app's share card.</div>
+      <div style="width: 100%; aspect-ratio: 1; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); container-type: inline-size">
+        <div style="position: relative; width: 100%; height: 100%; background: linear-gradient(#0a0a15, #12121c); color: #ffffff; font-family: system-ui, sans-serif; text-align: center">
+          <div style="height: 0.75cqw; background: var(--team)"></div>
+          <div style="font-weight: 700; font-size: 4.45cqw; margin-top: 5.2cqw">Maccabi Haifa</div>
+          <div style="font-size: 2.6cqw; color: #9ca3af; margin-top: 1cqw">2026/27</div>
+          <div style="font-weight: 700; font-size: 6.7cqw; color: var(--team); margin-top: 5cqw">12W&#160;&#160;2D&#160;&#160;2L</div>
+          <div style="font-weight: 700; font-size: 3.33cqw; margin-top: 2.4cqw">38 goals scored · 13 conceded</div>
+          <div style="display: grid; grid-template-columns: repeat(3, 24.1cqw); gap: 3.7cqw 3.7cqw; justify-content: center; margin-top: 5.5cqw">
+            <sc-for list="{{cardTiles}}" as="t" hint-placeholder-count="6"><div style="height: 10.2cqw; border-radius: 1.1cqw; background: #1e1e30; display: flex; flex-direction: column; justify-content: center; gap: 1cqw"><span style="font-size: 1.5cqw; color: #6b7280">{{t.l}}</span><span style="font-weight: 700; font-size: 3.7cqw">{{t.v}}</span></div></sc-for>
+          </div>
+          <div style="height: 1px; background: #374151; margin: 4.6cqw 11.1cqw 0"></div>
+          <div style="font-size: 1.85cqw; color: #9ca3af; margin-top: 3.2cqw">TOP SCORER</div>
+          <div style="font-weight: 700; font-size: 3.33cqw; color: #10b981; margin-top: 1.4cqw">[Player A] — 14 goals</div>
+          <div style="position: absolute; left: 0; right: 0; bottom: 2.6cqw; font-size: 1.67cqw; color: #374151">FM Stats Tracker</div>
+        </div>
+      </div>
+      <button type="button" onClick="{{download}}" style="height: 46px; border-radius: 12px; border: 0; background: var(--team); color: var(--on-team); font: 800 14px Archivo, sans-serif; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"></path><path d="m6 10 6 6 6-6"></path><path d="M4 20h16"></path></svg>Download PNG</button>
+      <div style="font-size: 11.5px; color: var(--ink-3); text-align: center">Saves as 2026_27_stats_card.png</div>
+    </sc-if>
+  </div>
+</div>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#00A651"},"tool":{"editor":"enum","options":["achievements","monthly","clutch","compare","whatif","share"],"default":"achievements"},"onClose":{"editor":null},"onBack":{"editor":null},"onToggleExpand":{"editor":null},"onOpenPlayer":{"editor":null},"onOpenMatch":{"editor":null},"onToast":{"editor":null},"$preview":{"width":520,"height":1400}}'>
+const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--sky:#38bdf8;--purple:#a78bfa;--pos-soft:rgba(52,211,153,.13);--neg-soft:rgba(244,96,122,.13);--gold-soft:rgba(245,196,81,.14);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 55%,var(--ink) 45%);--accent-soft:color-mix(in srgb,var(--team) 16%,transparent);';
+const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--sky:#0369a1;--purple:#6d28d9;--pos-soft:rgba(11,125,85,.12);--neg-soft:rgba(194,47,75,.12);--gold-soft:rgba(154,111,0,.12);--on-team:#04120a;--accent-strong:color-mix(in srgb,var(--team) 70%,#000 30%);--accent-soft:color-mix(in srgb,var(--team) 14%,transparent);';
+const TITLES = { achievements: ['Achievements', '2026/27 · badges and targets'], monthly: ['Monthly summary', '2026/27'], clutch: ['Clutch players', '2026/27 · who delivers'], compare: ['Compare seasons', ''], whatif: ['What if — league only', "Ligat Ha'Al · simulation"], share: ['Share card', '2026/27 · 1080×1080 PNG'] };
+// /api/seasons/:id/achievements — same ids and targets as server.ts; the
+// lucide icon names it returns are drawn as emoji here.
+const ICON = { trophy: '🏆', flame: '🔥', shield: '🛡️', target: '🎯', 'trending-up': '📈', zap: '⚡', award: '🥇', star: '⭐', activity: '📊', home: '🏠' };
+const ACH = [
+  ['First Victory', 'Win your first match', 'trophy', 1, 1], ['Double Digits', 'Win 10 matches in a season', 'trophy', 12, 10], ['Winning Machine', 'Win 20 matches in a season', 'trophy', 12, 20], ['Unstoppable Force', 'Win 30 matches in a season', 'trophy', 12, 30],
+  ['Streak of Five', 'Win 5 consecutive matches', 'flame', 5, 5], ['Perfect Ten', 'Win 10 consecutive matches', 'flame', 8, 10], ['Iron Wall', 'Keep 5 clean sheets', 'shield', 7, 5], ['Fortress', 'Keep 15 clean sheets', 'shield', 7, 15],
+  ['Half Century', 'Score 50 goals in a season', 'target', 38, 50], ['Century', 'Score 100 goals in a season', 'target', 38, 100], ['Dominant Force', 'Goal difference of +30 or more', 'trending-up', 25, 30], ['Supreme Domination', 'Goal difference of +50 or more', 'trending-up', 25, 50],
+  ['Unbreakable', '10 matches unbeaten streak', 'shield', 10, 10], ['The Invincibles', '20 matches unbeaten streak', 'shield', 12, 20], ['Never Give Up', 'Win by 2 or fewer goals after conceding 2+', 'zap', 0, 1], ['Demolition Job', 'Score 5+ goals in a match', 'zap', 1, 1],
+  ['Prolific Striker', 'A player scores 20+ goals ([Player A]: 14)', 'target', 14, 20], ['Golden Boot', 'A player scores 30+ goals ([Player A]: 14)', 'award', 14, 30], ['Hat-Trick Hero', 'A player scores 3+ goals in a match', 'star', 1, 1], ['Tiki-Taka', 'Achieve 70%+ possession in a match', 'activity', 0, 1],
+  ['Home Fortress', 'Go unbeaten at home all season (min 5 home games)', 'home', 9, 9], ['Consistent Winners', 'Maintain 60%+ win rate (min 10 matches)', 'trending-up', 75, 60], ['Elite Performance', 'Maintain 75%+ win rate (min 10 matches)', 'trending-up', 75, 75]
+].map((a, i) => ({ id: i, title: a[0], desc: a[1], icon: a[2], progress: a[3], target: a[4], unlocked: a[3] >= a[4] }));
+// Same 16 matches as every other tab.
+const MATCHES = [
+  [1, '2026-08-09', 'Maccabi Tel Aviv', 'MTA', '#1d4ed8', 'Super Cup', 'neutral', 2, 0, null], [2, '2026-08-20', 'Shamrock Rovers', 'SHA', '#15803d', 'ECL Qualifiers', 'away', 0, 1, null],
+  [3, '2026-08-23', 'Bnei Sakhnin', 'BNS', '#e11d48', "Ligat Ha'Al", 'home', 4, 1, 1], [4, '2026-08-27', 'Shamrock Rovers', 'SHA', '#15803d', 'ECL Qualifiers', 'home', 4, 1, null],
+  [5, '2026-08-30', 'Maccabi Tel Aviv', 'MTA', '#1d4ed8', "Ligat Ha'Al", 'away', 2, 2, 2], [6, '2026-09-13', 'Ironi Kiryat Shmona', 'IKS', '#0ea5e9', "Ligat Ha'Al", 'home', 3, 0, 3],
+  [7, '2026-09-20', 'Hapoel Ramat Gan', 'HRG', '#b91c1c', "Ligat Ha'Al", 'away', 2, 0, 4], [8, '2026-09-24', 'Hapoel Jerusalem', 'HJE', '#dc2626', "Ligat Ha'Al", 'home', 2, 1, 5],
+  [9, '2026-09-27', 'Maccabi Netanya', 'NET', '#eab308', "Ligat Ha'Al", 'away', 4, 0, 6], [10, '2026-09-30', 'Maccabi Petah Tikva', 'MPT', '#2563eb', "Ligat Ha'Al", 'home', 1, 0, 7],
+  [11, '2026-10-02', 'Omonoia', 'OMO', '#15803d', 'Conference League', 'home', 5, 1, null], [12, '2026-10-04', 'Hapoel Haifa', 'HHA', '#b91c1c', "Ligat Ha'Al", 'home', 2, 0, 8],
+  [13, '2026-10-08', 'Ironi Tiberias', 'ITB', '#0284c7', "Ligat Ha'Al", 'away', 2, 0, 9], [14, '2026-10-11', 'Hapoel Tel Aviv', 'HTA', '#dc2626', "Ligat Ha'Al", 'home', 1, 1, 10],
+  [15, '2026-10-14', 'Hapoel Petah Tikva', 'HPT', '#1e40af', "Ligat Ha'Al", 'away', 1, 4, 11], [16, '2026-10-18', "Hapoel Be'er Sheva", 'HBS', '#c8102e', "Ligat Ha'Al", 'home', 3, 1, 12]
+].map((m) => ({ id: m[0], iso: m[1], opp: m[2], short: m[3], color: m[4], comp: m[5], venue: m[6], gf: m[7], ga: m[8], md: m[9] }));
+const POSS = { 1: 52, 2: 48, 3: 61, 4: 58, 5: 47, 6: 63, 7: 55, 8: 60, 9: 54, 10: 59, 11: 62, 12: 58, 13: 57, 14: 60, 15: 49, 16: 62 };
+const COMPC = { "Ligat Ha'Al": '#10b981', 'Conference League': '#84cc16', 'ECL Qualifiers': '#14b8a6', 'Super Cup': '#f59e0b', 'State Cup': '#f97316' };
+// Per-month standouts from match_player_stats (POTM = goals×3 + assists×2 + avg/10).
+const STANDOUT = { '2026-10': [['[Player A]', '8.21'], ['[Player A]', 5], ['[Player D]', 4]], '2026-09': [['[Player B]', '7.88'], ['[Player B]', 4], ['[Player D]', 3]], '2026-08': [['[Player A]', '7.62'], ['[Player A]', 5], ['[Player B]', 3]] };
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const CLUTCH = {
+  overview: [['[Player A]', '5 late · 4 winners · 3 big-game', 34, ' pts'], ['[Player B]', '3 late · 2 winners · 2 big-game', 22, ' pts'], ['[Player D]', '1 late · 2 winners · 1 big-game', 15, ' pts'], ['[Player C]', '2 late · 1 winners · 0 big-game', 11, ' pts'], ['[Player G]', '2 late · 0 winners · 0 big-game', 6, ' pts']],
+  late: [['[Player A]', "Goals at 75′ or later", 5, ' G'], ['[Player B]', "Goals at 75′ or later", 3, ' G'], ['[Player C]', "Goals at 75′ or later", 2, ' G'], ['[Player G]', "Goals at 75′ or later", 2, ' G'], ['[Player D]', "Goals at 75′ or later", 1, ' G']],
+  winning: [['[Player A]', 'Match-winning goals', 4, ' G'], ['[Player B]', 'Match-winning goals', 2, ' G'], ['[Player D]', 'Match-winning goals', 2, ' G'], ['[Player C]', 'Match-winning goals', 1, ' G'], ['[Player S]', 'Match-winning goals', 1, ' G']],
+  bigGame: [['[Player A]', '4 big games', '3G 1', 'A'], ['[Player B]', '4 big games', '2G 2', 'A'], ['[Player D]', '4 big games', '1G 3', 'A'], ['[Player C]', '3 big games', '0G 1', 'A']]
+};
+const C_TABS = [['overview', 'Clutch', 'Overall clutch score — late goals, winners and big-game goals.'], ['late', 'Late goals', 'Goals at 75′ or later.'], ['winning', 'Winners', 'Goals that won the match.'], ['bigGame', 'Big games', 'Goals and assists vs top-6 sides and in finals.']];
+// /api/seasons/compare — one row per season of this save.
+const SEASONS = [
+  { id: 4, name: '2026/27', m: 16, w: 12, d: 2, l: 2, wr: 75.0, gf: 38, ga: 13, cs: 7, poss: 57.0, xg: 2.05, sacc: 41.0, pass: 84.6, ts: '[Player A] 14G', ta: '[Player D] 9A', tr: 1 },
+  { id: 3, name: '2025/26', m: 48, w: 31, d: 9, l: 8, wr: 64.6, gf: 96, ga: 41, cs: 19, poss: 55.2, xg: 1.86, sacc: 38.4, pass: 83.1, ts: '[Player A] 24G', ta: '[Player D] 15A', tr: 2 },
+  { id: 2, name: '2024/25', m: 46, w: 27, d: 10, l: 9, wr: 58.7, gf: 81, ga: 44, cs: 15, poss: 53.8, xg: 1.71, sacc: 36.9, pass: 82.4, ts: '[Player A] 19G', ta: '[Player B] 11A', tr: 1 },
+  { id: 1, name: '2023/24', m: 44, w: 22, d: 11, l: 11, wr: 50.0, gf: 70, ga: 48, cs: 12, poss: 51.6, xg: 1.55, sacc: 35.2, pass: 81.0, ts: '[Player B] 12G', ta: '[Player D] 10A', tr: 0 }
+];
+const ROWS = [['Matches', 'm', 'high', (v) => String(v)], ['W-D-L', null, 'none', null], ['Win rate', 'wr', 'high', (v) => v.toFixed(1) + '%'], ['Goals for', 'gf', 'high', (v) => String(v)], ['Goals against', 'ga', 'low', (v) => String(v)], ['Clean sheets', 'cs', 'high', (v) => String(v)], ['Avg possession', 'poss', 'high', (v) => v.toFixed(1) + '%'], ['Avg xG', 'xg', 'high', (v) => v.toFixed(2)], ['Shot accuracy', 'sacc', 'high', (v) => v.toFixed(1) + '%'], ['Avg pass %', 'pass', 'high', (v) => v.toFixed(1) + '%']];
+const res = (m) => (m.gf > m.ga ? 'W' : m.gf < m.ga ? 'L' : 'D');
+const dShort = (iso) => iso.slice(8, 10) + ' ' + MON[Number(iso.slice(5, 7)) - 1];
+const chip = (on) => 'height: 32px; padding: 0 13px; border-radius: 999px; cursor: pointer; font: 700 12.5px Archivo, sans-serif; white-space: nowrap; border: 1px solid ' + (on ? 'transparent' : 'var(--line)') + '; background: ' + (on ? 'var(--team)' : 'var(--surface-2)') + '; color: ' + (on ? 'var(--on-team)' : 'var(--ink-2)');
+
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { achTab: 'all', month: '2026-10', cTab: 'overview', sel: { 4: true }, changes: {} }; }
+  openMatch(m) { if (this.props.onOpenMatch) this.props.onOpenMatch({ opp: m.opp, short: m.short, color: m.color, gf: m.gf, ga: m.ga, comp: m.comp, date: m.iso.slice(8, 10) + '/' + m.iso.slice(5, 7) + '/' + m.iso.slice(2, 4), venue: m.venue === 'home' ? 'Home' : m.venue === 'neutral' ? 'Neutral' : 'Away', md: m.md }); }
+  renderVals() {
+    const st = this.state;
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const mobile = (this.props.variant ?? 'desktop') === 'mobile';
+    const tool = this.props.tool || 'achievements';
+    const P = (n) => () => { if (this.props.onOpenPlayer) this.props.onOpenPlayer(n); };
+    const lab = 'font-size: 10px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)';
+    // achievements
+    const unlocked = ACH.filter((a) => a.unlocked), prog = ACH.filter((a) => !a.unlocked && a.progress > 0), locked = ACH.filter((a) => !a.unlocked && a.progress === 0);
+    const ordered = unlocked.concat(prog, locked);
+    const shown = st.achTab === 'unlocked' ? unlocked : st.achTab === 'progress' ? prog : st.achTab === 'locked' ? locked : ordered;
+    // monthly
+    const months = ['2026-10', '2026-09', '2026-08'];
+    const ms = MATCHES.filter((m) => m.iso.slice(0, 7) === st.month);
+    const rec = { w: ms.filter((m) => res(m) === 'W').length, d: ms.filter((m) => res(m) === 'D').length, l: ms.filter((m) => res(m) === 'L').length, gf: ms.reduce((s, m) => s + m.gf, 0), ga: ms.reduce((s, m) => s + m.ga, 0), cs: ms.filter((m) => m.ga === 0).length, poss: (ms.reduce((s, m) => s + POSS[m.id], 0) / ms.length).toFixed(1) };
+    const byGd = ms.slice().sort((a, b) => (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf);
+    const best = byGd[0], worst = byGd[byGd.length - 1];
+    const so = STANDOUT[st.month];
+    const pill = (m) => 'flex: none; padding: 5px 11px; border-radius: 999px; font: 800 14px Archivo, sans-serif; ' + (res(m) === 'W' ? 'background: var(--pos-soft); color: var(--pos)' : res(m) === 'L' ? 'background: var(--neg-soft); color: var(--neg)' : 'background: var(--surface-3); color: var(--ink-2)');
+    // compare
+    const picked = SEASONS.filter((s) => st.sel[s.id]);
+    const cells = [];
+    ROWS.forEach((r) => {
+      cells.push({ t: r[0], style: 'display: flex; align-items: center; font-size: 11.5px; font-weight: 700; color: var(--ink-3); padding: 0 4px' });
+      const vals = picked.map((s) => (r[1] ? s[r[1]] : null));
+      const bestV = r[2] === 'high' ? Math.max.apply(null, vals) : Math.min.apply(null, vals);
+      picked.forEach((s, i) => { const isBest = r[2] !== 'none' && vals[i] === bestV; cells.push({ t: r[1] ? r[3](s[r[1]]) : s.w + '-' + s.d + '-' + s.l, style: 'padding: 9px 6px; text-align: center; border-radius: 10px; font-size: 14px; font-weight: 800; ' + (isBest ? 'background: var(--gold-soft); color: var(--gold); border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent)' : 'background: var(--surface-2); border: 1px solid var(--line-soft)') }); });
+    });
+    [['Top scorer', 'ts'], ['Top assister', 'ta'], ['Trophies', 'tr']].forEach((r) => {
+      cells.push({ t: r[0], style: 'display: flex; align-items: center; font-size: 11.5px; font-weight: 700; color: var(--ink-3); padding: 0 4px' });
+      picked.forEach((s) => cells.push({ t: r[1] === 'tr' ? (s.tr ? '🏆 ' + s.tr : '—') : s[r[1]], style: 'padding: 9px 6px; text-align: center; border-radius: 10px; font-size: 12px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--line-soft)' }));
+    });
+    // what if
+    const lm = MATCHES.filter((m) => m.comp === "Ligat Ha'Al");
+    const cur = { W: 0, D: 0, L: 0 }, sim = { W: 0, D: 0, L: 0 };
+    lm.forEach((m) => { cur[res(m)] += 1; sim[st.changes[m.id] || res(m)] += 1; });
+    const cp = cur.W * 3 + cur.D, sp = sim.W * 3 + sim.D, diff = sp - cp;
+    const nCh = Object.keys(st.changes).length;
+    const resC = { W: 'var(--pos)', D: 'var(--ink-2)', L: 'var(--neg)' };
+    const desc = tool === 'compare' ? (picked.length < 2 ? 'Pick 2+ seasons' : picked.length + ' selected') : tool === 'monthly' ? '2026/27 · ' + MON[Number(st.month.slice(5)) - 1] + ' ' + st.month.slice(0, 4) : TITLES[tool][1];
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' --team: ' + (this.props.accent ?? '#00A651') + '; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font-family: Archivo, system-ui, sans-serif; font-variant-numeric: tabular-nums',
+      isMobile: mobile,
+      toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
+      close: () => { if (this.props.onClose) this.props.onClose(); },
+      back: () => { if (this.props.onBack) this.props.onBack(); },
+      title: TITLES[tool][0], desc: desc, lab: lab,
+      isAch: tool === 'achievements', isMonthly: tool === 'monthly', isClutch: tool === 'clutch', isCompare: tool === 'compare', isWhatIf: tool === 'whatif', isShare: tool === 'share',
+      // achievements
+      achSub: '2026/27 · ' + unlocked.length + ' of ' + ACH.length + ' unlocked · ' + prog.length + ' in progress',
+      achBar: 'display: block; height: 100%; border-radius: 999px; background: var(--gold); width: ' + (unlocked.length / ACH.length) * 100 + '%',
+      achTabs: [['all', 'All · ' + ACH.length], ['unlocked', 'Unlocked · ' + unlocked.length], ['progress', 'In progress · ' + prog.length], ['locked', 'Locked · ' + locked.length]].map((t) => ({ label: t[1], on: st.achTab === t[0] ? 'true' : 'false', style: chip(st.achTab === t[0]), go: () => this.setState({ achTab: t[0] }) })),
+      achGrid: 'display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px',
+      achCards: shown.map((a) => {
+        const ratio = Math.min(1, a.progress / a.target);
+        return {
+          unlocked: a.unlocked, icon: a.unlocked || a.progress > 0 ? ICON[a.icon] : '🔒', title: a.title, desc: a.desc, hasProg: !a.unlocked,
+          progLabel: a.progress + ' / ' + a.target, pct: Math.round(ratio * 100) + '%',
+          barStyle: 'display: block; height: 100%; border-radius: 999px; width: ' + ratio * 100 + '%; background: ' + (a.progress > 0 ? 'var(--accent-strong)' : 'var(--ink-4)'),
+          iconStyle: 'width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; margin-bottom: 4px; ' + (a.unlocked ? 'background: var(--gold-soft)' : 'background: var(--surface-3)') + (a.unlocked || a.progress > 0 ? '' : '; filter: grayscale(1)'),
+          style: 'position: relative; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 12px; border-radius: 14px; ' + (a.unlocked ? 'border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line-soft)); background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 12%, var(--surface-2)), var(--surface-2))' : 'border: 1px solid var(--line-soft); background: var(--surface-2)') + (!a.unlocked && a.progress === 0 ? '; opacity: .6' : '')
+        };
+      }),
+      // monthly
+      months: months.map((k) => ({ label: MON[Number(k.slice(5)) - 1] + ' ' + k.slice(0, 4), on: k === st.month ? 'true' : 'false', style: chip(k === st.month), go: () => this.setState({ month: k }) })),
+      mKpis: [[ms.length, 'Played', ''], [rec.w, 'Wins', 'var(--pos)'], [rec.d, 'Draws', ''], [rec.l, 'Losses', 'var(--neg)'], [rec.gf, 'GF', ''], [rec.ga, 'GA', 'var(--neg)'], [rec.cs, 'Clean', 'var(--pos)'], [rec.poss + '%', 'Poss', 'var(--sky)']].map((k) => ({ v: k[0], l: k[1], vStyle: "font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 18px; font-weight: 800" + (k[2] ? '; color: ' + k[2] : '') })),
+      awards: [['Player of the month', so[0][0], so[0][1], '', 'var(--gold)'], ['Top scorer', so[1][0], so[1][1], 'G', 'var(--sky)'], ['Top assister', so[2][0], so[2][1], 'A', 'var(--purple)']].map((a) => ({ role: a[0], name: a[1], val: a[2] + a[3], go: P(a[1]), roleStyle: 'font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: ' + a[4], valStyle: "font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 18px; font-weight: 800; color: " + a[4] })),
+      bestWorst: [['Best', best]].concat(worst !== best ? [['Worst', worst]] : []).map((x) => ({ label: x[0], opp: (x[1].venue === 'home' ? 'vs ' : '@ ') + x[1].opp, date: dShort(x[1].iso) + ' · ' + x[1].comp, score: x[1].gf + '–' + x[1].ga, pill: pill(x[1]), go: () => this.openMatch(x[1]) })),
+      mListLabel: MON[Number(st.month.slice(5)) - 1] + ' ' + st.month.slice(0, 4) + ' matches',
+      mList: ms.map((m) => ({ date: dShort(m.iso), opp: m.opp, score: m.gf + '–' + m.ga, go: () => this.openMatch(m), oppStyle: 'font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: ' + (COMPC[m.comp] || 'var(--ink)'), scoreStyle: 'font-size: 14px; font-weight: 800; color: ' + resC[res(m)] })),
+      // clutch
+      cTabs: C_TABS.map((t) => ({ label: t[1], on: st.cTab === t[0] ? 'true' : 'false', style: chip(st.cTab === t[0]), go: () => this.setState({ cTab: t[0] }) })),
+      cHint: C_TABS.find((t) => t[0] === st.cTab)[2],
+      cRows: CLUTCH[st.cTab].map((r, i) => ({ rk: i + 1, name: r[0], main: r[1], val: r[2], unit: r[3], go: P(r[0]), rkStyle: 'width: 26px; height: 26px; flex: none; border-radius: 8px; display: flex; align-items: center; justify-content: center; font: 800 12px Archivo, sans-serif; ' + (i === 0 ? 'background: var(--gold-soft); color: var(--gold)' : 'background: var(--surface-3); color: var(--ink-3)') })),
+      // compare
+      sChips: SEASONS.map((s) => ({ label: s.name, on: st.sel[s.id] ? 'true' : 'false', style: chip(!!st.sel[s.id]), go: () => { const n = Object.assign({}, st.sel); n[s.id] = !n[s.id]; this.setState({ sel: n }); } })),
+      canClear: picked.length > 0, clearSel: () => this.setState({ sel: {} }),
+      needTwo: picked.length < 2, hasGrid: picked.length >= 2,
+      gridStyle: 'display: grid; grid-template-columns: ' + (mobile ? '84px' : '110px') + ' repeat(' + picked.length + ', minmax(' + (mobile ? '88px' : '0') + ', 1fr)); gap: 6px; min-width: ' + (mobile ? 84 + picked.length * 94 : 0) + 'px',
+      gHeads: picked.map((s) => ({ name: s.name })),
+      gCells: picked.length >= 2 ? cells : [],
+      // what if
+      curPts: cp, simPts: sp, hasDiff: diff !== 0, diff: (diff > 0 ? '+' : '') + diff,
+      diffStyle: 'font-size: 14px; margin-left: 6px; vertical-align: super; color: ' + (diff > 0 ? 'var(--pos)' : 'var(--neg)'),
+      cw: cur.W, cd: cur.D, cl: cur.L, sw: sim.W, sd: sim.D, sl: sim.L,
+      hasChanges: nCh > 0, resetLabel: 'Reset (' + nCh + ')', resetSim: () => this.setState({ changes: {} }),
+      wRows: lm.map((m) => {
+        const orig = res(m), act = st.changes[m.id] || orig, ch = !!st.changes[m.id];
+        return {
+          date: dShort(m.iso), opp: m.opp, score: m.gf + '–' + m.ga, aria: 'Result vs ' + m.opp,
+          style: 'display: grid; grid-template-columns: 46px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; ' + (ch ? 'border: 1px solid color-mix(in srgb, var(--gold) 50%, transparent); background: var(--gold-soft)' : 'border: 1px solid var(--line-soft); background: var(--surface-2)'),
+          opts: ['W', 'D', 'L'].map((r) => ({ r: r, on: act === r ? 'true' : 'false', go: () => { const c = Object.assign({}, st.changes); if (r === orig) delete c[m.id]; else c[m.id] = r; this.setState({ changes: c }); },
+            style: 'width: 30px; height: 28px; border-radius: 7px; cursor: pointer; font: 800 12px Archivo, sans-serif; border: 1px solid ' + (act === r ? 'transparent' : 'var(--line)') + '; background: ' + (act === r ? resC[r] : 'transparent') + '; color: ' + (act === r ? (r === 'D' ? 'var(--surface)' : '#ffffff') : 'var(--ink-3)') }))
+        };
+      }),
+      // share
+      cardTiles: [['MATCHES', '16'], ['WIN RATE', '75%'], ['CLEAN SHEETS', '7'], ['AVG POSSESSION', '57%'], ['AVG XG', '2.05'], ['PASS ACCURACY', '84.6%']].map((t) => ({ l: t[0], v: t[1] })),
+      download: () => { if (this.props.onToast) this.props.onToast('Share card downloaded'); }
+    };
+  }
+}
+</script>
+</x-dc>
+</body>
+</html>
