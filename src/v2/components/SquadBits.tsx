@@ -98,7 +98,7 @@ export function ShirtBadge({
             // pill grows sideways from minWidth, it doesn't clip.
             minWidth: pill, height: pill, padding: '0 2px',
             display: 'grid', placeItems: 'center',
-            borderRadius: Math.round(pill / 3), background: l.c, color: '#fff',
+            borderRadius: Math.round(pill / 3), background: l.c, color: l.ink,
             fontSize: Math.max(7, Math.round(size * 0.2)), fontWeight: 800, lineHeight: 1,
             boxShadow: '0 0 0 1px var(--surface)',
           }}

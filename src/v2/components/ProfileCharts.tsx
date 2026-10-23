@@ -51,6 +51,29 @@ export function FormChart({ values, height = 96, accent = PC.acc, dots = true }:
   );
 }
 
+/** Season form as bars (Broadcast) — one bar per rated match, coloured by
+ *  rating band, height on a 5–10 scale so a 6.0 still shows. */
+export function FormBars({ values, height = 92 }: { values: number[]; height?: number }) {
+  if (values.length < 2) return null;
+  return (
+    <div className="flex items-end" style={{ gap: 3, height }}>
+      {values.map((v, i) => (
+        <span
+          key={i}
+          title={v.toFixed(1)}
+          className="flex-1"
+          style={{
+            minWidth: 3,
+            height: `${Math.max(8, Math.min(100, ((v - 5) / 5) * 100))}%`,
+            borderRadius: '3px 3px 1px 1px',
+            background: v >= 8 ? 'var(--pos)' : v >= 7 ? 'color-mix(in srgb, var(--pos) 62%, var(--surface))' : 'var(--gold)',
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 /** Goal-involvement donut: goals (gold) vs assists (blue). */
 export function Donut({ goals, assists, size = 74 }: { goals: number; assists: number; size?: number }) {
   const total = goals + assists;

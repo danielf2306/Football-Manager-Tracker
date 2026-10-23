@@ -64,7 +64,7 @@ function PitchToken({
             // Behind a photo this is just the rim colour the crop can't cover;
             // with no photo it's the token itself, exactly as before.
             background: line.c,
-            color: '#fff',
+            color: line.ink,
             fontWeight: 800,
             fontSize: 13,
             border: '2px solid rgba(255,255,255,.8)',
