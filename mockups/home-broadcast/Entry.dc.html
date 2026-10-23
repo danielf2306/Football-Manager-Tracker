@@ -204,7 +204,7 @@ body{margin:0}
   <sc-if value="{{isEnteredFresh}}" hint-placeholder-val="{{ false }}">
     <div style="{{pageStyle}}">
       <button type="button" onClick="{{backToLanding}}" style="align-self: flex-start; border: 0; background: none; padding: 0; cursor: pointer; font: 800 11px Archivo, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-3)">← Back to the splash</button>
-      <dc-import name="EmptyStates" club="{{L.club}}" short="{{L.short}}" color="{{L.c}}" line="{{freshLine}}" variant="desktop" theme="{{themeName}}" hint-size="100%,700px"></dc-import>
+      <dc-import name="EmptyStates" bg="none" club="{{L.club}}" short="{{L.short}}" color="{{L.c}}" line="{{freshLine}}" variant="desktop" theme="{{themeName}}" hint-size="100%,700px"></dc-import>
     </div>
   </sc-if>
   <sc-if value="{{isEnteredFull}}" hint-placeholder-val="{{ false }}">

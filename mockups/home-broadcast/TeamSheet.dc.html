@@ -167,12 +167,15 @@ const CLUBS = {
 };
 const seedOf = (k) => k.split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7);
 function clubData(k) {
-  const c = CLUBS[k] || CLUBS.MTA; const key = CLUBS[k] ? k : 'MTA';
-  const base = { short: key, name: c[0], color: c[1], color2: c[2], ground: c[3], colours: c[4] };
+  // A club outside the domestic list (e.g. a UEFA league-phase opponent) gets a generic European profile.
+  const foreign = !CLUBS[k] && typeof k === 'string' && k.length > 3;
+  const EURO_C = { Chelsea: '#034694', Fiorentina: '#5b2c83', 'Real Betis': '#0b9d48', Copenhagen: '#1e3a8a', Panathinaikos: '#047857', APOEL: '#f59e0b', 'Legia Warszawa': '#16a34a', Omonoia: '#15803d', Lugano: '#111827', 'Djurgården': '#1d4ed8' };
+  const c = CLUBS[k] || (foreign ? [k, EURO_C[k] || '#475569', '#ffffff', 'Away ground', '—'] : CLUBS.MTA); const key = CLUBS[k] ? k : foreign ? k : 'MTA';
+  const base = { short: foreign ? k.split(' ').map((w) => w[0]).join('').slice(0, 3).toUpperCase() : key, name: c[0], color: c[1], color2: c[2], ground: c[3], colours: c[4] };
   if (key === 'MTA') return Object.assign(base, { n: 19, kpis: [9, 4, 6, '24–19'], season: [1, 1, 0, '3–2'], form: ['L', 'W', 'D', 'W', 'W'],
     stad: [['Sammy Ofer Stadium', 6, 2, 1, '17–8'], ['Bloomfield Stadium', 3, 2, 5, '7–11']], mgr: [['[Manager]', 5, 3, 3, '13–11'], ['[Manager]', 4, 1, 3, '11–8']], meetings: null });
   const r = seedOf(key);
-  const euro = key === 'RAP';
+  const euro = key === 'RAP' || foreign;
   const w = euro ? 1 : 4 + r % 6, d = euro ? 1 : 1 + (r >> 3) % 4, l = euro ? 0 : 1 + (r >> 5) % 4, n = w + d + l;
   const gf = w * 2 + d, ga = l * 2 + d;
   const hw = Math.ceil(w / 2), hd = Math.ceil(d / 2), hl = Math.floor(l / 2);

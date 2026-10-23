@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Loading states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+@keyframes ls-pulse{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes ls-spin{to{transform:rotate(360deg)}}
+.ls-pulse{animation:ls-pulse 1.6s cubic-bezier(.4,0,.6,1) infinite}
+@media (prefers-reduced-motion: reduce){.ls-pulse,.ls-spin{animation:none}}
+.ls-spin{animation:ls-spin .9s linear infinite}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <div role="tablist" aria-label="Loading state" style="display: flex; gap: 4px; overflow-x: auto; padding: 4px; border-radius: 12px; background: color-mix(in srgb, var(--surface-2) 90%, transparent); border: 1px solid var(--line-soft)">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.go}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+  </div>
+
+  <sc-if value="{{isHome}}" hint-placeholder-val="{{ true }}">
+    <div style="font-size: 11px; color: var(--ink-3)">Home · Season, first load of a season (DashboardSkeleton). Later visits show the cached season straight away and refresh in the background.</div>
+    <div class="ls-pulse" aria-busy="true" aria-label="Loading the season" style="{{grid}}">
+      <sc-for list="{{tiles}}" as="t" hint-placeholder-count="8"><div style="padding: 14px; border-radius: 14px; border: 1px solid var(--line-soft); background: color-mix(in srgb, var(--surface) 86%, transparent)"><div style="height: 12px; width: 64px; border-radius: 4px; background: var(--surface-3); margin-bottom: 10px"></div><div style="height: 28px; width: 48px; border-radius: 6px; background: var(--surface-3)"></div></div></sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{isAll}}" hint-placeholder-val="{{ false }}">
+    <div style="border-radius: 18px; border: 1px solid var(--line-soft); background: color-mix(in srgb, var(--surface) 86%, transparent); text-align: center; padding: 40px 16px" aria-busy="true">
+      <div style="position: relative; width: 80px; height: 80px; margin: 0 auto 16px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle, color-mix(in srgb, var(--team) 22%, transparent) 0%, transparent 70%)"><span aria-hidden="true" class="ls-spin" style="position: absolute; inset: -8px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--team)"></span><span aria-hidden="true" style="font-size: 30px">🌍</span></div>
+      <h3 style="margin: 0 0 4px; font-size: 16px; font-weight: 800">Crunching the all-time numbers…</h3>
+      <p style="margin: 0 auto; max-width: 360px; font-size: 12.5px; color: var(--ink-2)">One moment while we sum every match in this save.</p>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{isSheet}}" hint-placeholder-val="{{ false }}">
+    <div style="max-width: 460px; width: 100%; margin: 0 auto; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); overflow: hidden">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line-soft)"><div style="flex: 1"><div style="font-size: 17px; font-weight: 800">Clutch players</div><div style="font-size: 12.5px; color: var(--ink-3)">2026/27</div></div><span style="width: 40px; height: 40px; border-radius: 10px; background: var(--surface-2); display: grid; place-items: center; color: var(--ink-2)">✕</span></div>
+      <div aria-busy="true" style="padding: 22px 16px; text-align: center; font-size: 11.5px; color: var(--ink-3); display: flex; align-items: center; justify-content: center; gap: 8px"><span aria-hidden="true" class="ls-spin" style="width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--surface-3); border-top-color: var(--team)"></span>Crunching clutch moments…</div>
+    </div>
+    <div style="font-size: 11px; color: var(--ink-3); text-align: center">Every sheet uses the same one-line hint while it loads — "Loading…", "Crunching every save…", "Crunching the numbers…".</div>
+  </sc-if>
+</div>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":900,"height":520}}'>
+const DARK = '--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;';
+const LIGHT = '--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;';
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 'home' }; }
+  renderVals() {
+    const st = this.state;
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const mobile = (this.props.variant ?? 'desktop') === 'mobile';
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' --team: #00A651; ' + (light ? 'min-height: 100vh; background: repeating-linear-gradient(90deg, rgba(70,150,100,.10) 0 52px, transparent 52px 104px), radial-gradient(ellipse 130% 90% at 50% 40%, #f8fbf9 0%, #eaf3ee 58%, #e2ede7 100%); ' : 'min-height: 100vh; background: repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 56px, transparent 56px 112px), radial-gradient(ellipse 130% 90% at 50% 40%, #155232 0%, #103f25 58%, #0a2f1a 100%); ') + 'width: 100%; max-width: 900px; margin: 0 auto; box-sizing: border-box; padding: ' + (mobile ? '16px' : '24px') + '; display: flex; flex-direction: column; gap: 14px; color: var(--ink); font-family: Archivo, system-ui, sans-serif',
+      tabs: [['home', 'Home · first load'], ['all', 'All stats'], ['sheet', 'A sheet']].map((t) => { const on = st.tab === t[0]; return { label: t[1], on: on ? 'true' : 'false', go: () => this.setState({ tab: t[0] }), style: 'flex: none; height: 36px; padding: 0 12px; border-radius: 9px; border: 0; cursor: pointer; font: 800 12px Archivo, sans-serif; white-space: nowrap; background: ' + (on ? 'var(--surface)' : 'transparent') + '; color: ' + (on ? 'var(--ink)' : 'var(--ink-3)') + '; box-shadow: ' + (on ? '0 1px 3px rgba(0,0,0,.18)' : 'none') }; }),
+      isHome: st.tab === 'home', isAll: st.tab === 'all', isSheet: st.tab === 'sheet',
+      grid: 'display: grid; grid-template-columns: repeat(' + (mobile ? 2 : 4) + ', minmax(0, 1fr)); gap: 8px',
+      tiles: Array.from({ length: 8 }, (_, i) => ({ i: i }))
+    };
+  }
+}
+</script>
+</x-dc>
+</body>
+</html>

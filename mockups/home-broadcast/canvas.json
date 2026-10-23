@@ -355,6 +355,22 @@
       "w": 900,
       "x": 24100,
       "y": 0
+    },
+    "UefaTable.dc.html": {
+      "h": 760,
+      "is_interactive": true,
+      "title": "State · UEFA league phase table (36 teams, Swiss bands)",
+      "w": 760,
+      "x": 25080,
+      "y": 0
+    },
+    "LoadingStates.dc.html": {
+      "h": 520,
+      "is_interactive": true,
+      "title": "State · Loading (Home skeleton, All stats, sheets)",
+      "w": 900,
+      "x": 25900,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -447,7 +463,9 @@
     "CareerAtlas.dc.html",
     "PlayerUniverse.dc.html",
     "NationsSheet.dc.html",
-    "EmptyStates.dc.html"
+    "EmptyStates.dc.html",
+    "UefaTable.dc.html",
+    "LoadingStates.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"

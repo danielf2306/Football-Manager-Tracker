@@ -241,7 +241,7 @@ a{color:inherit}a:hover{color:inherit}
         </sc-if>
         <sc-if value="{{isKnockout}}" hint-placeholder-val="{{ false }}">
         <span style="flex: none; width: 1px; background: var(--line); margin: 4px 2px"></span>
-        <sc-if value="{{isEcl}}" hint-placeholder-val="{{ false }}"><button type="button" aria-pressed="true" style="flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--team); background: var(--accent-soft); color: var(--accent-strong); font: 800 12px Archivo, sans-serif; display: flex; align-items: center; gap: 6px; cursor: pointer"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"></path><path d="M8 21h8M12 17v4"></path></svg>Bracket</button></sc-if>
+        <sc-if value="{{isEcl}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{eclTable}}" style="flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--ink-2); font: 800 12px Archivo, sans-serif; cursor: pointer">MD 6</button></sc-if><sc-if value="{{isEcl}}" hint-placeholder-val="{{ false }}"><button type="button" aria-pressed="true" style="flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--team); background: var(--accent-soft); color: var(--accent-strong); font: 800 12px Archivo, sans-serif; display: flex; align-items: center; gap: 6px; cursor: pointer"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"></path><path d="M8 21h8M12 17v4"></path></svg>Bracket</button></sc-if>
         <button type="button" onClick="{{openKnockout}}" style="flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--accent-strong); font: 700 12px Archivo, sans-serif; cursor: pointer">+ Upload bracket</button>
         </sc-if>
       </div>
@@ -290,6 +290,9 @@ a{color:inherit}a:hover{color:inherit}
         <span style="display: flex; align-items: center; gap: 5px"><span style="width: 9px; height: 9px; border-radius: 3px; background: #DC2626"></span>Relegation</span>
       </div>
       </sc-if>
+          <sc-if value="{{isEclTable}}" hint-placeholder-val="{{ false }}">
+          <dc-import name="UefaTable" on-bracket="{{eclBracket}}" on-upload="{{openTableUpload}}" on-open-team="{{openTeam}}" variant="mobile" theme="{{themeName}}" accent="{{accent}}" hint-size="100%,640px"></dc-import>
+          </sc-if>
       <sc-if value="{{isKnockout}}" hint-placeholder-val="{{ false }}">
       <div style="padding: 12px 8px 4px">
         <dc-import name="BracketTree" competition="{{bracketComp}}" variant="mobile" bg="var(--surface)" theme="{{themeName}}" accent="{{accent}}" hint-size="100%,820px"></dc-import>
@@ -962,12 +965,14 @@ class Component extends DCLogic {
       openStadiums: () => this.setState({ sheet: 'stadiums' }),
       tableComp: this.state.tableComp || 'league',
       isLeague: (this.state.tableComp || 'league') === 'league',
-      isKnockout: (this.state.tableComp || 'league') !== 'league',
+      isKnockout: this.state.tableComp === 'cup' || (this.state.tableComp === 'ecl' && this.state.eclView === 'bracket'),
+      isEclTable: this.state.tableComp === 'ecl' && this.state.eclView !== 'bracket',
+      eclBracket: () => this.setState({ eclView: 'bracket' }), eclTable: () => this.setState({ eclView: 'table' }),
       isEcl: this.state.tableComp === 'ecl',
       isCup: this.state.tableComp === 'cup',
       bracketComp: this.state.tableComp === 'cup' ? 'State Cup' : 'Conference League',
       pickLeague: () => this.setState({ tableComp: 'league' }),
-      pickEcl: () => this.setState({ tableComp: 'ecl' }),
+      pickEcl: () => this.setState({ tableComp: 'ecl', eclView: 'table' }),
       pickCup: () => this.setState({ tableComp: 'cup' }),
       chipLeague: CHIP((this.state.tableComp || 'league') === 'league', '#10b981'),
       chipEcl: CHIP(this.state.tableComp === 'ecl', '#84cc16'),

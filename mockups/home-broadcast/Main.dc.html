@@ -322,10 +322,13 @@ a{color:inherit}a:hover{color:inherit}
             <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #DC2626"></span>Relegation</span>
           </div>
           </sc-if>
+          <sc-if value="{{isEclTable}}" hint-placeholder-val="{{ false }}">
+          <dc-import name="UefaTable" on-bracket="{{eclBracket}}" on-upload="{{openTableUpload}}" on-open-team="{{openTeam}}" variant="desktop" theme="{{themeName}}" accent="{{accent}}" hint-size="100%,640px"></dc-import>
+          </sc-if>
           <sc-if value="{{isKnockout}}" hint-placeholder-val="{{ false }}">
           <div style="display: flex; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--line-soft); flex-wrap: wrap; align-items: center">
             <span style="font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); margin-right: 4px">Knockout</span>
-            <sc-if value="{{isEcl}}" hint-placeholder-val="{{ false }}"><button type="button" aria-pressed="true" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--team); background: var(--accent-soft); color: var(--accent-strong); font: 800 12px Archivo, sans-serif; display: flex; align-items: center; gap: 6px; cursor: pointer"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"></path><path d="M8 21h8M12 17v4"></path></svg>Bracket</button></sc-if>
+            <sc-if value="{{isEcl}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{eclTable}}" style="flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--ink-2); font: 800 12px Archivo, sans-serif; cursor: pointer">MD 6</button></sc-if><sc-if value="{{isEcl}}" hint-placeholder-val="{{ false }}"><button type="button" aria-pressed="true" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--team); background: var(--accent-soft); color: var(--accent-strong); font: 800 12px Archivo, sans-serif; display: flex; align-items: center; gap: 6px; cursor: pointer"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"></path><path d="M8 21h8M12 17v4"></path></svg>Bracket</button></sc-if>
             <button type="button" onClick="{{openKnockout}}" style="margin-left: auto; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px dashed var(--line); background: transparent; color: var(--accent-strong); font: 700 12px Archivo, sans-serif; cursor: pointer">+ Upload bracket</button>
           </div>
           <div style="padding: 12px 12px 4px">
@@ -1012,12 +1015,14 @@ class Component extends DCLogic {
       openStadiums: () => this.setState({ sheet: 'stadiums' }),
       tableComp: this.state.tableComp || 'league',
       isLeague: (this.state.tableComp || 'league') === 'league',
-      isKnockout: (this.state.tableComp || 'league') !== 'league',
+      isKnockout: this.state.tableComp === 'cup' || (this.state.tableComp === 'ecl' && this.state.eclView === 'bracket'),
+      isEclTable: this.state.tableComp === 'ecl' && this.state.eclView !== 'bracket',
+      eclBracket: () => this.setState({ eclView: 'bracket' }), eclTable: () => this.setState({ eclView: 'table' }),
       isEcl: this.state.tableComp === 'ecl',
       isCup: this.state.tableComp === 'cup',
       bracketComp: this.state.tableComp === 'cup' ? 'State Cup' : 'Conference League',
       pickLeague: () => this.setState({ tableComp: 'league' }),
-      pickEcl: () => this.setState({ tableComp: 'ecl' }),
+      pickEcl: () => this.setState({ tableComp: 'ecl', eclView: 'table' }),
       pickCup: () => this.setState({ tableComp: 'cup' }),
       chipLeague: CHIP((this.state.tableComp || 'league') === 'league', '#10b981'),
       chipEcl: CHIP(this.state.tableComp === 'ecl', '#84cc16'),
