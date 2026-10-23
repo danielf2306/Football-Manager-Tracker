@@ -424,7 +424,7 @@ export function Dashboard({
           <EmptyState
             icon={<span>⚽</span>}
             title="No matches yet"
-            description="Upload a Football Manager screenshot in the legacy app to see this season come to life."
+            description="Upload a Football Manager screenshot to see this season come to life."
           />
         </KpiTile>
       ) : !legacy ? (

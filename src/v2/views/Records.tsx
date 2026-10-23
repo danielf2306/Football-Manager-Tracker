@@ -380,7 +380,7 @@ export function Records({ saveId, teamName }: RecordsProps) {
           <EmptyState
             icon={<span>🏆</span>}
             title="No records yet"
-            description="Upload a match in the legacy app to start building this save's all-time picture."
+            description="Upload a match to start building this save's all-time picture."
           />
         </KpiTile>
       </div>

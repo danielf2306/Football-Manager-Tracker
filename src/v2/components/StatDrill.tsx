@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { usePreferences } from '../hooks/PreferencesProvider';
 
 /* ──────────────────────────────────────────────────────────────────────────
    StatDrill — a shared "tap a stat to see every data point of that kind"
@@ -28,6 +29,11 @@ export type DrillRow = {
   best?: boolean;
   /** Makes the row tappable (e.g. jump to that match). */
   onClick?: () => void;
+  /** Chronological sort key — when every row has one, the Broadcast modal
+   *  draws a "match by match" bar chart above the list in this order. */
+  seq?: string | number;
+  /** Short label under the bar (opponent code). */
+  tag?: string;
 };
 
 export type DrillSpec = {
@@ -38,14 +44,14 @@ export type DrillSpec = {
   empty?: React.ReactNode;
 };
 
-type Ctx = { open: (spec: DrillSpec) => void };
+type Ctx = { open: (spec: DrillSpec) => void; openMatch?: (matchId: number) => void };
 const DrillContext = React.createContext<Ctx | null>(null);
 
 export function useStatDrill(): Ctx {
   return React.useContext(DrillContext) ?? { open: () => {} };
 }
 
-export function StatDrillProvider({ children }: { children: React.ReactNode }) {
+export function StatDrillProvider({ children, onOpenMatch }: { children: React.ReactNode; onOpenMatch?: (matchId: number) => void }) {
   const [spec, setSpec] = React.useState<DrillSpec | null>(null);
   const open = React.useCallback((s: DrillSpec) => setSpec(s), []);
   const close = React.useCallback(() => setSpec(null), []);
@@ -59,7 +65,12 @@ export function StatDrillProvider({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener('keydown', onKey);
   }, [spec, close]);
 
-  const value = React.useMemo<Ctx>(() => ({ open }), [open]);
+  // Opening a match closes the breakdown first so the match sheet is on top.
+  const openMatch = React.useMemo(
+    () => (onOpenMatch ? (id: number) => { setSpec(null); onOpenMatch(id); } : undefined),
+    [onOpenMatch],
+  );
+  const value = React.useMemo<Ctx>(() => ({ open, openMatch }), [open, openMatch]);
 
   return (
     <DrillContext.Provider value={value}>
@@ -70,6 +81,7 @@ export function StatDrillProvider({ children }: { children: React.ReactNode }) {
 }
 
 function DrillModal({ spec, onClose }: { spec: DrillSpec; onClose: () => void }) {
+  const { legacy } = usePreferences();
   return (
     <div
       className="fmstats stdrill-backdrop"
@@ -88,6 +100,7 @@ function DrillModal({ spec, onClose }: { spec: DrillSpec; onClose: () => void })
             ✕
           </button>
         </div>
+        {!legacy && <DrillChart rows={spec.rows} />}
         <div className="stdrill-body">
           {spec.rows.length === 0 ? (
             <div className="stdrill-empty">{spec.empty ?? 'No data recorded.'}</div>
@@ -124,6 +137,34 @@ function DrillModal({ spec, onClose }: { spec: DrillSpec; onClose: () => void })
   );
 }
 
+/* ── Broadcast chart: one bar per row in chronological order ──
+   Only when every row carries a seq (per-match drills). Bar height is the
+   row's bar fill; tapping a bar opens the row (the match) when it can. */
+function DrillChart({ rows }: { rows: DrillRow[] }) {
+  if (rows.length < 2 || rows.some((r) => r.seq == null)) return null;
+  const ordered = [...rows].sort((a, b) => String(a.seq).localeCompare(String(b.seq), undefined, { numeric: true }));
+  const tappable = ordered.some((r) => r.onClick);
+  return (
+    <div className="stdrill-chart">
+      <div className="stdrill-chart-h">
+        <span>Match by match</span>
+        {tappable && <span>Tap a bar to open</span>}
+      </div>
+      <div className="stdrill-bars">
+        {ordered.map((r) => {
+          const Tag: any = r.onClick ? 'button' : 'div';
+          return (
+            <Tag key={r.key} type={r.onClick ? 'button' : undefined} onClick={r.onClick} className="stdrill-bar" title={typeof r.label === 'string' ? r.label : undefined}>
+              <span className="col"><i style={{ height: `${Math.max(3, Math.min(100, r.bar * 100))}%`, background: r.tone ?? 'var(--accent-strong, var(--accent))' }} /></span>
+              {r.tag && <span className="tg">{r.tag}</span>}
+            </Tag>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /* ── row builder ──
    Maps a list of items (matches or seasons) into sorted DrillRows, dropping any
    whose value is null/NaN, scaling each bar against the largest |value| and
@@ -139,6 +180,8 @@ export function buildDrillRows<T>(
     tone?: string | ((v: number, t: T) => string | undefined);
     higherIsBetter?: boolean;
     onClick?: (t: T) => void;
+    seq?: (t: T) => string | number | null | undefined;
+    tag?: (t: T) => string;
   },
 ): DrillRow[] {
   const picked = items
@@ -165,6 +208,8 @@ export function buildDrillRows<T>(
       tone,
       best,
       onClick: opts.onClick ? () => opts.onClick!(p.t) : undefined,
+      seq: opts.seq?.(p.t) ?? undefined,
+      tag: opts.tag?.(p.t),
     };
   });
 }
