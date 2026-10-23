@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edit crest</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <div style="position: sticky; top: 0; z-index: 3; flex: none; border-bottom: 1px solid var(--line-soft); background: var(--surface)">
+    <sc-if value="{{isMobile}}" hint-placeholder-val="{{ false }}">
+      <button type="button" aria-label="Toggle full height" onClick="{{toggleExpand}}" style="width: 100%; height: 22px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 40px; height: 4px; border-radius: 999px; background: var(--line)"></span></button>
+    </sc-if>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 12px 16px">
+      <span style="{{crest32}}"><sc-if value="{{hasLogo}}" hint-placeholder-val="{{ false }}"><img src="{{logo}}" alt="" style="width: 100%; height: 100%; object-fit: contain"></sc-if><sc-if value="{{noLogo}}" hint-placeholder-val="{{ true }}">{{tile}}</sc-if></span>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 800; line-height: 1.1">Edit crest</h2>
+        <span style="font-size: 11.5px; color: var(--ink-3)">{{teamName}}</span>
+      </div>
+      <button type="button" aria-label="Close" onClick="{{close}}" style="width: 40px; height: 40px; flex: none; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--ink-2); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+    </div>
+  </div>
+
+  <div style="padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 12px">
+    <!-- Crest image -->
+    <section style="{{panel}}">
+      <div style="{{ph}}"><span style="{{pt}}">Crest image<span style="{{ct}}">optional</span></span></div>
+      <div style="{{pbody}}">
+        <div style="{{help}}">Upload a small logo (PNG, JPG, WEBP, SVG). Downscaled to 128px on your device before upload — nothing goes over the wire full-size. Empty means the tile falls back to the coloured initials.</div>
+        <div style="display: flex; align-items: center; gap: 10px">
+          <span style="{{crest56}}"><sc-if value="{{hasLogo}}" hint-placeholder-val="{{ false }}"><img src="{{logo}}" alt="Current crest" style="width: 100%; height: 100%; object-fit: contain"></sc-if><sc-if value="{{noLogo}}" hint-placeholder-val="{{ true }}">{{tile}}</sc-if></span>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <button type="button" onClick="{{pick}}" style="{{btnTeam}}">{{pickLabel}}</button>
+            <sc-if value="{{hasLogo}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{removeLogo}}" style="{{btnNeg}}">Remove crest</button></sc-if>
+          </div>
+        </div>
+        <input id="crest-file-input" type="file" accept="image/*" aria-label="Crest image file" onChange="{{filePicked}}" style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none">
+        <sc-if value="{{hasLogoErr}}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 0; font-size: 11px; color: var(--neg)">{{logoErr}}</p></sc-if>
+      </div>
+    </section>
+
+    <!-- Display name -->
+    <section style="{{panel}}">
+      <div style="{{ph}}"><span style="{{pt}}">Display name<span style="{{ct}}">under the tile</span></span></div>
+      <div style="{{pbody}}">
+        <div style="{{help}}">The label shown beside the tile in match cards, hero cards, and rival rows. Example: "B. Sakhnin" for Bnei Sakhnin. Leave empty to fall back to the first word of the full name.</div>
+        <div style="display: flex; align-items: center; gap: 10px">
+          <span style="{{crest40}}"><sc-if value="{{hasLogo}}" hint-placeholder-val="{{ false }}"><img src="{{logo}}" alt="" style="width: 100%; height: 100%; object-fit: contain"></sc-if><sc-if value="{{noLogo}}" hint-placeholder-val="{{ true }}">{{tile}}</sc-if></span>
+          <div style="display: flex; flex-direction: column; flex: 1; min-width: 0">
+            <input type="text" aria-label="Display name" value="{{dnValue}}" onChange="{{setDn}}" placeholder="e.g. B. Sakhnin" spellcheck="false" maxlength="24" style="{{input}}">
+            <div style="font-size: 10.5px; color: var(--ink-3); margin-top: 4px">Preview beside tile: <b style="color: var(--ink-2)">{{dnPreview}}</b></div>
+          </div>
+        </div>
+        <div style="display: flex; gap: 8px">
+          <button type="button" onClick="{{resetDn}}" aria-disabled="{{dnResetOffStr}}" style="{{dnResetStyle}}">Reset to default</button>
+          <button type="button" onClick="{{saveDn}}" aria-disabled="{{dnSaveOffStr}}" style="{{dnSaveStyle}}">Save display name</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tile label -->
+    <section style="{{panel}}">
+      <div style="{{ph}}"><span style="{{pt}}">Tile label<span style="{{ct}}">up to 4 letters</span></span></div>
+      <div style="{{pbody}}">
+        <div style="{{help}}">These letters appear on the small crest tile everywhere the club shows up. Leave empty and we auto-derive from the full name.</div>
+        <div style="display: flex; align-items: center; gap: 10px">
+          <span style="{{crest40Live}}">{{tlPreview}}</span>
+          <input type="text" aria-label="Tile label" value="{{tlValue}}" onChange="{{setTl}}" placeholder="e.g. BNS" spellcheck="false" maxlength="4" style="{{inputUpper}}">
+        </div>
+        <div style="display: flex; gap: 8px">
+          <button type="button" onClick="{{resetTl}}" aria-disabled="{{tlResetOffStr}}" style="{{tlResetStyle}}">Reset to default</button>
+          <button type="button" onClick="{{saveTl}}" aria-disabled="{{tlSaveOffStr}}" style="{{tlSaveStyle}}">Save tile label</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"teamName":{"editor":"text","default":"Maccabi Haifa"},"color":{"editor":"color","default":"#00A651"},"color2":{"editor":"color","default":"#ffffff"},"short":{"editor":"text","default":"MH"},"displayName":{"editor":"text","default":"M. Haifa"},"onClose":{"editor":null},"onToggleExpand":{"editor":null},"onChange":{"editor":null},"onToast":{"editor":null},"$preview":{"width":440,"height":900}}'>
+const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--neg:#f4607a;--neg-soft:rgba(244,96,122,.13);--field:#141b27;';
+const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--neg:#c22f4b;--neg-soft:rgba(194,47,75,.12);--field:#ffffff;';
+const lum = (hex) => { const h = (hex || '').replace('#', ''); if (h.length < 6) return 0; return (parseInt(h.slice(0, 2), 16) * 299 + parseInt(h.slice(2, 4), 16) * 587 + parseInt(h.slice(4, 6), 16) * 114) / 1000; };
+const autoTile = (name) => { const w = name.trim().split(/\s+/).filter(Boolean); return (w.length === 1 ? w[0].slice(0, 3) : w.map((x) => x[0]).join('').slice(0, 3)).toUpperCase(); };
+const autoDisplay = (name) => name.trim().split(/\s+/)[0] || name;
+const val = (e) => (e && e.target ? e.target.value : e);
+
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    const name = p.teamName ?? 'Maccabi Haifa';
+    this.state = { logo: null, logoErr: '', dnCur: p.displayName ?? 'M. Haifa', dn: p.displayName ?? 'M. Haifa', tlCur: p.short && p.short !== autoTile(name) ? p.short : '', tl: p.short && p.short !== autoTile(name) ? p.short : '' };
+  }
+  emit(o) { const s = Object.assign({}, this.state, o || {}); if (this.props.onChange) this.props.onChange({ logo: s.logo, displayName: s.dnCur || autoDisplay(this.props.teamName ?? ''), short: s.tlCur || autoTile(this.props.teamName ?? '') }); }
+  toast(m) { if (this.props.onToast) this.props.onToast(m); }
+  renderVals() {
+    const st = this.state;
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const mobile = (this.props.variant ?? 'desktop') === 'mobile';
+    const name = this.props.teamName ?? 'Maccabi Haifa';
+    const c1 = this.props.color ?? '#00A651';
+    const ink = lum(c1) > 150 ? '#0a0e14' : '#ffffff';
+    const tileNow = st.tlCur || autoTile(name);
+    const crest = (size, radius, font, txt) => 'width: ' + size + 'px; height: ' + size + 'px; border-radius: ' + radius + 'px; flex: none; overflow: hidden; display: grid; place-items: center; font-family: \'Archivo Expanded\', Archivo, sans-serif; font-weight: 800; font-size: ' + font + 'px; color: ' + ink + '; background: ' + (st.logo ? 'var(--surface-3)' : 'linear-gradient(150deg, ' + c1 + ', color-mix(in srgb, ' + c1 + ' 55%, #000))') + '; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12)';
+    const small = (off, primary) => 'height: 36px; padding: 0 12px; border-radius: 10px; font: 700 13px Archivo, sans-serif; ' + (primary ? 'flex: 1; border: none; background: var(--team); color: var(--on-team); ' : 'border: 1px solid var(--line); background: transparent; color: var(--ink-3); ') + 'cursor: ' + (off ? 'not-allowed' : 'pointer') + '; opacity: ' + (off ? 0.5 : 1);
+    const dnTrim = st.dn.trim(); const tlTrim = st.tl.trim();
+    const dnSaveOff = !dnTrim || dnTrim === st.dnCur; const dnResetOff = !st.dnCur;
+    const tlSaveOff = !tlTrim || tlTrim === st.tlCur; const tlResetOff = !st.tlCur;
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' --team: ' + c1 + '; --on-team: ' + ink + '; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font-family: Archivo, system-ui, sans-serif',
+      isMobile: mobile,
+      toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
+      close: () => { if (this.props.onClose) this.props.onClose(); },
+      teamName: name, tile: tileNow, hasLogo: !!st.logo, noLogo: !st.logo, logo: st.logo || '',
+      crest32: crest(32, 9, 11), crest56: crest(56, 12, 17), crest40: crest(40, 10, 13),
+      crest40Live: crest(40, 10, 13).replace('var(--surface-3)', 'linear-gradient(150deg, ' + c1 + ', color-mix(in srgb, ' + c1 + ' 55%, #000))'), tlPreview: tlTrim || autoTile(name),
+      panel: 'background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; position: relative',
+      ph: 'display: flex; align-items: center; gap: 9px; padding: 10px 13px; border-bottom: 1px solid var(--line); border-top: 2px solid var(--team)',
+      pt: "font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2)",
+      ct: 'color: var(--ink-4); margin-left: 6px',
+      pbody: 'padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 9px',
+      help: 'font-size: 11.5px; line-height: 1.45; color: var(--ink-3)',
+      input: 'height: 38px; box-sizing: border-box; width: 100%; background: var(--field); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); padding: 0 12px; font: 600 14px Archivo, sans-serif; letter-spacing: .02em',
+      inputUpper: 'flex: 1; min-width: 0; height: 38px; box-sizing: border-box; background: var(--field); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); padding: 0 12px; font: 700 14px Archivo, sans-serif; text-transform: uppercase; letter-spacing: .05em',
+      btnTeam: 'height: 36px; padding: 0 12px; border-radius: 10px; border: none; background: var(--team); color: var(--on-team); font: 700 13px Archivo, sans-serif; cursor: pointer',
+      btnNeg: 'height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--neg) 30%, transparent); background: var(--neg-soft); color: var(--neg); font: 700 13px Archivo, sans-serif; cursor: pointer',
+      pickLabel: st.logo ? 'Replace crest' : 'Upload crest',
+      pick: () => { try { const el = document.getElementById('crest-file-input'); if (el) { el.value = ''; el.click(); } } catch (e) {} },
+      filePicked: (e) => {
+        const f = e && e.target && e.target.files && e.target.files[0]; if (!f) return;
+        if (!/^image\//.test(f.type)) { this.setState({ logoErr: 'Pick an image file (PNG, JPG, WEBP, SVG).' }); return; }
+        try { const r = new FileReader(); r.onload = () => { { const o = { logo: String(r.result), logoErr: '' }; this.setState(o); this.emit(o); } this.toast('Crest updated'); }; r.readAsDataURL(f); } catch (err) { this.setState({ logoErr: 'Upload failed' }); }
+      },
+      hasLogoErr: !!st.logoErr, logoErr: st.logoErr,
+      removeLogo: () => { { const o = { logo: null }; this.setState(o); this.emit(o); } this.toast('Crest cleared'); },
+      dnValue: st.dn, setDn: (e) => this.setState({ dn: val(e).slice(0, 24) }), dnPreview: dnTrim || autoDisplay(name),
+      dnSaveOffStr: dnSaveOff ? 'true' : 'false', dnResetOffStr: dnResetOff ? 'true' : 'false', dnSaveStyle: small(dnSaveOff, true), dnResetStyle: small(dnResetOff, false),
+      saveDn: () => { if (dnSaveOff) return; { const o = { dnCur: dnTrim }; this.setState(o); this.emit(o); } this.toast('Display name saved'); },
+      resetDn: () => { if (dnResetOff) return; { const o = { dnCur: '', dn: '' }; this.setState(o); this.emit(o); } this.toast('Override cleared'); },
+      tlValue: st.tl, setTl: (e) => this.setState({ tl: val(e).toUpperCase().slice(0, 4) }),
+      tlSaveOffStr: tlSaveOff ? 'true' : 'false', tlResetOffStr: tlResetOff ? 'true' : 'false', tlSaveStyle: small(tlSaveOff, true), tlResetStyle: small(tlResetOff, false),
+      saveTl: () => { if (tlSaveOff) return; { const o = { tlCur: tlTrim }; this.setState(o); this.emit(o); } this.toast('Tile label saved'); },
+      resetTl: () => { if (tlResetOff) return; { const o = { tlCur: '', tl: '' }; this.setState(o); this.emit(o); } this.toast('Override cleared'); }
+    };
+  }
+}
+</script>
+</x-dc>
+</body>
+</html>

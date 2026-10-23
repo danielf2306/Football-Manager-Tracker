@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New save / Switch club</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=Archivo+Expanded:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+.cf-lf{background:transparent;border:none;border-bottom:1.5px solid var(--line);padding:9px 2px;font:500 16px Archivo,sans-serif;color:var(--ink);outline:none;width:100%;box-sizing:border-box}
+.cf-lf:focus{border-bottom-color:var(--club)}
+.cf-lf::placeholder{color:var(--ink-4)}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <sc-if value="{{isMobile}}" hint-placeholder-val="{{ false }}">
+    <button type="button" aria-label="Toggle full height" onClick="{{toggleExpand}}" style="position: relative; z-index: 2; width: 100%; height: 22px; flex: none; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 40px; height: 4px; border-radius: 999px; background: var(--line)"></span></button>
+  </sc-if>
+  <div style="flex: 1; position: relative; padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 18px">
+    <div aria-hidden="true" style="position: absolute; top: 0; left: 0; right: 0; height: 170px; pointer-events: none; background: radial-gradient(130% 90% at 50% -25%, color-mix(in srgb, var(--club) 26%, transparent), transparent 60%)"></div>
+    <div style="display: flex; justify-content: flex-end; position: relative; z-index: 1">
+      <button type="button" onClick="{{close}}" aria-label="Close" style="width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: var(--ink-3); background: var(--surface-2); font-size: 13px; border: none; cursor: pointer">✕</button>
+    </div>
+
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 11px; padding: 0 0 2px; position: relative; z-index: 1">
+      <div style="width: 92px; height: 92px; border-radius: 24px; display: grid; place-items: center; position: relative; font-family: 'Archivo Expanded', Archivo, sans-serif; font-weight: 800; font-size: 31px; color: var(--club-ink); background: linear-gradient(150deg, var(--club), color-mix(in srgb, var(--club) 52%, #000)); box-shadow: 0 20px 44px -14px color-mix(in srgb, var(--club) 78%, transparent), inset 0 1px 0 rgba(255,255,255,.18)">{{initials}}<span aria-hidden="true" title="Top-scorer medallion" style="position: absolute; right: -10px; bottom: -10px; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; color: var(--club2-ink); background: linear-gradient(150deg, var(--club2), color-mix(in srgb, var(--club2) 68%, #000)); box-shadow: 0 0 0 3px var(--surface), 0 6px 14px -4px rgba(0,0,0,.5)">★</span></div>
+      <div style="font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: 23px; font-weight: 800; text-align: center; letter-spacing: -.01em; overflow-wrap: anywhere">{{heroTitle}}</div>
+      <div style="{{hsubStyle}}">{{hsub}}</div>
+    </div>
+
+    <sc-if value="{{isNew}}" hint-placeholder-val="{{ true }}">
+      <label style="display: flex; flex-direction: column; gap: 6px; position: relative; z-index: 1"><span style="{{ul}}">Save name</span><input class="cf-lf" type="text" value="{{saveName}}" onChange="{{setSaveName}}" placeholder="e.g. Leicester revival"></label>
+      <div style="display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 1">
+        <span style="{{ul}}">Game</span>
+        <div role="radiogroup" aria-label="Game version" style="display: inline-flex; align-self: flex-start; gap: 3px; padding: 3px; border-radius: 11px; background: var(--surface-3)">
+          <sc-for list="{{versions}}" as="v" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{v.on}}" onClick="{{v.go}}" style="{{v.style}}">{{v.label}}</button></sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <label style="display: flex; flex-direction: column; gap: 6px; position: relative; z-index: 1"><span style="{{ul}}">Club name</span><input class="cf-lf" type="text" value="{{teamName}}" onChange="{{setTeamName}}" placeholder="e.g. Leicester City"></label>
+    <sc-if value="{{autoFilled}}" hint-placeholder-val="{{ false }}"><div style="margin-top: -10px; font-size: 11px; color: var(--ink-3); position: relative; z-index: 1">Colours filled in from the club registry — tap a swatch to override.</div></sc-if>
+
+    <div style="display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 1">
+      <span style="{{ul}}">Club colour</span>
+      <div style="display: flex; gap: 9px; align-items: center; flex-wrap: wrap">
+        <sc-for list="{{primary}}" as="s" hint-placeholder-count="8"><button type="button" onClick="{{s.go}}" aria-label="{{s.aria}}" aria-pressed="{{s.on}}" style="{{s.style}}">{{s.tick}}</button></sc-for>
+        <label aria-label="Custom colour" style="{{customSw}}">+<input type="color" value="{{teamColor}}" onChange="{{setCustom1}}" style="position: absolute; inset: 0; opacity: 0; cursor: pointer"></label>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px; position: relative; z-index: 1">
+      <span style="{{ul}}">Top-scorer medallion</span>
+      <div style="display: flex; gap: 9px; align-items: center; flex-wrap: wrap">
+        <sc-for list="{{secondary}}" as="s" hint-placeholder-count="8"><button type="button" onClick="{{s.go}}" aria-label="{{s.aria}}" aria-pressed="{{s.on}}" style="{{s.style}}">{{s.tick}}</button></sc-for>
+        <label aria-label="Custom colour" style="{{customSw}}">+<input type="color" value="{{teamColor2}}" onChange="{{setCustom2}}" style="position: absolute; inset: 0; opacity: 0; cursor: pointer"></label>
+      </div>
+    </div>
+
+    <sc-if value="{{isSwitch}}" hint-placeholder-val="{{ false }}"><div style="font-size: 11.5px; color: var(--ink-3); text-align: center; padding: 0 8px">Your time at the previous club stays in the records.</div></sc-if>
+    <sc-if value="{{hasError}}" hint-placeholder-val="{{ false }}"><div role="alert" style="display: flex; gap: 8px; padding: 10px 12px; border-radius: 8px; font-size: 12px; color: var(--neg); background: var(--neg-soft); border: 1px solid color-mix(in srgb, var(--neg) 35%, transparent)"><span>✕</span><span>{{error}}</span></div></sc-if>
+  </div>
+
+  <div style="position: sticky; bottom: 0; z-index: 3; display: flex; gap: 10px; padding: 12px 18px 16px; border-top: 1px solid var(--line-soft); background: var(--surface)">
+    <button type="button" onClick="{{close}}" style="flex: 1; height: 46px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font: 800 14px Archivo, sans-serif; cursor: pointer">Cancel</button>
+    <button type="button" onClick="{{submit}}" aria-disabled="{{offStr}}" style="{{submitStyle}}">{{submitLabel}}</button>
+  </div>
+</div>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["new-save","switch-club"],"default":"new-save"},"variant":{"editor":"enum","options":["desktop","mobile"],"default":"desktop"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"currentTeamName":{"editor":"text","default":"Maccabi Haifa"},"currentTeamColor":{"editor":"color","default":"#00A651"},"currentTeamColor2":{"editor":"color","default":"#ffffff"},"onClose":{"editor":null},"onToggleExpand":{"editor":null},"onDone":{"editor":null},"$preview":{"width":460,"height":900}}'>
+const DARK = '--bg:#0a0e14;--surface:#111722;--surface-2:#18202e;--surface-3:#202a3a;--line:#29354a;--line-soft:#1d2737;--ink:#f3f6fc;--ink-2:#b4c0d3;--ink-3:#8b98b0;--ink-4:#5b6880;--pos:#34d399;--neg:#f4607a;--gold:#f5c451;--neg-soft:rgba(244,96,122,.13);';
+const LIGHT = '--bg:#eef1f7;--surface:#ffffff;--surface-2:#f4f6fb;--surface-3:#e9edf5;--line:#dbe1ec;--line-soft:#e7ebf2;--ink:#0f1622;--ink-2:#44506a;--ink-3:#5d687c;--ink-4:#9aa3b3;--pos:#0b7d55;--neg:#c22f4b;--gold:#9a6f00;--neg-soft:rgba(194,47,75,.12);';
+// ClubFormSheet.tsx presets
+const PRESET_COLORS = ['#2563eb', '#dc2626', '#16a34a', '#f59e0b', '#7c3aed', '#0ea5e9', '#ec4899', '#0f172a'];
+const SECONDARY_PRESETS = ['#f5c451', '#c0c4cc', '#5aa9ff', '#34d399', '#f4607a', '#ffffff', '#0a0e14', '#b45309'];
+const DEFAULT_SECONDARY = '#f5c451';
+// A slice of clubBrandColors() (src/v2/lib/clubColor.ts)
+const BRAND = { 'maccabi haifa': ['#00a651', '#ffffff'], 'hapoel tel aviv': ['#d1202f', '#111111'], 'maccabi tel aviv': ['#f5c400', '#003a7d'], 'beitar jerusalem': ['#f5c400', '#111111'], "hapoel be'er sheva": ['#d1202f', '#ffffff'], 'leicester city': ['#003090', '#fdbe11'], 'juventus': ['#8a8d8f', '#000000'], 'bayern munich': ['#dc052d', '#ffffff'], 'liverpool': ['#c8102e', '#f6eb61'], 'rapid wien': ['#00843d', '#ffffff'], 'celtic': ['#018749', '#ffffff'] };
+const lum = (hex) => { const h = hex.replace('#', ''); if (h.length < 6) return 0; const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16); return (r * 299 + g * 587 + b * 114) / 1000; };
+const isLight = (c) => lum(c) > 150;
+const eq = (a, b) => (a || '').toLowerCase() === (b || '').toLowerCase();
+const initialsOf = (name) => { const n = name.trim(); if (!n) return '?'; const w = n.split(/\s+/).filter(Boolean); return w.length === 1 ? w[0].slice(0, 3).toUpperCase() : w.map((x) => x[0]).join('').slice(0, 3).toUpperCase(); };
+const val = (e) => (e && e.target ? e.target.value : e);
+
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    const sw = (p.mode ?? 'new-save') === 'switch-club';
+    this.state = { saveName: '', ver: 'FM26', teamName: sw ? (p.currentTeamName ?? '') : '', c1: sw ? (p.currentTeamColor ?? PRESET_COLORS[0]) : PRESET_COLORS[0], c2: sw ? (p.currentTeamColor2 ?? DEFAULT_SECONDARY) : DEFAULT_SECONDARY, t1: false, t2: false, error: '', saving: false, auto: false };
+  }
+  componentWillUnmount() { if (this.tm) clearTimeout(this.tm); }
+  renderVals() {
+    const st = this.state;
+    const light = (this.props.theme ?? 'dark') === 'light';
+    const mobile = (this.props.variant ?? 'desktop') === 'mobile';
+    const isNew = (this.props.mode ?? 'new-save') === 'new-save';
+    const can = st.teamName.trim().length > 0 && (!isNew || st.saveName.trim().length > 0) && !st.saving;
+    const swatch = (c, on, go) => ({ aria: 'Use ' + c, on: on ? 'true' : 'false', go: go, tick: on ? '✓' : '',
+      style: 'width: 30px; height: 30px; border-radius: 8px; padding: 0; cursor: pointer; position: relative; display: grid; place-items: center; font: 800 12px Archivo, sans-serif; background: ' + c + '; color: ' + (isLight(c) ? '#0a0e14' : '#ffffff') + '; border: 2px solid ' + (on ? 'var(--ink)' : (!light && lum(c) < 40) || (light && lum(c) > 220) ? 'var(--line)' : 'transparent') + '; transform: scale(' + (on ? 1.08 : 1) + ')' });
+    const setTeam = (e) => {
+      const name = val(e); const b = BRAND[name.trim().toLowerCase()];
+      const o = { teamName: name, error: '' };
+      if (b) { if (!st.t1) o.c1 = b[0]; if (!st.t2) o.c2 = b[1]; o.auto = !st.t1 || !st.t2; } else o.auto = false;
+      this.setState(o);
+    };
+    return {
+      rootStyle: (light ? LIGHT : DARK) + ' --club: ' + st.c1 + '; --club2: ' + st.c2 + '; --club-ink: ' + (isLight(st.c1) ? '#0a0e14' : '#ffffff') + '; --club2-ink: ' + (isLight(st.c2) ? '#0a0e14' : '#ffffff') + '; min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font-family: Archivo, system-ui, sans-serif',
+      isMobile: mobile,
+      toggleExpand: () => { if (this.props.onToggleExpand) this.props.onToggleExpand(); },
+      close: () => { if (this.props.onClose) this.props.onClose(); },
+      initials: initialsOf(st.teamName), heroTitle: st.teamName.trim() || 'New club',
+      hsub: isNew ? 'New save · ' + st.ver : 'Switch club',
+      hsubStyle: 'font-size: 10px; text-transform: uppercase; letter-spacing: .16em; font-weight: 800; color: ' + (isNew ? 'var(--ink-3)' : 'var(--club2)'),
+      ul: 'font-size: 9.5px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-3)',
+      isNew: isNew, isSwitch: !isNew,
+      saveName: st.saveName, setSaveName: (e) => this.setState({ saveName: val(e), error: '' }),
+      versions: ['FM26', 'FM27'].map((v) => ({ label: v, on: st.ver === v ? 'true' : 'false', go: () => this.setState({ ver: v }),
+        style: 'min-width: 72px; min-height: 38px; padding: 0 14px; border: none; border-radius: 9px; cursor: pointer; font: 800 13px Archivo, sans-serif; background: ' + (st.ver === v ? 'var(--club)' : 'transparent') + '; color: ' + (st.ver === v ? 'var(--club-ink)' : 'var(--ink-3)') })),
+      teamName: st.teamName, setTeamName: setTeam, autoFilled: st.auto,
+      teamColor: st.c1, teamColor2: st.c2,
+      primary: PRESET_COLORS.map((c) => swatch(c, eq(c, st.c1), () => this.setState({ c1: c, t1: true, auto: false }))),
+      secondary: SECONDARY_PRESETS.map((c) => swatch(c, eq(c, st.c2), () => this.setState({ c2: c, t2: true, auto: false }))),
+      customSw: 'width: 30px; height: 30px; box-sizing: border-box; border-radius: 8px; position: relative; display: grid; place-items: center; color: #fff; font-size: 14px; font-weight: 800; cursor: pointer; border: 1.5px dashed var(--line); background: conic-gradient(from 0deg, #f4607a, #f5c451, #34d399, #5aa9ff, #7c3aed, #f4607a)',
+      setCustom1: (e) => this.setState({ c1: val(e), t1: true, auto: false }), setCustom2: (e) => this.setState({ c2: val(e), t2: true, auto: false }),
+      hasError: !!st.error, error: st.error,
+      offStr: can ? 'false' : 'true',
+      submitLabel: st.saving ? 'Saving…' : isNew ? 'Create save' : 'Switch club',
+      submitStyle: 'flex: 1.5; height: 46px; border-radius: 11px; border: 0; font: 800 14px Archivo, sans-serif; background: var(--club); color: var(--club-ink); box-shadow: 0 12px 28px -12px var(--club); cursor: ' + (can ? 'pointer' : 'not-allowed') + '; opacity: ' + (can ? 1 : 0.45),
+      submit: () => {
+        if (!can) { if (!st.saving) this.setState({ error: !st.teamName.trim() ? 'Enter the club name.' : 'Enter a save name.' }); return; }
+        this.setState({ saving: true, error: '' });
+        this.tm = setTimeout(() => { this.setState({ saving: false }); if (this.props.onDone) this.props.onDone({ mode: isNew ? 'new-save' : 'switch-club', saveName: st.saveName.trim(), version: st.ver, teamName: st.teamName.trim(), color: st.c1, color2: st.c2, short: initialsOf(st.teamName) }); }, 500);
+      }
+    };
+  }
+}
+</script>
+</x-dc>
+</body>
+</html>

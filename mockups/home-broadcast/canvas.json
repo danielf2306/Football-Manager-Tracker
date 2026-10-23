@@ -291,6 +291,22 @@
       "w": 520,
       "x": 17720,
       "y": 0
+    },
+    "ClubFormSheet.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "Sheet · New save / Switch club (FM26 · FM27 picker)",
+      "w": 460,
+      "x": 18300,
+      "y": 0
+    },
+    "CrestSheet.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "Sheet · Edit crest (logo, display name, tile label)",
+      "w": 440,
+      "x": 18820,
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -375,7 +391,9 @@
     "SeasonSheet.dc.html",
     "SeasonTools.dc.html",
     "RecordsView.dc.html",
-    "HofSheet.dc.html"
+    "HofSheet.dc.html",
+    "ClubFormSheet.dc.html",
+    "CrestSheet.dc.html"
   ],
   "pages": [],
   "title": "FM Tracker — Home refresh"

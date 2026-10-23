@@ -77,7 +77,7 @@ body{margin:0}
             </div>
             <button type="button" onClick="{{s.open}}" aria-label="{{s.openLabel}}" style="width: 100%; display: flex; flex-direction: column; gap: 14px; padding: 18px 16px 16px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
               <div style="display: flex; align-items: center; gap: 12px; padding-right: 84px">
-                <span class="crest" style="width: 54px; height: 54px; border-radius: 15px; font-size: 15px">{{s.short}}</span>
+                <span class="crest" style="width: 54px; height: 54px; border-radius: 15px; font-size: 15px; overflow: hidden; position: relative">{{s.short}}<sc-if value="{{s.hasLogo}}" hint-placeholder-val="{{ false }}"><img src="{{s.logo}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--surface-3)"></sc-if></span>
                 <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
                   <span style="font-size: 18px; font-weight: 800; line-height: 1.2">{{s.club}}</span>
                   <span style="font-size: 12.5px; font-weight: 600; color: var(--ink-3); line-height: 1.35"><span style="{{s.edStyle}}">{{s.ed}}</span> {{s.line}}</span>
@@ -133,7 +133,7 @@ body{margin:0}
 
       <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 12px 0">
         <button type="button" onClick="{{openCrest}}" aria-label="Edit crest, tile label and display name" style="{{identStyle}}">
-          <span class="crest" style="{{bigCrest}}">{{L.short}}</span>
+          <span class="crest" style="{{bigCrest}}; overflow: hidden; position: relative">{{L.short}}<sc-if value="{{L.hasLogo}}" hint-placeholder-val="{{ false }}"><img src="{{L.logo}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--surface-3)"></sc-if></span>
           <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
             <span style="{{clubNameStyle}}">{{L.club}}</span>
             <span style="font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--ink-2)"><span style="{{L.edStyle}}">{{L.ed}}</span> {{L.line}}</span>
@@ -212,6 +212,22 @@ body{margin:0}
     </div>
   </sc-if>
 
+  <sc-if value="{{clubFormOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40">
+      <button type="button" aria-label="Close" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); cursor: pointer"></button>
+      <div role="dialog" aria-label="{{clubFormTitle}}" style="{{sheetFrame}}">
+        <dc-import name="ClubFormSheet" mode="{{clubFormMode}}" current-team-name="{{L.club}}" current-team-color="{{L.c}}" current-team-color2="{{L.c2}}" variant="desktop" theme="{{themeName}}" on-done="{{clubFormDone}}" on-close="{{closeSheet}}" hint-size="460px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{crestOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 40">
+      <button type="button" aria-label="Close" onClick="{{closeSheet}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); cursor: pointer"></button>
+      <div role="dialog" aria-label="Edit crest" style="{{sheetFrame}}">
+        <dc-import name="CrestSheet" team-name="{{L.club}}" color="{{L.c}}" color2="{{L.c2}}" short="{{L.short}}" display-name="{{L.display}}" variant="desktop" theme="{{themeName}}" on-change="{{crestChanged}}" on-toast="{{flashMsg}}" on-close="{{closeSheet}}" hint-size="440px,100%"></dc-import>
+      </div>
+    </div>
+  </sc-if>
   <sc-if value="{{settingsOpen}}" hint-placeholder-val="{{ false }}">
     <div style="position: fixed; inset: 0; z-index: 40">
       <button type="button" aria-label="Close settings" onClick="{{closeSettings}}" style="position: absolute; inset: 0; border: 0; background: rgba(4, 8, 14, .55); cursor: pointer"></button>
@@ -248,14 +264,15 @@ const inkOn = (hex) => { const h = hex.replace('#', ''); const r = parseInt(h.sl
 const vars = (s) => '--c: ' + s.c + '; --c2: ' + s.c2 + '; --c-ink: ' + inkOn(s.c) + '; --c2-ink: ' + inkOn(s.c2) + '; --accent-c: color-mix(in srgb, ' + s.c + ' 60%, var(--ink) 40%)';
 const pips = (form) => form.split('').map((r) => ({ r: r, cls: 'pip ' + r }));
 class Component extends DCLogic {
-  constructor(p) { super(p); this.state = { step: p.start === 'landing' ? 'landing' : 'saves', sel: 1, sort: 0, ed: 'FM26', arch: false, dialog: null, settings: false, toast: null, exporting: false }; }
+  constructor(p) { super(p); this.state = { step: p.start === 'landing' ? 'landing' : 'saves', sel: 1, sort: 0, ed: 'FM26', arch: false, dialog: null, settings: false, toast: null, exporting: false, sheet: null, ov: {}, created: [] }; }
   componentWillUnmount() { if (this.t) clearTimeout(this.t); }
   flash(msg) { if (this.t) clearTimeout(this.t); this.setState({ toast: msg }); this.t = setTimeout(() => this.setState({ toast: null }), 2600); }
   renderVals() {
     const st = this.state;
     const light = (this.props.theme ?? 'dark') === 'light';
-    const S = SAVES.find((x) => x.id === st.sel) || SAVES[0];
-    const sorted = SAVES.filter((x) => st.ed === 'all' || x.ed === st.ed).sort((a, b) => st.sort === 1 ? a.club.localeCompare(b.club) : st.sort === 2 ? a.pos - b.pos : 0);
+    const ALL = SAVES.concat(st.created).map((x) => Object.assign({}, x, st.ov[x.id] || {}));
+    const S = ALL.find((x) => x.id === st.sel) || ALL[0];
+    const sorted = ALL.filter((x) => st.ed === 'all' || x.ed === st.ed).sort((a, b) => st.sort === 1 ? a.club.localeCompare(b.club) : st.sort === 2 ? (a.pos || 99) - (b.pos || 99) : (b.fresh ? 1 : 0) - (a.fresh ? 1 : 0));
     const set = (o) => () => this.setState(o);
     const venueWord = (v) => v === 'home' ? 'vs' : v === 'neutral' ? 'v' : '@';
     const resWord = (r) => r === 'W' ? 'Won' : r === 'L' ? 'Lost' : 'Drew';
@@ -277,26 +294,27 @@ class Component extends DCLogic {
       h1Style: "margin: 0; font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: " + (MOBILE ? '30px' : '40px') + '; font-weight: 800; line-height: 1.05',
       gridStyle: 'display: grid; grid-template-columns: ' + (MOBILE ? '1fr' : 'repeat(3, minmax(0, 1fr))') + '; gap: 14px',
       isSaves: st.step === 'saves', isLanding: st.step === 'landing', isEntered: st.step === 'entered',
-      noneInEd: false, savesCount: SAVES.length + ' saves tracked · ' + SAVES.filter((x) => x.ed === 'FM26').length + ' in FM26 · ' + SAVES.filter((x) => x.ed === 'FM27').length + ' in FM27',
+      noneInEd: false, savesCount: ALL.length + ' saves tracked · ' + ALL.filter((x) => x.ed === 'FM26').length + ' in FM26 · ' + ALL.filter((x) => x.ed === 'FM27').length + ' in FM27',
       eds: [['FM26', 'FM26'], ['FM27', 'FM27'], ['all', 'All']].map((e) => { const on = st.ed === e[0]; return { label: e[1], on: on ? 'true' : 'false', pick: () => this.setState({ ed: e[0] }),
-        count: e[0] === 'all' ? SAVES.length : SAVES.filter((x) => x.ed === e[0]).length,
+        count: e[0] === 'all' ? ALL.length : ALL.filter((x) => x.ed === e[0]).length,
         style: 'height: 40px; padding: 0 14px; border-radius: 10px; border: 0; display: flex; align-items: center; gap: 8px; font: 800 13.5px Archivo, sans-serif; cursor: pointer; ' + (on ? 'background: var(--team); color: #04120a' : 'background: transparent; color: var(--ink-2)'),
         countStyle: 'min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; ' + (on ? 'background: rgba(4,18,10,.18); color: #04120a' : 'background: var(--surface-3); color: var(--ink-2)') }; }),
       topIcons: ICONS.map((b) => ({ label: b[0].split(' — ')[0], d: b[1], d2: b[2], style: b[3] === 'new' ? 'background: var(--team); color: #04120a; border-color: transparent' : '',
-        open: b[3] === 'settings' ? set({ settings: true }) : b[3] === 'new' ? set({ dialog: { kind: 'newSave' } }) : set({ dialog: { kind: 'soon', title: b[0].split(' — ')[0] } }) })),
+        open: b[3] === 'settings' ? set({ settings: true }) : b[3] === 'new' ? set({ sheet: 'new' }) : set({ dialog: { kind: 'soon', title: b[0].split(' — ')[0] } }) })),
       sortLabel: SORTS[st.sort], cycleSort: set({ sort: (st.sort + 1) % 3 }),
       saves: sorted.map((s) => ({
         vars: vars(s), short: s.short, club: s.club, ed: s.ed, edStyle: 'font-size: 10.5px; font-weight: 800; letter-spacing: .04em; padding: 2px 6px; border-radius: 5px; margin-right: 2px; ' + (s.ed === 'FM27' ? 'background: rgba(124,92,255,.18); color: #b6a3ff' : 'background: var(--surface-3); color: var(--ink-2)'), openLabel: 'Open ' + s.club,
-        line: [s.name !== s.club ? s.name : null, s.league, s.season + ' Season'].filter(Boolean).join(' · '),
-        pos: s.pos + ord(s.pos), pts: s.pts, form: pips(s.form),
-        lastScore: s.last[1] + '–' + s.last[2], lastText: resWord(s.last[0]) + ' ' + venueWord(s.last[3]) + ' ' + s.last[4],
-        progStyle: 'width: ' + Math.round(s.played / s.total * 100) + '%; border-radius: 999px; background: linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 50%, var(--gold)))',
-        played: s.played + ' of ' + s.total + ' played', toGo: (s.total - s.played) + ' to go',
+        line: [s.name !== s.club ? s.name : null, s.league, s.season ? s.season + ' Season' : null].filter(Boolean).join(' · '),
+        hasLogo: !!s.logo, logo: s.logo || '',
+        pos: s.fresh ? '—' : s.pos + ord(s.pos), pts: s.pts, form: pips(s.form),
+        lastScore: s.fresh ? '' : s.last[1] + '–' + s.last[2], lastText: s.fresh ? 'No matches yet' : resWord(s.last[0]) + ' ' + venueWord(s.last[3]) + ' ' + s.last[4],
+        progStyle: 'width: ' + (s.total ? Math.round(s.played / s.total * 100) : 0) + '%; border-radius: 999px; background: linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 50%, var(--gold)))',
+        played: s.fresh ? 'No seasons yet' : s.played + ' of ' + s.total + ' played', toGo: s.fresh ? '' : (s.total - s.played) + ' to go',
         open: () => this.setState({ step: 'landing', sel: s.id }),
         rename: set({ dialog: { kind: 'rename', save: s } }),
         archive: () => this.flash('Save archived')
       })),
-      openNew: set({ dialog: { kind: 'newSave' } }),
+      openNew: set({ sheet: 'new' }),
       archLabel: 'Archived (' + ARCHIVED.length + ')', archOpen: st.arch ? 'true' : 'false', showArch: st.arch, toggleArch: set({ arch: !st.arch }),
       archChev: 'transform: rotate(' + (st.arch ? '180' : '0') + 'deg)',
       archived: ARCHIVED.map((a) => ({ club: a.club, short: a.short, line: a.line,
@@ -309,16 +327,24 @@ class Component extends DCLogic {
       clubNameStyle: "font-family: 'Archivo Expanded', Archivo, sans-serif; font-size: " + (MOBILE ? '26px' : '38px') + '; font-weight: 800; line-height: 1.05; overflow-wrap: anywhere',
       twoCol: 'display: grid; grid-template-columns: ' + (MOBILE ? '1fr' : '1fr 1fr') + '; gap: 12px',
       L: {
-        club: S.club, short: S.short, ed: S.ed, edStyle: 'font-size: 10.5px; font-weight: 800; letter-spacing: .04em; padding: 2px 6px; border-radius: 5px; margin-right: 2px; ' + (S.ed === 'FM27' ? 'background: rgba(124,92,255,.18); color: #b6a3ff' : 'background: var(--surface-3); color: var(--ink-2)'), line: [S.name !== S.club ? S.name : null, S.league, S.season + ' Season'].filter(Boolean).join(' · '),
-        posN: S.pos, posSuf: ord(S.pos).toUpperCase(), pts: S.pts, form: pips(S.form), goals: S.goals, winRate: S.winRate, played: S.played,
-        lastOpp: venueWord(S.last[3]) + ' ' + S.last[4], lastMeta: S.last[5] + ' · ' + resWord(S.last[0]), lastScore: S.last[1] + '–' + S.last[2], lastDate: S.last[6],
-        tagStyle: 'flex: none; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; padding: 6px 9px; border-radius: 8px; ' + (S.last[0] === 'W' ? 'background: var(--pos-soft); color: var(--pos)' : S.last[0] === 'L' ? 'background: var(--neg-soft); color: var(--neg)' : 'background: var(--surface-3); color: var(--ink-2)'),
+        club: S.club, short: S.short, ed: S.ed, edStyle: 'font-size: 10.5px; font-weight: 800; letter-spacing: .04em; padding: 2px 6px; border-radius: 5px; margin-right: 2px; ' + (S.ed === 'FM27' ? 'background: rgba(124,92,255,.18); color: #b6a3ff' : 'background: var(--surface-3); color: var(--ink-2)'), line: [S.name !== S.club ? S.name : null, S.league, S.season ? S.season + ' Season' : null].filter(Boolean).join(' · '),
+        c: S.c, c2: S.c2, display: S.display || S.club.split(' ')[0], hasLogo: !!S.logo, logo: S.logo || '',
+        posN: S.fresh ? '—' : S.pos, posSuf: S.fresh ? '' : ord(S.pos).toUpperCase(), pts: S.pts, form: pips(S.form), goals: S.goals, winRate: S.winRate, played: S.played,
+        lastOpp: S.fresh ? 'No matches yet' : venueWord(S.last[3]) + ' ' + S.last[4], lastMeta: S.fresh ? 'Upload a screenshot or add one manually' : S.last[5] + ' · ' + resWord(S.last[0]), lastScore: S.fresh ? '—' : S.last[1] + '–' + S.last[2], lastDate: S.fresh ? '' : S.last[6],
+        tagStyle: 'flex: none; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; padding: 6px 9px; border-radius: 8px; ' + (S.fresh ? 'background: var(--surface-3); color: var(--ink-2)' : S.last[0] === 'W' ? 'background: var(--pos-soft); color: var(--pos)' : S.last[0] === 'L' ? 'background: var(--neg-soft); color: var(--neg)' : 'background: var(--surface-3); color: var(--ink-2)'),
         topName: S.top[0], topShirt: S.top[1], topGoals: S.top[2]
       },
       openSettings: set({ settings: true }), closeSettings: set({ settings: false }), settingsOpen: st.settings,
       sheetFrame: MOBILE ? 'position: absolute; left: 0; right: 0; bottom: 0; height: 90%; border-radius: 24px 24px 0 0; overflow-y: auto; background: var(--surface); border-top: 1px solid var(--line)' : 'position: absolute; top: 0; right: 0; width: 440px; max-width: 100%; height: 100%; overflow-y: auto; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -24px 0 60px rgba(0,0,0,.45)',
       backToSaves: set({ step: 'saves' }), backToLanding: set({ step: 'landing' }), enter: set({ step: 'entered' }),
-      openCrest: set({ dialog: { kind: 'crest' } }), openSwitch: set({ dialog: { kind: 'sw' } }), askDelete: set({ dialog: { kind: 'delSave' } }),
+      openCrest: set({ sheet: 'crest' }), openSwitch: set({ sheet: 'switch' }),
+      clubFormOpen: st.sheet === 'new' || st.sheet === 'switch', clubFormMode: st.sheet === 'switch' ? 'switch-club' : 'new-save', clubFormTitle: st.sheet === 'switch' ? 'Switch club' : 'New save', crestOpen: st.sheet === 'crest',
+      closeSheet: set({ sheet: null }), flashMsg: (m) => this.flash(m),
+      clubFormDone: (r) => {
+        if (r.mode === 'new-save') { const id = 100 + st.created.length; const fresh = { id: id, fresh: true, ed: r.version, club: r.teamName, short: r.short, name: r.saveName, league: 'No seasons yet', season: '', c: r.color, c2: r.color2, pos: 0, pts: 0, form: '', played: 0, total: 0, goals: 0, winRate: 0, last: ['', 0, 0, '', '', '', ''], top: ['—', '–', 0] }; this.setState({ created: st.created.concat([fresh]), sheet: null, sel: id, ed: r.version, step: 'landing' }); this.flash('Save created'); return; }
+        const ov = Object.assign({}, st.ov); ov[S.id] = Object.assign({}, ov[S.id] || {}, { club: r.teamName, short: r.short, c: r.color, c2: r.color2, logo: null, display: null }); this.setState({ ov: ov, sheet: null }); this.flash('Club switched');
+      },
+      crestChanged: (r) => { const ov = Object.assign({}, this.state.ov); ov[S.id] = Object.assign({}, ov[S.id] || {}, { short: r.short, logo: r.logo, display: r.displayName }); this.setState({ ov: ov }); }, askDelete: set({ dialog: { kind: 'delSave' } }),
       exportSave: () => { if (this.state.exporting) return; this.setState({ exporting: true }); setTimeout(() => { this.setState({ exporting: false }); this.flash('Save exported'); }, 900); },
       exportLabel: st.exporting ? 'Exporting…' : 'Export save',
       hasDialog: !!d, dIcon: d ? d[0] : '', dTitle: d ? d[1] : '', dDesc: d ? d[2] : '', dLabel: d ? d[3] : '',
