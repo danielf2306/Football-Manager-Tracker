@@ -39,7 +39,8 @@ import {
   type CompetitionRowItem,
 } from '../components/ProfileBits';
 import { useOpenCompetition } from '../hooks/PlayerNav';
-import { FormChart, Donut, MonthBars, FormDots } from '../components/ProfileCharts';
+import { FormChart, FormBars, Donut, MonthBars, FormDots } from '../components/ProfileCharts';
+import { usePreferences } from '../hooks/PreferencesProvider';
 import { countryToFlag, teamToFlag } from '../lib/countryFlags';
 import { playerMissingFields } from '../lib/playerCompleteness';
 import { Target, Sparkles, Shield } from 'lucide-react';
@@ -532,6 +533,7 @@ function Body({
   onViewAcrossSaves?: () => void;
   crossSaveMode?: boolean;
 }) {
+  const { legacy } = usePreferences();
   const openCompetition = useOpenCompetition();
   // Career totals — derived from per-season rows. Falls back to the
   // active-season figures while the fetch is in flight so the panel
@@ -856,7 +858,7 @@ function Body({
           <Label right={formAvg != null ? <span className="fmx-num" style={{ fontSize: 11, color: 'var(--ink-4)', fontWeight: 700 }}>avg {formAvg.toFixed(2)}</span> : undefined}>
             Season form
           </Label>
-          <Card><FormChart values={form} height={84} /></Card>
+          <Card>{legacy ? <FormChart values={form} height={84} /> : <FormBars values={form} height={92} />}</Card>
         </section>
   ) : null;
 
@@ -1440,6 +1442,7 @@ function Body({
           {transfersNode}
           {milestonesNode}
         </div>
+        {legacy ? (
         <div className="space-y-4 min-w-0">
           {statGridNode}
           {formNode}
@@ -1459,9 +1462,35 @@ function Body({
           {seasonTableNode}
           {competitionTableNode}
         </div>
+        ) : (
+        /* Broadcast — the related panels sit side by side in pairs. */
+        <div className="space-y-4 min-w-0">
+          {statGridNode}
+          {formNode}
+          {last10Node}
+          <PairRow a={donutNode} b={monthsNode} />
+          {recentNode}
+          {bySaveNode}
+          {homeAwayNode}
+          {goalMinutesNode}
+          {penDiscNode}
+          <PairRow a={favOppNode} b={haulsNode} />
+          {streakNode}
+          <PairRow a={bestMatchesNode} b={worstMatchesNode} />
+          {seasonTableNode}
+          {competitionTableNode}
+        </div>
+        )}
       </div>
     </div>
   );
+}
+
+/** Two panels side by side; a lone panel takes the full width. */
+function PairRow({ a, b }: { a: React.ReactNode; b: React.ReactNode }) {
+  if (!a && !b) return null;
+  if (!a || !b) return <>{a ?? b}</>;
+  return <div className="grid grid-cols-2 gap-4 items-start">{a}{b}</div>;
 }
 
 function Label({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {

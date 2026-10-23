@@ -50,11 +50,14 @@ export function linesOf(pos: string | null | undefined, pos2: string[]): Set<Lin
 /* position-line identity colours — soft, muted palette.
    GK yellow · DEF blue · MID green · ATT pink. Used for token fill, shirt
    badge, the card strip, position labels and the filter swatch. */
-export const LINE: Record<Line, { c: string; soft: string; full: string }> = {
-  GK: { c: '#c79a2e', soft: 'rgba(199,154,46,.14)', full: 'Goalkeepers' },
-  DEF: { c: '#4f86d4', soft: 'rgba(79,134,212,.13)', full: 'Defence' },
-  MID: { c: '#2faa72', soft: 'rgba(47,170,114,.13)', full: 'Midfield' },
-  ATT: { c: '#d36a9a', soft: 'rgba(211,106,154,.13)', full: 'Attack' },
+export const LINE: Record<Line, { c: string; soft: string; ink: string; full: string }> = {
+  // Tokens (src/index.css): the classic muted palette by default; the
+  // Broadcast design swaps in the "club tone" set — the club colour in three
+  // depths (DEF deep, MID full, ATT light) with GK gold.
+  GK: { c: 'var(--line-gk)', soft: 'var(--line-gk-soft)', ink: 'var(--line-gk-ink)', full: 'Goalkeepers' },
+  DEF: { c: 'var(--line-def)', soft: 'var(--line-def-soft)', ink: 'var(--line-def-ink)', full: 'Defence' },
+  MID: { c: 'var(--line-mid)', soft: 'var(--line-mid-soft)', ink: 'var(--line-mid-ink)', full: 'Midfield' },
+  ATT: { c: 'var(--line-att)', soft: 'var(--line-att-soft)', ink: 'var(--line-att-ink)', full: 'Attack' },
 };
 
 export const LINE_ORDER: Line[] = ['GK', 'DEF', 'MID', 'ATT'];

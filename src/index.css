@@ -1091,3 +1091,24 @@ html[data-density='comfy'] {
    (was a hard-coded green in the prototype). The gold ring / shadows stay. */
 .hof-crest { background: linear-gradient(150deg, var(--team), color-mix(in srgb, var(--team) 58%, #000)); }
 .leg-shirt { background: var(--team); }
+
+/* Squad position-line colours (src/v2/lib/squadPositions.ts LINE). Classic
+   muted set by default; Broadcast uses the club-tone set. */
+:root {
+  --line-gk: #c79a2e; --line-gk-soft: rgba(199,154,46,.14);
+  --line-def: #4f86d4; --line-def-soft: rgba(79,134,212,.13);
+  --line-mid: #2faa72; --line-mid-soft: rgba(47,170,114,.13);
+  --line-att: #d36a9a; --line-att-soft: rgba(211,106,154,.13);
+  --line-gk-ink: #fff; --line-def-ink: #fff; --line-mid-ink: #fff; --line-att-ink: #fff;
+}
+html[data-design="broadcast"] {
+  --line-gk: var(--gold);
+  --line-def: color-mix(in srgb, var(--team) 70%, black);
+  --line-mid: var(--team);
+  --line-att: color-mix(in srgb, var(--team) 45%, white);
+  --line-gk-soft: color-mix(in srgb, var(--line-gk) 15%, transparent);
+  --line-def-soft: color-mix(in srgb, var(--line-def) 18%, transparent);
+  --line-mid-soft: color-mix(in srgb, var(--line-mid) 15%, transparent);
+  --line-att-soft: color-mix(in srgb, var(--line-att) 15%, transparent);
+  --line-gk-ink: #2a1d00; --line-att-ink: #04120a;
+}
