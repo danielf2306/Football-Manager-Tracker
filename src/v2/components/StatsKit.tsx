@@ -180,18 +180,29 @@ export function Histogram({
   labels,
   highlight = -1,
   height = 92,
+  onBarClick,
 }: {
   values: number[];
   labels?: React.ReactNode[];
   highlight?: number;
   height?: number;
+  /** Makes each column a button (skipped for empty columns). */
+  onBarClick?: (i: number) => void;
 }) {
   const mx = Math.max(...values, 1);
   return (
     <div>
       <div className="histo" style={{ height }}>
         {values.map((v, i) => (
-          <div className="histo-col" key={i}>
+          <div
+            className={'histo-col' + (onBarClick && v > 0 ? ' fmx-press' : '')}
+            key={i}
+            role={onBarClick && v > 0 ? 'button' : undefined}
+            tabIndex={onBarClick && v > 0 ? 0 : undefined}
+            style={onBarClick && v > 0 ? { cursor: 'pointer' } : undefined}
+            onClick={onBarClick && v > 0 ? () => onBarClick(i) : undefined}
+            onKeyDown={onBarClick && v > 0 ? (e) => { if (e.key === 'Enter') onBarClick(i); } : undefined}
+          >
             {i === highlight && <span className="histo-tag">{v}</span>}
             <i
               style={{

@@ -163,3 +163,17 @@
 
 /* Match sheet hero — the names may wrap to two lines instead of clipping. */
 .mh-hero .bc-tn { white-space: normal; text-align: center; line-height: 1.25; }
+
+/* ─── Records (Broadcast) ─────────────────────────────────────────────
+   Desktop: honours (hero + cabinet) beside records (holders + moments). */
+.rc-top { display: grid; grid-template-columns: 1fr; gap: 0 22px; align-items: start; }
+.rc-col { min-width: 0; display: flex; flex-direction: column; }
+@media (min-width: 1024px) {
+  .rc-top { grid-template-columns: 1fr 1fr; }
+  .rc-col > section:first-child .tr-head { margin-top: 0; }
+}
+.rc-bcast .tr-head h2 {
+  font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--ink);
+}
+.rc-bcast .tr-head .meta { color: var(--gold); }
+.tro-yrs { font-size: 11px; font-weight: 800; color: var(--gold); margin-top: 7px; letter-spacing: .02em; }
