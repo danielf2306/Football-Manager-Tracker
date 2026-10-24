@@ -17,6 +17,9 @@ import { FmDataImportSheet } from './FmDataImportSheet';
 import { timeAgo } from './PluginSheet';
 import { CompetitionsManagerSheet } from './CompetitionsManagerSheet';
 import { readLocalBackupMeta, captureLocalBackup, downloadLocalBackup } from '../lib/localBackup';
+import { ClubCrest } from '../components/ClubCrest';
+import { ChevronRight, X } from 'lucide-react';
+import '../styles/home.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SettingsSheet — app-wide preferences and maintenance actions for V10.
@@ -80,6 +83,9 @@ export function SettingsSheet({
   const { density, pitch, advanced, ball, cardOp, bgTint, legacy, setPref } = usePreferences();
 
   const rivalsSectionRef = React.useRef<HTMLElement | null>(null);
+  // Broadcast regroups the sheet into Appearance / This save / Data by
+  // re-ordering the same sections (flex order); Legacy keeps source order.
+  const ord = (n: number): React.CSSProperties | undefined => (legacy ? undefined : { order: n });
 
   React.useEffect(() => {
     if (!open) setCleared(false);
@@ -164,8 +170,11 @@ export function SettingsSheet({
         </>
       }
     >
-      <div className="p-4 space-y-5">
-        <section>
+      <div className="p-4 flex flex-col gap-5">
+        {!legacy && <h3 className="st-group" style={ord(0)}>Appearance</h3>}
+        {!legacy && <h3 className="st-group" style={ord(10)}>This save</h3>}
+        {!legacy && <h3 className="st-group" style={ord(20)}>Data</h3>}
+        <section style={ord(1)}>
           <LabelTiny className="mb-2">Theme</LabelTiny>
           <div className="grid grid-cols-2 gap-2">
             <ThemeButton
@@ -183,7 +192,7 @@ export function SettingsSheet({
           </div>
         </section>
 
-        <section>
+        <section style={ord(2)}>
           <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm text-[color:var(--ink)] font-semibold">Legacy design</p>
@@ -195,7 +204,7 @@ export function SettingsSheet({
           </div>
         </section>
 
-        <section>
+        <section style={ord(3)}>
           <LabelTiny className="mb-2">Density</LabelTiny>
           <Segmented
             options={[
@@ -208,7 +217,7 @@ export function SettingsSheet({
           />
         </section>
 
-        <section>
+        <section style={ord(5)}>
           <div className="flex items-baseline justify-between mb-2">
             <LabelTiny>Card transparency</LabelTiny>
             <span className="text-[11px] font-bold tabular-nums text-[color:var(--ink-2)]">{100 - cardOp}%</span>
@@ -230,7 +239,7 @@ export function SettingsSheet({
           </p>
         </section>
 
-        <section>
+        <section style={ord(6)}>
           <LabelTiny className="mb-2">Background</LabelTiny>
           <div className="grid grid-cols-5 gap-2">
             {BG_PRESETS.map(({ color, label }) => {
@@ -285,7 +294,7 @@ export function SettingsSheet({
           </p>
         </section>
 
-        <section>
+        <section style={ord(4)}>
           <LabelTiny className="mb-2">Pitch backdrop</LabelTiny>
           <Segmented
             options={[
@@ -298,7 +307,7 @@ export function SettingsSheet({
           />
         </section>
 
-        <section>
+        <section style={ord(7)}>
           <LabelTiny className="mb-2">Match ball</LabelTiny>
           <div className="grid grid-cols-2 gap-2">
             {BALL_OPTIONS.map(([value, label]) => (
@@ -317,26 +326,26 @@ export function SettingsSheet({
           </p>
         </section>
 
-        <section>
-          <LabelTiny className="mb-2">Push notifications</LabelTiny>
-          <PushSettingsPanel />
+        <section style={ord(13)}>
+          {legacy && <LabelTiny className="mb-2">Push notifications</LabelTiny>}
+          <PushSettingsPanel broadcast={!legacy} />
         </section>
 
         {activeSaveId != null && (
-          <section ref={rivalsSectionRef} data-section="rivals">
+          <section ref={rivalsSectionRef} data-section="rivals" style={ord(12)}>
             <LabelTiny className="mb-2">Rivals · {activeSaveName ?? 'this save'}</LabelTiny>
-            <RivalsPanel saveId={activeSaveId} />
+            <RivalsPanel saveId={activeSaveId} broadcast={!legacy} />
           </section>
         )}
 
         {onOpenPlugin && (
-          <section>
+          <section style={ord(11)}>
             <LabelTiny className="mb-2">In-game plugin</LabelTiny>
-            <PluginStatusRow saveId={activeSaveId ?? null} open={open} onOpen={onOpenPlugin} />
+            <PluginStatusRow saveId={activeSaveId ?? null} open={open} onOpen={onOpenPlugin} broadcast={!legacy} />
           </section>
         )}
 
-        <section>
+        <section style={ord(21)}>
           <LabelTiny className="mb-2">Import from FM</LabelTiny>
           <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
@@ -358,8 +367,8 @@ export function SettingsSheet({
           </div>
         </section>
 
-        <section>
-          <LabelTiny className="mb-2">Data</LabelTiny>
+        <section style={ord(25)}>
+          <LabelTiny className="mb-2">{legacy ? 'Data' : 'Advanced metrics'}</LabelTiny>
           <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm text-[color:var(--ink)] font-semibold">Advanced metrics</p>
@@ -367,6 +376,9 @@ export function SettingsSheet({
                 Show expected-stats figures (xG, OPPDA, pressing) across the app.
               </p>
             </div>
+            {!legacy ? (
+              <Toggle checked={advanced} onChange={(v) => setPref('advanced', v)} ariaLabel="Advanced metrics" />
+            ) : (
             <div className="w-[124px] shrink-0">
               <Segmented
                 options={[
@@ -377,9 +389,34 @@ export function SettingsSheet({
                 onChange={(v) => setPref('advanced', v === 'on')}
               />
             </div>
+            )}
           </div>
         </section>
 
+        {!legacy ? (
+          <section style={ord(22)}>
+            <LabelTiny className="mb-2">Export</LabelTiny>
+            <div className="st-rows">
+              <div className="st-row">
+                <div className="min-w-0">
+                  <p className="a">Full backup (JSON)</p>
+                  <p className="b">Every save, season, match, player, Hall of Fame entry, league table, transfer and preference in one file.</p>
+                </div>
+                <a href="/api/saves/export-all" className="st-btn primary">Download</a>
+              </div>
+              {activeSaveId != null && (
+                <div className="st-row">
+                  <div className="min-w-0">
+                    <p className="a">Just this save (JSON)</p>
+                    <p className="b">{activeSaveName ?? 'This save'} — importable as a new save on any device.</p>
+                  </div>
+                  <a href={`/api/saves/${activeSaveId}/export`} className="st-btn">Download</a>
+                </div>
+              )}
+            </div>
+            <p className="text-[10px] text-[color:var(--ink-3)] mt-1.5">For per-season CSV matches, use the ⬇ link on the Matches tab.</p>
+          </section>
+        ) : (
         <section>
           <LabelTiny className="mb-2">Export</LabelTiny>
           <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 space-y-3">
@@ -423,11 +460,28 @@ export function SettingsSheet({
             </p>
           </div>
         </section>
+        )}
 
-        <LocalBackupSection />
+        <div style={ord(23)}><LocalBackupSection /></div>
 
-        <DataToolsSection />
+        <div style={ord(26)}><DataToolsSection /></div>
 
+        {!legacy ? (
+          <section style={ord(24)}>
+            <LabelTiny className="mb-2">Maintenance</LabelTiny>
+            <div className="st-rows">
+              <div className="st-row">
+                <div className="min-w-0">
+                  <p className="a">Clear local cache</p>
+                  <p className="b">Forgets cached screens on this device and reloads. Your data stays on the server.</p>
+                </div>
+                <button type="button" onClick={handleClearCache} disabled={cleared} className="st-btn">
+                  {cleared ? 'Clearing…' : 'Clear'}
+                </button>
+              </div>
+            </div>
+          </section>
+        ) : (
         <section>
           <LabelTiny className="mb-2">Maintenance</LabelTiny>
           <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 space-y-3">
@@ -448,8 +502,25 @@ export function SettingsSheet({
             </button>
           </div>
         </section>
+        )}
 
-        {authGated && (
+        {authGated && !legacy && (
+          <section style={ord(27)}>
+            <LabelTiny className="mb-2">Session</LabelTiny>
+            <div className="st-rows">
+              <div className="st-row">
+                <div className="min-w-0">
+                  <p className="a">Sign out</p>
+                  <p className="b">Ends this device's session. You'll need the app password again.</p>
+                </div>
+                <button type="button" onClick={handleSignOut} disabled={signingOut} className="st-btn danger">
+                  {signingOut ? 'Signing out…' : 'Sign out'}
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+        {authGated && legacy && (
           <section>
             <LabelTiny className="mb-2">Session</LabelTiny>
             <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 space-y-3">
@@ -471,7 +542,7 @@ export function SettingsSheet({
           </section>
         )}
 
-        <section>
+        <section style={ord(28)}>
           <LabelTiny className="mb-2">About</LabelTiny>
           <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3">
             <p className="text-sm text-[color:var(--ink)] font-semibold">FM Stats Tracker</p>
@@ -944,9 +1015,10 @@ type PushCategoryDto = {
 };
 type PushPrefsDto = { categories: PushCategoryDto[]; fcmConfigured: boolean };
 
-function PushSettingsPanel() {
+function PushSettingsPanel({ broadcast }: { broadcast?: boolean }) {
   const { data, loading, refetch } = useFetch<PushPrefsDto>('/api/push/preferences');
   const [pending, setPending] = React.useState<string | null>(null);
+  const [showAll, setShowAll] = React.useState(false);
   const [testing, setTesting] = React.useState(false);
   const [testMessage, setTestMessage] = React.useState<string | null>(null);
   const { showToast } = useToast();
@@ -959,6 +1031,30 @@ function PushSettingsPanel() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ enabled: next }),
       });
+      await refetch();
+    } finally {
+      setPending(null);
+    }
+  };
+
+  // Broadcast master switch: on when every category is on; flipping it
+  // sets them all (one PUT per category — the same route the rows use).
+  const allOn = !!data && data.categories.length > 0 && data.categories.every((c) => c.enabled);
+  const setAll = async (next: boolean) => {
+    if (!data) return;
+    setPending('*');
+    try {
+      await Promise.all(
+        data.categories
+          .filter((c) => c.enabled !== next)
+          .map((c) =>
+            fetch(`/api/push/preferences/${encodeURIComponent(c.key)}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ enabled: next }),
+            }),
+          ),
+      );
       await refetch();
     } finally {
       setPending(null);
@@ -1006,6 +1102,54 @@ function PushSettingsPanel() {
       setTesting(false);
     }
   };
+
+  if (broadcast) {
+    const cats = data?.categories ?? [];
+    const shown = showAll ? cats : cats.slice(0, 8);
+    return (
+      <div>
+        <div className="flex items-center justify-between mb-2">
+          <LabelTiny>Push notifications</LabelTiny>
+          {data && <Toggle checked={allOn} onChange={(v) => void setAll(v)} ariaLabel="All push notifications" />}
+        </div>
+        {data && !data.fcmConfigured && (
+          <p className="st-note">Firebase isn't linked yet — pick your categories now and they'll fire the moment the server gets its FCM credentials.</p>
+        )}
+        {loading && !data ? (
+          <div className="text-[12px] text-[color:var(--ink-3)]">Loading…</div>
+        ) : (
+          <div className="st-rows">
+            {shown.map((c) => (
+              <div key={c.key} className="st-row slim" title={c.description}>
+                <p className="a" style={{ fontWeight: 600 }}>{c.label}</p>
+                <Toggle
+                  checked={c.enabled}
+                  onChange={(v) => { if (pending == null) void toggle(c.key, v); }}
+                  ariaLabel={c.label}
+                />
+              </div>
+            ))}
+            {cats.length > 8 && (
+              <button type="button" className="st-more" onClick={() => setShowAll((v) => !v)}>
+                {showAll ? 'Show fewer' : `Show all ${cats.length}`}
+              </button>
+            )}
+          </div>
+        )}
+        {data && (
+          <div className="flex flex-wrap gap-2 mt-2.5">
+            <button type="button" onClick={() => sendTest(0)} disabled={testing} className="st-btn">
+              {testing ? 'Sending…' : 'Send a test push'}
+            </button>
+            <button type="button" onClick={() => sendTest(15)} disabled={testing} className="st-btn">
+              Test in 15s (app closed)
+            </button>
+          </div>
+        )}
+        {testMessage && <p className="text-[11px] text-[color:var(--ink-3)] mt-2">{testMessage}</p>}
+      </div>
+    );
+  }
 
   return (
     <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 space-y-3">
@@ -1101,7 +1245,7 @@ type RivalDto = {
 };
 type RivalsResponse = { rivals: RivalDto[] };
 
-function RivalsPanel({ saveId }: { saveId: number }) {
+function RivalsPanel({ saveId, broadcast }: { saveId: number; broadcast?: boolean }) {
   const { data, loading, refetch } = useFetch<RivalsResponse>(`/api/saves/${saveId}/rivals`);
   const [club, setClub] = React.useState('');
   const [manager, setManager] = React.useState('');
@@ -1162,6 +1306,55 @@ function RivalsPanel({ saveId }: { saveId: number }) {
   };
 
   const rivals = data?.rivals ?? [];
+
+  if (broadcast) {
+    return (
+      <div>
+        {loading && !data ? (
+          <p className="text-[12px] text-[color:var(--ink-3)]">Loading…</p>
+        ) : rivals.length > 0 && (
+          <div className="st-rows" style={{ marginBottom: 8 }}>
+            {rivals.map((r) => (
+              <div key={r.id} className="st-row">
+                {r.club_name ? (
+                  <ClubCrest name={r.club_name} size={30} radius={8} fontSize={9} />
+                ) : (
+                  <span className="st-ic">👤</span>
+                )}
+                <div className="min-w-0" style={{ flex: 1 }}>
+                  <p className="a">{r.club_name ?? r.manager_name}</p>
+                  <p className="b">
+                    {r.club_name ? 'Club' : 'Manager'}
+                    {r.club_name && r.manager_name ? ` · manager ${r.manager_name}` : ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => remove(r.id)}
+                  disabled={busy}
+                  className="st-x"
+                  aria-label={`Remove ${r.club_name ?? r.manager_name}`}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="st-add">
+          <input type="text" placeholder="Club name" value={club} onChange={(e) => setClub(e.target.value)} disabled={busy} aria-label="Club name" />
+          <input type="text" placeholder="Manager name" value={manager} onChange={(e) => setManager(e.target.value)} disabled={busy} aria-label="Manager name" />
+          <button type="button" onClick={add} disabled={busy || (!club.trim() && !manager.trim())} className="st-btn primary">
+            {busy ? 'Saving…' : 'Add rival'}
+          </button>
+        </div>
+        {error && <p className="text-[11px] text-[color:var(--neg)] mt-1">{error}</p>}
+        <p className="text-[10px] text-[color:var(--ink-3)] mt-1.5">
+          A rival is a club, a manager, or both. Rivals get their own card on Home and a derby heads-up push.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 space-y-3">
@@ -1258,7 +1451,7 @@ function RivalsPanel({ saveId }: { saveId: number }) {
 
 /** One line on the FM26 plugin — when it last called in, and anything
  *  waiting — with the way into the plugin sheet. */
-function PluginStatusRow({ saveId, open, onOpen }: { saveId: number | null; open: boolean; onOpen: () => void }) {
+function PluginStatusRow({ saveId, open, onOpen, broadcast }: { saveId: number | null; open: boolean; onOpen: () => void; broadcast?: boolean }) {
   const { data } = useFetch<{ plugin: { at: string; version: string | null } | null; attention: unknown[] }>(
     open ? `/api/plugin/activity?limit=1${saveId ? `&saveId=${saveId}` : ''}` : null,
   );
@@ -1268,6 +1461,27 @@ function PluginStatusRow({ saveId, open, onOpen }: { saveId: number | null; open
     : data.plugin
       ? `Last seen ${timeAgo(data.plugin.at)}${data.plugin.version ? ` · v${data.plugin.version}` : ''}`
       : "Hasn't connected yet.";
+  if (broadcast) {
+    // Same 15-minute window as the header chip.
+    const online = !!data?.plugin && Date.now() - new Date(data.plugin.at).getTime() < 15 * 60 * 1000;
+    return (
+      <button type="button" onClick={onOpen} className="st-rows st-plugin">
+        <span className={'st-dot' + (online ? ' on' : '')} aria-hidden />
+        <span className="min-w-0" style={{ flex: 1, textAlign: 'left' }}>
+          <span className="a">
+            <b className={online ? 'pos' : ''}>{online ? 'Online' : 'Offline'}</b>
+            {data?.plugin ? ` · ${timeAgo(data.plugin.at)}` : ''}
+          </span>
+          <span className="b">
+            {data?.plugin?.version ? `Plugin v${data.plugin.version}` : 'FMTrackerBridge'}
+            {waiting > 0 ? ` · ${waiting} ${waiting === 1 ? 'thing needs' : 'things need'} you` : ''}
+          </span>
+        </span>
+        {waiting > 0 && <span className="st-badge">{waiting}</span>}
+        <ChevronRight size={15} color="var(--ink-4)" aria-hidden />
+      </button>
+    );
+  }
   return (
     <div className="rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3 flex items-center justify-between gap-3">
       <div className="min-w-0">

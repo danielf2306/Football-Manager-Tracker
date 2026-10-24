@@ -8,7 +8,9 @@ import {
 import { Select } from '@/src/components/ui/Select';
 import { useFetch } from '../hooks/useFetch';
 import { GAP_LABEL, type CoverageGap } from '@/src/matchCoverage';
+import { usePreferences } from '../hooks/PreferencesProvider';
 import '../styles/sheets.css';
+import '../styles/home.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
    PluginSheet — the FM26 in-game plugin, inside the app.
@@ -94,6 +96,9 @@ export function PluginSheet({
   const seen = data?.plugin ?? null;
   const seenDate = toDate(seen?.at ?? null);
   const recent = seenDate ? Date.now() - seenDate.getTime() < 15 * 60_000 : false;
+  const { legacy } = usePreferences();
+  const covUrl = open && saveId != null && !legacy ? `/api/saves/${saveId}/fm-coverage` : null;
+  const { data: cov } = useFetch<Coverage>(covUrl);
 
   return (
     <Sheet
@@ -116,6 +121,28 @@ export function PluginSheet({
       <div className="bcast">
         {error && <div className="note err"><span className="i">✕</span><span>{error}</span></div>}
 
+        {!legacy ? (
+          <div className={'pl-status' + (recent ? ' on' : '')}>
+            <div className="pl-top">
+              <span className="pl-dot" aria-hidden />
+              <div className="min-w-0">
+                <div className="pl-t">
+                  {seen ? `${recent ? 'Online' : 'Offline'} · ${timeAgo(seen.at)}` : loading ? 'Loading…' : 'Not connected yet'}
+                </div>
+                <div className="pl-s">
+                  {seen
+                    ? `${seen.version ? `Plugin v${seen.version}` : 'Plugin version unknown'} · calls in when the game loads a save and whenever it sends something`
+                    : "Install the DLL, set the server URL and token in its config, then load a save in FM26."}
+                </div>
+              </div>
+            </div>
+            <div className="pl-tiles">
+              <div><span>Version</span><b>{seen?.version ?? '—'}</b></div>
+              <div><span>This season</span><b className="pos">{cov?.season ? `${cov.complete}/${cov.total}` : '—'}</b></div>
+              <div><span>Needs you</span><b className={data && data.attention.length > 0 ? 'gold' : ''}>{data?.attention.length ?? 0}</b></div>
+            </div>
+          </div>
+        ) : (
         <div className="panel">
           <div className="ph">
             <span className="pn" aria-hidden>●</span>
@@ -146,6 +173,7 @@ export function PluginSheet({
             )}
           </div>
         </div>
+        )}
 
         {data && data.attention.length > 0 && (
           <div className="panel gold">
@@ -222,8 +250,10 @@ type Coverage = {
 function CoveragePanel({ saveId, onOpenMatch }: { saveId: number; onOpenMatch: () => void }) {
   const { data } = useFetch<Coverage>(`/api/saves/${saveId}/fm-coverage`);
   const [showAll, setShowAll] = React.useState(false);
+  const { legacy } = usePreferences();
   if (!data?.season || data.total === 0) return null;
-  const list = showAll ? data.matches : data.matches.slice(0, 8);
+  const cap = legacy ? 8 : 4;
+  const list = showAll ? data.matches : data.matches.slice(0, cap);
   const open = (matchId: number) => {
     try {
       window.dispatchEvent(new CustomEvent('fm-push-tap', { detail: { data: { matchId: String(matchId), saveId: String(saveId) } } }));
@@ -245,6 +275,11 @@ function CoveragePanel({ saveId, onOpenMatch }: { saveId: number; onOpenMatch: (
         </div>
       ) : (
         <div>
+          {!legacy && (
+            <div className="pl-prog" role="img" aria-label={`${data.complete} of ${data.total} complete`}>
+              <i style={{ width: `${(data.complete / data.total) * 100}%` }} />
+            </div>
+          )}
           <div className="text-[11.5px]" style={{ color: 'var(--ink-3)', padding: '10px 13px 4px' }}>
             Open the match in FM (fixtures → the result), then press the dump key on each screen listed. Nothing already saved is overwritten.
           </div>
@@ -268,12 +303,14 @@ function CoveragePanel({ saveId, onOpenMatch }: { saveId: number; onOpenMatch: (
                     </span>
                   ))}
                 </span>
-                <span className="block text-[10.5px] mt-1" style={{ color: 'var(--ink-3)' }}>In FM: {m.screens.join(' → ')}</span>
+                <span className="block text-[10.5px] mt-1" style={{ color: 'var(--ink-3)' }}>
+                  {!legacy && <kbd className="pl-kbd">INS</kbd>}In FM: {m.screens.join(' → ')}
+                </span>
               </span>
               <span aria-hidden className="shrink-0" style={{ color: 'var(--ink-4)', fontWeight: 800 }}>›</span>
             </button>
           ))}
-          {data.matches.length > 8 && (
+          {data.matches.length > cap && (
             <button
               type="button"
               onClick={() => setShowAll((v) => !v)}

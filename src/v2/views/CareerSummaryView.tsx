@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { isTrophyWin, isTrophyRunnerUp } from '../lib/trophyResult';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { EmptyState } from '@/src/components/ui/EmptyState';
@@ -1768,10 +1769,10 @@ function SeasonCard({
   key?: React.Key;
 }) {
   const wins = row.trophies.filter(
-    (t) => t.result === 'winner' || t.result === 'position-1',
+    (t) => isTrophyWin(t.result),
   ).length;
   const runners = row.trophies.filter(
-    (t) => t.result === 'runner-up' || t.result === 'position-2',
+    (t) => isTrophyRunnerUp(t.result),
   ).length;
   // Two render shapes — a button when we have a jump handler, a plain
   // li otherwise — so the row is keyboard-reachable when interactive.
