@@ -809,26 +809,35 @@ export function reportPlayers(report: MatchReport, side: 'home' | 'away'): Recor
     }));
 }
 
-/** The Match Events tile's codes seen on real matches. A penalty (or an
- *  own goal) surely has its own, not confirmed yet — until it is, a tile
- *  with any other code makes no goals, so a penalty is never saved as a
- *  plain goal. */
+/** The Match Events tile's codes, each confirmed on a real match. Any
+ *  other code makes no goals (unknownEventCodes), so nothing is ever saved
+ *  as the wrong kind of goal. */
 const EVENT_GOAL = 0;
-/** Confirmed on a real report (Nice 1-4 Maccabi Haifa): the row sits on the
- *  side the goal counts for, the player is from the other team. */
+/** Nice 1-4 Maccabi Haifa: the row sits on the side the goal counts for,
+ *  the player is from the other team. */
 const EVENT_OWN_GOAL = 1;
+/** A scored penalty — Maccabi Haifa 5-2 Celtic (Høgh 30'): no assister,
+ *  and it counts in the scorer's Goals. */
+const EVENT_PENALTY = 2;
 const EVENT_SENT_OFF = 3;
+const isGoal = (incident: number | null) => incident === EVENT_GOAL || incident === EVENT_OWN_GOAL || incident === EVENT_PENALTY;
 
-/** A penalty was taken (xG beyond non-penalty xG — the Advanced Stats
- *  tab carries both), which the tile shows no code for: which goal, if
- *  any, was the penalty can't be told. */
+/** A side took a penalty the tile doesn't show as scored (xG beyond
+ *  non-penalty xG — the Advanced Stats tab carries both, ~0.76 a kick):
+ *  most likely missed, but it can't be told from the tile, so no goals. */
+function unmarkedPenalty(report: MatchReport, s: 'home' | 'away'): boolean {
+  const t = s === 'home' ? report.home : report.away;
+  return t.xg != null && t.npxg != null && t.xg - t.npxg > 0.3
+    && !report.events.some((e) => e.side === s && e.incident === EVENT_PENALTY);
+}
+
 export function penaltyXg(report: MatchReport): boolean {
-  return [report.home, report.away].some((t) => t.xg != null && t.npxg != null && t.xg - t.npxg > 0.3);
+  return unmarkedPenalty(report, 'home') || unmarkedPenalty(report, 'away');
 }
 
 /** The tile's event codes the app doesn't know yet (see EVENT_GOAL). */
 export function unknownEventCodes(report: MatchReport): number[] {
-  return [...new Set(report.events.map((e) => e.incident).filter((c): c is number => c != null && c !== EVENT_GOAL && c !== EVENT_OWN_GOAL && c !== EVENT_SENT_OFF))];
+  return [...new Set(report.events.map((e) => e.incident).filter((c): c is number => c != null && !isGoal(c) && c !== EVENT_SENT_OFF))];
 }
 
 export interface ReportGoals {
@@ -842,13 +851,15 @@ export interface ReportGoals {
  * unless the tile accounts for every goal of the score (each side's count
  * must equal its goals), so a partial or misread tile never makes a match
  * — and none while a penalty can't be told from a goal (unknownEventCodes,
- * penaltyXg): a penalty is never saved as a plain goal. A goal on our side by one of their players is an own goal in our favour
- * (the OCR convention); one of ours on their side isn't listed.
+ * penaltyXg): a penalty is never saved as a plain goal; a scored one
+ * (EVENT_PENALTY) is marked is_penalty. A goal on our side by one of their
+ * players is an own goal in our favour (the OCR convention); one of ours
+ * on their side isn't listed.
  */
 export function reportGoals(report: MatchReport, side: 'home' | 'away'): ReportGoals | null {
   if (unknownEventCodes(report).length > 0) return null;
   if (penaltyXg(report)) return null;
-  const goals = report.events.filter((e) => (e.incident === EVENT_GOAL || e.incident === EVENT_OWN_GOAL) && e.player && e.side);
+  const goals = report.events.filter((e) => isGoal(e.incident) && e.player && e.side);
   const count = (s: 'home' | 'away') => goals.filter((e) => e.side === s).length;
   if (report.homeGoals == null || report.awayGoals == null) return null;
   if (count('home') !== report.homeGoals || count('away') !== report.awayGoals) return null;
@@ -878,6 +889,7 @@ export function reportGoals(report: MatchReport, side: 'home' | 'away'): ReportG
       }
       continue;
     }
+    const isPenalty = e.incident === EVENT_PENALTY;
     if (e.side === side) {
       const ours = findIn(side, e.player);
       const theirs = ours ? null : findIn(them, e.player);
@@ -887,10 +899,10 @@ export function reportGoals(report: MatchReport, side: 'home' | 'away'): ReportG
         assist_player_name: ours ? findIn(side, e.assist)?.name ?? null : null,
         minute,
         is_own_goal: !ours,
-        is_penalty: false,
+        is_penalty: isPenalty && !!ours,
       });
     } else if (!findIn(side, e.player)) {
-      out.opposition_goal_events.push({ scorer_name: findIn(them, e.player)?.name ?? e.player!.display, minute, is_penalty: false });
+      out.opposition_goal_events.push({ scorer_name: findIn(them, e.player)?.name ?? e.player!.display, minute, is_penalty: isPenalty });
     }
   }
   return out;
@@ -906,11 +918,10 @@ export function reportGoals(report: MatchReport, side: 'home' | 'away'): ReportG
 export function reportOppositionGoals(report: MatchReport, side: 'home' | 'away'): ReportGoals['opposition_goal_events'] | null {
   if (unknownEventCodes(report).length > 0) return null;
   const them = side === 'home' ? 'away' : 'home';
-  const t = them === 'home' ? report.home : report.away;
-  if (t.xg != null && t.npxg != null && t.xg - t.npxg > 0.3) return null;
+  if (unmarkedPenalty(report, them)) return null;
   const theirScore = them === 'home' ? report.homeGoals : report.awayGoals;
   if (theirScore == null) return null;
-  const counted = report.events.filter((e) => e.side === them && e.player && (e.incident === EVENT_GOAL || e.incident === EVENT_OWN_GOAL));
+  const counted = report.events.filter((e) => e.side === them && e.player && isGoal(e.incident));
   if (counted.length !== theirScore) return null;
   const ours = new Set(report.players.filter((p) => p.side === side).flatMap((p) => [normName(p.fullName ?? ''), normName(p.name)]).filter(Boolean));
   const out: ReportGoals['opposition_goal_events'] = [];
@@ -920,7 +931,7 @@ export function reportOppositionGoals(report: MatchReport, side: 'home' | 'away'
     const surname = normName(e.player!.display.replace(/^[^\s.]+\.\s*/, ''));
     if ((full && ours.has(full)) || ours.has(surname)) continue;
     const row = report.players.find((p) => p.side === them && ((full && normName(p.fullName ?? '') === full) || normName(p.name) === surname));
-    out.push({ scorer_name: row?.name ?? e.player!.display, minute: e.minute ?? 0, is_penalty: false });
+    out.push({ scorer_name: row?.name ?? e.player!.display, minute: e.minute ?? 0, is_penalty: e.incident === EVENT_PENALTY });
   }
   return out;
 }

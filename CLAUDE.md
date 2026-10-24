@@ -366,15 +366,16 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   Events tile (`MatchEvents…/items0/<n>/…row/{TimeString,IncidentType,
   TeamSelectionIndex,Player,Player2}` — 0 home / 1 away; incident 0 goal,
   1 own goal (on the side it counts for, the other team's player —
-  confirmed on Nice 1-4 Maccabi Haifa), 3 sent off) gives goals, minutes
+  confirmed on Nice 1-4 Maccabi Haifa), 2 scored penalty (no assister →
+  `is_penalty` — confirmed on Maccabi Haifa 5-2 Celtic), 3 sent off) gives goals, minutes
   and assisters → `reportGoals()`, which
   returns nothing unless each side's goals add up to the score, so a
   partial tile never makes a match. The tile lists only the first 10
   events, so a big win never adds up on our side; their scorers still land
   when their side does (`reportOppositionGoals()` — opposition goals only,
-  never our `goal_events`, so it creates no match). The penalty code is still
-  unconfirmed, so a tile with any other code — or penalty xG beyond npxG —
-  makes no goals: a penalty is never saved as a plain goal), a league table (→ `league_table_snapshots`,
+  never our `goal_events`, so it creates no match). A tile with any other
+  code — or a side whose penalty xG (xG beyond npxG) has no code-2 row, a
+  likely miss — makes no goals: a penalty is never saved as a plain goal), a league table (→ `league_table_snapshots`,
   `league_table_update` push), a UEFA knockout round (merged into the stored
   tree → `saveKnockoutBracket`), and the schedule tile (→ `upcoming_fixtures`,
   shown as "Next matches" on Home, `upcoming_fixtures` push when the next
