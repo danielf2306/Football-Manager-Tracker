@@ -167,7 +167,12 @@ export function knockoutChangeMessage(
   teamName: string | null,
   teamColor: string | null,
 ): PushMessage {
-  const base = { category: 'european_knockouts' as const, teamColor: teamColor ?? undefined, data: { seasonId: String(seasonId), competition } };
+  const european = /champions league|europa league|conference league/i.test(competition);
+  const base = {
+    category: european ? 'european_knockouts' as const : 'cup_knockouts' as const,
+    teamColor: teamColor ?? undefined,
+    data: { seasonId: String(seasonId), competition },
+  };
   const comp = competition;
   switch (change.type) {
     case 'draw':

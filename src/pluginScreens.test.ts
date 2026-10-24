@@ -8,6 +8,7 @@ import {
   parseMatchReport,
   parseLeagueTables,
   parseKnockoutRound,
+  cupRoundKey,
   parseSchedule,
   parseSquad,
   parseTransferHistory,
@@ -370,6 +371,23 @@ describe('parseKnockoutRound', () => {
     expect(k.ties.find((t) => t.away === 'Maccabi Haifa')).toEqual({
       home: 'Roma', away: 'Maccabi Haifa', homeScore: null, awayScore: null, aggregateHome: null, aggregateAway: null, decidedOnPenalties: false, winner: null,
     });
+  });
+});
+
+describe('a domestic cup round — the State Cup\'s Fourth Round (32 teams)', () => {
+  const k = parseKnockoutRound(fixture('ko-state-cup-fourth-round'))!;
+  it('reads all 16 one-match ties, extra time included', () => {
+    expect(k).toMatchObject({ competition: 'Gvia HaMedina', stage: 'Fourth Round' });
+    expect(k.ties).toHaveLength(16);
+    expect(k.ties.find((t) => t.away === 'Maccabi Haifa')).toMatchObject({ home: 'Hapoel Acre', homeScore: 0, awayScore: 4, winner: 'away' });
+    expect(k.ties.find((t) => t.home === 'Hapoel Afula')).toMatchObject({ homeScore: 2, awayScore: 3, winner: 'away' });
+  });
+  it('is the 32-team bracket round by its size; bigger rounds come before the bracket', () => {
+    expect(cupRoundKey(k.stage, k.ties.length)).toBe('r32');
+    expect(cupRoundKey('Fifth Round', 8)).toBe('r16');
+    expect(cupRoundKey('Quarter Finals', 4)).toBe('qf');
+    expect(cupRoundKey('Final', 1)).toBe('final');
+    expect(cupRoundKey('Third Round', 32)).toBeNull();
   });
 });
 

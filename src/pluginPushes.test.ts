@@ -116,6 +116,10 @@ describe('knockoutChangeMessage', () => {
       title: '🏆 Porto win the Champions League', eventKey: 'ko:3:Champions League:champion',
     });
   });
+  it('a domestic cup goes under its own category', () => {
+    const m = knockoutChangeMessage({ type: 'advanced', round: 'r32', opponent: 'Hapoel Acre' }, 'State Cup', 3, 'Maccabi Haifa', null);
+    expect(m).toMatchObject({ category: 'cup_knockouts', title: '✅ Through in the State Cup', body: 'Knocked out Hapoel Acre in the Round of 32.' });
+  });
 });
 
 describe('tableUpdateMessage', () => {

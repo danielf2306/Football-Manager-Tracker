@@ -1,6 +1,7 @@
 /* ──────────────────────────────────────────────────────────────────────────
-   knockoutBracket — a whole UEFA knockout tree sent by the in-game plugin
-   (every tie of the competition, not just ours), normalised to the same
+   knockoutBracket — a whole knockout tree sent by the in-game plugin (every
+   tie of the competition, not just ours) — a UEFA one, or a domestic cup
+   from its 32-team round (State Cup) — normalised to the same
    shape the screenshot path stores in knockout_ties, plus what changed
    since the last copy so the app can push draws / results.
 
@@ -9,11 +10,14 @@
    So agg_home = leg1_home + leg2_away, agg_away = leg1_away + leg2_home.
    ────────────────────────────────────────────────────────────────────── */
 
-export const BRACKET_ROUNDS = ['playoff', 'r16', 'qf', 'sf', 'final'] as const;
+import { isCupCompetition } from './leagues.js';
+
+/** r32 is a domestic cup's first bracket round (32 teams); playoff is UEFA's. */
+export const BRACKET_ROUNDS = ['r32', 'playoff', 'r16', 'qf', 'sf', 'final'] as const;
 export type BracketRound = typeof BRACKET_ROUNDS[number];
 
 const ROUND_LABEL: Record<BracketRound, string> = {
-  playoff: 'the knockout play-off', r16: 'the Round of 16', qf: 'the quarter-finals', sf: 'the semi-finals', final: 'the final',
+  r32: 'the Round of 32', playoff: 'the knockout play-off', r16: 'the Round of 16', qf: 'the quarter-finals', sf: 'the semi-finals', final: 'the final',
 };
 export const roundLabel = (r: BracketRound) => ROUND_LABEL[r];
 
@@ -22,8 +26,8 @@ export const roundLabel = (r: BracketRound) => ROUND_LABEL[r];
  *  (StageType has FirstRound…FourthRound and Cup16thRound) — send our keys
  *  for those until a real European match settles it. */
 const ROUND_ALIASES: Record<string, BracketRound> = {
-  playoff: 'playoff', r16: 'r16', qf: 'qf', sf: 'sf', final: 'final',
-  quarterfinal: 'qf', semifinal: 'sf',
+  r32: 'r32', playoff: 'playoff', r16: 'r16', qf: 'qf', sf: 'sf', final: 'final',
+  quarterfinal: 'qf', semifinal: 'sf', roundof32: 'r32',
 };
 
 const COMPETITIONS: Record<string, string> = {
@@ -67,8 +71,10 @@ export function normalizePluginBracket(raw: unknown): NormalizeBracketResult {
   if (!raw || typeof raw !== 'object') return { ok: false, error: 'bracket must be an object' };
   const r = raw as Record<string, unknown>;
   const compKey = String(r.competition ?? '').replace(/[\s_-]+/g, ' ').trim().toLowerCase();
-  const competition = COMPETITIONS[compKey] ?? COMPETITIONS[compKey.replace(/ /g, '')];
-  if (!competition) return { ok: false, error: 'competition must be Champions League, Europa League or Conference League' };
+  const rawComp = String(r.competition ?? '').trim();
+  const competition = COMPETITIONS[compKey] ?? COMPETITIONS[compKey.replace(/ /g, '')]
+    ?? (isCupCompetition(rawComp) ? rawComp : undefined);
+  if (!competition) return { ok: false, error: 'competition must be a UEFA competition or a domestic cup' };
   if (!Array.isArray(r.ties) || r.ties.length === 0) return { ok: false, error: 'ties must be a non-empty array' };
 
   const ties: BracketTie[] = [];

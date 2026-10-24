@@ -51,7 +51,7 @@ import {
 import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from './src/auth.ts';
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
-import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory } from './src/pluginScreens.ts';
+import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory } from './src/pluginScreens.ts';
 import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { topScorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
@@ -173,7 +173,7 @@ async function migrateOpponentNames(database: Db): Promise<void> {
     console.error('[startup] opponent canonicalisation failed:', err?.message);
   }
 }
-import { ALL_KNOWN_COMPETITIONS, LEAGUE_FORMATS, EUROPEAN_COMPETITIONS, LEAGUE_COMPETITIONS as LEAGUE_COMPETITIONS_LIST, leagueSeasonLength } from './src/leagues.ts';
+import { ALL_KNOWN_COMPETITIONS, LEAGUE_FORMATS, EUROPEAN_COMPETITIONS, LEAGUE_COMPETITIONS as LEAGUE_COMPETITIONS_LIST, leagueSeasonLength, isCupCompetition } from './src/leagues.ts';
 import { applySummerQualifierRule } from './src/competitionRules.ts';
 import { normalizeGameVersion } from './src/gameVersion.ts';
 
@@ -11565,9 +11565,18 @@ async function importTransfersScreen(target: PluginTarget, history: TransferHist
 /** One knockout round (FM shows one stage at a time) merged into the
  *  competition's stored tree, then saved and diffed like a whole tree. */
 async function importKnockoutScreen(target: PluginTarget, round: KnockoutRound, eventId?: string) {
-  const competition = uefaCompetition(round.competition);
-  const key = knockoutRoundKey(round.stage);
-  if (!competition || !key) return { kind: 'knockout', status: 'skipped', reason: `not a UEFA knockout round (${round.competition ?? '?'} / ${round.stage ?? '?'})` };
+  // A UEFA round, or a domestic cup's (FM's "Gvia HaMedina" → State Cup)
+  // from its 32-team round on — the bracket the app draws for cups.
+  const uefa = uefaCompetition(round.competition);
+  const cupName = uefa ? null : normalizeCompetition(String(round.competition ?? '').trim());
+  const competition = uefa ?? (isCupCompetition(cupName) ? cupName : null);
+  const key = uefa ? knockoutRoundKey(round.stage) : cupRoundKey(round.stage, round.ties.length);
+  if (!competition) return { kind: 'knockout', status: 'skipped', reason: `not a knockout competition the app tracks (${round.competition ?? '?'} / ${round.stage ?? '?'})` };
+  if (!key) {
+    return { kind: 'knockout', status: 'skipped', reason: uefa
+      ? `not a UEFA knockout round the app knows (${round.competition ?? '?'} / ${round.stage ?? '?'})`
+      : `${competition}: ${round.stage ?? 'this round'} (${round.ties.length} ties) is before the 32-team bracket` };
+  }
   const stored = await db.all(
     `SELECT kt.* FROM knockout_ties kt JOIN knockout_brackets kb ON kb.id = kt.bracket_id
      WHERE kb.season_id = ? AND kb.competition = ? ORDER BY kt.round_key, kt.slot`,
@@ -11579,7 +11588,10 @@ async function importKnockoutScreen(target: PluginTarget, round: KnockoutRound, 
     ...stored.filter((t) => t.round_key !== key),
     ...round.ties.map((t) => ({
       round_key: key, home_team: t.home, away_team: t.away,
-      agg_home: t.aggregateHome, agg_away: t.aggregateAway,
+      // A cup tie is one match: its score is the tie's (FM shows an
+      // aggregate only for two-legged ties).
+      ...(uefa || t.aggregateHome != null ? {} : { leg1_home_score: t.homeScore, leg1_away_score: t.awayScore }),
+      agg_home: t.aggregateHome ?? (uefa ? null : t.homeScore), agg_away: t.aggregateAway ?? (uefa ? null : t.awayScore),
       winner_team: t.winner === 'home' ? t.home : t.winner === 'away' ? t.away : null,
     })),
   ];

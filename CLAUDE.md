@@ -352,6 +352,15 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   (`src/v2/lib/bracketFeeders.ts`) — the R16 draw, not the slot number,
   decides who meets whom. The "Whole bracket" chip beside "🏆 Bracket"
   zooms the tree out to the card's width (`BracketTree` `fit`).
+  **Domestic cups** (State Cup): a cup round screen ("Gvia HaMedina /
+  Fourth Round") is kept from the 32-team round on, keyed by its number
+  of ties (`cupRoundKey`: 16 → `r32`, 8 → r16, 4 → qf, 2 → sf, 1 →
+  final — FM's later round names aren't confirmed); earlier rounds are
+  skipped (our tie there is just a match). One-match scores are stored
+  as leg 1 + aggregate; pushes go to `cup_knockouts`. The cup chip draws
+  `BracketTree variant="cup"` (`CUP_LAYOUT`, every round halving), each
+  column lined up with the next (`alignCupRound` — every round is drawn
+  anew).
 - **Screens** (`POST /api/plugin/screens`, `src/pluginScreens.ts`): the
   plugin sends raw FM UI binding lines ("path = value"), cut down by a line
   filter — `SCREEN_LINE_FILTER` here and `LineFilter` in `ScreenCapture.cs`
