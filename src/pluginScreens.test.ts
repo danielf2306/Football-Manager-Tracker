@@ -183,9 +183,9 @@ describe("the report's Match Events tile — a missing match from INS alone", ()
     expect(g.goal_events).toEqual([{ player_name: opp.name, assist_player_name: null, minute: 5, is_own_goal: true, is_penalty: false }]);
     expect(g.opposition_goal_events).toEqual([{ scorer_name: opp.name, minute: 60, is_penalty: false }]);
   });
-  it('never saves a penalty as a plain goal: an unknown event code makes no goals', () => {
-    const events = vardar.events.map((e, i) => (i === 8 ? { ...e, incident: 2 } : e));
-    expect(unknownEventCodes({ ...vardar, events })).toEqual([2]);
+  it('never saves an unknown kind of goal as a plain one: an unknown event code makes no goals', () => {
+    const events = vardar.events.map((e, i) => (i === 8 ? { ...e, incident: 9 } : e));
+    expect(unknownEventCodes({ ...vardar, events })).toEqual([9]);
     expect(reportGoals({ ...vardar, events }, 'away')).toBeNull();
   });
   it('nor when penalty xG shows a penalty the tile does not mark', () => {
@@ -200,6 +200,35 @@ describe("the report's Match Events tile — a missing match from INS alone", ()
   it('the filter keeps the tile', () => {
     const lines = fixture('report-events-vardar');
     expect(filterScreenLines(lines)).toHaveLength(lines.length);
+  });
+});
+
+describe('a scored penalty — incident 2 (Maccabi Haifa 5-2 Celtic, Høgh 30\')', () => {
+  const r = parseMatchReport(fixture('report-ucl-celtic-penalty'))!;
+  it('is a known code, a goal with no assister', () => {
+    expect(r.events.find((e) => e.minute === 30)).toMatchObject({ side: 'away', incident: 2, assist: null });
+    expect(unknownEventCodes(r)).toEqual([]);
+  });
+  it('lands as their penalty; our five (with Baur\'s own goal) add up', () => {
+    const g = reportGoals(r, 'home')!;
+    expect(g.opposition_goal_events).toEqual([
+      { scorer_name: 'Høgh', minute: 30, is_penalty: true },
+      { scorer_name: 'Høgh', minute: 36, is_penalty: false },
+    ]);
+    expect(g.goal_events.map((e) => [e.minute, e.player_name, e.is_own_goal, e.is_penalty])).toEqual([
+      [5, 'Ehud', false, false], [14, 'Gandelman', false, false], [40, 'Baur', true, false], [48, 'Rayan', false, false], [53, 'Mora', false, false],
+    ]);
+    expect(reportOppositionGoals(r, 'home')).toEqual(g.opposition_goal_events);
+  });
+  it('from their side it is our scorer\'s penalty', () => {
+    expect(reportGoals(r, 'away')!.goal_events.filter((e) => e.is_penalty).map((e) => [e.minute, e.player_name])).toEqual([[30, 'Høgh']]);
+  });
+  it('penalty xG is fine when the tile marks the penalty, not when it does not', () => {
+    const withNpxg = { ...r, away: { ...r.away, npxg: r.away.xg! - 0.76 } };
+    expect(reportGoals(withNpxg, 'home')).not.toBeNull();
+    const unmarked = { ...withNpxg, events: withNpxg.events.map((e) => (e.incident === 2 ? { ...e, incident: 0 } : e)) };
+    expect(reportGoals(unmarked, 'home')).toBeNull();
+    expect(reportOppositionGoals(unmarked, 'home')).toBeNull();
   });
 });
 
@@ -218,7 +247,7 @@ describe('a tile capped at 10 events (Bnei Ein Mahil 1-14 Maccabi Haifa)', () =>
   });
   it('and gives nothing when their goals are missing from the tile', () => {
     expect(reportOppositionGoals({ ...r, homeGoals: 2 }, 'away')).toBeNull();
-    expect(reportOppositionGoals({ ...r, events: r.events.map((e) => ({ ...e, incident: 2 })) }, 'away')).toBeNull();
+    expect(reportOppositionGoals({ ...r, events: r.events.map((e) => ({ ...e, incident: 9 })) }, 'away')).toBeNull();
   });
 });
 
