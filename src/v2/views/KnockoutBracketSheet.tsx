@@ -509,7 +509,6 @@ const COL_SPAN = CARD_W + COL_GUTTER;
 const BASE_STEP = 88;
 const TOP_PAD = 18;
 const HEADER_H = 28;
-const TOTAL_W = 5 * COL_SPAN - COL_GUTTER;
 
 /** A column: its round, how many cards, and its depth — a card at level L
  *  sits on the midpoint of the two level-(L-1) cards feeding it. */
@@ -532,6 +531,15 @@ const CUP_LAYOUT: LayoutRound[] = [
   { key: 'sf', label: 'Semi-Final', col: 3, slots: 2, level: 3 },
   { key: 'final', label: 'Final', col: 4, slots: 1, level: 4 },
 ];
+
+/** A cup tree from its first round with ties — the State Cup from its
+ *  32-team round, the Toto Cup (no groups for us) from its semi-finals —
+ *  so no empty columns lead into it. */
+function cupLayoutFrom(ties: KnockoutTie[]): LayoutRound[] {
+  const has = new Set(ties.map((t) => t.round_key));
+  const start = Math.max(0, CUP_LAYOUT.findIndex((r) => has.has(r.key)));
+  return CUP_LAYOUT.slice(start).map((r, i) => ({ ...r, col: i, level: r.level - CUP_LAYOUT[start].level }));
+}
 
 /** Y of a card's TOP at (level, slot): the midpoint of the 2^level
  *  first-column rows it covers. Centre of card = this + CARD_H/2. */
@@ -568,7 +576,8 @@ export function BracketTree({
   /** 'cup': a domestic cup from its 32-team round (State Cup). */
   variant?: 'uefa' | 'cup';
 }) {
-  const layout = variant === 'cup' ? CUP_LAYOUT : UEFA_LAYOUT;
+  const layout = React.useMemo(() => (variant === 'cup' ? cupLayoutFrom(ties) : UEFA_LAYOUT), [variant, ties]);
+  const totalW = layout.length * COL_SPAN - COL_GUTTER;
   const totalH = TOP_PAD + layout[0].slots * BASE_STEP;
   const boxRef = React.useRef<HTMLDivElement>(null);
   const [boxW, setBoxW] = React.useState(0);
@@ -580,7 +589,7 @@ export function BracketTree({
     setBoxW(el.clientWidth);
     return () => ro.disconnect();
   }, [fit]);
-  const scale = fit && boxW > 0 ? Math.min(1, boxW / TOTAL_W) : 1;
+  const scale = fit && boxW > 0 ? Math.min(1, boxW / totalW) : 1;
   // Group ties by round, sorted by slot.
   const byRound = React.useMemo<Record<RoundKey, KnockoutTie[]>>(() => {
     const map: Record<RoundKey, KnockoutTie[]> = {
@@ -685,7 +694,7 @@ export function BracketTree({
       <div
         style={{
           position: 'relative',
-          width: TOTAL_W,
+          width: totalW,
           height: treeH,
           margin: scale < 1 ? 0 : '0 auto',
           // zoom (not transform) shrinks the layout box too, so the zoomed-out
@@ -722,11 +731,11 @@ export function BracketTree({
             position: 'absolute',
             left: 0,
             top: HEADER_H,
-            width: TOTAL_W,
+            width: totalW,
             height: totalH,
             pointerEvents: 'none',
           }}
-          viewBox={`0 0 ${TOTAL_W} ${totalH}`}
+          viewBox={`0 0 ${totalW} ${totalH}`}
           preserveAspectRatio="none"
           aria-hidden
         >
@@ -766,7 +775,7 @@ export function BracketTree({
         <div
           style={{
             position: 'absolute',
-            left: xOf(4),
+            left: xOf(layout[layout.length - 1].col),
             top: HEADER_H + yOf(layout[layout.length - 1].level, 0) + CARD_H + 8,
             width: CARD_W,
             display: 'flex',

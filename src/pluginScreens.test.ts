@@ -391,6 +391,21 @@ describe('a domestic cup round — the State Cup\'s Fourth Round (32 teams)', ()
   });
 });
 
+describe('a cup\'s group stage — the Toto Cup\'s groups screen', () => {
+  const tables = parseLeagueTables(fixture('table-toto-cup-groups'));
+  it('reads every group as its own table, named and in order', () => {
+    expect(tables.map((t) => [t.competition, t.stage, t.group, t.rows.length])).toEqual([
+      ['Gvia HaToto Al', 'Group Stage', 'Group A', 5],
+      ['Gvia HaToto Al', 'Group Stage', 'Group B', 5],
+    ]);
+    expect(tables[0].rows[0]).toMatchObject({ position: 1, team: 'Maccabi Netanya', played: 4, won: 3, drawn: 1, lost: 0, goalsFor: 8, goalsAgainst: 3, points: 10 });
+    expect(tables[1].rows[4]).toMatchObject({ position: 5, team: 'S.C. Ashdod', points: 1 });
+  });
+  it('the league table has no group', () => {
+    expect(parseLeagueTables(fixture('table-ligat-haal'))[0].group).toBeUndefined();
+  });
+});
+
 describe('parseSchedule', () => {
   it("reads the home screen's fixture tile: last results and the next matches", () => {
     const s = parseSchedule(fixture('report-hapoel-jerusalem'))!;

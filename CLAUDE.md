@@ -360,7 +360,15 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   as leg 1 + aggregate; pushes go to `cup_knockouts`. The cup chip draws
   `BracketTree variant="cup"` (`CUP_LAYOUT`, every round halving), each
   column lined up with the next (`alignCupRound` — every round is drawn
-  anew).
+  anew), starting at the cup's first round with ties (`cupLayoutFrom` —
+  the Toto Cup, which we join after its groups, from its semi-finals).
+  FM's "Gvia HaToto Al" / "Toto Cup Al" are the Toto Cup. Its **group
+  stage** screen (`groups-list…/group-table…/Items`, one table per group,
+  named by its StageName) is read by `parseLeagueTables` (`group` set) and
+  stored by `importCupGroupTable` as one snapshot per group (competition =
+  the cup, label = "Group A"; a newer read replaces it; each group its own
+  plugin event). The cup chip draws them above the tree (`CupGroupTables`)
+  and shows whenever the cup has in-game data, before our first match.
 - **Screens** (`POST /api/plugin/screens`, `src/pluginScreens.ts`): the
   plugin sends raw FM UI binding lines ("path = value"), cut down by a line
   filter — `SCREEN_LINE_FILTER` here and `LineFilter` in `ScreenCapture.cs`
@@ -390,7 +398,10 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   goals + assists and no rating (`eventOnlyPlayers`, complete tiles only),
   and back-fill fills a missing assister on goals the app already has
   (same minute + scorer, fill-only)), a league table (→ `league_table_snapshots`,
-  `league_table_update` push), a UEFA knockout round (merged into the stored
+  `league_table_update` push; our own league's table without our club is
+  never saved, and a read that differs from the one saved for the same
+  point of the season replaces it — `sameTableContent`,
+  `src/tableSnapshot.ts`), a UEFA knockout round (merged into the stored
   tree → `saveKnockoutBracket`), and the schedule tile (→ `upcoming_fixtures`,
   shown as "Next matches" on Home, `upcoming_fixtures` push when the next
   fixture changes), Squad → First Team (`src/pluginSquad.ts` → shirt

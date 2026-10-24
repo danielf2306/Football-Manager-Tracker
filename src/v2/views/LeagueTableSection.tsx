@@ -159,11 +159,17 @@ export function LeagueTableSection({
     }
     // Cups come after UEFA — the one the user plays in most often tends
     // to be the domestic league, with cups as supporting competitions.
-    for (const cup of participatingCups ?? []) {
+    // A cup with in-game data (its group tables or its tree) shows too,
+    // before our first match in it.
+    const cups = new Set(participatingCups ?? []);
+    for (const comp of [...Object.keys(otherCompetitionSnapshots ?? {}), ...Object.keys(bracketsByCompetition ?? {})]) {
+      if (isCupCompetition(comp)) cups.add(comp);
+    }
+    for (const cup of cups) {
       chips.push({ key: cup, label: shortCupLabel(cup), isCup: true });
     }
     return chips;
-  }, [leagueName, otherCompetitionSnapshots, participatingCompetitions, participatingCups]);
+  }, [leagueName, otherCompetitionSnapshots, participatingCompetitions, participatingCups, bracketsByCompetition]);
 
   // When the active chip is a cup, the only sensible view is the bracket.
   const inCupMode = activeCompetition != null && isCupCompetition(activeCompetition);
@@ -311,6 +317,11 @@ export function LeagueTableSection({
     return (
       <section className={framed ? 'lt-card' : 'mt-3 md:mt-4'}>
         {head}
+        <CupGroupTables
+          snapshots={otherCompetitionSnapshots?.[activeCompetition!] ?? []}
+          teamName={teamName}
+          onSelectTeam={onSelectTeam}
+        />
         {(cupBracket?.ties.length ?? 0) > 0 && (
           <div className="flex items-center gap-1.5 mb-2">
             <WholeBracketChip on={bracketFit} onToggle={() => setBracketFit((v) => !v)} />
@@ -904,6 +915,69 @@ function shortCupLabel(cup: string): string {
   if (/Coupe de France/i.test(cup)) return 'Coupe';
   // Fallback: first word, uppercased, max 6 chars.
   return cup.split(/\s+/)[0].slice(0, 6);
+}
+
+/**
+ * A cup's group stage (the Toto Cup), read in-game: the latest table of
+ * each group — snapshots labelled "Group A", "Group B" … — in the league
+ * table's rows, above the knockout tree. Nothing when the cup has none.
+ */
+function CupGroupTables({
+  snapshots,
+  teamName,
+  onSelectTeam,
+}: {
+  snapshots: LeagueSnapshot[];
+  teamName: string | null;
+  onSelectTeam?: (team: string) => void;
+}) {
+  const groups = React.useMemo(() => {
+    const latest = new Map<string, LeagueSnapshot>();
+    for (const s of snapshots) {
+      const label = s.label?.trim();
+      if (!label || !/^group\b/i.test(label)) continue;
+      const cur = latest.get(label);
+      if (!cur || s.matches_played_at_upload > cur.matches_played_at_upload || (s.matches_played_at_upload === cur.matches_played_at_upload && s.id > cur.id)) latest.set(label, s);
+    }
+    return [...latest.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [snapshots]);
+  if (groups.length === 0) return null;
+  return (
+    <div className="space-y-3 mb-3">
+      {groups.map(([label, snap]) => (
+        <div key={label}>
+          <LabelTiny className="mb-1.5 block">{label}</LabelTiny>
+          <KpiTile noPadding className="overflow-hidden">
+            <div className="hidden md:grid grid-cols-[28px_1fr_36px_30px_30px_30px_44px_44px_42px_44px] gap-2 px-3 py-2 text-[10px] uppercase tracking-wider text-[color:var(--ink-3)] border-b border-[color:var(--line-soft)]">
+              <span className="text-right">#</span>
+              <span>Team</span>
+              <span className="text-right">MP</span>
+              <span className="text-right">W</span>
+              <span className="text-right">D</span>
+              <span className="text-right">L</span>
+              <span className="text-right">GF</span>
+              <span className="text-right">GA</span>
+              <span className="text-right">GD</span>
+              <span className="text-right">Pts</span>
+            </div>
+            <ul className="divide-y divide-[color:var(--line-soft)]">
+              {snap.entries.map((e) => (
+                <TableRow
+                  key={e.position}
+                  entry={e}
+                  isUser={e.is_user_team === 1 || (!!teamName && e.team_name === teamName)}
+                  qualKey={null}
+                  trend={null}
+                  form={null}
+                  onSelect={onSelectTeam}
+                />
+              ))}
+            </ul>
+          </KpiTile>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /** Zooms a bracket out to the card's width and back (BracketTree `fit`). */

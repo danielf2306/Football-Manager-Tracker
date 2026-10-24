@@ -419,20 +419,28 @@ export interface TableRow {
   goalsFor: number; goalsAgainst: number; goalDifference: number; points: number;
 }
 
-export interface LeagueTable { kind: 'league_table'; competition: string | null; stage: string | null; rows: TableRow[] }
+/** `group` is set for a cup's group table ("Group A" — the Toto Cup's
+ *  group stage lists every group on one screen). */
+export interface LeagueTable { kind: 'league_table'; competition: string | null; stage: string | null; group?: string | null; rows: TableRow[] }
 
 export function parseLeagueTables(lines: BindingLine[]): LeagueTable[] {
-  const tables = new Map<string, { comp: string | null; rows: Map<string, Record<string, string>> }>();
+  const tables = new Map<string, { comp: string | null; group: string | null; rows: Map<string, Record<string, string>> }>();
   const comps = new Map<string, string>();
+  const groups = new Map<string, string>();
   let stage: string | null = null;
   for (const { path, value } of lines) {
     if (isPortal(path)) continue;
     if (/\/selectedstage\/StageName$/.test(path)) { stage = value; continue; }
     let m = path.match(/^(.*\/Stages\d+\/\d+\/\d+)\/comp\/Name$/);
     if (m) { comps.set(m[1], decodeLinkText(value).display); continue; }
-    m = path.match(/^((.*\/Stages\d+\/\d+\/\d+)\/.*\/table\d+\/Items)\/([0-9A-F]+)\/(.*)$/);
+    // A group-stage screen: one group-table per groups-list item, named by
+    // the item's StageName ("Group A").
+    m = path.match(/^(.*\/groups-list\d+\/items0\/\d+\/\d+)\/row\/StageName$/);
+    if (m) { groups.set(m[1], value); continue; }
+    m = path.match(/^((.*\/Stages\d+\/\d+\/\d+)\/.*\/(?:group-)?table\d+\/Items)\/([0-9A-F]+)\/(.*)$/);
     if (!m) continue;
-    const t = tables.get(m[1]) ?? { comp: m[2], rows: new Map() };
+    const g = m[1].match(/^(.*\/groups-list\d+\/items0\/\d+\/\d+)\/group-table\d+\/Items$/);
+    const t = tables.get(m[1]) ?? { comp: m[2], group: g ? g[1] : null, rows: new Map() };
     const row = t.rows.get(m[3]) ?? {};
     if (!(m[4] in row)) row[m[4]] = value;
     t.rows.set(m[3], row);
@@ -444,7 +452,7 @@ export function parseLeagueTables(lines: BindingLine[]): LeagueTable[] {
     const rows: TableRow[] = [];
     for (const r of t.rows.values()) {
       const pos = num(r['binding/TablePosition']);
-      const nameKey = Object.keys(r).find((k) => /^\d+\/Team\/Name$/.test(k));
+      const nameKey = Object.keys(r).find((k) => /^[0-9A-F]+\/Team\/Name$/.test(k));
       if (pos == null || !nameKey) continue;
       const pick = (suffix: string) => num(Object.entries(r).find(([k]) => k.endsWith(suffix))?.[1]);
       rows.push({
@@ -462,9 +470,11 @@ export function parseLeagueTables(lines: BindingLine[]): LeagueTable[] {
     }
     if (rows.length === 0) continue;
     rows.sort((a, b) => a.position - b.position);
-    out.push({ kind: 'league_table', competition: (t.comp && comps.get(t.comp)) || null, stage, rows });
+    const group = t.group ? groups.get(t.group) ?? null : null;
+    out.push({ kind: 'league_table', competition: (t.comp && comps.get(t.comp)) || null, stage, ...(t.group ? { group } : {}), rows });
   }
-  return out;
+  // Groups in name order (FM lists them bottom-up).
+  return out.sort((a, b) => String(a.group ?? '').localeCompare(String(b.group ?? '')));
 }
 
 // ── knockout round ──────────────────────────────────────────────────────
