@@ -1,3 +1,4 @@
+import { planStadiumResync, pairsToRun, type StadiumDbRow } from './dataMigrationPlan.ts';
 import { type Db, createSqliteDb, createPgDb } from './db-wrapper.ts';
 import fs from 'fs';
 
@@ -2805,6 +2806,24 @@ export async function initPgDb(): Promise<Db> {
   return db;
 }
 
+/** Which of `values` are stored in any of these (table, column) pairs —
+ *  one query per column. Null when a lookup fails (a table missing on an
+ *  old database): the caller then runs every statement, as before. */
+async function presentValues(db: Db, columns: [string, string][], values: string[]): Promise<Set<string> | null> {
+  const found = new Set<string>();
+  if (values.length === 0) return found;
+  const marks = values.map(() => '?').join(', ');
+  try {
+    for (const [table, col] of columns) {
+      const rows = await db.all(`SELECT DISTINCT ${col} AS v FROM ${table} WHERE ${col} IN (${marks})`, ...values) as Array<{ v: string }>;
+      for (const r of rows) found.add(r.v);
+    }
+  } catch (_) {
+    return null;
+  }
+  return found;
+}
+
 async function runDataMigrations(db: Db): Promise<void> {
   // Migrate venue values from Hebrew to English
   for (const [from, to] of VENUE_MIGRATIONS) {
@@ -2845,8 +2864,19 @@ async function runDataMigrations(db: Db): Promise<void> {
   // different city, and force-update the canonical row's metadata.
   // Rows the user edited by hand (is_user_edited = 1) are left alone — this
   // resync exists to repair stale seed data, not to undo deliberate edits.
-  for (const s of STADIUMS_SEED) {
+  // Only the entries that would change a row run (planStadiumResync) — one
+  // read instead of two statements per seed stadium on every boot.
+  let stadiumPlan: { deletes: typeof STADIUMS_SEED; updates: typeof STADIUMS_SEED } = { deletes: STADIUMS_SEED, updates: STADIUMS_SEED };
+  try {
+    stadiumPlan = planStadiumResync(
+      await db.all('SELECT name, city, country, capacity, team_name, is_user_edited FROM stadiums') as StadiumDbRow[],
+      STADIUMS_SEED,
+    );
+  } catch (_) { /* fall back to running every entry */ }
+  for (const s of stadiumPlan.deletes) {
     try { await db.run('DELETE FROM stadiums WHERE name = ? AND (city IS NULL OR city != ?) AND COALESCE(is_user_edited, 0) = 0', s.name, s.city); } catch (_) {}
+  }
+  for (const s of stadiumPlan.updates) {
     try { await db.run('UPDATE stadiums SET country = ?, capacity = ?, team_name = ? WHERE name = ? AND city = ? AND COALESCE(is_user_edited, 0) = 0', s.country, s.capacity, s.team_name, s.name, s.city); } catch (_) {}
   }
 
@@ -2860,8 +2890,12 @@ async function runDataMigrations(db: Db): Promise<void> {
   // stores a user-facing competition / league string so renames (e.g.
   // 'Championship' → 'EFL Championship') propagate everywhere — matches,
   // season-level records, standings snapshots, and qualification rows.
-  for (const [from, to] of COMPETITION_MIGRATIONS) {
-    if (from === to) continue;
+  const competitionColumns: [string, string][] = [
+    ['matches', 'competition'], ['season_competitions', 'competition'], ['season_trophies', 'competition'],
+    ['seasons', 'league_name'], ['season_league_qualifications', 'competition'], ['team_season_qualifications', 'competition'],
+  ];
+  const presentCompetitions = await presentValues(db, competitionColumns, COMPETITION_MIGRATIONS.map(([from]) => from));
+  for (const [from, to] of pairsToRun(COMPETITION_MIGRATIONS, presentCompetitions)) {
     try {
       await db.run('UPDATE matches SET competition = ? WHERE competition = ?', to, from);
     } catch (e: any) { /* ignore */ }
@@ -2925,8 +2959,17 @@ async function runDataMigrations(db: Db): Promise<void> {
   // CLUB_NAME_MERGES collapses duplicate club entries that differ only by
   // spelling (e.g. 'Liverpool (England)' → 'Liverpool') onto the canonical
   // well-known name, which also matches the frontend theme/logo keys.
-  for (const [from, to] of [...ISRAELI_TEAM_MIGRATIONS, ...CLUB_NAME_MERGES]) {
-    if (from === to) continue;
+  const teamRenames = [...ISRAELI_TEAM_MIGRATIONS, ...CLUB_NAME_MERGES];
+  const presentTeams = await presentValues(
+    db,
+    [
+      ...plainTeamColumns,
+      ...[...seasonScopedUniqueTables, ...globallyUniqueTeamTables].map((t): [string, string] => [t, 'team_name']),
+      ['known_clubs', 'name'],
+    ],
+    teamRenames.map(([from]) => from),
+  );
+  for (const [from, to] of pairsToRun(teamRenames, presentTeams)) {
     for (const [table, col] of plainTeamColumns) {
       try { await db.run(`UPDATE ${table} SET ${col} = ? WHERE ${col} = ?`, to, from); } catch (_) {}
     }
