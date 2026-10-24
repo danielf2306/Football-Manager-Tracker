@@ -464,6 +464,7 @@ export function Dashboard({
           <div className="hb-mid">
             <div className="hb-main">
               <LeagueTableSection
+                framed
                 snapshots={snapshots}
                 teamName={activeSave?.team_name ?? null}
                 leagueName={leagueName}

@@ -1103,7 +1103,7 @@ html[data-density='comfy'] {
 }
 html[data-design="broadcast"] {
   --line-gk: var(--gold);
-  --line-def: color-mix(in srgb, var(--team) 70%, black);
+  --line-def: color-mix(in srgb, var(--team) 80%, black);
   --line-mid: var(--team);
   --line-att: color-mix(in srgb, var(--team) 45%, white);
   --line-gk-soft: color-mix(in srgb, var(--line-gk) 15%, transparent);

@@ -164,12 +164,37 @@
   // <head>) or AFTER (when loaded from bottom of <body>). Support both:
   // if the splash element isn't in the DOM yet, defer the DOM-touching
   // parts to DOMContentLoaded.
+  // Club name as the title + its letters in the tile (the server does the
+  // same when it had the theme cookie; this covers the localStorage path).
+  function applyClubText() {
+    if (!theme || typeof theme.teamName !== 'string' || !theme.teamName) return;
+    if (!hex && !isDataCrest && !remoteCrest) return;
+    var title = document.getElementById('fm-boot-title');
+    if (title && !title.classList.contains('club')) {
+      title.textContent = theme.teamName.slice(0, 60);
+      title.classList.add('club');
+      var eb = document.createElement('div');
+      eb.className = 'eyebrow';
+      eb.textContent = 'FM Stats Tracker';
+      title.parentNode.insertBefore(eb, title.nextSibling);
+    }
+    var logo = document.getElementById('fm-boot-logo');
+    if (logo && logo.textContent === 'FM') {
+      var words = theme.teamName.split(/\s+/).filter(Boolean);
+      var init = words.length === 1 ? words[0].slice(0, 3) : words.map(function (w) { return w[0]; }).join('').slice(0, 3);
+      if (init) logo.textContent = init.toUpperCase();
+      if (!isDataCrest) logo.style.setProperty('color', '#fff', 'important');
+    }
+  }
+
   if (document.getElementById('fm-boot-splash')) {
     handleRemoteCrest();
+    applyClubText();
     renderDiag();
   } else {
     document.addEventListener('DOMContentLoaded', function () {
       handleRemoteCrest();
+      applyClubText();
       renderDiag();
     });
   }

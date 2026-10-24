@@ -175,6 +175,7 @@ async function migrateOpponentNames(database: Db): Promise<void> {
 }
 import { ALL_KNOWN_COMPETITIONS, LEAGUE_FORMATS, EUROPEAN_COMPETITIONS, LEAGUE_COMPETITIONS as LEAGUE_COMPETITIONS_LIST, leagueSeasonLength } from './src/leagues.ts';
 import { applySummerQualifierRule } from './src/competitionRules.ts';
+import { normalizeGameVersion } from './src/gameVersion.ts';
 
 // Startup logger: writes critical startup events to a file Electron can read
 function startupLog(msg: string) {
@@ -758,7 +759,7 @@ app.get('/api/saves', async (req, res) => {
     const includeArchived = req.query.includeArchived === 'true';
     const saves = await db.all(`
       SELECT s.id, s.name, s.created_at, s.current_tenure_id,
-        COALESCE(s.is_archived, 0) as is_archived,
+        COALESCE(s.is_archived, 0) as is_archived, s.game_version,
         t.id as tenure_id, t.team_name, t.team_color, t.team_color_2,
         CAST((
           SELECT COUNT(DISTINCT se2.id) FROM seasons se2
@@ -828,6 +829,22 @@ app.patch('/api/saves/:saveId/rename', async (req, res) => {
     res.json({ success: true });
   } catch (err: any) {
     console.error('[saves] rename error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Which FM the save is played in — "FM27", or null to clear (reads as FM26).
+app.patch('/api/saves/:saveId/game-version', async (req, res) => {
+  const saveId = Number(req.params.saveId);
+  if (!Number.isFinite(saveId)) return res.status(400).json({ error: 'invalid saveId' });
+  const raw = req.body?.gameVersion;
+  const version = raw == null || raw === '' ? null : normalizeGameVersion(raw);
+  if (raw != null && raw !== '' && !version) return res.status(400).json({ error: 'gameVersion must look like FM26' });
+  try {
+    await db.run('UPDATE saves SET game_version = ? WHERE id = ?', version, saveId);
+    res.json({ success: true, gameVersion: version });
+  } catch (err: any) {
+    console.error('[saves] game-version error:', err.message);
     res.status(500).json({ error: err.message });
   }
 });
@@ -919,9 +936,9 @@ app.get('/api/stats/overview', async (_req, res) => {
 
 app.post('/api/saves', async (req, res) => {
   try {
-    const { name } = req.body;
+    const { name, gameVersion } = req.body;
     if (!name?.trim()) return res.status(400).json({ error: 'name is required' });
-    const saveResult = await db.run('INSERT INTO saves (name) VALUES (?)', name.trim());
+    const saveResult = await db.run('INSERT INTO saves (name, game_version) VALUES (?, ?)', name.trim(), normalizeGameVersion(gameVersion));
     res.json({ success: true, saveId: saveResult.lastInsertRowid });
   } catch (err: any) {
     console.error('[saves] POST error:', err.message);
@@ -1320,7 +1337,7 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
   await db.transaction(async (tx) => {
     const existing = await tx.get('SELECT id FROM saves WHERE name = ?', data.save.name) as any;
     const saveName = existing ? `${data.save.name} (imported)` : data.save.name;
-    const saveRes = await tx.run('INSERT INTO saves (name) VALUES (?)', saveName);
+    const saveRes = await tx.run('INSERT INTO saves (name, game_version) VALUES (?, ?)', saveName, normalizeGameVersion(data.save.game_version));
     newSaveId = saveRes.lastInsertRowid;
 
     for (const t of (data.tenures || [])) {
@@ -6831,7 +6848,7 @@ app.get('/api/seasons/:id/lineups', async (req, res) => {
       `SELECT mps.match_id, mps.player_id, p.name, mps.goals, mps.assists,
               mps.rating, mps.yellow_cards, mps.red_cards,
               mps.minutes_played, mps.started, mps.sub_on_minute, mps.sub_off_minute,
-              mps.yellow_card_minute, mps.red_card_minute
+              mps.yellow_card_minute, mps.red_card_minute, mps.position
        FROM match_player_stats mps
        JOIN players p ON mps.player_id = p.id
        JOIN matches m ON mps.match_id = m.id
@@ -6855,6 +6872,7 @@ app.get('/api/seasons/:id/lineups', async (req, res) => {
         sub_off_minute: r.sub_off_minute ?? null,
         yellow_card_minute: r.yellow_card_minute ?? null,
         red_card_minute: r.red_card_minute ?? null,
+        position: r.position ?? null,
       });
     }
     res.json({ lineups });
@@ -7411,6 +7429,7 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
       sub_off_minute: mps.sub_off_minute ?? null,
       yellow_card_minute: mps.yellow_card_minute ?? null,
       red_card_minute: mps.red_card_minute ?? null,
+      position: mps.position ?? null,
     }));
     // `scorers` is only the players who scored — a fraction of the XI, and
     // the match cards on the Dashboard need it, so it always ships.
@@ -21560,6 +21579,16 @@ async function startServer() {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
 
+    /** The boot tile's letters: the cookie's label when it looks like one
+     *  ("MH", up to 4 letters/digits), else the club name's initials. */
+    const bootTileLabel = (fromCookie: unknown, teamName: string): string => {
+      const s = typeof fromCookie === 'string' ? fromCookie.trim() : '';
+      if (/^[\p{L}\p{N}]{1,4}$/u.test(s)) return s.toUpperCase();
+      const words = teamName.split(/\s+/).filter(Boolean);
+      const init = words.length === 1 ? words[0].slice(0, 3) : words.map((w) => w[0]).join('').slice(0, 3);
+      return init.toUpperCase() || 'FM';
+    };
+
     const serveIndexHtml = async (req: express.Request, res: express.Response) => {
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -21569,7 +21598,7 @@ async function startServer() {
       // fall through to the default splash (existing boot-splash.js
       // still handles those cases at first paint).
       const cookieHeader = req.headers.cookie ?? '';
-      let themeCookie: { n?: string; c?: string; c2?: string } | null = null;
+      let themeCookie: { n?: string; c?: string; c2?: string; s?: string } | null = null;
       for (const raw of cookieHeader.split(';')) {
         const [k, v] = raw.split('=');
         if (!k || !v) continue;
@@ -21628,6 +21657,16 @@ async function startServer() {
         if (rules.length > 0) {
           const styleTag = `<style id="fm-boot-theme-ssr" data-team="${escapeHtml(teamName)}">${rules.join('')}</style>`;
           html = html.replace('</head>', styleTag + '</head>');
+          // The club's name as the title (app name as a small label under
+          // it) and its tile label in the box — the crest image, when there
+          // is one, still paints over the box.
+          const label = bootTileLabel(themeCookie.s, teamName);
+          html = html
+            .replace('<div class="logo" id="fm-boot-logo">FM</div>', `<div class="logo" id="fm-boot-logo">${escapeHtml(label)}</div>`)
+            .replace(
+              '<div class="title" id="fm-boot-title">FM Stats Tracker</div>',
+              `<div class="title club" id="fm-boot-title">${escapeHtml(teamName.slice(0, 60))}</div><div class="eyebrow">FM Stats Tracker</div>`,
+            );
         }
         // No usable theme (no hex, no crest) → do NOT inject the SSR
         // marker. boot-splash.js will then run normally and try its

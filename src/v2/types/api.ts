@@ -21,6 +21,8 @@ export type Save = {
   last_match_at: string | null;
   /** League of the save's latest season — drives the auto match-ball. */
   league_name?: string | null;
+  /** Which FM the save is played in ("FM26"); null reads as FM26. */
+  game_version?: string | null;
 };
 
 /** Broadcast summary of a save's latest season (Save Landing + Saves Home cards).

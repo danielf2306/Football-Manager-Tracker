@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { LINE, lineOf } from '../lib/squadPositions';
 import '../styles/home.css';
 import { usePreferences } from '../hooks/PreferencesProvider';
 import { Sheet, SheetTitle, SheetDescription, SheetCloseButton } from '@/src/components/ui/Sheet';
@@ -52,6 +53,8 @@ export type MatchPlayerStat = {
   /** Card minutes from the report's Player Stats screen (in-game plugin). */
   yellow_card_minute?: number | null;
   red_card_minute?: number | null;
+  /** Position played in this match ("ST", "DM" …) when recorded. */
+  position?: string | null;
 };
 
 export type FullMatch = {
@@ -96,6 +99,12 @@ export type MatchDetailSheetProps = {
   clubName: string | null;
   /** Player name → shirt number, for the squad chips. */
   shirtByName?: Record<string, number>;
+  /** Player name → registered position (fallback for the row's position tag). */
+  positionByName?: Record<string, string>;
+  /** Team (lower-case) → league position + points, for the hero chips. */
+  tablePositions?: Record<string, { position: number; points: number }>;
+  /** League matchday of this match (null for cups). */
+  matchday?: number | null;
   onClose: () => void;
   /**
    * Invoked after a successful edit so the parent can invalidate the
@@ -120,6 +129,9 @@ export function MatchDetailSheet({
   match,
   clubName,
   shirtByName,
+  positionByName,
+  tablePositions,
+  matchday,
   onClose,
   onMatchUpdated,
   onMatchDeleted,
@@ -206,6 +218,9 @@ export function MatchDetailSheet({
           match={match}
           clubName={clubName}
           shirtByName={shirtByName}
+          positionByName={positionByName}
+          tablePositions={tablePositions}
+          matchday={matchday}
           onSelectPlayer={onSelectPlayer}
           onSelectTeam={onSelectTeam}
           onSelectManager={onSelectManager}
@@ -242,6 +257,9 @@ function MatchDetailBody({
   match,
   clubName,
   shirtByName,
+  positionByName,
+  tablePositions,
+  matchday,
   onSelectPlayer,
   onSelectTeam,
   onSelectManager,
@@ -249,6 +267,9 @@ function MatchDetailBody({
   match: FullMatch;
   clubName: string | null;
   shirtByName?: Record<string, number>;
+  positionByName?: Record<string, string>;
+  tablePositions?: Record<string, { position: number; points: number }>;
+  matchday?: number | null;
   onSelectPlayer?: (name: string) => void;
   onSelectTeam?: (name: string) => void;
   onSelectManager?: (name: string) => void;
@@ -310,6 +331,7 @@ function MatchDetailBody({
             <span className="comp" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <span aria-hidden style={{ width: 6, height: 6, borderRadius: '50%', background: competitionAccent(match.competition) }} />
               {match.competition}
+              {matchday != null && <span style={{ color: 'var(--ink-3)' }}> · Matchday {matchday}</span>}
             </span>
             <span className="vn">{match.venue === 'home' ? 'Home' : match.venue === 'neutral' ? 'Neutral' : 'Away'}</span>
           </div>
@@ -317,6 +339,7 @@ function MatchDetailBody({
             <div className="bc-team">
               <ClubCrest name={us} size={46} radius={14} fontSize={15} className="fmx-exp" />
               <div className="bc-tn" style={{ color: 'var(--accent-strong, var(--accent))' }}>{us}</div>
+              <HeroPos p={tablePositions?.[us.toLowerCase()]} me />
             </div>
             <div className="bc-score">
               {match.goals_for}
@@ -338,6 +361,7 @@ function MatchDetailBody({
               ) : (
                 <div className="bc-tn fmx-club-name" style={{ ['--club-h' as never]: oppAccent.h, ['--club-s' as never]: oppAccent.s }}>{match.opponent}</div>
               )}
+              <HeroPos p={tablePositions?.[match.opponent.toLowerCase()]} />
             </div>
           </div>
           <div className={'bc-result ' + (match.goals_for > match.goals_against ? 'bc-win' : match.goals_for < match.goals_against ? 'bc-loss' : 'bc-draw')}>
@@ -508,6 +532,7 @@ function MatchDetailBody({
                   player={p}
                   isMotm={motmId === p.player_id}
                   shirt={shirtByName?.[p.name]}
+                  position={legacy ? undefined : (p.position ?? positionByName?.[p.name] ?? undefined)}
                   fmStats={fmStats.byId.get(p.player_id)}
                   fmCols={fmStats.cols}
                   onSelect={onSelectPlayer ? () => onSelectPlayer(p.name) : undefined}
@@ -1094,6 +1119,7 @@ function PlayerRow({
   fmStats,
   fmCols,
   onSelect,
+  position,
 }: {
   player: MatchPlayerStat;
   isMotm?: boolean;
@@ -1102,6 +1128,8 @@ function PlayerRow({
   fmStats?: PlayerStatLine;
   fmCols?: string[];
   onSelect?: () => void;
+  /** Broadcast: the position played, as a line-coloured tag. */
+  position?: string;
   key?: React.Key;
 }) {
   const r = player.rating ?? 0;
@@ -1151,6 +1179,7 @@ function PlayerRow({
       )}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5" style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--ink)' }}>
+          {position && <PosTag pos={position} />}
           <span className="truncate">{player.name}</span>
           {isMotm && (
             <span
@@ -2202,5 +2231,30 @@ function AdvancedInput({
         className="mt-0.5 w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded px-2 py-1.5 text-sm text-[color:var(--ink)] tabular-nums focus:outline-none focus:border-[color:var(--accent)]"
       />
     </label>
+  );
+}
+
+/** "1st · 29 pts" under a side of the Broadcast hero (from the league table). */
+function HeroPos({ p, me }: { p?: { position: number; points: number }; me?: boolean }) {
+  if (!p) return null;
+  const v = p.position % 100;
+  const suf = v >= 11 && v <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][p.position % 10] ?? 'th';
+  return <span className={'hb-pos' + (me ? ' me' : '')} style={{ marginTop: 6 }}>{p.position}{suf} · {p.points} pts</span>;
+}
+
+/** The position played, tinted by its line (GK / DEF / MID / ATT). */
+function PosTag({ pos }: { pos: string }) {
+  const line = lineOf(pos);
+  const L = line ? LINE[line] : null;
+  return (
+    <span
+      className="shrink-0"
+      style={{
+        fontSize: 9, fontWeight: 800, letterSpacing: '.04em', padding: '2px 5px', borderRadius: 5,
+        background: L ? L.soft : 'var(--surface-3)', color: L ? L.c : 'var(--ink-3)',
+      }}
+    >
+      {pos.toUpperCase()}
+    </span>
   );
 }

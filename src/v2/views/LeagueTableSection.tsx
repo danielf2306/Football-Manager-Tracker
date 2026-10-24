@@ -97,6 +97,9 @@ export type LeagueTableSectionProps = {
   /** Open the knockout-bracket UPLOAD sheet. Used by the "Upload bracket"
    *  button when the inline view is a BracketTree. */
   onOpenKnockoutBracket?: () => void;
+  /** Broadcast Home: the whole section as one card with a "League table"
+   *  title and the competition chips in its header. */
+  framed?: boolean;
 };
 
 export function LeagueTableSection({
@@ -117,6 +120,7 @@ export function LeagueTableSection({
   onEditEntry,
   onDeleteSnapshot,
   onOpenKnockoutBracket,
+  framed,
 }: LeagueTableSectionProps) {
   const [showAll, setShowAll] = React.useState(false);
   // The snapshot the user has selected to view. null = follow the latest
@@ -291,12 +295,18 @@ export function LeagueTableSection({
       </div>
     </div>
   ) : null;
+  const head = framed ? (
+    <div className="lt-head">
+      <span className="lt-title">League table</span>
+      {toggleChips}
+    </div>
+  ) : toggleChips;
 
   // Cup competitions: no standings exist, straight to the BracketTree.
   if (inCupMode) {
     return (
-      <section className="mt-3 md:mt-4">
-        {toggleChips}
+      <section className={framed ? 'lt-card' : 'mt-3 md:mt-4'}>
+        {head}
         <CupOrUefaBracketView
           competition={activeCompetition!}
           bracket={bracketsByCompetition?.[activeCompetition!] ?? null}
@@ -325,8 +335,8 @@ export function LeagueTableSection({
       ? `No ${activeCompetition} table yet`
       : 'No league table yet';
     return (
-      <section className="mt-3 md:mt-4">
-        {toggleChips}
+      <section className={framed ? 'lt-card' : 'mt-3 md:mt-4'}>
+        {head}
         <LabelTiny>Standings</LabelTiny>
         <KpiTile className="mt-2 flex flex-col items-center text-center gap-2 py-6">
           <span className="text-2xl" aria-hidden="true">📊</span>
@@ -367,8 +377,8 @@ export function LeagueTableSection({
     : defaultWindow;
 
   return (
-    <section className="mt-3 md:mt-4">
-      {toggleChips}
+    <section className={framed ? 'lt-card' : 'mt-3 md:mt-4'}>
+      {head}
       <div className="flex items-baseline justify-between mb-2">
         <LabelTiny>
           {showBracket

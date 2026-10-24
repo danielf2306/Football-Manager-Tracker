@@ -10,7 +10,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
   const refresh = React.useCallback(() => {
     setStatusErr(null);
-    setBootStatus('Checking access…');
+    setBootStatus('Checking access…', 1);
     fetch('/api/auth/status', { credentials: 'include' })
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
