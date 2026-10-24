@@ -351,6 +351,14 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   — players are global, so the app's row can carry a namesake's id); the
   difference is reported as an `fm_id` conflict. `repairFmIdDuplicateRows()`
   (on boot) folds back the "Name (fmId)" rows this used to create.
+  **Old seasons**: a report pressed on an old match the app doesn't have
+  goes to the season its date falls in, not the active one
+  (`seasonForDate`, pure `src/seasonForDate.ts`: the season whose matches
+  span the date → the season whose name covers it, "2025/26" = 1 Jul–30 Jun
+  → the active season only for a date after every match the save has);
+  a date it can't place is skipped, never guessed. Our side is that
+  season's club, so a spell at another club of the save works too. A
+  match the app already has keeps its own season.
 - **UEFA knockout trees** (`POST /api/plugin/events/knockout_bracket`,
   `src/knockoutBracket.ts`): the plugin sends the WHOLE tree of a
   competition; it's normalised (FM sub-competition / stage names accepted,
@@ -462,9 +470,11 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   or 120 when a sub came after 90'; a sent-off player's minutes come from
   the Player Stats screen's red-card minute, else stay unknown), so back-filling an old match fills its minutes. The plugin
   screen's "Missing in-game data" (`GET /api/saves/:id/fm-coverage`, pure
-  `src/matchCoverage.ts`) lists the active season's matches still lacking
+  `src/matchCoverage.ts`) lists the matches still lacking
   ratings / minutes / team stats / Advanced Stats / player stats, with the
-  FM screens to open for each. The same list is a browser report at
+  FM screens to open for each — every season of the save
+  (`?season=all`, one chip per season with its count, starting on the
+  active one). The same list is a browser report at
   `GET /api/matches/missing-data` (`src/coveragePage.ts`; HTML or JSON,
   `?season=all`, `?saveId=`; the HTML has a button per save) — both read
   `seasonCoverage()` in server.ts. FM's "Gvia HaMedina" / "UEFA Champions

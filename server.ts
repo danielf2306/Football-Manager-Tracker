@@ -63,6 +63,7 @@ import { newTally, runWithTiming, summarizeTiming, describeTiming } from './src/
 import { mergeTeamStats, type MatchTeamStats } from './src/matchTeamStats.ts';
 import { mergePlayerStats, type PlayerStatLine } from './src/playerMatchStats.ts';
 import { matchGaps, screensFor } from './src/matchCoverage.ts';
+import { seasonForDate } from './src/seasonForDate.ts';
 import { renderCoveragePage, type CoverageSave } from './src/coveragePage.ts';
 import { sameTableContent, type StoredEntry } from './src/tableSnapshot.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
@@ -6802,9 +6803,26 @@ async function saveSeasons(saveId: number) {
 
 // The season's matches still missing in-game data (ratings, minutes, both
 // teams' stats, the Advanced Stats tab, player stats) — the plugin screen's
-// "to open in FM" list. ?seasonId= or the save's active season.
+// "to open in FM" list. ?seasonId= or the save's active season; ?season=all
+// for every season of the save (every club spell), newest first.
 app.get('/api/saves/:id/fm-coverage', async (req, res) => {
   try {
+    if (String(req.query.season ?? '') === 'all') {
+      const saveId = Number(req.params.id);
+      const { active } = await saveSeasons(saveId);
+      const rows = await db.all(
+        `SELECT s.id, s.name, COALESCE(s.team_name, t.team_name) AS team_name
+         FROM seasons s JOIN tenures t ON t.id = s.tenure_id WHERE t.save_id = ? ORDER BY s.id DESC`,
+        saveId,
+      ) as any[];
+      rows.sort(compareSeasonsDesc);
+      const seasons = [];
+      for (const r of rows) {
+        const cov = await seasonCoverage(Number(r.id));
+        if (cov.season) seasons.push({ ...cov, teamName: r.team_name ?? null });
+      }
+      return res.json({ activeSeasonId: active?.id != null ? Number(active.id) : null, seasons });
+    }
     const seasonId = req.query.seasonId ? Number(req.query.seasonId) : (await saveSeasons(Number(req.params.id))).active?.id ?? null;
     if (!seasonId) return res.json({ season: null, total: 0, complete: 0, matches: [] });
     res.json(await seasonCoverage(seasonId));
@@ -11243,7 +11261,7 @@ async function logScreenImport(kind: 'squad' | 'transfers', eventId: string | un
 /** Every match in the season's save, for findExistingMatch. */
 async function saveMatchRows(seasonId: number) {
   return (await db.all(
-    `SELECT m.id, m.fm_match_id, m.match_date, m.goals_for, m.goals_against, m.opponent
+    `SELECT m.id, m.season_id, m.fm_match_id, m.match_date, m.goals_for, m.goals_against, m.opponent
      FROM matches m
      WHERE m.season_id IN (
        SELECT s.id FROM seasons s JOIN tenures t ON t.id = s.tenure_id
@@ -11251,6 +11269,24 @@ async function saveMatchRows(seasonId: number) {
      ) OR m.season_id = ?`,
     seasonId, seasonId,
   ) as any[]).map((r) => ({ ...r, fm_match_id: r.fm_match_id != null ? String(r.fm_match_id) : null, oppKey: canonOpp(r.opponent) }));
+}
+
+/** Every season of the season's save with its club and the span of its
+ *  dated matches, for seasonForDate. */
+async function saveSeasonSpans(seasonId: number) {
+  return (await db.all(
+    `SELECT s.id, s.name, COALESCE(s.team_name, t.team_name) AS team_name,
+            MIN(m.match_date) AS first_date, MAX(m.match_date) AS last_date
+     FROM seasons s
+     LEFT JOIN tenures t ON t.id = s.tenure_id
+     LEFT JOIN matches m ON m.season_id = s.id AND m.match_date LIKE '____-__-__'
+     WHERE t.save_id = (SELECT t2.save_id FROM seasons s2 JOIN tenures t2 ON t2.id = s2.tenure_id WHERE s2.id = ?) OR s.id = ?
+     GROUP BY s.id, s.name, s.team_name, t.team_name`,
+    seasonId, seasonId,
+  ) as any[]).map((r) => ({
+    id: Number(r.id), name: String(r.name ?? ''), teamName: r.team_name ? String(r.team_name) : null,
+    firstDate: r.first_date ?? null, lastDate: r.last_date ?? null,
+  }));
 }
 
 async function ourSeasonTeam(seasonId: number) {
@@ -11266,28 +11302,48 @@ async function ourSeasonTeam(seasonId: number) {
  *  goals and assists from its Match Events tile. A tile whose goals don't
  *  add up to the score (reportGoals → none) never creates a match. */
 async function importReportScreen(target: PluginTarget, report: MatchReport, body: any, eventId?: string) {
-  const season = await ourSeasonTeam(target.seasonId);
-  const us = season?.team_name ? canonOpp(season.team_name) : null;
   const recorded = body?.match && typeof body.match === 'object' ? body.match : null;
-  const side: 'home' | 'away' | null = recorded
-    ? (recorded.venue === 'away' ? 'away' : 'home')
-    : us && canonOpp(report.homeTeam) === us ? 'home'
-    : us && canonOpp(report.awayTeam) === us ? 'away'
-    : null;
-  if (!side) return { kind: 'match_report', status: 'skipped', reason: 'not our match' };
-
+  // The season the match goes to: the active one for the match just
+  // recorded; for a report pressed on an old match, the season its date
+  // falls in — or, if the app already has it, that match's season.
+  let seasonId = target.seasonId;
   let match: Record<string, any>;
   if (recorded) {
-    match = mergeReportIntoMatch(recorded, report, side);
+    match = mergeReportIntoMatch(recorded, report, recorded.venue === 'away' ? 'away' : 'home');
   } else {
+    const spans = await saveSeasonSpans(target.seasonId);
+    const pick = seasonForDate(report.date, spans, target.seasonId);
+    const picked = pick.seasonId != null ? spans.find((s) => s.id === pick.seasonId) : null;
+    // Our side: the dated season's club first, then any club of this save.
+    const clubs = [picked?.teamName, ...spans.map((s) => s.teamName)].filter((n): n is string => !!n).map(canonOpp);
+    const side = clubs.reduce<'home' | 'away' | null>((acc, us) => acc
+      ?? (canonOpp(report.homeTeam) === us ? 'home' : canonOpp(report.awayTeam) === us ? 'away' : null), null);
+    if (!side) return { kind: 'match_report', status: 'skipped', reason: 'not our match' };
+
     match = reportToMatch(report, side);
+    const rows = await saveMatchRows(target.seasonId);
     const found = findExistingMatch({
       fmMatchId: null,
       date: (match.match_date as string) ?? null,
       goalsFor: Number(match.goals_for) || 0,
       goalsAgainst: Number(match.goals_against) || 0,
       oppKey: canonOpp(match.opponent as string),
-    }, await saveMatchRows(target.seasonId));
+    }, rows);
+    if (found) {
+      seasonId = Number(rows.find((r) => r.id === found.id)?.season_id ?? seasonId);
+    } else if (pick.seasonId == null) {
+      return {
+        kind: 'match_report', status: 'skipped', date: match.match_date, opponent: match.opponent,
+        reason: `match not in the app yet, and ${(pick as { reason: string }).reason} — create that season in the app, or name the seasons by year (2026/27)`,
+      };
+    } else {
+      seasonId = pick.seasonId;
+      // The dated season was at another club than this report's — not ours.
+      const us = picked?.teamName ? canonOpp(picked.teamName) : null;
+      if (!us || canonOpp(side === 'home' ? report.homeTeam : report.awayTeam) !== us) {
+        return { kind: 'match_report', status: 'skipped', reason: `not our match in ${picked?.name ?? 'that season'}`, date: match.match_date, opponent: match.opponent };
+      }
+    }
     if (!found && !Array.isArray(match.goal_events)) {
       const codes = unknownEventCodes(report);
       const reason = codes.length
@@ -11298,12 +11354,12 @@ async function importReportScreen(target: PluginTarget, report: MatchReport, bod
       return { kind: 'match_report', status: 'skipped', reason, date: match.match_date, opponent: match.opponent };
     }
   }
-  const payload = { eventId, save: body?.save, seasonId: target.seasonId, source: recorded ? 'auto' : 'screen', matches: [match] };
-  const rec = await recordPluginEvent('matches', payload, target);
+  const payload = { eventId, save: body?.save, seasonId, source: recorded ? 'auto' : 'screen', matches: [match] };
+  const rec = await recordPluginEvent('matches', payload, { ...target, seasonId });
   if (rec.existing && rec.existing.status !== 'failed') {
     return { kind: 'match_report', status: rec.existing.status, inboxId: rec.id, duplicateEvent: true };
   }
-  const out = await processPluginMatches(rec.id, target.seasonId, payload);
+  const out = await processPluginMatches(rec.id, seasonId, payload);
   return { kind: 'match_report', ...out.body };
 }
 
