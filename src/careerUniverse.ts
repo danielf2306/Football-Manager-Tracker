@@ -35,6 +35,11 @@ export type PlayerSaveRow = {
    *  older test fixtures predate this field) when the save has no
    *  plugin-recorded matches at all. */
   minutes?: number;
+  /** Goals only from matches where minutes_played was recorded.
+   *  Used for per-90 calculations to avoid inflation from OCR matches. */
+  min_goals?: number;
+  /** Assists only from matches where minutes_played was recorded. */
+  min_assists?: number;
 };
 
 export type PlayerSplit = { save_id: number; apps: number; goals: number; assists: number; minutes: number };
@@ -73,7 +78,7 @@ export const CAREER_PER90_MIN_MINUTES = 450; // 5 full matches
  * a merged row reads "Newcastle 49 · Lens 17".
  */
 export function mergePlayers(rows: PlayerSaveRow[]): MergedPlayer[] {
-  type Acc = MergedPlayer & { ratingSum: number; ratedApps: number };
+  type Acc = MergedPlayer & { ratingSum: number; ratedApps: number; _minGoals: number; _minAssists: number };
   const byId = new Map<number, Acc>();
 
   for (const r of rows) {
@@ -94,6 +99,8 @@ export function mergePlayers(rows: PlayerSaveRow[]): MergedPlayer[] {
         ratingSum: 0,
         ratedApps: 0,
         minutes: 0,
+        _minGoals: 0,
+        _minAssists: 0,
         goals_per90: null,
         assists_per90: null,
         contributions_per90: null,
@@ -102,6 +109,8 @@ export function mergePlayers(rows: PlayerSaveRow[]): MergedPlayer[] {
     cur.goals += num(r.goals);
     cur.assists += num(r.assists);
     cur.minutes += minutes;
+    cur._minGoals += num(r.min_goals);
+    cur._minAssists += num(r.min_assists);
     const ratedApps = num(r.rated_apps);
     if (r.rating != null && ratedApps > 0) {
       cur.ratingSum += Number(r.rating) * ratedApps;
@@ -126,9 +135,9 @@ export function mergePlayers(rows: PlayerSaveRow[]): MergedPlayer[] {
       save_ids: p.save_ids,
       splits: p.splits.slice().sort((a, b) => b.apps - a.apps),
       minutes: p.minutes,
-      goals_per90: per90(p.goals),
-      assists_per90: per90(p.assists),
-      contributions_per90: per90(p.goals + p.assists),
+      goals_per90: per90(p._minGoals),
+      assists_per90: per90(p._minAssists),
+      contributions_per90: per90(p._minGoals + p._minAssists),
     };
   });
 }

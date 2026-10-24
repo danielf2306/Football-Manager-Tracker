@@ -848,10 +848,18 @@ app.delete('/api/saves/:saveId', async (req, res) => {
           const matchIds = matchRows.map((m: any) => m.id);
           if (matchIds.length) {
             const mph = matchIds.map(() => '?').join(',');
+            await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM match_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM matches WHERE id IN (${mph})`, ...matchIds);
           }
+          const bracketRows = await tx.all(`SELECT id FROM knockout_brackets WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+          const bracketIds = bracketRows.map((b: any) => b.id);
+          if (bracketIds.length) {
+            const bph = bracketIds.map(() => '?').join(',');
+            await tx.run(`DELETE FROM knockout_ties WHERE bracket_id IN (${bph})`, ...bracketIds);
+          }
+          await tx.run(`DELETE FROM knockout_brackets WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM season_competitions WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM season_trophies WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM season_league_qualifications WHERE season_id IN (${ph})`, ...seasonIds);
@@ -1805,7 +1813,9 @@ app.get('/api/career/universe', async (_req, res) => {
         CAST(COALESCE(SUM(mps.assists), 0) AS INTEGER) as assists,
         AVG(CASE WHEN mps.rating > 0 THEN mps.rating ELSE NULL END) as rating,
         CAST(COALESCE(SUM(CASE WHEN mps.rating > 0 THEN 1 ELSE 0 END), 0) AS INTEGER) as rated_apps,
-        CAST(COALESCE(SUM(mps.minutes_played), 0) AS INTEGER) as minutes
+        CAST(COALESCE(SUM(mps.minutes_played), 0) AS INTEGER) as minutes,
+        CAST(COALESCE(SUM(CASE WHEN mps.minutes_played IS NOT NULL THEN mps.goals ELSE 0 END), 0) AS INTEGER) as min_goals,
+        CAST(COALESCE(SUM(CASE WHEN mps.minutes_played IS NOT NULL THEN mps.assists ELSE 0 END), 0) AS INTEGER) as min_assists
       FROM players p
       JOIN match_player_stats mps ON mps.player_id = p.id
       JOIN matches m ON m.id = mps.match_id
@@ -3635,8 +3645,8 @@ app.get('/api/nations/atlas', async (_req, res) => {
       : null;
 
     // ── Trophies by nation ───────────────────────────────────────────────
-    // Every trophy the user has WON (result LIKE 'Winner%' — the
-    // Winner/Champion/Cup Winner variants all start that way), with
+    // Every trophy the user has WON (LOWER(result) = 'winner' or
+    // result = 'position-1'), with
     // the squad composition of that season's players. Grouped-by-
     // nation percentages let us render "majority Israeli", "8-nation
     // squad" etc.
@@ -3665,7 +3675,7 @@ app.get('/api/nations/atlas', async (_req, res) => {
         LEFT JOIN seasons se ON se.id = st.season_id
         LEFT JOIN tenures t ON t.id = se.tenure_id
         LEFT JOIN saves sv ON sv.id = t.save_id
-        WHERE st.result LIKE 'Winner%' OR st.result = 'Champion' OR st.result LIKE 'Won%'
+        WHERE LOWER(st.result) = 'winner' OR st.result = 'position-1'
       `) as any[];
       for (const t of trophyRows) {
         // For each trophy, pull the nation of every distinct player who
@@ -7589,6 +7599,7 @@ app.delete('/api/seasons/:id/stats', async (req, res) => {
       const matchIds = matchesToDelete.map(m => m.id);
       if (matchIds.length > 0) {
         const placeholders = matchIds.map(() => '?').join(',');
+        await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
@@ -7620,9 +7631,16 @@ app.delete('/api/seasons/:id', async (req, res) => {
       const matchIds = (await tx.all('SELECT id FROM matches WHERE season_id = ?', seasonId) as { id: number }[]).map(m => m.id);
       if (matchIds.length > 0) {
         const placeholders = matchIds.map(() => '?').join(',');
+        await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
+      }
+      const bracketIds = (await tx.all('SELECT id FROM knockout_brackets WHERE season_id = ?', seasonId) as { id: number }[]).map(b => b.id);
+      if (bracketIds.length > 0) {
+        const bph = bracketIds.map(() => '?').join(',');
+        await tx.run(`DELETE FROM knockout_ties WHERE bracket_id IN (${bph})`, ...bracketIds);
+        await tx.run(`DELETE FROM knockout_brackets WHERE season_id = ?`, seasonId);
       }
       await tx.run('DELETE FROM season_competitions WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM season_trophies WHERE season_id = ?', seasonId);
@@ -8007,6 +8025,7 @@ app.post('/api/matches/bulk-delete', async (req, res) => {
     const deletedMatches = await db.all(`SELECT id, season_id, competition FROM matches WHERE id IN (${ph})`, ...matchIds) as any[];
     await db.transaction(async (tx) => {
       for (const id of matchIds) {
+        await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', id);
         await tx.run('DELETE FROM match_goals WHERE match_id = ?', id);
         await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', id);
         await tx.run('DELETE FROM matches WHERE id = ?', id);
@@ -8570,8 +8589,10 @@ app.delete('/api/matches/:id', async (req, res) => {
     if (!match) return res.status(404).json({ error: 'Match not found' });
     const playerStats = await db.all('SELECT * FROM match_player_stats WHERE match_id = ?', matchId) as any[];
     const goalEvents = await db.all('SELECT * FROM match_goals WHERE match_id = ?', matchId) as any[];
+    const oppositionGoals = await db.all('SELECT * FROM match_opposition_goals WHERE match_id = ?', matchId) as any[];
 
     await db.transaction(async (tx) => {
+      await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM match_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM matches WHERE id = ?', matchId);
@@ -8590,7 +8611,7 @@ app.delete('/api/matches/:id', async (req, res) => {
     } catch (err) {
       console.warn('[push] sweepResolvedFormationPushes failed after match delete', matchId, err);
     }
-    res.json({ success: true, deletedMatch: match, deletedPlayerStats: playerStats, deletedGoalEvents: goalEvents });
+    res.json({ success: true, deletedMatch: match, deletedPlayerStats: playerStats, deletedGoalEvents: goalEvents, deletedOppositionGoals: oppositionGoals });
   } catch (error) {
     console.error('Error deleting match:', error);
     res.status(500).json({ error: 'Failed to delete match' });
@@ -8600,11 +8621,12 @@ app.delete('/api/matches/:id', async (req, res) => {
 const ALLOWED_MATCH_COLS = new Set(['id','season_id','created_at','opponent','competition','goals_for','goals_against','possession','xg','oppda','shot_conversion','match_date','shots_on_target','total_shots','penalties_won','penalties_scored','corners','fouls','crosses_completed','crosses_total','clear_cut_chances','pass_accuracy','woodwork','final_third_passes','offsides','own_goals','venue','opponent_manager','opponent_formation','has_advanced_stats','stadium','fm_match_id','fm_team_stats']);
 const ALLOWED_PS_COLS = new Set(['id','match_id','player_id','goals','assists','rating','yellow_cards','red_cards','position','minutes_played','sub_on_minute','sub_off_minute','started','fm_stats','yellow_card_minute','red_card_minute']);
 const ALLOWED_GE_COLS = new Set(['id','match_id','player_id','minute','is_own_goal','is_penalty','og_player_name','assist_player_id']);
+const ALLOWED_OPP_GOAL_COLS = new Set(['id','match_id','scorer_name','minute','is_penalty']);
 
 // Restore a deleted match (for undo)
 app.post('/api/matches/restore', async (req, res) => {
   try {
-    const { match, playerStats, goalEvents } = req.body;
+    const { match, playerStats, goalEvents, oppositionGoals } = req.body;
     if (!match) return res.status(400).json({ error: 'match data is required' });
     await db.transaction(async (tx) => {
       let matchId = match.id;
@@ -8650,6 +8672,16 @@ app.post('/api/matches/restore', async (req, res) => {
         const gePlaceholders = geCols.map(() => '?').join(', ');
         for (const ge of goalEvents) {
           await tx.run(`INSERT INTO match_goals (${geCols.join(', ')}) VALUES (${gePlaceholders})`, ...geCols.map(c => c === 'match_id' ? restoredId : ge[c]));
+        }
+      }
+
+      if (oppositionGoals && oppositionGoals.length > 0) {
+        await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', restoredId);
+        const ogCols = Object.keys(oppositionGoals[0]).filter(c => ALLOWED_OPP_GOAL_COLS.has(c) && c !== 'id');
+        if (!ogCols.includes('match_id')) ogCols.push('match_id');
+        const ogPlaceholders = ogCols.map(() => '?').join(', ');
+        for (const og of oppositionGoals) {
+          await tx.run(`INSERT INTO match_opposition_goals (${ogCols.join(', ')}) VALUES (${ogPlaceholders})`, ...ogCols.map(c => c === 'match_id' ? restoredId : og[c]));
         }
       }
     });
