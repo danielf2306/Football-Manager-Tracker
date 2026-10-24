@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { isTrophyWin } from '../lib/trophyResult';
 import {
   Sheet,
   SheetTitle,
@@ -139,7 +140,7 @@ function ComparisonGrid({ seasons }: { seasons: ComparedSeason[] }) {
     { label: 'Shot accuracy', accessor: (s) => s.stats.shotAccuracy, format: fmtPct, prefer: 'high' },
     { label: 'Avg pass %', accessor: (s) => s.stats.avgPassAccuracy, format: fmtPct, prefer: 'high' },
   ];
-  const hasTrophies = seasons.some((s) => s.trophies && s.trophies.some((t) => t.result === 'winner' || t.result === 'position-1'));
+  const hasTrophies = seasons.some((s) => s.trophies && s.trophies.some((t) => isTrophyWin(t.result)));
 
   return (
     <div className="cmp" style={{ gridTemplateColumns: `96px repeat(${seasons.length}, minmax(0, 1fr))` }}>
@@ -176,7 +177,7 @@ function ComparisonGrid({ seasons }: { seasons: ComparedSeason[] }) {
         <>
           <div className="rl">Trophies</div>
           {seasons.map((s) => {
-            const wins = (s.trophies ?? []).filter((t) => t.result === 'winner' || t.result === 'position-1');
+            const wins = (s.trophies ?? []).filter((t) => isTrophyWin(t.result));
             return <div key={s.id} className="cc">{wins.length ? `🏆 ${wins.length}` : '—'}</div>;
           })}
         </>

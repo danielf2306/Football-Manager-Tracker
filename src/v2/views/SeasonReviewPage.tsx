@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { isTrophyWin, isTrophyRunnerUp, normTrophyResult } from '../lib/trophyResult';
 import { useFetch } from '../hooks/useFetch';
 import { playerDisplayName } from '../lib/playerDisplay';
 import { pickXI, avgOf, type XIPlayer } from '../lib/bestXI';
@@ -7,7 +8,10 @@ import { downloadSeasonReviewCard } from '../lib/seasonReviewCard';
 import { useToast } from '../hooks/ToastProvider';
 import { TrophyImage } from '../components/TrophyImage';
 import { useOpenCompetition } from '../hooks/PlayerNav';
+import { usePreferences } from '../hooks/PreferencesProvider';
+import { competitionAccent } from '../lib/competitionColor';
 import '../styles/sheets.css';
+import '../styles/home.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SeasonReviewPage — the end-of-season recap as a page of its own inside the
@@ -155,6 +159,7 @@ export function SeasonReviewPage({
   const trophies = data?.trophies ?? [];
   const leaders = data?.competitionLeaders ?? null;
   const { showToast } = useToast();
+  const { legacy } = usePreferences();
 
   const shareCard = () => {
     if (!review || !current) return;
@@ -166,7 +171,7 @@ export function SeasonReviewPage({
       record: { w: current.wins, d: current.draws, l: current.losses, gf: current.goalsFor, ga: current.goalsAgainst },
       position: review.table?.ourPosition ?? null,
       teams: review.table?.teams ?? null,
-      trophies: trophies.filter((t) => t.result === 'winner' || t.result === 'position-1').map((t) => t.competition),
+      trophies: trophies.filter((t) => isTrophyWin(t.result)).map((t) => t.competition),
       topScorer: current.topScorer ? { name: current.topScorer.name, goals: current.topScorer.goals } : null,
       matchOfTheSeason: review.matchOfTheSeason
         ? `${review.matchOfTheSeason.gf}–${review.matchOfTheSeason.ga} vs ${review.matchOfTheSeason.opponent}`
@@ -183,7 +188,7 @@ export function SeasonReviewPage({
 
   return (
     <div style={{ maxWidth: 880, width: '100%', margin: '0 auto' }}>
-      <div className="bcast" style={{ gap: 18, padding: '16px 16px 48px' }}>
+      <div className={'bcast' + (legacy ? '' : ' rv-b')} style={{ gap: 18, padding: '16px 16px 48px' }}>
         <div>
           <button
             type="button"
@@ -236,9 +241,9 @@ export function SeasonReviewPage({
                 <span className="lab gold">Trophies &amp; results</span>
                 <div className="tchips">
                   {trophies.map((t) => {
-                    const win = t.result === 'winner' || t.result === 'position-1';
-                    const runnerUp = t.result === 'runner-up' || t.result === 'position-2';
-                    const label = TROPHY_RESULT_LABEL[t.result] ?? t.result.replace(/-/g, ' ');
+                    const win = isTrophyWin(t.result);
+                    const runnerUp = isTrophyRunnerUp(t.result);
+                    const label = TROPHY_RESULT_LABEL[normTrophyResult(t.result)] ?? t.result.replace(/-/g, ' ');
                     const tap = openCompetition ? () => openCompetition(t.competition) : undefined;
                     const Tag: any = tap ? 'button' : 'div';
                     return (
@@ -290,6 +295,7 @@ export function SeasonReviewPage({
               </div>
             </div>
 
+            <Pair>
             {previous ? (
               <div className="panel">
                 <div className="ph"><span className="pt">vs {previous.season.name}</span></div>
@@ -313,7 +319,32 @@ export function SeasonReviewPage({
               </div>
             )}
 
-            {leaders && Object.keys(leaders).length > 0 && (
+            {leaders && Object.keys(leaders).length > 0 && !legacy && (
+              <div className="rv-card">
+                <div className="rv-h"><span className="rv-ic" aria-hidden>⭐</span><span>Competition leaders</span></div>
+                {Object.entries(leaders).map(([comp, cl]) => (
+                  <div className="rv-lead" key={comp}>
+                    <div className="rv-lead-c"><i style={{ background: competitionAccent(comp) }} />{comp}<span>· {cl.matches} {cl.matches === 1 ? 'match' : 'matches'}</span></div>
+                    {([
+                      ['Top scorer', 'gold', cl.topScorer?.name, cl.topScorer ? `${cl.topScorer.goals} G` : null],
+                      ['Top assister', 'blue', cl.topAssister?.name, cl.topAssister ? `${cl.topAssister.assists} A` : null],
+                      ['Top rated', 'purple', cl.topRated?.name, cl.topRated ? cl.topRated.avgRating.toFixed(2) : null],
+                    ] as Array<[string, string, string | undefined, string | null]>).map(([role, tint, name, v]) => {
+                      const tap = name && onSelectPlayer ? () => onSelectPlayer(name) : undefined;
+                      const Tag: any = tap ? 'button' : 'div';
+                      return (
+                        <Tag key={role} type={tap ? 'button' : undefined} onClick={tap} className="rv-lead-r">
+                          <span className={`role ${tint}`}>{role}</span>
+                          <span className="nm">{name ? playerDisplayName(name) : '—'}</span>
+                          <span className={`val ${tint}`}>{v ?? '—'}</span>
+                        </Tag>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            )}
+            {leaders && Object.keys(leaders).length > 0 && legacy && (
               <div className="grp">
                 <span className="lab">Competition leaders</span>
                 {Object.entries(leaders).map(([comp, cl]) => (
@@ -328,6 +359,7 @@ export function SeasonReviewPage({
                 ))}
               </div>
             )}
+            </Pair>
 
             {reviewError && !review && (
               <div className="hint" style={{ textAlign: 'center', padding: 14 }}>Couldn't load the season story: {reviewError}</div>
@@ -335,25 +367,34 @@ export function SeasonReviewPage({
             {review && (
               <>
                 <SeasonArc review={review} onSelectMatch={onSelectMatch} />
+                <Pair>
                 {review.halves && <Halves h={review.halves} />}
                 {review.homeAway && <HomeAway ha={review.homeAway} />}
+                </Pair>
                 {review.months && review.months.length > 1 && (
                   <Months months={review.months} best={review.bestMonth ?? null} worst={review.worstMonth ?? null} />
                 )}
                 <Streaks streaks={review.streaks} onSelectMatch={onSelectMatch} />
                 <Upsets review={review} onSelectMatch={onSelectMatch} />
+                <Pair>
                 <RunOfPlay review={review} onSelectMatch={onSelectMatch} />
                 <Drama review={review} onSelectMatch={onSelectMatch} />
+                </Pair>
+                <Pair>
                 {review.goalTiming && review.goalTiming.timed > 0 && <GoalTiming t={review.goalTiming} />}
+                {!legacy && review.saveRank && <SaveRank r={review.saveRank} />}
+                </Pair>
                 {review.squad && review.squad.length >= 11 && <SeasonXI squad={review.squad} />}
                 <MoreAwards awards={review.awards} onSelectPlayer={onSelectPlayer} />
+                <Pair>
                 {review.breakthrough && review.breakthrough.length > 0 && (
                   <Breakthrough rows={review.breakthrough} onSelectPlayer={onSelectPlayer} />
                 )}
                 {review.milestones && review.milestones.length > 0 && (
                   <Milestones rows={review.milestones} onSelectPlayer={onSelectPlayer} />
                 )}
-                {review.saveRank && <SaveRank r={review.saveRank} />}
+                </Pair>
+                {legacy && review.saveRank && <SaveRank r={review.saveRank} />}
                 {review.metrics && review.metrics.length > 0 && (
                   <Metrics rows={review.metrics} prevName={review.previousSeason?.name ?? null} />
                 )}
@@ -391,6 +432,24 @@ function Section({
   tone?: 'gold';
   children: React.ReactNode;
 }) {
+  const { legacy } = usePreferences();
+  if (!legacy) {
+    // Broadcast: one card — an icon tile + title on top, the rule as a
+    // footnote under the content. Titles carry their emoji up front.
+    const m = /^(\S+)\s+(.*)$/u.exec(title);
+    const icon = m && !/^[A-Za-z0-9]/.test(m[1]) ? m[1] : null;
+    const text = icon ? m![2] : title;
+    return (
+      <div className={'rv-card' + (tone === 'gold' ? ' gold' : '')}>
+        <div className="rv-h">
+          {icon && <span className="rv-ic" aria-hidden>{icon}</span>}
+          <span>{text}</span>
+        </div>
+        {children}
+        <div className="rv-rule">{rule}</div>
+      </div>
+    );
+  }
   return (
     <div className="grp">
       <span className={'lab' + (tone === 'gold' ? ' gold' : '')}>{title}</span>
@@ -398,6 +457,13 @@ function Section({
       {children}
     </div>
   );
+}
+
+/** Broadcast: two sections side by side on a wide screen; Legacy stacks. */
+function Pair({ children }: { children: React.ReactNode }) {
+  const { legacy } = usePreferences();
+  if (legacy) return <>{children}</>;
+  return <div className="rv-pair">{children}</div>;
 }
 
 const RESULT_TONE: Record<Result, string> = { W: 'var(--pos)', D: 'var(--ink-3)', L: 'var(--neg)' };

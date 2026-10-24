@@ -1039,6 +1039,7 @@ export function SaveScope({
       <UploadStatsSheet
         open={uploadOpen}
         seasonId={activeSeasonId}
+        seasonLabel={activeSeason?.name ?? null}
         onClose={() => setUploadOpen(false)}
         onUploaded={() => {
           refetchAfterMatchChange();

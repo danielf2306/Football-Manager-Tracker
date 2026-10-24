@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { isTrophyWin, normTrophyResult } from '../lib/trophyResult';
 import { useFetch } from '../hooks/useFetch';
 import { TrophyImage } from '../components/TrophyImage';
 import { TrophyUploader } from '../components/TrophyUploader';
@@ -267,9 +268,9 @@ export function CompetitionDetailPage({
               <div style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '.14em', color: 'var(--ink-3)', fontWeight: 700, textAlign: 'right' }}>Result</div>
               {seasons.map((s) => {
                 const tap = onSelectSeason ? () => onSelectSeason(s.season_id) : undefined;
-                const win = s.trophy_result === 'winner' || s.trophy_result === 'position-1';
+                const win = isTrophyWin(s.trophy_result);
                 const resultLabel = s.trophy_result
-                  ? (TROPHY_RESULT_LABEL[s.trophy_result] ?? s.trophy_result.replace(/-/g, ' '))
+                  ? (TROPHY_RESULT_LABEL[normTrophyResult(s.trophy_result)] ?? s.trophy_result.replace(/-/g, ' '))
                   : '';
                 const Tag: any = tap ? 'button' : 'div';
                 return (

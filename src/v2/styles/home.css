@@ -239,3 +239,93 @@
 .bcast .sd-hero .rs { color: rgba(255,255,255,.85); }
 .sd-dot { display: inline-block; width: 7px; height: 7px; border-radius: 999px; margin-right: 8px; vertical-align: 1px; }
 .bcast .sd-fm .kpi { background: color-mix(in srgb, var(--pos) 10%, var(--surface-2)); border-color: color-mix(in srgb, var(--pos) 28%, transparent); }
+
+/* ─── Settings (Broadcast) ──────────────────────────────────────────── */
+.st-group { margin: 6px 0 -8px; font-size: 13px; font-weight: 800; color: var(--ink); }
+.st-group:not(:first-child) { padding-top: 14px; border-top: 1px solid var(--line-soft); }
+.st-rows { display: block; width: 100%; border-radius: 12px; border: 1px solid var(--line-soft); background: var(--surface-2); overflow: hidden; }
+.st-row { display: flex; align-items: center; gap: 12px; padding: 11px 13px; min-height: 52px; }
+.st-row.slim { min-height: 44px; padding: 7px 13px; justify-content: space-between; }
+.st-row + .st-row { border-top: 1px solid var(--line-soft); }
+.st-rows .a { display: block; font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.st-rows .b { display: block; font-size: 11px; color: var(--ink-3); margin-top: 1px; }
+.st-row > .min-w-0 { flex: 1; }
+.st-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 13px; border-radius: 9px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.st-btn:disabled { opacity: .5; }
+.st-btn.primary { background: var(--team); border-color: transparent; color: var(--on-team, #fff); }
+.st-btn.danger { color: var(--neg); border-color: color-mix(in srgb, var(--neg) 45%, transparent); }
+.st-more { width: 100%; padding: 11px; border: 0; border-top: 1px solid var(--line-soft); background: transparent;
+  color: var(--accent-strong, var(--accent)); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
+.st-note { font-size: 11px; color: var(--ink-2); margin: 0 0 8px; padding: 8px 11px; border-radius: 9px;
+  background: color-mix(in srgb, var(--gold) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--gold) 35%, var(--line)); }
+.st-x { flex: none; width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--ink-3);
+  display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.st-ic { width: 30px; height: 30px; border-radius: 8px; background: var(--surface-3); display: flex; align-items: center; justify-content: center; flex: none; }
+.st-add { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
+.st-add input { min-width: 0; height: 38px; padding: 0 11px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font-size: 13px; }
+.st-add .st-btn { height: 38px; }
+@media (max-width: 420px) { .st-add { grid-template-columns: 1fr 1fr; } .st-add .st-btn { grid-column: 1 / -1; } }
+.st-plugin { display: flex; align-items: center; gap: 12px; padding: 12px 13px; cursor: pointer; color: inherit; font: inherit; }
+.st-plugin .a b { font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); }
+.st-plugin .a b.pos { color: var(--pos); }
+.st-dot { width: 10px; height: 10px; border-radius: 999px; background: var(--ink-4); flex: none; }
+.st-dot.on { background: var(--pos); box-shadow: 0 0 0 4px color-mix(in srgb, var(--pos) 22%, transparent); }
+.st-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--gold); color: #1a1200;
+  font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+
+/* ─── Plugin sheet (Broadcast) ──────────────────────────────────────── */
+.pl-status { border-radius: 14px; padding: 16px; border: 1px solid var(--line); background: var(--surface-2); }
+.pl-status.on { border-color: color-mix(in srgb, var(--pos) 40%, transparent);
+  background: radial-gradient(80% 140% at 0% 0%, color-mix(in srgb, var(--pos) 14%, transparent), transparent 60%), var(--surface-2); }
+.pl-top { display: flex; align-items: center; gap: 14px; }
+.pl-dot { width: 16px; height: 16px; border-radius: 999px; background: var(--ink-4); flex: none; margin: 0 6px;
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--ink-4) 18%, transparent); }
+.pl-status.on .pl-dot { background: var(--pos); box-shadow: 0 0 0 8px color-mix(in srgb, var(--pos) 22%, transparent); }
+.pl-t { font-size: 17px; font-weight: 800; color: var(--ink); }
+.pl-s { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
+.pl-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.pl-tiles > div { border-radius: 10px; background: var(--surface); border: 1px solid var(--line-soft); padding: 9px 11px; min-width: 0; }
+.pl-tiles span { display: block; font-size: 9.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.pl-tiles b { display: block; font-size: 15px; font-weight: 800; color: var(--ink); margin-top: 2px; }
+.pl-tiles b.pos { color: var(--pos); } .pl-tiles b.gold { color: var(--gold); }
+.pl-prog { height: 5px; margin: 12px 13px 0; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.pl-prog i { display: block; height: 100%; background: var(--pos); border-radius: 999px; }
+.pl-kbd { display: inline-block; font-family: inherit; font-size: 9px; font-weight: 800; line-height: 1; padding: 3px 5px; margin-right: 6px; border-radius: 4px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); vertical-align: 1px; }
+
+/* ─── Achievements (Broadcast) ──────────────────────────────────────── */
+.ach-bar { height: 5px; margin-top: 9px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 12%, transparent); overflow: hidden; }
+.ach-bar i { display: block; height: 100%; background: var(--gold); border-radius: 999px; }
+.ach-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ach-chip { height: 32px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2);
+  color: var(--ink-2); font-size: 12px; font-weight: 700; cursor: pointer; }
+.ach-chip.on { background: var(--team); border-color: transparent; color: var(--on-team, #fff); }
+.bcast .acard.going { opacity: 1; filter: none; }
+.bcast .acard.going .ad { color: var(--ink-3); }
+.ach-n { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; color: var(--ink-3); margin-top: 8px; }
+.bcast .acard.going .ach-p i { background: var(--pos); }
+
+/* ─── Season review (Broadcast) ─────────────────────────────────────── */
+.rv-card { border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.rv-card.gold { border-color: color-mix(in srgb, var(--gold) 35%, transparent); }
+.rv-h { display: flex; align-items: center; gap: 10px; font-size: 14.5px; font-weight: 800; color: var(--ink); }
+.rv-ic { width: 30px; height: 30px; flex: none; border-radius: 9px; background: var(--surface-3); display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.rv-rule { font-size: 10.5px; color: var(--ink-3); line-height: 1.45; }
+/* Content inside a card drops its own frame — the card is the frame. */
+.rv-card .panel { background: transparent; border: 0; border-radius: 0; }
+.rv-card .panel > .ph { border-top: 0; padding-left: 0; padding-right: 0; }
+.rv-pair { display: grid; grid-template-columns: 1fr; gap: 18px; align-items: stretch; }
+@media (min-width: 760px) { .rv-pair { grid-template-columns: 1fr 1fr; } .rv-pair > * { min-width: 0; } }
+.rv-pair:empty { display: none; }
+.rv-b .rv-pair > .panel { height: 100%; }
+.rv-lead + .rv-lead { margin-top: 6px; }
+.rv-lead-c { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 800; color: var(--ink); margin-bottom: 2px; }
+.rv-lead-c i { width: 7px; height: 7px; border-radius: 999px; }
+.rv-lead-c span { font-size: 11px; font-weight: 600; color: var(--ink-3); }
+.rv-lead-r { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 8px 0;
+  border: 0; border-top: 1px solid var(--line-soft); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rv-lead-r .role { font-size: 9.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.rv-lead-r .nm { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-lead-r .val { font-size: 13px; font-weight: 800; }
+.rv-lead-r .gold { color: var(--gold); } .rv-lead-r .blue { color: var(--sky); } .rv-lead-r .purple { color: var(--purple); }

@@ -7,6 +7,7 @@ import {
 } from '@/src/components/ui/Sheet';
 import { DriveImagePickerSheet } from './DriveImagePickerSheet';
 import { Select } from '@/src/components/ui/Select';
+import { usePreferences } from '../hooks/PreferencesProvider';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -34,6 +35,8 @@ export type UploadStatsSheetProps = {
   onClose: () => void;
   /** Called after at least one match is inserted, so the parent refetches. */
   onUploaded: () => void;
+  /** Shown beside "Claude OCR" in the Broadcast header ("Ligat Ha'Al 2026/27"). */
+  seasonLabel?: string | null;
 };
 
 type Stage = 'idle' | 'compressing' | 'uploading' | 'done' | 'error';
@@ -92,7 +95,9 @@ export function UploadStatsSheet({
   seasonId,
   onClose,
   onUploaded,
+  seasonLabel,
 }: UploadStatsSheetProps) {
+  const legacyUi = usePreferences().legacy;
   const [images, setImages] = React.useState<File[]>([]);
   const [text, setText] = React.useState('');
   const [stage, setStage] = React.useState<Stage>('idle');
@@ -241,7 +246,7 @@ export function UploadStatsSheet({
             <div className="bc-head">
               <div className="min-w-0">
                 <SheetTitle className="bc-title">Upload Match</SheetTitle>
-                <SheetDescription className="bc-desc">Claude OCR</SheetDescription>
+                <SheetDescription className="bc-desc">Claude OCR{!legacyUi && seasonLabel ? ` · ${seasonLabel}` : ''}</SheetDescription>
               </div>
             </div>
             <SheetCloseButton><span className="bc-x" aria-hidden>✕</span></SheetCloseButton>
@@ -390,6 +395,7 @@ function ImagePicker({
   onPickFromDrive?: () => void;
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const legacyUi = usePreferences().legacy;
   const previews = React.useMemo(() => images.map((f) => URL.createObjectURL(f)), [images]);
   React.useEffect(() => {
     return () => {
@@ -421,6 +427,11 @@ function ImagePicker({
         <button type="button" className="btn btn-ghost btn-sm" onClick={onPickFromDrive} disabled={disabled}>
           <span aria-hidden>📁</span> Google Drive
         </button>
+      )}
+      {!legacyUi && (
+        <p className="text-[11.5px] mt-2" style={{ color: 'var(--ink-3)' }}>
+          Full-Time Report, Player Ratings and Match Stats tabs work best. Images are resized here before upload.
+        </p>
       )}
       <input
         ref={inputRef}
