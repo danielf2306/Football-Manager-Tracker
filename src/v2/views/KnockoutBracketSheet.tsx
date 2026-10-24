@@ -657,11 +657,7 @@ export function BracketTree({
   return (
     <div
       ref={boxRef}
-      style={{
-        overflowX: fit ? 'hidden' : 'auto',
-        paddingBottom: 12,
-        height: fit && scale < 1 ? treeH * scale + 12 : undefined,
-      }}
+      style={{ overflowX: fit ? 'hidden' : 'auto', paddingBottom: 12 }}
     >
       <div
         style={{
@@ -669,8 +665,9 @@ export function BracketTree({
           width: TOTAL_W,
           height: treeH,
           margin: scale < 1 ? 0 : '0 auto',
-          transform: scale < 1 ? `scale(${scale})` : undefined,
-          transformOrigin: 'top left',
+          // zoom (not transform) shrinks the layout box too, so the zoomed-out
+          // tree leaves no blank full-size area to scroll into.
+          zoom: scale < 1 ? scale : undefined,
         }}
       >
         {/* Round headers across the top */}
