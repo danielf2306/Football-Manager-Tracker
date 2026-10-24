@@ -8,6 +8,9 @@ import type { Save, SaveLandingSummary } from '../types/api';
 import { ClubFormSheet } from './ClubFormSheet';
 import { CompareSavesSheet } from './CompareSavesSheet';
 import { useToast } from '../hooks/ToastProvider';
+import { usePreferences } from '../hooks/PreferencesProvider';
+import { Globe, Map as MapIcon, Users, Scale, Settings as SettingsIcon, Plus } from 'lucide-react';
+import '../styles/home.css';
 import '../styles/saves.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -43,6 +46,9 @@ const SORT_ORDER: SortKey[] = ['recent', 'name', 'position'];
 export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUniverse, onOpenAtlas, onOpenPlayers, onSavesChanged }: SavesHomeProps) {
   const [creating, setCreating] = React.useState(false);
   const [comparing, setComparing] = React.useState(false);
+  const { legacy } = usePreferences();
+  // Broadcast swaps the emoji glyphs for line icons; Legacy keeps them.
+  const ic = (emoji: React.ReactNode, icon: React.ReactNode) => (legacy ? emoji : icon);
   const [importing, setImporting] = React.useState(false);
   const [dragging, setDragging] = React.useState(false);
   const [query, setQuery] = React.useState('');
@@ -193,7 +199,7 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
   }, [saves, query, sort, summaries]);
 
   return (
-    <div className="fmsaves">
+    <div className={'fmsaves' + (legacy ? '' : ' sv-b')}>
       <div className="stage" aria-hidden />
       <div className="scr">
         <div className="sv-top">
@@ -203,12 +209,13 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
                 ← Back
               </button>
             )}
+            {!legacy && !onBack && <div className="eyebrow sv-eyebrow">FM Stats Tracker</div>}
             <div className="ttl">My Saves</div>
             <div className="sub">{saves.length} {saves.length === 1 ? 'save' : 'saves'} tracked</div>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             {onOpenUniverse && (
-              <button type="button" className="iconbtn" onClick={onOpenUniverse} aria-label="Career Universe" title="Career Universe — every save at once">🌍</button>
+              <button type="button" className="iconbtn" onClick={onOpenUniverse} aria-label="Career Universe" title="Career Universe — every save at once">{ic('🌍', <Globe size={18} />)}</button>
             )}
             {onOpenAtlas && (
               <button
@@ -218,7 +225,7 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
                 aria-label="Career Atlas"
                 title="Career Atlas — every nation you've managed players from"
               >
-                🌐
+                {ic('🌐', <MapIcon size={18} />)}
               </button>
             )}
             {onOpenPlayers && (
@@ -229,16 +236,16 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
                 aria-label="Player Universe"
                 title="Player Universe — every player, across every save"
               >
-                👥
+                {ic('👥', <Users size={18} />)}
               </button>
             )}
             {saves.length >= 2 && (
-              <button type="button" className="iconbtn" onClick={() => setComparing(true)} aria-label="Compare saves" title="Compare saves">⚖</button>
+              <button type="button" className="iconbtn" onClick={() => setComparing(true)} aria-label="Compare saves" title="Compare saves">{ic('⚖', <Scale size={18} />)}</button>
             )}
             {onOpenSettings && (
-              <button type="button" className="iconbtn" onClick={onOpenSettings} aria-label="Settings" title="Settings">⚙</button>
+              <button type="button" className="iconbtn" onClick={onOpenSettings} aria-label="Settings" title="Settings">{ic('⚙', <SettingsIcon size={18} />)}</button>
             )}
-            <button type="button" className="iconbtn" onClick={() => setCreating(true)} aria-label="New save" title="New save" style={{ fontSize: 20, lineHeight: 1 }}>+</button>
+            <button type="button" className={'iconbtn' + (legacy ? '' : ' sv-new')} onClick={() => setCreating(true)} aria-label="New save" title="New save" style={{ fontSize: 20, lineHeight: 1 }}>{ic('+', <Plus size={20} />)}</button>
           </div>
         </div>
 

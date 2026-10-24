@@ -10,7 +10,10 @@ import { Sheet } from '@/src/components/ui/Sheet';
 import { ShortNamePanel, DisplayNamePanel, LogoPanel } from './TeamProfileSheet';
 import { playerDisplayName } from '../lib/playerDisplay';
 import '../styles/sheets.css';
+import { usePreferences } from '../hooks/PreferencesProvider';
+import { Settings as SettingsIcon, LayoutGrid, Pencil } from 'lucide-react';
 import '../styles/saves.css';
+import '../styles/home.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SaveLanding — the cinematic "broadcast" splash for a save.
@@ -58,6 +61,7 @@ export function SaveLanding({
   const [deleting, setDeleting] = React.useState(false);
   const [exporting, setExporting] = React.useState(false);
   const { showToast } = useToast();
+  const { legacy } = usePreferences();
 
   const rootStyle = {
     ...clubColorVars(save.team_color, save.team_color_2),
@@ -116,16 +120,16 @@ export function SaveLanding({
   const resultWord = last ? (last.result === 'W' ? 'Won' : last.result === 'L' ? 'Lost' : 'Drew') : '';
 
   return (
-    <div className="fmsaves" style={rootStyle}>
+    <div className={'fmsaves' + (legacy ? '' : ' ld-b')} style={rootStyle}>
       <div className="stage" aria-hidden />
       <div className="scr">
         <div className="ld-top">
           <span className="eyebrow">Save loaded</span>
           <div style={{ display: 'flex', gap: 8 }}>
             {onOpenSettings && (
-              <button type="button" className="iconbtn" onClick={onOpenSettings} aria-label="Settings" title="Settings">⚙</button>
+              <button type="button" className="iconbtn" onClick={onOpenSettings} aria-label="Settings" title="Settings">{legacy ? '⚙' : <SettingsIcon size={17} />}</button>
             )}
-            <button type="button" className="iconbtn" onClick={onBackToSaves} aria-label="Switch save" title="My Saves">⊞</button>
+            <button type="button" className="iconbtn" onClick={onBackToSaves} aria-label="Switch save" title="My Saves">{legacy ? '⊞' : <LayoutGrid size={17} />}</button>
           </div>
         </div>
 
@@ -142,7 +146,7 @@ export function SaveLanding({
               <div className="nm">{save.team_name ?? save.name}</div>
               <div className="sb">{leagueLine}</div>
             </div>
-            <span aria-hidden className="ident-pencil">✎</span>
+            <span aria-hidden className="ident-pencil">{legacy ? '✎' : <Pencil size={14} />}</span>
           </button>
 
           <div className="lower">
@@ -176,6 +180,7 @@ export function SaveLanding({
             )}
           </div>
 
+          <div className={legacy ? 'contents' : 'ld-pair'}>
           {last && (
             <div className="fixture glass">
               <span className={`tag ${last.result}`}>Last</span>
@@ -203,6 +208,7 @@ export function SaveLanding({
               </div>
             </div>
           )}
+          </div>
         </div>
 
         <div className="ld-cta">

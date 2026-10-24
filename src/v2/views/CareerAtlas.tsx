@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { usePreferences } from '../hooks/PreferencesProvider';
+import '../styles/home.css';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { useFetch } from '../hooks/useFetch';
@@ -270,7 +272,7 @@ export function CareerAtlas({ onBack }: { onBack: () => void }) {
         )}
 
         <SectionLabel>Nations</SectionLabel>
-        <div className="flex flex-col" style={{ gap: 10 }}>
+        <div className="flex flex-col at-grid" style={{ gap: 10 }}>
           {data.nations.map((n) => (
             <NationCard
               key={n.nation}
@@ -284,11 +286,12 @@ export function CareerAtlas({ onBack }: { onBack: () => void }) {
     );
   })();
 
+  const legacyUi = usePreferences().legacy;
   return (
     <div className="fmsaves">
       <div className="stage" aria-hidden />
       <div className="scr">
-        <div className="sv-top">
+        <div className={'sv-top' + (legacyUi ? '' : ' uv-top')} style={legacyUi ? undefined : { maxWidth: 860 }}>
           <div className="min-w-0">
             <button
               type="button"
@@ -917,7 +920,7 @@ function TrophiesByNation({ trophies }: { trophies: TrophyRow[] }) {
   return (
     <>
       <SectionLabel>Trophies · nation makeup</SectionLabel>
-      <div className="flex flex-col" style={{ gap: 8 }}>
+      <div className="flex flex-col at-grid" style={{ gap: 8 }}>
         {trophies.map((t) => (
           <TrophyCard key={t.trophyId} trophy={t} />
         ))}

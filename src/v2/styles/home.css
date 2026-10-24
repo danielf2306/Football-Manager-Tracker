@@ -329,3 +329,36 @@
 .rv-lead-r .nm { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rv-lead-r .val { font-size: 13px; font-weight: 800; }
 .rv-lead-r .gold { color: var(--gold); } .rv-lead-r .blue { color: var(--sky); } .rv-lead-r .purple { color: var(--purple); }
+
+/* ─── Save landing (Broadcast) ──────────────────────────────────────── */
+.fmsaves.ld-b .ld-top { max-width: 720px; width: 100%; margin: 0 auto; padding-top: 28px; }
+.fmsaves.ld-b .ident .nm { font-size: 34px; }
+.fmsaves.ld-b .ident-pencil { opacity: .8; }
+.fmsaves.ld-b .iconbtn { display: inline-flex; align-items: center; justify-content: center; }
+.ld-pair { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@media (min-width: 720px) { .ld-pair { grid-template-columns: 1fr 1fr; } .ld-pair > * { min-width: 0; } }
+
+/* ─── My Saves (Broadcast) ──────────────────────────────────────────── */
+.fmsaves.sv-b .sv-top, .fmsaves.sv-b .search, .fmsaves.sv-b .archzone { max-width: 1156px; width: 100%; margin-left: auto; margin-right: auto; }
+.fmsaves.sv-b .sv-top { padding: 44px 20px 0; }
+.fmsaves.sv-b .search { width: calc(100% - 40px); max-width: 1116px; margin-top: 22px; }
+.fmsaves.sv-b .list { max-width: 1156px; flex: none; align-content: start; }
+.fmsaves.sv-b .sv-top .ttl { font-size: 40px; line-height: 1.05; letter-spacing: -.02em; }
+.fmsaves.sv-b .sv-top .sub { font-size: 14px; margin-top: 4px; }
+.fmsaves .sv-eyebrow { margin-bottom: 4px; }
+.fmsaves.sv-b .iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; }
+.fmsaves.sv-b .iconbtn.sv-new { background: var(--team, var(--accent)); color: var(--on-team, #fff); border-color: transparent; }
+.fmsaves.sv-b .savecard { border-radius: 18px; }
+.fmsaves.sv-b .savecard::before { content: ''; position: absolute; left: 14px; right: 14px; top: 0; height: 3px; border-radius: 0 0 3px 3px; background: var(--c); z-index: 2; pointer-events: none; }
+@media (min-width: 900px) {
+  .fmsaves.sv-b .list { align-items: stretch; }
+  .fmsaves.sv-b .list .dropzone { grid-column: auto; display: flex; align-items: center; justify-content: flex-start; gap: 14px; padding: 22px; min-height: 100%; border-radius: 18px; }
+}
+.fmsaves.sv-b .dropzone .s { text-align: left; }
+/* Universe / Atlas headers line up with their content column (Broadcast). */
+.fmsaves .sv-top.uv-top { width: 100%; margin: 0 auto; padding-top: 28px; }
+.fmsaves .sv-top.uv-top .ttl { font-size: 32px; line-height: 1.1; letter-spacing: -.02em; }
+/* Career Atlas (Broadcast): nation + trophy cards two to a row on desktop. */
+@media (min-width: 768px) {
+  html[data-design="broadcast"] .at-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}

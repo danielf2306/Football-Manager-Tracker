@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { usePreferences } from '../hooks/PreferencesProvider';
+import '../styles/home.css';
 import { EmptyState } from '@/src/components/ui/EmptyState';
 import { clubColorVars } from '@/src/lib/theme';
 import { useFetch } from '../hooks/useFetch';
@@ -325,11 +327,12 @@ export function CareerUniverse({ onBack, onOpenSave }: CareerUniverseProps) {
     );
   })();
 
+  const legacyUi = usePreferences().legacy;
   return (
     <div className="fmsaves fmx-club-accent" style={rootStyle}>
       <div className="stage" aria-hidden />
       <div className="scr">
-        <div className="sv-top">
+        <div className={'sv-top' + (legacyUi ? '' : ' uv-top')} style={legacyUi ? undefined : { maxWidth: FEED_MAX }}>
           <div className="min-w-0">
             <button
               type="button"
