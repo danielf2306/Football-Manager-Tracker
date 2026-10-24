@@ -22,7 +22,7 @@ import { fileURLToPath } from 'url';
 import path from 'path';
 import fs from 'fs';
 import { initDb, initPgDb, normalizeClubName, KNOWN_CLUBS_SEED, type Db } from './src/db.ts';
-import { canonicalClubName, setCanonicalClubs } from './src/clubNames.ts';
+import { canonicalClubName, normalizeClubKey, setCanonicalClubs } from './src/clubNames.ts';
 import { renderDuplicatesPage, DUPLICATES_PAGE_SCRIPT } from './src/stadiumDuplicatesPage.ts';
 import { renderBirthDatesPage, possibleDuplicates, missingBirthDate, type BirthDateSave } from './src/birthDatesPage.ts';
 import { renderMissingPhotosPage, MISSING_PHOTOS_PAGE_SCRIPT } from './src/playerPhotosPage.ts';
@@ -78,6 +78,10 @@ import { securityHeaders } from './src/securityHeaders.ts';
 function canonOpp(name: string | null | undefined): string {
   return canonicalClubName(normalizeClubName(name));
 }
+/** One key per club across spellings ("Hapoel Be'er-Sheva" / "Hapoel Beer Sheva"). */
+function clubKey(name: string | null | undefined): string {
+  return normalizeClubKey(canonOpp(name));
+}
 
 /** Every goal scored against us in one save (match_opposition_goals),
  *  keyed by canonical opponent — "Next matches" and the repeat-scorer push. */
@@ -92,7 +96,7 @@ async function oppositionGoalsOfSave(saveId: number): Promise<Array<OppositionGo
     saveId,
   ) as any[];
   return rows.map((r) => ({
-    matchId: Number(r.match_id), opponentKey: canonOpp(r.opponent), scorer: String(r.scorer_name ?? ''),
+    matchId: Number(r.match_id), opponentKey: clubKey(r.opponent), scorer: String(r.scorer_name ?? ''),
     minute: r.minute == null ? null : Number(r.minute), isPenalty: !!Number(r.is_penalty),
   }));
 }
@@ -12489,7 +12493,26 @@ app.get('/api/seasons/:id/upcoming-fixtures', async (req, res) => {
     // Their top scorers against us (this save), for each fixture's card.
     const save = await db.get('SELECT t.save_id FROM seasons s JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?', Number(req.params.id)) as any;
     const oppGoals = save?.save_id ? await oppositionGoalsOfSave(Number(save.save_id)) : [];
-    res.json({ fixtures: fixtures.map((f) => ({ ...f, top_scorers: topScorersAgainst(oppGoals, canonOpp(f.opponent), 3) })) });
+    // FM writes a club its own way ("Hapoel Be'er-Sheva"); show it under the
+    // name this save's matches use, so the card's team page / pre-match
+    // report find the meetings.
+    const known = save?.save_id
+      ? await db.all(
+        `SELECT m.opponent, COUNT(*) AS n FROM matches m
+         JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id
+         WHERE t.save_id = ? AND m.opponent IS NOT NULL GROUP BY m.opponent ORDER BY n DESC`,
+        Number(save.save_id),
+      ) as Array<{ opponent: string }>
+      : [];
+    const nameOf = new Map<string, string>();
+    for (const k of known) if (!nameOf.has(clubKey(k.opponent))) nameOf.set(clubKey(k.opponent), k.opponent);
+    res.json({
+      fixtures: fixtures.map((f) => ({
+        ...f,
+        opponent: nameOf.get(clubKey(f.opponent)) ?? f.opponent,
+        top_scorers: topScorersAgainst(oppGoals, clubKey(f.opponent), 3),
+      })),
+    });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -12520,7 +12543,7 @@ app.get('/api/seasons/:id/pre-match', async (req, res) => {
       season.tenure_id,
     ) as any[];
     const meetings = all
-      .filter((m) => canonOpp(m.opponent) === key)
+      .filter((m) => clubKey(m.opponent) === clubKey(opponent))
       .map((m) => ({ ...m, id: Number(m.id), goals_for: Number(m.goals_for) || 0, goals_against: Number(m.goals_against) || 0 }));
     const ids = meetings.map((m) => m.id);
 
@@ -12540,14 +12563,14 @@ app.get('/api/seasons/:id/pre-match', async (req, res) => {
     ) as any;
     const entries = snap ? await db.all('SELECT team_name, position, points, matches_played FROM league_table_entries WHERE snapshot_id = ?', snap.id) as any[] : [];
     const row = (k: string | null) => {
-      const e = k ? entries.find((x) => canonOpp(x.team_name) === k) : null;
+      const e = k ? entries.find((x) => clubKey(x.team_name) === clubKey(k)) : null;
       return e ? { position: Number(e.position), points: Number(e.points), played: Number(e.matches_played) } : null;
     };
 
     const report = buildPreMatchReport({
       meetings,
       players,
-      theirScorers: scorersAgainst(theirGoals, key),
+      theirScorers: scorersAgainst(theirGoals, clubKey(opponent)),
       venue,
       theirRow: row(key),
       ourRow: row(season.team_name ? canonOpp(season.team_name) : null),

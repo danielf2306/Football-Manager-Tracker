@@ -288,6 +288,10 @@ page; it has a button through to the full club page. It reads
 season's club spell (record, record at this venue, last 5 meetings), their
 scorers against us, their place in the latest league table vs ours, the
 manager / formations they used against us, and our best players against them.
+Fixtures are stored as FM spells the club ("Hapoel Be'er-Sheva"), but the
+route hands each one out under the name this save's matches use, and every
+opponent match here goes through `clubKey()` (canonical name + punctuation-
+insensitive key) — so the card, team page and report all find the meetings.
 
 ### In-game plugin (`plugin/`)
 
