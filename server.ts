@@ -250,6 +250,10 @@ const COMPETITION_NAME_MAP: Record<string, string> = {
   'Ligat HaAl': "Ligat Ha'Al",
   'Ligat Ha-Al': "Ligat Ha'Al",
   'Gvia HaToto': 'Toto Cup',
+  // FM's name for the Ligat Ha'Al clubs' Toto Cup (knockout screens) and
+  // its groups screen's title.
+  'Gvia HaToto Al': 'Toto Cup',
+  'Toto Cup Al': 'Toto Cup',
   'Aluf HaAlufim': 'Super Cup',
   'Aluf Ha-Alufim': 'Super Cup',
   // FM's UEFA names (plugin reports) → the app's; a summer match then
@@ -11297,7 +11301,64 @@ async function importReportScreen(target: PluginTarget, report: MatchReport, bod
 
 /** A league table → a standings snapshot (domestic league, or a UEFA
  *  league phase), the same rows the screenshot upload writes. */
+/** A domestic cup's group table (the Toto Cup's group stage) → one
+ *  snapshot per group under the cup's name, labelled by the group; a newer
+ *  read of the group replaces the older one. The cup chip draws them above
+ *  its knockout tree. */
+async function importCupGroupTable(target: PluginTarget, table: LeagueTable, competition: string, eventId?: string) {
+  const group = String(table.group ?? '').trim() || 'Group';
+  const played = Math.max(...table.rows.map((r) => r.played));
+  const same = await db.get(
+    'SELECT id FROM league_table_snapshots WHERE season_id = ? AND competition = ? AND label = ? AND matches_played_at_upload = ?',
+    target.seasonId, competition, group, played,
+  ) as any;
+  if (same) return { kind: 'league_table', status: 'unchanged', competition, group, played };
+  const rec = await recordPluginEvent('league_table', { eventId, seasonId: target.seasonId, table }, target);
+  if (rec.existing) return { kind: 'league_table', status: rec.existing.status, inboxId: rec.id, duplicateEvent: true };
+  let snapshotId = 0;
+  await db.transaction(async (tx) => {
+    const old = await tx.all('SELECT id FROM league_table_snapshots WHERE season_id = ? AND competition = ? AND label = ?', target.seasonId, competition, group) as any[];
+    for (const o of old) {
+      await tx.run('DELETE FROM league_table_entries WHERE snapshot_id = ?', o.id);
+      await tx.run('DELETE FROM league_table_snapshots WHERE id = ?', o.id);
+    }
+    const r = await tx.run(
+      'INSERT INTO league_table_snapshots (season_id, matches_played_at_upload, label, competition) VALUES (?, ?, ?, ?)',
+      target.seasonId, played, group, competition,
+    );
+    snapshotId = Number(r.lastInsertRowid);
+    for (const e of table.rows) {
+      await tx.run(
+        'INSERT INTO league_table_entries (snapshot_id, position, team_name, matches_played, wins, draws, losses, goals_for, goals_against, goal_difference, points, info_marker, points_deduction, deduction_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        snapshotId, e.position, normalizeClubName(e.team), e.played, e.won ?? 0, e.drawn ?? 0, e.lost ?? 0,
+        e.goalsFor, e.goalsAgainst, e.goalDifference, e.points, null, 0, null,
+      );
+    }
+  });
+  // Our group's standing, when we're in one.
+  try {
+    const season = await ourSeasonTeam(target.seasonId);
+    const us = season?.team_name ? canonOpp(season.team_name) : null;
+    const ourRow = us ? table.rows.find((r) => canonOpp(r.team) === us) : undefined;
+    if (ourRow) {
+      const { tableUpdateMessage } = await import('./src/pluginPushes.js');
+      const { sendPush } = await import('./src/push.js');
+      await sendPush(db, tableUpdateMessage({
+        seasonId: target.seasonId, competition: `${competition} · ${group}`, played,
+        position: ourRow.position, points: ourRow.points, previousPosition: null, teamColor: season?.team_color ?? null,
+      }));
+    }
+  } catch (err: any) { console.warn('[plugin] cup group push failed:', err.message); }
+  const result = { kind: 'league_table', status: 'done', snapshotId, competition, group, played, rows: table.rows.length };
+  await finishPluginEvent(rec.id, 'done', result, null);
+  return { ...result, inboxId: rec.id };
+}
+
 async function importTableScreen(target: PluginTarget, table: LeagueTable, eventId?: string) {
+  if (table.group) {
+    const cup = normalizeCompetition(String(table.competition ?? '').trim());
+    if (isCupCompetition(cup)) return importCupGroupTable(target, table, cup, eventId);
+  }
   const season = await ourSeasonTeam(target.seasonId);
   const sameName = (a: string | null | undefined, b: string | null | undefined) =>
     !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
