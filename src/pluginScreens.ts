@@ -792,7 +792,7 @@ const normName = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '
 /** Our side's players who played, in the plugin's match-player shape. */
 export function reportPlayers(report: MatchReport, side: 'home' | 'away'): Record<string, unknown>[] {
   const length = reportMatchLength(report);
-  return report.players
+  const rated = report.players
     .filter((p) => p.side === side && p.rating != null)
     .map((p) => ({
       ...(reportMinutes(p, length) ?? {}),
@@ -807,6 +807,48 @@ export function reportPlayers(report: MatchReport, side: 'home' | 'away'): Recor
       ...(p.yellowMinute != null ? { yellow_card_minute: p.yellowMinute } : {}),
       ...(p.redMinute != null ? { red_card_minute: p.redMinute } : {}),
     }));
+  return [...rated, ...eventOnlyPlayers(report, side, new Set(rated.map((p) => p.name)))];
+}
+
+/** "G. Mora" → "Mora", "Bruninho" → "Bruninho": the tile's short name as
+ *  the report's player rows spell it. */
+const tileName = (l: LinkText) => l.display.replace(/^[^\s.]+\.\s*/, '').trim();
+
+/** Our side's row for a tile name — by full name, else by surname. */
+function rowFor(report: MatchReport, s: 'home' | 'away', l: LinkText | null): ReportPlayer | null {
+  if (!l) return null;
+  const full = normName(l.full ?? '');
+  const surname = normName(tileName(l));
+  const pool = report.players.filter((p) => p.side === s);
+  return (full ? pool.find((p) => normName(p.fullName ?? '') === full) : undefined)
+    ?? pool.find((p) => normName(p.name) === surname) ?? null;
+}
+
+/**
+ * Our scorers and assisters whom the tile names but the report's player
+ * rows leave out — FM's lists don't always show every player (Bruninho's
+ * assist in Maccabi Haifa 5-2 Celtic) — added by the tile's name with
+ * their goals and assists, no rating, so the goal links to them. Only
+ * when the tile accounts for the whole score (reportGoals).
+ */
+function eventOnlyPlayers(report: MatchReport, side: 'home' | 'away', listed: Set<unknown>): Record<string, unknown>[] {
+  // Only from a complete tile — a capped one could undercount their goals.
+  if (!reportGoals(report, side)) return [];
+  const extra = new Map<string, { name: string; goals: number; assists: number }>();
+  const add = (l: LinkText | null, kind: 'goals' | 'assists') => {
+    if (!l) return;
+    const name = rowFor(report, side, l)?.name ?? tileName(l);
+    if (!name || listed.has(name)) return;
+    const e = extra.get(name) ?? { name, goals: 0, assists: 0 };
+    e[kind]++;
+    extra.set(name, e);
+  };
+  for (const e of report.events) {
+    if (e.side !== side || (e.incident !== EVENT_GOAL && e.incident !== EVENT_PENALTY)) continue;
+    if (!rowFor(report, side === 'home' ? 'away' : 'home', e.player)) add(e.player, 'goals');
+    add(e.assist, 'assists');
+  }
+  return [...extra.values()];
 }
 
 /** The Match Events tile's codes, each confirmed on a real match. Any
@@ -863,14 +905,7 @@ export function reportGoals(report: MatchReport, side: 'home' | 'away'): ReportG
   const count = (s: 'home' | 'away') => goals.filter((e) => e.side === s).length;
   if (report.homeGoals == null || report.awayGoals == null) return null;
   if (count('home') !== report.homeGoals || count('away') !== report.awayGoals) return null;
-  const findIn = (s: 'home' | 'away', l: LinkText | null) => {
-    if (!l) return null;
-    const full = normName(l.full ?? '');
-    const surname = normName(l.display.replace(/^[^\s.]+\.\s*/, ''));
-    const pool = report.players.filter((p) => p.side === s);
-    return (full ? pool.find((p) => normName(p.fullName ?? '') === full) : undefined)
-      ?? pool.find((p) => normName(p.name) === surname) ?? null;
-  };
+  const findIn = (s: 'home' | 'away', l: LinkText | null) => rowFor(report, s, l);
   const them = side === 'home' ? 'away' : 'home';
   const out: ReportGoals = { goal_events: [], opposition_goal_events: [] };
   for (const e of goals) {
@@ -891,15 +926,16 @@ export function reportGoals(report: MatchReport, side: 'home' | 'away'): ReportG
     }
     const isPenalty = e.incident === EVENT_PENALTY;
     if (e.side === side) {
-      const ours = findIn(side, e.player);
-      const theirs = ours ? null : findIn(them, e.player);
-      if (!ours && !theirs) return null;
+      // A goal (not an own goal — that's code 1) on our side is ours even
+      // when the player rows leave the scorer out (eventOnlyPlayers adds him).
+      const theirs = findIn(side, e.player) ? null : findIn(them, e.player);
+      const scorer = theirs ? null : findIn(side, e.player)?.name ?? tileName(e.player!);
       out.goal_events.push({
-        player_name: (ours ?? theirs)!.name,
-        assist_player_name: ours ? findIn(side, e.assist)?.name ?? null : null,
+        player_name: scorer ?? theirs!.name,
+        assist_player_name: scorer && e.assist ? findIn(side, e.assist)?.name ?? tileName(e.assist) : null,
         minute,
-        is_own_goal: !ours,
-        is_penalty: isPenalty && !!ours,
+        is_own_goal: !scorer,
+        is_penalty: isPenalty && !!scorer,
       });
     } else if (!findIn(side, e.player)) {
       out.opposition_goal_events.push({ scorer_name: findIn(them, e.player)?.name ?? e.player!.display, minute, is_penalty: isPenalty });
