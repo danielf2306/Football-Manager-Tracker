@@ -445,9 +445,27 @@ app.use('/api/auth', createAuthRouter());
 app.get('/api/version', (_req, res) => {
   res.json({ version: APP_VERSION });
 });
-app.get('/api/keepalive', async (_req, res) => {
+app.get('/api/keepalive', async (req, res) => {
   try {
     await db.get('SELECT 1 AS ok');
+    // ?rtt — the database round trip from this server, for comparing hosts /
+    // regions from a phone: ten sequential SELECT 1s, average and fastest.
+    if (req.query.rtt !== undefined) {
+      const samples: number[] = [];
+      for (let i = 0; i < 10; i++) {
+        const t0 = performance.now();
+        await db.get('SELECT 1 AS ok');
+        samples.push(performance.now() - t0);
+      }
+      const round = (n: number) => Math.round(n * 10) / 10;
+      return res.json({
+        ok: true,
+        db: db.isPg ? 'pg' : 'sqlite',
+        db_round_trip_ms_avg: round(samples.reduce((a, b) => a + b, 0) / samples.length),
+        db_round_trip_ms_min: round(Math.min(...samples)),
+        samples: samples.length,
+      });
+    }
     res.json({ ok: true, db: db.isPg ? 'pg' : 'sqlite', ts: new Date().toISOString() });
   } catch (err: any) {
     res.status(500).json({ ok: false, error: err.message });
