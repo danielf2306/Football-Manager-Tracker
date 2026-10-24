@@ -232,6 +232,8 @@ export type DashboardProps = {
   /** Broadcast layout only: the season whose "Next matches" cards render
    *  under the top row (null hides them — e.g. the season has ended). */
   fixturesSeasonId?: number | null;
+  /** A "Next matches" card → the pre-match report (PreMatchSheet). */
+  onOpenPreMatch?: (fixture: import('./PreMatchSheet').PreMatchFixture) => void;
 };
 
 export function Dashboard({
@@ -255,6 +257,7 @@ export function Dashboard({
   onOpenKnockoutBracket,
   chromeless = false,
   fixturesSeasonId = null,
+  onOpenPreMatch,
 }: DashboardProps) {
   const { legacy } = usePreferences();
   const stats = statsProp ?? null;
@@ -452,7 +455,7 @@ export function Dashboard({
           </div>
 
           {fixturesSeasonId != null && (
-            <NextMatchesCards seasonId={fixturesSeasonId} saveId={activeSave.id} positions={positions} refDate={lastMatch?.match_date ?? null} onSelectTeam={onSelectTeam} />
+            <NextMatchesCards seasonId={fixturesSeasonId} saveId={activeSave.id} positions={positions} refDate={lastMatch?.match_date ?? null} onSelectTeam={onSelectTeam} onSelectFixture={onOpenPreMatch} />
           )}
 
           {stats?.seasonTrophies && stats.seasonTrophies.length > 0 && (

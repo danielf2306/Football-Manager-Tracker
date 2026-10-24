@@ -53,7 +53,8 @@ import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory } from './src/pluginScreens.ts';
 import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
-import { topScorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
+import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
+import { buildPreMatchReport } from './src/preMatchReport.ts';
 import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, resolvedPlayerName, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
@@ -12489,6 +12490,69 @@ app.get('/api/seasons/:id/upcoming-fixtures', async (req, res) => {
     const save = await db.get('SELECT t.save_id FROM seasons s JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?', Number(req.params.id)) as any;
     const oppGoals = save?.save_id ? await oppositionGoalsOfSave(Number(save.save_id)) : [];
     res.json({ fixtures: fixtures.map((f) => ({ ...f, top_scorers: topScorersAgainst(oppGoals, canonOpp(f.opponent), 3) })) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// The report a "Next matches" card opens: our history with this club in
+// the season's club spell, their scorers against us, where they stand in
+// the latest league table, their managers / formations against us and our
+// best players against them (src/preMatchReport.ts).
+app.get('/api/seasons/:id/pre-match', async (req, res) => {
+  try {
+    const seasonId = Number(req.params.id);
+    const opponent = typeof req.query.opponent === 'string' ? req.query.opponent.trim().slice(0, 120) : '';
+    if (!opponent) return res.status(400).json({ error: 'opponent required' });
+    const venue = typeof req.query.venue === 'string' ? req.query.venue : null;
+    const season = await db.get(
+      'SELECT s.tenure_id, s.team_name, t.save_id FROM seasons s LEFT JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?',
+      seasonId,
+    ) as any;
+    if (!season) return res.status(404).json({ error: 'Season not found' });
+    const key = canonOpp(opponent);
+
+    const all = await db.all(
+      `SELECT m.id, m.opponent, m.match_date, m.competition, m.venue, m.goals_for, m.goals_against,
+              m.opponent_manager, m.opponent_formation, s.name AS season_name
+       FROM matches m JOIN seasons s ON s.id = m.season_id
+       WHERE s.tenure_id = ?`,
+      season.tenure_id,
+    ) as any[];
+    const meetings = all
+      .filter((m) => canonOpp(m.opponent) === key)
+      .map((m) => ({ ...m, id: Number(m.id), goals_for: Number(m.goals_for) || 0, goals_against: Number(m.goals_against) || 0 }));
+    const ids = meetings.map((m) => m.id);
+
+    const players = ids.length > 0 ? (await db.all(
+      `SELECT mps.match_id, p.name, mps.goals, mps.assists, mps.rating
+       FROM match_player_stats mps JOIN players p ON p.id = mps.player_id
+       WHERE mps.match_id IN (${ids.map(() => '?').join(', ')})`,
+      ...ids,
+    ) as any[]).map((r) => ({ ...r, match_id: Number(r.match_id), rating: r.rating == null ? null : Number(r.rating) })) : [];
+
+    const inMeetings = new Set(ids);
+    const theirGoals = season.save_id ? (await oppositionGoalsOfSave(Number(season.save_id))).filter((g) => inMeetings.has(g.matchId)) : [];
+
+    const snap = await db.get(
+      'SELECT id FROM league_table_snapshots WHERE season_id = ? AND competition IS NULL ORDER BY matches_played_at_upload DESC, id DESC LIMIT 1',
+      seasonId,
+    ) as any;
+    const entries = snap ? await db.all('SELECT team_name, position, points, matches_played FROM league_table_entries WHERE snapshot_id = ?', snap.id) as any[] : [];
+    const row = (k: string | null) => {
+      const e = k ? entries.find((x) => canonOpp(x.team_name) === k) : null;
+      return e ? { position: Number(e.position), points: Number(e.points), played: Number(e.matches_played) } : null;
+    };
+
+    const report = buildPreMatchReport({
+      meetings,
+      players,
+      theirScorers: scorersAgainst(theirGoals, key),
+      venue,
+      theirRow: row(key),
+      ourRow: row(season.team_name ? canonOpp(season.team_name) : null),
+    });
+    res.json({ opponent, report });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }

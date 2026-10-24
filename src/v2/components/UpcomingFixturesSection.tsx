@@ -27,9 +27,12 @@ const MAX_ROWS = 5;
 export function UpcomingFixturesSection({
   seasonId,
   onSelectTeam,
+  onSelectFixture,
 }: {
   seasonId: number | null | undefined;
   onSelectTeam?: (teamName: string) => void;
+  /** Opens the pre-match report; falls back to onSelectTeam. */
+  onSelectFixture?: (fixture: Fixture) => void;
 }) {
   const url = seasonId ? `/api/seasons/${seasonId}/upcoming-fixtures` : null;
   const { data } = useFetch<{ fixtures: Fixture[] }>(url, { persistKey: url ? `upcoming-fixtures:${seasonId}` : undefined });
@@ -52,8 +55,8 @@ export function UpcomingFixturesSection({
           <li key={`${f.match_date}-${f.opponent}`}>
             <button
               type="button"
-              onClick={onSelectTeam ? () => onSelectTeam(f.opponent) : undefined}
-              disabled={!onSelectTeam}
+              onClick={onSelectFixture ? () => onSelectFixture(f) : onSelectTeam ? () => onSelectTeam(f.opponent) : undefined}
+              disabled={!onSelectFixture && !onSelectTeam}
               className="w-full flex items-center gap-3 text-left rounded-md"
               style={{
                 padding: '8px 10px',
@@ -117,6 +120,7 @@ export function NextMatchesCards({
   positions,
   refDate,
   onSelectTeam,
+  onSelectFixture,
 }: {
   seasonId: number | null | undefined;
   saveId: number;
@@ -125,6 +129,8 @@ export function NextMatchesCards({
    *  nothing to do with the real one, so the countdown counts from here. */
   refDate?: string | null;
   onSelectTeam?: (teamName: string) => void;
+  /** Opens the pre-match report; falls back to onSelectTeam. */
+  onSelectFixture?: (fixture: Fixture) => void;
 }) {
   const url = seasonId ? `/api/seasons/${seasonId}/upcoming-fixtures` : null;
   const { data } = useFetch<{ fixtures: Fixture[] }>(url, { persistKey: url ? `upcoming-fixtures:${seasonId}` : undefined });
@@ -151,8 +157,8 @@ export function NextMatchesCards({
             <button
               key={`${f.match_date}-${f.opponent}`}
               type="button"
-              onClick={onSelectTeam ? () => onSelectTeam(f.opponent) : undefined}
-              disabled={!onSelectTeam}
+              onClick={onSelectFixture ? () => onSelectFixture(f) : onSelectTeam ? () => onSelectTeam(f.opponent) : undefined}
+              disabled={!onSelectFixture && !onSelectTeam}
               className={'hb-fx' + (i === 0 ? ' first' : '')}
               style={{ ['--fx' as never]: competitionAccent(f.competition) }}
             >
