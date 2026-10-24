@@ -146,7 +146,7 @@ export function HomeView(props: HomeViewProps) {
       )}
 
       {mode === 'season' && !seasonEnded && legacy && (
-        <UpcomingFixturesSection seasonId={props.activeSeasonId} onSelectTeam={onSelectTeam} />
+        <UpcomingFixturesSection seasonId={props.activeSeasonId} onSelectTeam={onSelectTeam} onSelectFixture={props.onOpenPreMatch} />
       )}
 
       {mode === 'season' ? (

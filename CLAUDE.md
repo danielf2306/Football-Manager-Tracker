@@ -280,6 +280,15 @@ shows each fixture's top 3 scorers against us (`top_scorers` on
 against us in another match gets an `opposition_repeat_scorer` push
 (`repeatOppositionScorerMessage`; never on a first meeting, even a brace).
 
+**Pre-match report.** Tapping a "Next matches" card opens `PreMatchSheet`
+(`src/v2/views/PreMatchSheet.tsx`, owned by SaveScope) instead of the team
+page; it has a button through to the full club page. It reads
+`GET /api/seasons/:id/pre-match?opponent=&venue=`, built by the pure
+`buildPreMatchReport()` (`src/preMatchReport.ts`): head-to-head over the
+season's club spell (record, record at this venue, last 5 meetings), their
+scorers against us, their place in the latest league table vs ours, the
+manager / formations they used against us, and our best players against them.
+
 ### In-game plugin (`plugin/`)
 
 `plugin/FMTrackerBridge` is a BepInEx 6 IL2CPP plugin that runs inside FM26

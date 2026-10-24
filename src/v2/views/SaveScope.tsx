@@ -28,6 +28,7 @@ import { UploadStatsSheet } from './UploadStatsSheet';
 import { AddMatchSheet } from './AddMatchSheet';
 import { UploadLeagueTableSheet } from './UploadLeagueTableSheet';
 import { KnockoutBracketSheet, type KnockoutBracket } from './KnockoutBracketSheet';
+import { PreMatchSheet, type PreMatchFixture } from './PreMatchSheet';
 import { EditLeagueRowSheet } from './EditLeagueRowSheet';
 import { ConfirmDialog } from '@/src/components/ui/ConfirmDialog';
 import { Select } from '@/src/components/ui/Select';
@@ -699,6 +700,8 @@ export function SaveScope({
   const [addMatchOpen, setAddMatchOpen] = React.useState(false);
   const [leagueUploadOpen, setLeagueUploadOpen] = React.useState(false);
   const [knockoutBracketOpen, setKnockoutBracketOpen] = React.useState(false);
+  // "Next matches" card → its pre-match report (PreMatchSheet).
+  const [preMatchFixture, setPreMatchFixture] = React.useState<PreMatchFixture | null>(null);
   // Row-level edit + snapshot-level delete state for the standings.
   const [editingEntry, setEditingEntry] = React.useState<LeagueEntry | null>(null);
   const [deletingSnapshotId, setDeletingSnapshotId] = React.useState<number | null>(null);
@@ -892,6 +895,7 @@ export function SaveScope({
             onSelectManager={handleSelectManager}
             onOpenSettings={onOpenSettings}
             onOpenRivalStats={(rivalId) => setSelectedRivalStatsId(rivalId)}
+            onOpenPreMatch={setPreMatchFixture}
             // The review is an end-of-season screen — offered only once the
             // season has been ended.
             onOpenSeasonReview={activeSeasonId != null && Number(activeSeason?.is_ended) === 1 ? () => setReviewOpen(true) : undefined}
@@ -1118,6 +1122,16 @@ export function SaveScope({
         entry={editingEntry}
         onClose={() => setEditingEntry(null)}
         onUpdated={refetchLeagueTables}
+      />
+
+      <PreMatchSheet
+        open={preMatchFixture != null}
+        seasonId={activeSeasonId ?? null}
+        fixture={preMatchFixture}
+        onClose={() => setPreMatchFixture(null)}
+        onOpenTeam={(name) => { setPreMatchFixture(null); handleSelectTeam(name); }}
+        onSelectMatch={(id) => { setPreMatchFixture(null); setSelectedMatchId(id); }}
+        onSelectPlayerByName={(name) => { setPreMatchFixture(null); handleSelectPlayerByName(name); }}
       />
 
       <KnockoutBracketSheet
