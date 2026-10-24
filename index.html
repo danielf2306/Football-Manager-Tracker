@@ -33,7 +33,7 @@
         gap: 14px;
       }
       #fm-boot-splash .logo {
-        width: 62px; height: 62px; border-radius: 16px;
+        width: 80px; height: 80px; border-radius: 20px;
         background: linear-gradient(135deg, #2faa72 0%, #176b3b 100%);
         display: grid; place-items: center;
         color: transparent; font-weight: 800; font-size: 22px; letter-spacing: .5px;
@@ -64,6 +64,25 @@
         font-size: 12px; font-weight: 500; color: #8a94a6;
         letter-spacing: .02em; min-height: 16px;
       }
+      /* Themed boot (club known): the club name is the title and the app
+         name drops to a small label under it. */
+      #fm-boot-splash .eyebrow {
+        margin-top: -8px;
+        font-size: 11px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: #8a94a6;
+      }
+      #fm-boot-splash .title.club { font-size: 19px; font-weight: 800; }
+      /* Load stages as dots over the status line: waking → access → saves. */
+      #fm-boot-splash .steps {
+        position: absolute; left: 0; right: 0;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 54px);
+        display: flex; justify-content: center; gap: 6px;
+      }
+      #fm-boot-splash .steps i {
+        display: block; width: 7px; height: 7px; border-radius: 999px; background: rgba(255,255,255,.16);
+        transition: width .25s ease, background .25s ease;
+      }
+      #fm-boot-splash .steps i.done { background: #2faa72; }
+      #fm-boot-splash .steps i.on { width: 22px; background: #2faa72; }
       @keyframes fm-boot-spin { to { transform: rotate(360deg); } }
     </style>
     <!-- Boot-splash theme reader — deferred so it doesn't block <body>
@@ -80,9 +99,10 @@
     <div id="fm-boot-splash" aria-hidden="true">
       <div class="stack">
         <div class="logo" id="fm-boot-logo">FM</div>
-        <div class="title">FM Stats Tracker</div>
+        <div class="title" id="fm-boot-title">FM Stats Tracker</div>
         <div class="spinner"></div>
       </div>
+      <div class="steps" id="fm-boot-steps" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
       <div id="fm-boot-status" class="status">Waking up the server…</div>
       <div id="fm-boot-diag" style="position:absolute;top:8px;left:8px;right:8px;font-size:9px;color:#9ca3af;font-family:ui-monospace,monospace;white-space:pre-wrap;word-break:break-all;text-align:left;display:none;line-height:1.3;"></div>
     </div>

@@ -43,6 +43,10 @@ import { ClutchSheet } from './ClutchSheet';
 import { downloadSeasonCard } from '../lib/seasonCard';
 import { useToast } from '../hooks/ToastProvider';
 import { HeaderTools } from '../components/HeaderTools';
+import { usePreferences } from '../hooks/PreferencesProvider';
+import { matchdayOf } from './Dashboard';
+import { competitionAccent } from '../lib/competitionColor';
+import '../styles/home.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SaveScope — the in-save shell. Owns:
@@ -64,6 +68,7 @@ type SeasonSummary = {
   team_color?: string | null;
   is_ended?: number | null;
   league_position?: number | null;
+  league_name?: string | null;
 };
 
 type Streaks = {
@@ -208,6 +213,7 @@ export function SaveScope({
   // callers read clubBrandHex/clubAccent inside render but don't take the
   // hook themselves, so the top must invalidate them.
   useOverrideVersion();
+  const { legacy } = usePreferences();
   // Entering (or switching) a save always lands on Home with every category
   // folded — regardless of where the user left off last time.
   const [tab, setTab] = React.useState<NavTab>('home');
@@ -463,6 +469,25 @@ export function SaveScope({
     }
     return map;
   }, [hof, stats?.playerStats]);
+
+  // Player name → registered position, the fallback for the match sheet's
+  // position tag when a match didn't record where he played.
+  const positionByName = React.useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const p of stats?.playerStats ?? []) {
+      if (p.name && p.position && !(p.name in map)) map[p.name] = p.position;
+    }
+    return map;
+  }, [stats?.playerStats]);
+
+  // Team → league position + points from the newest domestic snapshot, and
+  // the selected match's league matchday — both for the match sheet hero.
+  const tablePositions = React.useMemo(() => {
+    const latest = [...domesticSnapshots].sort((a, b) => b.matches_played_at_upload - a.matches_played_at_upload)[0];
+    const out: Record<string, { position: number; points: number }> = {};
+    for (const e of latest?.entries ?? []) out[e.team_name.toLowerCase()] = { position: e.position, points: (e as any).points ?? 0 };
+    return out;
+  }, [domesticSnapshots]);
 
   // Selected match for the detail sheet.
   const [selectedMatchId, setSelectedMatchId] = React.useState<number | null>(null);
@@ -753,6 +778,7 @@ export function SaveScope({
                   value: s.id,
                   label: s.team_name ? `${s.team_name}` : s.name,
                 }))}
+                dot={legacy ? undefined : 'var(--team)'}
               />
             )}
             {seasons && seasons.length > 0 && (
@@ -760,7 +786,14 @@ export function SaveScope({
                 label="Season"
                 value={activeSeasonId ?? ''}
                 onChange={(v) => setActiveSeasonId(Number(v))}
-                options={seasons.map((s) => ({ value: s.id, label: s.name }))}
+                // Broadcast: "Ligat Ha'Al 2026/27" with the league's colour dot.
+                options={seasons.map((s) => ({
+                  value: s.id,
+                  label: legacy
+                    ? s.name
+                    : [s.league_name ?? activeSave.league_name, s.name.replace(/\s*season\s*/i, '')].filter(Boolean).join(' '),
+                }))}
+                dot={legacy ? undefined : competitionAccent(activeSeason?.league_name ?? activeSave.league_name ?? null)}
               />
             )}
             <button
@@ -768,7 +801,9 @@ export function SaveScope({
               onClick={() => setSeasonManagerOpen(true)}
               aria-label="Manage seasons"
               title="Manage seasons"
-              className="shrink-0 w-7 h-7 rounded-lg bg-[#0a0a15] border border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] flex items-center justify-center text-sm"
+              className={legacy
+                ? 'shrink-0 w-7 h-7 rounded-lg bg-[#0a0a15] border border-[#1f2030] text-[color:var(--ink-2)] hover:text-[color:var(--ink)] hover:border-[#2a2a3a] flex items-center justify-center text-sm'
+                : 'hdr-more'}
             >
               ⋯
             </button>
@@ -936,6 +971,9 @@ export function SaveScope({
         match={selectedMatch}
         clubName={activeSave.team_name}
         shirtByName={shirtByName}
+        positionByName={positionByName}
+        tablePositions={tablePositions}
+        matchday={selectedMatch ? matchdayOf(selectedMatch as any, seasonMatches as any, activeSeason?.league_name ?? activeSave.league_name ?? null) : null}
         onClose={() => setSelectedMatchId(null)}
         onSelectPlayer={handleSelectPlayerByName}
         onSelectTeam={(name) => { setSelectedMatchId(null); handleSelectTeam(name); }}
@@ -1279,12 +1317,29 @@ function PickerSelect({
   value,
   onChange,
   options,
+  dot,
 }: {
   label: string;
   value: number | string;
   onChange: (v: string) => void;
   options: Array<{ value: number | string; label: string }>;
+  /** Broadcast: a colour dot in place of the small caps label. */
+  dot?: string;
 }) {
+  if (dot) {
+    return (
+      <Select
+        value={String(value)}
+        onChange={onChange}
+        align="right"
+        aria-label={label}
+        options={options.map((o) => ({ value: String(o.value), label: o.label }))}
+        wrapperClassName="shrink-0 inline-block"
+        className="hdr-pick"
+        prefix={<span aria-hidden className="hdr-pick-dot" style={{ background: dot }} />}
+      />
+    );
+  }
   return (
     <Select
       value={String(value)}

@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { ThemeProvider } from '@/src/lib/ThemeProvider';
 import { hideBootSplash, setBootStatus } from '@/src/bootSplash';
-import { getClubLogoOverride, useMetaVersion } from './lib/clubMetaOverrides';
+import { getClubLogoOverride, useMetaVersion, clubShortLabel } from './lib/clubMetaOverrides';
 import { clubBrandColors } from './lib/clubColor';
 import { useFetch } from './hooks/useFetch';
 import type { Save } from './types/api';
@@ -161,6 +161,8 @@ async function persistBootTheme(save: Save | null): Promise<void> {
         n: save.team_name,
         c: teamColor,
         c2: teamColor2,
+        // The tile label the app shows ("MH") — the boot splash prints it.
+        s: clubShortLabel(save.team_name),
       });
       const encoded = encodeURIComponent(mini);
       const isSecure = window.location.protocol === 'https:';
@@ -562,7 +564,7 @@ export default function AppV2() {
   // Reflect the saves fetch in the boot-splash status line so the user
   // knows what's happening while the initial payload comes down.
   React.useEffect(() => {
-    if (loading) setBootStatus('Loading your saves…');
+    if (loading) setBootStatus('Loading your saves…', 2);
   }, [loading]);
 
   // On the very first paint of a real screen — either the error state or

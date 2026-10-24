@@ -11,6 +11,13 @@ import { useToast } from '../hooks/ToastProvider';
 import { usePreferences } from '../hooks/PreferencesProvider';
 import { Globe, Map as MapIcon, Users, Scale, Settings as SettingsIcon, Plus } from 'lucide-react';
 import '../styles/home.css';
+import { gameVersionOf, gameVersionTabs } from '@/src/gameVersion';
+import { GameVersionPicker } from '../components/GameVersionPicker';
+
+const GAME_TAB_KEY = 'fm-v10-saves-game-tab';
+function readGameTab(): string | null {
+  try { return localStorage.getItem(GAME_TAB_KEY); } catch { return null; }
+}
 import '../styles/saves.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -58,6 +65,7 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
   const [deleteTarget, setDeleteTarget] = React.useState<Save | null>(null);
   const [renameTarget, setRenameTarget] = React.useState<Save | null>(null);
   const [renameValue, setRenameValue] = React.useState('');
+  const [renameGame, setRenameGame] = React.useState('FM26');
   const fileRef = React.useRef<HTMLInputElement>(null);
   const { showToast } = useToast();
   const { data: summaries } = useFetch<Record<string, SaveLandingSummary | null>>(
@@ -118,23 +126,36 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
   const openRename = (save: Save) => {
     setRenameTarget(save);
     setRenameValue(save.name);
+    setRenameGame(gameVersionOf(save));
   };
 
   const renameSave = async () => {
     const save = renameTarget;
     const name = renameValue.trim();
     if (!save || !name || busyId != null) return;
-    if (name === save.name) { setRenameTarget(null); return; }
+    const nameChanged = name !== save.name;
+    const gameChanged = renameGame !== gameVersionOf(save);
+    if (!nameChanged && !gameChanged) { setRenameTarget(null); return; }
     setBusyId(save.id);
     try {
-      const res = await fetch(`/api/saves/${save.id}/rename`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (nameChanged) {
+        const res = await fetch(`/api/saves/${save.id}/rename`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      }
+      if (gameChanged) {
+        const res = await fetch(`/api/saves/${save.id}/game-version`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ gameVersion: renameGame }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      }
       refreshAll();
-      showToast({ tone: 'success', message: `Save renamed to "${name}"` });
+      showToast({ tone: 'success', message: nameChanged ? `Save renamed to "${name}"` : `Moved to ${renameGame}` });
       setRenameTarget(null);
     } catch (e: any) {
       showToast({ tone: 'error', message: e.message || 'Could not rename save' });
@@ -177,11 +198,22 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
     if (f) handleImportFile(f);
   };
 
+  // Broadcast: FM26 / FM27 / All tabs over the grid. The pick is remembered;
+  // a stale pick (no saves left in it) falls back to the newest version.
+  const tabs = React.useMemo(() => gameVersionTabs(saves), [saves]);
+  const [gameTab, setGameTab] = React.useState<string | null>(() => readGameTab());
+  const activeTab = !legacy && tabs.length > 1 ? (tabs.some((t) => t.key === gameTab) ? gameTab! : tabs[0].key) : 'all';
+  const pickTab = (k: string) => {
+    setGameTab(k);
+    try { localStorage.setItem(GAME_TAB_KEY, k); } catch { /* private mode */ }
+  };
+
   const visible = React.useMemo(() => {
     const q = query.trim().toLowerCase();
+    const inTab = activeTab === 'all' ? saves : saves.filter((s) => gameVersionOf(s) === activeTab);
     const filtered = q
-      ? saves.filter((s) => `${s.team_name ?? ''} ${s.name} ${s.league_name ?? ''}`.toLowerCase().includes(q))
-      : saves.slice();
+      ? inTab.filter((s) => `${s.team_name ?? ''} ${s.name} ${s.league_name ?? ''}`.toLowerCase().includes(q))
+      : inTab.slice();
     const sumOf = (s: Save) => summaries?.[String(s.id)] ?? null;
     filtered.sort((a, b) => {
       if (sort === 'name') return (a.team_name ?? a.name).localeCompare(b.team_name ?? b.name);
@@ -196,7 +228,7 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
       return tb - ta || Date.parse(b.created_at) - Date.parse(a.created_at);
     });
     return filtered;
-  }, [saves, query, sort, summaries]);
+  }, [saves, query, sort, summaries, activeTab]);
 
   return (
     <div className={'fmsaves' + (legacy ? '' : ' sv-b')}>
@@ -211,7 +243,10 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
             )}
             {!legacy && !onBack && <div className="eyebrow sv-eyebrow">FM Stats Tracker</div>}
             <div className="ttl">My Saves</div>
-            <div className="sub">{saves.length} {saves.length === 1 ? 'save' : 'saves'} tracked</div>
+            <div className="sub">
+              {saves.length} {saves.length === 1 ? 'save' : 'saves'} tracked
+              {!legacy && tabs.length > 2 && tabs.filter((t) => t.key !== 'all').map((t) => ` · ${t.count} in ${t.label}`).join('')}
+            </div>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             {onOpenUniverse && (
@@ -248,6 +283,23 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
             <button type="button" className={'iconbtn' + (legacy ? '' : ' sv-new')} onClick={() => setCreating(true)} aria-label="New save" title="New save" style={{ fontSize: 20, lineHeight: 1 }}>{ic('+', <Plus size={20} />)}</button>
           </div>
         </div>
+
+        {!legacy && saves.length > 0 && (
+          <div className="sv-tabs" role="tablist" aria-label="Game version">
+            {tabs.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === t.key}
+                className={activeTab === t.key ? 'on' : ''}
+                onClick={() => pickTab(t.key)}
+              >
+                {t.label}<span className="n">{t.count}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         {saves.length > 0 && (
           <div className="search">
@@ -289,6 +341,7 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
                 onArchive={() => setArchived(s, true)}
                 onRename={() => openRename(s)}
                 busy={busyId === s.id}
+                showGame={!legacy}
               />
             ))}
             <div
@@ -400,6 +453,10 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
           className="mt-3 w-full rounded-lg px-3 py-2 text-sm outline-none"
           style={{ background: 'var(--surface-2)', color: 'var(--ink)', border: '1px solid var(--line)' }}
         />
+        <div className="mt-3">
+          <div className="text-[10px] font-bold uppercase tracking-widest mb-1.5" style={{ color: 'var(--ink-3)' }}>Game</div>
+          <GameVersionPicker value={renameGame} onChange={setRenameGame} />
+        </div>
       </ConfirmDialog>
 
       <CompareSavesSheet open={comparing} saves={saves} onClose={() => setComparing(false)} />
@@ -407,7 +464,7 @@ export function SavesHome({ saves, onOpenSave, onBack, onOpenSettings, onOpenUni
   );
 }
 
-function SaveCard({ save, summary, onOpen, onArchive, onRename, busy }: { save: Save; summary: SaveLandingSummary | null; onOpen: () => void; onArchive: () => void; onRename: () => void; busy: boolean; key?: React.Key }) {
+function SaveCard({ save, summary, onOpen, onArchive, onRename, busy, showGame }: { save: Save; summary: SaveLandingSummary | null; onOpen: () => void; onArchive: () => void; onRename: () => void; busy: boolean; showGame?: boolean; key?: React.Key }) {
   const initials = clubInitials(save.team_name ?? save.name);
   // The save's own name leads the line, unless it is just the club name again.
   const saveName = save.name && save.name !== save.team_name ? save.name : null;
@@ -451,7 +508,7 @@ function SaveCard({ save, summary, onOpen, onArchive, onRename, busy }: { save: 
         <ClubCrest name={save.team_name ?? save.name} size={54} radius={14} fontSize={16} />
         <div className="min-w-0">
           <div className="nm">{save.team_name ?? save.name}</div>
-          <div className="lg">{leagueLine}</div>
+          <div className="lg">{showGame && <span className="gv-chip">{gameVersionOf(save)}</span>}{leagueLine}</div>
         </div>
       </div>
       <div className="statrow">

@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { usePreferences } from '../hooks/PreferencesProvider';
+import '../styles/home.css';
 import { downscaleImage } from '../lib/imageDownscale';
 import { useToast } from '../hooks/ToastProvider';
 import {
@@ -24,6 +26,7 @@ export function TrophyUploader({ competition }: { competition: string }) {
   const currentOverride = trophyOverrideUrl(competition);
   const [busy, setBusy] = React.useState(false);
   const [previewErr, setPreviewErr] = React.useState<string | null>(null);
+  const { legacy } = usePreferences();
   const fileRef = React.useRef<HTMLInputElement | null>(null);
   const { showToast } = useToast();
 
@@ -69,6 +72,36 @@ export function TrophyUploader({ competition }: { competition: string }) {
       setBusy(false);
     }
   };
+
+  const fileInput = (
+    <input
+      ref={fileRef} type="file" accept="image/*"
+      onChange={(e) => void handleFile(e.target.files?.[0] ?? null)}
+      style={{ display: 'none' }}
+    />
+  );
+
+  // Broadcast: one compact row — the current image, what it's for, and the
+  // Upload / Remove buttons on the right.
+  if (!legacy) {
+    return (
+      <div className="tu-row">
+        <span className="tu-img"><TrophyImage competition={competition} size={34} /></span>
+        <div className="min-w-0" style={{ flex: 1 }}>
+          <div className="tu-t">Trophy image</div>
+          <div className="tu-s">Shown on this page, on Home and in the trophy cabinet.</div>
+          {previewErr && <div className="tu-s" style={{ color: 'var(--neg)' }}>{previewErr}</div>}
+        </div>
+        {currentOverride && (
+          <button type="button" className="st-btn danger" onClick={clear} disabled={busy}>Remove</button>
+        )}
+        <button type="button" className="st-btn" onClick={pick} disabled={busy}>
+          {busy ? 'Uploading…' : currentOverride ? 'Replace' : 'Upload'}
+        </button>
+        {fileInput}
+      </div>
+    );
+  }
 
   return (
     <div className="panel">

@@ -612,6 +612,30 @@ function LocalBackupSection() {
     }
   };
 
+  const { legacy } = usePreferences();
+  if (!legacy) {
+    // Broadcast: one row — when it was last saved and how big, with
+    // Refresh and Download on the right.
+    return (
+      <section>
+        <LabelTiny className="mb-2">Local backup · this device</LabelTiny>
+        <div className="st-rows">
+          <div className="st-row">
+            <div className="min-w-0">
+              <p className="a">{meta ? `Last saved ${timeAgo(meta.savedAt)} · ${(meta.size / 1024 / 1024 >= 1 ? `${(meta.size / 1024 / 1024).toFixed(1)} MB` : `${(meta.size / 1024).toFixed(0)} KB`)}` : 'No local copy yet'}</p>
+              <p className="b">Kept on {meta?.deviceLabel ?? 'this device'} and works offline. Refreshed weekly when you open the app.</p>
+            </div>
+            <button type="button" className="st-btn" onClick={handleDownload} disabled={busy !== 'idle' || !meta}>
+              {busy === 'downloading' ? '…' : 'Download'}
+            </button>
+            <button type="button" className="st-btn primary" onClick={handleCapture} disabled={busy !== 'idle'}>
+              {busy === 'capturing' ? 'Saving…' : 'Refresh'}
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
   return (
     <section>
       <LabelTiny className="mb-2">Local backup · this device</LabelTiny>

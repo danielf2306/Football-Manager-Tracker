@@ -362,3 +362,47 @@
 @media (min-width: 768px) {
   html[data-design="broadcast"] .at-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
+
+/* ─── Game version (FM26 / FM27) ────────────────────────────────────── */
+.gv-chip { display: inline-block; padding: 1px 6px; margin-right: 7px; border-radius: 5px; background: var(--surface-3);
+  color: var(--ink-2); font-size: 10.5px; font-weight: 800; letter-spacing: .03em; vertical-align: 1px; }
+.gv-pick { display: inline-flex; gap: 4px; padding: 4px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--line); }
+.gv-pick button { height: 32px; padding: 0 12px; border-radius: 8px; border: 0; background: transparent; color: var(--ink-2);
+  font-size: 12px; font-weight: 800; cursor: pointer; }
+.gv-pick button.on { background: var(--team, var(--accent)); color: var(--on-team, #fff); }
+.fmsaves .sv-tabs { display: inline-flex; gap: 4px; padding: 5px; margin: 20px auto 0; border-radius: 14px;
+  background: var(--surface-2); border: 1px solid var(--line-soft); align-self: flex-start; }
+.fmsaves.sv-b .sv-tabs { margin-left: max(20px, calc((100% - 1116px) / 2)); }
+.fmsaves .sv-tabs button { height: 38px; padding: 0 14px; border-radius: 10px; border: 0; background: transparent; color: var(--ink-2);
+  font-size: 13px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.fmsaves .sv-tabs button .n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--surface-3);
+  font-size: 10.5px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-2); }
+.fmsaves .sv-tabs button.on { background: var(--team, var(--accent)); color: var(--on-team, #fff); }
+.fmsaves .sv-tabs button.on .n { background: rgba(0,0,0,.18); color: inherit; }
+
+/* Header pickers (Broadcast): "● Maccabi Haifa ▾" / "● Ligat Ha'Al 2026/27 ▾". */
+.hdr-pick { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: 11px;
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); font-size: 13px; font-weight: 800;
+  max-width: 240px; }
+.hdr-pick:hover { border-color: color-mix(in srgb, var(--team) 45%, var(--line)); }
+.hdr-pick-dot { width: 8px; height: 8px; border-radius: 999px; flex: none; }
+.hdr-more { flex: none; width: 38px; height: 38px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); font-size: 16px; display: inline-flex; align-items: center; justify-content: center; }
+
+/* League table as one card on Broadcast Home. */
+.lt-card { border-radius: 16px; border: 1px solid var(--line-soft); background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: blur(8px); padding: 14px 16px 12px; }
+.lt-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin: -2px -16px 12px; padding: 2px 16px 12px; border-bottom: 1px solid var(--line-soft); }
+.lt-head > div { margin-bottom: 0 !important; }
+.lt-title { font-size: 16px; font-weight: 800; color: var(--ink); }
+.lt-card > .fmx-glass { background: transparent !important; border-color: transparent !important; box-shadow: none !important;
+  backdrop-filter: none !important; margin: 0 -16px; border-radius: 0; border-top: 1px solid var(--line-soft) !important; }
+/* Season review "Match stats": a grid of tiles in Broadcast (3 per row on desktop). */
+.rv-card .rv-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 640px) { .rv-card .rv-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.rv-card .rv-metrics > .drow { border: 1px solid var(--line-soft) !important; border-radius: 10px; background: var(--surface); padding: 10px 12px; }
+/* Competition page trophy image as one compact row (Broadcast). */
+.tu-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); }
+.tu-img { width: 52px; height: 52px; flex: none; border-radius: 12px; border: 1px dashed var(--line); background: var(--surface); display: flex; align-items: center; justify-content: center; }
+.tu-t { font-size: 13.5px; font-weight: 800; color: var(--ink); }
+.tu-s { font-size: 11.5px; color: var(--ink-3); margin-top: 1px; }

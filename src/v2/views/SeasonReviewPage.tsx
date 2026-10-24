@@ -554,6 +554,7 @@ function MatchOfTheSeason({
 function SeasonArc({ review, onSelectMatch }: { review: ReviewResponse; onSelectMatch?: (id: number) => void }) {
   const { points, best, worst, scope } = review.arc;
   const [hover, setHover] = React.useState<number | null>(null);
+  const { legacy } = usePreferences();
   if (scope !== 'league' || points.length < 2) {
     return (
       <Section title="📈 Season arc" rule="Cumulative league points (win 3, draw 1) — league matches only; cups and Europe don't count.">
@@ -570,7 +571,12 @@ function SeasonArc({ review, onSelectMatch }: { review: ReviewResponse; onSelect
   const padT = 12;
   const padB = 22;
   const maxY = Math.max(3, points[points.length - 1].cumPoints);
-  const x = (i: number) => padL + (i / (points.length - 1)) * (W - padL - padR);
+  // Legacy plots a line end to end; Broadcast centres each matchday's bar
+  // in its own slot, so marks, bands and hit targets use the same x.
+  const x = (i: number) =>
+    legacy
+      ? padL + (i / (points.length - 1)) * (W - padL - padR)
+      : padL + ((W - padL - padR) / points.length) * (i + 0.5);
   const y = (v: number) => padT + (1 - v / maxY) * (H - padT - padB);
   const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.cumPoints).toFixed(1)}`).join(' ');
   const ticks = [0, Math.round(maxY / 2), maxY];
@@ -617,7 +623,29 @@ function SeasonArc({ review, onSelectMatch }: { review: ReviewResponse; onSelect
           ))}
           <text x={padL} y={H - 6} fontSize={9} fill="var(--ink-4)">1</text>
           <text x={W - padR} y={H - 6} textAnchor="end" fontSize={9} fill="var(--ink-4)">{points.length}</text>
-          <path d={path} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          {legacy ? (
+            <path d={path} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          ) : (
+            // Broadcast: one bar per matchday, height = points so far,
+            // coloured by that match's result.
+            points.map((p, i) => {
+              const slot = (W - padL - padR) / points.length;
+              const bw = Math.max(3, slot * 0.72);
+              const cx = padL + slot * (i + 0.5);
+              return (
+                <rect
+                  key={'b' + p.matchId}
+                  x={cx - bw / 2}
+                  y={y(p.cumPoints)}
+                  width={bw}
+                  height={Math.max(1.5, H - padB - y(p.cumPoints))}
+                  rx={2}
+                  fill={p.result === 'W' ? 'var(--pos)' : p.result === 'L' ? 'var(--neg)' : 'var(--ink-4)'}
+                  opacity={hover == null || hover === i ? 1 : 0.55}
+                />
+              );
+            })
+          )}
           {h && hover != null && (
             <>
               <line x1={x(hover)} x2={x(hover)} y1={padT} y2={H - padB} stroke="var(--ink-4)" strokeWidth={1} strokeDasharray="3 3" />
@@ -1154,7 +1182,7 @@ function Metrics({
       title="📐 Match stats"
       rule={`Per-match averages over the matches that have the stat recorded (a 0 counts as not recorded)${prevName ? `, against ${prevName}` : ''}. The arrow is green when the change is in the good direction.`}
     >
-      <div className="panel">
+      <div className="panel rv-metrics">
         {rows.map((m, i) => {
           const delta = m.current != null && m.previous != null ? m.current - m.previous : null;
           const good = delta != null && (m.higherIsBetter ? delta > 0 : delta < 0);

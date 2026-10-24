@@ -9,11 +9,22 @@
  * which is fine because the stages are strictly sequential in practice
  * (auth probe → saves fetch → first screen).
  */
-export function setBootStatus(text: string): void {
+export function setBootStatus(text: string, step?: number): void {
   if (typeof document === 'undefined') return;
   const el = document.getElementById('fm-boot-status');
   if (!el) return;
   el.textContent = text;
+  if (step != null) setBootStep(step);
+}
+
+/** Light the stage dots: earlier stages done, `step` (0-based) current. */
+export function setBootStep(step: number): void {
+  if (typeof document === 'undefined') return;
+  const dots = document.querySelectorAll('#fm-boot-steps i');
+  dots.forEach((d, i) => {
+    d.classList.toggle('done', i < step);
+    d.classList.toggle('on', i === step);
+  });
 }
 
 /**

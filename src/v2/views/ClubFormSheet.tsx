@@ -1,4 +1,6 @@
 import * as React from 'react';
+import { DEFAULT_GAME_VERSION } from '@/src/gameVersion';
+import { GameVersionPicker } from '../components/GameVersionPicker';
 import { Sheet } from '@/src/components/ui/Sheet';
 import { readableForeground } from '@/src/lib/theme';
 import { clubBrandColors } from '../lib/clubColor';
@@ -68,6 +70,7 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
     mode === 'switch-club' ? props.currentTeamColor2 ?? DEFAULT_SECONDARY : DEFAULT_SECONDARY;
 
   const [saveName, setSaveName] = React.useState('');
+  const [gameVersion, setGameVersion] = React.useState<string>(DEFAULT_GAME_VERSION);
   const [teamName, setTeamName] = React.useState(initialTeamName);
   const [teamColor, setTeamColor] = React.useState(initialTeamColor);
   const [teamColor2, setTeamColor2] = React.useState(initialTeamColor2);
@@ -129,7 +132,7 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
         const createRes = await fetch('/api/saves', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: saveName.trim() }),
+          body: JSON.stringify({ name: saveName.trim(), gameVersion }),
         });
         const createJson = await createRes.json().catch(() => ({}));
         if (!createRes.ok) throw new Error(createJson.error || `HTTP ${createRes.status}`);
@@ -221,6 +224,13 @@ export function ClubFormSheet(props: ClubFormSheetProps) {
             <span className="ul">Save name</span>
             <input className="lf" value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="e.g. Leicester revival" autoFocus />
           </label>
+        )}
+
+        {mode === 'new-save' && (
+          <div className="uline">
+            <span className="ul">Game</span>
+            <GameVersionPicker value={gameVersion} onChange={setGameVersion} />
+          </div>
         )}
 
         <label className="uline">

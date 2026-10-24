@@ -11,6 +11,7 @@ import { ShortNamePanel, DisplayNamePanel, LogoPanel } from './TeamProfileSheet'
 import { playerDisplayName } from '../lib/playerDisplay';
 import '../styles/sheets.css';
 import { usePreferences } from '../hooks/PreferencesProvider';
+import { gameVersionOf } from '@/src/gameVersion';
 import { Settings as SettingsIcon, LayoutGrid, Pencil } from 'lucide-react';
 import '../styles/saves.css';
 import '../styles/home.css';
@@ -144,7 +145,7 @@ export function SaveLanding({
             <ClubCrest name={save.team_name ?? save.name} size={74} radius={18} fontSize={20} />
             <div className="min-w-0">
               <div className="nm">{save.team_name ?? save.name}</div>
-              <div className="sb">{leagueLine}</div>
+              <div className="sb">{!legacy && <span className="gv-chip">{gameVersionOf(save)}</span>}{leagueLine}</div>
             </div>
             <span aria-hidden className="ident-pencil">{legacy ? '✎' : <Pencil size={14} />}</span>
           </button>

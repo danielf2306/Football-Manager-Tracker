@@ -45,6 +45,7 @@ export const PG_SCHEMA = `
     name TEXT NOT NULL,
     current_tenure_id INTEGER,
     is_archived INTEGER DEFAULT 0,
+    game_version TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
 
@@ -823,6 +824,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE seasons ADD COLUMN tenure_id INTEGER', label: 'tenure_id' },
   { sql: 'ALTER TABLE saves ADD COLUMN current_tenure_id INTEGER', label: 'current_tenure_id' },
   { sql: 'ALTER TABLE saves ADD COLUMN is_archived INTEGER DEFAULT 0', label: 'is_archived' },
+  { sql: 'ALTER TABLE saves ADD COLUMN game_version TEXT', label: 'game_version' },
   { sql: 'ALTER TABLE players ADD COLUMN signed_from TEXT', label: 'signed_from' },
   { sql: 'ALTER TABLE players ADD COLUMN transfer_type TEXT', label: 'transfer_type' },
   { sql: 'ALTER TABLE players ADD COLUMN transfer_fee TEXT', label: 'transfer_fee' },
@@ -2564,6 +2566,13 @@ export async function initPgDb(): Promise<Db> {
   // Add is_archived to saves if missing (for existing PG databases)
   try {
     await db.run(`ALTER TABLE saves ADD COLUMN IF NOT EXISTS is_archived INTEGER DEFAULT 0`);
+  } catch (e: any) {
+    if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
+  }
+
+  // Which FM the save is played in ("FM26") — NULL reads as FM26 in the UI.
+  try {
+    await db.run(`ALTER TABLE saves ADD COLUMN IF NOT EXISTS game_version TEXT`);
   } catch (e: any) {
     if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
   }
