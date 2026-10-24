@@ -220,6 +220,16 @@ describe('a scored penalty — incident 2 (Maccabi Haifa 5-2 Celtic, Høgh 30\')
     ]);
     expect(reportOppositionGoals(r, 'home')).toEqual(g.opposition_goal_events);
   });
+  it('an assister the player rows leave out still gets the assist (Bruninho 48\')', () => {
+    expect(r.players.some((p) => p.name === 'Bruninho')).toBe(false);
+    expect(reportGoals(r, 'home')!.goal_events.find((e) => e.minute === 48)).toMatchObject({ player_name: 'Rayan', assist_player_name: 'Bruninho' });
+    const extra = reportPlayers(r, 'home').filter((p) => p.rating == null);
+    expect(extra).toEqual([{ name: 'Bruninho', goals: 0, assists: 1 }]);
+  });
+  it('but nobody is added from a capped tile', () => {
+    const capped = { ...r, homeGoals: 6 };
+    expect(reportPlayers(capped, 'home').filter((p) => p.rating == null)).toEqual([]);
+  });
   it('from their side it is our scorer\'s penalty', () => {
     expect(reportGoals(r, 'away')!.goal_events.filter((e) => e.is_penalty).map((e) => [e.minute, e.player_name])).toEqual([[30, 'Høgh']]);
   });

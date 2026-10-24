@@ -83,6 +83,12 @@ describe('describeEnrichment', () => {
     expect(describeEnrichment({ matchId: 1, foundBy: 'fm_match_id', matchFieldsFilled: [], playersUpdated: 0, playersAdded: [], fmIdsLinked: 0, minutesAdded: 0, goalsAdded: 0, conflicts: [] }))
       .toBe('Already complete — nothing to add.');
   });
+  it('names opposition goals and filled assists', () => {
+    expect(describeEnrichment({
+      matchId: 1, foundBy: 'date_score_opponent', matchFieldsFilled: [], playersUpdated: 0, playersAdded: ['Bruninho'],
+      fmIdsLinked: 0, minutesAdded: 0, goalsAdded: 0, oppositionGoalsAdded: 2, assistsAdded: 1, conflicts: [],
+    })).toBe('1 player added · 2 opposition goals · 1 assist filled');
+  });
 });
 
 describe('pairSameNameLeftovers', () => {

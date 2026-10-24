@@ -10693,7 +10693,7 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
       const { sendPush } = await import('./src/push.js');
       for (const e of enriched) {
         // A resend that adds nothing (only the same old differences) stays quiet.
-        const added = e.matchFieldsFilled.length + e.playersUpdated + e.playersAdded.length + e.fmIdsLinked + e.minutesAdded + e.goalsAdded + (e.oppositionGoalsAdded ?? 0);
+        const added = e.matchFieldsFilled.length + e.playersUpdated + e.playersAdded.length + e.fmIdsLinked + e.minutesAdded + e.goalsAdded + (e.oppositionGoalsAdded ?? 0) + (e.assistsAdded ?? 0);
         if (added === 0) continue;
         const ctx = await loadPushMatchContext(db, e.matchId);
         if (ctx) await sendPush(db, matchEnrichedMessage(ctx, inboxId, describeEnrichment(e)));
@@ -10985,6 +10985,23 @@ async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Rec
         matchId, scorerId, e.minute ?? null, e.is_own_goal ? 1 : 0, e.is_penalty ? 1 : 0, e.is_own_goal ? e.player_name : null, assistId,
       );
       summary.goalsAdded++;
+    }
+  } else if (events.length > 0) {
+    // Goals already recorded: fill an assister they lack (fill-only) — the
+    // same goal by minute and scorer.
+    const rows = await db.all(
+      'SELECT id, player_id, minute FROM match_goals WHERE match_id = ? AND assist_player_id IS NULL AND COALESCE(is_own_goal, 0) = 0',
+      matchId,
+    ) as Array<{ id: number; player_id: number | null; minute: number | null }>;
+    for (const e of events) {
+      if (e.is_own_goal || !e.assist_player_name) continue;
+      const scorerId = idByIncomingName.get(e.player_name) ?? null;
+      const assistId = idByIncomingName.get(e.assist_player_name) ?? null;
+      const row = rows.find((r) => scorerId != null && r.player_id === scorerId && Number(r.minute) === Number(e.minute));
+      if (!row || assistId == null) continue;
+      await db.run('UPDATE match_goals SET assist_player_id = ? WHERE id = ? AND assist_player_id IS NULL', assistId, row.id);
+      rows.splice(rows.indexOf(row), 1);
+      summary.assistsAdded = (summary.assistsAdded ?? 0) + 1;
     }
   }
   return summary;
@@ -15044,7 +15061,7 @@ app.get('/api/saves/:saveId/competitions/:comp', async (req, res) => {
               SUM(COALESCE(mps.goals, 0)) AS goals,
               SUM(COALESCE(mps.assists, 0)) AS assists,
               COUNT(mps.id) AS apps,
-              AVG(mps.rating) AS avg_rating,
+              AVG(NULLIF(mps.rating, 0)) AS avg_rating,
               (CASE WHEN EXISTS (SELECT 1 FROM player_photos pp WHERE pp.player_id = p.id) THEN 1 ELSE 0 END) AS has_photo
        FROM match_player_stats mps
        JOIN matches m ON mps.match_id = m.id

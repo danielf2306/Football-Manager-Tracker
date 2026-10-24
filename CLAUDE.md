@@ -375,7 +375,12 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   when their side does (`reportOppositionGoals()` — opposition goals only,
   never our `goal_events`, so it creates no match). A tile with any other
   code — or a side whose penalty xG (xG beyond npxG) has no code-2 row, a
-  likely miss — makes no goals: a penalty is never saved as a plain goal), a league table (→ `league_table_snapshots`,
+  likely miss — makes no goals: a penalty is never saved as a plain goal.
+  FM's player rows don't always list everyone: a scorer / assister of ours
+  the tile names but the rows leave out is added by the tile's name with
+  goals + assists and no rating (`eventOnlyPlayers`, complete tiles only),
+  and back-fill fills a missing assister on goals the app already has
+  (same minute + scorer, fill-only)), a league table (→ `league_table_snapshots`,
   `league_table_update` push), a UEFA knockout round (merged into the stored
   tree → `saveKnockoutBracket`), and the schedule tile (→ `upcoming_fixtures`,
   shown as "Next matches" on Home, `upcoming_fixtures` push when the next
