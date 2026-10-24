@@ -9,6 +9,7 @@ import { useToast } from '../hooks/ToastProvider';
 import { onDataChanged } from '../hooks/useFetch';
 import { ClubCrest } from '../components/ClubCrest';
 import '../styles/sheets.css';
+import { alignFeeders } from '../lib/bracketFeeders';
 
 /* ──────────────────────────────────────────────────────────────────────────
    KnockoutBracketSheet — UEFA knockout bracket (R16 → QF → SF → Final,
@@ -569,6 +570,12 @@ export function BracketTree({
     }
     return map;
   }, [ties]);
+  // Playoff rows follow the R16 draw: each sits beside the tie its winner
+  // reached, and only those rows are joined (src/v2/lib/bracketFeeders.ts).
+  const feed = React.useMemo(
+    () => alignFeeders(byRound.playoff, byRound.r16, ROUND_LAYOUT[0].slots),
+    [byRound],
+  );
 
   if (ties.length === 0) {
     return <div className="hint">Bracket is empty.</div>;
@@ -601,9 +608,10 @@ export function BracketTree({
       const fromInfo = ROUND_LAYOUT.find((r) => r.key === from)!;
       const toInfo = ROUND_LAYOUT.find((r) => r.key === to)!;
       const converges = fromInfo.slots > toInfo.slots; // R16→QF, QF→SF, SF→Final
-      // Playoff→R16 is 1:1 (same slot). Others are 2:1 (slot/2).
+      // Playoff→R16 is 1:1 (rows aligned by alignFeeders). Others are 2:1 (slot/2).
       for (let s = 0; s < fromInfo.slots; s++) {
-        const sourceTie = byRound[from][s];
+        if (from === 'playoff' && !feed.linked[s]) continue;
+        const sourceTie = from === 'playoff' ? feed.slots[s] ?? undefined : byRound[from][s];
         const targetSlot = converges ? Math.floor(s / 2) : s;
         const yA = yOf(from, s) + CARD_H / 2;
         const yB = yOf(to, targetSlot) + CARD_H / 2;
@@ -620,7 +628,7 @@ export function BracketTree({
     }
 
     return paths;
-  }, [byRound, isUserTie]);
+  }, [byRound, feed, isUserTie]);
 
   const stroke = (c: ConnectorColour) =>
     c === 'user'
@@ -691,7 +699,7 @@ export function BracketTree({
         {/* Real + ghost tie cards, absolute-positioned by (round, slot) */}
         {ROUND_LAYOUT.map((r) =>
           Array.from({ length: r.slots }).map((_, slot) => {
-            const tie = byRound[r.key][slot];
+            const tie = r.key === 'playoff' ? feed.slots[slot] ?? undefined : byRound[r.key][slot];
             const left = xOf(r.col);
             const top = HEADER_H + yOf(r.key, slot);
             return (

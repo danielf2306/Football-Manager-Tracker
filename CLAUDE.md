@@ -346,7 +346,10 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   `european_knockouts` pushes (our draw / progress / exit, the champion).
   The screen importer confirmed FM's "Knock Out Play Off Round" and "Round
   of 16"; QF / SF / Final names are still unconfirmed, so unknown rounds are
-  rejected rather than guessed.
+  rejected rather than guessed. In the drawn tree (`BracketTree`) each
+  playoff tie is placed beside the R16 tie its winner reached
+  (`src/v2/lib/bracketFeeders.ts`) — the R16 draw, not the slot number,
+  decides who meets whom.
 - **Screens** (`POST /api/plugin/screens`, `src/pluginScreens.ts`): the
   plugin sends raw FM UI binding lines ("path = value"), cut down by a line
   filter — `SCREEN_LINE_FILTER` here and `LineFilter` in `ScreenCapture.cs`
