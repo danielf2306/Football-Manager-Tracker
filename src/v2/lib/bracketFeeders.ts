@@ -42,3 +42,48 @@ export function alignFeeders<T extends FeederTie>(
   }
   return { slots, linked };
 }
+
+/**
+ * A domestic cup round lined up with the next one. Every round is drawn
+ * anew, so the screen's order says nothing about who meets whom next: the
+ * two ties feeding next-round tie j go to rows 2j (its home club's) and
+ * 2j+1 (its away club's), and only those rows get a connector. Ties with
+ * no next-round match keep the free rows, unlinked. Before the next draw
+ * the order stays and every row links to its ghost.
+ */
+export function alignCupRound<T extends FeederTie>(
+  ties: T[],
+  next: Array<FeederTie | null | undefined>,
+  rows: number,
+): { slots: Array<T | null>; linked: boolean[] } {
+  const slots: Array<T | null> = Array.from({ length: rows }, () => null);
+  const linked = Array.from({ length: rows }, () => false);
+  if (!next.some(Boolean)) {
+    ties.slice(0, rows).forEach((t, i) => { slots[i] = t; linked[i] = true; });
+    return { slots, linked };
+  }
+  const reached = (t: T) => (t.winner_team ? [t.winner_team] : [t.home_team, t.away_team]).map(key).filter(Boolean);
+  const left: T[] = [];
+  for (const t of ties) {
+    const teams = reached(t);
+    let placed = false;
+    next.forEach((n, j) => {
+      if (placed || !n) return;
+      for (const [side, club] of [[0, n.home_team], [1, n.away_team]] as const) {
+        const row = 2 * j + side;
+        if (!placed && row < rows && slots[row] == null && teams.includes(key(club))) {
+          slots[row] = t;
+          linked[row] = true;
+          placed = true;
+        }
+      }
+    });
+    if (!placed) left.push(t);
+  }
+  for (const t of left) {
+    const free = slots.findIndex((s) => s == null);
+    if (free < 0) break;
+    slots[free] = t;
+  }
+  return { slots, linked };
+}

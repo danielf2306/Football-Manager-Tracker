@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { alignFeeders } from './bracketFeeders';
+import { alignFeeders, alignCupRound } from './bracketFeeders';
 
 const tie = (home: string | null, away: string | null, winner: string | null = null) => ({ home_team: home, away_team: away, winner_team: winner });
 
@@ -34,6 +34,32 @@ describe('alignFeeders', () => {
   it('keeps the order and links every row before the R16 draw', () => {
     const { slots, linked } = alignFeeders(playoff, [], 8);
     expect(slots.slice(0, 4).map((s) => s?.home_team)).toEqual(['Juventus', 'Lille', 'Chelsea', 'Real Madrid']);
+    expect(linked.slice(0, 4)).toEqual([true, true, true, true]);
+  });
+});
+
+describe('alignCupRound', () => {
+  const r32 = [
+    tie('Bnei Reineh', 'Maccabi Jaffa', 'Bnei Reineh'),
+    tie('Hapoel Acre', 'Maccabi Haifa', 'Maccabi Haifa'),
+    tie('Kiryat-Shmona', 'Hapoel Nof HaGalil', 'Kiryat-Shmona'),
+    tie('FC Sderot', 'Hapoel Haifa', 'Hapoel Haifa'),
+  ];
+  it('puts both feeders of a next-round tie in its two rows, home club first', () => {
+    const r16 = [tie('Kiryat-Shmona', 'Maccabi Haifa'), tie('Hapoel Haifa', 'Bnei Reineh')];
+    const { slots, linked } = alignCupRound(r32, r16, 4);
+    expect(slots.map((s) => s?.winner_team)).toEqual(['Kiryat-Shmona', 'Maccabi Haifa', 'Hapoel Haifa', 'Bnei Reineh']);
+    expect(linked).toEqual([true, true, true, true]);
+  });
+  it('leaves a tie with no next-round match unlinked in a free row', () => {
+    const { slots, linked } = alignCupRound(r32, [tie('Maccabi Haifa', 'Hapoel Haifa')], 4);
+    expect(slots.slice(0, 2).map((s) => s?.winner_team)).toEqual(['Maccabi Haifa', 'Hapoel Haifa']);
+    expect(linked).toEqual([true, true, false, false]);
+    expect(slots.slice(2).map((s) => s?.winner_team)).toEqual(['Bnei Reineh', 'Kiryat-Shmona']);
+  });
+  it('keeps the screen order before the next draw', () => {
+    const { slots, linked } = alignCupRound(r32, [], 16);
+    expect(slots.slice(0, 4)).toEqual(r32);
     expect(linked.slice(0, 4)).toEqual([true, true, true, true]);
   });
 });

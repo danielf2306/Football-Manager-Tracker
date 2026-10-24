@@ -9,7 +9,7 @@ import { useToast } from '../hooks/ToastProvider';
 import { onDataChanged } from '../hooks/useFetch';
 import { ClubCrest } from '../components/ClubCrest';
 import '../styles/sheets.css';
-import { alignFeeders } from '../lib/bracketFeeders';
+import { alignFeeders, alignCupRound } from '../lib/bracketFeeders';
 
 /* ──────────────────────────────────────────────────────────────────────────
    KnockoutBracketSheet — UEFA knockout bracket (R16 → QF → SF → Final,
@@ -27,9 +27,10 @@ const MAX_DIM = 1600;
 const JPEG_QUALITY = 0.85;
 const MAX_IMAGES = 4;
 
-type RoundKey = 'playoff' | 'r16' | 'qf' | 'sf' | 'final';
+type RoundKey = 'r32' | 'playoff' | 'r16' | 'qf' | 'sf' | 'final';
 
 const ROUND_META: Record<RoundKey, { label: string; order: number }> = {
+  r32: { label: 'Round of 32', order: -1 },
   playoff: { label: 'Playoff', order: 0 },
   r16: { label: 'Round of 16', order: 1 },
   qf: { label: 'Quarter-Final', order: 2 },
@@ -509,31 +510,34 @@ const BASE_STEP = 88;
 const TOP_PAD = 18;
 const HEADER_H = 28;
 const TOTAL_W = 5 * COL_SPAN - COL_GUTTER;
-const TOTAL_H = TOP_PAD + 8 * BASE_STEP;
 
-const ROUND_LAYOUT: Array<{ key: RoundKey; label: string; col: number; slots: number }> = [
-  { key: 'playoff', label: 'Playoff', col: 0, slots: 8 },
-  { key: 'r16', label: 'Round of 16', col: 1, slots: 8 },
-  { key: 'qf', label: 'Quarter-Final', col: 2, slots: 4 },
-  { key: 'sf', label: 'Semi-Final', col: 3, slots: 2 },
-  { key: 'final', label: 'Final', col: 4, slots: 1 },
+/** A column: its round, how many cards, and its depth — a card at level L
+ *  sits on the midpoint of the two level-(L-1) cards feeding it. */
+type LayoutRound = { key: RoundKey; label: string; col: number; slots: number; level: number };
+
+/** UEFA: the play-off feeds the R16 one-to-one, then halves. */
+const UEFA_LAYOUT: LayoutRound[] = [
+  { key: 'playoff', label: 'Playoff', col: 0, slots: 8, level: 0 },
+  { key: 'r16', label: 'Round of 16', col: 1, slots: 8, level: 0 },
+  { key: 'qf', label: 'Quarter-Final', col: 2, slots: 4, level: 1 },
+  { key: 'sf', label: 'Semi-Final', col: 3, slots: 2, level: 2 },
+  { key: 'final', label: 'Final', col: 4, slots: 1, level: 3 },
 ];
 
-/** Y of a card's TOP for (round, slot). Centre of card = this + CARD_H/2. */
-function yOf(round: RoundKey, slot: number): number {
-  switch (round) {
-    case 'playoff':
-    case 'r16':
-      return TOP_PAD + slot * BASE_STEP;
-    case 'qf':
-      // Midpoint of (2i, 2i+1): y_center = TOP_PAD + (2i+0.5)*BASE_STEP + CARD_H/2
-      // → y_top = y_center - CARD_H/2 = TOP_PAD + (2i+0.5)*BASE_STEP
-      return TOP_PAD + (slot * 2 + 0.5) * BASE_STEP;
-    case 'sf':
-      return TOP_PAD + (slot * 4 + 1.5) * BASE_STEP;
-    case 'final':
-      return TOP_PAD + 3.5 * BASE_STEP;
-  }
+/** A domestic cup from its 32-team round: every round halves. */
+const CUP_LAYOUT: LayoutRound[] = [
+  { key: 'r32', label: 'Round of 32', col: 0, slots: 16, level: 0 },
+  { key: 'r16', label: 'Round of 16', col: 1, slots: 8, level: 1 },
+  { key: 'qf', label: 'Quarter-Final', col: 2, slots: 4, level: 2 },
+  { key: 'sf', label: 'Semi-Final', col: 3, slots: 2, level: 3 },
+  { key: 'final', label: 'Final', col: 4, slots: 1, level: 4 },
+];
+
+/** Y of a card's TOP at (level, slot): the midpoint of the 2^level
+ *  first-column rows it covers. Centre of card = this + CARD_H/2. */
+function yOf(level: number, slot: number): number {
+  const span = 2 ** level;
+  return TOP_PAD + (slot * span + (span - 1) / 2) * BASE_STEP;
 }
 
 function xOf(col: number): number {
@@ -554,13 +558,18 @@ export function BracketTree({
   ties,
   userTeamName,
   fit = false,
+  variant = 'uefa',
 }: {
   ties: KnockoutTie[];
   userTeamName: string | null;
   /** Zoomed out: the whole tree scaled down to the container's width
    *  instead of scrolling sideways. */
   fit?: boolean;
+  /** 'cup': a domestic cup from its 32-team round (State Cup). */
+  variant?: 'uefa' | 'cup';
 }) {
+  const layout = variant === 'cup' ? CUP_LAYOUT : UEFA_LAYOUT;
+  const totalH = TOP_PAD + layout[0].slots * BASE_STEP;
   const boxRef = React.useRef<HTMLDivElement>(null);
   const [boxW, setBoxW] = React.useState(0);
   React.useEffect(() => {
@@ -575,7 +584,7 @@ export function BracketTree({
   // Group ties by round, sorted by slot.
   const byRound = React.useMemo<Record<RoundKey, KnockoutTie[]>>(() => {
     const map: Record<RoundKey, KnockoutTie[]> = {
-      playoff: [], r16: [], qf: [], sf: [], final: [],
+      r32: [], playoff: [], r16: [], qf: [], sf: [], final: [],
     };
     for (const t of ties) {
       if (map[t.round_key]) map[t.round_key].push(t);
@@ -585,12 +594,34 @@ export function BracketTree({
     }
     return map;
   }, [ties]);
-  // Playoff rows follow the R16 draw: each sits beside the tie its winner
-  // reached, and only those rows are joined (src/v2/lib/bracketFeeders.ts).
-  const feed = React.useMemo(
-    () => alignFeeders(byRound.playoff, byRound.r16, ROUND_LAYOUT[0].slots),
-    [byRound],
-  );
+  // Each column's cards in display order, and which rows get a connector
+  // (src/v2/lib/bracketFeeders.ts). UEFA: the play-off follows the R16 draw
+  // (each tie beside the one its winner reached); the rest go by slot. Cup:
+  // every round is drawn anew, so each lines up with the next, from the
+  // final back.
+  const arranged = React.useMemo(() => {
+    const slots = {} as Record<RoundKey, Array<KnockoutTie | null>>;
+    const linked = {} as Record<RoundKey, boolean[]>;
+    const bySlot = (r: LayoutRound) => {
+      slots[r.key] = Array.from({ length: r.slots }, (_, i) => byRound[r.key][i] ?? null);
+      linked[r.key] = Array.from({ length: r.slots }, () => true);
+    };
+    if (variant === 'cup') {
+      for (let i = layout.length - 1; i >= 0; i--) {
+        const r = layout[i];
+        if (i === layout.length - 1) { bySlot(r); continue; }
+        const a = alignCupRound<KnockoutTie>(byRound[r.key], slots[layout[i + 1].key], r.slots);
+        slots[r.key] = a.slots;
+        linked[r.key] = a.linked;
+      }
+    } else {
+      for (const r of layout) bySlot(r);
+      const feed = alignFeeders<KnockoutTie>(byRound.playoff, byRound.r16, layout[0].slots);
+      slots.playoff = feed.slots;
+      linked.playoff = feed.linked;
+    }
+    return { slots, linked };
+  }, [byRound, layout, variant]);
 
   if (ties.length === 0) {
     return <div className="hint">Bracket is empty.</div>;
@@ -612,24 +643,16 @@ export function BracketTree({
   const connectors = React.useMemo(() => {
     const paths: Array<{ d: string; colour: ConnectorColour }> = [];
 
-    const pairs: Array<[RoundKey, RoundKey]> = [
-      ['playoff', 'r16'],
-      ['r16', 'qf'],
-      ['qf', 'sf'],
-      ['sf', 'final'],
-    ];
-
-    for (const [from, to] of pairs) {
-      const fromInfo = ROUND_LAYOUT.find((r) => r.key === from)!;
-      const toInfo = ROUND_LAYOUT.find((r) => r.key === to)!;
-      const converges = fromInfo.slots > toInfo.slots; // R16→QF, QF→SF, SF→Final
-      // Playoff→R16 is 1:1 (rows aligned by alignFeeders). Others are 2:1 (slot/2).
+    for (let i = 0; i + 1 < layout.length; i++) {
+      const fromInfo = layout[i];
+      const toInfo = layout[i + 1];
+      const converges = fromInfo.slots > toInfo.slots; // 2:1 (slot/2); UEFA play-off→R16 is 1:1
       for (let s = 0; s < fromInfo.slots; s++) {
-        if (from === 'playoff' && !feed.linked[s]) continue;
-        const sourceTie = from === 'playoff' ? feed.slots[s] ?? undefined : byRound[from][s];
+        if (!arranged.linked[fromInfo.key][s]) continue;
+        const sourceTie = arranged.slots[fromInfo.key][s] ?? undefined;
         const targetSlot = converges ? Math.floor(s / 2) : s;
-        const yA = yOf(from, s) + CARD_H / 2;
-        const yB = yOf(to, targetSlot) + CARD_H / 2;
+        const yA = yOf(fromInfo.level, s) + CARD_H / 2;
+        const yB = yOf(toInfo.level, targetSlot) + CARD_H / 2;
         const xA = xOf(fromInfo.col) + CARD_W;
         const xB = xOf(toInfo.col);
         const colour: ConnectorColour =
@@ -643,7 +666,7 @@ export function BracketTree({
     }
 
     return paths;
-  }, [byRound, feed, isUserTie]);
+  }, [arranged, layout, isUserTie]);
 
   const stroke = (c: ConnectorColour) =>
     c === 'user'
@@ -653,7 +676,7 @@ export function BracketTree({
         : 'var(--line)';
   const strokeWidth = (c: ConnectorColour) => (c === 'default' ? 1.2 : 1.8);
 
-  const treeH = TOTAL_H + HEADER_H + 8;
+  const treeH = totalH + HEADER_H + 8;
   return (
     <div
       ref={boxRef}
@@ -671,7 +694,7 @@ export function BracketTree({
         }}
       >
         {/* Round headers across the top */}
-        {ROUND_LAYOUT.map((r) => (
+        {layout.map((r) => (
           <div
             key={`head-${r.key}`}
             style={{
@@ -700,10 +723,10 @@ export function BracketTree({
             left: 0,
             top: HEADER_H,
             width: TOTAL_W,
-            height: TOTAL_H,
+            height: totalH,
             pointerEvents: 'none',
           }}
-          viewBox={`0 0 ${TOTAL_W} ${TOTAL_H}`}
+          viewBox={`0 0 ${TOTAL_W} ${totalH}`}
           preserveAspectRatio="none"
           aria-hidden
         >
@@ -719,11 +742,11 @@ export function BracketTree({
         </svg>
 
         {/* Real + ghost tie cards, absolute-positioned by (round, slot) */}
-        {ROUND_LAYOUT.map((r) =>
+        {layout.map((r) =>
           Array.from({ length: r.slots }).map((_, slot) => {
-            const tie = r.key === 'playoff' ? feed.slots[slot] ?? undefined : byRound[r.key][slot];
+            const tie = arranged.slots[r.key][slot] ?? undefined;
             const left = xOf(r.col);
-            const top = HEADER_H + yOf(r.key, slot);
+            const top = HEADER_H + yOf(r.level, slot);
             return (
               <div
                 key={`${r.key}-${slot}`}
@@ -744,7 +767,7 @@ export function BracketTree({
           style={{
             position: 'absolute',
             left: xOf(4),
-            top: HEADER_H + yOf('final', 0) + CARD_H + 8,
+            top: HEADER_H + yOf(layout[layout.length - 1].level, 0) + CARD_H + 8,
             width: CARD_W,
             display: 'flex',
             flexDirection: 'column',

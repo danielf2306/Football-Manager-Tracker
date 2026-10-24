@@ -87,3 +87,24 @@ describe('bracketChanges', () => {
       .toEqual([{ type: 'advanced', round: 'final', opponent: 'Roma' }]);
   });
 });
+
+describe('a domestic cup bracket (State Cup, from its 32-team round)', () => {
+  it('is accepted with r32 ties, single-match scores kept', () => {
+    const r = normalizePluginBracket({
+      competition: 'State Cup',
+      ties: [
+        { round_key: 'r32', home_team: 'Hapoel Acre', away_team: 'Maccabi Haifa', leg1_home_score: 0, leg1_away_score: 4, agg_home: 0, agg_away: 4, winner_team: 'Maccabi Haifa' },
+        { round_key: 'r32', home_team: 'Hapoel Afula', away_team: 'Hapoel Hadera', leg1_home_score: 2, leg1_away_score: 3, agg_home: 2, agg_away: 3, winner_team: 'Hapoel Hadera' },
+      ],
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.competition).toBe('State Cup');
+    expect(r.ties.map((t) => [t.round_key, t.slot, t.leg1_home_score, t.agg_away, t.winner_team])).toEqual([
+      ['r32', 0, 0, 4, 'Maccabi Haifa'], ['r32', 1, 2, 3, 'Hapoel Hadera'],
+    ]);
+  });
+  it('still refuses a league', () => {
+    expect(normalizePluginBracket({ competition: "Ligat Ha'Al", ties: [{ round_key: 'r32', home_team: 'A', away_team: 'B' }] }).ok).toBe(false);
+  });
+});

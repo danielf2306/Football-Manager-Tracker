@@ -307,14 +307,22 @@ export function LeagueTableSection({
 
   // Cup competitions: no standings exist, straight to the BracketTree.
   if (inCupMode) {
+    const cupBracket = bracketsByCompetition?.[activeCompetition!] ?? null;
     return (
       <section className={framed ? 'lt-card' : 'mt-3 md:mt-4'}>
         {head}
+        {(cupBracket?.ties.length ?? 0) > 0 && (
+          <div className="flex items-center gap-1.5 mb-2">
+            <WholeBracketChip on={bracketFit} onToggle={() => setBracketFit((v) => !v)} />
+          </div>
+        )}
         <CupOrUefaBracketView
           competition={activeCompetition!}
-          bracket={bracketsByCompetition?.[activeCompetition!] ?? null}
+          bracket={cupBracket}
           userTeamName={teamName}
           onUpload={onOpenKnockoutBracket}
+          fit={bracketFit}
+          variant="cup"
         />
       </section>
     );
@@ -471,21 +479,7 @@ export function LeagueTableSection({
             </button>
           )}
           {showBracket && (bracketsByCompetition?.[activeCompetition!]?.ties.length ?? 0) > 0 && (
-            <button
-              type="button"
-              onClick={() => setBracketFit((v) => !v)}
-              aria-pressed={bracketFit}
-              title={bracketFit ? 'Back to full size' : 'Zoom out to see the whole bracket'}
-              className={
-                'shrink-0 px-2 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider border inline-flex items-center gap-1 ' +
-                (bracketFit
-                  ? 'team-bg-soft team-text team-border'
-                  : 'bg-[color:var(--surface-2)] text-[color:var(--ink-2)] border-[color:var(--line-soft)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]')
-              }
-            >
-              {bracketFit ? <ZoomIn size={11} aria-hidden /> : <ZoomOut size={11} aria-hidden />}
-              {bracketFit ? 'Full size' : 'Whole bracket'}
-            </button>
+            <WholeBracketChip on={bracketFit} onToggle={() => setBracketFit((v) => !v)} />
           )}
           {onUploadSnapshot && !showBracket && (
             <button
@@ -912,6 +906,27 @@ function shortCupLabel(cup: string): string {
   return cup.split(/\s+/)[0].slice(0, 6);
 }
 
+/** Zooms a bracket out to the card's width and back (BracketTree `fit`). */
+function WholeBracketChip({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={on}
+      title={on ? 'Back to full size' : 'Zoom out to see the whole bracket'}
+      className={
+        'shrink-0 px-2 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider border inline-flex items-center gap-1 ' +
+        (on
+          ? 'team-bg-soft team-text team-border'
+          : 'bg-[color:var(--surface-2)] text-[color:var(--ink-2)] border-[color:var(--line-soft)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]')
+      }
+    >
+      {on ? <ZoomIn size={11} aria-hidden /> : <ZoomOut size={11} aria-hidden />}
+      {on ? 'Full size' : 'Whole bracket'}
+    </button>
+  );
+}
+
 /** Shared bracket pane used both for cup chips (always) and for the UEFA
  *  "Bracket" chip post group stage. Either shows the BracketTree if the
  *  user has uploaded one, or an empty state with an upload CTA. */
@@ -922,6 +937,7 @@ function CupOrUefaBracketView({
   onUpload,
   hideUploadCta = false,
   fit = false,
+  variant = 'uefa',
 }: {
   competition: string;
   bracket: KnockoutBracket | null;
@@ -929,12 +945,13 @@ function CupOrUefaBracketView({
   onUpload: (() => void) | undefined;
   hideUploadCta?: boolean;
   fit?: boolean;
+  variant?: 'uefa' | 'cup';
 }) {
   if (bracket && bracket.ties.length > 0) {
     return (
       <KpiTile noPadding className="overflow-hidden">
         <div className="p-2">
-          <BracketTree ties={bracket.ties} userTeamName={userTeamName} fit={fit} />
+          <BracketTree ties={bracket.ties} userTeamName={userTeamName} fit={fit} variant={variant} />
         </div>
       </KpiTile>
     );

@@ -754,6 +754,19 @@ export function knockoutRoundKey(stage: string | null | undefined): 'playoff' | 
   return null;
 }
 
+/**
+ * A domestic cup round's bracket key. FM names them "Fourth Round" (the
+ * State Cup's 32-team round), … — names past that aren't confirmed, and the
+ * round is drawn anew each time, so the number of ties decides: 16 → r32,
+ * 8 → r16, 4 → qf, 2 → sf, 1 → final. Bigger rounds come before the
+ * bracket (null) — our tie in them is a match like any other.
+ */
+export function cupRoundKey(stage: string | null | undefined, ties: number): 'r32' | 'r16' | 'qf' | 'sf' | 'final' | null {
+  const named = knockoutRoundKey(stage);
+  if (named && named !== 'playoff') return named;
+  return ({ 16: 'r32', 8: 'r16', 4: 'qf', 2: 'sf', 1: 'final' } as const)[ties as 16 | 8 | 4 | 2 | 1] ?? null;
+}
+
 /** Our team's stats from a report, in the match row's columns. */
 export function reportMatchFields(report: MatchReport, side: 'home' | 'away'): Record<string, unknown> {
   const s = side === 'home' ? report.home : report.away;
