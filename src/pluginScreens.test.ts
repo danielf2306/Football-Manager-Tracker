@@ -24,6 +24,7 @@ import {
   reportPlayers,
   reportMatchLength,
   reportGoals,
+  reportOppositionGoals,
   eventMinute,
   unknownEventCodes,
 } from './pluginScreens';
@@ -199,6 +200,25 @@ describe("the report's Match Events tile — a missing match from INS alone", ()
   it('the filter keeps the tile', () => {
     const lines = fixture('report-events-vardar');
     expect(filterScreenLines(lines)).toHaveLength(lines.length);
+  });
+});
+
+describe('a tile capped at 10 events (Bnei Ein Mahil 1-14 Maccabi Haifa)', () => {
+  const r = parseMatchReport(fixture('report-cup-ein-mahil-14-1'))!;
+  it('lists only the first 10 of 15 goals, so ours never add up', () => {
+    expect(r.events).toHaveLength(10);
+    expect(reportGoals(r, 'away')).toBeNull();
+  });
+  it('their side does add up, so their scorer still lands', () => {
+    expect(reportOppositionGoals(r, 'away')).toEqual([{ scorer_name: 'Khalifa', minute: 47, is_penalty: false }]);
+    const m = reportToMatch(r, 'away');
+    expect(m.opposition_goal_events).toEqual([{ scorer_name: 'Khalifa', minute: 47, is_penalty: false }]);
+    // …but never our goals, so an incomplete tile still creates no match.
+    expect(m).not.toHaveProperty('goal_events');
+  });
+  it('and gives nothing when their goals are missing from the tile', () => {
+    expect(reportOppositionGoals({ ...r, homeGoals: 2 }, 'away')).toBeNull();
+    expect(reportOppositionGoals({ ...r, events: r.events.map((e) => ({ ...e, incident: 2 })) }, 'away')).toBeNull();
   });
 });
 

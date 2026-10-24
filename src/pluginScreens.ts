@@ -896,6 +896,35 @@ export function reportGoals(report: MatchReport, side: 'home' | 'away'): ReportG
   return out;
 }
 
+/**
+ * Their scorers alone, when the tile can't give the whole match: it lists
+ * only the first 10 events, so a big win (14-1) never adds up on our side
+ * even though their goal is in it. Same rules, one side: no unknown code,
+ * no unmarked penalty of theirs, and their goals in the tile add up to
+ * their score — otherwise nothing.
+ */
+export function reportOppositionGoals(report: MatchReport, side: 'home' | 'away'): ReportGoals['opposition_goal_events'] | null {
+  if (unknownEventCodes(report).length > 0) return null;
+  const them = side === 'home' ? 'away' : 'home';
+  const t = them === 'home' ? report.home : report.away;
+  if (t.xg != null && t.npxg != null && t.xg - t.npxg > 0.3) return null;
+  const theirScore = them === 'home' ? report.homeGoals : report.awayGoals;
+  if (theirScore == null) return null;
+  const counted = report.events.filter((e) => e.side === them && e.player && (e.incident === EVENT_GOAL || e.incident === EVENT_OWN_GOAL));
+  if (counted.length !== theirScore) return null;
+  const ours = new Set(report.players.filter((p) => p.side === side).flatMap((p) => [normName(p.fullName ?? ''), normName(p.name)]).filter(Boolean));
+  const out: ReportGoals['opposition_goal_events'] = [];
+  for (const e of counted) {
+    if (e.incident === EVENT_OWN_GOAL) continue;
+    const full = normName(e.player!.full ?? '');
+    const surname = normName(e.player!.display.replace(/^[^\s.]+\.\s*/, ''));
+    if ((full && ours.has(full)) || ours.has(surname)) continue;
+    const row = report.players.find((p) => p.side === them && ((full && normName(p.fullName ?? '') === full) || normName(p.name) === surname));
+    out.push({ scorer_name: row?.name ?? e.player!.display, minute: e.minute ?? 0, is_penalty: false });
+  }
+  return out;
+}
+
 /** A whole match from a report alone — back-fills one the app has, or
  *  creates a missing one when the report's goals add up (reportGoals). */
 export function reportToMatch(report: MatchReport, side: 'home' | 'away'): Record<string, unknown> {
@@ -911,7 +940,9 @@ export function reportToMatch(report: MatchReport, side: 'home' | 'away'): Recor
     ...reportMatchFields(report, side),
     fm_team_stats: reportTeamStats(report, side),
     players: reportPlayers(report, side),
-    ...(goals ?? {}),
+    // A tile that can't give every goal still gives their scorers when
+    // their side adds up — never our goal_events, so it creates no match.
+    ...(goals ?? { opposition_goal_events: reportOppositionGoals(report, side) ?? undefined }),
   };
 }
 
