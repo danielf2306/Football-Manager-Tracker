@@ -244,44 +244,86 @@ type Coverage = {
   }>;
 };
 
-/** The active season's matches still missing in-game data, each with the
- *  FM screens to open for it (press the dump key on each). Tapping one
- *  opens the match in the app. */
+type SaveCoverage = {
+  activeSeasonId: number | null;
+  seasons: Array<Coverage & { teamName: string | null }>;
+};
+
+/** Every season of the save with matches still missing in-game data — a
+ *  chip per season (how many matches are missing), and the chosen season's
+ *  matches, each with the FM screens to open for it (press the dump key on
+ *  each). Tapping a match opens it in the app. */
 function CoveragePanel({ saveId, onOpenMatch }: { saveId: number; onOpenMatch: () => void }) {
-  const { data } = useFetch<Coverage>(`/api/saves/${saveId}/fm-coverage`);
+  const { data } = useFetch<SaveCoverage>(`/api/saves/${saveId}/fm-coverage?season=all`);
   const [showAll, setShowAll] = React.useState(false);
+  const [picked, setPicked] = React.useState<number | null>(null);
   const { legacy } = usePreferences();
-  if (!data?.season || data.total === 0) return null;
+  const seasons = (data?.seasons ?? []).filter((s) => s.season && s.total > 0);
+  if (seasons.length === 0) return null;
+  // Start on the active season, or the newest one still missing something.
+  const fallback = seasons.find((s) => s.season!.id === data!.activeSeasonId && s.matches.length > 0)
+    ?? seasons.find((s) => s.matches.length > 0)
+    ?? seasons.find((s) => s.season!.id === data!.activeSeasonId)
+    ?? seasons[0];
+  const cur = seasons.find((s) => s.season!.id === picked) ?? fallback;
+  const missing = seasons.reduce((n, s) => n + s.matches.length, 0);
+  const gapSeasons = seasons.filter((s) => s.matches.length > 0).length;
+  const currentClub = seasons.find((s) => s.season!.id === data!.activeSeasonId)?.teamName ?? null;
   const cap = legacy ? 8 : 4;
-  const list = showAll ? data.matches : data.matches.slice(0, cap);
+  const list = showAll ? cur.matches : cur.matches.slice(0, cap);
   const open = (matchId: number) => {
     try {
       window.dispatchEvent(new CustomEvent('fm-push-tap', { detail: { data: { matchId: String(matchId), saveId: String(saveId) } } }));
     } catch { /* SSR */ }
     onOpenMatch();
   };
+  const pick = (id: number) => { setPicked(id); setShowAll(false); };
   return (
     <div className="panel">
       <div className="ph">
         <span className="pn" aria-hidden>◐</span>
         <span className="pt">
           Missing in-game data
-          <span className="ct">{data.complete}/{data.total} complete · {data.season.name}</span>
+          <span className="ct">
+            {missing === 0 ? 'all complete' : `${missing} match${missing === 1 ? '' : 'es'} · ${gapSeasons} season${gapSeasons === 1 ? '' : 's'}`}
+          </span>
         </span>
       </div>
-      {data.matches.length === 0 ? (
+      {seasons.length > 1 && (
+        <div className="chip-row" style={{ padding: '10px 13px 0' }}>
+          {seasons.map((s) => (
+            <button
+              key={s.season!.id}
+              type="button"
+              className={s.season!.id === cur.season!.id ? 'chip on' : 'chip'}
+              aria-pressed={s.season!.id === cur.season!.id}
+              onClick={() => pick(s.season!.id)}
+              title={`${s.complete}/${s.total} complete${s.teamName ? ` · ${s.teamName}` : ''}`}
+            >
+              {s.season!.name} · {s.matches.length === 0 ? '✓' : s.matches.length}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="text-[11.5px] font-bold" style={{ color: 'var(--ink-2)', padding: '10px 13px 0' }}>
+        {cur.season!.name}
+        {cur.teamName && cur.teamName !== currentClub ? ` · ${cur.teamName}` : ''}
+        <span style={{ color: 'var(--ink-3)', fontWeight: 600 }}> · {cur.complete}/{cur.total} complete</span>
+      </div>
+      {cur.matches.length === 0 ? (
         <div className="pc">
           <div className="text-[12.5px]" style={{ color: 'var(--ink-2)' }}>Every match this season has its in-game data. 🎉</div>
         </div>
       ) : (
         <div>
           {!legacy && (
-            <div className="pl-prog" role="img" aria-label={`${data.complete} of ${data.total} complete`}>
-              <i style={{ width: `${(data.complete / data.total) * 100}%` }} />
+            <div className="pl-prog" role="img" aria-label={`${cur.complete} of ${cur.total} complete`}>
+              <i style={{ width: `${(cur.complete / cur.total) * 100}%` }} />
             </div>
           )}
           <div className="text-[11.5px]" style={{ color: 'var(--ink-3)', padding: '10px 13px 4px' }}>
             Open the match in FM (fixtures → the result), then press the dump key on each screen listed. Nothing already saved is overwritten.
+            {cur.season!.id !== data!.activeSeasonId && ' An older season\'s match the app doesn\'t have yet goes to the season its date falls in.'}
           </div>
           {list.map((m) => (
             <button
@@ -310,14 +352,14 @@ function CoveragePanel({ saveId, onOpenMatch }: { saveId: number; onOpenMatch: (
               <span aria-hidden className="shrink-0" style={{ color: 'var(--ink-4)', fontWeight: 800 }}>›</span>
             </button>
           ))}
-          {data.matches.length > cap && (
+          {cur.matches.length > cap && (
             <button
               type="button"
               onClick={() => setShowAll((v) => !v)}
               className="w-full"
               style={{ padding: '9px 0', borderTop: '1px solid var(--line-soft)', background: 'transparent', cursor: 'pointer', fontSize: 10.5, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--accent)' }}
             >
-              {showAll ? 'Show fewer' : `Show all ${data.matches.length}`}
+              {showAll ? 'Show fewer' : `Show all ${cur.matches.length}`}
             </button>
           )}
         </div>
