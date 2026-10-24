@@ -219,9 +219,12 @@ export function MatchesList({
         description="The selected matches and their player stats are permanently removed. This cannot be undone."
         confirmLabel={deleting ? 'Deleting…' : 'Delete'}
       />
-      <div className="flex items-center justify-between gap-3 pb-3">
+      {/* On a phone the competition chips get a full-width row of their own
+          (CSV / Select drop below, right-aligned); side by side they were
+          squeezed into a sliver. Desktop keeps one row. */}
+      <div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-x-3 gap-y-2 pb-3">
         {competitions.length > 2 ? (
-          <div className="flex-1 flex items-center gap-2 overflow-x-auto -ml-4 pl-4 pr-1 md:ml-0 md:pl-0 md:pr-0" style={{ scrollbarWidth: 'none' }}>
+          <div className="basis-full md:basis-auto flex-1 min-w-0 flex items-center gap-2 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: 'none' }}>
             {competitions.map((c) => (
               <CompChip key={c} comp={c} active={c === filter} onClick={() => setFilter(c)} count={legacy ? undefined : c === 'All' ? matches.length : compCounts.get(c)}>
                 {c}
@@ -231,7 +234,7 @@ export function MatchesList({
         ) : (
           <div className="flex-1" />
         )}
-        <div className="shrink-0 flex items-center gap-2">
+        <div className="shrink-0 ml-auto flex items-center gap-2">
           {seasonId != null && !selecting && (
             <a
               href={`/api/seasons/${seasonId}/export.csv`}
