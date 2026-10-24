@@ -16,12 +16,12 @@ namespace FMTrackerBridge
     {
         public const string Guid = "com.fmstats.trackerbridge";
         public const string Name = "FM Tracker Bridge";
-        public const string Version = "0.8.2";
+        public const string Version = "0.8.3";
     }
 
     /// <summary>
     /// Collects match / player / table data from inside FM26 and sends it to
-    /// the FM Stats Tracker web app (football-manager-tracker.onrender.com) —
+    /// the FM Stats Tracker web app (fm-tracker.onrender.com) —
     /// no screenshots, no OCR. See plugin/README.md.
     /// </summary>
     [BepInPlugin(PluginInfo.Guid, PluginInfo.Name, PluginInfo.Version)]
@@ -57,7 +57,7 @@ namespace FMTrackerBridge
         {
             Log = base.Log;
 
-            _serverUrl = Config.Bind("Server", "Url", "https://football-manager-tracker.onrender.com",
+            _serverUrl = Config.Bind("Server", "Url", "https://fm-tracker.onrender.com",
                 "Web app address.");
             _token = Config.Bind("Server", "Token", "",
                 "Must equal PLUGIN_TOKEN in the server's environment (Render → Environment).");

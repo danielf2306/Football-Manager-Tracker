@@ -1,7 +1,7 @@
 name: Build Android APK
 
 # Capacitor-based build — wraps the deployed PWA at
-# https://football-manager-tracker.onrender.com/ inside a native
+# https://fm-tracker.onrender.com/ inside a native
 # Android WebView shell and produces a debug-signed APK for
 # sideloading (not for Play Store).
 #
@@ -62,7 +62,7 @@ jobs:
           cat > www/index.html <<'EOF'
           <!doctype html>
           <html><head><meta charset="utf-8"><title>FM Stats</title>
-          <script>location.replace('https://football-manager-tracker.onrender.com/');</script>
+          <script>location.replace('https://fm-tracker.onrender.com/');</script>
           </head><body></body></html>
           EOF
 
@@ -72,7 +72,7 @@ jobs:
             "appName": "FM Stats Tracker",
             "webDir": "www",
             "server": {
-              "url": "https://football-manager-tracker.onrender.com",
+              "url": "https://fm-tracker.onrender.com",
               "cleartext": false,
               "androidScheme": "https"
             },
@@ -500,7 +500,7 @@ jobs:
             1. Download `fm-stats-tracker-${{ github.event.inputs.version_name }}.apk` below.
             2. On your Android device → Settings → Security → allow "Install from unknown sources" for your file manager or browser.
             3. Open the APK from your Downloads and tap **Install**.
-            4. The app opens `https://football-manager-tracker.onrender.com/` inside a native WebView.
+            4. The app opens `https://fm-tracker.onrender.com/` inside a native WebView.
 
             The APK is a thin Capacitor wrapper — every code change we deploy to Render shows up in the app on next launch, without a re-install.
           files: fm-stats-tracker-*.apk

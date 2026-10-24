@@ -4,7 +4,7 @@ Short reference for the utilities that live outside the app: the two
 PowerShell scripts under `scripts/` and the direct API calls the
 in-app **Player maintenance** panel wraps. All command examples use
 the deployed instance at
-`https://football-manager-tracker.onrender.com` — swap in
+`https://fm-tracker.onrender.com` — swap in
 `http://localhost:3000` for local dev.
 
 ## Setup once per shell
@@ -33,7 +33,7 @@ version, kept here so ad-hoc `Invoke-RestMethod` calls into
 ```powershell
 $s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 Invoke-RestMethod `
-  -Uri "https://football-manager-tracker.onrender.com/api/auth/login" `
+  -Uri "https://fm-tracker.onrender.com/api/auth/login" `
   -Method Post `
   -Body (@{ password = "<APP_PASSWORD>" } | ConvertTo-Json) `
   -ContentType "application/json" `
@@ -54,7 +54,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 
 .\upload_facepack.ps1 `
   -FacepackDir "C:\Users\USER\OneDrive\Documents\Sports Interactive\Football Manager 26\graphics\faces" `
-  -ApiUrl "https://football-manager-tracker.onrender.com" `
+  -ApiUrl "https://fm-tracker.onrender.com" `
   -Password "<APP_PASSWORD>"
 ```
 
@@ -73,7 +73,7 @@ cd C:\Users\USER\Downloads
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 
 .\fetch_photos_from_wikipedia.ps1 `
-  -ApiUrl "https://football-manager-tracker.onrender.com" `
+  -ApiUrl "https://fm-tracker.onrender.com" `
   -Password "<APP_PASSWORD>" `
   -FromApi -DryRun
 ```
@@ -101,7 +101,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 
 .\upload_competition_pack.ps1 `
   -TrophyDir "C:\Users\USER\OneDrive\Documents\Sports Interactive\Football Manager 26\graphics\sortitoutsi Trophies Megapack 2025.11" `
-  -ApiUrl "https://football-manager-tracker.onrender.com" `
+  -ApiUrl "https://fm-tracker.onrender.com" `
   -Password "<APP_PASSWORD>" `
   -DryRun
 ```
@@ -122,7 +122,7 @@ kept here for the times you'd rather script it:
 
 ```powershell
 Invoke-RestMethod `
-  -Uri "https://football-manager-tracker.onrender.com/api/admin/lookup-players-by-name-like?q=halaili" `
+  -Uri "https://fm-tracker.onrender.com/api/admin/lookup-players-by-name-like?q=halaili" `
   -WebSession $s | ConvertTo-Json -Depth 6
 ```
 
@@ -136,7 +136,7 @@ $body = @{
 } | ConvertTo-Json
 
 Invoke-RestMethod `
-  -Uri "https://football-manager-tracker.onrender.com/api/admin/player-merge" `
+  -Uri "https://fm-tracker.onrender.com/api/admin/player-merge" `
   -Method Post -Body $body -ContentType "application/json" -WebSession $s |
   ConvertTo-Json -Depth 6
 ```
@@ -157,7 +157,7 @@ $body = @{
 } | ConvertTo-Json -Depth 5
 
 Invoke-RestMethod `
-  -Uri "https://football-manager-tracker.onrender.com/api/admin/player-split-conditional" `
+  -Uri "https://fm-tracker.onrender.com/api/admin/player-split-conditional" `
   -Method Post -Body $body -ContentType "application/json" -WebSession $s |
   ConvertTo-Json -Depth 6
 ```

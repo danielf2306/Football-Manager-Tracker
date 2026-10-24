@@ -25,7 +25,7 @@
     (<fm_id>.png). Omit to skip logo uploads.
 
 .PARAMETER ApiUrl
-    Tracker API base URL, e.g. https://football-manager-tracker.onrender.com
+    Tracker API base URL, e.g. https://fm-tracker.onrender.com
 
 .PARAMETER Password
     APP_PASSWORD if you have one set on the server. Omit otherwise.
@@ -40,7 +40,7 @@
 .EXAMPLE
     .\upload_competition_pack.ps1 `
       -TrophyDir "C:\Users\USER\OneDrive\Documents\Sports Interactive\Football Manager 26\graphics\sortitoutsi Trophies Megapack 2025.11" `
-      -ApiUrl "https://football-manager-tracker.onrender.com" `
+      -ApiUrl "https://fm-tracker.onrender.com" `
       -Password "your-app-password" `
       -DryRun
 
@@ -48,7 +48,7 @@
     .\upload_competition_pack.ps1 `
       -TrophyDir "C:\...\sortitoutsi Trophies Megapack 2025.11" `
       -LogoDir "C:\...\Competition Logos Pack" `
-      -ApiUrl "https://football-manager-tracker.onrender.com" `
+      -ApiUrl "https://fm-tracker.onrender.com" `
       -Password "your-app-password"
 #>
 

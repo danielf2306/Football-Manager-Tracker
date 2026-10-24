@@ -68,10 +68,14 @@ GitHub → **Actions** → **Build FM26 plugin** → הריצה האחרונה �
 
 ```ini
 [Server]
-Url = https://football-manager-tracker.onrender.com
+Url = https://fm-tracker.onrender.com
 Token = <אותו PLUGIN_TOKEN מ-Render>
 Save = Maccabi Haifa      # שם הסייב באפליקציה (ריק = אם יש רק סייב אחד)
 ```
+
+**מעבר כתובת (0.8.3):** האפליקציה עברה ל-`https://fm-tracker.onrender.com`
+(Render באזור Virginia, ליד מסד הנתונים). ברירת המחדל החדשה חלה רק על התקנה
+חדשה — בקובץ cfg קיים צריך לשנות את שורת `Url` ידנית.
 
 מגרסה 0.7.0 (שניהם פעילים רק כשיש `Token`):
 

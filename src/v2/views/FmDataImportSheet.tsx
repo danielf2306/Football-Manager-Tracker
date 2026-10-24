@@ -68,7 +68,7 @@ export function FmDataImportSheet({ open, onClose }: { open: boolean; onClose: (
 /* ── Quick commands — PowerShell snippets you'll want to copy-paste ────── */
 
 function QuickCommandsPanel() {
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://football-manager-tracker.onrender.com';
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://fm-tracker.onrender.com';
 
   const commands: Array<{ title: string; description: string; code: string }> = [
     {
