@@ -3,6 +3,7 @@ import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { LEAGUE_FORMATS, UEFA_LEAGUE_PHASE_MATCHES, isCupCompetition } from '@/src/leagues';
 import { QUAL, qualKeyFromLabel, qualKeyFromMarker, type QualKey } from '@/src/leagueThemes';
+import { ZoomIn, ZoomOut } from 'lucide-react';
 import { ClubCrest } from '../components/ClubCrest';
 import { BracketTree, type KnockoutBracket } from './KnockoutBracketSheet';
 
@@ -131,6 +132,8 @@ export function LeagueTableSection({
   // replaced by a BracketTree. Cups are always in bracket view, no need
   // to track separately for them.
   const [uefaBracketSelected, setUefaBracketSelected] = React.useState(false);
+  // Zoomed-out bracket: the whole tree fits the card's width.
+  const [bracketFit, setBracketFit] = React.useState(false);
 
   // Build the toggle's chip list — domestic first, then any UEFA
   // competition the user is participating in OR has already uploaded a
@@ -467,6 +470,23 @@ export function LeagueTableSection({
               Bracket
             </button>
           )}
+          {showBracket && (bracketsByCompetition?.[activeCompetition!]?.ties.length ?? 0) > 0 && (
+            <button
+              type="button"
+              onClick={() => setBracketFit((v) => !v)}
+              aria-pressed={bracketFit}
+              title={bracketFit ? 'Back to full size' : 'Zoom out to see the whole bracket'}
+              className={
+                'shrink-0 px-2 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider border inline-flex items-center gap-1 ' +
+                (bracketFit
+                  ? 'team-bg-soft team-text team-border'
+                  : 'bg-[color:var(--surface-2)] text-[color:var(--ink-2)] border-[color:var(--line-soft)] hover:text-[color:var(--ink)] hover:border-[color:var(--line)]')
+              }
+            >
+              {bracketFit ? <ZoomIn size={11} aria-hidden /> : <ZoomOut size={11} aria-hidden />}
+              {bracketFit ? 'Full size' : 'Whole bracket'}
+            </button>
+          )}
           {onUploadSnapshot && !showBracket && (
             <button
               type="button"
@@ -499,6 +519,7 @@ export function LeagueTableSection({
           userTeamName={teamName}
           onUpload={onOpenKnockoutBracket}
           hideUploadCta
+          fit={bracketFit}
         />
       )}
       {showBracket && null}
@@ -900,18 +921,20 @@ function CupOrUefaBracketView({
   userTeamName,
   onUpload,
   hideUploadCta = false,
+  fit = false,
 }: {
   competition: string;
   bracket: KnockoutBracket | null;
   userTeamName: string | null;
   onUpload: (() => void) | undefined;
   hideUploadCta?: boolean;
+  fit?: boolean;
 }) {
   if (bracket && bracket.ties.length > 0) {
     return (
       <KpiTile noPadding className="overflow-hidden">
         <div className="p-2">
-          <BracketTree ties={bracket.ties} userTeamName={userTeamName} />
+          <BracketTree ties={bracket.ties} userTeamName={userTeamName} fit={fit} />
         </div>
       </KpiTile>
     );
