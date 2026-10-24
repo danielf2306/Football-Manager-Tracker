@@ -11,7 +11,7 @@ on:
       url:
         description: 'App URL to screenshot (e.g. your Render URL)'
         required: true
-        default: 'https://football-manager-tracker.onrender.com'
+        default: 'https://fm-tracker.onrender.com'
 
 jobs:
   screenshots:

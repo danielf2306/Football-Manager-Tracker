@@ -433,15 +433,19 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
 
 ## Live URLs
 
-The deployed app is **https://football-manager-tracker.onrender.com** (Render,
-auto-deploys from `main`).
+The deployed app is **https://fm-tracker.onrender.com** (Render,
+auto-deploys from `main`). It runs in Render's **Virginia** region, next to
+the Supabase database (`us-east-1`) — a DB round trip is ~3 ms there vs ~58 ms
+from the old Oregon service (`football-manager-tracker.onrender.com`,
+retired). Compare with `GET /api/keepalive?rtt`. Keep the app and the
+database in the same region.
 
 | What | URL |
 |---|---|
-| The app | https://football-manager-tracker.onrender.com |
-| **Duplicate grounds report** | **https://football-manager-tracker.onrender.com/api/stadiums/duplicates** |
-| **Birth dates report** | **https://football-manager-tracker.onrender.com/api/players/birth-dates** |
-| **Missing match data report** | **https://football-manager-tracker.onrender.com/api/matches/missing-data** (`?season=all`, `?saveId=`) |
+| The app | https://fm-tracker.onrender.com |
+| **Duplicate grounds report** | **https://fm-tracker.onrender.com/api/stadiums/duplicates** |
+| **Birth dates report** | **https://fm-tracker.onrender.com/api/players/birth-dates** |
+| **Missing match data report** | **https://fm-tracker.onrender.com/api/matches/missing-data** (`?season=all`, `?saveId=`) |
 
 **When the user asks for "the duplicates report", "the stadiums report", or
 anything about finding grounds saved under more than one name, give them that

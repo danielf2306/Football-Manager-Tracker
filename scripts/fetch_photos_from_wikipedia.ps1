@@ -23,7 +23,7 @@
     lead image for the matched page.
 
 .PARAMETER ApiUrl
-    Tracker API base URL, e.g. https://football-manager-tracker.onrender.com
+    Tracker API base URL, e.g. https://fm-tracker.onrender.com
 
 .PARAMETER Password
     APP_PASSWORD if the server has one set. Omit otherwise.

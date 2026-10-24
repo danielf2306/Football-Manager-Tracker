@@ -27,7 +27,7 @@ jobs:
     steps:
       - name: Ping the stale-data endpoint
         env:
-          BASE_URL: ${{ vars.APP_URL || 'https://football-manager-tracker.onrender.com' }}
+          BASE_URL: ${{ vars.APP_URL || 'https://fm-tracker.onrender.com' }}
           TOKEN: ${{ secrets.PUSH_TICK_SECRET }}
         run: |
           if [ -z "$TOKEN" ]; then
