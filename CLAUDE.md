@@ -147,6 +147,7 @@ The app runs on **either SQLite (default, `better-sqlite3`) or PostgreSQL**, beh
 Schema is applied on startup:
 - **Postgres** (`PG_SCHEMA`) creates every table with all columns up front.
 - **SQLite** creates base tables, then a `SQLITE_MIGRATIONS` array `ALTER`s in later columns idempotently (safe to re-run). Some reference data (e.g. Maccabi Haifa Hall-of-Fame seed) is inserted on startup too.
+- **Boot cost matters**: every startup query is a network round trip to the hosted Postgres, and Render waits for all of them before the deploy is live. The fixed data fixes in `runDataMigrations` (stadium seed resync, competition / club renames) first read what's stored and run only the statements that would change a row (`src/dataMigrationPlan.ts`) — keep new boot-time passes set-based or pre-checked, never one statement per list entry.
 
 Tables (the save hierarchy in bold):
 
