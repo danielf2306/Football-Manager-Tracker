@@ -369,7 +369,10 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   confirmed on Nice 1-4 Maccabi Haifa), 3 sent off) gives goals, minutes
   and assisters → `reportGoals()`, which
   returns nothing unless each side's goals add up to the score, so a
-  partial tile never makes a match; the penalty code is still
+  partial tile never makes a match. The tile lists only the first 10
+  events, so a big win never adds up on our side; their scorers still land
+  when their side does (`reportOppositionGoals()` — opposition goals only,
+  never our `goal_events`, so it creates no match). The penalty code is still
   unconfirmed, so a tile with any other code — or penalty xG beyond npxG —
   makes no goals: a penalty is never saved as a plain goal), a league table (→ `league_table_snapshots`,
   `league_table_update` push), a UEFA knockout round (merged into the stored
