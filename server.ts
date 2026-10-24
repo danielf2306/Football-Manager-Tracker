@@ -63,6 +63,7 @@ import { mergeTeamStats, type MatchTeamStats } from './src/matchTeamStats.ts';
 import { mergePlayerStats, type PlayerStatLine } from './src/playerMatchStats.ts';
 import { matchGaps, screensFor } from './src/matchCoverage.ts';
 import { renderCoveragePage, type CoverageSave } from './src/coveragePage.ts';
+import { sameTableContent, type StoredEntry } from './src/tableSnapshot.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
 import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
 import { importWikipediaCrests } from './src/crestImporter.ts';
@@ -11198,7 +11199,9 @@ pluginRouter.post('/screens', async (req, res) => {
     const baseId = typeof req.body?.eventId === 'string' ? req.body.eventId.trim().slice(0, 180) : '';
     const results: any[] = [];
     for (const screen of screens) {
-      const eventId = baseId ? `${baseId}:${screen.kind}` : undefined;
+      // One screen can hold several tables (a cup's groups) — each its own event.
+      const part = screen.kind === 'league_table' && screen.group ? `:${screen.group}` : '';
+      const eventId = baseId ? `${baseId}:${screen.kind}${part}` : undefined;
       if (screen.kind === 'match_report') results.push(await importReportScreen(target, screen, req.body, eventId));
       else if (screen.kind === 'league_table') results.push(await importTableScreen(target, screen, eventId));
       else if (screen.kind === 'schedule') results.push(await importScheduleScreen(target, screen));
@@ -11370,11 +11373,28 @@ async function importTableScreen(target: PluginTarget, table: LeagueTable, event
   const ourRow = us ? table.rows.find((r) => canonOpp(r.team) === us) : undefined;
   const played = ourRow?.played ?? Math.max(...table.rows.map((r) => r.played));
 
+  // Our own league's table without our club is an incomplete read — never
+  // saved (it would replace the good one on the home screen).
+  if (!tag && us && !ourRow) {
+    return { kind: 'league_table', status: 'skipped', reason: `${season?.team_name ?? 'our team'} isn't in this table — not saved` };
+  }
+
+  // Already saved for this point of the season: the same table is
+  // "unchanged"; a different read (corrected / completed) replaces it.
   const same = await db.get(
     `SELECT id FROM league_table_snapshots WHERE season_id = ? AND matches_played_at_upload = ? AND ${tag ? 'competition = ?' : 'competition IS NULL'}`,
     ...(tag ? [target.seasonId, played, tag] : [target.seasonId, played]),
   ) as any;
-  if (same) return { kind: 'league_table', status: 'unchanged', competition: tag ?? table.competition, played };
+  let replaces: number | null = null;
+  if (same) {
+    const stored = await db.all(
+      'SELECT team_name, position, matches_played, points, goals_for, goals_against FROM league_table_entries WHERE snapshot_id = ?',
+      same.id,
+    ) as StoredEntry[];
+    const incoming = table.rows.map((r) => ({ team: normalizeClubName(r.team), position: r.position, played: r.played, points: r.points, goalsFor: r.goalsFor, goalsAgainst: r.goalsAgainst }));
+    if (sameTableContent(stored, incoming)) return { kind: 'league_table', status: 'unchanged', competition: tag ?? table.competition, played };
+    replaces = Number(same.id);
+  }
 
   const prev = ourRow ? await db.get(
     `SELECT e.position FROM league_table_entries e JOIN league_table_snapshots s ON s.id = e.snapshot_id
@@ -11387,6 +11407,10 @@ async function importTableScreen(target: PluginTarget, table: LeagueTable, event
   if (rec.existing) return { kind: 'league_table', status: rec.existing.status, inboxId: rec.id, duplicateEvent: true };
   let snapshotId = 0;
   await db.transaction(async (tx) => {
+    if (replaces != null) {
+      await tx.run('DELETE FROM league_table_entries WHERE snapshot_id = ?', replaces);
+      await tx.run('DELETE FROM league_table_snapshots WHERE id = ?', replaces);
+    }
     const r = await tx.run(
       'INSERT INTO league_table_snapshots (season_id, matches_played_at_upload, label, competition) VALUES (?, ?, ?, ?)',
       target.seasonId, played, 'In-game', tag,
@@ -11411,7 +11435,7 @@ async function importTableScreen(target: PluginTarget, table: LeagueTable, event
       }));
     }
   } catch (err: any) { console.warn('[plugin] table push failed:', err.message); }
-  const result = { kind: 'league_table', status: 'done', snapshotId, competition: tag ?? table.competition, played, rows: table.rows.length };
+  const result = { kind: 'league_table', status: 'done', snapshotId, competition: tag ?? table.competition, played, rows: table.rows.length, ...(replaces != null ? { replaced: replaces } : {}) };
   await finishPluginEvent(rec.id, 'done', result, null);
   return { ...result, inboxId: rec.id };
 }
