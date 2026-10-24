@@ -553,10 +553,25 @@ type ConnectorColour = 'default' | 'won' | 'user';
 export function BracketTree({
   ties,
   userTeamName,
+  fit = false,
 }: {
   ties: KnockoutTie[];
   userTeamName: string | null;
+  /** Zoomed out: the whole tree scaled down to the container's width
+   *  instead of scrolling sideways. */
+  fit?: boolean;
 }) {
+  const boxRef = React.useRef<HTMLDivElement>(null);
+  const [boxW, setBoxW] = React.useState(0);
+  React.useEffect(() => {
+    const el = boxRef.current;
+    if (!fit || !el) return;
+    const ro = new ResizeObserver(() => setBoxW(el.clientWidth));
+    ro.observe(el);
+    setBoxW(el.clientWidth);
+    return () => ro.disconnect();
+  }, [fit]);
+  const scale = fit && boxW > 0 ? Math.min(1, boxW / TOTAL_W) : 1;
   // Group ties by round, sorted by slot.
   const byRound = React.useMemo<Record<RoundKey, KnockoutTie[]>>(() => {
     const map: Record<RoundKey, KnockoutTie[]> = {
@@ -638,14 +653,24 @@ export function BracketTree({
         : 'var(--line)';
   const strokeWidth = (c: ConnectorColour) => (c === 'default' ? 1.2 : 1.8);
 
+  const treeH = TOTAL_H + HEADER_H + 8;
   return (
-    <div style={{ overflowX: 'auto', paddingBottom: 12 }}>
+    <div
+      ref={boxRef}
+      style={{
+        overflowX: fit ? 'hidden' : 'auto',
+        paddingBottom: 12,
+        height: fit && scale < 1 ? treeH * scale + 12 : undefined,
+      }}
+    >
       <div
         style={{
           position: 'relative',
           width: TOTAL_W,
-          height: TOTAL_H + HEADER_H + 8,
-          margin: '0 auto',
+          height: treeH,
+          margin: scale < 1 ? 0 : '0 auto',
+          transform: scale < 1 ? `scale(${scale})` : undefined,
+          transformOrigin: 'top left',
         }}
       >
         {/* Round headers across the top */}
