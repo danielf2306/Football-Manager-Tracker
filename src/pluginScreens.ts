@@ -814,6 +814,9 @@ export function reportPlayers(report: MatchReport, side: 'home' | 'away'): Recor
  *  with any other code makes no goals, so a penalty is never saved as a
  *  plain goal. */
 const EVENT_GOAL = 0;
+/** Confirmed on a real report (Nice 1-4 Maccabi Haifa): the row sits on the
+ *  side the goal counts for, the player is from the other team. */
+const EVENT_OWN_GOAL = 1;
 const EVENT_SENT_OFF = 3;
 
 /** A penalty was taken (xG beyond non-penalty xG — the Advanced Stats
@@ -825,7 +828,7 @@ export function penaltyXg(report: MatchReport): boolean {
 
 /** The tile's event codes the app doesn't know yet (see EVENT_GOAL). */
 export function unknownEventCodes(report: MatchReport): number[] {
-  return [...new Set(report.events.map((e) => e.incident).filter((c): c is number => c != null && c !== EVENT_GOAL && c !== EVENT_SENT_OFF))];
+  return [...new Set(report.events.map((e) => e.incident).filter((c): c is number => c != null && c !== EVENT_GOAL && c !== EVENT_OWN_GOAL && c !== EVENT_SENT_OFF))];
 }
 
 export interface ReportGoals {
@@ -845,7 +848,7 @@ export interface ReportGoals {
 export function reportGoals(report: MatchReport, side: 'home' | 'away'): ReportGoals | null {
   if (unknownEventCodes(report).length > 0) return null;
   if (penaltyXg(report)) return null;
-  const goals = report.events.filter((e) => e.incident === EVENT_GOAL && e.player && e.side);
+  const goals = report.events.filter((e) => (e.incident === EVENT_GOAL || e.incident === EVENT_OWN_GOAL) && e.player && e.side);
   const count = (s: 'home' | 'away') => goals.filter((e) => e.side === s).length;
   if (report.homeGoals == null || report.awayGoals == null) return null;
   if (count('home') !== report.homeGoals || count('away') !== report.awayGoals) return null;
@@ -861,6 +864,20 @@ export function reportGoals(report: MatchReport, side: 'home' | 'away'): ReportG
   const out: ReportGoals = { goal_events: [], opposition_goal_events: [] };
   for (const e of goals) {
     const minute = e.minute ?? 0;
+    if (e.incident === EVENT_OWN_GOAL) {
+      // Theirs into their own net counts for us; ours into our own net is
+      // a goal against us with no opposition scorer to record.
+      if (e.side === side) {
+        out.goal_events.push({
+          player_name: findIn(them, e.player)?.name ?? e.player!.display,
+          assist_player_name: null,
+          minute,
+          is_own_goal: true,
+          is_penalty: false,
+        });
+      }
+      continue;
+    }
     if (e.side === side) {
       const ours = findIn(side, e.player);
       const theirs = ours ? null : findIn(them, e.player);

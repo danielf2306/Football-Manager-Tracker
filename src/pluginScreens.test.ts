@@ -202,6 +202,28 @@ describe("the report's Match Events tile — a missing match from INS alone", ()
   });
 });
 
+describe('an own goal in the tile — incident 1 (Nice 1-4 Maccabi Haifa)', () => {
+  const r = parseMatchReport(fixture('report-ucl-nice-own-goal'))!;
+  it('sits on the side it counts for, with the other team\'s player', () => {
+    const og = r.events.find((e) => e.incident === 1)!;
+    expect(og).toMatchObject({ minute: 81, side: 'away' });
+    expect(r.players.find((p) => p.fullName === og.player?.full)?.side).toBe('home');
+    expect(unknownEventCodes(r)).toEqual([]);
+  });
+  it('counts toward our score as an own goal, and Nice\'s scorer still lands', () => {
+    const g = reportGoals(r, 'away')!;
+    expect(g.goal_events.map((e) => [e.minute, e.player_name, e.is_own_goal])).toEqual([
+      [4, 'Summerville', false], [70, 'Daðason', false], [81, 'Youssouf', true], [92, 'Summerville', false],
+    ]);
+    expect(g.opposition_goal_events).toEqual([{ scorer_name: 'Diop', minute: 33, is_penalty: false }]);
+  });
+  it('from their side, our goals are not their scorers', () => {
+    const g = reportGoals(r, 'home')!;
+    expect(g.goal_events.map((e) => e.player_name)).toEqual(['Diop']);
+    expect(g.opposition_goal_events.map((e) => e.scorer_name)).toEqual(['Summerville', 'Daðason', 'Summerville']);
+  });
+});
+
 describe('a UEFA report — the team blocks sit elsewhere (Maccabi Haifa 2-1 Ferencváros)', () => {
   const r = parseMatchReport(fixture('report-ucl-ferencvaros'))!;
   it('finds home and away by their managers, not by position', () => {
