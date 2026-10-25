@@ -243,8 +243,33 @@ describe('a scored penalty — incident 2 (Maccabi Haifa 5-2 Celtic, Høgh 30\')
   });
 });
 
-describe('a tile capped at 10 events (Bnei Ein Mahil 1-14 Maccabi Haifa)', () => {
+describe('a draw settled on penalties — "1 - 1 p" (Maccabi Haifa v Maccabi Tel-Aviv, Toto Cup)', () => {
+  const r = parseMatchReport(fixture('report-toto-shootout'))!;
+  it('keeps the 1-1 and marks the shootout', () => {
+    expect([r.homeGoals, r.awayGoals, r.shootout]).toEqual([1, 1, true]);
+  });
+  it('reads every row of the tile — FM numbers them in hex (A–F, then 10)', () => {
+    expect(r.events).toHaveLength(24);
+    expect(r.events.map((e) => e.player?.display).slice(10, 16)).toEqual(['I. Ehud', 'R. Shlomo', 'R. Nishio', 'N. Ben-Harush', 'I. Toklomati', 'I. Sissokho']);
+    expect(r.events.filter((e) => e.incident === 5).map((e) => e.side)).toEqual(['home', 'away']);
+  });
+  it('the kicks (4 scored, 5 missed) are known, and never goals', () => {
+    expect(unknownEventCodes(r)).toEqual([]);
+    const g = reportGoals(r, 'home')!;
+    expect(g.goal_events.map((e) => [e.minute, e.player_name, e.assist_player_name])).toEqual([[78, 'Pedro Brazão', 'Mohamed']]);
+    expect(g.opposition_goal_events.map((e) => [e.minute, e.is_penalty])).toEqual([[85, false]]);
+    const m = reportToMatch(r, 'home');
+    expect([m.goals_for, m.goals_against, m.opponent]).toEqual([1, 1, 'Maccabi Tel-Aviv']);
+  });
+  it('codes 4 / 5 stay unknown on a report without the "p"', () => {
+    expect(unknownEventCodes({ ...r, shootout: false })).toEqual([4, 5]);
+  });
+});
+
+describe('a tile cut at 10 events by the old line filter (Bnei Ein Mahil 1-14 Maccabi Haifa)', () => {
   const r = parseMatchReport(fixture('report-cup-ein-mahil-14-1'))!;
+  // Plugins before 0.8.4 matched the tile's rows with \d+, so rows A–F
+  // (the 11th–16th event) never arrived — this payload came from one.
   it('lists only the first 10 of 15 goals, so ours never add up', () => {
     expect(r.events).toHaveLength(10);
     expect(reportGoals(r, 'away')).toBeNull();

@@ -402,14 +402,19 @@ and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
   merged into the match recorded at the whistle, back-filling an old
   one, or — when the app has none — creating it: the report's Match
   Events tile (`MatchEvents…/items0/<n>/…row/{TimeString,IncidentType,
-  TeamSelectionIndex,Player,Player2}` — 0 home / 1 away; incident 0 goal,
+  TeamSelectionIndex,Player,Player2}` — `<n>` is HEX (9, A … F, 10);
+  0 home / 1 away; incident 0 goal,
   1 own goal (on the side it counts for, the other team's player —
   confirmed on Nice 1-4 Maccabi Haifa), 2 scored penalty (no assister →
-  `is_penalty` — confirmed on Maccabi Haifa 5-2 Celtic), 3 sent off) gives goals, minutes
+  `is_penalty` — confirmed on Maccabi Haifa 5-2 Celtic), 3 sent off,
+  4 / 5 shootout kick scored / missed — known only when the result
+  carries FM's "p" ("1 - 1 p" → 1-1, `MatchReport.shootout`), never
+  goals; confirmed on Maccabi Haifa v Maccabi Tel-Aviv, Toto Cup) gives goals, minutes
   and assisters → `reportGoals()`, which
   returns nothing unless each side's goals add up to the score, so a
-  partial tile never makes a match. The tile lists only the first 10
-  events, so a big win never adds up on our side; their scorers still land
+  partial tile never makes a match. Plugins before 0.8.4 matched the
+  rows with `\d+`, so rows A–F (the 11th–16th event) never arrived and
+  a big win never added up on our side; their scorers still land
   when their side does (`reportOppositionGoals()` — opposition goals only,
   never our `goal_events`, so it creates no match). A tile with any other
   code — or a side whose penalty xG (xG beyond npxG) has no code-2 row, a
