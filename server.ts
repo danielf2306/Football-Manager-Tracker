@@ -2705,6 +2705,9 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
       goals_against: number;
       clean_sheets: number;
       league_points: number;
+      league_wins: number;
+      league_draws: number;
+      league_losses: number;
       league_name: string | null;
       trophies: Array<{ competition: string; result: string }>;
       net_spend: number | null;
@@ -2722,6 +2725,9 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
         goals_against: 0,
         clean_sheets: 0,
         league_points: 0,
+        league_wins: 0,
+        league_draws: 0,
+        league_losses: 0,
         league_name: seasonLeagueMap.get(m.season_id) ?? null,
         trophies: [] as Array<{ competition: string; result: string }>,
         net_spend: null,
@@ -2734,8 +2740,9 @@ app.get('/api/saves/:saveId/career-records', async (req, res) => {
       row.goals_against += Number(m.goals_against) || 0;
       if (m.goals_against === 0) row.clean_sheets += 1;
       if (m.competition === row.league_name) {
-        if (m.goals_for > m.goals_against) row.league_points += 3;
-        else if (m.goals_for === m.goals_against) row.league_points += 1;
+        if (m.goals_for > m.goals_against) { row.league_points += 3; row.league_wins += 1; }
+        else if (m.goals_for === m.goals_against) { row.league_points += 1; row.league_draws += 1; }
+        else row.league_losses += 1;
       }
       seasonCardMap.set(m.season_id, row);
     }

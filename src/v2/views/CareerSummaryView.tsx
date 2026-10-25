@@ -3,7 +3,6 @@ import { isTrophyWin, isTrophyRunnerUp } from '../lib/trophyResult';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { EmptyState } from '@/src/components/ui/EmptyState';
-import { clubAccent } from '../lib/clubColor';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 import { useFetch } from '../hooks/useFetch';
 import {
@@ -25,7 +24,8 @@ import {
 } from './TransferLedgerSheet';
 import { usePreferences } from '../hooks/PreferencesProvider';
 import { PlayingStyleCard } from '../components/PlayingStyleCard';
-import { Spark, Pill, SectionCard, MiniLine, Tiles, RankBars, WDLBar, Crest } from '../components/StatsKit';
+import { Spark, Pill, SectionCard, MiniLine, Tiles, RankBars, WDLBar } from '../components/StatsKit';
+import { ClubCrest } from '../components/ClubCrest';
 import { TrophyImage } from '../components/TrophyImage';
 import { useOpenCompetition } from '../hooks/PlayerNav';
 import {
@@ -110,6 +110,10 @@ type SeasonCardRow = {
   goals_against: number;
   clean_sheets: number;
   league_points: number;
+  /** League-only record (the W-D-L beside league_points); absent on an old cached payload. */
+  league_wins?: number;
+  league_draws?: number;
+  league_losses?: number;
   league_name: string | null;
   trophies: Array<{ competition: string; result: string }>;
   net_spend: number | null;
@@ -288,12 +292,6 @@ const CAREER_CATEGORIES: ReadonlyArray<{ id: CareerCatId; label: string; emoji: 
 const CAREER_RESKINNED = new Set<string>([
   'trajectoryCat', 'styleCat', 'legendsCat', 'honoursCat', 'streaksCat', 'rivalsCat', 'recruitmentCat',
 ]);
-
-/** A club's brand-ish colour for crests, from the shared clubAccent map. */
-function oppColor(name: string): string {
-  const { h, s } = clubAccent(name);
-  return `hsl(${h} ${s} 55%)`;
-}
 
 /** Compact money formatter for transfer figures (e.g. 12_500_000 → "£12.5M"). */
 function fmtMoney(n: number): string {
@@ -1044,11 +1042,15 @@ function BestWorstSeasonsSection({
   const worst = byPoints[byPoints.length - 1];
   const mostGoals = [...seasons].sort((a, b) => b.goals_for - a.goals_for)[0];
   const mostTrophies = [...seasons].sort((a, b) => b.trophies.length - a.trophies.length)[0];
+  // Points are league-only, so the record beside them is the league's too.
+  const leagueLine = (s: SeasonCardRow) => s.league_wins == null
+    ? `${s.league_points} pts`
+    : `${s.league_points} pts · ${s.league_wins}-${s.league_draws}-${s.league_losses}`;
   const items: Array<{ label: string; s: SeasonCardRow; detail: string; tone: 'team' | 'neg' | 'default' }> = [
-    { label: 'Best season', s: best, detail: `${best.league_points} pts · ${best.wins}-${best.draws}-${best.losses}`, tone: 'team' },
+    { label: 'Best season', s: best, detail: leagueLine(best), tone: 'team' },
   ];
   if (seasons.length > 1) {
-    items.push({ label: 'Toughest season', s: worst, detail: `${worst.league_points} pts · ${worst.wins}-${worst.draws}-${worst.losses}`, tone: 'neg' });
+    items.push({ label: 'Toughest season', s: worst, detail: leagueLine(worst), tone: 'neg' });
   }
   items.push({ label: 'Most goals', s: mostGoals, detail: `${mostGoals.goals_for} scored`, tone: 'default' });
   if (mostTrophies.trophies.length > 0) {
@@ -1184,7 +1186,7 @@ function CareerBogeyTeamsSection({
       <div className="rank">
         {sorted.map((r) => (
           <div className="rank-row" key={r.opponent} style={{ alignItems: 'center' }}>
-            <Crest name={r.opponent} size={28} color={oppColor(r.opponent)} />
+            <ClubCrest name={r.opponent} size={28} radius={9} />
             <div className="rank-mid">
               <div className="rank-top">
                 <button type="button" className="rank-name text-left hover:underline" disabled={!onSelectTeam} onClick={() => onSelectTeam?.(r.opponent)}>{r.opponent}</button>
@@ -1872,7 +1874,7 @@ function RivalsSection({
         {visible.map((r, i) => {
           const inner = (
             <>
-              <Crest name={r.opponent} size={30} color={oppColor(r.opponent)} />
+              <ClubCrest name={r.opponent} size={30} radius={9} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="truncate" style={{ fontWeight: 700, fontSize: 12.5 }}>{r.opponent}</div>
                 <div style={{ marginTop: 5 }}><WDLBar w={r.wins} d={r.draws} l={r.losses} height={5} /></div>
