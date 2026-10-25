@@ -110,6 +110,10 @@ type SeasonCardRow = {
   goals_against: number;
   clean_sheets: number;
   league_points: number;
+  /** League-only record (the W-D-L beside league_points); absent on an old cached payload. */
+  league_wins?: number;
+  league_draws?: number;
+  league_losses?: number;
   league_name: string | null;
   trophies: Array<{ competition: string; result: string }>;
   net_spend: number | null;
@@ -1038,11 +1042,15 @@ function BestWorstSeasonsSection({
   const worst = byPoints[byPoints.length - 1];
   const mostGoals = [...seasons].sort((a, b) => b.goals_for - a.goals_for)[0];
   const mostTrophies = [...seasons].sort((a, b) => b.trophies.length - a.trophies.length)[0];
+  // Points are league-only, so the record beside them is the league's too.
+  const leagueLine = (s: SeasonCardRow) => s.league_wins == null
+    ? `${s.league_points} pts`
+    : `${s.league_points} pts · ${s.league_wins}-${s.league_draws}-${s.league_losses}`;
   const items: Array<{ label: string; s: SeasonCardRow; detail: string; tone: 'team' | 'neg' | 'default' }> = [
-    { label: 'Best season', s: best, detail: `${best.league_points} pts · ${best.wins}-${best.draws}-${best.losses}`, tone: 'team' },
+    { label: 'Best season', s: best, detail: leagueLine(best), tone: 'team' },
   ];
   if (seasons.length > 1) {
-    items.push({ label: 'Toughest season', s: worst, detail: `${worst.league_points} pts · ${worst.wins}-${worst.draws}-${worst.losses}`, tone: 'neg' });
+    items.push({ label: 'Toughest season', s: worst, detail: leagueLine(worst), tone: 'neg' });
   }
   items.push({ label: 'Most goals', s: mostGoals, detail: `${mostGoals.goals_for} scored`, tone: 'default' });
   if (mostTrophies.trophies.length > 0) {
