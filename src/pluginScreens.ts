@@ -25,7 +25,7 @@ import { sanitizeTeamStats, type MatchTeamStats } from './matchTeamStats';
 
 /** Keep in sync with Plugin's ScreenCapture.LineFilter (C#). */
 export const SCREEN_LINE_FILTER =
-  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDate$|FixtureSchedule\d+\/|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$|\/PlayerStatsExpanded\d+\/.*\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/binding\/Name|\d+\/3\/Person\/UniqueId)$|\/MatchEvents\d+\/TileVariables\d+\/IsFixture\d+\/items0\/\d+\/(ReportTeamSetter\d+\/)?row\/(TimeString|IncidentType|TeamSelectionIndex|Player\/InitialSurname|Player2\/InitialSurname)$)/;
+  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDate$|FixtureSchedule\d+\/|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$|\/PlayerStatsExpanded\d+\/.*\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/binding\/Name|\d+\/3\/Person\/UniqueId)$|\/MatchEvents\d+\/TileVariables\d+\/IsFixture\d+\/items0\/[0-9A-F]+\/(ReportTeamSetter\d+\/)?row\/(TimeString|IncidentType|TeamSelectionIndex|Player\/InitialSurname|Player2\/InitialSurname)$)/;
 
 export interface BindingLine { path: string; value: string }
 
@@ -237,6 +237,8 @@ export interface MatchReport {
   awayTeam: string | null;
   homeGoals: number | null;
   awayGoals: number | null;
+  /** Settled on penalties ("1 - 1 p"); the kicks are in `events`, never goals. */
+  shootout: boolean;
   competition: string | null;
   stadium: string | null;
   weather: string | null;
@@ -247,8 +249,8 @@ export interface MatchReport {
   home: TeamStats;
   away: TeamStats;
   players: ReportPlayer[];
-  /** The report's Match Events tile: goals (with the assister) and red
-   *  cards, in FM's order. */
+  /** The report's Match Events tile: goals (with the assister), red
+   *  cards and shootout kicks, in FM's order. */
   events: ReportEvent[];
 }
 
@@ -256,7 +258,7 @@ export interface ReportEvent {
   /** "45+2'" → 47. */
   minute: number | null;
   side: 'home' | 'away' | null;
-  /** The tile's own codes: 0 goal, 3 sent off. */
+  /** The tile's own codes — see EVENT_GOAL. */
   incident: number | null;
   player: LinkText | null;
   assist: LinkText | null;
@@ -283,11 +285,13 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
     let m = path.match(/\/MatchResult\d+\/0\/(.*)$/);
     if (m) { if (!(m[1] in fx)) fx[m[1]] = value; continue; }
 
-    m = path.match(/\/MatchEvents\d+\/TileVariables\d+\/IsFixture\d+\/items0\/(\d+)\/(?:ReportTeamSetter\d+\/)?row\/(.+)$/);
+    // FM numbers the tile's rows in hex: …/items0/9, A … F, 10 (16).
+    m = path.match(/\/MatchEvents\d+\/TileVariables\d+\/IsFixture\d+\/items0\/([0-9A-F]+)\/(?:ReportTeamSetter\d+\/)?row\/(.+)$/);
     if (m) {
-      const e = eventRows.get(Number(m[1])) ?? {};
+      const ix = parseInt(m[1], 16);
+      const e = eventRows.get(ix) ?? {};
       if (!(m[2] in e)) e[m[2]] = value;
-      eventRows.set(Number(m[1]), e);
+      eventRows.set(ix, e);
       continue;
     }
 
@@ -364,7 +368,8 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
   const players = keyed.sort((a, b) => a.key - b.key).map((x) => x.p);
   applyPlayerStatsScreen(players, detail);
 
-  const result = (fx['Fixture/Result'] ?? '').match(/^(\d+)\s*-\s*(\d+)$/);
+  // "1 - 1 p": a draw settled on penalties — the score is still 1-1.
+  const result = (fx['Fixture/Result'] ?? '').match(/^(\d+)\s*-\s*(\d+)(?:\s+([a-z]+))?$/i);
   const potmRaw = fx['Fixture/PlayerOfTheMatch/Name'];
   const potm = potmRaw ? decodeLinkText(potmRaw) : null;
   const team = (k: string) => (fx[k] ? decodeLinkText(fx[k]).display || null : null);
@@ -388,6 +393,7 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
     awayTeam: team(`${awayIx}/Team/Name`),
     homeGoals: result ? Number(result[1]) : null,
     awayGoals: result ? Number(result[2]) : null,
+    shootout: result?.[3]?.toLowerCase() === 'p',
     competition: fx['comp/Name'] ? decodeLinkText(fx['comp/Name']).display || null : null,
     stadium: fx['Fixture/Stadium/NameForComp'] || null,
     weather: fx['Fixture/Weather/WeatherWindDescriptionString'] || null,
@@ -885,6 +891,11 @@ const EVENT_OWN_GOAL = 1;
  *  and it counts in the scorer's Goals. */
 const EVENT_PENALTY = 2;
 const EVENT_SENT_OFF = 3;
+/** Shootout kicks, scored / missed — Maccabi Haifa 1-1 p Maccabi Tel-Aviv
+ *  (Toto Cup): every kick at the last minute, sides alternating. Not
+ *  goals; known only on a report whose result carries the "p". */
+const EVENT_SHOOTOUT_SCORED = 4;
+const EVENT_SHOOTOUT_MISSED = 5;
 const isGoal = (incident: number | null) => incident === EVENT_GOAL || incident === EVENT_OWN_GOAL || incident === EVENT_PENALTY;
 
 /** A side took a penalty the tile doesn't show as scored (xG beyond
@@ -902,7 +913,8 @@ export function penaltyXg(report: MatchReport): boolean {
 
 /** The tile's event codes the app doesn't know yet (see EVENT_GOAL). */
 export function unknownEventCodes(report: MatchReport): number[] {
-  return [...new Set(report.events.map((e) => e.incident).filter((c): c is number => c != null && !isGoal(c) && c !== EVENT_SENT_OFF))];
+  const shootout = (c: number) => report.shootout && (c === EVENT_SHOOTOUT_SCORED || c === EVENT_SHOOTOUT_MISSED);
+  return [...new Set(report.events.map((e) => e.incident).filter((c): c is number => c != null && !isGoal(c) && c !== EVENT_SENT_OFF && !shootout(c)))];
 }
 
 export interface ReportGoals {
@@ -968,9 +980,10 @@ export function reportGoals(report: MatchReport, side: 'home' | 'away'): ReportG
 }
 
 /**
- * Their scorers alone, when the tile can't give the whole match: it lists
- * only the first 10 events, so a big win (14-1) never adds up on our side
- * even though their goal is in it. Same rules, one side: no unknown code,
+ * Their scorers alone, when the tile can't give the whole match: plugins
+ * before 0.8.4 sent only its first 10 rows (rows A–F were filtered out),
+ * so a big win (14-1) never adds up on our side even though their goal
+ * is in it. Same rules, one side: no unknown code,
  * no unmarked penalty of theirs, and their goals in the tile add up to
  * their score — otherwise nothing.
  */

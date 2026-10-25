@@ -25,9 +25,9 @@ namespace FMTrackerBridge
     {
         // Keep in sync with SCREEN_LINE_FILTER in src/pluginScreens.ts.
         private static readonly Regex LineFilter = new(
-            @"(/MatchResult\d+/0/|AllPlayerStats|/tactic-positions\d+/[0-9A-F]+/2/5/(Person/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats/|/table\d+/Items/|/Stages\d+/|StageName$|PanelTitle$|IsPanelActive$|game/CurrentGameDate$|FixtureSchedule\d+/|/playertable\d+/Items/[0-9A-F]+/(.*/)?(binding/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person/UniqueId|Team/IsHuman)$|selectedyeartest/(PropertyValue|DisplayValue)$|/PlayerStatsExpanded\d+/.*/Items/[0-9A-F]+/(binding/[A-Za-z]+|\d+/binding/Name|\d+/3/Person/UniqueId)$|/MatchEvents\d+/TileVariables\d+/IsFixture\d+/items0/\d+/(ReportTeamSetter\d+/)?row/(TimeString|IncidentType|TeamSelectionIndex|Player/InitialSurname|Player2/InitialSurname)$)",
+            @"(/MatchResult\d+/0/|AllPlayerStats|/tactic-positions\d+/[0-9A-F]+/2/5/(Person/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats/|/table\d+/Items/|/Stages\d+/|StageName$|PanelTitle$|IsPanelActive$|game/CurrentGameDate$|FixtureSchedule\d+/|/playertable\d+/Items/[0-9A-F]+/(.*/)?(binding/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person/UniqueId|Team/IsHuman)$|selectedyeartest/(PropertyValue|DisplayValue)$|/PlayerStatsExpanded\d+/.*/Items/[0-9A-F]+/(binding/[A-Za-z]+|\d+/binding/Name|\d+/3/Person/UniqueId)$|/MatchEvents\d+/TileVariables\d+/IsFixture\d+/items0/[0-9A-F]+/(ReportTeamSetter\d+/)?row/(TimeString|IncidentType|TeamSelectionIndex|Player/InitialSurname|Player2/InitialSurname)$)",
             RegexOptions.Compiled);
-        private static readonly Regex ReportResult = new(@"/MatchResult\d+/0/Fixture/Result = (\d+) - (\d+)$", RegexOptions.Compiled);
+        private static readonly Regex ReportResult = new(@"/MatchResult\d+/0/Fixture/Result = (\d+) - (\d+)( [A-Za-z]+)?$", RegexOptions.Compiled);
 
         private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(30);
         private static readonly TimeSpan CheckEvery = TimeSpan.FromSeconds(2);
