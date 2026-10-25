@@ -114,6 +114,8 @@ type SeasonCardRow = {
   league_wins?: number;
   league_draws?: number;
   league_losses?: number;
+  league_goals_for?: number;
+  league_goals_against?: number;
   league_name: string | null;
   trophies: Array<{ competition: string; result: string }>;
   net_spend: number | null;
@@ -1799,10 +1801,10 @@ function SeasonCard({
       <p className="text-[11px] text-[color:var(--ink-3)] truncate mt-0.5">
         <span className="text-[color:var(--ink-2)]">{row.league_points}P</span>
         {' · '}
-        <span className="team-text">{row.wins}W</span> {row.draws}D{' '}
-        <span className="text-[color:var(--neg)]">{row.losses}L</span>
+        <span className="team-text">{row.league_wins ?? row.wins}W</span> {row.league_draws ?? row.draws}D{' '}
+        <span className="text-[color:var(--neg)]">{row.league_losses ?? row.losses}L</span>
         {' · '}
-        {row.goals_for}–{row.goals_against}
+        {row.league_goals_for ?? row.goals_for}–{row.league_goals_against ?? row.goals_against}
         {row.league_name && <span className="text-[color:var(--ink-4)]"> · {row.league_name}</span>}
       </p>
       {row.trophies.length > 0 && (
