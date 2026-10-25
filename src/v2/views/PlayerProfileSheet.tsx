@@ -340,6 +340,16 @@ export function PlayerProfileSheet({
     [data, player],
   );
 
+  // The save the Edit sheet works in. Player Universe has no active save, so
+  // it edits in the save of the player's latest season (with that save's club).
+  const editSave = React.useMemo((): { id: number; team: string | null } | null => {
+    if (saveId != null) return { id: saveId, team: data?.team_name ?? null };
+    const rows = (data?.seasons ?? []).filter((s) => s.save_id != null);
+    if (rows.length === 0) return null;
+    const last = rows.reduce((a, b) => (b.season_id > a.season_id ? b : a));
+    return { id: Number(last.save_id), team: last.save_team_name ?? null };
+  }, [saveId, data]);
+
   return (
     <>
       <Sheet
@@ -452,7 +462,7 @@ export function PlayerProfileSheet({
                     {data.is_legend ? '⭐ Legend' : '☆ Legend'}
                   </button>
                 )}
-                {editable && (
+                {editable && editSave && (
                   <button
                     type="button"
                     onClick={() => setEditOpen(true)}
@@ -477,7 +487,7 @@ export function PlayerProfileSheet({
             retired={data?.retired === 1}
             loading={loading && !data}
             onOpenMatch={onOpenMatch}
-            onEdit={editable && saveId != null ? () => setEditOpen(true) : undefined}
+            onEdit={editable && editSave ? () => setEditOpen(true) : undefined}
             onOpenInSave={onOpenInSave}
             onViewAcrossSaves={onViewAcrossSaves && saveId != null && player
               ? () => { const n = player.name; onClose(); onViewAcrossSaves(n); }
@@ -488,10 +498,10 @@ export function PlayerProfileSheet({
       </Sheet>
 
       <EditPlayerSheet
-        open={editOpen && editable !== null && saveId != null}
+        open={editOpen && editable !== null && editSave != null}
         player={editable}
-        saveId={saveId ?? 0}
-        teamName={data?.team_name ?? null}
+        saveId={editSave?.id ?? 0}
+        teamName={editSave?.team ?? null}
         activeSeasonId={activeSeasonId}
         activeSeasonName={activeSeasonName}
         onClose={() => setEditOpen(false)}
