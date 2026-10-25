@@ -3,7 +3,6 @@ import { isTrophyWin, isTrophyRunnerUp } from '../lib/trophyResult';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { LabelTiny } from '@/src/components/ui/LabelTiny';
 import { EmptyState } from '@/src/components/ui/EmptyState';
-import { clubAccent } from '../lib/clubColor';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 import { useFetch } from '../hooks/useFetch';
 import {
@@ -25,7 +24,8 @@ import {
 } from './TransferLedgerSheet';
 import { usePreferences } from '../hooks/PreferencesProvider';
 import { PlayingStyleCard } from '../components/PlayingStyleCard';
-import { Spark, Pill, SectionCard, MiniLine, Tiles, RankBars, WDLBar, Crest } from '../components/StatsKit';
+import { Spark, Pill, SectionCard, MiniLine, Tiles, RankBars, WDLBar } from '../components/StatsKit';
+import { ClubCrest } from '../components/ClubCrest';
 import { TrophyImage } from '../components/TrophyImage';
 import { useOpenCompetition } from '../hooks/PlayerNav';
 import {
@@ -288,12 +288,6 @@ const CAREER_CATEGORIES: ReadonlyArray<{ id: CareerCatId; label: string; emoji: 
 const CAREER_RESKINNED = new Set<string>([
   'trajectoryCat', 'styleCat', 'legendsCat', 'honoursCat', 'streaksCat', 'rivalsCat', 'recruitmentCat',
 ]);
-
-/** A club's brand-ish colour for crests, from the shared clubAccent map. */
-function oppColor(name: string): string {
-  const { h, s } = clubAccent(name);
-  return `hsl(${h} ${s} 55%)`;
-}
 
 /** Compact money formatter for transfer figures (e.g. 12_500_000 → "£12.5M"). */
 function fmtMoney(n: number): string {
@@ -1184,7 +1178,7 @@ function CareerBogeyTeamsSection({
       <div className="rank">
         {sorted.map((r) => (
           <div className="rank-row" key={r.opponent} style={{ alignItems: 'center' }}>
-            <Crest name={r.opponent} size={28} color={oppColor(r.opponent)} />
+            <ClubCrest name={r.opponent} size={28} radius={9} />
             <div className="rank-mid">
               <div className="rank-top">
                 <button type="button" className="rank-name text-left hover:underline" disabled={!onSelectTeam} onClick={() => onSelectTeam?.(r.opponent)}>{r.opponent}</button>
@@ -1872,7 +1866,7 @@ function RivalsSection({
         {visible.map((r, i) => {
           const inner = (
             <>
-              <Crest name={r.opponent} size={30} color={oppColor(r.opponent)} />
+              <ClubCrest name={r.opponent} size={30} radius={9} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="truncate" style={{ fontWeight: 700, fontSize: 12.5 }}>{r.opponent}</div>
                 <div style={{ marginTop: 5 }}><WDLBar w={r.wins} d={r.draws} l={r.losses} height={5} /></div>

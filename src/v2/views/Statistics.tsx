@@ -6,7 +6,6 @@ import { Select } from '@/src/components/ui/Select';
 import { usePreferences } from '../hooks/PreferencesProvider';
 import { useOpenPlayer, useOpenTeam, useOpenStadium, useOpenStadiumList, useOpenManager } from '../hooks/PlayerNav';
 import { PlayingStyleCard } from '../components/PlayingStyleCard';
-import { clubAccent } from '../lib/clubColor';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 import {
   StatsShell,
@@ -33,6 +32,7 @@ import {
   Crest,
   MiniLine,
 } from '../components/StatsKit';
+import { ClubCrest } from '../components/ClubCrest';
 import {
   seasonVerdict,
   headlineMetrics,
@@ -2980,12 +2980,6 @@ function TopCreatorsSection({ players }: { players: PlayerForPosition[] }) {
 
 /* ─── Rivals (new): formations faced / bogey teams ────────────────────── */
 
-/** A club's brand-ish colour for crests, from the shared clubAccent map. */
-function oppColor(name: string): string {
-  const { h, s } = clubAccent(name);
-  return `hsl(${h} ${s} 55%)`;
-}
-
 function FormationsFacedSection({ matches }: { matches: RichMatch[] }) {
   const map = new Map<string, { f: string; p: number; w: number; d: number; l: number }>();
   for (const m of matches) {
@@ -3033,7 +3027,7 @@ function BogeyTeamsSection({ matches }: { matches: MatchForRivals[] }) {
       <div className="rank">
         {rows.map((r) => (
           <div className="rank-row" key={r.opponent} data-team-open={r.opponent} style={{ alignItems: 'center' }}>
-            <Crest name={r.opponent} size={28} color={oppColor(r.opponent)} />
+            <ClubCrest name={r.opponent} size={28} radius={9} />
             <div className="rank-mid">
               <div className="rank-top">
                 <span className="rank-name">{r.opponent}</span>
