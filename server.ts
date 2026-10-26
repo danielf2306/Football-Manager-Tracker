@@ -65,6 +65,8 @@ import { mergePlayerStats, type PlayerStatLine } from './src/playerMatchStats.ts
 import { matchGaps, screensFor } from './src/matchCoverage.ts';
 import { seasonForDate } from './src/seasonForDate.ts';
 import { managerKey, managerRenames, managerSpelling } from './src/managerNames.ts';
+import { emptyWakeLog, mergeWakeLogs, pruneWakeLog, recordBoot, recordRequest, summarizeWakeLog, type WakeLog } from './src/wakeTracker.ts';
+import { renderWakePage } from './src/wakePage.ts';
 import { renderCoveragePage, type CoverageSave } from './src/coveragePage.ts';
 import { sameTableContent, type StoredEntry } from './src/tableSnapshot.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
@@ -203,6 +205,51 @@ const app = express();
 // `req.ip` resolves to the proxy and every real user shares one bucket,
 // neutering per-IP rate limits.
 app.set('trust proxy', 1);
+
+// Who keeps the server awake (src/wakeTracker.ts): every request, before
+// anything else answers it, is tallied by source; this process's start is
+// logged with the request that came first. Kept in app_config, flushed
+// once a minute — GET /api/server/wakes reads it.
+const WAKE_LOG_KEY = 'server_wake_log';
+let wakeLog: WakeLog = emptyWakeLog();
+let wakeLogReady = false;
+let wakeLogDirty = false;
+recordBoot(wakeLog, new Date(), process.env.RENDER_GIT_COMMIT || null);
+app.use((req, _res, next) => {
+  try {
+    recordRequest(wakeLog, new Date(), req.path, req.headers['user-agent']);
+    wakeLogDirty = true;
+  } catch { /* never block a request on the tally */ }
+  next();
+});
+
+async function flushWakeLog(): Promise<void> {
+  if (!wakeLogReady || !wakeLogDirty) return;
+  wakeLogDirty = false;
+  pruneWakeLog(wakeLog, new Date());
+  const value = JSON.stringify(wakeLog);
+  const r = await db.run('UPDATE app_config SET value = ?, updated_at = CURRENT_TIMESTAMP WHERE key = ?', value, WAKE_LOG_KEY);
+  if (!Number((r as { changes?: number }).changes)) await db.run('INSERT INTO app_config (key, value) VALUES (?, ?)', WAKE_LOG_KEY, value);
+}
+
+/** Once the database is up: folds this process's tally into the stored log. */
+async function startWakeLog(): Promise<void> {
+  const row = await db.get('SELECT value FROM app_config WHERE key = ?', WAKE_LOG_KEY) as any;
+  let stored: WakeLog | null = null;
+  try { stored = row?.value ? JSON.parse(row.value) : null; } catch { /* a bad row starts over */ }
+  wakeLog = mergeWakeLogs(stored, wakeLog);
+  wakeLogReady = true;
+  wakeLogDirty = true;
+  await flushWakeLog();
+  setInterval(() => { void flushWakeLog().catch((err) => console.warn('[wake-log] flush failed:', err?.message)); }, 60_000).unref();
+  // Render stops a sleeping instance with SIGTERM — keep its last minute.
+  process.once('SIGTERM', () => {
+    const quit = () => process.exit(0);
+    setTimeout(quit, 3000).unref();
+    void flushWakeLog().catch(() => {}).finally(quit);
+  });
+}
+
 const PORT = parseInt(process.env.PORT || '3000', 10);
 
 // Map FM role/position abbreviations to standard positions
@@ -6877,6 +6924,20 @@ app.get('/api/matches/missing-data', async (req, res) => {
       return res.type('text/html; charset=utf-8').send(renderCoveragePage(out, { allSeasons, saveOptions, selectedSaveId: saveId }));
     }
     res.json({ saves: out });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Who keeps the server awake — Render's free plan counts every awake hour
+// (src/wakeTracker.ts). HTML in a browser, JSON to fetch; ?format= forces.
+app.get('/api/server/wakes', async (req, res) => {
+  try {
+    const summary = summarizeWakeLog(wakeLog, new Date());
+    const forced = typeof req.query.format === 'string' ? req.query.format : null;
+    const wantsHtml = forced === 'html' || (forced !== 'json' && req.accepts(['json', 'html']) === 'html');
+    if (wantsHtml) return res.type('text/html; charset=utf-8').send(renderWakePage(summary));
+    res.json(summary);
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
@@ -21796,6 +21857,8 @@ async function startServer() {
   } catch (err) {
     console.warn('[startup] repairFmIdDuplicateRows failed:', (err as Error)?.message);
   }
+
+  void startWakeLog().catch((err) => console.warn('[startup] wake log failed:', (err as Error)?.message));
 
   try {
     const unified = await unifyManagerNames();

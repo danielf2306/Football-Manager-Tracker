@@ -518,6 +518,17 @@ database in the same region.
 | **Duplicate grounds report** | **https://fm-tracker.onrender.com/api/stadiums/duplicates** |
 | **Birth dates report** | **https://fm-tracker.onrender.com/api/players/birth-dates** |
 | **Missing match data report** | **https://fm-tracker.onrender.com/api/matches/missing-data** (`?season=all`, `?saveId=`) |
+| **Who keeps the server awake** | **https://fm-tracker.onrender.com/api/server/wakes** (`?format=json`) |
+
+**Render free-plan hours.** The free instance sleeps after 15 minutes
+without a request, and the workspace gets 750 awake hours a month. Every
+request is tallied by source before anything answers it
+(`src/wakeTracker.ts`: plugin / app / live refresh / uptime monitor /
+GitHub Actions / bots, in 15-minute slots, each process start logged with
+the request that woke it, deploys told apart by `RENDER_GIT_COMMIT`),
+kept in `app_config` (`server_wake_log`, 8 days, flushed every minute and
+on SIGTERM), and shown at `/api/server/wakes` (`src/wakePage.ts`) — the
+"nobody using the app" hours are the ones a monitor alone kept up.
 
 **When the user asks for "the duplicates report", "the stadiums report", or
 anything about finding grounds saved under more than one name, give them that
