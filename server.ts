@@ -64,6 +64,7 @@ import { mergeTeamStats, type MatchTeamStats } from './src/matchTeamStats.ts';
 import { mergePlayerStats, type PlayerStatLine } from './src/playerMatchStats.ts';
 import { matchGaps, screensFor } from './src/matchCoverage.ts';
 import { seasonForDate } from './src/seasonForDate.ts';
+import { managerKey, managerRenames, managerSpelling } from './src/managerNames.ts';
 import { renderCoveragePage, type CoverageSave } from './src/coveragePage.ts';
 import { sameTableContent, type StoredEntry } from './src/tableSnapshot.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
@@ -1543,6 +1544,7 @@ app.post('/api/saves/import', async (req, res) => {
         const inner = await importSingleSave(perSave);
         totalSeasons += inner.seasons; totalMatches += inner.matches; lastSaveId = inner.saveId;
       }
+      await unifyManagerNames().catch((e) => console.warn('[saves] unifyManagerNames failed:', e.message));
       return res.json({ success: true, saveId: lastSaveId, saves: data.saves.length, seasons: totalSeasons, matches: totalMatches });
     } catch (err: any) {
       console.error('[saves] full-backup import error:', err.message);
@@ -1554,6 +1556,7 @@ app.post('/api/saves/import', async (req, res) => {
   }
   try {
     const result = await importSingleSave(data);
+    await unifyManagerNames().catch((e) => console.warn('[saves] unifyManagerNames failed:', e.message));
     res.json({ success: true, saveId: result.saveId, seasons: result.seasons, matches: result.matches });
   } catch (err: any) {
     console.error('[saves] import error:', err.message);
@@ -7735,8 +7738,9 @@ app.put('/api/matches/:id', async (req, res) => {
   const matchId = Number(req.params.id);
   if (!Number.isFinite(matchId)) return res.status(400).json({ error: 'invalid matchId' });
   try {
-    const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, player_stats, goal_events } = req.body;
+    const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_formation, player_stats, goal_events } = req.body;
     const stadium = normalizeStadium(req.body.stadium);
+    const opponent_manager = await canonicalManager(req.body.opponent_manager);
     const priorMatch = await db.get('SELECT season_id, competition FROM matches WHERE id = ?', matchId) as any;
     if (!priorMatch) return res.status(404).json({ error: 'Match not found' });
     await db.transaction(async (tx) => {
@@ -8122,7 +8126,7 @@ app.post('/api/seasons/:seasonId/matches', async (req, res) => {
     pass_accuracy, clear_cut_chances, woodwork, final_third_passes,
     crosses_completed, crosses_total,
     penalties_won, penalties_scored, own_goals,
-    opponent_manager, opponent_formation,
+    opponent_formation,
   } = req.body || {};
   const stadium = normalizeStadium(req.body?.stadium);
   if (!opponent || !competition) {
@@ -8133,6 +8137,7 @@ app.post('/api/seasons/:seasonId/matches', async (req, res) => {
   }
   const hasAdvanced = [possession, xg, oppda, shot_conversion, total_shots, shots_on_target, corners, fouls, pass_accuracy].some(v => v != null && v !== '') ? 1 : 0;
   try {
+    const opponent_manager = await canonicalManager(req.body?.opponent_manager);
     const result = await db.run(`
       INSERT INTO matches (
         season_id, opponent, competition, match_date,
@@ -8288,6 +8293,7 @@ app.post('/api/seasons/:seasonId/import-csv', async (req, res) => {
         }
       } catch (_) { /* ignore duplicate */ }
     }
+    await unifyManagerNames().catch((e) => console.warn('[import-csv] unifyManagerNames failed:', e.message));
 
     res.json({ success: true, inserted, skipped });
   } catch (error: any) {
@@ -9990,6 +9996,10 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
     }
 
 
+    for (const data of matchesArray) {
+      if (data?.opponent_manager) data.opponent_manager = await canonicalManager(data.opponent_manager);
+    }
+
     await db.transaction(async (tx) => {
       for (const data of matchesArray) {
         // Skip duplicate matches that already exist in the DB
@@ -10794,6 +10804,39 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
   return { status: 200, body: { status: 'done', inboxId, ...result } };
 }
 
+/** Every stored spelling of an opposing manager, with its match count. */
+async function storedManagerNames() {
+  return (await db.all(
+    `SELECT opponent_manager AS name, COUNT(*) AS n FROM matches
+     WHERE opponent_manager IS NOT NULL AND opponent_manager <> '' GROUP BY opponent_manager`,
+  ) as any[]).map((r) => ({ name: String(r.name), count: Number(r.n) || 0 }));
+}
+
+async function applyManagerRenames(renames: Array<{ from: string; to: string }>): Promise<number> {
+  let changed = 0;
+  for (const r of renames) changed += (await db.run('UPDATE matches SET opponent_manager = ? WHERE opponent_manager = ?', r.to, r.from)).changes;
+  return changed;
+}
+
+/** The spelling to store for an opposing manager about to be written —
+ *  "I. Stimac" (OCR) and "I. Štimac" (FM) are one man (src/managerNames.ts).
+ *  Folds the rows already stored under another spelling onto the one kept,
+ *  so the manager page, Rival managers and formation propagation — all
+ *  exact-string — see one manager. Call outside a transaction. */
+async function canonicalManager(name: unknown): Promise<string | null> {
+  const n = typeof name === 'string' ? name.trim() : '';
+  if (!n || !managerKey(n)) return n || null;
+  const stored = await storedManagerNames();
+  await applyManagerRenames(managerRenames(stored, n));
+  return managerSpelling(stored, n);
+}
+
+/** Boot (and after bulk imports): every manager stored under more than one
+ *  spelling is folded onto one. One read; writes only for real variants. */
+async function unifyManagerNames(): Promise<number> {
+  return applyManagerRenames(managerRenames(await storedManagerNames()));
+}
+
 /** FM's own competition names reached the app from the plugin before
  *  COMPETITION_NAME_MAP mapped them ("Gvia HaMedina", "UEFA Champions
  *  League", …), so those matches sat in competitions of their own. Folds
@@ -10892,6 +10935,9 @@ async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Rec
     matchId, foundBy, matchFieldsFilled: [], playersUpdated: 0, playersAdded: [],
     fmIdsLinked: 0, minutesAdded: 0, goalsAdded: 0, conflicts: [],
   };
+  // FM's spelling of their manager ("I. Štimac") folds the OCR's
+  // ("I. Stimac") onto it first — the same man, not a conflict.
+  if (match.opponent_manager) match = { ...match, opponent_manager: await canonicalManager(match.opponent_manager) };
   const existing = await db.get('SELECT * FROM matches WHERE id = ?', matchId) as any;
   if (!existing) return summary;
 
@@ -21749,6 +21795,13 @@ async function startServer() {
     if (repaired > 0) startupLog(`[startup] Merged ${repaired} duplicate plugin player row(s)`);
   } catch (err) {
     console.warn('[startup] repairFmIdDuplicateRows failed:', (err as Error)?.message);
+  }
+
+  try {
+    const unified = await unifyManagerNames();
+    if (unified > 0) startupLog(`[startup] Folded ${unified} match(es) onto one spelling of their opposing manager`);
+  } catch (err) {
+    console.warn('[startup] unifyManagerNames failed:', (err as Error)?.message);
   }
 
   try {

@@ -254,6 +254,19 @@ deduped by `eventKey` and honour the per-category mute; tapping one routes by
 `data.playerName` (profile) or `data.matchId` (match sheet). Keep the message
 builders pure and tested (see `src/pluginPushes.test.ts`).
 
+### Opposing manager names
+
+`matches.opponent_manager` is matched by exact string (the manager page,
+Rival managers, the team page, formation propagation), but one man arrives
+spelled two ways — the OCR drops accents ("I. Stimac"), the plugin carries
+FM's ("I. Štimac"). `src/managerNames.ts` keys names accent / case /
+punctuation-insensitively (`managerKey`) and keeps one spelling per
+manager: the most accented (FM's), then the most used. `canonicalManager()`
+in server.ts runs before every write (match create / edit, upload-stats,
+plugin enrichment) and folds the stored variants onto it;
+`unifyManagerNames()` does the whole table on boot and after save / CSV
+imports. Rival derbies compare by `managerKey` too.
+
 ### Goal Scorer & Assister Recognition (OCR)
 
 When reading match screenshots that show goal events with scorer and assister:

@@ -14,6 +14,7 @@
 
 import type { Db } from './db-wrapper.js';
 import { sendPush, type PushMessage } from './push.js';
+import { managerKey } from './managerNames.js';
 
 interface MatchContext {
   match_id: number;
@@ -1435,7 +1436,7 @@ export async function checkRivalDerbyAndPush(db: Db, matchIds: number[]): Promis
       const matched = rivals.find((r) => r.save_id === m.save_id
         && (
           (!!r.club_name && norm(r.club_name) === norm(m.opponent))
-          || (!!r.manager_name && !!m.opponent_manager && norm(r.manager_name) === norm(m.opponent_manager))
+          || (!!r.manager_name && !!m.opponent_manager && managerKey(r.manager_name) === managerKey(m.opponent_manager))
         ));
       if (!matched) continue;
 
