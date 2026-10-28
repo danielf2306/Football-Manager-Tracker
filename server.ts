@@ -942,6 +942,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
           const matchIds = matchRows.map((m: any) => m.id);
           if (matchIds.length) {
             const mph = matchIds.map(() => '?').join(',');
+            await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM match_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM matches WHERE id IN (${mph})`, ...matchIds);
@@ -959,10 +960,19 @@ app.delete('/api/saves/:saveId', async (req, res) => {
           await tx.run(`DELETE FROM league_table_snapshots WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM player_transfers WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM upcoming_fixtures WHERE season_id IN (${ph})`, ...seasonIds);
+          const brackets = await tx.all(`SELECT id FROM knockout_brackets WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+          const bracketIds = brackets.map((b: any) => b.id);
+          if (bracketIds.length) {
+            const bph = bracketIds.map(() => '?').join(',');
+            await tx.run(`DELETE FROM knockout_ties WHERE bracket_id IN (${bph})`, ...bracketIds);
+            await tx.run(`DELETE FROM knockout_brackets WHERE id IN (${bph})`, ...bracketIds);
+          }
           await tx.run(`DELETE FROM seasons WHERE id IN (${ph})`, ...seasonIds);
         }
         await tx.run('DELETE FROM player_transfers WHERE save_id = ?', saveId);
         await tx.run('DELETE FROM player_save_full_names WHERE save_id = ?', saveId);
+        await tx.run('DELETE FROM save_rivals WHERE save_id = ?', saveId);
+        await tx.run('DELETE FROM plugin_inbox WHERE save_id = ?', saveId);
         // Null out current_tenure_id before deleting tenures (circular FK in PostgreSQL)
         await tx.run('UPDATE saves SET current_tenure_id = NULL WHERE id = ?', saveId);
         await tx.run(`DELETE FROM tenures WHERE id IN (${tenureIds.map(() => '?').join(',')})`, ...tenureIds);
@@ -7731,6 +7741,7 @@ app.delete('/api/seasons/:id/stats', async (req, res) => {
       const matchIds = matchesToDelete.map(m => m.id);
       if (matchIds.length > 0) {
         const placeholders = matchIds.map(() => '?').join(',');
+        await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
@@ -7762,6 +7773,7 @@ app.delete('/api/seasons/:id', async (req, res) => {
       const matchIds = (await tx.all('SELECT id FROM matches WHERE season_id = ?', seasonId) as { id: number }[]).map(m => m.id);
       if (matchIds.length > 0) {
         const placeholders = matchIds.map(() => '?').join(',');
+        await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
@@ -7779,6 +7791,13 @@ app.delete('/api/seasons/:id', async (req, res) => {
       await tx.run('DELETE FROM league_table_snapshots WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM player_transfers WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM upcoming_fixtures WHERE season_id = ?', seasonId);
+      const brackets = (await tx.all('SELECT id FROM knockout_brackets WHERE season_id = ?', seasonId) as { id: number }[]).map(b => b.id);
+      if (brackets.length > 0) {
+        const bph = brackets.map(() => '?').join(',');
+        await tx.run(`DELETE FROM knockout_ties WHERE bracket_id IN (${bph})`, ...brackets);
+        await tx.run(`DELETE FROM knockout_brackets WHERE id IN (${bph})`, ...brackets);
+      }
+      await tx.run('DELETE FROM plugin_inbox WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM seasons WHERE id = ?', seasonId);
     });
     try {
@@ -8150,6 +8169,7 @@ app.post('/api/matches/bulk-delete', async (req, res) => {
     const deletedMatches = await db.all(`SELECT id, season_id, competition FROM matches WHERE id IN (${ph})`, ...matchIds) as any[];
     await db.transaction(async (tx) => {
       for (const id of matchIds) {
+        await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', id);
         await tx.run('DELETE FROM match_goals WHERE match_id = ?', id);
         await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', id);
         await tx.run('DELETE FROM matches WHERE id = ?', id);
@@ -8717,6 +8737,7 @@ app.delete('/api/matches/:id', async (req, res) => {
     const goalEvents = await db.all('SELECT * FROM match_goals WHERE match_id = ?', matchId) as any[];
 
     await db.transaction(async (tx) => {
+      await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM match_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM matches WHERE id = ?', matchId);
