@@ -942,6 +942,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
           const matchIds = matchRows.map((m: any) => m.id);
           if (matchIds.length) {
             const mph = matchIds.map(() => '?').join(',');
+            await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM match_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM matches WHERE id IN (${mph})`, ...matchIds);
@@ -957,6 +958,13 @@ app.delete('/api/saves/:saveId', async (req, res) => {
             await tx.run(`DELETE FROM league_table_entries WHERE snapshot_id IN (${snapIds.map(() => '?').join(',')})`, ...snapIds);
           }
           await tx.run(`DELETE FROM league_table_snapshots WHERE season_id IN (${ph})`, ...seasonIds);
+          const brackets = (await tx.all(`SELECT id FROM knockout_brackets WHERE season_id IN (${ph})`, ...seasonIds) as { id: number }[]);
+          if (brackets.length > 0) {
+            const bph = brackets.map(() => '?').join(',');
+            const bids = brackets.map(b => b.id);
+            await tx.run(`DELETE FROM knockout_ties WHERE bracket_id IN (${bph})`, ...bids);
+            await tx.run(`DELETE FROM knockout_brackets WHERE id IN (${bph})`, ...bids);
+          }
           await tx.run(`DELETE FROM player_transfers WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM upcoming_fixtures WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM seasons WHERE id IN (${ph})`, ...seasonIds);
@@ -7731,6 +7739,7 @@ app.delete('/api/seasons/:id/stats', async (req, res) => {
       const matchIds = matchesToDelete.map(m => m.id);
       if (matchIds.length > 0) {
         const placeholders = matchIds.map(() => '?').join(',');
+        await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
@@ -7762,6 +7771,7 @@ app.delete('/api/seasons/:id', async (req, res) => {
       const matchIds = (await tx.all('SELECT id FROM matches WHERE season_id = ?', seasonId) as { id: number }[]).map(m => m.id);
       if (matchIds.length > 0) {
         const placeholders = matchIds.map(() => '?').join(',');
+        await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
@@ -7777,6 +7787,13 @@ app.delete('/api/seasons/:id', async (req, res) => {
         await tx.run(`DELETE FROM league_table_entries WHERE snapshot_id IN (${sph})`, ...snapshots);
       }
       await tx.run('DELETE FROM league_table_snapshots WHERE season_id = ?', seasonId);
+      const brackets = (await tx.all('SELECT id FROM knockout_brackets WHERE season_id = ?', seasonId) as { id: number }[]);
+      if (brackets.length > 0) {
+        const bph = brackets.map(() => '?').join(',');
+        const bids = brackets.map(b => b.id);
+        await tx.run(`DELETE FROM knockout_ties WHERE bracket_id IN (${bph})`, ...bids);
+        await tx.run(`DELETE FROM knockout_brackets WHERE id IN (${bph})`, ...bids);
+      }
       await tx.run('DELETE FROM player_transfers WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM upcoming_fixtures WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM seasons WHERE id = ?', seasonId);
@@ -8150,6 +8167,7 @@ app.post('/api/matches/bulk-delete', async (req, res) => {
     const deletedMatches = await db.all(`SELECT id, season_id, competition FROM matches WHERE id IN (${ph})`, ...matchIds) as any[];
     await db.transaction(async (tx) => {
       for (const id of matchIds) {
+        await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', id);
         await tx.run('DELETE FROM match_goals WHERE match_id = ?', id);
         await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', id);
         await tx.run('DELETE FROM matches WHERE id = ?', id);
@@ -8717,6 +8735,7 @@ app.delete('/api/matches/:id', async (req, res) => {
     const goalEvents = await db.all('SELECT * FROM match_goals WHERE match_id = ?', matchId) as any[];
 
     await db.transaction(async (tx) => {
+      await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM match_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM matches WHERE id = ?', matchId);
@@ -16356,110 +16375,6 @@ app.post('/api/admin/apply-regens', async (req, res) => {
   res.json({ marked, created, unmatched });
 });
 
-// Apply the regens list end-to-end. Body:
-//   { rows: [{ full_name, fm_id, position? }, ...] }
-// For each row:
-//   1. Match existing (four tiers: full_name / exact / last-1 / last-2,
-//      diacritic-insensitive) → UPDATE is_regen=1  (marked)
-//   2. Not found + has fm_id → INSERT new row is_regen=1  (created)
-//   3. Ambiguous match → surface as unmatched (user picks manually)
-// This closes the loop for regens who never played and don't have a
-// tracker row at all.
-app.post('/api/admin/apply-regens', async (req, res) => {
-  const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
-  if (!rows) return res.status(400).json({ error: 'body must be { rows: [{full_name, fm_id, position?}, ...] }' });
-
-  const norm = (s: string): string =>
-    s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-
-  const players = (await db.all('SELECT id, name, full_name FROM players')) as Array<{ id: number; name: string; full_name: string | null }>;
-  const byExactName = new Map<string, number[]>();
-  const byExactFullName = new Map<string, number[]>();
-  const byLast1 = new Map<string, number[]>();
-  const byLast2 = new Map<string, number[]>();
-  const taken = new Set<string>();
-  const push = (m: Map<string, number[]>, k: string, id: number) => {
-    (m.get(k) ?? m.set(k, []).get(k)!).push(id);
-  };
-  for (const p of players) {
-    const clean = (p.name ?? '').trim();
-    if (clean) {
-      taken.add(clean.toLowerCase());
-      push(byExactName, norm(clean), p.id);
-      const tokens = clean.split(/\s+/);
-      push(byLast1, norm(tokens.slice(-1).join(' ')), p.id);
-      if (tokens.length >= 2) push(byLast2, norm(tokens.slice(-2).join(' ')), p.id);
-    }
-    const full = (p.full_name ?? '').trim();
-    if (full) push(byExactFullName, norm(full), p.id);
-  }
-
-  const marked: Array<{ full_name: string; player_id: number }> = [];
-  const created: Array<{ name: string; full_name: string; fm_id: number; player_id: number }> = [];
-  const unmatched: Array<{ full_name: string; reason: string }> = [];
-
-  for (const row of rows) {
-    const fullName = String(row?.full_name ?? '').trim();
-    if (!fullName) continue;
-    const fmId = Number(row?.fm_id);
-    const position = row?.position ? String(row.position).trim() || null : null;
-    const key = norm(fullName);
-    const tokens = fullName.split(/\s+/);
-    let hits = byExactFullName.get(key) ?? [];
-    if (hits.length === 0) hits = byExactName.get(key) ?? [];
-    if (hits.length === 0) hits = byLast1.get(norm(tokens.slice(-1).join(' '))) ?? [];
-    if (hits.length === 0 && tokens.length >= 2) hits = byLast2.get(norm(tokens.slice(-2).join(' '))) ?? [];
-
-    if (hits.length === 1) {
-      await db.run('UPDATE players SET is_regen = 1 WHERE id = ?', hits[0]);
-      marked.push({ full_name: fullName, player_id: hits[0] });
-      continue;
-    }
-    if (hits.length > 1) {
-      unmatched.push({ full_name: fullName, reason: `${hits.length} players share this name — mark manually` });
-      continue;
-    }
-    // No match — create a new regen row when we have an fm_id.
-    if (!Number.isInteger(fmId) || fmId <= 0) {
-      unmatched.push({ full_name: fullName, reason: 'no match and no fm_id — cannot create' });
-      continue;
-    }
-    const lastToken = fullName.split(/\s+/).slice(-1)[0];
-    let name = lastToken;
-    if (taken.has(name.toLowerCase())) {
-      if (taken.has(fullName.toLowerCase())) {
-        unmatched.push({ full_name: fullName, reason: `both "${lastToken}" and "${fullName}" already exist` });
-        continue;
-      }
-      name = fullName;
-    }
-    try {
-      let playerId: number;
-      if (db.isPg) {
-        const inserted = (await db.get(
-          `INSERT INTO players (name, full_name, fm_id, position, retired, is_regen)
-           VALUES (?, ?, ?, ?, 0, 1)
-           RETURNING id`,
-          name, fullName, fmId, position,
-        )) as { id: number };
-        playerId = inserted.id;
-      } else {
-        const inserted = (await db.run(
-          `INSERT INTO players (name, full_name, fm_id, position, retired, is_regen)
-           VALUES (?, ?, ?, ?, 0, 1)`,
-          name, fullName, fmId, position,
-        )) as any;
-        playerId = inserted.lastInsertRowid ?? inserted.lastID ?? 0;
-      }
-      taken.add(name.toLowerCase());
-      created.push({ name, full_name: fullName, fm_id: fmId, player_id: playerId });
-    } catch (e: any) {
-      unmatched.push({ full_name: fullName, reason: e?.message ?? String(e) });
-    }
-  }
-  res.json({ marked, created, unmatched });
-});
-
 // Bulk-mark players as regens so they're excluded from photo search.
 // Body:
 //   { names: ["Álvaro Cohen", "Ben Klinger", ...] }
@@ -21017,6 +20932,9 @@ app.post('/api/import', async (req, res) => {
   try {
     await db.transaction(async (tx) => {
       // Clear existing data in reverse dependency order
+      await tx.run('DELETE FROM knockout_ties');
+      await tx.run('DELETE FROM knockout_brackets');
+      await tx.run('DELETE FROM match_opposition_goals');
       await tx.run('DELETE FROM match_goals');
       await tx.run('DELETE FROM match_player_stats');
       await tx.run('DELETE FROM matches');
