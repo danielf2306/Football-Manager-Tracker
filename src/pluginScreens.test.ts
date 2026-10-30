@@ -382,9 +382,10 @@ describe('FM27 — the report laid out anew (Maccabi Haifa 2-2 Ironi Tiberias, T
   });
 
   it("reads our table — names as the recorder keys them, no cards / subs", () => {
-    expect(r.players).toHaveLength(13);
-    expect(r.players.every((p) => p.side === 'home' && p.keyStatsOnly && p.fmId == null)).toBe(true);
-    const p = (name: string) => r.players.find((x) => x.name === name)!;
+    const ours = r.players.filter((x) => x.side === 'home');
+    expect(ours).toHaveLength(13);
+    expect(ours.every((p) => p.keyStatsOnly && !p.lineupOnly && p.fmId == null)).toBe(true);
+    const p = (name: string) => ours.find((x) => x.name === name)!;
     expect(p('Glazer')).toMatchObject({ fullName: 'Omri Glazer', rating: 6.35 });
     expect(p('Dasa')).toMatchObject({ rating: 7.51, goals: 1 });
     expect(p('Mohamed')).toMatchObject({ assists: 1, fullName: 'Ali Mohamed Mohamed El Fazaz' });
@@ -427,10 +428,22 @@ describe('FM27 — the report laid out anew (Maccabi Haifa 2-2 Ironi Tiberias, T
 
   it('the View Stats window adds the advanced stats (the report stays underneath)', () => {
     const a = parseMatchReport(fixture('fm27-advanced-stats-tiberias'))!;
-    expect(a.players).toHaveLength(13);
+    expect(a.players.filter((x) => x.side === 'home')).toHaveLength(13);
     expect(a.home).toMatchObject({ passesAttempted: 615, offsides: 4, longShots: 7, woodwork: 1, finalThirdPasses: 105, ballShare: 57 });
     expect(a.away).toMatchObject({ passesAttempted: 521, offsides: 2, crossesAttempted: 25 });
     expect(a.home.npxg).toBeCloseTo(0.98, 2);
+  });
+
+  it("rates their XI from the formation tile, and the shot map splits each side's shots", () => {
+    const them = r.players.filter((x) => x.side === 'away');
+    expect(them).toHaveLength(11);
+    expect(them.find((x) => x.name === 'Ghanem')).toMatchObject({ rating: 7.92, shirt: 10, lineupOnly: true });
+    expect(them.find((x) => x.name === 'Miranyan')).toMatchObject({ goals: 1 });
+    expect(r.home).toMatchObject({ shotsOnTarget: 4, shotsOffTarget: 4, shotsSaved: 2, shotsBlocked: 6 });
+    expect(r.away).toMatchObject({ shotsOnTarget: 3, shotsOffTarget: 1, shotsSaved: 1, shotsBlocked: 3 });
+    const m = reportToMatch(r, 'home');
+    expect(m.fm_info).toEqual({ weather: 'Breezy', potm: 'Samir Farhud', potm_rating: 7.94 });
+    expect((m.fm_opposition_players as any[])[0]).toEqual({ name: 'Sharon', full_name: 'Ido Sharon', shirt: 22, rating: 6.22, goals: 0, assists: 0, red: false, sub: false });
   });
 
   it('is recognised as a report', () => {

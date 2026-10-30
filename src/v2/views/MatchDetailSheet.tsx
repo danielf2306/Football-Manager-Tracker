@@ -16,6 +16,7 @@ import { competitionAccent } from '../lib/competitionColor';
 import { ClubCrest } from '../components/ClubCrest';
 import { sanitizeTeamStats, comparisonRows } from '@/src/matchTeamStats';
 import { sanitizePlayerStats, playerStatColumns, formatPlayerStat, type PlayerStatLine } from '@/src/playerMatchStats';
+import { sanitizeEventStats, formatEventStats, GOAL_TYPE_LABEL, ASSIST_TYPE_LABEL, type EventStats, type GoalType, type AssistType } from '@/src/matchEventStats';
 import { TeamComparisonCard } from '../components/TeamComparisonCard';
 import { PlayerAvatar } from '../components/PlayerAvatar';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
@@ -287,9 +288,23 @@ function MatchDetailBody({
 
   // FM's other per-player numbers (fm_stats), when a report carried them —
   // shown on each player's row in the squad list.
-  const { data: fmData } = useFetch<{ players: Record<string, unknown> }>(
+  const { data: fmData } = useFetch<FmMatchExtras>(
     match.id != null ? `/api/matches/${match.id}/fm-player-stats` : null,
   );
+  // The plugin's commentary counts per player (event_stats).
+  const eventStats = React.useMemo(() => {
+    const byId = new Map<number, EventStats>();
+    for (const [id, v] of Object.entries(fmData?.events ?? {})) {
+      const s = sanitizeEventStats(v);
+      if (s) byId.set(Number(id), s);
+    }
+    return byId;
+  }, [fmData]);
+  const info = fmData?.info ?? null;
+  const facts = info ? [
+    info.attendance != null ? `${info.attendance.toLocaleString('en-US')} fans` : null,
+    info.weather,
+  ].filter(Boolean).join(' · ') : '';
   const fmStats = React.useMemo(() => {
     const byId = new Map<number, PlayerStatLine>();
     for (const p of squad) {
@@ -462,6 +477,25 @@ function MatchDetailBody({
         </section>
       )}
 
+      {/* The plugin's match facts: FM's own player of the match, the crowd, the weather. */}
+      {info && (info.potm || facts) && (
+        <div
+          className="rounded-2xl border flex items-center gap-2 flex-wrap"
+          style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)', padding: '10px 14px', fontSize: 12, color: 'var(--ink-3)' }}
+        >
+          {info.potm && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span aria-hidden style={{ color: 'var(--gold)' }}>★</span>
+              <span>FM player of the match</span>
+              <b style={{ color: 'var(--ink)' }}>{info.potm}</b>
+              {info.potmRating != null && <span className="fmx-num" style={{ color: 'var(--gold)', fontWeight: 700 }}>{info.potmRating.toFixed(2)}</span>}
+            </span>
+          )}
+          {info.potm && facts && <span aria-hidden>·</span>}
+          {facts && <span>{facts}</span>}
+        </div>
+      )}
+
       {/* Key moments — goal timeline. */}
       {timeline.length > 0 && (
         <section>
@@ -472,6 +506,7 @@ function MatchDetailBody({
                 <GoalMoment
                   key={t.key}
                   event={t.event}
+                  kind={fmData?.goals?.[String(t.event.id)]}
                   first={i === 0}
                   last={i === timeline.length - 1}
                   onSelectPlayer={onSelectPlayer}
@@ -535,16 +570,64 @@ function MatchDetailBody({
                   position={legacy ? undefined : (p.position ?? positionByName?.[p.name] ?? undefined)}
                   fmStats={fmStats.byId.get(p.player_id)}
                   fmCols={fmStats.cols}
+                  eventStats={eventStats.get(p.player_id)}
                   onSelect={onSelectPlayer ? () => onSelectPlayer(p.name) : undefined}
                 />
               </React.Fragment>
             ))}
+          </div>
+          {eventStats.size > 0 && (
+            <div style={{ fontSize: 10.5, color: 'var(--ink-4)', marginTop: 6 }}>
+              Shots, tackles and the rest under each name are counted from FM&apos;s commentary — close to FM&apos;s own numbers, not always equal.
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Their players, as FM's report rates them (plugin matches). */}
+      {info && info.opposition.length > 0 && (
+        <section>
+          <SecLabel>{match.opponent} · {info.opposition.length}</SecLabel>
+          <div className="rounded-2xl border overflow-hidden" style={{ background: 'var(--surface)', borderColor: 'var(--line-soft)' }}>
+            {info.opposition
+              .slice()
+              .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
+              .map((p, i) => (
+                <div
+                  key={`${p.name}-${i}`}
+                  className="flex items-center gap-3"
+                  style={{ padding: '9px 14px', borderTop: i > 0 ? '1px solid var(--line-soft)' : 'none' }}
+                >
+                  <span className="fmx-num" style={{ width: 22, textAlign: 'right', fontSize: 11, fontWeight: 700, color: 'var(--ink-4)' }}>{p.shirt ?? ''}</span>
+                  <span className="flex-1 min-w-0 truncate" style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)' }} title={p.full_name ?? undefined}>
+                    {p.name}
+                    {p.goals > 0 && <span aria-hidden style={{ marginLeft: 6, fontSize: 11 }}>{'⚽'.repeat(Math.min(p.goals, 3))}</span>}
+                    {p.red && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 800, color: 'var(--neg)' }}>RED</span>}
+                    {p.sub && <span style={{ marginLeft: 6, fontSize: 10, color: 'var(--ink-4)' }}>sub</span>}
+                  </span>
+                  <span className="fmx-num" style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--ink-2)' }}>{p.rating != null ? p.rating.toFixed(1) : '–'}</span>
+                </div>
+              ))}
           </div>
         </section>
       )}
     </div>
   );
 }
+
+/** /api/matches/:id/fm-player-stats — the plugin's extras for this sheet. */
+type FmMatchExtras = {
+  players: Record<string, unknown>;
+  events?: Record<string, unknown>;
+  goals?: Record<string, { goal_type: GoalType | null; assist_type: AssistType | null }>;
+  info?: {
+    weather: string | null;
+    attendance: number | null;
+    potm: string | null;
+    potmRating: number | null;
+    opposition: Array<{ name: string; full_name: string | null; shirt: number | null; rating: number | null; goals: number; assists: number; red: boolean; sub: boolean }>;
+  } | null;
+};
 
 function num(v: number | undefined | null): number {
   const n = Number(v);
@@ -862,11 +945,14 @@ function SecLabel({ children }: { children: React.ReactNode }) {
 
 function GoalMoment({
   event,
+  kind,
   first,
   last,
   onSelectPlayer,
 }: {
   event: GoalEvent;
+  /** How it was scored / set up, from the plugin's recording. */
+  kind?: { goal_type: GoalType | null; assist_type: AssistType | null };
   first: boolean;
   last: boolean;
   onSelectPlayer?: (name: string) => void;
@@ -908,6 +994,9 @@ function GoalMoment({
             )}
             {event.is_penalty && <span style={{ color: 'var(--warn)', marginLeft: 4, fontSize: 11, fontWeight: 600 }}>(pen)</span>}
             {event.is_own_goal && <span style={{ color: 'var(--neg)', marginLeft: 4, fontSize: 11, fontWeight: 600 }}>(OG)</span>}
+            {kind?.goal_type && kind.goal_type !== 'shot' && kind.goal_type !== 'penalty' && (
+              <span style={{ color: 'var(--ink-3)', marginLeft: 6, fontSize: 11, fontWeight: 600 }}>{GOAL_TYPE_LABEL[kind.goal_type]}</span>
+            )}
           </div>
           {event.assist_player_name && (
             <div className={assistCls} style={{ fontSize: 11, color: 'var(--ink-3)' }}>
@@ -919,6 +1008,7 @@ function GoalMoment({
               ) : (
                 event.assist_player_name
               )}
+              {kind?.assist_type && <span style={{ color: 'var(--ink-4)' }}> · {ASSIST_TYPE_LABEL[kind.assist_type].toLowerCase()}</span>}
             </div>
           )}
         </div>
@@ -1118,10 +1208,13 @@ function PlayerRow({
   shirt,
   fmStats,
   fmCols,
+  eventStats,
   onSelect,
   position,
 }: {
   player: MatchPlayerStat;
+  /** Commentary counts from the plugin's recording (event_stats). */
+  eventStats?: EventStats;
   isMotm?: boolean;
   shirt?: number;
   /** FM's other numbers for this player (fm_stats), in the match's key order. */
@@ -1196,6 +1289,11 @@ function PlayerRow({
         {fmStats && (
           <div className="fmx-num" style={{ fontSize: 10.5, color: 'var(--ink-3)', marginTop: 1 }}>
             {(fmCols ?? Object.keys(fmStats)).filter((k) => fmStats[k] != null).map((k) => formatPlayerStat(k, fmStats[k])).join(' · ')}
+          </div>
+        )}
+        {eventStats && (
+          <div className="fmx-num" style={{ fontSize: 10.5, color: 'var(--ink-4)', marginTop: 1 }}>
+            {formatEventStats(eventStats)}
           </div>
         )}
       </div>

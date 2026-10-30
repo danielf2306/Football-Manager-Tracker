@@ -56,7 +56,8 @@ import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type Kn
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
 import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
-import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, resolvedPlayerName, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
+import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, resolvedPlayerName, sanitizeOppositionPlayers, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
+import { goalDetails, playerEventStats, sanitizeEventStats } from './src/matchEventStats.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
 import { summarizeInboxItem, pluginVersionFromUserAgent, pluginGameFromUserAgent, gameMismatchWarning } from './src/pluginActivity.ts';
 import { newTally, runWithTiming, summarizeTiming, describeTiming } from './src/requestTiming.ts';
@@ -6949,18 +6950,42 @@ app.get('/api/server/wakes', async (req, res) => {
 
 // FM's per-player numbers for one match (match_player_stats.fm_stats) —
 // fetched by the match sheet on open rather than riding in /lineups, which
-// every screen loads.
+// every screen loads. Also the plugin's other extras for the sheet: each
+// player's commentary counts (event_stats), how each goal was scored, and
+// the match facts (FM's player of the match, weather, attendance, their
+// players' ratings).
 app.get('/api/matches/:id/fm-player-stats', async (req, res) => {
   try {
+    const matchId = Number(req.params.id);
     const rows = await db.all(
-      'SELECT player_id, fm_stats FROM match_player_stats WHERE match_id = ? AND fm_stats IS NOT NULL',
-      Number(req.params.id),
+      'SELECT player_id, fm_stats, event_stats FROM match_player_stats WHERE match_id = ? AND (fm_stats IS NOT NULL OR event_stats IS NOT NULL)',
+      matchId,
     ) as any[];
     const out: Record<string, unknown> = {};
+    const events: Record<string, unknown> = {};
     for (const r of rows) {
-      try { out[String(r.player_id)] = JSON.parse(r.fm_stats); } catch { /* skip a bad row */ }
+      if (r.fm_stats) { try { out[String(r.player_id)] = JSON.parse(r.fm_stats); } catch { /* skip a bad row */ } }
+      const ev = sanitizeEventStats(r.event_stats);
+      if (ev) events[String(r.player_id)] = ev;
     }
-    res.json({ players: out });
+    const goalRows = await db.all(
+      'SELECT id, goal_type, assist_type FROM match_goals WHERE match_id = ? AND (goal_type IS NOT NULL OR assist_type IS NOT NULL)',
+      matchId,
+    ) as any[];
+    const goals = Object.fromEntries(goalRows.map((g) => [String(g.id), { goal_type: g.goal_type ?? null, assist_type: g.assist_type ?? null }]));
+    const m = await db.get('SELECT weather, attendance, fm_potm, fm_potm_rating, fm_opposition_players FROM matches WHERE id = ?', matchId) as any;
+    res.json({
+      players: out,
+      events,
+      goals,
+      info: m ? {
+        weather: m.weather ?? null,
+        attendance: m.attendance != null ? Number(m.attendance) : null,
+        potm: m.fm_potm ?? null,
+        potmRating: m.fm_potm_rating != null ? Number(m.fm_potm_rating) : null,
+        opposition: sanitizeOppositionPlayers(m.fm_opposition_players),
+      } : null,
+    });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
@@ -8746,9 +8771,9 @@ app.delete('/api/matches/:id', async (req, res) => {
   }
 });
 
-const ALLOWED_MATCH_COLS = new Set(['id','season_id','created_at','opponent','competition','goals_for','goals_against','possession','xg','oppda','shot_conversion','match_date','shots_on_target','total_shots','penalties_won','penalties_scored','corners','fouls','crosses_completed','crosses_total','clear_cut_chances','pass_accuracy','woodwork','final_third_passes','offsides','own_goals','venue','opponent_manager','opponent_formation','has_advanced_stats','stadium','fm_match_id','fm_team_stats']);
-const ALLOWED_PS_COLS = new Set(['id','match_id','player_id','goals','assists','rating','yellow_cards','red_cards','position','minutes_played','sub_on_minute','sub_off_minute','started','fm_stats','yellow_card_minute','red_card_minute']);
-const ALLOWED_GE_COLS = new Set(['id','match_id','player_id','minute','is_own_goal','is_penalty','og_player_name','assist_player_id']);
+const ALLOWED_MATCH_COLS = new Set(['id','season_id','created_at','opponent','competition','goals_for','goals_against','possession','xg','oppda','shot_conversion','match_date','shots_on_target','total_shots','penalties_won','penalties_scored','corners','fouls','crosses_completed','crosses_total','clear_cut_chances','pass_accuracy','woodwork','final_third_passes','offsides','own_goals','venue','opponent_manager','opponent_formation','has_advanced_stats','stadium','fm_match_id','fm_team_stats','weather','attendance','fm_potm','fm_potm_rating','fm_opposition_players']);
+const ALLOWED_PS_COLS = new Set(['id','match_id','player_id','goals','assists','rating','yellow_cards','red_cards','position','minutes_played','sub_on_minute','sub_off_minute','started','fm_stats','yellow_card_minute','red_card_minute','event_stats']);
+const ALLOWED_GE_COLS = new Set(['id','match_id','player_id','minute','is_own_goal','is_penalty','og_player_name','assist_player_id','goal_type','assist_type']);
 
 // Restore a deleted match (for undo)
 app.post('/api/matches/restore', async (req, res) => {
@@ -11157,6 +11182,8 @@ async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Rec
       summary.assistsAdded = (summary.assistsAdded ?? 0) + 1;
     }
   }
+  // Last: the goals and FM ids above are in place for it to key on.
+  summary.matchFieldsFilled.push(...await saveMatchExtras(matchId, extras));
   return summary;
 }
 
@@ -11184,6 +11211,72 @@ async function saveCardMinutes(matchId: number, playerId: number, x: { yellowCar
     n += Number((r as { changes?: number }).changes ?? 0);
   }
   return n;
+}
+
+/**
+ * The plugin's match-level extras (0.9.4+), fill-only: FM's player of the
+ * match, weather, attendance, their players' ratings; from the recording,
+ * each of our goals' type / assist type and every player's commentary
+ * counts (src/matchEventStats.ts). Returns what it filled, by name.
+ */
+async function saveMatchExtras(matchId: number, extras: PluginMatchExtras): Promise<string[]> {
+  const filled: string[] = [];
+  const m = await db.get('SELECT venue, weather, attendance, fm_potm, fm_potm_rating, fm_opposition_players FROM matches WHERE id = ?', matchId) as any;
+  if (!m) return filled;
+  const set: Record<string, unknown> = {};
+  const { info } = extras;
+  if (info.weather && !m.weather) set.weather = info.weather;
+  if (info.attendance != null && m.attendance == null) set.attendance = info.attendance;
+  if (info.potm && !m.fm_potm) { set.fm_potm = info.potm; set.fm_potm_rating = info.potmRating; }
+  // A fuller list wins (FM27's formation tile has their XI only).
+  const storedOpp = sanitizeOppositionPlayers(m.fm_opposition_players);
+  if (extras.oppositionPlayers.length > storedOpp.length) set.fm_opposition_players = JSON.stringify(extras.oppositionPlayers);
+  const cols = Object.keys(set); // fixed names above — safe to splice
+  if (cols.length > 0) {
+    await db.run(`UPDATE matches SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...cols.map((c) => set[c]), matchId);
+    filled.push(...cols.filter((c) => c !== 'fm_potm_rating'));
+  }
+
+  const events = extras.matchEvents;
+  if (events.length === 0) return filled;
+  const rows = await db.all(
+    'SELECT mps.player_id, p.fm_id, mps.event_stats FROM match_player_stats mps JOIN players p ON p.id = mps.player_id WHERE mps.match_id = ? AND p.fm_id IS NOT NULL',
+    matchId,
+  ) as Array<{ player_id: number; fm_id: number; event_stats: string | null }>;
+  const byFmId = new Map(rows.map((r) => [Number(r.fm_id), r]));
+
+  let statsAdded = 0;
+  for (const [fmId, stats] of playerEventStats(events)) {
+    const row = byFmId.get(fmId);
+    if (!row || row.event_stats) continue;
+    await db.run('UPDATE match_player_stats SET event_stats = ? WHERE match_id = ? AND player_id = ? AND event_stats IS NULL',
+      JSON.stringify(stats), matchId, row.player_id);
+    statsAdded++;
+  }
+  if (statsAdded > 0) filled.push('event_stats');
+
+  // Our goals: the same scorer within two minutes (the report and the
+  // recording can disagree by one), nearest first.
+  const ourSide = m.venue === 'away' ? 1 : 0;
+  const goals = await db.all(
+    'SELECT id, player_id, minute FROM match_goals WHERE match_id = ? AND goal_type IS NULL AND COALESCE(is_own_goal, 0) = 0',
+    matchId,
+  ) as Array<{ id: number; player_id: number | null; minute: number | null }>;
+  let typed = 0;
+  for (const g of goalDetails(events)) {
+    if (g.side !== ourSide || g.scorer == null || !g.goalType) continue;
+    const pid = byFmId.get(g.scorer)?.player_id;
+    if (pid == null) continue;
+    const row = goals
+      .filter((r) => r.player_id === pid && r.minute != null && Math.abs(Number(r.minute) - g.minute) <= 2)
+      .sort((a, b) => Math.abs(Number(a.minute) - g.minute) - Math.abs(Number(b.minute) - g.minute))[0];
+    if (!row) continue;
+    await db.run('UPDATE match_goals SET goal_type = ?, assist_type = COALESCE(assist_type, ?) WHERE id = ?', g.goalType, g.assistType, row.id);
+    goals.splice(goals.indexOf(row), 1);
+    typed++;
+  }
+  if (typed > 0) filled.push('goal_types');
+  return filled;
 }
 
 /** Fill-only merge of a player's FM numbers into his match row. */
@@ -11221,6 +11314,7 @@ async function attachFmData(matchId: number, extras: PluginMatchExtras, resoluti
       await savePlayerStats(matchId, row.id, p.fmStats);
       await saveCardMinutes(matchId, row.id, p);
     }
+    await saveMatchExtras(matchId, extras);
   } catch (err: any) {
     // The match itself is saved; this is enrichment.
     console.error('[plugin] attaching FM data failed:', err.message);

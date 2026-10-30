@@ -64,6 +64,17 @@ namespace FMTrackerBridge
         [JsonPropertyName("opposition_goal_events")] public List<OppositionGoalDto> OppositionGoalEvents { get; set; } = new();
         /// <summary>FM moments worth a push (injury, first goal for the club, …) — our players only.</summary>
         [JsonPropertyName("fm_events")] public List<FmEventDto> FmEvents { get; set; } = new();
+        [JsonPropertyName("attendance")] public int? Attendance { get; set; }
+        /// <summary>Every commentary event of the match, compact — the server reads goal
+        /// types and per-player counts from it (src/matchEventStats.ts).</summary>
+        [JsonPropertyName("match_events")] public MatchEventsDto? MatchEvents { get; set; }
+    }
+
+    /// <summary>{ kinds: ["EventGoalScored", …], rows: [[timeSlice, minute, side (0 home / 1 away / -1), kindIndex, fmId…], …] }</summary>
+    public sealed class MatchEventsDto
+    {
+        [JsonPropertyName("kinds")] public List<string> Kinds { get; set; } = new();
+        [JsonPropertyName("rows")] public List<int[]> Rows { get; set; } = new();
     }
 
     public sealed class FmEventDto

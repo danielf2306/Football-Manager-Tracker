@@ -492,6 +492,18 @@ export const PG_SCHEMA = `
   ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS yellow_card_minute INTEGER;
   ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS red_card_minute INTEGER;
   ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS started INTEGER;
+  -- From the plugin (0.9.4+): FM's player of the match, the weather and the
+  -- attendance; their players as the report rates them (JSON); per-player
+  -- commentary counts and how each goal was scored / set up
+  -- (src/matchEventStats.ts).
+  ALTER TABLE matches ADD COLUMN IF NOT EXISTS weather TEXT;
+  ALTER TABLE matches ADD COLUMN IF NOT EXISTS attendance INTEGER;
+  ALTER TABLE matches ADD COLUMN IF NOT EXISTS fm_potm TEXT;
+  ALTER TABLE matches ADD COLUMN IF NOT EXISTS fm_potm_rating REAL;
+  ALTER TABLE matches ADD COLUMN IF NOT EXISTS fm_opposition_players TEXT;
+  ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS event_stats TEXT;
+  ALTER TABLE match_goals ADD COLUMN IF NOT EXISTS goal_type TEXT;
+  ALTER TABLE match_goals ADD COLUMN IF NOT EXISTS assist_type TEXT;
 
   -- The player's real full name (e.g. "Cédric Don") — often only the
   -- last name lives in players.name because that's how the OCR reads
@@ -1094,6 +1106,14 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN yellow_card_minute INTEGER', label: 'mps_yellow_card_minute' },
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN red_card_minute INTEGER', label: 'mps_red_card_minute' },
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN started INTEGER', label: 'mps_started' },
+  { sql: 'ALTER TABLE matches ADD COLUMN weather TEXT', label: 'matches_weather' },
+  { sql: 'ALTER TABLE matches ADD COLUMN attendance INTEGER', label: 'matches_attendance' },
+  { sql: 'ALTER TABLE matches ADD COLUMN fm_potm TEXT', label: 'matches_fm_potm' },
+  { sql: 'ALTER TABLE matches ADD COLUMN fm_potm_rating REAL', label: 'matches_fm_potm_rating' },
+  { sql: 'ALTER TABLE matches ADD COLUMN fm_opposition_players TEXT', label: 'matches_fm_opposition_players' },
+  { sql: 'ALTER TABLE match_player_stats ADD COLUMN event_stats TEXT', label: 'mps_event_stats' },
+  { sql: 'ALTER TABLE match_goals ADD COLUMN goal_type TEXT', label: 'match_goals_goal_type' },
+  { sql: 'ALTER TABLE match_goals ADD COLUMN assist_type TEXT', label: 'match_goals_assist_type' },
   { sql: 'ALTER TABLE players ADD COLUMN full_name TEXT', label: 'full_name' },
   { sql: 'ALTER TABLE players ADD COLUMN is_regen INTEGER DEFAULT 0', label: 'is_regen' },
   { sql: 'ALTER TABLE players ADD COLUMN birth_country TEXT', label: 'birth_country' },

@@ -188,6 +188,8 @@ namespace FMTrackerBridge
             }
 
             m.Players = lines.Values.ToList();
+            m.Attendance = r.Attendance > 0 ? r.Attendance : null;
+            m.MatchEvents = Compact(events, Minute);
             m.PenaltiesScored = m.GoalEvents.Count(g => g.IsPenalty && !g.IsPenaltyMissed && !g.IsOwnGoal);
             m.PenaltiesWon = m.GoalEvents.Count(g => g.IsPenalty && !g.IsOwnGoal);
 
@@ -196,6 +198,24 @@ namespace FMTrackerBridge
             return res;
 
             string SideOf(int team) => team == 0 ? "Home" : "Away";
+        }
+
+        /// <summary>The whole commentary, each kind named once.</summary>
+        private static MatchEventsDto Compact(List<MatchRecorder.EventRec> events, Func<int, int> minute)
+        {
+            var dto = new MatchEventsDto();
+            var index = new Dictionary<string, int>();
+            foreach (var e in events)
+            {
+                if (string.IsNullOrEmpty(e.Kind)) continue;
+                if (!index.TryGetValue(e.Kind, out var k)) { k = dto.Kinds.Count; index[e.Kind] = k; dto.Kinds.Add(e.Kind); }
+                var side = e.Team == "Home" ? 0 : e.Team == "Away" ? 1 : -1;
+                var row = new int[4 + e.PlayerIds.Length];
+                row[0] = e.TimeSlice; row[1] = minute(e.TimeSlice); row[2] = side; row[3] = k;
+                Array.Copy(e.PlayerIds, 0, row, 4, e.PlayerIds.Length);
+                dto.Rows.Add(row);
+            }
+            return dto;
         }
 
         /// <summary>Slice where each period starts: 0, then every kick-off that
