@@ -30,6 +30,8 @@ import {
   unknownEventCodes,
   appName,
   initialSurname,
+  parsePlayerMatchStats,
+  pickStatsMatch,
 } from './pluginScreens';
 
 // Real FM26 screens (Scroll Lock / INS dumps), already cut down by the
@@ -448,6 +450,42 @@ describe('FM27 — the report laid out anew (Maccabi Haifa 2-2 Ironi Tiberias, T
 
   it('is recognised as a report', () => {
     expect(parseScreen(fixture('fm27-report-toto-tiberias')).map((s) => s.kind)).toEqual(['match_report']);
+  });
+});
+
+describe("FM27's Player Stats screen (Ironi Kiryat Shmona 1-1 Maccabi Haifa, Toto Cup)", () => {
+  // The last of six tab presses — each tab loads more columns.
+  const st = parsePlayerMatchStats(fixture('fm27-player-stats-kiryat-shmona'))!;
+
+  it('reads every player with his FM id, shirt, rating and ~50 numbers', () => {
+    expect(st).toMatchObject({ kind: 'player_match_stats', home: false });
+    expect(st.players).toHaveLength(20);
+    const p = (name: string) => st.players.find((x) => x.name === name)!;
+    expect(p('Omri Glazer')).toMatchObject({ fmId: 42058059, shirt: 55, rating: 6.87 });
+    expect(p('Omri Glazer').stats).toMatchObject({ TotalSaves: 8, ShotsFaced: 7, SavesParried: 4, SavesHeld: 4, Conceded: 1, ShortPassesCompleted: 24 });
+    expect(p('Silva Kani')).toMatchObject({ fmId: 2000015129, goals: 1, rating: 7.87 });
+    expect(p('Idan Toklomati')).toMatchObject({ assists: 1, fullName: 'Idan Toklomati-Gorno' });
+    expect(p('Pedro Brazão').fmId).toBe(83261936);
+    expect(Object.keys(p('Neta Lavi').stats).length).toBeGreaterThanOrEqual(45);
+    // Rating, goals and assists have their own columns.
+    expect(p('Neta Lavi').stats).not.toHaveProperty('TotalRating');
+    expect(p('Tsunami').rating).toBeNull(); // didn't come on
+  });
+
+  it('is recognised as its own screen', () => {
+    expect(parseScreen(fixture('fm27-player-stats-kiryat-shmona')).map((s) => s.kind)).toEqual(['player_match_stats']);
+  });
+
+  it('finds its match by the ratings — by FM id, else by name — and never guesses', () => {
+    const row = (match_id: number, name: string, rating: number, fm_id: number | null = null, goals = 0, assists = 0) => ({ match_id, name, rating, fm_id, goals, assists });
+    const ours = [
+      row(7, 'Glazer', 6.87, 42058059), row(7, 'Silva Kani', 7.87, null, 1), row(7, 'Toklomati', 7.06, null, 0, 1),
+      row(7, 'Neta Lavi', 6.98), row(7, 'Goldberg', 7.13),
+      row(8, 'Glazer', 6.5, 42058059), row(8, 'Neta Lavi', 7.2), row(8, 'Goldberg', 7.13),
+    ];
+    expect(pickStatsMatch(st, ours)).toBe(7);
+    // Too few agreeing ratings: no answer.
+    expect(pickStatsMatch(st, ours.filter((r) => r.match_id === 8))).toBeNull();
   });
 });
 

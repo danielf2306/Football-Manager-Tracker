@@ -349,6 +349,17 @@ insensitive key) — so the card, team page and report all find the meetings.
   `weather` and `fm_opposition_players`; the recording `attendance`. All
   fill-only via `saveMatchExtras()`; the match sheet reads them from
   `GET /api/matches/:id/fm-player-stats`.
+- **FM27's Player Stats screen** (`parsePlayerMatchStats`, fixture
+  `fm27-player-stats-kiryat-shmona`): one team, each row a person
+  (`…/Items/<n>/<col>/2/3/1/Person/UniqueId`, name `<col>/binding/Name`,
+  shirt `<col>/Player/SquadNumber`) with ~55 `binding/<Key>` numbers;
+  each tab loads more columns, so every INS adds (fill-only) to
+  `match_player_stats.fm_stats`. It names no match: `pickStatsMatch` finds
+  it among the save's matches by the players' rating + goals + assists
+  (3+ agreeing and most of those found; a tie is no answer). Logged as
+  `player_stats`. The match sheet shows a short line per player
+  (`playerStatSummary`) and the rest grouped behind "All match stats"
+  (`playerStatGroups`, `src/playerMatchStats.ts`).
 - **One person across FM versions** (`src/playerUnify.ts`): FM26's report
   rows showed a shirt name ("Pedro Brazão"), FM27's initial + surname
   ("Brazão"), so the FM27 save can grow a second, empty row.

@@ -84,3 +84,117 @@ export function formatPlayerStat(key: string, v: number): string {
     default: return `${playerStatLabel(key)} ${v}`;
   }
 }
+
+// ── the full catalogue (FM27's Player Stats screen) ────────────────────
+
+export interface StatItem { key: string; label: string; value: string }
+export interface StatGroup { group: string; items: StatItem[] }
+
+type Def = { label: string; made?: string; tried?: string; key?: string; pct?: string; fmt?: (v: number) => string };
+
+const pctOf = (m: number, t: number) => (t > 0 ? ` · ${Math.round((m / t) * 100)}%` : '');
+
+/** Every number the screen shows, grouped the way FM groups its tabs. A
+ *  made / attempted pair is one item ("24/31 · 77%"). */
+const GROUPS: Array<{ group: string; defs: Def[] }> = [
+  { group: 'Attacking', defs: [
+    { label: 'xG', key: 'ExpectedGoals', fmt: (v) => v.toFixed(2) },
+    { label: 'xA', key: 'ExpectedAssists', fmt: (v) => v.toFixed(2) },
+    { label: 'Shots on target', made: 'ShotsOnTarget', tried: 'TotalShots' },
+    { label: 'Clear-cut chances', key: 'ClearCutChances' },
+    { label: 'Key passes', key: 'KeyPasses' },
+    { label: 'Woodwork', key: 'ShotHitWoodwork' },
+    { label: 'Free-kick goals', key: 'DirectFreeKickGoals' },
+  ] },
+  { group: 'Passing', defs: [
+    { label: 'Passes', made: 'PassCompleted', tried: 'PassAttempts' },
+    { label: 'Short', made: 'ShortPassesCompleted', tried: 'ShortPassesAttempted' },
+    { label: 'Medium', made: 'MediumPassesCompleted', tried: 'MediumPassesAttempted' },
+    { label: 'Long', made: 'LongPassesCompleted', tried: 'LongPassesAttempted' },
+    { label: 'Progressive', key: 'ProgressivePasses' },
+    { label: 'Final third (open play)', key: 'OpenPlayFinalThirdPasses' },
+    { label: 'Crosses', made: 'CrossesCompleted', tried: 'CrossAttempts' },
+    { label: 'Open-play crosses', made: 'OpenPlayCrossesCompleted', tried: 'OpenPlayCrossesAttempted' },
+  ] },
+  { group: 'Defending', defs: [
+    { label: 'Tackles', made: 'TackleCompleted', tried: 'TackleAttempts' },
+    { label: 'Key tackles', key: 'KeyTackles' },
+    { label: 'Possession won', key: 'PossessionWon' },
+    { label: 'Clearances', key: 'Clearances' },
+    { label: 'Blocks', key: 'ShotsBlockedDefending' },
+    { label: 'Aerial duels', made: 'AerialDuelsCompleted', tried: 'AerialDuelsAttempted' },
+    { label: 'Key headers', key: 'KeyHeaders' },
+    { label: 'Fouls', key: 'FoulsMade' },
+    { label: 'Fouled', key: 'FoulsAgainst' },
+    { label: 'Mistakes → goal', key: 'GoalMistakes' },
+  ] },
+  { group: 'Goalkeeping', defs: [
+    { label: 'Saves', key: 'TotalSaves' },
+    { label: 'Held', key: 'SavesHeld' },
+    { label: 'Parried', key: 'SavesParried' },
+    { label: 'Tipped', key: 'SavesTipped' },
+    { label: 'Save attempts', key: 'SaveAttempts' },
+    { label: 'Save %', key: 'SavesPercentage', fmt: (v) => `${Math.round(v)}%` },
+    { label: 'Shots faced', key: 'ShotsFaced' },
+    { label: 'Conceded', key: 'Conceded' },
+  ] },
+  { group: 'Physical', defs: [
+    { label: 'Distance', key: 'DistanceRan', fmt: (v) => `${v.toFixed(1)} km` },
+    { label: 'Sprints', key: 'Sprints' },
+  ] },
+  { group: 'Set pieces', defs: [
+    { label: 'Corners', key: 'Corners' },
+    { label: 'Throw-ins', key: 'ThrowIns' },
+    { label: 'Attacking free kicks', key: 'AttackingFreeKicks' },
+    { label: 'Defending free kicks', key: 'DefendingFreeKicks' },
+  ] },
+];
+
+/** The line's numbers in groups. A group appears only when one of its
+ *  numbers is above zero (a striker gets no Goalkeeping block); keys the
+ *  catalogue doesn't know go to "Other". */
+export function playerStatGroups(line: PlayerStatLine): StatGroup[] {
+  const used = new Set<string>(['PassCompletionPercentage']);
+  const out: StatGroup[] = [];
+  for (const { group, defs } of GROUPS) {
+    const items: StatItem[] = [];
+    let any = false;
+    for (const d of defs) {
+      if (d.made && d.tried) {
+        used.add(d.made); used.add(d.tried);
+        const m = line[d.made];
+        const t = line[d.tried];
+        if (m == null && t == null) continue;
+        if ((m ?? 0) > 0 || (t ?? 0) > 0) any = true;
+        items.push({ key: d.made, label: d.label, value: t != null ? `${m ?? 0}/${t}${pctOf(m ?? 0, t)}` : String(m) });
+      } else if (d.key) {
+        used.add(d.key);
+        const v = line[d.key];
+        if (v == null) continue;
+        if (v > 0) any = true;
+        items.push({ key: d.key, label: d.label, value: d.fmt ? d.fmt(v) : String(v) });
+      }
+    }
+    if (any) out.push({ group, items });
+  }
+  const other = Object.keys(line).filter((k) => !used.has(k) && line[k] !== 0);
+  if (other.length) out.push({ group: 'Other', items: other.map((k) => ({ key: k, label: playerStatLabel(k), value: String(line[k]) })) });
+  return out;
+}
+
+/** The handful a player's row shows before it's opened. */
+const SUMMARY = ['ExpectedGoals', 'ExpectedAssists', 'TotalShots', 'KeyPasses', 'PassCompletionPercentage', 'TackleCompleted', 'TotalSaves', 'DistanceRan'];
+
+export function playerStatSummary(line: PlayerStatLine): string {
+  const parts: string[] = [];
+  for (const k of SUMMARY) {
+    const v = line[k];
+    if (v == null) continue;
+    if (k === 'TotalShots') { if (v > 0) parts.push(`${v} shot${v === 1 ? '' : 's'}${line.ShotsOnTarget ? ` (${line.ShotsOnTarget} on target)` : ''}`); continue; }
+    if (k === 'KeyPasses') { if (v > 0) parts.push(`${v} key pass${v === 1 ? '' : 'es'}`); continue; }
+    if (k === 'TackleCompleted') { if (v > 0) parts.push(`${v} tackle${v === 1 ? '' : 's'}`); continue; }
+    if (k === 'TotalSaves') { if (v > 0) parts.push(`${v} save${v === 1 ? '' : 's'}`); continue; }
+    parts.push(formatPlayerStat(k, v));
+  }
+  return parts.join(' · ');
+}

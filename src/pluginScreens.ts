@@ -21,13 +21,18 @@
      squad         Squad → First Team: FM id, shirt number, positions.
      transfers     Transfers → Transfer History: arrivals and departures of
                    the season shown, with club, date, fee and loan flag.
+     player_match_stats  FM27's Player Stats screen of a match: one team,
+                   every player with his FM id and ~55 numbers (shots, xG,
+                   key passes, passes by length, tackles, aerial duels,
+                   saves, sprints …). It doesn't say which match — the
+                   server finds it by the players' ratings (pickStatsMatch).
    ────────────────────────────────────────────────────────────────────── */
 
 import { sanitizeTeamStats, type MatchTeamStats } from './matchTeamStats';
 
 /** Keep in sync with Plugin's ScreenCapture.LineFilter (C#). */
 export const SCREEN_LINE_FILTER =
-  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDate$|FixtureSchedule\d+\/|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$|\/PlayerStatsExpanded\d+\/.*\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/binding\/Name|\d+\/3\/Person\/UniqueId)$|\/TileVariables\d+\/IsFixture\d+\/items\d+\/[0-9A-F]+\/(ReportTeamSetter\d+\/)?row\/(TimeString|IncidentType|TeamSelectionIndex|Player\/InitialSurname|Player2\/InitialSurname)$|^\.\/[0-9a-f]{32}[0-9A-F]+\/Fixture\/(Result|FixtureDate)$|\/Fixture\/(PlayerOfTheMatch\/Name|PlayerOfTheMatchRating|Stadium\/NameForComp|Weather\/WeatherWindDescriptionString)$|\/(Home|Away)Team\d+\/(Team\/Name|Fixture\/(Home|Away)TeamManager\/Name)$|\/0\/comp\/Name$|\/(home|away)Stats\/|\/ishometeam$|\/shotmapreference\/Shots[A-Za-z]+$|\/_remap\d+\/(Home|Away)ShotMap$|\/tactic-positions\d+\/[0-9A-F]+\/(Position\/MatchRating|2\/Position\/(Player\/ShirtName|SquadNumber|ScoredInMatch|RedCardedInMatch|MatchWasSubbedOn))$|\/reportteamremapper[0-9A-F]+\/StreamedTable[0-9A-F]+\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/1\/_remap0\/InitialSurname)$)/;
+  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDate$|FixtureSchedule\d+\/|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$|\/PlayerStatsExpanded\d+\/.*\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/binding\/Name|\d+\/3\/Person\/UniqueId)$|\/TileVariables\d+\/IsFixture\d+\/items\d+\/[0-9A-F]+\/(ReportTeamSetter\d+\/)?row\/(TimeString|IncidentType|TeamSelectionIndex|Player\/InitialSurname|Player2\/InitialSurname)$|^\.\/[0-9a-f]{32}[0-9A-F]+\/Fixture\/(Result|FixtureDate)$|\/Fixture\/(PlayerOfTheMatch\/Name|PlayerOfTheMatchRating|Stadium\/NameForComp|Weather\/WeatherWindDescriptionString)$|\/(Home|Away)Team\d+\/(Team\/Name|Fixture\/(Home|Away)TeamManager\/Name)$|\/0\/comp\/Name$|\/(home|away)Stats\/|\/ishometeam$|\/shotmapreference\/Shots[A-Za-z]+$|\/_remap\d+\/(Home|Away)ShotMap$|\/tactic-positions\d+\/[0-9A-F]+\/(Position\/MatchRating|2\/Position\/(Player\/ShirtName|SquadNumber|ScoredInMatch|RedCardedInMatch|MatchWasSubbedOn))$|\/reportteamremapper[0-9A-F]+\/StreamedTable[0-9A-F]+\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/1\/_remap0\/InitialSurname)$|\/Items\/[0-9A-F]+\/(binding\/[A-Z][A-Za-z]+|[0-9A-F]+\/binding\/Name|[0-9A-F]+\/2\/3\/1\/Person\/UniqueId|[0-9A-F]+\/Player\/SquadNumber)$)/;
 
 export interface BindingLine { path: string; value: string }
 
@@ -930,9 +935,142 @@ export function formatScreenFee(amount: number | null | undefined): string | nul
   return `€${amount}`;
 }
 
+// ── a match's Player Stats screen (FM27) ──────────────────────────────
+
+export interface StatsScreenPlayer {
+  fmId: number;
+  /** FM's display name — "Omri Glazer", "Bruninho". */
+  name: string;
+  fullName: string | null;
+  shirt: number | null;
+  rating: number | null;
+  goals: number;
+  assists: number;
+  /** Every other number on the row, by FM's key (match_player_stats.fm_stats). */
+  stats: Record<string, number>;
+  /** The Time column: 3 booked / 4 sent off (+ MatchTime), as in FM26's. */
+  incident: number | null;
+  matchTime: number | null;
+}
+
+export interface PlayerMatchStatsScreen {
+  kind: 'player_match_stats';
+  /** The screen's own "ishometeam" — the team shown played at home. */
+  home: boolean | null;
+  players: StatsScreenPlayer[];
+}
+
+/** Keys the app keeps in columns, or that aren't stats. */
+const NOT_SCREEN_STATS = new Set(['TotalRating', 'Goals', 'Assists', 'IncidentType', 'MatchTime', 'Player']);
+
+/**
+ * FM27's Player Stats screen: a table whose rows carry a person
+ * (…/Items/<n>/<col>/2/3/1/Person/UniqueId) and his match numbers
+ * (…/Items/<n>/binding/<Key>). Each tab of the screen loads more columns
+ * (21 on the first, 54 by the last), so every press adds to the last.
+ * FM26's equivalent (PlayerStatsExpanded) comes with its report and is
+ * read by applyPlayerStatsScreen instead.
+ */
+export function parsePlayerMatchStats(lines: BindingLine[]): PlayerMatchStatsScreen | null {
+  const tables = new Map<string, Map<number, Record<string, string>>>();
+  const isHome = new Map<string, boolean>();
+  for (const { path, value } of lines) {
+    if (isPortal(path) || /\/PlayerStatsExpanded\d+\//.test(path)) continue;
+    const top = path.match(/^\.\/([0-9a-f]{32}[0-9A-F]+)\/ishometeam$/);
+    if (top) { isHome.set(top[1], value === 'True'); continue; }
+    const m = path.match(/^(.*)\/Items\/([0-9A-F]+)\/(binding\/[A-Z][A-Za-z]+|[0-9A-F]+\/binding\/Name|[0-9A-F]+\/2\/3\/1\/Person\/UniqueId|[0-9A-F]+\/Player\/SquadNumber)$/);
+    if (!m) continue;
+    const t = tables.get(m[1]) ?? new Map<number, Record<string, string>>();
+    const ix = parseInt(m[2], 16);
+    const row = t.get(ix) ?? {};
+    const key = m[3].replace(/^[0-9A-F]+\//, '');
+    if (!(key in row)) row[key] = value;
+    t.set(ix, row);
+    tables.set(m[1], t);
+  }
+
+  let best: { path: string; players: StatsScreenPlayer[] } | null = null;
+  for (const [path, items] of tables) {
+    const players: StatsScreenPlayer[] = [];
+    for (const [, r] of [...items].sort((a, b) => a[0] - b[0])) {
+      const fmId = num(r['2/3/1/Person/UniqueId']);
+      if (fmId == null || fmId <= 0) continue;
+      const stats: Record<string, number> = {};
+      for (const [k, v] of Object.entries(r)) {
+        const sm = k.match(/^binding\/([A-Z][A-Za-z]+)$/);
+        if (!sm || NOT_SCREEN_STATS.has(sm[1])) continue;
+        const n = num(v);
+        if (n != null) stats[sm[1]] = Math.round(n * 100) / 100;
+      }
+      const link = r['binding/Name'] ? decodeLinkText(r['binding/Name']) : null;
+      const rating = num(r['binding/TotalRating']);
+      players.push({
+        fmId,
+        name: link?.display ?? '',
+        fullName: link?.full ?? null,
+        shirt: num(r['Player/SquadNumber']),
+        rating: rating != null && rating > 0 ? Math.round(rating * 100) / 100 : null,
+        goals: num(r['binding/Goals']) ?? 0,
+        assists: num(r['binding/Assists']) ?? 0,
+        stats,
+        incident: num(r['binding/IncidentType']),
+        matchTime: num(r['binding/MatchTime']),
+      });
+    }
+    // A real stats table: several players, each with a few numbers.
+    if (players.length < 5 || players.filter((p) => Object.keys(p.stats).length >= 3).length < 5) continue;
+    if (!best || players.length > best.players.length) best = { path, players };
+  }
+  if (!best) return null;
+  const root = best.path.match(/^\.\/([0-9a-f]{32}[0-9A-F]+)\//)?.[1];
+  return { kind: 'player_match_stats', home: root != null && isHome.has(root) ? isHome.get(root)! : null, players: best.players };
+}
+
+export interface StatsMatchRow {
+  match_id: number;
+  fm_id: number | null;
+  name: string;
+  rating: number | null;
+  goals: number | null;
+  assists: number | null;
+}
+
+/**
+ * Which stored match a Player Stats screen belongs to — it names none. A
+ * match's ratings are a fingerprint: the match where the most of the
+ * screen's rated players (by FM id, else by name) have the same rating,
+ * goals and assists. Needs three or more, and most of the players found
+ * in that match;
+ * a tie is no answer (null), never a guess.
+ */
+export function pickStatsMatch(screen: PlayerMatchStatsScreen, rows: StatsMatchRow[]): number | null {
+  const rated = screen.players.filter((p) => p.rating != null);
+  if (rated.length < 3) return null;
+  const score = new Map<number, { hits: number; found: number }>();
+  const byMatch = new Map<number, StatsMatchRow[]>();
+  for (const r of rows) byMatch.set(r.match_id, [...(byMatch.get(r.match_id) ?? []), r]);
+  for (const [matchId, list] of byMatch) {
+    let hits = 0;
+    let found = 0;
+    for (const p of rated) {
+      const keys = new Set([normName(p.name), normName(appName(p.name)), normName(p.fullName ?? '')].filter(Boolean));
+      const r = list.find((x) => x.fm_id === p.fmId) ?? list.find((x) => keys.has(normName(x.name)));
+      if (!r || r.rating == null) continue;
+      found++;
+      if (Math.abs(Number(r.rating) - (p.rating as number)) <= 0.011 && Number(r.goals ?? 0) === p.goals && Number(r.assists ?? 0) === p.assists) hits++;
+    }
+    score.set(matchId, { hits, found });
+  }
+  // Three or more agreeing, and most of the players both sides know.
+  const ok = [...score].filter(([, s]) => s.hits >= 3 && s.hits >= s.found * 0.6).sort((a, b) => b[1].hits - a[1].hits);
+  if (ok.length === 0) return null;
+  if (ok[1] && ok[1][1].hits === ok[0][1].hits) return null;
+  return ok[0][0];
+}
+
 // ── classify ────────────────────────────────────────────────────────────
 
-export type ParsedScreen = MatchReport | LeagueTable | KnockoutRound | Schedule | Squad | TransferHistory;
+export type ParsedScreen = MatchReport | LeagueTable | KnockoutRound | Schedule | Squad | TransferHistory | PlayerMatchStatsScreen;
 
 /** Everything recognisable on the screen the lines came from. */
 export function parseScreen(lines: BindingLine[]): ParsedScreen[] {
@@ -948,6 +1086,11 @@ export function parseScreen(lines: BindingLine[]): ParsedScreen[] {
   if (squad) out.push(squad);
   const transfers = parseTransferHistory(lines);
   if (transfers) out.push(transfers);
+  // FM26's stats screen rides with its report (applyPlayerStatsScreen).
+  if (!report) {
+    const stats = parsePlayerMatchStats(lines);
+    if (stats) out.push(stats);
+  }
   return out;
 }
 

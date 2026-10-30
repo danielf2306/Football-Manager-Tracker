@@ -15,7 +15,7 @@ import { clubAccent } from '../lib/clubColor';
 import { competitionAccent } from '../lib/competitionColor';
 import { ClubCrest } from '../components/ClubCrest';
 import { sanitizeTeamStats, comparisonRows } from '@/src/matchTeamStats';
-import { sanitizePlayerStats, playerStatColumns, formatPlayerStat, type PlayerStatLine } from '@/src/playerMatchStats';
+import { sanitizePlayerStats, playerStatColumns, formatPlayerStat, playerStatGroups, playerStatSummary, type PlayerStatLine } from '@/src/playerMatchStats';
 import { sanitizeEventStats, formatEventStats, GOAL_TYPE_LABEL, ASSIST_TYPE_LABEL, type EventStats, type GoalType, type AssistType } from '@/src/matchEventStats';
 import { TeamComparisonCard } from '../components/TeamComparisonCard';
 import { PlayerAvatar } from '../components/PlayerAvatar';
@@ -1238,11 +1238,17 @@ function PlayerRow({
   ]
     .filter(Boolean)
     .join(' · ');
+  // FM27's Player Stats screen gives ~50 numbers: a short line on the row,
+  // the rest in groups behind a toggle (FM26's few keep their one line).
+  const groups = React.useMemo(() => (fmStats ? playerStatGroups(fmStats) : []), [fmStats]);
+  const many = fmStats ? Object.keys(fmStats).length > 8 : false;
+  const [open, setOpen] = React.useState(false);
   const Tag: any = onSelect ? 'button' : 'div';
   const tapProps = onSelect
     ? { type: 'button' as const, onClick: onSelect, className: 'w-full text-left flex items-center gap-[11px] hover:bg-white/[0.03] transition-colors' }
     : { className: 'flex items-center gap-[11px]' };
   return (
+    <>
     <Tag {...tapProps} style={{ padding: '9px 14px' }}>
       {/* Photo tile (falls back to shirt number / initials when there
          is no uploaded headshot) plus the shirt number as a small
@@ -1288,7 +1294,9 @@ function PlayerRow({
         {contribs && <div style={{ fontSize: 10.5, color: 'var(--ink-3)', marginTop: 1 }}>{contribs}</div>}
         {fmStats && (
           <div className="fmx-num" style={{ fontSize: 10.5, color: 'var(--ink-3)', marginTop: 1 }}>
-            {(fmCols ?? Object.keys(fmStats)).filter((k) => fmStats[k] != null).map((k) => formatPlayerStat(k, fmStats[k])).join(' · ')}
+            {many
+              ? playerStatSummary(fmStats)
+              : (fmCols ?? Object.keys(fmStats)).filter((k) => fmStats[k] != null).map((k) => formatPlayerStat(k, fmStats[k])).join(' · ')}
           </div>
         )}
         {eventStats && (
@@ -1313,6 +1321,35 @@ function PlayerRow({
         {rated ? r.toFixed(1) : '–'}
       </span>
     </Tag>
+    {many && groups.length > 0 && (
+      <div style={{ padding: '0 14px 9px 61px' }}>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="bg-transparent p-0"
+          style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--accent-strong, var(--accent))', cursor: 'pointer' }}
+        >
+          {open ? '▾ Hide match stats' : `▸ All match stats (${Object.keys(fmStats!).length})`}
+        </button>
+        {open && (
+          <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', marginTop: 6 }}>
+            {groups.map((g) => (
+              <div key={g.group} className="rounded-lg border" style={{ borderColor: 'var(--line-soft)', background: 'var(--surface-2)', padding: '7px 9px' }}>
+                <div style={{ fontSize: 9.5, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-3)', marginBottom: 4 }}>{g.group}</div>
+                {g.items.map((it) => (
+                  <div key={it.key} className="flex justify-between gap-2" style={{ fontSize: 11, lineHeight: 1.6 }}>
+                    <span style={{ color: 'var(--ink-3)' }}>{it.label}</span>
+                    <span className="fmx-num" style={{ color: 'var(--ink)', fontWeight: 700, whiteSpace: 'nowrap' }}>{it.value}</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    )}
+    </>
   );
 }
 

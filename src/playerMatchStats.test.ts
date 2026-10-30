@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sanitizePlayerStats, mergePlayerStats, playerStatLabel, playerStatColumns, formatPlayerStat } from './playerMatchStats';
+import { sanitizePlayerStats, mergePlayerStats, playerStatLabel, playerStatColumns, formatPlayerStat, playerStatGroups, playerStatSummary } from './playerMatchStats';
 import { parseMatchReport, mergeReportIntoMatch, reportPlayers, type BindingLine } from './pluginScreens';
 import { pluginMatchExtras } from './pluginApi';
 
@@ -60,5 +60,20 @@ describe('the report parser collects every other number a player row binds', () 
     const m = mergeReportIntoMatch({ players: [{ name: 'Gabay', rating: 0 }] }, report, 'home');
     expect(m.players[0]).toMatchObject({ rating: 8.1, fm_stats: { PassesCompleted: 54, KeyPasses: 3 } });
     expect(pluginMatchExtras(m).players[0].fmStats).toEqual({ PassesCompleted: 54, KeyPasses: 3 });
+  });
+});
+
+describe('playerStatGroups / playerStatSummary — the Player Stats screen', () => {
+  const glazer = { DefendingFreeKicks: 2, TotalSaves: 8, SavesHeld: 4, SavesParried: 4, ShotsFaced: 7, Conceded: 1, ShortPassesCompleted: 24, ShortPassesAttempted: 24, PassCompleted: 42, PassAttempts: 42, PassCompletionPercentage: 100, TotalShots: 0, ShotsOnTarget: 0, DistanceRan: 4.2, Mystery: 3 };
+  it('groups the numbers, pairs made / attempted, skips empty groups', () => {
+    const g = playerStatGroups(glazer);
+    expect(g.map((x) => x.group)).toEqual(['Passing', 'Goalkeeping', 'Physical', 'Set pieces', 'Other']);
+    expect(g[0].items[0]).toEqual({ key: 'PassCompleted', label: 'Passes', value: '42/42 · 100%' });
+    expect(g[1].items.find((i) => i.label === 'Saves')?.value).toBe('8');
+    expect(g.at(-1)!.items).toEqual([{ key: 'Mystery', label: 'Mystery', value: '3' }]);
+  });
+  it('a short line for the closed row', () => {
+    expect(playerStatSummary(glazer)).toBe('Pass 100% · 8 saves · 4.2 km');
+    expect(playerStatSummary({ ExpectedGoals: 0.41, TotalShots: 3, ShotsOnTarget: 2, KeyPasses: 1 })).toBe('xG 0.41 · 3 shots (2 on target) · 1 key pass');
   });
 });
