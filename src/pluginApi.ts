@@ -422,3 +422,24 @@ export function nameCompetitionsFromIds(rawMatches: unknown[], names: Record<str
   }
   return filled;
 }
+
+// ── is this match ours? ────────────────────────────────────────────────
+
+/**
+ * FM27 can run other clubs' matches through the full match engine, and the
+ * recorder hears their whistle too ("we were home vs Bnei Sakhnin" for a
+ * match we never played). A match of ours fields players this save already
+ * knows by FM id; another club's fields none. Judged only when there's
+ * enough to judge by — the save knows 11+ players and the match names 7+
+ * by FM id — so a new save, or a match from an old plugin without ids,
+ * passes.
+ */
+export function foreignMatchCheck(raw: unknown, knownFmIds: Set<number>): { foreign: boolean; known: number; checked: number } {
+  const players = raw && typeof raw === 'object' && Array.isArray((raw as any).players) ? (raw as any).players as unknown[] : [];
+  const ids = [...new Set(players
+    .map((p) => (p && typeof p === 'object' ? Number((p as any).fm_id) : NaN))
+    .filter((n) => Number.isSafeInteger(n) && n > 0))];
+  const known = ids.filter((id) => knownFmIds.has(id)).length;
+  const judged = knownFmIds.size >= 11 && ids.length >= 7;
+  return { foreign: judged && known / ids.length < 0.3, known, checked: ids.length };
+}

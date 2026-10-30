@@ -8,7 +8,7 @@ import {
   applyNameAliases,
   pluginMatchExtras,
   applyFmIdentity,
-  resolvedPlayerName, learnCompetitionNames, nameCompetitionsFromIds } from './pluginApi';
+  resolvedPlayerName, learnCompetitionNames, nameCompetitionsFromIds, foreignMatchCheck } from './pluginApi';
 
 describe('pluginTokenFromHeaders', () => {
   it('reads a bearer token', () => {
@@ -228,5 +228,22 @@ describe('naming a match competition from FM id (FM27 names none at the whistle)
     ];
     expect(nameCompetitionsFromIds(ms, { '7864596': 'Gvia HaMedina' })).toBe(2);
     expect(ms.map((m) => m.competition)).toEqual(['Gvia HaMedina', 'Gvia HaToto Al', '', "Ligat Ha'Al"]);
+  });
+});
+
+describe('foreignMatchCheck — a match FM played without us', () => {
+  const ours = new Set(Array.from({ length: 20 }, (_, i) => 1000 + i));
+  const side = (from: number, n: number) => ({ players: Array.from({ length: n }, (_, i) => ({ name: `P${i}`, fm_id: from + i })) });
+  it('another club\'s match (none of our players) is foreign', () => {
+    expect(foreignMatchCheck(side(5000, 16), ours)).toEqual({ foreign: true, known: 0, checked: 16 });
+  });
+  it('ours, even with a few new signings, is not', () => {
+    const m = side(1000, 12);
+    m.players.push(...side(9000, 4).players);
+    expect(foreignMatchCheck(m, ours).foreign).toBe(false);
+  });
+  it('no verdict without enough to judge by', () => {
+    expect(foreignMatchCheck(side(5000, 16), new Set([1, 2, 3])).foreign).toBe(false);
+    expect(foreignMatchCheck({ players: [{ name: 'A' }, { name: 'B' }] }, ours).foreign).toBe(false);
   });
 });

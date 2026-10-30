@@ -57,7 +57,7 @@ import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type Kn
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
 import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
-import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, applyNameAliases, resolvedPlayerName, sanitizeOppositionPlayers, PLUGIN_KINDS, learnCompetitionNames, nameCompetitionsFromIds, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
+import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, applyNameAliases, resolvedPlayerName, sanitizeOppositionPlayers, PLUGIN_KINDS, learnCompetitionNames, nameCompetitionsFromIds, foreignMatchCheck, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { goalDetails, playerEventStats, sanitizeEventStats } from './src/matchEventStats.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
 import { summarizeInboxItem, pluginVersionFromUserAgent, pluginGameFromUserAgent, gameMismatchWarning, pluginOutdatedWarning, joinWarnings } from './src/pluginActivity.ts';
@@ -10949,7 +10949,37 @@ async function finishPluginEvent(id: number, status: string, result: unknown, er
 const FM_COMPETITION_NAMES_KEY = 'fm_competition_names';
 
 async function processPluginMatches(inboxId: number, seasonId: number, payload: any, extra: Record<string, unknown> = {}) {
-  const rawMatches: any[] = Array.isArray(payload?.matches) ? payload.matches : [];
+  let rawMatches: any[] = Array.isArray(payload?.matches) ? payload.matches : [];
+  // A match FM played without us (FM27 runs other clubs' matches through the
+  // full engine, and the recorder hears their whistle) fields none of this
+  // save's players — never saved.
+  if (rawMatches.length > 0) {
+    const knownRows = await db.all(
+      `SELECT DISTINCT p.fm_id FROM match_player_stats mps
+         JOIN players p ON p.id = mps.player_id
+         JOIN matches m ON m.id = mps.match_id
+         JOIN seasons s ON s.id = m.season_id
+        WHERE p.fm_id IS NOT NULL AND s.tenure_id IN (
+              SELECT t.id FROM tenures t WHERE t.save_id = (
+                SELECT t2.save_id FROM seasons s2 JOIN tenures t2 ON t2.id = s2.tenure_id WHERE s2.id = ?))`,
+      seasonId,
+    ) as any[];
+    const known = new Set(knownRows.map((r) => Number(r.fm_id)).filter((n) => Number.isFinite(n)));
+    const checks = rawMatches.map((m) => foreignMatchCheck(m, known));
+    const foreign = rawMatches.filter((_, i) => checks[i].foreign);
+    if (foreign.length > 0) {
+      for (const [i, m] of rawMatches.entries()) {
+        if (checks[i].foreign) console.warn(`[plugin] not our match: ${m?.goals_for}-${m?.goals_against} "vs ${m?.opponent}" — ${checks[i].known} of ${checks[i].checked} players are this save's`);
+      }
+      rawMatches = rawMatches.filter((_, i) => !checks[i].foreign);
+      if (rawMatches.length === 0) {
+        const c = checks.find((x) => x.foreign)!;
+        const error = `not our match — only ${c.known} of its ${c.checked} players have played for this save (a match FM played between other clubs)`;
+        await finishPluginEvent(inboxId, 'rejected', null, error);
+        return { status: 422, body: { error, inboxId } };
+      }
+    }
+  }
   // A league match the plugin can't name: FM only says "DomesticLeague",
   // and the season already knows which league that is.
   const season = await db.get('SELECT league_name FROM seasons WHERE id = ?', seasonId) as any;

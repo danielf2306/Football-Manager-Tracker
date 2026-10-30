@@ -401,6 +401,12 @@ insensitive key) — so the card, team page and report all find the meetings.
 
 - **Auth**: `Authorization: Bearer <PLUGIN_TOKEN>`; the router is mounted
   *before* the cookie gate. A logged-in browser session is accepted too.
+- **Not our match**: FM27 can run other clubs' matches through the full
+  engine and the recorder hears their whistle (three "vs Bnei Sakhnin /
+  Hapoel Haifa" matches the user never played). `processPluginMatches`
+  first drops any match whose players the save doesn't know
+  (`foreignMatchCheck`: save knows 11+ FM ids, match names 7+, under 30%
+  known → 422 "not our match", inbox `rejected`).
 - **Matches reuse the OCR pipeline**: `POST /api/plugin/matches` normalises
   each match (`src/pluginApi.ts`) into the `extract_match_stats` shape and
   runs `uploadStatsHandler` with `cachedMatchesData` — no Claude call, same
