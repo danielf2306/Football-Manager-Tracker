@@ -401,6 +401,14 @@ insensitive key) — so the card, team page and report all find the meetings.
 
 - **Auth**: `Authorization: Bearer <PLUGIN_TOKEN>`; the router is mounted
   *before* the cookie gate. A logged-in browser session is accepted too.
+- **Names that always mean one player** (`src/nameAliases.ts`):
+  `USER_NAME_ALIASES` (e.g. "Bruno" → "Bruninho" — FM27's formation tile
+  names a player by his shirt) are kept as remembered names
+  (`player_name_resolutions`, applied by uploads and plugin matches) and
+  a row stored under the old name is folded in once at boot
+  (`applyUserNameAliases`, pre-checked by the pure `aliasPlan`).
+  `/api/player-merge` and the unify tool remember the merged name too
+  (`rememberPlayerName`).
 - **Not our match**: FM27 can run other clubs' matches through the full
   engine and the recorder hears their whistle (three "vs Bnei Sakhnin /
   Hapoel Haifa" matches the user never played). `processPluginMatches`

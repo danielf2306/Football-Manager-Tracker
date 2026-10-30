@@ -63,6 +63,7 @@ import { createRateLimiter } from './src/rateLimit.ts';
 import { summarizeInboxItem, pluginVersionFromUserAgent, pluginGameFromUserAgent, gameMismatchWarning, pluginOutdatedWarning, joinWarnings } from './src/pluginActivity.ts';
 import { newTally, runWithTiming, summarizeTiming, describeTiming } from './src/requestTiming.ts';
 import { mergeTeamStats, type MatchTeamStats } from './src/matchTeamStats.ts';
+import { USER_NAME_ALIASES, aliasPlan } from './src/nameAliases.ts';
 import { mergePlayerStats, sanitizePlayerStats, seasonPlayerStats, statTotals, teamSeasonFmStats, type PlayerStatLine } from './src/playerMatchStats.ts';
 import { matchGaps, screensFor } from './src/matchCoverage.ts';
 import { seasonForDate } from './src/seasonForDate.ts';
@@ -5585,6 +5586,33 @@ app.get('/api/players/:name/matches', async (req, res) => {
  * wins), and every name-keyed reference; then deletes the source. Shared
  * by /api/player-merge and the FM-version unify tool (/api/players/unify).
  */
+/** A name that is always this player (player_name_resolutions): uploads
+ *  and plugin matches apply it before anything else. */
+async function rememberPlayerName(from: string, to: string): Promise<void> {
+  if (!from || !to || from === to) return;
+  await db.run('DELETE FROM player_name_resolutions WHERE ocr_name = ?', from);
+  await db.run('INSERT INTO player_name_resolutions (ocr_name, resolved_name) VALUES (?, ?)', from, to);
+}
+
+/** USER_NAME_ALIASES (src/nameAliases.ts): remember each name, and fold a
+ *  row already stored under it into the player — once; later boots only
+ *  read. Returns how many rows were folded. */
+async function applyUserNameAliases(): Promise<number> {
+  const names = [...new Set(USER_NAME_ALIASES.flatMap((a) => [a.from, a.to]))];
+  const ph = names.map(() => '?').join(',');
+  const players = await db.all(`SELECT id, name FROM players WHERE name IN (${ph})`, ...names) as any[];
+  const remembered = await db.all(`SELECT ocr_name, resolved_name FROM player_name_resolutions WHERE ocr_name IN (${ph})`, ...names) as any[];
+  const plan = aliasPlan(
+    USER_NAME_ALIASES,
+    new Set(players.map((p) => String(p.name))),
+    new Map(remembered.map((r) => [String(r.ocr_name), String(r.resolved_name)])),
+  );
+  for (const a of plan.remember) await rememberPlayerName(a.from, a.to);
+  const idOf = (n: string) => players.find((p) => p.name === n)?.id;
+  for (const a of plan.merge) await mergePlayerRows({ id: idOf(a.from) }, { id: idOf(a.to) }, a.from, a.to);
+  return plan.merge.length;
+}
+
 async function mergePlayerRows(source: { id: number }, target: { id: number }, sourcePlayerName: string, targetPlayerName: string): Promise<void> {
   await db.transaction(async (tx) => {
     // Handle match_player_stats — merge duplicates for same match
@@ -5647,6 +5675,9 @@ app.post('/api/player-merge', async (req, res) => {
     if (source.id === target.id) return res.status(400).json({ error: 'Source and target are the same player' });
 
     await mergePlayerRows(source, target, sourcePlayerName, targetPlayerName);
+    // The merged name is this player from now on — an upload or plugin
+    // match spelling it that way lands on him (as the unify tool does).
+    await rememberPlayerName(sourcePlayerName, targetPlayerName);
 
     res.json({ success: true });
   } catch (error: any) {
@@ -5757,10 +5788,7 @@ app.post('/api/players/unify', async (req, res) => {
         await db.run('INSERT INTO player_fm_aliases (fm_id, player_id) VALUES (?, ?)', mergeFmId, keepId);
       }
     }
-    if (merge.name !== keep.name) {
-      await db.run('DELETE FROM player_name_resolutions WHERE ocr_name = ?', merge.name);
-      await db.run('INSERT INTO player_name_resolutions (ocr_name, resolved_name) VALUES (?, ?)', merge.name, keep.name);
-    }
+    if (merge.name !== keep.name) await rememberPlayerName(merge.name, keep.name);
     await resolveBirthDatePushes();
     res.json({ success: true, kept: keep.name, folded: merge.name, matchesMoved: Number(moved?.n ?? 0), filled: cols });
   } catch (err: any) {
@@ -22263,6 +22291,13 @@ async function startServer() {
     if (unified > 0) startupLog(`[startup] Folded ${unified} match(es) onto one spelling of their opposing manager`);
   } catch (err) {
     console.warn('[startup] unifyManagerNames failed:', (err as Error)?.message);
+  }
+
+  try {
+    const folded = await applyUserNameAliases();
+    if (folded > 0) startupLog(`[startup] Folded ${folded} player row(s) into the player their name always means`);
+  } catch (err) {
+    console.warn('[startup] applyUserNameAliases failed:', (err as Error)?.message);
   }
 
   try {
