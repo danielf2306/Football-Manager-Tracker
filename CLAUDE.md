@@ -360,6 +360,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   `player_stats`. The match sheet shows a short line per player
   (`playerStatSummary`) and the rest grouped behind "All match stats"
   (`playerStatGroups`, `src/playerMatchStats.ts`).
+  Over a season: `seasonPlayerStats` (profile's "FM match stats" —
+  totals + per 90 over the minutes of the matches carrying each number,
+  made/attempted % from totals) via `/api/players/:name/seasons`
+  (`fmStats`), and the Stats tab's "FM stat leaders" (`statLeaders`,
+  `LEADER_METRICS`; total or per 90 with 270+ min) from
+  `GET /api/seasons/:id/fm-stat-totals`.
 - **One person across FM versions** (`src/playerUnify.ts`): FM26's report
   rows showed a shirt name ("Pedro Brazão"), FM27's initial + surname
   ("Brazão"), so the FM27 save can grow a second, empty row.

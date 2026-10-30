@@ -96,7 +96,7 @@ const pctOf = (m: number, t: number) => (t > 0 ? ` · ${Math.round((m / t) * 100
 
 /** Every number the screen shows, grouped the way FM groups its tabs. A
  *  made / attempted pair is one item ("24/31 · 77%"). */
-const GROUPS: Array<{ group: string; defs: Def[] }> = [
+export const GROUPS: Array<{ group: string; defs: Def[] }> = [
   { group: 'Attacking', defs: [
     { label: 'xG', key: 'ExpectedGoals', fmt: (v) => v.toFixed(2) },
     { label: 'xA', key: 'ExpectedAssists', fmt: (v) => v.toFixed(2) },
@@ -197,4 +197,135 @@ export function playerStatSummary(line: PlayerStatLine): string {
     parts.push(formatPlayerStat(k, v));
   }
   return parts.join(' · ');
+}
+
+// ── over a season (player profile, Stats leaders) ──────────────────────
+
+/** Below this many minutes a per-90 figure is noise (as minutesStats). */
+const MIN_MINUTES = 90;
+const rate = (n: number, minutes: number) => (minutes >= MIN_MINUTES ? (n / minutes) * 90 : null);
+
+/** One key's season total, and the minutes of the matches that carried it
+ *  — per 90 divides by those, never by minutes of matches without it. */
+export interface KeyTotal { total: number; minutes: number; matches: number }
+export type StatTotals = Record<string, KeyTotal>;
+
+export interface StatsRow { minutes_played?: number | null; fm_stats?: unknown }
+
+/** Adds up each key over the rows that have it. */
+export function statTotals(rows: StatsRow[]): { totals: StatTotals; matches: number; minutes: number } {
+  const totals: StatTotals = {};
+  let matches = 0;
+  let minutes = 0;
+  for (const r of rows) {
+    const line = sanitizePlayerStats(r.fm_stats);
+    if (!line) continue;
+    matches++;
+    const m = r.minutes_played != null && Number.isFinite(Number(r.minutes_played)) ? Math.max(0, Number(r.minutes_played)) : 0;
+    minutes += m;
+    for (const [k, v] of Object.entries(line)) {
+      const t = totals[k] ?? { total: 0, minutes: 0, matches: 0 };
+      t.total += v;
+      t.minutes += m;
+      t.matches++;
+      totals[k] = t;
+    }
+  }
+  return { totals, matches, minutes };
+}
+
+/** Percentages and FM's own per-match rates don't add up. */
+const NOT_SUMMED = new Set(['PassCompletionPercentage', 'SavesPercentage']);
+
+export interface SeasonStatItem { key: string; label: string; total: string; per90: string | null }
+export interface SeasonStatGroup { group: string; items: SeasonStatItem[] }
+export interface SeasonPlayerStats { matches: number; minutes: number; groups: SeasonStatGroup[] }
+
+/**
+ * A player's season (or career) from his matches' FM numbers: each stat's
+ * total and its rate per 90 — over the minutes of the matches that carry
+ * it — in the same groups as the match sheet. A made / attempted pair
+ * shows "made/attempted · %" from the totals, not an average of match
+ * percentages. Null when no match has FM numbers.
+ */
+export function seasonPlayerStats(rows: StatsRow[]): SeasonPlayerStats | null {
+  const { totals, matches, minutes } = statTotals(rows);
+  if (matches === 0) return null;
+  const fmt1 = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+  const groups: SeasonStatGroup[] = [];
+  for (const { group, defs } of GROUPS) {
+    const items: SeasonStatItem[] = [];
+    let any = false;
+    for (const d of defs) {
+      if (d.made && d.tried) {
+        const m = totals[d.made];
+        const t = totals[d.tried];
+        if (!m && !t) continue;
+        const made = m?.total ?? 0;
+        const tried = t?.total ?? 0;
+        if (made > 0 || tried > 0) any = true;
+        const r = m ? rate(made, m.minutes) : null;
+        items.push({ key: d.made, label: d.label, total: tried > 0 ? `${fmt1(made)}/${fmt1(tried)}${pctOf(made, tried)}` : fmt1(made), per90: r != null ? r.toFixed(2) : null });
+      } else if (d.key) {
+        if (NOT_SUMMED.has(d.key)) continue;
+        const k = totals[d.key];
+        if (!k) continue;
+        if (k.total > 0) any = true;
+        const r = rate(k.total, k.minutes);
+        const isXg = d.key === 'ExpectedGoals' || d.key === 'ExpectedAssists';
+        const isKm = d.key === 'DistanceRan';
+        items.push({
+          key: d.key,
+          label: d.label,
+          total: isXg ? k.total.toFixed(2) : isKm ? `${k.total.toFixed(1)} km` : fmt1(k.total),
+          per90: r == null ? null : isKm ? `${r.toFixed(1)} km` : r.toFixed(2),
+        });
+      }
+    }
+    if (any) groups.push({ group, items });
+  }
+  return groups.length ? { matches, minutes, groups } : null;
+}
+
+// ── Stats tab leaders ──────────────────────────────────────────────────
+
+export interface LeaderMetric { id: string; label: string; key: string; decimals: number; unit?: string }
+
+/** The leader boards the Stats tab offers, by FM key. */
+export const LEADER_METRICS: LeaderMetric[] = [
+  { id: 'xg', label: 'xG', key: 'ExpectedGoals', decimals: 2 },
+  { id: 'sot', label: 'Shots on target', key: 'ShotsOnTarget', decimals: 0 },
+  { id: 'ccc', label: 'Clear-cut chances', key: 'ClearCutChances', decimals: 0 },
+  { id: 'kp', label: 'Key passes', key: 'KeyPasses', decimals: 0 },
+  { id: 'prog', label: 'Progressive passes', key: 'ProgressivePasses', decimals: 0 },
+  { id: 'pass', label: 'Passes completed', key: 'PassCompleted', decimals: 0 },
+  { id: 'tackles', label: 'Tackles won', key: 'TackleCompleted', decimals: 0 },
+  { id: 'won', label: 'Possession won', key: 'PossessionWon', decimals: 0 },
+  { id: 'clear', label: 'Clearances', key: 'Clearances', decimals: 0 },
+  { id: 'aerial', label: 'Aerial duels won', key: 'AerialDuelsCompleted', decimals: 0 },
+  { id: 'dist', label: 'Distance', key: 'DistanceRan', decimals: 1, unit: 'km' },
+  { id: 'sprints', label: 'Sprints', key: 'Sprints', decimals: 0 },
+  { id: 'saves', label: 'Saves', key: 'TotalSaves', decimals: 0 },
+];
+
+export interface PlayerTotals { name: string; totals: StatTotals }
+export interface LeaderRow { name: string; total: number; per90: number | null; minutes: number; matches: number }
+
+/**
+ * One board: players by their total, or by their rate per 90 (only those
+ * with `minMinutes` of matches carrying the stat, so a cameo can't top it).
+ * Zeroes are left out.
+ */
+export function statLeaders(players: PlayerTotals[], key: string, by: 'total' | 'per90', minMinutes = 270, limit = 10): LeaderRow[] {
+  const rows = players
+    .map((p) => {
+      const t = p.totals[key];
+      if (!t || t.total <= 0) return null;
+      return { name: p.name, total: t.total, per90: rate(t.total, t.minutes), minutes: t.minutes, matches: t.matches };
+    })
+    .filter((r): r is LeaderRow => r != null);
+  const ranked = by === 'per90'
+    ? rows.filter((r) => r.per90 != null && r.minutes >= minMinutes).sort((a, b) => (b.per90 as number) - (a.per90 as number) || b.total - a.total)
+    : rows.sort((a, b) => b.total - a.total || (b.per90 ?? 0) - (a.per90 ?? 0));
+  return ranked.slice(0, limit);
 }
