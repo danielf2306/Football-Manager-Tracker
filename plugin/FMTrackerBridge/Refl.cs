@@ -3,12 +3,13 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using HarmonyLib;
 
 namespace FMTrackerBridge
 {
     /// <summary>
     /// Cached by-name member access on game objects. The plugin compiles
-    /// without FM26's interop assemblies, so every game member is reached by
+    /// without the game's interop assemblies, so every game member is reached by
     /// name at runtime; caching keeps walking thousands of objects cheap.
     /// </summary>
     internal static class Refl
@@ -65,6 +66,31 @@ namespace FMTrackerBridge
                 try { item = indexer.GetValue(coll, new object[] { i }); } catch { item = null; }
                 yield return item;
             }
+        }
+
+        /// <summary>A game type by full name ("FM.Match.FullTimeState"), asked
+        /// of each loaded assembly directly. AccessTools.TypeByName lists every
+        /// type of every assembly instead, and under Unity 6 (FM27)
+        /// UnityEngine.CoreModule's interop can't list them all — a HarmonyX
+        /// warning per lookup.</summary>
+        public static Type? FindType(string fullName)
+        {
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type? t = null;
+                try { t = asm.GetType(fullName, false); } catch { }
+                if (t != null) return t;
+            }
+            return null;
+        }
+
+        /// <summary>"Type.Full.Name:Method" → the method — AccessTools.Method
+        /// without the assembly-wide type scan (see FindType).</summary>
+        public static MethodInfo? Method(string typeColonMethod)
+        {
+            var i = typeColonMethod.LastIndexOf(':');
+            var t = i > 0 ? FindType(typeColonMethod.Substring(0, i)) : null;
+            return t == null ? null : AccessTools.Method(t, typeColonMethod.Substring(i + 1));
         }
 
         /// <summary>Calls a parameterless instance method by name (e.g. TypedValue.AsString).</summary>

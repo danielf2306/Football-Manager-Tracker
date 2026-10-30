@@ -29,7 +29,7 @@ namespace FMTrackerBridge
             _maxDepth = maxDepth;
             _remaining = maxSnapshots;
 
-            var original = AccessTools.Method(Target);
+            var original = Refl.Method(Target);
             if (original == null)
             {
                 Plugin.Log.LogWarning($"Full-time probe: {Target} not found — an FM update (or a new FM) changed it?");

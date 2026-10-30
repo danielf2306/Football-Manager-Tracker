@@ -48,7 +48,7 @@ namespace FMTrackerBridge
 
         public static void Install(Harmony harmony)
         {
-            var update = AccessTools.Method("SI.Bindable.Bindings:Update");
+            var update = Refl.Method("SI.Bindable.Bindings:Update");
             if (update == null)
             {
                 Plugin.Log.LogWarning("Screen capture: SI.Bindable.Bindings.Update not found — matches are sent without ratings");

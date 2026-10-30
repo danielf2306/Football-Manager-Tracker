@@ -4,7 +4,6 @@ using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using BepInEx;
-using HarmonyLib;
 
 namespace FMTrackerBridge
 {
@@ -56,7 +55,7 @@ namespace FMTrackerBridge
         private static string? ReadApplicationVersion()
         {
             // By name: the plugin compiles without the game's interop assemblies.
-            var t = AccessTools.TypeByName("UnityEngine.Application");
+            var t = Refl.FindType("UnityEngine.Application");
             if (t == null)
             {
                 try { t = Assembly.Load("UnityEngine.CoreModule").GetType("UnityEngine.Application", false); } catch { }
