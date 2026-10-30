@@ -28,6 +28,8 @@ import {
   reportOppositionGoals,
   eventMinute,
   unknownEventCodes,
+  appName,
+  initialSurname,
 } from './pluginScreens';
 
 // Real FM26 screens (Scroll Lock / INS dumps), already cut down by the
@@ -361,6 +363,91 @@ describe('parseMatchReport — an old match (Vardar 0-10, July)', () => {
     expect(abada.rating).toBe(10);
     expect(r.away.passesCompleted).toBe(463);
     expect(r.players.find((x) => x.name === 'Cuestas')!.fullName).toBe('Manuel Cuestas');
+  });
+});
+
+describe('FM27 — the report laid out anew (Maccabi Haifa 2-2 Ironi Tiberias, Toto Cup)', () => {
+  // FM27 drops the MatchResult level: the card's own Fixture, a header
+  // block, one team's player table, the stats tile and the events tile.
+  const r = parseMatchReport(fixture('fm27-report-toto-tiberias'))!;
+
+  it('reads the fixture and the header', () => {
+    expect(r).toMatchObject({
+      date: '2026-07-25', homeTeam: 'Maccabi Haifa', awayTeam: 'Ironi Tiberias', homeGoals: 2, awayGoals: 2,
+      shootout: false, competition: 'Gvia HaToto Al', stadium: 'Haifa International Stadium', weather: 'Breezy',
+      // Named in full on FM27's report, kept the FM26 way.
+      homeManager: 'D. Fisher', awayManager: 'A. Ziv',
+    });
+    expect(r.playerOfTheMatch?.fullName).toBe('Samir Farhud-Yakubyan');
+  });
+
+  it("reads our table — names as the recorder keys them, no cards / subs", () => {
+    expect(r.players).toHaveLength(13);
+    expect(r.players.every((p) => p.side === 'home' && p.keyStatsOnly && p.fmId == null)).toBe(true);
+    const p = (name: string) => r.players.find((x) => x.name === name)!;
+    expect(p('Glazer')).toMatchObject({ fullName: 'Omri Glazer', rating: 6.35 });
+    expect(p('Dasa')).toMatchObject({ rating: 7.51, goals: 1 });
+    expect(p('Mohamed')).toMatchObject({ assists: 1, fullName: 'Ali Mohamed Mohamed El Fazaz' });
+    expect(p('Neta Lavi').rating).toBe(6.95);
+    expect(p('Silva Kani').rating).toBeNull(); // unused sub
+    // Cards and substitutions aren't on the row: no minutes, no card counts.
+    expect(reportMinutes(p('Dasa'))).toBeNull();
+    expect(reportPlayers(r, 'home').find((x) => x.name === 'Dasa')).not.toHaveProperty('yellow_cards');
+  });
+
+  it('reads both teams from the stats tile', () => {
+    expect(r.home).toMatchObject({ possession: 55, shots: 14, shotsOnTarget: 4, corners: 9, yellowCards: 3, passesCompleted: 560 });
+    expect(r.away).toMatchObject({ possession: 45, shots: 7, shotsOnTarget: 3, clearCutChances: 2 });
+    expect(r.home.xg).toBeCloseTo(0.98, 2);
+  });
+
+  it('reads the events tile (items1, no MatchEvents level) into every goal', () => {
+    expect(r.events.map((e) => [e.minute, e.side, e.incident])).toEqual([[17, 'home', 0], [24, 'home', 0], [27, 'away', 0], [94, 'away', 0]]);
+    expect(reportGoals(r, 'home')).toEqual({
+      goal_events: [
+        { player_name: 'Dasa', assist_player_name: 'Mohamed', minute: 17, is_own_goal: false, is_penalty: false },
+        { player_name: 'Toklomati', assist_player_name: 'Bruninho', minute: 24, is_own_goal: false, is_penalty: false },
+      ],
+      // Their rows aren't on our table — the tile's name, as the recorder keys it.
+      opposition_goal_events: [
+        { scorer_name: 'Miranyan', minute: 27, is_penalty: false },
+        { scorer_name: 'Farhud', minute: 94, is_penalty: false },
+      ],
+    });
+  });
+
+  it("fills the recorded match's ratings by name", () => {
+    const merged = mergeReportIntoMatch({ players: [{ name: 'Glazer', fm_id: 42058059, minutes_played: 90 }, { name: 'Dasa', fm_id: 42017841, minutes_played: 90 }] }, r, 'home');
+    expect(merged.players).toEqual([
+      { name: 'Glazer', fm_id: 42058059, minutes_played: 90, rating: 6.35 },
+      { name: 'Dasa', fm_id: 42017841, minutes_played: 90, rating: 7.51 },
+    ]);
+    expect(merged.opponent_manager).toBe('A. Ziv');
+  });
+
+  it('the View Stats window adds the advanced stats (the report stays underneath)', () => {
+    const a = parseMatchReport(fixture('fm27-advanced-stats-tiberias'))!;
+    expect(a.players).toHaveLength(13);
+    expect(a.home).toMatchObject({ passesAttempted: 615, offsides: 4, longShots: 7, woodwork: 1, finalThirdPasses: 105, ballShare: 57 });
+    expect(a.away).toMatchObject({ passesAttempted: 521, offsides: 2, crossesAttempted: 25 });
+    expect(a.home.npxg).toBeCloseTo(0.98, 2);
+  });
+
+  it('is recognised as a report', () => {
+    expect(parseScreen(fixture('fm27-report-toto-tiberias')).map((s) => s.kind)).toEqual(['match_report']);
+  });
+});
+
+describe('appName / initialSurname', () => {
+  it('drops the initial the way the recorder does', () => {
+    expect(appName('O. Glazer')).toBe('Glazer');
+    expect(appName('Neta Lavi')).toBe('Neta Lavi');
+    expect(appName('Bruninho')).toBe('Bruninho');
+  });
+  it("shortens a manager's full name", () => {
+    expect(initialSurname('Daniel Fisher')).toBe('D. Fisher');
+    expect(initialSurname('D. Fisher')).toBe('D. Fisher');
+    expect(initialSurname('Pep')).toBe('Pep');
   });
 });
 

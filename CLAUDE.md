@@ -320,8 +320,22 @@ insensitive key) — so the card, team page and report all find the meetings.
   marked for another FM (ping → plugin log; `/activity` → plugin screen,
   only when the plugin's latest data landed in the save on screen).
   Discovery re-runs on the first launch in a new FM
-  (`Discovery.CompletedGame`). Screen paths for FM27 still need its real
-  dumps — add them as fixtures before changing `pluginScreens.ts`.
+  (`Discovery.CompletedGame`). The dump/send key is INS
+  (`Recorder.SendKey`, 0x2D).
+- **FM27's match report** (fixtures `fm27-*`): no `MatchResult` level —
+  the card's own `./<id>/Fixture/{Result,FixtureDate}`, a header block
+  (`…/0/Fixture/PlayerOfTheMatch…`, `HomeTeam<n>/Team/Name`,
+  `…TeamManager/Name` in full → `initialSurname`, `0/comp/Name`), the
+  stats tile (`homeStats` / `awayStats`), the events tile in `items1` with
+  no `MatchEvents` level, and ONE team's player table
+  (`reportteamremapper…/StreamedTable…/Items/<n>/binding/{TotalRating,
+  Goals,Assists}`, name at `<col>/1/_remap0/InitialSurname` → `appName`,
+  "O. Glazer" → "Glazer" like the recorder; side = nearest `ishometeam`).
+  Those rows carry no cards / subs / FM ids (`keyStatsOnly` → no minutes,
+  no card counts); the match recorded at the whistle supplies them. The
+  "View Stats" window adds the advanced team stats (`HomeTeamStats`),
+  with the report still underneath. FM27 calls the league
+  "Ligat TOTO Winner".
 
 - **Auth**: `Authorization: Bearer <PLUGIN_TOKEN>`; the router is mounted
   *before* the cookie gate. A logged-in browser session is accepted too.

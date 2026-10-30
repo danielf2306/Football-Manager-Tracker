@@ -304,6 +304,8 @@ const COMPETITION_NAME_MAP: Record<string, string> = {
   'Israeli State Cup': 'State Cup',
   'Ligat HaAl': "Ligat Ha'Al",
   'Ligat Ha-Al': "Ligat Ha'Al",
+  // FM27's (sponsored) name for the league.
+  'Ligat TOTO Winner': "Ligat Ha'Al",
   'Gvia HaToto': 'Toto Cup',
   // FM's name for the Ligat Ha'Al clubs' Toto Cup (knockout screens) and
   // its groups screen's title.
