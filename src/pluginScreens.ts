@@ -13,6 +13,8 @@
      match_report  Full-Time Report / Match Stats of any match (also old
                    ones): every player's rating, goals, assists, cards, the
                    player of the match, stadium, and both teams' stats.
+                   FM27 lays the report out anew (parseMatchReport: the
+                   "FM27" branches) — one team's players, no cards / subs.
      league_table  Competition → Table (domestic league, UEFA league phase).
      knockout      Competition → a knockout stage (play-off, R16, …).
      schedule      the club's fixture tile (on most screens): next matches.
@@ -25,7 +27,7 @@ import { sanitizeTeamStats, type MatchTeamStats } from './matchTeamStats';
 
 /** Keep in sync with Plugin's ScreenCapture.LineFilter (C#). */
 export const SCREEN_LINE_FILTER =
-  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDate$|FixtureSchedule\d+\/|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$|\/PlayerStatsExpanded\d+\/.*\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/binding\/Name|\d+\/3\/Person\/UniqueId)$|\/MatchEvents\d+\/TileVariables\d+\/IsFixture\d+\/items0\/[0-9A-F]+\/(ReportTeamSetter\d+\/)?row\/(TimeString|IncidentType|TeamSelectionIndex|Player\/InitialSurname|Player2\/InitialSurname)$)/;
+  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDate$|FixtureSchedule\d+\/|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$|\/PlayerStatsExpanded\d+\/.*\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/binding\/Name|\d+\/3\/Person\/UniqueId)$|\/TileVariables\d+\/IsFixture\d+\/items\d+\/[0-9A-F]+\/(ReportTeamSetter\d+\/)?row\/(TimeString|IncidentType|TeamSelectionIndex|Player\/InitialSurname|Player2\/InitialSurname)$|^\.\/[0-9a-f]{32}[0-9A-F]+\/Fixture\/(Result|FixtureDate)$|\/Fixture\/(PlayerOfTheMatch\/Name|PlayerOfTheMatchRating|Stadium\/NameForComp|Weather\/WeatherWindDescriptionString)$|\/(Home|Away)Team\d+\/(Team\/Name|Fixture\/(Home|Away)TeamManager\/Name)$|\/0\/comp\/Name$|\/(home|away)Stats\/|\/ishometeam$|\/reportteamremapper[0-9A-F]+\/StreamedTable[0-9A-F]+\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/1\/_remap0\/InitialSurname)$)/;
 
 export interface BindingLine { path: string; value: string }
 
@@ -152,6 +154,10 @@ export interface ReportPlayer {
    *  known only for a player booked and not substituted. */
   yellowMinute: number | null;
   redMinute: number | null;
+  /** FM27's report table (Key Statistics): rating, goals and assists only —
+   *  its cards and substitutions aren't on the row, so they're unknown,
+   *  not "none" (the match recorded at the whistle has them). */
+  keyStatsOnly?: boolean;
 }
 
 /** Player Stats row keys the report rows (or the app's columns) already carry. */
@@ -207,6 +213,7 @@ export function reportMatchLength(report: MatchReport): number {
  *  at the whistle); null when he didn't play. A red card's minute isn't on
  *  the row, so a sent-off player's minutes stay unknown. */
 export function reportMinutes(p: ReportPlayer, matchLength = 90): ReportMinutes | null {
+  if (p.keyStatsOnly) return null;
   if (p.rating == null && !p.subbedOn) return null;
   const t = p.subMinute;
   if (p.subbedOn && p.subbedOff) return { started: false, minutes_played: null, sub_on_minute: null, sub_off_minute: null };
@@ -270,6 +277,20 @@ export function eventMinute(s: string | null | undefined): number | null {
   return m ? Number(m[1]) + (m[2] ? Number(m[2]) : 0) : null;
 }
 
+/** "O. Glazer" → "Glazer", "Neta Lavi" → "Neta Lavi": the name the app keys
+ *  a player by (the plugin's MatchParser.AppName drops the initial too). */
+export function appName(display: string): string {
+  return display.trim().replace(/^\p{Lu}\.\s+/u, '').trim();
+}
+
+/** "Daniel Fisher" → "D. Fisher"; "D. Fisher" and one-word names unchanged. */
+export function initialSurname(full: string): string | null {
+  const t = full.trim();
+  if (!t) return null;
+  const m = t.match(/^(\p{L})\p{L}*[\s.]+(.+)$/u);
+  return m && !/^\p{Lu}\.\s/u.test(t) ? `${m[1].toUpperCase()}. ${m[2].trim()}` : t;
+}
+
 export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
   const fx: Record<string, string> = {};
   const home: TeamStats = {};
@@ -278,7 +299,13 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
   const indexToFm = new Map<number, number>();
   const tactic = new Map<string, Record<string, string>>();
   const detail = new Map<string, Record<string, string>>();
-  const eventRows = new Map<number, Record<string, string>>();
+  // The Match Events tile, per tile (path up to its items list) and row.
+  const eventTiles = new Map<string, Map<number, Record<string, string>>>();
+  // FM27: the report's header block (by its parent path), its one-team
+  // player table (by the table's path) and the tiles' home/away flags.
+  const header27 = new Map<string, Record<string, string>>();
+  const table27 = new Map<string, Map<number, Record<string, string>>>();
+  const isHome27 = new Map<string, boolean>();
 
   for (const { path, value } of lines) {
     if (isPortal(path)) continue;
@@ -286,23 +313,55 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
     if (m) { if (!(m[1] in fx)) fx[m[1]] = value; continue; }
 
     // FM numbers the tile's rows in hex: …/items0/9, A … F, 10 (16).
-    m = path.match(/\/MatchEvents\d+\/TileVariables\d+\/IsFixture\d+\/items0\/([0-9A-F]+)\/(?:ReportTeamSetter\d+\/)?row\/(.+)$/);
+    // FM26: …/MatchEvents<n>/TileVariables<n>/IsFixture<n>/items0/…;
+    // FM27 drops the MatchEvents level and lists them in items1.
+    m = path.match(/^(.*\/TileVariables\d+\/IsFixture\d+\/items\d+)\/([0-9A-F]+)\/(?:ReportTeamSetter\d+\/)?row\/(.+)$/);
     if (m) {
-      const ix = parseInt(m[1], 16);
-      const e = eventRows.get(ix) ?? {};
-      if (!(m[2] in e)) e[m[2]] = value;
-      eventRows.set(ix, e);
+      const tile = eventTiles.get(m[1]) ?? new Map<number, Record<string, string>>();
+      const ix = parseInt(m[2], 16);
+      const e = tile.get(ix) ?? {};
+      if (!(m[3] in e)) e[m[3]] = value;
+      tile.set(ix, e);
+      eventTiles.set(m[1], tile);
       continue;
     }
 
-    m = path.match(/\/(Home|Away)(?:Team)?Stats\/([A-Za-z]+)$/);
+    // FM26: HomeStats / AwayTeamStats …; FM27's stats tile: homeStats / awayStats.
+    m = path.match(/\/(Home|Away|home|away)(?:Team)?Stats\/([A-Za-z]+)$/);
     if (m) {
       const key = STAT_KEYS[m[2]];
       const n = num(value);
-      const target = m[1] === 'Home' ? home : away;
+      const target = m[1].toLowerCase() === 'home' ? home : away;
       if (key && n != null && target[key] == null) target[key] = n;
       continue;
     }
+
+    // FM27: the report card's own fixture — "./<id>/Fixture/Result".
+    m = path.match(/^\.\/[0-9a-f]{32}[0-9A-F]+\/(Fixture\/(?:Result|FixtureDate))$/);
+    if (m) { if (!(m[1] in fx)) fx[m[1]] = value; continue; }
+
+    m = path.match(/^(.*)\/(Fixture\/(?:PlayerOfTheMatch\/Name|PlayerOfTheMatchRating|Stadium\/NameForComp|Weather\/WeatherWindDescriptionString)|(?:Home|Away)Team\d+\/(?:Team\/Name|Fixture\/(?:Home|Away)TeamManager\/Name)|comp\/Name)$/);
+    if (m) {
+      const h = header27.get(m[1]) ?? {};
+      const k = m[2].replace(/^(Home|Away)Team\d+\//, '$1Team/');
+      if (!(k in h)) h[k] = value;
+      header27.set(m[1], h);
+      continue;
+    }
+
+    m = path.match(/^(.*\/reportteamremapper[0-9A-F]+\/StreamedTable[0-9A-F]+)\/Items\/([0-9A-F]+)\/(.+)$/);
+    if (m) {
+      const t = table27.get(m[1]) ?? new Map<number, Record<string, string>>();
+      const ix = parseInt(m[2], 16);
+      const row = t.get(ix) ?? {};
+      if (!(m[3] in row)) row[m[3]] = value;
+      t.set(ix, row);
+      table27.set(m[1], t);
+      continue;
+    }
+
+    m = path.match(/^(.*)\/ishometeam$/);
+    if (m) { isHome27.set(m[1], value === 'True'); continue; }
 
     m = path.match(/TeamFormation(Home|Away)Carousel[^/]*\/.*\/AllPlayerStats[^/]*\/TileVariables\d+\/\d+\/items0\/([0-9A-F]+)\/(.*)$/);
     if (m) {
@@ -335,7 +394,7 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
     if (idx != null && id != null) indexToFm.set(idx, id);
   }
 
-  if (!('Fixture/Result' in fx) && rows.size === 0) return null;
+  if (!('Fixture/Result' in fx) && rows.size === 0 && table27.size === 0) return null;
 
   const keyed: Array<{ key: number; p: ReportPlayer }> = [];
   for (const [k, r] of rows) {
@@ -364,9 +423,62 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
       redMinute: null,
     } });
   }
+  // FM27: one team's table (the report's "Player Stats" tile — the team
+  // its dropdown shows). Its side is the nearest tile above it that says
+  // ishometeam; names are FM's "O. Glazer", kept as the recorder keys them
+  // ("Glazer" — MatchParser.AppName).
+  for (const [tablePath, items] of table27) {
+    const owner = [...isHome27.keys()].filter((d) => tablePath.startsWith(d + '/')).sort((a, b) => b.length - a.length)[0];
+    if (owner == null) continue;
+    const side = isHome27.get(owner) ? 'home' : 'away';
+    for (const [ix, r] of items) {
+      // The name column moves (2/1 on most rows, 3/1 on the first).
+      const nameRaw = Object.entries(r).find(([k]) => /^\d+\/1\/_remap0\/InitialSurname$/.test(k))?.[1];
+      if (!nameRaw) continue;
+      const link = decodeLinkText(nameRaw);
+      const rating = num(r['binding/TotalRating']);
+      const stats: Record<string, number> = {};
+      for (const [k, v] of Object.entries(r)) {
+        const sm = k.match(/^binding\/([A-Z][A-Za-z0-9]+)$/);
+        if (!sm || NOT_DETAIL_STATS.has(sm[1])) continue;
+        const n = num(v);
+        if (n != null) stats[sm[1]] = n;
+      }
+      keyed.push({ key: (side === 'home' ? 0 : 1000) + ix, p: {
+        side,
+        name: appName(link.display),
+        fullName: link.full,
+        playerIndex: link.refIndex,
+        fmId: null,
+        rating: rating != null && rating > 0 ? Math.round(rating * 100) / 100 : null,
+        goals: num(r['binding/Goals']) ?? 0,
+        assists: num(r['binding/Assists']) ?? 0,
+        yellow: false,
+        red: false,
+        subbedOn: false,
+        subbedOff: false,
+        stats,
+        subMinute: null,
+        incident: null,
+        yellowMinute: null,
+        redMinute: null,
+        keyStatsOnly: true,
+      } });
+    }
+  }
+
   // FM's own order: home list then away, each by row index.
   const players = keyed.sort((a, b) => a.key - b.key).map((x) => x.p);
   applyPlayerStatsScreen(players, detail);
+
+  // FM27's header block: the one that names the teams.
+  const h27 = [...header27.values()].filter((h) => 'HomeTeam/Team/Name' in h || 'AwayTeam/Team/Name' in h)
+    .sort((a, b) => Object.keys(b).length - Object.keys(a).length)[0] ?? {};
+  for (const k of ['Fixture/PlayerOfTheMatch/Name', 'Fixture/PlayerOfTheMatchRating', 'Fixture/Stadium/NameForComp', 'Fixture/Weather/WeatherWindDescriptionString', 'comp/Name']) {
+    if (!(k in fx) && k in h27) fx[k] = h27[k];
+  }
+  // The biggest tile is the report's (an FM26 tile is the only one).
+  const eventRows = [...eventTiles.values()].sort((a, b) => b.size - a.size)[0] ?? new Map<number, Record<string, string>>();
 
   // "1 - 1 p": a draw settled on penalties — the score is still 1-1.
   const result = (fx['Fixture/Result'] ?? '').match(/^(\d+)\s*-\s*(\d+)(?:\s+([a-z]+))?$/i);
@@ -386,11 +498,14 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
   // The app keeps managers as FM shows them — initial + surname ("R. Kozuch").
   const manager = (k: string) => (fx[k] ? decodeLinkText(fx[k]).display || null : null);
 
+  // FM27 names each manager in full ("Daniel Fisher") — kept the FM26 way.
+  const manager27 = (v: string | undefined) => (v ? initialSurname(decodeLinkText(v).display) : null);
+
   return {
     kind: 'match_report',
     date: decodeGameDate(fx['Fixture/FixtureDate']),
-    homeTeam: team(`${homeIx}/Team/Name`),
-    awayTeam: team(`${awayIx}/Team/Name`),
+    homeTeam: team(`${homeIx}/Team/Name`) ?? (h27['HomeTeam/Team/Name'] ? decodeLinkText(h27['HomeTeam/Team/Name']).display || null : null),
+    awayTeam: team(`${awayIx}/Team/Name`) ?? (h27['AwayTeam/Team/Name'] ? decodeLinkText(h27['AwayTeam/Team/Name']).display || null : null),
     homeGoals: result ? Number(result[1]) : null,
     awayGoals: result ? Number(result[2]) : null,
     shootout: result?.[3]?.toLowerCase() === 'p',
@@ -400,8 +515,8 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
     playerOfTheMatch: potm
       ? { name: potm.display, fullName: potm.full, rating: num(fx['Fixture/PlayerOfTheMatchRating']) }
       : null,
-    homeManager: manager(`${homeIx}/Fixture/HomeTeamManager/InitialSurname`),
-    awayManager: manager(`${awayIx}/Fixture/AwayTeamManager/InitialSurname`),
+    homeManager: manager(`${homeIx}/Fixture/HomeTeamManager/InitialSurname`) ?? manager27(h27['HomeTeam/Fixture/HomeTeamManager/Name']),
+    awayManager: manager(`${awayIx}/Fixture/AwayTeamManager/InitialSurname`) ?? manager27(h27['AwayTeam/Fixture/AwayTeamManager/Name']),
     home,
     away,
     events: [...eventRows.entries()].sort((a, b) => a[0] - b[0]).map(([, e]) => {
@@ -829,8 +944,7 @@ export function reportPlayers(report: MatchReport, side: 'home' | 'away'): Recor
       goals: p.goals,
       assists: p.assists,
       rating: p.rating,
-      yellow_cards: p.yellow ? 1 : 0,
-      red_cards: p.red ? 1 : 0,
+      ...(p.keyStatsOnly ? {} : { yellow_cards: p.yellow ? 1 : 0, red_cards: p.red ? 1 : 0 }),
       ...(p.fmId != null ? { fm_id: p.fmId } : {}),
       ...(Object.keys(p.stats).length ? { fm_stats: p.stats } : {}),
       ...(p.yellowMinute != null ? { yellow_card_minute: p.yellowMinute } : {}),
@@ -950,7 +1064,7 @@ export function reportGoals(report: MatchReport, side: 'home' | 'away'): ReportG
       // a goal against us with no opposition scorer to record.
       if (e.side === side) {
         out.goal_events.push({
-          player_name: findIn(them, e.player)?.name ?? e.player!.display,
+          player_name: findIn(them, e.player)?.name ?? appName(e.player!.display),
           assist_player_name: null,
           minute,
           is_own_goal: true,
@@ -973,7 +1087,7 @@ export function reportGoals(report: MatchReport, side: 'home' | 'away'): ReportG
         is_penalty: isPenalty && !!scorer,
       });
     } else if (!findIn(side, e.player)) {
-      out.opposition_goal_events.push({ scorer_name: findIn(them, e.player)?.name ?? e.player!.display, minute, is_penalty: isPenalty });
+      out.opposition_goal_events.push({ scorer_name: findIn(them, e.player)?.name ?? appName(e.player!.display), minute, is_penalty: isPenalty });
     }
   }
   return out;
@@ -1003,7 +1117,7 @@ export function reportOppositionGoals(report: MatchReport, side: 'home' | 'away'
     const surname = normName(e.player!.display.replace(/^[^\s.]+\.\s*/, ''));
     if ((full && ours.has(full)) || ours.has(surname)) continue;
     const row = report.players.find((p) => p.side === them && ((full && normName(p.fullName ?? '') === full) || normName(p.name) === surname));
-    out.push({ scorer_name: row?.name ?? e.player!.display, minute: e.minute ?? 0, is_penalty: e.incident === EVENT_PENALTY });
+    out.push({ scorer_name: row?.name ?? appName(e.player!.display), minute: e.minute ?? 0, is_penalty: e.incident === EVENT_PENALTY });
   }
   return out;
 }
