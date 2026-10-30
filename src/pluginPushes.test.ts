@@ -6,6 +6,7 @@ import {
   fmEventMessage,
   needsAttentionMessage,
   matchEnrichedMessage,
+  playerStatsAddedMessage,
   knockoutChangeMessage,
   tableUpdateMessage,
   nextFixtureMessage,
@@ -99,6 +100,16 @@ describe('matchEnrichedMessage', () => {
     expect(m.body).toBe('minutes for 16 · 1 player added');
     expect(m.eventKey).toBe('plugin_enrich:42:3');
     expect(m.category).toBe('plugin_match_recorded');
+  });
+});
+
+describe('playerStatsAddedMessage', () => {
+  it('says how many players and numbers, and opens the match', () => {
+    const m = playerStatsAddedMessage(away, 7, 15, 48);
+    expect(m.title).toBe('📊 Player stats from FM — Maccabi Petach-Tikva 0-8 Maccabi Haifa');
+    expect(m.body).toBe('15 players · 48 numbers added — tap for the match');
+    expect(m.eventKey).toBe('plugin_player_stats:42:7');
+    expect(m.data).toEqual({ matchId: '42' });
   });
 });
 

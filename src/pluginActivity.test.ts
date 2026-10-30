@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { summarizeInboxItem, pluginVersionFromUserAgent, pluginGameFromUserAgent, gameMismatchWarning, type InboxRow } from './pluginActivity';
+import fs from 'fs';
+import path from 'path';
+import { summarizeInboxItem, pluginVersionFromUserAgent, pluginGameFromUserAgent, gameMismatchWarning, pluginOutdatedWarning, compareVersions, joinWarnings, LATEST_PLUGIN_VERSION, type InboxRow } from './pluginActivity';
 
 const row = (o: Partial<InboxRow>): InboxRow => ({
   id: 1, kind: 'matches', status: 'done', payload: {}, result: {}, error: null, received_at: '2026-10-17 15:00:00', processed_at: null, ...o,
@@ -77,5 +79,24 @@ describe('gameMismatchWarning', () => {
     expect(gameMismatchWarning('FM26', { name: 'Maccabi Haifa', game_version: null })).toBeNull();
     expect(gameMismatchWarning(null, { name: 'Leeds', game_version: 'FM27' })).toBeNull();
     expect(gameMismatchWarning('FM27', null)).toBeNull();
+  });
+});
+
+describe('pluginOutdatedWarning', () => {
+  it('names the running and the newest version, and says to restart FM', () => {
+    expect(compareVersions('0.9.4', '0.9.5')).toBe(-1);
+    expect(compareVersions('0.10.0', '0.9.5')).toBe(1);
+    expect(compareVersions('0.9.5', '0.9.5')).toBe(0);
+    const w = pluginOutdatedWarning('0.9.4')!;
+    expect(w).toContain(`0.9.4; the newest is ${LATEST_PLUGIN_VERSION}`);
+    expect(w).toContain('restart FM');
+    expect(pluginOutdatedWarning(LATEST_PLUGIN_VERSION)).toBeNull();
+    expect(pluginOutdatedWarning(null)).toBeNull();
+    expect(joinWarnings(null, 'a', undefined, 'b')).toBe('a\nb');
+    expect(joinWarnings(null)).toBeNull();
+  });
+  it('LATEST_PLUGIN_VERSION is the version Plugin.cs builds', () => {
+    const cs = fs.readFileSync(path.join(__dirname, '../plugin/FMTrackerBridge/Plugin.cs'), 'utf8');
+    expect(cs.match(/public const string Version = "([^"]+)"/)?.[1]).toBe(LATEST_PLUGIN_VERSION);
   });
 });
