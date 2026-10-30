@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sanitizePlayerStats, mergePlayerStats, playerStatLabel, playerStatColumns, formatPlayerStat, playerStatGroups, playerStatSummary, seasonPlayerStats, statLeaders, statTotals } from './playerMatchStats';
+import { sanitizePlayerStats, mergePlayerStats, playerStatLabel, playerStatColumns, formatPlayerStat, playerStatGroups, playerStatSummary, seasonPlayerStats, statLeaders, statTotals, compareRadar, teamSeasonFmStats } from './playerMatchStats';
 import { parseMatchReport, mergeReportIntoMatch, reportPlayers, type BindingLine } from './pluginScreens';
 import { pluginMatchExtras } from './pluginApi';
 
@@ -104,5 +104,45 @@ describe('seasonPlayerStats / statLeaders — over a season', () => {
     ];
     expect(statLeaders(players, 'KeyPasses', 'total').map((r) => r.name)).toEqual(['Lavi', 'Dasa', 'Cameo']);
     expect(statLeaders(players, 'KeyPasses', 'per90').map((r) => [r.name, r.per90?.toFixed(2)])).toEqual([['Dasa', '1.80'], ['Lavi', '1.00']]);
+  });
+});
+
+describe('compareRadar — two players against the squad best', () => {
+  const p = (name: string, minutes: number, stats: Record<string, number>) => ({ name, totals: statTotals([{ minutes_played: minutes, fm_stats: stats }]).totals });
+  const players = [
+    p('Lavi', 900, { KeyPasses: 20, TackleCompleted: 10 }),
+    p('Dasa', 450, { KeyPasses: 5, TackleCompleted: 15 }),
+    // 2 key passes in 20 minutes = 9 / 90: too few minutes to set the ring.
+    p('Cameo', 20, { KeyPasses: 2 }),
+  ];
+  it('scales each axis to the best per 90 among regulars', () => {
+    const axes = compareRadar(players, 'Lavi', 'Dasa');
+    expect(axes.map((x) => x.id)).toEqual(['kp', 'tackles']);
+    const kp = axes[0];
+    expect(kp.best).toBe(2);
+    expect([kp.aPct, kp.bPct]).toEqual([100, 50]);
+    expect(axes[1]).toMatchObject({ aPct: 33, bPct: 100, best: 3 });
+  });
+  it('under 90 minutes a player has no per-90 figure to draw', () => {
+    const kp = compareRadar(players, 'Cameo', 'Lavi')[0];
+    expect(kp).toMatchObject({ a: null, aPct: 0, bPct: 100, best: 2 });
+  });
+});
+
+describe('teamSeasonFmStats — the squad over a season', () => {
+  it('adds every player up, per game over the matches that carry each number', () => {
+    const t = teamSeasonFmStats([
+      { match_id: 1, fm_stats: { KeyPasses: 3, PassCompleted: 200, PassAttempts: 250, ExpectedGoals: 1.1, PassCompletionPercentage: 80 } },
+      { match_id: 1, fm_stats: { KeyPasses: 2, PassCompleted: 100, PassAttempts: 110, ExpectedGoals: 0.3 } },
+      { match_id: 2, fm_stats: { KeyPasses: 4, PassCompleted: 300, PassAttempts: 340 } },
+      { match_id: 3, fm_stats: null },
+    ])!;
+    expect(t.matches).toBe(2);
+    const item = (label: string) => t.groups.flatMap((g) => g.items).find((i) => i.label === label)!;
+    expect(item('Key passes')).toMatchObject({ total: '9', perGame: '4.5' });
+    expect(item('Passes')).toMatchObject({ total: '600/700 · 86%', perGame: '300.0/350.0' });
+    // xG came from match 1 only.
+    expect(item('xG')).toMatchObject({ total: '1.40', perGame: '1.40' });
+    expect(teamSeasonFmStats([{ match_id: 1, fm_stats: null }])).toBeNull();
   });
 });
