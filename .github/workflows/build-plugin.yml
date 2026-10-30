@@ -1,9 +1,9 @@
-name: Build FM26 plugin
+name: Build FM plugin
 
 # Compiles the BepInEx plugin (plugin/FMTrackerBridge) and uploads
 # FMTrackerBridge.dll as a workflow artifact — download it from the run
-# page and drop it into <FM26>/BepInEx/plugins/. No .NET install needed
-# on the gaming PC.
+# page and drop it into <FM folder>/BepInEx/plugins/ (one DLL for FM26 and
+# FM27). No .NET install needed on the gaming PC.
 on:
   push:
     paths:

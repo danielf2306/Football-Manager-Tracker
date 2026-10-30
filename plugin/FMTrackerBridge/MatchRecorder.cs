@@ -45,7 +45,7 @@ namespace FMTrackerBridge
             var exit = AccessTools.Method(Target + ":OnStateExit");
             if (enter == null)
             {
-                Plugin.Log.LogWarning($"Match recorder: {Target}.OnStateEnter not found — FM26 update changed it?");
+                Plugin.Log.LogWarning($"Match recorder: {Target}.OnStateEnter not found — an FM update (or a new FM) changed it?");
                 return;
             }
             harmony.Patch(enter, postfix: new HarmonyMethod(typeof(MatchRecorder).GetMethod(nameof(OnEnter), BindingFlags.Static | BindingFlags.NonPublic)));

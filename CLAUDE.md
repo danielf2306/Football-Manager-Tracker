@@ -309,7 +309,19 @@ insensitive key) — so the card, team page and report all find the meetings.
 ### In-game plugin (`plugin/`)
 
 `plugin/FMTrackerBridge` is a BepInEx 6 IL2CPP plugin that runs inside FM26
-and POSTs structured data to `/api/plugin/*` (see `plugin/README.md`).
+(and FM27 — one DLL) and POSTs structured data to `/api/plugin/*` (see
+`plugin/README.md`).
+
+- **Which FM** (0.9.0+): `GameInfo.cs` reads it at load and sends it as a
+  User-Agent comment, `FMTrackerBridge/0.9.0 (FM27; <build>)`
+  (`pluginGameFromUserAgent`, `src/pluginActivity.ts`; older plugins send
+  none). With `Save` empty and several saves, `resolvePluginSave` takes the
+  one live save of that `game_version`; `gameMismatchWarning` flags a save
+  marked for another FM (ping → plugin log; `/activity` → plugin screen,
+  only when the plugin's latest data landed in the save on screen).
+  Discovery re-runs on the first launch in a new FM
+  (`Discovery.CompletedGame`). Screen paths for FM27 still need its real
+  dumps — add them as fixtures before changing `pluginScreens.ts`.
 
 - **Auth**: `Authorization: Bearer <PLUGIN_TOKEN>`; the router is mounted
   *before* the cookie gate. A logged-in browser session is accepted too.

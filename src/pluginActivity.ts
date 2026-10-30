@@ -8,6 +8,7 @@
    ────────────────────────────────────────────────────────────────────── */
 import { describeEnrichment, type EnrichSummary } from './pluginEnrich';
 import { describeTiming, type RequestTiming } from './requestTiming';
+import { normalizeGameVersion, gameVersionOf } from './gameVersion';
 
 export interface InboxRow {
   id: number;
@@ -147,4 +148,26 @@ export function summarizeInboxItem(row: InboxRow): ActivityItem {
 /** "FMTrackerBridge/0.7.1" → "0.7.1". */
 export function pluginVersionFromUserAgent(ua: string | null | undefined): string | null {
   return ua?.match(/FMTrackerBridge\/([\w.-]+)/)?.[1] ?? null;
+}
+
+/** Which FM the plugin runs in. From 0.9.0 it says so in a User-Agent
+ *  comment: "FMTrackerBridge/0.9.0 (FM27; 27.0.1)" → { game: "FM27",
+ *  build: "27.0.1" }. Older plugins (FM26 only) say nothing → nulls. */
+export function pluginGameFromUserAgent(ua: string | null | undefined): { game: string | null; build: string | null } {
+  const m = ua?.match(/FMTrackerBridge\/[\w.-]+\s*\(([^;)]*)(?:;\s*([^)]*))?\)/);
+  if (!m) return { game: null, build: null };
+  const build = m[2]?.trim() || null;
+  return { game: normalizeGameVersion(m[1]), build: build && build !== '?' ? build : null };
+}
+
+/** A warning when the plugin runs in one FM and its data lands in a save
+ *  marked as another (an FM27 install still pointed at the FM26 save).
+ *  Null when they match or either side is unknown — a save with no version
+ *  reads as FM26 (gameVersion.ts). */
+export function gameMismatchWarning(pluginGame: string | null, save: { name: string; game_version?: string | null } | null): string | null {
+  if (!pluginGame || !save) return null;
+  const saveGame = gameVersionOf(save);
+  if (saveGame === pluginGame) return null;
+  return `The plugin is running in ${pluginGame}, but save "${save.name}" is marked ${saveGame}. `
+    + `Set Save in the plugin config to your ${pluginGame} save, or change this save's version in My Saves.`;
 }
