@@ -51,6 +51,8 @@ import {
 import type { LeagueSnapshot } from './LeagueTableSection';
 import { LEAGUE_FORMATS, LEAGUE_COMPETITIONS } from '@/src/leagues';
 import { seasonTeamStats, comparisonRows } from '@/src/matchTeamStats';
+import { LEADER_METRICS, statLeaders, type PlayerTotals } from '@/src/playerMatchStats';
+import { useFetch } from '../hooks/useFetch';
 import { TeamComparisonCard } from '../components/TeamComparisonCard';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -192,6 +194,8 @@ export type StatisticsProps = {
   leagueSnapshots?: LeagueSnapshot[] | null;
   /** Used to exclude the user's own row when defining zone membership. */
   teamName?: string | null;
+  /** The season on screen — the FM stat leaders fetch its totals. */
+  seasonId?: number | null;
   /** Opens a match sheet — the drill bars and rows tap through to it. */
   onSelectMatch?: (matchId: number) => void;
 };
@@ -236,6 +240,7 @@ const STATS_SECTION_IDS = [
   'momentum',
   'goalContributions',
   'per90Leaderboard',
+  'fmLeaders',
   'decisiveness',
   'multiGoal',
   'squadReliance',
@@ -325,6 +330,7 @@ const SECTION_TO_CATEGORY: Record<StatSectionId, StatCategoryId> = {
   // 🎯 Players · Goals — contribution
   goalContributions: 'playersCat',
   per90Leaderboard: 'playersCat',
+  fmLeaders: 'playersCat',
   decisiveness: 'playersCat',
   multiGoal: 'playersCat',
   squadReliance: 'playersCat',
@@ -399,6 +405,7 @@ export function Statistics({
   shirtByName,
   leagueSnapshots,
   teamName,
+  seasonId,
   onSelectMatch,
 }: StatisticsProps) {
   usePlayerFullNameVersion();
@@ -525,6 +532,7 @@ export function Statistics({
       players && players.some((p) => p.goals + (p.assists ?? 0) > 0) ? (
         <GoalContributionsSection players={players} matches={(matchesWithGoals ?? matches) as unknown as RichMatch[] | undefined} />
       ) : null,
+    fmLeaders: () => (seasonId != null ? <FmLeadersSection seasonId={seasonId} /> : null),
     per90Leaderboard: () =>
       players && players.some((p) => (p.minutes_played ?? 0) >= 180) ? (
         <Per90LeaderboardSection players={players} />
@@ -4135,6 +4143,71 @@ function Per90LeaderboardSection({ players }: { players: PlayerForPosition[] }) 
           }))}
         />
       )}
+    </SectionCard>
+  );
+}
+
+/* ─── FM stat leaders — FM's own per-player match numbers ─────────────── */
+
+const FM_LEADER_MIN_MINUTES = 270;
+
+function FmLeadersSection({ seasonId }: { seasonId: number }) {
+  const { data } = useFetch<{ players: Array<PlayerTotals & { matches: number; minutes: number }> }>(`/api/seasons/${seasonId}/fm-stat-totals`);
+  const players = data?.players ?? [];
+  // Only the boards some player has numbers for.
+  const metrics = React.useMemo(
+    () => LEADER_METRICS.filter((m) => players.some((p) => (p.totals[m.key]?.total ?? 0) > 0)),
+    [players],
+  );
+  const [metricId, setMetricId] = React.useState<string>('kp');
+  const [by, setBy] = React.useState<'total' | 'per90'>('total');
+  const metric = metrics.find((m) => m.id === metricId) ?? metrics[0];
+  const rows = React.useMemo(() => (metric ? statLeaders(players, metric.key, by, FM_LEADER_MIN_MINUTES) : []), [players, metric, by]);
+  if (!metric) return null;
+  const fmt = (v: number) => Number(v.toFixed(metric.decimals));
+  const chip = (active: boolean): React.CSSProperties => ({
+    padding: '5px 10px', borderRadius: 999, fontSize: 11, fontWeight: 700, cursor: 'pointer',
+    border: active ? '1px solid var(--accent-strong, var(--accent))' : '1px solid var(--line)',
+    background: active ? 'color-mix(in srgb, var(--accent) 15%, var(--surface))' : 'var(--surface-2)',
+    color: active ? 'var(--accent-strong, var(--accent))' : 'var(--ink-2)',
+  });
+  return (
+    <SectionCard
+      title="FM stat leaders"
+      meta={`FM's own numbers · ${players.length} player${players.length === 1 ? '' : 's'}${by === 'per90' ? ` · per 90 needs ${FM_LEADER_MIN_MINUTES} min` : ''}`}
+      span
+    >
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+        {metrics.map((m) => (
+          <button key={m.id} type="button" onClick={() => setMetricId(m.id)} aria-pressed={m.id === metric.id} style={chip(m.id === metric.id)}>
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+        {(['total', 'per90'] as const).map((b) => (
+          <button key={b} type="button" onClick={() => setBy(b)} aria-pressed={by === b} style={chip(by === b)}>
+            {b === 'total' ? 'Total' : 'Per 90'}
+          </button>
+        ))}
+      </div>
+      {rows.length === 0 ? (
+        <div className="hint" style={{ padding: '12px 0', textAlign: 'center' }}>
+          {by === 'per90' ? `No one has ${FM_LEADER_MIN_MINUTES} minutes with this number yet.` : 'No numbers yet.'}
+        </div>
+      ) : (
+        <RankBars
+          unit={metric.unit ? ` ${metric.unit}` : ''}
+          rows={rows.map((r) => ({
+            name: r.name,
+            value: by === 'per90' ? fmt(r.per90 as number) : fmt(r.total),
+            sub: `${by === 'per90' ? `${fmt(r.total)} total` : r.per90 != null ? `${fmt(r.per90)} / 90` : '—'} · ${r.matches} match${r.matches === 1 ? '' : 'es'} · ${formatMinutes(r.minutes)}`,
+          }))}
+        />
+      )}
+      <p style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 8 }}>
+        From matches with FM&apos;s player numbers — the report&apos;s Player Stats screen (INS on each of its tabs).
+      </p>
     </SectionCard>
   );
 }

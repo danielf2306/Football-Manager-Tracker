@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sanitizePlayerStats, mergePlayerStats, playerStatLabel, playerStatColumns, formatPlayerStat, playerStatGroups, playerStatSummary } from './playerMatchStats';
+import { sanitizePlayerStats, mergePlayerStats, playerStatLabel, playerStatColumns, formatPlayerStat, playerStatGroups, playerStatSummary, seasonPlayerStats, statLeaders, statTotals } from './playerMatchStats';
 import { parseMatchReport, mergeReportIntoMatch, reportPlayers, type BindingLine } from './pluginScreens';
 import { pluginMatchExtras } from './pluginApi';
 
@@ -75,5 +75,34 @@ describe('playerStatGroups / playerStatSummary — the Player Stats screen', () 
   it('a short line for the closed row', () => {
     expect(playerStatSummary(glazer)).toBe('Pass 100% · 8 saves · 4.2 km');
     expect(playerStatSummary({ ExpectedGoals: 0.41, TotalShots: 3, ShotsOnTarget: 2, KeyPasses: 1 })).toBe('xG 0.41 · 3 shots (2 on target) · 1 key pass');
+  });
+});
+
+describe('seasonPlayerStats / statLeaders — over a season', () => {
+  const rows = [
+    { minutes_played: 90, fm_stats: { KeyPasses: 2, PassCompleted: 40, PassAttempts: 50, PassCompletionPercentage: 80, ExpectedGoals: 0.4, DistanceRan: 10.5 } },
+    { minutes_played: 45, fm_stats: { KeyPasses: 1, PassCompleted: 20, PassAttempts: 20, ExpectedGoals: 0.2, DistanceRan: 5 } },
+    // A screenshot match: no FM numbers, its minutes don't count.
+    { minutes_played: 90, fm_stats: null },
+  ];
+  it('totals each stat, per 90 over the minutes of matches that carry it', () => {
+    const s = seasonPlayerStats(rows)!;
+    expect(s).toMatchObject({ matches: 2, minutes: 135 });
+    const item = (label: string) => s.groups.flatMap((g) => g.items).find((i) => i.label === label)!;
+    expect(item('Key passes')).toEqual({ key: 'KeyPasses', label: 'Key passes', total: '3', per90: '2.00' });
+    // From the totals: 60/70, not the average of 80% and 100%.
+    expect(item('Passes')).toMatchObject({ total: '60/70 · 86%', per90: '40.00' });
+    expect(item('xG')).toMatchObject({ total: '0.60', per90: '0.40' });
+    expect(item('Distance')).toMatchObject({ total: '15.5 km', per90: '10.3 km' });
+    expect(seasonPlayerStats([{ minutes_played: 90, fm_stats: null }])).toBeNull();
+  });
+  it('ranks a board by total or per 90 — a cameo never tops the per-90 one', () => {
+    const players = [
+      { name: 'Lavi', totals: statTotals([{ minutes_played: 900, fm_stats: { KeyPasses: 10 } }]).totals },
+      { name: 'Cameo', totals: statTotals([{ minutes_played: 20, fm_stats: { KeyPasses: 2 } }]).totals },
+      { name: 'Dasa', totals: statTotals([{ minutes_played: 300, fm_stats: { KeyPasses: 6 } }]).totals },
+    ];
+    expect(statLeaders(players, 'KeyPasses', 'total').map((r) => r.name)).toEqual(['Lavi', 'Dasa', 'Cameo']);
+    expect(statLeaders(players, 'KeyPasses', 'per90').map((r) => [r.name, r.per90?.toFixed(2)])).toEqual([['Dasa', '1.80'], ['Lavi', '1.00']]);
   });
 });

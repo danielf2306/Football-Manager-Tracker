@@ -63,7 +63,7 @@ import { createRateLimiter } from './src/rateLimit.ts';
 import { summarizeInboxItem, pluginVersionFromUserAgent, pluginGameFromUserAgent, gameMismatchWarning } from './src/pluginActivity.ts';
 import { newTally, runWithTiming, summarizeTiming, describeTiming } from './src/requestTiming.ts';
 import { mergeTeamStats, type MatchTeamStats } from './src/matchTeamStats.ts';
-import { mergePlayerStats, sanitizePlayerStats, type PlayerStatLine } from './src/playerMatchStats.ts';
+import { mergePlayerStats, sanitizePlayerStats, seasonPlayerStats, statTotals, type PlayerStatLine } from './src/playerMatchStats.ts';
 import { matchGaps, screensFor } from './src/matchCoverage.ts';
 import { seasonForDate } from './src/seasonForDate.ts';
 import { managerKey, managerRenames, managerSpelling } from './src/managerNames.ts';
@@ -7125,6 +7125,32 @@ app.get('/api/matches/:id/fm-player-stats', async (req, res) => {
         opposition: sanitizeOppositionPlayers(m.fm_opposition_players),
       } : null,
     });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Every player's season totals of FM's match numbers (fm_stats), for the
+// Stats tab's leader boards — ranked client-side (statLeaders).
+app.get('/api/seasons/:id/fm-stat-totals', async (req, res) => {
+  try {
+    const seasonId = Number(req.params.id);
+    if (!Number.isFinite(seasonId)) return res.status(400).json({ error: 'invalid seasonId' });
+    const rows = await db.all(
+      `SELECT p.name, mps.minutes_played, mps.fm_stats
+         FROM match_player_stats mps
+         JOIN players p ON p.id = mps.player_id
+         JOIN matches m ON m.id = mps.match_id
+        WHERE m.season_id = ? AND mps.fm_stats IS NOT NULL`,
+      seasonId,
+    ) as any[];
+    const byName = new Map<string, any[]>();
+    for (const r of rows) byName.set(r.name, [...(byName.get(r.name) ?? []), r]);
+    const players = [...byName].map(([name, list]) => {
+      const t = statTotals(list);
+      return { name, matches: t.matches, minutes: t.minutes, totals: t.totals };
+    }).filter((p) => p.matches > 0);
+    res.json({ players });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
@@ -18829,7 +18855,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
         s.id as season_id, s.name as season_name,
         mps.goals, mps.assists, mps.rating,
         mps.yellow_cards, mps.red_cards,
-        mps.minutes_played, mps.started, mps.sub_on_minute, mps.sub_off_minute,
+        mps.minutes_played, mps.started, mps.sub_on_minute, mps.sub_off_minute, mps.fm_stats,
         NULL AS save_id, NULL AS save_name
       FROM match_player_stats mps
       JOIN matches m ON mps.match_id = m.id
@@ -18842,7 +18868,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
         s.id as season_id, s.name as season_name,
         mps.goals, mps.assists, mps.rating,
         mps.yellow_cards, mps.red_cards,
-        mps.minutes_played, mps.started, mps.sub_on_minute, mps.sub_off_minute,
+        mps.minutes_played, mps.started, mps.sub_on_minute, mps.sub_off_minute, mps.fm_stats,
         t.save_id AS save_id, sv.name AS save_name
       FROM match_player_stats mps
       JOIN matches m ON mps.match_id = m.id
@@ -19407,6 +19433,9 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       // Minutes / per-90 — only from plugin-recorded matches; null when
       // the player has none (all screenshot uploads).
       minutes: summarizeMinutes(perMatchRows),
+      // FM's per-player match numbers (the report / Player Stats screen),
+      // totalled with per-90 rates — null when no match carries them.
+      fmStats: seasonPlayerStats(perMatchRows),
     });
   } catch (error: any) {
     res.status(500).json({ error: error.message });

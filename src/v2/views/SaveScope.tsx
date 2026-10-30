@@ -936,6 +936,7 @@ export function SaveScope({
             shirtByName={shirtByName}
             leagueSnapshots={domesticSnapshots}
             teamName={activeSave.team_name ?? null}
+            seasonId={activeSeasonId}
             onSelectMatch={setSelectedMatchId}
           />
         )}

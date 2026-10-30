@@ -1,4 +1,5 @@
 import * as React from 'react';
+import type { SeasonPlayerStats } from '@/src/playerMatchStats';
 import {
   Sheet,
   SheetTitle,
@@ -183,6 +184,8 @@ type PlayerSeasonsResponse = {
   bySave?: BySaveRow[];
   /** From plugin-recorded matches only; null when there are none. */
   minutes?: MinutesSummary | null;
+  /** FM's per-player match numbers, totalled with per-90 rates (seasonPlayerStats). */
+  fmStats?: SeasonPlayerStats | null;
 };
 
 type MinutesSummary = {
@@ -1014,6 +1017,39 @@ function Body({
     </section>
   ) : null;
 
+  /* FM's own match numbers (report / Player Stats screen) — totals and per
+     90, in the match sheet's groups; per 90 counts only the minutes of the
+     matches that carry each number. */
+  const fmStatsNode = data?.fmStats ? (
+    <section>
+      <LabelTiny className="mb-2">FM match stats</LabelTiny>
+      <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))' }}>
+        {data.fmStats.groups.map((g) => (
+          <KpiTile key={g.group} noPadding className="overflow-hidden">
+            <div className="flex items-center justify-between px-2.5 pt-2">
+              <p className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)]">{g.group}</p>
+              <p className="text-[9px] uppercase tracking-widest text-[color:var(--ink-4)]">total · /90</p>
+            </div>
+            <ul className="divide-y divide-[color:var(--line-soft)] mt-1">
+              {g.items.map((it) => (
+                <li key={it.key} className="flex items-center justify-between gap-2 px-2.5 py-1">
+                  <span className="text-[11.5px] text-[color:var(--ink-2)] truncate">{it.label}</span>
+                  <span className="text-[11.5px] tabular-nums whitespace-nowrap">
+                    <b className="text-[color:var(--ink)]">{it.total}</b>
+                    <span className="text-[color:var(--ink-3)]"> · {it.per90 ?? '—'}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </KpiTile>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[10px]" style={{ color: 'var(--ink-3)' }}>
+        From {data.fmStats.matches} match{data.fmStats.matches === 1 ? '' : 'es'} with FM&apos;s numbers · {data.fmStats.minutes} min
+      </p>
+    </section>
+  ) : null;
+
   /* Partnerships */
   const partnershipsNode =
         data?.partnerships &&
@@ -1420,6 +1456,7 @@ function Body({
         {debutNode}
         {clutchNode}
         {minutesNode}
+        {fmStatsNode}
         {partnershipsNode}
         {milestonesNode}
         {bySaveNode}
@@ -1460,6 +1497,7 @@ function Body({
           {donutNode}
           {monthsNode}
           {recentNode}
+          {fmStatsNode}
           {bySaveNode}
           {homeAwayNode}
           {goalMinutesNode}
@@ -1480,6 +1518,7 @@ function Body({
           {last10Node}
           <PairRow a={donutNode} b={monthsNode} />
           {recentNode}
+          {fmStatsNode}
           {bySaveNode}
           {homeAwayNode}
           {goalMinutesNode}
