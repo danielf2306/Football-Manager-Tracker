@@ -19,6 +19,7 @@ import { CompetitionsManagerSheet } from './CompetitionsManagerSheet';
 import { readLocalBackupMeta, captureLocalBackup, downloadLocalBackup } from '../lib/localBackup';
 import { ClubCrest } from '../components/ClubCrest';
 import { ChevronRight, X } from 'lucide-react';
+import facepackScript from '@/scripts/upload_facepack.ps1?raw';
 import '../styles/home.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -365,6 +366,7 @@ export function SettingsSheet({
               Open
             </button>
           </div>
+          <FacepackScriptRow authGated={!!authGated} />
         </section>
 
         <section style={ord(25)}>
@@ -785,6 +787,19 @@ function DataToolsSection() {
           <span className="text-[color:var(--ink-4)] text-[13px] shrink-0">{cleaning ? '…' : '›'}</span>
         </button>
 
+        {/* One person, two rows across FM versions — the server's report page */}
+        <a href="/api/players/unify" target="_blank" rel="noopener noreferrer" className={insetRow + ' border-t border-[color:var(--line-soft)]'}>
+          <span className={insetIcon} aria-hidden>🔗</span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[12.5px] font-semibold text-[color:var(--ink)]">Same player in FM26 & FM27</span>
+            <span className="block text-[10px] text-[color:var(--ink-3)] mt-0.5">Pairs a player who shows up under a new name in the newer FM with his old row — merge keeps his photo, details and history.</span>
+          </span>
+          <span className="text-[color:var(--ink-4)] text-[13px] shrink-0">↗</span>
+        </a>
+
+        {/* Merge any two players */}
+        <MergePlayersRow />
+
         {/* Merge duplicate stadiums */}
         <div className="border-t border-[color:var(--line-soft)]">
           <button type="button" onClick={() => setStadOpen((v) => !v)} aria-expanded={stadOpen} className={insetRow}>
@@ -865,6 +880,218 @@ function DataToolsSection() {
         confirmLabel="Merge"
       />
     </section>
+  );
+}
+
+/* ── Merge two players ────────────────────────────────────────────────── */
+
+type PlayerListRow = { id: number; name: string; position?: string | null; retired?: number | boolean | null };
+
+/** Type to find a player — the list is every save's, too long for a dropdown. */
+function PlayerSearch({ label, players, value, onPick, exclude }: {
+  label: string;
+  players: PlayerListRow[];
+  value: string;
+  onPick: (name: string) => void;
+  exclude?: string;
+}) {
+  const [q, setQ] = React.useState('');
+  const fold = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const hits = React.useMemo(() => {
+    const k = fold(q.trim());
+    if (k.length < 2) return [];
+    return players.filter((p) => p.name !== exclude && fold(p.name).includes(k)).slice(0, 8);
+  }, [q, players, exclude]);
+  return (
+    <div>
+      <LabelTiny className="mb-1">{label}</LabelTiny>
+      {value ? (
+        <div className="flex items-center gap-2 rounded-md bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] px-2.5 py-2">
+          <span className="flex-1 text-sm text-[color:var(--ink)] truncate">{value}</span>
+          <button type="button" onClick={() => { onPick(''); setQ(''); }} className="text-[11px] text-[color:var(--ink-3)]" aria-label={`Clear ${label}`}>Change</button>
+        </div>
+      ) : (
+        <>
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Type a name…"
+            className="w-full text-sm rounded-md bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-[color:var(--ink)] px-2.5 py-2 focus:border-[color:var(--line)] outline-none"
+          />
+          {hits.length > 0 && (
+            <div className="mt-1 rounded-md border border-[color:var(--line-soft)] overflow-hidden">
+              {hits.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => { onPick(p.name); setQ(''); }}
+                  className="w-full flex items-center gap-2 px-2.5 py-1.5 text-left text-[12.5px] text-[color:var(--ink)] hover:bg-white/[0.04] border-t first:border-t-0 border-[color:var(--line-soft)]"
+                >
+                  <span className="flex-1 truncate">{p.name}</span>
+                  {p.position && <span className="text-[10px] text-[color:var(--ink-3)]">{p.position}</span>}
+                  {p.retired ? <span className="text-[10px] text-[color:var(--ink-3)]">retired</span> : null}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Fold one player row into another (/api/player-merge): matches, goals,
+ *  transfers and photo move over, and the merged name is remembered — an
+ *  upload or the plugin spelling it that way lands on the kept player. */
+function MergePlayersRow() {
+  const { showToast } = useToast();
+  const [open, setOpen] = React.useState(false);
+  const { data, refetch } = useFetch<PlayerListRow[]>(open ? '/api/players' : null);
+  const players = Array.isArray(data) ? data : [];
+  const [from, setFrom] = React.useState('');
+  const [to, setTo] = React.useState('');
+  const [confirm, setConfirm] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const run = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch('/api/player-merge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sourcePlayerName: from, targetPlayerName: to }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
+      showToast({ tone: 'success', message: `Merged "${from}" into ${to} — "${from}" now always means ${to}` });
+      setFrom('');
+      setTo('');
+      refetch();
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Merge failed' });
+    } finally {
+      setBusy(false);
+      setConfirm(false);
+    }
+  };
+  const insetIcon =
+    'w-8 h-8 rounded-[9px] grid place-items-center text-[15px] bg-[color:var(--field)] border border-[color:var(--line-soft)] shrink-0';
+  return (
+    <div className="border-t border-[color:var(--line-soft)]">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="w-full flex items-center gap-3 p-3 text-left transition-colors hover:bg-white/[0.02]">
+        <span className={insetIcon} aria-hidden>👥</span>
+        <span className="flex-1 min-w-0">
+          <span className="block text-[12.5px] font-semibold text-[color:var(--ink)]">Merge two players</span>
+          <span className="block text-[10px] text-[color:var(--ink-3)] mt-0.5">One person saved twice ("Bruno" / "Bruninho") — fold one into the other; the name is remembered.</span>
+        </span>
+        <span className={'text-[color:var(--ink-4)] text-[13px] shrink-0 transition-transform ' + (open ? 'rotate-180' : '')} aria-hidden>▾</span>
+      </button>
+      {open && (
+        <div className="px-3 pb-3 space-y-2.5">
+          {!data ? (
+            <p className="text-[11px] text-[color:var(--ink-3)]">Loading players…</p>
+          ) : (
+            <>
+              <PlayerSearch label="Merge this (the duplicate)" players={players} value={from} onPick={setFrom} exclude={to} />
+              <PlayerSearch label="Into this (keep)" players={players} value={to} onPick={setTo} exclude={from} />
+              <button
+                type="button"
+                onClick={() => setConfirm(true)}
+                disabled={!from || !to || from === to || busy}
+                className="w-full px-3 py-2 rounded-md team-bg text-sm text-white font-semibold disabled:opacity-50"
+              >
+                {busy ? 'Merging…' : 'Merge players'}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      <ConfirmDialog
+        open={confirm}
+        onClose={() => setConfirm(false)}
+        onConfirm={run}
+        tone="warning"
+        icon="👥"
+        title="Merge players?"
+        description={`Every match, goal, transfer and the photo of "${from}" move to "${to}", and "${from}" is removed. Uploads and the plugin will treat "${from}" as ${to} from now on. This cannot be undone.`}
+        confirmLabel="Merge"
+      />
+    </div>
+  );
+}
+
+/* ── The facepack upload script, handed out by the app ─────────────────── */
+
+/** Downloads scripts/upload_facepack.ps1 (bundled at build time) and gives
+ *  the PowerShell lines to run it against this server. */
+function FacepackScriptRow({ authGated }: { authGated: boolean }) {
+  const { showToast } = useToast();
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://fm-tracker.onrender.com';
+  const command = [
+    'cd $HOME\\Downloads',
+    'Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force',
+    'Unblock-File .\\upload_facepack.ps1',
+    '.\\upload_facepack.ps1 `',
+    '  -FacepackDir "$HOME\\OneDrive\\Documents\\Sports Interactive\\Football Manager 27\\graphics\\faces" `',
+    `  -ApiUrl "${origin}"${authGated ? ' `' : ''}`,
+    ...(authGated ? ['  -Password "<your app password>"'] : []),
+  ].join('\n');
+  const download = () => {
+    const blob = new Blob([facepackScript], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'upload_facepack.ps1';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(command);
+      showToast({ tone: 'success', message: 'Command copied — paste it in PowerShell' });
+    } catch {
+      showToast({ tone: 'error', message: "Couldn't copy — select the text below instead" });
+    }
+  };
+  return (
+    <div className="mt-2 rounded-lg fmx-glass border border-[color:var(--line-soft)] p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm text-[color:var(--ink)] font-semibold">Player photos script</p>
+          <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
+            PowerShell, nothing to install. Finds your facepack's photos of the players who still have none
+            (files named by FM id), shrinks them and uploads them. Safe to run again.
+          </p>
+        </div>
+        <div className="flex gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={download}
+            className="px-3 py-1.5 rounded-md text-[11px] font-semibold border"
+            style={{ background: 'var(--surface-2)', borderColor: 'var(--line)', color: 'var(--ink)' }}
+          >
+            Download
+          </button>
+          <button
+            type="button"
+            onClick={copy}
+            className="px-3 py-1.5 rounded-md text-[11px] font-semibold border"
+            style={{ background: 'var(--surface-2)', borderColor: 'var(--line)', color: 'var(--ink)' }}
+          >
+            Copy command
+          </button>
+        </div>
+      </div>
+      <pre
+        dir="ltr"
+        className="mt-2 text-[10.5px] leading-snug rounded-md p-2 overflow-x-auto select-all"
+        style={{ background: 'var(--surface-3)', color: 'var(--ink-2)' }}
+      >{command}</pre>
+      <p className="text-[10px] text-[color:var(--ink-3)] mt-1.5">
+        Change the folder if your facepack lives elsewhere. Add <code>-DryRun</code> to see what it would upload first.
+      </p>
+    </div>
   );
 }
 
