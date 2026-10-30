@@ -335,7 +335,32 @@ insensitive key) — so the card, team page and report all find the meetings.
   no card counts); the match recorded at the whistle supplies them. The
   "View Stats" window adds the advanced team stats (`HomeTeamStats`),
   with the report still underneath. FM27 calls the league
-  "Ligat TOTO Winner".
+  "Ligat TOTO Winner". Its formation tile rates the other side's XI
+  (`lineupOnly` players) and its shot map splits each side's shots
+  (`shotsOffTarget` / `shotsSaved` / `shotsBlocked`).
+- **The recording & match facts** (0.9.4): the plugin sends every
+  commentary event (`match_events` = `{ kinds, rows }`); the pure
+  `src/matchEventStats.ts` (tested on a real recording,
+  `src/__fixtures__/match-events/`) gives each goal's
+  `match_goals.goal_type` / `assist_type` and each player's
+  `match_player_stats.event_stats` (shots, on target, key passes,
+  tackles, … — commentary counts, labelled so; fouls / crosses dropped:
+  half FM's). The report gives `matches.fm_potm` / `fm_potm_rating` /
+  `weather` and `fm_opposition_players`; the recording `attendance`. All
+  fill-only via `saveMatchExtras()`; the match sheet reads them from
+  `GET /api/matches/:id/fm-player-stats`.
+- **One person across FM versions** (`src/playerUnify.ts`): FM26's report
+  rows showed a shirt name ("Pedro Brazão"), FM27's initial + surname
+  ("Brazão"), so the FM27 save can grow a second, empty row.
+  `GET /api/players/unify` (HTML / JSON) pairs FM27-only with FM26-only
+  players (same FM id / full name = sure; a name match = check it);
+  `POST /api/players/unify { keepId, mergeId }` folds the newer row into
+  the older (`mergePlayerRows`, shared with `/api/player-merge`: matches,
+  goals, transfers, photo; empty personal fields filled), takes its FM id
+  (or `player_fm_aliases` when the kept row has its own) and remembers the
+  name in `player_name_resolutions` — which plugin matches now apply
+  before the pipeline and back-fill (`applyNameAliases`), so the next
+  match lands on him even from a report without FM ids.
 
 - **Auth**: `Authorization: Bearer <PLUGIN_TOKEN>`; the router is mounted
   *before* the cookie gate. A logged-in browser session is accepted too.
@@ -545,6 +570,7 @@ database in the same region.
 | **Birth dates report** | **https://fm-tracker.onrender.com/api/players/birth-dates** |
 | **Missing match data report** | **https://fm-tracker.onrender.com/api/matches/missing-data** (`?season=all`, `?saveId=`) |
 | **Who keeps the server awake** | **https://fm-tracker.onrender.com/api/server/wakes** (`?format=json`) |
+| **Unify players across FM versions** | **https://fm-tracker.onrender.com/api/players/unify** (`?newer=FM27&older=FM26`, `?format=json`) |
 
 **Render free-plan hours.** The free instance sleeps after 15 minutes
 without a request, and the workspace gets 750 awake hours a month. Every

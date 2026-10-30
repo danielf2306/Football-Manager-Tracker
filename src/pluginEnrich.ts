@@ -189,7 +189,9 @@ export interface EnrichSummary {
   conflicts: Array<FieldConflict & { player?: string }>;
 }
 
-const fields = (s: EnrichSummary) => s.matchFieldsFilled.filter((f) => f !== 'fm_team_stats');
+/** The plugin extras that get their own words (saveMatchExtras in server.ts). */
+const NAMED_FIELDS = new Set(['fm_team_stats', 'event_stats', 'goal_types', 'fm_opposition_players', 'fm_potm']);
+const fields = (s: EnrichSummary) => s.matchFieldsFilled.filter((f) => !NAMED_FIELDS.has(f));
 
 /** One-line summary for the push / inbox ("minutes for 16 · 2 players added"). */
 export function describeEnrichment(s: EnrichSummary): string {
@@ -199,6 +201,10 @@ export function describeEnrichment(s: EnrichSummary): string {
     // fm_team_stats is both teams' whole FM stats block — say so, it's what
     // tells the user a report (or its Advanced Stats tab) landed.
     s.matchFieldsFilled.includes('fm_team_stats') && 'match stats added',
+    s.matchFieldsFilled.includes('fm_potm') && 'player of the match',
+    s.matchFieldsFilled.includes('fm_opposition_players') && 'their ratings',
+    s.matchFieldsFilled.includes('event_stats') && 'player match stats',
+    s.matchFieldsFilled.includes('goal_types') && 'goal types',
     fields(s).length > 0 && `${fields(s).length} stat${fields(s).length === 1 ? '' : 's'} filled`,
     s.goalsAdded > 0 && `${s.goalsAdded} goal event${s.goalsAdded === 1 ? '' : 's'}`,
     (s.oppositionGoalsAdded ?? 0) > 0 && `${s.oppositionGoalsAdded} opposition goal${s.oppositionGoalsAdded === 1 ? '' : 's'}`,

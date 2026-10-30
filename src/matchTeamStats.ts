@@ -14,7 +14,7 @@
    ────────────────────────────────────────────────────────────────────── */
 
 export const TEAM_STAT_KEYS = [
-  'possession', 'xg', 'npxg', 'shots', 'shotsOnTarget', 'clearCutChances', 'longShots', 'shotsBlocked', 'woodwork',
+  'possession', 'xg', 'npxg', 'shots', 'shotsOnTarget', 'shotsOffTarget', 'shotsSaved', 'clearCutChances', 'longShots', 'shotsBlocked', 'woodwork',
   'passesCompleted', 'passesAttempted', 'passAccuracy', 'progressivePasses', 'finalThirdPasses', 'ballShare',
   'crossesCompleted', 'crossesAttempted', 'crossAccuracy', 'headersWon', 'headersAttempted', 'tacklesWon', 'tacklesAttempted',
   'corners', 'offsides', 'fouls', 'yellowCards', 'redCards', 'oppda', 'distance', 'averageRating',
@@ -101,6 +101,9 @@ const ROWS: RowDef[] = [
   { key: 'xg', label: 'xG', value: (s) => s.xg, text: (s) => (s.xg == null ? '–' : s.xg.toFixed(2)), headline: true },
   { key: 'shots', label: 'Shots', value: (s) => s.shots, text: (s) => n(s.shots), headline: true },
   { key: 'shotsOnTarget', label: 'On target', value: (s) => s.shotsOnTarget, text: (s) => n(s.shotsOnTarget), headline: true },
+  // FM27's shot map: each side's shots by outcome.
+  { key: 'shotsOffTarget', label: 'Off target', value: (s) => s.shotsOffTarget, text: (s) => n(s.shotsOffTarget) },
+  { key: 'shotsSaved', label: 'Saved by the keeper', value: (s) => s.shotsSaved, text: (s) => n(s.shotsSaved) },
   { key: 'clearCutChances', label: 'Clear-cut chances', value: (s) => s.clearCutChances, text: (s) => n(s.clearCutChances), headline: true },
   { key: 'passes', label: 'Passes', value: (s) => s.passesCompleted, text: ofAttempts('passesCompleted', 'passesAttempted', 'passAccuracy'), headline: true },
   { key: 'progressivePasses', label: 'Progressive passes', value: (s) => s.progressivePasses, text: (s) => n(s.progressivePasses) },

@@ -2,6 +2,7 @@ import { sanitizeTeamStats, type MatchTeamStats } from './matchTeamStats';
 import { sanitizePlayerStats, type PlayerStatLine } from './playerMatchStats';
 import crypto from 'crypto';
 import { gameVersionOf } from './gameVersion';
+import { decodeMatchEvents, type MatchEvent } from './matchEventStats';
 
 /**
  * Pure helpers for the in-game data-collection plugin (FMTrackerBridge, a
@@ -216,6 +217,55 @@ export interface PluginMatchExtras {
   events: Array<{ kind: string; minute: number | null; fmId: number }>;
   /** Both teams' stats from an FM match report (matches.fm_team_stats). */
   teamStats: MatchTeamStats | null;
+  /** The match-level facts no column had: FM's player of the match, the
+   *  weather (report) and the attendance (recorded at the whistle). */
+  info: MatchInfo;
+  /** Their players as the report rates them (matches.fm_opposition_players). */
+  oppositionPlayers: OppositionPlayer[];
+  /** Every commentary event recorded at the whistle (src/matchEventStats.ts). */
+  matchEvents: MatchEvent[];
+}
+
+export interface MatchInfo {
+  weather: string | null;
+  attendance: number | null;
+  potm: string | null;
+  potmRating: number | null;
+}
+
+export interface OppositionPlayer {
+  name: string;
+  full_name: string | null;
+  shirt: number | null;
+  rating: number | null;
+  goals: number;
+  assists: number;
+  red: boolean;
+  sub: boolean;
+}
+
+/** Their players from a match payload's fm_opposition_players — sane values only. */
+export function sanitizeOppositionPlayers(raw: unknown): OppositionPlayer[] {
+  let v = raw;
+  if (typeof v === 'string') { try { v = JSON.parse(v); } catch { return []; } }
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && !!toStr((p as any).name, 80))
+    .slice(0, 40)
+    .map((p) => {
+      const rating = toNum(p.rating);
+      const shirt = toInt(p.shirt);
+      return {
+        name: toStr(p.name, 80)!,
+        full_name: toStr(p.full_name, 120) ?? null,
+        shirt: shirt != null && shirt >= 0 && shirt < 1000 ? shirt : null,
+        rating: rating != null && rating > 0 && rating <= 10 ? Math.round(rating * 100) / 100 : null,
+        goals: Math.max(0, Math.min(20, toInt(p.goals) ?? 0)),
+        assists: Math.max(0, Math.min(20, toInt(p.assists) ?? 0)),
+        red: p.red === true,
+        sub: p.sub === true,
+      };
+    });
 }
 
 export function pluginMatchExtras(raw: unknown): PluginMatchExtras {
@@ -246,7 +296,20 @@ export function pluginMatchExtras(raw: unknown): PluginMatchExtras {
     .slice(0, 50)
     .map((e) => ({ kind: toStr(e.kind, 80) ?? '', minute: toInt(e.minute) ?? null, fmId: toInt(e.fm_id) ?? 0 }))
     .filter((e) => /^Event\w+$/.test(e.kind) && e.fmId > 0);
-  return { fmMatchId, players, events, teamStats: sanitizeTeamStats(r.fm_team_stats) };
+  const info = (r.fm_info && typeof r.fm_info === 'object' ? r.fm_info : {}) as Record<string, unknown>;
+  const attendance = toInt(r.attendance ?? info.attendance);
+  const potmRating = toNum(info.potm_rating);
+  return {
+    fmMatchId, players, events, teamStats: sanitizeTeamStats(r.fm_team_stats),
+    info: {
+      weather: toStr(info.weather, 60) ?? null,
+      attendance: attendance != null && attendance > 0 && attendance < 500_000 ? attendance : null,
+      potm: toStr(info.potm, 80) ?? null,
+      potmRating: potmRating != null && potmRating > 0 && potmRating <= 10 ? Math.round(potmRating * 100) / 100 : null,
+    },
+    oppositionPlayers: sanitizeOppositionPlayers(r.fm_opposition_players),
+    matchEvents: decodeMatchEvents(r.match_events),
+  };
 }
 
 /**
@@ -266,6 +329,30 @@ export function applyFmIdentity(
     const known = knownNameByFmId.get(p.fmId);
     if (known) rename.set(p.name, known);
   }
+  return renamePlayers(match, extras, rename);
+}
+
+/**
+ * Names the user already tied to a player — a remembered "don't ask
+ * again" answer, or a name the unify tool folded away ("Brazão" →
+ * "Pedro Brazão") — applied like a known FM id: the match lands on him,
+ * and no similar-name prompt asks again. Needed where a report carries no
+ * FM ids at all (FM27's), and before a back-fill pairs players by name.
+ */
+export function applyNameAliases(
+  match: Record<string, unknown>,
+  extras: PluginMatchExtras,
+  aliases: Map<string, string>,
+): Record<string, string> {
+  const rename = new Map<string, string>();
+  for (const p of [...((match.players as any[]) ?? []), ...extras.players]) {
+    const to = aliases.get(p?.name);
+    if (to && to !== p.name && !to.startsWith('Create new')) rename.set(p.name, to);
+  }
+  return renamePlayers(match, extras, rename);
+}
+
+function renamePlayers(match: Record<string, unknown>, extras: PluginMatchExtras, rename: Map<string, string>): Record<string, string> {
   const resolutions: Record<string, string> = {};
   if (rename.size === 0) return resolutions;
 
@@ -283,6 +370,7 @@ export function applyFmIdentity(
   }
   return resolutions;
 }
+
 
 /** The name a plugin player ended up under after the pipeline applied the
  *  user's name resolutions ("Create new …" keeps the original). */
