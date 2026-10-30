@@ -52,7 +52,7 @@ import {
 import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from './src/auth.ts';
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
-import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory } from './src/pluginScreens.ts';
+import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory, pickStatsMatch, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
 import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
@@ -63,7 +63,7 @@ import { createRateLimiter } from './src/rateLimit.ts';
 import { summarizeInboxItem, pluginVersionFromUserAgent, pluginGameFromUserAgent, gameMismatchWarning } from './src/pluginActivity.ts';
 import { newTally, runWithTiming, summarizeTiming, describeTiming } from './src/requestTiming.ts';
 import { mergeTeamStats, type MatchTeamStats } from './src/matchTeamStats.ts';
-import { mergePlayerStats, type PlayerStatLine } from './src/playerMatchStats.ts';
+import { mergePlayerStats, sanitizePlayerStats, type PlayerStatLine } from './src/playerMatchStats.ts';
 import { matchGaps, screensFor } from './src/matchCoverage.ts';
 import { seasonForDate } from './src/seasonForDate.ts';
 import { managerKey, managerRenames, managerSpelling } from './src/managerNames.ts';
@@ -11605,6 +11605,7 @@ pluginRouter.post('/screens', async (req, res) => {
       else if (screen.kind === 'schedule') results.push(await importScheduleScreen(target, screen));
       else if (screen.kind === 'squad') results.push(await logScreenImport('squad', eventId, target, await importSquadScreen(target, screen)));
       else if (screen.kind === 'transfers') results.push(await logScreenImport('transfers', eventId, target, await importTransfersScreen(target, screen)));
+      else if (screen.kind === 'player_match_stats') results.push(await importPlayerStatsScreen(target, screen, eventId));
       else results.push(await importKnockoutScreen(target, screen, eventId));
     }
     res.json({ status: 'done', screens: results });
@@ -11615,6 +11616,59 @@ pluginRouter.post('/screens', async (req, res) => {
 });
 
 type PluginTarget = { saveId: number | null; seasonId: number };
+
+/**
+ * FM27's Player Stats screen → each player's match row (fm_stats, fill-only),
+ * his FM id when the row has none, and card minutes. The screen names no
+ * match: pickStatsMatch finds it among the save's matches by the players'
+ * ratings. Logged in the inbox as player_stats.
+ */
+async function importPlayerStatsScreen(target: PluginTarget, screen: PlayerMatchStatsScreen, eventId: string | undefined) {
+  const fmIds = screen.players.map((p) => p.fmId);
+  const rows = await db.all(
+    `SELECT mps.match_id, mps.player_id, mps.rating, mps.goals, mps.assists, mps.yellow_cards, p.name,
+            COALESCE(p.fm_id, (SELECT a.fm_id FROM player_fm_aliases a WHERE a.player_id = p.id AND a.fm_id IN (${fmIds.map(() => '?').join(',')}) LIMIT 1)) AS fm_id
+       FROM match_player_stats mps
+       JOIN players p ON p.id = mps.player_id
+      WHERE mps.match_id IN (SELECT m.id FROM matches m WHERE m.season_id IN (
+              SELECT s.id FROM seasons s JOIN tenures t ON t.id = s.tenure_id
+               WHERE t.save_id = (SELECT t2.save_id FROM seasons s2 JOIN tenures t2 ON t2.id = s2.tenure_id WHERE s2.id = ?)))`,
+    ...fmIds, target.seasonId,
+  ) as any[];
+  const matchId = pickStatsMatch(screen, rows.map((r) => ({ ...r, fm_id: r.fm_id != null ? Number(r.fm_id) : null })));
+  if (matchId == null) return { kind: 'player_match_stats', status: 'skipped', reason: 'no match in this save has these ratings' };
+
+  const inMatch = rows.filter((r) => r.match_id === matchId);
+  let players = 0;
+  let added = 0;
+  for (const p of screen.players) {
+    const keys = new Set([p.name, appName(p.name), p.fullName ?? ''].map((x) => x.toLowerCase()).filter(Boolean));
+    const row = inMatch.find((r) => r.fm_id != null && Number(r.fm_id) === p.fmId) ?? inMatch.find((r) => keys.has(String(r.name).toLowerCase()));
+    if (!row) continue;
+    players++;
+    added += await savePlayerStats(matchId, row.player_id, sanitizePlayerStats(p.stats));
+    if (row.fm_id == null) {
+      const owner = await db.get('SELECT id FROM players WHERE fm_id = ?', p.fmId) as any;
+      if (!owner) await db.run('UPDATE players SET fm_id = ? WHERE id = ? AND fm_id IS NULL', p.fmId, row.player_id);
+    }
+    // The Time column, read as on FM26's screen: 4 sent off, 3 booked (only
+    // when he wasn't also substituted — the row shows one incident).
+    if (p.matchTime != null && (p.incident === 4 || (p.incident === 3 && Number(row.yellow_cards) > 0))) {
+      added += await saveCardMinutes(matchId, row.player_id, { yellowCardMinute: p.incident === 3 ? p.matchTime : null, redCardMinute: p.incident === 4 ? p.matchTime : null });
+    }
+  }
+  const m = await db.get('SELECT opponent, match_date FROM matches WHERE id = ?', matchId) as any;
+  const result = { matchId, opponent: m?.opponent ?? null, date: m?.match_date ?? null, players, added };
+  if (added === 0) return { kind: 'player_match_stats', status: 'unchanged', ...result };
+  try {
+    const rec = await recordPluginEvent('player_stats', { eventId }, { saveId: target.saveId, seasonId: target.seasonId });
+    if (!rec.existing) await finishPluginEvent(rec.id, 'done', result, null);
+    return { kind: 'player_match_stats', status: 'done', inboxId: rec.id, ...result };
+  } catch (err: any) {
+    console.warn('[plugin] logging the player stats read failed:', err.message);
+    return { kind: 'player_match_stats', status: 'done', ...result };
+  }
+}
 
 /** Squad / transfer reads that changed something go into the inbox too, so
  *  the app's plugin screen shows them (an unchanged re-read stays out). */

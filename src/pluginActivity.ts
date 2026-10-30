@@ -121,6 +121,11 @@ export function summarizeInboxItem(row: InboxRow): ActivityItem {
       if (row.status === 'done') detail = Array.isArray(r.added) && r.added.length ? `${plural(r.added.length, 'new transfer')}` : 'Up to date';
       break;
     }
+    case 'player_stats': {
+      icon = '📋'; title = `Player stats${r.opponent ? ` · vs ${r.opponent}` : ''}`;
+      if (row.status === 'done') detail = `${plural(Number(r.players) || 0, 'player')} · ${plural(Number(r.added) || 0, 'number')} added`;
+      break;
+    }
     case 'discovery':
       icon = '🧭'; title = 'Game map (discovery)'; detail = 'Stored for development';
       break;
