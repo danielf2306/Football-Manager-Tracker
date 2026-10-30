@@ -46,6 +46,8 @@ FM ──(BepInEx plugin)──► outbox/ בדיסק ──HTTPS + Token──�
 
 **נבדק על FM27 (build 27.0.0.2486716, Unity 6000.3, BepInEx be.791):** שני ה-hooks נמצאים (`FM.Match.FullTimeState`, `SI.Bindable.Bindings.Update`), וכל השדות שה-recorder והמסכים קוראים קיימים — חוץ מ-`MatchState.Period`, שנכתב רק לקובץ הדיבאג. מ-0.9.1 הפלאגין מוצא את מחלקות המשחק בלי לסרוק את כל ה-assemblies, ולכן בלוג כבר אין את אזהרות ה-HarmonyX על `UnityEngine.CoreModule`.
 
+**מקש ההעתקה = INS (0.9.2):** ברירת המחדל היא עכשיו INS, בהגדרה חדשה `Recorder.SendKey` (במקום `DumpKey`, שנשאר בקובץ ולא נקרא יותר). מי שרוצה מקש אחר משנה את `SendKey` (‏`0x91` = Scroll Lock, ‏`0` = כבוי).
+
 **מעבר ל-FM27, בקצרה:**
 
 1. באפליקציה: סייב חדש, מסומן **FM27**.
@@ -53,7 +55,7 @@ FM ──(BepInEx plugin)──► outbox/ בדיסק ──HTTPS + Token──�
 3. `FMTrackerBridge.dll` אל `<FM27>\BepInEx\plugins\`, ובקובץ ה-cfg: `Url`, `Token` ו-`Save` = שם הסייב של FM27.
 4. ב-`LogOutput.log`: `Game: FM27`, `Sending to save #… "<הסייב החדש>"`, ו-`Screen capture armed`.
    אזהרה כמו `… not found — an FM update (or a new FM) changed it?` אומרת שהמחלקות שהפלאגין נתלה עליהן השתנו ב-FM27.
-5. משחק אחד + Scroll Lock על כל מסך (דו"ח, Advanced Stats, Player Stats, טבלה, סגל, היסטוריית העברות, סבב גביע).
+5. משחק אחד + INS על כל מסך (דו"ח, Advanced Stats, Player Stats, טבלה, סגל, היסטוריית העברות, סבב גביע).
    מה שלא נקלט: שולחים את `bindings-hotkey-*.txt` שלו + קבצי `discovery\` + `LogOutput.log`, והקריאה שלו מתעדכנת ב-`src/pluginScreens.ts`.
 
 ## התקנה

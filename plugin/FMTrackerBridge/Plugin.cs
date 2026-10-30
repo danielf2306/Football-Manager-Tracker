@@ -16,7 +16,7 @@ namespace FMTrackerBridge
     {
         public const string Guid = "com.fmstats.trackerbridge";
         public const string Name = "FM Tracker Bridge";
-        public const string Version = "0.9.1";
+        public const string Version = "0.9.2";
     }
 
     /// <summary>
@@ -97,9 +97,10 @@ namespace FMTrackerBridge
                 "At the final whistle, write the match (score, players, full event log) to FMTrackerBridge/matches/.");
             _dumpBindings = Config.Bind("Recorder", "DumpBindingTree", true,
                 "Also write the UI binding tree (where ratings and team stats live) at full time. Can pause the game a few seconds.");
-            // New key name so the 0.4 default (F10) doesn't stick in existing configs.
-            _dumpHotkey = Config.Bind("Recorder", "DumpKey", 0x91,
-                "Windows virtual-key code that writes the binding tree of the current screen to matches/ (0x91 = Scroll Lock, 0x13 = Pause, 0 = off)."); 
+            // New key name (was DumpKey, Scroll Lock) so the old default doesn't
+            // stick in configs BepInEx already wrote — INS is the key in use.
+            _dumpHotkey = Config.Bind("Recorder", "SendKey", 0x2D,
+                "Windows virtual-key code that writes the binding tree of the current screen to matches/ and sends a recognised screen (0x2D = Insert, 0x91 = Scroll Lock, 0x13 = Pause, 0 = off)."); 
             _autoSend = Config.Bind("Sender", "AutoSendMatches", true,
                 "After each match, send it to the app — with ratings and team stats, taken from the Full-Time Report once it's open.");
             _sendOnKey = Config.Bind("Sender", "SendOnKey", true,

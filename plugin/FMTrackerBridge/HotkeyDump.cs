@@ -8,7 +8,7 @@ using HarmonyLib;
 namespace FMTrackerBridge
 {
     /// <summary>
-    /// Press a key (Scroll Lock by default) on any screen to write the UI binding tree
+    /// Press a key (Insert by default — Recorder.SendKey) on any screen to write the UI binding tree
     /// as it is right now — e.g. on the Full-Time Report / Match Stats, which
     /// is where ratings and team stats get loaded (they aren't there yet at
     /// the final whistle).
