@@ -31,7 +31,7 @@ namespace FMTrackerBridge
         public static void Install(Harmony harmony, string outDir, int virtualKey)
         {
             _outDir = outDir;
-            var update = AccessTools.Method("SI.Bindable.Bindings:Update");
+            var update = Refl.Method("SI.Bindable.Bindings:Update");
             if (update == null)
             {
                 Plugin.Log.LogWarning("Hotkey dump: SI.Bindable.Bindings.Update not found — hotkey disabled");

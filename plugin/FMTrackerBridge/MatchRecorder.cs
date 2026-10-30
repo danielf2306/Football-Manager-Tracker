@@ -41,8 +41,8 @@ namespace FMTrackerBridge
             _outDir = outDir;
             _dumpBindings = dumpBindings;
 
-            var enter = AccessTools.Method(Target + ":OnStateEnter");
-            var exit = AccessTools.Method(Target + ":OnStateExit");
+            var enter = Refl.Method(Target + ":OnStateEnter");
+            var exit = Refl.Method(Target + ":OnStateExit");
             if (enter == null)
             {
                 Plugin.Log.LogWarning($"Match recorder: {Target}.OnStateEnter not found — an FM update (or a new FM) changed it?");
@@ -255,7 +255,7 @@ namespace FMTrackerBridge
             var sb = new StringBuilder();
             foreach (var n in names)
             {
-                var t = AccessTools.TypeByName(n);
+                var t = Refl.FindType(n);
                 sb.AppendLine($"## {n}");
                 if (t == null || !t.IsEnum) { sb.AppendLine("  (not found)"); continue; }
                 foreach (var v in Enum.GetValues(t)) sb.AppendLine($"  {Convert.ToInt64(v),6}  {v}");
