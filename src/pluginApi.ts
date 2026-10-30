@@ -378,3 +378,47 @@ export function resolvedPlayerName(name: string, resolutions: Record<string, str
   const r = resolutions?.[name];
   return r && !r.startsWith('Create new') ? r : name;
 }
+
+// ── naming a match's competition from FM's id ─────────────────────────
+
+/** FM27 doesn't name the competition at the whistle — the plugin (0.9.6+)
+ *  sends FM's competition id, and the report, when it's opened, the name.
+ *  Ids seen with a name, as FM names them (the pipeline maps FM's names
+ *  onto the app's): 7864595 is the Toto Cup ("Gvia HaToto Al") — its id on
+ *  the Maccabi Haifa 2-2 Ironi Tiberias recording, named by that match's
+ *  report. The rest is learnt as matches arrive (app_config). */
+export const KNOWN_FM_COMPETITIONS: Record<string, string> = {
+  '7864595': 'Gvia HaToto Al',
+};
+
+const compId = (v: unknown): string | null => {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && /^\d+$/.test(v.trim()) ? Number(v) : NaN;
+  return Number.isSafeInteger(n) && n > 0 ? String(n) : null;
+};
+
+/** The id → name pairs a batch teaches: matches carrying both. */
+export function learnCompetitionNames(rawMatches: unknown[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const m of rawMatches) {
+    if (!m || typeof m !== 'object') continue;
+    const r = m as Record<string, unknown>;
+    const id = compId(r.competition_id);
+    const name = typeof r.competition === 'string' ? r.competition.trim() : '';
+    if (id && name) out[id] = name.slice(0, 120);
+  }
+  return out;
+}
+
+/** Fills an empty competition from its id (in place); returns how many. */
+export function nameCompetitionsFromIds(rawMatches: unknown[], names: Record<string, string>): number {
+  let filled = 0;
+  for (const m of rawMatches) {
+    if (!m || typeof m !== 'object') continue;
+    const r = m as Record<string, unknown>;
+    if (typeof r.competition === 'string' && r.competition.trim()) continue;
+    const id = compId(r.competition_id);
+    const name = id ? names[id] ?? KNOWN_FM_COMPETITIONS[id] : undefined;
+    if (name) { r.competition = name; filled++; }
+  }
+  return filled;
+}

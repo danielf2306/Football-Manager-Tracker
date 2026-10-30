@@ -339,7 +339,17 @@ insensitive key) — so the card, team page and report all find the meetings.
   no card counts); the match recorded at the whistle supplies them. The
   "View Stats" window adds the advanced team stats (`HomeTeamStats`),
   with the report still underneath. FM27 calls the league
-  "Ligat TOTO Winner". Its formation tile rates the other side's XI
+  "Ligat TOTO Winner". FM27's tables (fixtures `fm27-table-*`) have no
+  `Stages` level: `./<card>/6/1/…/table<n>/Items` (league) or
+  `…/groups-list<n>/items0/<g>/1/group-table<n>/Items` (Toto Cup groups,
+  StageName at `items0/<g>/row`), the competition on the card
+  (`…/SpeakToVariables<n>/BindingVariables<n>/comp/Name`), each club at
+  `<col>/…/Team/LeagueTableName`. At the whistle FM27 names no
+  competition and binds the date as `game/CurrentGameDay` (FM26
+  `CurrentGameDate`); 0.9.6 sends `competition_id` and the server names it
+  (`nameCompetitionsFromIds`: ids learnt from matches whose report gave
+  the name, `app_config.fm_competition_names`, plus
+  `KNOWN_FM_COMPETITIONS` — 7864595 = Toto Cup). Its formation tile rates the other side's XI
   (`lineupOnly` players) and its shot map splits each side's shots
   (`shotsOffTarget` / `shotsSaved` / `shotsBlocked`).
 - **The recording & match facts** (0.9.4): the plugin sends every

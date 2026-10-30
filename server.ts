@@ -57,7 +57,7 @@ import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type Kn
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
 import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
-import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, applyNameAliases, resolvedPlayerName, sanitizeOppositionPlayers, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
+import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, applyNameAliases, resolvedPlayerName, sanitizeOppositionPlayers, PLUGIN_KINDS, learnCompetitionNames, nameCompetitionsFromIds, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { goalDetails, playerEventStats, sanitizeEventStats } from './src/matchEventStats.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
 import { summarizeInboxItem, pluginVersionFromUserAgent, pluginGameFromUserAgent, gameMismatchWarning, pluginOutdatedWarning, joinWarnings } from './src/pluginActivity.ts';
@@ -10946,11 +10946,26 @@ async function finishPluginEvent(id: number, status: string, result: unknown, er
  *  the outcome. needs_resolution = the pipeline wants the user to pick
  *  between similar player names; the batch waits in the inbox until
  *  /api/plugin/inbox/:id/retry supplies the answers. */
+const FM_COMPETITION_NAMES_KEY = 'fm_competition_names';
+
 async function processPluginMatches(inboxId: number, seasonId: number, payload: any, extra: Record<string, unknown> = {}) {
   const rawMatches: any[] = Array.isArray(payload?.matches) ? payload.matches : [];
   // A league match the plugin can't name: FM only says "DomesticLeague",
   // and the season already knows which league that is.
   const season = await db.get('SELECT league_name FROM seasons WHERE id = ?', seasonId) as any;
+  // FM27 names no competition at the whistle: learn FM's ids from matches
+  // that have both (their report was opened), and name the rest by id.
+  try {
+    const stored = await db.get('SELECT value FROM app_config WHERE key = ?', FM_COMPETITION_NAMES_KEY) as any;
+    const names: Record<string, string> = stored?.value ? JSON.parse(stored.value) : {};
+    const learnt = learnCompetitionNames(rawMatches);
+    if (Object.entries(learnt).some(([id, n]) => names[id] !== n)) {
+      const value = JSON.stringify({ ...names, ...learnt });
+      const r = await db.run('UPDATE app_config SET value = ?, updated_at = CURRENT_TIMESTAMP WHERE key = ?', value, FM_COMPETITION_NAMES_KEY);
+      if (!Number((r as { changes?: number }).changes)) await db.run('INSERT INTO app_config (key, value) VALUES (?, ?)', FM_COMPETITION_NAMES_KEY, value);
+    }
+    nameCompetitionsFromIds(rawMatches, { ...names, ...learnt });
+  } catch (err: any) { console.warn('[plugin] competition names:', err.message); }
   for (const m of rawMatches) {
     if (m && typeof m === 'object' && !m.competition && m.competition_type === 'DomesticLeague' && season?.league_name) {
       m.competition = season.league_name;
