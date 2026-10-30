@@ -329,3 +329,130 @@ export function statLeaders(players: PlayerTotals[], key: string, by: 'total' | 
     : rows.sort((a, b) => b.total - a.total || (b.per90 ?? 0) - (a.per90 ?? 0));
   return ranked.slice(0, limit);
 }
+
+// ── two players side by side (Stats tab radar) ─────────────────────────
+
+/** The radar's axes: one number per part of the game. */
+export const RADAR_METRICS: LeaderMetric[] = [
+  { id: 'xg', label: 'xG', key: 'ExpectedGoals', decimals: 2 },
+  { id: 'xa', label: 'xA', key: 'ExpectedAssists', decimals: 2 },
+  { id: 'sot', label: 'Shots on target', key: 'ShotsOnTarget', decimals: 1 },
+  { id: 'kp', label: 'Key passes', key: 'KeyPasses', decimals: 1 },
+  { id: 'prog', label: 'Progressive passes', key: 'ProgressivePasses', decimals: 1 },
+  { id: 'tackles', label: 'Tackles won', key: 'TackleCompleted', decimals: 1 },
+  { id: 'won', label: 'Possession won', key: 'PossessionWon', decimals: 1 },
+  { id: 'aerial', label: 'Aerial duels won', key: 'AerialDuelsCompleted', decimals: 1 },
+];
+
+export interface RadarAxis {
+  id: string;
+  label: string;
+  decimals: number;
+  /** Per 90; null when the player has too few minutes with this number. */
+  a: number | null;
+  b: number | null;
+  /** 0–100 of the squad's best per 90 (players with `minMinutes`). */
+  aPct: number;
+  bPct: number;
+  /** The squad's best per 90 — the axis's outer ring. */
+  best: number;
+}
+
+/**
+ * Two players' per-90 numbers on the radar's axes, each scaled to the
+ * squad's best on that axis — among players with `minMinutes` of matches
+ * carrying it (a cameo would set an unreachable ring), and the two players
+ * themselves, so nobody pokes past 100. Axes nobody in the squad has a
+ * number on are left out.
+ */
+export function compareRadar(players: PlayerTotals[], a: string, b: string, metrics: LeaderMetric[] = RADAR_METRICS, minMinutes = 270): RadarAxis[] {
+  const pa = players.find((p) => p.name === a);
+  const pb = players.find((p) => p.name === b);
+  const per90 = (p: PlayerTotals | undefined, key: string) => {
+    const t = p?.totals[key];
+    return t ? rate(t.total, t.minutes) : null;
+  };
+  const out: RadarAxis[] = [];
+  for (const m of metrics) {
+    const va = per90(pa, m.key);
+    const vb = per90(pb, m.key);
+    let best = Math.max(va ?? 0, vb ?? 0);
+    for (const p of players) {
+      const t = p.totals[m.key];
+      if (!t || t.minutes < minMinutes) continue;
+      best = Math.max(best, rate(t.total, t.minutes) ?? 0);
+    }
+    if (best <= 0) continue;
+    const pct = (v: number | null) => (v == null ? 0 : Math.round((v / best) * 100));
+    out.push({ id: m.id, label: m.label, decimals: m.decimals, a: va, b: vb, aPct: pct(va), bPct: pct(vb), best });
+  }
+  return out;
+}
+
+// ── the whole team over a season ───────────────────────────────────────
+
+export interface TeamStatsRow { match_id: number | string; fm_stats?: unknown }
+export interface TeamStatItem { key: string; label: string; total: string; perGame: string }
+export interface TeamStatGroup { group: string; items: TeamStatItem[] }
+export interface TeamSeasonFmStats { matches: number; groups: TeamStatGroup[] }
+
+/**
+ * The squad's FM numbers added up over a season: each stat's total and its
+ * average per game — over the matches where some player carries it (FM's
+ * Player Stats screen lists our team only, so this is us). A made /
+ * attempted pair shows "made/attempted · %" from the totals. Null when no
+ * match has FM numbers.
+ */
+export function teamSeasonFmStats(rows: TeamStatsRow[]): TeamSeasonFmStats | null {
+  const total = new Map<string, number>();
+  const games = new Map<string, Set<string>>();
+  const all = new Set<string>();
+  for (const r of rows) {
+    const line = sanitizePlayerStats(r.fm_stats);
+    if (!line) continue;
+    const id = String(r.match_id);
+    all.add(id);
+    for (const [k, v] of Object.entries(line)) {
+      total.set(k, (total.get(k) ?? 0) + v);
+      const s = games.get(k) ?? new Set<string>();
+      s.add(id);
+      games.set(k, s);
+    }
+  }
+  if (all.size === 0) return null;
+  const fmt1 = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+  const avg = (k: string) => (total.get(k) ?? 0) / (games.get(k)?.size || 1);
+  const groups: TeamStatGroup[] = [];
+  for (const { group, defs } of GROUPS) {
+    const items: TeamStatItem[] = [];
+    let any = false;
+    for (const d of defs) {
+      if (d.made && d.tried) {
+        if (!total.has(d.made) && !total.has(d.tried)) continue;
+        const made = total.get(d.made) ?? 0;
+        const tried = total.get(d.tried) ?? 0;
+        if (made > 0 || tried > 0) any = true;
+        items.push({
+          key: d.made,
+          label: d.label,
+          total: tried > 0 ? `${fmt1(made)}/${fmt1(tried)}${pctOf(made, tried)}` : fmt1(made),
+          perGame: tried > 0 ? `${avg(d.made).toFixed(1)}/${avg(d.tried).toFixed(1)}` : avg(d.made).toFixed(1),
+        });
+      } else if (d.key) {
+        if (NOT_SUMMED.has(d.key) || !total.has(d.key)) continue;
+        const t = total.get(d.key) as number;
+        if (t > 0) any = true;
+        const isXg = d.key === 'ExpectedGoals' || d.key === 'ExpectedAssists';
+        const isKm = d.key === 'DistanceRan';
+        items.push({
+          key: d.key,
+          label: d.label,
+          total: isXg ? t.toFixed(2) : isKm ? `${t.toFixed(1)} km` : fmt1(t),
+          perGame: isXg ? avg(d.key).toFixed(2) : isKm ? `${avg(d.key).toFixed(1)} km` : avg(d.key).toFixed(1),
+        });
+      }
+    }
+    if (any) groups.push({ group, items });
+  }
+  return groups.length ? { matches: all.size, groups } : null;
+}

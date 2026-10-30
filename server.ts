@@ -63,7 +63,7 @@ import { createRateLimiter } from './src/rateLimit.ts';
 import { summarizeInboxItem, pluginVersionFromUserAgent, pluginGameFromUserAgent, gameMismatchWarning } from './src/pluginActivity.ts';
 import { newTally, runWithTiming, summarizeTiming, describeTiming } from './src/requestTiming.ts';
 import { mergeTeamStats, type MatchTeamStats } from './src/matchTeamStats.ts';
-import { mergePlayerStats, sanitizePlayerStats, seasonPlayerStats, statTotals, type PlayerStatLine } from './src/playerMatchStats.ts';
+import { mergePlayerStats, sanitizePlayerStats, seasonPlayerStats, statTotals, teamSeasonFmStats, type PlayerStatLine } from './src/playerMatchStats.ts';
 import { matchGaps, screensFor } from './src/matchCoverage.ts';
 import { seasonForDate } from './src/seasonForDate.ts';
 import { managerKey, managerRenames, managerSpelling } from './src/managerNames.ts';
@@ -7137,7 +7137,7 @@ app.get('/api/seasons/:id/fm-stat-totals', async (req, res) => {
     const seasonId = Number(req.params.id);
     if (!Number.isFinite(seasonId)) return res.status(400).json({ error: 'invalid seasonId' });
     const rows = await db.all(
-      `SELECT p.name, mps.minutes_played, mps.fm_stats
+      `SELECT p.name, mps.match_id, mps.minutes_played, mps.fm_stats
          FROM match_player_stats mps
          JOIN players p ON p.id = mps.player_id
          JOIN matches m ON m.id = mps.match_id
@@ -7150,7 +7150,7 @@ app.get('/api/seasons/:id/fm-stat-totals', async (req, res) => {
       const t = statTotals(list);
       return { name, matches: t.matches, minutes: t.minutes, totals: t.totals };
     }).filter((p) => p.matches > 0);
-    res.json({ players });
+    res.json({ players, team: teamSeasonFmStats(rows) });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
   }

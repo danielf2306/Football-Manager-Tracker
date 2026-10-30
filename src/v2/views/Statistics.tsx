@@ -51,7 +51,7 @@ import {
 import type { LeagueSnapshot } from './LeagueTableSection';
 import { LEAGUE_FORMATS, LEAGUE_COMPETITIONS } from '@/src/leagues';
 import { seasonTeamStats, comparisonRows } from '@/src/matchTeamStats';
-import { LEADER_METRICS, statLeaders, type PlayerTotals } from '@/src/playerMatchStats';
+import { LEADER_METRICS, statLeaders, compareRadar, type PlayerTotals, type RadarAxis, type TeamSeasonFmStats } from '@/src/playerMatchStats';
 import { useFetch } from '../hooks/useFetch';
 import { TeamComparisonCard } from '../components/TeamComparisonCard';
 
@@ -224,6 +224,7 @@ const STATS_SECTION_IDS = [
   'goalsByPosition',
   'timing',
   'fmMatchStats',
+  'fmTeamStats',
   'attack',
   'defence',
   'fixtureCongestion',
@@ -253,6 +254,7 @@ const STATS_SECTION_IDS = [
   'hotPlayers',
   'powerRankings',
   'comparePlayers',
+  'fmCompare',
   'tacticalDna',
   'dominance',
   'seasonStreaks',
@@ -321,6 +323,7 @@ const SECTION_TO_CATEGORY: Record<StatSectionId, StatCategoryId> = {
   fixtureCongestion: 'analysisCat',
   // 🎮 Playing Style — attacking / defending identity
   fmMatchStats: 'playingStyleCat',
+  fmTeamStats: 'playingStyleCat',
   attack: 'playingStyleCat',
   defence: 'playingStyleCat',
   timing: 'playingStyleCat',
@@ -343,6 +346,7 @@ const SECTION_TO_CATEGORY: Record<StatSectionId, StatCategoryId> = {
   hotPlayers: 'playersFormCat',
   powerRankings: 'playersFormCat',
   comparePlayers: 'playersFormCat',
+  fmCompare: 'playersFormCat',
   disciplineTable: 'playersFormCat',
   playerMilestones: 'playersFormCat',
   // 📈 League Analysis
@@ -458,6 +462,7 @@ export function Statistics({
     timing: () =>
       goalTiming && goalsTotal > 0 ? <GoalTimingChart timing={goalTiming} /> : null,
     fmMatchStats: () => <SeasonMatchStatsSection matches={matches ?? []} teamName={teamName ?? null} />,
+    fmTeamStats: () => (seasonId != null ? <FmTeamStatsSection seasonId={seasonId} /> : null),
     attack: () => <AttackPanel teamStats={teamStats} matches={matches ?? []} />,
     defence: () => <DefencePanel teamStats={teamStats} matches={matches ?? []} />,
     fixtureCongestion: () =>
@@ -597,6 +602,7 @@ export function Statistics({
     },
     comparePlayers: () =>
       players && players.length >= 2 ? <ComparePlayersSection players={players} /> : null,
+    fmCompare: () => (seasonId != null ? <FmCompareSection seasonId={seasonId} /> : null),
     tacticalDna: () =>
       toNum(teamStats.average_possession) > 0 || toNum(teamStats.oppda) > 0 || toNum(teamStats.shot_conversion) > 0 ? (
         <TacticalDnaSection teamStats={teamStats} matches={matches ?? []} />
@@ -4151,8 +4157,14 @@ function Per90LeaderboardSection({ players }: { players: PlayerForPosition[] }) 
 
 const FM_LEADER_MIN_MINUTES = 270;
 
+type FmStatTotals = { players: Array<PlayerTotals & { matches: number; minutes: number }>; team?: TeamSeasonFmStats | null };
+
+function useFmStatTotals(seasonId: number) {
+  return useFetch<FmStatTotals>(`/api/seasons/${seasonId}/fm-stat-totals`);
+}
+
 function FmLeadersSection({ seasonId }: { seasonId: number }) {
-  const { data } = useFetch<{ players: Array<PlayerTotals & { matches: number; minutes: number }> }>(`/api/seasons/${seasonId}/fm-stat-totals`);
+  const { data } = useFmStatTotals(seasonId);
   const players = data?.players ?? [];
   // Only the boards some player has numbers for.
   const metrics = React.useMemo(
@@ -4207,6 +4219,167 @@ function FmLeadersSection({ seasonId }: { seasonId: number }) {
       )}
       <p style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 8 }}>
         From matches with FM&apos;s player numbers — the report&apos;s Player Stats screen (INS on each of its tabs).
+      </p>
+    </SectionCard>
+  );
+}
+
+/* ─── FM per 90 · two players on a radar ─────────────────────────────── */
+
+const RADAR_A = 'var(--accent-strong, var(--accent))';
+const RADAR_B = 'var(--ink-2)';
+
+function FmCompareSection({ seasonId }: { seasonId: number }) {
+  const { data } = useFmStatTotals(seasonId);
+  const players = data?.players ?? [];
+  // The defaults are the two outfield regulars — a keeper's radar is mostly empty.
+  const byMinutes = React.useMemo(
+    () => [...players].sort((x, y) => Number((x.totals.TotalSaves?.total ?? 0) > 0) - Number((y.totals.TotalSaves?.total ?? 0) > 0) || y.minutes - x.minutes),
+    [players],
+  );
+  const options = React.useMemo(
+    () => [...players].sort((x, y) => x.name.localeCompare(y.name)).map((p) => ({ value: p.name, label: p.name })),
+    [players],
+  );
+  const [a, setA] = React.useState('');
+  const [b, setB] = React.useState('');
+  const nameA = players.some((p) => p.name === a) ? a : byMinutes[0]?.name ?? '';
+  const nameB = players.some((p) => p.name === b) ? b : byMinutes.find((p) => p.name !== nameA)?.name ?? '';
+  const axes = React.useMemo(() => compareRadar(players, nameA, nameB, undefined, FM_LEADER_MIN_MINUTES), [players, nameA, nameB]);
+  if (players.length < 2 || axes.length < 3) return null;
+  const pa = players.find((p) => p.name === nameA);
+  const pb = players.find((p) => p.name === nameB);
+  const selStyle = 'h-9 text-xs px-2.5 rounded-lg bg-[color:var(--surface-2)] border border-[color:var(--line-soft)] text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]';
+  const fmt = (v: number | null, d: number) => (v == null ? '—' : v.toFixed(d));
+  return (
+    <SectionCard title="FM per 90 · head to head" meta={`ring = squad best (${FM_LEADER_MIN_MINUTES}+ min)`} span>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 6 }}>
+        <Select value={nameA} onChange={setA} className={`${selStyle} w-full`} options={options} />
+        <Select value={nameB} onChange={setB} className={`${selStyle} w-full`} options={options} />
+      </div>
+      <div style={{ display: 'flex', gap: 14, justifyContent: 'center', fontSize: 11, color: 'var(--ink-2)', marginBottom: 2 }}>
+        {[[nameA, RADAR_A, false, pa], [nameB, RADAR_B, true, pb]].map(([n, c, dashed, p]) => (
+          <span key={String(dashed)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <svg width="18" height="8" aria-hidden><line x1="1" y1="4" x2="17" y2="4" stroke={c as string} strokeWidth="2" strokeDasharray={dashed ? '4 3' : undefined} /></svg>
+            <b style={{ color: 'var(--ink)' }}>{n as string}</b>
+            <span style={{ color: 'var(--ink-3)' }}>{formatMinutes((p as FmStatTotals['players'][number] | undefined)?.minutes ?? 0)}</span>
+          </span>
+        ))}
+      </div>
+      <FmRadar axes={axes} nameA={nameA} nameB={nameB} />
+      <div style={{ marginTop: 4 }}>
+        {axes.map((x) => (
+          <div key={x.id} style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 8, padding: '5px 0', borderTop: '1px solid var(--line-soft)' }}>
+            <b className="fmx-num" style={{ textAlign: 'right', fontSize: 14, color: cmpTone(x.a, x.b) }}>{fmt(x.a, x.decimals)}</b>
+            <span style={{ fontSize: 9, color: 'var(--ink-4)', textTransform: 'uppercase', letterSpacing: '.06em', textAlign: 'center', minWidth: 110 }}>{x.label}</span>
+            <b className="fmx-num" style={{ fontSize: 14, color: cmpTone(x.b, x.a) }}>{fmt(x.b, x.decimals)}</b>
+          </div>
+        ))}
+      </div>
+      <p style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 8 }}>
+        Per 90 over the minutes of matches with FM&apos;s player numbers. Each spoke runs to the squad&apos;s best; — = under 90 minutes.
+      </p>
+    </SectionCard>
+  );
+}
+
+/** The bigger of the two reads in ink, the smaller muted, a tie in between. */
+function cmpTone(v: number | null, other: number | null): string {
+  if (v == null) return 'var(--ink-4)';
+  const o = other ?? -1;
+  return v > o ? 'var(--ink)' : v < o ? 'var(--ink-3)' : 'var(--ink-2)';
+}
+
+/** A plain SVG radar: rings at 25/50/75/100% of the squad best, one
+ *  spoke per axis; player A filled, player B a dashed outline. */
+function FmRadar({ axes, nameA, nameB }: { axes: RadarAxis[]; nameA: string; nameB: string }) {
+  const W = 440, H = 290, cx = W / 2, cy = H / 2 + 4, R = 98;
+  const ang = (i: number) => -Math.PI / 2 + (i / axes.length) * Math.PI * 2;
+  const pt = (i: number, pct: number) => [cx + Math.cos(ang(i)) * R * (pct / 100), cy + Math.sin(ang(i)) * R * (pct / 100)] as const;
+  const poly = (pcts: number[]) => pcts.map((p, i) => pt(i, p).map((n) => n.toFixed(1)).join(',')).join(' ');
+  const [hover, setHover] = React.useState<number | null>(null);
+  const series = [
+    { key: 'a', name: nameA, color: RADAR_A, pcts: axes.map((x) => x.aPct), vals: axes.map((x) => x.a), dashed: false },
+    { key: 'b', name: nameB, color: RADAR_B, pcts: axes.map((x) => x.bPct), vals: axes.map((x) => x.b), dashed: true },
+  ];
+  const h = hover != null ? axes[hover] : null;
+  return (
+    <div style={{ maxWidth: 460, margin: '0 auto' }}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Per 90 radar: ${nameA} vs ${nameB}`}>
+        {[25, 50, 75, 100].map((r) => (
+          <polygon key={r} points={poly(axes.map(() => r))} fill="none" stroke="var(--line-soft)" strokeWidth={r === 100 ? 1.2 : 1} />
+        ))}
+        {axes.map((x, i) => {
+          const [ex, ey] = pt(i, 100);
+          const [lx, ly] = pt(i, 122);
+          const c = Math.cos(ang(i));
+          return (
+            <g key={x.id}>
+              <line x1={cx} y1={cy} x2={ex} y2={ey} stroke="var(--line-soft)" strokeWidth={1} />
+              <text x={lx} y={ly} fontSize={10.5} fill={hover === i ? 'var(--ink)' : 'var(--ink-3)'} textAnchor={Math.abs(c) < 0.2 ? 'middle' : c > 0 ? 'start' : 'end'} dominantBaseline="middle">
+                {x.label}
+              </text>
+            </g>
+          );
+        })}
+        {series.map((s) => (
+          <polygon key={s.key} points={poly(s.pcts)} fill={s.dashed ? 'none' : 'color-mix(in srgb, var(--accent) 18%, transparent)'} stroke={s.color} strokeWidth={2} strokeDasharray={s.dashed ? '5 4' : undefined} strokeLinejoin="round" />
+        ))}
+        {series.map((s) => s.pcts.map((p, i) => {
+          if (s.vals[i] == null) return null;
+          const [x, y] = pt(i, p);
+          return <circle key={`${s.key}${i}`} cx={x} cy={y} r={4} fill={s.dashed ? 'var(--surface)' : s.color} stroke={s.dashed ? s.color : 'var(--surface)'} strokeWidth={2} />;
+        }))}
+        {/* Hit targets: a wedge-sized circle on each spoke. */}
+        {axes.map((x, i) => {
+          const [hx, hy] = pt(i, 70);
+          return <circle key={`hit${x.id}`} cx={hx} cy={hy} r={30} fill="transparent" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onClick={() => setHover(hover === i ? null : i)} />;
+        })}
+      </svg>
+      {/* The hovered spoke's numbers, on a line of its own so it never covers a label. */}
+      <div style={{ minHeight: 18, textAlign: 'center', fontSize: 11, color: 'var(--ink-3)' }}>
+        {h ? (
+          <>
+            <b style={{ color: 'var(--ink)' }}>{h.label}</b> per 90 · {nameA} <b style={{ color: 'var(--ink)' }}>{h.a == null ? '—' : h.a.toFixed(h.decimals)}</b>
+            {' · '}{nameB} <b style={{ color: 'var(--ink)' }}>{h.b == null ? '—' : h.b.toFixed(h.decimals)}</b> · squad best {h.best.toFixed(h.decimals)}
+          </>
+        ) : 'Point at a spoke for its numbers'}
+      </div>
+    </div>
+  );
+}
+
+/* ─── FM numbers · the whole team over the season ─────────────────────── */
+
+function FmTeamStatsSection({ seasonId }: { seasonId: number }) {
+  const { data } = useFmStatTotals(seasonId);
+  const team = data?.team;
+  if (!team) return null;
+  return (
+    <SectionCard title="FM team numbers" meta={`per game · season · ${team.matches} match${team.matches === 1 ? '' : 'es'}`} span>
+      <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
+        {team.groups.map((g) => (
+          <KpiTile key={g.group} noPadding className="overflow-hidden">
+            <div className="flex items-center justify-between px-2.5 pt-2">
+              <p className="text-[9px] uppercase tracking-widest text-[color:var(--ink-3)]">{g.group}</p>
+              <p className="text-[9px] uppercase tracking-widest text-[color:var(--ink-4)]">per game · season</p>
+            </div>
+            <ul className="divide-y divide-[color:var(--line-soft)] mt-1">
+              {g.items.map((it) => (
+                <li key={it.key} className="flex items-center justify-between gap-2 px-2.5 py-1">
+                  <span className="text-[11.5px] text-[color:var(--ink-2)] truncate">{it.label}</span>
+                  <span className="text-[11.5px] tabular-nums whitespace-nowrap">
+                    <b className="text-[color:var(--ink)]">{it.perGame}</b>
+                    <span className="text-[color:var(--ink-3)]"> · {it.total}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </KpiTile>
+        ))}
+      </div>
+      <p style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 8 }}>
+        Our players&apos; FM numbers added up — from matches whose Player Stats screen was sent (INS on each tab). A player the screen left out isn&apos;t counted.
       </p>
     </SectionCard>
   );

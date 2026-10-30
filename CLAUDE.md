@@ -365,7 +365,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   made/attempted % from totals) via `/api/players/:name/seasons`
   (`fmStats`), and the Stats tab's "FM stat leaders" (`statLeaders`,
   `LEADER_METRICS`; total or per 90 with 270+ min) from
-  `GET /api/seasons/:id/fm-stat-totals`.
+  `GET /api/seasons/:id/fm-stat-totals`. The same route feeds "FM per 90
+  · head to head" (Players · Form: two players on an SVG radar, each
+  spoke scaled to the squad's best per 90 among 270+ min players —
+  `compareRadar`, `RADAR_METRICS`; defaults skip keepers) and "FM team
+  numbers" (Playing Style: the squad's numbers added up, per game over
+  the matches carrying each — `teamSeasonFmStats`, the route's `team`).
 - **One person across FM versions** (`src/playerUnify.ts`): FM26's report
   rows showed a shirt name ("Pedro Brazão"), FM27's initial + surname
   ("Brazão"), so the FM27 save can grow a second, empty row.
