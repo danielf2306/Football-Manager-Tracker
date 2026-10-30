@@ -504,6 +504,13 @@ export const PG_SCHEMA = `
   ALTER TABLE match_player_stats ADD COLUMN IF NOT EXISTS event_stats TEXT;
   ALTER TABLE match_goals ADD COLUMN IF NOT EXISTS goal_type TEXT;
   ALTER TABLE match_goals ADD COLUMN IF NOT EXISTS assist_type TEXT;
+  -- A player's FM id in another FM version (players.fm_id holds one) — set
+  -- by the unify tool (/api/players/unify, src/playerUnify.ts) so the
+  -- plugin's next match finds him by either id.
+  CREATE TABLE IF NOT EXISTS player_fm_aliases (
+    fm_id INTEGER PRIMARY KEY,
+    player_id INTEGER NOT NULL
+  );
 
   -- The player's real full name (e.g. "Cédric Don") — often only the
   -- last name lives in players.name because that's how the OCR reads
@@ -1114,6 +1121,7 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE match_player_stats ADD COLUMN event_stats TEXT', label: 'mps_event_stats' },
   { sql: 'ALTER TABLE match_goals ADD COLUMN goal_type TEXT', label: 'match_goals_goal_type' },
   { sql: 'ALTER TABLE match_goals ADD COLUMN assist_type TEXT', label: 'match_goals_assist_type' },
+  { sql: 'CREATE TABLE IF NOT EXISTS player_fm_aliases (fm_id INTEGER PRIMARY KEY, player_id INTEGER NOT NULL)', label: 'player_fm_aliases' },
   { sql: 'ALTER TABLE players ADD COLUMN full_name TEXT', label: 'full_name' },
   { sql: 'ALTER TABLE players ADD COLUMN is_regen INTEGER DEFAULT 0', label: 'is_regen' },
   { sql: 'ALTER TABLE players ADD COLUMN birth_country TEXT', label: 'birth_country' },

@@ -329,6 +329,30 @@ export function applyFmIdentity(
     const known = knownNameByFmId.get(p.fmId);
     if (known) rename.set(p.name, known);
   }
+  return renamePlayers(match, extras, rename);
+}
+
+/**
+ * Names the user already tied to a player — a remembered "don't ask
+ * again" answer, or a name the unify tool folded away ("Brazão" →
+ * "Pedro Brazão") — applied like a known FM id: the match lands on him,
+ * and no similar-name prompt asks again. Needed where a report carries no
+ * FM ids at all (FM27's), and before a back-fill pairs players by name.
+ */
+export function applyNameAliases(
+  match: Record<string, unknown>,
+  extras: PluginMatchExtras,
+  aliases: Map<string, string>,
+): Record<string, string> {
+  const rename = new Map<string, string>();
+  for (const p of [...((match.players as any[]) ?? []), ...extras.players]) {
+    const to = aliases.get(p?.name);
+    if (to && to !== p.name && !to.startsWith('Create new')) rename.set(p.name, to);
+  }
+  return renamePlayers(match, extras, rename);
+}
+
+function renamePlayers(match: Record<string, unknown>, extras: PluginMatchExtras, rename: Map<string, string>): Record<string, string> {
   const resolutions: Record<string, string> = {};
   if (rename.size === 0) return resolutions;
 
@@ -346,6 +370,7 @@ export function applyFmIdentity(
   }
   return resolutions;
 }
+
 
 /** The name a plugin player ended up under after the pipeline applied the
  *  user's name resolutions ("Create new …" keeps the original). */

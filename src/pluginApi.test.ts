@@ -5,6 +5,7 @@ import {
   normalizePluginMatch,
   pickActiveSeason,
   resolvePluginSave,
+  applyNameAliases,
   pluginMatchExtras,
   applyFmIdentity,
   resolvedPlayerName,
@@ -196,5 +197,17 @@ describe('resolvedPlayerName', () => {
     expect(resolvedPlayerName('Khalaily', { Khalaily: 'Khalaili' })).toBe('Khalaili');
     expect(resolvedPlayerName('Cohen', { Cohen: 'Create new "Cohen"' })).toBe('Cohen');
     expect(resolvedPlayerName('Gabay', undefined)).toBe('Gabay');
+  });
+});
+
+describe('applyNameAliases', () => {
+  it('lands a name the user tied to a player on him — players, goals, extras', () => {
+    const match: any = { players: [{ name: 'Brazão' }, { name: 'Dasa' }], goal_events: [{ player_name: 'Dasa', assist_player_name: 'Brazão' }] };
+    const extras: any = { players: [{ name: 'Brazão', fmId: 83261936 }] };
+    const res = applyNameAliases(match, extras, new Map([['Brazão', 'Pedro Brazão'], ['X', 'Create new player']]));
+    expect(match.players.map((p: any) => p.name)).toEqual(['Pedro Brazão', 'Dasa']);
+    expect(match.goal_events[0].assist_player_name).toBe('Pedro Brazão');
+    expect(extras.players[0].name).toBe('Pedro Brazão');
+    expect(res).toEqual({ 'Pedro Brazão': 'Pedro Brazão' });
   });
 });

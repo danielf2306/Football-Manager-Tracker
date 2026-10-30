@@ -24,6 +24,7 @@ import fs from 'fs';
 import { initDb, initPgDb, normalizeClubName, KNOWN_CLUBS_SEED, type Db } from './src/db.ts';
 import { canonicalClubName, normalizeClubKey, setCanonicalClubs } from './src/clubNames.ts';
 import { renderDuplicatesPage, DUPLICATES_PAGE_SCRIPT } from './src/stadiumDuplicatesPage.ts';
+import { crossVersionCandidates, fieldsToFill, pairKey as unifyPairKey, renderUnifyPage, UNIFY_PAGE_SCRIPT, type UnifyPlayer } from './src/playerUnify.ts';
 import { renderBirthDatesPage, possibleDuplicates, missingBirthDate, type BirthDateSave } from './src/birthDatesPage.ts';
 import { renderMissingPhotosPage, MISSING_PHOTOS_PAGE_SCRIPT } from './src/playerPhotosPage.ts';
 import { fetchImageFromUntrustedUrl } from './src/safeImageFetch.ts';
@@ -56,7 +57,7 @@ import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type Kn
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
 import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
-import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, resolvedPlayerName, sanitizeOppositionPlayers, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
+import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, applyNameAliases, resolvedPlayerName, sanitizeOppositionPlayers, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { goalDetails, playerEventStats, sanitizeEventStats } from './src/matchEventStats.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
 import { summarizeInboxItem, pluginVersionFromUserAgent, pluginGameFromUserAgent, gameMismatchWarning } from './src/pluginActivity.ts';
@@ -5578,6 +5579,61 @@ app.get('/api/players/:name/matches', async (req, res) => {
   }
 });
 
+/**
+ * Folds one player row into another: their match rows (summed where both
+ * played the same match), goals, assists, transfers, photo (the target's
+ * wins), and every name-keyed reference; then deletes the source. Shared
+ * by /api/player-merge and the FM-version unify tool (/api/players/unify).
+ */
+async function mergePlayerRows(source: { id: number }, target: { id: number }, sourcePlayerName: string, targetPlayerName: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    // Handle match_player_stats — merge duplicates for same match
+    const sourceStats = await tx.all('SELECT * FROM match_player_stats WHERE player_id = ?', source.id) as any[];
+    for (const ss of sourceStats) {
+      const targetStat = await tx.get('SELECT * FROM match_player_stats WHERE player_id = ? AND match_id = ?', target.id, ss.match_id) as any;
+      if (targetStat) {
+        await tx.run(`UPDATE match_player_stats SET goals = goals + ?, assists = assists + ?, rating = CASE WHEN rating > 0 THEN rating ELSE ? END, yellow_cards = yellow_cards + ?, red_cards = red_cards + ? WHERE id = ?`,
+          ss.goals, ss.assists, ss.rating, ss.yellow_cards, ss.red_cards, targetStat.id);
+        await tx.run('DELETE FROM match_player_stats WHERE id = ?', ss.id);
+      } else {
+        await tx.run('UPDATE match_player_stats SET player_id = ? WHERE id = ?', target.id, ss.id);
+      }
+    }
+    // Move match_goals (scorer and assist) — for matches where the target
+    // already has goal events, delete the source's duplicates to avoid
+    // double-counting (match_player_stats was already summed above).
+    const sourceGoalMatchIds = await tx.all(
+      'SELECT DISTINCT match_id FROM match_goals WHERE player_id = ?', source.id
+    ) as any[];
+    for (const row of sourceGoalMatchIds) {
+      const targetHasGoals = await tx.get(
+        'SELECT 1 FROM match_goals WHERE match_id = ? AND player_id = ?', row.match_id, target.id
+      );
+      if (targetHasGoals) {
+        await tx.run('DELETE FROM match_goals WHERE match_id = ? AND player_id = ?', row.match_id, source.id);
+      }
+    }
+    await tx.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', target.id, source.id);
+    await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', target.id, source.id);
+    // Move player_transfers
+    await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', target.id, source.id);
+    // Move player_photos: keep target's if it has one, otherwise move source's
+    const targetHasPhoto = await tx.get('SELECT 1 AS x FROM player_photos WHERE player_id = ?', target.id).catch(() => undefined) as any;
+    if (targetHasPhoto) {
+      await tx.run('DELETE FROM player_photos WHERE player_id = ?', source.id).catch(() => undefined);
+    } else {
+      await tx.run('UPDATE player_photos SET player_id = ? WHERE player_id = ?', target.id, source.id).catch(() => undefined);
+    }
+    // Retarget name-shaped references (hall_of_fame + name resolutions
+    // + per-save display names). Dedupes save_full_names before the
+    // UPDATE so a target already recorded in the same save doesn't
+    // silently orphan the source row.
+    await retargetPlayerNameAcrossTables(tx, sourcePlayerName, targetPlayerName);
+    // Delete source player
+    await tx.run('DELETE FROM players WHERE id = ?', source.id);
+  });
+}
+
 // Merge two players: move all stats from source to target, then delete source
 app.post('/api/player-merge', async (req, res) => {
   try {
@@ -5590,56 +5646,139 @@ app.post('/api/player-merge', async (req, res) => {
     if (!target) return res.status(404).json({ error: 'Target player not found' });
     if (source.id === target.id) return res.status(400).json({ error: 'Source and target are the same player' });
 
-    await db.transaction(async (tx) => {
-      // Handle match_player_stats — merge duplicates for same match
-      const sourceStats = await tx.all('SELECT * FROM match_player_stats WHERE player_id = ?', source.id) as any[];
-      for (const ss of sourceStats) {
-        const targetStat = await tx.get('SELECT * FROM match_player_stats WHERE player_id = ? AND match_id = ?', target.id, ss.match_id) as any;
-        if (targetStat) {
-          await tx.run(`UPDATE match_player_stats SET goals = goals + ?, assists = assists + ?, rating = CASE WHEN rating > 0 THEN rating ELSE ? END, yellow_cards = yellow_cards + ?, red_cards = red_cards + ? WHERE id = ?`,
-            ss.goals, ss.assists, ss.rating, ss.yellow_cards, ss.red_cards, targetStat.id);
-          await tx.run('DELETE FROM match_player_stats WHERE id = ?', ss.id);
-        } else {
-          await tx.run('UPDATE match_player_stats SET player_id = ? WHERE id = ?', target.id, ss.id);
-        }
-      }
-      // Move match_goals (scorer and assist) — for matches where the target
-      // already has goal events, delete the source's duplicates to avoid
-      // double-counting (match_player_stats was already summed above).
-      const sourceGoalMatchIds = await tx.all(
-        'SELECT DISTINCT match_id FROM match_goals WHERE player_id = ?', source.id
-      ) as any[];
-      for (const row of sourceGoalMatchIds) {
-        const targetHasGoals = await tx.get(
-          'SELECT 1 FROM match_goals WHERE match_id = ? AND player_id = ?', row.match_id, target.id
-        );
-        if (targetHasGoals) {
-          await tx.run('DELETE FROM match_goals WHERE match_id = ? AND player_id = ?', row.match_id, source.id);
-        }
-      }
-      await tx.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', target.id, source.id);
-      await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', target.id, source.id);
-      // Move player_transfers
-      await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', target.id, source.id);
-      // Move player_photos: keep target's if it has one, otherwise move source's
-      const targetHasPhoto = await tx.get('SELECT 1 AS x FROM player_photos WHERE player_id = ?', target.id).catch(() => undefined) as any;
-      if (targetHasPhoto) {
-        await tx.run('DELETE FROM player_photos WHERE player_id = ?', source.id).catch(() => undefined);
-      } else {
-        await tx.run('UPDATE player_photos SET player_id = ? WHERE player_id = ?', target.id, source.id).catch(() => undefined);
-      }
-      // Retarget name-shaped references (hall_of_fame + name resolutions
-      // + per-save display names). Dedupes save_full_names before the
-      // UPDATE so a target already recorded in the same save doesn't
-      // silently orphan the source row.
-      await retargetPlayerNameAcrossTables(tx, sourcePlayerName, targetPlayerName);
-      // Delete source player
-      await tx.run('DELETE FROM players WHERE id = ?', source.id);
-    });
+    await mergePlayerRows(source, target, sourcePlayerName, targetPlayerName);
 
     res.json({ success: true });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
+  }
+});
+
+// ── One person, two player rows across FM versions (src/playerUnify.ts) ──
+
+const UNIFY_DISMISSED_KEY = 'player_unify_dismissed';
+/** Personal fields the kept row takes from the folded one when it has none. */
+const UNIFY_FIELDS = ['full_name', 'nation', 'second_nation', 'birth_country', 'national_team_country', 'birth_date', 'position', 'secondary_positions', 'shirt_number'] as const;
+
+async function unifyDismissed(): Promise<Set<string>> {
+  const row = await db.get('SELECT value FROM app_config WHERE key = ?', UNIFY_DISMISSED_KEY) as any;
+  try { return new Set((JSON.parse(row?.value ?? '[]') as unknown[]).map(String)); } catch { return new Set(); }
+}
+
+async function setAppConfigValue(key: string, value: string) {
+  const r = await db.run('UPDATE app_config SET value = ?, updated_at = CURRENT_TIMESTAMP WHERE key = ?', value, key);
+  if (!Number((r as { changes?: number }).changes)) await db.run('INSERT INTO app_config (key, value) VALUES (?, ?)', key, value);
+}
+
+/** Every player who played, with his matches per FM version. */
+async function unifyPlayers(): Promise<UnifyPlayer[]> {
+  const apps = await db.all(`
+    SELECT mps.player_id AS id, sv.game_version AS gv, CAST(COUNT(DISTINCT mps.match_id) AS INTEGER) AS n
+      FROM match_player_stats mps
+      JOIN matches m ON m.id = mps.match_id
+      JOIN seasons se ON se.id = m.season_id
+      JOIN tenures t ON t.id = se.tenure_id
+      JOIN saves sv ON sv.id = t.save_id
+     GROUP BY mps.player_id, sv.game_version`) as any[];
+  const byId = new Map<number, Record<string, number>>();
+  for (const r of apps) {
+    const v = gameVersionOf({ game_version: r.gv });
+    const a = byId.get(Number(r.id)) ?? {};
+    a[v] = (a[v] ?? 0) + Number(r.n);
+    byId.set(Number(r.id), a);
+  }
+  const players = await db.all('SELECT id, name, full_name, fm_id, nation, birth_date, position, shirt_number FROM players') as any[];
+  const photos = new Set(((await db.all('SELECT player_id FROM player_photos').catch(() => [])) as any[]).map((r) => Number(r.player_id)));
+  return players.filter((p) => byId.has(Number(p.id))).map((p) => ({
+    id: Number(p.id),
+    name: String(p.name),
+    fullName: p.full_name || null,
+    fmId: p.fm_id != null ? Number(p.fm_id) : null,
+    apps: byId.get(Number(p.id))!,
+    hasPhoto: photos.has(Number(p.id)),
+    nation: p.nation || null,
+    birthDate: p.birth_date || null,
+    position: p.position || null,
+    shirt: p.shirt_number != null ? Number(p.shirt_number) : null,
+  }));
+}
+
+app.get('/api/players/unify.js', (_req, res) => {
+  res.type('application/javascript; charset=utf-8').setHeader('Cache-Control', 'no-store');
+  res.send(UNIFY_PAGE_SCRIPT);
+});
+
+// The report: players seen only in the newer FM's saves who look like one
+// seen only in the older's. HTML in a browser, JSON to fetch.
+app.get('/api/players/unify', async (req, res) => {
+  try {
+    const newer = normalizeGameVersion(req.query.newer) ?? 'FM27';
+    const older = normalizeGameVersion(req.query.older) ?? `FM${Number(newer.slice(2)) - 1}`;
+    const dismissed = await unifyDismissed();
+    const candidates = crossVersionCandidates(await unifyPlayers(), newer, older, dismissed);
+    const forced = typeof req.query.format === 'string' ? req.query.format : null;
+    const wantsHtml = forced === 'html' || (forced !== 'json' && req.accepts(['json', 'html']) === 'html');
+    if (wantsHtml) return res.type('text/html; charset=utf-8').send(renderUnifyPage(candidates, newer, older, dismissed.size));
+    res.json({ newer, older, dismissed: dismissed.size, candidates });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/**
+ * Folds the newer version's row into the older one: the kept row fills its
+ * empty personal fields from it, takes its FM id (or records it as an
+ * alias when it has its own), every match / goal / transfer / the photo
+ * move over (mergePlayerRows), and the folded name is remembered as a
+ * name resolution — so the next upload under that name lands on him.
+ */
+app.post('/api/players/unify', async (req, res) => {
+  try {
+    const keepId = Number(req.body?.keepId);
+    const mergeId = Number(req.body?.mergeId);
+    if (!Number.isInteger(keepId) || !Number.isInteger(mergeId) || keepId === mergeId) return res.status(400).json({ error: 'keepId and mergeId must be two different players' });
+    const keep = await db.get('SELECT * FROM players WHERE id = ?', keepId) as any;
+    const merge = await db.get('SELECT * FROM players WHERE id = ?', mergeId) as any;
+    if (!keep || !merge) return res.status(404).json({ error: 'Player not found' });
+
+    const moved = await db.get('SELECT CAST(COUNT(*) AS INTEGER) AS n FROM match_player_stats WHERE player_id = ?', mergeId) as any;
+    const fill = fieldsToFill(keep, merge, UNIFY_FIELDS);
+    const cols = Object.keys(fill); // from UNIFY_FIELDS — safe to splice
+    if (cols.length > 0) await db.run(`UPDATE players SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...cols.map((c) => fill[c]), keepId);
+
+    // His FM id in the newer version: the row's own when it has none,
+    // else an alias (the plugin looks both up).
+    const mergeFmId = merge.fm_id != null ? Number(merge.fm_id) : null;
+    await mergePlayerRows({ id: mergeId }, { id: keepId }, merge.name, keep.name);
+    if (mergeFmId != null) {
+      if (keep.fm_id == null) await db.run('UPDATE players SET fm_id = ? WHERE id = ?', mergeFmId, keepId);
+      else if (Number(keep.fm_id) !== mergeFmId) {
+        await db.run('DELETE FROM player_fm_aliases WHERE fm_id = ?', mergeFmId);
+        await db.run('INSERT INTO player_fm_aliases (fm_id, player_id) VALUES (?, ?)', mergeFmId, keepId);
+      }
+    }
+    if (merge.name !== keep.name) {
+      await db.run('DELETE FROM player_name_resolutions WHERE ocr_name = ?', merge.name);
+      await db.run('INSERT INTO player_name_resolutions (ocr_name, resolved_name) VALUES (?, ?)', merge.name, keep.name);
+    }
+    await resolveBirthDatePushes();
+    res.json({ success: true, kept: keep.name, folded: merge.name, matchesMoved: Number(moved?.n ?? 0), filled: cols });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/players/unify/dismiss', async (req, res) => {
+  try {
+    const keepId = Number(req.body?.keepId);
+    const mergeId = Number(req.body?.mergeId);
+    if (!Number.isInteger(keepId) || !Number.isInteger(mergeId)) return res.status(400).json({ error: 'keepId and mergeId are required' });
+    const dismissed = await unifyDismissed();
+    dismissed.add(unifyPairKey(keepId, mergeId));
+    await setAppConfigValue(UNIFY_DISMISSED_KEY, JSON.stringify([...dismissed]));
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
   }
 });
 
@@ -10805,9 +10944,18 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
   const known = fmIds.length > 0
     ? await db.all(`SELECT name, fm_id FROM players WHERE fm_id IN (${fmIds.map(() => '?').join(',')})`, ...fmIds) as any[]
     : [];
-  const knownNameByFmId = new Map<number, string>(known.map((r) => [Number(r.fm_id), r.name]));
+  // A player unified across FM versions keeps the other version's id as an alias.
+  const aliased = fmIds.length > 0
+    ? await db.all(`SELECT p.name, a.fm_id FROM player_fm_aliases a JOIN players p ON p.id = a.player_id WHERE a.fm_id IN (${fmIds.map(() => '?').join(',')})`, ...fmIds).catch(() => []) as any[]
+    : [];
+  const knownNameByFmId = new Map<number, string>([...aliased, ...known].map((r) => [Number(r.fm_id), r.name]));
   const fmResolutions: Record<string, string> = {};
   for (const p of all) Object.assign(fmResolutions, applyFmIdentity(p.match, p.extras, knownNameByFmId));
+  // Names the user tied to a player ("don't ask again", the unify tool) —
+  // also for reports without FM ids, and before a back-fill pairs by name.
+  const remembered = new Map<string, string>(((await db.all('SELECT ocr_name, resolved_name FROM player_name_resolutions').catch(() => [])) as any[])
+    .map((r) => [String(r.ocr_name), String(r.resolved_name)]));
+  for (const p of all) Object.assign(fmResolutions, applyNameAliases(p.match, p.extras, remembered));
   // The user's own answers win over the automatic ones.
   const resolutions = { ...fmResolutions, ...(payload.playerNameResolutions || {}) };
 
