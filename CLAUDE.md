@@ -408,7 +408,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   a row stored under the old name is folded in once at boot
   (`applyUserNameAliases`, pre-checked by the pure `aliasPlan`).
   `/api/player-merge` and the unify tool remember the merged name too
-  (`rememberPlayerName`).
+  (`rememberPlayerName`). Both live in Settings → Data tools ("Same player
+  in FM26 & FM27" opens the unify page; "Merge two players" searches the
+  player list and calls `/api/player-merge`). Settings → Import from FM
+  hands out `scripts/upload_facepack.ps1` (bundled via Vite `?raw`,
+  `src/rawImports.d.ts`) with a ready PowerShell command for this server.
 - **Not our match**: FM27 can run other clubs' matches through the full
   engine and the recorder hears their whistle (three "vs Bnei Sakhnin /
   Hapoel Haifa" matches the user never played). `processPluginMatches`
