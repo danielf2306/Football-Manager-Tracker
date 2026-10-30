@@ -1,6 +1,7 @@
 import { sanitizeTeamStats, type MatchTeamStats } from './matchTeamStats';
 import { sanitizePlayerStats, type PlayerStatLine } from './playerMatchStats';
 import crypto from 'crypto';
+import { gameVersionOf } from './gameVersion';
 
 /**
  * Pure helpers for the in-game data-collection plugin (FMTrackerBridge, a
@@ -163,14 +164,18 @@ export function pickActiveSeason<T extends SeasonRow>(seasonsNewestFirst: T[]): 
   return seasonsNewestFirst.find((s) => !s.is_ended) ?? seasonsNewestFirst[0];
 }
 
-export interface SaveRow { id: number; name: string; is_archived?: number | boolean | null }
+export interface SaveRow { id: number; name: string; is_archived?: number | boolean | null; game_version?: string | null }
 
 /** Resolves the plugin's `save` config (an id or a name) to a save. With no
- *  value, an install with exactly one live save uses that one. */
-export function resolvePluginSave<T extends SaveRow>(saves: T[], wanted: unknown): T | null {
+ *  value, an install with exactly one live save uses that one — or, when the
+ *  plugin says which FM it runs in (`game`, "FM27"), the one live save of
+ *  that version, so an FM26 and an FM27 install can each find their own. */
+export function resolvePluginSave<T extends SaveRow>(saves: T[], wanted: unknown, game?: string | null): T | null {
   const live = saves.filter((s) => !s.is_archived);
   if (wanted === undefined || wanted === null || wanted === '') {
-    return live.length === 1 ? live[0] : null;
+    if (live.length === 1) return live[0];
+    const sameGame = game ? live.filter((s) => gameVersionOf(s) === game) : [];
+    return sameGame.length === 1 ? sameGame[0] : null;
   }
   const asNum = typeof wanted === 'number' ? wanted : (/^\d+$/.test(String(wanted).trim()) ? Number(wanted) : NaN);
   if (Number.isFinite(asNum)) {

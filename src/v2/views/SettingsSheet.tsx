@@ -59,7 +59,7 @@ export type SettingsSheetProps = {
    *  since it's intrinsically season-scoped. */
   activeSaveId?: number | null;
   activeSaveName?: string | null;
-  /** Opens the FM26 plugin sheet (owned by AppV2). */
+  /** Opens the in-game plugin sheet (owned by AppV2). */
   onOpenPlugin?: () => void;
   /** When the sheet is opened from a specific card ("Manage" on the
    *  Rivals card, for example), scroll straight to that section
@@ -1473,17 +1473,17 @@ function RivalsPanel({ saveId, broadcast }: { saveId: number; broadcast?: boolea
   );
 }
 
-/** One line on the FM26 plugin — when it last called in, and anything
+/** One line on the in-game plugin — when it last called in, and anything
  *  waiting — with the way into the plugin sheet. */
 function PluginStatusRow({ saveId, open, onOpen, broadcast }: { saveId: number | null; open: boolean; onOpen: () => void; broadcast?: boolean }) {
-  const { data } = useFetch<{ plugin: { at: string; version: string | null } | null; attention: unknown[] }>(
+  const { data } = useFetch<{ plugin: { at: string; version: string | null; game?: string | null } | null; attention: unknown[] }>(
     open ? `/api/plugin/activity?limit=1${saveId ? `&saveId=${saveId}` : ''}` : null,
   );
   const waiting = data?.attention.length ?? 0;
   const line = !data
-    ? 'Matches, ratings, tables and more, straight from FM26.'
+    ? 'Matches, ratings, tables and more, straight from FM.'
     : data.plugin
-      ? `Last seen ${timeAgo(data.plugin.at)}${data.plugin.version ? ` · v${data.plugin.version}` : ''}`
+      ? `Last seen ${timeAgo(data.plugin.at)}${data.plugin.version ? ` · v${data.plugin.version}` : ''}${data.plugin.game ? ` · ${data.plugin.game}` : ''}`
       : "Hasn't connected yet.";
   if (broadcast) {
     // Same 15-minute window as the header chip.
@@ -1497,7 +1497,7 @@ function PluginStatusRow({ saveId, open, onOpen, broadcast }: { saveId: number |
             {data?.plugin ? ` · ${timeAgo(data.plugin.at)}` : ''}
           </span>
           <span className="b">
-            {data?.plugin?.version ? `Plugin v${data.plugin.version}` : 'FMTrackerBridge'}
+            {data?.plugin?.version ? `Plugin v${data.plugin.version}${data.plugin.game ? ` · ${data.plugin.game}` : ''}` : 'FMTrackerBridge'}
             {waiting > 0 ? ` · ${waiting} ${waiting === 1 ? 'thing needs' : 'things need'} you` : ''}
           </span>
         </span>

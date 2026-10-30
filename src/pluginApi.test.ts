@@ -128,6 +128,18 @@ describe('resolvePluginSave', () => {
     expect(resolvePluginSave(saves, ' maccabi haifa ')?.id).toBe(1);
     expect(resolvePluginSave(saves, 'nope')).toBeNull();
   });
+  it('with no save set, picks the one live save of the FM the plugin runs in', () => {
+    const two = [
+      { id: 1, name: 'Maccabi Haifa', is_archived: 0, game_version: null },
+      { id: 3, name: 'Leeds', is_archived: 0, game_version: 'FM27' },
+    ];
+    expect(resolvePluginSave(two, '', 'FM27')?.id).toBe(3);
+    expect(resolvePluginSave(two, undefined, 'FM26')?.id).toBe(1);
+    expect(resolvePluginSave(two, '', null)).toBeNull();
+    expect(resolvePluginSave([...two, { id: 4, name: 'Celtic', is_archived: 0, game_version: 'FM27' }], '', 'FM27')).toBeNull();
+    // A configured save always wins over the game.
+    expect(resolvePluginSave(two, 'Maccabi Haifa', 'FM27')?.id).toBe(1);
+  });
 });
 
 describe('pluginMatchExtras', () => {

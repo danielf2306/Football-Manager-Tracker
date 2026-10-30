@@ -58,7 +58,7 @@ import { buildPreMatchReport } from './src/preMatchReport.ts';
 import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, resolvedPlayerName, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
-import { summarizeInboxItem, pluginVersionFromUserAgent } from './src/pluginActivity.ts';
+import { summarizeInboxItem, pluginVersionFromUserAgent, pluginGameFromUserAgent, gameMismatchWarning } from './src/pluginActivity.ts';
 import { newTally, runWithTiming, summarizeTiming, describeTiming } from './src/requestTiming.ts';
 import { mergeTeamStats, type MatchTeamStats } from './src/matchTeamStats.ts';
 import { mergePlayerStats, type PlayerStatLine } from './src/playerMatchStats.ts';
@@ -185,7 +185,7 @@ async function migrateOpponentNames(database: Db): Promise<void> {
 }
 import { ALL_KNOWN_COMPETITIONS, LEAGUE_FORMATS, EUROPEAN_COMPETITIONS, LEAGUE_COMPETITIONS as LEAGUE_COMPETITIONS_LIST, leagueSeasonLength, isCupCompetition } from './src/leagues.ts';
 import { applySummerQualifierRule } from './src/competitionRules.ts';
-import { normalizeGameVersion } from './src/gameVersion.ts';
+import { normalizeGameVersion, gameVersionOf } from './src/gameVersion.ts';
 
 // Startup logger: writes critical startup events to a file Electron can read
 function startupLog(msg: string) {
@@ -585,7 +585,9 @@ function notePluginSeen(userAgent: string | string[] | undefined) {
   const now = Date.now();
   if (now - pluginSeenWrittenAt < 30_000) return;
   pluginSeenWrittenAt = now;
-  const value = JSON.stringify({ at: new Date(now).toISOString(), version: pluginVersionFromUserAgent(String(userAgent ?? '')) });
+  const ua = String(userAgent ?? '');
+  const { game, build } = pluginGameFromUserAgent(ua);
+  const value = JSON.stringify({ at: new Date(now).toISOString(), version: pluginVersionFromUserAgent(ua), game, gameBuild: build });
   void (async () => {
     const r = await db.run('UPDATE app_config SET value = ?, updated_at = CURRENT_TIMESTAMP WHERE key = ?', value, PLUGIN_SEEN_KEY);
     if (!Number((r as { changes?: number }).changes)) await db.run('INSERT INTO app_config (key, value) VALUES (?, ?)', PLUGIN_SEEN_KEY, value);
@@ -10703,8 +10705,9 @@ function runHandlerInternally(
 }
 
 /** The save + season a plugin payload belongs to. An explicit seasonId wins;
- *  otherwise the configured save's active season. */
-async function resolvePluginTarget(body: any): Promise<{ saveId: number | null; seasonId: number } | { error: string }> {
+ *  otherwise the configured save's active season. `userAgent` says which FM
+ *  the plugin runs in (0.9.0+), which picks the save when none is set. */
+async function resolvePluginTarget(body: any, userAgent?: string | string[]): Promise<{ saveId: number | null; seasonId: number } | { error: string }> {
   if (body?.seasonId != null) {
     const season = await db.get(
       `SELECT s.id, t.save_id FROM seasons s LEFT JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?`,
@@ -10713,8 +10716,8 @@ async function resolvePluginTarget(body: any): Promise<{ saveId: number | null; 
     if (!season) return { error: `Season ${body.seasonId} not found` };
     return { saveId: season.save_id ?? null, seasonId: season.id };
   }
-  const saves = await db.all('SELECT id, name, is_archived, current_tenure_id FROM saves') as any[];
-  const save = resolvePluginSave(saves, body?.save);
+  const saves = await db.all('SELECT id, name, is_archived, current_tenure_id, game_version FROM saves') as any[];
+  const save = resolvePluginSave(saves, body?.save, pluginGameFromUserAgent(String(userAgent ?? '')).game);
   if (!save) {
     return { error: body?.save ? `Save "${body.save}" not found` : 'Several saves exist — set Save in the plugin config' };
   }
@@ -11222,10 +11225,10 @@ async function attachFmData(matchId: number, extras: PluginMatchExtras, resoluti
   }
 }
 
-pluginRouter.get('/ping', async (_req, res) => {
+pluginRouter.get('/ping', async (req, res) => {
   try {
     const saves = await db.all(`
-      SELECT sv.id, sv.name, sv.is_archived, sv.current_tenure_id, t.team_name
+      SELECT sv.id, sv.name, sv.is_archived, sv.current_tenure_id, sv.game_version, t.team_name
       FROM saves sv LEFT JOIN tenures t ON t.id = sv.current_tenure_id
       ORDER BY sv.id`) as any[];
     const out = [];
@@ -11235,9 +11238,17 @@ pluginRouter.get('/ping', async (_req, res) => {
         sv.current_tenure_id,
       ) as any[];
       const active = pickActiveSeason(seasons);
-      out.push({ id: sv.id, name: sv.name, team: sv.team_name ?? null, activeSeason: active ? { id: active.id, name: active.name } : null });
+      out.push({ id: sv.id, name: sv.name, team: sv.team_name ?? null, gameVersion: gameVersionOf(sv), activeSeason: active ? { id: active.id, name: active.name } : null });
     }
-    res.json({ ok: true, version: APP_VERSION, saves: out });
+    // The save the plugin's config points at (?save=), and whether it is
+    // marked for the FM the plugin runs in — the plugin logs the warning.
+    const { game } = pluginGameFromUserAgent(String(req.headers['user-agent'] ?? ''));
+    const target = resolvePluginSave(saves, req.query.save, game);
+    res.json({
+      ok: true, version: APP_VERSION, game, saves: out,
+      target: target ? { id: target.id, name: target.name } : null,
+      warning: gameMismatchWarning(game, target),
+    });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -11245,7 +11256,7 @@ pluginRouter.get('/ping', async (_req, res) => {
 
 pluginRouter.post('/matches', async (req, res) => {
   try {
-    const target = await resolvePluginTarget(req.body);
+    const target = await resolvePluginTarget(req.body, req.headers['user-agent']);
     // 409, not 400: the payload is fine, the app just isn't set up for it
     // yet (no season, ambiguous save) — the plugin keeps it and retries.
     if ('error' in target) return res.status(409).json({ error: target.error });
@@ -11273,7 +11284,7 @@ pluginRouter.post('/events/:kind', async (req, res) => {
       return res.status(400).json({ error: `kind must be one of: ${PLUGIN_KINDS.filter((k) => k !== 'matches').join(', ')}` });
     }
     // Discovery dumps aren't tied to a season, so a missing target is fine.
-    const target = await resolvePluginTarget(req.body);
+    const target = await resolvePluginTarget(req.body, req.headers['user-agent']);
     const t = 'error' in target ? { saveId: null, seasonId: null } : target;
     const rec = await recordPluginEvent(kind, req.body, t);
     if (kind === 'knockout_bracket' && !rec.existing) {
@@ -11333,7 +11344,7 @@ async function applyPluginBracket(seasonId: number, payload: any): Promise<{ err
 // is logged in plugin_inbox under that kind (parsed, not the raw lines).
 pluginRouter.post('/screens', async (req, res) => {
   try {
-    const target = await resolvePluginTarget(req.body);
+    const target = await resolvePluginTarget(req.body, req.headers['user-agent']);
     if ('error' in target) return res.status(409).json({ error: target.error });
     const lines = Array.isArray(req.body?.lines) ? req.body.lines.filter((l: unknown): l is string => typeof l === 'string') : [];
     const screens = parseScreen(filterScreenLines(parseBindingLines(lines)));
@@ -11932,8 +11943,14 @@ pluginRouter.get('/activity', async (req, res) => {
       ...(saveId ? [saveId] : []),
     ) as any[];
     const seen = await db.get('SELECT value FROM app_config WHERE key = ?', PLUGIN_SEEN_KEY) as any;
+    const plugin = seen?.value ? parse(seen.value) : null;
+    // Only when the plugin's latest data landed in the save on screen: the
+    // user may be looking at their FM26 save while FM27 sends to its own.
+    const last = saveId ? await db.get('SELECT save_id FROM plugin_inbox WHERE save_id IS NOT NULL ORDER BY id DESC LIMIT 1') as any : null;
+    const save = last?.save_id === saveId ? await db.get('SELECT name, game_version FROM saves WHERE id = ?', saveId) as any : null;
     res.json({
-      plugin: seen?.value ? parse(seen.value) : null,
+      plugin,
+      warning: gameMismatchWarning(plugin?.game ?? null, save ?? null),
       attention: waiting.map((r) => summarizeInboxItem({ ...r, payload: parse(r.payload), result: parse(r.result), timing: parse(r.timing) })),
       items,
     });

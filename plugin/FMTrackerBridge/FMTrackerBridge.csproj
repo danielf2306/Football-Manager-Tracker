@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    BepInEx 6 (bleeding edge) IL2CPP plugin for Football Manager 26.
+    BepInEx 6 (bleeding edge) IL2CPP plugin for Football Manager (FM26, FM27 …).
     Build:  dotnet build -c Release
-    Output: bin/Release/net6.0/FMTrackerBridge.dll  →  copy to <FM26>/BepInEx/plugins/
+    Output: bin/Release/net6.0/FMTrackerBridge.dll  →  copy to <FM folder>/BepInEx/plugins/
 
     Only BepInEx itself is referenced, so this compiles without the game
     installed (CI builds it). Phase 2 hooks need the game's interop
-    assemblies: pass -p:FMGameDir="C:\...\Football Manager 26" and the
+    assemblies: pass -p:FMGameDir="C:\...\Football Manager 27" and the
     reference block at the bottom kicks in.
   -->
 
@@ -15,7 +15,7 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>FMTrackerBridge</AssemblyName>
     <RootNamespace>FMTrackerBridge</RootNamespace>
-    <Version>0.8.4</Version>
+    <Version>0.9.0</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { summarizeInboxItem, pluginVersionFromUserAgent, type InboxRow } from './pluginActivity';
+import { summarizeInboxItem, pluginVersionFromUserAgent, pluginGameFromUserAgent, gameMismatchWarning, type InboxRow } from './pluginActivity';
 
 const row = (o: Partial<InboxRow>): InboxRow => ({
   id: 1, kind: 'matches', status: 'done', payload: {}, result: {}, error: null, received_at: '2026-10-17 15:00:00', processed_at: null, ...o,
@@ -49,5 +49,33 @@ describe('pluginVersionFromUserAgent', () => {
   it('reads the plugin version', () => {
     expect(pluginVersionFromUserAgent('FMTrackerBridge/0.7.1')).toBe('0.7.1');
     expect(pluginVersionFromUserAgent('Mozilla/5.0')).toBeNull();
+  });
+});
+
+describe('pluginGameFromUserAgent', () => {
+  it('reads which FM the plugin runs in', () => {
+    expect(pluginGameFromUserAgent('FMTrackerBridge/0.9.0 (FM27; 27.0.1)')).toEqual({ game: 'FM27', build: '27.0.1' });
+    expect(pluginGameFromUserAgent('FMTrackerBridge/0.9.0 (FM26)')).toEqual({ game: 'FM26', build: null });
+    expect(pluginGameFromUserAgent('FMTrackerBridge/0.9.0 (FM27; ?)')).toEqual({ game: 'FM27', build: null });
+    expect(pluginVersionFromUserAgent('FMTrackerBridge/0.9.0 (FM27; 27.0.1)')).toBe('0.9.0');
+  });
+  it('knows nothing from an older plugin or an unreadable game', () => {
+    expect(pluginGameFromUserAgent('FMTrackerBridge/0.8.4')).toEqual({ game: null, build: null });
+    expect(pluginGameFromUserAgent('FMTrackerBridge/0.9.0 (unknown; ?)').game).toBeNull();
+    expect(pluginGameFromUserAgent(undefined).game).toBeNull();
+  });
+});
+
+describe('gameMismatchWarning', () => {
+  it('warns when the save is marked for another FM', () => {
+    expect(gameMismatchWarning('FM27', { name: 'Maccabi Haifa', game_version: 'FM26' })).toContain('running in FM27');
+    // No version on the save reads as FM26.
+    expect(gameMismatchWarning('FM27', { name: 'Maccabi Haifa', game_version: null })).toContain('marked FM26');
+  });
+  it('stays quiet when they match or either side is unknown', () => {
+    expect(gameMismatchWarning('FM27', { name: 'Leeds', game_version: 'FM27' })).toBeNull();
+    expect(gameMismatchWarning('FM26', { name: 'Maccabi Haifa', game_version: null })).toBeNull();
+    expect(gameMismatchWarning(null, { name: 'Leeds', game_version: 'FM27' })).toBeNull();
+    expect(gameMismatchWarning('FM27', null)).toBeNull();
   });
 });

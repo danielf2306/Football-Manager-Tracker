@@ -1,10 +1,10 @@
-# FM Tracker Bridge — פלאגין BepInEx ל-FM26
+# FM Tracker Bridge — פלאגין BepInEx ל-Football Manager (FM26, FM27)
 
-פלאגין שרץ **בתוך** Football Manager 26 (דרך BepInEx), אוסף את נתוני המשחקים
+פלאגין שרץ **בתוך** Football Manager (דרך BepInEx), אוסף את נתוני המשחקים
 ישירות מהמשחק ושולח אותם אוטומטית לאפליקציה ב-Render — בלי צילומי מסך ובלי OCR.
 
 ```
-FM26 ──(BepInEx plugin)──► outbox/ בדיסק ──HTTPS + Token──► /api/plugin/* ──► אותו pipeline של העלאת צילום מסך
+FM ──(BepInEx plugin)──► outbox/ בדיסק ──HTTPS + Token──► /api/plugin/* ──► אותו pipeline של העלאת צילום מסך
 ```
 
 - הנתונים נכתבים קודם לתיקייה בדיסק, ונמחקים רק אחרי שהשרת אישר — אין איבוד
@@ -30,6 +30,30 @@ FM26 ──(BepInEx plugin)──► outbox/ בדיסק ──HTTPS + Token─�
 ציונים, טבלה וכו'. את זה אפשר לדעת רק מהמשחק עצמו, ולכן הפלאגין כרגע
 **ממפה** את המחלקות ושומר את המפה לקובץ.
 
+## FM27 (מגרסה 0.9.0)
+
+אותו DLL רץ ב-FM26 וב-FM27, ומזהה לבד באיזה משחק הוא נמצא (שם המוצר מ-`<Game>_Data\app.info`, אחרת שם התיקייה). בלוג מופיע:
+
+```
+[Info :FM Tracker Bridge] Game: FM27 (Football Manager 27, build …)
+```
+
+המשחק נשלח עם כל בקשה (`User-Agent: FMTrackerBridge/0.9.0 (FM27; …)`), ולכן:
+
+- **בחירת סייב:** כש-`Save` ריק ויש כמה סייבים, השרת בוחר את הסייב היחיד שמסומן לגרסה הזו (My Saves → גרסת המשחק). עדיף בכל זאת למלא את `Save`.
+- **אזהרה:** אם הסייב שהנתונים נשלחים אליו מסומן כגרסה אחרת (FM27 ששולח לסייב FM26), מופיעה אזהרה בלוג ובמסך הפלאגין באפליקציה.
+- **Discovery רץ מחדש** בהפעלה הראשונה במשחק חדש, גם עם cfg שהועתק מ-FM26. הקבצים ב-`discovery\` הם מה שצריך אם ה-hooks לא נמצאו.
+
+**מעבר ל-FM27, בקצרה:**
+
+1. באפליקציה: סייב חדש, מסומן **FM27**.
+2. BepInEx 6 IL2CPP (bleeding edge) בתיקייה של FM27. אחרי הפעלה ראשונה צריכה להיות התיקייה `BepInEx\interop\`.
+3. `FMTrackerBridge.dll` אל `<FM27>\BepInEx\plugins\`, ובקובץ ה-cfg: `Url`, `Token` ו-`Save` = שם הסייב של FM27.
+4. ב-`LogOutput.log`: `Game: FM27`, `Sending to save #… "<הסייב החדש>"`, ו-`Screen capture armed`.
+   אזהרה כמו `… not found — an FM update (or a new FM) changed it?` אומרת שהמחלקות שהפלאגין נתלה עליהן השתנו ב-FM27.
+5. משחק אחד + Scroll Lock על כל מסך (דו"ח, Advanced Stats, Player Stats, טבלה, סגל, היסטוריית העברות, סבב גביע).
+   מה שלא נקלט: שולחים את `bindings-hotkey-*.txt` שלו + קבצי `discovery\` + `LogOutput.log`, והקריאה שלו מתעדכנת ב-`src/pluginScreens.ts`.
+
 ## התקנה
 
 ### 1. בשרת (Render)
@@ -52,7 +76,7 @@ PLUGIN_TOKEN = <מחרוזת אקראית ארוכה>
 
 ### 3. הורדת ה-DLL
 
-GitHub → **Actions** → **Build FM26 plugin** → הריצה האחרונה → **Artifacts** →
+GitHub → **Actions** → **Build FM plugin** → הריצה האחרונה → **Artifacts** →
 `FMTrackerBridge` → חלץ את `FMTrackerBridge.dll` אל:
 
 ```
@@ -163,8 +187,9 @@ SendOnKey = true         # מקש ההעתקה שולח גם את המסך הנ�
 | קובץ | תפקיד |
 |---|---|
 | `Plugin.cs` | נקודת כניסה, קונפיג, בדיקת חיבור |
+| `GameInfo.cs` | באיזה FM הפלאגין רץ (FM26 / FM27 …) — נשלח ב-User-Agent |
 | `TrackerClient.cs` | תור בדיסק (`outbox/` → `sent/` / `rejected/`) + שליחה עם retry |
 | `Models.cs` | מבנה ה-JSON — זהה ל-schema של השרת |
-| `TypeDiscovery.cs` | מיפוי מחלקות FM26 לקובץ טקסט |
+| `TypeDiscovery.cs` | מיפוי מחלקות המשחק לקובץ טקסט |
 | `ScreenCapture.cs` | מחכה ל-Full-Time Report אחרי משחק ושולח את המסך; שליחת מסך במקש ההעתקה. ה-`LineFilter` חייב להיות זהה ל-`SCREEN_LINE_FILTER` בשרת |
 | `MatchCapture.cs` | `Report(match)` — לכאן ה-hooks של שלב 2 ישלחו |

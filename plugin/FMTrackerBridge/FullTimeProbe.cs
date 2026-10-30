@@ -32,7 +32,7 @@ namespace FMTrackerBridge
             var original = AccessTools.Method(Target);
             if (original == null)
             {
-                Plugin.Log.LogWarning($"Full-time probe: {Target} not found — FM26 update changed it?");
+                Plugin.Log.LogWarning($"Full-time probe: {Target} not found — an FM update (or a new FM) changed it?");
                 return;
             }
             var postfix = typeof(FullTimeProbe).GetMethod(nameof(Postfix), BindingFlags.Static | BindingFlags.NonPublic);

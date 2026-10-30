@@ -16,11 +16,12 @@ namespace FMTrackerBridge
     {
         public const string Guid = "com.fmstats.trackerbridge";
         public const string Name = "FM Tracker Bridge";
-        public const string Version = "0.8.4";
+        public const string Version = "0.9.0";
     }
 
     /// <summary>
-    /// Collects match / player / table data from inside FM26 and sends it to
+    /// Collects match / player / table data from inside Football Manager
+    /// (built against FM26; GameInfo says which FM it runs in) and sends it to
     /// the FM Stats Tracker web app (fm-tracker.onrender.com) —
     /// no screenshots, no OCR. See plugin/README.md.
     /// </summary>
@@ -39,6 +40,7 @@ namespace FMTrackerBridge
         private ConfigEntry<string> _discoveryFullAssemblies = null!;
         private ConfigEntry<string> _referenceSchemas = null!;
         private ConfigEntry<int> _discoveryCompleted = null!;
+        private ConfigEntry<string> _discoveryGame = null!;
         private ConfigEntry<bool> _fullTimeProbe = null!;
         private ConfigEntry<bool> _recordMatches = null!;
         private ConfigEntry<bool> _dumpBindings = null!;
@@ -56,6 +58,8 @@ namespace FMTrackerBridge
         public override void Load()
         {
             Log = base.Log;
+            GameInfo.Detect();
+            Log.LogInfo("Game: " + GameInfo.Describe());
 
             _serverUrl = Config.Bind("Server", "Url", "https://fm-tracker.onrender.com",
                 "Web app address.");
@@ -64,7 +68,7 @@ namespace FMTrackerBridge
             _save = Config.Bind("Server", "Save", "",
                 "Save name (or id) in the web app to send matches to. Leave empty if you have only one save.");
             _runDiscovery = Config.Bind("Discovery", "RunOnNextLaunch", true,
-                "Write a map of FM26's classes to BepInEx/FMTrackerBridge/discovery/. Turns itself off after one run.");
+                "Write a map of the game's classes to BepInEx/FMTrackerBridge/discovery/. Turns itself off after one run.");
             _discoveryDelay = Config.Bind("Discovery", "DelaySeconds", 45,
                 "Wait this long after the game starts, so its assemblies are loaded.");
             _discoveryKeywords = Config.Bind("Discovery", "Keywords",
@@ -81,6 +85,10 @@ namespace FMTrackerBridge
                 "Data references whose property list (which stats exist and what they are called) is written out.");
             _discoveryCompleted = Config.Bind("Discovery", "CompletedVersion", 0,
                 "Internal — the discovery version that last ran. Don't edit.");
+            // A cfg copied from an FM26 install into FM27 would otherwise
+            // skip discovery — and FM27's class map is exactly what's needed.
+            _discoveryGame = Config.Bind("Discovery", "CompletedGame", "",
+                "Internal — the FM (FM26, FM27 …) discovery last ran in. Don't edit.");
             // New key (the 0.2 one defaulted on): the raw object dump did its
             // job — the recorder below reads those objects properly now.
             _fullTimeProbe = Config.Bind("Probe", "FullTimeObjectDump", false,
@@ -129,7 +137,10 @@ namespace FMTrackerBridge
             if (ScreenCapture.AutoSend || ScreenCapture.SendOnKey) ScreenCapture.Install(harmony);
 
             Task.Run(CheckConnectionAsync);
-            if (_runDiscovery.Value || _discoveryCompleted.Value < DiscoveryVersion)
+            var newGame = GameInfo.Game != null && _discoveryGame.Value != GameInfo.Game;
+            if (newGame && _discoveryGame.Value.Length > 0)
+                Log.LogInfo($"First launch in {GameInfo.Game} (discovery last ran in {_discoveryGame.Value}) — mapping the game's classes again");
+            if (_runDiscovery.Value || _discoveryCompleted.Value < DiscoveryVersion || newGame)
             {
                 // A dedicated thread, not the pool: the schema dump attaches
                 // it to the IL2CPP runtime, which shouldn't leak onto a pool
@@ -143,17 +154,29 @@ namespace FMTrackerBridge
         private async Task CheckConnectionAsync()
         {
             if (_client == null || string.IsNullOrWhiteSpace(_token.Value)) return;
-            var body = await _client.PingAsync().ConfigureAwait(false);
+            var body = await _client.PingAsync(_save.Value).ConfigureAwait(false);
             if (body == null) { Log.LogWarning("Web app not reachable yet — will keep retrying in the background."); return; }
             try
             {
                 using var doc = JsonDocument.Parse(body);
-                foreach (var s in doc.RootElement.GetProperty("saves").EnumerateArray())
+                var root = doc.RootElement;
+                foreach (var s in root.GetProperty("saves").EnumerateArray())
                 {
                     var season = s.TryGetProperty("activeSeason", out var a) && a.ValueKind == JsonValueKind.Object
                         ? a.GetProperty("name").GetString() : "(no season)";
-                    Log.LogInfo($"Connected. Save #{s.GetProperty("id").GetInt32()} \"{s.GetProperty("name").GetString()}\" — active season {season}");
+                    var game = s.TryGetProperty("gameVersion", out var g) ? " " + g.GetString() : "";
+                    Log.LogInfo($"Connected. Save #{s.GetProperty("id").GetInt32()} \"{s.GetProperty("name").GetString()}\"{game} — active season {season}");
                 }
+                // Which save the data goes to, and whether it's marked for
+                // this FM (an FM27 install still pointed at the FM26 save).
+                if (root.TryGetProperty("target", out var t) && t.ValueKind == JsonValueKind.Object)
+                    Log.LogInfo($"Sending to save #{t.GetProperty("id").GetInt32()} \"{t.GetProperty("name").GetString()}\"");
+                else if (root.TryGetProperty("target", out _))
+                    Log.LogWarning(string.IsNullOrWhiteSpace(_save.Value)
+                        ? $"Several saves exist and none is the only {GameInfo.Game ?? "one for this FM"} — set Server.Save in the config"
+                        : $"Save \"{_save.Value}\" not found in the app — check Server.Save in the config");
+                if (root.TryGetProperty("warning", out var w) && w.ValueKind == JsonValueKind.String)
+                    Log.LogWarning(w.GetString());
             }
             catch (Exception e) { Log.LogInfo("Connected (" + e.Message + ")"); }
         }
@@ -170,6 +193,7 @@ namespace FMTrackerBridge
                 ReferenceSchemaDump.Run(outDir, _referenceSchemas.Value.Split(','), Log);
                 _runDiscovery.Value = false;
                 _discoveryCompleted.Value = DiscoveryVersion;
+                if (GameInfo.Game != null) _discoveryGame.Value = GameInfo.Game;
                 Config.Save();
             }
             catch (Exception e)

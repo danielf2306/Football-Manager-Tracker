@@ -45,7 +45,9 @@ namespace FMTrackerBridge
             _log = log;
             _http = new HttpClient { BaseAddress = new Uri(serverUrl.TrimEnd('/') + "/"), Timeout = TimeSpan.FromSeconds(90) };
             _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            _http.DefaultRequestHeaders.UserAgent.ParseAdd("FMTrackerBridge/" + PluginInfo.Version);
+            // "FMTrackerBridge/0.9.0 (FM27; 27.0.1)" — which FM this is (GameInfo).
+            if (!_http.DefaultRequestHeaders.UserAgent.TryParseAdd($"FMTrackerBridge/{PluginInfo.Version} ({GameInfo.UserAgentComment})"))
+                _http.DefaultRequestHeaders.UserAgent.ParseAdd("FMTrackerBridge/" + PluginInfo.Version);
             _outbox = Directory.CreateDirectory(Path.Combine(dataDir, "outbox")).FullName;
             _sent = Directory.CreateDirectory(Path.Combine(dataDir, "sent")).FullName;
             _rejected = Directory.CreateDirectory(Path.Combine(dataDir, "rejected")).FullName;
@@ -99,11 +101,13 @@ namespace FMTrackerBridge
         });
 
         /// <summary>GET /api/plugin/ping — returns the raw JSON or null.</summary>
-        public async Task<string?> PingAsync()
+        /// <summary>`save` = the configured Save, so the answer says which save it resolves to.</summary>
+        public async Task<string?> PingAsync(string save)
         {
             try
             {
-                using var res = await _http.GetAsync("api/plugin/ping", _stop.Token).ConfigureAwait(false);
+                var url = "api/plugin/ping" + (string.IsNullOrWhiteSpace(save) ? "" : "?save=" + Uri.EscapeDataString(save.Trim()));
+                using var res = await _http.GetAsync(url, _stop.Token).ConfigureAwait(false);
                 var body = await res.Content.ReadAsStringAsync().ConfigureAwait(false);
                 if (res.IsSuccessStatusCode) return body;
                 _log.LogWarning($"Ping failed: HTTP {(int)res.StatusCode} {body}");

@@ -13,9 +13,10 @@ import '../styles/sheets.css';
 import '../styles/home.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
-   PluginSheet — the FM26 in-game plugin, inside the app.
+   PluginSheet — the in-game plugin (FM26, FM27 …), inside the app.
 
-   · when the plugin last called in, and which version;
+   · when the plugin last called in, which version, and in which FM —
+     with a warning when that FM isn't the one the save is marked for;
    · what's waiting for the user: a match whose player names need
      confirming (same choices as the screenshot upload's "Confirm names"),
      or one that failed — try again / dismiss;
@@ -43,7 +44,10 @@ type ActivityItem = {
 };
 
 type Activity = {
-  plugin: { at: string; version: string | null } | null;
+  /** game / gameBuild: which FM it runs in ("FM27", "27.0.1") — plugin 0.9.0+. */
+  plugin: { at: string; version: string | null; game?: string | null; gameBuild?: string | null } | null;
+  /** The plugin's FM doesn't match the version this save is marked for. */
+  warning?: string | null;
   attention: ActivityItem[];
   items: ActivityItem[];
 };
@@ -96,6 +100,11 @@ export function PluginSheet({
   const seen = data?.plugin ?? null;
   const seenDate = toDate(seen?.at ?? null);
   const recent = seenDate ? Date.now() - seenDate.getTime() < 15 * 60_000 : false;
+  // "Plugin v0.9.0 · FM27 27.0.1" — older plugins don't say which FM.
+  const versionLine = seen
+    ? [seen.version ? `Plugin v${seen.version}` : 'Plugin version unknown', seen.game ? [seen.game, seen.gameBuild].filter(Boolean).join(' ') : null]
+        .filter(Boolean).join(' · ')
+    : '';
   const { legacy } = usePreferences();
   const covUrl = open && saveId != null && !legacy ? `/api/saves/${saveId}/fm-coverage` : null;
   const { data: cov } = useFetch<Coverage>(covUrl);
@@ -111,7 +120,7 @@ export function PluginSheet({
           <div className="bc-head">
             <div className="min-w-0">
               <SheetTitle className="bc-title">In-game plugin</SheetTitle>
-              <SheetDescription className="bc-desc">FM26 · FMTrackerBridge</SheetDescription>
+              <SheetDescription className="bc-desc">{seen?.game ?? 'Football Manager'} · FMTrackerBridge</SheetDescription>
             </div>
           </div>
           <SheetCloseButton><span className="bc-x" aria-hidden>✕</span></SheetCloseButton>
@@ -120,6 +129,7 @@ export function PluginSheet({
     >
       <div className="bcast">
         {error && <div className="note err"><span className="i">✕</span><span>{error}</span></div>}
+        {data?.warning && <div className="note amber"><span className="i">⚠</span><span>{data.warning}</span></div>}
 
         {!legacy ? (
           <div className={'pl-status' + (recent ? ' on' : '')}>
@@ -131,8 +141,8 @@ export function PluginSheet({
                 </div>
                 <div className="pl-s">
                   {seen
-                    ? `${seen.version ? `Plugin v${seen.version}` : 'Plugin version unknown'} · calls in when the game loads a save and whenever it sends something`
-                    : "Install the DLL, set the server URL and token in its config, then load a save in FM26."}
+                    ? `${versionLine} · calls in when the game loads a save and whenever it sends something`
+                    : "Install the DLL, set the server URL and token in its config, then load a save in FM."}
                 </div>
               </div>
             </div>
@@ -161,14 +171,14 @@ export function PluginSheet({
                     {recent ? 'Connected' : 'Last seen'} · {timeAgo(seen.at)}
                   </div>
                   <div className="text-[11.5px]" style={{ color: 'var(--ink-3)' }}>
-                    {seen.version ? `Plugin v${seen.version}` : 'Plugin version unknown'}
+                    {versionLine}
                     {' · '}calls in when the game loads a save and whenever it sends something
                   </div>
                 </div>
               </div>
             ) : (
               <div className="text-[12.5px]" style={{ color: 'var(--ink-2)' }}>
-                {loading ? 'Loading…' : 'The plugin hasn\'t called in yet. Install the DLL, set the server URL and token in its config, then load a save in FM26.'}
+                {loading ? 'Loading…' : 'The plugin hasn\'t called in yet. Install the DLL, set the server URL and token in its config, then load a save in FM.'}
               </div>
             )}
           </div>
