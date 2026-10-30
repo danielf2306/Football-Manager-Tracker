@@ -129,7 +129,7 @@ export function PluginSheet({
     >
       <div className="bcast">
         {error && <div className="note err"><span className="i">✕</span><span>{error}</span></div>}
-        {data?.warning && <div className="note amber"><span className="i">⚠</span><span>{data.warning}</span></div>}
+        {data?.warning && <div className="note amber"><span className="i">⚠</span><span style={{ whiteSpace: 'pre-line' }}>{data.warning}</span></div>}
 
         {!legacy ? (
           <div className={'pl-status' + (recent ? ' on' : '')}>

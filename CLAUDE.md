@@ -322,6 +322,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   Discovery re-runs on the first launch in a new FM
   (`Discovery.CompletedGame`). The dump/send key is INS
   (`Recorder.SendKey`, 0x2D).
+  `LATEST_PLUGIN_VERSION` (`src/pluginActivity.ts`, tested equal to
+  `Plugin.cs`) — bump both together: an older plugin gets
+  `pluginOutdatedWarning` in its log (ping) and on the plugin screen.
+  A DLL swapped while FM is open loads only on the next start.
 - **FM27's match report** (fixtures `fm27-*`): no `MatchResult` level —
   the card's own `./<id>/Fixture/{Result,FixtureDate}`, a header block
   (`…/0/Fixture/PlayerOfTheMatch…`, `HomeTeam<n>/Team/Name`,
@@ -357,7 +361,8 @@ insensitive key) — so the card, team page and report all find the meetings.
   `match_player_stats.fm_stats`. It names no match: `pickStatsMatch` finds
   it among the save's matches by the players' rating + goals + assists
   (3+ agreeing and most of those found; a tie is no answer). Logged as
-  `player_stats`. The match sheet shows a short line per player
+  `player_stats`, with a push per press that added numbers
+  (`playerStatsAddedMessage`, category `plugin_match_recorded`). The match sheet shows a short line per player
   (`playerStatSummary`) and the rest grouped behind "All match stats"
   (`playerStatGroups`, `src/playerMatchStats.ts`).
   Over a season: `seasonPlayerStats` (profile's "FM match stats" —

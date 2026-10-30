@@ -60,7 +60,7 @@ import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, descri
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, applyNameAliases, resolvedPlayerName, sanitizeOppositionPlayers, PLUGIN_KINDS, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { goalDetails, playerEventStats, sanitizeEventStats } from './src/matchEventStats.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
-import { summarizeInboxItem, pluginVersionFromUserAgent, pluginGameFromUserAgent, gameMismatchWarning } from './src/pluginActivity.ts';
+import { summarizeInboxItem, pluginVersionFromUserAgent, pluginGameFromUserAgent, gameMismatchWarning, pluginOutdatedWarning, joinWarnings } from './src/pluginActivity.ts';
 import { newTally, runWithTiming, summarizeTiming, describeTiming } from './src/requestTiming.ts';
 import { mergeTeamStats, type MatchTeamStats } from './src/matchTeamStats.ts';
 import { mergePlayerStats, sanitizePlayerStats, seasonPlayerStats, statTotals, teamSeasonFmStats, type PlayerStatLine } from './src/playerMatchStats.ts';
@@ -11512,12 +11512,13 @@ pluginRouter.get('/ping', async (req, res) => {
     }
     // The save the plugin's config points at (?save=), and whether it is
     // marked for the FM the plugin runs in — the plugin logs the warning.
-    const { game } = pluginGameFromUserAgent(String(req.headers['user-agent'] ?? ''));
+    const ua = String(req.headers['user-agent'] ?? '');
+    const { game } = pluginGameFromUserAgent(ua);
     const target = resolvePluginSave(saves, req.query.save, game);
     res.json({
       ok: true, version: APP_VERSION, game, saves: out,
       target: target ? { id: target.id, name: target.name } : null,
-      warning: gameMismatchWarning(game, target),
+      warning: joinWarnings(pluginOutdatedWarning(pluginVersionFromUserAgent(ua)), gameMismatchWarning(game, target)),
     });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -11688,7 +11689,15 @@ async function importPlayerStatsScreen(target: PluginTarget, screen: PlayerMatch
   if (added === 0) return { kind: 'player_match_stats', status: 'unchanged', ...result };
   try {
     const rec = await recordPluginEvent('player_stats', { eventId }, { saveId: target.saveId, seasonId: target.seasonId });
-    if (!rec.existing) await finishPluginEvent(rec.id, 'done', result, null);
+    if (!rec.existing) {
+      await finishPluginEvent(rec.id, 'done', result, null);
+      try {
+        const { playerStatsAddedMessage, loadPushMatchContext } = await import('./src/pluginPushes.js');
+        const { sendPush } = await import('./src/push.js');
+        const ctx = await loadPushMatchContext(db, matchId);
+        if (ctx) await sendPush(db, playerStatsAddedMessage(ctx, rec.id, players, added));
+      } catch (err: any) { console.warn('[plugin] player stats push failed:', err.message); }
+    }
     return { kind: 'player_match_stats', status: 'done', inboxId: rec.id, ...result };
   } catch (err: any) {
     console.warn('[plugin] logging the player stats read failed:', err.message);
@@ -12274,7 +12283,7 @@ pluginRouter.get('/activity', async (req, res) => {
     const save = last?.save_id === saveId ? await db.get('SELECT name, game_version FROM saves WHERE id = ?', saveId) as any : null;
     res.json({
       plugin,
-      warning: gameMismatchWarning(plugin?.game ?? null, save ?? null),
+      warning: joinWarnings(pluginOutdatedWarning(plugin?.version), gameMismatchWarning(plugin?.game ?? null, save ?? null)),
       attention: waiting.map((r) => summarizeInboxItem({ ...r, payload: parse(r.payload), result: parse(r.result), timing: parse(r.timing) })),
       items,
     });

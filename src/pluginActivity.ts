@@ -176,3 +176,34 @@ export function gameMismatchWarning(pluginGame: string | null, save: { name: str
   return `The plugin is running in ${pluginGame}, but save "${save.name}" is marked ${saveGame}. `
     + `Set Save in the plugin config to your ${pluginGame} save, or change this save's version in My Saves.`;
 }
+
+/** The newest plugin build — kept equal to PluginInfo.Version in
+ *  plugin/FMTrackerBridge/Plugin.cs (pluginActivity.test.ts checks). */
+export const LATEST_PLUGIN_VERSION = '0.9.5';
+
+/** -1 / 0 / 1 for dotted versions ("0.9.4" < "0.9.5" < "0.10.0"). */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = b.split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+
+/** A plugin older than the newest build misses the screens added since
+ *  (0.9.4 sends FM27's Player Stats screen as 4 lines the server can't
+ *  place), so say so in its log and on the plugin screen. A DLL swapped
+ *  while FM is open only loads on the next start — hence the restart. */
+export function pluginOutdatedWarning(running: string | null | undefined): string | null {
+  if (!running || compareVersions(running, LATEST_PLUGIN_VERSION) >= 0) return null;
+  return `The plugin running in FM is ${running}; the newest is ${LATEST_PLUGIN_VERSION}. `
+    + `Install the new FMTrackerBridge.dll in BepInEx/plugins and restart FM — screens added since ${running} are ignored until then.`;
+}
+
+/** The plugin screen / ping warnings, one line each. */
+export function joinWarnings(...ws: Array<string | null | undefined>): string | null {
+  const list = ws.filter((w): w is string => !!w);
+  return list.length ? list.join('\n') : null;
+}

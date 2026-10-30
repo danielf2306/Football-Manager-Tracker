@@ -159,6 +159,20 @@ export function matchEnrichedMessage(c: PushMatchContext, inboxId: number, descr
   };
 }
 
+/** FM's Player Stats screen added numbers to a match (one push per INS
+ *  that added something — each tab of the screen brings more columns). */
+export function playerStatsAddedMessage(c: PushMatchContext, inboxId: number, players: number, added: number): PushMessage {
+  const base = matchRecordedMessage(c, []);
+  return {
+    eventKey: `plugin_player_stats:${c.matchId}:${inboxId}`,
+    category: 'plugin_match_recorded',
+    title: base.title.replace('📥 Match saved from FM', '📊 Player stats from FM'),
+    body: `${players} player${players === 1 ? '' : 's'} · ${added} number${added === 1 ? '' : 's'} added — tap for the match`,
+    data: { matchId: String(c.matchId) },
+    teamColor: c.teamColor ?? undefined,
+  };
+}
+
 /** A change in a UEFA knockout tree (see bracketChanges). */
 export function knockoutChangeMessage(
   change: BracketChange,
