@@ -942,9 +942,17 @@ app.delete('/api/saves/:saveId', async (req, res) => {
           const matchIds = matchRows.map((m: any) => m.id);
           if (matchIds.length) {
             const mph = matchIds.map(() => '?').join(',');
+            await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM match_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM matches WHERE id IN (${mph})`, ...matchIds);
+          }
+          const brackets = await tx.all(`SELECT id FROM knockout_brackets WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+          const bracketIds = brackets.map((b: any) => b.id);
+          if (bracketIds.length) {
+            const bph = bracketIds.map(() => '?').join(',');
+            await tx.run(`DELETE FROM knockout_ties WHERE bracket_id IN (${bph})`, ...bracketIds);
+            await tx.run(`DELETE FROM knockout_brackets WHERE id IN (${bph})`, ...bracketIds);
           }
           await tx.run(`DELETE FROM season_competitions WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM season_trophies WHERE season_id IN (${ph})`, ...seasonIds);
@@ -967,6 +975,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
         await tx.run('UPDATE saves SET current_tenure_id = NULL WHERE id = ?', saveId);
         await tx.run(`DELETE FROM tenures WHERE id IN (${tenureIds.map(() => '?').join(',')})`, ...tenureIds);
       }
+      await tx.run('DELETE FROM save_rivals WHERE save_id = ?', saveId);
       await tx.run('DELETE FROM saves WHERE id = ?', saveId);
     });
     res.json({ success: true });
@@ -1293,7 +1302,10 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       : [];
     const seasonIds = (seasons as any[]).map((s: any) => s.id);
     let matches: any[] = [], matchPlayerStats: any[] = [], matchGoals: any[] = [],
-        seasonComps: any[] = [], seasonTrophies: any[] = [], players: any[] = [];
+        matchOppositionGoals: any[] = [],
+        seasonComps: any[] = [], seasonTrophies: any[] = [], players: any[] = [],
+        seasonLeagueQuals: any[] = [], teamSeasonQuals: any[] = [],
+        playerTransfers: any[] = [];
     if (seasonIds.length) {
       const ph = seasonIds.map(() => '?').join(',');
       matches = await db.all(`SELECT * FROM matches WHERE season_id IN (${ph})`, ...seasonIds) as any[];
@@ -1302,6 +1314,7 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
         const mph = matchIds.map(() => '?').join(',');
         matchPlayerStats = await db.all(`SELECT * FROM match_player_stats WHERE match_id IN (${mph})`, ...matchIds) as any[];
         matchGoals = await db.all(`SELECT * FROM match_goals WHERE match_id IN (${mph})`, ...matchIds) as any[];
+        matchOppositionGoals = await db.all(`SELECT * FROM match_opposition_goals WHERE match_id IN (${mph})`, ...matchIds) as any[];
         const playerIds = [...new Set(matchPlayerStats.map((s: any) => s.player_id))];
         if (playerIds.length) {
           players = await db.all(`SELECT * FROM players WHERE id IN (${playerIds.map(() => '?').join(',')})`, ...playerIds) as any[];
@@ -1309,7 +1322,12 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       }
       seasonComps = await db.all(`SELECT * FROM season_competitions WHERE season_id IN (${ph})`, ...seasonIds) as any[];
       seasonTrophies = await db.all(`SELECT * FROM season_trophies WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      seasonLeagueQuals = await db.all(`SELECT * FROM season_league_qualifications WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      teamSeasonQuals = await db.all(`SELECT * FROM team_season_qualifications WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      playerTransfers = await db.all(`SELECT * FROM player_transfers WHERE season_id IN (${ph})`, ...seasonIds) as any[];
     }
+    const saveTransfers = await db.all('SELECT * FROM player_transfers WHERE save_id = ?', saveId) as any[];
+    playerTransfers = [...playerTransfers, ...saveTransfers.filter((st: any) => !playerTransfers.some((pt: any) => pt.id === st.id))];
     let leagueTableSnapshots: any[] = [], leagueTableEntries: any[] = [];
     if (seasonIds.length) {
       const ph = seasonIds.map(() => '?').join(',');
@@ -1334,10 +1352,14 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       version: 1, type: 'save', exported_at: new Date().toISOString(),
       save: { name: save.name },
       tenures, seasons, players, matches, match_player_stats: matchPlayerStats,
-      match_goals: matchGoals, season_competitions: seasonComps,
+      match_goals: matchGoals, match_opposition_goals: matchOppositionGoals,
+      season_competitions: seasonComps,
       season_trophies: seasonTrophies, hall_of_fame: hofEntries,
       league_table_snapshots: leagueTableSnapshots, league_table_entries: leagueTableEntries,
       team_historical_placements: teamPlacements,
+      player_transfers: playerTransfers,
+      season_league_qualifications: seasonLeagueQuals,
+      team_season_qualifications: teamSeasonQuals,
     };
     const safeName = save.name.replace(/[^a-zA-Z0-9_\-. ]/g, '').replace(/\s+/g, '_');
     res.setHeader('Content-Disposition', `attachment; filename="fm_save_${safeName}_${new Date().toISOString().slice(0, 10)}.json"`);
@@ -1459,10 +1481,10 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
         has_advanced_stats, stadium, fm_match_id, fm_team_stats)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         newSeasonId, m.created_at, m.opponent, m.competition,
-        m.goals_for??0, m.goals_against??0, m.possession??0, m.xg??0, m.oppda??0, m.shot_conversion??0, m.match_date??null,
-        m.shots_on_target??0, m.total_shots??0, m.penalties_won??0, m.penalties_scored??0, m.corners??0, m.fouls??0,
-        m.crosses_completed??0, m.crosses_total??0, m.clear_cut_chances??0, m.pass_accuracy??0, m.woodwork??0,
-        m.final_third_passes??0, m.offsides??0, m.own_goals??0, m.venue??'home', m.opponent_manager??null, m.opponent_formation??null,
+        m.goals_for??0, m.goals_against??0, m.possession??null, m.xg??null, m.oppda??null, m.shot_conversion??null, m.match_date??null,
+        m.shots_on_target??null, m.total_shots??null, m.penalties_won??null, m.penalties_scored??null, m.corners??null, m.fouls??null,
+        m.crosses_completed??null, m.crosses_total??null, m.clear_cut_chances??null, m.pass_accuracy??null, m.woodwork??null,
+        m.final_third_passes??null, m.offsides??null, m.own_goals??null, m.venue??'home', m.opponent_manager??null, m.opponent_formation??null,
         m.has_advanced_stats ?? 1, m.stadium??null, m.fm_match_id ?? null, m.fm_team_stats ?? null);
       matchIdMap[m.id] = mRes.lastInsertRowid;
     }
@@ -7346,7 +7368,8 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
   };
   goalEvents.forEach((g: any) => {
     if (g.is_own_goal) return; // Don't count opposition own goals in our timing
-    const min = g.minute || 0;
+    const min = g.minute ?? null;
+    if (min == null) return;
     const detail = { player_name: g.player_name || 'Unknown', minute: min, opponent: g.opponent, match_date: g.match_date, score: `${g.goals_for}-${g.goals_against}`, is_penalty: !!g.is_penalty };
     let period: string;
     if (min <= 15) period = '0-15';
@@ -7731,6 +7754,7 @@ app.delete('/api/seasons/:id/stats', async (req, res) => {
       const matchIds = matchesToDelete.map(m => m.id);
       if (matchIds.length > 0) {
         const placeholders = matchIds.map(() => '?').join(',');
+        await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
@@ -7762,9 +7786,16 @@ app.delete('/api/seasons/:id', async (req, res) => {
       const matchIds = (await tx.all('SELECT id FROM matches WHERE season_id = ?', seasonId) as { id: number }[]).map(m => m.id);
       if (matchIds.length > 0) {
         const placeholders = matchIds.map(() => '?').join(',');
+        await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
+      }
+      const brackets = (await tx.all('SELECT id FROM knockout_brackets WHERE season_id = ?', seasonId) as { id: number }[]).map(b => b.id);
+      if (brackets.length > 0) {
+        const bph = brackets.map(() => '?').join(',');
+        await tx.run(`DELETE FROM knockout_ties WHERE bracket_id IN (${bph})`, ...brackets);
+        await tx.run(`DELETE FROM knockout_brackets WHERE id IN (${bph})`, ...brackets);
       }
       await tx.run('DELETE FROM season_competitions WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM season_trophies WHERE season_id = ?', seasonId);
@@ -7884,7 +7915,7 @@ app.put('/api/matches/:id', async (req, res) => {
             }
           }
           await tx.run('INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            matchId, playerId, ge.minute || null, ge.is_own_goal ? 1 : 0, ge.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
+            matchId, playerId, ge.minute ?? null, ge.is_own_goal ? 1 : 0, ge.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
         }
       }
     });
@@ -8150,6 +8181,7 @@ app.post('/api/matches/bulk-delete', async (req, res) => {
     const deletedMatches = await db.all(`SELECT id, season_id, competition FROM matches WHERE id IN (${ph})`, ...matchIds) as any[];
     await db.transaction(async (tx) => {
       for (const id of matchIds) {
+        await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', id);
         await tx.run('DELETE FROM match_goals WHERE match_id = ?', id);
         await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', id);
         await tx.run('DELETE FROM matches WHERE id = ?', id);
@@ -8717,6 +8749,7 @@ app.delete('/api/matches/:id', async (req, res) => {
     const goalEvents = await db.all('SELECT * FROM match_goals WHERE match_id = ?', matchId) as any[];
 
     await db.transaction(async (tx) => {
+      await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM match_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM matches WHERE id = ?', matchId);
@@ -10324,7 +10357,7 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
             await tx.run(`
               INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id)
               VALUES (?, ?, ?, ?, ?, ?, ?)
-            `, matchId, playerId, event.minute || null, event.is_own_goal ? 1 : 0, event.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
+            `, matchId, playerId, event.minute ?? null, event.is_own_goal ? 1 : 0, event.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
 
             // Ensure scorer/assister has a match_player_stats row (in case they had rating=0)
             for (const pid of [playerId, assistPlayerId]) {
@@ -10351,7 +10384,7 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
             await tx.run(
               `INSERT INTO match_opposition_goals (match_id, scorer_name, minute, is_penalty)
                VALUES (?, ?, ?, ?)`,
-              matchId, name, ev.minute || null, ev.is_penalty ? 1 : 0,
+              matchId, name, ev.minute ?? null, ev.is_penalty ? 1 : 0,
             );
           }
         }
@@ -11114,7 +11147,7 @@ async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Rec
       if (!name) continue;
       await db.run(
         'INSERT INTO match_opposition_goals (match_id, scorer_name, minute, is_penalty) VALUES (?, ?, ?, ?)',
-        matchId, name, e.minute || null, e.is_penalty ? 1 : 0,
+        matchId, name, e.minute ?? null, e.is_penalty ? 1 : 0,
       );
       summary.oppositionGoalsAdded = (summary.oppositionGoalsAdded ?? 0) + 1;
     }
@@ -16358,108 +16391,6 @@ app.post('/api/admin/apply-regens', async (req, res) => {
 
 // Apply the regens list end-to-end. Body:
 //   { rows: [{ full_name, fm_id, position? }, ...] }
-// For each row:
-//   1. Match existing (four tiers: full_name / exact / last-1 / last-2,
-//      diacritic-insensitive) → UPDATE is_regen=1  (marked)
-//   2. Not found + has fm_id → INSERT new row is_regen=1  (created)
-//   3. Ambiguous match → surface as unmatched (user picks manually)
-// This closes the loop for regens who never played and don't have a
-// tracker row at all.
-app.post('/api/admin/apply-regens', async (req, res) => {
-  const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
-  if (!rows) return res.status(400).json({ error: 'body must be { rows: [{full_name, fm_id, position?}, ...] }' });
-
-  const norm = (s: string): string =>
-    s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-
-  const players = (await db.all('SELECT id, name, full_name FROM players')) as Array<{ id: number; name: string; full_name: string | null }>;
-  const byExactName = new Map<string, number[]>();
-  const byExactFullName = new Map<string, number[]>();
-  const byLast1 = new Map<string, number[]>();
-  const byLast2 = new Map<string, number[]>();
-  const taken = new Set<string>();
-  const push = (m: Map<string, number[]>, k: string, id: number) => {
-    (m.get(k) ?? m.set(k, []).get(k)!).push(id);
-  };
-  for (const p of players) {
-    const clean = (p.name ?? '').trim();
-    if (clean) {
-      taken.add(clean.toLowerCase());
-      push(byExactName, norm(clean), p.id);
-      const tokens = clean.split(/\s+/);
-      push(byLast1, norm(tokens.slice(-1).join(' ')), p.id);
-      if (tokens.length >= 2) push(byLast2, norm(tokens.slice(-2).join(' ')), p.id);
-    }
-    const full = (p.full_name ?? '').trim();
-    if (full) push(byExactFullName, norm(full), p.id);
-  }
-
-  const marked: Array<{ full_name: string; player_id: number }> = [];
-  const created: Array<{ name: string; full_name: string; fm_id: number; player_id: number }> = [];
-  const unmatched: Array<{ full_name: string; reason: string }> = [];
-
-  for (const row of rows) {
-    const fullName = String(row?.full_name ?? '').trim();
-    if (!fullName) continue;
-    const fmId = Number(row?.fm_id);
-    const position = row?.position ? String(row.position).trim() || null : null;
-    const key = norm(fullName);
-    const tokens = fullName.split(/\s+/);
-    let hits = byExactFullName.get(key) ?? [];
-    if (hits.length === 0) hits = byExactName.get(key) ?? [];
-    if (hits.length === 0) hits = byLast1.get(norm(tokens.slice(-1).join(' '))) ?? [];
-    if (hits.length === 0 && tokens.length >= 2) hits = byLast2.get(norm(tokens.slice(-2).join(' '))) ?? [];
-
-    if (hits.length === 1) {
-      await db.run('UPDATE players SET is_regen = 1 WHERE id = ?', hits[0]);
-      marked.push({ full_name: fullName, player_id: hits[0] });
-      continue;
-    }
-    if (hits.length > 1) {
-      unmatched.push({ full_name: fullName, reason: `${hits.length} players share this name — mark manually` });
-      continue;
-    }
-    // No match — create a new regen row when we have an fm_id.
-    if (!Number.isInteger(fmId) || fmId <= 0) {
-      unmatched.push({ full_name: fullName, reason: 'no match and no fm_id — cannot create' });
-      continue;
-    }
-    const lastToken = fullName.split(/\s+/).slice(-1)[0];
-    let name = lastToken;
-    if (taken.has(name.toLowerCase())) {
-      if (taken.has(fullName.toLowerCase())) {
-        unmatched.push({ full_name: fullName, reason: `both "${lastToken}" and "${fullName}" already exist` });
-        continue;
-      }
-      name = fullName;
-    }
-    try {
-      let playerId: number;
-      if (db.isPg) {
-        const inserted = (await db.get(
-          `INSERT INTO players (name, full_name, fm_id, position, retired, is_regen)
-           VALUES (?, ?, ?, ?, 0, 1)
-           RETURNING id`,
-          name, fullName, fmId, position,
-        )) as { id: number };
-        playerId = inserted.id;
-      } else {
-        const inserted = (await db.run(
-          `INSERT INTO players (name, full_name, fm_id, position, retired, is_regen)
-           VALUES (?, ?, ?, ?, 0, 1)`,
-          name, fullName, fmId, position,
-        )) as any;
-        playerId = inserted.lastInsertRowid ?? inserted.lastID ?? 0;
-      }
-      taken.add(name.toLowerCase());
-      created.push({ name, full_name: fullName, fm_id: fmId, player_id: playerId });
-    } catch (e: any) {
-      unmatched.push({ full_name: fullName, reason: e?.message ?? String(e) });
-    }
-  }
-  res.json({ marked, created, unmatched });
-});
-
 // Bulk-mark players as regens so they're excluded from photo search.
 // Body:
 //   { names: ["Álvaro Cohen", "Ben Klinger", ...] }
@@ -18155,7 +18086,7 @@ app.get('/api/teams/:teamName/clutch-players', async (req, res) => {
       if (!goals || goals.length === 0) return;
       // The "winning goal" is the one that made goals_for = goals_against + 1
       // Sort by minute, simulate the score progression
-      const sorted = [...goals].sort((a, b) => (a.minute || 0) - (b.minute || 0));
+      const sorted = [...goals].sort((a, b) => (a.minute ?? Infinity) - (b.minute ?? Infinity));
       let runningScore = 0;
       let winningGoal: any = null;
       for (const g of sorted) {
@@ -21731,7 +21662,7 @@ app.post('/api/migrate-to-pg', async (req, res) => {
         const newMatchId = idMap.matches[mg.match_id] || mg.match_id;
         const newPlayerId = mg.player_id ? (idMap.players[mg.player_id] || mg.player_id) : null;
         const newAssistId = mg.assist_player_id ? (idMap.players[mg.assist_player_id] || mg.assist_player_id) : null;
-        const params = [newMatchId, newPlayerId, mg.minute || null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null, newAssistId];
+        const params = [newMatchId, newPlayerId, mg.minute ?? null, mg.is_own_goal ?? 0, mg.is_penalty ?? 0, mg.og_player_name ?? null, newAssistId];
         const ph = params.map(() => `$${++paramIdx}`);
         placeholders.push(`(${ph.join(', ')})`);
         values.push(...params);
