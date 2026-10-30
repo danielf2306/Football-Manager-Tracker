@@ -55,6 +55,7 @@ namespace FMTrackerBridge
             m.Opponent = TeamName(events, ourSide == "Home" ? "Away" : "Home") ?? "";
             m.FmMatchId = r.MatchId > 0 ? r.MatchId.ToString() : null;
             m.CompetitionType = string.IsNullOrEmpty(r.CompetitionType) ? null : r.CompetitionType;
+            m.CompetitionId = r.CompetitionId > 0 ? r.CompetitionId : null;
             if (m.Opponent == "") res.Notes.Add("opponent name not found in commentary");
 
             // ── minutes ────────────────────────────────────────────────

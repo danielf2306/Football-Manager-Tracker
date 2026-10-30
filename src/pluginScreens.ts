@@ -32,7 +32,7 @@ import { sanitizeTeamStats, type MatchTeamStats } from './matchTeamStats';
 
 /** Keep in sync with Plugin's ScreenCapture.LineFilter (C#). */
 export const SCREEN_LINE_FILTER =
-  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDate$|FixtureSchedule\d+\/|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$|\/PlayerStatsExpanded\d+\/.*\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/binding\/Name|\d+\/3\/Person\/UniqueId)$|\/TileVariables\d+\/IsFixture\d+\/items\d+\/[0-9A-F]+\/(ReportTeamSetter\d+\/)?row\/(TimeString|IncidentType|TeamSelectionIndex|Player\/InitialSurname|Player2\/InitialSurname)$|^\.\/[0-9a-f]{32}[0-9A-F]+\/Fixture\/(Result|FixtureDate)$|\/Fixture\/(PlayerOfTheMatch\/Name|PlayerOfTheMatchRating|Stadium\/NameForComp|Weather\/WeatherWindDescriptionString)$|\/(Home|Away)Team\d+\/(Team\/Name|Fixture\/(Home|Away)TeamManager\/Name)$|\/0\/comp\/Name$|\/(home|away)Stats\/|\/ishometeam$|\/shotmapreference\/Shots[A-Za-z]+$|\/_remap\d+\/(Home|Away)ShotMap$|\/tactic-positions\d+\/[0-9A-F]+\/(Position\/MatchRating|2\/Position\/(Player\/ShirtName|SquadNumber|ScoredInMatch|RedCardedInMatch|MatchWasSubbedOn))$|\/reportteamremapper[0-9A-F]+\/StreamedTable[0-9A-F]+\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/1\/_remap0\/InitialSurname)$|\/Items\/[0-9A-F]+\/(binding\/[A-Z][A-Za-z]+|[0-9A-F]+\/binding\/Name|[0-9A-F]+\/2\/3\/1\/Person\/UniqueId|[0-9A-F]+\/Player\/SquadNumber)$)/;
+  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDa(te|y)$|FixtureSchedule\d+\/|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$|\/PlayerStatsExpanded\d+\/.*\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/binding\/Name|\d+\/3\/Person\/UniqueId)$|\/TileVariables\d+\/IsFixture\d+\/items\d+\/[0-9A-F]+\/(ReportTeamSetter\d+\/)?row\/(TimeString|IncidentType|TeamSelectionIndex|Player\/InitialSurname|Player2\/InitialSurname)$|^\.\/[0-9a-f]{32}[0-9A-F]+\/Fixture\/(Result|FixtureDate)$|\/Fixture\/(PlayerOfTheMatch\/Name|PlayerOfTheMatchRating|Stadium\/NameForComp|Weather\/WeatherWindDescriptionString)$|\/(Home|Away)Team\d+\/(Team\/Name|Fixture\/(Home|Away)TeamManager\/Name)$|\/0\/comp\/Name$|\/(home|away)Stats\/|\/ishometeam$|\/shotmapreference\/Shots[A-Za-z]+$|\/_remap\d+\/(Home|Away)ShotMap$|\/tactic-positions\d+\/[0-9A-F]+\/(Position\/MatchRating|2\/Position\/(Player\/ShirtName|SquadNumber|ScoredInMatch|RedCardedInMatch|MatchWasSubbedOn))$|\/reportteamremapper[0-9A-F]+\/StreamedTable[0-9A-F]+\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/1\/_remap0\/InitialSurname)$|\/Items\/[0-9A-F]+\/(binding\/[A-Z][A-Za-z]+|[0-9A-F]+\/binding\/Name|[0-9A-F]+\/2\/3\/1\/Person\/UniqueId|[0-9A-F]+\/Player\/SquadNumber)$|\/group-table\d+\/Items\/[0-9A-F]+\/([0-9A-F]+\/)+(row\/LeagueGames(Won|Drawn|Lost)|Team\/LeagueTableName)$|^\.\/[0-9a-f]{32}[0-9A-F]+\/\d+\/\d+\/SpeakToVariables\d+\/BindingVariables\d+\/comp\/Name$)/;
 
 export interface BindingLine { path: string; value: string }
 
@@ -637,15 +637,21 @@ export function parseLeagueTables(lines: BindingLine[]): LeagueTable[] {
   for (const { path, value } of lines) {
     if (isPortal(path)) continue;
     if (/\/selectedstage\/StageName$/.test(path)) { stage = value; continue; }
-    let m = path.match(/^(.*\/Stages\d+\/\d+\/\d+)\/comp\/Name$/);
+    // FM26 nests the table under Stages<n>/<n>/<n> with the competition
+    // beside it; FM27 drops that level — the screen card (./<id>/6/1) holds
+    // the table and names the competition on its BindingVariables.
+    let m = path.match(/^(.*\/Stages\d+\/\d+\/\d+)\/comp\/Name$/)
+      ?? path.match(/^(\.\/[0-9a-f]{32}[0-9A-F]+\/\d+\/\d+)\/SpeakToVariables\d+\/BindingVariables\d+\/comp\/Name$/);
     if (m) { comps.set(m[1], decodeLinkText(value).display); continue; }
     // A group-stage screen: one group-table per groups-list item, named by
-    // the item's StageName ("Group A").
-    m = path.match(/^(.*\/groups-list\d+\/items0\/\d+\/\d+)\/row\/StageName$/);
+    // the item's StageName ("Group A") — at items0/<n>/<n> on FM26, one
+    // level up on FM27; keyed by items0/<n> either way.
+    m = path.match(/^(.*\/groups-list\d+\/items0\/\d+)(?:\/\d+)?\/row\/StageName$/);
     if (m) { groups.set(m[1], value); continue; }
-    m = path.match(/^((.*\/Stages\d+\/\d+\/\d+)\/.*\/(?:group-)?table\d+\/Items)\/([0-9A-F]+)\/(.*)$/);
+    m = path.match(/^((.*\/Stages\d+\/\d+\/\d+)\/.*\/(?:group-)?table\d+\/Items)\/([0-9A-F]+)\/(.*)$/)
+      ?? path.match(/^((\.\/[0-9a-f]{32}[0-9A-F]+\/\d+\/\d+)\/.*\/(?:group-)?table\d+\/Items)\/([0-9A-F]+)\/(.*)$/);
     if (!m) continue;
-    const g = m[1].match(/^(.*\/groups-list\d+\/items0\/\d+\/\d+)\/group-table\d+\/Items$/);
+    const g = m[1].match(/^(.*\/groups-list\d+\/items0\/\d+)(?:\/\d+)?\/group-table\d+\/Items$/);
     const t = tables.get(m[1]) ?? { comp: m[2], group: g ? g[1] : null, rows: new Map() };
     const row = t.rows.get(m[3]) ?? {};
     if (!(m[4] in row)) row[m[4]] = value;
@@ -658,7 +664,9 @@ export function parseLeagueTables(lines: BindingLine[]): LeagueTable[] {
     const rows: TableRow[] = [];
     for (const r of t.rows.values()) {
       const pos = num(r['binding/TablePosition']);
-      const nameKey = Object.keys(r).find((k) => /^[0-9A-F]+\/Team\/Name$/.test(k));
+      // FM26: <col>/Team/Name; FM27: <col>/3/4/Team/LeagueTableName.
+      const nameKey = Object.keys(r).find((k) => /^[0-9A-F]+\/Team\/Name$/.test(k))
+        ?? Object.keys(r).find((k) => /^[0-9A-F]+(\/[0-9A-F]+)*\/Team\/LeagueTableName$/.test(k));
       if (pos == null || !nameKey) continue;
       const pick = (suffix: string) => num(Object.entries(r).find(([k]) => k.endsWith(suffix))?.[1]);
       rows.push({
@@ -767,7 +775,7 @@ export function parseSchedule(lines: BindingLine[]): Schedule | null {
   const items = new Map<string, Record<string, string>>();
   let gameDate: string | null = null;
   for (const { path, value } of lines) {
-    if (gameDate == null && /(^|\/)game\/CurrentGameDate$/.test(path)) gameDate = decodeGameDate(value);
+    if (gameDate == null && /(^|\/)game\/CurrentGameDa(te|y)$/.test(path)) gameDate = decodeGameDate(value);
     const m = path.match(/\/FixtureSchedule\d+\/.*?\/items\d+\/([0-9A-F]+)\/(.*)$/);
     if (!m) continue;
     const it = items.get(m[1]) ?? {};

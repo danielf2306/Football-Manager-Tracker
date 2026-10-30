@@ -8,8 +8,7 @@ import {
   applyNameAliases,
   pluginMatchExtras,
   applyFmIdentity,
-  resolvedPlayerName,
-} from './pluginApi';
+  resolvedPlayerName, learnCompetitionNames, nameCompetitionsFromIds } from './pluginApi';
 
 describe('pluginTokenFromHeaders', () => {
   it('reads a bearer token', () => {
@@ -209,5 +208,25 @@ describe('applyNameAliases', () => {
     expect(match.goal_events[0].assist_player_name).toBe('Pedro Brazão');
     expect(extras.players[0].name).toBe('Pedro Brazão');
     expect(res).toEqual({ 'Pedro Brazão': 'Pedro Brazão' });
+  });
+});
+
+describe('naming a match competition from FM id (FM27 names none at the whistle)', () => {
+  it('learns id → name from matches carrying both', () => {
+    expect(learnCompetitionNames([
+      { competition_id: 7864596, competition: 'Gvia HaMedina' },
+      { competition_id: 123, competition: '' },
+      { competition: 'Toto Cup' },
+    ])).toEqual({ '7864596': 'Gvia HaMedina' });
+  });
+  it('fills an empty competition from a learnt or known id, never overwrites one', () => {
+    const ms: any[] = [
+      { competition_id: 7864596, competition: '' },
+      { competition_id: 7864595 },
+      { competition_id: 999, competition: '' },
+      { competition_id: 7864595, competition: "Ligat Ha'Al" },
+    ];
+    expect(nameCompetitionsFromIds(ms, { '7864596': 'Gvia HaMedina' })).toBe(2);
+    expect(ms.map((m) => m.competition)).toEqual(['Gvia HaMedina', 'Gvia HaToto Al', '', "Ligat Ha'Al"]);
   });
 });

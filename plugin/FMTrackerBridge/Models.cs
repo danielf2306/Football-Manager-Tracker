@@ -28,6 +28,10 @@ namespace FMTrackerBridge
         /// <summary>FM's competition type (e.g. "DomesticLeague"); the server maps a
         /// league match to the season's league when Competition is empty.</summary>
         [JsonPropertyName("competition_type")] public string? CompetitionType { get; set; }
+        /// <summary>FM's competition id (0.9.6+) — FM27 doesn't name the
+        /// competition at the whistle, so the server names it from the ids it
+        /// has seen with a name (a report, a table) when Competition is empty.</summary>
+        [JsonPropertyName("competition_id")] public long? CompetitionId { get; set; }
         [JsonPropertyName("opponent")] public string Opponent { get; set; } = "";
         [JsonPropertyName("competition")] public string Competition { get; set; } = "";
         /// <summary>YYYY-MM-DD (in-game date).</summary>

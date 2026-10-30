@@ -240,7 +240,10 @@ namespace FMTrackerBridge
         {
             try
             {
-                var text = BindingTreeDump.ValueAt(Refl.Get(controller, "m_bindingSubsystem"), "game/CurrentGameDate");
+                // FM26 binds game/CurrentGameDate; FM27 renamed it CurrentGameDay.
+                var bindings = Refl.Get(controller, "m_bindingSubsystem");
+                var text = BindingTreeDump.ValueAt(bindings, "game/CurrentGameDate")
+                    ?? BindingTreeDump.ValueAt(bindings, "game/CurrentGameDay");
                 var m = text == null ? null : System.Text.RegularExpressions.Regex.Match(text, @"Data1\s*=\s*(\d+)");
                 return m != null && m.Success ? MatchParser.DecodeGameDate(long.Parse(m.Groups[1].Value)) : null;
             }

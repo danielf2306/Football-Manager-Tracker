@@ -569,6 +569,27 @@ describe('a cup\'s group stage — the Toto Cup\'s groups screen', () => {
   });
 });
 
+describe("FM27's tables — no Stages level, the competition on the screen card", () => {
+  it('reads the Toto Cup group stage, both groups', () => {
+    const tables = parseLeagueTables(fixture('fm27-table-toto-groups'));
+    expect(tables.map((t) => [t.competition, t.stage, t.group, t.rows.length])).toEqual([
+      ['Gvia HaToto Al', 'Group Stage', 'Group A', 5],
+      ['Gvia HaToto Al', 'Group Stage', 'Group B', 5],
+    ]);
+    expect(tables[0].rows[0]).toMatchObject({ position: 1, team: 'Maccabi Haifa', played: 3, won: 1, drawn: 2, lost: 0, goalsFor: 7, goalsAgainst: 5, points: 5 });
+    expect(tables[1].rows[4]).toMatchObject({ position: 5, team: 'Maccabi Petach-Tikva', points: 2 });
+  });
+  it('reads the league table (names from LeagueTableName, a points deduction kept)', () => {
+    const [t] = parseLeagueTables(fixture('fm27-table-ligat-haal'));
+    expect(t).toMatchObject({ competition: "Ligat Ha'Al", stage: 'League Table' });
+    expect(t.group).toBeUndefined();
+    expect(t.rows).toHaveLength(14);
+    expect(t.rows[0]).toMatchObject({ position: 1, team: 'Beitar Jerusalem', played: 0 });
+    expect(t.rows[13]).toMatchObject({ team: 'Ironi Tiberias', points: -6 });
+    expect(parseScreen(fixture('fm27-table-ligat-haal')).map((x) => x.kind)).toEqual(['league_table']);
+  });
+});
+
 describe('parseSchedule', () => {
   it("reads the home screen's fixture tile: last results and the next matches", () => {
     const s = parseSchedule(fixture('report-hapoel-jerusalem'))!;
