@@ -1048,32 +1048,51 @@ export interface StatsMatchRow {
  * match's ratings are a fingerprint: the match where the most of the
  * screen's rated players (by FM id, else by name) have the same rating,
  * goals and assists. Needs three or more, and most of the players found
- * in that match;
- * a tie is no answer (null), never a guess.
+ * in that match.
+ *
+ * A match saved without ratings (sent at the whistle, its report never
+ * read — every rating 0) has only who played: then it's the match that
+ * holds most of the screen's players (7+, and 70% of them) with every
+ * one's goals and assists agreeing. Rated matches are tried first; a tie
+ * is no answer (null), never a guess.
  */
 export function pickStatsMatch(screen: PlayerMatchStatsScreen, rows: StatsMatchRow[]): number | null {
   const rated = screen.players.filter((p) => p.rating != null);
   if (rated.length < 3) return null;
-  const score = new Map<number, { hits: number; found: number }>();
   const byMatch = new Map<number, StatsMatchRow[]>();
   for (const r of rows) byMatch.set(r.match_id, [...(byMatch.get(r.match_id) ?? []), r]);
+  const byRating: Array<[number, number]> = [];
+  const byLineup: Array<[number, number]> = [];
   for (const [matchId, list] of byMatch) {
     let hits = 0;
     let found = 0;
+    let unrated = 0;
+    let unratedAgree = 0;
     for (const p of rated) {
       const keys = new Set([normName(p.name), normName(appName(p.name)), normName(p.fullName ?? '')].filter(Boolean));
-      const r = list.find((x) => x.fm_id === p.fmId) ?? list.find((x) => keys.has(normName(x.name)));
-      if (!r || r.rating == null) continue;
+      const r = list.find((x) => x.fm_id != null && x.fm_id === p.fmId) ?? list.find((x) => keys.has(normName(x.name)));
+      if (!r) continue;
+      const ga = Number(r.goals ?? 0) === p.goals && Number(r.assists ?? 0) === p.assists;
+      const stored = r.rating != null && Number(r.rating) > 0 ? Number(r.rating) : null;
+      if (stored == null) {
+        unrated++;
+        if (ga) unratedAgree++;
+        continue;
+      }
       found++;
-      if (Math.abs(Number(r.rating) - (p.rating as number)) <= 0.011 && Number(r.goals ?? 0) === p.goals && Number(r.assists ?? 0) === p.assists) hits++;
+      if (Math.abs(stored - (p.rating as number)) <= 0.011 && ga) hits++;
     }
-    score.set(matchId, { hits, found });
+    // Three or more agreeing, and most of the players both sides know.
+    if (hits >= 3 && hits >= found * 0.6) byRating.push([matchId, hits]);
+    else if (found === 0 && unrated >= 7 && unrated >= rated.length * 0.7 && unratedAgree === unrated) byLineup.push([matchId, unrated]);
   }
-  // Three or more agreeing, and most of the players both sides know.
-  const ok = [...score].filter(([, s]) => s.hits >= 3 && s.hits >= s.found * 0.6).sort((a, b) => b[1].hits - a[1].hits);
-  if (ok.length === 0) return null;
-  if (ok[1] && ok[1][1].hits === ok[0][1].hits) return null;
-  return ok[0][0];
+  for (const ok of [byRating, byLineup]) {
+    if (ok.length === 0) continue;
+    ok.sort((a, b) => b[1] - a[1]);
+    if (ok[1] && ok[1][1] === ok[0][1]) return null;
+    return ok[0][0];
+  }
+  return null;
 }
 
 // ── classify ────────────────────────────────────────────────────────────

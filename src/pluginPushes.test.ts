@@ -110,6 +110,7 @@ describe('playerStatsAddedMessage', () => {
     expect(m.body).toBe('15 players · 48 numbers added — tap for the match');
     expect(m.eventKey).toBe('plugin_player_stats:42:7');
     expect(m.data).toEqual({ matchId: '42' });
+    expect(playerStatsAddedMessage(away, 8, 15, 60, 15).body).toBe('15 players · 60 numbers added (15 ratings) — tap for the match');
   });
 });
 
