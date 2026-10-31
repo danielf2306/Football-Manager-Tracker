@@ -10192,6 +10192,9 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
         const a = ocrNameList[i], b = ocrNameList[j];
         const aLower = a.toLowerCase(), bLower = b.toLowerCase();
         if (aLower === bLower) continue;
+        // Two players this save already has (Ratnik and Ratner, both
+        // played) are two people, not one name read twice.
+        if (dbNamesInThisSave.has(a) && dbNamesInThisSave.has(b)) continue;
         // Check if one name's first word matches the start of the other (nickname vs full name)
         const aFirst = aLower.split(/[\s.]+/)[0], bFirst = bLower.split(/[\s.]+/)[0];
         const similar = (aFirst.length >= 4 && bFirst.length >= 4) && (
