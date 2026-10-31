@@ -425,9 +425,10 @@ insensitive key) — so the card, team page and report all find the meetings.
 - **FM27 report names** ("N. Ratner" → "Ratner", no FM id): before the
   similar-name prompt, `applySaveNames` (`src/pluginApi.ts`) maps a name
   the save doesn't have to the save player with the full name FM's link
-  carries (`reportPlayers` passes `full_name`), else the ONE save player
-  (its matches + the stored squad) with that surname; two namesakes stay
-  a prompt.
+  carries (`reportPlayers` passes `full_name`) — exact or first + last
+  name, looked up in ANY save (players are global; the FM27 save may not
+  have played him yet) — else the ONE save player (its matches + the
+  stored squad) with that surname; two namesakes stay a prompt.
 - **Not our match**: FM27 can run other clubs' matches through the full
   engine and the recorder hears their whistle (three "vs Bnei Sakhnin /
   Hapoel Haifa" matches the user never played). `processPluginMatches`

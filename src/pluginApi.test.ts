@@ -266,6 +266,15 @@ describe('applySaveNames — an FM27 report name the save knows in full', () => 
     applySaveNames(m2, pluginMatchExtras(m2), save);
     expect(m2.players[0].name).toBe('Levi');
   });
+  it('finds him in another save by the full name — exact, or first + last — never by surname alone', () => {
+    const other = [{ name: 'Nevot Ratner' }, { name: 'Nigel Lonwijk' }, { name: 'Dor Levi' }];
+    const m = match([{ name: 'Ratner', full_name: 'Nevot Ratner' }, { name: 'Lonwijk', full_name: 'Nigel Cello Lonwijk' }, { name: 'Peretz', full_name: 'Omer Peretz' }]);
+    applySaveNames(m, pluginMatchExtras(m), [], other);
+    expect(m.players.map((p: any) => p.name)).toEqual(['Nevot Ratner', 'Nigel Lonwijk', 'Peretz']);
+    const bare = match([{ name: 'Ratner' }]);
+    applySaveNames(bare, pluginMatchExtras(bare), [], other);
+    expect(bare.players[0].name).toBe('Ratner');
+  });
   it('leaves a player with an FM id, or one the save already has by that name', () => {
     const m = match([{ name: 'Ratner', fm_id: 123 }, { name: 'Marcel Ratnik' }]);
     applySaveNames(m, pluginMatchExtras(m), save);
