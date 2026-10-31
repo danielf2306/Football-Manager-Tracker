@@ -576,7 +576,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   `src/tableSnapshot.ts`), a UEFA knockout round (merged into the stored
   tree → `saveKnockoutBracket`), and the schedule tile (→ `upcoming_fixtures`,
   shown as "Next matches" on Home, `upcoming_fixtures` push when the next
-  fixture changes), Squad → First Team (`src/pluginSquad.ts` → shirt
+  fixture changes — FM27 has no `FixtureSchedule`: plugin 0.9.8 sends the
+  screen's side tile, `…/BindingVariables0/2/4/3/A/0/6/3/<n>/6/Items/<row>/
+  <col>/…`, each field found by what it binds since the first row has an
+  extra column; fixture `fm27-schedule-tile`), Squad → First Team (`src/pluginSquad.ts` → shirt
   numbers, positions, FM ids, full names; unknown squad players are added
   with their FM id; `squad_update` push) and Transfer History (→
   `player_transfers`, once per player/type/club/season, plus the player
