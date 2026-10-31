@@ -373,7 +373,8 @@ export async function checkPluginMatchAndPush(db: Db, matchId: number, events: A
       // The app's own "first goal!" milestone already fired for this player —
       // FM's version would be the same news twice.
       if (e.kind === 'EventFirstEverGoalForClub') {
-        const dup = await db.get("SELECT 1 AS ok FROM push_events WHERE event_key LIKE ?", `milestone:%:${player.name}:first_goal:%`);
+        const escapedName = player.name.replace(/[%_]/g, '\\$&');
+        const dup = await db.get("SELECT 1 AS ok FROM push_events WHERE event_key LIKE ? ESCAPE '\\'", `milestone:%:${escapedName}:first_goal:%`);
         if (dup) continue;
       }
       const msg = fmEventMessage(c, { kind: e.kind, minute: e.minute, playerId: player.id, playerName: player.name });
