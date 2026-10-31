@@ -379,7 +379,15 @@ export function applySaveNames(
   const same = new Set<string>();
   const firstLast = (s: string) => { const w = foldName(s).split(' '); return w.length > 1 ? `${w[0]} ${w[w.length - 1]}` : null; };
   for (const p of extras.players) {
-    if (p.fmId != null || exact.has(foldName(p.name))) continue;
+    if (p.fmId != null) continue;
+    // Already a player of the save by that very name (his squad row, say)
+    // — but the pipeline only knows the ones who've played, so confirm it.
+    const own = savePlayers.find((s) => foldName(s.name) === foldName(p.name));
+    if (own) {
+      if (own.name === p.name) same.add(p.name);
+      else rename.set(p.name, own.name); // same name, other case / accents
+      continue;
+    }
     let to: string | undefined;
     if (p.fullName) {
       const f = foldName(p.fullName);
