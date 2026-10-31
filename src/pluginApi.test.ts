@@ -275,6 +275,13 @@ describe('applySaveNames — an FM27 report name the save knows in full', () => 
     applySaveNames(bare, pluginMatchExtras(bare), [], other);
     expect(bare.players[0].name).toBe('Ratner');
   });
+  it('confirms a name that is already his, when the save hasn\'t played him yet', () => {
+    // Stored as "Ratner" (full name Nevot Ratner) in another save only.
+    const m = match([{ name: 'Ratner', full_name: 'Nevot Ratner' }]);
+    const res = applySaveNames(m, pluginMatchExtras(m), [], [{ name: 'Ratner', full_name: 'Nevot Ratner' }]);
+    expect(m.players[0].name).toBe('Ratner');
+    expect(res).toEqual({ Ratner: 'Ratner' });
+  });
   it('leaves a player with an FM id, or one the save already has by that name', () => {
     const m = match([{ name: 'Ratner', fm_id: 123 }, { name: 'Marcel Ratnik' }]);
     applySaveNames(m, pluginMatchExtras(m), save);
