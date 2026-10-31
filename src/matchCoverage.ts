@@ -3,7 +3,9 @@
    screen can list the season's matches worth opening in FM.
 
    Each gap names the FM screen that fills it (press the dump key there):
-     ratings / minutes / team_stats  → the match's Full-Time Report
+     ratings / team_stats            → the match's Full-Time Report
+     minutes                         → FM27: the Player Stats screen (its
+                                       Time column); FM26: the report
      advanced                        → the report's Advanced Stats tab
      player_stats                    → the report's player-stats tab
    player_stats only counts once some match of the season has them — until
@@ -24,7 +26,8 @@ export const GAP_LABEL: Record<CoverageGap, string> = {
 
 export const GAP_SCREEN: Record<CoverageGap, string> = {
   ratings: 'Full-Time Report',
-  minutes: 'Full-Time Report',
+  // FM27's report has no substitutions — its Player Stats screen does.
+  minutes: 'Player Stats (FM27) / Full-Time Report (FM26)',
   team_stats: 'Full-Time Report',
   advanced: 'Advanced Stats tab',
   player_stats: 'player stats tab',

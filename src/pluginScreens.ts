@@ -956,7 +956,9 @@ export interface StatsScreenPlayer {
   assists: number;
   /** Every other number on the row, by FM's key (match_player_stats.fm_stats). */
   stats: Record<string, number>;
-  /** The Time column: 3 booked / 4 sent off (+ MatchTime), as in FM26's. */
+  /** The Time column, one incident per row (+ MatchTime): 1 came on,
+   *  2 went off, 3 booked, 4 sent off, 6 came on and went off (the time
+   *  is when he left) — confirmed on a real FM27 match. */
   incident: number | null;
   matchTime: number | null;
 }
@@ -1041,6 +1043,57 @@ export interface StatsMatchRow {
   rating: number | null;
   goals: number | null;
   assists: number | null;
+}
+
+/**
+ * Each player's minutes from FM27's Player Stats screen — its Time column
+ * is the only place FM27 shows substitutions (the report's rows don't).
+ * By FM id; a player who didn't play, or whose minutes can't be told, is
+ * left out. 120 when anyone came on or off after 90'. A player who came on
+ * and went off (6) only shows when he left: when he came on is the one
+ * departure no one else came on for, if that's unambiguous.
+ */
+export function statsScreenMinutes(screen: PlayerMatchStatsScreen): Map<number, ReportMinutes> {
+  const out = new Map<number, ReportMinutes>();
+  const played = screen.players.filter((p) => p.rating != null);
+  const subTimes = played.filter((p) => (p.incident === 1 || p.incident === 2 || p.incident === 6) && p.matchTime != null);
+  const length = subTimes.some((p) => (p.matchTime as number) > 90) ? 120 : 90;
+  for (const p of played) {
+    const t = p.matchTime;
+    switch (p.incident) {
+      case 0: case null: case 3:
+        out.set(p.fmId, { started: true, minutes_played: length, sub_on_minute: null, sub_off_minute: null });
+        break;
+      case 1:
+        if (t != null) out.set(p.fmId, { started: false, minutes_played: Math.max(1, length - t), sub_on_minute: t, sub_off_minute: null });
+        break;
+      case 2:
+        if (t != null) out.set(p.fmId, { started: true, minutes_played: t, sub_on_minute: null, sub_off_minute: t });
+        break;
+      case 4:
+        if (t != null) out.set(p.fmId, { started: true, minutes_played: t, sub_on_minute: null, sub_off_minute: null });
+        break;
+    }
+  }
+  // On-and-off players: pair each with a departure nobody came on for.
+  const both = played.filter((p) => p.incident === 6 && p.matchTime != null).sort((a, b) => (a.matchTime as number) - (b.matchTime as number));
+  if (both.length > 0) {
+    const ons = new Map<number, number>();
+    for (const p of played) if (p.incident === 1 && p.matchTime != null) ons.set(p.matchTime, (ons.get(p.matchTime) ?? 0) + 1);
+    const free: number[] = [];
+    for (const p of [...played.filter((x) => x.incident === 2), ...both].filter((x) => x.matchTime != null).sort((a, b) => (a.matchTime as number) - (b.matchTime as number))) {
+      const t = p.matchTime as number;
+      const n = ons.get(t) ?? 0;
+      if (n > 0) ons.set(t, n - 1);
+      else free.push(t);
+    }
+    if (free.length === both.length && both.every((p, i) => free[i] < (p.matchTime as number))) {
+      both.forEach((p, i) => out.set(p.fmId, {
+        started: false, minutes_played: (p.matchTime as number) - free[i], sub_on_minute: free[i], sub_off_minute: p.matchTime,
+      }));
+    }
+  }
+  return out;
 }
 
 /**
