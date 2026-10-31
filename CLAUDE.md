@@ -511,6 +511,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   column lined up with the next (`alignCupRound` — every round is drawn
   anew), starting at the cup's first round with ties (`cupLayoutFrom` —
   the Toto Cup, which we join after its groups, from its semi-finals).
+  FM27's round screens (fixture `fm27-knockout-toto-semis`, plugin 0.9.7)
+  drop `Stages` and the list's name — the ties hang off the screen card
+  (`./<card>/6/1/SpeakToVariables…/items0/<tie>/1/…`, each tie's fields as
+  FM26's), the competition on the card's `comp/Name`.
   FM's "Gvia HaToto Al" / "Toto Cup Al" are the Toto Cup. Its **group
   stage** screen (`groups-list…/group-table…/Items`, one table per group,
   named by its StageName) is read by `parseLeagueTables` (`group` set) and

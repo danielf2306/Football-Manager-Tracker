@@ -622,6 +622,18 @@ describe('a cup\'s group stage — the Toto Cup\'s groups screen', () => {
   });
 });
 
+describe("FM27's cup knockout round — the ties hang off the screen card", () => {
+  it('reads the Toto Cup semi-finals, home side first, unplayed', () => {
+    const ko = parseKnockoutRound(fixture('fm27-knockout-toto-semis'))!;
+    expect(ko).toMatchObject({ competition: 'Gvia HaToto Al', stage: 'Semi Final' });
+    expect(ko.ties.map((t) => [t.home, t.away, t.homeScore, t.winner])).toEqual([
+      ['Hapoel Tel-Aviv', 'Maccabi Haifa', null, null],
+      ["Hapoel Be'er-Sheva", 'Maccabi Petach-Tikva', null, null],
+    ]);
+    expect(parseScreen(fixture('fm27-knockout-toto-semis')).map((x) => x.kind)).toEqual(['knockout']);
+  });
+});
+
 describe("FM27's tables — no Stages level, the competition on the screen card", () => {
   it('reads the Toto Cup group stage, both groups', () => {
     const tables = parseLeagueTables(fixture('fm27-table-toto-groups'));
