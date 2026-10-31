@@ -123,7 +123,7 @@ export function summarizeInboxItem(row: InboxRow): ActivityItem {
     }
     case 'player_stats': {
       icon = '📋'; title = `Player stats${r.opponent ? ` · vs ${r.opponent}` : ''}`;
-      if (row.status === 'done') detail = `${plural(Number(r.players) || 0, 'player')} · ${plural(Number(r.added) || 0, 'number')} added`;
+      if (row.status === 'done') detail = `${plural(Number(r.players) || 0, 'player')} · ${plural(Number(r.added) || 0, 'number')} added${Number(r.ratings) > 0 ? ` (${plural(Number(r.ratings), 'rating')})` : ''}`;
       break;
     }
     case 'discovery':

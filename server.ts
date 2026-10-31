@@ -11741,12 +11741,20 @@ async function importPlayerStatsScreen(target: PluginTarget, screen: PlayerMatch
   const inMatch = rows.filter((r) => r.match_id === matchId);
   let players = 0;
   let added = 0;
+  let ratings = 0;
   for (const p of screen.players) {
     const keys = new Set([p.name, appName(p.name), p.fullName ?? ''].map((x) => x.toLowerCase()).filter(Boolean));
     const row = inMatch.find((r) => r.fm_id != null && Number(r.fm_id) === p.fmId) ?? inMatch.find((r) => keys.has(String(r.name).toLowerCase()));
     if (!row) continue;
     players++;
     added += await savePlayerStats(matchId, row.player_id, sanitizePlayerStats(p.stats));
+    // A match sent at the whistle without its report has no ratings — the
+    // screen's fill the gap (fill-only: a stored rating stays).
+    if (p.rating != null && p.rating > 0 && !(Number(row.rating) > 0)) {
+      await db.run('UPDATE match_player_stats SET rating = ? WHERE match_id = ? AND player_id = ? AND (rating IS NULL OR rating = 0)', p.rating, matchId, row.player_id);
+      ratings++;
+      added++;
+    }
     if (row.fm_id == null) {
       const owner = await db.get('SELECT id FROM players WHERE fm_id = ?', p.fmId) as any;
       if (!owner) await db.run('UPDATE players SET fm_id = ? WHERE id = ? AND fm_id IS NULL', p.fmId, row.player_id);
@@ -11758,7 +11766,7 @@ async function importPlayerStatsScreen(target: PluginTarget, screen: PlayerMatch
     }
   }
   const m = await db.get('SELECT opponent, match_date FROM matches WHERE id = ?', matchId) as any;
-  const result = { matchId, opponent: m?.opponent ?? null, date: m?.match_date ?? null, players, added };
+  const result = { matchId, opponent: m?.opponent ?? null, date: m?.match_date ?? null, players, added, ...(ratings ? { ratings } : {}) };
   if (added === 0) return { kind: 'player_match_stats', status: 'unchanged', ...result };
   try {
     const rec = await recordPluginEvent('player_stats', { eventId }, { saveId: target.saveId, seasonId: target.seasonId });
@@ -11768,7 +11776,7 @@ async function importPlayerStatsScreen(target: PluginTarget, screen: PlayerMatch
         const { playerStatsAddedMessage, loadPushMatchContext } = await import('./src/pluginPushes.js');
         const { sendPush } = await import('./src/push.js');
         const ctx = await loadPushMatchContext(db, matchId);
-        if (ctx) await sendPush(db, playerStatsAddedMessage(ctx, rec.id, players, added));
+        if (ctx) await sendPush(db, playerStatsAddedMessage(ctx, rec.id, players, added, ratings));
       } catch (err: any) { console.warn('[plugin] player stats push failed:', err.message); }
     }
     return { kind: 'player_match_stats', status: 'done', inboxId: rec.id, ...result };

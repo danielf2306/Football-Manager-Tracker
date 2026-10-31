@@ -487,6 +487,23 @@ describe("FM27's Player Stats screen (Ironi Kiryat Shmona 1-1 Maccabi Haifa, Tot
     // Too few agreeing ratings: no answer.
     expect(pickStatsMatch(st, ours.filter((r) => r.match_id === 8))).toBeNull();
   });
+
+  it('finds a match saved without ratings by who played and their goals / assists', () => {
+    // The screen's rated players, stored at the whistle with rating 0.
+    const played = st.players.filter((p) => p.rating != null);
+    const unrated = (match_id: number, tweak?: (p: typeof played[number]) => Partial<{ goals: number }>) =>
+      played.map((p) => ({ match_id, name: p.name, fm_id: p.fmId, rating: 0, goals: p.goals, assists: p.assists, ...(tweak ? tweak(p) : {}) }));
+    expect(pickStatsMatch(st, unrated(11))).toBe(11);
+    // Someone's goals differ: not this match.
+    expect(pickStatsMatch(st, unrated(12, (p) => (p.goals ? { goals: 0 } : {})))).toBeNull();
+    // Two unrated matches that fit equally: no guess.
+    expect(pickStatsMatch(st, [...unrated(11), ...unrated(13)])).toBeNull();
+    // A rated match that fits wins over an unrated one.
+    const rated = played.map((p) => ({ match_id: 14, name: p.name, fm_id: p.fmId, rating: p.rating, goals: p.goals, assists: p.assists }));
+    expect(pickStatsMatch(st, [...unrated(11), ...rated])).toBe(14);
+    // Too few of the screen's players in the match: no answer.
+    expect(pickStatsMatch(st, unrated(15).slice(0, 5))).toBeNull();
+  });
 });
 
 describe('appName / initialSurname', () => {

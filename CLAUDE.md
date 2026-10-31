@@ -370,7 +370,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   each tab loads more columns, so every INS adds (fill-only) to
   `match_player_stats.fm_stats`. It names no match: `pickStatsMatch` finds
   it among the save's matches by the players' rating + goals + assists
-  (3+ agreeing and most of those found; a tie is no answer). Logged as
+  (3+ agreeing and most of those found; a tie is no answer) — or, for a
+  match saved without ratings (sent at the whistle, every rating 0), by
+  who played (7+ and 70% of the screen's players) with all goals +
+  assists agreeing; the screen then fills the missing ratings. Logged as
   `player_stats`, with a push per press that added numbers
   (`playerStatsAddedMessage`, category `plugin_match_recorded`). The match sheet shows a short line per player
   (`playerStatSummary`) and the rest grouped behind "All match stats"
