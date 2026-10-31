@@ -207,6 +207,8 @@ export interface PluginPlayerExtra {
   /** Card minutes from the report's Player Stats screen. */
   yellowCardMinute: number | null;
   redCardMinute: number | null;
+  /** The full name FM's link carries ("Nevot Ratner" behind "N. Ratner"). */
+  fullName?: string | null;
 }
 
 export interface PluginMatchExtras {
@@ -289,6 +291,7 @@ export function pluginMatchExtras(raw: unknown): PluginMatchExtras {
         fmStats: sanitizePlayerStats(p.fm_stats),
         yellowCardMinute: toInt(p.yellow_card_minute) ?? null,
         redCardMinute: toInt(p.red_card_minute) ?? null,
+        ...(toStr(p.full_name, 120) ? { fullName: toStr(p.full_name, 120) } : {}),
       };
     });
   const events = (Array.isArray(r.fm_events) ? r.fm_events : [])
@@ -348,6 +351,40 @@ export function applyNameAliases(
   for (const p of [...((match.players as any[]) ?? []), ...extras.players]) {
     const to = aliases.get(p?.name);
     if (to && to !== p.name && !to.startsWith('Create new')) rename.set(p.name, to);
+  }
+  return renamePlayers(match, extras, rename);
+}
+
+const foldName = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim().replace(/\s+/g, ' ');
+const lastWord = (s: string) => foldName(s).split(' ').pop() ?? '';
+
+/**
+ * A player FM names without an FM id — FM27's report rows give initial +
+ * surname ("N. Ratner" → "Ratner") — who isn't in the save under that
+ * name: he's the save's player with the full name FM's link carries
+ * ("Nevot Ratner"), or else the one save player with that surname. Two
+ * such players is no answer — the similar-name prompt still asks.
+ */
+export function applySaveNames(
+  match: Record<string, unknown>,
+  extras: PluginMatchExtras,
+  savePlayers: Array<{ name: string; full_name?: string | null }>,
+): Record<string, string> {
+  const exact = new Set(savePlayers.map((p) => foldName(p.name)));
+  const rename = new Map<string, string>();
+  for (const p of extras.players) {
+    if (p.fmId != null || exact.has(foldName(p.name))) continue;
+    let to: string | undefined;
+    if (p.fullName) {
+      const f = foldName(p.fullName);
+      const byFull = savePlayers.filter((s) => foldName(s.name) === f || (s.full_name && foldName(s.full_name) === f));
+      if (byFull.length === 1) to = byFull[0].name;
+    }
+    if (!to && !foldName(p.name).includes(' ')) {
+      const bySurname = savePlayers.filter((s) => lastWord(s.name) === foldName(p.name));
+      if (bySurname.length === 1) to = bySurname[0].name;
+    }
+    if (to && to !== p.name) rename.set(p.name, to);
   }
   return renamePlayers(match, extras, rename);
 }

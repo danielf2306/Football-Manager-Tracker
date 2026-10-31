@@ -8,7 +8,7 @@ import {
   applyNameAliases,
   pluginMatchExtras,
   applyFmIdentity,
-  resolvedPlayerName, learnCompetitionNames, nameCompetitionsFromIds, foreignMatchCheck } from './pluginApi';
+  resolvedPlayerName, learnCompetitionNames, nameCompetitionsFromIds, foreignMatchCheck, applySaveNames } from './pluginApi';
 
 describe('pluginTokenFromHeaders', () => {
   it('reads a bearer token', () => {
@@ -245,5 +245,30 @@ describe('foreignMatchCheck — a match FM played without us', () => {
   it('no verdict without enough to judge by', () => {
     expect(foreignMatchCheck(side(5000, 16), new Set([1, 2, 3])).foreign).toBe(false);
     expect(foreignMatchCheck({ players: [{ name: 'A' }, { name: 'B' }] }, ours).foreign).toBe(false);
+  });
+});
+
+describe('applySaveNames — an FM27 report name the save knows in full', () => {
+  const save = [{ name: 'Nevot Ratner', full_name: null }, { name: 'Marcel Ratnik', full_name: null }, { name: 'Yarin Levi' }, { name: 'Ofir Levi' }];
+  const match = (players: any[]) => ({ opponent: 'Hapoel Tel-Aviv', players, goal_events: [{ player_name: 'Ratner', assist_player_name: null, minute: 10 }] });
+  it('"Ratner" (no FM id) is the save\'s Nevot Ratner — by surname, and goal rows follow', () => {
+    const m = match([{ name: 'Ratner', rating: 7.1 }]);
+    const res = applySaveNames(m, pluginMatchExtras(m), save);
+    expect(m.players[0].name).toBe('Nevot Ratner');
+    expect(m.goal_events[0].player_name).toBe('Nevot Ratner');
+    expect(res).toEqual({ 'Nevot Ratner': 'Nevot Ratner' });
+  });
+  it('the full name FM\'s link carries wins, and two namesakes are no answer', () => {
+    const m = match([{ name: 'Levi', full_name: 'Yarin Levi' }, { name: 'Ratner' }]);
+    applySaveNames(m, pluginMatchExtras(m), save);
+    expect(m.players.map((p: any) => p.name)).toEqual(['Yarin Levi', 'Nevot Ratner']);
+    const m2 = match([{ name: 'Levi' }]);
+    applySaveNames(m2, pluginMatchExtras(m2), save);
+    expect(m2.players[0].name).toBe('Levi');
+  });
+  it('leaves a player with an FM id, or one the save already has by that name', () => {
+    const m = match([{ name: 'Ratner', fm_id: 123 }, { name: 'Marcel Ratnik' }]);
+    applySaveNames(m, pluginMatchExtras(m), save);
+    expect(m.players.map((p: any) => p.name)).toEqual(['Ratner', 'Marcel Ratnik']);
   });
 });

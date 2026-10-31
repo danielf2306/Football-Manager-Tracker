@@ -1259,6 +1259,7 @@ export function reportPlayers(report: MatchReport, side: 'home' | 'away'): Recor
       rating: p.rating,
       ...(p.keyStatsOnly ? {} : { yellow_cards: p.yellow ? 1 : 0, red_cards: p.red ? 1 : 0 }),
       ...(p.fmId != null ? { fm_id: p.fmId } : {}),
+      ...(p.fullName ? { full_name: p.fullName } : {}),
       ...(Object.keys(p.stats).length ? { fm_stats: p.stats } : {}),
       ...(p.yellowMinute != null ? { yellow_card_minute: p.yellowMinute } : {}),
       ...(p.redMinute != null ? { red_card_minute: p.redMinute } : {}),
