@@ -373,7 +373,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   (3+ agreeing and most of those found; a tie is no answer) — or, for a
   match saved without ratings (sent at the whistle, every rating 0), by
   who played (7+ and 70% of the screen's players) with all goals +
-  assists agreeing; the screen then fills the missing ratings. Logged as
+  assists agreeing; the screen then fills the missing ratings. FM27's
+  report rows have no substitutions, so a match's minutes come from this
+  screen's Time column (`binding/MatchTime` + `IncidentType`: 1 on, 2 off,
+  3 booked, 4 sent off, 6 on-and-off — when he came on is the departure
+  nobody came on for, if unambiguous) → `statsScreenMinutes`, filled into
+  `minutes_played` / `started` / sub minutes (fill-only). The coverage
+  panel's minutes hint names this screen for FM27. Logged as
   `player_stats`, with a push per press that added numbers
   (`playerStatsAddedMessage`, category `plugin_match_recorded`). The match sheet shows a short line per player
   (`playerStatSummary`) and the rest grouped behind "All match stats"

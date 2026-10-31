@@ -52,7 +52,7 @@ import {
 import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from './src/auth.ts';
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
-import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory, pickStatsMatch, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
+import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
 import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
@@ -11726,7 +11726,7 @@ type PluginTarget = { saveId: number | null; seasonId: number };
 async function importPlayerStatsScreen(target: PluginTarget, screen: PlayerMatchStatsScreen, eventId: string | undefined) {
   const fmIds = screen.players.map((p) => p.fmId);
   const rows = await db.all(
-    `SELECT mps.match_id, mps.player_id, mps.rating, mps.goals, mps.assists, mps.yellow_cards, p.name,
+    `SELECT mps.match_id, mps.player_id, mps.rating, mps.goals, mps.assists, mps.yellow_cards, mps.minutes_played, p.name,
             COALESCE(p.fm_id, (SELECT a.fm_id FROM player_fm_aliases a WHERE a.player_id = p.id AND a.fm_id IN (${fmIds.map(() => '?').join(',')}) LIMIT 1)) AS fm_id
        FROM match_player_stats mps
        JOIN players p ON p.id = mps.player_id
@@ -11742,6 +11742,10 @@ async function importPlayerStatsScreen(target: PluginTarget, screen: PlayerMatch
   let players = 0;
   let added = 0;
   let ratings = 0;
+  let minutes = 0;
+  // FM27's report rows carry no substitutions — this screen's Time column
+  // is where a match's minutes come from (fill-only).
+  const screenMinutes = statsScreenMinutes(screen);
   for (const p of screen.players) {
     const keys = new Set([p.name, appName(p.name), p.fullName ?? ''].map((x) => x.toLowerCase()).filter(Boolean));
     const row = inMatch.find((r) => r.fm_id != null && Number(r.fm_id) === p.fmId) ?? inMatch.find((r) => keys.has(String(r.name).toLowerCase()));
@@ -11755,6 +11759,16 @@ async function importPlayerStatsScreen(target: PluginTarget, screen: PlayerMatch
       ratings++;
       added++;
     }
+    const mins = screenMinutes.get(p.fmId);
+    if (mins && mins.minutes_played != null && row.minutes_played == null) {
+      await db.run(
+        `UPDATE match_player_stats SET minutes_played = ?, started = ?, sub_on_minute = COALESCE(sub_on_minute, ?), sub_off_minute = COALESCE(sub_off_minute, ?)
+          WHERE match_id = ? AND player_id = ? AND minutes_played IS NULL`,
+        mins.minutes_played, mins.started ? 1 : 0, mins.sub_on_minute, mins.sub_off_minute, matchId, row.player_id,
+      );
+      minutes++;
+      added++;
+    }
     if (row.fm_id == null) {
       const owner = await db.get('SELECT id FROM players WHERE fm_id = ?', p.fmId) as any;
       if (!owner) await db.run('UPDATE players SET fm_id = ? WHERE id = ? AND fm_id IS NULL', p.fmId, row.player_id);
@@ -11766,7 +11780,7 @@ async function importPlayerStatsScreen(target: PluginTarget, screen: PlayerMatch
     }
   }
   const m = await db.get('SELECT opponent, match_date FROM matches WHERE id = ?', matchId) as any;
-  const result = { matchId, opponent: m?.opponent ?? null, date: m?.match_date ?? null, players, added, ...(ratings ? { ratings } : {}) };
+  const result = { matchId, opponent: m?.opponent ?? null, date: m?.match_date ?? null, players, added, ...(ratings ? { ratings } : {}), ...(minutes ? { minutes } : {}) };
   if (added === 0) return { kind: 'player_match_stats', status: 'unchanged', ...result };
   try {
     const rec = await recordPluginEvent('player_stats', { eventId }, { saveId: target.saveId, seasonId: target.seasonId });

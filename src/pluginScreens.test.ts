@@ -32,6 +32,7 @@ import {
   initialSurname,
   parsePlayerMatchStats,
   pickStatsMatch,
+  statsScreenMinutes,
 } from './pluginScreens';
 
 // Real FM26 screens (Scroll Lock / INS dumps), already cut down by the
@@ -503,6 +504,41 @@ describe("FM27's Player Stats screen (Ironi Kiryat Shmona 1-1 Maccabi Haifa, Tot
     expect(pickStatsMatch(st, [...unrated(11), ...rated])).toBe(14);
     // Too few of the screen's players in the match: no answer.
     expect(pickStatsMatch(st, unrated(15).slice(0, 5))).toBeNull();
+  });
+});
+
+describe("statsScreenMinutes — FM27's Player Stats Time column", () => {
+  const P = (fmId: number, rating: number | null, incident: number | null, matchTime: number | null) =>
+    ({ fmId, name: `P${fmId}`, fullName: null, shirt: null, rating, goals: 0, assists: 0, stats: {}, incident, matchTime });
+  // Maccabi Haifa 4-1 (31 Oct): five changes, one player on at 45 and off at 65.
+  const screen = { kind: 'player_match_stats' as const, home: true, players: [
+    P(1, 6.78, 0, null),   // keeper, 90
+    P(2, 8.02, 2, 65),     // off 65
+    P(3, 7.01, 3, 30),     // booked, 90
+    P(4, 6.45, 2, 45),     // off 45
+    P(5, 6.75, 1, 65),     // on 65
+    P(6, 7.19, 1, 65),
+    P(7, 6.84, 1, 74),     // on 74
+    P(8, 6.77, 2, 74),     // off 74
+    P(9, 7.41, 2, 65),
+    P(10, 6.83, 1, 65),
+    P(11, 6.76, 6, 65),    // on 45 (for P4), off 65
+    P(12, null, 0, null),  // unused
+  ] };
+  const m = statsScreenMinutes(screen);
+  it('reads starters, subs and bookings', () => {
+    expect(m.get(1)).toEqual({ started: true, minutes_played: 90, sub_on_minute: null, sub_off_minute: null });
+    expect(m.get(2)).toMatchObject({ started: true, minutes_played: 65, sub_off_minute: 65 });
+    expect(m.get(3)).toMatchObject({ started: true, minutes_played: 90 });
+    expect(m.get(7)).toMatchObject({ started: false, minutes_played: 16, sub_on_minute: 74 });
+    expect(m.has(12)).toBe(false);
+  });
+  it('works out when an on-and-off player came on', () => {
+    expect(m.get(11)).toEqual({ started: false, minutes_played: 20, sub_on_minute: 45, sub_off_minute: 65 });
+  });
+  it('leaves him unknown when it can\'t be told', () => {
+    const unsure = statsScreenMinutes({ ...screen, players: screen.players.filter((p) => p.fmId !== 4) });
+    expect(unsure.has(11)).toBe(false);
   });
 });
 
