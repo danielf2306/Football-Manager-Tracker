@@ -57,7 +57,7 @@ import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type Kn
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
 import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
-import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, applyNameAliases, resolvedPlayerName, sanitizeOppositionPlayers, PLUGIN_KINDS, learnCompetitionNames, nameCompetitionsFromIds, foreignMatchCheck, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
+import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, applyNameAliases, resolvedPlayerName, sanitizeOppositionPlayers, PLUGIN_KINDS, learnCompetitionNames, nameCompetitionsFromIds, foreignMatchCheck, applySaveNames, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { goalDetails, playerEventStats, sanitizeEventStats } from './src/matchEventStats.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
 import { summarizeInboxItem, pluginVersionFromUserAgent, pluginGameFromUserAgent, gameMismatchWarning, pluginOutdatedWarning, joinWarnings } from './src/pluginActivity.ts';
@@ -11055,6 +11055,23 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
   const remembered = new Map<string, string>(((await db.all('SELECT ocr_name, resolved_name FROM player_name_resolutions').catch(() => [])) as any[])
     .map((r) => [String(r.ocr_name), String(r.resolved_name)]));
   for (const p of all) Object.assign(fmResolutions, applyNameAliases(p.match, p.extras, remembered));
+  // FM27's report names a player "Ratner" with no FM id: the save's own
+  // "Nevot Ratner" (by the full name FM's link carries, else the one
+  // save player with that surname) — not a prompt to make a new one.
+  if (all.some((p) => p.extras.players.some((x) => x.fmId == null))) {
+    const saveRow = await db.get('SELECT t.save_id FROM seasons s JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?', seasonId) as any;
+    const squad = saveRow ? await db.get('SELECT value FROM app_config WHERE key = ?', `${SQUAD_KEY_PREFIX}${saveRow.save_id}`) as any : null;
+    let squadIds: number[] = [];
+    try { squadIds = (JSON.parse(squad?.value ?? '{}').playerIds ?? []).map(Number).filter((n: number) => n > 0); } catch { /* none */ }
+    const savePlayers = await db.all(
+      `SELECT DISTINCT p.name, p.full_name FROM players p
+        WHERE p.id IN (SELECT mps.player_id FROM match_player_stats mps JOIN matches m ON m.id = mps.match_id
+                        JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id WHERE t.save_id = ?)
+           ${squadIds.length ? `OR p.id IN (${squadIds.map(() => '?').join(',')})` : ''}`,
+      saveRow?.save_id ?? -1, ...squadIds,
+    ) as any[];
+    for (const p of all) Object.assign(fmResolutions, applySaveNames(p.match, p.extras, savePlayers));
+  }
   // The user's own answers win over the automatic ones.
   const resolutions = { ...fmResolutions, ...(payload.playerNameResolutions || {}) };
 

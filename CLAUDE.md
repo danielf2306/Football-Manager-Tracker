@@ -422,6 +422,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   player list and calls `/api/player-merge`). Settings → Import from FM
   hands out `scripts/upload_facepack.ps1` (bundled via Vite `?raw`,
   `src/rawImports.d.ts`) with a ready PowerShell command for this server.
+- **FM27 report names** ("N. Ratner" → "Ratner", no FM id): before the
+  similar-name prompt, `applySaveNames` (`src/pluginApi.ts`) maps a name
+  the save doesn't have to the save player with the full name FM's link
+  carries (`reportPlayers` passes `full_name`), else the ONE save player
+  (its matches + the stored squad) with that surname; two namesakes stay
+  a prompt.
 - **Not our match**: FM27 can run other clubs' matches through the full
   engine and the recorder hears their whistle (three "vs Bnei Sakhnin /
   Hapoel Haifa" matches the user never played). `processPluginMatches`
