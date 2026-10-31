@@ -11877,6 +11877,10 @@ async function ourSeasonTeam(seasonId: number) {
  *  the app has, or — when the app has none — creates it from the report,
  *  goals and assists from its Match Events tile. A tile whose goals don't
  *  add up to the score (reportGoals → none) never creates a match. */
+/** Inbox outcomes a repeat press of the same report runs again (saved
+ *  ones — done — stay a duplicate). */
+const RERUNNABLE_STATUSES = new Set(['failed', 'needs_resolution', 'dismissed', 'rejected']);
+
 async function importReportScreen(target: PluginTarget, report: MatchReport, body: any, eventId?: string) {
   const recorded = body?.match && typeof body.match === 'object' ? body.match : null;
   // The season the match goes to: the active one for the match just
@@ -11932,9 +11936,13 @@ async function importReportScreen(target: PluginTarget, report: MatchReport, bod
   }
   const payload = { eventId, save: body?.save, seasonId, source: recorded ? 'auto' : 'screen', matches: [match] };
   const rec = await recordPluginEvent('matches', payload, { ...target, seasonId });
-  if (rec.existing && rec.existing.status !== 'failed') {
+  // The same screen pressed again (same lines → same event id) re-runs
+  // unless it was saved: a fix deployed since, a player now known, or a
+  // dismissed batch the user wants back — not a dead "dismissed" answer.
+  if (rec.existing && !RERUNNABLE_STATUSES.has(String(rec.existing.status))) {
     return { kind: 'match_report', status: rec.existing.status, inboxId: rec.id, duplicateEvent: true };
   }
+  if (rec.existing) await db.run("UPDATE plugin_inbox SET payload = ?, status = 'received', error = NULL WHERE id = ?", JSON.stringify(payload), rec.id);
   const out = await processPluginMatches(rec.id, seasonId, payload);
   return { kind: 'match_report', ...out.body };
 }
