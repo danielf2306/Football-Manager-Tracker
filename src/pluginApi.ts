@@ -369,15 +369,23 @@ export function applySaveNames(
   match: Record<string, unknown>,
   extras: PluginMatchExtras,
   savePlayers: Array<{ name: string; full_name?: string | null }>,
+  /** Any save's players sharing a surname with a name to resolve — the
+   *  full name FM's link carries is enough to find him across saves
+   *  (players are global), the bare surname is not. */
+  otherPlayers: Array<{ name: string; full_name?: string | null }> = [],
 ): Record<string, string> {
   const exact = new Set(savePlayers.map((p) => foldName(p.name)));
   const rename = new Map<string, string>();
+  const firstLast = (s: string) => { const w = foldName(s).split(' '); return w.length > 1 ? `${w[0]} ${w[w.length - 1]}` : null; };
   for (const p of extras.players) {
     if (p.fmId != null || exact.has(foldName(p.name))) continue;
     let to: string | undefined;
     if (p.fullName) {
       const f = foldName(p.fullName);
-      const byFull = savePlayers.filter((s) => foldName(s.name) === f || (s.full_name && foldName(s.full_name) === f));
+      const fl = firstLast(p.fullName);
+      const same = (s: { name: string; full_name?: string | null }) =>
+        [s.name, s.full_name ?? ''].some((n) => n && (foldName(n) === f || (fl != null && firstLast(n) === fl)));
+      const byFull = [...new Map([...savePlayers, ...otherPlayers].filter(same).map((s) => [s.name, s])).values()];
       if (byFull.length === 1) to = byFull[0].name;
     }
     if (!to && !foldName(p.name).includes(' ')) {

@@ -11070,7 +11070,17 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
            ${squadIds.length ? `OR p.id IN (${squadIds.map(() => '?').join(',')})` : ''}`,
       saveRow?.save_id ?? -1, ...squadIds,
     ) as any[];
-    for (const p of all) Object.assign(fmResolutions, applySaveNames(p.match, p.extras, savePlayers));
+    // Players of any save with a surname in question — matched only by the
+    // full name FM's link carries.
+    const surnames = [...new Set(all.flatMap((p) => p.extras.players.filter((x) => x.fmId == null && x.fullName)
+      .map((x) => String(x.name).toLowerCase().split(/\s+/).pop() ?? '').filter((s) => s.length >= 3)))].slice(0, 40);
+    const others = surnames.length
+      ? await db.all(
+        `SELECT name, full_name FROM players WHERE ${surnames.map(() => '(LOWER(name) = ? OR LOWER(name) LIKE ?)').join(' OR ')}`,
+        ...surnames.flatMap((s) => [s, `% ${s}`]),
+      ) as any[]
+      : [];
+    for (const p of all) Object.assign(fmResolutions, applySaveNames(p.match, p.extras, savePlayers, others));
   }
   // The user's own answers win over the automatic ones.
   const resolutions = { ...fmResolutions, ...(payload.playerNameResolutions || {}) };
