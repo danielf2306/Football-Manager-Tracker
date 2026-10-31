@@ -384,6 +384,52 @@ function shortDate(d: string | null): string {
   return Number.isNaN(x.getTime()) ? d : x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
+/** "Another player": find anyone by a name he goes by — stored, full, or
+ *  the one a save shows — when the suggested ones aren't him. */
+function AnotherPlayer({ onPick }: { onPick: (name: string) => void }) {
+  const [q, setQ] = React.useState('');
+  const [hits, setHits] = React.useState<Array<{ name: string; also: string[] }>>([]);
+  React.useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) { setHits([]); return; }
+    let live = true;
+    const t = setTimeout(() => {
+      fetch(`/api/players/search?q=${encodeURIComponent(term)}`)
+        .then((r) => r.json())
+        .then((j) => { if (live) setHits(Array.isArray(j.players) ? j.players : []); })
+        .catch(() => { if (live) setHits([]); });
+    }, 200);
+    return () => { live = false; clearTimeout(t); };
+  }, [q]);
+  return (
+    <div className="mt-1.5">
+      <input
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="Another player — type a name…"
+        className="field w-full"
+        style={{ fontSize: 12.5 }}
+      />
+      {hits.length > 0 && (
+        <div className="mt-1 rounded-md overflow-hidden" style={{ border: '1px solid var(--line-soft)' }}>
+          {hits.map((h) => (
+            <button
+              key={h.name}
+              type="button"
+              onClick={() => { onPick(h.name); setQ(''); setHits([]); }}
+              className="w-full text-left px-2.5 py-1.5 text-[12.5px]"
+              style={{ color: 'var(--ink)', borderTop: '1px solid var(--line-soft)' }}
+            >
+              {h.name}
+              {h.also.length > 0 && <span style={{ color: 'var(--ink-3)' }}> · {h.also.join(' · ')}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** A match waiting for names (choose + confirm), or one that failed. */
 function AttentionItem({ item, onChanged }: { item: ActivityItem; onChanged: (imported: boolean) => void }) {
   const names = Object.keys(item.ambiguousNames ?? {});
@@ -394,6 +440,8 @@ function AttentionItem({ item, onChanged }: { item: ActivityItem; onChanged: (im
     Object.fromEntries(names.map((n) => [n, true])));
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
+  // A player found by search ("Another player") joins the choices.
+  const [picked, setPicked] = React.useState<Record<string, string>>({});
 
   const post = async (path: string, body?: unknown) => {
     setBusy(true);
@@ -432,8 +480,9 @@ function AttentionItem({ item, onChanged }: { item: ActivityItem; onChanged: (im
             className="field w-full"
             value={choices[n] ?? ''}
             onChange={(next) => setChoices((prev) => ({ ...prev, [n]: next }))}
-            options={(item.ambiguousNames![n] ?? []).map((o) => ({ value: o, label: o }))}
+            options={[...new Set([...(item.ambiguousNames![n] ?? []), ...(picked[n] ? [picked[n]] : [])])].map((o) => ({ value: o, label: o }))}
           />
+          <AnotherPlayer onPick={(name) => { setPicked((prev) => ({ ...prev, [n]: name })); setChoices((prev) => ({ ...prev, [n]: name })); }} />
           <label className="flex items-center gap-2 mt-1 text-[11.5px] cursor-pointer select-none" style={{ color: 'var(--ink-3)' }}>
             <input
               type="checkbox"
