@@ -282,6 +282,10 @@ describe('applySaveNames — an FM27 report name the save knows in full', () => 
     expect(m.players[0].name).toBe('Ratner');
     expect(res).toEqual({ Ratner: 'Ratner' });
   });
+  it('confirms a name the save has (a squad player who hasn\'t played), so the pipeline doesn\'t ask', () => {
+    const m = match([{ name: 'Ratner' }]);
+    expect(applySaveNames(m, pluginMatchExtras(m), [{ name: 'Ratner', full_name: null }])).toEqual({ Ratner: 'Ratner' });
+  });
   it('leaves a player with an FM id, or one the save already has by that name', () => {
     const m = match([{ name: 'Ratner', fm_id: 123 }, { name: 'Marcel Ratnik' }]);
     applySaveNames(m, pluginMatchExtras(m), save);
