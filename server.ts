@@ -507,7 +507,8 @@ app.use('/api/auth', createAuthRouter());
 // uptime monitors (and Render's own probes) can hit them without a session
 // cookie. Both are read-only trivial pings and safe to expose.
 app.get('/api/version', (_req, res) => {
-  res.json({ version: APP_VERSION });
+  // The commit this instance runs — tells whether a fix has gone live.
+  res.json({ version: APP_VERSION, commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? null });
 });
 app.get('/api/keepalive', async (req, res) => {
   try {
@@ -11055,6 +11056,9 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
   const remembered = new Map<string, string>(((await db.all('SELECT ocr_name, resolved_name FROM player_name_resolutions').catch(() => [])) as any[])
     .map((r) => [String(r.ocr_name), String(r.resolved_name)]));
   for (const p of all) Object.assign(fmResolutions, applyNameAliases(p.match, p.extras, remembered));
+  // Players anywhere whose name / full name holds a surname in question —
+  // for the rename below, and offered in the prompt when it can't decide.
+  let surnamePlayers: Array<{ name: string; full_name: string | null }> = [];
   // FM27's report names a player "Ratner" with no FM id: the save's own
   // "Nevot Ratner" (by the full name FM's link carries, else the one
   // save player with that surname) — not a prompt to make a new one.
@@ -11072,15 +11076,18 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
     ) as any[];
     // Players of any save with a surname in question — matched only by the
     // full name FM's link carries.
-    const surnames = [...new Set(all.flatMap((p) => p.extras.players.filter((x) => x.fmId == null && x.fullName)
+    // A contains-search, compared in code (accents, case, any whitespace) —
+    // a stored name with an odd space or a full name only must still be found.
+    const surnames = [...new Set(all.flatMap((p) => p.extras.players.filter((x) => x.fmId == null)
       .map((x) => String(x.name).toLowerCase().split(/\s+/).pop() ?? '').filter((s) => s.length >= 3)))].slice(0, 40);
-    const others = surnames.length
-      ? await db.all(
-        `SELECT name, full_name FROM players WHERE ${surnames.map(() => '(LOWER(name) = ? OR LOWER(name) LIKE ?)').join(' OR ')}`,
-        ...surnames.flatMap((s) => [s, `% ${s}`]),
-      ) as any[]
+    const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    surnamePlayers = surnames.length
+      ? (await db.all(
+        `SELECT name, full_name FROM players WHERE ${surnames.map(() => '(LOWER(name) LIKE ? OR LOWER(full_name) LIKE ?)').join(' OR ')}`,
+        ...surnames.flatMap((s) => [`%${s}%`, `%${s}%`]),
+      ) as any[]).filter((r) => surnames.some((s) => [r.name, r.full_name ?? ''].some((n: string) => fold(n).split(' ').includes(fold(s)))))
       : [];
-    for (const p of all) Object.assign(fmResolutions, applySaveNames(p.match, p.extras, savePlayers, others));
+    for (const p of all) Object.assign(fmResolutions, applySaveNames(p.match, p.extras, savePlayers, surnamePlayers));
   }
   // The user's own answers win over the automatic ones.
   const resolutions = { ...fmResolutions, ...(payload.playerNameResolutions || {}) };
@@ -11134,7 +11141,17 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
     return { status: out.status, body: { ...out.body, inboxId } };
   }
   if (out.body?.needsResolution) {
-    const result = { ambiguousNames: out.body.ambiguousNames };
+    // The pipeline offers this save's look-alikes; add anyone sharing the
+    // surname (another save's row, a squad player yet to play) so the
+    // right one can be picked rather than created anew.
+    const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const ambiguous: Record<string, string[]> = { ...(out.body.ambiguousNames || {}) };
+    for (const [name, opts] of Object.entries(ambiguous)) {
+      const last = fold(name).split(' ').pop() ?? '';
+      const extra = surnamePlayers.map((r) => r.name).filter((n) => n !== name && fold(n).split(' ').pop() === last && !opts.includes(n));
+      if (extra.length) ambiguous[name] = [opts[0], ...[...new Set(extra)], ...opts.slice(1)];
+    }
+    const result = { ambiguousNames: ambiguous };
     await finishPluginEvent(inboxId, 'needs_resolution', result, null);
     // Nothing on screen tells the user a match is stuck — the push does.
     try {
