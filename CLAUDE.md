@@ -428,7 +428,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   carries (`reportPlayers` passes `full_name`) — exact or first + last
   name, looked up in ANY save (players are global; the FM27 save may not
   have played him yet) — else the ONE save player (its matches + the
-  stored squad) with that surname; two namesakes stay a prompt.
+  stored squad) with that surname; two namesakes stay a prompt. A save's
+  shown full names (`player_save_full_names`) count as full names — the
+  row itself may be stored under another name. A prompt adds every player
+  sharing the surname to its options, and the plugin screen's "Another
+  player" box searches `GET /api/players/search?q=` (stored, full and
+  shown names) to pick anyone.
 - **Not our match**: FM27 can run other clubs' matches through the full
   engine and the recorder hears their whistle (three "vs Bnei Sakhnin /
   Hapoel Haifa" matches the user never played). `processPluginMatches`

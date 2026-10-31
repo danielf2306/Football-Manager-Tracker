@@ -11074,6 +11074,10 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
            ${squadIds.length ? `OR p.id IN (${squadIds.map(() => '?').join(',')})` : ''}`,
       saveRow?.save_id ?? -1, ...squadIds,
     ) as any[];
+    // The full name this save shows for a player (player_save_full_names)
+    // is his name as much as the row's — the row may be stored otherwise.
+    const shown = await db.all('SELECT player_name AS name, full_name FROM player_save_full_names WHERE save_id = ?', saveRow?.save_id ?? -1).catch(() => []) as any[];
+    savePlayers.push(...shown);
     // Players of any save with a surname in question — matched only by the
     // full name FM's link carries.
     // A contains-search, compared in code (accents, case, any whitespace) —
@@ -11085,7 +11089,10 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
       ? (await db.all(
         `SELECT name, full_name FROM players WHERE ${surnames.map(() => '(LOWER(name) LIKE ? OR LOWER(full_name) LIKE ?)').join(' OR ')}`,
         ...surnames.flatMap((s) => [`%${s}%`, `%${s}%`]),
-      ) as any[]).filter((r) => surnames.some((s) => [r.name, r.full_name ?? ''].some((n: string) => fold(n).split(' ').includes(fold(s)))))
+      ) as any[]).concat(await db.all(
+        `SELECT player_name AS name, full_name FROM player_save_full_names WHERE ${surnames.map(() => 'LOWER(full_name) LIKE ?').join(' OR ')}`,
+        ...surnames.map((s) => `%${s}%`),
+      ).catch(() => []) as any[]).filter((r) => surnames.some((s) => [r.name, r.full_name ?? ''].some((n: string) => fold(n).split(' ').includes(fold(s)))))
       : [];
     for (const p of all) Object.assign(fmResolutions, applySaveNames(p.match, p.extras, savePlayers, surnamePlayers));
   }
@@ -11148,7 +11155,8 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
     const ambiguous: Record<string, string[]> = { ...(out.body.ambiguousNames || {}) };
     for (const [name, opts] of Object.entries(ambiguous)) {
       const last = fold(name).split(' ').pop() ?? '';
-      const extra = surnamePlayers.map((r) => r.name).filter((n) => n !== name && fold(n).split(' ').pop() === last && !opts.includes(n));
+      const extra = surnamePlayers.filter((r) => r.name !== name && [r.name, r.full_name ?? ''].some((n) => n && fold(n).split(' ').pop() === last))
+        .map((r) => r.name).filter((n) => !opts.includes(n));
       if (extra.length) ambiguous[name] = [opts[0], ...[...new Set(extra)], ...opts.slice(1)];
     }
     const result = { ambiguousNames: ambiguous };
@@ -21428,6 +21436,31 @@ app.get('/api/seasons/:id/transfers', async (req, res) => {
 });
 
 // Get all players (for search/autocomplete)
+/** Players by any name they go by — the row's, its full name, or a save's
+ *  shown full name — for picking the right one by hand (the plugin
+ *  screen's "Another player"). */
+app.get('/api/players/search', async (req, res) => {
+  try {
+    const q = String(req.query.q ?? '').trim().toLowerCase();
+    if (q.length < 2) return res.json({ players: [] });
+    const like = `%${q}%`;
+    const rows = await db.all(
+      `SELECT p.name, p.full_name, NULL AS shown FROM players p WHERE LOWER(p.name) LIKE ? OR LOWER(COALESCE(p.full_name, '')) LIKE ?
+       UNION SELECT f.player_name AS name, NULL AS full_name, f.full_name AS shown FROM player_save_full_names f WHERE LOWER(f.full_name) LIKE ?`,
+      like, like, like,
+    ) as any[];
+    const byName = new Map<string, { name: string; also: string[] }>();
+    for (const r of rows) {
+      const e = byName.get(r.name) ?? { name: r.name, also: [] };
+      for (const n of [r.full_name, r.shown]) if (n && n !== r.name && !e.also.includes(n)) e.also.push(n);
+      byName.set(r.name, e);
+    }
+    res.json({ players: [...byName.values()].slice(0, 12) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/players', async (req, res) => {
   try {
     const players = await db.all('SELECT id, name, position, birth_date, secondary_positions, retired FROM players ORDER BY name ASC');
