@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { KpiTile } from '@/src/components/ui/KpiTile';
 import { EmptyState } from '@/src/components/ui/EmptyState';
-import { prefetchFetch } from '../hooks/useFetch';
+import { prefetchFetch, useFetch } from '../hooks/useFetch';
 import { TransfersSection } from './TransfersSection';
 import { useLineup } from '../hooks/useLineup';
 import { avgOf } from '../lib/bestXI';
@@ -259,6 +259,8 @@ export const SquadList = React.memo(function SquadList({
             onSelectPlayer={onSelectPlayer}
             onPrefetchPlayer={prefetchPlayer}
           />
+
+          <NotPlayedYet saveId={saveId} players={players} onSelectPlayer={onSelectPlayer} />
         </div>
       </div>
 
@@ -269,6 +271,47 @@ export const SquadList = React.memo(function SquadList({
     </div>
   );
 });
+
+type SquadMember = { id: number; name: string; position: string | null; shirt_number: number | null; birth_date: string | null; is_regen?: number | null; retired?: number | null };
+
+/** Squad players FM lists who haven't played this season (a reserve
+ *  keeper, a new signing) — from the plugin's last squad read. Tapping one
+ *  opens his card, so a missing birth date can be added. */
+function NotPlayedYet({ saveId, players, onSelectPlayer }: { saveId: number; players: SquadPlayer[]; onSelectPlayer?: (p: SquadPlayer) => void }) {
+  const { data } = useFetch<{ players: SquadMember[] }>(`/api/saves/${saveId}/squad-members`);
+  const played = React.useMemo(() => new Set(players.map((p) => p.name)), [players]);
+  const rest = (data?.players ?? []).filter((m) => !played.has(m.name) && !m.retired);
+  if (rest.length === 0) return null;
+  return (
+    <div className="mt-4">
+      <span className="block text-[12px] font-bold uppercase tracking-[0.13em] mb-2" style={{ color: 'var(--ink-3)' }}>
+        Not played yet · {rest.length}
+      </span>
+      <div className="rounded-xl border border-[color:var(--line-soft)] overflow-hidden">
+        {rest.map((m, i) => (
+          <button
+            key={m.id}
+            type="button"
+            onClick={() => onSelectPlayer?.({ id: m.id, name: m.name, position: m.position, shirt_number: m.shirt_number, goals: 0, assists: 0, matches_played: 0, avg_rating: null })}
+            className={'fmx-press w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-white/[0.02]' + (i ? ' border-t border-[color:var(--line-soft)]' : '')}
+          >
+            <span className="w-7 text-center text-[12px] font-bold tabular-nums" style={{ color: 'var(--ink-3)' }}>{m.shirt_number ?? '–'}</span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-[13px] font-semibold truncate" style={{ color: 'var(--ink)' }}>{m.name}</span>
+              <span className="block text-[10.5px]" style={{ color: 'var(--ink-3)' }}>{m.position ?? 'Position unknown'}</span>
+            </span>
+            {!m.birth_date && !m.is_regen && (
+              <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ color: 'var(--warn, var(--gold))', border: '1px solid currentColor' }}>
+                No birth date
+              </span>
+            )}
+            <span className="text-[13px] shrink-0" style={{ color: 'var(--ink-4)' }}>›</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function RoleChip({
   active,

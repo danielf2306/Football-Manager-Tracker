@@ -12150,6 +12150,45 @@ const PLAYER_SQUAD_COLUMNS = new Set(['fm_id', 'full_name', 'shirt_number', 'pos
 
 /** Squad → First Team: shirt numbers, positions, FM ids and full names;
  *  squad players the app doesn't know yet are added. */
+/** The last squad the plugin read for a save: app_config `plugin_squad:<saveId>`. */
+const SQUAD_KEY_PREFIX = 'plugin_squad:';
+
+async function setConfigJson(key: string, value: unknown): Promise<void> {
+  const v = JSON.stringify(value);
+  const r = await db.run('UPDATE app_config SET value = ?, updated_at = CURRENT_TIMESTAMP WHERE key = ?', v, key);
+  if (!Number((r as { changes?: number }).changes)) await db.run('INSERT INTO app_config (key, value) VALUES (?, ?)', key, v);
+}
+
+/** The save's squad as FM last listed it (plus anyone an open birth-date
+ *  alert names) — so a player who hasn't played yet, like a reserve
+ *  keeper, can still be opened and filled in. The Squad tab shows the
+ *  ones its season table doesn't. */
+app.get('/api/saves/:id/squad-members', async (req, res) => {
+  try {
+    const saveId = Number(req.params.id);
+    if (!Number.isFinite(saveId)) return res.status(400).json({ error: 'invalid saveId' });
+    const stored = await db.get('SELECT value, updated_at FROM app_config WHERE key = ?', `${SQUAD_KEY_PREFIX}${saveId}`) as any;
+    const ids = new Set<number>();
+    try { for (const id of JSON.parse(stored?.value ?? '{}').playerIds ?? []) ids.add(Number(id)); } catch { /* none */ }
+    const alerts = await db.all(
+      `SELECT data_json FROM push_events WHERE category = 'missing_birth_date' AND resolved_at IS NULL AND event_key LIKE ?`,
+      `missing_birth_date:save:${saveId}:%`,
+    ).catch(() => []) as any[];
+    for (const a of alerts) {
+      try { for (const id of String(JSON.parse(a.data_json ?? '{}').playerIds ?? '').split(',')) if (Number(id) > 0) ids.add(Number(id)); } catch { /* skip */ }
+    }
+    if (ids.size === 0) return res.json({ players: [], readAt: null });
+    const list = [...ids];
+    const players = await db.all(
+      `SELECT id, name, position, shirt_number, birth_date, fm_id, is_regen, retired FROM players WHERE id IN (${list.map(() => '?').join(',')}) ORDER BY name`,
+      ...list,
+    ) as any[];
+    res.json({ players, readAt: stored?.updated_at ?? null });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 async function importSquadScreen(target: PluginTarget, squad: Squad) {
   const saveId = await saveIdOfSeason(target);
   const known = await saveKnownPlayers(target, saveId, squad.players.map((p) => p.fmId));
@@ -12183,6 +12222,8 @@ async function importSquadScreen(target: PluginTarget, squad: Squad) {
     const fmIds = squad.players.map((p) => p.fmId);
     const ids = (await db.all(`SELECT id FROM players WHERE fm_id IN (${fmIds.map(() => '?').join(',')})`, ...fmIds) as any[]).map((r) => Number(r.id));
     const season = await ourSeasonTeam(target.seasonId);
+    // The squad as FM lists it — the Squad tab shows who hasn't played yet.
+    if (saveId && ids.length) await setConfigJson(`${SQUAD_KEY_PREFIX}${saveId}`, { at: new Date().toISOString(), playerIds: ids });
     const { checkMissingBirthDateAndPush } = await import('./src/pushTriggers.js');
     if (saveId) missingBirthDates = await checkMissingBirthDateAndPush(db, saveId, ids, season?.team_color ?? null);
   } catch (err: any) { console.warn('[plugin] birth-date alerts failed:', err.message); }

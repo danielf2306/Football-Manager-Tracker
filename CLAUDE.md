@@ -570,7 +570,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   don't need one) get ONE sticky `missing_birth_date` alert per save
   listing them (ids in `data.playerIds`); a later read adds new names
   by replacing it, and `sweepResolvedBirthDatePushes` clears it once every
-  listed player has a date. The read-only report
+  listed player has a date. Each squad read is kept per save
+  (`app_config` `plugin_squad:<saveId>`); `GET /api/saves/:id/squad-members`
+  returns it plus anyone an open birth-date alert names, and the Squad tab
+  lists those without a season row under "Not played yet" (a reserve
+  keeper), tappable to his card. The read-only report
   `GET /api/players/birth-dates` (`src/birthDatesPage.ts`; HTML or JSON,
   `?saveId=`) lists every player of a save with FM id, shirt and birth
   date, the missing first, plus rows that may be one person twice. Shirt numbers are mirrored into `hall_of_fame`, which the UI
