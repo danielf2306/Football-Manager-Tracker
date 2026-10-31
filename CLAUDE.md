@@ -515,8 +515,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   stage** screen (`groups-list…/group-table…/Items`, one table per group,
   named by its StageName) is read by `parseLeagueTables` (`group` set) and
   stored by `importCupGroupTable` as one snapshot per group (competition =
-  the cup, label = "Group A"; a newer read replaces it; each group its own
-  plugin event). The cup chip draws them above the tree (`CupGroupTables`)
+  the cup, label = "Group A"; a read whose rows differ replaces it —
+  compared row by row with `sameTableContent`, never by the most games
+  played, which stays put once the leaders reach it; each group its own
+  plugin event, pushed with OUR games + points in the key). The cup chip draws them above the tree (`CupGroupTables`)
   and shows whenever the cup has in-game data, before our first match.
 - **Screens** (`POST /api/plugin/screens`, `src/pluginScreens.ts`): the
   plugin sends raw FM UI binding lines ("path = value"), cut down by a line

@@ -219,7 +219,9 @@ export function tableUpdateMessage(t: {
   const move = t.previousPosition == null || t.previousPosition === t.position ? ''
     : t.position < t.previousPosition ? ` (up from ${ord(t.previousPosition)})` : ` (down from ${ord(t.previousPosition)})`;
   return {
-    eventKey: `table:${t.seasonId}:${t.competition}:${t.played}`,
+    // Points too: a cup group's row can change with the games count it
+    // was last pushed at (and a re-read of the same table still dedupes).
+    eventKey: `table:${t.seasonId}:${t.competition}:${t.played}:${t.points}`,
     category: 'league_table_update',
     title: `📊 ${t.competition} — ${ord(t.position)}${move}`,
     body: `${t.points} pts after ${t.played} ${t.played === 1 ? 'game' : 'games'}.`,

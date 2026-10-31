@@ -11931,11 +11931,21 @@ async function importReportScreen(target: PluginTarget, report: MatchReport, bod
 async function importCupGroupTable(target: PluginTarget, table: LeagueTable, competition: string, eventId?: string) {
   const group = String(table.group ?? '').trim() || 'Group';
   const played = Math.max(...table.rows.map((r) => r.played));
-  const same = await db.get(
-    'SELECT id FROM league_table_snapshots WHERE season_id = ? AND competition = ? AND label = ? AND matches_played_at_upload = ?',
-    target.seasonId, competition, group, played,
+  // One snapshot per group, replaced by any read that differs. The most
+  // games anyone has played isn't enough to tell — once the leaders have
+  // played four, our own fourth match moves nothing but the rows.
+  const stored = await db.get(
+    'SELECT id FROM league_table_snapshots WHERE season_id = ? AND competition = ? AND label = ? ORDER BY id DESC LIMIT 1',
+    target.seasonId, competition, group,
   ) as any;
-  if (same) return { kind: 'league_table', status: 'unchanged', competition, group, played };
+  if (stored) {
+    const entries = await db.all(
+      'SELECT team_name, position, matches_played, points, goals_for, goals_against FROM league_table_entries WHERE snapshot_id = ?',
+      stored.id,
+    ) as StoredEntry[];
+    const incoming = table.rows.map((r) => ({ team: normalizeClubName(r.team), position: r.position, played: r.played, points: r.points, goalsFor: r.goalsFor, goalsAgainst: r.goalsAgainst }));
+    if (entries.length === incoming.length && sameTableContent(entries, incoming)) return { kind: 'league_table', status: 'unchanged', competition, group, played };
+  }
   const rec = await recordPluginEvent('league_table', { eventId, seasonId: target.seasonId, table }, target);
   if (rec.existing) return { kind: 'league_table', status: rec.existing.status, inboxId: rec.id, duplicateEvent: true };
   let snapshotId = 0;
@@ -11967,7 +11977,7 @@ async function importCupGroupTable(target: PluginTarget, table: LeagueTable, com
       const { tableUpdateMessage } = await import('./src/pluginPushes.js');
       const { sendPush } = await import('./src/push.js');
       await sendPush(db, tableUpdateMessage({
-        seasonId: target.seasonId, competition: `${competition} · ${group}`, played,
+        seasonId: target.seasonId, competition: `${competition} · ${group}`, played: ourRow.played,
         position: ourRow.position, points: ourRow.points, previousPosition: null, teamColor: season?.team_color ?? null,
       }));
     }
