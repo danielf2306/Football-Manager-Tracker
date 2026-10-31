@@ -32,7 +32,7 @@ import { sanitizeTeamStats, type MatchTeamStats } from './matchTeamStats';
 
 /** Keep in sync with Plugin's ScreenCapture.LineFilter (C#). */
 export const SCREEN_LINE_FILTER =
-  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDa(te|y)$|FixtureSchedule\d+\/|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$|\/PlayerStatsExpanded\d+\/.*\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/binding\/Name|\d+\/3\/Person\/UniqueId)$|\/TileVariables\d+\/IsFixture\d+\/items\d+\/[0-9A-F]+\/(ReportTeamSetter\d+\/)?row\/(TimeString|IncidentType|TeamSelectionIndex|Player\/InitialSurname|Player2\/InitialSurname)$|^\.\/[0-9a-f]{32}[0-9A-F]+\/Fixture\/(Result|FixtureDate)$|\/Fixture\/(PlayerOfTheMatch\/Name|PlayerOfTheMatchRating|Stadium\/NameForComp|Weather\/WeatherWindDescriptionString)$|\/(Home|Away)Team\d+\/(Team\/Name|Fixture\/(Home|Away)TeamManager\/Name)$|\/0\/comp\/Name$|\/(home|away)Stats\/|\/ishometeam$|\/shotmapreference\/Shots[A-Za-z]+$|\/_remap\d+\/(Home|Away)ShotMap$|\/tactic-positions\d+\/[0-9A-F]+\/(Position\/MatchRating|2\/Position\/(Player\/ShirtName|SquadNumber|ScoredInMatch|RedCardedInMatch|MatchWasSubbedOn))$|\/reportteamremapper[0-9A-F]+\/StreamedTable[0-9A-F]+\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/1\/_remap0\/InitialSurname)$|\/Items\/[0-9A-F]+\/(binding\/[A-Z][A-Za-z]+|[0-9A-F]+\/binding\/Name|[0-9A-F]+\/2\/3\/1\/Person\/UniqueId|[0-9A-F]+\/Player\/SquadNumber)$|\/group-table\d+\/Items\/[0-9A-F]+\/([0-9A-F]+\/)+(row\/LeagueGames(Won|Drawn|Lost)|Team\/LeagueTableName)$|^\.\/[0-9a-f]{32}[0-9A-F]+\/\d+\/\d+\/SpeakToVariables\d+\/BindingVariables\d+\/comp\/Name$|\/items0\/[0-9A-F]+\/1\/([0-9A-F]+\/(Team\/Name|_remap0\/(Home|Away)Team)|row\/(HomeScore|AwayScore|AggregateHomeScore|AggregateAwayScore|ScoreType|HomeResultType|AwayResultType)|is(Home|Away)TeamGreyedOut)$)/;
+  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDa(te|y)$|FixtureSchedule\d+\/|\/BindingVariables0\/2\/4\/3\/A\/0\/6\/3\/[0-9A-F]+\/6\/Items\/[0-9A-F]+\/[0-9A-F]+\/(_remap0\/Fixture\/FixtureDate|Team\/Name|2\/binding\/MatchVenueShort|binding\/HasResult|HasData1\/binding\/ResultLinkableNoSpaces|comp\/ShortName)$|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$|\/PlayerStatsExpanded\d+\/.*\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/binding\/Name|\d+\/3\/Person\/UniqueId)$|\/TileVariables\d+\/IsFixture\d+\/items\d+\/[0-9A-F]+\/(ReportTeamSetter\d+\/)?row\/(TimeString|IncidentType|TeamSelectionIndex|Player\/InitialSurname|Player2\/InitialSurname)$|^\.\/[0-9a-f]{32}[0-9A-F]+\/Fixture\/(Result|FixtureDate)$|\/Fixture\/(PlayerOfTheMatch\/Name|PlayerOfTheMatchRating|Stadium\/NameForComp|Weather\/WeatherWindDescriptionString)$|\/(Home|Away)Team\d+\/(Team\/Name|Fixture\/(Home|Away)TeamManager\/Name)$|\/0\/comp\/Name$|\/(home|away)Stats\/|\/ishometeam$|\/shotmapreference\/Shots[A-Za-z]+$|\/_remap\d+\/(Home|Away)ShotMap$|\/tactic-positions\d+\/[0-9A-F]+\/(Position\/MatchRating|2\/Position\/(Player\/ShirtName|SquadNumber|ScoredInMatch|RedCardedInMatch|MatchWasSubbedOn))$|\/reportteamremapper[0-9A-F]+\/StreamedTable[0-9A-F]+\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/1\/_remap0\/InitialSurname)$|\/Items\/[0-9A-F]+\/(binding\/[A-Z][A-Za-z]+|[0-9A-F]+\/binding\/Name|[0-9A-F]+\/2\/3\/1\/Person\/UniqueId|[0-9A-F]+\/Player\/SquadNumber)$|\/group-table\d+\/Items\/[0-9A-F]+\/([0-9A-F]+\/)+(row\/LeagueGames(Won|Drawn|Lost)|Team\/LeagueTableName)$|^\.\/[0-9a-f]{32}[0-9A-F]+\/\d+\/\d+\/SpeakToVariables\d+\/BindingVariables\d+\/comp\/Name$|\/items0\/[0-9A-F]+\/1\/([0-9A-F]+\/(Team\/Name|_remap0\/(Home|Away)Team)|row\/(HomeScore|AwayScore|AggregateHomeScore|AggregateAwayScore|ScoreType|HomeResultType|AwayResultType)|is(Home|Away)TeamGreyedOut)$)/;
 
 export interface BindingLine { path: string; value: string }
 
@@ -793,6 +793,36 @@ export function parseSchedule(lines: BindingLine[]): Schedule | null {
     items.set(m[1], it);
   }
   const fixtures: ScheduleFixture[] = [];
+  // FM27: no FixtureSchedule — the screen's side tile lists the club's
+  // fixtures, one column per field (the first row has an extra column, so
+  // each field is found by what it binds, never by its column number).
+  const fm27 = new Map<string, Record<string, string>>();
+  for (const { path, value } of lines) {
+    const m = path.match(/\/BindingVariables0\/2\/4\/3\/A\/0\/6\/3\/[0-9A-F]+\/6\/Items\/([0-9A-F]+)\/[0-9A-F]+\/(_remap0\/Fixture\/FixtureDate|Team\/Name|2\/binding\/MatchVenueShort|binding\/HasResult|HasData1\/binding\/ResultLinkableNoSpaces|comp\/ShortName)$/);
+    if (!m) continue;
+    const it = fm27.get(m[1]) ?? {};
+    if (!(m[2] in it)) it[m[2]] = value;
+    fm27.set(m[1], it);
+  }
+  for (const it of fm27.values()) {
+    const date = decodeGameDate(it['_remap0/Fixture/FixtureDate']);
+    const opp = it['Team/Name'] ? decodeLinkText(it['Team/Name']).display : '';
+    if (!date || !opp) continue;
+    const v = (it['2/binding/MatchVenueShort'] ?? '').toUpperCase();
+    const played = bool(it['binding/HasResult']);
+    const res = it['HasData1/binding/ResultLinkableNoSpaces'];
+    const comp = it['comp/ShortName'] ? decodeLinkText(it['comp/ShortName']) : null;
+    fixtures.push({
+      date,
+      opponent: opp,
+      venue: v === 'A' ? 'away' : v === 'N' ? 'neutral' : 'home',
+      // The tile shows FM's short code ("IPL"); its tooltip names it.
+      competition: comp ? (comp.full || (comp.display === 'FR' ? 'Friendly' : comp.display) || null) : null,
+      kickoff: null,
+      played,
+      result: played && res ? decodeLinkText(res).display || null : null,
+    });
+  }
   for (const it of items.values()) {
     const date = decodeGameDate(it['Fixture/FixtureDate']);
     const opp = it['2/Club/ShortName'] ? decodeLinkText(it['2/Club/ShortName']).display : '';

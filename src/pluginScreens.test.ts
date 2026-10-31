@@ -672,6 +672,18 @@ describe('parseSchedule', () => {
     expect(next[2].competition).toMatch(/Champions League/);
     expect(s.fixtures.filter((f) => f.played).every((f) => f.result && f.date <= '2027-02-21')).toBe(true);
   });
+  it("FM27: reads the screen's side tile (no FixtureSchedule) — results and the next matches", () => {
+    const s = parseSchedule(fixture('fm27-schedule-tile'))!;
+    expect(s.gameDate).toBe('2026-08-29');
+    expect(s.fixtures).toHaveLength(20);
+    const next = s.fixtures.filter((f) => !f.played);
+    expect(next).toHaveLength(12);
+    expect(next[0]).toMatchObject({ date: '2026-08-29', opponent: 'Beitar Jerusalem', venue: 'home', competition: 'Ligat TOTO Winner', result: null });
+    expect(next[next.length - 1]).toMatchObject({ date: '2026-12-01', opponent: "Hapoel Be'er-Sheva", venue: 'neutral', competition: 'Toto Cup Al' });
+    // The first row carries an extra column — still read by what it binds.
+    expect(s.fixtures[0]).toMatchObject({ date: '2026-07-22', opponent: 'Portimonense', competition: 'Friendly', played: true, result: '3 - 0' });
+    expect(s.fixtures.find((f) => f.date === '2026-08-16')).toMatchObject({ opponent: 'Hapoel Tel-Aviv', venue: 'away', result: '0 - 1' });
+  });
 });
 
 describe('parseSquad — Squad → First Team', () => {
