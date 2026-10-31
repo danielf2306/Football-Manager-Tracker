@@ -376,6 +376,7 @@ export function applySaveNames(
 ): Record<string, string> {
   const exact = new Set(savePlayers.map((p) => foldName(p.name)));
   const rename = new Map<string, string>();
+  const same = new Set<string>();
   const firstLast = (s: string) => { const w = foldName(s).split(' '); return w.length > 1 ? `${w[0]} ${w[w.length - 1]}` : null; };
   for (const p of extras.players) {
     if (p.fmId != null || exact.has(foldName(p.name))) continue;
@@ -393,8 +394,13 @@ export function applySaveNames(
       if (bySurname.length === 1) to = bySurname[0].name;
     }
     if (to && to !== p.name) rename.set(p.name, to);
+    // Already his stored name ("Ratner", full name Nevot Ratner) — but not
+    // yet played in this save, so the pipeline would still ask: tell it.
+    else if (to) same.add(to);
   }
-  return renamePlayers(match, extras, rename);
+  const resolutions = renamePlayers(match, extras, rename);
+  for (const n of same) resolutions[n] = n;
+  return resolutions;
 }
 
 function renamePlayers(match: Record<string, unknown>, extras: PluginMatchExtras, rename: Map<string, string>): Record<string, string> {
