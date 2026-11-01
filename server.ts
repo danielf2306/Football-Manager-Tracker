@@ -19685,11 +19685,13 @@ app.put('/api/players/:id', async (req, res) => {
           SELECT COUNT(*) as matches,
                  SUM(mps.goals) as goals,
                  SUM(mps.assists) as assists,
-                 ROUND(AVG(CASE WHEN mps.rating > 0 THEN mps.rating END), 2) as avg_rating
+                 AVG(CASE WHEN mps.rating > 0 THEN mps.rating END) as avg_rating
           FROM match_player_stats mps
           WHERE mps.player_id = ?
         `, pid) as any;
-        return stats;
+        // Rounded here: Postgres has no ROUND(double precision, int).
+        const avg = stats?.avg_rating != null ? Number(stats.avg_rating) : null;
+        return { ...stats, avg_rating: avg != null && Number.isFinite(avg) ? Math.round(avg * 100) / 100 : null };
       };
 
       const currentPlayer = await db.get('SELECT id, name, position FROM players WHERE id = ?', playerId) as any;
