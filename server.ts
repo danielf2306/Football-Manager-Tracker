@@ -19691,15 +19691,41 @@ app.put('/api/players/:id', async (req, res) => {
         `, pid) as any;
         // Rounded here: Postgres has no ROUND(double precision, int).
         const avg = stats?.avg_rating != null ? Number(stats.avg_rating) : null;
-        return { ...stats, avg_rating: avg != null && Number.isFinite(avg) ? Math.round(avg * 100) / 100 : null };
+        // Where he played (players are global): each save + club, its FM,
+        // the seasons and apps — so the user can tell two Davids apart.
+        const saves = await db.all(`
+          SELECT sv.name AS save_name, sv.game_version, t.team_name,
+                 COUNT(DISTINCT m.id) AS apps, MIN(s.name) AS first_season, MAX(s.name) AS last_season
+            FROM match_player_stats mps
+            JOIN matches m ON m.id = mps.match_id
+            JOIN seasons s ON s.id = m.season_id
+            JOIN tenures t ON t.id = s.tenure_id
+            JOIN saves sv ON sv.id = t.save_id
+           WHERE mps.player_id = ?
+           GROUP BY sv.id, sv.name, sv.game_version, t.team_name
+           ORDER BY MAX(s.name) DESC`, pid) as any[];
+        return {
+          matches: Number(stats?.matches) || 0,
+          goals: Number(stats?.goals) || 0,
+          assists: Number(stats?.assists) || 0,
+          avg_rating: avg != null && Number.isFinite(avg) ? Math.round(avg * 100) / 100 : null,
+          saves: saves.map((r) => ({
+            save: r.save_name, game: r.game_version || 'FM26', club: r.team_name,
+            apps: Number(r.apps) || 0, seasons: r.first_season === r.last_season ? r.first_season : `${r.first_season}–${r.last_season}`,
+          })),
+        };
       };
+      const playerCard = (pid: number) => db.get(
+        'SELECT id, name, position, full_name, fm_id, birth_date, shirt_number FROM players WHERE id = ?', pid,
+      ) as Promise<any>;
 
-      const currentPlayer = await db.get('SELECT id, name, position FROM players WHERE id = ?', playerId) as any;
+      const currentPlayer = await playerCard(Number(playerId));
+      const existingPlayer = { ...existing, ...(await playerCard(existing.id)) };
       return res.status(409).json({
         error: 'conflict',
         message: `Player "${name}" already exists`,
         currentPlayer: { ...currentPlayer, stats: await getPlayerStats(Number(playerId)) },
-        existingPlayer: { ...existing, stats: await getPlayerStats(existing.id) },
+        existingPlayer: { ...existingPlayer, stats: await getPlayerStats(existing.id) },
       });
     }
 

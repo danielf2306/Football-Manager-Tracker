@@ -124,13 +124,26 @@ type PlayerStats = {
   goals: number;
   assists: number;
   avg_rating: number | null;
+  /** Where he played — players are global, so a name can span saves. */
+  saves?: Array<{ save: string; game: string; club: string | null; apps: number; seasons: string | null }>;
+};
+
+type ConflictPlayer = {
+  id: number;
+  name: string;
+  position: string | null;
+  full_name?: string | null;
+  fm_id?: number | null;
+  birth_date?: string | null;
+  shirt_number?: number | null;
+  stats: PlayerStats;
 };
 
 type ConflictState = {
   message: string;
   attemptedName: string;
-  currentPlayer: { id: number; name: string; position: string | null; stats: PlayerStats };
-  existingPlayer: { id: number; name: string; position: string | null; stats: PlayerStats };
+  currentPlayer: ConflictPlayer;
+  existingPlayer: ConflictPlayer;
 };
 
 type Transfer = {
@@ -1381,11 +1394,18 @@ function ConflictOption({
 }: {
   label: string;
   sub: string;
-  player: { name: string; position: string | null; stats: PlayerStats };
+  player: ConflictPlayer;
   disabled: boolean;
   onClick: () => void;
 }) {
   const { stats } = player;
+  const who = [
+    player.full_name && player.full_name !== player.name ? player.full_name : null,
+    player.position,
+    player.shirt_number ? `#${player.shirt_number}` : null,
+    player.birth_date ? `born ${player.birth_date}` : null,
+    player.fm_id ? `FM id ${player.fm_id}` : 'no FM id',
+  ].filter(Boolean).join(' · ');
   return (
     <button
       type="button"
@@ -1396,6 +1416,24 @@ function ConflictOption({
     >
       <p className="text-sm font-semibold text-[color:var(--ink)]">{label}</p>
       <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">{sub}</p>
+      <div className="mt-2 rounded-md px-2.5 py-2" style={{ background: 'var(--surface)', border: '1px solid var(--line-soft)' }}>
+        <p className="text-[13px] font-semibold text-[color:var(--ink)]">
+          Now stored as "{player.name}"
+        </p>
+        <p className="text-[11px] text-[color:var(--ink-2)] mt-0.5">{who}</p>
+        {stats.saves && stats.saves.length > 0 ? (
+          <ul className="mt-1.5 space-y-0.5">
+            {stats.saves.map((s) => (
+              <li key={`${s.save}|${s.club}`} className="text-[11px] text-[color:var(--ink-2)]">
+                <span className="font-semibold text-[color:var(--ink)]">{s.save}</span>
+                {' '}({s.game}){s.club ? ` · ${s.club}` : ''}{s.seasons ? ` · ${s.seasons}` : ''} · {s.apps} {s.apps === 1 ? 'app' : 'apps'}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[11px] text-[color:var(--ink-3)] mt-1">No matches in any save</p>
+        )}
+      </div>
       <div className="mt-2 grid grid-cols-4 gap-2 text-center">
         <Stat label="Apps" value={Number(stats.matches) || 0} />
         <Stat label="Goals" value={Number(stats.goals) || 0} />
