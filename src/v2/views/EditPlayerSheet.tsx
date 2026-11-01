@@ -1,4 +1,5 @@
 import * as React from 'react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
   Sheet,
   SheetTitle,
@@ -1322,18 +1323,20 @@ function MergeConflictDialog({
   onPickCurrent: () => void;
   onPickExisting: () => void;
 }) {
+  // A Radix dialog of its own: opened from inside the (modal) edit sheet, a
+  // plain fixed <div> sat outside the sheet's portal — hidden behind it and
+  // unclickable — so the save looked like it did nothing.
   return (
-    <div
-      role="dialog"
-      aria-label="Merge players"
-      className="fixed inset-0 z-[70] flex items-end md:items-center md:justify-center bg-black/70 backdrop-blur-sm"
-    >
-      <div
-        className="w-full md:max-w-md p-4 md:p-5 md:m-4 space-y-3 border-t md:border md:rounded-2xl"
-        style={{ background: 'var(--surface)', borderColor: 'var(--line)' }}
-      >
+    <DialogPrimitive.Root open onOpenChange={(o) => { if (!o && !saving) onCancel(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/70 backdrop-blur-sm" />
+        <DialogPrimitive.Content
+          aria-describedby={undefined}
+          className="fixed z-[71] inset-x-0 bottom-0 md:inset-auto md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2 w-full md:max-w-md p-4 md:p-5 space-y-3 border-t md:border md:rounded-2xl max-h-[90vh] overflow-y-auto"
+          style={{ background: 'var(--surface)', borderColor: 'var(--line)' }}
+        >
         <div>
-          <p className="text-base font-bold text-[color:var(--ink)]" style={{ fontFamily: 'var(--font-exp)' }}>Merge players?</p>
+          <DialogPrimitive.Title className="text-base font-bold text-[color:var(--ink)]" style={{ fontFamily: 'var(--font-exp)' }}>Merge players?</DialogPrimitive.Title>
           <p className="text-[11px] text-[color:var(--ink-3)] mt-1">{conflict.message}</p>
         </div>
 
@@ -1363,8 +1366,9 @@ function MergeConflictDialog({
         >
           Cancel
         </button>
-      </div>
-    </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
 
