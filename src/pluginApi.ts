@@ -392,9 +392,9 @@ export function applySaveNames(
     if (p.fullName) {
       const f = foldName(p.fullName);
       const fl = firstLast(p.fullName);
-      const same = (s: { name: string; full_name?: string | null }) =>
+      const matchesFull = (s: { name: string; full_name?: string | null }) =>
         [s.name, s.full_name ?? ''].some((n) => n && (foldName(n) === f || (fl != null && firstLast(n) === fl)));
-      const byFull = [...new Map([...savePlayers, ...otherPlayers].filter(same).map((s) => [s.name, s])).values()];
+      const byFull = [...new Map([...savePlayers, ...otherPlayers].filter(matchesFull).map((s) => [s.name, s])).values()];
       if (byFull.length === 1) to = byFull[0].name;
     }
     if (!to && !foldName(p.name).includes(' ')) {
