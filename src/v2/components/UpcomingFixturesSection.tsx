@@ -182,7 +182,7 @@ export function NextMatchesCards({
                 </span>
               )}
               <span className="hb-fx-bot">
-                <span>{f.kickoff ? `${f.kickoff} kickoff` : 'Kickoff TBC'}</span>
+                <span>{f.kickoff ? `${f.kickoff} kickoff` : null}</span>
                 <span className="ha" title={f.venue === 'home' ? 'Home' : f.venue === 'away' ? 'Away' : 'Neutral ground'}>
                   {f.venue === 'home' ? 'H' : f.venue === 'away' ? 'A' : 'N'}
                 </span>
