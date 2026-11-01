@@ -1299,6 +1299,7 @@ export function EditPlayerSheet({
         <MergeConflictDialog
           conflict={conflict}
           saving={saving}
+          error={error}
           onCancel={() => setConflict(null)}
           onPickCurrent={() => submit('current')}
           onPickExisting={() => submit('existing')}
@@ -1330,12 +1331,15 @@ function PositionChip({
 function MergeConflictDialog({
   conflict,
   saving,
+  error,
   onCancel,
   onPickCurrent,
   onPickExisting,
 }: {
   conflict: ConflictState;
   saving: boolean;
+  /** Shown here: the sheet's own error line sits behind this dialog. */
+  error?: string | null;
   onCancel: () => void;
   onPickCurrent: () => void;
   onPickExisting: () => void;
@@ -1373,6 +1377,13 @@ function MergeConflictDialog({
             onClick={onPickExisting}
           />
         </div>
+
+        {error && (
+          <p role="alert" className="text-[12px] rounded-md px-3 py-2" style={{ color: 'var(--neg)', background: 'var(--field)', border: '1px solid var(--line)' }}>
+            {error}
+          </p>
+        )}
+        {saving && <p className="text-[12px] text-[color:var(--ink-3)]">Merging…</p>}
 
         <button
           type="button"

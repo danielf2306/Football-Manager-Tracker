@@ -19778,6 +19778,9 @@ app.put('/api/players/:id', async (req, res) => {
           await tx.run('UPDATE player_photos SET player_id = ? WHERE player_id = ?', targetId, sourceId).catch(() => undefined);
         }
 
+        // The kept row takes over what only the folded one knew (FM id,
+        // birth date, nation, …) — never overwriting a value it has.
+        const sourceRow = await tx.get('SELECT * FROM players WHERE id = ?', sourceId) as any;
         // Update target player's position if missing
         if (mergeInto === 'existing') {
           const sourcePlayer = await tx.get('SELECT position FROM players WHERE id = ?', sourceId) as any;
@@ -19791,8 +19794,10 @@ app.put('/api/players/:id', async (req, res) => {
 
         // If renaming current player (mergeInto === 'current'), update name and delete existing
         if (mergeInto === 'current') {
-          await tx.run('UPDATE players SET name = ? WHERE id = ?', name, Number(playerId));
+          // Delete first: names are unique, so the rename can only take the
+          // name once the existing row has let go of it.
           await tx.run('DELETE FROM players WHERE id = ?', existing.id);
+          await tx.run('UPDATE players SET name = ? WHERE id = ?', name, Number(playerId));
         } else {
           // mergeInto === 'existing': delete source player
           await tx.run('DELETE FROM players WHERE id = ?', sourceId);
@@ -19802,6 +19807,13 @@ app.put('/api/players/:id', async (req, res) => {
         // the source (current player, old name) gets retargeted to `name`.
         // For 'current', the target's old name gets retargeted to `name`
         // (source already has the right name since it was the existing player).
+        if (sourceRow) {
+          for (const col of ['position', 'full_name', 'fm_id', 'birth_date', 'nation', 'second_nation', 'shirt_number', 'birth_country']) {
+            const v = sourceRow[col];
+            if (v == null || v === '') continue;
+            await tx.run(`UPDATE players SET ${col} = ? WHERE id = ? AND (${col} IS NULL OR CAST(${col} AS TEXT) = '')`, v, targetId);
+          }
+        }
         const retargetFrom = mergeInto === 'existing' ? sourceName : targetName;
         await retargetPlayerNameAcrossTables(tx, retargetFrom, name);
       });
