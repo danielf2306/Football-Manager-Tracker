@@ -574,6 +574,10 @@ export function EditPlayerSheet({
         tone: 'success',
         message: json.merged ? 'Player merged' : 'Player updated',
       });
+      // The merge prompt lives outside the sheet — close it too, or it stays
+      // on screen after a successful merge.
+      setConflict(null);
+      setSaving(false);
       onClose();
     } catch (e: any) {
       setError(e.message || 'Update failed');
@@ -1291,7 +1295,7 @@ export function EditPlayerSheet({
         confirmLabel={deleting ? 'Deleting…' : 'Delete player'}
       />
 
-      {conflict && (
+      {open && conflict && (
         <MergeConflictDialog
           conflict={conflict}
           saving={saving}
