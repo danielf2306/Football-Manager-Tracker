@@ -8373,6 +8373,7 @@ app.post('/api/matches/bulk-delete', async (req, res) => {
     const deletedMatches = await db.all(`SELECT id, season_id, competition FROM matches WHERE id IN (${ph})`, ...matchIds) as any[];
     await db.transaction(async (tx) => {
       for (const id of matchIds) {
+        await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', id);
         await tx.run('DELETE FROM match_goals WHERE match_id = ?', id);
         await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', id);
         await tx.run('DELETE FROM matches WHERE id = ?', id);
@@ -8939,7 +8940,10 @@ app.delete('/api/matches/:id', async (req, res) => {
     const playerStats = await db.all('SELECT * FROM match_player_stats WHERE match_id = ?', matchId) as any[];
     const goalEvents = await db.all('SELECT * FROM match_goals WHERE match_id = ?', matchId) as any[];
 
+    const oppGoals = await db.all('SELECT * FROM match_opposition_goals WHERE match_id = ?', matchId) as any[];
+
     await db.transaction(async (tx) => {
+      await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM match_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM matches WHERE id = ?', matchId);
@@ -8958,7 +8962,7 @@ app.delete('/api/matches/:id', async (req, res) => {
     } catch (err) {
       console.warn('[push] sweepResolvedFormationPushes failed after match delete', matchId, err);
     }
-    res.json({ success: true, deletedMatch: match, deletedPlayerStats: playerStats, deletedGoalEvents: goalEvents });
+    res.json({ success: true, deletedMatch: match, deletedPlayerStats: playerStats, deletedGoalEvents: goalEvents, deletedOppositionGoals: oppGoals });
   } catch (error) {
     console.error('Error deleting match:', error);
     res.status(500).json({ error: 'Failed to delete match' });
@@ -8968,11 +8972,12 @@ app.delete('/api/matches/:id', async (req, res) => {
 const ALLOWED_MATCH_COLS = new Set(['id','season_id','created_at','opponent','competition','goals_for','goals_against','possession','xg','oppda','shot_conversion','match_date','shots_on_target','total_shots','penalties_won','penalties_scored','corners','fouls','crosses_completed','crosses_total','clear_cut_chances','pass_accuracy','woodwork','final_third_passes','offsides','own_goals','venue','opponent_manager','opponent_formation','has_advanced_stats','stadium','fm_match_id','fm_team_stats','weather','attendance','fm_potm','fm_potm_rating','fm_opposition_players']);
 const ALLOWED_PS_COLS = new Set(['id','match_id','player_id','goals','assists','rating','yellow_cards','red_cards','position','minutes_played','sub_on_minute','sub_off_minute','started','fm_stats','yellow_card_minute','red_card_minute','event_stats']);
 const ALLOWED_GE_COLS = new Set(['id','match_id','player_id','minute','is_own_goal','is_penalty','og_player_name','assist_player_id','goal_type','assist_type']);
+const ALLOWED_OG_COLS = new Set(['id','match_id','scorer_name','minute','is_penalty','created_at']);
 
 // Restore a deleted match (for undo)
 app.post('/api/matches/restore', async (req, res) => {
   try {
-    const { match, playerStats, goalEvents } = req.body;
+    const { match, playerStats, goalEvents, oppositionGoals } = req.body;
     if (!match) return res.status(400).json({ error: 'match data is required' });
     await db.transaction(async (tx) => {
       let matchId = match.id;
@@ -9018,6 +9023,16 @@ app.post('/api/matches/restore', async (req, res) => {
         const gePlaceholders = geCols.map(() => '?').join(', ');
         for (const ge of goalEvents) {
           await tx.run(`INSERT INTO match_goals (${geCols.join(', ')}) VALUES (${gePlaceholders})`, ...geCols.map(c => c === 'match_id' ? restoredId : ge[c]));
+        }
+      }
+
+      if (oppositionGoals && oppositionGoals.length > 0) {
+        await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', restoredId);
+        const ogCols = Object.keys(oppositionGoals[0]).filter(c => ALLOWED_OG_COLS.has(c) && c !== 'id');
+        if (!ogCols.includes('match_id')) ogCols.push('match_id');
+        const ogPlaceholders = ogCols.map(() => '?').join(', ');
+        for (const og of oppositionGoals) {
+          await tx.run(`INSERT INTO match_opposition_goals (${ogCols.join(', ')}) VALUES (${ogPlaceholders})`, ...ogCols.map(c => c === 'match_id' ? restoredId : og[c]));
         }
       }
     });

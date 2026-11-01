@@ -2809,10 +2809,12 @@ export async function initPgDb(): Promise<Db> {
     'match_player_stats', 'match_goals', 'season_competitions',
     'season_trophies', 'league_table_snapshots', 'league_table_entries',
     'season_league_qualifications', 'team_season_qualifications',
-    'team_historical_placements', 'hall_of_fame', 'player_transfers',
+    'team_historical_placements', 'knockout_brackets', 'knockout_ties',
+    'hall_of_fame', 'player_transfers',
     'known_clubs', 'stadiums', 'team_color_overrides',
     'stadium_merge_decisions', 'team_alternate_stadiums',
     'opposition_players', 'match_opposition_goals',
+    'plugin_inbox', 'upcoming_fixtures',
     'push_devices', 'save_rivals', 'push_events',
   ];
   for (const table of SERIAL_TABLES) {

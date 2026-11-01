@@ -540,6 +540,15 @@ describe("statsScreenMinutes — FM27's Player Stats Time column", () => {
     const unsure = statsScreenMinutes({ ...screen, players: screen.players.filter((p) => p.fmId !== 4) });
     expect(unsure.has(11)).toBe(false);
   });
+  it('pairs on-and-off when his departure has no matching on', () => {
+    const s = { kind: 'player_match_stats' as const, home: true, players: [
+      P(1, 7.0, null, null),
+      P(2, 6.5, 2, 70),     // off 70, nobody came on at 70
+      P(3, 5.5, 6, 80),     // on-and-off: came on at 70 (for P2), left at 80
+    ] };
+    const m2 = statsScreenMinutes(s);
+    expect(m2.get(3)).toEqual({ started: false, minutes_played: 10, sub_on_minute: 70, sub_off_minute: 80 });
+  });
 });
 
 describe('appName / initialSurname', () => {

@@ -1121,7 +1121,7 @@ export function statsScreenMinutes(screen: PlayerMatchStatsScreen): Map<number, 
     const ons = new Map<number, number>();
     for (const p of played) if (p.incident === 1 && p.matchTime != null) ons.set(p.matchTime, (ons.get(p.matchTime) ?? 0) + 1);
     const free: number[] = [];
-    for (const p of [...played.filter((x) => x.incident === 2), ...both].filter((x) => x.matchTime != null).sort((a, b) => (a.matchTime as number) - (b.matchTime as number))) {
+    for (const p of played.filter((x) => x.incident === 2 && x.matchTime != null).sort((a, b) => (a.matchTime as number) - (b.matchTime as number))) {
       const t = p.matchTime as number;
       const n = ons.get(t) ?? 0;
       if (n > 0) ons.set(t, n - 1);
