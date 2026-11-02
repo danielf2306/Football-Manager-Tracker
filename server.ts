@@ -19818,6 +19818,25 @@ app.put('/api/players/:id', async (req, res) => {
         await retargetPlayerNameAcrossTables(tx, retargetFrom, name);
       });
 
+      // Transfer FM id aliases so the plugin still recognises the player
+      // by the folded row's FM id (mirrors /api/players/unify logic).
+      const srcFmId = sourceRow?.fm_id != null ? Number(sourceRow.fm_id) : null;
+      if (srcFmId != null) {
+        const tgt = await db.get('SELECT fm_id FROM players WHERE id = ?', targetId) as any;
+        if (tgt?.fm_id == null) {
+          await db.run('UPDATE players SET fm_id = ? WHERE id = ?', srcFmId, targetId);
+        } else if (Number(tgt.fm_id) !== srcFmId) {
+          await db.run('DELETE FROM player_fm_aliases WHERE fm_id = ?', srcFmId);
+          await db.run('INSERT INTO player_fm_aliases (fm_id, player_id) VALUES (?, ?)', srcFmId, targetId);
+        }
+      }
+      // Remember the old name so future OCR / plugin data auto-resolves.
+      const keptName = (await db.get('SELECT name FROM players WHERE id = ?', targetId) as any)?.name;
+      const foldedName = mergeInto === 'existing' ? sourceName : targetName;
+      if (foldedName && keptName && foldedName !== keptName) {
+        await rememberPlayerName(foldedName, keptName);
+      }
+
       await resolveBirthDatePushes();
       return res.json({ success: true, merged: true, targetId });
     }

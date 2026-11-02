@@ -374,7 +374,6 @@ export function applySaveNames(
    *  (players are global), the bare surname is not. */
   otherPlayers: Array<{ name: string; full_name?: string | null }> = [],
 ): Record<string, string> {
-  const exact = new Set(savePlayers.map((p) => foldName(p.name)));
   const rename = new Map<string, string>();
   const same = new Set<string>();
   const firstLast = (s: string) => { const w = foldName(s).split(' '); return w.length > 1 ? `${w[0]} ${w[w.length - 1]}` : null; };
