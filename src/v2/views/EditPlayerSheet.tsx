@@ -1361,6 +1361,13 @@ function MergeConflictDialog({
           <p className="text-[11px] text-[color:var(--ink-3)] mt-1">{conflict.message}</p>
         </div>
 
+        {differentPeople(conflict.currentPlayer, conflict.existingPlayer) && (
+          <p role="alert" className="text-[12px] rounded-md px-3 py-2" style={{ color: 'var(--neg)', background: 'var(--field)', border: '1px solid var(--neg)' }}>
+            ⚠️ These look like two different players ({differentPeople(conflict.currentPlayer, conflict.existingPlayer)}).
+            Don't merge them — Cancel and give this one his own name (e.g. his full name).
+          </p>
+        )}
+
         <div className="grid grid-cols-1 gap-2">
           <ConflictOption
             label={`Keep this player's stats as "${conflict.attemptedName}"`}
@@ -1398,6 +1405,16 @@ function MergeConflictDialog({
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   );
+}
+
+/** Why two rows are likely two people (players are global — "David" can be
+ *  Dean David in one save and Jonathan David in another), or null. */
+function differentPeople(a: ConflictPlayer, b: ConflictPlayer): string | null {
+  const norm = (x?: string | null) => (x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  const why: string[] = [];
+  if (a.fm_id && b.fm_id && Number(a.fm_id) !== Number(b.fm_id)) why.push('different FM ids');
+  if (norm(a.full_name) && norm(b.full_name) && norm(a.full_name) !== norm(b.full_name)) why.push(`${a.full_name} vs ${b.full_name}`);
+  return why.length ? why.join(', ') : null;
 }
 
 function ConflictOption({
