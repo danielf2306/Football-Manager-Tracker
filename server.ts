@@ -19807,7 +19807,14 @@ app.put('/api/players/:id', async (req, res) => {
         // the source (current player, old name) gets retargeted to `name`.
         // For 'current', the target's old name gets retargeted to `name`
         // (source already has the right name since it was the existing player).
-        if (sourceRow) {
+        // Not when they look like two people (two FM ids / two full names):
+        // that would dress one man in the other's details.
+        const targetRow = await tx.get('SELECT fm_id, full_name FROM players WHERE id = ?', targetId) as any;
+        const fold = (x: any) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+        const twoPeople = !!sourceRow && !!targetRow && (
+          (sourceRow.fm_id && targetRow.fm_id && Number(sourceRow.fm_id) !== Number(targetRow.fm_id))
+          || (fold(sourceRow.full_name) && fold(targetRow.full_name) && fold(sourceRow.full_name) !== fold(targetRow.full_name)));
+        if (sourceRow && !twoPeople) {
           for (const col of ['position', 'full_name', 'fm_id', 'birth_date', 'nation', 'second_nation', 'shirt_number', 'birth_country']) {
             const v = sourceRow[col];
             if (v == null || v === '') continue;
