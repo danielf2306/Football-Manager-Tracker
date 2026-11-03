@@ -5653,6 +5653,17 @@ async function mergePlayerRows(source: { id: number }, target: { id: number }, s
     } else {
       await tx.run('UPDATE player_photos SET player_id = ? WHERE player_id = ?', target.id, source.id).catch(() => undefined);
     }
+    // Migrate player_fm_aliases from source to target so the plugin
+    // still recognises this person by either FM id.
+    const targetFmId = ((await tx.get('SELECT fm_id FROM players WHERE id = ?', target.id)) as any)?.fm_id;
+    const srcAliases = await tx.all('SELECT fm_id FROM player_fm_aliases WHERE player_id = ?', source.id) as any[];
+    for (const a of srcAliases) {
+      if (targetFmId != null && Number(a.fm_id) === Number(targetFmId)) {
+        await tx.run('DELETE FROM player_fm_aliases WHERE fm_id = ?', a.fm_id);
+      } else {
+        await tx.run('UPDATE player_fm_aliases SET player_id = ? WHERE fm_id = ?', target.id, a.fm_id);
+      }
+    }
     // Retarget name-shaped references (hall_of_fame + name resolutions
     // + per-save display names). Dedupes save_full_names before the
     // UPDATE so a target already recorded in the same save doesn't
@@ -19821,10 +19832,22 @@ app.put('/api/players/:id', async (req, res) => {
             await tx.run(`UPDATE players SET ${col} = ? WHERE id = ? AND (${col} IS NULL OR CAST(${col} AS TEXT) = '')`, v, targetId);
           }
         }
+        // Migrate player_fm_aliases from the deleted player to the survivor
+        // so the plugin still recognises this person by either FM id.
+        const srcAliases = await tx.all('SELECT fm_id FROM player_fm_aliases WHERE player_id = ?', sourceId) as any[];
+        for (const a of srcAliases) {
+          if (targetRow?.fm_id != null && Number(a.fm_id) === Number(targetRow.fm_id)) {
+            await tx.run('DELETE FROM player_fm_aliases WHERE fm_id = ?', a.fm_id);
+          } else {
+            await tx.run('UPDATE player_fm_aliases SET player_id = ? WHERE fm_id = ?', targetId, a.fm_id);
+          }
+        }
+
         const retargetFrom = mergeInto === 'existing' ? sourceName : targetName;
         await retargetPlayerNameAcrossTables(tx, retargetFrom, name);
       });
 
+      if (previousName && previousName !== name) await rememberPlayerName(previousName, name);
       await resolveBirthDatePushes();
       return res.json({ success: true, merged: true, targetId });
     }
