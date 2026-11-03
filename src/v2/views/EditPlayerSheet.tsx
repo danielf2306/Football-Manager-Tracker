@@ -1435,7 +1435,7 @@ function ConflictOption({
     player.full_name && player.full_name !== player.name ? player.full_name : null,
     player.position,
     player.shirt_number ? `#${player.shirt_number}` : null,
-    player.birth_date ? `born ${player.birth_date}` : null,
+    player.birth_date ? `born ${isoToDisplay(player.birth_date) || player.birth_date}` : null,
     player.fm_id ? `FM id ${player.fm_id}` : 'no FM id',
   ].filter(Boolean).join(' · ');
   return (

@@ -8,7 +8,7 @@ describe('matchTimeline', () => {
     expect(matchTimeline(ours, theirs).map((x) => x.key)).toEqual(['us-2', 'them-8', 'us-1', 'them-7']);
   });
   it('puts a goal with no minute last and copes with missing lists', () => {
-    expect(matchTimeline([{ id: 3, minute: 0 }, { id: 4, minute: 50 }], null).map((x) => x.key)).toEqual(['us-4', 'us-3']);
+    expect(matchTimeline([{ id: 3, minute: 0 }, { id: 4, minute: 50 }], null).map((x) => x.key)).toEqual(['us-3', 'us-4']);
     expect(matchTimeline(null, undefined)).toEqual([]);
   });
 });

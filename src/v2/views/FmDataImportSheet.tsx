@@ -1285,7 +1285,7 @@ function CoverageCheckSubsection() {
           <summary style={{ fontSize: 12, color: count === 0 ? 'var(--pos)' : 'var(--ink-2)', cursor: 'pointer' }}>
             {count === 0 ? 'All real players have an fm_id.' : `${count} players missing fm_id`}
           </summary>
-          {count && count > 0 ? (
+          {count != null && count > 0 ? (
             <textarea
               value={tsv}
               readOnly
@@ -1691,7 +1691,7 @@ function MissingPhotoWithFmIdSubsection() {
               ? 'Every player with an fm_id already has a photo.'
               : `${count} player${count === 1 ? '' : 's'} missing a photo`}
           </summary>
-          {count && count > 0 ? (
+          {count != null && count > 0 ? (
             <textarea
               value={tsv}
               readOnly

@@ -8107,7 +8107,7 @@ app.put('/api/matches/:id', async (req, res) => {
             }
           }
           await tx.run('INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            matchId, playerId, ge.minute || null, ge.is_own_goal ? 1 : 0, ge.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
+            matchId, playerId, ge.minute ?? null, ge.is_own_goal ? 1 : 0, ge.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
         }
       }
     });
@@ -10550,7 +10550,7 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
             await tx.run(`
               INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id)
               VALUES (?, ?, ?, ?, ?, ?, ?)
-            `, matchId, playerId, event.minute || null, event.is_own_goal ? 1 : 0, event.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
+            `, matchId, playerId, event.minute ?? null, event.is_own_goal ? 1 : 0, event.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
 
             // Ensure scorer/assister has a match_player_stats row (in case they had rating=0)
             for (const pid of [playerId, assistPlayerId]) {
@@ -10577,7 +10577,7 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
             await tx.run(
               `INSERT INTO match_opposition_goals (match_id, scorer_name, minute, is_penalty)
                VALUES (?, ?, ?, ?)`,
-              matchId, name, ev.minute || null, ev.is_penalty ? 1 : 0,
+              matchId, name, ev.minute ?? null, ev.is_penalty ? 1 : 0,
             );
           }
         }
@@ -11446,7 +11446,7 @@ async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Rec
       if (!name) continue;
       await db.run(
         'INSERT INTO match_opposition_goals (match_id, scorer_name, minute, is_penalty) VALUES (?, ?, ?, ?)',
-        matchId, name, e.minute || null, e.is_penalty ? 1 : 0,
+        matchId, name, e.minute ?? null, e.is_penalty ? 1 : 0,
       );
       summary.oppositionGoalsAdded = (summary.oppositionGoalsAdded ?? 0) + 1;
     }
@@ -22365,7 +22365,7 @@ app.post('/api/migrate-to-pg', async (req, res) => {
         const newMatchId = idMap.matches[mg.match_id] || mg.match_id;
         const newPlayerId = mg.player_id ? (idMap.players[mg.player_id] || mg.player_id) : null;
         const newAssistId = mg.assist_player_id ? (idMap.players[mg.assist_player_id] || mg.assist_player_id) : null;
-        const params = [newMatchId, newPlayerId, mg.minute || null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null, newAssistId];
+        const params = [newMatchId, newPlayerId, mg.minute ?? null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null, newAssistId];
         const ph = params.map(() => `$${++paramIdx}`);
         placeholders.push(`(${ph.join(', ')})`);
         values.push(...params);

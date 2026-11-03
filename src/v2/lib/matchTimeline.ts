@@ -20,8 +20,8 @@ export function matchTimeline<G extends { id: number; minute: number | null }>(
   theirs: OppositionGoal[] | null | undefined,
 ): TimelineItem<G>[] {
   const items: TimelineItem<G>[] = [
-    ...(ours ?? []).map((e) => ({ side: 'us' as const, key: `us-${e.id}`, minute: e.minute || null, event: e })),
-    ...(theirs ?? []).map((e) => ({ side: 'them' as const, key: `them-${e.id}`, minute: e.minute || null, event: e })),
+    ...(ours ?? []).map((e) => ({ side: 'us' as const, key: `us-${e.id}`, minute: e.minute ?? null, event: e })),
+    ...(theirs ?? []).map((e) => ({ side: 'them' as const, key: `them-${e.id}`, minute: e.minute ?? null, event: e })),
   ];
   const at = (m: number | null) => (m == null ? Number.POSITIVE_INFINITY : m);
   return items
