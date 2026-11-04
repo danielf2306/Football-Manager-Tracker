@@ -5653,6 +5653,10 @@ async function mergePlayerRows(source: { id: number }, target: { id: number }, s
     } else {
       await tx.run('UPDATE player_photos SET player_id = ? WHERE player_id = ?', target.id, source.id).catch(() => undefined);
     }
+    // Move FM aliases so the plugin still finds this player by the
+    // deleted row's alternate FM ids.
+    await tx.run('DELETE FROM player_fm_aliases WHERE player_id = ? AND fm_id IN (SELECT fm_id FROM player_fm_aliases WHERE player_id = ?)', source.id, target.id).catch(() => {});
+    await tx.run('UPDATE player_fm_aliases SET player_id = ? WHERE player_id = ?', target.id, source.id).catch(() => {});
     // Retarget name-shaped references (hall_of_fame + name resolutions
     // + per-save display names). Dedupes save_full_names before the
     // UPDATE so a target already recorded in the same save doesn't
@@ -19777,6 +19781,10 @@ app.put('/api/players/:id', async (req, res) => {
         } else {
           await tx.run('UPDATE player_photos SET player_id = ? WHERE player_id = ?', targetId, sourceId).catch(() => undefined);
         }
+        // Move FM aliases so the plugin still finds this player by the
+        // deleted row's alternate FM ids.
+        await tx.run('DELETE FROM player_fm_aliases WHERE player_id = ? AND fm_id IN (SELECT fm_id FROM player_fm_aliases WHERE player_id = ?)', sourceId, targetId).catch(() => {});
+        await tx.run('UPDATE player_fm_aliases SET player_id = ? WHERE player_id = ?', targetId, sourceId).catch(() => {});
 
         // The kept row takes over what only the folded one knew (FM id,
         // birth date, nation, …) — never overwriting a value it has.
@@ -21534,6 +21542,10 @@ app.delete('/api/players/cleanup', async (req, res) => {
     await db.transaction(async (tx) => {
       for (const p of orphans) {
         await tx.run('DELETE FROM player_transfers WHERE player_id = ?', p.id);
+        await tx.run('DELETE FROM player_fm_aliases WHERE player_id = ?', p.id).catch(() => {});
+        await tx.run('DELETE FROM player_photos WHERE player_id = ?', p.id).catch(() => {});
+        await tx.run('DELETE FROM player_name_resolutions WHERE resolved_name = ?', p.name).catch(() => {});
+        await tx.run('DELETE FROM player_save_full_names WHERE player_name = ?', p.name).catch(() => {});
         await tx.run('DELETE FROM players WHERE id = ?', p.id);
       }
     });
@@ -21561,6 +21573,10 @@ app.delete('/api/players/:id', async (req, res) => {
       try { await tx.run('UPDATE match_goals SET assist_player_id = NULL WHERE assist_player_id = ?', id); } catch { /* best-effort */ }
       await tx.run('DELETE FROM player_transfers WHERE player_id = ?', id);
       await tx.run('DELETE FROM hall_of_fame WHERE player_name = ?', player.name);
+      await tx.run('DELETE FROM player_fm_aliases WHERE player_id = ?', id).catch(() => {});
+      await tx.run('DELETE FROM player_photos WHERE player_id = ?', id).catch(() => {});
+      await tx.run('DELETE FROM player_name_resolutions WHERE resolved_name = ?', player.name).catch(() => {});
+      await tx.run('DELETE FROM player_save_full_names WHERE player_name = ?', player.name).catch(() => {});
       await tx.run('DELETE FROM players WHERE id = ?', id);
     });
     res.json({ success: true, deleted: player.name });
