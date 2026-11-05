@@ -950,6 +950,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
           const matchIds = matchRows.map((m: any) => m.id);
           if (matchIds.length) {
             const mph = matchIds.map(() => '?').join(',');
+            await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM match_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM matches WHERE id IN (${mph})`, ...matchIds);
@@ -5249,6 +5250,8 @@ app.post('/api/admin/player-merge', async (req, res) => {
           }
         }
       } catch { /* HoF table may not exist on legacy DBs */ }
+      await tx.run('DELETE FROM player_fm_aliases WHERE player_id = ? AND fm_id IN (SELECT fm_id FROM player_fm_aliases WHERE player_id = ?)', dId, kId).catch(() => {});
+      await tx.run('UPDATE player_fm_aliases SET player_id = ? WHERE player_id = ?', kId, dId).catch(() => {});
       await tx.run('DELETE FROM players WHERE id = ?', dId);
       return {
         matchesMoved: (r1 as any).changes || 0,
@@ -7958,6 +7961,7 @@ app.delete('/api/seasons/:id/stats', async (req, res) => {
       const matchIds = matchesToDelete.map(m => m.id);
       if (matchIds.length > 0) {
         const placeholders = matchIds.map(() => '?').join(',');
+        await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
@@ -7989,6 +7993,7 @@ app.delete('/api/seasons/:id', async (req, res) => {
       const matchIds = (await tx.all('SELECT id FROM matches WHERE season_id = ?', seasonId) as { id: number }[]).map(m => m.id);
       if (matchIds.length > 0) {
         const placeholders = matchIds.map(() => '?').join(',');
+        await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
@@ -8111,7 +8116,7 @@ app.put('/api/matches/:id', async (req, res) => {
             }
           }
           await tx.run('INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            matchId, playerId, ge.minute || null, ge.is_own_goal ? 1 : 0, ge.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
+            matchId, playerId, ge.minute ?? null, ge.is_own_goal ? 1 : 0, ge.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
         }
       }
     });
@@ -8377,6 +8382,7 @@ app.post('/api/matches/bulk-delete', async (req, res) => {
     const deletedMatches = await db.all(`SELECT id, season_id, competition FROM matches WHERE id IN (${ph})`, ...matchIds) as any[];
     await db.transaction(async (tx) => {
       for (const id of matchIds) {
+        await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', id);
         await tx.run('DELETE FROM match_goals WHERE match_id = ?', id);
         await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', id);
         await tx.run('DELETE FROM matches WHERE id = ?', id);
@@ -8944,6 +8950,7 @@ app.delete('/api/matches/:id', async (req, res) => {
     const goalEvents = await db.all('SELECT * FROM match_goals WHERE match_id = ?', matchId) as any[];
 
     await db.transaction(async (tx) => {
+      await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM match_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM matches WHERE id = ?', matchId);
@@ -10554,7 +10561,7 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
             await tx.run(`
               INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id)
               VALUES (?, ?, ?, ?, ?, ?, ?)
-            `, matchId, playerId, event.minute || null, event.is_own_goal ? 1 : 0, event.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
+            `, matchId, playerId, event.minute ?? null, event.is_own_goal ? 1 : 0, event.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
 
             // Ensure scorer/assister has a match_player_stats row (in case they had rating=0)
             for (const pid of [playerId, assistPlayerId]) {
@@ -10581,7 +10588,7 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
             await tx.run(
               `INSERT INTO match_opposition_goals (match_id, scorer_name, minute, is_penalty)
                VALUES (?, ?, ?, ?)`,
-              matchId, name, ev.minute || null, ev.is_penalty ? 1 : 0,
+              matchId, name, ev.minute ?? null, ev.is_penalty ? 1 : 0,
             );
           }
         }
@@ -11322,7 +11329,14 @@ async function repairFmIdDuplicateRows(): Promise<number> {
             + (SELECT COUNT(*) FROM player_transfers WHERE player_id = ?) AS n`,
       d.id, d.id, d.id, d.id,
     ) as any;
-    if (Number(refs?.n) === 0) await db.run('DELETE FROM players WHERE id = ?', d.id);
+    if (Number(refs?.n) === 0) {
+      await db.run('DELETE FROM player_fm_aliases WHERE player_id = ?', d.id).catch(() => {});
+      await db.run('DELETE FROM player_photos WHERE player_id = ?', d.id).catch(() => {});
+      await db.run('DELETE FROM player_name_resolutions WHERE resolved_name = ?', d.name).catch(() => {});
+      await db.run('DELETE FROM player_save_full_names WHERE player_name = ?', d.name).catch(() => {});
+      await db.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', m[1], d.name).catch(() => {});
+      await db.run('DELETE FROM players WHERE id = ?', d.id);
+    }
   }
   return merged;
 }
@@ -11450,7 +11464,7 @@ async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Rec
       if (!name) continue;
       await db.run(
         'INSERT INTO match_opposition_goals (match_id, scorer_name, minute, is_penalty) VALUES (?, ?, ?, ?)',
-        matchId, name, e.minute || null, e.is_penalty ? 1 : 0,
+        matchId, name, e.minute ?? null, e.is_penalty ? 1 : 0,
       );
       summary.oppositionGoalsAdded = (summary.oppositionGoalsAdded ?? 0) + 1;
     }
@@ -16802,8 +16816,18 @@ app.post('/api/admin/merge-duplicate-rows', async (req, res) => {
         await tx.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', tgt.id, src.id);
         await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', tgt.id, src.id);
         await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', tgt.id, src.id);
-        // Also carry any per-save full-name overrides for the source row.
-        await tx.run('DELETE FROM player_save_full_names WHERE save_id IN (SELECT save_id FROM player_save_full_names WHERE player_name = ?) AND player_name = ?', src.name, src.name);
+        // Photos: target wins if both have one; otherwise move.
+        const tgtHasPhoto = await tx.get('SELECT 1 AS x FROM player_photos WHERE player_id = ?', tgt.id).catch(() => undefined) as any;
+        if (tgtHasPhoto) {
+          await tx.run('DELETE FROM player_photos WHERE player_id = ?', src.id).catch(() => {});
+        } else {
+          await tx.run('UPDATE player_photos SET player_id = ? WHERE player_id = ?', tgt.id, src.id).catch(() => {});
+        }
+        // Move FM aliases so the plugin still finds this player by the old FM ids.
+        await tx.run('DELETE FROM player_fm_aliases WHERE player_id = ? AND fm_id IN (SELECT fm_id FROM player_fm_aliases WHERE player_id = ?)', src.id, tgt.id).catch(() => {});
+        await tx.run('UPDATE player_fm_aliases SET player_id = ? WHERE player_id = ?', tgt.id, src.id).catch(() => {});
+        // Retarget name-shaped references (hall_of_fame, name resolutions, save full names).
+        await retargetPlayerNameAcrossTables(tx, src.name, tgt.name);
         // Delete the source itself.
         await tx.run('DELETE FROM players WHERE id = ?', src.id);
       });
@@ -22381,7 +22405,7 @@ app.post('/api/migrate-to-pg', async (req, res) => {
         const newMatchId = idMap.matches[mg.match_id] || mg.match_id;
         const newPlayerId = mg.player_id ? (idMap.players[mg.player_id] || mg.player_id) : null;
         const newAssistId = mg.assist_player_id ? (idMap.players[mg.assist_player_id] || mg.assist_player_id) : null;
-        const params = [newMatchId, newPlayerId, mg.minute || null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null, newAssistId];
+        const params = [newMatchId, newPlayerId, mg.minute ?? null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null, newAssistId];
         const ph = params.map(() => `$${++paramIdx}`);
         placeholders.push(`(${ph.join(', ')})`);
         values.push(...params);
