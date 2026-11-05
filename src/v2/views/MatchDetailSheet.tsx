@@ -1971,7 +1971,7 @@ function GoalEventRowEditor({
             min={0}
             max={130}
             inputMode="numeric"
-            value={event.minute || ''}
+            value={event.minute ?? ''}
             onChange={(e) =>
               onChange({ ...event, minute: Number(e.target.value) || 0 })
             }
