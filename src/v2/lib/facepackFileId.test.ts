@@ -14,6 +14,11 @@ describe('facepackFileId', () => {
     expect(facepackFileId('HBS_FACE_83261936.PNG')).toBe(83261936);
   });
 
+  it('reads a Windows copy as the original', () => {
+    expect(facepackFileId('2000350338 (1).png')).toBe(2000350338);
+    expect(facepackFileId('mhfc_face_2000347640 (2).png')).toBe(2000347640);
+  });
+
   it('ignores anything else', () => {
     expect(facepackFileId('config.xml')).toBeNull();
     expect(facepackFileId('mhfc_logo_123.png')).toBeNull();

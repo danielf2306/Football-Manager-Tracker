@@ -90,11 +90,13 @@ foreach ($t in $targets) { $wanted[[int64]$t.fm_id] = $t }
 # never takes a club logo or an icon for a player's face.
 # ---------------------------------------------------------------------------
 $imageExt = '^\.(png|jpe?g|webp|gif)$'
-# Folders that never hold portraits -- skipped outright (kits, logos,
-# "Logos TCM26", iconfaces ...).
-$skipDir  = '^(kits?|logos?|iconfaces|icons?)(\b|_|$)'
+# Folders that never hold portraits -- skipped outright: a folder whose
+# name has kits / logos / trophies / iconfaces as a word ("kits",
+# "Logos TCM26", "sortitoutsi Standard Kits", "... Trophies Megapack").
+$skipDir  = '(^|[\s_\-])(kits?|logos?|trophies|iconfaces|icons?)([\s_\-]|$)'
 
 $found = @{}
+$copies = @{}
 $notPortrait = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
 $scanned = 0
 $fromConfig = 0
@@ -115,6 +117,8 @@ function Test-SkippedPath([string]$fullName, [string[]]$roots) {
 }
 
 function Get-FmIdFromName([string]$stem) {
+    # A Windows copy ("2000350338 (1)") reads as the original's id.
+    $stem = ($stem -replace '\s*\(\d+\)$', '').Trim()
     if ($stem -match '^\d+$') { return [int64]$stem }
     # "face_<id>", "player_<id>", and any prefix before them:
     # "mhfc_face_<id>", "HBS_player_<id>" ...
@@ -175,11 +179,19 @@ foreach ($root in $roots) {
             $noExt = Join-Path $_.DirectoryName $_.BaseName
             if ($notPortrait.Contains($noExt)) { return }
             if (Test-SkippedPath $_.FullName $roots) { return }
-            $fmId = Get-FmIdFromName ([System.IO.Path]::GetFileNameWithoutExtension($_.Name))
-            if ($null -ne $fmId -and $wanted.ContainsKey($fmId) -and -not $found.ContainsKey($fmId)) {
+            $stem = [System.IO.Path]::GetFileNameWithoutExtension($_.Name)
+            $fmId = Get-FmIdFromName $stem
+            if ($null -eq $fmId -or -not $wanted.ContainsKey($fmId) -or $found.ContainsKey($fmId)) { return }
+            # "<id> (1).png" is kept aside: the original, if there is one, wins.
+            if ($stem -match '\(\d+\)\s*$') {
+                if (-not $copies.ContainsKey($fmId)) { $copies[$fmId] = $_ }
+            } else {
                 $found[$fmId] = $_
             }
         }
+}
+foreach ($fmId in $copies.Keys) {
+    if (-not $found.ContainsKey($fmId)) { $found[$fmId] = $copies[$fmId] }
 }
 Write-Host ("  scanned {0} files; matched {1}/{2} ({3} through a config.xml)" -f $scanned, $found.Count, $wanted.Count, $fromConfig)
 
