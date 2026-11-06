@@ -6,16 +6,24 @@
 
 .DESCRIPTION
     Asks the app which UIDs still need a photo, scans a local facepack
-    folder recursively for just those <UID>.png files, resizes each to
-    96 px JPEG (System.Drawing), and posts them in batches to
+    folder recursively for just those files, resizes each to 96 px JPEG
+    (System.Drawing), and posts them in batches to
     /api/admin/import-photos-by-fm-id.
+
+    A photo is found either by its file name -- "<UID>.png",
+    "face_<UID>.png", or with a club prefix, "mhfc_face_<UID>.png" -- or
+    through the config.xml beside it (records pointing at
+    graphics/pictures/person/<UID>/portrait). Kits, logos and the small
+    icon faces are never taken for a portrait.
 
     Missing UIDs are printed at the end so you can add them by hand
     via the Edit Player sheet's Photo panel.
 
 .PARAMETER FacepackDir
-    Path to your facepack root folder. The script recurses into every
-    subfolder, so pointing at "faces" is enough.
+    Path to your facepack folder -- or several, comma-separated. The
+    script recurses into every subfolder, so pointing at FM's "graphics"
+    folder covers "faces" and the club packs beside it (MHFC_FM26,
+    HBS_FM26, ...).
 
 .PARAMETER ApiUrl
     Tracker API base URL, e.g. https://your-app.onrender.com
@@ -30,11 +38,14 @@
     .\upload_facepack.ps1 -FacepackDir "C:\FM\facepack\faces" -ApiUrl "https://foo.onrender.com" -DryRun
 
 .EXAMPLE
-    .\upload_facepack.ps1 -FacepackDir "C:\FM\facepack\faces" -ApiUrl "https://foo.onrender.com" -Password "secret"
+    .\upload_facepack.ps1 -FacepackDir "C:\FM\graphics" -ApiUrl "https://foo.onrender.com" -Password "secret"
+
+.EXAMPLE
+    .\upload_facepack.ps1 -FacepackDir "C:\FM\graphics\faces", "C:\FM\graphics\MHFC_FM26" -ApiUrl "https://foo.onrender.com"
 #>
 
 param(
-    [Parameter(Mandatory=$true)][string]$FacepackDir,
+    [Parameter(Mandatory=$true)][string[]]$FacepackDir,
     [Parameter(Mandatory=$true)][string]$ApiUrl,
     [string]$Password,
     [switch]$DryRun
@@ -44,11 +55,6 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
 $ApiUrl = $ApiUrl.TrimEnd('/')
-
-if (-not (Test-Path -LiteralPath $FacepackDir -PathType Container)) {
-    Write-Error "Facepack directory not found: $FacepackDir"
-    exit 1
-}
 
 $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 
@@ -71,32 +77,111 @@ Write-Host ("  {0} players need a photo." -f $targets.Count)
 $wanted = @{}
 foreach ($t in $targets) { $wanted[[int64]$t.fm_id] = $t }
 
-Write-Host "Scanning $FacepackDir for matching files..."
+# ---------------------------------------------------------------------------
+# Finding a player's photo. Facepacks come in two shapes:
+#   * the classic pack: files named by FM id ("12093350.png"), or
+#     "face_<id>" / "player_<id>";
+#   * club packs (MHFC_FM26, HBS_FM26, ...): a prefix before it
+#     ("mhfc_face_12093350.png") plus a config.xml that maps each file to
+#     graphics/pictures/person/<id>/portrait.
+# A folder's config.xml is read first and wins. Its records that point
+# anywhere else (team logos, kits, the small person icons) mark those
+# files as "not a portrait", so pointing at the whole graphics folder
+# never takes a club logo or an icon for a player's face.
+# ---------------------------------------------------------------------------
+$imageExt = '^\.(png|jpe?g|webp|gif)$'
+# Folders that never hold portraits -- skipped outright (kits, logos,
+# "Logos TCM26", iconfaces ...).
+$skipDir  = '^(kits?|logos?|iconfaces|icons?)(\b|_|$)'
+
 $found = @{}
+$notPortrait = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
 $scanned = 0
-# Include is only honored with -Path *; walk explicitly instead so we
-# handle any depth of subfolder reliably.
-Get-ChildItem -LiteralPath $FacepackDir -Recurse -File -ErrorAction SilentlyContinue |
-    Where-Object { $_.Extension -match '^\.(png|jpe?g|webp|gif)$' } |
-    ForEach-Object {
-        $scanned++
-        $stem = [System.IO.Path]::GetFileNameWithoutExtension($_.Name)
-        # Accept both plain "<UID>" and the "face_<UID>" / "player_<UID>"
-        # naming schemes some facepacks use.
-        $digits = $null
-        if ($stem -match '^\d+$') {
-            $digits = $stem
-        } elseif ($stem -match '^(?:face|player)_(\d+)$') {
-            $digits = $Matches[1]
+$fromConfig = 0
+
+function Test-SkippedPath([string]$fullName, [string[]]$roots) {
+    $dir = [System.IO.Path]::GetDirectoryName($fullName)
+    foreach ($root in $roots) {
+        if ($dir.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) {
+            $rel = $dir.Substring($root.Length).Trim('\', '/')
+            if (-not $rel) { return $false }
+            foreach ($part in ($rel -split '[\\/]')) {
+                if ($part -match $skipDir) { return $true }
+            }
+            return $false
         }
-        if ($digits) {
-            $fmId = [int64]$digits
-            if ($wanted.ContainsKey($fmId) -and -not $found.ContainsKey($fmId)) {
+    }
+    return $false
+}
+
+function Get-FmIdFromName([string]$stem) {
+    if ($stem -match '^\d+$') { return [int64]$stem }
+    # "face_<id>", "player_<id>", and any prefix before them:
+    # "mhfc_face_<id>", "HBS_player_<id>" ...
+    if ($stem -match '(?:^|[_\-\s])(?:face|player)[_\-](\d+)$') { return [int64]$Matches[1] }
+    return $null
+}
+
+$roots = @()
+foreach ($dir in $FacepackDir) {
+    if (-not (Test-Path -LiteralPath $dir -PathType Container)) {
+        Write-Error "Facepack directory not found: $dir"
+        exit 1
+    }
+    $roots += (Resolve-Path -LiteralPath $dir).ProviderPath.TrimEnd('\', '/')
+}
+
+foreach ($root in $roots) {
+    Write-Host "Scanning $root for matching files..."
+
+    # 1) Every config.xml: portrait records name their file and its id.
+    Get-ChildItem -LiteralPath $root -Recurse -File -Filter 'config.xml' -ErrorAction SilentlyContinue |
+        Where-Object { -not (Test-SkippedPath $_.FullName $roots) } |
+        ForEach-Object {
+            $cfgDir = $_.DirectoryName
+            $text = $null
+            try { $text = [System.IO.File]::ReadAllText($_.FullName) } catch { return }
+            # A regex over the text, not [xml]: hand-edited configs are often
+            # not valid XML, and the record lines are all we need.
+            $recs = [regex]::Matches($text, '<record\s+from\s*=\s*"([^"]+)"\s+to\s*=\s*"([^"]+)"', 'IgnoreCase')
+            foreach ($r in $recs) {
+                $from = $r.Groups[1].Value.Trim()
+                $to   = $r.Groups[2].Value.Trim()
+                # The record names its file without the extension.
+                $base = Join-Path $cfgDir ($from -replace '/', '\')
+                if ($to -match 'pictures/person/(\d+)/portrait\s*$') {
+                    $fmId = [int64]$Matches[1]
+                    # Only touch the disk for players the app still wants
+                    # (a full facepack's config has 100k+ records).
+                    if (-not $wanted.ContainsKey($fmId) -or $found.ContainsKey($fmId)) { continue }
+                    foreach ($ext in '.png', '.jpg', '.jpeg', '.webp', '.gif') {
+                        if (Test-Path -LiteralPath ($base + $ext) -PathType Leaf) {
+                            $found[$fmId] = Get-Item -LiteralPath ($base + $ext)
+                            $fromConfig++
+                            break
+                        }
+                    }
+                } else {
+                    [void]$notPortrait.Add($base)
+                }
+            }
+        }
+
+    # 2) Every image by its file name -- for packs without a config.xml.
+    Get-ChildItem -LiteralPath $root -Recurse -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Extension -match $imageExt } |
+        ForEach-Object {
+            $scanned++
+            $noExt = Join-Path $_.DirectoryName $_.BaseName
+            if ($notPortrait.Contains($noExt)) { return }
+            if (Test-SkippedPath $_.FullName $roots) { return }
+            $fmId = Get-FmIdFromName ([System.IO.Path]::GetFileNameWithoutExtension($_.Name))
+            if ($null -ne $fmId -and $wanted.ContainsKey($fmId) -and -not $found.ContainsKey($fmId)) {
                 $found[$fmId] = $_
             }
         }
-    }
-Write-Host ("  scanned {0} files; matched {1}/{2}" -f $scanned, $found.Count, $wanted.Count)
+}
+Write-Host ("  scanned {0} files; matched {1}/{2} ({3} through a config.xml)" -f $scanned, $found.Count, $wanted.Count, $fromConfig)
 
 $missing = @()
 foreach ($fmId in $wanted.Keys) {
