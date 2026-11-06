@@ -3,6 +3,7 @@ import { Sheet, SheetTitle, SheetDescription } from '@/src/components/ui/Sheet';
 import { useToast } from '../hooks/ToastProvider';
 import { upsertPlayerPhoto, setAllPlayerPhotos } from '../lib/playerPhotos';
 import { fitImageToBudget } from '../lib/fitImage';
+import { facepackFileId } from '../lib/facepackFileId';
 import '../styles/sheets.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -84,12 +85,12 @@ function QuickCommandsPanel() {
     {
       title: 'Upload photos from your local FM facepack',
       description:
-        'Walks graphics\\faces looking for <fm_id>.png, resizes, uploads. Re-runnable — only touches players who still need a photo.',
+        'Walks graphics (faces + club packs like MHFC_FM26 — <fm_id>.png, mhfc_face_<fm_id>.png or a config.xml), resizes, uploads. Re-runnable — only touches players who still need a photo.',
       code: [
         'cd C:\\Users\\USER\\Downloads',
         '',
         '.\\upload_facepack.ps1 `',
-        '  -FacepackDir "C:\\Users\\USER\\OneDrive\\Documents\\Sports Interactive\\Football Manager 26\\graphics\\faces" `',
+        '  -FacepackDir "C:\\Users\\USER\\OneDrive\\Documents\\Sports Interactive\\Football Manager 26\\graphics" `',
         `  -ApiUrl "${origin}" \``,
         '  -Password "<APP_PASSWORD>"',
       ].join('\n'),
@@ -1449,9 +1450,8 @@ function PhotoUploaderPanel() {
     const photos: Array<{ fm_id: number; photo_data_url: string }> = [];
     for (const [i, file] of files.entries()) {
       setProgress({ done: i, total: files.length });
-      const base = file.name.replace(/\.[^.]+$/, '');
-      const fmId = Number(base);
-      if (!Number.isInteger(fmId) || fmId <= 0) continue;
+      const fmId = facepackFileId(file.name);
+      if (fmId == null) continue;
       try {
         const dataUrl = await downsizeToWebp(file, 96);
         photos.push({ fm_id: fmId, photo_data_url: dataUrl });

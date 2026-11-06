@@ -422,6 +422,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   player list and calls `/api/player-merge`). Settings → Import from FM
   hands out `scripts/upload_facepack.ps1` (bundled via Vite `?raw`,
   `src/rawImports.d.ts`) with a ready PowerShell command for this server.
+  It (and `upload_facepack.py`) points at FM's `graphics` folder and finds
+  a face by name — `<id>`, `face_<id>`, a club pack's `mhfc_face_<id>` —
+  or by a `config.xml` record (`…/person/<id>/portrait`); kits / logos /
+  iconfaces and non-portrait config records are never taken. The browser
+  picker uses the same name rule (`src/v2/lib/facepackFileId.ts`).
 - **FM27 report names** ("N. Ratner" → "Ratner", no FM id): before the
   similar-name prompt, `applySaveNames` (`src/pluginApi.ts`) maps a name
   the save doesn't have to the save player with the full name FM's link

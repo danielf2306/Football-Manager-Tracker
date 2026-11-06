@@ -1031,7 +1031,7 @@ function FacepackScriptRow({ authGated }: { authGated: boolean }) {
     'Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force',
     'Unblock-File .\\upload_facepack.ps1',
     '.\\upload_facepack.ps1 `',
-    '  -FacepackDir "$HOME\\OneDrive\\Documents\\Sports Interactive\\Football Manager 27\\graphics\\faces" `',
+    '  -FacepackDir "$HOME\\OneDrive\\Documents\\Sports Interactive\\Football Manager 27\\graphics" `',
     `  -ApiUrl "${origin}"${authGated ? ' `' : ''}`,
     ...(authGated ? ['  -Password "<your app password>"'] : []),
   ].join('\n');
@@ -1061,7 +1061,8 @@ function FacepackScriptRow({ authGated }: { authGated: boolean }) {
           <p className="text-sm text-[color:var(--ink)] font-semibold">Player photos script</p>
           <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
             PowerShell, nothing to install. Finds your facepack's photos of the players who still have none
-            (files named by FM id), shrinks them and uploads them. Safe to run again.
+            (files named by FM id, club packs like MHFC_FM26 too — point it at the graphics folder), shrinks them
+            and uploads them. Safe to run again.
           </p>
         </div>
         <div className="flex gap-1.5 shrink-0">
