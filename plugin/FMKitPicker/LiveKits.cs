@@ -84,11 +84,25 @@ namespace FMKitPicker
             if (!Lockers.Any(l => Same(l, __instance))) Lockers.Add(__instance);
         }
 
+        private static DateTime _lastChange = DateTime.MinValue;
+        private static bool _toldWait;
+
         private static void OnUiFrame()
         {
             var side = _pending;
             if (side == 0) return;
             _pending = 0;
+            // 0.3: ~20 presses while FM was still building the players' kits left
+            // everyone in blank white. Act only once the players are built, and
+            // give each re-render time to finish.
+            if (Builder == null || !true.Equals(Call(Builder, "HasInitialised")))
+            {
+                if (!_toldWait) Plugin.Log.LogInfo("[live] the players are still being built — press again on the line-up screen");
+                _toldWait = true;
+                return;
+            }
+            if ((DateTime.Now - _lastChange).TotalSeconds < 2) { Plugin.Log.LogInfo("[live] one change every 2 seconds — the last one is still rendering"); return; }
+            _lastChange = DateTime.Now;
             try { Cycle(side == 1); }
             catch (Exception e) { Plugin.Log.LogError("[live] kit change failed (game unaffected): " + e); }
         }
@@ -155,6 +169,7 @@ namespace FMKitPicker
 
             var licensed = KitProbe.LicensedKitId(teamId, KitNames[kitType]);
             var done = 0;
+            var first = true;
             foreach (var entity in Refl.Items(Refl.Get(setup, "Entities")))
             {
                 if (entity == null) continue;
@@ -169,12 +184,19 @@ namespace FMKitPicker
 
                     var cs = Refl.Get(visuals, "m_characterSetup");
                     if (cs == null) continue;
+                    var before = $"kitType {Refl.Get(cs, "kitType")}, texture '{Refl.Get(cs, "licensedTextureResourceID")}', slot {Refl.Get(visuals, "KitArrayIndex")}";
                     SetProp(cs, "kitType", kitType);
                     if (licensed != null) SetProp(cs, "licensedTextureResourceID", licensed);
                     visuals.GetType().GetProperty("m_characterSetup")?.SetValue(visuals, cs);
 
                     rerender.Invoke(factory, new[] { cs, visuals, builder });
                     done++;
+                    if (first)
+                    {
+                        first = false;
+                        Plugin.Log.LogInfo($"[live]   player {id}: was {before} → now kitType {Refl.Get(cs, "kitType")}, texture '{Refl.Get(cs, "licensedTextureResourceID")}'; "
+                            + $"factory rendering={Refl.Get(factory, "m_isRenderingKits")}, pending={Refl.Get(Refl.Get(factory, "m_pendingKitRenders"), "Count")}");
+                    }
                 }
                 catch (Exception e) { Plugin.Log.LogWarning($"[live] player {id}: {(e.InnerException ?? e).Message}"); }
             }
@@ -200,6 +222,12 @@ namespace FMKitPicker
                 catch (Exception e) { Plugin.Log.LogWarning($"[live] dressing-room kit: {(e.InnerException ?? e).Message}"); }
             }
             return done;
+        }
+
+        private static object? Call(object target, string method)
+        {
+            try { return target.GetType().GetMethod(method, Type.EmptyTypes)?.Invoke(target, null); }
+            catch { return null; }
         }
 
         /// <summary>Sets a property (Il2Cpp wrappers expose fields as properties), converting enums / numbers.</summary>
