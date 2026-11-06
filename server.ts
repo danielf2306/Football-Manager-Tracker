@@ -5115,6 +5115,21 @@ async function retargetPlayerNameAcrossTables(
 ): Promise<void> {
   if (!fromName || !toName || fromName === toName) return;
   try {
+    // Dedupe first — drop source rows whose (team_name, category) pair the
+    // target already owns, so the UPDATE below can't create duplicates.
+    await tx.run(
+      `DELETE FROM hall_of_fame
+         WHERE player_name = ?
+           AND id IN (
+             SELECT src.id FROM hall_of_fame src
+             INNER JOIN hall_of_fame tgt
+               ON  tgt.player_name = ?
+               AND COALESCE(tgt.team_name, '') = COALESCE(src.team_name, '')
+               AND tgt.category = src.category
+             WHERE src.player_name = ?
+           )`,
+      fromName, toName, fromName,
+    );
     await tx.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', toName, fromName);
   } catch (err: any) {
     console.warn('[retargetPlayerName] hall_of_fame update failed', { fromName, toName, err: err?.message ?? err });
