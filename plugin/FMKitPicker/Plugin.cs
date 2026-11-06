@@ -16,13 +16,20 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
     }
 
     /// <summary>
     /// Choose both teams' kits on FM27's pre-match line-up screen.
     ///
-    /// 0.1 is the PROBE: it changes nothing in the game. On the line-up screen
+    /// 0.2 adds the first CHANGE, to prove the mechanism: a kit chosen in the
+    /// config ([Kits] MyTeam / Opponent = Auto | Home | Away | Third) replaces
+    /// FM's choice while the match loads (KitOverride). FM's own kit3d
+    /// textures follow kitType (kit3d_&lt;teamId&gt;_home / _away / _third), so
+    /// the players should come out in the chosen kit. The picker on the
+    /// line-up screen itself builds on this.
+    ///
+    /// The probe (0.1) stays: it changes nothing. On the line-up screen
     /// (FM.Match.TeamLineupState.OnStateEnter) it writes what FM chose for this
     /// match — the MatchEnvironmentSetup the engine hands over
     /// (homeTeamKit / awayTeamKit: kitType Home/Away/Third/Generic + every
@@ -40,6 +47,8 @@ namespace FMKitPicker
 
         private ConfigEntry<bool> _enabled = null!;
         private ConfigEntry<bool> _hookEnvironment = null!;
+        internal static ConfigEntry<string> MyTeamKit = null!;
+        internal static ConfigEntry<string> OpponentKit = null!;
 
         public override void Load()
         {
@@ -48,12 +57,19 @@ namespace FMKitPicker
                 "Master switch. false = the plugin does nothing.");
             _hookEnvironment = Config.Bind("Probe", "LogEnvironmentSetupCalls", true,
                 "Log each time the match engine hands over the kits (GetEnvironmentSetup). Read-only.");
+            MyTeamKit = Config.Bind("Kits", "MyTeam", "Auto",
+                new ConfigDescription("Your club's kit in the next matches: Auto = FM decides, or Home / Away / Third.",
+                    new AcceptableValueList<string>("Auto", "Home", "Away", "Third")));
+            OpponentKit = Config.Bind("Kits", "Opponent", "Auto",
+                new ConfigDescription("The opponent's kit: Auto = FM decides, or Home / Away / Third.",
+                    new AcceptableValueList<string>("Auto", "Home", "Away", "Third")));
             if (!_enabled.Value) { Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} disabled in config"); return; }
 
             OutDir = Directory.CreateDirectory(Path.Combine(Paths.BepInExRootPath, "FMKitPicker")).FullName;
             var harmony = new Harmony(PluginInfo.Guid);
             KitProbe.Install(harmony, _hookEnvironment.Value);
-            Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} loaded (probe — reads only) → {OutDir}");
+            KitOverride.Install(harmony);
+            Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} loaded → {OutDir} (kits: my team {MyTeamKit.Value}, opponent {OpponentKit.Value})");
         }
     }
 
@@ -136,6 +152,23 @@ namespace FMKitPicker
                 Dumper.Names(sb, "Controller", controller);
                 Dumper.Names(sb, "Controller.Match", Refl.Get(controller, "Match"));
                 Dumper.Names(sb, "Setup", setup);
+                sb.AppendLine();
+                sb.AppendLine("## Match components (which one builds the players)");
+                foreach (var comp in Refl.Items(Refl.Get(controller, "MatchComponents")))
+                {
+                    if (comp == null) continue;
+                    sb.AppendLine($"  {comp.GetType().FullName}");
+                    foreach (var p in comp.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+                    {
+                        if (p.PropertyType.FullName != "FM.Match.MatchCharacterFactory" || p.GetIndexParameters().Length > 0) continue;
+                        object? factory; try { factory = p.GetValue(comp); } catch { factory = null; }
+                        sb.AppendLine($"    → character factory in .{p.Name}");
+                        Dumper.Names(sb, "factory", factory);
+                        var fenv = Refl.Get(factory, "m_environmentSetup");
+                        sb.AppendLine($"    factory kits: home kitType {Refl.Get(Refl.Get(fenv, "homeTeamKit"), "kitType")}, away kitType {Refl.Get(Refl.Get(fenv, "awayTeamKit"), "kitType")}");
+                        Dumper.Names(sb, "factory.CharacterData", Refl.Get(factory, "CharacterData"));
+                    }
+                }
 
                 var file = Path.Combine(Plugin.OutDir, $"kit-probe-{DateTime.Now:yyyyMMdd-HHmmss}.txt");
                 File.WriteAllText(file, sb.ToString(), Encoding.UTF8);
@@ -162,6 +195,94 @@ namespace FMKitPicker
                 return ok ? $"yes: {args[2]}" : "none";
             }
             catch (Exception e) { return "error: " + (e.InnerException ?? e).Message; }
+        }
+    }
+
+    /// <summary>
+    /// Replaces FM's kit choice while a match loads. Every match component
+    /// gets the MatchSetup in Initialise(MatchSetup&amp;) before the players are
+    /// built; a prefix on those rewrites Setup.Environment's home / away
+    /// TeamKitSetup.kitType from the config (idempotent — the first component
+    /// to initialise does it, the rest find nothing to change).
+    /// </summary>
+    internal static class KitOverride
+    {
+        private static readonly string[] Components =
+        {
+            "FM.Match.Match3DBuilder", "FM.Match.Animation.Match3DAnimation", "FM.Match.Audio.MatchAudioComponent",
+            "FM.Match.Camera.CameraDirectorComponent", "FM.Match.CityGeneratorComponent",
+            "FM.Match.Cutscene.MatchCutscenePlaybackComponent", "FM.Match.DynamicHighlights", "FM.Match.FMMatchUIComponent",
+            "FM.Match.MatchCommentaryComponent", "FM.Match.PlayerBillboard.PlayerBillboardsComponent",
+            "FM.Match.Simulation.Match2DSimulation", "FM.Match.Stadium.StadiumAPI", "FM.Match.TimeOfDayComponent",
+            "FM.UI.MatchStateCache", "FM.Match.MatchComponent",
+        };
+        private static readonly string[] KitNames = { "Home", "Away", "Third", "Generic" };
+
+        public static void Install(Harmony harmony)
+        {
+            var prefix = new HarmonyMethod(typeof(KitOverride).GetMethod(nameof(Before), BindingFlags.Static | BindingFlags.NonPublic));
+            var patched = 0;
+            foreach (var name in Components)
+            {
+                var t = Refl.FindType(name);
+                var m = t?.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                          .FirstOrDefault(x => x.Name == "Initialise" && x.GetParameters().Length == 1);
+                if (m == null) continue;
+                try { harmony.Patch(m, prefix: prefix); patched++; }
+                catch (Exception e) { Plugin.Log.LogWarning($"[kits] could not hook {name}.Initialise: {e.Message}"); }
+            }
+            Plugin.Log.LogInfo($"[kits] kit override armed on {patched} match components");
+        }
+
+        private static int Wanted(string v) => Array.IndexOf(KitNames, v); // -1 = Auto
+
+        private static void Before(object[] __args)
+        {
+            try
+            {
+                var setup = __args.Length > 0 ? __args[0] : null;
+                if (setup == null) return;
+                int my = Wanted(Plugin.MyTeamKit.Value), opp = Wanted(Plugin.OpponentKit.Value);
+                if (my < 0 && opp < 0) return;
+
+                // userTeamId: 0 = we're home, 1 = away; anything else (spectating) → treat home as "my".
+                var userTeam = Convert.ToInt32(Refl.Get(Refl.Get(setup, "MatchInfo"), "userTeamId") ?? 0);
+                int home = userTeam == 1 ? opp : my, away = userTeam == 1 ? my : opp;
+
+                var env = Refl.Get(setup, "_Environment_k__BackingField") ?? Refl.Get(setup, "Environment");
+                if (env == null) return;
+                var changed = Set(env, "homeTeamKit", home) | Set(env, "awayTeamKit", away);
+                if (!changed) return;
+
+                var backing = setup.GetType().GetProperty("_Environment_k__BackingField") ?? setup.GetType().GetProperty("Environment");
+                backing?.SetValue(setup, env);
+                Plugin.Log.LogInfo($"[kits] match kits set: home {Describe(env, "homeTeamKit")}, away {Describe(env, "awayTeamKit")} (we are {(userTeam == 1 ? "away" : "home")})");
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("[kits] kit override failed (FM's own kits stay): " + e);
+            }
+        }
+
+        /// <summary>Sets one TeamKitSetup.kitType inside the boxed MatchEnvironmentSetup. True when it changed.</summary>
+        private static bool Set(object env, string teamField, int kitType)
+        {
+            if (kitType < 0) return false;
+            var tf = env.GetType().GetField(teamField);
+            var teamKit = tf?.GetValue(env);
+            var kf = teamKit?.GetType().GetField("kitType");
+            if (tf == null || teamKit == null || kf == null) return false;
+            if (Convert.ToInt32(kf.GetValue(teamKit)) == kitType) return false;
+            kf.SetValue(teamKit, Convert.ChangeType(kitType, kf.FieldType));
+            tf.SetValue(env, teamKit);
+            return true;
+        }
+
+        private static string Describe(object env, string teamField)
+        {
+            var teamKit = env.GetType().GetField(teamField)?.GetValue(env);
+            var k = Convert.ToInt32(Refl.Get(teamKit, "kitType") ?? -1);
+            return $"team {Refl.Get(teamKit, "teamID")} → {(k >= 0 && k < KitNames.Length ? KitNames[k] : k.ToString())}";
         }
     }
 
@@ -239,6 +360,24 @@ namespace FMKitPicker
                 catch { return null; }
             }
             return null;
+        }
+
+        /// <summary>Items of a managed or Il2Cpp collection (Count/Length + int indexer).</summary>
+        public static IEnumerable<object?> Items(object? coll)
+        {
+            if (coll == null) yield break;
+            var t = coll.GetType();
+            var countProp = t.GetProperty("Count") ?? t.GetProperty("Length");
+            var indexer = t.GetProperties().FirstOrDefault(p => p.GetIndexParameters() is { Length: 1 } ps && ps[0].ParameterType == typeof(int));
+            if (countProp == null || indexer == null) yield break;
+            int count;
+            try { count = Convert.ToInt32(countProp.GetValue(coll)); } catch { yield break; }
+            for (var i = 0; i < count; i++)
+            {
+                object? item;
+                try { item = indexer.GetValue(coll, new object[] { i }); } catch { item = null; }
+                yield return item;
+            }
         }
 
         /// <summary>A game type by full name, asked of each loaded assembly directly (no assembly-wide scan).</summary>
