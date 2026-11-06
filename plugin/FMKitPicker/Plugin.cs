@@ -16,13 +16,17 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.2.0";
+        public const string Version = "0.3.0";
     }
 
     /// <summary>
     /// Choose both teams' kits on FM27's pre-match line-up screen.
     ///
-    /// 0.2 adds the first CHANGE, to prove the mechanism: a kit chosen in the
+    /// 0.3: on the line-up screen (and during the match) F9 / F10 change your
+    /// club's / the opponent's kit live — the 3D players and the dressing-room
+    /// kit behind the line-up are re-rendered at once (LiveKits).
+    ///
+    /// 0.2 added the first CHANGE, to prove the mechanism: a kit chosen in the
     /// config ([Kits] MyTeam / Opponent = Auto | Home | Away | Third) replaces
     /// FM's choice while the match loads (KitOverride). FM's own kit3d
     /// textures follow kitType (kit3d_&lt;teamId&gt;_home / _away / _third), so
@@ -49,6 +53,8 @@ namespace FMKitPicker
         private ConfigEntry<bool> _hookEnvironment = null!;
         internal static ConfigEntry<string> MyTeamKit = null!;
         internal static ConfigEntry<string> OpponentKit = null!;
+        private ConfigEntry<int> _myKey = null!;
+        private ConfigEntry<int> _oppKey = null!;
 
         public override void Load()
         {
@@ -63,12 +69,17 @@ namespace FMKitPicker
             OpponentKit = Config.Bind("Kits", "Opponent", "Auto",
                 new ConfigDescription("The opponent's kit: Auto = FM decides, or Home / Away / Third.",
                     new AcceptableValueList<string>("Auto", "Home", "Away", "Third")));
+            _myKey = Config.Bind("Keys", "MyTeamKitKey", 0x78,
+                "Windows virtual-key code that cycles YOUR club's kit on the line-up screen / in the match (0x78 = F9, 0 = off).");
+            _oppKey = Config.Bind("Keys", "OpponentKitKey", 0x79,
+                "Windows virtual-key code that cycles the OPPONENT's kit (0x79 = F10, 0 = off).");
             if (!_enabled.Value) { Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} disabled in config"); return; }
 
             OutDir = Directory.CreateDirectory(Path.Combine(Paths.BepInExRootPath, "FMKitPicker")).FullName;
             var harmony = new Harmony(PluginInfo.Guid);
             KitProbe.Install(harmony, _hookEnvironment.Value);
             KitOverride.Install(harmony);
+            if (_myKey.Value > 0 || _oppKey.Value > 0) LiveKits.Install(harmony, _myKey.Value, _oppKey.Value);
             Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} loaded → {OutDir} (kits: my team {MyTeamKit.Value}, opponent {OpponentKit.Value})");
         }
     }
@@ -157,7 +168,7 @@ namespace FMKitPicker
                 foreach (var comp in Refl.Items(Refl.Get(controller, "MatchComponents")))
                 {
                     if (comp == null) continue;
-                    sb.AppendLine($"  {comp.GetType().FullName}");
+                    sb.AppendLine($"  {Refl.Il2CppClassName(comp) ?? comp.GetType().FullName}");
                     foreach (var p in comp.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
                     {
                         if (p.PropertyType.FullName != "FM.Match.MatchCharacterFactory" || p.GetIndexParameters().Length > 0) continue;
@@ -182,6 +193,20 @@ namespace FMKitPicker
 
         private static string KitSummary(object? teamKit) =>
             teamKit == null ? "?" : $"team {Refl.Get(teamKit, "teamID")} kitType {Refl.Get(teamKit, "kitType")} shirt {Refl.Get(Refl.Get(teamKit, "playerKit"), "shirtBackgroundColor")}";
+
+        /// <summary>The club's kit3d texture id for this kit (kit3d_1093_third), or null when it has none.</summary>
+        internal static string? LicensedKitId(object? teamId, string kitType)
+        {
+            try
+            {
+                var m = Refl.Method(KitMaterials + ":TryGetLicensedKitTextureResourceID");
+                var et = Refl.FindType(KitTypeEnum);
+                if (m == null || et == null || teamId == null) return null;
+                var args = new object?[] { Convert.ToInt64(teamId), Enum.Parse(et, kitType), null };
+                return (bool)m.Invoke(null, args)! ? args[2]?.ToString() : null;
+            }
+            catch { return null; }
+        }
 
         private static string LicensedKit(object? teamId, string kitType)
         {
@@ -265,7 +290,7 @@ namespace FMKitPicker
         }
 
         /// <summary>Sets one TeamKitSetup.kitType inside the boxed MatchEnvironmentSetup. True when it changed.</summary>
-        private static bool Set(object env, string teamField, int kitType)
+        internal static bool Set(object env, string teamField, int kitType)
         {
             if (kitType < 0) return false;
             var tf = env.GetType().GetField(teamField);
@@ -360,6 +385,20 @@ namespace FMKitPicker
                 catch { return null; }
             }
             return null;
+        }
+
+        /// <summary>The game-side class of an Il2Cpp object (an interface wrapper only knows "IMatchComponent").</summary>
+        public static string? Il2CppClassName(object o)
+        {
+            try
+            {
+                if (Get(o, "Pointer") is not IntPtr ptr || ptr == IntPtr.Zero) return null;
+                var cls = Il2CppInterop.Runtime.IL2CPP.il2cpp_object_get_class(ptr);
+                var ns = System.Runtime.InteropServices.Marshal.PtrToStringAnsi(Il2CppInterop.Runtime.IL2CPP.il2cpp_class_get_namespace(cls));
+                var name = System.Runtime.InteropServices.Marshal.PtrToStringAnsi(Il2CppInterop.Runtime.IL2CPP.il2cpp_class_get_name(cls));
+                return string.IsNullOrEmpty(ns) ? name : ns + "." + name;
+            }
+            catch { return null; }
         }
 
         /// <summary>Items of a managed or Il2Cpp collection (Count/Length + int indexer).</summary>
