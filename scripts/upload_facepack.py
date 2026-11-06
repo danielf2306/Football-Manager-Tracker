@@ -88,8 +88,13 @@ def fetch_targets(session: requests.Session, api_url: str) -> list[dict]:
     return payload.get("targets", [])
 
 
-# Folders that never hold portraits (kits, logos, "Logos TCM26", iconfaces …).
-SKIP_DIR_RE = re.compile(r"^(kits?|logos?|iconfaces|icons?)(\b|_|$)", re.IGNORECASE)
+# Folders that never hold portraits: kits / logos / trophies / iconfaces as a
+# word of the name ("kits", "Logos TCM26", "sortitoutsi Standard Kits" …).
+SKIP_DIR_RE = re.compile(
+    r"(^|[\s_\-])(kits?|logos?|trophies|iconfaces|icons?)([\s_\-]|$)", re.IGNORECASE
+)
+# A Windows copy, "2000350338 (1)".
+COPY_SUFFIX_RE = re.compile(r"\s*\(\d+\)$")
 # "face_<id>", "player_<id>", and any club prefix before them: "mhfc_face_<id>".
 NAME_ID_RE = re.compile(r"(?:^|[_\-\s])(?:face|player)[_\-](\d+)$", re.IGNORECASE)
 CONFIG_RECORD_RE = re.compile(
@@ -99,6 +104,7 @@ PORTRAIT_RE = re.compile(r"pictures/person/(\d+)/portrait\s*$", re.IGNORECASE)
 
 
 def fm_id_from_name(stem: str) -> int | None:
+    stem = COPY_SUFFIX_RE.sub("", stem).strip()
     if stem.isdigit():
         return int(stem)
     m = NAME_ID_RE.search(stem)
@@ -110,7 +116,7 @@ def _skipped(path: Path, root: Path) -> bool:
         rel = path.parent.relative_to(root)
     except ValueError:
         return False
-    return any(SKIP_DIR_RE.match(part) for part in rel.parts)
+    return any(SKIP_DIR_RE.search(part) for part in rel.parts)
 
 
 def find_facepack_files(roots: list[Path], fm_ids: Iterable[int]) -> dict[int, Path]:
@@ -126,6 +132,7 @@ def find_facepack_files(roots: list[Path], fm_ids: Iterable[int]) -> dict[int, P
     wanted = {int(fm_id) for fm_id in fm_ids}
     found: dict[int, Path] = {}
     not_portrait: set[str] = set()
+    copies: dict[int, Path] = {}
     total_scanned = 0
     from_config = 0
     for root in roots:
@@ -162,8 +169,15 @@ def find_facepack_files(roots: list[Path], fm_ids: Iterable[int]) -> dict[int, P
             if str(path.with_suffix("")).lower() in not_portrait or _skipped(path, root):
                 continue
             fm_id = fm_id_from_name(path.stem)
-            if fm_id is not None and fm_id in wanted and fm_id not in found:
+            if fm_id is None or fm_id not in wanted or fm_id in found:
+                continue
+            # "<id> (1).png" is kept aside: the original, if there is one, wins.
+            if COPY_SUFFIX_RE.search(path.stem):
+                copies.setdefault(fm_id, path)
+            else:
                 found[fm_id] = path
+    for fm_id, path in copies.items():
+        found.setdefault(fm_id, path)
     print(
         f"  scanned {total_scanned} files; matched {len(found)}/{len(wanted)}"
         f" ({from_config} through a config.xml)"
