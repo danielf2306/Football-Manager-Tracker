@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.3.0";
+        public const string Version = "0.3.1";
     }
 
     /// <summary>
@@ -275,7 +275,7 @@ namespace FMKitPicker
                 int home = userTeam == 1 ? opp : my, away = userTeam == 1 ? my : opp;
 
                 var env = Refl.Get(setup, "_Environment_k__BackingField") ?? Refl.Get(setup, "Environment");
-                if (env == null) return;
+                if (env == null || !Sane(env)) return; // a setup still being filled in (or not a match's) — never write into it
                 var changed = Set(env, "homeTeamKit", home) | Set(env, "awayTeamKit", away);
                 if (!changed) return;
 
@@ -287,6 +287,24 @@ namespace FMKitPicker
             {
                 Plugin.Log.LogError("[kits] kit override failed (FM's own kits stay): " + e);
             }
+        }
+
+        /// <summary>
+        /// True when both teams carry a real club id and a known kit type — a
+        /// MatchSetup met before the engine filled it in reads as garbage
+        /// (0.3 once "set" team 2139097398698's kit to -52).
+        /// </summary>
+        internal static bool Sane(object env)
+        {
+            foreach (var f in new[] { "homeTeamKit", "awayTeamKit" })
+            {
+                var tk = env.GetType().GetField(f)?.GetValue(env);
+                long id; int kt;
+                try { id = Convert.ToInt64(Refl.Get(tk, "teamID") ?? 0); kt = Convert.ToInt32(Refl.Get(tk, "kitType") ?? -1); }
+                catch { return false; }
+                if (id <= 0 || id > 100_000_000_000L || kt < 0 || kt > 3) return false;
+            }
+            return true;
         }
 
         /// <summary>Sets one TeamKitSetup.kitType inside the boxed MatchEnvironmentSetup. True when it changed.</summary>
