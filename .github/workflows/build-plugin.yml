@@ -1,6 +1,6 @@
 name: Build FM plugin
 
-# Compiles the BepInEx plugin (plugin/FMTrackerBridge) and uploads
+# Compiles the BepInEx plugins (plugin/FMTrackerBridge, plugin/FMKitPicker) and uploads
 # FMTrackerBridge.dll as a workflow artifact — download it from the run
 # page and drop it into <FM folder>/BepInEx/plugins/ (one DLL for FM26 and
 # FM27). No .NET install needed on the gaming PC.
@@ -31,4 +31,16 @@ jobs:
         with:
           name: FMTrackerBridge
           path: plugin/FMTrackerBridge/bin/Release/net6.0/FMTrackerBridge.dll
+          if-no-files-found: error
+
+      # A second, separate plugin: choose both teams' kits on the line-up
+      # screen (plugin/FMKitPicker). Its own artifact, so either DLL can be
+      # updated without the other.
+      - name: Build kit picker
+        run: dotnet build plugin/FMKitPicker/FMKitPicker.csproj -c Release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FMKitPicker
+          path: plugin/FMKitPicker/bin/Release/net6.0/FMKitPicker.dll
           if-no-files-found: error
