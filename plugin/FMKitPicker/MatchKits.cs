@@ -103,6 +103,7 @@ namespace FMKitPicker
                     if (_scoreboard == null || !Ui.Attached(_scoreboard)) _scoreboard = Ui.Find(root, e => Ui.HasClass(e, "fm-scoreboard"));
                     Shirts.Clear();
                     Shirts.AddRange(Ui.FindAll(root, e => Refl.Il2CppClassName(e) == "FM.UI.FMTacticsShirt"));
+                    FindPanels(root, mine);
                 }
                 if (_scoreboard != null) PaintScoreboard(_scoreboard, mine, theirs);
                 if (Shirts.Count > 0) PaintShirts(root, mine, theirs);
@@ -128,43 +129,94 @@ namespace FMKitPicker
             }
         }
 
+        private const string OverlayName = "fmkitpicker-shirt";
+        private sealed class Panel { public float X, Y, W, H; public bool Ours; }
+        private static readonly List<Panel> Panels = new();
+
+        /// <summary>
+        /// Which line-up shirts are whose: the "MHFC Formation" / "HRG Formation"
+        /// panels, found by their titles and the clubs' short names on FM's
+        /// scorebug (0.6.4's kit-object match failed: every shirt holds its own
+        /// reference). The squad bar at the bottom is always ours.
+        /// </summary>
+        private static void FindPanels(object root, MatchKits.Side? mine)
+        {
+            Panels.Clear();
+            if (_scoreboard == null || mine == null) return;
+            var homeAbbr = Ui.Find(_scoreboard, e => Ui.Name(e) == "ClubHomeTeamText") is { } h ? UiTree.Text(h) : null;
+            var awayAbbr = Ui.Find(_scoreboard, e => Ui.Name(e) == "ClubAwayTeamText") is { } a ? UiTree.Text(a) : null;
+            var ourAbbr = mine.Home ? homeAbbr : awayAbbr;
+            var theirAbbr = mine.Home ? awayAbbr : homeAbbr;
+            if (string.IsNullOrEmpty(ourAbbr) || string.IsNullOrEmpty(theirAbbr)) return;
+            foreach (var title in Ui.FindAll(root, e => (UiTree.Text(e) ?? "").Contains(" Formation")))
+            {
+                var text = UiTree.Text(title) ?? "";
+                bool ours = text.Contains(ourAbbr!), theirs = text.Contains(theirAbbr!);
+                if (ours == theirs) continue;
+                // The panel: the nearest ancestor tall enough to hold a pitch.
+                var panel = title;
+                for (var up = 0; up < 14 && panel != null; up++)
+                {
+                    var r = Refl.Get(panel, "worldBound");
+                    if (Convert.ToSingle(Refl.Get(r, "height") ?? 0f) >= 220) break;
+                    panel = Refl.Get(panel, "parent");
+                }
+                var wb = panel == null ? null : Refl.Get(panel, "worldBound");
+                if (wb == null) continue;
+                Panels.Add(new Panel
+                {
+                    X = Convert.ToSingle(Refl.Get(wb, "x")), Y = Convert.ToSingle(Refl.Get(wb, "y")),
+                    W = Convert.ToSingle(Refl.Get(wb, "width")), H = Convert.ToSingle(Refl.Get(wb, "height")), Ours = ours,
+                });
+            }
+        }
+
         private static void PaintShirts(object root, MatchKits.Side? mine, MatchKits.Side? theirs)
         {
             var rootHeight = Convert.ToSingle(Refl.Get(Refl.Get(root, "layout"), "height") ?? 0f);
             var shirtType = Ui.T("FM.UI.FMTacticsShirt");
-            var infos = new List<(object shirt, IntPtr kitRef, bool bottom)>();
+            int ours = 0, others = 0;
             foreach (var el in Shirts)
             {
                 if (!Ui.Attached(el) || Refl.Get(el, "Pointer") is not IntPtr ptr) continue;
                 var shirt = Activator.CreateInstance(shirtType, ptr)!;
                 if (true.Equals(Refl.Get(shirt, "m_isGoalkeeper"))) continue;
-                var data = Refl.Get(shirt, "m_outfieldData");
-                var target = data?.GetType().GetMethods().FirstOrDefault(m => m.Name == "Get" && !m.IsGenericMethodDefinition && m.GetParameters().Length == 0)?.Invoke(data, null);
-                var kitRef = Refl.Get(target, "Pointer") is IntPtr k ? k : IntPtr.Zero;
-                var y = Convert.ToSingle(Refl.Get(Refl.Get(el, "worldBound"), "y") ?? 0f);
-                infos.Add((shirt, kitRef, rootHeight > 0 && y > rootHeight * 0.75f));
+                var wb = Refl.Get(el, "worldBound");
+                float x = Convert.ToSingle(Refl.Get(wb, "x") ?? 0f) + Convert.ToSingle(Refl.Get(wb, "width") ?? 0f) / 2,
+                      y = Convert.ToSingle(Refl.Get(wb, "y") ?? 0f) + Convert.ToSingle(Refl.Get(wb, "height") ?? 0f) / 2;
+                bool? isOurs = rootHeight > 0 && y > rootHeight * 0.75f ? true
+                    : Panels.FirstOrDefault(p => x >= p.X && x <= p.X + p.W && y >= p.Y && y <= p.Y + p.H)?.Ours;
+                if (isOurs == null) continue;
+                var side = isOurs.Value ? mine : theirs;
+                if (side == null) continue;
+                if (isOurs.Value) ours++; else others++;
+                Overlay(el, shirt, side);
             }
-            if (infos.Count == 0) return;
-            // Ours: the squad bar at the bottom, and every shirt showing the same kit object.
-            var ourRefs = new HashSet<IntPtr>(infos.Where(i => i.bottom && i.kitRef != IntPtr.Zero).Select(i => i.kitRef));
-            if (!_loggedShirts)
+            if (!_loggedShirts && ours + others > 0)
             {
                 _loggedShirts = true;
-                Plugin.Log.LogInfo($"[paint] line-up shirts: {infos.Count} outfield, {infos.Count(i => i.bottom)} in the squad bar, {infos.Select(i => i.kitRef).Distinct().Count()} kit object(s)");
+                Plugin.Log.LogInfo($"[paint] line-up shirts repainted: {ours} ours, {others} theirs ({Panels.Count} formation panel(s) found)");
             }
-            foreach (var (shirt, kitRef, bottom) in infos)
-            {
-                var ours = bottom || (kitRef != IntPtr.Zero && ourRefs.Contains(kitRef));
-                var side = ours ? mine : (ourRefs.Count > 0 && kitRef != IntPtr.Zero ? theirs : null);
-                if (side == null) continue;
-                var tex = Ui.Texture(KitImages.PathOf(side.Team, side.Kit));
-                var img = Refl.Get(shirt, "m_kitImage");
-                if (tex == null || img == null) continue;
-                var current = Refl.Get(img, "image");
-                if (current != null && Refl.Get(current, "Pointer") is IntPtr c && Refl.Get(tex, "Pointer") is IntPtr t && c == t) continue;
-                Ui.Set(img, "image", tex);
-                try { Ui.Set(img, "scaleMode", Enum.ToObject(Ui.T("UnityEngine.ScaleMode"), 2)); } catch { }
-            }
+        }
+
+        /// <summary>
+        /// The kit's picture laid over the shirt, FM's own shirt image made
+        /// invisible (0.6.4 set the picture on FM's image itself: FM draws it
+        /// its own way, so the shirt vanished). The number stays on top.
+        /// </summary>
+        private static void Overlay(object el, object shirt, MatchKits.Side side)
+        {
+            var tex = Ui.Texture(KitImages.PathOf(side.Team, side.Kit));
+            if (tex == null) return;
+            var kitImage = Refl.Get(shirt, "m_kitImage");
+            if (kitImage != null) Ui.Set(Ui.Style(kitImage), "opacity", Ui.StyleFloat(0f));
+            if (Ui.First(el) is { } first && Ui.Name(first) == OverlayName) return;
+            var img = Ui.El("UnityEngine.UIElements.Image", "position-absolute", OverlayName);
+            foreach (var edge in new[] { "left", "top", "right", "bottom" }) Ui.Px(img, edge, 0);
+            Ui.Set(img, "image", tex);
+            try { Ui.Set(img, "scaleMode", Enum.ToObject(Ui.T("UnityEngine.ScaleMode"), 2)); } catch { }
+            Ui.Set(img, "pickingMode", Enum.ToObject(Ui.T("UnityEngine.UIElements.PickingMode"), 1)); // Ignore: clicks reach FM's shirt
+            Ui.Insert(el, 0, img);
         }
     }
 }
