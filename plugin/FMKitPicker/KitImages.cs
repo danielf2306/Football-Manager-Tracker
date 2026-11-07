@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 
@@ -57,11 +58,7 @@ namespace FMKitPicker
             if (path == null) return false;
             try
             {
-                if (_gdiToken == IntPtr.Zero)
-                {
-                    var input = new StartupInput { Version = 1 };
-                    if (GdiplusStartup(out _gdiToken, ref input, IntPtr.Zero) != 0) return false;
-                }
+                if (!Gdi()) return false;
                 if (!Bitmaps.TryGetValue(path, out var bmp))
                 {
                     if (GdipCreateBitmapFromFile(path, out bmp) != 0) bmp = IntPtr.Zero;
@@ -82,6 +79,87 @@ namespace FMKitPicker
             }
             catch { return false; }
         }
+
+        private static readonly object GdiGate = new();
+        private static bool Gdi()
+        {
+            lock (GdiGate)
+            {
+                if (_gdiToken != IntPtr.Zero) return true;
+                var input = new StartupInput { Version = 1 };
+                return GdiplusStartup(out _gdiToken, ref input, IntPtr.Zero) == 0;
+            }
+        }
+
+        private static readonly Dictionary<string, KitLook?> Sampled = new();
+
+        /// <summary>
+        /// A kit's colours read from its picture, for a kit the plugin has no
+        /// colours for (FM binds only the home / away kits on the line-up
+        /// screen): the shirt is the commonest colour in the middle of the
+        /// chest, the trim the commonest clearly different colour on the whole
+        /// shirt. Numbers take the trim, else black or white for contrast.
+        /// </summary>
+        public static KitLook? Sample(long team, int kit)
+        {
+            var path = PathOf(team, kit);
+            if (path == null) return null;
+            lock (Sampled)
+            {
+                if (Sampled.TryGetValue(path, out var known)) return known;
+                KitLook? look = null;
+                IntPtr bmp = IntPtr.Zero;
+                try
+                {
+                    if (Gdi() && GdipCreateBitmapFromFile(path, out bmp) == 0)
+                    {
+                        GdipGetImageWidth(bmp, out var w);
+                        GdipGetImageHeight(bmp, out var h);
+                        var chest = new Dictionary<int, (long r, long g, long b, int n)>();
+                        var all = new Dictionary<int, (long r, long g, long b, int n)>();
+                        const int grid = 48;
+                        for (var gy = 0; gy < grid; gy++)
+                        for (var gx = 0; gx < grid; gx++)
+                        {
+                            int x = (int)((gx + 0.5) * w / grid), y = (int)((gy + 0.5) * h / grid);
+                            if (GdipBitmapGetPixel(bmp, x, y, out var argb) != 0 || (argb >> 24) < 200) continue;
+                            int r = (int)((argb >> 16) & 255), g = (int)((argb >> 8) & 255), b = (int)(argb & 255);
+                            var key = (r >> 4) << 8 | (g >> 4) << 4 | (b >> 4);
+                            Count(all, key, r, g, b);
+                            if (gx > grid * 0.35 && gx < grid * 0.65 && gy > grid * 0.35 && gy < grid * 0.70) Count(chest, key, r, g, b);
+                        }
+                        if (chest.Count > 0)
+                        {
+                            var shirt = Avg(chest.OrderByDescending(e => e.Value.n).First().Value);
+                            var trimEntry = all.Where(e => Dist(Avg(e.Value), shirt) > 90).OrderByDescending(e => e.Value.n).FirstOrDefault();
+                            var light = Native.R(shirt) * 299 + Native.G(shirt) * 587 + Native.B(shirt) * 114 > 128_000;
+                            var trim = trimEntry.Value.n > 0 ? Avg(trimEntry.Value) : light ? Native.Rgb(20, 20, 20) : Native.Rgb(245, 245, 245);
+                            look = new KitLook
+                            {
+                                Shirt = shirt, Trim = trim, Outline = trim, Number = trim, NumberOutline = shirt,
+                                ShortsBg = shirt, ShortsFg = trim, SocksBg = shirt, SocksFg = trim, Source = "image",
+                            };
+                        }
+                    }
+                }
+                catch (Exception e) { Plugin.Log.LogWarning($"[images] reading colours from {Path.GetFileName(path)}: {e.Message}"); }
+                finally { if (bmp != IntPtr.Zero) GdipDisposeImage(bmp); }
+                Sampled[path] = look;
+                return look;
+            }
+        }
+
+        private static void Count(Dictionary<int, (long r, long g, long b, int n)> d, int key, int r, int g, int b)
+        {
+            d.TryGetValue(key, out var v);
+            d[key] = (v.r + r, v.g + g, v.b + b, v.n + 1);
+        }
+
+        private static uint Avg((long r, long g, long b, int n) v) => Native.Rgb((int)(v.r / v.n), (int)(v.g / v.n), (int)(v.b / v.n));
+        private static int Dist(uint a, uint b) => Math.Abs(Native.R(a) - Native.R(b)) + Math.Abs(Native.G(a) - Native.G(b)) + Math.Abs(Native.B(a) - Native.B(b));
+
+        [DllImport("gdiplus.dll")] private static extern int GdipBitmapGetPixel(IntPtr bitmap, int x, int y, out uint argb);
+        [DllImport("gdiplus.dll")] private static extern int GdipDisposeImage(IntPtr image);
 
         [StructLayout(LayoutKind.Sequential)]
         private struct StartupInput { public uint Version; public IntPtr DebugEventCallback; public int SuppressBackgroundThread, SuppressExternalCodecs; }

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
 using System.Reflection;
 using HarmonyLib;
 
@@ -41,6 +43,87 @@ namespace FMKitPicker
                 Plugin.Log.LogInfo("[swap] kit texture lookup hooked");
             }
             catch (Exception e) { Plugin.Log.LogError("[swap] could not hook the kit texture lookup: " + e.Message); }
+            HookLocker(harmony);
+            HookKit2D(harmony);
+        }
+
+        // ── the dressing room ───────────────────────────────────────────
+        // 0.6 test: the dressing-room shirts stayed in the away kit. The locker
+        // (EnvironmentRecolouring) has its own KitType (Away when we're away)
+        // and never asks the hooked lookup. Its SetKitTexture coroutine now
+        // gets the chosen kit type as it starts.
+
+        private static void HookLocker(Harmony harmony)
+        {
+            var locker = Refl.FindType("FM.Graphics.Environment.EnvironmentRecolouring");
+            var routine = locker?.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic).FirstOrDefault(t => t.Name.Contains("SetKitTexture"));
+            var moveNext = routine?.GetMethod("MoveNext", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            if (moveNext == null) { Plugin.Log.LogWarning("[swap] dressing-room kit routine not found"); return; }
+            try
+            {
+                harmony.Patch(moveNext, prefix: new HarmonyMethod(typeof(KitSwap).GetMethod(nameof(LockerStep), BindingFlags.Static | BindingFlags.NonPublic)));
+                Plugin.Log.LogInfo($"[swap] dressing-room kits hooked ({routine!.Name})");
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[swap] could not hook the dressing-room kits: " + e.Message); }
+        }
+
+        private static void LockerStep(object __instance)
+        {
+            try
+            {
+                if (Convert.ToInt32(Refl.Get(__instance, "__1__state") ?? -1) != 0) return;
+                var locker = Refl.Get(__instance, "__4__this");
+                var team = Convert.ToInt64(Refl.Get(locker, "KitTeamUniqueID") ?? 0);
+                var want = Wanted(team);
+                if (locker == null || want < 0) return;
+                var current = Convert.ToInt32(Refl.Get(locker, "KitType") ?? -1);
+                if (current == want) return;
+                var p = locker.GetType().GetProperty("_KitType_k__BackingField") ?? locker.GetType().GetProperty("KitType");
+                if (p == null) return;
+                p.SetValue(locker, Enum.ToObject(p.PropertyType, want));
+                Plugin.Log.LogInfo($"[swap] dressing room: team {team} kit {KitNames[Math.Clamp(current, 0, 2)]} → {KitNames[want]}");
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[swap] dressing room (FM's kit stays): " + e.Message); }
+        }
+
+        // ── 2D kit pictures (FM's UI) ───────────────────────────────────
+        // FMKitSwitcher (FM26) swaps these too: DatabaseObjectImageHelpers
+        // .GetKit2DResourceID / GetLicensedKit2DResourceID name the 2D kit
+        // image the UI shows (kit2d_<team>_<kit>). A string answer for a chosen
+        // club gets the chosen kit; every overload's signature is logged.
+
+        private static readonly Regex Kit2D = new(@"^(.*?kit2d_)(\d+)_(home|away|third)(.*)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly string[] KitFiles = { "home", "away", "third" };
+
+        private static void HookKit2D(Harmony harmony)
+        {
+            var helpers = Refl.FindType("FM.UI.DatabaseObjectImageHelpers");
+            if (helpers == null) { Plugin.Log.LogInfo("[swap] 2D kit helpers not found"); return; }
+            var post = new HarmonyMethod(typeof(KitSwap).GetMethod(nameof(After2D), BindingFlags.Static | BindingFlags.NonPublic));
+            foreach (var m in helpers.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance))
+            {
+                if (!m.Name.Contains("Kit2D")) continue;
+                var sig = $"{m.ReturnType.Name} {m.Name}({string.Join(", ", m.GetParameters().Select(x => x.ParameterType.Name + " " + x.Name))})";
+                if (m.ReturnType != typeof(string)) { Plugin.Log.LogInfo($"[swap] 2D kit helper (not hooked): {sig}"); continue; }
+                try { harmony.Patch(m, postfix: post); Plugin.Log.LogInfo($"[swap] 2D kit helper hooked: {sig}"); }
+                catch (Exception e) { Plugin.Log.LogWarning($"[swap] could not hook {sig}: {e.Message}"); }
+            }
+        }
+
+        private static void After2D(ref string __result)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(__result)) return;
+                var m = Kit2D.Match(__result);
+                if (!m.Success || !long.TryParse(m.Groups[2].Value, out var team)) return;
+                var want = Wanted(team);
+                if (want < 0 || string.Equals(m.Groups[3].Value, KitFiles[want], StringComparison.OrdinalIgnoreCase)) return;
+                var was = __result;
+                __result = m.Groups[1].Value + m.Groups[2].Value + "_" + KitFiles[want] + m.Groups[4].Value;
+                lock (Logged) if (Logged.Add((team, was))) Plugin.Log.LogInfo($"[swap] 2D kit: {was} → {__result}");
+            }
+            catch { }
         }
 
         /// <summary>The kit wanted for a club in the coming / current match: -1 = FM's own.</summary>

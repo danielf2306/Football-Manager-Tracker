@@ -195,6 +195,7 @@ namespace FMKitPicker
 
         private static void OnUiFrame(object __instance)
         {
+            if (UiTree.Requested) UiTree.Tick(false); // F10 on any screen, the match too
             if (!Check(__instance) || !Plugin.NativeMode) return;
             NativeUi.Tick(Showing());
         }

@@ -88,6 +88,7 @@ namespace FMKitPicker
             if (visible == "None") sb.Append(" (hidden)");
             var cls = Refl.Il2CppClassName(el);
             if (cls != null && cls != "UnityEngine.UIElements.VisualElement") sb.Append(" <").Append(cls).Append('>');
+            if (cls != null && (cls.StartsWith("SI.") || cls.StartsWith("FM."))) BindingPaths(sb, el, cls);
             sb.AppendLine();
 
             if (depth >= MaxDepth) return;
@@ -101,6 +102,41 @@ namespace FMKitPicker
                 try { child = at?.Invoke(hierarchy, new object[] { i }); } catch { child = null; }
                 Walk(sb, child, depth + 1, ref nodes);
             }
+        }
+
+        private static readonly System.Collections.Generic.Dictionary<string, (Type? t, PropertyInfo[] props)> BindingProps = new();
+
+        /// <summary>
+        /// The data an FM element binds to — its BindingPath properties
+        /// (FMTacticsShirt.OutfieldKitDataBinding …) and colour data links
+        /// (SIStyleSetter.PrimaryColorDataLink …): which kit / colour the
+        /// line-up shirts and the scoreboard read.
+        /// </summary>
+        private static void BindingPaths(StringBuilder sb, object el, string cls)
+        {
+            try
+            {
+                if (!BindingProps.TryGetValue(cls, out var entry))
+                {
+                    var t = Refl.FindType(cls);
+                    var props = t?.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                        .Where(p => p.GetIndexParameters().Length == 0 && (p.PropertyType.Name == "BindingPath" || p.Name.EndsWith("DataLink")) && !p.Name.StartsWith("_"))
+                        .ToArray() ?? Array.Empty<PropertyInfo>();
+                    BindingProps[cls] = entry = (t, props);
+                }
+                if (entry.t == null || entry.props.Length == 0 || Refl.Get(el, "Pointer") is not IntPtr ptr) return;
+                var wrapped = Activator.CreateInstance(entry.t, ptr);
+                var parts = entry.props.Select(p =>
+                {
+                    object? v; try { v = p.GetValue(wrapped); } catch { v = null; }
+                    if (v == null) return null;
+                    var path = Refl.Get(v, "Path") ?? Refl.Get(v, "m_path");
+                    var text = path?.ToString() ?? v.ToString();
+                    return string.IsNullOrEmpty(text) || text.StartsWith("Il2Cpp") || text.StartsWith("SI.") ? null : $"{p.Name}={text}";
+                }).Where(x => x != null).ToArray();
+                if (parts.Length > 0) sb.Append(" {").Append(string.Join(", ", parts)).Append('}');
+            }
+            catch { }
         }
 
         /// <summary>The text of a Label / Button / TextElement, else null.</summary>
