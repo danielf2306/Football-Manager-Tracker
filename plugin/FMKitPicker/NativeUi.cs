@@ -186,7 +186,7 @@ namespace FMKitPicker
             Ui.Add(head, Ui.Label("Kit Picker", "sitext global-text-primary thematic-lg"));
             Ui.Add(head, Ui.El(classes: "flex-grow-class"));
             var close = Ui.Button(() => Close(false), "sibutton buttons-button-base-default button-size-medium");
-            Ui.Add(close, Ui.Label("✕", "sitext label-md global-text-primary"));
+            Ui.Add(close, Ui.Label("X", "sitext label-md global-text-primary"));
             Ui.Add(head, close);
             Ui.Add(panel, head);
             var sub = Ui.Label("Choose each team's kit for this match, then Ready — and Go To Match as usual.", "sitext body-regular-14px-regular global-text-secondary");
