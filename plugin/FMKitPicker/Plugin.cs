@@ -371,6 +371,7 @@ namespace FMKitPicker
                 KitCache.Remember(id, kitType, look);
                 Plugin.Log.LogInfo($"[kits] remembered team {id}'s {KitNames[kitType]} kit");
             }
+            return true;
         }
 
         /// <summary>
