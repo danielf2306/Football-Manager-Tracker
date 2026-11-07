@@ -203,10 +203,48 @@ namespace FMKitPicker
             return done;
         }
 
+        private const string LockerType = "FM.Graphics.Environment.EnvironmentRecolouring";
+
+        /// <summary>
+        /// Every dressing-room kit in the loaded scenes. 0.3.1 met none through
+        /// the SetKitTexture hook (its coroutine never enters through the
+        /// managed wrapper), so ask Unity for them: Object.FindObjectsOfType
+        /// with the Il2Cpp type, each result re-wrapped as EnvironmentRecolouring.
+        /// </summary>
+        private static List<object> FindLockers()
+        {
+            var found = new List<object>();
+            try
+            {
+                var t = Refl.FindType(LockerType);
+                var from = Refl.FindType("Il2CppInterop.Runtime.Il2CppType")?.GetMethod("From", new[] { typeof(Type) });
+                var unityObject = Refl.FindType("UnityEngine.Object");
+                if (t == null || from == null || unityObject == null) return found;
+                var il2cppType = from.Invoke(null, new object[] { t });
+                var find = unityObject.GetMethods(BindingFlags.Public | BindingFlags.Static)
+                    .FirstOrDefault(m => m.Name == "FindObjectsOfType" && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == il2cppType!.GetType())
+                    ?? unityObject.GetMethods(BindingFlags.Public | BindingFlags.Static)
+                    .FirstOrDefault(m => m.Name == "FindObjectsOfType" && m.GetParameters().Length == 2 && m.GetParameters()[0].ParameterType == il2cppType!.GetType() && m.GetParameters()[1].ParameterType == typeof(bool));
+                if (find == null) { Plugin.Log.LogWarning("[live] Object.FindObjectsOfType(Type) not available"); return found; }
+                var args = find.GetParameters().Length == 2 ? new[] { il2cppType, (object)true } : new[] { il2cppType };
+                foreach (var o in Refl.Items(find.Invoke(null, args)))
+                {
+                    if (Refl.Get(o, "Pointer") is not IntPtr ptr || ptr == IntPtr.Zero) continue;
+                    found.Add(Activator.CreateInstance(t, ptr)!);
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[live] finding dressing-room kits: " + (e.InnerException ?? e).Message); }
+            return found;
+        }
+
         private static int UpdateLockers(object? teamId, int kitType)
         {
             var done = 0;
-            foreach (var locker in Lockers.ToList())
+            var all = Lockers.ToList();
+            foreach (var l in FindLockers()) if (!all.Any(a => Same(a, l))) all.Add(l);
+            Plugin.Log.LogInfo($"[live]   dressing-room kits in the scene: {all.Count}"
+                + (all.Count == 0 ? "" : " — " + string.Join("; ", all.Select(l => $"team {Refl.Get(l, "KitTeamUniqueID")} kit {Refl.Get(l, "KitType")}"))));
+            foreach (var locker in all)
             {
                 try
                 {
