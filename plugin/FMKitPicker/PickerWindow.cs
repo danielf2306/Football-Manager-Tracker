@@ -366,8 +366,8 @@ namespace FMKitPicker
                 new RECT(S(24), S(64), rc.Right - S(24), S(92)), Muted, 14, 400, DT_LEFT);
 
             var pw = (rc.Width - S(72)) / 2;
-            TeamPanel(dc, new RECT(S(24), S(102), S(24) + pw, S(432)), "YOUR TEAM", "my", _shown.MyKits, _shown.MyHas, _my);
-            TeamPanel(dc, new RECT(S(48) + pw, S(102), S(48) + 2 * pw, S(432)), "OPPONENT", "opp", _shown.OppKits, _shown.OppHas, _opp);
+            TeamPanel(dc, new RECT(S(24), S(102), S(24) + pw, S(432)), "YOUR TEAM", "my", _shown.MyTeam, _shown.MyKits, _shown.MyHas, _my);
+            TeamPanel(dc, new RECT(S(48) + pw, S(102), S(48) + 2 * pw, S(432)), "OPPONENT", "opp", _shown.Opponent, _shown.OppKits, _shown.OppHas, _opp);
 
             // footer
             Text(dc, "← → change your kit · Enter ready · Esc cancel", new RECT(S(24), S(448), rc.Right - S(280), S(484)), Muted, 13, 400, DT_LEFT);
@@ -381,7 +381,7 @@ namespace FMKitPicker
             Hits.Add((ready, "ready"));
         }
 
-        private static void TeamPanel(IntPtr dc, RECT r, string title, string key, KitLook?[] kits, bool[] has, int sel)
+        private static void TeamPanel(IntPtr dc, RECT r, string title, string key, long team, KitLook?[] kits, bool[] has, int sel)
         {
             Box(dc, r, Panel, PanelEdge, S(10));
             Text(dc, title, new RECT(r.Left + S(16), r.Top + S(8), r.Right - S(16), r.Top + S(32)), Muted, 13, 700, DT_LEFT);
@@ -390,7 +390,7 @@ namespace FMKitPicker
             var cx = (r.Left + r.Right) / 2;
             var big = new RECT(cx - S(62), r.Top + S(38), cx + S(62), r.Top + S(178));
             if (sel == 0) AutoArt(dc, big, true);
-            else KitArt(dc, big, kits[sel - 1]);
+            else if (!KitImages.Draw(dc, big, team, sel - 1)) KitArt(dc, big, kits[sel - 1]);
             var prev = new RECT(r.Left + S(12), r.Top + S(84), r.Left + S(52), r.Top + S(132));
             var next = new RECT(r.Right - S(52), r.Top + S(84), r.Right - S(12), r.Top + S(132));
             Text(dc, "‹", prev, Ink, 34, 400, DT_CENTER);
@@ -399,7 +399,7 @@ namespace FMKitPicker
             Hits.Add((next, key + "next"));
 
             Text(dc, sel == 0 ? "Auto — FM decides" : Labels[sel] + " kit", new RECT(r.Left + S(12), r.Top + S(184), r.Right - S(12), r.Top + S(208)), Ink, 16, 700, DT_CENTER);
-            Text(dc, sel == 0 ? "the kit FM would pick" : Note(kits[sel - 1]), new RECT(r.Left + S(12), r.Top + S(208), r.Right - S(12), r.Top + S(228)), Muted, 12, 400, DT_CENTER);
+            Text(dc, sel == 0 ? "the kit FM would pick" : KitImages.PathOf(team, sel - 1) != null ? "" : Note(kits[sel - 1]), new RECT(r.Left + S(12), r.Top + S(208), r.Right - S(12), r.Top + S(228)), Muted, 12, 400, DT_CENTER);
 
             // the four options
             int gap = S(8), tw = (r.Width - S(24) - 3 * gap) / 4;
@@ -410,7 +410,7 @@ namespace FMKitPicker
                 Box(dc, t, i == sel ? Rgb(40, 64, 58) : Bg, i == sel ? Accent : PanelEdge, S(8), i == sel ? S(2) : 1);
                 var art = new RECT(t.Left + S(10), t.Top + S(6), t.Right - S(10), t.Bottom - S(24));
                 if (i == 0) AutoArt(dc, art, false);
-                else if (available) KitArt(dc, art, kits[i - 1]);
+                else if (available && !KitImages.Draw(dc, art, team, i - 1)) KitArt(dc, art, kits[i - 1]);
                 Text(dc, available ? Labels[i] : Labels[i] + " —", new RECT(t.Left, t.Bottom - S(24), t.Right, t.Bottom - S(4)),
                     available ? Ink : Muted, 13, i == sel ? 700 : 400, DT_CENTER);
                 if (available) Hits.Add((t, $"{key}:{i}"));
