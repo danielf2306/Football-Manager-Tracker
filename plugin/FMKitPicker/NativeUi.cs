@@ -1,0 +1,487 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+
+namespace FMKitPicker
+{
+    /// <summary>
+    /// 0.6: the Kit Picker inside FM's own UI (Unity UI Toolkit), as
+    /// FMKitSwitcher did on FM26 — no window of its own:
+    ///  • a "Kit Picker" button in the Team Selection title bar's RightCorner,
+    ///    beside Instant Result, built from the same FM classes
+    ///    (sibutton buttons-button-base-default button-size-medium);
+    ///  • the picker as an overlay on FM's root element: both clubs' real kit
+    ///    pictures (KitImages, loaded as Texture2D), Auto / Home / Away /
+    ///    Third, Cancel and Ready — FM's text and layout classes throughout.
+    /// Everything runs on the game's thread (ScreenWatch's UI frame, button
+    /// callbacks). The plugin compiles without Unity, so every element is
+    /// made and styled by name (Ui below).
+    /// </summary>
+    internal static class NativeUi
+    {
+        private const string ButtonName = "fmkitpicker-button", OverlayName = "fmkitpicker-overlay";
+        private static readonly string[] Labels = { "Auto", "Home", "Away", "Third" };
+        private static readonly uint Accent = Native.Rgb(214, 25, 104);
+
+        public static volatile bool ToggleRequested;
+        private static object? _root, _button, _buttonLabel, _overlay, _panel;
+        private static bool _buttonChosen, _failedLogged;
+        private static DateTime _nextSearch = DateTime.MinValue;
+        private static PickerSnapshot _shown = new();
+        private static int _my, _opp;
+        private static string _myName = "Your team", _oppName = "Opponent";
+
+        /// <summary>The game's thread, ~2.5×/s while the binding tree with the tab bar ticks.</summary>
+        public static void Tick(bool showing)
+        {
+            try
+            {
+                if (!showing)
+                {
+                    if (_overlay != null) Close(false);
+                    if (_button != null) { Ui.Detach(_button); _button = null; }
+                    ToggleRequested = false;
+                    return;
+                }
+                EnsureButton();
+                if (ToggleRequested) { ToggleRequested = false; if (_overlay != null) Close(false); else Open(); }
+            }
+            catch (Exception e)
+            {
+                if (!_failedLogged) { _failedLogged = true; Plugin.Log.LogError("[native] the in-game Kit Picker failed (game unaffected): " + (e.InnerException ?? e)); }
+            }
+        }
+
+        // ── the button in FM's title bar ────────────────────────────────
+
+        private static object? Root()
+        {
+            if (_root != null && Ui.Attached(_root)) return _root;
+            _root = null;
+            var docType = Refl.FindType("UnityEngine.UIElements.UIDocument");
+            if (docType == null) return null;
+            foreach (var doc in Ui.FindObjects(docType))
+            {
+                if (Refl.Get(Refl.Get(doc, "gameObject"), "name") as string != "MainUIDocument") continue;
+                _root = Refl.Get(doc, "rootVisualElement");
+                break;
+            }
+            return _root;
+        }
+
+        private static void EnsureButton()
+        {
+            if (_button != null && Ui.Attached(_button)) { RefreshButton(); return; }
+            _button = null;
+            if (DateTime.Now < _nextSearch) return; // a full tree search costs; not every frame
+            _nextSearch = DateTime.Now.AddSeconds(2);
+            var root = Root();
+            var bar = root == null ? null : Ui.Find(root, e => Ui.Name(e) == "TeamSelectionTitleBar");
+            var corner = bar == null ? null : Ui.Find(bar, e => Ui.Name(e) == "RightCorner");
+            if (corner == null) return;
+            if (Ui.Find(corner, e => Ui.Name(e) == ButtonName) is { } stale) Ui.Detach(stale);
+
+            // Same structure as FM's Instant Result: a centred holder, an FM button, an icon and a label.
+            var holder = Ui.El(name: ButtonName, classes: "align-self-center-class");
+            Ui.Px(holder, "marginRight", 8);
+            var button = Ui.Button(Open, "sibutton navigatable buttons-button-base-default button-size-medium row-direction-normal align-items-center");
+            var icon = Ui.El("UnityEngine.UIElements.Image", "unity-image margin-right-global-gap-regular game-concepts-squad-info_medium");
+            Ui.Px(icon, "width", 16); Ui.Px(icon, "height", 17);
+            _buttonLabel = Ui.Label("Kit Picker", "sitext label-md global-text-primary sitext-hover-cursor content-no-wrap");
+            Ui.Add(button, icon);
+            Ui.Add(button, _buttonLabel);
+            Ui.Add(holder, button);
+            Ui.Insert(corner, 0, holder);
+            _button = holder;
+            _buttonChosen = false;
+            ButtonLook(button);
+            _nextSearch = DateTime.MinValue;
+            Plugin.Log.LogInfo("[native] Kit Picker button added to FM's title bar");
+        }
+
+        private static object? _buttonInner;
+        private static void ButtonLook(object button)
+        {
+            _buttonInner = button;
+            var chosen = Chosen();
+            _buttonChosen = chosen;
+            Ui.Text(_buttonLabel!, chosen ? "Kits set" : "Kit Picker");
+            if (chosen) Ui.Bg(button, Accent); else Ui.ClearBg(button);
+        }
+
+        private static void RefreshButton()
+        {
+            if (_buttonInner != null && Chosen() != _buttonChosen) ButtonLook(_buttonInner);
+        }
+
+        private static bool Chosen() =>
+            ScreenWatch.Choice is { } c && c.Opponent == ScreenWatch.Current.Opponent && (c.My >= 0 || c.Opp >= 0);
+
+        // ── the picker ──────────────────────────────────────────────────
+
+        private static void Open()
+        {
+            try
+            {
+                if (!ScreenWatch.Showing()) return;
+                var root = Root();
+                if (root == null) return;
+                _shown = ScreenWatch.Current;
+                var c = ScreenWatch.Choice;
+                var same = c != null && c.Opponent == _shown.Opponent;
+                _my = same ? c!.My + 1 : 0;
+                _opp = same ? c!.Opp + 1 : 0;
+                Names(root);
+
+                if (_overlay != null) Ui.Detach(_overlay);
+                _overlay = Ui.El(name: OverlayName, classes: "position-absolute justify-content-center align-items-center");
+                foreach (var side in new[] { "left", "top", "right", "bottom" }) Ui.Px(_overlay, side, 0);
+                Ui.Bg(_overlay, Native.Rgb(0, 0, 0), 0.62f);
+                _panel = Ui.El(classes: "midnight-background-colour");
+                Ui.Px(_panel, "width", 860);
+                Ui.Pad(_panel, 24);
+                Ui.Radius(_panel, 14);
+                Ui.Border(_panel, 1, Native.Rgb(60, 70, 96));
+                Ui.Add(_overlay, _panel);
+                Ui.Add(root, _overlay);
+                Build();
+                Plugin.Log.LogInfo("[native] Kit Picker opened");
+            }
+            catch (Exception e) { Plugin.Log.LogError("[native] opening the Kit Picker failed: " + (e.InnerException ?? e)); }
+        }
+
+        private static void Close(bool ready)
+        {
+            if (ready)
+            {
+                ScreenWatch.Choice = new KitChoice { Opponent = _shown.Opponent, MyTeam = _shown.MyTeam, My = _my - 1, Opp = _opp - 1 };
+                ScreenWatch.ChoiceUsed = false;
+                Plugin.Log.LogInfo($"[picker] Ready: my team {Labels[_my]}, opponent ({_shown.Opponent}) {Labels[_opp]} — applied when the match loads");
+            }
+            if (_overlay != null) Ui.Detach(_overlay);
+            _overlay = null; _panel = null;
+            if (_buttonInner != null) ButtonLook(_buttonInner);
+        }
+
+        /// <summary>Both clubs' names from FM's title ("Hapoel Ramat-Gan vs Maccabi Haifa") — home first; NextMatchLocation 2 = we're away.</summary>
+        private static void Names(object root)
+        {
+            _myName = "Your team"; _oppName = "Opponent";
+            var bar = Ui.Find(root, e => Ui.Name(e) == "TeamSelectionTitleBar");
+            var title = bar == null ? null : Ui.Find(bar, e => Ui.HasClass(e, "thematic-lg") && (UiTree.Text(e) ?? "").Contains(" vs "));
+            var parts = (title == null ? null : UiTree.Text(title))?.Split(new[] { " vs " }, StringSplitOptions.None);
+            if (parts?.Length != 2 || _shown.Location is not (1 or 2)) return;
+            (_myName, _oppName) = _shown.Location == 2 ? (parts[1].Trim(), parts[0].Trim()) : (parts[0].Trim(), parts[1].Trim());
+        }
+
+        /// <summary>(Re)builds the panel's contents for the current selection.</summary>
+        private static void Build()
+        {
+            var panel = _panel!;
+            Ui.Clear(panel);
+
+            var head = Ui.El(classes: "row-direction-normal align-items-center");
+            Ui.Add(head, Ui.Label("Kit Picker", "sitext global-text-primary thematic-lg"));
+            Ui.Add(head, Ui.El(classes: "flex-grow-class"));
+            var close = Ui.Button(() => Close(false), "sibutton buttons-button-base-default button-size-medium");
+            Ui.Add(close, Ui.Label("✕", "sitext label-md global-text-primary"));
+            Ui.Add(head, close);
+            Ui.Add(panel, head);
+            var sub = Ui.Label("Choose each team's kit for this match, then Ready — and Go To Match as usual.", "sitext body-regular-14px-regular global-text-secondary");
+            Ui.Px(sub, "marginTop", 4); Ui.Px(sub, "marginBottom", 18);
+            Ui.Add(panel, sub);
+
+            var teams = Ui.El(classes: "row-direction-normal");
+            Ui.Add(teams, Team(_myName, _shown.MyTeam, _shown.MyKits, _shown.MyHas, _my, k => { _my = k; Build(); }, true));
+            var gap = Ui.El(); Ui.Px(gap, "width", 20); Ui.Add(teams, gap);
+            Ui.Add(teams, Team(_oppName, _shown.Opponent, _shown.OppKits, _shown.OppHas, _opp, k => { _opp = k; Build(); }, false));
+            Ui.Add(panel, teams);
+
+            var foot = Ui.El(classes: "row-direction-normal align-items-center");
+            Ui.Px(foot, "marginTop", 20);
+            Ui.Add(foot, Ui.Label("Applies to this match only.", "sitext body-regular-14px-regular global-text-secondary"));
+            Ui.Add(foot, Ui.El(classes: "flex-grow-class"));
+            var cancel = Ui.Button(() => Close(false), "sibutton buttons-button-base-default button-size-medium");
+            Ui.Add(cancel, Ui.Label("Cancel", "sitext label-md global-text-primary"));
+            Ui.Px(cancel, "marginRight", 10);
+            Ui.Add(foot, cancel);
+            var ready = Ui.Button(() => Close(true), "sibutton buttons-button-base-default button-size-medium");
+            Ui.Bg(ready, Accent);
+            Ui.Add(ready, Ui.Label("Ready", "sitext label-md white"));
+            Ui.Add(foot, ready);
+            Ui.Add(panel, foot);
+        }
+
+        private static object Team(string name, long team, KitLook?[] kits, bool[] has, int sel, Action<int> pick, bool mine)
+        {
+            var col = Ui.El(classes: "flex-grow-class align-items-center");
+            Ui.Bg(col, Native.Rgb(255, 255, 255), 0.04f);
+            Ui.Radius(col, 12);
+            Ui.Pad(col, 16);
+            Ui.Px(col, "width", 395);
+            Ui.Add(col, Ui.Label(name, "sitext global-text-primary heading-small-16px"));
+            Ui.Add(col, Ui.Label(mine ? "YOUR TEAM" : "OPPONENT", "sitext body-small-12px-regular global-text-secondary"));
+
+            // the chosen kit, big, with arrows either side
+            var stage = Ui.El(classes: "row-direction-normal align-items-center justify-content-center");
+            Ui.Px(stage, "marginTop", 10);
+            Ui.Add(stage, Arrow("‹", () => pick(Step(sel, -1, has))));
+            var big = Ui.El(classes: "align-items-center justify-content-center");
+            Ui.Px(big, "width", 220); Ui.Px(big, "height", 220);
+            Kit(big, team, sel, kits, 220);
+            Ui.Add(stage, big);
+            Ui.Add(stage, Arrow("›", () => pick(Step(sel, 1, has))));
+            Ui.Add(col, stage);
+            Ui.Add(col, Ui.Label(sel == 0 ? "Auto — FM decides" : Labels[sel] + " kit", "sitext global-text-primary heading-small-16px"));
+
+            // the four options
+            var row = Ui.El(classes: "row-direction-normal justify-content-center");
+            Ui.Px(row, "marginTop", 12);
+            for (var i = 0; i < 4; i++)
+            {
+                var k = i;
+                var available = i == 0 || has[i - 1];
+                var tile = Ui.Button(() => { if (available) pick(k); }, "sibutton align-items-center");
+                Ui.Px(tile, "width", 82); Ui.Px(tile, "marginLeft", 4); Ui.Px(tile, "marginRight", 4);
+                Ui.Pad(tile, 6);
+                Ui.Radius(tile, 10);
+                Ui.Bg(tile, Native.Rgb(255, 255, 255), i == sel ? 0.10f : 0.03f);
+                Ui.Border(tile, i == sel ? 2 : 1, i == sel ? Accent : Native.Rgb(70, 80, 104));
+                var art = Ui.El(classes: "align-items-center justify-content-center");
+                Ui.Px(art, "width", 64); Ui.Px(art, "height", 64);
+                if (available) Kit(art, team, i, kits, 64);
+                Ui.Add(tile, art);
+                Ui.Add(tile, Ui.Label(available ? Labels[i] : Labels[i] + " —", i == sel ? "sitext label-md global-text-primary" : "sitext body-small-12px-regular global-text-secondary"));
+                if (!available) Ui.Set(Ui.Style(tile), "opacity", Ui.StyleFloat(0.45f));
+                Ui.Add(row, tile);
+            }
+            Ui.Add(col, row);
+            return col;
+        }
+
+        private static object Arrow(string glyph, Action go)
+        {
+            var b = Ui.Button(go, "sibutton buttons-button-base-default button-size-medium");
+            Ui.Px(b, "width", 40);
+            Ui.Add(b, Ui.Label(glyph, "sitext global-text-primary thematic-lg"));
+            return b;
+        }
+
+        /// <summary>A kit in a box: its picture when the kits folder has one, else a swatch in its colours, or AUTO.</summary>
+        private static void Kit(object box, long team, int sel, KitLook?[] kits, float size)
+        {
+            if (sel == 0)
+            {
+                Ui.Add(box, Ui.Label("AUTO", "sitext global-text-secondary heading-small-16px"));
+                return;
+            }
+            var tex = Ui.Texture(KitImages.PathOf(team, sel - 1));
+            if (tex != null)
+            {
+                var img = Ui.El("UnityEngine.UIElements.Image");
+                Ui.Set(img, "image", tex);
+                Ui.Set(img, "scaleMode", Enum.ToObject(Refl.FindType("UnityEngine.ScaleMode")!, 2)); // ScaleToFit
+                Ui.Px(img, "width", size); Ui.Px(img, "height", size);
+                Ui.Add(box, img);
+                return;
+            }
+            var look = kits[sel - 1];
+            var swatch = Ui.El(classes: "align-items-center justify-content-center");
+            Ui.Px(swatch, "width", size * 0.62f); Ui.Px(swatch, "height", size * 0.72f);
+            Ui.Radius(swatch, size * 0.08f);
+            Ui.Bg(swatch, look?.Shirt ?? Native.Rgb(80, 90, 110));
+            Ui.Border(swatch, Math.Max(2, size / 20), look?.Trim ?? Native.Rgb(120, 130, 150));
+            Ui.Add(swatch, Ui.Label(look == null ? "?" : "10", size > 100 ? "sitext thematic-lg" : "sitext label-md"));
+            if (look != null) Ui.Color(Ui.Last(swatch)!, look.Number);
+            Ui.Add(box, swatch);
+        }
+
+        private static int Step(int sel, int dir, bool[] has)
+        {
+            for (var i = 1; i <= 4; i++)
+            {
+                var k = ((sel + dir * i) % 4 + 4) % 4;
+                if (k == 0 || has[k - 1]) return k;
+            }
+            return sel;
+        }
+    }
+
+    /// <summary>UI Toolkit by name: elements, FM classes, inline styles, textures and click callbacks.</summary>
+    internal static class Ui
+    {
+        private static readonly Dictionary<string, Type> Types = new();
+        private static readonly List<object> KeepAlive = new();
+        private static readonly Dictionary<string, object?> Textures = new();
+
+        public static Type T(string name)
+        {
+            if (Types.TryGetValue(name, out var t)) return t;
+            t = Refl.FindType(name) ?? throw new InvalidOperationException("type not found: " + name);
+            return Types[name] = t;
+        }
+
+        private static Type VE => T("UnityEngine.UIElements.VisualElement");
+
+        public static object El(string type = "UnityEngine.UIElements.VisualElement", string? classes = null, string? name = null)
+        {
+            var e = Activator.CreateInstance(T(type))!;
+            Prepare(e, classes, name);
+            return e;
+        }
+
+        private static void Prepare(object e, string? classes, string? name)
+        {
+            // Unity's default look would fight FM's classes.
+            foreach (var c in new[] { "unity-button", "unity-label", "unity-text-element" }) Call(e, "RemoveFromClassList", c);
+            if (name != null) Set(e, "name", name);
+            if (classes != null) foreach (var c in classes.Split(' ', StringSplitOptions.RemoveEmptyEntries)) Call(e, "AddToClassList", c);
+        }
+
+        public static object Label(string text, string classes)
+        {
+            var l = Activator.CreateInstance(T("UnityEngine.UIElements.Label"), text)!;
+            Prepare(l, classes, null);
+            return l;
+        }
+
+        public static void Text(object label, string text) => Set(label, "text", text);
+
+        /// <summary>A UI Toolkit Button running the action when clicked.</summary>
+        public static object Button(Action onClick, string classes)
+        {
+            Action safe = () =>
+            {
+                try { onClick(); }
+                catch (Exception e) { Plugin.Log.LogError("[native] click failed: " + (e.InnerException ?? e)); }
+            };
+            KeepAlive.Add(safe);
+            var conv = T("Il2CppSystem.Action").GetMethod("op_Implicit", new[] { typeof(Action) })!;
+            var il2cppAction = conv.Invoke(null, new object[] { safe });
+            var b = Activator.CreateInstance(T("UnityEngine.UIElements.Button"), il2cppAction)!;
+            Prepare(b, classes, null);
+            return b;
+        }
+
+        public static void Add(object parent, object child) => VE.GetMethod("Add", new[] { VE })!.Invoke(parent, new[] { child });
+        public static void Insert(object parent, int i, object child) => VE.GetMethod("Insert", new[] { typeof(int), VE })!.Invoke(parent, new[] { i, child });
+        public static void Clear(object e) => VE.GetMethod("Clear", Type.EmptyTypes)!.Invoke(e, null);
+        public static void Detach(object e) { try { VE.GetMethod("RemoveFromHierarchy", Type.EmptyTypes)!.Invoke(e, null); } catch { } }
+        public static bool Attached(object e) { try { return Refl.Get(e, "panel") != null; } catch { return false; } }
+        public static string Name(object e) => Refl.Get(e, "name") as string ?? "";
+        public static bool HasClass(object e, string c) => (bool)(Call(e, "ClassListContains", c) ?? false);
+
+        public static object? Last(object e)
+        {
+            var count = Convert.ToInt32(Refl.Get(e, "childCount") ?? 0);
+            return count == 0 ? null : VE.GetMethod("ElementAt", new[] { typeof(int) })!.Invoke(e, new object[] { count - 1 });
+        }
+
+        private static object? Call(object o, string method, string arg)
+        {
+            try { return o.GetType().GetMethod(method, new[] { typeof(string) })?.Invoke(o, new object[] { arg }); }
+            catch { return null; }
+        }
+
+        public static void Set(object o, string prop, object? v) => o.GetType().GetProperty(prop)!.SetValue(o, v);
+        public static object Style(object e) => Refl.Get(e, "style")!;
+
+        public static object StyleFloat(float v) => Activator.CreateInstance(T("UnityEngine.UIElements.StyleFloat"), v)!;
+        private static object StyleLength(float v) => Activator.CreateInstance(T("UnityEngine.UIElements.StyleLength"), v)!;
+        private static object UColor(uint rgb, float a) => Activator.CreateInstance(T("UnityEngine.Color"), Native.R(rgb) / 255f, Native.G(rgb) / 255f, Native.B(rgb) / 255f, a)!;
+        private static object StyleColor(uint rgb, float a) => Activator.CreateInstance(T("UnityEngine.UIElements.StyleColor"), UColor(rgb, a))!;
+
+        public static void Px(object e, string prop, float v) => Set(Style(e), prop, StyleLength(v));
+        public static void Bg(object e, uint rgb, float a = 1) => Set(Style(e), "backgroundColor", StyleColor(rgb, a));
+        public static void Color(object e, uint rgb) => Set(Style(e), "color", StyleColor(rgb, 1));
+
+        public static void ClearBg(object e)
+        {
+            var keyword = Enum.ToObject(T("UnityEngine.UIElements.StyleKeyword"), 1); // Null — back to the stylesheet's
+            Set(Style(e), "backgroundColor", Activator.CreateInstance(T("UnityEngine.UIElements.StyleColor"), keyword));
+        }
+
+        public static void Pad(object e, float v)
+        {
+            foreach (var s in new[] { "paddingLeft", "paddingRight", "paddingTop", "paddingBottom" }) Px(e, s, v);
+        }
+
+        public static void Radius(object e, float v)
+        {
+            foreach (var s in new[] { "borderTopLeftRadius", "borderTopRightRadius", "borderBottomLeftRadius", "borderBottomRightRadius" }) Px(e, s, v);
+        }
+
+        public static void Border(object e, float width, uint rgb)
+        {
+            var st = Style(e);
+            foreach (var s in new[] { "Top", "Left", "Right", "Bottom" })
+            {
+                Set(st, $"border{s}Width", StyleFloat(width));
+                Set(st, $"border{s}Color", StyleColor(rgb, 1));
+            }
+        }
+
+        /// <summary>A PNG as a Texture2D (cached; kept alive here), or null.</summary>
+        public static object? Texture(string? path)
+        {
+            if (path == null) return null;
+            if (Textures.TryGetValue(path, out var cached)) return cached;
+            object? tex = null;
+            try
+            {
+                var bytes = File.ReadAllBytes(path);
+                tex = Activator.CreateInstance(T("UnityEngine.Texture2D"), 2, 2)!;
+                var arrType = T("Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray`1").MakeGenericType(typeof(byte));
+                var arr = Activator.CreateInstance(arrType, bytes)!;
+                var load = T("UnityEngine.ImageConversion").GetMethods(BindingFlags.Public | BindingFlags.Static)
+                    .First(m => m.Name == "LoadImage" && m.GetParameters().Length == 2);
+                if (!(bool)load.Invoke(null, new[] { tex, arr })!) tex = null;
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"[native] kit picture {Path.GetFileName(path)}: {(e.InnerException ?? e).Message}"); tex = null; }
+            Textures[path] = tex;
+            return tex;
+        }
+
+        /// <summary>First element (depth-first) under root that matches.</summary>
+        public static object? Find(object root, Func<object, bool> match, int max = 20000)
+        {
+            var stack = new Stack<object>();
+            stack.Push(root);
+            var seen = 0;
+            while (stack.Count > 0 && seen++ < max)
+            {
+                var e = stack.Pop();
+                if (!ReferenceEquals(e, root) && match(e)) return e;
+                var h = Refl.Get(e, "hierarchy");
+                int count;
+                try { count = Convert.ToInt32(Refl.Get(h, "childCount") ?? 0); } catch { continue; }
+                var at = h?.GetType().GetMethod("ElementAt", new[] { typeof(int) });
+                for (var i = count - 1; i >= 0; i--)
+                {
+                    object? c;
+                    try { c = at?.Invoke(h, new object[] { i }); } catch { c = null; }
+                    if (c != null) stack.Push(c);
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Live instances of a Unity component type, re-wrapped as that type.</summary>
+        public static List<object> FindObjects(Type t)
+        {
+            var found = new List<object>();
+            var from = Refl.FindType("Il2CppInterop.Runtime.Il2CppType")?.GetMethod("From", new[] { typeof(Type) });
+            var unityObject = Refl.FindType("UnityEngine.Object");
+            if (from == null || unityObject == null) return found;
+            var il2cppType = from.Invoke(null, new object[] { t });
+            var find = unityObject.GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .FirstOrDefault(m => m.Name == "FindObjectsOfType" && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == il2cppType!.GetType());
+            if (find == null) return found;
+            foreach (var o in Refl.Items(find.Invoke(null, new[] { il2cppType })))
+                if (Refl.Get(o, "Pointer") is IntPtr ptr && ptr != IntPtr.Zero) found.Add(Activator.CreateInstance(t, ptr)!);
+            return found;
+        }
+    }
+}
