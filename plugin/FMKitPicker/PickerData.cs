@@ -250,8 +250,8 @@ namespace FMKitPicker
 
             for (var k = 1; k < 3; k++)
             {
-                s.MyHas[k] = s.MyKits[k] != null || HasKit(s.MyTeam, k);
-                s.OppHas[k] = s.OppKits[k] != null || HasKit(s.Opponent, k);
+                s.MyHas[k] = s.MyKits[k] != null || KitImages.PathOf(s.MyTeam, k) != null || HasKit(s.MyTeam, k);
+                s.OppHas[k] = s.OppKits[k] != null || KitImages.PathOf(s.Opponent, k) != null || HasKit(s.Opponent, k);
             }
 
             if (!_probed) { _probed = true; ReferenceProbe.Write(tree, "Human/Team/NextMatchOpponent"); }

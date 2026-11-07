@@ -18,7 +18,7 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>FMKitPicker</AssemblyName>
     <RootNamespace>FMKitPicker</RootNamespace>
-    <Version>0.5.2</Version>
+    <Version>0.5.3</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
