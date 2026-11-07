@@ -196,7 +196,7 @@ namespace FMKitPicker
             if (ready)
             {
                 // Auto / Auto is a choice too: it beats a kit set in the config file for this match.
-                ScreenWatch.Choice = new KitChoice { Opponent = _shown.Opponent, My = _my - 1, Opp = _opp - 1 };
+                ScreenWatch.Choice = new KitChoice { Opponent = _shown.Opponent, MyTeam = _shown.MyTeam, My = _my - 1, Opp = _opp - 1 };
                 ScreenWatch.ChoiceUsed = false;
                 Plugin.Log.LogInfo($"[picker] Ready: my team {Labels[_my]}, opponent ({_shown.Opponent}) {Labels[_opp]} — applied when the match loads");
             }

@@ -56,7 +56,7 @@ namespace FMKitPicker
     /// <summary>The kits chosen with "Ready" — for the match against Opponent only.</summary>
     internal sealed class KitChoice
     {
-        public long Opponent;
+        public long Opponent, MyTeam;
         /// <summary>-1 Auto, 0 Home, 1 Away, 2 Third.</summary>
         public int My = -1, Opp = -1;
     }
@@ -265,7 +265,7 @@ namespace FMKitPicker
             bool Lic(int k)
             {
                 if (Licensed.TryGetValue((team, k), out var v)) return v;
-                v = KitProbe.LicensedKitId(team, KitNames[k]) != null;
+                v = KitSwap.LicensedId(team, k) != null;
                 Licensed[(team, k)] = v;
                 return v;
             }
