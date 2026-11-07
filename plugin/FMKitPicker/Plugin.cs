@@ -16,11 +16,17 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.4.1";
+        public const string Version = "0.5.0";
     }
 
     /// <summary>
     /// Choose both teams' kits before a match in FM27.
+    ///
+    /// 0.5: the choice is applied by KitSwap — FM's licensed-kit texture lookup
+    /// answers with the chosen kit — instead of changing the match's kit type
+    /// (which left the players blank white: FM's kit slots were already laid
+    /// out for its own pick). The approach follows how FMKitSwitcher (FM26)
+    /// works: it leaves FM's kit bookkeeping alone and changes the texture.
     ///
     /// 0.4: a "Kit Picker" button over FM's top bar on the pre-match Team
     /// Selection screen (beside Instant Result / Go To Match; F9 opens it too)
@@ -92,6 +98,7 @@ namespace FMKitPicker
             var harmony = new Harmony(PluginInfo.Guid);
             KitProbe.Install(harmony, _hookEnvironment.Value);
             KitOverride.Install(harmony);
+            KitSwap.Install(harmony);
             KitCache.Load(OutDir);
             ScreenWatch.Install(harmony);
             PickerWindow.Start(_showButton.Value, _buttonX.Value, _buttonY.Value, _pickerKey.Value);
@@ -212,38 +219,22 @@ namespace FMKitPicker
         /// <summary>The club's kit3d texture id for this kit (kit3d_1093_third), or null when it has none.</summary>
         internal static string? LicensedKitId(object? teamId, string kitType)
         {
-            try
-            {
-                var m = Refl.Method(KitMaterials + ":TryGetLicensedKitTextureResourceID");
-                var et = Refl.FindType(KitTypeEnum);
-                if (m == null || et == null || teamId == null) return null;
-                var args = new object?[] { Convert.ToInt64(teamId), Enum.Parse(et, kitType), null };
-                return (bool)m.Invoke(null, args)! ? args[2]?.ToString() : null;
-            }
+            var k = Array.IndexOf(new[] { "Home", "Away", "Third" }, kitType);
+            try { return k < 0 || teamId == null ? null : KitSwap.LicensedId(Convert.ToInt64(teamId), k); }
             catch { return null; }
         }
 
-        private static string LicensedKit(object? teamId, string kitType)
-        {
-            try
-            {
-                var m = Refl.Method(KitMaterials + ":TryGetLicensedKitTextureResourceID");
-                var et = Refl.FindType(KitTypeEnum);
-                if (m == null || et == null || teamId == null) return "(lookup unavailable)";
-                var args = new object?[] { Convert.ToInt64(teamId), Enum.Parse(et, kitType), null };
-                var ok = (bool)m.Invoke(null, args)!;
-                return ok ? $"yes: {args[2]}" : "none";
-            }
-            catch (Exception e) { return "error: " + (e.InnerException ?? e).Message; }
-        }
+        private static string LicensedKit(object? teamId, string kitType) =>
+            kitType == "Generic" ? "(not looked up)" : LicensedKitId(teamId, kitType) is { } id ? $"yes: {id}" : "none";
     }
 
     /// <summary>
-    /// Replaces FM's kit choice while a match loads. Every match component
-    /// gets the MatchSetup in Initialise(MatchSetup&amp;) before the players are
-    /// built; a prefix on those rewrites Setup.Environment's home / away
-    /// TeamKitSetup.kitType from the config (idempotent — the first component
-    /// to initialise does it, the rest find nothing to change).
+    /// Sees a match load: every match component gets the MatchSetup in
+    /// Initialise(MatchSetup&amp;) before the players are built. A prefix on
+    /// those notes both clubs for KitSwap, remembers the colours of FM's kits
+    /// (KitCache) and hides the picker button. (Up to 0.4 it rewrote
+    /// TeamKitSetup.kitType here, from the picker or the config — too late
+    /// for FM's kit slots.)
     /// </summary>
     internal static class KitOverride
     {
@@ -274,7 +265,7 @@ namespace FMKitPicker
             Plugin.Log.LogInfo($"[kits] kit override armed on {patched} match components");
         }
 
-        private static int Wanted(string v) => Array.IndexOf(KitNames, v); // -1 = Auto
+        internal static int Wanted(string v) => Array.IndexOf(KitNames, v); // -1 = Auto
 
         private static readonly HashSet<long> Learnt = new();
 
@@ -300,15 +291,15 @@ namespace FMKitPicker
                 var choice = ScreenWatch.Choice;
                 var picked = choice != null && (choice.Opponent == opponent || choice.Opponent <= 0);
                 if (picked) { my = choice!.My; opp = choice.Opp; ScreenWatch.ChoiceUsed = true; }
+
+                // 0.5: the kit type stays FM's — KitSwap answers FM's texture lookup with the chosen kit.
+                var myTeam = userTeam == 1 ? awayId : homeId;
+                if (KitSwap.MatchMyTeam == myTeam && KitSwap.MatchOpponent == opponent) return;
+                KitSwap.MatchMyTeam = myTeam;
+                KitSwap.MatchOpponent = opponent;
                 if (my < 0 && opp < 0) return;
-
-                int home = userTeam == 1 ? opp : my, away = userTeam == 1 ? my : opp;
-                var changed = Set(env, "homeTeamKit", home) | Set(env, "awayTeamKit", away);
-                if (!changed) return;
-
-                var backing = setup.GetType().GetProperty("_Environment_k__BackingField") ?? setup.GetType().GetProperty("Environment");
-                backing?.SetValue(setup, env);
-                Plugin.Log.LogInfo($"[kits] match kits set{(picked ? " (Kit Picker)" : " (config)")}: home {Describe(env, "homeTeamKit")}, away {Describe(env, "awayTeamKit")} (we are {(userTeam == 1 ? "away" : "home")})");
+                string Plan(int k, long team) => k < 0 ? "FM's" : $"{KitNames[k]} ({KitSwap.LicensedId(team, k) ?? "no licensed texture — FM's stays"})";
+                Plugin.Log.LogInfo($"[kits] match loading{(picked ? " (Kit Picker)" : " (config)")}: my team {myTeam} → {Plan(my, myTeam)}, opponent {opponent} → {Plan(opp, opponent)}; FM picked home {Describe(env, "homeTeamKit")}, away {Describe(env, "awayTeamKit")}");
             }
             catch (Exception e)
             {
