@@ -33,6 +33,8 @@ namespace FMKitPicker
         [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vKey);
 
         private static readonly string[] KitNames = { "Home", "Away", "Third" };
+        /// <summary>CreateKit (FM's own first-build path, loads the texture) or Rerender (0.3 — left the kits blank white).</summary>
+        internal static string Method = "CreateKit";
         internal static object? Builder;                       // FM.Match.Match3DBuilder of the running match
         private static readonly List<object> Lockers = new();  // FM.Graphics.Environment.EnvironmentRecolouring
         private static volatile int _pending;                 // 1 = my team, 2 = opponent
@@ -162,6 +164,11 @@ namespace FMKitPicker
         private static int RerenderPlayers(object builder, object? factory, object setup, int teamIndex, int kitType, object? teamId)
         {
             var rerender = factory?.GetType().GetMethod("RerenderPlayerKit");
+            // 0.3's RerenderPlayerKit left every kit blank white even with the right
+            // texture id: it doesn't load the licensed texture again. FM builds a
+            // kit the first time with CreateKitAndCopyToTextureArray(setup, slot),
+            // a coroutine that loads the texture itself — run that instead.
+            var createKit = Method == "CreateKit" ? factory?.GetType().GetMethod("CreateKitAndCopyToTextureArray") : null;
             var byId = Refl.Get(builder, "m_playersById");
             var item = byId?.GetType().GetProperty("Item");
             var contains = byId?.GetType().GetMethod("ContainsKey");
@@ -189,12 +196,19 @@ namespace FMKitPicker
                     if (licensed != null) SetProp(cs, "licensedTextureResourceID", licensed);
                     visuals.GetType().GetProperty("m_characterSetup")?.SetValue(visuals, cs);
 
-                    rerender.Invoke(factory, new[] { cs, visuals, builder });
+                    if (createKit != null)
+                    {
+                        var slot = Convert.ToInt32(Refl.Get(visuals, "KitArrayIndex") ?? -1);
+                        if (slot < 0) continue;
+                        var routine = createKit.Invoke(factory, new object[] { cs, slot });
+                        if (routine == null || !StartCoroutine(builder, routine)) continue;
+                    }
+                    else rerender.Invoke(factory, new[] { cs, visuals, builder });
                     done++;
                     if (first)
                     {
                         first = false;
-                        Plugin.Log.LogInfo($"[live]   player {id}: was {before} → now kitType {Refl.Get(cs, "kitType")}, texture '{Refl.Get(cs, "licensedTextureResourceID")}'; "
+                        Plugin.Log.LogInfo($"[live]   ({(createKit != null ? "CreateKitAndCopyToTextureArray" : "RerenderPlayerKit")}) player {id}: was {before} → now kitType {Refl.Get(cs, "kitType")}, texture '{Refl.Get(cs, "licensedTextureResourceID")}'; "
                             + $"factory rendering={Refl.Get(factory, "m_isRenderingKits")}, pending={Refl.Get(Refl.Get(factory, "m_pendingKitRenders"), "Count")}");
                     }
                 }
@@ -260,6 +274,15 @@ namespace FMKitPicker
                 catch (Exception e) { Plugin.Log.LogWarning($"[live] dressing-room kit: {(e.InnerException ?? e).Message}"); }
             }
             return done;
+        }
+
+        private static bool StartCoroutine(object runner, object routine)
+        {
+            var start = runner.GetType().GetMethods().FirstOrDefault(m => m.Name == "StartCoroutine"
+                && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType.IsInstanceOfType(routine));
+            if (start == null) { Plugin.Log.LogWarning("[live] StartCoroutine(IEnumerator) not found on the builder"); return false; }
+            start.Invoke(runner, new[] { routine });
+            return true;
         }
 
         private static object? Call(object target, string method)
