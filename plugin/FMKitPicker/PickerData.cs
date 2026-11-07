@@ -14,12 +14,15 @@ namespace FMKitPicker
     internal sealed class KitLook
     {
         public uint Shirt, Trim, Outline, Number, ShortsBg, ShortsFg, SocksBg, SocksFg;
+        /// <summary>The number's outline; null in kits.txt lines from before 0.5.1.</summary>
+        public uint? NumberOutline;
         public int Style;
         /// <summary>"fm" (FM's own data for this kit), "match" (learnt when a match loaded), "club" (club colours — a guess).</summary>
         public string Source = "fm";
 
         public string Line(long teamId, int kitType) =>
-            string.Join("|", new object[] { teamId, kitType, Shirt, Trim, Outline, Number, ShortsBg, ShortsFg, SocksBg, SocksFg, Style, Source });
+            string.Join("|", new object[] { teamId, kitType, Shirt, Trim, Outline, Number, ShortsBg, ShortsFg, SocksBg, SocksFg, Style, Source }
+                .Concat(NumberOutline is { } o ? new object[] { o } : Array.Empty<object>()));
 
         public static (long team, int kit, KitLook look)? Parse(string line)
         {
@@ -32,6 +35,7 @@ namespace FMKitPicker
                     Shirt = uint.Parse(p[2]), Trim = uint.Parse(p[3]), Outline = uint.Parse(p[4]), Number = uint.Parse(p[5]),
                     ShortsBg = uint.Parse(p[6]), ShortsFg = uint.Parse(p[7]), SocksBg = uint.Parse(p[8]), SocksFg = uint.Parse(p[9]),
                     Style = int.Parse(p[10]), Source = p[11],
+                    NumberOutline = p.Length > 12 && uint.TryParse(p[12], out var no) ? no : null,
                 };
                 return (long.Parse(p[0]), int.Parse(p[1]), k);
             }
@@ -123,7 +127,7 @@ namespace FMKitPicker
             return new KitLook
             {
                 Shirt = shirt.Value, Trim = C("shirtForegroundColor") ?? shirt.Value, Outline = C("shirtOutlineColor") ?? shirt.Value,
-                Number = C("shirtNumberColor") ?? Native.Rgb(255, 255, 255),
+                Number = C("shirtNumberColor") ?? Native.Rgb(255, 255, 255), NumberOutline = C("shirtNumberOutlineColor"),
                 ShortsBg = C("shortsBackgroundColor") ?? shirt.Value, ShortsFg = C("shortsForegroundColor") ?? shirt.Value,
                 SocksBg = C("socksBackgroundColor") ?? shirt.Value, SocksFg = C("socksForegroundColor") ?? shirt.Value,
                 Style = Convert.ToInt32(Refl.Get(playerKit, "shirtStyle") ?? 0), Source = "match",
@@ -281,7 +285,7 @@ namespace FMKitPicker
             return new KitLook
             {
                 Shirt = shirt.Value, Trim = Or("ForegroundColour", shirt.Value), Outline = Or("OutlineColour", shirt.Value),
-                Number = Or("NumberColour", Native.Rgb(255, 255, 255)),
+                Number = Or("NumberColour", Native.Rgb(255, 255, 255)), NumberOutline = Colour(Tree.ValueAt(tree, at + "/NumberOutlineColour")),
                 ShortsBg = Or("ShortsBackgroundColour", shirt.Value), ShortsFg = Or("ShortsForegroundColour", shirt.Value),
                 SocksBg = Or("SocksBackgroundColour", shirt.Value), SocksFg = Or("SocksForegroundColour", shirt.Value),
                 Style = style, Source = "fm",
