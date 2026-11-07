@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.4.0";
+        public const string Version = "0.4.1";
     }
 
     /// <summary>
@@ -287,6 +287,7 @@ namespace FMKitPicker
                 var env = Refl.Get(setup, "_Environment_k__BackingField") ?? Refl.Get(setup, "Environment");
                 if (env == null || !Sane(env)) return; // a setup still being filled in (or not a match's) — never write into it
 
+                ScreenWatch.MatchRunning = true; // the Kit Picker button hides until FM shows another screen
                 long homeId = TeamId(env, "homeTeamKit"), awayId = TeamId(env, "awayTeamKit");
                 Learn(setup, env, homeId, awayId);
 
