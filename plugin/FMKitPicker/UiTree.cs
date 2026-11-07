@@ -35,15 +35,9 @@ namespace FMKitPicker
         {
             try
             {
-                _ve ??= Refl.FindType("UnityEngine.UIElements.VisualElement");
-                _textElement ??= Refl.FindType("UnityEngine.UIElements.TextElement");
+                Init();
                 var docType = Refl.FindType("UnityEngine.UIElements.UIDocument");
                 if (_ve == null || docType == null) { Plugin.Log.LogWarning("[ui] UI Toolkit types not found"); return; }
-                if (_textElement != null && _textClass == IntPtr.Zero)
-                {
-                    var store = Refl.FindType("Il2CppInterop.Runtime.Il2CppClassPointerStore`1")?.MakeGenericType(_textElement);
-                    _textClass = store?.GetField("NativeClassPtr", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) is IntPtr p ? p : IntPtr.Zero;
-                }
 
                 var sb = new StringBuilder();
                 sb.AppendLine($"# FM Kit Picker — FM's UI tree ({why}), {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
@@ -64,6 +58,17 @@ namespace FMKitPicker
                 Plugin.Log.LogInfo($"[ui] FM's UI tree ({nodes} elements) → {Path.GetFileName(file)}");
             }
             catch (Exception e) { Plugin.Log.LogWarning("[ui] UI tree dump failed (game unaffected): " + (e.InnerException ?? e).Message); }
+        }
+
+        private static void Init()
+        {
+            _ve ??= Refl.FindType("UnityEngine.UIElements.VisualElement");
+            _textElement ??= Refl.FindType("UnityEngine.UIElements.TextElement");
+            if (_textElement != null && _textClass == IntPtr.Zero)
+            {
+                var store = Refl.FindType("Il2CppInterop.Runtime.Il2CppClassPointerStore`1")?.MakeGenericType(_textElement);
+                _textClass = store?.GetField("NativeClassPtr", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) is IntPtr p ? p : IntPtr.Zero;
+            }
         }
 
         private static void Walk(StringBuilder sb, object? el, int depth, ref int nodes)
@@ -99,8 +104,9 @@ namespace FMKitPicker
         }
 
         /// <summary>The text of a Label / Button / TextElement, else null.</summary>
-        private static string? Text(object el)
+        internal static string? Text(object el)
         {
+            Init();
             if (_textElement == null || _textClass == IntPtr.Zero) return null;
             try
             {

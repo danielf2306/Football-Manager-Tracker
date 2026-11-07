@@ -16,11 +16,17 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.5.3";
+        public const string Version = "0.6.0";
     }
 
     /// <summary>
     /// Choose both teams' kits before a match in FM27.
+    ///
+    /// 0.6: the picker lives inside FM's own UI (NativeUi): a "Kit Picker"
+    /// button in the Team Selection title bar beside Instant Result, and the
+    /// picker as an overlay with the real kit pictures — FM's classes, as
+    /// FMKitSwitcher did on FM26. [Picker] Style = Window brings back the
+    /// separate window.
     ///
     /// 0.5: the choice is applied by KitSwap — FM's licensed-kit texture lookup
     /// answers with the chosen kit — instead of changing the match's kit type
@@ -72,6 +78,8 @@ namespace FMKitPicker
         private ConfigEntry<int> _buttonY = null!;
         private ConfigEntry<int> _uiDumpKey = null!;
         private ConfigEntry<string> _kitsFolder = null!;
+        private ConfigEntry<string> _style = null!;
+        internal static bool NativeMode;
 
         public override void Load()
         {
@@ -98,6 +106,10 @@ namespace FMKitPicker
                 "Windows virtual-key code that writes FM's UI tree to BepInEx/FMKitPicker/ui-tree-*.txt (0x79 = F10, 0 = off). Read-only.");
             _kitsFolder = Config.Bind("Picker", "KitsFolder", "",
                 "Folder with the kit pictures (<teamId>_home.png / _away.png / _third.png). Empty = Documents\\Sports Interactive\\Football Manager 27\\graphics\\kits.");
+            _style = Config.Bind("Picker", "Style", "Native",
+                new ConfigDescription("Native = the Kit Picker inside FM's own UI (0.6); Window = the separate window laid over FM (0.4–0.5).",
+                    new AcceptableValueList<string>("Native", "Window")));
+            NativeMode = _style.Value != "Window";
             if (!_enabled.Value) { Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} disabled in config"); return; }
 
             OutDir = Directory.CreateDirectory(Path.Combine(Paths.BepInExRootPath, "FMKitPicker")).FullName;
@@ -108,7 +120,8 @@ namespace FMKitPicker
             KitCache.Load(OutDir);
             KitImages.Start(_kitsFolder.Value.Trim());
             ScreenWatch.Install(harmony);
-            PickerWindow.Start(_showButton.Value, _buttonX.Value, _buttonY.Value, _pickerKey.Value);
+            if (NativeMode) { if (_pickerKey.Value > 0) KeyWatch.Start(_pickerKey.Value, () => NativeUi.ToggleRequested = true); }
+            else PickerWindow.Start(_showButton.Value, _buttonX.Value, _buttonY.Value, _pickerKey.Value);
             if (_uiDumpKey.Value > 0) KeyWatch.Start(_uiDumpKey.Value, () => UiTree.Requested = true);
             Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} loaded → {OutDir} (kits: my team {MyTeamKit.Value}, opponent {OpponentKit.Value})");
         }

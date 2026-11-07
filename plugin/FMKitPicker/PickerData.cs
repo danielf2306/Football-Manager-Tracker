@@ -51,6 +51,8 @@ namespace FMKitPicker
     {
         public bool OnScreen;
         public long MyTeam, Opponent;
+        /// <summary>Human/Team/NextMatchLocation: 2 when we're away (seen on an away match), 1 presumably home; 0 unknown.</summary>
+        public int Location;
         /// <summary>[0] Home, [1] Away, [2] Third — null when the colours aren't known.</summary>
         public KitLook?[] MyKits = new KitLook?[3], OppKits = new KitLook?[3];
         /// <summary>Whether the club has that kit (Home always).</summary>
@@ -193,15 +195,22 @@ namespace FMKitPicker
 
         private static void OnUiFrame(object __instance)
         {
+            if (!Check(__instance) || !Plugin.NativeMode) return;
+            NativeUi.Tick(Showing());
+        }
+
+        /// <summary>Reads the screen state; true when this frame was the (throttled) check of the tab tree.</summary>
+        private static bool Check(object __instance)
+        {
             try
             {
                 var now = DateTime.Now;
-                if ((now - _lastCheck).TotalMilliseconds < 400) return;
+                if ((now - _lastCheck).TotalMilliseconds < 400) return false;
                 // Several binding trees tick; the one with the tab bar is ours.
                 var ptr = Refl.Get(__instance, "Pointer") is IntPtr p ? p : IntPtr.Zero;
-                if (_tree != IntPtr.Zero && ptr != _tree) return;
+                if (_tree != IntPtr.Zero && ptr != _tree) return false;
                 var tab = Tree.ValueAt(__instance, "gameworldsubtabsandbookmarks/PrimaryTabString");
-                if (tab == null) return;
+                if (tab == null) return false;
                 _tree = ptr;
                 _lastCheck = now;
                 System.Threading.Interlocked.Exchange(ref _lastCheckTicks, DateTime.UtcNow.Ticks);
@@ -214,18 +223,20 @@ namespace FMKitPicker
                     if (MatchRunning) Plugin.Log.LogInfo("[picker] left the match screens — the button comes back on the next Team Selection");
                     MatchRunning = false;
                     if (was) Current = new PickerSnapshot();
-                    return;
+                    return true;
                 }
                 if (!was && ChoiceUsed) { Choice = null; ChoiceUsed = false; }
-                if (was && (now - _lastRead).TotalSeconds < 3) return;
+                if (was && (now - _lastRead).TotalSeconds < 3) return true;
                 _lastRead = now;
                 Current = Read(__instance);
                 if (!was) Plugin.Log.LogInfo($"[picker] Team Selection before a match: my team {Current.MyTeam}, opponent {Current.Opponent} — Kit Picker button shown");
+                return true;
             }
             catch (Exception e)
             {
                 _lastCheck = DateTime.Now.AddSeconds(5);
                 Plugin.Log.LogWarning("[picker] reading the screen failed (game unaffected): " + e.Message);
+                return false;
             }
         }
 
@@ -234,6 +245,7 @@ namespace FMKitPicker
             var s = new PickerSnapshot { OnScreen = true };
             long.TryParse(Tree.ValueAt(tree, "Human/Team/UniqueId"), out s.MyTeam);
             long.TryParse(Tree.ValueAt(tree, "Human/Team/NextMatchOpponent/UniqueId"), out s.Opponent);
+            int.TryParse(Tree.ValueAt(tree, "Human/Team/NextMatchLocation"), out s.Location);
 
             for (var k = 0; k < 3; k++)
             {
