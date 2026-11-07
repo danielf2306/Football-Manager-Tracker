@@ -419,6 +419,19 @@ namespace FMKitPicker
             Set(Style(e), "backgroundColor", Activator.CreateInstance(T("UnityEngine.UIElements.StyleColor"), keyword));
         }
 
+        /// <summary>position: absolute, inline (StyleEnum&lt;Position&gt;) — FM's position-absolute class may not reach every panel.</summary>
+        public static void Absolute(object e)
+        {
+            try
+            {
+                var posType = T("UnityEngine.UIElements.Position");
+                var styleEnum = T("UnityEngine.UIElements.StyleEnum`1").MakeGenericType(posType);
+                var value = Activator.CreateInstance(styleEnum, Enum.ToObject(posType, 1))!; // Absolute
+                Set(Style(e), "position", value);
+            }
+            catch (Exception ex) { Plugin.Log.LogInfo("[native] inline position:absolute unavailable (" + (ex.InnerException ?? ex).Message + ") — FM's class only"); }
+        }
+
         public static void Pad(object e, float v)
         {
             foreach (var s in new[] { "paddingLeft", "paddingRight", "paddingTop", "paddingBottom" }) Px(e, s, v);

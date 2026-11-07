@@ -148,6 +148,7 @@ namespace FMKitPicker
             var ourAbbr = mine.Home ? homeAbbr : awayAbbr;
             var theirAbbr = mine.Home ? awayAbbr : homeAbbr;
             if (string.IsNullOrEmpty(ourAbbr) || string.IsNullOrEmpty(theirAbbr)) return;
+            var rootWidth = Convert.ToSingle(Refl.Get(Refl.Get(root, "layout"), "width") ?? 0f);
             foreach (var title in Ui.FindAll(root, e => (UiTree.Text(e) ?? "").Contains(" Formation")))
             {
                 var text = UiTree.Text(title) ?? "";
@@ -163,6 +164,8 @@ namespace FMKitPicker
                 }
                 var wb = panel == null ? null : Refl.Get(panel, "worldBound");
                 if (wb == null) continue;
+                // 0.6.5 took a container of both panels: a formation panel is a column, not the screen.
+                if (rootWidth > 0 && Convert.ToSingle(Refl.Get(wb, "width") ?? 0f) > rootWidth * 0.4f) continue;
                 Panels.Add(new Panel
                 {
                     X = Convert.ToSingle(Refl.Get(wb, "x")), Y = Convert.ToSingle(Refl.Get(wb, "y")),
@@ -185,7 +188,7 @@ namespace FMKitPicker
                 float x = Convert.ToSingle(Refl.Get(wb, "x") ?? 0f) + Convert.ToSingle(Refl.Get(wb, "width") ?? 0f) / 2,
                       y = Convert.ToSingle(Refl.Get(wb, "y") ?? 0f) + Convert.ToSingle(Refl.Get(wb, "height") ?? 0f) / 2;
                 bool? isOurs = rootHeight > 0 && y > rootHeight * 0.75f ? true
-                    : Panels.FirstOrDefault(p => x >= p.X && x <= p.X + p.W && y >= p.Y && y <= p.Y + p.H)?.Ours;
+                    : Panels.Where(p => x >= p.X && x <= p.X + p.W && y >= p.Y && y <= p.Y + p.H).OrderBy(p => p.W * p.H).FirstOrDefault()?.Ours;
                 if (isOurs == null) continue;
                 var side = isOurs.Value ? mine : theirs;
                 if (side == null) continue;
@@ -200,23 +203,45 @@ namespace FMKitPicker
         }
 
         /// <summary>
-        /// The kit's picture laid over the shirt, FM's own shirt image made
-        /// invisible (0.6.4 set the picture on FM's image itself: FM draws it
-        /// its own way, so the shirt vanished). The number stays on top.
+        /// A layer on top of the shirt: the kit's picture and the shirt number
+        /// in FM's own number style. 0.6.4 replaced the picture of FM's image
+        /// (it vanished); 0.6.5 made FM's image transparent, which hid its
+        /// number too (the number lives inside it) while the picture under it
+        /// never showed. FM's shirt now stays as it is, covered.
         /// </summary>
         private static void Overlay(object el, object shirt, MatchKits.Side side)
         {
             var tex = Ui.Texture(KitImages.PathOf(side.Team, side.Kit));
             if (tex == null) return;
-            var kitImage = Refl.Get(shirt, "m_kitImage");
-            if (kitImage != null) Ui.Set(Ui.Style(kitImage), "opacity", Ui.StyleFloat(0f));
-            if (Ui.First(el) is { } first && Ui.Name(first) == OverlayName) return;
-            var img = Ui.El("UnityEngine.UIElements.Image", "position-absolute", OverlayName);
-            foreach (var edge in new[] { "left", "top", "right", "bottom" }) Ui.Px(img, edge, 0);
-            Ui.Set(img, "image", tex);
-            try { Ui.Set(img, "scaleMode", Enum.ToObject(Ui.T("UnityEngine.ScaleMode"), 2)); } catch { }
-            Ui.Set(img, "pickingMode", Enum.ToObject(Ui.T("UnityEngine.UIElements.PickingMode"), 1)); // Ignore: clicks reach FM's shirt
-            Ui.Insert(el, 0, img);
+            var numberSource = Refl.Get(shirt, "m_shirtNumberText");
+            var number = numberSource == null ? "" : UiTree.Text(numberSource) ?? "";
+            var layer = Ui.Last(el) is { } last && Ui.Name(last) == OverlayName ? last : null;
+            if (layer == null)
+            {
+                var layout = Refl.Get(el, "layout");
+                float w = Convert.ToSingle(Refl.Get(layout, "width") ?? 32f), h = Convert.ToSingle(Refl.Get(layout, "height") ?? 32f);
+                layer = Ui.El(classes: "position-absolute justify-content-center align-items-center", name: OverlayName);
+                Ui.Absolute(layer);
+                Ui.Px(layer, "left", 0); Ui.Px(layer, "top", 0);
+                Ui.Px(layer, "width", w); Ui.Px(layer, "height", h);
+                Ui.Set(layer, "pickingMode", Enum.ToObject(Ui.T("UnityEngine.UIElements.PickingMode"), 1)); // clicks reach FM's shirt
+                var img = Ui.El("UnityEngine.UIElements.Image", "position-absolute");
+                Ui.Absolute(img);
+                Ui.Px(img, "left", 0); Ui.Px(img, "top", 0);
+                Ui.Px(img, "width", w); Ui.Px(img, "height", h);
+                Ui.Set(img, "image", tex);
+                try { Ui.Set(img, "scaleMode", Enum.ToObject(Ui.T("UnityEngine.ScaleMode"), 2)); } catch { }
+                Ui.Set(img, "pickingMode", Enum.ToObject(Ui.T("UnityEngine.UIElements.PickingMode"), 1));
+                Ui.Add(layer, img);
+                // FM's own number classes, so it reads like the shirts around it.
+                var classes = numberSource == null ? "sitext label-md" : string.Join(" ", Refl.Items(Refl.Get(numberSource, "m_ClassList")).Select(c => c?.ToString()));
+                var label = Ui.Label(number, classes);
+                Ui.Color(label, side.Look.Number);
+                Ui.Set(label, "pickingMode", Enum.ToObject(Ui.T("UnityEngine.UIElements.PickingMode"), 1));
+                Ui.Add(layer, label);
+                Ui.Add(el, layer);
+            }
+            else if (Ui.Last(layer) is { } label && UiTree.Text(label) != number && number.Length > 0) Ui.Text(label, number);
         }
     }
 }
