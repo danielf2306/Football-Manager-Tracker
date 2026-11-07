@@ -89,8 +89,24 @@ namespace FMKitPicker
         private static DateTime _lastChange = DateTime.MinValue;
         private static bool _toldWait;
 
+        // A kit whose texture FM hasn't loaded comes out blank white (0.3.3: a
+        // switch back to the home kit drew fine, away / third — never loaded for
+        // this match — came out white). So the texture is loaded first
+        // (factory.LoadKitTexture), and the players are redrawn once
+        // GetLoadedKitTexture has it.
+        private sealed class Waiting
+        {
+            public object Builder = null!, Factory = null!, Setup = null!;
+            public int TeamIndex, KitType;
+            public object? TeamId;
+            public string TextureId = "", Label = "";
+            public DateTime Since;
+        }
+        private static Waiting? _waiting;
+
         private static void OnUiFrame()
         {
+            if (_waiting != null) { try { PollWaiting(); } catch (Exception e) { _waiting = null; Plugin.Log.LogError("[live] waiting for the kit texture failed: " + e); } }
             var side = _pending;
             if (side == 0) return;
             _pending = 0;
@@ -103,6 +119,7 @@ namespace FMKitPicker
                 _toldWait = true;
                 return;
             }
+            if (_waiting != null) { Plugin.Log.LogInfo("[live] still loading the last kit — press again in a moment"); return; }
             if ((DateTime.Now - _lastChange).TotalSeconds < 2) { Plugin.Log.LogInfo("[live] one change every 2 seconds — the last one is still rendering"); return; }
             _lastChange = DateTime.Now;
             try { Cycle(side == 1); }
@@ -150,9 +167,24 @@ namespace FMKitPicker
                 report.Add("factory");
             }
 
-            // 2. the players
-            var players = RerenderPlayers(builder, factory, setup, home ? 0 : 1, next, teamId);
-            report.Add($"{players} players re-rendered");
+            // 2. the players — once their kit's texture is loaded
+            var licensed = KitProbe.LicensedKitId(teamId, KitNames[next]);
+            var label = $"{(myTeam ? "my team" : "opponent")} ({teamId}, {(home ? "home" : "away")}) → {KitNames[next]}";
+            if (licensed != null && factory != null && !TextureLoaded(factory, licensed))
+            {
+                var load = factory.GetType().GetMethod("LoadKitTexture", new[] { typeof(string) })?.Invoke(factory, new object[] { licensed });
+                if (load != null && StartCoroutine(builder, load))
+                {
+                    _waiting = new Waiting { Builder = builder, Factory = factory, Setup = setup, TeamIndex = home ? 0 : 1, KitType = next, TeamId = teamId, TextureId = licensed, Label = label, Since = DateTime.Now };
+                    report.Add($"loading {licensed} — players redrawn when it's in");
+                }
+                else report.Add("could not start loading the texture");
+            }
+            else
+            {
+                var players = RerenderPlayers(builder, factory, setup, home ? 0 : 1, next, teamId);
+                report.Add($"{players} players re-rendered");
+            }
 
             // 3. the dressing-room kits
             var lockers = UpdateLockers(teamId, next);
@@ -274,6 +306,33 @@ namespace FMKitPicker
                 catch (Exception e) { Plugin.Log.LogWarning($"[live] dressing-room kit: {(e.InnerException ?? e).Message}"); }
             }
             return done;
+        }
+
+        private static bool TextureLoaded(object factory, string id)
+        {
+            try
+            {
+                var tex = factory.GetType().GetMethod("GetLoadedKitTexture", new[] { typeof(string) })?.Invoke(factory, new object[] { id });
+                return tex != null && Refl.Get(tex, "Pointer") is IntPtr p && p != IntPtr.Zero;
+            }
+            catch { return false; }
+        }
+
+        private static void PollWaiting()
+        {
+            var w = _waiting!;
+            var waited = (DateTime.Now - w.Since).TotalSeconds;
+            if (TextureLoaded(w.Factory, w.TextureId))
+            {
+                _waiting = null;
+                var players = RerenderPlayers(w.Builder, w.Factory, w.Setup, w.TeamIndex, w.KitType, w.TeamId);
+                Plugin.Log.LogInfo($"[live] {w.Label}: {w.TextureId} loaded in {waited:0.0}s, {players} players re-rendered");
+            }
+            else if (waited > 15)
+            {
+                _waiting = null;
+                Plugin.Log.LogWarning($"[live] {w.Label}: {w.TextureId} didn't load in 15s — players left as they were");
+            }
         }
 
         private static bool StartCoroutine(object runner, object routine)
