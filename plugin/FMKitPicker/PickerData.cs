@@ -207,6 +207,7 @@ namespace FMKitPicker
                 System.Threading.Interlocked.Exchange(ref _lastCheckTicks, DateTime.UtcNow.Ticks);
 
                 var on = tab == "Team Selection" && Tree.ValueAt(__instance, "continue/State") == "SubmitTeam";
+                UiTree.Tick(on && !MatchRunning);
                 var was = Current.OnScreen;
                 if (!on)
                 {
