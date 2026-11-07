@@ -18,7 +18,11 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>FMKitPicker</AssemblyName>
     <RootNamespace>FMKitPicker</RootNamespace>
+<<<<<<< HEAD
     <Version>0.4.0</Version>
+=======
+    <Version>0.3.4</Version>
+>>>>>>> origin/claude/wonderful-cerf-vxw7yl
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
