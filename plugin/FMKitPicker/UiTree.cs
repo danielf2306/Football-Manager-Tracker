@@ -86,6 +86,20 @@ namespace FMKitPicker
             if (text != null) sb.Append(" | text='").Append(text.Replace("\n", " ")).Append('\'');
             sb.Append(" | ").Append(Num("width")).Append('x').Append(Num("height")).Append(" @").Append(Num("x")).Append(',').Append(Num("y"));
             if (visible == "None") sb.Append(" (hidden)");
+            // What it looks like where: its resolved background colour and its place on screen.
+            try
+            {
+                var bg = Refl.Get(Refl.Get(el, "resolvedStyle"), "backgroundColor");
+                if (bg != null && Convert.ToSingle(Refl.Get(bg, "a")) > 0.05f)
+                {
+                    int C(string ch) => (int)Math.Round(Convert.ToSingle(Refl.Get(bg, ch)) * 255);
+                    sb.Append($" bg=#{C("r"):X2}{C("g"):X2}{C("b"):X2}");
+                }
+                var wb = Refl.Get(el, "worldBound");
+                if (wb != null && depth > 0 && Convert.ToSingle(Refl.Get(wb, "width")) > 0)
+                    sb.Append($" screen@{Convert.ToSingle(Refl.Get(wb, "x")):0},{Convert.ToSingle(Refl.Get(wb, "y")):0}");
+            }
+            catch { }
             var cls = Refl.Il2CppClassName(el);
             if (cls != null && cls != "UnityEngine.UIElements.VisualElement") sb.Append(" <").Append(cls).Append('>');
             if (cls != null && (cls.StartsWith("SI.") || cls.StartsWith("FM."))) BindingPaths(sb, el, cls);
@@ -135,6 +149,14 @@ namespace FMKitPicker
                     return string.IsNullOrEmpty(text) || text.StartsWith("Il2Cpp") || text.StartsWith("SI.") ? null : $"{p.Name}={text}";
                 }).Where(x => x != null).ToArray();
                 if (parts.Length > 0) sb.Append(" {").Append(string.Join(", ", parts)).Append('}');
+                if (cls == "FM.UI.FMTacticsShirt")
+                {
+                    // Which kit object the shirt shows (match.tactic.CurrentKit) and how it is drawn.
+                    var data = Refl.Get(wrapped, "m_outfieldData");
+                    var asString = data?.GetType().GetMethod("AsString", Type.EmptyTypes)?.Invoke(data, null) as string;
+                    var img = Refl.Get(wrapped, "m_kitImage");
+                    sb.Append($" [kit data: {asString ?? "?"} · image class {(img == null ? "-" : Refl.Il2CppClassName(img))}]");
+                }
             }
             catch { }
         }
