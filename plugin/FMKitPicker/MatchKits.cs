@@ -243,25 +243,5 @@ namespace FMKitPicker
             }
             else if (Ui.Last(layer) is { } label && UiTree.Text(label) != number && number.Length > 0) Ui.Text(label, number);
         }
-
-        /// <summary>
-        /// The kit's picture laid over the shirt, FM's own shirt image made
-        /// invisible (0.6.4 set the picture on FM's image itself: FM draws it
-        /// its own way, so the shirt vanished). The number stays on top.
-        /// </summary>
-        private static void Overlay(object el, object shirt, MatchKits.Side side)
-        {
-            var tex = Ui.Texture(KitImages.PathOf(side.Team, side.Kit));
-            if (tex == null) return;
-            var kitImage = Refl.Get(shirt, "m_kitImage");
-            if (kitImage != null) Ui.Set(Ui.Style(kitImage), "opacity", Ui.StyleFloat(0f));
-            if (Ui.First(el) is { } first && Ui.Name(first) == OverlayName) return;
-            var img = Ui.El("UnityEngine.UIElements.Image", "position-absolute", OverlayName);
-            foreach (var edge in new[] { "left", "top", "right", "bottom" }) Ui.Px(img, edge, 0);
-            Ui.Set(img, "image", tex);
-            try { Ui.Set(img, "scaleMode", Enum.ToObject(Ui.T("UnityEngine.ScaleMode"), 2)); } catch { }
-            Ui.Set(img, "pickingMode", Enum.ToObject(Ui.T("UnityEngine.UIElements.PickingMode"), 1)); // Ignore: clicks reach FM's shirt
-            Ui.Insert(el, 0, img);
-        }
     }
 }
