@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.5.1";
+        public const string Version = "0.5.2";
     }
 
     /// <summary>
@@ -70,6 +70,7 @@ namespace FMKitPicker
         private ConfigEntry<bool> _showButton = null!;
         private ConfigEntry<int> _buttonX = null!;
         private ConfigEntry<int> _buttonY = null!;
+        private ConfigEntry<int> _uiDumpKey = null!;
 
         public override void Load()
         {
@@ -92,6 +93,8 @@ namespace FMKitPicker
                 "Moves the button right (+) / left (-) by this many pixels, if it doesn't sit beside Instant Result.");
             _buttonY = Config.Bind("Picker", "ButtonOffsetY", 0,
                 "Moves the button down (+) / up (-) by this many pixels.");
+            _uiDumpKey = Config.Bind("Probe", "UiTreeKey", 0x79,
+                "Windows virtual-key code that writes FM's UI tree to BepInEx/FMKitPicker/ui-tree-*.txt (0x79 = F10, 0 = off). Read-only.");
             if (!_enabled.Value) { Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} disabled in config"); return; }
 
             OutDir = Directory.CreateDirectory(Path.Combine(Paths.BepInExRootPath, "FMKitPicker")).FullName;
@@ -102,6 +105,7 @@ namespace FMKitPicker
             KitCache.Load(OutDir);
             ScreenWatch.Install(harmony);
             PickerWindow.Start(_showButton.Value, _buttonX.Value, _buttonY.Value, _pickerKey.Value);
+            if (_uiDumpKey.Value > 0) KeyWatch.Start(_uiDumpKey.Value, () => UiTree.Requested = true);
             Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} loaded → {OutDir} (kits: my team {MyTeamKit.Value}, opponent {OpponentKit.Value})");
         }
     }
@@ -466,6 +470,27 @@ namespace FMKitPicker
         private static string Text(object o)
         {
             try { return o.ToString() ?? ""; } catch { return "!"; }
+        }
+    }
+
+    /// <summary>Polls one key on a background thread (GetAsyncKeyState — no Unity needed) and runs an action per press.</summary>
+    internal static class KeyWatch
+    {
+        public static void Start(int key, Action onPress)
+        {
+            new System.Threading.Thread(() =>
+            {
+                Native.GetAsyncKeyState(key);
+                var was = false;
+                while (true)
+                {
+                    var s = Native.GetAsyncKeyState(key);
+                    var down = (s & 0x8000) != 0;
+                    if ((down && !was) || (!down && (s & 1) != 0)) onPress();
+                    was = down;
+                    System.Threading.Thread.Sleep(40);
+                }
+            }) { IsBackground = true, Name = "FMKitPicker key 0x" + key.ToString("X2") }.Start();
         }
     }
 
