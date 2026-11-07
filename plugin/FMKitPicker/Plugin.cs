@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.6.3";
+        public const string Version = "0.6.4";
     }
 
     /// <summary>
@@ -318,12 +318,19 @@ namespace FMKitPicker
                 if (!firstCall) return; // once per match (15 components initialise)
                 KitSwap.MatchMyTeam = myTeam;
                 KitSwap.MatchOpponent = opponent;
-                if (my < 0 && opp < 0) return;
+                if (my < 0 && opp < 0) { MatchKits.Clear(); return; }
                 var myField = userTeam == 1 ? "awayTeamKit" : "homeTeamKit";
                 var oppField = userTeam == 1 ? "homeTeamKit" : "awayTeamKit";
                 var coloured = new List<string>();
-                if (KitColours(env, myField, myTeam, my) is { } ms) coloured.Add($"my team (colours from {ms})");
-                if (KitColours(env, oppField, opponent, opp) is { } os) coloured.Add($"opponent (colours from {os})");
+                var myLook = ChosenLook(myTeam, my);
+                var oppLook = ChosenLook(opponent, opp);
+                // Recorded before the colours change: FM's own kit type per side.
+                int FmKit(string f) => Convert.ToInt32(Refl.Get(env.GetType().GetField(f)?.GetValue(env), "kitType") ?? -1);
+                MatchKits.Set(
+                    myLook != null && FmKit(myField) != my ? new MatchKits.Side { Team = myTeam, Home = userTeam != 1, Kit = my, Look = myLook } : null,
+                    oppLook != null && FmKit(oppField) != opp ? new MatchKits.Side { Team = opponent, Home = userTeam == 1, Kit = opp, Look = oppLook } : null);
+                if (KitColours(env, myField, my, myLook)) coloured.Add($"my team (colours from {myLook!.Source})");
+                if (KitColours(env, oppField, opp, oppLook)) coloured.Add($"opponent (colours from {oppLook!.Source})");
                 if (coloured.Count > 0)
                 {
                     (setup.GetType().GetProperty("_Environment_k__BackingField") ?? setup.GetType().GetProperty("Environment"))?.SetValue(setup, env);
@@ -346,19 +353,25 @@ namespace FMKitPicker
         /// from FM's data for the kit (KitCache), else read from its picture
         /// (KitImages.Sample). The kit type and slots stay FM's.
         /// </summary>
-        private static string? KitColours(object env, string field, long team, int kit)
+        /// <summary>The chosen kit's colours: FM's data for it (KitCache), else read from its picture; null for Auto or unknown.</summary>
+        private static KitLook? ChosenLook(long team, int kit)
         {
             if (kit < 0) return null;
             var look = KitCache.Get(team, kit);
-            if (look == null || look.Source == "club") look = KitImages.Sample(team, kit) ?? (look?.Source == "club" ? null : look);
-            if (look == null) return null;
+            if (look == null || look.Source == "club") look = KitImages.Sample(team, kit);
+            return look;
+        }
+
+        private static bool KitColours(object env, string field, int kit, KitLook? look)
+        {
+            if (kit < 0 || look == null) return false;
             var tf = env.GetType().GetField(field);
             var teamKit = tf?.GetValue(env);
-            if (tf == null || teamKit == null || Convert.ToInt32(Refl.Get(teamKit, "kitType") ?? -1) == kit) return null;
+            if (tf == null || teamKit == null || Convert.ToInt32(Refl.Get(teamKit, "kitType") ?? -1) == kit) return false;
             var pf = teamKit.GetType().GetField("playerKit");
             var pk = pf?.GetValue(teamKit);
             var colourType = pk?.GetType().GetField("shirtBackgroundColor")?.FieldType;
-            if (pf == null || pk == null || colourType == null) return null;
+            if (pf == null || pk == null || colourType == null) return false;
             object Col(uint c) => Activator.CreateInstance(colourType, Native.R(c) / 255f, Native.G(c) / 255f, Native.B(c) / 255f, 1f)!;
             void Put(object o, string f, uint c) => o.GetType().GetField(f)?.SetValue(o, Col(c));
 
@@ -386,7 +399,7 @@ namespace FMKitPicker
             Put(teamKit, "titleForegroundColor", Distinct(look.Number, look.Shirt) ? look.Number : look.Trim);
             Put(teamKit, "titleOutlineColor", look.Shirt);
             tf.SetValue(env, teamKit);
-            return look.Source;
+            return true;
         }
 
         private static bool Distinct(uint a, uint b) =>
