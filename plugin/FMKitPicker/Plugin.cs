@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.3.2";
+        public const string Version = "0.3.3";
     }
 
     /// <summary>
@@ -55,6 +55,7 @@ namespace FMKitPicker
         internal static ConfigEntry<string> OpponentKit = null!;
         private ConfigEntry<int> _myKey = null!;
         private ConfigEntry<int> _oppKey = null!;
+        private ConfigEntry<string> _liveMethod = null!;
 
         public override void Load()
         {
@@ -73,6 +74,10 @@ namespace FMKitPicker
                 "Windows virtual-key code that cycles YOUR club's kit on the line-up screen / in the match (0x78 = F9, 0 = off).");
             _oppKey = Config.Bind("Keys", "OpponentKitKey", 0x79,
                 "Windows virtual-key code that cycles the OPPONENT's kit (0x79 = F10, 0 = off).");
+            _liveMethod = Config.Bind("Keys", "RedrawMethod", "CreateKit",
+                new ConfigDescription("How a live kit change redraws the players: CreateKit (FM's first-build path) or Rerender (0.3 — left kits blank white).",
+                    new AcceptableValueList<string>("CreateKit", "Rerender")));
+            LiveKits.Method = _liveMethod.Value;
             if (!_enabled.Value) { Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} disabled in config"); return; }
 
             OutDir = Directory.CreateDirectory(Path.Combine(Paths.BepInExRootPath, "FMKitPicker")).FullName;
