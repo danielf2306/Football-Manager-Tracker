@@ -16,15 +16,22 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.3.4";
+        public const string Version = "0.4.0";
     }
 
     /// <summary>
-    /// Choose both teams' kits on FM27's pre-match line-up screen.
+    /// Choose both teams' kits before a match in FM27.
     ///
-    /// 0.3: on the line-up screen (and during the match) F9 / F10 change your
-    /// club's / the opponent's kit live — the 3D players and the dressing-room
-    /// kit behind the line-up are re-rendered at once (LiveKits).
+    /// 0.4: a "Kit Picker" button over FM's top bar on the pre-match Team
+    /// Selection screen (beside Instant Result / Go To Match; F9 opens it too)
+    /// opens a window with both teams' kits drawn in their colours — Auto /
+    /// Home / Away / Third — and Ready. The choice is applied by KitOverride
+    /// when the match loads (the way that works), for that match only
+    /// (PickerWindow, ScreenWatch). The opponent's kit colours aren't on that
+    /// screen, so each match that loads teaches them (KitCache, kits.txt).
+    ///
+    /// 0.3 changed a kit live during the match (F9 / F10); FM redrew the
+    /// players in blank white whatever was tried, so it was dropped.
     ///
     /// 0.2 added the first CHANGE, to prove the mechanism: a kit chosen in the
     /// config ([Kits] MyTeam / Opponent = Auto | Home | Away | Third) replaces
@@ -53,9 +60,10 @@ namespace FMKitPicker
         private ConfigEntry<bool> _hookEnvironment = null!;
         internal static ConfigEntry<string> MyTeamKit = null!;
         internal static ConfigEntry<string> OpponentKit = null!;
-        private ConfigEntry<int> _myKey = null!;
-        private ConfigEntry<int> _oppKey = null!;
-        private ConfigEntry<string> _liveMethod = null!;
+        private ConfigEntry<int> _pickerKey = null!;
+        private ConfigEntry<bool> _showButton = null!;
+        private ConfigEntry<int> _buttonX = null!;
+        private ConfigEntry<int> _buttonY = null!;
 
         public override void Load()
         {
@@ -65,26 +73,28 @@ namespace FMKitPicker
             _hookEnvironment = Config.Bind("Probe", "LogEnvironmentSetupCalls", true,
                 "Log each time the match engine hands over the kits (GetEnvironmentSetup). Read-only.");
             MyTeamKit = Config.Bind("Kits", "MyTeam", "Auto",
-                new ConfigDescription("Your club's kit in the next matches: Auto = FM decides, or Home / Away / Third.",
+                new ConfigDescription("Your club's kit in EVERY match unless the Kit Picker chose one: Auto = FM decides, or Home / Away / Third.",
                     new AcceptableValueList<string>("Auto", "Home", "Away", "Third")));
             OpponentKit = Config.Bind("Kits", "Opponent", "Auto",
                 new ConfigDescription("The opponent's kit: Auto = FM decides, or Home / Away / Third.",
                     new AcceptableValueList<string>("Auto", "Home", "Away", "Third")));
-            _myKey = Config.Bind("Keys", "MyTeamKitKey", 0x78,
-                "Windows virtual-key code that cycles YOUR club's kit on the line-up screen / in the match (0x78 = F9, 0 = off).");
-            _oppKey = Config.Bind("Keys", "OpponentKitKey", 0x79,
-                "Windows virtual-key code that cycles the OPPONENT's kit (0x79 = F10, 0 = off).");
-            _liveMethod = Config.Bind("Keys", "RedrawMethod", "CreateKit",
-                new ConfigDescription("How a live kit change redraws the players: CreateKit (FM's first-build path) or Rerender (0.3 — left kits blank white).",
-                    new AcceptableValueList<string>("CreateKit", "Rerender")));
-            LiveKits.Method = _liveMethod.Value;
+            _pickerKey = Config.Bind("Picker", "OpenKey", 0x78,
+                "Windows virtual-key code that opens / closes the Kit Picker on the Team Selection screen before a match (0x78 = F9, 0 = off).");
+            _showButton = Config.Bind("Picker", "ShowButton", true,
+                "Show the \"Kit Picker\" button over FM's top bar on the Team Selection screen before a match.");
+            _buttonX = Config.Bind("Picker", "ButtonOffsetX", 0,
+                "Moves the button right (+) / left (-) by this many pixels, if it doesn't sit beside Instant Result.");
+            _buttonY = Config.Bind("Picker", "ButtonOffsetY", 0,
+                "Moves the button down (+) / up (-) by this many pixels.");
             if (!_enabled.Value) { Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} disabled in config"); return; }
 
             OutDir = Directory.CreateDirectory(Path.Combine(Paths.BepInExRootPath, "FMKitPicker")).FullName;
             var harmony = new Harmony(PluginInfo.Guid);
             KitProbe.Install(harmony, _hookEnvironment.Value);
             KitOverride.Install(harmony);
-            if (_myKey.Value > 0 || _oppKey.Value > 0) LiveKits.Install(harmony, _myKey.Value, _oppKey.Value);
+            KitCache.Load(OutDir);
+            ScreenWatch.Install(harmony);
+            PickerWindow.Start(_showButton.Value, _buttonX.Value, _buttonY.Value, _pickerKey.Value);
             Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} loaded → {OutDir} (kits: my team {MyTeamKit.Value}, opponent {OpponentKit.Value})");
         }
     }
@@ -266,31 +276,70 @@ namespace FMKitPicker
 
         private static int Wanted(string v) => Array.IndexOf(KitNames, v); // -1 = Auto
 
+        private static readonly HashSet<long> Learnt = new();
+
         private static void Before(object[] __args)
         {
             try
             {
                 var setup = __args.Length > 0 ? __args[0] : null;
                 if (setup == null) return;
-                int my = Wanted(Plugin.MyTeamKit.Value), opp = Wanted(Plugin.OpponentKit.Value);
-                if (my < 0 && opp < 0) return;
+                var env = Refl.Get(setup, "_Environment_k__BackingField") ?? Refl.Get(setup, "Environment");
+                if (env == null || !Sane(env)) return; // a setup still being filled in (or not a match's) — never write into it
+
+                long homeId = TeamId(env, "homeTeamKit"), awayId = TeamId(env, "awayTeamKit");
+                Learn(setup, env, homeId, awayId);
 
                 // userTeamId: 0 = we're home, 1 = away; anything else (spectating) → treat home as "my".
                 var userTeam = Convert.ToInt32(Refl.Get(Refl.Get(setup, "MatchInfo"), "userTeamId") ?? 0);
-                int home = userTeam == 1 ? opp : my, away = userTeam == 1 ? my : opp;
+                var opponent = userTeam == 1 ? homeId : awayId;
 
-                var env = Refl.Get(setup, "_Environment_k__BackingField") ?? Refl.Get(setup, "Environment");
-                if (env == null || !Sane(env)) return; // a setup still being filled in (or not a match's) — never write into it
+                // The Kit Picker's choice, for the match it was made for; else the config's.
+                int my = Wanted(Plugin.MyTeamKit.Value), opp = Wanted(Plugin.OpponentKit.Value);
+                var choice = ScreenWatch.Choice;
+                var picked = choice != null && (choice.Opponent == opponent || choice.Opponent <= 0);
+                if (picked) { my = choice!.My; opp = choice.Opp; ScreenWatch.ChoiceUsed = true; }
+                if (my < 0 && opp < 0) return;
+
+                int home = userTeam == 1 ? opp : my, away = userTeam == 1 ? my : opp;
                 var changed = Set(env, "homeTeamKit", home) | Set(env, "awayTeamKit", away);
                 if (!changed) return;
 
                 var backing = setup.GetType().GetProperty("_Environment_k__BackingField") ?? setup.GetType().GetProperty("Environment");
                 backing?.SetValue(setup, env);
-                Plugin.Log.LogInfo($"[kits] match kits set: home {Describe(env, "homeTeamKit")}, away {Describe(env, "awayTeamKit")} (we are {(userTeam == 1 ? "away" : "home")})");
+                Plugin.Log.LogInfo($"[kits] match kits set{(picked ? " (Kit Picker)" : " (config)")}: home {Describe(env, "homeTeamKit")}, away {Describe(env, "awayTeamKit")} (we are {(userTeam == 1 ? "away" : "home")})");
             }
             catch (Exception e)
             {
                 Plugin.Log.LogError("[kits] kit override failed (FM's own kits stay): " + e);
+            }
+        }
+
+        private static long TeamId(object env, string field)
+        {
+            try { return Convert.ToInt64(Refl.Get(env.GetType().GetField(field)?.GetValue(env), "teamID") ?? 0); }
+            catch { return 0; }
+        }
+
+        /// <summary>
+        /// Remembers the colours of the kit FM picked for each club (KitCache) —
+        /// once per match, before anything here changes the kit type (the
+        /// colours in the setup stay those of FM's pick).
+        /// </summary>
+        private static void Learn(object setup, object env, long homeId, long awayId)
+        {
+            long matchId;
+            try { matchId = Convert.ToInt64(Refl.Get(Refl.Get(setup, "UniqueIds"), "matchUniqueId") ?? 0); } catch { matchId = 0; }
+            var key = matchId != 0 ? matchId : homeId * 1_000_003 + awayId;
+            lock (Learnt) { if (!Learnt.Add(key)) return; }
+            foreach (var (field, id) in new[] { ("homeTeamKit", homeId), ("awayTeamKit", awayId) })
+            {
+                var teamKit = env.GetType().GetField(field)?.GetValue(env);
+                var kitType = Convert.ToInt32(Refl.Get(teamKit, "kitType") ?? -1);
+                var look = KitCache.FromPlayerKit(Refl.Get(teamKit, "playerKit"));
+                if (look == null || kitType < 0 || kitType > 2) continue;
+                KitCache.Remember(id, kitType, look);
+                Plugin.Log.LogInfo($"[kits] remembered team {id}'s {KitNames[kitType]} kit");
             }
         }
 
