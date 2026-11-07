@@ -149,6 +149,19 @@ namespace FMKitPicker
         public static volatile KitChoice? Choice;
         /// <summary>Set by KitOverride once a match loaded with the choice: the next pre-match screen starts from Auto again.</summary>
         public static volatile bool ChoiceUsed;
+        /// <summary>
+        /// Set when a match starts loading (KitOverride). 0.4.0 left the button
+        /// up through the whole match: the game-world UI behind the match keeps
+        /// "Team Selection" / "SubmitTeam". Cleared once that tree shows any
+        /// other screen.
+        /// </summary>
+        public static volatile bool MatchRunning;
+        private static long _lastCheckTicks;
+
+        /// <summary>The pre-match Team Selection screen is up right now: seen within 2 s, no match loading or running.</summary>
+        public static bool Showing() =>
+            Current.OnScreen && !MatchRunning
+            && DateTime.UtcNow.Ticks - System.Threading.Interlocked.Read(ref _lastCheckTicks) < TimeSpan.TicksPerSecond * 2;
 
         private static IntPtr _tree;
         private static DateTime _lastCheck = DateTime.MinValue, _lastRead = DateTime.MinValue;
@@ -187,10 +200,17 @@ namespace FMKitPicker
                 if (tab == null) return;
                 _tree = ptr;
                 _lastCheck = now;
+                System.Threading.Interlocked.Exchange(ref _lastCheckTicks, DateTime.UtcNow.Ticks);
 
                 var on = tab == "Team Selection" && Tree.ValueAt(__instance, "continue/State") == "SubmitTeam";
                 var was = Current.OnScreen;
-                if (!on) { if (was) Current = new PickerSnapshot(); return; }
+                if (!on)
+                {
+                    if (MatchRunning) Plugin.Log.LogInfo("[picker] left the match screens — the button comes back on the next Team Selection");
+                    MatchRunning = false;
+                    if (was) Current = new PickerSnapshot();
+                    return;
+                }
                 if (!was && ChoiceUsed) { Choice = null; ChoiceUsed = false; }
                 if (was && (now - _lastRead).TotalSeconds < 3) return;
                 _lastRead = now;
@@ -381,6 +401,32 @@ namespace FMKitPicker
                         if (v != null) Describe(sb, $"TypedValue.{p.Name}", v);
                     }
                 }
+                // 0.4.0's file: TypedValue (SI.Core.ReferenceTypedValue) has Get() → the game object
+                // behind the binding (FM.UI.TeamReference?). What does that class offer — kits?
+                var get = typed?.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                    .FirstOrDefault(m => m.Name == "Get" && !m.IsGenericMethodDefinition && m.GetParameters().Length == 0);
+                object? target = null;
+                try { target = get?.Invoke(typed, null); } catch (Exception e) { sb.AppendLine($"\n## Get() threw: {(e.InnerException ?? e).Message}"); }
+                Describe(sb, "TypedValue.Get()", target);
+                var cls = target == null ? null : Refl.Il2CppClassName(target);
+                var real = cls == null ? null : Refl.FindType(cls) ?? Refl.FindType("Il2Cpp" + cls);
+                if (real != null && target != null && real != target.GetType())
+                {
+                    sb.AppendLine($"\n## the game class itself: {real.FullName}");
+                    DescribeType(sb, real);
+                    try
+                    {
+                        var cast = Activator.CreateInstance(real, (IntPtr)Refl.Get(target, "Pointer")!);
+                        sb.AppendLine("\n## its kit / colour members, read:");
+                        const BindingFlags I = BindingFlags.Public | BindingFlags.Instance;
+                        foreach (var pr in real.GetProperties(I).Where(x => x.GetIndexParameters().Length == 0 && (x.Name.Contains("Kit") || x.Name.Contains("Colo"))))
+                        {
+                            object? v; try { v = pr.GetValue(cast); } catch (Exception e) { v = "threw " + (e.InnerException ?? e).Message; }
+                            sb.AppendLine($"    {pr.Name} = {v}");
+                        }
+                    }
+                    catch (Exception e) { sb.AppendLine("    (could not wrap it: " + (e.InnerException ?? e).Message + ")"); }
+                }
                 var node = Tree.NodeAt(tree, path);
                 Describe(sb, "binding node", node);
                 File.WriteAllText(Path.Combine(Plugin.OutDir, "opponent-reference.txt"), sb.ToString(), Encoding.UTF8);
@@ -391,8 +437,12 @@ namespace FMKitPicker
         private static void Describe(StringBuilder sb, string label, object? o)
         {
             if (o == null) { sb.AppendLine($"\n## {label}: null"); return; }
-            var t = o.GetType();
-            sb.AppendLine($"\n## {label}: {t.FullName} (game class {Refl.Il2CppClassName(o) ?? "?"})");
+            sb.AppendLine($"\n## {label}: {o.GetType().FullName} (game class {Refl.Il2CppClassName(o) ?? "?"})");
+            DescribeType(sb, o.GetType());
+        }
+
+        private static void DescribeType(StringBuilder sb, Type t)
+        {
             const BindingFlags F = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
             for (var cur = t; cur != null && cur != typeof(object); cur = cur.BaseType)
             {

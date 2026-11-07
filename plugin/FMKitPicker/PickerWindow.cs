@@ -140,15 +140,15 @@ namespace FMKitPicker
 
         private static void Sync()
         {
-            var snap = ScreenWatch.Current;
             var fg = GetForegroundWindow();
             var haveFm = FmArea(out var fm);
             var fmInFront = haveFm && (fg == _fm || fg == _button || fg == _picker);
 
             // The picker closes itself when the screen goes (Go To Match, another screen).
-            if (IsWindowVisible(_picker) && (!snap.OnScreen || !haveFm)) ShowWindow(_picker, SW_HIDE);
+            var showing = ScreenWatch.Showing();
+            if (IsWindowVisible(_picker) && (!showing || !haveFm)) ShowWindow(_picker, SW_HIDE);
 
-            var wantButton = _showButton && snap.OnScreen && fmInFront && !IsWindowVisible(_picker);
+            var wantButton = _showButton && showing && fmInFront && !IsWindowVisible(_picker);
             if (wantButton)
             {
                 // Laid out from the 1917-px-wide screenshot: Instant Result starts at x 1493,
@@ -176,7 +176,7 @@ namespace FMKitPicker
         private static void Open()
         {
             var snap = ScreenWatch.Current;
-            if (!snap.OnScreen) { Plugin.Log.LogInfo("[picker] the Kit Picker opens on the Team Selection screen before a match"); return; }
+            if (!ScreenWatch.Showing()) { Plugin.Log.LogInfo("[picker] the Kit Picker opens on the Team Selection screen before a match"); return; }
             if (!FmArea(out var fm)) return;
             _shown = snap;
             var c = ScreenWatch.Choice;
