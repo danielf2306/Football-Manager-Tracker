@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.5.0";
+        public const string Version = "0.5.1";
     }
 
     /// <summary>
@@ -280,7 +280,7 @@ namespace FMKitPicker
 
                 ScreenWatch.MatchRunning = true; // the Kit Picker button hides until FM shows another screen
                 long homeId = TeamId(env, "homeTeamKit"), awayId = TeamId(env, "awayTeamKit");
-                Learn(setup, env, homeId, awayId);
+                var firstCall = Learn(setup, env, homeId, awayId);
 
                 // userTeamId: 0 = we're home, 1 = away; anything else (spectating) → treat home as "my".
                 var userTeam = Convert.ToInt32(Refl.Get(Refl.Get(setup, "MatchInfo"), "userTeamId") ?? 0);
@@ -294,10 +294,20 @@ namespace FMKitPicker
 
                 // 0.5: the kit type stays FM's — KitSwap answers FM's texture lookup with the chosen kit.
                 var myTeam = userTeam == 1 ? awayId : homeId;
-                if (KitSwap.MatchMyTeam == myTeam && KitSwap.MatchOpponent == opponent) return;
+                if (!firstCall) return; // once per match (15 components initialise)
                 KitSwap.MatchMyTeam = myTeam;
                 KitSwap.MatchOpponent = opponent;
                 if (my < 0 && opp < 0) return;
+                var myField = userTeam == 1 ? "awayTeamKit" : "homeTeamKit";
+                var oppField = userTeam == 1 ? "homeTeamKit" : "awayTeamKit";
+                var numbers = new List<string>();
+                if (NumberColours(env, myField, myTeam, my)) numbers.Add("my team");
+                if (NumberColours(env, oppField, opponent, opp)) numbers.Add("opponent");
+                if (numbers.Count > 0)
+                {
+                    (setup.GetType().GetProperty("_Environment_k__BackingField") ?? setup.GetType().GetProperty("Environment"))?.SetValue(setup, env);
+                    Plugin.Log.LogInfo($"[kits] shirt numbers recoloured for the chosen kit: {string.Join(", ", numbers)}");
+                }
                 string Plan(int k, long team) => k < 0 ? "FM's" : $"{KitNames[k]} ({KitSwap.LicensedId(team, k) ?? "no licensed texture — FM's stays"})";
                 Plugin.Log.LogInfo($"[kits] match loading{(picked ? " (Kit Picker)" : " (config)")}: my team {myTeam} → {Plan(my, myTeam)}, opponent {opponent} → {Plan(opp, opponent)}; FM picked home {Describe(env, "homeTeamKit")}, away {Describe(env, "awayTeamKit")}");
             }
@@ -305,6 +315,34 @@ namespace FMKitPicker
             {
                 Plugin.Log.LogError("[kits] kit override failed (FM's own kits stay): " + e);
             }
+        }
+
+        /// <summary>
+        /// The shirt number is drawn from the match setup's colours (FM's pick),
+        /// not from the kit texture: on a swapped kit it keeps the other kit's
+        /// colours (a white number on the white away shirt). This writes the
+        /// chosen kit's number colours (KitCache) into playerKit.
+        /// </summary>
+        private static bool NumberColours(object env, string field, long team, int kit)
+        {
+            if (kit < 0) return false;
+            var look = KitCache.Get(team, kit);
+            if (look == null || look.Source == "club") return false;
+            var tf = env.GetType().GetField(field);
+            var teamKit = tf?.GetValue(env);
+            if (tf == null || teamKit == null || Convert.ToInt32(Refl.Get(teamKit, "kitType") ?? -1) == kit) return false;
+            var pf = teamKit.GetType().GetField("playerKit");
+            var pk = pf?.GetValue(teamKit);
+            if (pf == null || pk == null) return false;
+            var nf = pk.GetType().GetField("shirtNumberColor");
+            var of = pk.GetType().GetField("shirtNumberOutlineColor");
+            if (nf == null) return false;
+            object Col(uint c) => Activator.CreateInstance(nf.FieldType, Native.R(c) / 255f, Native.G(c) / 255f, Native.B(c) / 255f, 1f)!;
+            nf.SetValue(pk, Col(look.Number));
+            of?.SetValue(pk, Col(look.NumberOutline ?? look.Shirt));
+            pf.SetValue(teamKit, pk);
+            tf.SetValue(env, teamKit);
+            return true;
         }
 
         private static long TeamId(object env, string field)
@@ -318,12 +356,12 @@ namespace FMKitPicker
         /// once per match, before anything here changes the kit type (the
         /// colours in the setup stay those of FM's pick).
         /// </summary>
-        private static void Learn(object setup, object env, long homeId, long awayId)
+        private static bool Learn(object setup, object env, long homeId, long awayId)
         {
             long matchId;
             try { matchId = Convert.ToInt64(Refl.Get(Refl.Get(setup, "UniqueIds"), "matchUniqueId") ?? 0); } catch { matchId = 0; }
             var key = matchId != 0 ? matchId : homeId * 1_000_003 + awayId;
-            lock (Learnt) { if (!Learnt.Add(key)) return; }
+            lock (Learnt) { if (!Learnt.Add(key)) return false; }
             foreach (var (field, id) in new[] { ("homeTeamKit", homeId), ("awayTeamKit", awayId) })
             {
                 var teamKit = env.GetType().GetField(field)?.GetValue(env);
@@ -333,6 +371,7 @@ namespace FMKitPicker
                 KitCache.Remember(id, kitType, look);
                 Plugin.Log.LogInfo($"[kits] remembered team {id}'s {KitNames[kitType]} kit");
             }
+            return true;
         }
 
         /// <summary>
