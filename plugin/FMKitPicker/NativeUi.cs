@@ -56,6 +56,8 @@ namespace FMKitPicker
 
         // ── the button in FM's title bar ────────────────────────────────
 
+        public static object? MainRoot() => Root();
+
         private static object? Root()
         {
             if (_root != null && Ui.Attached(_root)) return _root;
@@ -372,6 +374,20 @@ namespace FMKitPicker
         public static bool Attached(object e) { try { return Refl.Get(e, "panel") != null; } catch { return false; } }
         public static string Name(object e) => Refl.Get(e, "name") as string ?? "";
         public static bool HasClass(object e, string c) => (bool)(Call(e, "ClassListContains", c) ?? false);
+
+        public static object? First(object e)
+        {
+            var count = Convert.ToInt32(Refl.Get(e, "childCount") ?? 0);
+            return count == 0 ? null : VE.GetMethod("ElementAt", new[] { typeof(int) })!.Invoke(e, new object[] { 0 });
+        }
+
+        /// <summary>Every element under root that matches (depth-first, capped).</summary>
+        public static List<object> FindAll(object root, Func<object, bool> match, int max = 20000)
+        {
+            var found = new List<object>();
+            Find(root, e => { if (match(e)) found.Add(e); return false; }, max);
+            return found;
+        }
 
         public static object? Last(object e)
         {

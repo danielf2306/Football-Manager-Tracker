@@ -190,12 +190,14 @@ namespace FMKitPicker
 
         private static void OnMatchGone()
         {
+            MatchKits.Clear();
             if (Choice != null && ChoiceUsed) { Choice = null; ChoiceUsed = false; Plugin.Log.LogInfo("[picker] match over — the kit choice is back to Auto"); }
         }
 
         private static void OnUiFrame(object __instance)
         {
             if (UiTree.Requested) UiTree.Tick(false); // F10 on any screen, the match too
+            if (MatchRunning && Plugin.NativeMode) MatchPainter.Tick();
             if (!Check(__instance) || !Plugin.NativeMode) return;
             NativeUi.Tick(Showing());
         }
