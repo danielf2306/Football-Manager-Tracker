@@ -538,12 +538,22 @@ namespace FMKitPicker
             Ui.Set(shirt, "scaleMode", Enum.ToObject(Refl.FindType("UnityEngine.ScaleMode")!, 2));
             Ui.Px(shirt, "width", size); Ui.Px(shirt, "height", size);
             Ui.Add(holder, shirt);
-            // the number on the chest, in the kit's number colour
+            // FM's layout: the club's crest on the left breast (the viewer's right), the number below the collar
+            if (Ui.Texture(KitImages.LogoOf(team)) is { } crestTex)
+            {
+                var crest = Ui.El("UnityEngine.UIElements.Image");
+                Ui.Set(crest, "image", crestTex);
+                Ui.Set(crest, "scaleMode", Enum.ToObject(Refl.FindType("UnityEngine.ScaleMode")!, 2));
+                Ui.Absolute(crest);
+                Ui.Px(crest, "left", size * 0.585f); Ui.Px(crest, "top", size * 0.235f);
+                Ui.Px(crest, "width", size * 0.11f); Ui.Px(crest, "height", size * 0.11f);
+                Ui.Add(holder, crest);
+            }
             var num = Ui.El(classes: "align-items-center");
             Ui.Absolute(num);
-            Ui.Px(num, "left", 0); Ui.Px(num, "top", size * 0.30f); Ui.Px(num, "width", size);
+            Ui.Px(num, "left", 0); Ui.Px(num, "top", size * 0.37f); Ui.Px(num, "width", size);
             var label = Ui.Label(gk ? "1" : "10", "sitext");
-            Ui.Px(label, "fontSize", Math.Max(11, size * 0.22f));
+            Ui.Px(label, "fontSize", Math.Max(11, size * 0.2f));
             Ui.Color(label, look.Number);
             Ui.Add(num, label);
             Ui.Add(holder, num);

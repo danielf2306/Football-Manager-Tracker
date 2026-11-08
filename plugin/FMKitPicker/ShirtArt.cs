@@ -8,7 +8,7 @@ namespace FMKitPicker
     /// <summary>
     /// A shirt drawn from a kit's colours, for the kits FM keeps no picture of (the
     /// goalkeepers', a kit missing from the kits folder), made to look like cloth:
-    /// a curved cut with set-in sleeves (seams), soft folds from the armpits and
+    /// a V-neck, a curved cut with set-in sleeves (seams), soft folds from the armpits and
     /// at the hem, light from the upper left with the sides rounding away, a ribbed
     /// collar and cuffs in the trim, the inside of the back above the neckline, a
     /// faint knit, the outline colour as piping, and a soft shadow underneath. Written once per look as a PNG under
@@ -46,7 +46,7 @@ namespace FMKitPicker
             {
                 var dir = Path.Combine(Plugin.OutDir, "drawn");
                 Directory.CreateDirectory(dir);
-                path = Path.Combine(dir, "shirt2_" + key + ".png");
+                path = Path.Combine(dir, "shirt3_" + key + ".png");
                 if (!File.Exists(path)) File.WriteAllBytes(path, Png(Draw(look)));
             }
             catch (Exception e) { Plugin.Log.LogWarning("[art] drawing a shirt: " + e.Message); path = null; }
@@ -78,7 +78,7 @@ namespace FMKitPicker
             public P[] Done() => _pts.ToArray();
         }
 
-        private static P[]? _collarEdge;
+        private static P[]? _collarEdge, _vOverlap;
         private static P[]? _body, _backCollar, _inside, _frontCollar, _cuffL, _cuffR, _seamL, _seamR;
 
         private static void Shapes()
@@ -100,7 +100,8 @@ namespace FMKitPicker
                 .Cubic(0.885, 0.43, 0.925, 0.385, 0.958, 0.335)
                 .Cubic(0.915, 0.245, 0.84, 0.16, 0.778, 0.128)
                 .Cubic(0.73, 0.108, 0.67, 0.098, 0.615, 0.085)
-                .Cubic(0.585, 0.175, 0.415, 0.175, 0.385, 0.085)
+                .Cubic(0.592, 0.125, 0.54, 0.165, 0.5, 0.19)
+                .Cubic(0.46, 0.165, 0.408, 0.125, 0.385, 0.085)
                 .Done();
             // The back of the collar, seen over the neckline, and the inside of the shirt below it.
             _backCollar = new PathBuilder()
@@ -112,16 +113,22 @@ namespace FMKitPicker
             _inside = new PathBuilder()
                 .Move(0.385, 0.096)
                 .Cubic(0.44, 0.076, 0.56, 0.076, 0.615, 0.096)
-                .Cubic(0.585, 0.172, 0.415, 0.172, 0.385, 0.096)
+                .Cubic(0.592, 0.125, 0.54, 0.165, 0.5, 0.19)
+                .Cubic(0.46, 0.165, 0.408, 0.125, 0.385, 0.096)
                 .Done();
             // The front of the collar: a ribbed band along the neckline.
+            // A V-neck: the band runs down to a point on the chest.
             _frontCollar = new PathBuilder()
-                .Move(0.37, 0.083)
-                .Cubic(0.405, 0.222, 0.595, 0.222, 0.63, 0.083)
+                .Move(0.368, 0.083)
+                .Cubic(0.392, 0.135, 0.455, 0.19, 0.5, 0.228)
+                .Cubic(0.545, 0.19, 0.608, 0.135, 0.632, 0.083)
                 .Line(0.615, 0.085)
-                .Cubic(0.585, 0.172, 0.415, 0.172, 0.385, 0.085)
+                .Cubic(0.592, 0.125, 0.54, 0.165, 0.5, 0.19)
+                .Cubic(0.46, 0.165, 0.408, 0.125, 0.385, 0.085)
                 .Done();
-            _collarEdge = new PathBuilder().Move(0.37, 0.083).Cubic(0.405, 0.222, 0.595, 0.222, 0.63, 0.083).Done();
+            _collarEdge = new PathBuilder().Move(0.368, 0.083).Cubic(0.392, 0.135, 0.455, 0.19, 0.5, 0.228)
+                .Cubic(0.545, 0.19, 0.608, 0.135, 0.632, 0.083).Done();
+            _vOverlap = new PathBuilder().Move(0.5, 0.19).Line(0.5, 0.228).Done();
             // The cuffs: a band at the end of each sleeve.
             _cuffL = new PathBuilder()
                 .Move(0.042, 0.335).Cubic(0.075, 0.385, 0.115, 0.43, 0.158, 0.462)
@@ -203,7 +210,7 @@ namespace FMKitPicker
                 for (var sx = 0; sx < M; sx++)
                 {
                     var x = (sx + 0.5) / M;
-                    mask[sy * M + sx] = Inside(_body!, x, y) || Inside(_backCollar!, x, y);
+                    mask[sy * M + sx] = Inside(_body!, x, y) || Inside(_backCollar!, x, y) || Inside(_inside!, x, y);
                 }
             }
             var inDist = Distance(mask, true);   // inside: samples to the edge
@@ -241,7 +248,7 @@ namespace FMKitPicker
                     {
                         // the inside of the back: in shadow, darker towards the top
                         baseCol = shirt;
-                        light = 0.42 + 0.25 * Math.Min(1, (y - 0.08) / 0.09);
+                        light = 0.55 + 0.25 * Math.Min(1, (y - 0.08) / 0.09);
                     }
                     else if (Inside(_backCollar!, x, y) && !Inside(_body!, x, y))
                     {
@@ -274,12 +281,13 @@ namespace FMKitPicker
                         // the ribbed collar: fine ribs, lighter at its top edge
                         if (collar)
                         {
-                            var ang = Math.Atan2(y - 0.03, x - 0.5);
-                            light *= 0.95 + 0.05 * Math.Sin(ang * 90);
+                            // ribs running along the band, the left side folded over the right at the point
+                            light *= 0.95 + 0.05 * Math.Sin((x < 0.5 ? x + y * 0.55 : -x + y * 0.55) * 420);
+                            if (LineDistance(_vOverlap!, x, y, out _) < 0.004 && y > 0.194) light *= 0.72;
                         }
                         if (cuff) light *= 0.97 + 0.03 * Math.Sin((x + y) * 260);
                         // a shadow under the collar
-                        if (!collar && y < 0.3)
+                        if (!collar && y < 0.34)
                             light -= 0.12 * Math.Exp(-LineDistance(_collarEdge!, x, y, out _) / 0.010);
                         // a knit: barely visible
                         light *= 1 + 0.018 * Math.Sin(x * M * 0.55) * Math.Sin(y * M * 0.55);
