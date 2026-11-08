@@ -518,7 +518,7 @@ namespace FMKitPicker
                 Ui.Add(box, Ui.Label("AUTO", "sitext global-text-secondary heading-small-16px"));
                 return;
             }
-            var tex = gk ? null : Ui.Texture(KitImages.PathOf(team, sel - 1));
+            var tex = Ui.Texture(gk ? KitImages.GkPathOf(team, sel - 1) : KitImages.PathOf(team, sel - 1));
             if (tex != null)
             {
                 var img = Ui.El("UnityEngine.UIElements.Image");

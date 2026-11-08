@@ -27,6 +27,16 @@ namespace FMKitPicker
             "ShortsBackgroundColour", "ShortsForegroundColour", "SocksBackgroundColour", "SocksForegroundColour", "KitShirtStyle",
         };
         private static readonly string[] Teams = { "Human/Team", "Human/Team/NextMatchOpponent" };
+        /// <summary>
+        /// Other names FM might keep more goalkeeper kits under (FMKitSwitcher tried these on FM26):
+        /// asked for their shirt colour only, and reported — a probe for kits beyond KitHomeGK.
+        /// </summary>
+        private static readonly string[] ProbeKits =
+        {
+            "KitGK", "KitGoalkeeper", "KitGoalKeeper", "KitHomeGoalkeeper", "KitAwayGoalkeeper", "KitThirdGoalkeeper",
+            "KitGKHome", "KitGKAway", "KitGKThird", "KitFourth", "KitFourthGK", "KitHomeGK2", "KitAwayGK2", "KitThirdGK2",
+            "GoalkeeperKit1", "GoalkeeperKit2", "GoalkeeperKit3",
+        };
 
         private static IntPtr _bindMethod;
         private static object? _callback;
@@ -55,6 +65,13 @@ namespace FMKitPicker
                             if (Bound.Contains(path)) continue;
                             if (Bind(treePtr, path)) { Bound.Add(path); bound++; }
                         }
+                foreach (var team in Teams)
+                    foreach (var kit in ProbeKits)
+                    {
+                        var path = $"{team}/{kit}/BackgroundColour".Replace('/', '.');
+                        if (Bound.Contains(path)) continue;
+                        if (Bind(treePtr, path)) { Bound.Add(path); bound++; }
+                    }
                 Plugin.Log.LogInfo($"[bind] asked FM for {bound} kit values (both clubs, goalkeepers included)");
             }
             catch (Exception e)
@@ -72,6 +89,9 @@ namespace FMKitPicker
                 lines.Add((team.EndsWith("Opponent") ? "opponent: " : "my team: ") + string.Join(", ",
                     Kits.Select(k => $"{k} {(Tree.ValueAt(tree, $"{team}/{k}/BackgroundColour") != null ? "yes" : "no")}")));
             Plugin.Log.LogInfo("[bind] kits FM gave us — " + string.Join(" | ", lines));
+            var extra = Teams.SelectMany(t => ProbeKits.Where(k => Tree.ValueAt(tree, $"{t}/{k}/BackgroundColour") != null)
+                                                     .Select(k => (t.EndsWith("Opponent") ? "opponent " : "my team ") + k)).ToList();
+            Plugin.Log.LogInfo("[bind] other goalkeeper kit names FM has: " + (extra.Count == 0 ? "none" : string.Join(", ", extra)));
         }
 
         /// <summary>Bindings.Bind(ReadOnlySpan&lt;char&gt;&amp; path, object owner, ValueChangedCallback) on the game's own method.</summary>

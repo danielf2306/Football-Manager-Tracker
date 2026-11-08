@@ -37,6 +37,10 @@ namespace FMKitPicker
                     foreach (var f in Directory.EnumerateFiles(Folder, "*.png", SearchOption.TopDirectoryOnly)) index.TryAdd(Path.GetFileName(f), f);
                     foreach (var f in Directory.EnumerateFiles(Folder, "*.png", SearchOption.AllDirectories)) index.TryAdd(Path.GetFileName(f), f);
                     Plugin.Log.LogInfo($"[images] {index.Count} kit images indexed in {Folder}");
+                    var keepers = index.Keys.Where(n => n.IndexOf("gk", StringComparison.OrdinalIgnoreCase) >= 0
+                                                     || n.IndexOf("goalkeeper", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+                    Plugin.Log.LogInfo($"[images] goalkeeper pictures in the kits folder: {keepers.Count}" +
+                                       (keepers.Count > 0 ? " (e.g. " + string.Join(", ", keepers.Take(6)) + ")" : ""));
                 }
                 catch (Exception e) { Plugin.Log.LogWarning("[images] reading the kits folder: " + e.Message); }
                 _index = index;
@@ -112,6 +116,17 @@ namespace FMKitPicker
         {
             var logos = _logos;
             return logos != null && logos.TryGetValue(team, out var p) ? p : null;
+        }
+
+        /// <summary>A picture of a club's goalkeeper kit (0 home, 1 away, 2 third) from the kits folder, or null.</summary>
+        public static string? GkPathOf(long team, int kit)
+        {
+            var index = _index;
+            if (index == null || team <= 0 || kit < 0 || kit > 2) return null;
+            foreach (var name in new[] { $"{team}_gk_{KitFiles[kit]}.png", $"{team}_{KitFiles[kit]}_gk.png", $"{team}_goalkeeper_{KitFiles[kit]}.png",
+                                         kit == 0 ? $"{team}_gk.png" : $"{team}_gk{kit + 1}.png" })
+                if (index.TryGetValue(name, out var p)) return p;
+            return null;
         }
 
         /// <summary>The picture of a club's kit (0 home, 1 away, 2 third), or null.</summary>
