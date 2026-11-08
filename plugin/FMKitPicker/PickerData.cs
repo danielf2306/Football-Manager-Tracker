@@ -305,7 +305,7 @@ namespace FMKitPicker
                 .Where(k => k != null).Select(k => k!.Shirt).ToList();
             foreach (var (team, gk, has) in new[] { (s.MyTeam, s.MyGk, s.MyGkHas), (s.Opponent, s.OppGk, s.OppGkHas) })
             {
-                var alts = GoalkeeperAlternatives.For(taken, gk.Take(3).FirstOrDefault(k => k != null));
+                var alts = GoalkeeperAlternatives.For(team, taken, gk.Take(3).FirstOrDefault(k => k != null));
                 for (var j = 0; j < alts.Count && 3 + j < KitCache.GkKits; j++)
                 {
                     gk[3 + j] = alts[j];
