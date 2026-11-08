@@ -198,7 +198,6 @@ namespace FMKitPicker
         {
             if (UiTree.Requested) UiTree.Tick(false); // F10 on any screen, the match too
             if (MatchRunning && Plugin.NativeMode) MatchPainter.Tick();
-            Probe3D.Tick();
             if (!Check(__instance) || !Plugin.NativeMode) return;
             NativeUi.Tick(Showing());
         }
