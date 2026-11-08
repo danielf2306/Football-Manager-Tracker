@@ -504,9 +504,8 @@ namespace FMKitPicker
         }
 
         /// <summary>
-        /// A kit in a box: its picture when the kits folder has one, else drawn in its colours —
-        /// shirt with its trim and number, shorts, socks (goalkeeper kits are always drawn: FM
-        /// keeps only their colours) — or AUTO.
+        /// A kit in a box: its picture when the kits folder has one, else a shirt drawn in its
+        /// colours (ShirtArt — goalkeeper kits always: FM keeps only their colours), or AUTO.
         /// </summary>
         private static void Kit(object box, long team, int sel, KitLook?[] kits, float size, bool gk = false)
         {
@@ -526,40 +525,29 @@ namespace FMKitPicker
                 return;
             }
             var look = kits[sel - 1];
-            var grey = Native.Rgb(80, 90, 110);
-            var col = Ui.El(classes: "align-items-center");
-
-            var shirt = Ui.El(classes: "align-items-center justify-content-center");
-            Ui.Px(shirt, "width", size * 0.60f); Ui.Px(shirt, "height", size * 0.52f);
-            Ui.Radius(shirt, size * 0.07f);
-            Ui.Bg(shirt, look?.Shirt ?? grey);
-            Ui.Border(shirt, Math.Max(2, size / 22), look?.Trim ?? Native.Rgb(120, 130, 150));
-            Ui.Add(shirt, Ui.Label(look == null ? "?" : gk ? "1" : "10", size > 100 ? "sitext thematic-lg" : "sitext label-md"));
-            if (look != null) Ui.Color(Ui.Last(shirt)!, look.Number);
-            Ui.Add(col, shirt);
-
-            var shorts = Ui.El();
-            Ui.Px(shorts, "width", size * 0.46f); Ui.Px(shorts, "height", size * 0.17f);
-            Ui.Px(shorts, "marginTop", size * 0.02f);
-            Ui.Radius(shorts, size * 0.03f);
-            Ui.Bg(shorts, look?.ShortsBg ?? grey);
-            Ui.Border(shorts, Math.Max(1, size / 40), look?.ShortsFg ?? grey);
-            Ui.Add(col, shorts);
-
-            var socks = Ui.El(classes: "row-direction-normal justify-content-center");
-            Ui.Px(socks, "marginTop", size * 0.02f);
-            for (var i = 0; i < 2; i++)
+            var art = look == null ? null : Ui.Texture(ShirtArt.PathFor(look));
+            if (look == null || art == null)
             {
-                var sock = Ui.El();
-                Ui.Px(sock, "width", size * 0.11f); Ui.Px(sock, "height", size * 0.12f);
-                Ui.Px(sock, "marginLeft", size * 0.05f); Ui.Px(sock, "marginRight", size * 0.05f);
-                Ui.Radius(sock, size * 0.02f);
-                Ui.Bg(sock, look?.SocksBg ?? grey);
-                Ui.Border(sock, Math.Max(1, size / 50), look?.SocksFg ?? grey);
-                Ui.Add(socks, sock);
+                Ui.Add(box, Ui.Label("?", "sitext global-text-secondary heading-small-16px"));
+                return;
             }
-            Ui.Add(col, socks);
-            Ui.Add(box, col);
+            var holder = Ui.El();
+            Ui.Px(holder, "width", size); Ui.Px(holder, "height", size);
+            var shirt = Ui.El("UnityEngine.UIElements.Image");
+            Ui.Set(shirt, "image", art);
+            Ui.Set(shirt, "scaleMode", Enum.ToObject(Refl.FindType("UnityEngine.ScaleMode")!, 2));
+            Ui.Px(shirt, "width", size); Ui.Px(shirt, "height", size);
+            Ui.Add(holder, shirt);
+            // the number on the chest, in the kit's number colour
+            var num = Ui.El(classes: "align-items-center");
+            Ui.Absolute(num);
+            Ui.Px(num, "left", 0); Ui.Px(num, "top", size * 0.30f); Ui.Px(num, "width", size);
+            var label = Ui.Label(gk ? "1" : "10", "sitext");
+            Ui.Px(label, "fontSize", Math.Max(11, size * 0.22f));
+            Ui.Color(label, look.Number);
+            Ui.Add(num, label);
+            Ui.Add(holder, num);
+            Ui.Add(box, holder);
         }
 
         private static int Step(int sel, int dir, bool[] has)

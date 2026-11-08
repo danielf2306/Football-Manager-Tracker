@@ -297,6 +297,9 @@ namespace FMKitPicker
             }
             GkOffered(s.MyGk, s.MyGkHas);
             GkOffered(s.OppGk, s.OppGkHas);
+            ShirtArt.Warm(s.MyGk.Concat(s.OppGk)
+                .Concat(Enumerable.Range(0, 3).Where(k => KitImages.PathOf(s.MyTeam, k) == null).Select(k => s.MyKits[k]))
+                .Concat(Enumerable.Range(0, 3).Where(k => KitImages.PathOf(s.Opponent, k) == null).Select(k => s.OppKits[k])));
             var gkKey = $"{s.MyTeam}:{s.MyGkHas.Count(h => h)}/{s.Opponent}:{s.OppGkHas.Count(h => h)}";
             if (gkKey != _gkLogged)
             {
