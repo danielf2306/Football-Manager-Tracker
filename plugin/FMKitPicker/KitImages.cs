@@ -46,7 +46,7 @@ namespace FMKitPicker
 
         private static volatile Dictionary<long, string>? _logos;
         private static readonly System.Text.RegularExpressions.Regex ConfigRecord = new(
-            @"<record\s+from=""(?<from>[^""]+)""\s+to=""graphics/pictures/(?:club|team)/(?<id>\d+)/(?<kind>logo|icon)[^""]*""",
+            @"<record\s+from=""(?<from>[^""]+)""\s+to=""graphics/pictures/(?<what>club|team|comp|competition)/(?<id>\d+)/(?<kind>logo|icon)[^""]*""",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
         /// <summary>
@@ -57,6 +57,7 @@ namespace FMKitPicker
         private static void IndexLogos()
         {
             var logos = new Dictionary<long, (string path, int rank)>();
+            var comps = new Dictionary<long, (string path, int rank)>();
             try
             {
                 var graphics = Directory.GetParent(Folder)?.FullName;
@@ -85,14 +86,25 @@ namespace FMKitPicker
                             var file = Path.Combine(dir, from.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? from : from + ".png");
                             if (!File.Exists(file)) continue;
                             var rank = m.Groups["kind"].Value.Equals("logo", StringComparison.OrdinalIgnoreCase) ? 4 : 1;
-                            if (!logos.TryGetValue(id, out var had) || rank > had.rank) logos[id] = (file, rank);
+                            var into = m.Groups["what"].Value.StartsWith("comp", StringComparison.OrdinalIgnoreCase) ? comps : logos;
+                            if (!into.TryGetValue(id, out var had) || rank > had.rank) into[id] = (file, rank);
                         }
                     }
                 }
-                Plugin.Log.LogInfo($"[images] {logos.Count} club crests indexed in {graphics}");
+                Plugin.Log.LogInfo($"[images] {logos.Count} club crests, {comps.Count} competition logos indexed in {graphics}");
             }
             catch (Exception e) { Plugin.Log.LogWarning("[images] reading the logo packs: " + e.Message); }
             _logos = logos.ToDictionary(e => e.Key, e => e.Value.path);
+            _compLogos = comps.ToDictionary(e => e.Key, e => e.Value.path);
+        }
+
+        private static volatile Dictionary<long, string>? _compLogos;
+
+        /// <summary>A competition's logo (the packs' Competitions folders, via config.xml), or null.</summary>
+        public static string? CompLogoOf(long comp)
+        {
+            var logos = _compLogos;
+            return logos != null && logos.TryGetValue(comp, out var p) ? p : null;
         }
 
         /// <summary>A club's crest picture, or null.</summary>

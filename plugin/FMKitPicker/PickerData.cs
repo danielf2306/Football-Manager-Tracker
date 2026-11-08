@@ -53,6 +53,8 @@ namespace FMKitPicker
         public long MyTeam, Opponent;
         /// <summary>Human/Team/NextMatchLocation: 2 when we're away (seen on an away match), 1 presumably home; 0 unknown.</summary>
         public int Location;
+        /// <summary>game/GameCurrentManager/Team/NextMatchCompetition/UniqueId — the competition's logo in the picker.</summary>
+        public long Competition;
         /// <summary>[0] Home, [1] Away, [2] Third — null when the colours aren't known.</summary>
         public KitLook?[] MyKits = new KitLook?[3], OppKits = new KitLook?[3];
         /// <summary>Whether the club has that kit (Home always).</summary>
@@ -249,6 +251,8 @@ namespace FMKitPicker
             long.TryParse(Tree.ValueAt(tree, "Human/Team/UniqueId"), out s.MyTeam);
             long.TryParse(Tree.ValueAt(tree, "Human/Team/NextMatchOpponent/UniqueId"), out s.Opponent);
             int.TryParse(Tree.ValueAt(tree, "Human/Team/NextMatchLocation"), out s.Location);
+            long.TryParse(Tree.ValueAt(tree, "game/GameCurrentManager/Team/NextMatchCompetition/UniqueId"), out s.Competition);
+            KitBinder.RequestOnce(tree);
 
             for (var k = 0; k < 3; k++)
             {
