@@ -7,16 +7,17 @@ namespace FMKitPicker
 {
     /// <summary>
     /// A shirt drawn from a kit's colours, for the kits FM keeps no picture of (the
-    /// goalkeepers', a kit missing from the kits folder): FM's own 2D shirt look —
-    /// body and sleeves in the shirt colour with soft shading, collar and cuffs in
-    /// the trim, the outline colour round the edge, the inside of the back showing
-    /// above the neckline. Written once per look as a PNG under
+    /// goalkeepers', a kit missing from the kits folder), made to look like cloth:
+    /// a curved cut with set-in sleeves (seams), soft folds from the armpits and
+    /// at the hem, light from the upper left with the sides rounding away, a ribbed
+    /// collar and cuffs in the trim, the inside of the back above the neckline, a
+    /// faint knit, the outline colour as piping, and a soft shadow underneath. Written once per look as a PNG under
     /// BepInEx/FMKitPicker/drawn/ and shown like a kit picture; the number goes on
     /// top as a label.
     /// </summary>
     internal static class ShirtArt
     {
-        private const int N = 256, SS = 3, M = N * SS;
+        private const int N = 320, SS = 3, M = N * SS;
 
         private static readonly Dictionary<string, string?> Made = new();
 
@@ -45,7 +46,7 @@ namespace FMKitPicker
             {
                 var dir = Path.Combine(Plugin.OutDir, "drawn");
                 Directory.CreateDirectory(dir);
-                path = Path.Combine(dir, "shirt_" + key + ".png");
+                path = Path.Combine(dir, "shirt2_" + key + ".png");
                 if (!File.Exists(path)) File.WriteAllBytes(path, Png(Draw(look)));
             }
             catch (Exception e) { Plugin.Log.LogWarning("[art] drawing a shirt: " + e.Message); path = null; }
@@ -57,51 +58,80 @@ namespace FMKitPicker
 
         private struct P { public double X, Y; public P(double x, double y) { X = x; Y = y; } }
 
-        private static P Lerp(P a, P b, double t) => new(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t);
-
-        /// <summary>Points on an ellipse from angle a0 to a1 (radians, y down).</summary>
-        private static List<P> Arc(double cx, double cy, double rx, double ry, double a0, double a1, int k = 14)
+        /// <summary>A polygon from cubic Bézier pieces: Move, then Cubic / Line, flattened.</summary>
+        private sealed class PathBuilder
         {
-            var l = new List<P>();
-            for (var i = 0; i <= k; i++)
+            private readonly List<P> _pts = new();
+            public PathBuilder Move(double x, double y) { _pts.Add(new P(x, y)); return this; }
+            public PathBuilder Line(double x, double y) { _pts.Add(new P(x, y)); return this; }
+            public PathBuilder Cubic(double x1, double y1, double x2, double y2, double x, double y, int k = 16)
             {
-                var a = a0 + (a1 - a0) * i / k;
-                l.Add(new P(cx + rx * Math.Cos(a), cy + ry * Math.Sin(a)));
+                var p0 = _pts[_pts.Count - 1];
+                for (var i = 1; i <= k; i++)
+                {
+                    double t = (double)i / k, u = 1 - t;
+                    _pts.Add(new P(u * u * u * p0.X + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x,
+                                   u * u * u * p0.Y + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y));
+                }
+                return this;
             }
-            return l;
+            public P[] Done() => _pts.ToArray();
         }
 
-        private static readonly P NeckL = new(0.385, 0.075), NeckR = new(0.615, 0.075);
-        private static readonly P ShL = new(0.235, 0.115), ShR = new(0.765, 0.115);
-        private static readonly P TipLo = new(0.045, 0.335), TipLi = new(0.150, 0.455);
-        private static readonly P TipRo = new(0.955, 0.335), TipRi = new(0.850, 0.455);
-        private static readonly P ArmL = new(0.245, 0.365), ArmR = new(0.755, 0.365);
-
-        private static P[]? _body, _cuffL, _cuffR, _collar, _back, _sleeveL, _sleeveR;
+        private static P[]? _collarEdge;
+        private static P[]? _body, _backCollar, _inside, _frontCollar, _cuffL, _cuffR, _seamL, _seamR;
 
         private static void Shapes()
         {
             if (_body != null) return;
-            var neck = Arc(0.5, 0.055, 0.115, 0.10, 0, Math.PI); // right → left, below the collar line
-            var body = new List<P> { NeckL, ShL, TipLo, TipLi, ArmL };
-            for (var i = 0; i <= 10; i++) // a slightly rounded hem
-                body.Add(new P(0.5 - 0.25 * Math.Cos(Math.PI * i / 10), 0.93 + 0.012 * Math.Sin(Math.PI * i / 10)));
-            body.AddRange(new[] { ArmR, TipRi, TipRo, ShR, NeckR });
-            body.AddRange(neck.GetRange(1, neck.Count - 2));
-            _body = body.ToArray();
-
-            _cuffL = new[] { TipLo, TipLi, Lerp(TipLi, ArmL, 0.2), Lerp(TipLo, ShL, 0.2) };
-            _cuffR = new[] { TipRo, TipRi, Lerp(TipRi, ArmR, 0.2), Lerp(TipRo, ShR, 0.2) };
-            var collar = Arc(0.5, 0.055, 0.155, 0.145, 0, Math.PI);
-            var inner = new List<P>(neck);
-            inner.Reverse();
-            collar.AddRange(inner);
-            _collar = collar.ToArray();
-            var back = Arc(0.5, 0.075, 0.115, 0.08, 0, Math.PI);
-            back.Add(NeckL);
-            _back = back.ToArray();
-            _sleeveL = new[] { ShL, TipLo, TipLi, ArmL };
-            _sleeveR = new[] { ShR, TipRo, TipRi, ArmR };
+            // The outline, clockwise from the left of the collar: shoulder, sleeve, cuff, under
+            // the sleeve, the side (a slight waist), the hem, and back up the right; then the
+            // front neckline from right to left.
+            _body = new PathBuilder()
+                .Move(0.385, 0.085)
+                .Cubic(0.33, 0.098, 0.27, 0.108, 0.222, 0.128)
+                .Cubic(0.16, 0.16, 0.085, 0.245, 0.042, 0.335)
+                .Cubic(0.075, 0.385, 0.115, 0.43, 0.158, 0.462)
+                .Cubic(0.19, 0.43, 0.22, 0.395, 0.248, 0.372)
+                .Cubic(0.258, 0.55, 0.242, 0.76, 0.252, 0.928)
+                .Cubic(0.42, 0.95, 0.58, 0.95, 0.748, 0.928)
+                .Cubic(0.758, 0.76, 0.742, 0.55, 0.752, 0.372)
+                .Cubic(0.78, 0.395, 0.81, 0.43, 0.842, 0.462)
+                .Cubic(0.885, 0.43, 0.925, 0.385, 0.958, 0.335)
+                .Cubic(0.915, 0.245, 0.84, 0.16, 0.778, 0.128)
+                .Cubic(0.73, 0.108, 0.67, 0.098, 0.615, 0.085)
+                .Cubic(0.585, 0.175, 0.415, 0.175, 0.385, 0.085)
+                .Done();
+            // The back of the collar, seen over the neckline, and the inside of the shirt below it.
+            _backCollar = new PathBuilder()
+                .Move(0.37, 0.088)
+                .Cubic(0.43, 0.052, 0.57, 0.052, 0.63, 0.088)
+                .Line(0.615, 0.098)
+                .Cubic(0.56, 0.078, 0.44, 0.078, 0.385, 0.098)
+                .Done();
+            _inside = new PathBuilder()
+                .Move(0.385, 0.096)
+                .Cubic(0.44, 0.076, 0.56, 0.076, 0.615, 0.096)
+                .Cubic(0.585, 0.172, 0.415, 0.172, 0.385, 0.096)
+                .Done();
+            // The front of the collar: a ribbed band along the neckline.
+            _frontCollar = new PathBuilder()
+                .Move(0.37, 0.083)
+                .Cubic(0.405, 0.222, 0.595, 0.222, 0.63, 0.083)
+                .Line(0.615, 0.085)
+                .Cubic(0.585, 0.172, 0.415, 0.172, 0.385, 0.085)
+                .Done();
+            _collarEdge = new PathBuilder().Move(0.37, 0.083).Cubic(0.405, 0.222, 0.595, 0.222, 0.63, 0.083).Done();
+            // The cuffs: a band at the end of each sleeve.
+            _cuffL = new PathBuilder()
+                .Move(0.042, 0.335).Cubic(0.075, 0.385, 0.115, 0.43, 0.158, 0.462)
+                .Line(0.172, 0.44).Cubic(0.13, 0.41, 0.095, 0.37, 0.068, 0.322).Done();
+            _cuffR = new PathBuilder()
+                .Move(0.958, 0.335).Cubic(0.925, 0.385, 0.885, 0.43, 0.842, 0.462)
+                .Line(0.828, 0.44).Cubic(0.87, 0.41, 0.905, 0.37, 0.932, 0.322).Done();
+            // Where the sleeves are sewn on: shoulder point to armpit.
+            _seamL = new PathBuilder().Move(0.232, 0.125).Cubic(0.272, 0.2, 0.27, 0.31, 0.248, 0.372).Done();
+            _seamR = new PathBuilder().Move(0.768, 0.125).Cubic(0.728, 0.2, 0.73, 0.31, 0.752, 0.372).Done();
         }
 
         private static bool Inside(P[] poly, double x, double y)
@@ -116,21 +146,78 @@ namespace FMKitPicker
             return c;
         }
 
+        /// <summary>Distance from a point to a polyline, and which side of it the point is (the sign of the cross product).</summary>
+        private static double LineDistance(P[] line, double x, double y, out double side)
+        {
+            var best = double.MaxValue;
+            side = 0;
+            for (var i = 1; i < line.Length; i++)
+            {
+                var d = SegDist(line[i - 1], line[i], x, y, out var cross);
+                if (d < best) { best = d; side = cross; }
+            }
+            return best;
+        }
+
+        private static double SegDist(P a, P b, double x, double y, out double cross)
+        {
+            double dx = b.X - a.X, dy = b.Y - a.Y;
+            var t = Math.Max(0, Math.Min(1, ((x - a.X) * dx + (y - a.Y) * dy) / (dx * dx + dy * dy)));
+            double px = a.X + t * dx - x, py = a.Y + t * dy - y;
+            cross = dx * (y - a.Y) - dy * (x - a.X);
+            return Math.Sqrt(px * px + py * py);
+        }
+
+        /// <summary>Soft creases: (from, to, width, strength) — negative a fold's shadow, positive its lit side.</summary>
+        private static readonly (P a, P b, double w, double s)[] Folds =
+        {
+            (new P(0.27, 0.40), new P(0.40, 0.60), 0.030, -0.10),
+            (new P(0.285, 0.385), new P(0.42, 0.575), 0.018, 0.06),
+            (new P(0.73, 0.40), new P(0.61, 0.61), 0.030, -0.09),
+            (new P(0.715, 0.385), new P(0.59, 0.585), 0.018, 0.05),
+            (new P(0.36, 0.70), new P(0.34, 0.93), 0.035, -0.06),
+            (new P(0.64, 0.68), new P(0.67, 0.93), 0.035, -0.06),
+            (new P(0.50, 0.62), new P(0.51, 0.90), 0.05, 0.03),
+            (new P(0.15, 0.20), new P(0.08, 0.32), 0.03, 0.07),
+            (new P(0.85, 0.20), new P(0.92, 0.32), 0.03, 0.05),
+            (new P(0.20, 0.33), new P(0.13, 0.41), 0.025, -0.08),
+            (new P(0.80, 0.33), new P(0.87, 0.41), 0.025, -0.08),
+            (new P(0.42, 0.20), new P(0.46, 0.30), 0.03, -0.035),
+        };
+
         // ── drawing ────────────────────────────────────────────────────
 
-        /// <summary>RGBA, N×N, 3×3 samples a pixel.</summary>
+        /// <summary>RGBA, N×N, SS×SS samples a pixel.</summary>
         private static byte[] Draw(KitLook look)
         {
             Shapes();
             var shirt = Rgb(look.Shirt);
             var trim = Rgb(look.Trim);
-            var outline = look.Outline == look.Shirt ? Scale(shirt, 0.6) : Rgb(look.Outline);
-            var inside = Scale(shirt, 0.55);
+            var piping = look.Outline != look.Shirt ? Rgb(look.Outline) : null;
 
+            // Which samples are cloth, and how far each is from the edge (for the shading near the edge).
             var mask = new bool[M * M];
+            for (var sy = 0; sy < M; sy++)
+            {
+                var y = (sy + 0.5) / M;
+                for (var sx = 0; sx < M; sx++)
+                {
+                    var x = (sx + 0.5) / M;
+                    mask[sy * M + sx] = Inside(_body!, x, y) || Inside(_backCollar!, x, y);
+                }
+            }
+            var inDist = Distance(mask, true);   // inside: samples to the edge
+            var shadowMask = new bool[M * M];   // the shirt moved down-right, for its shadow
+            int ox = (int)(0.012 * M), oy = (int)(0.02 * M);
+            for (var y = oy; y < M; y++)
+                for (var x = ox; x < M; x++)
+                    shadowMask[y * M + x] = mask[(y - oy) * M + x - ox];
+            var outDist = Distance(shadowMask, false); // outside: samples to the shadow
+
             var cr = new float[M * M];
             var cg = new float[M * M];
             var cb = new float[M * M];
+            var ca = new float[M * M];
             for (var sy = 0; sy < M; sy++)
             {
                 var y = (sy + 0.5) / M;
@@ -138,75 +225,169 @@ namespace FMKitPicker
                 {
                     var x = (sx + 0.5) / M;
                     var i = sy * M + sx;
-                    double[] col;
-                    if (Inside(_body!, x, y))
+                    if (!mask[i])
                     {
-                        // lighter towards the top, darker towards the sides, sleeves a touch darker
-                        var f = (1.0 + 0.10 * (0.5 - y)) * (1 - 0.14 * Math.Pow(Math.Min(1, Math.Abs(x - 0.5) / 0.25), 3));
-                        if (Inside(_sleeveL!, x, y) || Inside(_sleeveR!, x, y)) f *= 0.93;
-                        var band = Inside(_cuffL!, x, y) || Inside(_cuffR!, x, y) || Inside(_collar!, x, y);
-                        col = Scale(band ? trim : shirt, f);
+                        // the soft shadow it casts
+                        var d = outDist[i] / (double)M;
+                        var a = 0.32 * Math.Exp(-d / 0.014);
+                        if (a > 0.01) { ca[i] = (float)a; }
+                        continue;
                     }
-                    else if (Inside(_back!, x, y)) col = inside;
-                    else continue;
-                    mask[i] = true;
-                    cr[i] = (float)col[0]; cg[i] = (float)col[1]; cb[i] = (float)col[2];
+                    double[] baseCol;
+                    double light;
+                    var edge = inDist[i] / (double)M; // 0..1 units from the edge
+
+                    if (Inside(_inside!, x, y) && !Inside(_frontCollar!, x, y))
+                    {
+                        // the inside of the back: in shadow, darker towards the top
+                        baseCol = shirt;
+                        light = 0.42 + 0.25 * Math.Min(1, (y - 0.08) / 0.09);
+                    }
+                    else if (Inside(_backCollar!, x, y) && !Inside(_body!, x, y))
+                    {
+                        baseCol = trim;
+                        light = 0.72;
+                    }
+                    else
+                    {
+                        var collar = Inside(_frontCollar!, x, y);
+                        var cuff = Inside(_cuffL!, x, y) || Inside(_cuffR!, x, y);
+                        baseCol = collar || cuff ? trim : shirt;
+
+                        // light from the upper left; the body rounds away at the sides
+                        light = 1.0 + 0.08 * (0.45 - y);
+                        light *= 0.84 + 0.16 * Math.Cos(Math.Min(1.4, Math.Abs(x - 0.46) / 0.30 * 1.2));
+                        foreach (var f in Folds)
+                        {
+                            var d = SegDist(f.a, f.b, x, y, out _);
+                            light += f.s * Math.Exp(-(d * d) / (f.w * f.w));
+                        }
+                        // the sleeves, and the seams that join them
+                        var dl = LineDistance(_seamL!, x, y, out _);
+                        var dr = LineDistance(_seamR!, x, y, out _);
+                        var sleeve = (x < 0.5 && x < 0.25 && y < 0.47 && !Inside(_seamPolyL, x, y)) ||
+                                     (x > 0.5 && x > 0.75 && y < 0.47 && !Inside(_seamPolyR, x, y));
+                        if (sleeve) light *= 0.94;
+                        var ds = Math.Min(dl, dr);
+                        if (ds < 0.0035) light *= 0.80;
+                        else if (ds < 0.008) light *= 1.04;
+                        // the ribbed collar: fine ribs, lighter at its top edge
+                        if (collar)
+                        {
+                            var ang = Math.Atan2(y - 0.03, x - 0.5);
+                            light *= 0.95 + 0.05 * Math.Sin(ang * 90);
+                        }
+                        if (cuff) light *= 0.97 + 0.03 * Math.Sin((x + y) * 260);
+                        // a shadow under the collar
+                        if (!collar && y < 0.3)
+                            light -= 0.12 * Math.Exp(-LineDistance(_collarEdge!, x, y, out _) / 0.010);
+                        // a knit: barely visible
+                        light *= 1 + 0.018 * Math.Sin(x * M * 0.55) * Math.Sin(y * M * 0.55);
+                    }
+                    // darker right at the edge (the cloth turns away)
+                    light *= 1 - 0.28 * Math.Exp(-edge / 0.010);
+
+                    // dark kits need their folds visible too: part additive
+                    var shade = light - 1;
+                    double r0 = baseCol[0] * light + shade * 38, g0 = baseCol[1] * light + shade * 38, b0 = baseCol[2] * light + shade * 38;
+                    // a soft sheen on the chest
+                    var sheen = 0.07 * Math.Exp(-((x - 0.40) * (x - 0.40) + (y - 0.30) * (y - 0.30)) / 0.02);
+                    r0 += (255 - r0) * sheen; g0 += (255 - g0) * sheen; b0 += (255 - b0) * sheen;
+                    // the piping round the edge, when the kit has an outline colour of its own
+                    if (piping != null && edge < 0.006)
+                    {
+                        const double k = 0.8;
+                        r0 = r0 * (1 - k) + piping[0] * light * k; g0 = g0 * (1 - k) + piping[1] * light * k; b0 = b0 * (1 - k) + piping[2] * light * k;
+                    }
+                    cr[i] = (float)r0; cg[i] = (float)g0; cb[i] = (float)b0; ca[i] = 1;
                 }
             }
 
-            // The outline: every sample within r of the outside (a square erosion, rows then columns).
-            var r = 2 * SS;
-            var rows = new bool[M * M];
-            for (var y = 0; y < M; y++)
-                for (var x = 0; x < M; x++)
-                {
-                    var ok = mask[y * M + x];
-                    for (var d = -r; ok && d <= r; d++)
-                    {
-                        var xx = x + d;
-                        if (xx < 0 || xx >= M || !mask[y * M + xx]) ok = false;
-                    }
-                    rows[y * M + x] = ok;
-                }
-            for (var y = 0; y < M; y++)
-                for (var x = 0; x < M; x++)
-                {
-                    var i = y * M + x;
-                    if (!mask[i]) continue;
-                    var ok = rows[i];
-                    for (var d = -r; ok && d <= r; d++)
-                    {
-                        var yy = y + d;
-                        if (yy < 0 || yy >= M || !rows[yy * M + x]) ok = false;
-                    }
-                    if (ok) continue;
-                    cr[i] = (float)outline[0]; cg[i] = (float)outline[1]; cb[i] = (float)outline[2];
-                }
-
-            // Down to N×N: average the covered samples, alpha = coverage.
+            // Down to N×N: shirt colour averaged over its samples, shadow (black) under it.
             var px = new byte[N * N * 4];
             for (var y = 0; y < N; y++)
                 for (var x = 0; x < N; x++)
                 {
-                    double r0 = 0, g0 = 0, b0 = 0;
-                    var n = 0;
+                    double r0 = 0, g0 = 0, b0 = 0, cloth = 0, shadow = 0;
                     for (var dy = 0; dy < SS; dy++)
                         for (var dx = 0; dx < SS; dx++)
                         {
                             var i = (y * SS + dy) * M + x * SS + dx;
-                            if (!mask[i]) continue;
-                            r0 += cr[i]; g0 += cg[i]; b0 += cb[i]; n++;
+                            if (mask[i]) { r0 += cr[i]; g0 += cg[i]; b0 += cb[i]; cloth++; }
+                            else shadow += ca[i];
                         }
                     var o = (y * N + x) * 4;
-                    if (n == 0) continue;
-                    px[o] = Clamp(r0 / n); px[o + 1] = Clamp(g0 / n); px[o + 2] = Clamp(b0 / n);
-                    px[o + 3] = Clamp(255.0 * n / (SS * SS));
+                    var n = SS * SS;
+                    var aCloth = cloth / n;
+                    var aShadow = shadow / n;
+                    var alpha = aCloth + aShadow * (1 - aCloth);
+                    if (alpha <= 0) continue;
+                    // colour = cloth over black shadow, un-premultiplied
+                    var k = cloth > 0 ? aCloth / alpha : 0;
+                    px[o] = Clamp(cloth > 0 ? r0 / cloth * k : 0);
+                    px[o + 1] = Clamp(cloth > 0 ? g0 / cloth * k : 0);
+                    px[o + 2] = Clamp(cloth > 0 ? b0 / cloth * k : 0);
+                    px[o + 3] = Clamp(alpha * 255);
                 }
             return px;
         }
 
+        private static P[]? _seamPolyLCache, _seamPolyRCache;
+
+        /// <summary>The body side of each seam: inside these the cloth is the body, outside it the sleeve.</summary>
+        private static P[] _seamPolyL => _seamPolyLCache ??= Closed(_seamL!, new P(0.6, 0.372), new P(0.6, 0.0));
+        private static P[] _seamPolyR => _seamPolyRCache ??= Closed(_seamR!, new P(0.4, 0.372), new P(0.4, 0.0));
+
+        private static P[] Closed(P[] line, P c1, P c2)
+        {
+            var l = new List<P>(line) { c1, c2, new P(line[0].X, 0.0) };
+            return l.ToArray();
+        }
+
+        /// <summary>
+        /// Chamfer distance (in samples): for each sample inside (inside = true) the distance to the
+        /// nearest sample outside, or for each sample outside the distance to the nearest sample in.
+        /// </summary>
+        private static int[] Distance(bool[] mask, bool inside)
+        {
+            const int Big = 1 << 28;
+            var d = new int[M * M];
+            for (var i = 0; i < d.Length; i++) d[i] = mask[i] == inside ? Big : 0;
+            for (var y = 0; y < M; y++)
+                for (var x = 0; x < M; x++)
+                {
+                    var i = y * M + x;
+                    if (d[i] == 0) continue;
+                    var v = d[i];
+                    if (x > 0) v = Math.Min(v, d[i - 1] + 3);
+                    if (y > 0)
+                    {
+                        v = Math.Min(v, d[i - M] + 3);
+                        if (x > 0) v = Math.Min(v, d[i - M - 1] + 4);
+                        if (x < M - 1) v = Math.Min(v, d[i - M + 1] + 4);
+                    }
+                    d[i] = v;
+                }
+            for (var y = M - 1; y >= 0; y--)
+                for (var x = M - 1; x >= 0; x--)
+                {
+                    var i = y * M + x;
+                    if (d[i] == 0) continue;
+                    var v = d[i];
+                    if (x < M - 1) v = Math.Min(v, d[i + 1] + 3);
+                    if (y < M - 1)
+                    {
+                        v = Math.Min(v, d[i + M] + 3);
+                        if (x < M - 1) v = Math.Min(v, d[i + M + 1] + 4);
+                        if (x > 0) v = Math.Min(v, d[i + M - 1] + 4);
+                    }
+                    d[i] = v;
+                }
+            for (var i = 0; i < d.Length; i++) d[i] = Math.Min(d[i], Big) / 3;
+            return d;
+        }
+
         private static double[] Rgb(uint c) => new double[] { Native.R(c), Native.G(c), Native.B(c) };
-        private static double[] Scale(double[] c, double f) => new[] { c[0] * f, c[1] * f, c[2] * f };
         private static byte Clamp(double v) => (byte)Math.Max(0, Math.Min(255, Math.Round(v)));
 
         // ── PNG ────────────────────────────────────────────────────────
