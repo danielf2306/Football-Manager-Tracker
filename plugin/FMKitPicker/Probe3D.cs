@@ -158,14 +158,14 @@ namespace FMKitPicker
                     disposables.Add(buf);
                     var stride = Convert.ToInt32(Refl.Get(buf, "stride") ?? 0);
                     var count = Convert.ToInt32(Refl.Get(buf, "count") ?? 0);
-                    streams[stream] = (Read(buf, stride * count), stride);
+                    streams[stream] = (Read(buf, stride * count, log), stride);
                 }
                 var ibuf = meshType.GetMethod("GetIndexBuffer", Type.EmptyTypes)?.Invoke(mesh, null);
                 if (ibuf == null) { log.AppendLine("    no index buffer"); return false; }
                 disposables.Add(ibuf);
                 var istride = Convert.ToInt32(Refl.Get(ibuf, "stride") ?? 2);
                 var icount = Convert.ToInt32(Refl.Get(ibuf, "count") ?? 0);
-                var ibytes = Read(ibuf, istride * icount);
+                var ibytes = Read(ibuf, istride * icount, log);
 
                 float[]? Attr(string name, int want)
                 {
@@ -209,19 +209,45 @@ namespace FMKitPicker
             }
         }
 
-        /// <summary>A GraphicsBuffer's bytes (GetData into an Il2Cpp byte array).</summary>
-        private static byte[] Read(object buffer, int bytes)
+        /// <summary>
+        /// A GraphicsBuffer's bytes. 0.6.8's GetData(Array) failed in FM27
+        /// (its wrapper needs Il2CppSystem.Object.GetType, which FM27 lacks);
+        /// the generic GetData&lt;T&gt; overloads take an Il2Cpp byte array directly.
+        /// </summary>
+        private static byte[] Read(object buffer, int bytes, StringBuilder log)
         {
             var arrType = Ui.T("Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray`1").MakeGenericType(typeof(byte));
             var arr = Activator.CreateInstance(arrType, (long)bytes)!;
-            var asArray = Activator.CreateInstance(Ui.T("Il2CppSystem.Array"), (IntPtr)Refl.Get(arr, "Pointer")!)!;
-            var get = buffer.GetType().GetMethods().First(m => m.Name == "GetData" && !m.IsGenericMethodDefinition && m.GetParameters().Length == 1);
-            get.Invoke(buffer, new[] { asArray });
-            var result = new byte[bytes];
-            var items = Refl.Items(arr).ToList();
-            for (var i = 0; i < bytes && i < items.Count; i++) result[i] = Convert.ToByte(items[i]);
-            return result;
+            var methods = buffer.GetType().GetMethods().Where(m => m.Name == "GetData").ToList();
+            if (!_loggedGetData)
+            {
+                _loggedGetData = true;
+                log.AppendLine("    GetData overloads: " + string.Join("; ", methods.Select(m =>
+                    (m.IsGenericMethodDefinition ? "<T>" : "") + "(" + string.Join(", ", m.GetParameters().Select(p => p.ParameterType.Name)) + ")")));
+            }
+            Exception? last = null;
+            foreach (var m in methods.OrderBy(m => m.IsGenericMethodDefinition ? 0 : 1).ThenBy(m => m.GetParameters().Length))
+            {
+                try
+                {
+                    var call = m.IsGenericMethodDefinition ? m.MakeGenericMethod(typeof(byte)) : m;
+                    var ps = call.GetParameters();
+                    object?[] args;
+                    if (ps.Length == 1 && ps[0].ParameterType.IsInstanceOfType(arr)) args = new[] { arr };
+                    else if (ps.Length == 4 && ps[0].ParameterType.IsInstanceOfType(arr)) args = new object?[] { arr, 0, 0, bytes };
+                    else continue;
+                    call.Invoke(buffer, args);
+                    var result = new byte[bytes];
+                    var items = Refl.Items(arr).ToList();
+                    for (var i = 0; i < bytes && i < items.Count; i++) result[i] = Convert.ToByte(items[i]);
+                    return result;
+                }
+                catch (Exception e) { last = e.InnerException ?? e; }
+            }
+            throw new InvalidOperationException("no GetData overload worked" + (last == null ? "" : ": " + last.Message));
         }
+
+        private static bool _loggedGetData;
 
         /// <summary>One component of a vertex attribute in Unity's VertexAttributeFormat.</summary>
         private static float Decode(byte[] d, int at, int c, string format)
