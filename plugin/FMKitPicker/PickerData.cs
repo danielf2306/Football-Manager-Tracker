@@ -163,7 +163,7 @@ namespace FMKitPicker
     internal static class ScreenWatch
     {
         private static readonly string[] KitNodes = { "KitHome", "KitAway", "KitThird" };
-        private static string _gkLogged = "";
+        private static string _gkLogged = "", _gkRawLogged = "";
         private static readonly string[] GkNodes = { "KitHomeGK", "KitAwayGK", "KitThirdGK" };
         private static readonly string[] KitNames = { "Home", "Away", "Third" };
 
@@ -327,6 +327,15 @@ namespace FMKitPicker
                 .Concat(Enumerable.Range(0, 3).Where(k => KitImages.PathOf(s.MyTeam, k) == null).Select(k => s.MyKits[k]))
                 .Concat(Enumerable.Range(0, 3).Where(k => KitImages.PathOf(s.Opponent, k) == null).Select(k => s.OppKits[k])));
             var gkKey = $"{s.MyTeam}:{s.MyGkHas.Count(h => h)}/{s.Opponent}:{s.OppGkHas.Count(h => h)}";
+            string Raw(KitLook? k) => k == null ? "none" : $"#{Native.R(k.Shirt):X2}{Native.G(k.Shirt):X2}{Native.B(k.Shirt):X2}/#{Native.R(k.Trim):X2}{Native.G(k.Trim):X2}{Native.B(k.Trim):X2} style {k.Style}";
+            var rawKey = $"{s.MyTeam}/{s.Opponent}:" + string.Join(",", s.MyGk.Take(3).Concat(s.OppGk.Take(3)).Select(Raw));
+            if (rawKey != _gkRawLogged && s.MyGk.Take(3).Concat(s.OppGk.Take(3)).Any(k => k != null))
+            {
+                _gkRawLogged = rawKey;
+                foreach (var (team, gk) in new[] { (s.MyTeam, s.MyGk), (s.Opponent, s.OppGk) })
+                    Plugin.Log.LogInfo($"[picker] FM's goalkeeper kits for {team}: Home GK {Raw(gk[0])} | Away GK {Raw(gk[1])} | Third GK {Raw(gk[2])}" +
+                                       $" | pictures: {string.Join(", ", Enumerable.Range(0, 3).Select(k => KitImages.GkPathOf(team, k) != null ? "yes" : "no"))}");
+            }
             if (gkKey != _gkLogged)
             {
                 _gkLogged = gkKey;
