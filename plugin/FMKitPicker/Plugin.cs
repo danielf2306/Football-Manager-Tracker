@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.6.10";
+        public const string Version = "0.6.11";
     }
 
     /// <summary>
@@ -318,17 +318,27 @@ namespace FMKitPicker
                 if (!firstCall) return; // once per match (15 components initialise)
                 KitSwap.MatchMyTeam = myTeam;
                 KitSwap.MatchOpponent = opponent;
-                if (my < 0 && opp < 0) { MatchKits.Clear(); return; }
                 var myField = userTeam == 1 ? "awayTeamKit" : "homeTeamKit";
                 var oppField = userTeam == 1 ? "homeTeamKit" : "awayTeamKit";
-                var coloured = new List<string>();
                 var myLook = ChosenLook(myTeam, my);
                 var oppLook = ChosenLook(opponent, opp);
-                // Recorded before the colours change: FM's own kit type per side.
+                // The kit each club actually wears (the chosen one, else FM's), recorded before the
+                // colours change. Both are shown on FM's line-up shirts: FM draws those from its
+                // own colour data, which can differ from the real kit (HRG's home: black/red icons,
+                // a red shirt) — the kit's picture is the real one.
                 int FmKit(string f) => Convert.ToInt32(Refl.Get(env.GetType().GetField(f)?.GetValue(env), "kitType") ?? -1);
-                MatchKits.Set(
-                    myLook != null && FmKit(myField) != my ? new MatchKits.Side { Team = myTeam, Home = userTeam != 1, Kit = my, Look = myLook } : null,
-                    oppLook != null && FmKit(oppField) != opp ? new MatchKits.Side { Team = opponent, Home = userTeam == 1, Kit = opp, Look = oppLook } : null);
+                MatchKits.Side? Worn(long team, bool home, int chosen, KitLook? chosenLook, string field)
+                {
+                    var fm = FmKit(field);
+                    var kit = chosen >= 0 ? chosen : fm;
+                    if (kit < 0 || kit > 2) return null;
+                    var look = chosen >= 0 ? chosenLook : KitCache.Get(team, kit) ?? KitImages.Sample(team, kit);
+                    if (look == null && KitImages.PathOf(team, kit) == null) return null;
+                    return new MatchKits.Side { Team = team, Home = home, Kit = kit, Look = look ?? new KitLook { Source = "none", Number = Native.Rgb(255, 255, 255) }, Changed = chosen >= 0 && chosen != fm && look != null };
+                }
+                MatchKits.Set(Worn(myTeam, userTeam != 1, my, myLook, myField), Worn(opponent, userTeam == 1, opp, oppLook, oppField));
+                if (my < 0 && opp < 0) return;
+                var coloured = new List<string>();
                 if (KitColours(env, myField, my, myLook)) coloured.Add($"my team (colours from {myLook!.Source})");
                 if (KitColours(env, oppField, opp, oppLook)) coloured.Add($"opponent (colours from {oppLook!.Source})");
                 if (coloured.Count > 0)
