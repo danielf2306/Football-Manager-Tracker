@@ -23,6 +23,8 @@ namespace FMKitPicker
             public bool Home;
             public int Kit; // 0 home, 1 away, 2 third
             public KitLook Look = null!;
+            /// <summary>The Kit Picker / config changed this club's kit (else it's FM's own, recorded for the line-up pictures).</summary>
+            public bool Changed;
         }
 
         private static readonly string[] KitNames = { "Home", "Away", "Third" };
@@ -40,7 +42,7 @@ namespace FMKitPicker
                 string One(Side s) =>
                     $"{{\"team\": {s.Team}, \"side\": \"{(s.Home ? "home" : "away")}\", \"kit\": \"{KitNames[s.Kit]}\", " +
                     $"\"shirt\": {Hex(s.Look.Shirt)}, \"trim\": {Hex(s.Look.Trim)}, \"number\": {Hex(s.Look.Number)}, " +
-                    $"\"shorts\": {Hex(s.Look.ShortsBg)}, \"socks\": {Hex(s.Look.SocksBg)}, \"source\": \"{s.Look.Source}\"}}";
+                    $"\"shorts\": {Hex(s.Look.ShortsBg)}, \"socks\": {Hex(s.Look.SocksBg)}, \"source\": \"{s.Look.Source}\", \"changed\": {(s.Changed ? "true" : "false")}}}";
                 var sides = new[] { mine, theirs }.Where(s => s != null).Select(s => "    " + One(s!));
                 File.WriteAllText(file, "{\n  \"written\": \"" + DateTime.Now.ToString("s") + "\",\n  \"kits\": [\n" + string.Join(",\n", sides) + "\n  ]\n}\n", Encoding.UTF8);
             }
@@ -61,7 +63,7 @@ namespace FMKitPicker
         {
             kit = ""; shirtRgb = trimRgb = numberRgb = 0;
             var s = MatchKits.Of(teamId);
-            if (s == null) return false;
+            if (s == null || !s.Changed) return false;
             int Rgb(uint c) => Native.R(c) << 16 | Native.G(c) << 8 | Native.B(c);
             kit = new[] { "Home", "Away", "Third" }[s.Kit];
             shirtRgb = Rgb(s.Look.Shirt); trimRgb = Rgb(s.Look.Trim); numberRgb = Rgb(s.Look.Number);
@@ -118,7 +120,7 @@ namespace FMKitPicker
         {
             foreach (var s in new[] { mine, theirs })
             {
-                if (s == null) continue;
+                if (s == null || !s.Changed) continue;
                 var letter = s.Home ? "H" : "A";
                 foreach (var (part, colour) in new[] { ("Primary", s.Look.Shirt), ("Secondary", s.Look.Trim) })
                 {
