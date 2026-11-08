@@ -456,7 +456,9 @@ namespace FMKitPicker
         public static object? Texture(string? path)
         {
             if (path == null) return null;
-            if (Textures.TryGetValue(path, out var cached)) return cached;
+            // A cached texture can be gone: Unity unloads unreferenced assets when a scene loads
+            // (0.6.6's line-up shirts showed nothing). Only a live one is reused.
+            if (Textures.TryGetValue(path, out var cached) && (cached == null || Alive(cached))) return cached;
             object? tex = null;
             try
             {
@@ -467,10 +469,22 @@ namespace FMKitPicker
                 var load = T("UnityEngine.ImageConversion").GetMethods(BindingFlags.Public | BindingFlags.Static)
                     .First(m => m.Name == "LoadImage" && m.GetParameters().Length == 2);
                 if (!(bool)load.Invoke(null, new[] { tex, arr })!) tex = null;
+                else Set(tex, "hideFlags", Enum.ToObject(T("UnityEngine.HideFlags"), 32)); // DontUnloadUnusedAsset
             }
             catch (Exception e) { Plugin.Log.LogWarning($"[native] kit picture {Path.GetFileName(path)}: {(e.InnerException ?? e).Message}"); tex = null; }
             Textures[path] = tex;
             return tex;
+        }
+
+        /// <summary>A Unity object that hasn't been destroyed (UnityEngine.Object's bool operator).</summary>
+        public static bool Alive(object o)
+        {
+            try
+            {
+                var op = T("UnityEngine.Object").GetMethod("op_Implicit", new[] { T("UnityEngine.Object") });
+                return op == null || (bool)op.Invoke(null, new[] { o })!;
+            }
+            catch { return false; }
         }
 
         /// <summary>First element (depth-first) under root that matches.</summary>

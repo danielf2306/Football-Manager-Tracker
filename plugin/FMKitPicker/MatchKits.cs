@@ -241,7 +241,11 @@ namespace FMKitPicker
                 Ui.Add(layer, label);
                 Ui.Add(el, layer);
             }
-            else if (Ui.Last(layer) is { } label && UiTree.Text(label) != number && number.Length > 0) Ui.Text(label, number);
+            else
+            {
+                if (Ui.First(layer) is { } img && (Refl.Get(img, "image") is not { } current || !Ui.Alive(current))) Ui.Set(img, "image", tex);
+                if (Ui.Last(layer) is { } label && UiTree.Text(label) != number && number.Length > 0) Ui.Text(label, number);
+            }
         }
     }
 }

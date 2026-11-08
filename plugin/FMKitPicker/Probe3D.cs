@@ -70,10 +70,16 @@ namespace FMKitPicker
                         if (!kitLike) continue;
                         listed++;
                         sb.AppendLine($"  {name} | mesh {meshName} ({verts} verts, readable {readable}) | {matText}");
-                        if (readable && verts > 0 && exported < 12)
+                        // The meshes worth keeping for the preview: the most detailed shirt / shorts / socks.
+                        var wanted = meshName.EndsWith("_LOD0") && (meshName.StartsWith("Shirt") || meshName.StartsWith("KitShorts") || meshName.StartsWith("KitSocks"));
+                        if (verts > 0 && exported < 12 && (readable || wanted))
                         {
                             var file = Path.Combine(dir, $"{Safe(meshName)}_{verts}.obj");
-                            if (!File.Exists(file) && Export(mesh!, file)) { exported++; sb.AppendLine($"    → {Path.GetFileName(file)}"); }
+                            if (!File.Exists(file))
+                            {
+                                var ok = readable ? Export(mesh!, file) : ExportGpu(mesh!, file, sb);
+                                if (ok) { exported++; sb.AppendLine($"    → {Path.GetFileName(file)}{(readable ? "" : " (read from the GPU)")}"); }
+                            }
                         }
                     }
                 }
@@ -124,6 +130,118 @@ namespace FMKitPicker
                 return true;
             }
             catch (Exception e) { Plugin.Log.LogWarning($"[3d] exporting {Path.GetFileName(file)}: {(e.InnerException ?? e).Message}"); return false; }
+        }
+
+        /// <summary>
+        /// FM's kit meshes aren't readable (no CPU copy). Their vertex and index
+        /// buffers are still on the graphics card: Mesh.GetVertexBuffer /
+        /// GetIndexBuffer → GraphicsBuffer.GetData, decoded by the mesh's own
+        /// vertex layout (position, normal, UV0 in whatever format FM packed).
+        /// </summary>
+        private static bool ExportGpu(object mesh, string file, StringBuilder log)
+        {
+            var disposables = new List<object>();
+            try
+            {
+                var meshType = mesh.GetType();
+                var attrs = Refl.Items(meshType.GetMethod("GetVertexAttributes", Type.EmptyTypes)?.Invoke(mesh, null)).Where(a => a != null).ToList();
+                var vcount = Convert.ToInt32(Refl.Get(mesh, "vertexCount") ?? 0);
+                var layout = attrs.Select(a => (attr: Refl.Get(a, "attribute")?.ToString() ?? "", format: Refl.Get(a, "format")?.ToString() ?? "",
+                    dim: Convert.ToInt32(Refl.Get(a, "dimension") ?? 0), stream: Convert.ToInt32(Refl.Get(a, "stream") ?? 0))).ToList();
+                log.AppendLine("    layout: " + string.Join(", ", layout.Select(l => $"{l.attr} {l.format}x{l.dim} s{l.stream}")));
+
+                var streams = new Dictionary<int, (byte[] data, int stride)>();
+                foreach (var stream in layout.Select(l => l.stream).Distinct())
+                {
+                    var buf = meshType.GetMethod("GetVertexBuffer", new[] { typeof(int) })?.Invoke(mesh, new object[] { stream });
+                    if (buf == null) { log.AppendLine($"    stream {stream}: no buffer"); return false; }
+                    disposables.Add(buf);
+                    var stride = Convert.ToInt32(Refl.Get(buf, "stride") ?? 0);
+                    var count = Convert.ToInt32(Refl.Get(buf, "count") ?? 0);
+                    streams[stream] = (Read(buf, stride * count), stride);
+                }
+                var ibuf = meshType.GetMethod("GetIndexBuffer", Type.EmptyTypes)?.Invoke(mesh, null);
+                if (ibuf == null) { log.AppendLine("    no index buffer"); return false; }
+                disposables.Add(ibuf);
+                var istride = Convert.ToInt32(Refl.Get(ibuf, "stride") ?? 2);
+                var icount = Convert.ToInt32(Refl.Get(ibuf, "count") ?? 0);
+                var ibytes = Read(ibuf, istride * icount);
+
+                float[]? Attr(string name, int want)
+                {
+                    var l = layout.FirstOrDefault(x => x.attr == name);
+                    if (l.attr == null || !streams.ContainsKey(l.stream)) return null;
+                    var offset = Convert.ToInt32(meshType.GetMethods().First(m => m.Name == "GetVertexAttributeOffset").Invoke(mesh, new[] { Refl.Get(attrs[layout.IndexOf(l)], "attribute") }) ?? 0);
+                    var (data, stride) = streams[l.stream];
+                    var outp = new float[vcount * want];
+                    for (var v = 0; v < vcount; v++)
+                        for (var c = 0; c < Math.Min(want, l.dim); c++)
+                            outp[v * want + c] = Decode(data, v * stride + offset, c, l.format);
+                    return outp;
+                }
+                var pos = Attr("Position", 3);
+                if (pos == null) { log.AppendLine("    no positions"); return false; }
+                var uv = Attr("TexCoord0", 2);
+                var nrm = Attr("Normal", 3);
+
+                var ci = CultureInfo.InvariantCulture;
+                var sb = new StringBuilder();
+                sb.AppendLine("# exported by FM Kit Picker from FM's GPU buffers — UVs match the kit's _3d.png");
+                for (var v = 0; v < vcount; v++) sb.AppendLine(string.Format(ci, "v {0} {1} {2}", pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]));
+                if (uv != null) for (var v = 0; v < vcount; v++) sb.AppendLine(string.Format(ci, "vt {0} {1}", uv[v * 2], uv[v * 2 + 1]));
+                if (nrm != null) for (var v = 0; v < vcount; v++) sb.AppendLine(string.Format(ci, "vn {0} {1} {2}", nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]));
+                int Index(int i) => istride == 2 ? BitConverter.ToUInt16(ibytes, i * 2) : (int)BitConverter.ToUInt32(ibytes, i * 4);
+                var faces = 0;
+                for (var i = 0; i + 2 < icount; i += 3)
+                {
+                    string V(int k) { var x = Index(i + k) + 1; return uv != null && nrm != null ? $"{x}/{x}/{x}" : uv != null ? $"{x}/{x}" : $"{x}"; }
+                    sb.AppendLine($"f {V(0)} {V(1)} {V(2)}");
+                    faces++;
+                }
+                File.WriteAllText(file, sb.ToString());
+                log.AppendLine($"    GPU read: {vcount} vertices, {faces} triangles, index {istride * 8}-bit");
+                return faces > 0;
+            }
+            catch (Exception e) { log.AppendLine($"    GPU read failed: {(e.InnerException ?? e).Message}"); return false; }
+            finally
+            {
+                foreach (var d in disposables) { try { d.GetType().GetMethod("Dispose", Type.EmptyTypes)?.Invoke(d, null); } catch { } }
+            }
+        }
+
+        /// <summary>A GraphicsBuffer's bytes (GetData into an Il2Cpp byte array).</summary>
+        private static byte[] Read(object buffer, int bytes)
+        {
+            var arrType = Ui.T("Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray`1").MakeGenericType(typeof(byte));
+            var arr = Activator.CreateInstance(arrType, (long)bytes)!;
+            var asArray = Activator.CreateInstance(Ui.T("Il2CppSystem.Array"), (IntPtr)Refl.Get(arr, "Pointer")!)!;
+            var get = buffer.GetType().GetMethods().First(m => m.Name == "GetData" && !m.IsGenericMethodDefinition && m.GetParameters().Length == 1);
+            get.Invoke(buffer, new[] { asArray });
+            var result = new byte[bytes];
+            var items = Refl.Items(arr).ToList();
+            for (var i = 0; i < bytes && i < items.Count; i++) result[i] = Convert.ToByte(items[i]);
+            return result;
+        }
+
+        /// <summary>One component of a vertex attribute in Unity's VertexAttributeFormat.</summary>
+        private static float Decode(byte[] d, int at, int c, string format)
+        {
+            switch (format)
+            {
+                case "Float32": return BitConverter.ToSingle(d, at + c * 4);
+                case "Float16": return (float)BitConverter.ToHalf(d, at + c * 2);
+                case "UNorm8": return d[at + c] / 255f;
+                case "SNorm8": return Math.Max(-1f, (sbyte)d[at + c] / 127f);
+                case "UNorm16": return BitConverter.ToUInt16(d, at + c * 2) / 65535f;
+                case "SNorm16": return Math.Max(-1f, BitConverter.ToInt16(d, at + c * 2) / 32767f);
+                case "UInt8": return d[at + c];
+                case "SInt8": return (sbyte)d[at + c];
+                case "UInt16": return BitConverter.ToUInt16(d, at + c * 2);
+                case "SInt16": return BitConverter.ToInt16(d, at + c * 2);
+                case "UInt32": return BitConverter.ToUInt32(d, at + c * 4);
+                case "SInt32": return BitConverter.ToInt32(d, at + c * 4);
+                default: return 0;
+            }
         }
 
         private static float F(object? v, string f) { try { return Convert.ToSingle(Refl.Get(v, f)); } catch { return 0; } }
