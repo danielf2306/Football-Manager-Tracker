@@ -60,9 +60,9 @@ namespace FMKitPicker
         /// <summary>Whether the club has that kit (Home always).</summary>
         public bool[] MyHas = { true, true, true }, OppHas = { true, true, true };
         /// <summary>The goalkeeper kits FM has for each club (KitHomeGK / KitAwayGK / KitThirdGK) — colours only, FM draws no picture of them.</summary>
-        public KitLook?[] MyGk = new KitLook?[3], OppGk = new KitLook?[3];
+        public KitLook?[] MyGk = new KitLook?[KitCache.GkKits], OppGk = new KitLook?[KitCache.GkKits];
         /// <summary>Which goalkeeper kits to offer: FM's own, a repeat of an earlier one left out.</summary>
-        public bool[] MyGkHas = new bool[3], OppGkHas = new bool[3];
+        public bool[] MyGkHas = new bool[KitCache.GkKits], OppGkHas = new bool[KitCache.GkKits];
     }
 
     /// <summary>The kits chosen with "Ready" — for the match against Opponent only.</summary>
@@ -71,7 +71,7 @@ namespace FMKitPicker
         public long Opponent, MyTeam;
         /// <summary>-1 Auto, 0 Home, 1 Away, 2 Third.</summary>
         public int My = -1, Opp = -1;
-        /// <summary>The goalkeepers' kit: -1 Auto (FM's), 0 Home GK, 1 Away GK, 2 Third GK.</summary>
+        /// <summary>The goalkeepers' kit: -1 Auto (FM's), 0 Home GK, 1 Away GK, 2 Third GK, 3 / 4 the alternatives.</summary>
         public int MyGk = -1, OppGk = -1;
         public bool Any => My >= 0 || Opp >= 0 || MyGk >= 0 || OppGk >= 0;
     }
@@ -103,6 +103,8 @@ namespace FMKitPicker
 
         /// <summary>Goalkeeper kits are kept as kit 3 (Home GK), 4 (Away GK), 5 (Third GK).</summary>
         public const int GkOffset = 3;
+        /// <summary>FM's three goalkeeper kits and two alternatives (GoalkeeperAlternatives).</summary>
+        public const int GkKits = 5;
 
         public static KitLook? Get(long team, int kit)
         {
@@ -111,7 +113,7 @@ namespace FMKitPicker
 
         public static void Remember(long team, int kit, KitLook look)
         {
-            if (team <= 0 || kit < 0 || kit > 2 + GkOffset) return;
+            if (team <= 0 || kit < 0 || kit >= GkOffset + GkKits) return;
             lock (Gate)
             {
                 if (Kits.TryGetValue((team, kit), out var had) && had.Line(team, kit) == look.Line(team, kit)) return;
@@ -297,6 +299,21 @@ namespace FMKitPicker
             }
             GkOffered(s.MyGk, s.MyGkHas);
             GkOffered(s.OppGk, s.OppGkHas);
+            // FM keeps one goalkeeper kit per club (its away / third are the same colours), so two
+            // alternatives are offered too — goalkeeper colours that clash with neither team.
+            var taken = s.MyKits.Concat(s.OppKits).Concat(s.MyGk.Take(3)).Concat(s.OppGk.Take(3))
+                .Where(k => k != null).Select(k => k!.Shirt).ToList();
+            foreach (var (team, gk, has) in new[] { (s.MyTeam, s.MyGk, s.MyGkHas), (s.Opponent, s.OppGk, s.OppGkHas) })
+            {
+                var alts = GoalkeeperAlternatives.For(taken, gk.Take(3).FirstOrDefault(k => k != null));
+                for (var j = 0; j < alts.Count && 3 + j < KitCache.GkKits; j++)
+                {
+                    gk[3 + j] = alts[j];
+                    has[3 + j] = true;
+                    taken.Add(alts[j].Shirt);
+                    KitCache.Remember(team, KitCache.GkOffset + 3 + j, alts[j]);
+                }
+            }
             ShirtArt.Warm(s.MyGk.Concat(s.OppGk)
                 .Concat(Enumerable.Range(0, 3).Where(k => KitImages.PathOf(s.MyTeam, k) == null).Select(k => s.MyKits[k]))
                 .Concat(Enumerable.Range(0, 3).Where(k => KitImages.PathOf(s.Opponent, k) == null).Select(k => s.OppKits[k])));

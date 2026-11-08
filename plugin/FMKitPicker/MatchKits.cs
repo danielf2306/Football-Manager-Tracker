@@ -90,7 +90,7 @@ namespace FMKitPicker
         private static DateTime _next = DateTime.MinValue, _nextSearch = DateTime.MinValue;
         private static object? _scoreboard;
         private static readonly List<object> Shirts = new();
-        private static bool _loggedShirts, _loggedKeepers, _failed;
+        private static bool _loggedShirts, _loggedKeepers, _failed, _shirtFailed;
 
         /// <summary>Set when FM finishes a line-up shirt (FMTacticsShirt.TrySetupShirt): repaint now, not at the next sweep.</summary>
         private static volatile bool _shirtsChanged;
@@ -129,6 +129,7 @@ namespace FMKitPicker
                     _nextSearch = DateTime.Now.AddSeconds(6);
                     if (_scoreboard == null || !Ui.Attached(_scoreboard)) _scoreboard = Ui.Find(root, e => Ui.HasClass(e, "fm-scoreboard"));
                     Shirts.Clear();
+                    KeeperCache.Clear(); // a substitution can move shirts between columns
                     Shirts.AddRange(Ui.FindAll(root, e => Refl.Il2CppClassName(e) == "FM.UI.FMTacticsShirt"));
                     FindPanels(root, mine);
                 }
@@ -137,9 +138,34 @@ namespace FMKitPicker
             }
             catch (Exception e)
             {
-                if (!_failed) { _failed = true; Plugin.Log.LogWarning("[paint] repainting FM's match UI failed (game unaffected): " + (e.InnerException ?? e).Message); }
+                if (!_failed) { _failed = true; Plugin.Log.LogWarning("[paint] repainting FM's match UI failed (game unaffected): " + (e.InnerException ?? e)); }
             }
         }
+
+        /// <summary>
+        /// Whether a line-up shirt is the goalkeeper's. FM's own flag (m_isGoalkeeper) is set on the
+        /// formation pitch but not in the squad bar at the bottom — there the column's header says "GK".
+        /// </summary>
+        private static bool IsKeeper(object el, object shirt, bool inBar)
+        {
+            if (true.Equals(Refl.Get(shirt, "m_isGoalkeeper"))) return true;
+            if (!inBar || Refl.Get(el, "Pointer") is not IntPtr ptr) return false;
+            if (KeeperCache.TryGetValue(ptr, out var known)) return known;
+            var keeper = false;
+            var node = Refl.Get(el, "parent");
+            for (var up = 0; up < 8 && node != null; up++)
+            {
+                // the column: the nearest ancestor holding this one shirt and a header
+                var shirts = Ui.FindAll(node, e => Refl.Il2CppClassName(e) == "FM.UI.FMTacticsShirt").Count;
+                if (shirts > 1) break;
+                if (Ui.Find(node, e => (UiTree.Text(e) ?? "").Trim() == "GK") != null) { keeper = true; break; }
+                node = Refl.Get(node, "parent");
+            }
+            KeeperCache[ptr] = keeper;
+            return keeper;
+        }
+
+        private static readonly Dictionary<IntPtr, bool> KeeperCache = new();
 
         private static void PaintScoreboard(object board, MatchKits.Side? mine, MatchKits.Side? theirs)
         {
@@ -208,13 +234,16 @@ namespace FMKitPicker
             int ours = 0, others = 0, keepers = 0;
             foreach (var el in Shirts)
             {
+              try
+              {
                 if (!Ui.Attached(el) || Refl.Get(el, "Pointer") is not IntPtr ptr) continue;
                 var shirt = Activator.CreateInstance(shirtType, ptr)!;
-                var keeper = true.Equals(Refl.Get(shirt, "m_isGoalkeeper"));
                 var wb = Refl.Get(el, "worldBound");
                 float x = Convert.ToSingle(Refl.Get(wb, "x") ?? 0f) + Convert.ToSingle(Refl.Get(wb, "width") ?? 0f) / 2,
                       y = Convert.ToSingle(Refl.Get(wb, "y") ?? 0f) + Convert.ToSingle(Refl.Get(wb, "height") ?? 0f) / 2;
-                bool? isOurs = rootHeight > 0 && y > rootHeight * 0.75f ? true
+                var inBar = rootHeight > 0 && y > rootHeight * 0.75f;
+                var keeper = IsKeeper(el, shirt, inBar);
+                bool? isOurs = inBar ? true
                     : Panels.Where(p => x >= p.X && x <= p.X + p.W && y >= p.Y && y <= p.Y + p.H).OrderBy(p => p.W * p.H).FirstOrDefault()?.Ours;
                 if (isOurs == null) continue;
                 var side = isOurs.Value ? mine : theirs;
@@ -227,6 +256,11 @@ namespace FMKitPicker
                 }
                 if (isOurs.Value) ours++; else others++;
                 Overlay(el, shirt, KitImages.PathOf(side.Team, side.Kit), side.Look.Number);
+              }
+              catch (Exception e)
+              {
+                  if (!_shirtFailed) { _shirtFailed = true; Plugin.Log.LogWarning("[paint] one line-up shirt couldn't be repainted (the others go on): " + (e.InnerException ?? e)); }
+              }
             }
             if (!_loggedShirts && ours + others > 0)
             {
@@ -279,6 +313,9 @@ namespace FMKitPicker
                 Ui.Add(layer, label);
                 Ui.Add(el, layer);
             }
+            // FM's own shirt under ours: hidden, so no part of it shows round the edges
+            // (its number goes with it — ours is on the layer).
+            if (Ui.Find(el, e => Ui.Name(e) == "fm-tactics-shirt-kit-image") is { } own) Ui.Opacity(own, 0f);
             else
             {
                 // the picture can change (a keeper comes on in another kit, a texture was unloaded)
