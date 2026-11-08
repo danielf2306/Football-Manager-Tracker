@@ -301,8 +301,17 @@ namespace FMKitPicker
             GkOffered(s.OppGk, s.OppGkHas);
             // FM keeps one goalkeeper kit per club (its away / third are the same colours), so two
             // alternatives are offered too — goalkeeper colours that clash with neither team.
-            var taken = s.MyKits.Concat(s.OppKits).Concat(s.MyGk.Take(3)).Concat(s.OppGk.Take(3))
-                .Where(k => k != null).Select(k => k!.Shirt).ToList();
+            // Every colour on the pitch: both clubs' outfield kits — shirt and trim, and the colours of
+            // their pictures (FM's data can differ: HRG's home is black with red trim in FM, red in the
+            // picture) — and both FM keepers.
+            var taken = new List<uint>();
+            foreach (var (team, kits) in new[] { (s.MyTeam, s.MyKits), (s.Opponent, s.OppKits) })
+                for (var k = 0; k < 3; k++)
+                {
+                    if (kits[k] is { } look) { taken.Add(look.Shirt); taken.Add(look.Trim); }
+                    if (KitImages.PathOf(team, k) != null && KitImages.Sample(team, k) is { } pic) { taken.Add(pic.Shirt); taken.Add(pic.Trim); }
+                }
+            taken.AddRange(s.MyGk.Take(3).Concat(s.OppGk.Take(3)).Where(k => k != null).Select(k => k!.Shirt));
             foreach (var (team, gk, has) in new[] { (s.MyTeam, s.MyGk, s.MyGkHas), (s.Opponent, s.OppGk, s.OppGkHas) })
             {
                 var alts = GoalkeeperAlternatives.For(team, taken, gk.Take(3).FirstOrDefault(k => k != null));
