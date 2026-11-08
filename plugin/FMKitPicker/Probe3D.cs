@@ -22,15 +22,33 @@ namespace FMKitPicker
     internal static class Probe3D
     {
         private static DateTime _matchSeen = DateTime.MinValue;
-        private static int _done;
+        private static int _attempt;
+        private static readonly int[] AttemptAt = { 25, 45, 70, 120 };
 
+        /// <summary>
+        /// Up to four tries per match (25 / 45 / 70 / 120 s after it starts
+        /// loading): 0.6.9's single try at 25 s came before FM had loaded any
+        /// kit, so it found nothing. Stops once the shirt mesh is saved.
+        /// </summary>
         public static void Tick()
         {
-            if (!ScreenWatch.MatchRunning) { _matchSeen = DateTime.MinValue; return; }
+            if (!ScreenWatch.MatchRunning) { _matchSeen = DateTime.MinValue; _attempt = 0; return; }
             if (_matchSeen == DateTime.MinValue) _matchSeen = DateTime.Now;
-            var age = (DateTime.Now - _matchSeen).TotalSeconds;
-            if (_done == 0 && age > 25) { _done = 1; Run("team-news"); }
-            else if (_done == 1 && age > 120) { _done = 2; Run("match"); }
+            if (_attempt >= AttemptAt.Length || (DateTime.Now - _matchSeen).TotalSeconds < AttemptAt[_attempt]) return;
+            var when = $"try{_attempt + 1}";
+            _attempt++;
+            if (HaveShirt()) { _attempt = AttemptAt.Length; return; }
+            Run(when);
+        }
+
+        private static bool HaveShirt()
+        {
+            try
+            {
+                var dir = Path.Combine(Plugin.OutDir, "meshes");
+                return Directory.Exists(dir) && Directory.EnumerateFiles(dir, "Shirt*_LOD0_*.obj").Any();
+            }
+            catch { return false; }
         }
 
         private static void Run(string when)
