@@ -209,7 +209,10 @@ function displayToIso(display: string): string {
   if (!m) return '';
   const day = Number(m[1]);
   const mon = Number(m[2]);
-  if (mon < 1 || mon > 12 || day < 1 || day > 31) return '';
+  const year = Number(m[3]);
+  if (mon < 1 || mon > 12 || day < 1) return '';
+  const maxDay = new Date(year, mon, 0).getDate();
+  if (day > maxDay) return '';
   return `${m[3]}-${m[2]}-${m[1]}`;
 }
 function maskBirthDate(raw: string): string {

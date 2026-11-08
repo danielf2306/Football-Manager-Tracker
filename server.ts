@@ -21731,6 +21731,7 @@ app.post('/api/import', async (req, res) => {
   try {
     await db.transaction(async (tx) => {
       // Clear existing data in reverse dependency order
+      await tx.run('DELETE FROM match_opposition_goals');
       await tx.run('DELETE FROM match_goals');
       await tx.run('DELETE FROM match_player_stats');
       await tx.run('DELETE FROM matches');
@@ -21741,7 +21742,7 @@ app.post('/api/import', async (req, res) => {
 
       // Reset autoincrement counters (SQLite only)
       if (!db.isPg) {
-        await tx.run("DELETE FROM sqlite_sequence WHERE name IN ('seasons','players','matches','match_player_stats','match_goals','season_competitions','season_trophies')");
+        await tx.run("DELETE FROM sqlite_sequence WHERE name IN ('seasons','players','matches','match_player_stats','match_goals','match_opposition_goals','season_competitions','season_trophies')");
       }
 
       // Insert seasons
