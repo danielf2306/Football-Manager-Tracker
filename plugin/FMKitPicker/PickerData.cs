@@ -59,6 +59,10 @@ namespace FMKitPicker
         public KitLook?[] MyKits = new KitLook?[3], OppKits = new KitLook?[3];
         /// <summary>Whether the club has that kit (Home always).</summary>
         public bool[] MyHas = { true, true, true }, OppHas = { true, true, true };
+        /// <summary>The goalkeeper kits FM has for each club (KitHomeGK / KitAwayGK / KitThirdGK) — colours only, FM draws no picture of them.</summary>
+        public KitLook?[] MyGk = new KitLook?[3], OppGk = new KitLook?[3];
+        /// <summary>Which goalkeeper kits to offer: FM's own, a repeat of an earlier one left out.</summary>
+        public bool[] MyGkHas = new bool[3], OppGkHas = new bool[3];
     }
 
     /// <summary>The kits chosen with "Ready" — for the match against Opponent only.</summary>
@@ -67,6 +71,9 @@ namespace FMKitPicker
         public long Opponent, MyTeam;
         /// <summary>-1 Auto, 0 Home, 1 Away, 2 Third.</summary>
         public int My = -1, Opp = -1;
+        /// <summary>The goalkeepers' kit: -1 Auto (FM's), 0 Home GK, 1 Away GK, 2 Third GK.</summary>
+        public int MyGk = -1, OppGk = -1;
+        public bool Any => My >= 0 || Opp >= 0 || MyGk >= 0 || OppGk >= 0;
     }
 
     /// <summary>
@@ -94,6 +101,9 @@ namespace FMKitPicker
             catch (Exception e) { Plugin.Log.LogWarning("[picker] kits.txt: " + e.Message); }
         }
 
+        /// <summary>Goalkeeper kits are kept as kit 3 (Home GK), 4 (Away GK), 5 (Third GK).</summary>
+        public const int GkOffset = 3;
+
         public static KitLook? Get(long team, int kit)
         {
             lock (Gate) return Kits.TryGetValue((team, kit), out var k) ? k : null;
@@ -101,7 +111,7 @@ namespace FMKitPicker
 
         public static void Remember(long team, int kit, KitLook look)
         {
-            if (team <= 0 || kit < 0 || kit > 2) return;
+            if (team <= 0 || kit < 0 || kit > 2 + GkOffset) return;
             lock (Gate)
             {
                 if (Kits.TryGetValue((team, kit), out var had) && had.Line(team, kit) == look.Line(team, kit)) return;
@@ -151,6 +161,7 @@ namespace FMKitPicker
     internal static class ScreenWatch
     {
         private static readonly string[] KitNodes = { "KitHome", "KitAway", "KitThird" };
+        private static readonly string[] GkNodes = { "KitHomeGK", "KitAwayGK", "KitThirdGK" };
         private static readonly string[] KitNames = { "Home", "Away", "Third" };
 
         public static volatile PickerSnapshot Current = new();
@@ -273,6 +284,19 @@ namespace FMKitPicker
                 s.OppHas[k] = s.OppKits[k] != null || KitImages.PathOf(s.Opponent, k) != null || HasKit(s.Opponent, k);
             }
 
+            // The goalkeeper kits — only what FM has (KitBinder asks for them), nothing added.
+            for (var k = 0; k < 3; k++)
+            {
+                var mine = FromTree(tree, "Human/Team/" + GkNodes[k]);
+                if (mine != null) KitCache.Remember(s.MyTeam, KitCache.GkOffset + k, mine);
+                s.MyGk[k] = mine ?? KitCache.Get(s.MyTeam, KitCache.GkOffset + k);
+                var theirs = FromTree(tree, "Human/Team/NextMatchOpponent/" + GkNodes[k]);
+                if (theirs != null) KitCache.Remember(s.Opponent, KitCache.GkOffset + k, theirs);
+                s.OppGk[k] = theirs ?? KitCache.Get(s.Opponent, KitCache.GkOffset + k);
+            }
+            GkOffered(s.MyGk, s.MyGkHas);
+            GkOffered(s.OppGk, s.OppGkHas);
+
             if (!_probed) { _probed = true; BindingsProbe.WriteOnce(); }
             return s;
         }
@@ -295,6 +319,20 @@ namespace FMKitPicker
             }
             return Lic(kit) || !(Lic(0) || Lic(1) || Lic(2));
         }
+
+        /// <summary>A goalkeeper kit is offered when FM has it and it isn't the same as one before it.</summary>
+        private static void GkOffered(KitLook?[] kits, bool[] has)
+        {
+            for (var k = 0; k < 3; k++)
+            {
+                has[k] = kits[k] != null;
+                for (var j = 0; j < k && has[k]; j++)
+                    if (kits[j] != null && Same(kits[j]!, kits[k]!)) has[k] = false;
+            }
+        }
+
+        private static bool Same(KitLook a, KitLook b) =>
+            a.Shirt == b.Shirt && a.Trim == b.Trim && a.ShortsBg == b.ShortsBg && a.SocksBg == b.SocksBg && a.Style == b.Style;
 
         private static KitLook? FromTree(object tree, string at)
         {
