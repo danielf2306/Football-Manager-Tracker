@@ -23,6 +23,7 @@ namespace FMKitPicker
     {
         private const string ButtonName = "fmkitpicker-button", OverlayName = "fmkitpicker-overlay";
         private static readonly string[] Labels = { "Auto", "Home", "Away", "Third" };
+        private static readonly string[] GkLabels = { "Auto", "Home", "Away", "Third", "Alt 1", "Alt 2" };
         private static readonly uint Accent = Native.Rgb(214, 25, 104);
 
         public static volatile bool ToggleRequested;
@@ -192,7 +193,7 @@ namespace FMKitPicker
                     Opponent = _shown.Opponent, MyTeam = _shown.MyTeam, My = _my - 1, Opp = _opp - 1, MyGk = _myGk - 1, OppGk = _oppGk - 1,
                 };
                 ScreenWatch.ChoiceUsed = false;
-                Plugin.Log.LogInfo($"[picker] Ready: my team {Labels[_my]} (goalkeeper {Labels[_myGk]}), opponent ({_shown.Opponent}) {Labels[_opp]} (goalkeeper {Labels[_oppGk]}) — applied when the match loads");
+                Plugin.Log.LogInfo($"[picker] Ready: my team {Labels[_my]} (goalkeeper {GkLabels[_myGk]}), opponent ({_shown.Opponent}) {Labels[_opp]} (goalkeeper {GkLabels[_oppGk]}) — applied when the match loads");
             }
             if (_overlay != null) Ui.Detach(_overlay);
             _overlay = null; _panel = null;
@@ -372,7 +373,9 @@ namespace FMKitPicker
             Ui.Add(row, big);
             Ui.Add(row, Arrow("›", () => side.Pick(Step(side.Sel, 1, side.Has))));
             Ui.Add(col, row);
-            var label = Ui.Label(side.Sel == 0 ? "Auto — FM decides" : Labels[side.Sel] + (side.Gk ? " goalkeeper kit" : " kit"), "sitext global-text-primary heading-small-16px");
+            var label = Ui.Label(side.Sel == 0 ? "Auto — FM decides"
+                : side.Gk ? (side.Sel > 3 ? GkLabels[side.Sel] + " — goalkeeper kit" : GkLabels[side.Sel] + " goalkeeper kit")
+                : Labels[side.Sel] + " kit", "sitext global-text-primary heading-small-16px");
             Ui.Px(label, "marginTop", 10);
             Ui.Add(col, label);
             return col;
@@ -444,12 +447,13 @@ namespace FMKitPicker
             Ui.Add(head, Ui.Label(side.Name.ToUpperInvariant(), "sitext global-text-primary heading-small-16px"));
             Ui.Add(head, Ui.El(classes: "flex-grow-class"));
             var count = side.Has.Count(h => h);
-            Ui.Add(head, Ui.Label(side.Gk ? $"{count} goalkeeper kit{(count == 1 ? "" : "s")} from FM" : $"{1 + count} kits", "sitext body-small-12px-regular global-text-secondary"));
+            var fromFm = side.Gk ? side.Has.Take(3).Count(h => h) : 0;
+            Ui.Add(head, Ui.Label(side.Gk ? $"{fromFm} from FM + {count - fromFm} alternative{(count - fromFm == 1 ? "" : "s")}" : $"{1 + count} kits", "sitext body-small-12px-regular global-text-secondary"));
             Ui.Add(col, head);
 
             var row = Ui.El(classes: "row-direction-normal");
             Ui.Px(row, "marginTop", 14);
-            for (var i = 0; i < 4; i++)
+            for (var i = 0; i <= side.Has.Length; i++)
             {
                 var k = i;
                 if (i > 0 && !side.Has[i - 1]) continue;
@@ -464,7 +468,7 @@ namespace FMKitPicker
                 Ui.Px(art, "width", 76); Ui.Px(art, "height", 76);
                 Kit(art, side.Team, i, side.Kits, 76, side.Gk);
                 Ui.Add(tile, art);
-                Ui.Add(tile, Ui.Label(Labels[i], selected ? "sitext label-md global-text-primary" : "sitext body-small-12px-regular global-text-secondary"));
+                Ui.Add(tile, Ui.Label(side.Gk ? GkLabels[i] : Labels[i], selected ? "sitext label-md global-text-primary" : "sitext body-small-12px-regular global-text-secondary"));
                 if (selected)
                 {
                     var badge = Ui.Label("IN USE", "sitext body-small-12px-regular white");
@@ -562,9 +566,10 @@ namespace FMKitPicker
 
         private static int Step(int sel, int dir, bool[] has)
         {
-            for (var i = 1; i <= 4; i++)
+            var n = has.Length + 1;
+            for (var i = 1; i <= n; i++)
             {
-                var k = ((sel + dir * i) % 4 + 4) % 4;
+                var k = ((sel + dir * i) % n + n) % n;
                 if (k == 0 || has[k - 1]) return k;
             }
             return sel;
@@ -665,6 +670,7 @@ namespace FMKitPicker
         public static object Style(object e) => Refl.Get(e, "style")!;
 
         public static object StyleFloat(float v) => Activator.CreateInstance(T("UnityEngine.UIElements.StyleFloat"), v)!;
+        public static void Opacity(object e, float v) => Set(Style(e), "opacity", StyleFloat(v));
         private static object StyleLength(float v) => Activator.CreateInstance(T("UnityEngine.UIElements.StyleLength"), v)!;
         private static object UColor(uint rgb, float a) => Activator.CreateInstance(T("UnityEngine.Color"), Native.R(rgb) / 255f, Native.G(rgb) / 255f, Native.B(rgb) / 255f, a)!;
         private static object StyleColor(uint rgb, float a) => Activator.CreateInstance(T("UnityEngine.UIElements.StyleColor"), UColor(rgb, a))!;

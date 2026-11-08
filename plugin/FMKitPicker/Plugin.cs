@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.8.5";
+        public const string Version = "0.8.6";
     }
 
     /// <summary>
@@ -357,8 +357,8 @@ namespace FMKitPicker
                 var coloured = new List<string>();
                 if (KitColours(env, myField, my, myLook)) coloured.Add($"my team (colours from {myLook!.Source})");
                 if (KitColours(env, oppField, opp, oppLook)) coloured.Add($"opponent (colours from {oppLook!.Source})");
-                if (GoalkeeperColours(env, myField, myGk, myTeam)) coloured.Add($"my goalkeeper ({KitNames[myGk]} GK)");
-                if (GoalkeeperColours(env, oppField, oppGk, opponent)) coloured.Add($"opponent's goalkeeper ({KitNames[oppGk]} GK)");
+                if (GoalkeeperColours(env, myField, myGk, myTeam)) coloured.Add($"my goalkeeper ({GkName(myGk)} GK)");
+                if (GoalkeeperColours(env, oppField, oppGk, opponent)) coloured.Add($"opponent's goalkeeper ({GkName(oppGk)} GK)");
                 if (coloured.Count > 0)
                 {
                     (setup.GetType().GetProperty("_Environment_k__BackingField") ?? setup.GetType().GetProperty("Environment"))?.SetValue(setup, env);
@@ -437,9 +437,9 @@ namespace FMKitPicker
         /// </summary>
         private static bool GoalkeeperColours(object env, string field, int kit, long team)
         {
-            if (kit < 0 || kit > 2) return false;
+            if (kit < 0 || kit >= KitCache.GkKits) return false;
             var look = KitCache.Get(team, KitCache.GkOffset + kit);
-            if (look == null) { Plugin.Log.LogWarning($"[kits] team {team}'s {KitNames[kit]} GK kit isn't known — FM's goalkeeper kit stays"); return false; }
+            if (look == null) { Plugin.Log.LogWarning($"[kits] team {team}'s {GkName(kit)} GK kit isn't known — FM's goalkeeper kit stays"); return false; }
             var tf = env.GetType().GetField(field);
             var teamKit = tf?.GetValue(env);
             var gf = teamKit?.GetType().GetField("goalKeeperKit");
@@ -471,6 +471,8 @@ namespace FMKitPicker
             tf.SetValue(env, teamKit);
             return true;
         }
+
+        private static string GkName(int kit) => kit switch { 0 => "Home", 1 => "Away", 2 => "Third", 3 => "Alt 1", 4 => "Alt 2", _ => "?" };
 
         private static bool Distinct(uint a, uint b) =>
             Math.Abs(Native.R(a) - Native.R(b)) + Math.Abs(Native.G(a) - Native.G(b)) + Math.Abs(Native.B(a) - Native.B(b)) > 60;
