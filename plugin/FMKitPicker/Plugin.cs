@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.8.6";
+        public const string Version = "0.8.7";
     }
 
     /// <summary>
@@ -119,6 +119,7 @@ namespace FMKitPicker
             KitSwap.Install(harmony);
             MatchPainter.Install(harmony);
             KitCache.Load(OutDir);
+            GoalkeeperAlternatives.Load(OutDir);
             KitImages.Start(_kitsFolder.Value.Trim());
             ScreenWatch.Install(harmony);
             if (NativeMode) { if (_pickerKey.Value > 0) KeyWatch.Start(_pickerKey.Value, () => NativeUi.ToggleRequested = true); }
