@@ -45,6 +45,9 @@ namespace FMKitPicker
         }
 
         private static volatile Dictionary<long, string>? _logos;
+        private static readonly System.Text.RegularExpressions.Regex ConfigRecord = new(
+            @"<record\s+from=""(?<from>[^""]+)""\s+to=""graphics/pictures/(?:club|team)/(?<id>\d+)/(?<kind>logo|icon)[^""]*""",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
         /// <summary>
         /// Club crests for the picker: the graphics folder's logo packs (its subfolders
@@ -59,6 +62,8 @@ namespace FMKitPicker
                 var graphics = Directory.GetParent(Folder)?.FullName;
                 if (graphics == null || !Directory.Exists(graphics)) { _logos = new(); return; }
                 foreach (var pack in Directory.EnumerateDirectories(graphics).Where(d => Path.GetFileName(d).IndexOf("logo", StringComparison.OrdinalIgnoreCase) >= 0))
+                {
+                    // Crests named by FM id (<id>.png)…
                     foreach (var f in Directory.EnumerateFiles(pack, "*.png", SearchOption.AllDirectories))
                     {
                         if (!long.TryParse(Path.GetFileNameWithoutExtension(f), out var id)) continue;
@@ -66,6 +71,24 @@ namespace FMKitPicker
                         var rank = lower.Contains("normal") ? 3 : lower.Contains("large") || lower.Contains("big") ? 2 : lower.Contains("small") || lower.Contains("tiny") ? 0 : 1;
                         if (!logos.TryGetValue(id, out var had) || rank > had.rank) logos[id] = (f, rank);
                     }
+                    // …or by name, mapped in each folder's config.xml (TCM:
+                    // <record from="Maccabi Haifa" to="graphics/pictures/club/1093/logo"/>).
+                    foreach (var cfg in Directory.EnumerateFiles(pack, "config.xml", SearchOption.AllDirectories))
+                    {
+                        string xml;
+                        try { xml = File.ReadAllText(cfg); } catch { continue; }
+                        var dir = Path.GetDirectoryName(cfg)!;
+                        foreach (System.Text.RegularExpressions.Match m in ConfigRecord.Matches(xml))
+                        {
+                            if (!long.TryParse(m.Groups["id"].Value, out var id)) continue;
+                            var from = m.Groups["from"].Value.Replace('/', Path.DirectorySeparatorChar);
+                            var file = Path.Combine(dir, from.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? from : from + ".png");
+                            if (!File.Exists(file)) continue;
+                            var rank = m.Groups["kind"].Value.Equals("logo", StringComparison.OrdinalIgnoreCase) ? 4 : 1;
+                            if (!logos.TryGetValue(id, out var had) || rank > had.rank) logos[id] = (file, rank);
+                        }
+                    }
+                }
                 Plugin.Log.LogInfo($"[images] {logos.Count} club crests indexed in {graphics}");
             }
             catch (Exception e) { Plugin.Log.LogWarning("[images] reading the logo packs: " + e.Message); }

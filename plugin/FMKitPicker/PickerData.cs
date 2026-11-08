@@ -269,7 +269,7 @@ namespace FMKitPicker
                 s.OppHas[k] = s.OppKits[k] != null || KitImages.PathOf(s.Opponent, k) != null || HasKit(s.Opponent, k);
             }
 
-            if (!_probed) { _probed = true; ReferenceProbe.Write(tree, "Human/Team/NextMatchOpponent"); }
+            if (!_probed) { _probed = true; BindingsProbe.WriteOnce(); }
             return s;
         }
 
