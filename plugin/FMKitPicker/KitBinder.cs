@@ -79,19 +79,11 @@ namespace FMKitPicker
         {
             if (_bindMethod == IntPtr.Zero)
             {
-                var iter = IntPtr.Zero;
-                IntPtr m;
-                var cls = IL2CPP.il2cpp_object_get_class(treePtr);
-                while ((m = IL2CPP.il2cpp_class_get_methods(cls, ref iter)) != IntPtr.Zero)
-                {
-                    if (Marshal.PtrToStringAnsi(IL2CPP.il2cpp_method_get_name(m)) != "Bind" || IL2CPP.il2cpp_method_get_param_count(m) != 3) continue;
-                    var p0 = Marshal.PtrToStringAnsi(IL2CPP.il2cpp_type_get_name(IL2CPP.il2cpp_method_get_param(m, 0))) ?? "";
-                    var p2 = Marshal.PtrToStringAnsi(IL2CPP.il2cpp_type_get_name(IL2CPP.il2cpp_method_get_param(m, 2))) ?? "";
-                    if (p0.StartsWith("System.ReadOnlySpan") && p2.EndsWith("ValueChangedCallback")) { _bindMethod = m; break; }
-                }
-                if (_bindMethod == IntPtr.Zero) throw new InvalidOperationException("Bindings.Bind(path, owner, callback) not found");
+                _bindMethod = FindBind(treePtr, out var where);
+                if (_bindMethod == IntPtr.Zero) throw new InvalidOperationException("Bindings.Bind(path, owner, callback) not found — " + where);
                 _callback = MakeCallback();
-                Plugin.Log.LogInfo($"[bind] Bindings.Bind found; callback {(_callback != null ? "made" : "unavailable")}");
+                Plugin.Log.LogInfo($"[bind] Bindings.Bind found ({where}); callback {(_callback != null ? "made" : "unavailable")}");
+                if (_callback == null) throw new InvalidOperationException("no ValueChangedCallback could be made");
             }
             var cb = _callback != null && Refl.Get(_callback, "Pointer") is IntPtr c ? c : IntPtr.Zero;
             var str = IL2CPP.ManagedStringToIl2Cpp(path);
@@ -108,6 +100,41 @@ namespace FMKitPicker
             return true;
         }
 
+        /// <summary>
+        /// The native Bind(ReadOnlySpan&lt;char&gt;&amp;, object, ValueChangedCallback): first Il2CppInterop's own
+        /// method pointer on the SI.Bindable.Bindings wrapper (as FMKitSwitcher did on FM26), else a walk up the
+        /// instance's class and its parents by name and parameter types.
+        /// </summary>
+        private static IntPtr FindBind(IntPtr treePtr, out string where)
+        {
+            var wrapper = Refl.FindType("SI.Bindable.Bindings");
+            if (wrapper != null)
+                foreach (var f in wrapper.GetFields(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static))
+                    if (f.Name.StartsWith("NativeMethodInfoPtr_Bind_Public_Key_byref_ReadOnlySpan_1_Char_") && f.Name.Contains("_ValueChangedCallback_")
+                        && f.GetValue(null) is IntPtr p && p != IntPtr.Zero)
+                    { where = f.Name; return p; }
+
+            var seen = new List<string>();
+            for (var cls = IL2CPP.il2cpp_object_get_class(treePtr); cls != IntPtr.Zero; cls = IL2CPP.il2cpp_class_get_parent(cls))
+            {
+                var cname = Marshal.PtrToStringAnsi(IL2CPP.il2cpp_class_get_name(cls)) ?? "?";
+                var iter = IntPtr.Zero;
+                IntPtr m;
+                while ((m = IL2CPP.il2cpp_class_get_methods(cls, ref iter)) != IntPtr.Zero)
+                {
+                    if (Marshal.PtrToStringAnsi(IL2CPP.il2cpp_method_get_name(m)) != "Bind") continue;
+                    var count = IL2CPP.il2cpp_method_get_param_count(m);
+                    var ps = new string[count];
+                    for (uint i = 0; i < count; i++) ps[i] = Marshal.PtrToStringAnsi(IL2CPP.il2cpp_type_get_name(IL2CPP.il2cpp_method_get_param(m, i))) ?? "";
+                    seen.Add($"{cname}.Bind({string.Join(", ", ps)})");
+                    if (count == 3 && ps[0].Contains("ReadOnlySpan") && ps[1].EndsWith("Object") && ps[2].EndsWith("ValueChangedCallback"))
+                    { where = cname + " (class walk)"; return m; }
+                }
+            }
+            where = seen.Count == 0 ? "no Bind methods on the instance's classes" : "saw " + string.Join("; ", seen);
+            return IntPtr.Zero;
+        }
+
         /// <summary>An Il2Cpp ValueChangedCallback that does nothing (FM keeps a bound path resolved while it has a callback).</summary>
         private static object? MakeCallback()
         {
@@ -116,6 +143,15 @@ namespace FMKitPicker
                 var type = Refl.FindType("SI.Bindable.Bindings+ValueChangedCallback");
                 var invoke = type?.GetMethod("Invoke");
                 if (type == null || invoke == null) return null;
+                var implicitOp = type.GetMethods(BindingFlags.Public | BindingFlags.Static)
+                    .FirstOrDefault(m => m.Name == "op_Implicit" && m.ReturnType == type && m.GetParameters().Length == 1
+                                         && typeof(Delegate).IsAssignableFrom(m.GetParameters()[0].ParameterType));
+                if (implicitOp != null)
+                {
+                    var dt = implicitOp.GetParameters()[0].ParameterType;
+                    var dps = dt.GetMethod("Invoke")!.GetParameters().Select(p => Expression.Parameter(p.ParameterType, p.Name)).ToArray();
+                    return implicitOp.Invoke(null, new object[] { Expression.Lambda(dt, Expression.Empty(), dps).Compile() });
+                }
                 var ps = invoke.GetParameters().Select(p => Expression.Parameter(p.ParameterType, p.Name)).ToArray();
                 var managed = Expression.Lambda(Expression.Empty(), ps).Compile();
                 var convert = typeof(DelegateSupport).GetMethod("ConvertDelegate")!.MakeGenericMethod(type);
