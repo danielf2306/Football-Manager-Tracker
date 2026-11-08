@@ -40,7 +40,43 @@ namespace FMKitPicker
                 }
                 catch (Exception e) { Plugin.Log.LogWarning("[images] reading the kits folder: " + e.Message); }
                 _index = index;
+                IndexLogos();
             }) { IsBackground = true, Name = "FMKitPicker kit images" }.Start();
+        }
+
+        private static volatile Dictionary<long, string>? _logos;
+
+        /// <summary>
+        /// Club crests for the picker: the graphics folder's logo packs (its subfolders
+        /// with "logo" in the name, e.g. "Logos TCM26"), each crest named &lt;teamId&gt;.png.
+        /// A pack's normal / large size wins over small / tiny.
+        /// </summary>
+        private static void IndexLogos()
+        {
+            var logos = new Dictionary<long, (string path, int rank)>();
+            try
+            {
+                var graphics = Directory.GetParent(Folder)?.FullName;
+                if (graphics == null || !Directory.Exists(graphics)) { _logos = new(); return; }
+                foreach (var pack in Directory.EnumerateDirectories(graphics).Where(d => Path.GetFileName(d).IndexOf("logo", StringComparison.OrdinalIgnoreCase) >= 0))
+                    foreach (var f in Directory.EnumerateFiles(pack, "*.png", SearchOption.AllDirectories))
+                    {
+                        if (!long.TryParse(Path.GetFileNameWithoutExtension(f), out var id)) continue;
+                        var lower = f.ToLowerInvariant();
+                        var rank = lower.Contains("normal") ? 3 : lower.Contains("large") || lower.Contains("big") ? 2 : lower.Contains("small") || lower.Contains("tiny") ? 0 : 1;
+                        if (!logos.TryGetValue(id, out var had) || rank > had.rank) logos[id] = (f, rank);
+                    }
+                Plugin.Log.LogInfo($"[images] {logos.Count} club crests indexed in {graphics}");
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[images] reading the logo packs: " + e.Message); }
+            _logos = logos.ToDictionary(e => e.Key, e => e.Value.path);
+        }
+
+        /// <summary>A club's crest picture, or null.</summary>
+        public static string? LogoOf(long team)
+        {
+            var logos = _logos;
+            return logos != null && logos.TryGetValue(team, out var p) ? p : null;
         }
 
         /// <summary>The picture of a club's kit (0 home, 1 away, 2 third), or null.</summary>

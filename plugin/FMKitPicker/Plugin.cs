@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.6.13";
+        public const string Version = "0.7.0";
     }
 
     /// <summary>

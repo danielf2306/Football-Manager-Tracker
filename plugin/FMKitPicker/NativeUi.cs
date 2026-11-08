@@ -31,7 +31,7 @@ namespace FMKitPicker
         private static DateTime _nextSearch = DateTime.MinValue;
         private static PickerSnapshot _shown = new();
         private static int _my, _opp;
-        private static string _myName = "Your team", _oppName = "Opponent";
+        private static string _myName = "Your team", _oppName = "Opponent", _competition = "", _when = "";
 
         /// <summary>The game's thread, ~2.5×/s while the binding tree with the tab bar ticks.</summary>
         public static void Tick(bool showing)
@@ -142,8 +142,8 @@ namespace FMKitPicker
                 foreach (var side in new[] { "left", "top", "right", "bottom" }) Ui.Px(_overlay, side, 0);
                 Ui.Bg(_overlay, Native.Rgb(0, 0, 0), 0.62f);
                 _panel = Ui.El(classes: "midnight-background-colour");
-                Ui.Px(_panel, "width", 860);
-                Ui.Pad(_panel, 24);
+                Ui.Px(_panel, "width", 1240);
+                Ui.Pad(_panel, 0);
                 Ui.Radius(_panel, 14);
                 Ui.Border(_panel, 1, Native.Rgb(60, 70, 96));
                 Ui.Add(_overlay, _panel);
@@ -167,100 +167,254 @@ namespace FMKitPicker
             if (_buttonInner != null) ButtonLook(_buttonInner);
         }
 
-        /// <summary>Both clubs' names from FM's title ("Hapoel Ramat-Gan vs Maccabi Haifa") — home first; NextMatchLocation 2 = we're away.</summary>
+        /// <summary>
+        /// From FM's title bar: both clubs' names ("Hapoel Ramat-Gan vs Maccabi Haifa",
+        /// home first; NextMatchLocation 2 = we're away), the competition and the date / time.
+        /// </summary>
         private static void Names(object root)
         {
-            _myName = "Your team"; _oppName = "Opponent";
+            _myName = "Your team"; _oppName = "Opponent"; _competition = ""; _when = "";
             var bar = Ui.Find(root, e => Ui.Name(e) == "TeamSelectionTitleBar");
-            var title = bar == null ? null : Ui.Find(bar, e => Ui.HasClass(e, "thematic-lg") && (UiTree.Text(e) ?? "").Contains(" vs "));
+            if (bar == null) return;
+            var title = Ui.Find(bar, e => Ui.HasClass(e, "thematic-lg") && (UiTree.Text(e) ?? "").Contains(" vs "));
             var parts = (title == null ? null : UiTree.Text(title))?.Split(new[] { " vs " }, StringSplitOptions.None);
-            if (parts?.Length != 2 || _shown.Location is not (1 or 2)) return;
-            (_myName, _oppName) = _shown.Location == 2 ? (parts[1].Trim(), parts[0].Trim()) : (parts[0].Trim(), parts[1].Trim());
+            if (parts?.Length == 2 && _shown.Location is 1 or 2)
+                (_myName, _oppName) = _shown.Location == 2 ? (parts[1].Trim(), parts[0].Trim()) : (parts[0].Trim(), parts[1].Trim());
+            if (Ui.Find(bar, e => Ui.Name(e) == "FixtureDateTime") is { } info)
+            {
+                var texts = Ui.FindAll(info, e => Ui.HasClass(e, "global-text-secondary")).Select(e => Strip(UiTree.Text(e))).Where(t => t.Length > 0).ToList();
+                if (texts.Count > 0) { _competition = texts[0]; _when = string.Join("  ·  ", texts.Skip(1)); }
+            }
         }
 
-        /// <summary>(Re)builds the panel's contents for the current selection.</summary>
+        private static string Strip(string? t) => t == null ? "" : System.Text.RegularExpressions.Regex.Replace(t, "<[^>]+>", "").Trim();
+
+        private sealed class SideInfo
+        {
+            public string Name = "";
+            public long Team;
+            public KitLook?[] Kits = null!;
+            public bool[] Has = null!;
+            public int Sel;
+            public Action<int> Pick = null!;
+            public uint Colour;
+        }
+
+        private static (SideInfo home, SideInfo away) Sides()
+        {
+            SideInfo Mine() => new()
+            {
+                Name = _myName, Team = _shown.MyTeam, Kits = _shown.MyKits, Has = _shown.MyHas, Sel = _my,
+                Pick = k => { _my = k; Build(); }, Colour = _shown.MyKits[0]?.Shirt ?? Native.Rgb(90, 100, 120),
+            };
+            SideInfo Theirs() => new()
+            {
+                Name = _oppName, Team = _shown.Opponent, Kits = _shown.OppKits, Has = _shown.OppHas, Sel = _opp,
+                Pick = k => { _opp = k; Build(); }, Colour = _shown.OppKits[0]?.Shirt ?? Native.Rgb(90, 100, 120),
+            };
+            return _shown.Location == 2 ? (Theirs(), Mine()) : (Mine(), Theirs());
+        }
+
+        /// <summary>
+        /// (Re)builds the window for the current selection — laid out like FMKitSwitcher's
+        /// on FM26 (the user's reference): a header with the competition, a stage with each
+        /// club's chosen kit big on its colours (home left, away right) and the fixture
+        /// between them, each club's kits as tiles below, and Restore all / Confirm kits.
+        /// </summary>
         private static void Build()
         {
             var panel = _panel!;
             Ui.Clear(panel);
+            var (home, away) = Sides();
 
+            // header
             var head = Ui.El(classes: "row-direction-normal align-items-center");
-            Ui.Add(head, Ui.Label("Kit Picker", "sitext global-text-primary thematic-lg"));
-            Ui.Add(head, Ui.El(classes: "flex-grow-class"));
+            Ui.Pad(head, 14);
+            Ui.Px(head, "paddingLeft", 20);
+            var title = Ui.El(classes: "row-direction-normal align-items-center");
+            var icon = Ui.El("UnityEngine.UIElements.Image", "unity-image game-concepts-squad-info_medium");
+            Ui.Px(icon, "width", 22); Ui.Px(icon, "height", 22); Ui.Px(icon, "marginRight", 10);
+            Ui.Add(title, icon);
+            Ui.Add(title, Ui.Label("KIT PICKER", "sitext global-text-primary thematic-lg"));
+            Ui.Px(title, "width", 300);
+            Ui.Add(head, title);
+            var mid = Ui.El(classes: "flex-grow-class align-items-center");
+            Ui.Add(mid, Ui.Label(_competition.Length > 0 ? _competition.ToUpperInvariant() : " ", "sitext global-text-primary heading-small-16px"));
+            Ui.Add(head, mid);
+            var right = Ui.El(classes: "row-direction-normal justify-content-end");
+            Ui.Px(right, "width", 300);
             var close = Ui.Button(() => Close(false), "sibutton buttons-button-base-default button-size-medium");
             Ui.Add(close, Ui.Label("X", "sitext label-md global-text-primary"));
-            Ui.Add(head, close);
+            Ui.Add(right, close);
+            Ui.Add(head, right);
             Ui.Add(panel, head);
-            var sub = Ui.Label("Choose each team's kit for this match, then Ready — and Go To Match as usual.", "sitext body-regular-14px-regular global-text-secondary");
-            Ui.Px(sub, "marginTop", 4); Ui.Px(sub, "marginBottom", 18);
-            Ui.Add(panel, sub);
 
-            var teams = Ui.El(classes: "row-direction-normal");
-            Ui.Add(teams, Team(_myName, _shown.MyTeam, _shown.MyKits, _shown.MyHas, _my, k => { _my = k; Build(); }, true));
-            var gap = Ui.El(); Ui.Px(gap, "width", 20); Ui.Add(teams, gap);
-            Ui.Add(teams, Team(_oppName, _shown.Opponent, _shown.OppKits, _shown.OppHas, _opp, k => { _opp = k; Build(); }, false));
-            Ui.Add(panel, teams);
+            // the stage: home kit | fixture | away kit
+            var stage = Ui.El(classes: "row-direction-normal");
+            Ui.Px(stage, "height", 400);
+            Ui.Bg(stage, Native.Rgb(0, 0, 0), 0.25f);
+            Ui.Add(stage, Stage(home));
+            Ui.Add(stage, Fixture(home, away));
+            Ui.Add(stage, Stage(away));
+            Ui.Add(panel, stage);
 
+            // each club's kits
+            var bottom = Ui.El(classes: "row-direction-normal");
+            Ui.Px(bottom, "minHeight", 200);
+            Ui.Add(bottom, Tiles(home));
+            var divider = Ui.El();
+            Ui.Px(divider, "width", 1);
+            Ui.Bg(divider, Native.Rgb(70, 80, 104));
+            Ui.Add(bottom, divider);
+            Ui.Add(bottom, Tiles(away));
+            Ui.Add(panel, bottom);
+
+            // footer
             var foot = Ui.El(classes: "row-direction-normal align-items-center");
-            Ui.Px(foot, "marginTop", 20);
-            Ui.Add(foot, Ui.Label("Applies to this match only.", "sitext body-regular-14px-regular global-text-secondary"));
+            Ui.Pad(foot, 16);
+            Ui.Px(foot, "paddingLeft", 20);
+            Ui.Bg(foot, Native.Rgb(0, 0, 0), 0.18f);
+            Ui.Add(foot, Ui.Label("Applies to this match only", "sitext body-regular-14px-regular global-text-secondary"));
             Ui.Add(foot, Ui.El(classes: "flex-grow-class"));
-            var cancel = Ui.Button(() => Close(false), "sibutton buttons-button-base-default button-size-medium");
-            Ui.Add(cancel, Ui.Label("Cancel", "sitext label-md global-text-primary"));
-            Ui.Px(cancel, "marginRight", 10);
-            Ui.Add(foot, cancel);
-            var ready = Ui.Button(() => Close(true), "sibutton buttons-button-base-default button-size-medium");
-            Ui.Bg(ready, Accent);
-            Ui.Add(ready, Ui.Label("Ready", "sitext label-md white"));
-            Ui.Add(foot, ready);
+            var restore = Ui.Button(() => { _my = 0; _opp = 0; Build(); }, "sibutton buttons-button-base-default button-size-medium");
+            Ui.Add(restore, Ui.Label("Restore all", "sitext label-md global-text-primary"));
+            Ui.Px(restore, "marginRight", 10);
+            Ui.Add(foot, restore);
+            var confirm = Ui.Button(() => Close(true), "sibutton buttons-button-base-default button-size-medium");
+            Ui.Bg(confirm, Accent);
+            Ui.Add(confirm, Ui.Label("Confirm kits", "sitext label-md white"));
+            Ui.Add(foot, confirm);
             Ui.Add(panel, foot);
         }
 
-        private static object Team(string name, long team, KitLook?[] kits, bool[] has, int sel, Action<int> pick, bool mine)
+        /// <summary>One club's half of the stage: its chosen kit, big, on its colour, with ‹ ›.</summary>
+        private static object Stage(SideInfo side)
         {
-            var col = Ui.El(classes: "flex-grow-class align-items-center");
-            Ui.Bg(col, Native.Rgb(255, 255, 255), 0.04f);
-            Ui.Radius(col, 12);
-            Ui.Pad(col, 16);
-            Ui.Px(col, "width", 395);
-            Ui.Add(col, Ui.Label(name, "sitext global-text-primary heading-small-16px"));
-            Ui.Add(col, Ui.Label(mine ? "YOUR TEAM" : "OPPONENT", "sitext body-small-12px-regular global-text-secondary"));
-
-            // the chosen kit, big, with arrows either side
-            var stage = Ui.El(classes: "row-direction-normal align-items-center justify-content-center");
-            Ui.Px(stage, "marginTop", 10);
-            Ui.Add(stage, Arrow("‹", () => pick(Step(sel, -1, has))));
+            var col = Ui.El(classes: "flex-grow-class align-items-center justify-content-center");
+            Ui.Bg(col, side.Colour, 0.30f);
+            var row = Ui.El(classes: "row-direction-normal align-items-center justify-content-center");
+            Ui.Add(row, Arrow("‹", () => side.Pick(Step(side.Sel, -1, side.Has))));
             var big = Ui.El(classes: "align-items-center justify-content-center");
-            Ui.Px(big, "width", 220); Ui.Px(big, "height", 220);
-            Kit(big, team, sel, kits, 220);
-            Ui.Add(stage, big);
-            Ui.Add(stage, Arrow("›", () => pick(Step(sel, 1, has))));
-            Ui.Add(col, stage);
-            Ui.Add(col, Ui.Label(sel == 0 ? "Auto — FM decides" : Labels[sel] + " kit", "sitext global-text-primary heading-small-16px"));
+            Ui.Px(big, "width", 300); Ui.Px(big, "height", 300);
+            Ui.Px(big, "marginLeft", 18); Ui.Px(big, "marginRight", 18);
+            Kit(big, side.Team, side.Sel, side.Kits, 300);
+            Ui.Add(row, big);
+            Ui.Add(row, Arrow("›", () => side.Pick(Step(side.Sel, 1, side.Has))));
+            Ui.Add(col, row);
+            var label = Ui.Label(side.Sel == 0 ? "Auto — FM decides" : Labels[side.Sel] + " kit", "sitext global-text-primary heading-small-16px");
+            Ui.Px(label, "marginTop", 10);
+            Ui.Add(col, label);
+            return col;
+        }
 
-            // the four options
-            var row = Ui.El(classes: "row-direction-normal justify-content-center");
-            Ui.Px(row, "marginTop", 12);
+        /// <summary>The middle of the stage: both crests, "VS", both names, the date and time.</summary>
+        private static object Fixture(SideInfo home, SideInfo away)
+        {
+            var col = Ui.El(classes: "align-items-center justify-content-center");
+            Ui.Px(col, "width", 300);
+            var crests = Ui.El(classes: "row-direction-normal align-items-center justify-content-center");
+            Ui.Add(crests, Crest(home.Team));
+            var vs = Ui.Label("VS", "sitext global-text-secondary thematic-lg");
+            Ui.Px(vs, "marginLeft", 18); Ui.Px(vs, "marginRight", 18);
+            Ui.Add(crests, vs);
+            Ui.Add(crests, Crest(away.Team));
+            Ui.Add(col, crests);
+            var names = Ui.El(classes: "row-direction-normal justify-content-center");
+            Ui.Px(names, "marginTop", 12);
+            foreach (var (s, i) in new[] { (home, 0), (away, 1) })
+            {
+                var n = Ui.El(classes: "align-items-center");
+                Ui.Px(n, "width", 140);
+                Ui.Add(n, Ui.Label(s.Name.ToUpperInvariant(), "sitext global-text-primary heading-small-16px"));
+                Ui.Add(names, n);
+            }
+            Ui.Add(col, names);
+            if (_when.Length > 0)
+            {
+                var box = Ui.El(classes: "align-items-center");
+                Ui.Px(box, "marginTop", 18);
+                Ui.Pad(box, 10);
+                Ui.Radius(box, 8);
+                Ui.Bg(box, Native.Rgb(0, 0, 0), 0.35f);
+                Ui.Border(box, 1, Native.Rgb(70, 80, 104));
+                Ui.Add(box, Ui.Label(_when, "sitext body-regular-14px-regular global-text-primary"));
+                Ui.Add(col, box);
+            }
+            return col;
+        }
+
+        /// <summary>A club's crest from the graphics folder's logo packs, or nothing.</summary>
+        private static object Crest(long team)
+        {
+            var holder = Ui.El(classes: "align-items-center justify-content-center");
+            Ui.Px(holder, "width", 72); Ui.Px(holder, "height", 72);
+            var tex = Ui.Texture(KitImages.LogoOf(team));
+            if (tex != null)
+            {
+                var img = Ui.El("UnityEngine.UIElements.Image");
+                Ui.Set(img, "image", tex);
+                Ui.Set(img, "scaleMode", Enum.ToObject(Refl.FindType("UnityEngine.ScaleMode")!, 2));
+                Ui.Px(img, "width", 72); Ui.Px(img, "height", 72);
+                Ui.Add(holder, img);
+            }
+            return holder;
+        }
+
+        /// <summary>A club's kits as tiles: its name on a bar of its colour, Auto + Home / Away / Third, IN USE on the chosen one.</summary>
+        private static object Tiles(SideInfo side)
+        {
+            var col = Ui.El(classes: "flex-grow-class");
+            Ui.Pad(col, 18);
+            var head = Ui.El(classes: "row-direction-normal align-items-center");
+            var bar = Ui.El();
+            Ui.Px(bar, "width", 4); Ui.Px(bar, "height", 18); Ui.Px(bar, "marginRight", 10);
+            Ui.Bg(bar, side.Colour);
+            Ui.Add(head, bar);
+            Ui.Add(head, Ui.Label(side.Name.ToUpperInvariant(), "sitext global-text-primary heading-small-16px"));
+            Ui.Add(head, Ui.El(classes: "flex-grow-class"));
+            Ui.Add(head, Ui.Label($"{1 + side.Has.Count(h => h)} kits", "sitext body-small-12px-regular global-text-secondary"));
+            Ui.Add(col, head);
+
+            var row = Ui.El(classes: "row-direction-normal");
+            Ui.Px(row, "marginTop", 14);
             for (var i = 0; i < 4; i++)
             {
                 var k = i;
-                var available = i == 0 || has[i - 1];
-                var tile = Ui.Button(() => { if (available) pick(k); }, "sibutton align-items-center");
-                Ui.Px(tile, "width", 82); Ui.Px(tile, "marginLeft", 4); Ui.Px(tile, "marginRight", 4);
+                if (i > 0 && !side.Has[i - 1]) continue;
+                var selected = i == side.Sel;
+                var tile = Ui.Button(() => side.Pick(k), "sibutton align-items-center");
+                Ui.Px(tile, "width", 104); Ui.Px(tile, "height", 112); Ui.Px(tile, "marginRight", 10);
                 Ui.Pad(tile, 6);
                 Ui.Radius(tile, 10);
-                Ui.Bg(tile, Native.Rgb(255, 255, 255), i == sel ? 0.10f : 0.03f);
-                Ui.Border(tile, i == sel ? 2 : 1, i == sel ? Accent : Native.Rgb(70, 80, 104));
+                Ui.Bg(tile, Native.Rgb(255, 255, 255), selected ? 0.10f : 0.04f);
+                Ui.Border(tile, selected ? 2 : 1, selected ? side.Colour == 0 ? Accent : Brighten(side.Colour) : Native.Rgb(70, 80, 104));
                 var art = Ui.El(classes: "align-items-center justify-content-center");
-                Ui.Px(art, "width", 64); Ui.Px(art, "height", 64);
-                if (available) Kit(art, team, i, kits, 64);
+                Ui.Px(art, "width", 76); Ui.Px(art, "height", 76);
+                Kit(art, side.Team, i, side.Kits, 76);
                 Ui.Add(tile, art);
-                Ui.Add(tile, Ui.Label(available ? Labels[i] : Labels[i] + " —", i == sel ? "sitext label-md global-text-primary" : "sitext body-small-12px-regular global-text-secondary"));
-                if (!available) Ui.Set(Ui.Style(tile), "opacity", Ui.StyleFloat(0.45f));
+                Ui.Add(tile, Ui.Label(Labels[i], selected ? "sitext label-md global-text-primary" : "sitext body-small-12px-regular global-text-secondary"));
+                if (selected)
+                {
+                    var badge = Ui.Label("IN USE", "sitext body-small-12px-regular white");
+                    Ui.Absolute(badge);
+                    Ui.Px(badge, "left", 6); Ui.Px(badge, "top", 6);
+                    Ui.Px(badge, "paddingLeft", 5); Ui.Px(badge, "paddingRight", 5);
+                    Ui.Radius(badge, 4);
+                    Ui.Bg(badge, Native.Rgb(40, 150, 80));
+                    Ui.Add(tile, badge);
+                }
                 Ui.Add(row, tile);
             }
             Ui.Add(col, row);
             return col;
+        }
+
+        /// <summary>A colour light enough to show as a border on FM's dark panel.</summary>
+        private static uint Brighten(uint c)
+        {
+            int r = Native.R(c), g = Native.G(c), b = Native.B(c);
+            if (r * 299 + g * 587 + b * 114 > 90_000) return c;
+            return Native.Rgb(Math.Min(255, r + 110), Math.Min(255, g + 110), Math.Min(255, b + 110));
         }
 
         private static object Arrow(string glyph, Action go)
