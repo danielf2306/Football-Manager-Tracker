@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.6.11";
+        public const string Version = "0.6.12";
     }
 
     /// <summary>
@@ -117,6 +117,7 @@ namespace FMKitPicker
             KitProbe.Install(harmony, _hookEnvironment.Value);
             KitOverride.Install(harmony);
             KitSwap.Install(harmony);
+            MatchPainter.Install(harmony);
             KitCache.Load(OutDir);
             KitImages.Start(_kitsFolder.Value.Trim());
             ScreenWatch.Install(harmony);

@@ -89,9 +89,31 @@ namespace FMKitPicker
         private static readonly List<object> Shirts = new();
         private static bool _loggedShirts, _failed;
 
+        /// <summary>Set when FM finishes a line-up shirt (FMTacticsShirt.TrySetupShirt): repaint now, not at the next sweep.</summary>
+        private static volatile bool _shirtsChanged;
+        private static DateTime _lastEager = DateTime.MinValue;
+
+        public static void Install(HarmonyLib.Harmony harmony)
+        {
+            var setup = Refl.Method("FM.UI.FMTacticsShirt:TrySetupShirt");
+            if (setup == null) { Plugin.Log.LogInfo("[paint] FMTacticsShirt.TrySetupShirt not found — shirts repaint on the sweep only"); return; }
+            try
+            {
+                harmony.Patch(setup, postfix: new HarmonyLib.HarmonyMethod(typeof(MatchPainter).GetMethod(nameof(OnShirtSetUp), System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)));
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[paint] could not hook FMTacticsShirt.TrySetupShirt: " + e.Message); }
+        }
+
+        private static void OnShirtSetUp() => _shirtsChanged = true;
+
         public static void Tick()
         {
-            if (DateTime.Now < _next) return;
+            // 0.6.11 repainted on a 1 s tick with a full search every 6 s, so a panel FM
+            // had just drawn showed FM's shirts for up to 6 s. A shirt FM sets up now
+            // triggers a search and repaint on the next frame (at most every 0.4 s).
+            var eager = _shirtsChanged && (DateTime.Now - _lastEager).TotalMilliseconds > 400;
+            if (!eager && DateTime.Now < _next) return;
+            if (eager) { _shirtsChanged = false; _lastEager = DateTime.Now; _nextSearch = DateTime.MinValue; }
             _next = DateTime.Now.AddSeconds(1);
             var mine = MatchKits.Mine; var theirs = MatchKits.Theirs;
             if (!ScreenWatch.MatchRunning || (mine == null && theirs == null)) { _scoreboard = null; Shirts.Clear(); return; }
