@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace FMKitPicker
@@ -243,6 +244,10 @@ namespace FMKitPicker
                 log.AppendLine("    GetData overloads: " + string.Join("; ", methods.Select(m =>
                     (m.IsGenericMethodDefinition ? "<T>" : "") + "(" + string.Join(", ", m.GetParameters().Select(p => p.ParameterType.Name)) + ")")));
             }
+            // 0.6.10: FM27 has only GetData(Array) and GetData(Array, int, int, int), and both
+            // wrappers fail. Call the game's own GetData(System.Array) straight through IL2CPP.
+            try { return ReadNative(buffer, arr, bytes, log); }
+            catch (Exception e) { log.AppendLine("    native GetData: " + (e.InnerException ?? e).Message); }
             Exception? last = null;
             foreach (var m in methods.OrderBy(m => m.IsGenericMethodDefinition ? 0 : 1).ThenBy(m => m.GetParameters().Length))
             {
@@ -265,7 +270,43 @@ namespace FMKitPicker
             throw new InvalidOperationException("no GetData overload worked" + (last == null ? "" : ": " + last.Message));
         }
 
-        private static bool _loggedGetData;
+        private static bool _loggedGetData, _loggedNative;
+
+        /// <summary>
+        /// GraphicsBuffer.GetData(System.Array) invoked through il2cpp_runtime_invoke on
+        /// the game's own method (the non-generic one taking one System.Array), then the
+        /// Il2Cpp byte array's data copied out (it starts after the 4-pointer array header).
+        /// </summary>
+        private static unsafe byte[] ReadNative(object buffer, object il2cppArray, int bytes, StringBuilder log)
+        {
+            if (Refl.Get(buffer, "Pointer") is not IntPtr bufPtr || bufPtr == IntPtr.Zero) throw new InvalidOperationException("no buffer pointer");
+            if (Refl.Get(il2cppArray, "Pointer") is not IntPtr arrPtr || arrPtr == IntPtr.Zero) throw new InvalidOperationException("no array pointer");
+            IntPtr method = IntPtr.Zero;
+            for (var cls = Il2CppInterop.Runtime.IL2CPP.il2cpp_object_get_class(bufPtr); cls != IntPtr.Zero && method == IntPtr.Zero;
+                 cls = Il2CppInterop.Runtime.IL2CPP.il2cpp_class_get_parent(cls))
+            {
+                var iter = IntPtr.Zero;
+                IntPtr m;
+                while ((m = Il2CppInterop.Runtime.IL2CPP.il2cpp_class_get_methods(cls, ref iter)) != IntPtr.Zero)
+                {
+                    if (Marshal.PtrToStringAnsi(Il2CppInterop.Runtime.IL2CPP.il2cpp_method_get_name(m)) != "GetData") continue;
+                    if (Il2CppInterop.Runtime.IL2CPP.il2cpp_method_get_param_count(m) != 1) continue;
+                    if (Il2CppInterop.Runtime.IL2CPP.il2cpp_method_is_generic(m)) continue;
+                    var paramType = Marshal.PtrToStringAnsi(Il2CppInterop.Runtime.IL2CPP.il2cpp_type_get_name(Il2CppInterop.Runtime.IL2CPP.il2cpp_method_get_param(m, 0)));
+                    if (!_loggedNative) { _loggedNative = true; log.AppendLine($"    native GetData({paramType})"); }
+                    if (paramType == "System.Array") { method = m; break; }
+                }
+            }
+            if (method == IntPtr.Zero) throw new InvalidOperationException("GetData(System.Array) not found natively");
+            var args = stackalloc IntPtr[1];
+            args[0] = arrPtr;
+            var exc = IntPtr.Zero;
+            Il2CppInterop.Runtime.IL2CPP.il2cpp_runtime_invoke(method, bufPtr, (void**)args, ref exc);
+            if (exc != IntPtr.Zero) Il2CppInterop.Runtime.Il2CppException.RaiseExceptionIfNecessary(exc);
+            var result = new byte[bytes];
+            Marshal.Copy(arrPtr + 4 * IntPtr.Size, result, 0, bytes);
+            return result;
+        }
 
         /// <summary>One component of a vertex attribute in Unity's VertexAttributeFormat.</summary>
         private static float Decode(byte[] d, int at, int c, string format)
