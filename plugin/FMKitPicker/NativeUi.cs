@@ -30,7 +30,9 @@ namespace FMKitPicker
         private static bool _buttonChosen, _failedLogged;
         private static DateTime _nextSearch = DateTime.MinValue;
         private static PickerSnapshot _shown = new();
-        private static int _my, _opp;
+        private static int _my, _opp, _myGk, _oppGk;
+        /// <summary>The Goalkeepers tab (FMKitSwitcher's "Outfield players / Goalkeepers").</summary>
+        private static bool _gk;
         private static string _myName = "Your team", _oppName = "Opponent", _competition = "", _when = "";
 
         /// <summary>The game's thread, ~2.5×/s while the binding tree with the tab bar ticks.</summary>
@@ -119,7 +121,7 @@ namespace FMKitPicker
         }
 
         private static bool Chosen() =>
-            ScreenWatch.Choice is { } c && c.Opponent == ScreenWatch.Current.Opponent && (c.My >= 0 || c.Opp >= 0);
+            ScreenWatch.Choice is { } c && c.Opponent == ScreenWatch.Current.Opponent && c.Any;
 
         // ── the picker ──────────────────────────────────────────────────
 
@@ -135,6 +137,9 @@ namespace FMKitPicker
                 var same = c != null && c.Opponent == _shown.Opponent;
                 _my = same ? c!.My + 1 : 0;
                 _opp = same ? c!.Opp + 1 : 0;
+                _myGk = same ? c!.MyGk + 1 : 0;
+                _oppGk = same ? c!.OppGk + 1 : 0;
+                _gk = false;
                 Names(root);
 
                 if (_overlay != null) Ui.Detach(_overlay);
@@ -158,9 +163,12 @@ namespace FMKitPicker
         {
             if (ready)
             {
-                ScreenWatch.Choice = new KitChoice { Opponent = _shown.Opponent, MyTeam = _shown.MyTeam, My = _my - 1, Opp = _opp - 1 };
+                ScreenWatch.Choice = new KitChoice
+                {
+                    Opponent = _shown.Opponent, MyTeam = _shown.MyTeam, My = _my - 1, Opp = _opp - 1, MyGk = _myGk - 1, OppGk = _oppGk - 1,
+                };
                 ScreenWatch.ChoiceUsed = false;
-                Plugin.Log.LogInfo($"[picker] Ready: my team {Labels[_my]}, opponent ({_shown.Opponent}) {Labels[_opp]} — applied when the match loads");
+                Plugin.Log.LogInfo($"[picker] Ready: my team {Labels[_my]} (goalkeeper {Labels[_myGk]}), opponent ({_shown.Opponent}) {Labels[_opp]} (goalkeeper {Labels[_oppGk]}) — applied when the match loads");
             }
             if (_overlay != null) Ui.Detach(_overlay);
             _overlay = null; _panel = null;
@@ -198,20 +206,33 @@ namespace FMKitPicker
             public int Sel;
             public Action<int> Pick = null!;
             public uint Colour;
+            public bool Gk;
         }
 
         private static (SideInfo home, SideInfo away) Sides()
         {
-            SideInfo Mine() => new()
-            {
-                Name = _myName, Team = _shown.MyTeam, Kits = _shown.MyKits, Has = _shown.MyHas, Sel = _my,
-                Pick = k => { _my = k; Build(); }, Colour = _shown.MyKits[0]?.Shirt ?? Native.Rgb(90, 100, 120),
-            };
-            SideInfo Theirs() => new()
-            {
-                Name = _oppName, Team = _shown.Opponent, Kits = _shown.OppKits, Has = _shown.OppHas, Sel = _opp,
-                Pick = k => { _opp = k; Build(); }, Colour = _shown.OppKits[0]?.Shirt ?? Native.Rgb(90, 100, 120),
-            };
+            SideInfo Mine() => _gk
+                ? new SideInfo
+                {
+                    Name = _myName, Team = _shown.MyTeam, Kits = _shown.MyGk, Has = _shown.MyGkHas, Sel = _myGk, Gk = true,
+                    Pick = k => { _myGk = k; Build(); }, Colour = _shown.MyKits[0]?.Shirt ?? Native.Rgb(90, 100, 120),
+                }
+                : new SideInfo
+                {
+                    Name = _myName, Team = _shown.MyTeam, Kits = _shown.MyKits, Has = _shown.MyHas, Sel = _my,
+                    Pick = k => { _my = k; Build(); }, Colour = _shown.MyKits[0]?.Shirt ?? Native.Rgb(90, 100, 120),
+                };
+            SideInfo Theirs() => _gk
+                ? new SideInfo
+                {
+                    Name = _oppName, Team = _shown.Opponent, Kits = _shown.OppGk, Has = _shown.OppGkHas, Sel = _oppGk, Gk = true,
+                    Pick = k => { _oppGk = k; Build(); }, Colour = _shown.OppKits[0]?.Shirt ?? Native.Rgb(90, 100, 120),
+                }
+                : new SideInfo
+                {
+                    Name = _oppName, Team = _shown.Opponent, Kits = _shown.OppKits, Has = _shown.OppHas, Sel = _opp,
+                    Pick = k => { _opp = k; Build(); }, Colour = _shown.OppKits[0]?.Shirt ?? Native.Rgb(90, 100, 120),
+                };
             return _shown.Location == 2 ? (Theirs(), Mine()) : (Mine(), Theirs());
         }
 
@@ -257,6 +278,13 @@ namespace FMKitPicker
             Ui.Add(head, right);
             Ui.Add(panel, head);
 
+            // Outfield players | Goalkeepers
+            var tabs = Ui.El(classes: "row-direction-normal justify-content-center");
+            Ui.Px(tabs, "paddingBottom", 12);
+            Ui.Add(tabs, Tab("Outfield players", !_gk, () => { _gk = false; Build(); }));
+            Ui.Add(tabs, Tab("Goalkeepers", _gk, () => { _gk = true; Build(); }));
+            Ui.Add(panel, tabs);
+
             // the stage: home kit | fixture | away kit
             var stage = Ui.El(classes: "row-direction-normal");
             Ui.Px(stage, "height", 400);
@@ -284,7 +312,7 @@ namespace FMKitPicker
             Ui.Bg(foot, Native.Rgb(0, 0, 0), 0.18f);
             Ui.Add(foot, Ui.Label("Applies to this match only", "sitext body-regular-14px-regular global-text-secondary"));
             Ui.Add(foot, Ui.El(classes: "flex-grow-class"));
-            var restore = Ui.Button(() => { _my = 0; _opp = 0; Build(); }, "sibutton buttons-button-base-default button-size-medium");
+            var restore = Ui.Button(() => { _my = 0; _opp = 0; _myGk = 0; _oppGk = 0; Build(); }, "sibutton buttons-button-base-default button-size-medium");
             Ui.Add(restore, Ui.Label("Restore all", "sitext label-md global-text-primary"));
             Ui.Px(restore, "marginRight", 10);
             Ui.Add(foot, restore);
@@ -293,6 +321,17 @@ namespace FMKitPicker
             Ui.Add(confirm, Ui.Label("Confirm kits", "sitext label-md white"));
             Ui.Add(foot, confirm);
             Ui.Add(panel, foot);
+        }
+
+        /// <summary>One half of the Outfield players / Goalkeepers switch.</summary>
+        private static object Tab(string text, bool on, Action go)
+        {
+            var b = Ui.Button(go, "sibutton buttons-button-base-default button-size-medium");
+            Ui.Px(b, "width", 180);
+            Ui.Px(b, "marginLeft", 4); Ui.Px(b, "marginRight", 4);
+            if (on) Ui.Bg(b, Accent);
+            Ui.Add(b, Ui.Label(text, on ? "sitext label-md white" : "sitext label-md global-text-secondary"));
+            return b;
         }
 
         /// <summary>One club's half of the stage: its chosen kit, big, on its colour, with ‹ ›.</summary>
@@ -305,11 +344,11 @@ namespace FMKitPicker
             var big = Ui.El(classes: "align-items-center justify-content-center");
             Ui.Px(big, "width", 300); Ui.Px(big, "height", 300);
             Ui.Px(big, "marginLeft", 18); Ui.Px(big, "marginRight", 18);
-            Kit(big, side.Team, side.Sel, side.Kits, 300);
+            Kit(big, side.Team, side.Sel, side.Kits, 300, side.Gk);
             Ui.Add(row, big);
             Ui.Add(row, Arrow("›", () => side.Pick(Step(side.Sel, 1, side.Has))));
             Ui.Add(col, row);
-            var label = Ui.Label(side.Sel == 0 ? "Auto — FM decides" : Labels[side.Sel] + " kit", "sitext global-text-primary heading-small-16px");
+            var label = Ui.Label(side.Sel == 0 ? "Auto — FM decides" : Labels[side.Sel] + (side.Gk ? " goalkeeper kit" : " kit"), "sitext global-text-primary heading-small-16px");
             Ui.Px(label, "marginTop", 10);
             Ui.Add(col, label);
             return col;
@@ -380,7 +419,8 @@ namespace FMKitPicker
             Ui.Add(head, bar);
             Ui.Add(head, Ui.Label(side.Name.ToUpperInvariant(), "sitext global-text-primary heading-small-16px"));
             Ui.Add(head, Ui.El(classes: "flex-grow-class"));
-            Ui.Add(head, Ui.Label($"{1 + side.Has.Count(h => h)} kits", "sitext body-small-12px-regular global-text-secondary"));
+            var count = side.Has.Count(h => h);
+            Ui.Add(head, Ui.Label(side.Gk ? $"{count} goalkeeper kit{(count == 1 ? "" : "s")} from FM" : $"{1 + count} kits", "sitext body-small-12px-regular global-text-secondary"));
             Ui.Add(col, head);
 
             var row = Ui.El(classes: "row-direction-normal");
@@ -398,7 +438,7 @@ namespace FMKitPicker
                 Ui.Border(tile, selected ? 2 : 1, selected ? side.Colour == 0 ? Accent : Brighten(side.Colour) : Native.Rgb(70, 80, 104));
                 var art = Ui.El(classes: "align-items-center justify-content-center");
                 Ui.Px(art, "width", 76); Ui.Px(art, "height", 76);
-                Kit(art, side.Team, i, side.Kits, 76);
+                Kit(art, side.Team, i, side.Kits, 76, side.Gk);
                 Ui.Add(tile, art);
                 Ui.Add(tile, Ui.Label(Labels[i], selected ? "sitext label-md global-text-primary" : "sitext body-small-12px-regular global-text-secondary"));
                 if (selected)
@@ -433,15 +473,19 @@ namespace FMKitPicker
             return b;
         }
 
-        /// <summary>A kit in a box: its picture when the kits folder has one, else a swatch in its colours, or AUTO.</summary>
-        private static void Kit(object box, long team, int sel, KitLook?[] kits, float size)
+        /// <summary>
+        /// A kit in a box: its picture when the kits folder has one, else drawn in its colours —
+        /// shirt with its trim and number, shorts, socks (goalkeeper kits are always drawn: FM
+        /// keeps only their colours) — or AUTO.
+        /// </summary>
+        private static void Kit(object box, long team, int sel, KitLook?[] kits, float size, bool gk = false)
         {
             if (sel == 0)
             {
                 Ui.Add(box, Ui.Label("AUTO", "sitext global-text-secondary heading-small-16px"));
                 return;
             }
-            var tex = Ui.Texture(KitImages.PathOf(team, sel - 1));
+            var tex = gk ? null : Ui.Texture(KitImages.PathOf(team, sel - 1));
             if (tex != null)
             {
                 var img = Ui.El("UnityEngine.UIElements.Image");
@@ -452,14 +496,40 @@ namespace FMKitPicker
                 return;
             }
             var look = kits[sel - 1];
-            var swatch = Ui.El(classes: "align-items-center justify-content-center");
-            Ui.Px(swatch, "width", size * 0.62f); Ui.Px(swatch, "height", size * 0.72f);
-            Ui.Radius(swatch, size * 0.08f);
-            Ui.Bg(swatch, look?.Shirt ?? Native.Rgb(80, 90, 110));
-            Ui.Border(swatch, Math.Max(2, size / 20), look?.Trim ?? Native.Rgb(120, 130, 150));
-            Ui.Add(swatch, Ui.Label(look == null ? "?" : "10", size > 100 ? "sitext thematic-lg" : "sitext label-md"));
-            if (look != null) Ui.Color(Ui.Last(swatch)!, look.Number);
-            Ui.Add(box, swatch);
+            var grey = Native.Rgb(80, 90, 110);
+            var col = Ui.El(classes: "align-items-center");
+
+            var shirt = Ui.El(classes: "align-items-center justify-content-center");
+            Ui.Px(shirt, "width", size * 0.60f); Ui.Px(shirt, "height", size * 0.52f);
+            Ui.Radius(shirt, size * 0.07f);
+            Ui.Bg(shirt, look?.Shirt ?? grey);
+            Ui.Border(shirt, Math.Max(2, size / 22), look?.Trim ?? Native.Rgb(120, 130, 150));
+            Ui.Add(shirt, Ui.Label(look == null ? "?" : gk ? "1" : "10", size > 100 ? "sitext thematic-lg" : "sitext label-md"));
+            if (look != null) Ui.Color(Ui.Last(shirt)!, look.Number);
+            Ui.Add(col, shirt);
+
+            var shorts = Ui.El();
+            Ui.Px(shorts, "width", size * 0.46f); Ui.Px(shorts, "height", size * 0.17f);
+            Ui.Px(shorts, "marginTop", size * 0.02f);
+            Ui.Radius(shorts, size * 0.03f);
+            Ui.Bg(shorts, look?.ShortsBg ?? grey);
+            Ui.Border(shorts, Math.Max(1, size / 40), look?.ShortsFg ?? grey);
+            Ui.Add(col, shorts);
+
+            var socks = Ui.El(classes: "row-direction-normal justify-content-center");
+            Ui.Px(socks, "marginTop", size * 0.02f);
+            for (var i = 0; i < 2; i++)
+            {
+                var sock = Ui.El();
+                Ui.Px(sock, "width", size * 0.11f); Ui.Px(sock, "height", size * 0.12f);
+                Ui.Px(sock, "marginLeft", size * 0.05f); Ui.Px(sock, "marginRight", size * 0.05f);
+                Ui.Radius(sock, size * 0.02f);
+                Ui.Bg(sock, look?.SocksBg ?? grey);
+                Ui.Border(sock, Math.Max(1, size / 50), look?.SocksFg ?? grey);
+                Ui.Add(socks, sock);
+            }
+            Ui.Add(col, socks);
+            Ui.Add(box, col);
         }
 
         private static int Step(int sel, int dir, bool[] has)

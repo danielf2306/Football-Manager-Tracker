@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.7.3";
+        public const string Version = "0.8.0";
     }
 
     /// <summary>
@@ -312,7 +312,8 @@ namespace FMKitPicker
                 int my = Wanted(Plugin.MyTeamKit.Value), opp = Wanted(Plugin.OpponentKit.Value);
                 var choice = ScreenWatch.Choice;
                 var picked = choice != null && (choice.Opponent == opponent || choice.Opponent <= 0);
-                if (picked) { my = choice!.My; opp = choice.Opp; ScreenWatch.ChoiceUsed = true; }
+                int myGk = -1, oppGk = -1;
+                if (picked) { my = choice!.My; opp = choice.Opp; myGk = choice.MyGk; oppGk = choice.OppGk; ScreenWatch.ChoiceUsed = true; }
 
                 // 0.5: the kit type stays FM's — KitSwap answers FM's texture lookup with the chosen kit.
                 var myTeam = userTeam == 1 ? awayId : homeId;
@@ -338,10 +339,12 @@ namespace FMKitPicker
                     return new MatchKits.Side { Team = team, Home = home, Kit = kit, Look = look ?? new KitLook { Source = "none", Number = Native.Rgb(255, 255, 255) }, Changed = chosen >= 0 && chosen != fm && look != null };
                 }
                 MatchKits.Set(Worn(myTeam, userTeam != 1, my, myLook, myField), Worn(opponent, userTeam == 1, opp, oppLook, oppField));
-                if (my < 0 && opp < 0) return;
+                if (my < 0 && opp < 0 && myGk < 0 && oppGk < 0) return;
                 var coloured = new List<string>();
                 if (KitColours(env, myField, my, myLook)) coloured.Add($"my team (colours from {myLook!.Source})");
                 if (KitColours(env, oppField, opp, oppLook)) coloured.Add($"opponent (colours from {oppLook!.Source})");
+                if (GoalkeeperColours(env, myField, myGk, myTeam)) coloured.Add($"my goalkeeper ({KitNames[myGk]} GK)");
+                if (GoalkeeperColours(env, oppField, oppGk, opponent)) coloured.Add($"opponent's goalkeeper ({KitNames[oppGk]} GK)");
                 if (coloured.Count > 0)
                 {
                     (setup.GetType().GetProperty("_Environment_k__BackingField") ?? setup.GetType().GetProperty("Environment"))?.SetValue(setup, env);
@@ -409,6 +412,48 @@ namespace FMKitPicker
             Put(teamKit, "titleBackgroundColor", look.Shirt);
             Put(teamKit, "titleForegroundColor", Distinct(look.Number, look.Shirt) ? look.Number : look.Trim);
             Put(teamKit, "titleOutlineColor", look.Shirt);
+            tf.SetValue(env, teamKit);
+            return true;
+        }
+
+        /// <summary>
+        /// The chosen goalkeeper kit — one of FM's own (KitHomeGK / KitAwayGK / KitThirdGK, remembered
+        /// by the picker as kit 3..5) — written into that club's TeamKitSetup.goalKeeperKit. FM has no
+        /// licensed goalkeeper texture: the keeper is drawn from these colours.
+        /// </summary>
+        private static bool GoalkeeperColours(object env, string field, int kit, long team)
+        {
+            if (kit < 0 || kit > 2) return false;
+            var look = KitCache.Get(team, KitCache.GkOffset + kit);
+            if (look == null) { Plugin.Log.LogWarning($"[kits] team {team}'s {KitNames[kit]} GK kit isn't known — FM's goalkeeper kit stays"); return false; }
+            var tf = env.GetType().GetField(field);
+            var teamKit = tf?.GetValue(env);
+            var gf = teamKit?.GetType().GetField("goalKeeperKit");
+            var gk = gf?.GetValue(teamKit);
+            var colourType = gk?.GetType().GetField("shirtBackgroundColor")?.FieldType;
+            if (tf == null || teamKit == null || gf == null || gk == null || colourType == null) return false;
+            object Col(uint c) => Activator.CreateInstance(colourType, Native.R(c) / 255f, Native.G(c) / 255f, Native.B(c) / 255f, 1f)!;
+            void Put(string f, uint c) => gk.GetType().GetField(f)?.SetValue(gk, Col(c));
+
+            Put("shirtBackgroundColor", look.Shirt);
+            Put("shirtForegroundColor", look.Trim);
+            Put("shirtOutlineColor", look.Outline);
+            Put("shirtNumberColor", look.Number);
+            Put("shirtNumberOutlineColor", look.NumberOutline ?? look.Shirt);
+            Put("shortsBackgroundColor", look.ShortsBg);
+            Put("shortsForegroundColor", look.ShortsFg);
+            Put("socksBackgroundColor", look.SocksBg);
+            Put("socksForegroundColor", look.SocksFg);
+            Put("iconBackgroundColor", look.Shirt);
+            Put("iconForegroundColor", look.Trim);
+            Put("iconOutlineColor", look.Outline);
+            Put("iconNumberColor", look.Number);
+            if (look.Style > 0)
+            {
+                var sf = gk.GetType().GetField("shirtStyle");
+                try { sf?.SetValue(gk, Convert.ChangeType(look.Style, sf.FieldType)); } catch { }
+            }
+            gf.SetValue(teamKit, gk);
             tf.SetValue(env, teamKit);
             return true;
         }
