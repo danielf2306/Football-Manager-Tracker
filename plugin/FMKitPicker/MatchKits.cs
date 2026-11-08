@@ -25,6 +25,8 @@ namespace FMKitPicker
             public KitLook Look = null!;
             /// <summary>The Kit Picker / config changed this club's kit (else it's FM's own, recorded for the line-up pictures).</summary>
             public bool Changed;
+            /// <summary>The goalkeeper's kit (the chosen one, else FM's) — drawn on his line-up shirt (ShirtArt).</summary>
+            public KitLook? Gk;
         }
 
         private static readonly string[] KitNames = { "Home", "Away", "Third" };
@@ -79,7 +81,8 @@ namespace FMKitPicker
     ///  • the line-up shirts (FMTacticsShirt, bound to match.tactic.CurrentKit):
     ///    the chosen kit's picture replaces the shirt icon. Ours are the squad
     ///    bar's (the bottom of the screen) and every shirt showing the same kit
-    ///    object; goalkeepers keep theirs.
+    ///    object; a goalkeeper's shirt gets his kit drawn (ShirtArt), the same in
+    ///    every panel (FM drew him one way in the squad bar, another on the pitch).
     /// Game thread, about once a second; the element search runs every few seconds.
     /// </summary>
     internal static class MatchPainter
@@ -87,7 +90,7 @@ namespace FMKitPicker
         private static DateTime _next = DateTime.MinValue, _nextSearch = DateTime.MinValue;
         private static object? _scoreboard;
         private static readonly List<object> Shirts = new();
-        private static bool _loggedShirts, _failed;
+        private static bool _loggedShirts, _loggedKeepers, _failed;
 
         /// <summary>Set when FM finishes a line-up shirt (FMTacticsShirt.TrySetupShirt): repaint now, not at the next sweep.</summary>
         private static volatile bool _shirtsChanged;
@@ -202,12 +205,12 @@ namespace FMKitPicker
         {
             var rootHeight = Convert.ToSingle(Refl.Get(Refl.Get(root, "layout"), "height") ?? 0f);
             var shirtType = Ui.T("FM.UI.FMTacticsShirt");
-            int ours = 0, others = 0;
+            int ours = 0, others = 0, keepers = 0;
             foreach (var el in Shirts)
             {
                 if (!Ui.Attached(el) || Refl.Get(el, "Pointer") is not IntPtr ptr) continue;
                 var shirt = Activator.CreateInstance(shirtType, ptr)!;
-                if (true.Equals(Refl.Get(shirt, "m_isGoalkeeper"))) continue;
+                var keeper = true.Equals(Refl.Get(shirt, "m_isGoalkeeper"));
                 var wb = Refl.Get(el, "worldBound");
                 float x = Convert.ToSingle(Refl.Get(wb, "x") ?? 0f) + Convert.ToSingle(Refl.Get(wb, "width") ?? 0f) / 2,
                       y = Convert.ToSingle(Refl.Get(wb, "y") ?? 0f) + Convert.ToSingle(Refl.Get(wb, "height") ?? 0f) / 2;
@@ -216,13 +219,24 @@ namespace FMKitPicker
                 if (isOurs == null) continue;
                 var side = isOurs.Value ? mine : theirs;
                 if (side == null) continue;
+                if (keeper)
+                {
+                    if (side.Gk == null) continue;
+                    if (Overlay(el, shirt, ShirtArt.PathFor(side.Gk), side.Gk.Number)) keepers++;
+                    continue;
+                }
                 if (isOurs.Value) ours++; else others++;
-                Overlay(el, shirt, side);
+                Overlay(el, shirt, KitImages.PathOf(side.Team, side.Kit), side.Look.Number);
             }
             if (!_loggedShirts && ours + others > 0)
             {
                 _loggedShirts = true;
                 Plugin.Log.LogInfo($"[paint] line-up shirts repainted: {ours} ours, {others} theirs ({Panels.Count} formation panel(s) found)");
+            }
+            if (!_loggedKeepers && keepers > 0)
+            {
+                _loggedKeepers = true;
+                Plugin.Log.LogInfo($"[paint] goalkeepers' line-up shirts drawn in their kit: {keepers}");
             }
         }
 
@@ -233,10 +247,10 @@ namespace FMKitPicker
         /// number too (the number lives inside it) while the picture under it
         /// never showed. FM's shirt now stays as it is, covered.
         /// </summary>
-        private static void Overlay(object el, object shirt, MatchKits.Side side)
+        private static bool Overlay(object el, object shirt, string? picture, uint numberColour)
         {
-            var tex = Ui.Texture(KitImages.PathOf(side.Team, side.Kit));
-            if (tex == null) return;
+            var tex = Ui.Texture(picture);
+            if (tex == null) return false;
             var numberSource = Refl.Get(shirt, "m_shirtNumberText");
             var number = numberSource == null ? "" : UiTree.Text(numberSource) ?? "";
             var layer = Ui.Last(el) is { } last && Ui.Name(last) == OverlayName ? last : null;
@@ -260,16 +274,23 @@ namespace FMKitPicker
                 // FM's own number classes, so it reads like the shirts around it.
                 var classes = numberSource == null ? "sitext label-md" : string.Join(" ", Refl.Items(Refl.Get(numberSource, "m_ClassList")).Select(c => c?.ToString()));
                 var label = Ui.Label(number, classes);
-                Ui.Color(label, side.Look.Number);
+                Ui.Color(label, numberColour);
                 Ui.Set(label, "pickingMode", Enum.ToObject(Ui.T("UnityEngine.UIElements.PickingMode"), 1));
                 Ui.Add(layer, label);
                 Ui.Add(el, layer);
             }
             else
             {
-                if (Ui.First(layer) is { } img && (Refl.Get(img, "image") is not { } current || !Ui.Alive(current))) Ui.Set(img, "image", tex);
-                if (Ui.Last(layer) is { } label && UiTree.Text(label) != number && number.Length > 0) Ui.Text(label, number);
+                // the picture can change (a keeper comes on in another kit, a texture was unloaded)
+                if (Ui.First(layer) is { } img && (Refl.Get(img, "image") is not { } current || !Ui.Alive(current) || !Equals(Refl.Get(current, "Pointer"), Refl.Get(tex, "Pointer"))))
+                    Ui.Set(img, "image", tex);
+                if (Ui.Last(layer) is { } label)
+                {
+                    if (UiTree.Text(label) != number && number.Length > 0) Ui.Text(label, number);
+                    Ui.Color(label, numberColour);
+                }
             }
+            return true;
         }
     }
 }

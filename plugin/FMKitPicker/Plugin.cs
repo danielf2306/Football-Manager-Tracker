@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.8.4";
+        public const string Version = "0.8.5";
     }
 
     /// <summary>
@@ -329,16 +329,30 @@ namespace FMKitPicker
                 // own colour data, which can differ from the real kit (HRG's home: black/red icons,
                 // a red shirt) — the kit's picture is the real one.
                 int FmKit(string f) => Convert.ToInt32(Refl.Get(env.GetType().GetField(f)?.GetValue(env), "kitType") ?? -1);
-                MatchKits.Side? Worn(long team, bool home, int chosen, KitLook? chosenLook, string field)
+                // The goalkeeper's: the chosen one of FM's goalkeeper kits, else the one FM put in the setup.
+                KitLook? Keeper(long team, int chosenGk, string field)
+                {
+                    if (chosenGk >= 0 && KitCache.Get(team, KitCache.GkOffset + chosenGk) is { } picked) return picked;
+                    return KitCache.FromPlayerKit(Refl.Get(env.GetType().GetField(field)?.GetValue(env), "goalKeeperKit"));
+                }
+                MatchKits.Side? Worn(long team, bool home, int chosen, KitLook? chosenLook, string field, int chosenGk)
                 {
                     var fm = FmKit(field);
                     var kit = chosen >= 0 ? chosen : fm;
                     if (kit < 0 || kit > 2) return null;
                     var look = chosen >= 0 ? chosenLook : KitCache.Get(team, kit) ?? KitImages.Sample(team, kit);
-                    if (look == null && KitImages.PathOf(team, kit) == null) return null;
-                    return new MatchKits.Side { Team = team, Home = home, Kit = kit, Look = look ?? new KitLook { Source = "none", Number = Native.Rgb(255, 255, 255) }, Changed = chosen >= 0 && chosen != fm && look != null };
+                    var gk = Keeper(team, chosenGk, field);
+                    if (look == null && KitImages.PathOf(team, kit) == null && gk == null) return null;
+                    return new MatchKits.Side
+                    {
+                        Team = team, Home = home, Kit = kit, Look = look ?? new KitLook { Source = "none", Number = Native.Rgb(255, 255, 255) },
+                        Changed = chosen >= 0 && chosen != fm && look != null, Gk = gk,
+                    };
                 }
-                MatchKits.Set(Worn(myTeam, userTeam != 1, my, myLook, myField), Worn(opponent, userTeam == 1, opp, oppLook, oppField));
+                var mineSide = Worn(myTeam, userTeam != 1, my, myLook, myField, myGk);
+                var theirSide = Worn(opponent, userTeam == 1, opp, oppLook, oppField, oppGk);
+                MatchKits.Set(mineSide, theirSide);
+                ShirtArt.Warm(new[] { mineSide?.Gk, theirSide?.Gk }); // the keepers' line-up shirts, drawn before the line-up shows
                 if (my < 0 && opp < 0 && myGk < 0 && oppGk < 0) return;
                 var coloured = new List<string>();
                 if (KitColours(env, myField, my, myLook)) coloured.Add($"my team (colours from {myLook!.Source})");
