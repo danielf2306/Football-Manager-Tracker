@@ -238,7 +238,15 @@ namespace FMKitPicker
             Ui.Add(title, Ui.Label("KIT PICKER", "sitext global-text-primary thematic-lg"));
             Ui.Px(title, "width", 300);
             Ui.Add(head, title);
-            var mid = Ui.El(classes: "flex-grow-class align-items-center");
+            var mid = Ui.El(classes: "flex-grow-class row-direction-normal align-items-center justify-content-center");
+            if (Ui.Texture(KitImages.CompLogoOf(_shown.Competition)) is { } compTex)
+            {
+                var logo = Ui.El("UnityEngine.UIElements.Image");
+                Ui.Set(logo, "image", compTex);
+                Ui.Set(logo, "scaleMode", Enum.ToObject(Refl.FindType("UnityEngine.ScaleMode")!, 2));
+                Ui.Px(logo, "width", 34); Ui.Px(logo, "height", 34); Ui.Px(logo, "marginRight", 10);
+                Ui.Add(mid, logo);
+            }
             Ui.Add(mid, Ui.Label(_competition.Length > 0 ? _competition.ToUpperInvariant() : " ", "sitext global-text-primary heading-small-16px"));
             Ui.Add(head, mid);
             var right = Ui.El(classes: "row-direction-normal justify-content-end");
