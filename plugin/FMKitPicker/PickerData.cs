@@ -161,6 +161,7 @@ namespace FMKitPicker
     internal static class ScreenWatch
     {
         private static readonly string[] KitNodes = { "KitHome", "KitAway", "KitThird" };
+        private static string _gkLogged = "";
         private static readonly string[] GkNodes = { "KitHomeGK", "KitAwayGK", "KitThirdGK" };
         private static readonly string[] KitNames = { "Home", "Away", "Third" };
 
@@ -296,6 +297,12 @@ namespace FMKitPicker
             }
             GkOffered(s.MyGk, s.MyGkHas);
             GkOffered(s.OppGk, s.OppGkHas);
+            var gkKey = $"{s.MyTeam}:{s.MyGkHas.Count(h => h)}/{s.Opponent}:{s.OppGkHas.Count(h => h)}";
+            if (gkKey != _gkLogged)
+            {
+                _gkLogged = gkKey;
+                Plugin.Log.LogInfo($"[picker] goalkeeper kits from FM — my team {s.MyGkHas.Count(h => h)}, opponent {s.OppGkHas.Count(h => h)}");
+            }
 
             if (!_probed) { _probed = true; BindingsProbe.WriteOnce(); }
             return s;

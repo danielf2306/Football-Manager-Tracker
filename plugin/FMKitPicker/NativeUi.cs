@@ -48,12 +48,36 @@ namespace FMKitPicker
                     return;
                 }
                 EnsureButton();
+                Refresh();
                 if (ToggleRequested) { ToggleRequested = false; if (_overlay != null) Close(false); else Open(); }
             }
             catch (Exception e)
             {
                 if (!_failedLogged) { _failedLogged = true; Plugin.Log.LogError("[native] the in-game Kit Picker failed (game unaffected): " + (e.InnerException ?? e)); }
             }
+        }
+
+        /// <summary>
+        /// FM hands over the kits KitBinder asked for a moment after Team Selection opens — the third kit,
+        /// the goalkeepers', the opponent's. A picker opened before they arrived redraws when they do.
+        /// </summary>
+        private static void Refresh()
+        {
+            if (_overlay == null || _panel == null) return;
+            var cur = ScreenWatch.Current;
+            if (ReferenceEquals(cur, _shown) || !cur.OnScreen || cur.Opponent != _shown.Opponent || cur.MyTeam != _shown.MyTeam) return;
+            var changed = Signature(cur) != Signature(_shown);
+            _shown = cur;
+            if (!changed) return;
+            Build();
+            Plugin.Log.LogInfo("[native] more kits arrived from FM — Kit Picker redrawn");
+        }
+
+        private static string Signature(PickerSnapshot s)
+        {
+            static string Of(KitLook?[] kits, bool[] has) =>
+                string.Concat(kits.Select((k, i) => (k == null ? "-" : k.Shirt.ToString("X") + k.Source) + (has[i] ? "+" : "/")));
+            return Of(s.MyKits, s.MyHas) + "|" + Of(s.OppKits, s.OppHas) + "|" + Of(s.MyGk, s.MyGkHas) + "|" + Of(s.OppGk, s.OppGkHas);
         }
 
         // ── the button in FM's title bar ────────────────────────────────
@@ -454,6 +478,12 @@ namespace FMKitPicker
                 Ui.Add(row, tile);
             }
             Ui.Add(col, row);
+            if (side.Gk && count == 0)
+            {
+                var wait = Ui.Label("Waiting for FM's goalkeeper kits…", "sitext body-small-12px-regular global-text-secondary");
+                Ui.Px(wait, "marginTop", 8);
+                Ui.Add(col, wait);
+            }
             return col;
         }
 
