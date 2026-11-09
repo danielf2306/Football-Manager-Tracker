@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.9.1";
+        public const string Version = "0.10.0";
     }
 
     /// <summary>
@@ -118,6 +118,7 @@ namespace FMKitPicker
             KitOverride.Install(harmony);
             KitSwap.Install(harmony);
             MatchPainter.Install(harmony);
+            GkProbe.Install(harmony);
             KitCache.Load(OutDir);
             GoalkeeperAlternatives.Load(OutDir);
             KitImages.Start(_kitsFolder.Value.Trim());
@@ -473,7 +474,7 @@ namespace FMKitPicker
             return true;
         }
 
-        private static string GkName(int kit) => kit switch { 0 => "Home", 1 => "Away", 2 => "Third", 3 => "Alt 1", 4 => "Alt 2", _ => "?" };
+        private static string GkName(int kit) => kit switch { 0 => "Home", 1 => "Away", 2 => "Third", _ => $"extra {kit - 2}" };
 
         private static bool Distinct(uint a, uint b) =>
             Math.Abs(Native.R(a) - Native.R(b)) + Math.Abs(Native.G(a) - Native.G(b)) + Math.Abs(Native.B(a) - Native.B(b)) > 60;

@@ -53,35 +53,61 @@ namespace FMKitPicker
         private static readonly System.Text.RegularExpressions.Regex Texture3dName = new(
             @"^k3d_(?<id>\d+)_(?<kind>home|away|third|goalkeeper)\.png$",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+        /// <summary>FMKitSwitcher's layout: kits\3D\…\&lt;id&gt;_home_3d.png, &lt;id&gt;_gk_home_3d.png (any subfolder of kits\3D or kits\GK).</summary>
+        private static readonly System.Text.RegularExpressions.Regex SwitcherName = new(
+            @"^(?<id>\d+)_(?<gk>gk_)?(?<kind>home|away|third)_3d\.png$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
         /// <summary>
-        /// The 3D kit textures of graphics\FM27_HEB\kits3d (and its subfolders, e.g. israel\):
-        /// k3d_&lt;teamId&gt;_home|away|third|goalkeeper.png — the goalkeeper's included, which FM's
-        /// own data doesn't have (it keeps one keeper kit a club, the same three times).
+        /// The 3D kit textures: graphics\FM27_HEB\kits3d (and its subfolders, e.g. israel\) —
+        /// k3d_&lt;teamId&gt;_home|away|third|goalkeeper.png — and FMKitSwitcher's kits\3D and kits\GK —
+        /// &lt;teamId&gt;_home_3d.png, &lt;teamId&gt;_gk_away_3d.png …. Kinds: home, away, third, gk_home,
+        /// gk_away, gk_third (FM27_HEB's "goalkeeper" is gk_home). The goalkeepers' are what FM's own
+        /// data lacks (it keeps one keeper kit a club, the same three times).
         /// </summary>
         private static void Index3d()
         {
             var found = new Dictionary<(long, string), string>();
             try
             {
+                // FMKitSwitcher's layout first (the user's own arrangement), then FM27_HEB's.
+                foreach (var sub in new[] { "3D", "GK" })
+                {
+                    var dir = Path.Combine(Folder, sub);
+                    if (!Directory.Exists(dir)) continue;
+                    var before = found.Count;
+                    foreach (var f in Directory.EnumerateFiles(dir, "*_3d.png", SearchOption.AllDirectories))
+                    {
+                        var m = SwitcherName.Match(Path.GetFileName(f));
+                        if (!m.Success || !long.TryParse(m.Groups["id"].Value, out var id)) continue;
+                        found.TryAdd((id, (m.Groups["gk"].Success ? "gk_" : "") + m.Groups["kind"].Value.ToLowerInvariant()), f);
+                    }
+                    Plugin.Log.LogInfo($"[images] {found.Count - before} 3D kit textures in {dir}");
+                }
                 var graphics = Path.GetDirectoryName(Folder.TrimEnd('\\', '/'));
                 var root = graphics == null ? null : Path.Combine(graphics, "FM27_HEB", "kits3d");
                 if (root != null && Directory.Exists(root))
                 {
+                    var before = found.Count;
                     foreach (var f in Directory.EnumerateFiles(root, "k3d_*.png", SearchOption.AllDirectories))
                     {
                         var m = Texture3dName.Match(Path.GetFileName(f));
-                        if (m.Success && long.TryParse(m.Groups["id"].Value, out var id)) found.TryAdd((id, m.Groups["kind"].Value.ToLowerInvariant()), f);
+                        if (!m.Success || !long.TryParse(m.Groups["id"].Value, out var id)) continue;
+                        var kind = m.Groups["kind"].Value.ToLowerInvariant();
+                        found.TryAdd((id, kind == "goalkeeper" ? "gk_home" : kind), f);
                     }
-                    Plugin.Log.LogInfo($"[images] {found.Count} 3D kit textures in {root} ({found.Keys.Count(k => k.Item2 == "goalkeeper")} goalkeepers')");
+                    Plugin.Log.LogInfo($"[images] {found.Count - before} more 3D kit textures in {root}");
+                    // How FM27_HEB's config.xml maps them (which resource a goalkeeper texture becomes) — for the 3D keeper.
+                    foreach (var cfg in Directory.EnumerateFiles(root, "config.xml", SearchOption.AllDirectories).Take(1))
+                        Plugin.Log.LogInfo("[images] " + cfg + ": " + string.Join(" ", File.ReadLines(cfg).Where(l => l.Contains("goalkeeper") || l.Contains("_home")).Take(4).Select(l => l.Trim())));
                 }
-                else Plugin.Log.LogInfo($"[images] no FM27_HEB\\kits3d folder{(root == null ? "" : " at " + root)}");
+                Plugin.Log.LogInfo($"[images] 3D kit textures: {found.Count} ({found.Keys.Count(k => k.Item2.StartsWith("gk_"))} goalkeepers')");
             }
             catch (Exception e) { Plugin.Log.LogWarning("[images] reading FM27_HEB\\kits3d: " + e.Message); }
             _textures3d = found;
         }
 
-        /// <summary>A club's 3D kit texture from FM27_HEB\kits3d — kind "home", "away", "third" or "goalkeeper" — or null.</summary>
+        /// <summary>A club's 3D kit texture — kind "home", "away", "third", "gk_home", "gk_away" or "gk_third" — or null.</summary>
         public static string? Texture3dOf(long team, string kind)
         {
             var t = _textures3d;
