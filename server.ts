@@ -1529,10 +1529,11 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
         const nMatchId = matchIdMap[g.match_id];
         if (!nMatchId) return null;
         return [nMatchId, g.player_id ? (playerIdMap[g.player_id] ?? null) : null,
-          g.minute||null, g.is_own_goal||0, g.is_penalty||0, g.og_player_name||null,
-          g.assist_player_id ? (playerIdMap[g.assist_player_id] ?? null) : null];
+          g.minute ?? null, g.is_own_goal||0, g.is_penalty||0, g.og_player_name||null,
+          g.assist_player_id ? (playerIdMap[g.assist_player_id] ?? null) : null,
+          g.goal_type ?? null, g.assist_type ?? null];
       }).filter(Boolean) as any[][];
-    await batchInsert(mgRows, 'INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id)', 7);
+    await batchInsert(mgRows, 'INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id, goal_type, assist_type)', 9);
 
     const scRows = (data.season_competitions || [])
       .map((c: any) => { const nId = seasonIdMap[c.season_id]; return nId ? [nId, c.competition] : null; })
@@ -1593,21 +1594,22 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
       const nSeasonId = seasonIdMap[b.season_id];
       if (!nSeasonId) continue;
       const bRes = await tx.run(
-        'INSERT INTO knockout_brackets (season_id, competition, source, uploaded_at) VALUES (?,?,?,?)',
-        nSeasonId, b.competition || null, b.source || null, b.uploaded_at || new Date().toISOString());
+        'INSERT INTO knockout_brackets (season_id, competition, label, uploaded_at) VALUES (?,?,?,?)',
+        nSeasonId, b.competition || null, b.label || null, b.uploaded_at || new Date().toISOString());
       bracketIdMap[b.id] = bRes.lastInsertRowid;
     }
     const ktRows = (data.knockout_ties || [])
       .map((t: any) => {
         const nBracketId = bracketIdMap[t.bracket_id];
         if (!nBracketId) return null;
-        return [nBracketId, t.round || null, t.home_team || null, t.away_team || null,
-          t.home_score_leg1 ?? null, t.away_score_leg1 ?? null,
-          t.home_score_leg2 ?? null, t.away_score_leg2 ?? null,
-          t.home_score_agg ?? null, t.away_score_agg ?? null,
-          t.winner_team || null, t.slot ?? null];
+        return [nBracketId, t.round_key || null, t.slot ?? 0, t.home_team || null, t.away_team || null,
+          t.leg1_home_score ?? null, t.leg1_away_score ?? null,
+          t.leg2_home_score ?? null, t.leg2_away_score ?? null,
+          t.agg_home ?? null, t.agg_away ?? null,
+          t.pens_home ?? null, t.pens_away ?? null,
+          t.winner_team || null];
       }).filter(Boolean) as any[][];
-    await batchInsert(ktRows, 'INSERT INTO knockout_ties (bracket_id, round, home_team, away_team, home_score_leg1, away_score_leg1, home_score_leg2, away_score_leg2, home_score_agg, away_score_agg, winner_team, slot)', 12);
+    await batchInsert(ktRows, 'INSERT INTO knockout_ties (bracket_id, round_key, slot, home_team, away_team, leg1_home_score, leg1_away_score, leg2_home_score, leg2_away_score, agg_home, agg_away, pens_home, pens_away, winner_team)', 14);
 
     // Player transfers (per-save)
     const ptRows = (data.player_transfers || [])
@@ -1615,10 +1617,9 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
         const nPlayerId = t.player_id ? (playerIdMap[t.player_id] ?? null) : null;
         const nSeasonId = t.season_id ? (seasonIdMap[t.season_id] ?? null) : null;
         if (!nPlayerId) return null;
-        return [nPlayerId, t.transfer_type || null, t.club_name || null, t.fee || null,
-          nSeasonId, newSaveId, t.transfer_date || null];
+        return [nPlayerId, nSeasonId, t.season_label || null, t.transfer_type || null, t.club || null, t.fee || null, newSaveId];
       }).filter(Boolean) as any[][];
-    await batchInsert(ptRows, 'INSERT INTO player_transfers (player_id, transfer_type, club_name, fee, season_id, save_id, transfer_date)', 7);
+    await batchInsert(ptRows, 'INSERT INTO player_transfers (player_id, season_id, season_label, transfer_type, club, fee, save_id)', 7);
   });
 
   return { saveId: newSaveId, seasons: Object.keys(seasonIdMap).length, matches: Object.keys(matchIdMap).length };
