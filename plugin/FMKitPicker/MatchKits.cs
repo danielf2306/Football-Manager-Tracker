@@ -36,6 +36,7 @@ namespace FMKitPicker
         {
             Mine = mine;
             Theirs = theirs;
+            try { MatchPainter.Warm(mine, theirs); } catch { }
             try
             {
                 var file = Path.Combine(Plugin.OutDir, "match-kits.json");
@@ -119,7 +120,7 @@ namespace FMKitPicker
             if (eager) { _shirtsChanged = false; _lastEager = DateTime.Now; _nextSearch = DateTime.MinValue; }
             _next = DateTime.Now.AddSeconds(1);
             var mine = MatchKits.Mine; var theirs = MatchKits.Theirs;
-            if (!ScreenWatch.MatchRunning || (mine == null && theirs == null)) { _scoreboard = null; _loggedBoard = false; Shirts.Clear(); return; }
+            if (!ScreenWatch.MatchRunning || (mine == null && theirs == null)) { _scoreboard = null; _loggedBoard = _loggedReset = false; Shirts.Clear(); return; }
             try
             {
                 var root = NativeUi.MainRoot();
@@ -169,69 +170,89 @@ namespace FMKitPicker
 
         /// <summary>
         /// The scorebug in the colours of the kits being worn — FM's own pick too, not only a kit the
-        /// picker changed: the colour chips (SIStyleSetter_{H|A}Colour{Primary|Secondary}) and the
-        /// thin team-colour bar beside each club's name. FM27 Heb Broadcast's scorebug reads its
-        /// team boxes from that bar (else the primary chip), so it follows.
+        /// picker changed. FM's scorebug has no team bars, only two small chips per club
+        /// (SIStyleSetter_{H|A}Colour{Primary|Secondary}, 8×14), and FM fills them from its
+        /// database colours — not the 3D kit texture the players actually wear (an FMKitSwitcher /
+        /// FM27_HEB kit can be another colour altogether). The chips get the worn texture's colours
+        /// (its commonest colour, and the commonest clearly different one), else the kit's colours.
+        /// FM27 Heb Broadcast reads its team boxes from the primary chip, so it follows.
         /// </summary>
         private static void PaintScoreboard(object board, MatchKits.Side? mine, MatchKits.Side? theirs)
         {
-            MatchKits.Side? home = null, away = null;
+            var log = new List<string>();
             foreach (var s in new[] { mine, theirs })
             {
                 if (s == null || s.Look.Source == "none") continue;
-                if (s.Home) home = s; else away = s;
+                var (shirt, trim, from) = WornColours(s);
                 var letter = s.Home ? "H" : "A";
-                foreach (var (part, colour) in new[] { ("Primary", s.Look.Shirt), ("Secondary", s.Look.Trim) })
+                foreach (var (part, colour) in new[] { ("Primary", shirt), ("Secondary", trim) })
                 {
                     var setter = Ui.Find(board, e => Ui.Name(e) == $"SIStyleSetter_{letter}Colour{part}");
                     var chip = setter == null ? null : Ui.First(setter);
-                    if (chip != null) Ui.Bg(chip, colour);
+                    if (chip == null) { if (part == "Primary") log.Add($"{(s.Home ? "home" : "away")} chip not found"); continue; }
+                    var had = ChipColour(chip);
+                    if (had != null && had != Hex(colour))
+                    {
+                        if (part == "Primary" && !_loggedBoard) log.Add($"{(s.Home ? "home" : "away")} {s.Team} {KitName(s.Kit)}: FM's {had} → {Hex(colour)} / {Hex(trim)} ({from})");
+                        else if (part == "Primary" && _loggedBoard && !_loggedReset) { _loggedReset = true; Plugin.Log.LogInfo($"[paint] FM put its colour back on the {(s.Home ? "home" : "away")} chip ({had}) — repainted"); }
+                    }
+                    Ui.Bg(chip, colour);
                 }
             }
-            if (home == null && away == null) return;
-
-            // The bar nearest each club's name (as Heb Broadcast picks it): narrow, tall, coloured.
-            var homeName = Ui.Find(board, e => Ui.Name(e) == "ClubHomeTeamText");
-            var awayName = Ui.Find(board, e => Ui.Name(e) == "ClubAwayTeamText");
-            if (homeName == null || awayName == null) return;
-            float hx = CentreX(homeName), ax = CentreX(awayName);
-            object? homeBar = null, awayBar = null;
-            float bestHome = float.MaxValue, bestAway = float.MaxValue;
-            foreach (var bar in Ui.FindAll(board, IsTeamBar))
-            {
-                var x = CentreX(bar);
-                float dh = Math.Abs(x - hx), da = Math.Abs(x - ax);
-                if (dh <= da && dh < bestHome) { bestHome = dh; homeBar = bar; }
-                else if (da < dh && da < bestAway) { bestAway = da; awayBar = bar; }
-            }
-            if (home != null && homeBar != null) Ui.Bg(homeBar, home.Look.Shirt);
-            if (away != null && awayBar != null) Ui.Bg(awayBar, away.Look.Shirt);
-            if (!_loggedBoard && (homeBar != null || awayBar != null))
+            if (!_loggedBoard && log.Count > 0)
             {
                 _loggedBoard = true;
-                Plugin.Log.LogInfo($"[paint] scorebug in the worn kits' colours: home bar {(homeBar != null ? "found" : "not found")}, away bar {(awayBar != null ? "found" : "not found")}");
+                Plugin.Log.LogInfo("[paint] scorebug chips in the worn kits' colours: " + string.Join("; ", log));
             }
         }
 
-        private static bool _loggedBoard;
+        private static bool _loggedBoard, _loggedReset;
+        private static string KitName(int kit) => kit switch { 1 => "Away", 2 => "Third", _ => "Home" };
+        private static string Hex(uint c) => $"#{Native.R(c):X2}{Native.G(c):X2}{Native.B(c):X2}";
 
-        private static float CentreX(object e)
-        {
-            var wb = Refl.Get(e, "worldBound");
-            return Convert.ToSingle(Refl.Get(wb, "x") ?? 0f) + Convert.ToSingle(Refl.Get(wb, "width") ?? 0f) / 2;
-        }
-
-        private static bool IsTeamBar(object e)
+        private static string? ChipColour(object chip)
         {
             try
             {
-                var wb = Refl.Get(e, "worldBound");
-                float w = Convert.ToSingle(Refl.Get(wb, "width") ?? 0f), h = Convert.ToSingle(Refl.Get(wb, "height") ?? 0f);
-                if (w < 3 || w > 20 || h < 18) return false;
-                var bg = Refl.Get(Refl.Get(e, "resolvedStyle"), "backgroundColor");
-                return Convert.ToSingle(Refl.Get(bg, "a") ?? 0f) > 0.5f;
+                var bg = Refl.Get(Refl.Get(chip, "resolvedStyle"), "backgroundColor");
+                if (bg == null) return null;
+                int C(string f) => (int)Math.Round(Math.Clamp(Convert.ToSingle(Refl.Get(bg, f) ?? 0f), 0f, 1f) * 255);
+                return $"#{C("r"):X2}{C("g"):X2}{C("b"):X2}";
             }
-            catch { return false; }
+            catch { return null; }
+        }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<(long team, int kit), (uint shirt, uint trim, string from)> Worn = new();
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<(long team, int kit), bool> Sampling = new();
+
+        /// <summary>
+        /// The colours a side is seen in: its 3D kit texture's when it has one (sampled off the game
+        /// thread the first time — FM's colours meanwhile), else the kit's colours.
+        /// </summary>
+        private static (uint shirt, uint trim, string from) WornColours(MatchKits.Side s)
+        {
+            var key = (s.Team, s.Kit);
+            if (Worn.TryGetValue(key, out var known)) return known;
+            var fallback = (s.Look.Shirt, s.Look.Trim, $"kit colours, {s.Look.Source}");
+            var texture = KitImages.Texture3dOf(s.Team, KitName(s.Kit).ToLowerInvariant());
+            if (texture == null) { Worn[key] = fallback; return fallback; }
+            if (Sampling.TryAdd(key, true))
+                System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    try
+                    {
+                        var look = KitImages.SampleTexture(texture);
+                        Worn[key] = look == null ? fallback : (look.Shirt, look.Trim, "3D kit texture " + Path.GetFileName(texture));
+                    }
+                    catch { Worn[key] = fallback; }
+                });
+            return fallback;
+        }
+
+        /// <summary>Starts sampling the match's 3D kit textures as soon as the kits are known.</summary>
+        public static void Warm(MatchKits.Side? mine, MatchKits.Side? theirs)
+        {
+            foreach (var s in new[] { mine, theirs }) if (s != null) WornColours(s);
         }
 
         private const string OverlayName = "fmkitpicker-shirt";
