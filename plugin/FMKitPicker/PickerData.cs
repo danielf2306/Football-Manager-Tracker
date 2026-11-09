@@ -318,7 +318,7 @@ namespace FMKitPicker
                 taken.AddRange(gk.Take(3).Where(k => k != null).Select(k => k!.Shirt));
                 var home = team == s.MyTeam ? s.MyKits[0] : s.OppKits[0];
                 var clubColours = new List<uint>();
-                if (KitImages.PathOf(team, 0) != null && KitImages.Sample(team, 0) is { } pic) clubColours.Add(pic.Shirt);
+                if (KitImages.PathOf(team, 0) != null && KitImages.Sample(team, 0) is { } homePic) clubColours.Add(homePic.Shirt);
                 if (home != null) { clubColours.Add(home.Shirt); clubColours.Add(home.Trim); }
                 var alts = GoalkeeperAlternatives.For(team, clubColours, taken, gk.Take(3).FirstOrDefault(k => k != null));
                 for (var j = 0; j < alts.Count && 3 + j < KitCache.GkKits; j++)
