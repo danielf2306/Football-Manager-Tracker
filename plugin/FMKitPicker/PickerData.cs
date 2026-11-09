@@ -304,22 +304,27 @@ namespace FMKitPicker
             // Every colour on the pitch: both clubs' outfield kits — shirt and trim, and the colours of
             // their pictures (FM's data can differ: HRG's home is black with red trim in FM, red in the
             // picture) — and both FM keepers.
-            var taken = new List<uint>();
-            foreach (var (team, kits) in new[] { (s.MyTeam, s.MyKits), (s.Opponent, s.OppKits) })
-                for (var k = 0; k < 3; k++)
-                {
-                    if (kits[k] is { } look) { taken.Add(look.Shirt); taken.Add(look.Trim); }
-                    if (KitImages.PathOf(team, k) != null && KitImages.Sample(team, k) is { } pic) { taken.Add(pic.Shirt); taken.Add(pic.Trim); }
-                }
-            taken.AddRange(s.MyGk.Take(3).Concat(s.OppGk.Take(3)).Where(k => k != null).Select(k => k!.Shirt));
             foreach (var (team, gk, has) in new[] { (s.MyTeam, s.MyGk, s.MyGkHas), (s.Opponent, s.OppGk, s.OppGkHas) })
             {
-                var alts = GoalkeeperAlternatives.For(team, taken, gk.Take(3).FirstOrDefault(k => k != null));
+                // The club's own colours: its kits (FM's shirt and trim, and their pictures' — FM's data
+                // can differ) and its FM keeper. The opponent's don't change what the club is offered.
+                var outfield = team == s.MyTeam ? s.MyKits : s.OppKits;
+                var taken = new List<uint>();
+                for (var k = 0; k < 3; k++)
+                {
+                    if (outfield[k] is { } look) { taken.Add(look.Shirt); taken.Add(look.Trim); }
+                    if (KitImages.PathOf(team, k) != null && KitImages.Sample(team, k) is { } pic) { taken.Add(pic.Shirt); taken.Add(pic.Trim); }
+                }
+                taken.AddRange(gk.Take(3).Where(k => k != null).Select(k => k!.Shirt));
+                var home = team == s.MyTeam ? s.MyKits[0] : s.OppKits[0];
+                var clubColours = new List<uint>();
+                if (KitImages.PathOf(team, 0) != null && KitImages.Sample(team, 0) is { } pic) clubColours.Add(pic.Shirt);
+                if (home != null) { clubColours.Add(home.Shirt); clubColours.Add(home.Trim); }
+                var alts = GoalkeeperAlternatives.For(team, clubColours, taken, gk.Take(3).FirstOrDefault(k => k != null));
                 for (var j = 0; j < alts.Count && 3 + j < KitCache.GkKits; j++)
                 {
                     gk[3 + j] = alts[j];
                     has[3 + j] = true;
-                    taken.Add(alts[j].Shirt);
                     KitCache.Remember(team, KitCache.GkOffset + 3 + j, alts[j]);
                 }
             }
