@@ -44,9 +44,55 @@ namespace FMKitPicker
                 }
                 catch (Exception e) { Plugin.Log.LogWarning("[images] reading the kits folder: " + e.Message); }
                 _index = index;
+                Index3d();
                 IndexLogos();
             }) { IsBackground = true, Name = "FMKitPicker kit images" }.Start();
         }
+
+        private static volatile Dictionary<(long team, string kind), string>? _textures3d;
+        private static readonly System.Text.RegularExpressions.Regex Texture3dName = new(
+            @"^k3d_(?<id>\d+)_(?<kind>home|away|third|goalkeeper)\.png$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        /// <summary>
+        /// The 3D kit textures of graphics\FM27_HEB\kits3d (and its subfolders, e.g. israel\):
+        /// k3d_&lt;teamId&gt;_home|away|third|goalkeeper.png — the goalkeeper's included, which FM's
+        /// own data doesn't have (it keeps one keeper kit a club, the same three times).
+        /// </summary>
+        private static void Index3d()
+        {
+            var found = new Dictionary<(long, string), string>();
+            try
+            {
+                var graphics = Path.GetDirectoryName(Folder.TrimEnd('\\', '/'));
+                var root = graphics == null ? null : Path.Combine(graphics, "FM27_HEB", "kits3d");
+                if (root != null && Directory.Exists(root))
+                {
+                    foreach (var f in Directory.EnumerateFiles(root, "k3d_*.png", SearchOption.AllDirectories))
+                    {
+                        var m = Texture3dName.Match(Path.GetFileName(f));
+                        if (m.Success && long.TryParse(m.Groups["id"].Value, out var id)) found.TryAdd((id, m.Groups["kind"].Value.ToLowerInvariant()), f);
+                    }
+                    Plugin.Log.LogInfo($"[images] {found.Count} 3D kit textures in {root} ({found.Keys.Count(k => k.Item2 == "goalkeeper")} goalkeepers')");
+                }
+                else Plugin.Log.LogInfo($"[images] no FM27_HEB\\kits3d folder{(root == null ? "" : " at " + root)}");
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[images] reading FM27_HEB\\kits3d: " + e.Message); }
+            _textures3d = found;
+        }
+
+        /// <summary>A club's 3D kit texture from FM27_HEB\kits3d — kind "home", "away", "third" or "goalkeeper" — or null.</summary>
+        public static string? Texture3dOf(long team, string kind)
+        {
+            var t = _textures3d;
+            return t != null && t.TryGetValue((team, kind), out var p) ? p : null;
+        }
+
+        /// <summary>
+        /// A kit's colours from its 3D texture (a flat UV layout, not a front picture): the commonest
+        /// colour of the whole texture is the shirt, the commonest clearly different one the trim.
+        /// </summary>
+        public static KitLook? SampleTexture(string path) => SampleFile(path, wholeImage: true, source: "k3d");
 
         private static volatile Dictionary<long, string>? _logos;
         private static readonly System.Text.RegularExpressions.Regex ConfigRecord = new(
@@ -189,7 +235,11 @@ namespace FMKitPicker
         public static KitLook? Sample(long team, int kit)
         {
             var path = PathOf(team, kit);
-            if (path == null) return null;
+            return path == null ? null : SampleFile(path, wholeImage: false, source: "image");
+        }
+
+        private static KitLook? SampleFile(string path, bool wholeImage, string source)
+        {
             lock (Sampled)
             {
                 if (Sampled.TryGetValue(path, out var known)) return known;
@@ -212,7 +262,7 @@ namespace FMKitPicker
                             int r = (int)((argb >> 16) & 255), g = (int)((argb >> 8) & 255), b = (int)(argb & 255);
                             var key = (r >> 4) << 8 | (g >> 4) << 4 | (b >> 4);
                             Count(all, key, r, g, b);
-                            if (gx > grid * 0.35 && gx < grid * 0.65 && gy > grid * 0.35 && gy < grid * 0.70) Count(chest, key, r, g, b);
+                            if (wholeImage || (gx > grid * 0.35 && gx < grid * 0.65 && gy > grid * 0.35 && gy < grid * 0.70)) Count(chest, key, r, g, b);
                         }
                         if (chest.Count > 0)
                         {
@@ -223,7 +273,7 @@ namespace FMKitPicker
                             look = new KitLook
                             {
                                 Shirt = shirt, Trim = trim, Outline = trim, Number = trim, NumberOutline = shirt,
-                                ShortsBg = shirt, ShortsFg = trim, SocksBg = shirt, SocksFg = trim, Source = "image",
+                                ShortsBg = shirt, ShortsFg = trim, SocksBg = shirt, SocksFg = trim, Source = source,
                             };
                         }
                     }

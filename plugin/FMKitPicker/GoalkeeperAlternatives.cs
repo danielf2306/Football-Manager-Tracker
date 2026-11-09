@@ -106,11 +106,18 @@ namespace FMKitPicker
         /// <param name="taken">The club's own colours: its kits (shirt, trim, pictures) and its FM keeper.</param>
         public static List<KitLook> For(long team, IList<uint> clubColours, IList<uint> taken, KitLook? clubKeeper, int count = 2)
         {
-            if (Clubs.TryGetValue(team, out var own))
-                return own.Take(count).Select(k => Kit(k.shirt, k.trim, clubKeeper)).ToList();
-            var family = Family(ClubColour(clubColours));
             var picked = new List<KitLook>();
             var avoid = new List<uint>(taken);
+            // goalkeeper-kits.txt first (skipping one the club already has, e.g. its own 3D keeper kit)
+            if (Clubs.TryGetValue(team, out var own))
+                foreach (var k in own)
+                {
+                    if (picked.Count == count) return picked;
+                    if (avoid.Count > 0 && avoid.Min(t => Distance(k.shirt, t)) < Clash) continue;
+                    avoid.Add(k.shirt);
+                    picked.Add(Kit(k.shirt, k.trim, clubKeeper));
+                }
+            var family = Family(ClubColour(clubColours));
             // the family's colours that clear the match first, then — should two not — any that clears it best
             var order = ByFamily[family].Concat(Colours.Keys.Except(ByFamily[family])).ToList();
             foreach (var name in order)
@@ -172,7 +179,7 @@ namespace FMKitPicker
         }
 
         /// <summary>How different two colours look: CIE76 ΔE in Lab (pink and grey of one lightness differ, as the eye sees).</summary>
-        private static double Distance(uint a, uint b)
+        public static double Distance(uint a, uint b)
         {
             var (l1, a1, b1) = Lab(a);
             var (l2, a2, b2) = Lab(b);

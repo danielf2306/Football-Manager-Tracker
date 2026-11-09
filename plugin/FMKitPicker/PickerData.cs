@@ -320,12 +320,31 @@ namespace FMKitPicker
                 var clubColours = new List<uint>();
                 if (KitImages.PathOf(team, 0) != null && KitImages.Sample(team, 0) is { } homePic) clubColours.Add(homePic.Shirt);
                 if (home != null) { clubColours.Add(home.Shirt); clubColours.Add(home.Trim); }
-                var alts = GoalkeeperAlternatives.For(team, clubColours, taken, gk.Take(3).FirstOrDefault(k => k != null));
-                for (var j = 0; j < alts.Count && 3 + j < KitCache.GkKits; j++)
+                // The club's own goalkeeper kit from its 3D texture (FM27_HEB\kits3d\…\k3d_<id>_goalkeeper.png)
+                // comes first — FM's data has only one keeper kit; then the colours that go with the club.
+                var first = 3;
+                var fmKeeper = gk.Take(3).FirstOrDefault(k => k != null);
+                if (KitImages.Texture3dOf(team, "goalkeeper") is { } gkTexture && KitImages.SampleTexture(gkTexture) is { } clubKeeper
+                    && gk.Take(3).All(k => k == null || GoalkeeperAlternatives.Distance(k.Shirt, clubKeeper.Shirt) > 20))
                 {
-                    gk[3 + j] = alts[j];
-                    has[3 + j] = true;
-                    KitCache.Remember(team, KitCache.GkOffset + 3 + j, alts[j]);
+                    var look = new KitLook
+                    {
+                        Shirt = clubKeeper.Shirt, Trim = clubKeeper.Trim, Outline = clubKeeper.Outline, Number = clubKeeper.Number,
+                        NumberOutline = clubKeeper.NumberOutline, ShortsBg = clubKeeper.ShortsBg, ShortsFg = clubKeeper.ShortsFg,
+                        SocksBg = clubKeeper.SocksBg, SocksFg = clubKeeper.SocksFg, Style = fmKeeper?.Style ?? 0, Source = "k3d",
+                    };
+                    gk[3] = look;
+                    has[3] = true;
+                    taken.Add(look.Shirt);
+                    KitCache.Remember(team, KitCache.GkOffset + 3, look);
+                    first = 4;
+                }
+                var alts = GoalkeeperAlternatives.For(team, clubColours, taken, fmKeeper, KitCache.GkKits - first);
+                for (var j = 0; j < alts.Count && first + j < KitCache.GkKits; j++)
+                {
+                    gk[first + j] = alts[j];
+                    has[first + j] = true;
+                    KitCache.Remember(team, KitCache.GkOffset + first + j, alts[j]);
                 }
             }
             ShirtArt.Warm(s.MyGk.Concat(s.OppGk)
