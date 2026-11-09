@@ -119,7 +119,7 @@ namespace FMKitPicker
             if (eager) { _shirtsChanged = false; _lastEager = DateTime.Now; _nextSearch = DateTime.MinValue; }
             _next = DateTime.Now.AddSeconds(1);
             var mine = MatchKits.Mine; var theirs = MatchKits.Theirs;
-            if (!ScreenWatch.MatchRunning || (mine == null && theirs == null)) { _scoreboard = null; Shirts.Clear(); return; }
+            if (!ScreenWatch.MatchRunning || (mine == null && theirs == null)) { _scoreboard = null; _loggedBoard = false; Shirts.Clear(); return; }
             try
             {
                 var root = NativeUi.MainRoot();
@@ -167,11 +167,19 @@ namespace FMKitPicker
 
         private static readonly Dictionary<IntPtr, bool> KeeperCache = new();
 
+        /// <summary>
+        /// The scorebug in the colours of the kits being worn — FM's own pick too, not only a kit the
+        /// picker changed: the colour chips (SIStyleSetter_{H|A}Colour{Primary|Secondary}) and the
+        /// thin team-colour bar beside each club's name. FM27 Heb Broadcast's scorebug reads its
+        /// team boxes from that bar (else the primary chip), so it follows.
+        /// </summary>
         private static void PaintScoreboard(object board, MatchKits.Side? mine, MatchKits.Side? theirs)
         {
+            MatchKits.Side? home = null, away = null;
             foreach (var s in new[] { mine, theirs })
             {
-                if (s == null || !s.Changed) continue;
+                if (s == null || s.Look.Source == "none") continue;
+                if (s.Home) home = s; else away = s;
                 var letter = s.Home ? "H" : "A";
                 foreach (var (part, colour) in new[] { ("Primary", s.Look.Shirt), ("Secondary", s.Look.Trim) })
                 {
@@ -180,6 +188,50 @@ namespace FMKitPicker
                     if (chip != null) Ui.Bg(chip, colour);
                 }
             }
+            if (home == null && away == null) return;
+
+            // The bar nearest each club's name (as Heb Broadcast picks it): narrow, tall, coloured.
+            var homeName = Ui.Find(board, e => Ui.Name(e) == "ClubHomeTeamText");
+            var awayName = Ui.Find(board, e => Ui.Name(e) == "ClubAwayTeamText");
+            if (homeName == null || awayName == null) return;
+            float hx = CentreX(homeName), ax = CentreX(awayName);
+            object? homeBar = null, awayBar = null;
+            float bestHome = float.MaxValue, bestAway = float.MaxValue;
+            foreach (var bar in Ui.FindAll(board, IsTeamBar))
+            {
+                var x = CentreX(bar);
+                float dh = Math.Abs(x - hx), da = Math.Abs(x - ax);
+                if (dh <= da && dh < bestHome) { bestHome = dh; homeBar = bar; }
+                else if (da < dh && da < bestAway) { bestAway = da; awayBar = bar; }
+            }
+            if (home != null && homeBar != null) Ui.Bg(homeBar, home.Look.Shirt);
+            if (away != null && awayBar != null) Ui.Bg(awayBar, away.Look.Shirt);
+            if (!_loggedBoard && (homeBar != null || awayBar != null))
+            {
+                _loggedBoard = true;
+                Plugin.Log.LogInfo($"[paint] scorebug in the worn kits' colours: home bar {(homeBar != null ? "found" : "not found")}, away bar {(awayBar != null ? "found" : "not found")}");
+            }
+        }
+
+        private static bool _loggedBoard;
+
+        private static float CentreX(object e)
+        {
+            var wb = Refl.Get(e, "worldBound");
+            return Convert.ToSingle(Refl.Get(wb, "x") ?? 0f) + Convert.ToSingle(Refl.Get(wb, "width") ?? 0f) / 2;
+        }
+
+        private static bool IsTeamBar(object e)
+        {
+            try
+            {
+                var wb = Refl.Get(e, "worldBound");
+                float w = Convert.ToSingle(Refl.Get(wb, "width") ?? 0f), h = Convert.ToSingle(Refl.Get(wb, "height") ?? 0f);
+                if (w < 3 || w > 20 || h < 18) return false;
+                var bg = Refl.Get(Refl.Get(e, "resolvedStyle"), "backgroundColor");
+                return Convert.ToSingle(Refl.Get(bg, "a") ?? 0f) > 0.5f;
+            }
+            catch { return false; }
         }
 
         private const string OverlayName = "fmkitpicker-shirt";
