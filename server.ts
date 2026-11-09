@@ -1308,7 +1308,9 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       : [];
     const seasonIds = (seasons as any[]).map((s: any) => s.id);
     let matches: any[] = [], matchPlayerStats: any[] = [], matchGoals: any[] = [],
-        seasonComps: any[] = [], seasonTrophies: any[] = [], players: any[] = [];
+        matchOppositionGoals: any[] = [],
+        seasonComps: any[] = [], seasonTrophies: any[] = [], players: any[] = [],
+        playerTransfers: any[] = [];
     if (seasonIds.length) {
       const ph = seasonIds.map(() => '?').join(',');
       matches = await db.all(`SELECT * FROM matches WHERE season_id IN (${ph})`, ...seasonIds) as any[];
@@ -1317,6 +1319,7 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
         const mph = matchIds.map(() => '?').join(',');
         matchPlayerStats = await db.all(`SELECT * FROM match_player_stats WHERE match_id IN (${mph})`, ...matchIds) as any[];
         matchGoals = await db.all(`SELECT * FROM match_goals WHERE match_id IN (${mph})`, ...matchIds) as any[];
+        matchOppositionGoals = await db.all(`SELECT * FROM match_opposition_goals WHERE match_id IN (${mph})`, ...matchIds) as any[];
         const playerIds = [...new Set(matchPlayerStats.map((s: any) => s.player_id))];
         if (playerIds.length) {
           players = await db.all(`SELECT * FROM players WHERE id IN (${playerIds.map(() => '?').join(',')})`, ...playerIds) as any[];
@@ -1324,6 +1327,7 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       }
       seasonComps = await db.all(`SELECT * FROM season_competitions WHERE season_id IN (${ph})`, ...seasonIds) as any[];
       seasonTrophies = await db.all(`SELECT * FROM season_trophies WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      playerTransfers = await db.all(`SELECT * FROM player_transfers WHERE season_id IN (${ph})`, ...seasonIds) as any[];
     }
     let leagueTableSnapshots: any[] = [], leagueTableEntries: any[] = [];
     if (seasonIds.length) {
@@ -1335,9 +1339,15 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       }
     }
     let teamPlacements: any[] = [];
+    let knockoutBrackets: any[] = [], knockoutTies: any[] = [];
     if (seasonIds.length) {
       const ph = seasonIds.map(() => '?').join(',');
       teamPlacements = await db.all(`SELECT * FROM team_historical_placements WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      knockoutBrackets = await db.all(`SELECT * FROM knockout_brackets WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      if (knockoutBrackets.length) {
+        const bracketIds = knockoutBrackets.map((b: any) => b.id);
+        knockoutTies = await db.all(`SELECT * FROM knockout_ties WHERE bracket_id IN (${bracketIds.map(() => '?').join(',')})`, ...bracketIds) as any[];
+      }
     }
     const hofEntries = tenures.length > 0
       ? await db.all(
@@ -1347,12 +1357,15 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       : [];
     const data = {
       version: 1, type: 'save', exported_at: new Date().toISOString(),
-      save: { name: save.name },
+      save: { name: save.name, game_version: save.game_version },
       tenures, seasons, players, matches, match_player_stats: matchPlayerStats,
-      match_goals: matchGoals, season_competitions: seasonComps,
+      match_goals: matchGoals, match_opposition_goals: matchOppositionGoals,
+      season_competitions: seasonComps,
       season_trophies: seasonTrophies, hall_of_fame: hofEntries,
       league_table_snapshots: leagueTableSnapshots, league_table_entries: leagueTableEntries,
       team_historical_placements: teamPlacements,
+      knockout_brackets: knockoutBrackets, knockout_ties: knockoutTies,
+      player_transfers: playerTransfers,
     };
     const safeName = save.name.replace(/[^a-zA-Z0-9_\-. ]/g, '').replace(/\s+/g, '_');
     res.setHeader('Content-Disposition', `attachment; filename="fm_save_${safeName}_${new Date().toISOString().slice(0, 10)}.json"`);
@@ -1365,8 +1378,10 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
 app.get('/api/saves/export-all', async (_req, res) => {
   try {
     const [saves, tenures, seasons, players, matches, matchPlayerStats, matchGoals,
+           matchOppositionGoals,
            seasonComps, seasonTrophies, seasonLeagueQuals, teamSeasonQuals,
            teamPlacements, hof, playerTransfers, leagueSnapshots, leagueEntries,
+           knockoutBrackets, knockoutTies,
            stadiums, knownClubs, preferences] = await Promise.all([
       db.all('SELECT * FROM saves'),
       db.all('SELECT * FROM tenures'),
@@ -1375,6 +1390,7 @@ app.get('/api/saves/export-all', async (_req, res) => {
       db.all('SELECT * FROM matches'),
       db.all('SELECT * FROM match_player_stats'),
       db.all('SELECT * FROM match_goals'),
+      db.all('SELECT * FROM match_opposition_goals'),
       db.all('SELECT * FROM season_competitions'),
       db.all('SELECT * FROM season_trophies'),
       db.all('SELECT * FROM season_league_qualifications'),
@@ -1384,6 +1400,8 @@ app.get('/api/saves/export-all', async (_req, res) => {
       db.all('SELECT * FROM player_transfers'),
       db.all('SELECT * FROM league_table_snapshots'),
       db.all('SELECT * FROM league_table_entries'),
+      db.all('SELECT * FROM knockout_brackets'),
+      db.all('SELECT * FROM knockout_ties'),
       db.all('SELECT * FROM stadiums'),
       db.all('SELECT * FROM known_clubs'),
       db.all('SELECT * FROM preferences'),
@@ -1399,6 +1417,7 @@ app.get('/api/saves/export-all', async (_req, res) => {
       matches,
       match_player_stats: matchPlayerStats,
       match_goals: matchGoals,
+      match_opposition_goals: matchOppositionGoals,
       season_competitions: seasonComps,
       season_trophies: seasonTrophies,
       season_league_qualifications: seasonLeagueQuals,
@@ -1408,6 +1427,8 @@ app.get('/api/saves/export-all', async (_req, res) => {
       player_transfers: playerTransfers,
       league_table_snapshots: leagueSnapshots,
       league_table_entries: leagueEntries,
+      knockout_brackets: knockoutBrackets,
+      knockout_ties: knockoutTies,
       stadiums,
       known_clubs: knownClubs,
       preferences,
@@ -1471,14 +1492,16 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
         shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls,
         crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork,
         final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation,
-        has_advanced_stats, stadium, fm_match_id, fm_team_stats)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        has_advanced_stats, stadium, fm_match_id, fm_team_stats,
+        weather, attendance, fm_potm, fm_potm_rating, fm_opposition_players, tactical_analysis)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         newSeasonId, m.created_at, m.opponent, m.competition,
         m.goals_for??0, m.goals_against??0, m.possession??0, m.xg??0, m.oppda??0, m.shot_conversion??0, m.match_date??null,
         m.shots_on_target??0, m.total_shots??0, m.penalties_won??0, m.penalties_scored??0, m.corners??0, m.fouls??0,
         m.crosses_completed??0, m.crosses_total??0, m.clear_cut_chances??0, m.pass_accuracy??0, m.woodwork??0,
         m.final_third_passes??0, m.offsides??0, m.own_goals??0, m.venue??'home', m.opponent_manager??null, m.opponent_formation??null,
-        m.has_advanced_stats ?? 1, m.stadium??null, m.fm_match_id ?? null, m.fm_team_stats ?? null);
+        m.has_advanced_stats ?? 1, m.stadium??null, m.fm_match_id ?? null, m.fm_team_stats ?? null,
+        m.weather ?? null, m.attendance ?? null, m.fm_potm ?? null, m.fm_potm_rating ?? null, m.fm_opposition_players ?? null, m.tactical_analysis ?? null);
       matchIdMap[m.id] = mRes.lastInsertRowid;
     }
 
@@ -1497,9 +1520,9 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
         if (!nMatchId || !nPlayerId) return null;
         return [nMatchId, nPlayerId, mps.goals||0, mps.assists||0, mps.rating||0, mps.yellow_cards||0, mps.red_cards||0, mps.position||null,
           mps.minutes_played ?? null, mps.started ?? null, mps.sub_on_minute ?? null, mps.sub_off_minute ?? null, mps.fm_stats ?? null,
-          mps.yellow_card_minute ?? null, mps.red_card_minute ?? null];
+          mps.yellow_card_minute ?? null, mps.red_card_minute ?? null, mps.event_stats ?? null];
       }).filter(Boolean) as any[][];
-    await batchInsert(mpsRows, 'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards, position, minutes_played, started, sub_on_minute, sub_off_minute, fm_stats, yellow_card_minute, red_card_minute)', 15);
+    await batchInsert(mpsRows, 'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards, position, minutes_played, started, sub_on_minute, sub_off_minute, fm_stats, yellow_card_minute, red_card_minute, event_stats)', 16);
 
     const mgRows = (data.match_goals || [])
       .map((g: any) => {
@@ -1554,6 +1577,48 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
       .map((p: any) => { const nId = seasonIdMap[p.season_id]; return nId ? [nId, p.team_name, p.division||null, p.position||null, p.notes||null] : null; })
       .filter(Boolean) as any[][];
     await batchInsert(thpRows, 'INSERT INTO team_historical_placements (season_id, team_name, division, position, notes)', 5);
+
+    // Opposition scorers per match
+    const mogRows = (data.match_opposition_goals || [])
+      .map((g: any) => {
+        const nMatchId = matchIdMap[g.match_id];
+        if (!nMatchId) return null;
+        return [nMatchId, g.scorer_name || '', g.minute ?? null, g.is_penalty || 0];
+      }).filter(Boolean) as any[][];
+    await batchInsert(mogRows, 'INSERT INTO match_opposition_goals (match_id, scorer_name, minute, is_penalty)', 4);
+
+    // Knockout brackets and ties
+    const bracketIdMap: Record<number, number | bigint> = {};
+    for (const b of (data.knockout_brackets || [])) {
+      const nSeasonId = seasonIdMap[b.season_id];
+      if (!nSeasonId) continue;
+      const bRes = await tx.run(
+        'INSERT INTO knockout_brackets (season_id, competition, source, uploaded_at) VALUES (?,?,?,?)',
+        nSeasonId, b.competition || null, b.source || null, b.uploaded_at || new Date().toISOString());
+      bracketIdMap[b.id] = bRes.lastInsertRowid;
+    }
+    const ktRows = (data.knockout_ties || [])
+      .map((t: any) => {
+        const nBracketId = bracketIdMap[t.bracket_id];
+        if (!nBracketId) return null;
+        return [nBracketId, t.round || null, t.home_team || null, t.away_team || null,
+          t.home_score_leg1 ?? null, t.away_score_leg1 ?? null,
+          t.home_score_leg2 ?? null, t.away_score_leg2 ?? null,
+          t.home_score_agg ?? null, t.away_score_agg ?? null,
+          t.winner_team || null, t.slot ?? null];
+      }).filter(Boolean) as any[][];
+    await batchInsert(ktRows, 'INSERT INTO knockout_ties (bracket_id, round, home_team, away_team, home_score_leg1, away_score_leg1, home_score_leg2, away_score_leg2, home_score_agg, away_score_agg, winner_team, slot)', 12);
+
+    // Player transfers (per-save)
+    const ptRows = (data.player_transfers || [])
+      .map((t: any) => {
+        const nPlayerId = t.player_id ? (playerIdMap[t.player_id] ?? null) : null;
+        const nSeasonId = t.season_id ? (seasonIdMap[t.season_id] ?? null) : null;
+        if (!nPlayerId) return null;
+        return [nPlayerId, t.transfer_type || null, t.club_name || null, t.fee || null,
+          nSeasonId, newSaveId, t.transfer_date || null];
+      }).filter(Boolean) as any[][];
+    await batchInsert(ptRows, 'INSERT INTO player_transfers (player_id, transfer_type, club_name, fee, season_id, save_id, transfer_date)', 7);
   });
 
   return { saveId: newSaveId, seasons: Object.keys(seasonIdMap).length, matches: Object.keys(matchIdMap).length };
@@ -1568,12 +1633,16 @@ app.post('/api/saves/import', async (req, res) => {
       const allMatches = data.matches || [];
       const allMps = data.match_player_stats || [];
       const allMg = data.match_goals || [];
+      const allMog = data.match_opposition_goals || [];
       const allSc = data.season_competitions || [];
       const allSt = data.season_trophies || [];
       const allHof = data.hall_of_fame || [];
       const allSnapshots = data.league_table_snapshots || [];
       const allEntries = data.league_table_entries || [];
       const allPlacements = data.team_historical_placements || [];
+      const allBrackets = data.knockout_brackets || [];
+      const allTies = data.knockout_ties || [];
+      const allTransfers = data.player_transfers || [];
       const allPlayers = data.players || [];
       let totalSeasons = 0, totalMatches = 0, lastSaveId: number | bigint = 0;
       for (const save of data.saves) {
@@ -1585,23 +1654,31 @@ app.post('/api/saves/import', async (req, res) => {
         const matchIds = new Set(matches.map((m: any) => m.id));
         const mps = allMps.filter((r: any) => matchIds.has(r.match_id));
         const mg = allMg.filter((r: any) => matchIds.has(r.match_id));
+        const mog = allMog.filter((r: any) => matchIds.has(r.match_id));
         const sc = allSc.filter((r: any) => seasonIds.has(r.season_id));
         const st = allSt.filter((r: any) => seasonIds.has(r.season_id));
         const snapshots = allSnapshots.filter((r: any) => seasonIds.has(r.season_id));
         const snapshotIds = new Set(snapshots.map((s: any) => s.id));
         const entries = allEntries.filter((r: any) => snapshotIds.has(r.snapshot_id));
         const placements = allPlacements.filter((r: any) => seasonIds.has(r.season_id));
+        const brackets = allBrackets.filter((r: any) => seasonIds.has(r.season_id));
+        const bracketIds = new Set(brackets.map((b: any) => b.id));
+        const ties = allTies.filter((r: any) => bracketIds.has(r.bracket_id));
+        const transfers = allTransfers.filter((r: any) => seasonIds.has(r.season_id));
         const teamNames = new Set(tenures.map((t: any) => t.team_name));
         const hof = allHof.filter((r: any) => teamNames.has(r.team_name));
         const playerIds = new Set(mps.map((r: any) => r.player_id));
         const players = allPlayers.filter((p: any) => playerIds.has(p.id));
         const perSave = {
-          type: 'save' as const, save: { name: save.name },
+          type: 'save' as const, save: { name: save.name, game_version: save.game_version },
           tenures, seasons, players, matches,
           match_player_stats: mps, match_goals: mg,
+          match_opposition_goals: mog,
           season_competitions: sc, season_trophies: st,
           hall_of_fame: hof, league_table_snapshots: snapshots,
           league_table_entries: entries, team_historical_placements: placements,
+          knockout_brackets: brackets, knockout_ties: ties,
+          player_transfers: transfers,
         };
         const inner = await importSingleSave(perSave);
         totalSeasons += inner.seasons; totalMatches += inner.matches; lastSaveId = inner.saveId;
