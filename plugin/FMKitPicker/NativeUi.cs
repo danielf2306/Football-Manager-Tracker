@@ -24,6 +24,15 @@ namespace FMKitPicker
         private const string ButtonName = "fmkitpicker-button", OverlayName = "fmkitpicker-overlay";
         private static readonly string[] Labels = { "Auto", "Home", "Away", "Third" };
         private static readonly string[] GkLabels = { "Auto", "Home", "Away", "Third", "Alt 1", "Alt 2" };
+
+        /// <summary>A goalkeeper tile's name: "Club" for the club's own keeper kit from FM27_HEB\kits3d, else Home / Away / Third / Alt n.</summary>
+        private static string GkLabel(int sel, KitLook?[] kits)
+        {
+            if (sel >= 4 && sel - 1 < kits.Length && kits[sel - 1]?.Source == "k3d") return "Club";
+            var alts = 0;
+            for (var i = 3; i < sel - 1 && i < kits.Length; i++) if (kits[i]?.Source != "k3d") alts++;
+            return sel >= 4 ? $"Alt {alts + 1}" : GkLabels[sel];
+        }
         private static readonly uint Accent = Native.Rgb(214, 25, 104);
 
         public static volatile bool ToggleRequested;
@@ -193,7 +202,7 @@ namespace FMKitPicker
                     Opponent = _shown.Opponent, MyTeam = _shown.MyTeam, My = _my - 1, Opp = _opp - 1, MyGk = _myGk - 1, OppGk = _oppGk - 1,
                 };
                 ScreenWatch.ChoiceUsed = false;
-                Plugin.Log.LogInfo($"[picker] Ready: my team {Labels[_my]} (goalkeeper {GkLabels[_myGk]}), opponent ({_shown.Opponent}) {Labels[_opp]} (goalkeeper {GkLabels[_oppGk]}) — applied when the match loads");
+                Plugin.Log.LogInfo($"[picker] Ready: my team {Labels[_my]} (goalkeeper {GkLabel(_myGk, _shown.MyGk)}), opponent ({_shown.Opponent}) {Labels[_opp]} (goalkeeper {GkLabel(_oppGk, _shown.OppGk)}) — applied when the match loads");
             }
             if (_overlay != null) Ui.Detach(_overlay);
             _overlay = null; _panel = null;
@@ -374,7 +383,7 @@ namespace FMKitPicker
             Ui.Add(row, Arrow("›", () => side.Pick(Step(side.Sel, 1, side.Has))));
             Ui.Add(col, row);
             var label = Ui.Label(side.Sel == 0 ? "Auto — FM decides"
-                : side.Gk ? (side.Sel > 3 ? GkLabels[side.Sel] + " — goalkeeper kit" : GkLabels[side.Sel] + " goalkeeper kit")
+                : side.Gk ? (side.Sel > 3 ? GkLabel(side.Sel, side.Kits) + " — goalkeeper kit" : GkLabels[side.Sel] + " goalkeeper kit")
                 : Labels[side.Sel] + " kit", "sitext global-text-primary heading-small-16px");
             Ui.Px(label, "marginTop", 10);
             Ui.Add(col, label);
@@ -448,7 +457,10 @@ namespace FMKitPicker
             Ui.Add(head, Ui.El(classes: "flex-grow-class"));
             var count = side.Has.Count(h => h);
             var fromFm = side.Gk ? side.Has.Take(3).Count(h => h) : 0;
-            Ui.Add(head, Ui.Label(side.Gk ? $"{fromFm} from FM + {count - fromFm} alternative{(count - fromFm == 1 ? "" : "s")}" : $"{1 + count} kits", "sitext body-small-12px-regular global-text-secondary"));
+            var club = side.Gk && side.Kits.Skip(3).Any(k => k?.Source == "k3d") ? 1 : 0;
+            var altCount = count - fromFm - club;
+            Ui.Add(head, Ui.Label(side.Gk ? $"{fromFm} from FM{(club > 0 ? " + the club's" : "")} + {altCount} alternative{(altCount == 1 ? "" : "s")}" : $"{1 + count} kits",
+                "sitext body-small-12px-regular global-text-secondary"));
             Ui.Add(col, head);
 
             var row = Ui.El(classes: "row-direction-normal");
@@ -468,7 +480,7 @@ namespace FMKitPicker
                 Ui.Px(art, "width", 76); Ui.Px(art, "height", 76);
                 Kit(art, side.Team, i, side.Kits, 76, side.Gk);
                 Ui.Add(tile, art);
-                Ui.Add(tile, Ui.Label(side.Gk ? GkLabels[i] : Labels[i], selected ? "sitext label-md global-text-primary" : "sitext body-small-12px-regular global-text-secondary"));
+                Ui.Add(tile, Ui.Label(side.Gk ? GkLabel(i, side.Kits) : Labels[i], selected ? "sitext label-md global-text-primary" : "sitext body-small-12px-regular global-text-secondary"));
                 if (selected)
                 {
                     var badge = Ui.Label("IN USE", "sitext body-small-12px-regular white");
