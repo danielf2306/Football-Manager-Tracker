@@ -13,7 +13,7 @@ namespace FMStadiumCamera
     {
         public const string Guid = "com.fmstats.stadiumcamera";
         public const string Name = "FM Stadium Camera";
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
     }
 
     /// <summary>
@@ -33,6 +33,7 @@ namespace FMStadiumCamera
     /// stadium or the stadium plugin changes.
     /// </summary>
     [BepInPlugin(PluginInfo.Guid, PluginInfo.Name, PluginInfo.Version)]
+    [BepInDependency("il.heb.fm27.stadiums", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BasePlugin
     {
         internal static new ManualLogSource Log = null!;
@@ -42,6 +43,7 @@ namespace FMStadiumCamera
         internal static ConfigEntry<float> HeadRoom = null!;
         internal static ConfigEntry<float> Margin = null!;
         internal static ConfigEntry<float> MaxNear = null!;
+        internal static ConfigEntry<bool> CrowdFixEnabled = null!;
 
         public override void Load()
         {
@@ -59,8 +61,12 @@ namespace FMStadiumCamera
             MaxNear = Config.Bind("Camera", "MaxNear", 120f,
                 "The near plane never goes further than this.");
 
-            if (!Enabled.Value) { Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} disabled in config"); return; }
+            CrowdFixEnabled = Config.Bind("CrowdFix", "Enabled", true,
+                "Fix FM27 Heb Stadiums' premium crowd vanishing from the second match of a session (stale fan meshes in its draw buckets).");
+
             var harmony = new Harmony(PluginInfo.Guid);
+            if (CrowdFixEnabled.Value) CrowdFix.Install(harmony);
+            if (!Enabled.Value) { Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version}: camera clipping disabled in config"); return; }
             Clip.Install(harmony);
             Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} loaded");
         }
@@ -224,7 +230,7 @@ namespace FMStadiumCamera
             }
         }
 
-        private static Type? FindType(string fullName)
+        internal static Type? FindType(string fullName)
         {
             foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
             {
