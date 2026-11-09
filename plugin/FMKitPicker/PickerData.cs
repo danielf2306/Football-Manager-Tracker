@@ -103,8 +103,8 @@ namespace FMKitPicker
 
         /// <summary>Goalkeeper kits are kept as kit 3 (Home GK), 4 (Away GK), 5 (Third GK).</summary>
         public const int GkOffset = 3;
-        /// <summary>FM's three goalkeeper kits and two alternatives (GoalkeeperAlternatives).</summary>
-        public const int GkKits = 5;
+        /// <summary>FM's three goalkeeper kits, then the club's own from its 3D textures (up to three) and the alternatives (GoalkeeperAlternatives).</summary>
+        public const int GkKits = 7;
 
         public static KitLook? Get(long team, int kit)
         {
@@ -206,6 +206,7 @@ namespace FMKitPicker
 
         private static void OnMatchGone()
         {
+            GkProbe.Reset();
             MatchKits.Clear();
             if (Choice != null && ChoiceUsed) { Choice = null; ChoiceUsed = false; Plugin.Log.LogInfo("[picker] match over — the kit choice is back to Auto"); }
         }
@@ -283,8 +284,9 @@ namespace FMKitPicker
 
             for (var k = 1; k < 3; k++)
             {
-                s.MyHas[k] = s.MyKits[k] != null || KitImages.PathOf(s.MyTeam, k) != null || HasKit(s.MyTeam, k);
-                s.OppHas[k] = s.OppKits[k] != null || KitImages.PathOf(s.Opponent, k) != null || HasKit(s.Opponent, k);
+                var kind = k == 1 ? "away" : "third";
+                s.MyHas[k] = s.MyKits[k] != null || KitImages.PathOf(s.MyTeam, k) != null || KitImages.Texture3dOf(s.MyTeam, kind) != null || HasKit(s.MyTeam, k);
+                s.OppHas[k] = s.OppKits[k] != null || KitImages.PathOf(s.Opponent, k) != null || KitImages.Texture3dOf(s.Opponent, kind) != null || HasKit(s.Opponent, k);
             }
 
             // The goalkeeper kits — only what FM has (KitBinder asks for them), nothing added.
@@ -324,22 +326,28 @@ namespace FMKitPicker
                 // comes first — FM's data has only one keeper kit; then the colours that go with the club.
                 var first = 3;
                 var fmKeeper = gk.Take(3).FirstOrDefault(k => k != null);
-                if (KitImages.Texture3dOf(team, "goalkeeper") is { } gkTexture && KitImages.SampleTexture(gkTexture) is { } clubKeeper
-                    && gk.Take(3).All(k => k == null || GoalkeeperAlternatives.Distance(k.Shirt, clubKeeper.Shirt) > 20))
+                for (var j = first; j < KitCache.GkKits; j++) { gk[j] = null; has[j] = false; }
+                var offered = gk.Take(3).Where(k => k != null).Select(k => k!.Shirt).ToList();
+                foreach (var kind in new[] { "gk_home", "gk_away", "gk_third" })
                 {
+                    if (first >= KitCache.GkKits - 1) break; // keep a place for one alternative
+                    if (KitImages.Texture3dOf(team, kind) is not { } gkTexture || KitImages.SampleTexture(gkTexture) is not { } clubKeeper) continue;
+                    if (offered.Any(c => GoalkeeperAlternatives.Distance(c, clubKeeper.Shirt) <= 20)) continue; // the same as one already offered
                     var look = new KitLook
                     {
                         Shirt = clubKeeper.Shirt, Trim = clubKeeper.Trim, Outline = clubKeeper.Outline, Number = clubKeeper.Number,
                         NumberOutline = clubKeeper.NumberOutline, ShortsBg = clubKeeper.ShortsBg, ShortsFg = clubKeeper.ShortsFg,
                         SocksBg = clubKeeper.SocksBg, SocksFg = clubKeeper.SocksFg, Style = fmKeeper?.Style ?? 0, Source = "k3d",
                     };
-                    gk[3] = look;
-                    has[3] = true;
+                    gk[first] = look;
+                    has[first] = true;
+                    offered.Add(look.Shirt);
                     taken.Add(look.Shirt);
-                    KitCache.Remember(team, KitCache.GkOffset + 3, look);
-                    first = 4;
+                    KitCache.Remember(team, KitCache.GkOffset + first, look);
+                    first++;
                 }
-                var alts = GoalkeeperAlternatives.For(team, clubColours, taken, fmKeeper, KitCache.GkKits - first);
+                // one alternative after the club's own keeper kits; two when it has none
+                var alts = GoalkeeperAlternatives.For(team, clubColours, taken, fmKeeper, first > 3 ? 1 : 2);
                 for (var j = 0; j < alts.Count && first + j < KitCache.GkKits; j++)
                 {
                     gk[first + j] = alts[j];

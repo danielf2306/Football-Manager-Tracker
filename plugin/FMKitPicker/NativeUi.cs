@@ -23,15 +23,16 @@ namespace FMKitPicker
     {
         private const string ButtonName = "fmkitpicker-button", OverlayName = "fmkitpicker-overlay";
         private static readonly string[] Labels = { "Auto", "Home", "Away", "Third" };
-        private static readonly string[] GkLabels = { "Auto", "Home", "Away", "Third", "Alt 1", "Alt 2" };
+        private static readonly string[] GkLabels = { "Auto", "Home", "Away", "Third" };
 
         /// <summary>A goalkeeper tile's name: "Club" for the club's own keeper kit from FM27_HEB\kits3d, else Home / Away / Third / Alt n.</summary>
         private static string GkLabel(int sel, KitLook?[] kits)
         {
-            if (sel >= 4 && sel - 1 < kits.Length && kits[sel - 1]?.Source == "k3d") return "Club";
-            var alts = 0;
-            for (var i = 3; i < sel - 1 && i < kits.Length; i++) if (kits[i]?.Source != "k3d") alts++;
-            return sel >= 4 ? $"Alt {alts + 1}" : GkLabels[sel];
+            if (sel < 4) return GkLabels[Math.Max(0, sel)];
+            var club = sel - 1 < kits.Length && kits[sel - 1]?.Source == "k3d";
+            var n = 1;
+            for (var i = 3; i < sel - 1 && i < kits.Length; i++) if (kits[i] != null && (kits[i]!.Source == "k3d") == club) n++;
+            return club ? (n == 1 ? "Club" : $"Club {n}") : $"Alt {n}";
         }
         private static readonly uint Accent = Native.Rgb(214, 25, 104);
 
@@ -457,7 +458,7 @@ namespace FMKitPicker
             Ui.Add(head, Ui.El(classes: "flex-grow-class"));
             var count = side.Has.Count(h => h);
             var fromFm = side.Gk ? side.Has.Take(3).Count(h => h) : 0;
-            var club = side.Gk && side.Kits.Skip(3).Any(k => k?.Source == "k3d") ? 1 : 0;
+            var club = side.Gk ? side.Kits.Skip(3).Count(k => k?.Source == "k3d") : 0;
             var altCount = count - fromFm - club;
             Ui.Add(head, Ui.Label(side.Gk ? $"{fromFm} from FM{(club > 0 ? " + the club's" : "")} + {altCount} alternative{(altCount == 1 ? "" : "s")}" : $"{1 + count} kits",
                 "sitext body-small-12px-regular global-text-secondary"));
@@ -465,20 +466,24 @@ namespace FMKitPicker
 
             var row = Ui.El(classes: "row-direction-normal");
             Ui.Px(row, "marginTop", 14);
+            // as many tiles as fit the half (the goalkeepers can have seven)
+            var shown = 1 + side.Has.Count(h => h);
+            var tileW = Math.Min(104f, 560f / shown - 10f);
+            var artSize = Math.Min(76f, tileW - 20f);
             for (var i = 0; i <= side.Has.Length; i++)
             {
                 var k = i;
                 if (i > 0 && !side.Has[i - 1]) continue;
                 var selected = i == side.Sel;
                 var tile = Ui.Button(() => side.Pick(k), "sibutton align-items-center");
-                Ui.Px(tile, "width", 104); Ui.Px(tile, "height", 112); Ui.Px(tile, "marginRight", 10);
+                Ui.Px(tile, "width", tileW); Ui.Px(tile, "height", 112); Ui.Px(tile, "marginRight", 10);
                 Ui.Pad(tile, 6);
                 Ui.Radius(tile, 10);
                 Ui.Bg(tile, Native.Rgb(255, 255, 255), selected ? 0.10f : 0.04f);
                 Ui.Border(tile, selected ? 2 : 1, selected ? side.Colour == 0 ? Accent : Brighten(side.Colour) : Native.Rgb(70, 80, 104));
                 var art = Ui.El(classes: "align-items-center justify-content-center");
-                Ui.Px(art, "width", 76); Ui.Px(art, "height", 76);
-                Kit(art, side.Team, i, side.Kits, 76, side.Gk);
+                Ui.Px(art, "width", artSize); Ui.Px(art, "height", artSize);
+                Kit(art, side.Team, i, side.Kits, artSize, side.Gk);
                 Ui.Add(tile, art);
                 Ui.Add(tile, Ui.Label(side.Gk ? GkLabel(i, side.Kits) : Labels[i], selected ? "sitext label-md global-text-primary" : "sitext body-small-12px-regular global-text-secondary"));
                 if (selected)
