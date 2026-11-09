@@ -408,6 +408,28 @@ insensitive key) — so the card, team page and report all find the meetings.
   before the pipeline and back-fill (`applyNameAliases`), so the next
   match lands on him even from a report without FM ids.
 
+- **The app inside FM** (0.10.0, read-only): `MatchPreview.cs` adds a
+  "Match Data" button to FM's Team Selection title bar (FMKitPicker's
+  UI-Toolkit approach, ported as `GameUi.cs`; F8 too) that opens a panel
+  over FM from `GET /api/plugin/pre-match?opponent=&venue=` — rows built
+  server-side by the pure `preMatchPanel()` (`src/gamePanel.ts`, English
+  only: FM draws Hebrew back to front) from `preMatchData()` in server.ts,
+  the same builder as the app's `/api/seasons/:id/pre-match`: the
+  forecast (`predictMatch`, Poisson on our season + their table row +
+  venue + H2H, `src/matchPrediction.ts`), head-to-head, milestones within
+  reach (`nearMilestones`) and the scouting report's English points
+  (`POST /api/plugin/scouting-report` writes one). `GameToasts.cs` pops up
+  the pushes a plugin POST fired: `sendPush` notes each one it really
+  sends on the request tally (`noteFiredPush`, `src/requestTiming.ts`)
+  and the plugin router adds them as `toasts` (`gameToasts()` drops the
+  bookkeeping categories and emoji).
+- **Claude-written texts** (`src/aiWriting.ts`, stored in `ai_texts` by
+  kind + ref_key so nothing is paid for twice): the Hebrew pundit voice
+  `HEBREW_PUNDIT_SYSTEM` (shared with the match analysis), the scouting
+  report (`write_scouting_report` tool → `report_he` for PreMatchSheet +
+  `key_points_en` for the game; per season + `clubKey(opponent)`) and the
+  season column (`/api/seasons/:id/article`, SeasonArticleSheet from the
+  season ⋯ menu). UI pieces in `src/v2/components/ClaudeText.tsx`.
 - **Auth**: `Authorization: Bearer <PLUGIN_TOKEN>`; the router is mounted
   *before* the cookie gate. A logged-in browser session is accepted too.
 - **Names that always mean one player** (`src/nameAliases.ts`):

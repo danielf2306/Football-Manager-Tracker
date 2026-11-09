@@ -15,7 +15,7 @@
    ────────────────────────────────────────────────────────────────────── */
 
 import type { Db } from './db-wrapper.js';
-import { timed } from './requestTiming.js';
+import { timed, noteFiredPush } from './requestTiming.js';
 
 /** The categories the UI + rule engine agree on. Kept in code (not the DB)
  *  so a mistyped category can't silently disable pushes.
@@ -353,6 +353,7 @@ async function sendPushNow(
   if (await alreadySent(db, message.eventKey)) {
     return { delivered: false, reason: 'already sent' };
   }
+  noteFiredPush(message);
 
   const devices = (await db.all(
     'SELECT device_token FROM push_devices WHERE enabled = 1',

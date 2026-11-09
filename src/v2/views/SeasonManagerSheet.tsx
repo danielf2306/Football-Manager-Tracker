@@ -69,6 +69,8 @@ export type SeasonManagerSheetProps = {
   onImportCsv?: () => void;
   /** Open the V9 monthly-summary recap for this season. */
   onMonthlySummary?: () => void;
+  /** Open the Claude-written season column (SeasonArticleSheet). */
+  onSeasonArticle?: () => void;
   /** Open the V9 season-level clutch-players breakdown. */
   onClutch?: () => void;
 };
@@ -98,6 +100,7 @@ export function SeasonManagerSheet({
   onShareCard,
   onImportCsv,
   onMonthlySummary,
+  onSeasonArticle,
   onClutch,
 }: SeasonManagerSheetProps) {
   const [mode, setMode] = React.useState<Mode>('menu');
@@ -217,6 +220,7 @@ export function SeasonManagerSheet({
             onShareCard={onShareCard}
             onImportCsv={onImportCsv}
             onMonthlySummary={onMonthlySummary ? () => { onClose(); onMonthlySummary(); } : undefined}
+            onSeasonArticle={onSeasonArticle ? () => { onClose(); onSeasonArticle(); } : undefined}
             onClutch={onClutch ? () => { onClose(); onClutch(); } : undefined}
           />
         )}
@@ -324,6 +328,7 @@ function Menu({
   onShareCard,
   onImportCsv,
   onMonthlySummary,
+  onSeasonArticle,
   onClutch,
 }: {
   activeSeason: ActiveSeason | null;
@@ -344,6 +349,7 @@ function Menu({
   onShareCard?: () => void;
   onImportCsv?: () => void;
   onMonthlySummary?: () => void;
+  onSeasonArticle?: () => void;
   onClutch?: () => void;
 }) {
   return (
@@ -439,6 +445,15 @@ function Menu({
           description="Month-by-month recap — record, averages, Player of the Month, best & worst result."
           icon="🗓"
           onClick={onMonthlySummary}
+        />
+      )}
+
+      {activeSeason && onSeasonArticle && (
+        <ActionRow
+          title="Season column"
+          description="Claude writes a newspaper column on the season so far — the record, who led, the big moments."
+          icon="📰"
+          onClick={onSeasonArticle}
         />
       )}
 
