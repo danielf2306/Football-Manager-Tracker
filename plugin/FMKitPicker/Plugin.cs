@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.11.0";
+        public const string Version = "0.11.1";
     }
 
     /// <summary>
@@ -322,6 +322,7 @@ namespace FMKitPicker
                 if (!firstCall) return; // once per match (15 components initialise)
                 KitSwap.MatchMyTeam = myTeam;
                 KitSwap.MatchOpponent = opponent;
+                KitSwap.MatchMyHome = userTeam != 1;
                 var myField = userTeam == 1 ? "awayTeamKit" : "homeTeamKit";
                 var oppField = userTeam == 1 ? "homeTeamKit" : "awayTeamKit";
                 var myLook = ChosenLook(myTeam, my);

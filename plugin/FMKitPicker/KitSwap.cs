@@ -31,6 +31,8 @@ namespace FMKitPicker
 
         /// <summary>Teams of the match being set up (KitOverride) — the config's kits apply to them.</summary>
         public static long MatchMyTeam, MatchOpponent;
+        /// <summary>Whether our club is the home side of the match being played.</summary>
+        public static bool MatchMyHome = true;
 
         public static void Install(Harmony harmony)
         {

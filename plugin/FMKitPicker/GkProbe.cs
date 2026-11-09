@@ -47,20 +47,47 @@ namespace FMKitPicker
             if (!true.Equals(Refl.Get(setup, "IsGoalkeeper"))) return;
             if (Refl.Get(setup, "licensedTextureResourceID") is string already && already.Length > 0) return;
             var homeSide = Convert.ToInt32(Refl.Get(setup, "teamID") ?? -1) == 0;
+            var number = Refl.Get(setup, "shirtNumber");
             var side = MatchKits.Mine is { } m && m.Home == homeSide ? m : MatchKits.Theirs is { } t && t.Home == homeSide ? t : null;
-            if (side?.Gk is not { Source: "k3d" }) return; // only the club's own keeper kit, chosen in the picker
-            var resource = Candidates(side.Team).FirstOrDefault(Exists);
+            long team;
+            KitLook? keeperKit;
+            if (side != null) { team = side.Team; keeperKit = side.Gk; }
+            else if (ScreenWatch.Choice is { } c && (KitSwap.MatchMyTeam > 0 || KitSwap.MatchOpponent > 0))
+            {
+                // The match kits aren't recorded yet: the picker's choice, by the clubs the kit override saw.
+                var mine = (KitSwap.MatchMyHome == homeSide);
+                team = mine ? KitSwap.MatchMyTeam : KitSwap.MatchOpponent;
+                var chosen = mine ? c.MyGk : c.OppGk;
+                keeperKit = chosen >= 0 ? KitCache.Get(team, KitCache.GkOffset + chosen) : null;
+            }
+            else
+            {
+                Plugin.Log.LogInfo($"[keeper] {(homeSide ? "home" : "away")} keeper (no.{number}): the match's kits aren't known yet — his kit stays FM's");
+                return;
+            }
+            if (keeperKit is not { Source: "k3d" })
+            {
+                Plugin.Log.LogInfo($"[keeper] team {team}'s keeper (no.{number}): the chosen keeper kit is {(keeperKit == null ? "FM's (Auto)" : "'" + keeperKit.Source + "' colours")}, not the club's own — FM builds it from colours");
+                return;
+            }
+            var resource = Candidates(team).FirstOrDefault(Exists);
             if (resource == null)
             {
-                Plugin.Log.LogInfo($"[keeper] team {side.Team}: no goalkeeper texture registered with FM (kit3d_{side.Team}_goalkeeper …) — his colour kit stays");
+                Plugin.Log.LogInfo($"[keeper] team {team}: no goalkeeper texture registered with FM (kit3d_{team}_goalkeeper …) — his colour kit stays");
                 return;
             }
             var prop = setup.GetType().GetProperty("licensedTextureResourceID");
             var back = routine.GetType().GetProperty("characterSetup");
-            if (prop == null || back == null || !prop.CanWrite || !back.CanWrite) return;
+            if (prop == null || back == null || !prop.CanWrite || !back.CanWrite)
+            {
+                Plugin.Log.LogInfo("[keeper] the keeper's setup can't be written — his colour kit stays");
+                return;
+            }
             prop.SetValue(setup, resource);
             back.SetValue(routine, setup); // the setup is a copy: write it back into the routine
-            Plugin.Log.LogInfo($"[keeper] team {side.Team}'s keeper (no.{Refl.Get(setup, "shirtNumber")}) in his club texture '{resource}'");
+            var check = Refl.Get(Refl.Get(routine, "characterSetup"), "licensedTextureResourceID") as string;
+            Plugin.Log.LogInfo($"[keeper] team {team}'s keeper (no.{number}) in his club texture '{resource}'" +
+                               (check == resource ? "" : $" — but the setup still reads '{check}'"));
         }
 
         private static string[] Candidates(long team) =>
