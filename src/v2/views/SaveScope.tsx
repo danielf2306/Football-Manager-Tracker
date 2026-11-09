@@ -40,6 +40,7 @@ import { AchievementsSheet } from './AchievementsSheet';
 import { CompareSeasonsSheet } from './CompareSeasonsSheet';
 import { WhatIfSheet } from './WhatIfSheet';
 import { MonthlySummarySheet } from './MonthlySummarySheet';
+import { SeasonArticleSheet } from './SeasonArticleSheet';
 import { ClutchSheet } from './ClutchSheet';
 import { downloadSeasonCard } from '../lib/seasonCard';
 import { useToast } from '../hooks/ToastProvider';
@@ -251,6 +252,7 @@ export function SaveScope({
   const [achievementsOpen, setAchievementsOpen] = React.useState(false);
   const [whatIfOpen, setWhatIfOpen] = React.useState(false);
   const [monthlyOpen, setMonthlyOpen] = React.useState(false);
+  const [articleOpen, setArticleOpen] = React.useState(false);
   const [clutchOpen, setClutchOpen] = React.useState(false);
   // Small sheet that opens when the user taps the crest lockup — same
   // three panels as SaveLanding's "Edit crest" but reachable from every
@@ -1221,6 +1223,7 @@ export function SaveScope({
         }}
         onImportCsv={activeSeasonId != null ? () => csvInputRef.current?.click() : undefined}
         onMonthlySummary={() => setMonthlyOpen(true)}
+        onSeasonArticle={() => setArticleOpen(true)}
         onClutch={() => setClutchOpen(true)}
       />
 
@@ -1242,6 +1245,13 @@ export function SaveScope({
         open={whatIfOpen}
         matches={seasonMatches}
         onClose={() => setWhatIfOpen(false)}
+      />
+
+      <SeasonArticleSheet
+        open={articleOpen}
+        seasonId={activeSeasonId}
+        seasonName={activeSeason?.name ?? null}
+        onClose={() => setArticleOpen(false)}
       />
 
       <MonthlySummarySheet

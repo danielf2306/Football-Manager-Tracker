@@ -6,6 +6,7 @@ import { playerDisplayName } from '../lib/playerDisplay';
 import { useFetch } from '../hooks/useFetch';
 import { ClubCrest } from '../components/ClubCrest';
 import { WdlBar } from '../components/WdlBar';
+import { ClaudeTextPanel, postJson } from '../components/ClaudeText';
 import '../styles/sheets.css';
 import '../styles/home.css';
 
@@ -15,11 +16,14 @@ import '../styles/home.css';
    in the RivalStatsSheet vocabulary:
 
      - Hero in the opponent's colours: date, competition, H/A, kickoff
+     - The forecast (src/matchPrediction.ts): W/D/L %, likely score, xG
+     - Claude's scouting report on them (stored; Write / Rewrite)
      - Head-to-head: W/D/L + goals, our record at this venue, last meetings
      - Their scorers against us (repeat scorers marked)
      - Their place in the latest league table, and the gap to us
      - The manager and formations they used against us
      - Our best players against them
+     - Our players one step from a career milestone
      - A way through to the club's full page
    ────────────────────────────────────────────────────────────────────── */
 
@@ -46,6 +50,18 @@ type Report = {
   formations: Array<{ formation: string; count: number }>;
   ourBest: Array<{ name: string; apps: number; goals: number; assists: number; avgRating: number | null }>;
 };
+type Prediction = {
+  ourGoals: number; theirGoals: number; win: number; draw: number; loss: number;
+  score: { for: number; against: number }; confidence: 'low' | 'medium' | 'high'; basis: string[];
+};
+type Scouting = { he: string; pointsEn: string[]; createdAt: string | null } | null;
+type PreMatchData = {
+  opponent: string;
+  report: Report;
+  prediction?: Prediction;
+  milestones?: Array<{ name: string; text: string; needed: number }>;
+  scouting?: Scouting;
+};
 
 export function PreMatchSheet({
   open,
@@ -67,7 +83,7 @@ export function PreMatchSheet({
   const url = open && seasonId && fixture
     ? `/api/seasons/${seasonId}/pre-match?opponent=${encodeURIComponent(fixture.opponent)}&venue=${fixture.venue}`
     : null;
-  const { data, loading, error, refetch } = useFetch<{ opponent: string; report: Report }>(url);
+  const { data, loading, error, refetch } = useFetch<PreMatchData>(url);
 
   return (
     <Sheet open={open} onClose={onClose} desktopWidth={520} ariaLabel="Pre-match report">
@@ -82,7 +98,7 @@ export function PreMatchSheet({
             </div>
           )
           : data
-            ? <Body fixture={fixture} report={data.report} onClose={onClose} onOpenTeam={onOpenTeam} onSelectMatch={onSelectMatch} onSelectPlayerByName={onSelectPlayerByName} />
+            ? <Body seasonId={seasonId} fixture={fixture} data={data} onScouted={refetch} onClose={onClose} onOpenTeam={onOpenTeam} onSelectMatch={onSelectMatch} onSelectPlayerByName={onSelectPlayerByName} />
             : null
       )}
     </Sheet>
@@ -102,15 +118,29 @@ const ord = (n: number) => {
 };
 
 function Body({
-  fixture, report, onClose, onOpenTeam, onSelectMatch, onSelectPlayerByName,
+  seasonId, fixture, data, onScouted, onClose, onOpenTeam, onSelectMatch, onSelectPlayerByName,
 }: {
+  seasonId: number | null;
   fixture: PreMatchFixture;
-  report: Report;
+  data: PreMatchData;
+  onScouted: () => void;
   onClose: () => void;
   onOpenTeam?: (teamName: string) => void;
   onSelectMatch?: (matchId: number) => void;
   onSelectPlayerByName?: (name: string) => void;
 }) {
+  const report = data.report;
+  // The report just written shows at once; the refetch keeps the cache in step.
+  const [scouting, setScouting] = React.useState<Scouting>(data.scouting ?? null);
+  React.useEffect(() => { setScouting(data.scouting ?? null); }, [data.scouting]);
+  const writeScouting = async () => {
+    if (!seasonId) throw new Error('No season');
+    const out = await postJson<{ scouting: Scouting }>(`/api/seasons/${seasonId}/scouting-report`, {
+      opponent: fixture.opponent, venue: fixture.venue, competition: fixture.competition, date: fixture.match_date,
+    });
+    setScouting(out.scouting);
+    onScouted();
+  };
   const colours = clubBrandColors(fixture.opponent);
   const heroPrimary = colours?.primary ?? '#2C3E70';
   const heroSecondary = colours?.secondary ?? readableForeground(heroPrimary);
@@ -131,6 +161,22 @@ function Body({
           <div className="rs" style={{ color: heroInk, opacity: 0.85 }}>
             {[fmtDate(fixture.match_date, { weekday: 'short', day: 'numeric', month: 'short' }), fixture.competition, venueWord(fixture.venue), fixture.kickoff].filter(Boolean).join(' · ')}
           </div>
+        </div>
+      </div>
+
+      {data.prediction && <Forecast p={data.prediction} />}
+
+      <div className="panel">
+        <div className="ph"><span className="pt">Scouting report</span></div>
+        <div style={{ padding: '4px 0 2px' }}>
+          <ClaudeTextPanel
+            text={scouting?.he ?? null}
+            createdAt={scouting?.createdAt}
+            generate={writeScouting}
+            intro={`Claude reads everything the app knows about ${fixture.opponent} — head to head, their scorers, the table, how they line up — and writes a scouting report with a game plan. It also shows on FM's line-up screen.`}
+            firstLabel="Write the scouting report"
+            readyToast="Scouting report ready"
+          />
         </div>
       </div>
 
@@ -249,10 +295,56 @@ function Body({
         </div>
       )}
 
+      {data.milestones && data.milestones.length > 0 && (
+        <div className="panel">
+          <div className="ph"><span className="pt">Milestones within reach<span className="ct">{data.milestones.length}</span></span></div>
+          {data.milestones.map((m) => (
+            <button
+              key={`${m.name}-${m.text}`}
+              type="button"
+              className="rrow"
+              onClick={onSelectPlayerByName ? () => onSelectPlayerByName(m.name) : undefined}
+              disabled={!onSelectPlayerByName}
+            >
+              <div className="rmain">
+                <div className="a">{playerDisplayName(m.name)}</div>
+                <div className="b">{m.text}</div>
+              </div>
+              <span className="rval" style={{ color: 'var(--gold)' }}>{m.needed === 1 ? 'Next' : `${m.needed} to go`}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {onOpenTeam && (
         <button type="button" className="btn btn-ghost" style={{ width: '100%' }} onClick={() => onOpenTeam(fixture.opponent)}>
           Full {fixture.opponent} page
         </button>
+      )}
+    </div>
+  );
+}
+
+/** The forecast: W/D/L chances on one bar, the likely score and xG. */
+function Forecast({ p }: { p: Prediction }) {
+  const conf = p.confidence === 'high' ? 'Plenty of data' : p.confidence === 'medium' ? 'Some data' : 'Little data yet — a rough guess';
+  return (
+    <div className="panel">
+      <div className="ph"><span className="pt">Forecast</span></div>
+      <div className="kpis">
+        <div className="kpi"><div className="v pos">{p.win}%</div><div className="l">Win</div></div>
+        <div className="kpi"><div className="v">{p.draw}%</div><div className="l">Draw</div></div>
+        <div className="kpi"><div className="v neg">{p.loss}%</div><div className="l">Loss</div></div>
+      </div>
+      <WdlBar w={p.win} d={p.draw} l={p.loss} />
+      <div className="rrow">
+        <div className="rmain">
+          <div className="a">Most likely {p.score.for}–{p.score.against}</div>
+          <div className="b">Expected goals {p.ourGoals.toFixed(1)}–{p.theirGoals.toFixed(1)} · {conf}</div>
+        </div>
+      </div>
+      {p.basis.length > 0 && (
+        <div className="hint" style={{ padding: '2px 4px 6px', fontSize: 11 }}>From: {p.basis.join(' · ')}</div>
       )}
     </div>
   );

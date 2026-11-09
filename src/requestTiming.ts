@@ -16,12 +16,15 @@ export interface Tally {
   dbQueries: number;
   pushMs: number;
   pushes: number;
+  /** The pushes this request actually sent (not muted / deduped) — the
+   *  plugin shows them as in-game pop-ups (src/gamePanel.ts gameToasts). */
+  fired: Array<{ category: string; title: string; body: string }>;
 }
 
 const store = new AsyncLocalStorage<Tally>();
 
 export function newTally(now = Date.now()): Tally {
-  return { startedAt: now, dbMs: 0, dbQueries: 0, pushMs: 0, pushes: 0 };
+  return { startedAt: now, dbMs: 0, dbQueries: 0, pushMs: 0, pushes: 0, fired: [] };
 }
 
 export function runWithTiming<T>(tally: Tally, fn: () => T): T {
@@ -39,6 +42,11 @@ export async function timed<T>(kind: 'db' | 'push', fn: () => Promise<T>): Promi
     const ms = performance.now() - start;
     if (kind === 'db') { t.dbMs += ms; t.dbQueries++; } else { t.pushMs += ms; t.pushes++; }
   }
+}
+
+/** Notes a push the running request sent, if there is a tally. */
+export function noteFiredPush(p: { category: string; title: string; body: string }): void {
+  store.getStore()?.fired.push({ category: p.category, title: p.title, body: p.body });
 }
 
 export interface RequestTiming {

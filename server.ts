@@ -55,6 +55,9 @@ import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
 import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
+import { HEBREW_PUNDIT_SYSTEM, SCOUTING_TOOL, scoutingContext, scoutingInstructions, parseScouting, seasonArticleContext, seasonArticleInstructions, type TableLine, type FormLine, type ScoutingText } from './src/aiWriting.ts';
+import { preMatchPanel, gameToasts } from './src/gamePanel.ts';
+import { predictMatch, nearMilestones, describeMilestone, type MatchPrediction, type NearMilestone } from './src/matchPrediction.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
 import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, applyNameAliases, resolvedPlayerName, sanitizeOppositionPlayers, PLUGIN_KINDS, learnCompetitionNames, nameCompetitionsFromIds, foreignMatchCheck, applySaveNames, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
@@ -567,7 +570,12 @@ pluginRouter.use((req, res, next) => {
           .catch((err) => console.warn('[plugin] timing write failed:', err?.message));
       }
       console.log(`[plugin] ${req.path} ${describeTiming(timing)}`);
-      return json(body && typeof body === 'object' && !Array.isArray(body) ? { ...body, timing } : body);
+      // The milestones / records / streaks this request just pushed to the
+      // phone, for the plugin to pop up inside FM too (GameToasts.cs).
+      const toasts = gameToasts(tally.fired);
+      return json(body && typeof body === 'object' && !Array.isArray(body)
+        ? { ...body, timing, ...(toasts.length ? { toasts } : {}) }
+        : body);
     }) as typeof res.json;
     next();
   });
@@ -8940,75 +8948,7 @@ app.post('/api/matches/:id/analysis', async (req, res) => {
     const response = await anthropic.messages.create({
       model: 'claude-sonnet-4-6',
       max_tokens: 900,
-      system:
-        `אתה כתב כדורגל ישראלי בסגנון של אורי קופר — עברית עיתונאית עשירה, ` +
-        `דעה חדה, ניסוחים ציוריים ובוטים כשצריך, קצב שנקרא כמו טור בעיתון ולא ` +
-        `כמו דוח יבש. אתה כותב במשפטים חיים, לפעמים קצרים לפעולה ולפעמים ` +
-        `ארוכים למחשבה, ואוהב לנעוץ פאנץ' בסוף פסקה שמפיל את השורה התחתונה.\n\n` +
-        `סגנון: קטלני על טעויות, נדיב על ביצועים מזהירים, בלי חנופה ובלי דחיפה ` +
-        `של קלישאות. גוף שלישי או "הקבוצה" — בלי לפנות אל הקורא בגוף שני. ` +
-        `שם המועדון או "הכתומים / האדומים / השחורים־לבנים" לפי הצבע. ` +
-        `להימנע מ"הכדור עגול", "הכדור לא מכיר בהיסטוריה", "יום מיוחד" וכל שאר ` +
-        `הקלישאות הישראליות השחוקות.\n\n` +
-        `אוצר מילים כדורגלני מדויק (חשוב מאוד — השתמש בדיוק במונחים הבאים):\n` +
-        // ── Play out of possession ──
-        `- pressing → לחץ (לא "לחיצה" ולא "פרסינג"). למשל: "לחץ גבוה", "לחץ ` +
-        `  מלפנים", "פירקו את הלחץ עם מסירה קדימה"\n` +
-        `- possession → החזקה בכדור (לא "אחזקה"). למשל: "משחק החזקה", "אחוזי ` +
-        `  החזקה", "שולטים בהחזקה"\n` +
-        `- counter-attack → התקפת מעבר / קונטרה\n` +
-        `- transition → התקפות מעבר\n` +
-        `- build-up → בניית התקפה\n` +
-        `- final third → השליש האחרון\n` +
-        `- half-space → half-space (נשאר לועזית, לא מתרגמים)\n` +
-        // ── On the ball ──
-        `- through ball → מסירת עומק\n` +
-        `- long ball → מסירה ארוכה\n` +
-        `- cross-field pass → מסירה חוצה מגרש\n` +
-        `- switch of play → שינוי כיוון משחק\n` +
-        `- crossing → קרוסים\n` +
-        `- shots on target → בעיטות למסגרת\n` +
-        `- chances / big chances → הזדמנויות / הזדמנויות של ממש\n` +
-        `- expected goals (xG) → xG (נשאר לועזית)\n` +
-        // ── Off the ball / defensive ──
-        `- tackle → תיקול\n` +
-        `- interception → יירוט\n` +
-        `- clearance → הרחקות של הכדור\n` +
-        `- man-marking → שמירה אישית\n` +
-        `- zonal marking → שמירה אזורית\n` +
-        `- defensive block / low block / high line → בלוק הגנתי / בלוק נמוך / קו הגנה גבוה\n` +
-        `- clean sheet → רשת נקייה\n` +
-        `- offside → נבדל\n` +
-        // ── Restarts ──
-        `- set piece → כדור נייח\n` +
-        `- corner → קרן\n` +
-        `- free kick → בעיטה חופשית\n` +
-        `- penalty → פנדל\n` +
-        `- throw-in → הוצאת חוץ\n` +
-        // ── Formation / roles ──
-        `- formation → מערך\n` +
-        `- goalkeeper → שוער\n` +
-        `- defender → בלם (מרכזי) או מגן (צדדי)\n` +
-        `- midfielder → קשר\n` +
-        `- attacker → חלוץ\n` +
-        `- wing / winger → אגף / כנף\n` +
-        `- playmaker → פליימייקר\n` +
-        `- target man → חלוץ מטרה\n` +
-        `- false nine → חלוץ מדומה\n` +
-        `- overlap / underlap → עקיפה / חדירה מתחת\n` +
-        `- overload → עומס באזור\n` +
-        `- numerical advantage / disadvantage → יתרון / חיסרון מספרי\n` +
-        // ── Match events ──
-        `- yellow card / red card → כרטיס צהוב / כרטיס אדום\n` +
-        `- substitute / substitution → חילוף / החלפה\n` +
-        `- injury time / stoppage time → תוספת זמן\n` +
-        `- half-time / full-time → מחצית / סיום המשחק\n` +
-        `- draw / stalemate → תיקו\n` +
-        `- hat-trick / brace → שלושער / צמד\n` +
-        `- man of the match → שחקן המשחק\n` +
-        // ── Season / structure ──
-        `- derby → דרבי\n` +
-        `- relegation / promotion → ירידת ליגה / עליית ליגה`,
+      system: HEBREW_PUNDIT_SYSTEM,
       messages: [{
         role: 'user',
         content: [{
@@ -12589,6 +12529,56 @@ pluginRouter.get('/inbox/:id', async (req, res) => {
 /** A marker that changes whenever the plugin brought something in (an
  *  inbox row, the schedule tile) — the open app polls it and refreshes
  *  what's on screen when it moves (usePluginLiveRefresh). */
+// The "Match Data" panel on FM's Team Selection screen (plugin 0.10,
+// MatchPreview.cs): the plugin names the next opponent and the venue, the
+// server answers with ready-to-draw rows (src/gamePanel.ts) for the save's
+// active season. `scout=1` (POST /scouting-report) writes the scouting
+// report first when there is none.
+async function pluginPreMatch(req: express.Request, write: boolean): Promise<{ status: number; body: any }> {
+  const src = write ? (req.body ?? {}) : req.query;
+  const opponent = typeof src.opponent === 'string' ? src.opponent.trim().slice(0, 120) : '';
+  if (!opponent) return { status: 400, body: { error: 'opponent required' } };
+  const venue = src.venue === 'home' || src.venue === 'away' || src.venue === 'neutral' ? String(src.venue) : null;
+  const target = await resolvePluginTarget({ save: typeof src.save === 'string' ? src.save : undefined }, req.headers['user-agent']);
+  if ('error' in target) return { status: 409, body: { error: target.error } };
+  let data = await preMatchData(target.seasonId, opponent, venue);
+  if (!data) return { status: 404, body: { error: 'Season not found' } };
+  if (write) {
+    if (!process.env.ANTHROPIC_API_KEY) return { status: 500, body: { error: 'Scouting reports need ANTHROPIC_API_KEY on the server.' } };
+    data = { ...data, scouting: await generateScouting(target.seasonId, data, { venue }) };
+  }
+  return {
+    status: 200,
+    body: {
+      seasonId: target.seasonId,
+      panel: preMatchPanel({
+        opponent: data.opponent, ourTeam: data.ourTeam, venue, report: data.report, prediction: data.prediction,
+        milestones: data.milestones, scouting: data.scouting,
+      }),
+    },
+  };
+}
+
+pluginRouter.get('/pre-match', async (req, res) => {
+  try {
+    const out = await pluginPreMatch(req, false);
+    res.status(out.status).json(out.body);
+  } catch (err: any) {
+    console.error('[plugin/pre-match]', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+pluginRouter.post('/scouting-report', async (req, res) => {
+  try {
+    const out = await pluginPreMatch(req, true);
+    res.status(out.status).json(out.body);
+  } catch (err: any) {
+    console.error('[plugin/scouting-report]', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 pluginRouter.get('/activity/latest', async (_req, res) => {
   try {
     const inbox = await db.get('SELECT MAX(id) AS id, MAX(processed_at) AS at FROM plugin_inbox') as any;
@@ -13392,62 +13382,290 @@ app.get('/api/seasons/:id/upcoming-fixtures', async (req, res) => {
 // the season's club spell, their scorers against us, where they stand in
 // the latest league table, their managers / formations against us and our
 // best players against them (src/preMatchReport.ts).
+// The pre-match picture of one opponent for one season — the app's
+// PreMatchSheet and the in-game panel (/api/plugin/pre-match) both read it:
+// head-to-head (src/preMatchReport.ts), the forecast and the milestones
+// within reach (src/matchPrediction.ts), and the stored scouting report.
+type PreMatchData = {
+  opponent: string;
+  ourTeam: string;
+  seasonName: string | null;
+  report: ReturnType<typeof buildPreMatchReport>;
+  prediction: MatchPrediction;
+  milestones: Array<NearMilestone & { text: string }>;
+  theirTable: TableLine | null;
+  ourTable: TableLine | null;
+  ourForm: FormLine[];
+  scouting: (ScoutingText & { createdAt: string | null }) | null;
+};
+
+const scoutingKey = (seasonId: number, opponent: string) => `${seasonId}:${clubKey(opponent)}`;
+
+async function readAiText(kind: string, refKey: string): Promise<{ body: string; created_at: string | null } | null> {
+  return (await db.get('SELECT body, created_at FROM ai_texts WHERE kind = ? AND ref_key = ?', kind, refKey) as any) ?? null;
+}
+
+async function writeAiText(kind: string, refKey: string, body: string): Promise<void> {
+  await db.run('DELETE FROM ai_texts WHERE kind = ? AND ref_key = ?', kind, refKey);
+  await db.run('INSERT INTO ai_texts (kind, ref_key, body) VALUES (?, ?, ?)', kind, refKey, body);
+}
+
+function storedScouting(row: { body: string; created_at: string | null } | null): PreMatchData['scouting'] {
+  if (!row) return null;
+  try {
+    const o = JSON.parse(row.body);
+    return typeof o?.he === 'string' ? { he: o.he, pointsEn: Array.isArray(o.pointsEn) ? o.pointsEn : [], createdAt: row.created_at ?? null } : null;
+  } catch { return null; }
+}
+
+async function preMatchData(seasonId: number, opponentIn: string, venueIn: string | null): Promise<PreMatchData | null> {
+  const season = await db.get(
+    'SELECT s.tenure_id, s.team_name, s.name, t.save_id, t.team_name AS tenure_team FROM seasons s LEFT JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?',
+    seasonId,
+  ) as any;
+  if (!season) return null;
+  const opponent = opponentIn.trim();
+  const key = canonOpp(opponent);
+  const venue = venueIn === 'home' || venueIn === 'away' || venueIn === 'neutral' ? venueIn : null;
+  const ourTeam = season.team_name || season.tenure_team || 'our club';
+
+  const all = await db.all(
+    `SELECT m.id, m.season_id, m.opponent, m.match_date, m.competition, m.venue, m.goals_for, m.goals_against,
+            m.opponent_manager, m.opponent_formation, s.name AS season_name
+     FROM matches m JOIN seasons s ON s.id = m.season_id
+     WHERE s.tenure_id = ?`,
+    season.tenure_id,
+  ) as any[];
+  const norm = all.map((m) => ({ ...m, id: Number(m.id), goals_for: Number(m.goals_for) || 0, goals_against: Number(m.goals_against) || 0 }));
+  const meetings = norm.filter((m) => clubKey(m.opponent) === clubKey(opponent));
+  const ids = meetings.map((m) => m.id);
+  const oldestFirst = (a: any, b: any) => (a.match_date ?? '').localeCompare(b.match_date ?? '') || a.id - b.id;
+  const ours = norm.filter((m) => Number(m.season_id) === seasonId).sort(oldestFirst);
+
+  const players = ids.length > 0 ? (await db.all(
+    `SELECT mps.match_id, p.name, mps.goals, mps.assists, mps.rating
+     FROM match_player_stats mps JOIN players p ON p.id = mps.player_id
+     WHERE mps.match_id IN (${ids.map(() => '?').join(', ')})`,
+    ...ids,
+  ) as any[]).map((r) => ({ ...r, match_id: Number(r.match_id), rating: r.rating == null ? null : Number(r.rating) })) : [];
+
+  const inMeetings = new Set(ids);
+  const theirGoals = season.save_id ? (await oppositionGoalsOfSave(Number(season.save_id))).filter((g) => inMeetings.has(g.matchId)) : [];
+
+  const snap = await db.get(
+    'SELECT id FROM league_table_snapshots WHERE season_id = ? AND competition IS NULL ORDER BY matches_played_at_upload DESC, id DESC LIMIT 1',
+    seasonId,
+  ) as any;
+  const entries = snap ? await db.all(
+    'SELECT team_name, position, points, matches_played, wins, draws, losses, goals_for, goals_against FROM league_table_entries WHERE snapshot_id = ?',
+    snap.id,
+  ) as any[] : [];
+  const line = (k: string | null): TableLine | null => {
+    const e = k ? entries.find((x) => clubKey(x.team_name) === clubKey(k)) : null;
+    return e ? {
+      position: Number(e.position), played: Number(e.matches_played) || 0, wins: Number(e.wins) || 0, draws: Number(e.draws) || 0,
+      losses: Number(e.losses) || 0, goalsFor: Number(e.goals_for) || 0, goalsAgainst: Number(e.goals_against) || 0, points: Number(e.points) || 0,
+    } : null;
+  };
+  const theirTable = line(key);
+  const ourTable = line(ourTeam ? canonOpp(ourTeam) : null);
+
+  const report = buildPreMatchReport({
+    meetings,
+    players,
+    theirScorers: scorersAgainst(theirGoals, clubKey(opponent)),
+    venue,
+    theirRow: theirTable ? { position: theirTable.position, points: theirTable.points, played: theirTable.played } : null,
+    ourRow: ourTable ? { position: ourTable.position, points: ourTable.points, played: ourTable.played } : null,
+  });
+
+  const prediction = predictMatch({
+    ours,
+    theirRow: theirTable,
+    leagueRows: entries.map((e) => ({ played: Number(e.matches_played) || 0, goalsFor: Number(e.goals_for) || 0, goalsAgainst: Number(e.goals_against) || 0 })),
+    meetings,
+    venue,
+  });
+
+  // Career totals with this save for everyone who has played this season.
+  let milestones: PreMatchData['milestones'] = [];
+  if (season.save_id) {
+    const totals = await db.all(
+      `SELECT p.name, COALESCE(SUM(mps.goals), 0) AS goals, COALESCE(SUM(mps.assists), 0) AS assists, COUNT(DISTINCT mps.match_id) AS apps
+       FROM match_player_stats mps
+       JOIN players p ON p.id = mps.player_id
+       JOIN matches m ON m.id = mps.match_id
+       JOIN seasons s ON s.id = m.season_id
+       JOIN tenures t ON t.id = s.tenure_id
+       WHERE t.save_id = ? AND mps.player_id IN (
+         SELECT mps2.player_id FROM match_player_stats mps2 JOIN matches m2 ON m2.id = mps2.match_id WHERE m2.season_id = ?
+       )
+       GROUP BY p.name`,
+      Number(season.save_id), seasonId,
+    ) as any[];
+    milestones = nearMilestones(totals.map((r) => ({ name: r.name, goals: Number(r.goals) || 0, assists: Number(r.assists) || 0, apps: Number(r.apps) || 0 })))
+      .map((m) => ({ ...m, text: describeMilestone(m) }));
+  }
+
+  const ourForm: FormLine[] = ours.slice(-5).reverse().map((m) => ({
+    opponent: m.opponent, goals_for: m.goals_for, goals_against: m.goals_against, venue: m.venue ?? null, competition: m.competition ?? null, match_date: m.match_date ?? null,
+  }));
+
+  return {
+    opponent,
+    ourTeam,
+    seasonName: season.name ?? null,
+    report,
+    prediction,
+    milestones,
+    theirTable,
+    ourTable,
+    ourForm,
+    scouting: storedScouting(await readAiText('scouting', scoutingKey(seasonId, opponent))),
+  };
+}
+
+/** Writes (or rewrites) the scouting report on one opponent with Claude and stores it. */
+async function generateScouting(seasonId: number, data: PreMatchData, extra: { competition?: string | null; date?: string | null; venue: string | null }): Promise<PreMatchData['scouting']> {
+  const context = scoutingContext({
+    ourTeam: data.ourTeam,
+    opponent: data.opponent,
+    venue: extra.venue,
+    competition: extra.competition ?? null,
+    date: extra.date ?? null,
+    report: data.report,
+    prediction: data.prediction,
+    theirTable: data.theirTable,
+    ourTable: data.ourTable,
+    ourForm: data.ourForm,
+    milestones: data.milestones,
+  });
+  const response = await anthropic.messages.create({
+    model: 'claude-sonnet-4-6',
+    max_tokens: 3000,
+    system: HEBREW_PUNDIT_SYSTEM,
+    tools: [SCOUTING_TOOL],
+    tool_choice: { type: 'tool', name: SCOUTING_TOOL.name },
+    messages: [{ role: 'user', content: [{ type: 'text', text: `${scoutingInstructions(data.ourTeam, data.opponent)}\n\n${context}` }] }],
+  });
+  const block = response.content.find((b: any) => b.type === 'tool_use') as any;
+  const parsed = parseScouting(block?.input);
+  if (!parsed) throw new Error('Claude returned no scouting report — try again.');
+  await writeAiText('scouting', scoutingKey(seasonId, data.opponent), JSON.stringify(parsed));
+  return storedScouting(await readAiText('scouting', scoutingKey(seasonId, data.opponent)));
+}
+
 app.get('/api/seasons/:id/pre-match', async (req, res) => {
   try {
     const seasonId = Number(req.params.id);
     const opponent = typeof req.query.opponent === 'string' ? req.query.opponent.trim().slice(0, 120) : '';
     if (!opponent) return res.status(400).json({ error: 'opponent required' });
     const venue = typeof req.query.venue === 'string' ? req.query.venue : null;
+    const data = await preMatchData(seasonId, opponent, venue);
+    if (!data) return res.status(404).json({ error: 'Season not found' });
+    res.json(data);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Claude's scouting report on the next opponent (Hebrew for the app, a few
+// English points for the in-game panel). Stored per season + opponent, so
+// opening the report again costs nothing; POST writes it anew.
+app.post('/api/seasons/:id/scouting-report', async (req, res) => {
+  try {
+    if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: 'Scouting reports need ANTHROPIC_API_KEY on the server.' });
+    const seasonId = Number(req.params.id);
+    const opponent = typeof req.body?.opponent === 'string' ? req.body.opponent.trim().slice(0, 120) : '';
+    if (!opponent) return res.status(400).json({ error: 'opponent required' });
+    const venue = typeof req.body?.venue === 'string' ? req.body.venue : null;
+    const data = await preMatchData(seasonId, opponent, venue);
+    if (!data) return res.status(404).json({ error: 'Season not found' });
+    const scouting = await generateScouting(seasonId, data, {
+      venue,
+      competition: typeof req.body?.competition === 'string' ? req.body.competition : null,
+      date: typeof req.body?.date === 'string' ? req.body.date : null,
+    });
+    res.json({ scouting });
+  } catch (err: any) {
+    console.error('scouting report:', err);
+    res.status(500).json({ error: err.message || 'Scouting report failed' });
+  }
+});
+
+// The season column — a Hebrew newspaper piece on the season so far.
+// GET reads the stored one (or null); POST writes it anew with Claude.
+app.get('/api/seasons/:id/article', async (req, res) => {
+  try {
+    const row = await readAiText('season_article', String(Number(req.params.id)));
+    res.json({ article: row?.body ?? null, createdAt: row?.created_at ?? null });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/seasons/:id/article', async (req, res) => {
+  try {
+    if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: 'The season column needs ANTHROPIC_API_KEY on the server.' });
+    const seasonId = Number(req.params.id);
     const season = await db.get(
-      'SELECT s.tenure_id, s.team_name, t.save_id FROM seasons s LEFT JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?',
+      'SELECT s.id, s.name, s.team_name, s.league_name, s.is_ended, t.team_name AS tenure_team FROM seasons s LEFT JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?',
       seasonId,
     ) as any;
     if (!season) return res.status(404).json({ error: 'Season not found' });
-    const key = canonOpp(opponent);
-
-    const all = await db.all(
-      `SELECT m.id, m.opponent, m.match_date, m.competition, m.venue, m.goals_for, m.goals_against,
-              m.opponent_manager, m.opponent_formation, s.name AS season_name
-       FROM matches m JOIN seasons s ON s.id = m.season_id
-       WHERE s.tenure_id = ?`,
-      season.tenure_id,
-    ) as any[];
-    const meetings = all
-      .filter((m) => clubKey(m.opponent) === clubKey(opponent))
-      .map((m) => ({ ...m, id: Number(m.id), goals_for: Number(m.goals_for) || 0, goals_against: Number(m.goals_against) || 0 }));
-    const ids = meetings.map((m) => m.id);
-
-    const players = ids.length > 0 ? (await db.all(
-      `SELECT mps.match_id, p.name, mps.goals, mps.assists, mps.rating
-       FROM match_player_stats mps JOIN players p ON p.id = mps.player_id
-       WHERE mps.match_id IN (${ids.map(() => '?').join(', ')})`,
-      ...ids,
-    ) as any[]).map((r) => ({ ...r, match_id: Number(r.match_id), rating: r.rating == null ? null : Number(r.rating) })) : [];
-
-    const inMeetings = new Set(ids);
-    const theirGoals = season.save_id ? (await oppositionGoalsOfSave(Number(season.save_id))).filter((g) => inMeetings.has(g.matchId)) : [];
-
+    const team = season.team_name || season.tenure_team || 'the club';
+    const matches = (await db.all(
+      'SELECT id, opponent, competition, venue, match_date, goals_for, goals_against FROM matches WHERE season_id = ?',
+      seasonId,
+    ) as any[])
+      .map((m) => ({ ...m, id: Number(m.id), goals_for: Number(m.goals_for) || 0, goals_against: Number(m.goals_against) || 0 }))
+      .sort((a, b) => (a.match_date ?? '').localeCompare(b.match_date ?? '') || a.id - b.id);
+    if (matches.length === 0) return res.status(400).json({ error: 'No matches in this season yet — nothing to write about.' });
+    const players = (await db.all(
+      `SELECT p.name, COUNT(DISTINCT mps.match_id) AS apps, COALESCE(SUM(mps.goals), 0) AS goals, COALESCE(SUM(mps.assists), 0) AS assists,
+              AVG(CASE WHEN mps.rating > 0 THEN mps.rating END) AS avg_rating
+       FROM match_player_stats mps JOIN players p ON p.id = mps.player_id JOIN matches m ON m.id = mps.match_id
+       WHERE m.season_id = ?
+       GROUP BY p.name`,
+      seasonId,
+    ) as any[]).map((r) => ({
+      name: r.name, apps: Number(r.apps) || 0, goals: Number(r.goals) || 0, assists: Number(r.assists) || 0,
+      avgRating: r.avg_rating == null ? null : Math.round(Number(r.avg_rating) * 100) / 100,
+    }));
     const snap = await db.get(
       'SELECT id FROM league_table_snapshots WHERE season_id = ? AND competition IS NULL ORDER BY matches_played_at_upload DESC, id DESC LIMIT 1',
       seasonId,
     ) as any;
-    const entries = snap ? await db.all('SELECT team_name, position, points, matches_played FROM league_table_entries WHERE snapshot_id = ?', snap.id) as any[] : [];
-    const row = (k: string | null) => {
-      const e = k ? entries.find((x) => clubKey(x.team_name) === clubKey(k)) : null;
-      return e ? { position: Number(e.position), points: Number(e.points), played: Number(e.matches_played) } : null;
-    };
+    const entries = snap ? await db.all(
+      'SELECT team_name, position, points, matches_played, wins, draws, losses, goals_for, goals_against FROM league_table_entries WHERE snapshot_id = ?',
+      snap.id,
+    ) as any[] : [];
+    const ours = entries.find((e) => clubKey(e.team_name) === clubKey(canonOpp(team)));
+    const table: TableLine | null = ours ? {
+      position: Number(ours.position), played: Number(ours.matches_played) || 0, wins: Number(ours.wins) || 0, draws: Number(ours.draws) || 0,
+      losses: Number(ours.losses) || 0, goalsFor: Number(ours.goals_for) || 0, goalsAgainst: Number(ours.goals_against) || 0, points: Number(ours.points) || 0,
+    } : null;
+    const trophies = (await db.all('SELECT competition, result FROM season_trophies WHERE season_id = ?', seasonId) as any[])
+      .map((t) => `${t.competition}${t.result ? ` — ${t.result}` : ''}`);
 
-    const report = buildPreMatchReport({
-      meetings,
-      players,
-      theirScorers: scorersAgainst(theirGoals, clubKey(opponent)),
-      venue,
-      theirRow: row(key),
-      ourRow: row(season.team_name ? canonOpp(season.team_name) : null),
+    const context = seasonArticleContext({
+      team, season: season.name ?? '', league: season.league_name ?? null, isEnded: !!Number(season.is_ended),
+      matches, table, players, trophies,
     });
-    res.json({ opponent, report });
+    const response = await anthropic.messages.create({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 2500,
+      system: HEBREW_PUNDIT_SYSTEM,
+      messages: [{ role: 'user', content: [{ type: 'text', text: `${seasonArticleInstructions(team, !!Number(season.is_ended))}\n\n${context}` }] }],
+    });
+    const text = ((response.content.find((b: any) => b.type === 'text') as any)?.text || '').trim();
+    if (!text) return res.status(500).json({ error: 'Empty response from Claude — try again.' });
+    await writeAiText('season_article', String(seasonId), text);
+    const row = await readAiText('season_article', String(seasonId));
+    res.json({ article: text, createdAt: row?.created_at ?? null });
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    console.error('season article:', err);
+    res.status(500).json({ error: err.message || 'Season column failed' });
   }
 });
 

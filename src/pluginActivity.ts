@@ -179,7 +179,7 @@ export function gameMismatchWarning(pluginGame: string | null, save: { name: str
 
 /** The newest plugin build — kept equal to PluginInfo.Version in
  *  plugin/FMTrackerBridge/Plugin.cs (pluginActivity.test.ts checks). */
-export const LATEST_PLUGIN_VERSION = '0.9.8';
+export const LATEST_PLUGIN_VERSION = '0.10.0';
 
 /** -1 / 0 / 1 for dotted versions ("0.9.4" < "0.9.5" < "0.10.0"). */
 export function compareVersions(a: string, b: string): number {

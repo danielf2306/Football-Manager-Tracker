@@ -625,6 +625,17 @@ export const PG_SCHEMA = `
   -- Where the request's time went (src/requestTiming.ts), JSON.
   ALTER TABLE plugin_inbox ADD COLUMN IF NOT EXISTS timing TEXT;
 
+  -- Claude-written texts kept so they aren't paid for twice (src/aiWriting.ts):
+  -- a scouting report per (season, opponent), a season column per season.
+  CREATE TABLE IF NOT EXISTS ai_texts (
+    id SERIAL PRIMARY KEY,
+    kind TEXT NOT NULL,
+    ref_key TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (kind, ref_key)
+  );
+
   -- The club's next matches as FM lists them (the plugin reads the home
   -- screen's schedule tile). Replaced per date window on every read.
   CREATE TABLE IF NOT EXISTS upcoming_fixtures (
@@ -1143,6 +1154,17 @@ const SQLITE_MIGRATIONS = [
     label: 'idx_player_save_full_names_save',
   },
   { sql: 'ALTER TABLE plugin_inbox ADD COLUMN timing TEXT', label: 'plugin_inbox_timing' },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS ai_texts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL,
+      ref_key TEXT NOT NULL,
+      body TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (kind, ref_key)
+    )`,
+    label: 'ai_texts',
+  },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
