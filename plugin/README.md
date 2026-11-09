@@ -209,5 +209,8 @@ stadium, so a bigger custom model can stand between the camera and the pitch
 Cinemachine has placed the camera, a camera that is high and outside the pitch
 gets its near clip plane moved out to just short of the pitch
 (`StadiumAPI.FieldBounds`): what lies between it and the pitch isn't drawn.
-Settings in `BepInEx/config/com.fmstats.stadiumcamera.cfg` ([Camera]). Built by
+It also fixes FM27 Heb Stadiums' premium crowd vanishing from the second match of
+a session (its draw buckets kept fan meshes Unity had unloaded): patched from
+outside ([CrowdFix]), the stadium plugin's DLL untouched.
+Settings in `BepInEx/config/com.fmstats.stadiumcamera.cfg` ([Camera], [CrowdFix]). Built by
 `.github/workflows/build-plugin.yml` (artifact `FMStadiumCamera`).
