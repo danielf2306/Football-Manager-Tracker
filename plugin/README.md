@@ -199,3 +199,15 @@ SendOnKey = true         # מקש ההעתקה שולח גם את המסך הנ�
 | `TypeDiscovery.cs` | מיפוי מחלקות המשחק לקובץ טקסט |
 | `ScreenCapture.cs` | מחכה ל-Full-Time Report אחרי משחק ושולח את המסך; שליחת מסך במקש ההעתקה. ה-`LineFilter` חייב להיות זהה ל-`SCREEN_LINE_FILTER` בשרת |
 | `MatchCapture.cs` | `Report(match)` — לכאן ה-hooks של שלב 2 ישלחו |
+
+## FMStadiumCamera (FM27)
+
+`plugin/FMStadiumCamera` — a small, separate plugin for custom stadium models
+(FM27 Heb Stadiums). FM places its high cameras (Tactical …) for its own
+stadium, so a bigger custom model can stand between the camera and the pitch
+(Ramat Gan: the near stand's roof filled the screen). Each frame, after
+Cinemachine has placed the camera, a camera that is high and outside the pitch
+gets its near clip plane moved out to just short of the pitch
+(`StadiumAPI.FieldBounds`): what lies between it and the pitch isn't drawn.
+Settings in `BepInEx/config/com.fmstats.stadiumcamera.cfg` ([Camera]). Built by
+`.github/workflows/build-plugin.yml` (artifact `FMStadiumCamera`).
