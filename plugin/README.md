@@ -233,8 +233,12 @@ SendOnKey = true         # מקש ההעתקה שולח גם את המסך הנ�
 stadium, so a bigger custom model can stand between the camera and the pitch
 (Ramat Gan: the near stand's roof filled the screen). Each frame, after
 Cinemachine has placed the camera, a camera that is high and outside the pitch
-gets its near clip plane moved out to just short of the pitch
-(`StadiumAPI.FieldBounds`): what lies between it and the pitch isn't drawn.
+gets an oblique near plane: a vertical plane along the nearest touchline / goal
+line, just short of it (`StadiumAPI.FieldBounds`) — what lies on the camera's
+side of that line isn't drawn, the end stands and their fans are. (0.2 moved
+the plain near plane out instead; facing the way the camera looked, it also cut
+away the near half of an end stand — Sammy Ofer's away block. `[Camera] Mode =
+near` brings that back.)
 It also fixes FM27 Heb Stadiums' premium crowd vanishing from the second match of
 a session (its draw buckets kept fan meshes Unity had unloaded): patched from
 outside ([CrowdFix]), the stadium plugin's DLL untouched.
