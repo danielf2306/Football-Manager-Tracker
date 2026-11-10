@@ -417,7 +417,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   the same builder as the app's `/api/seasons/:id/pre-match`: the
   forecast (`predictMatch`, Poisson on our season + their table row +
   venue + H2H, `src/matchPrediction.ts`), head-to-head and milestones
-  within reach (`nearMilestones`). `GameToasts.cs` pops up
+  within reach (`nearMilestones`). Its "All saves" button (0.10.2) shows
+  `allSavesPanel` — the club you manage against this opponent in EVERY
+  save, FM26 and FM27 alike (`crossSaveHistoryFor()` in server.ts: tenures
+  matched by `clubKey`; pure `buildCrossSaveHistory()`,
+  `src/crossSaveHistory.ts`; also the app's "Across all your saves").
+  `GameToasts.cs` pops up
   the pushes a plugin POST fired: `sendPush` notes each one it really
   sends on the request tally (`noteFiredPush`, `src/requestTiming.ts`)
   and the plugin router adds them as `toasts` (`gameToasts()` drops the

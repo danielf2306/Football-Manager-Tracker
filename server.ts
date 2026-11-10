@@ -56,7 +56,8 @@ import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch
 import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { HEBREW_PUNDIT_SYSTEM, seasonArticleContext, seasonArticleInstructions, type TableLine } from './src/aiWriting.ts';
-import { preMatchPanel, gameToasts } from './src/gamePanel.ts';
+import { preMatchPanel, crossSavePanel, gameToasts } from './src/gamePanel.ts';
+import { buildCrossSaveHistory, type CrossSaveHistory } from './src/crossSaveHistory.ts';
 import { predictMatch, nearMilestones, describeMilestone, type MatchPrediction, type NearMilestone } from './src/matchPrediction.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
 import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
@@ -12586,6 +12587,8 @@ async function pluginPreMatch(req: express.Request): Promise<{ status: number; b
         opponent: data.opponent, ourTeam: data.ourTeam, venue, report: data.report, prediction: data.prediction,
         milestones: data.milestones,
       }),
+      // The panel's "All saves" view: the same club against them in every save.
+      allSavesPanel: crossSavePanel({ ourTeam: data.ourTeam, opponent: data.opponent, history: data.allSaves }),
     },
   };
 }
@@ -13416,7 +13419,52 @@ type PreMatchData = {
   milestones: Array<NearMilestone & { text: string }>;
   theirTable: TableLine | null;
   ourTable: TableLine | null;
+  /** This club against this opponent in every save (src/crossSaveHistory.ts). */
+  allSaves: CrossSaveHistory;
 };
+
+/**
+ * One club against one opponent across every save the user managed that
+ * club in — FM26 and FM27 saves alike (tenures matched by clubKey).
+ */
+async function crossSaveHistoryFor(ourTeam: string, opponent: string): Promise<CrossSaveHistory> {
+  const tenures = (await db.all(
+    'SELECT t.id, t.save_id, t.team_name, sv.name AS save_name, sv.game_version FROM tenures t JOIN saves sv ON sv.id = t.save_id',
+  ) as any[]).filter((t) => clubKey(t.team_name) === clubKey(ourTeam));
+  const saves = [...new Map(tenures.map((t) => [Number(t.save_id), {
+    id: Number(t.save_id), name: String(t.save_name ?? `Save ${t.save_id}`), gameVersion: gameVersionOf({ game_version: t.game_version }),
+  }])).values()];
+  const tenureSave = new Map(tenures.map((t) => [Number(t.id), Number(t.save_id)]));
+  const ids = [...tenureSave.keys()];
+  const rows = ids.length ? await db.all(
+    `SELECT m.id, m.opponent, m.competition, m.venue, m.match_date, m.goals_for, m.goals_against, m.created_at,
+            s.name AS season_name, s.tenure_id
+     FROM matches m JOIN seasons s ON s.id = m.season_id
+     WHERE s.tenure_id IN (${ids.map(() => '?').join(', ')})`,
+    ...ids,
+  ) as any[] : [];
+  const meetings = rows
+    .filter((m) => clubKey(m.opponent) === clubKey(opponent))
+    .map((m) => ({
+      id: Number(m.id), saveId: tenureSave.get(Number(m.tenure_id))!, season_name: m.season_name ?? null,
+      competition: m.competition ?? null, venue: m.venue ?? null, match_date: m.match_date ?? null,
+      goals_for: Number(m.goals_for) || 0, goals_against: Number(m.goals_against) || 0,
+      created_at: m.created_at == null ? null : String(m.created_at instanceof Date ? m.created_at.toISOString() : m.created_at),
+    }));
+  const matchIds = meetings.map((m) => m.id);
+  const players = matchIds.length ? (await db.all(
+    `SELECT mps.match_id, p.name, mps.goals, mps.assists
+     FROM match_player_stats mps JOIN players p ON p.id = mps.player_id
+     WHERE mps.match_id IN (${matchIds.map(() => '?').join(', ')})`,
+    ...matchIds,
+  ) as any[]).map((r) => ({ match_id: Number(r.match_id), name: r.name, goals: Number(r.goals) || 0, assists: Number(r.assists) || 0 })) : [];
+  const inMeetings = new Set(matchIds);
+  const theirGoals = [];
+  for (const sid of new Set(meetings.map((m) => m.saveId))) {
+    theirGoals.push(...(await oppositionGoalsOfSave(sid)).filter((g) => inMeetings.has(g.matchId)));
+  }
+  return buildCrossSaveHistory({ saves, meetings, players, theirGoals, opponentKey: clubKey(opponent) });
+}
 
 async function readAiText(kind: string, refKey: string): Promise<{ body: string; created_at: string | null } | null> {
   return (await db.get('SELECT body, created_at FROM ai_texts WHERE kind = ? AND ref_key = ?', kind, refKey) as any) ?? null;
@@ -13527,6 +13575,7 @@ async function preMatchData(seasonId: number, opponentIn: string, venueIn: strin
     milestones,
     theirTable,
     ourTable,
+    allSaves: await crossSaveHistoryFor(ourTeam, opponent),
   };
 }
 

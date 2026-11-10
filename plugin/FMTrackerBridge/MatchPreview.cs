@@ -45,6 +45,9 @@ namespace FMTrackerBridge
         // What's on screen, and what was fetched for it (written by the fetch task, read on the game thread).
         private static string _opponent = "", _venue = "", _shownKey = "";
         private static volatile string? _panelJson, _error;
+        /// <summary>0.10.2: false = this save's view, true = "All saves" — the club you manage
+        /// against this opponent in every save (allSavesPanel, src/crossSaveHistory.ts).</summary>
+        private static bool _allSaves;
         private static volatile bool _loading, _dirty;
 
         private static object? _button, _overlay, _panel;
@@ -275,7 +278,7 @@ namespace FMTrackerBridge
             _dirty = false;
             if (_panel == null) return;
             GameUi.Clear(_panel);
-            var model = Parse(_panelJson);
+            var model = Parse(_panelJson, _allSaves ? "allSavesPanel" : "panel");
 
             // Header: the fixture and a close button.
             var head = GameUi.El();
@@ -298,7 +301,16 @@ namespace FMTrackerBridge
                 GameUi.Add(titles, sub);
             }
             GameUi.Add(head, titles);
-            GameUi.Add(head, GameUi.FmButton("Close", Close, out _));
+            var buttons = GameUi.El();
+            GameUi.Row(buttons); GameUi.Center(buttons);
+            if (Parse(_panelJson, "allSavesPanel") != null)
+            {
+                var toggle = GameUi.FmButton(_allSaves ? "This save" : "All saves", () => { _allSaves = !_allSaves; _dirty = true; }, out _);
+                GameUi.Px(toggle, "marginRight", 8);
+                GameUi.Add(buttons, toggle);
+            }
+            GameUi.Add(buttons, GameUi.FmButton("Close", Close, out _));
+            GameUi.Add(head, buttons);
             GameUi.Add(_panel, head);
 
             var scroll = GameUi.El("UnityEngine.UIElements.ScrollView");
@@ -326,7 +338,7 @@ namespace FMTrackerBridge
                 return;
             }
 
-            Forecast(body, model);
+            if (model.HasForecast) Forecast(body, model);
             foreach (var s in model.Sections) Section(body, s);
         }
 
@@ -402,20 +414,22 @@ namespace FMTrackerBridge
         {
             public string Title = "", Subtitle = "", Score = "", Xg = "", Confidence = "";
             public int Win, Draw, Loss;
+            public bool HasForecast;
             public List<PanelSection> Sections = new();
         }
 
-        private static PanelModel? Parse(string? json)
+        private static PanelModel? Parse(string? json, string key)
         {
             if (json == null) return null;
             try
             {
                 using var doc = JsonDocument.Parse(json);
-                if (!doc.RootElement.TryGetProperty("panel", out var p)) return null;
+                if (!doc.RootElement.TryGetProperty(key, out var p) || p.ValueKind != JsonValueKind.Object) return null;
                 static string Str(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
                 var m = new PanelModel { Title = Str(p, "title"), Subtitle = Str(p, "subtitle") };
-                if (p.TryGetProperty("forecast", out var f))
+                if (p.TryGetProperty("forecast", out var f) && f.ValueKind == JsonValueKind.Object)
                 {
+                    m.HasForecast = true;
                     m.Win = f.TryGetProperty("win", out var w) ? w.GetInt32() : 0;
                     m.Draw = f.TryGetProperty("draw", out var d) ? d.GetInt32() : 0;
                     m.Loss = f.TryGetProperty("loss", out var l) ? l.GetInt32() : 0;
