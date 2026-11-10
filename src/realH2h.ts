@@ -32,11 +32,23 @@ export interface RealH2hRow extends RealH2h { is_user_edited: number | string | 
 
 /**
  * The key real_h2h pairs are matched on: the server's clubKey with a club
- * prefix ("FC", "SC") dropped — the web says "FC Ashdod", FM "S.C. Ashdod".
+ * prefix ("FC", "SC") dropped — the web says "FC Ashdod", FM "S.C. Ashdod" —
+ * "Petach" read as "Petah", and a few known name variants folded.
  */
 export function h2hKey(clubKey: (club: string) => string, name: string): string {
-  return clubKey(name).replace(/\b(f ?c|s ?c)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const k = clubKey(name)
+    .replace(/\b(f ?c|s ?c)\b/g, ' ')
+    .replace(/\bpetach\b/g, 'petah') // FM: "Maccabi Petach-Tikva"
+    .replace(/\s+/g, ' ').trim();
+  return H2H_SAME_CLUB[k] ?? k;
 }
+
+/** Names the web and FM give one club that clubKey keeps apart. */
+const H2H_SAME_CLUB: Record<string, string> = {
+  'bnei yehuda tel aviv': 'bnei yehuda',
+  'hapoel ironi rishon lezion': 'hapoel rishon lezion',
+  'ironi rishon lezion': 'hapoel rishon lezion',
+};
 
 export const REAL_H2H_FIELDS = [
   'played', 'wins', 'draws', 'losses', 'goals_for', 'goals_against', 'scope', 'as_of', 'source_url', 'source_note',

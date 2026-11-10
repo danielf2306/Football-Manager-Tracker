@@ -76,5 +76,8 @@ describe('h2hKey', () => {
     expect(h2hKey(ck, 'S.C. Ashdod')).toBe('ashdod');
     expect(h2hKey(ck, 'FC Ashdod')).toBe('ashdod');
     expect(h2hKey(ck, 'Hapoel Tel Aviv')).toBe('hapoel tel aviv');
+    expect(h2hKey(ck, 'Maccabi Petach Tikva')).toBe(h2hKey(ck, 'Maccabi Petah Tikva'));
+    expect(h2hKey(ck, 'Bnei Yehuda Tel Aviv')).toBe('bnei yehuda');
+    expect(h2hKey(ck, 'Ironi Rishon LeZion')).toBe('hapoel rishon lezion');
   });
 });
