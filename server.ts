@@ -58,8 +58,9 @@ import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type Oppo
 import { HEBREW_PUNDIT_SYSTEM, seasonArticleContext, seasonArticleInstructions, type TableLine } from './src/aiWriting.ts';
 import { preMatchPanel, crossSavePanel, gameToasts } from './src/gamePanel.ts';
 import { buildCrossSaveHistory, type CrossSaveHistory } from './src/crossSaveHistory.ts';
-import { planRealH2hSeed, validateRealH2h, h2hKey, REAL_H2H_FIELDS, type RealH2h, type RealH2hRow } from './src/realH2h.ts';
+import { planRealH2hSeed, validateRealH2h, h2hKey, realWorldCard, REAL_H2H_FIELDS, type RealH2h, type RealH2hRow } from './src/realH2h.ts';
 import { REAL_H2H_SEED } from './src/realH2hSeed.ts';
+import { renderRealH2hPage, REAL_H2H_PAGE_SCRIPT, type EditorData, type EditorClub } from './src/realH2hPage.ts';
 import { predictMatch, nearMilestones, describeMilestone, type MatchPrediction, type NearMilestone } from './src/matchPrediction.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
 import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
@@ -13622,9 +13623,111 @@ async function preMatchData(seasonId: number, opponentIn: string, venueIn: strin
 
 // The real-world head-to-head records (src/realH2h.ts). PUT stores the
 // user's own figures for one pair (marked edited, so the seed keeps off).
-app.get('/api/real-h2h', async (_req, res) => {
+// The editor page's behaviour, its own same-origin file (the production
+// CSP blocks inline scripts). Registered before the page route.
+app.get('/api/real-h2h/editor.js', (_req, res) => {
+  res.type('application/javascript; charset=utf-8').setHeader('Cache-Control', 'no-store');
+  res.send(REAL_H2H_PAGE_SCRIPT);
+});
+
+/** Everything the editor page shows (src/realH2hPage.ts): per club you
+ *  manage, its records with the FM meetings across every save, and the
+ *  opponents met in FM that have no real record yet. */
+async function realH2hEditorData(): Promise<EditorData> {
+  const k = (name: string) => h2hKey(clubKey, name);
+  const n = (v: unknown) => (v == null ? null : Number(v));
+  const rows = (await db.all(`SELECT team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited, updated_at FROM real_h2h`) as any[])
+    .map((r) => ({
+      ...r, played: n(r.played), wins: n(r.wins), draws: n(r.draws), losses: n(r.losses),
+      goals_for: n(r.goals_for), goals_against: n(r.goals_against), is_user_edited: Number(r.is_user_edited) || 0,
+    }));
+  const tenures = await db.all('SELECT id, team_name FROM tenures WHERE team_name IS NOT NULL') as any[];
+  const matches = await db.all(
+    'SELECT m.opponent, m.goals_for, m.goals_against, s.tenure_id FROM matches m JOIN seasons s ON s.id = m.season_id',
+  ) as any[];
+  const teamOfTenure = new Map(tenures.map((t) => [Number(t.id), String(t.team_name)]));
+  // club key → display name, FM tallies per opponent key
+  const clubs = new Map<string, { team: string; fm: Map<string, { opponent: string; played: number; wins: number; draws: number; losses: number }> }>();
+  const club = (team: string) => {
+    const key = k(team);
+    if (!clubs.has(key)) clubs.set(key, { team, fm: new Map() });
+    return clubs.get(key)!;
+  };
+  for (const t of tenures) club(String(t.team_name));
+  for (const r of rows) club(r.team_name);
+  for (const m of matches) {
+    const team = teamOfTenure.get(Number(m.tenure_id));
+    if (!team || !m.opponent) continue;
+    const c = club(team);
+    const ok = k(m.opponent);
+    const e = c.fm.get(ok) ?? { opponent: canonOpp(m.opponent), played: 0, wins: 0, draws: 0, losses: 0 };
+    const gf = Number(m.goals_for) || 0, ga = Number(m.goals_against) || 0;
+    e.played++;
+    if (gf > ga) e.wins++; else if (gf < ga) e.losses++; else e.draws++;
+    c.fm.set(ok, e);
+  }
+  const seeded = new Set(REAL_H2H_SEED.map((r) => `${k(r.team_name)}|${k(r.opponent)}`));
+  const out: EditorClub[] = [];
+  for (const [ck, c] of clubs) {
+    const records = rows
+      .filter((r) => k(r.team_name) === ck)
+      .map((r) => {
+        const fm = c.fm.get(k(r.opponent)) ?? null;
+        const rec = fm ? { played: fm.played, wins: fm.wins, draws: fm.draws, losses: fm.losses, goalsFor: 0, goalsAgainst: 0 } : null;
+        // Goals aren't tallied here, so the combined total carries none.
+        const card = realWorldCard({ ...r, goals_for: r.goals_for, goals_against: r.goals_against }, rec);
+        if (card?.combined) card.combined.goals = null;
+        return { row: r, card, fm: fm && { played: fm.played, wins: fm.wins, draws: fm.draws, losses: fm.losses }, seeded: seeded.has(`${ck}|${k(r.opponent)}`) };
+      })
+      .sort((a, b) => (b.card?.played ?? 0) - (a.card?.played ?? 0) || a.row.opponent.localeCompare(b.row.opponent));
+    const have = new Set(records.map((r) => k(r.row.opponent)));
+    const missing = [...c.fm.entries()]
+      .filter(([ok]) => !have.has(ok) && ok !== ck)
+      .map(([, v]) => ({ opponent: v.opponent, played: v.played }))
+      .sort((a, b) => b.played - a.played || a.opponent.localeCompare(b.opponent));
+    if (records.length || missing.length) out.push({ team: c.team, records, missing });
+  }
+  out.sort((a, b) => b.records.length - a.records.length || a.team.localeCompare(b.team));
+  const suggestions = [...new Set([
+    ...KNOWN_CLUBS_SEED.filter((c) => c.country === 'Israel').map((c) => c.name),
+    ...[...clubs.values()].flatMap((c) => [...c.fm.values()].map((v) => v.opponent)),
+  ])].sort((a, b) => a.localeCompare(b));
+  return { clubs: out, suggestions };
+}
+
+// Every real-world record: an editor page in a browser (src/realH2hPage.ts),
+// the raw rows to fetch; ?format=html / ?format=json forces either.
+app.get('/api/real-h2h', async (req, res) => {
   try {
+    const forced = typeof req.query.format === 'string' ? req.query.format : null;
+    const wantsHtml = forced === 'html' || (forced !== 'json' && req.accepts(['json', 'html']) === 'html');
+    if (wantsHtml) return res.type('text/html; charset=utf-8').send(renderRealH2hPage(await realH2hEditorData()));
     res.json({ rows: await db.all(`SELECT id, team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited, updated_at FROM real_h2h ORDER BY team_name, opponent`) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Back to the researched figure (src/realH2hSeed.ts) — or, for a pair the
+// research doesn't have, the row is deleted.
+app.post('/api/real-h2h/reset', async (req, res) => {
+  try {
+    const team = typeof req.body?.team_name === 'string' ? req.body.team_name.trim() : '';
+    const opponent = typeof req.body?.opponent === 'string' ? req.body.opponent.trim() : '';
+    if (!team || !opponent) return res.status(400).json({ error: 'team_name and opponent required' });
+    const existing = await realH2hFor(team, opponent);
+    if (!existing) return res.status(404).json({ error: 'No record for that pair' });
+    const k = (x: string) => h2hKey(clubKey, x);
+    const seed = REAL_H2H_SEED.find((r) => k(r.team_name) === k(team) && k(r.opponent) === k(opponent));
+    if (seed) {
+      await db.run(
+        `UPDATE real_h2h SET ${REAL_H2H_FIELDS.map((f) => `${f} = ?`).join(', ')}, is_user_edited = 0, updated_at = CURRENT_TIMESTAMP WHERE team_name = ? AND opponent = ?`,
+        ...REAL_H2H_FIELDS.map((f) => seed[f]), existing.team_name, existing.opponent,
+      );
+      return res.json({ reset: true, realWorld: await realH2hFor(team, opponent) });
+    }
+    await db.run('DELETE FROM real_h2h WHERE team_name = ? AND opponent = ?', existing.team_name, existing.opponent);
+    res.json({ deleted: true });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -13648,7 +13751,14 @@ app.get('/api/real-h2h/for', async (req, res) => {
 
 app.put('/api/real-h2h', async (req, res) => {
   try {
-    const v = validateRealH2h(req.body ?? {});
+    // A field the caller leaves out keeps its stored value (the app's
+    // Edit form doesn't send the source link or note).
+    const body = { ...(req.body ?? {}) };
+    if (typeof body.team_name === 'string' && typeof body.opponent === 'string') {
+      const before = await realH2hFor(body.team_name, body.opponent);
+      if (before) for (const f of ['scope', 'as_of', 'source_url', 'source_note'] as const) if (!(f in body)) body[f] = before[f];
+    }
+    const v = validateRealH2h(body);
     if ('error' in v) return res.status(400).json({ error: v.error });
     const r = v.row;
     const existing = await realH2hFor(r.team_name, r.opponent);
