@@ -28,13 +28,10 @@ describe('preMatchPanel', () => {
     const panel = preMatchPanel({
       opponent: "Hapoel Be'er-Sheva", ourTeam: 'Maccabi Haifa', venue: 'home', report, prediction,
       milestones: [{ name: 'Ratner', text: '1 goal from 100' }],
-      scouting: { pointsEn: ['Hugi scores against you — mark him tight.'] },
     });
     expect(panel.title).toBe("Maccabi Haifa vs Hapoel Be'er-Sheva");
     expect(panel.forecast.win + panel.forecast.draw + panel.forecast.loss).toBe(100);
-    expect(panel.hasScouting).toBe(true);
     expect(panel.sections.map((s) => s.title)).toEqual([
-      'Scouting report',
       'Head to head',
       'Their scorers vs you',
       'League table',
@@ -42,18 +39,17 @@ describe('preMatchPanel', () => {
       "Your best vs Hapoel Be'er-Sheva",
       'Milestones within reach',
     ]);
-    const h2h = panel.sections[1].rows;
+    const h2h = panel.sections[0].rows;
     expect(h2h[0]).toEqual({ text: 'Played 2 · W1 D0 L1', value: '4-2' });
     expect(h2h.find((r) => r.value === 'L 1-2')?.tone).toBe('neg');
-    const table = panel.sections[3].rows;
+    const table = panel.sections[2].rows;
     expect(table[1]).toEqual({ text: 'Maccabi Haifa: 2nd · 6 pts ahead', value: '36 pts', tone: 'pos' });
   });
 
   it('says so on a first meeting and skips what it has no data for', () => {
     const empty = buildPreMatchReport({ meetings: [], players: [], theirScorers: [], venue: 'away', theirRow: null, ourRow: null });
-    const panel = preMatchPanel({ opponent: 'Bnei Sakhnin', ourTeam: 'Maccabi Haifa', venue: 'away', report: empty, prediction, milestones: [], scouting: null });
+    const panel = preMatchPanel({ opponent: 'Bnei Sakhnin', ourTeam: 'Maccabi Haifa', venue: 'away', report: empty, prediction, milestones: [] });
     expect(panel.sections).toEqual([{ title: 'Head to head', rows: [{ text: 'First meeting with Bnei Sakhnin in this club spell', tone: 'muted' }] }]);
-    expect(panel.hasScouting).toBe(false);
     expect(panel.subtitle).toBe('Away · FM Stats Tracker');
   });
 });

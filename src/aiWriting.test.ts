@@ -1,49 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { scoutingContext, parseScouting, seasonArticleContext, SCOUTING_TOOL, HEBREW_PUNDIT_SYSTEM } from './aiWriting';
-import { buildPreMatchReport, type Meeting } from './preMatchReport';
-import { predictMatch } from './matchPrediction';
+import { seasonArticleContext, HEBREW_PUNDIT_SYSTEM } from './aiWriting';
 
-const m = (o: Partial<Meeting>): Meeting => ({
-  id: 1, match_date: null, competition: "Ligat Ha'Al", venue: 'home', goals_for: 0, goals_against: 0,
-  opponent_manager: null, opponent_formation: null, season_name: '2026/27', ...o,
-});
-
-describe('scoutingContext', () => {
-  it('puts every known fact in, and says so on a first meeting', () => {
-    const meetings = [m({ id: 1, match_date: '2026-08-20', goals_for: 2, goals_against: 1, opponent_manager: 'R. Kozuch', opponent_formation: '4-4-2' })];
-    const report = buildPreMatchReport({ meetings, players: [], theirScorers: [{ name: 'Hugi', goals: 1 }], venue: 'away', theirRow: null, ourRow: null });
-    const prediction = predictMatch({ ours: meetings, theirRow: null, leagueRows: [], meetings, venue: 'away' });
-    const text = scoutingContext({
-      ourTeam: 'Maccabi Haifa', opponent: "Hapoel Be'er-Sheva", venue: 'away', report, prediction,
-      theirTable: { position: 3, played: 10, wins: 6, draws: 2, losses: 2, goalsFor: 18, goalsAgainst: 9, points: 20 },
-      ourTable: null,
-      ourForm: [{ opponent: 'Bnei Sakhnin', goals_for: 3, goals_against: 0, venue: 'home' }],
-      milestones: [{ name: 'Ratner', type: 'goals', target: 100, current: 99, needed: 1 }],
-    });
-    expect(text).toContain("Maccabi Haifa vs Hapoel Be'er-Sheva (away)");
-    expect(text).toContain('W1 D0 L0, goals 2-1');
-    expect(text).toContain('Hugi (1)');
-    expect(text).toContain('R. Kozuch');
-    expect(text).toContain('3rd — 20 pts from 10');
-    expect(text).toContain('W 3-0 vs Bnei Sakhnin (home)');
-    expect(text).toContain('Ratner — 1 goal from 100');
-    expect(text).toMatch(/Model forecast: win \d+%/);
-
-    const empty = buildPreMatchReport({ meetings: [], players: [], theirScorers: [], venue: null, theirRow: null, ourRow: null });
-    const first = scoutingContext({ ourTeam: 'A', opponent: 'B', venue: null, report: empty, prediction, theirTable: null, ourTable: null, ourForm: [], milestones: [] });
-    expect(first).toContain('First meeting with B');
-  });
-});
-
-describe('parseScouting', () => {
-  it('takes the Hebrew report and up to five English points', () => {
-    expect(parseScouting({ report_he: ' **Who they are** טקסט ', key_points_en: ['a', '', 'b', 3, 'c', 'd', 'e', 'f'] }))
-      .toEqual({ he: '**Who they are** טקסט', pointsEn: ['a', 'b', 'c', 'd', 'e'] });
-    expect(parseScouting({ report_he: '', key_points_en: ['a'] })).toBeNull();
-    expect(parseScouting(null)).toBeNull();
-  });
-  it('the tool asks for both fields', () => {
-    expect(SCOUTING_TOOL.input_schema.required).toEqual(['report_he', 'key_points_en']);
+describe('HEBREW_PUNDIT_SYSTEM', () => {
+  it('is the pundit voice the columns share', () => {
     expect(HEBREW_PUNDIT_SYSTEM).toContain('אורי קופר');
   });
 });

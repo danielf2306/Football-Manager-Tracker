@@ -3,8 +3,7 @@ import { useToast } from '../hooks/ToastProvider';
 
 /* ──────────────────────────────────────────────────────────────────────────
    ClaudeText — how the app shows a text Claude wrote: the match analysis
-   (MatchDetailSheet), the scouting report on the next opponent
-   (PreMatchSheet) and the season column (SeasonArticleSheet).
+   (MatchDetailSheet) and the season column (SeasonArticleSheet).
 
      - ClaudeTextBody: "# Headline" + "**Label** paragraph" blocks, dir=auto
        so Hebrew flows right to left;
@@ -77,10 +76,6 @@ const LABEL_HE: Record<string, string> = {
   'tactical': 'טקטי',
   'match summary': 'סיכום המשחק',
   'how to improve': 'איך להשתפר',
-  'who they are': 'מי היריבה',
-  'danger men': 'השחקנים המסוכנים',
-  'how they play against us': 'איך הם משחקים מולנו',
-  'game plan': 'תוכנית המשחק',
 };
 
 /** Render the paragraphs Claude returns: a "# Headline", "**Label** text"

@@ -17,10 +17,8 @@ namespace FMTrackerBridge
     /// installed); it opens a panel over FM with what the app knows about
     /// the next opponent — the forecast, head-to-head, their scorers against
     /// you, the table, how they line up, your best players against them,
-    /// milestones within reach — and the scouting report's points, with a
-    /// button to have Claude write one (GET /api/plugin/pre-match,
-    /// POST /api/plugin/scouting-report; the rows come ready-made from
-    /// src/gamePanel.ts). The data is fetched as soon as the screen opens,
+    /// milestones within reach (GET /api/plugin/pre-match; the rows come
+    /// ready-made from src/gamePanel.ts). The data is fetched as soon as the screen opens,
     /// so the panel is usually ready by the time it's clicked.
     ///
     /// Read-only: nothing in the game changes. The screen is recognised the
@@ -47,7 +45,7 @@ namespace FMTrackerBridge
         // What's on screen, and what was fetched for it (written by the fetch task, read on the game thread).
         private static string _opponent = "", _venue = "", _shownKey = "";
         private static volatile string? _panelJson, _error;
-        private static volatile bool _loading, _writing, _dirty;
+        private static volatile bool _loading, _dirty;
 
         private static object? _button, _overlay, _panel;
 
@@ -166,7 +164,7 @@ namespace FMTrackerBridge
             _venue = venue;
             _autoOpenedFor = false;
             Plugin.Log.LogInfo($"[match data] Team Selection before {(venue == "away" ? "away at" : "a match against")} {name} — fetching the app's data");
-            Fetch(false);
+            Fetch();
         }
 
         /// <summary>FM's title bar reads "Home Club vs Away Club"; NextMatchLocation says which side is ours.</summary>
@@ -181,25 +179,22 @@ namespace FMTrackerBridge
             return venue == "away" ? parts[0].Trim() : venue == "home" ? parts[1].Trim() : null;
         }
 
-        private static void Fetch(bool writeScouting)
+        private static void Fetch()
         {
             var client = Client;
             if (client == null) { _error = "Server.Token isn't set in the plugin's config"; _dirty = true; return; }
             var opponent = _opponent;
             var venue = _venue;
             var key = opponent + "|" + venue;
-            if (writeScouting) _writing = true; else { _loading = true; _panelJson = null; _error = null; }
+            _loading = true; _panelJson = null; _error = null;
             _dirty = true;
             Task.Run(async () =>
             {
-                var (ok, body) = writeScouting
-                    ? await client.PostScoutingAsync(opponent, venue, SaveName).ConfigureAwait(false)
-                    : await client.GetPreMatchAsync(opponent, venue, SaveName).ConfigureAwait(false);
+                var (ok, body) = await client.GetPreMatchAsync(opponent, venue, SaveName).ConfigureAwait(false);
                 if (key != _opponent + "|" + _venue) return; // the screen moved on to another fixture
                 if (ok) { _panelJson = body; _error = null; }
-                else if (writeScouting) Plugin.Log.LogWarning("[match data] scouting report: " + body);
                 else _error = body;
-                if (writeScouting) _writing = false; else _loading = false;
+                _loading = false;
                 _dirty = true;
             });
         }
@@ -248,7 +243,7 @@ namespace FMTrackerBridge
             var root = GameUi.Root();
             if (root == null) return;
             if (_overlay != null) GameUi.Detach(_overlay);
-            if (_panelJson == null && !_loading) Fetch(false); // an earlier fetch failed — try again
+            if (_panelJson == null && !_loading) Fetch(); // an earlier fetch failed — try again
 
             _overlay = GameUi.El(name: OverlayName, classes: "position-absolute justify-content-center align-items-center");
             GameUi.Absolute(_overlay);
@@ -324,7 +319,7 @@ namespace FMTrackerBridge
                 GameUi.Add(body, l);
                 if (!_loading)
                 {
-                    var retry = GameUi.FmButton("Try again", () => Fetch(false), out _);
+                    var retry = GameUi.FmButton("Try again", () => Fetch(), out _);
                     GameUi.Px(retry, "marginTop", 12);
                     GameUi.Add(body, retry);
                 }
@@ -332,18 +327,6 @@ namespace FMTrackerBridge
             }
 
             Forecast(body, model);
-            if (!model.HasScouting)
-            {
-                var box = GameUi.El();
-                GameUi.Row(box); GameUi.Center(box); GameUi.SpaceBetween(box);
-                GameUi.Px(box, "marginTop", 14);
-                var note = GameUi.Label(_writing ? "Claude is writing the scouting report… (up to a minute)" : "No scouting report on this opponent yet.", "sitext label-md global-text-secondary");
-                GameUi.Wrap(note);
-                GameUi.Shrink(note, 1);
-                GameUi.Add(box, note);
-                if (!_writing) GameUi.Add(box, GameUi.FmButton("Write scouting report", () => Fetch(true), out _));
-                GameUi.Add(body, box);
-            }
             foreach (var s in model.Sections) Section(body, s);
         }
 
@@ -419,7 +402,6 @@ namespace FMTrackerBridge
         {
             public string Title = "", Subtitle = "", Score = "", Xg = "", Confidence = "";
             public int Win, Draw, Loss;
-            public bool HasScouting;
             public List<PanelSection> Sections = new();
         }
 
@@ -432,7 +414,6 @@ namespace FMTrackerBridge
                 if (!doc.RootElement.TryGetProperty("panel", out var p)) return null;
                 static string Str(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
                 var m = new PanelModel { Title = Str(p, "title"), Subtitle = Str(p, "subtitle") };
-                m.HasScouting = p.TryGetProperty("hasScouting", out var hs) && hs.ValueKind == JsonValueKind.True;
                 if (p.TryGetProperty("forecast", out var f))
                 {
                     m.Win = f.TryGetProperty("win", out var w) ? w.GetInt32() : 0;

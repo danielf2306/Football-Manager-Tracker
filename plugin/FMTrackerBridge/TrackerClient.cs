@@ -128,13 +128,6 @@ namespace FMTrackerBridge
             return AskAsync(() => _http.GetAsync(q, _stop.Token));
         }
 
-        /// <summary>POST /api/plugin/scouting-report — Claude writes the report; answers with the panel again.</summary>
-        public Task<(bool Ok, string Body)> PostScoutingAsync(string opponent, string venue, string save)
-        {
-            var json = JsonSerializer.Serialize(new { opponent, venue = venue.Length > 0 ? venue : null, save = string.IsNullOrWhiteSpace(save) ? null : save.Trim() }, Json);
-            return AskAsync(() => _http.PostAsync("api/plugin/scouting-report", new StringContent(json, Encoding.UTF8, "application/json"), _stop.Token));
-        }
-
         private async Task<(bool, string)> AskAsync(Func<Task<HttpResponseMessage>> send)
         {
             try

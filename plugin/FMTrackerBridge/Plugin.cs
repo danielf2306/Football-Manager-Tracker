@@ -16,7 +16,7 @@ namespace FMTrackerBridge
     {
         public const string Guid = "com.fmstats.trackerbridge";
         public const string Name = "FM Tracker Bridge";
-        public const string Version = "0.10.0";
+        public const string Version = "0.10.1";
     }
 
     /// <summary>
@@ -118,7 +118,7 @@ namespace FMTrackerBridge
                 "Full-time snapshots per game launch (each match = one).");
 
             _matchData = Config.Bind("InGame", "MatchDataButton", true,
-                "A \"Match Data\" button on FM's Team Selection screen before a match: the app's forecast, head-to-head, their scorers against you, the table, milestones within reach and the scouting report, in a panel over FM. Read-only.");
+                "A \"Match Data\" button on FM's Team Selection screen before a match: the app's forecast, head-to-head, their scorers against you, the table, and milestones within reach, in a panel over FM. Read-only.");
             _matchDataKey = Config.Bind("InGame", "MatchDataKey", 0x77,
                 "Windows virtual-key code that opens / closes the Match Data panel on the Team Selection screen (0x77 = F8, 0 = off).");
             _matchDataAutoOpen = Config.Bind("InGame", "MatchDataOpensItself", false,

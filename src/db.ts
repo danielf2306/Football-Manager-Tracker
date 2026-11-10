@@ -626,7 +626,7 @@ export const PG_SCHEMA = `
   ALTER TABLE plugin_inbox ADD COLUMN IF NOT EXISTS timing TEXT;
 
   -- Claude-written texts kept so they aren't paid for twice (src/aiWriting.ts):
-  -- a scouting report per (season, opponent), a season column per season.
+  -- a season column per season (kind = 'season_article').
   CREATE TABLE IF NOT EXISTS ai_texts (
     id SERIAL PRIMARY KEY,
     kind TEXT NOT NULL,

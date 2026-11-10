@@ -4,15 +4,9 @@
    the answer in ai_texts):
 
      • the Hebrew pundit voice shared by every column (match analysis,
-       scouting report, season column);
-     • the scouting report on the next opponent — one tool call that returns
-       the Hebrew report for the app AND 3–5 short English points for the
-       in-game panel (FM's UI draws Hebrew back to front);
+       season column);
      • the season column — a newspaper piece on the season so far.
    ────────────────────────────────────────────────────────────────────── */
-
-import type { PreMatchReport } from './preMatchReport.ts';
-import { describeMilestone, type MatchPrediction, type NearMilestone } from './matchPrediction.ts';
 
 /** The pundit's voice and football vocabulary (Hebrew). */
 export const HEBREW_PUNDIT_SYSTEM =
@@ -105,7 +99,6 @@ export interface FormLine {
   match_date?: string | null;
 }
 
-const venueWord = (v: string | null | undefined) => (v === 'home' ? 'home' : v === 'away' ? 'away' : v === 'neutral' ? 'neutral ground' : 'venue unknown');
 const res = (gf: number, ga: number) => (gf > ga ? 'W' : gf < ga ? 'L' : 'D');
 const tableText = (t: TableLine) =>
   `${t.position}${ordSuffix(t.position)} — ${t.points} pts from ${t.played} (W${t.wins} D${t.draws} L${t.losses}, goals ${t.goalsFor}-${t.goalsAgainst})`;
@@ -114,98 +107,6 @@ function ordSuffix(n: number): string {
   const v = n % 100;
   if (v >= 11 && v <= 13) return 'th';
   return ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
-}
-
-/* ── Scouting report ───────────────────────────────────────────────── */
-
-export interface ScoutingInput {
-  ourTeam: string;
-  opponent: string;
-  venue: string | null;
-  competition?: string | null;
-  date?: string | null;
-  report: PreMatchReport;
-  prediction: MatchPrediction;
-  theirTable: TableLine | null;
-  ourTable: TableLine | null;
-  /** Our last few matches this season, newest first. */
-  ourForm: FormLine[];
-  milestones: NearMilestone[];
-}
-
-/** Everything the app knows before the match, as plain lines for the prompt. */
-export function scoutingContext(i: ScoutingInput): string {
-  const r = i.report;
-  const out: string[] = [];
-  out.push(`Next match: ${i.ourTeam} vs ${i.opponent} (${venueWord(i.venue)}${i.competition ? `, ${i.competition}` : ''}${i.date ? `, ${i.date}` : ''}).`);
-  if (r.record.played > 0) {
-    out.push(`Head to head in this club spell: played ${r.record.played}, W${r.record.wins} D${r.record.draws} L${r.record.losses}, goals ${r.record.goalsFor}-${r.record.goalsAgainst}.`);
-    if (r.atVenue) out.push(`At this venue (${r.atVenue.venue}): W${r.atVenue.wins} D${r.atVenue.draws} L${r.atVenue.losses}, goals ${r.atVenue.goalsFor}-${r.atVenue.goalsAgainst}.`);
-    out.push(`Last meetings (newest first): ${r.lastMeetings.map((m) => `${m.goals_for}-${m.goals_against} ${m.result} (${venueWord(m.venue)}${m.competition ? `, ${m.competition}` : ''}${m.match_date ? `, ${m.match_date}` : ''})`).join('; ')}.`);
-  } else {
-    out.push(`First meeting with ${i.opponent} in this club spell — no head-to-head yet.`);
-  }
-  if (r.dangerMen.length) out.push(`Their players who scored against us: ${r.dangerMen.map((d) => `${d.name} (${d.goals})`).join(', ')}.`);
-  if (r.manager) out.push(`Their manager in the last meeting: ${r.manager}.`);
-  if (r.formations.length) out.push(`Formations they used against us: ${r.formations.map((f) => `${f.formation} ×${f.count}`).join(', ')}.`);
-  if (r.ourBest.length) out.push(`Our best players against them: ${r.ourBest.map((p) => `${p.name} (${p.apps} games, ${p.goals}G ${p.assists}A${p.avgRating != null ? `, avg rating ${p.avgRating}` : ''})`).join('; ')}.`);
-  if (i.theirTable) out.push(`${i.opponent} in the league table: ${tableText(i.theirTable)}.`);
-  if (i.ourTable) out.push(`${i.ourTeam} in the league table: ${tableText(i.ourTable)}.`);
-  if (i.ourForm.length) out.push(`Our recent form (newest first): ${i.ourForm.map((m) => `${res(m.goals_for, m.goals_against)} ${m.goals_for}-${m.goals_against} vs ${m.opponent} (${venueWord(m.venue)})`).join('; ')}.`);
-  if (i.milestones.length) out.push(`Milestones within reach: ${i.milestones.map((m) => `${m.name} — ${describeMilestone(m)}`).join('; ')}.`);
-  const p = i.prediction;
-  out.push(`Model forecast: win ${p.win}%, draw ${p.draw}%, loss ${p.loss}%; expected goals ${p.ourGoals}-${p.theirGoals}; most likely score ${p.score.for}-${p.score.against} (confidence ${p.confidence}).`);
-  return out.join('\n');
-}
-
-/** The one tool the scouting call is forced through. */
-export const SCOUTING_TOOL = {
-  name: 'write_scouting_report',
-  description: 'Write the pre-match scouting report on the next opponent: a Hebrew report for the app and a few short English points for the in-game panel.',
-  input_schema: {
-    type: 'object' as const,
-    properties: {
-      report_he: {
-        type: 'string' as const,
-        description: 'The scouting report in Hebrew, exactly four paragraphs, each starting with its English label in bold (**Who they are**, **Danger men**, **How they play against us**, **Game plan**) followed by a blank line between paragraphs.',
-      },
-      key_points_en: {
-        type: 'array' as const,
-        description: '3 to 5 short English points (each under 90 characters) a manager reads on the line-up screen right before kick-off. Names exactly as given.',
-        items: { type: 'string' as const },
-      },
-    },
-    required: ['report_he', 'key_points_en'],
-  },
-};
-
-export function scoutingInstructions(ourTeam: string, opponent: string): string {
-  return [
-    `להלן כל מה שידוע על המשחק הבא של ${ourTeam} מול ${opponent}. כתוב דו"ח סקאוטינג לפני המשחק, וקרא לכלי write_scouting_report.`,
-    '',
-    'report_he — בעברית, בדיוק ארבע פסקאות, כל אחת מתחילה בתווית באנגלית בפורמט **Label** ושורה ריקה בין הפסקאות:',
-    `**Who they are** — מי היריבה עכשיו: מקום בטבלה, כושר, ומה המאזן מולה אומר.`,
-    `**Danger men** — השחקנים שלהם שפגעו בנו, ומה זה אומר על איפה צריך להיזהר.`,
-    `**How they play against us** — המאמן והמערכים שלהם מולנו, ואיך המשחקים האחרונים נראו.`,
-    `**Game plan** — 2-3 המלצות קונקרטיות ל${ourTeam} למשחק הזה (מי לשתף, על מה ללחוץ, ממה להיזהר), כולל התחזית במשפט אחד.`,
-    '',
-    'key_points_en — 3 to 5 short English points for the in-game panel: the most useful things to know before kick-off.',
-    '',
-    'חשוב: אל תמציא שחקנים, תוצאות או נתונים שלא מופיעים כאן. אם חסר מידע (משחק ראשון מולם, אין טבלה) — אמור את זה בקצרה ובנה על מה שכן ידוע. שמות שחקנים כפי שהם כתובים.',
-  ].join('\n');
-}
-
-export interface ScoutingText { he: string; pointsEn: string[] }
-
-/** The tool's answer, checked; null when it isn't usable. */
-export function parseScouting(input: unknown): ScoutingText | null {
-  const o = input as { report_he?: unknown; key_points_en?: unknown } | null;
-  const he = typeof o?.report_he === 'string' ? o.report_he.trim() : '';
-  if (!he) return null;
-  const pointsEn = Array.isArray(o?.key_points_en)
-    ? o!.key_points_en.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map((x) => x.trim().slice(0, 140)).slice(0, 5)
-    : [];
-  return { he, pointsEn };
 }
 
 /* ── Season column ─────────────────────────────────────────────────── */

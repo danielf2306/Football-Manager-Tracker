@@ -6,7 +6,6 @@ import { playerDisplayName } from '../lib/playerDisplay';
 import { useFetch } from '../hooks/useFetch';
 import { ClubCrest } from '../components/ClubCrest';
 import { WdlBar } from '../components/WdlBar';
-import { ClaudeTextPanel, postJson } from '../components/ClaudeText';
 import '../styles/sheets.css';
 import '../styles/home.css';
 
@@ -17,7 +16,6 @@ import '../styles/home.css';
 
      - Hero in the opponent's colours: date, competition, H/A, kickoff
      - The forecast (src/matchPrediction.ts): W/D/L %, likely score, xG
-     - Claude's scouting report on them (stored; Write / Rewrite)
      - Head-to-head: W/D/L + goals, our record at this venue, last meetings
      - Their scorers against us (repeat scorers marked)
      - Their place in the latest league table, and the gap to us
@@ -54,13 +52,11 @@ type Prediction = {
   ourGoals: number; theirGoals: number; win: number; draw: number; loss: number;
   score: { for: number; against: number }; confidence: 'low' | 'medium' | 'high'; basis: string[];
 };
-type Scouting = { he: string; pointsEn: string[]; createdAt: string | null } | null;
 type PreMatchData = {
   opponent: string;
   report: Report;
   prediction?: Prediction;
   milestones?: Array<{ name: string; text: string; needed: number }>;
-  scouting?: Scouting;
 };
 
 export function PreMatchSheet({
@@ -98,7 +94,7 @@ export function PreMatchSheet({
             </div>
           )
           : data
-            ? <Body seasonId={seasonId} fixture={fixture} data={data} onScouted={refetch} onClose={onClose} onOpenTeam={onOpenTeam} onSelectMatch={onSelectMatch} onSelectPlayerByName={onSelectPlayerByName} />
+            ? <Body fixture={fixture} data={data} onClose={onClose} onOpenTeam={onOpenTeam} onSelectMatch={onSelectMatch} onSelectPlayerByName={onSelectPlayerByName} />
             : null
       )}
     </Sheet>
@@ -118,29 +114,16 @@ const ord = (n: number) => {
 };
 
 function Body({
-  seasonId, fixture, data, onScouted, onClose, onOpenTeam, onSelectMatch, onSelectPlayerByName,
+  fixture, data, onClose, onOpenTeam, onSelectMatch, onSelectPlayerByName,
 }: {
-  seasonId: number | null;
   fixture: PreMatchFixture;
   data: PreMatchData;
-  onScouted: () => void;
   onClose: () => void;
   onOpenTeam?: (teamName: string) => void;
   onSelectMatch?: (matchId: number) => void;
   onSelectPlayerByName?: (name: string) => void;
 }) {
   const report = data.report;
-  // The report just written shows at once; the refetch keeps the cache in step.
-  const [scouting, setScouting] = React.useState<Scouting>(data.scouting ?? null);
-  React.useEffect(() => { setScouting(data.scouting ?? null); }, [data.scouting]);
-  const writeScouting = async () => {
-    if (!seasonId) throw new Error('No season');
-    const out = await postJson<{ scouting: Scouting }>(`/api/seasons/${seasonId}/scouting-report`, {
-      opponent: fixture.opponent, venue: fixture.venue, competition: fixture.competition, date: fixture.match_date,
-    });
-    setScouting(out.scouting);
-    onScouted();
-  };
   const colours = clubBrandColors(fixture.opponent);
   const heroPrimary = colours?.primary ?? '#2C3E70';
   const heroSecondary = colours?.secondary ?? readableForeground(heroPrimary);
@@ -165,20 +148,6 @@ function Body({
       </div>
 
       {data.prediction && <Forecast p={data.prediction} />}
-
-      <div className="panel">
-        <div className="ph"><span className="pt">Scouting report</span></div>
-        <div style={{ padding: '4px 0 2px' }}>
-          <ClaudeTextPanel
-            text={scouting?.he ?? null}
-            createdAt={scouting?.createdAt}
-            generate={writeScouting}
-            intro={`Claude reads everything the app knows about ${fixture.opponent} — head to head, their scorers, the table, how they line up — and writes a scouting report with a game plan. It also shows on FM's line-up screen.`}
-            firstLabel="Write the scouting report"
-            readyToast="Scouting report ready"
-          />
-        </div>
-      </div>
 
       {r.played === 0 ? (
         <div className="hint" style={{ padding: '16px 4px', textAlign: 'center' }}>
