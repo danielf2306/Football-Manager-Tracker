@@ -26,6 +26,8 @@ export interface RealH2h {
   as_of: string | null;
   source_url: string | null;
   source_note: string | null;
+  /** How sure the research was; null = the user's own figure. */
+  confidence: 'high' | 'medium' | 'low' | null;
 }
 
 export interface RealH2hRow extends RealH2h { is_user_edited: number | string | null }
@@ -51,7 +53,7 @@ const H2H_SAME_CLUB: Record<string, string> = {
 };
 
 export const REAL_H2H_FIELDS = [
-  'played', 'wins', 'draws', 'losses', 'goals_for', 'goals_against', 'scope', 'as_of', 'source_url', 'source_note',
+  'played', 'wins', 'draws', 'losses', 'goals_for', 'goals_against', 'scope', 'as_of', 'source_url', 'source_note', 'confidence',
 ] as const;
 
 const num = (v: unknown) => (v == null || v === '' ? null : Number(v));
@@ -132,6 +134,124 @@ export function validateRealH2h(input: Record<string, unknown>): { ok: true; row
       played: total, wins: ints.wins, draws: ints.draws, losses: ints.losses,
       goals_for: ints.goals_for, goals_against: ints.goals_against,
       scope: text(input.scope, 80), as_of: text(input.as_of, 20), source_url: url, source_note: text(input.source_note, 300),
+      confidence: null,
     },
+  };
+}
+
+/* ── The card ──────────────────────────────────────────────────────── */
+
+/** Three percentages that add up to exactly 100 (largest remainder). */
+export function pct3(a: number, b: number, c: number): [number, number, number] {
+  const total = a + b + c;
+  if (total <= 0) return [0, 0, 0];
+  const raw = [a, b, c].map((x) => (x / total) * 100);
+  const out = raw.map(Math.floor);
+  let left = 100 - out.reduce((s, x) => s + x, 0);
+  const order = raw.map((x, i) => ({ i, r: x - Math.floor(x) })).sort((p, q) => q.r - p.r || p.i - q.i);
+  for (const { i } of order) { if (left <= 0) break; out[i]++; left--; }
+  return out as [number, number, number];
+}
+
+const SOURCE_NAMES: Array<[RegExp, string]> = [
+  [/(^|\.)walla\.co\.il$/, 'Walla'],
+  [/(^|\.)wikipedia\.org$/, 'Wikipedia'],
+  [/(^|\.)mhaifafc\.com$/, 'Maccabi Haifa'],
+  [/(^|\.)maccabi-tlv\.co\.il$/, 'Maccabi Tel Aviv'],
+  [/(^|\.)htafc\.co\.il$/, 'Hapoel Tel Aviv'],
+  [/(^|\.)one\.co\.il$/, 'ONE'],
+  [/(^|\.)sport5\.co\.il$/, 'Sport5'],
+  [/(^|\.)maariv\.co\.il$/, 'Maariv'],
+  [/(^|\.)haaretz\.co\.il$/, 'Haaretz'],
+  [/(^|\.)ynet\.co\.il$/, 'Ynet'],
+  [/(^|\.)footystats\.org$/, 'FootyStats'],
+  [/(^|\.)aiscore\.com$/, 'AiScore'],
+  [/(^|\.)sportradar\.com$/, 'Sportradar'],
+  [/(^|\.)bankerim\.co\.il$/, 'Bankerim'],
+];
+
+/** "https://sports.walla.co.il/item/1" → "Walla"; an unknown site → its domain. */
+export function sourceName(url: string | null): string | null {
+  if (!url) return null;
+  let host: string;
+  try { host = new URL(url).hostname.toLowerCase(); } catch { return null; }
+  for (const [re, name] of SOURCE_NAMES) if (re.test(host)) return name;
+  return host.replace(/^www\./, '');
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "2026-11-06" → "6 Nov 2026", "2026-05" → "May 2026", "2022" → "2022". */
+export function asOfLabel(asOf: string | null): string | null {
+  if (!asOf) return null;
+  const m = asOf.match(/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/);
+  if (!m) return asOf;
+  const month = m[2] ? MONTHS[Number(m[2]) - 1] : null;
+  if (!month) return m[1];
+  return m[3] ? `${Number(m[3])} ${month} ${m[1]}` : `${month} ${m[1]}`;
+}
+
+export interface RealWorldCard {
+  played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  /** Percent of the real record, adding up to 100. */
+  pct: { w: number; d: number; l: number };
+  /** "220–187", or null when the source gave no goals. */
+  goals: string | null;
+  /** "League only", "All competitions" … (capitalised scope). */
+  scope: string | null;
+  /** "6 Nov 2026" / "May 2026" / "2022". */
+  asOf: string | null;
+  source: string | null;
+  sourceUrl: string | null;
+  /** 'user' = figures the user typed in. */
+  confidence: 'high' | 'medium' | 'low' | 'user' | null;
+  note: string | null;
+  /** This club's FM meetings with them across every save, when there are any. */
+  fm: { played: number; wins: number; draws: number; losses: number } | null;
+  /** Real + FM. */
+  combined: { played: number; wins: number; draws: number; losses: number; goals: string | null } | null;
+  /** "+1 W" / "+2 W · +1 D" — what the FM saves added. */
+  delta: string | null;
+  realWinPct: number;
+  fmWinPct: number | null;
+}
+
+/**
+ * Everything the "All-time · real world" card draws — in the app
+ * (RealWorldPanel) and inside FM (the Match Data panel, MatchPreview.cs) —
+ * so both show the same numbers. Null without W/D/L.
+ */
+export function realWorldCard(real: (RealH2h & { is_user_edited?: number | string | null }) | null | undefined, fm: Rec | null | undefined): RealWorldCard | null {
+  if (!real || real.wins == null || real.draws == null || real.losses == null) return null;
+  const played = real.wins + real.draws + real.losses;
+  const [w, d, l] = pct3(real.wins, real.draws, real.losses);
+  const dash = (f: number | null, a: number | null) => (f != null && a != null ? `${f}–${a}` : null);
+  const hasFm = !!fm && fm.played > 0;
+  const both = hasFm ? combineRealAndFm(real, fm!) : null;
+  const delta = hasFm
+    ? [fm!.wins ? `+${fm!.wins} W` : null, fm!.draws ? `+${fm!.draws} D` : null, fm!.losses ? `+${fm!.losses} L` : null].filter(Boolean).join(' · ') || null
+    : null;
+  const scope = real.scope ? real.scope.charAt(0).toUpperCase() + real.scope.slice(1) : null;
+  const edited = Number(real.is_user_edited ?? 0) !== 0;
+  return {
+    played,
+    wins: real.wins,
+    draws: real.draws,
+    losses: real.losses,
+    pct: { w, d, l },
+    goals: dash(real.goals_for, real.goals_against),
+    scope,
+    asOf: asOfLabel(real.as_of),
+    source: sourceName(real.source_url),
+    sourceUrl: real.source_url,
+    confidence: edited ? 'user' : real.confidence ?? null,
+    note: real.source_note,
+    fm: hasFm ? { played: fm!.played, wins: fm!.wins, draws: fm!.draws, losses: fm!.losses } : null,
+    combined: both ? { played: both.played, wins: both.wins, draws: both.draws, losses: both.losses, goals: dash(both.goalsFor, both.goalsAgainst) } : null,
+    delta,
+    realWinPct: w,
+    fmWinPct: hasFm ? Math.round((fm!.wins / fm!.played) * 100) : null,
   };
 }

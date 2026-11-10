@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { preMatchPanel, gameToasts, stripEmoji, realWorldRows } from './gamePanel';
+import { preMatchPanel, gameToasts, stripEmoji } from './gamePanel';
 import { buildPreMatchReport, type Meeting } from './preMatchReport';
 import { predictMatch } from './matchPrediction';
 
@@ -81,25 +81,20 @@ describe('gameToasts', () => {
   });
 });
 
-describe('realWorldRows', () => {
+describe('real-world card in the panels', () => {
   const real = {
     team_name: 'Maccabi Haifa', opponent: 'Hapoel Tel Aviv', played: 100, wins: 50, draws: 25, losses: 25,
-    goals_for: 160, goals_against: 110, scope: 'all competitions', as_of: '2025-03', source_url: 'https://x.org', source_note: null,
+    goals_for: 160, goals_against: 110, scope: 'league only', as_of: '2025-03', source_url: 'https://sports.walla.co.il/item/1', source_note: null,
+    confidence: 'medium' as const,
   };
-  it('shows the real record, its scope and real + FM', () => {
-    expect(realWorldRows(real, { played: 3, wins: 2, draws: 0, losses: 1, goalsFor: 6, goalsAgainst: 2 })).toEqual([
-      { text: 'Played 100 · W50 D25 L25', value: '160-110' },
-      { text: 'all competitions · as of 2025-03', tone: 'muted' },
-      { text: 'With your FM saves · Played 103 · W52 D25 L26', value: '166-112', tone: 'gold' },
-    ]);
+  it('rides along both views, not as a section', () => {
+    const panel = preMatchPanel({ opponent: 'Hapoel Tel Aviv', ourTeam: 'Maccabi Haifa', venue: 'home', report, prediction, milestones: [], realWorld: real, allSavesRecord: { played: 2, wins: 1, draws: 1, losses: 0, goalsFor: 3, goalsAgainst: 1 } });
+    expect(panel.sections.map((s) => s.title)).not.toContain('Real world');
+    expect(panel.realWorld).toMatchObject({ played: 100, pct: { w: 50, d: 25, l: 25 }, source: 'Walla', asOf: 'Mar 2025', delta: '+1 W · +1 D' });
+    expect(panel.realWorld?.combined).toEqual({ played: 102, wins: 51, draws: 26, losses: 25, goals: '163–111' });
   });
-  it('is empty without a record, and skips the total before any FM meeting', () => {
-    expect(realWorldRows(null, null)).toEqual([]);
-    expect(realWorldRows({ ...real, goals_for: null, scope: null, as_of: null }, { played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0 }))
-      .toEqual([{ text: 'Played 100 · W50 D25 L25', value: undefined }]);
-  });
-  it('comes first in the panel', () => {
-    const panel = preMatchPanel({ opponent: 'Hapoel Tel Aviv', ourTeam: 'Maccabi Haifa', venue: 'home', report, prediction, milestones: [], realWorld: real, allSavesRecord: null });
-    expect(panel.sections[0].title).toBe('Real world');
+  it('is null without a record', () => {
+    const panel = preMatchPanel({ opponent: 'X', ourTeam: 'Maccabi Haifa', venue: 'home', report, prediction, milestones: [] });
+    expect(panel.realWorld).toBeNull();
   });
 });

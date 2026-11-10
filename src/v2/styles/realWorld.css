@@ -1,0 +1,102 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   realWorld.css — the "All-time · real world" card (RealWorldPanel): the
+   real record against a club in gold, its W/D/L tiles and bar, "Real +
+   your FM saves", real vs FM win rate, and where the figure comes from.
+   Tokens only (src/index.css).
+   ────────────────────────────────────────────────────────────────────── */
+
+.rw-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-l, 18px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 16px;
+}
+
+.rw-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px 0; }
+.rw-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.rw-edit {
+  font: 600 12px var(--font-sans);
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 12px;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.rw-total { display: flex; align-items: baseline; gap: 10px; padding: 10px 16px 0; }
+.rw-big { font-family: var(--font-exp); font-weight: 800; font-size: 52px; line-height: 1; color: var(--ink); }
+.rw-total-l { display: flex; flex-direction: column; gap: 2px; }
+.rw-total-a { font-size: 13px; font-weight: 600; color: var(--ink); }
+.rw-total-b { font-size: 12px; color: var(--ink-3); }
+
+.rw-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 14px 16px 0; }
+.rw-tile { border-radius: 12px; padding: 10px 10px 9px; display: flex; flex-direction: column; gap: 2px; }
+.rw-tile .v { font-family: var(--font-exp); font-weight: 800; font-size: 26px; line-height: 1.05; }
+.rw-tile .l { font-size: 11px; color: var(--ink-2); }
+.rw-tile.w { background: var(--pos-soft); } .rw-tile.w .v { color: var(--pos); }
+.rw-tile.d { background: var(--surface-2); } .rw-tile.d .v { color: var(--ink-2); }
+.rw-tile.l { background: var(--neg-soft); } .rw-tile.l .v { color: var(--neg); }
+
+.rw-bar { display: flex; height: 10px; gap: 2px; border-radius: 5px; overflow: hidden; margin: 12px 16px 0; }
+.rw-bar span { flex-basis: 0; min-width: 2px; }
+.rw-bar .w { background: var(--pos); }
+.rw-bar .d { background: var(--ink-4); }
+.rw-bar .l { background: var(--neg); }
+
+.rw-plus {
+  margin: 16px 16px 0;
+  border-radius: 14px;
+  background: var(--gold-soft);
+  border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rw-plus-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rw-plus-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+.rw-pill { font-size: 11px; font-weight: 700; color: var(--pos); background: var(--pos-soft); border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+.rw-plus-total { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--ink-2); }
+.rw-mid { font-family: var(--font-exp); font-weight: 800; font-size: 24px; color: var(--ink); }
+.rw-share { display: flex; height: 8px; gap: 2px; border-radius: 4px; overflow: hidden; }
+.rw-share span { flex-basis: 0; }
+.rw-share .real { background: var(--line); }
+.rw-share .fm { background: var(--gold); min-width: 4px; }
+.rw-share-l { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-3); }
+
+.rw-rates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 14px 16px 0; }
+.rw-rate { border-radius: 12px; background: var(--surface-2); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.rw-rate-l { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-3); }
+.rw-rate-l b { color: var(--ink); }
+.rw-meter { height: 5px; border-radius: 3px; background: var(--line); display: flex; }
+.rw-meter span { border-radius: 3px; }
+.rw-meter .w { background: var(--pos); }
+.rw-meter .fm { background: var(--gold); }
+
+.rw-foot {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rw-foot-l { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rw-foot-a { font-size: 12px; color: var(--ink-2); }
+.rw-conf { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink-3); }
+.rw-dots { display: inline-flex; gap: 3px; }
+.rw-dots span { width: 6px; height: 6px; border-radius: 3px; background: var(--line); }
+.rw-dots span.on { background: var(--gold); }
+.rw-src { font-size: 12px; font-weight: 600; color: var(--accent); text-decoration: none; white-space: nowrap; }
+.rw-src:hover { text-decoration: underline; }
+.rw-note { padding: 0 16px 14px; font-size: 11px; line-height: 1.45; color: var(--ink-3); }
+
+.rw-form { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px 14px; }
+.rw-form-actions { display: flex; gap: 8px; width: 100%; justify-content: flex-end; }
+.rw-empty { padding: 10px 16px 16px; font-size: 12.5px; color: var(--ink-3); }

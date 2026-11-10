@@ -649,6 +649,8 @@ export const PG_SCHEMA = `
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (team_name, opponent)
   );
+  -- How sure the research was ('high' / 'medium' / 'low'); NULL = the user's own figure.
+  ALTER TABLE real_h2h ADD COLUMN IF NOT EXISTS confidence TEXT;
 
   CREATE TABLE IF NOT EXISTS ai_texts (
     id SERIAL PRIMARY KEY,
@@ -1209,6 +1211,7 @@ const SQLITE_MIGRATIONS = [
     )`,
     label: 'real_h2h',
   },
+  { sql: 'ALTER TABLE real_h2h ADD COLUMN confidence TEXT', label: 'real_h2h_confidence' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)

@@ -339,6 +339,7 @@ namespace FMTrackerBridge
             }
 
             if (model.HasForecast) Forecast(body, model);
+            if (model.Real != null) RealWorld(body, model.Real);
             foreach (var s in model.Sections) Section(body, s);
         }
 
@@ -373,6 +374,182 @@ namespace FMTrackerBridge
             GameUi.Wrap(line);
             GameUi.Px(line, "marginTop", 8);
             GameUi.Add(body, line);
+        }
+
+        // ── the "All-time · real world" card (0.10.3, src/realH2h.ts realWorldCard) ──
+
+        private static readonly uint CardBg = GameUi.Rgb(34, 40, 66), CardLine = GameUi.Rgb(60, 70, 96), CardRule = GameUi.Rgb(51, 59, 87),
+            Chip = GameUi.Rgb(46, 53, 84), Inner = GameUi.Rgb(28, 33, 54), Track = GameUi.Rgb(74, 85, 116), DrawBar = GameUi.Rgb(138, 146, 168);
+
+        private static object Text(string text, float size, uint colour, bool bold = false, string classes = "sitext label-md global-text-primary")
+        {
+            var l = GameUi.Label(text, classes);
+            GameUi.Px(l, "fontSize", size);
+            GameUi.Color(l, colour);
+            if (bold) GameUi.Bold(l);
+            return l;
+        }
+
+        /// <summary>A bar of coloured parts, each as wide as its count (flex-grow).</summary>
+        private static object Bar(float height, params (float Grow, uint Colour)[] parts)
+        {
+            var bar = GameUi.El();
+            GameUi.Row(bar);
+            GameUi.Px(bar, "height", height);
+            GameUi.Radius(bar, height / 2);
+            foreach (var (grow, colour) in parts)
+            {
+                if (grow <= 0) continue;
+                var seg = GameUi.El();
+                GameUi.Grow(seg, grow);
+                GameUi.Px(seg, "marginRight", 2);
+                GameUi.Bg(seg, colour);
+                GameUi.Add(bar, seg);
+            }
+            return bar;
+        }
+
+        private static void RealWorld(object body, RealModel r)
+        {
+            var card = GameUi.El();
+            GameUi.Bg(card, CardBg);
+            GameUi.Border(card, 1, CardLine);
+            GameUi.Radius(card, 12);
+            GameUi.Px(card, "marginTop", 18);
+            GameUi.Add(body, card);
+
+            // Header: ALL-TIME · REAL WORLD, the scope chip, the source.
+            var head = GameUi.El();
+            GameUi.Row(head); GameUi.Center(head); GameUi.SpaceBetween(head);
+            GameUi.Pad(head, 12, 16);
+            GameUi.BorderBottom(head, 1, CardRule);
+            var left = GameUi.El();
+            GameUi.Row(left); GameUi.Center(left);
+            GameUi.Add(left, Text("ALL-TIME · REAL WORLD", 11, Tones.Gold, true, "sitext label-sm content-no-wrap"));
+            if (r.Scope.Length > 0)
+            {
+                var chip = Text(r.Scope, 11, GameUi.Rgb(207, 213, 227), false, "sitext label-sm content-no-wrap");
+                GameUi.Bg(chip, Chip);
+                GameUi.Radius(chip, 10);
+                GameUi.Pad(chip, 3, 9);
+                GameUi.Px(chip, "marginLeft", 10);
+                GameUi.Add(left, chip);
+            }
+            GameUi.Add(head, left);
+            if (r.Source.Length > 0) GameUi.Add(head, Text("Source: " + r.Source, 12, Tones.Muted, false, "sitext label-sm content-no-wrap"));
+            GameUi.Add(card, head);
+
+            var inner = GameUi.El();
+            GameUi.Pad(inner, 16, 16);
+            GameUi.Add(card, inner);
+
+            // The total and the W / D / L tiles.
+            var top = GameUi.El();
+            GameUi.Row(top);
+            var total = GameUi.El();
+            GameUi.Px(total, "width", 120);
+            GameUi.Add(total, Text(r.Played.ToString(), 44, Tones.Ink, true, "sitext thematic-lg content-no-wrap"));
+            GameUi.Add(total, Text(r.Goals.Length > 0 ? "meetings · " + r.Goals : "meetings", 12, Tones.Muted));
+            GameUi.Add(top, total);
+            var tiles = GameUi.El();
+            GameUi.Row(tiles);
+            GameUi.Grow(tiles, 1);
+            foreach (var (count, pct, label, colour) in new[] { (r.Wins, r.WinPct, "Won", Tones.Pos), (r.Draws, r.DrawPct, "Drawn", GameUi.Rgb(207, 213, 227)), (r.Losses, r.LossPct, "Lost", Tones.Neg) })
+            {
+                var tile = GameUi.El();
+                GameUi.Grow(tile, 1);
+                GameUi.Px(tile, "marginLeft", 8);
+                GameUi.Pad(tile, 10, 12);
+                GameUi.Radius(tile, 10);
+                GameUi.Bg(tile, colour, 0.12f);
+                GameUi.Add(tile, Text(count.ToString(), 26, colour, true, "sitext thematic-lg content-no-wrap"));
+                GameUi.Add(tile, Text($"{label} · {pct}%", 12, GameUi.Rgb(207, 213, 227), false, "sitext label-sm content-no-wrap"));
+                GameUi.Add(tiles, tile);
+            }
+            GameUi.Add(top, tiles);
+            GameUi.Add(inner, top);
+
+            var bar = Bar(10, (r.Wins, Tones.Pos), (r.Draws, DrawBar), (r.Losses, Tones.Neg));
+            GameUi.Px(bar, "marginTop", 14);
+            GameUi.Add(inner, bar);
+
+            // Real + your FM saves.
+            if (r.HasFm)
+            {
+                var share = GameUi.El();
+                GameUi.Row(share); GameUi.SpaceBetween(share);
+                GameUi.Px(share, "marginTop", 16);
+                GameUi.Add(share, Text($"Real history · {r.Played} games", 12, Tones.Muted));
+                GameUi.Add(share, Text($"Your FM saves · {r.FmPlayed}", 12, Tones.Muted));
+                GameUi.Add(inner, share);
+                var shareBar = Bar(8, (r.Played, Track), (Math.Max(r.FmPlayed, r.Played / 50f), Tones.Gold));
+                GameUi.Px(shareBar, "marginTop", 6);
+                GameUi.Add(inner, shareBar);
+
+                var plus = GameUi.El();
+                GameUi.Row(plus); GameUi.Center(plus); GameUi.SpaceBetween(plus);
+                GameUi.Px(plus, "marginTop", 14);
+                GameUi.Pad(plus, 12, 14);
+                GameUi.Radius(plus, 10);
+                GameUi.Bg(plus, Tones.Gold, 0.10f);
+                GameUi.Border(plus, 1, GameUi.Rgb(122, 101, 52));
+                var words = GameUi.El();
+                GameUi.Add(words, Text("REAL + YOUR FM SAVES", 11, Tones.Gold, true, "sitext label-sm content-no-wrap"));
+                GameUi.Add(words, Text($"{r.CombinedPlayed} games · W{r.CombinedWins} D{r.CombinedDraws} L{r.CombinedLosses}" + (r.CombinedGoals.Length > 0 ? " · " + r.CombinedGoals : ""), 15, Tones.Ink, true));
+                GameUi.Add(plus, words);
+                if (r.Delta.Length > 0)
+                {
+                    var pill = Text(r.Delta + " from FM", 12, Tones.Pos, true, "sitext label-sm content-no-wrap");
+                    GameUi.Bg(pill, Tones.Pos, 0.14f);
+                    GameUi.Radius(pill, 10);
+                    GameUi.Pad(pill, 4, 10);
+                    GameUi.Add(plus, pill);
+                }
+                GameUi.Add(inner, plus);
+
+                // Real vs FM win rate.
+                var rates = GameUi.El();
+                GameUi.Row(rates);
+                GameUi.Px(rates, "marginTop", 12);
+                foreach (var (label, pct, colour, first) in new[] { ("Real win rate", r.WinPct, Tones.Pos, true), ("Your FM win rate", r.FmWinPct, Tones.Gold, false) })
+                {
+                    var box = GameUi.El();
+                    GameUi.Grow(box, 1);
+                    if (!first) GameUi.Px(box, "marginLeft", 8);
+                    GameUi.Pad(box, 10, 12);
+                    GameUi.Radius(box, 10);
+                    GameUi.Bg(box, Inner);
+                    var line = GameUi.El();
+                    GameUi.Row(line); GameUi.SpaceBetween(line);
+                    GameUi.Add(line, Text(label, 12, Tones.Muted));
+                    GameUi.Add(line, Text(pct + "%", 12, Tones.Ink, true));
+                    GameUi.Add(box, line);
+                    var meter = Bar(6, (pct, colour), (100 - pct, Chip));
+                    GameUi.Px(meter, "marginTop", 6);
+                    GameUi.Add(box, meter);
+                    GameUi.Add(rates, box);
+                }
+                GameUi.Add(inner, rates);
+            }
+
+            // When and how sure.
+            var foot = new List<string>();
+            if (r.AsOf.Length > 0) foot.Add("as of " + r.AsOf);
+            if (r.Confidence == "user") foot.Add("your own figures");
+            else if (r.Confidence.Length > 0) foot.Add(r.Confidence + " confidence");
+            if (foot.Count > 0)
+            {
+                var meta = Text(string.Join(" · ", foot), 12, Tones.Muted);
+                GameUi.Px(meta, "marginTop", 12);
+                GameUi.Add(inner, meta);
+            }
+            if (r.Note.Length > 0)
+            {
+                var note = Text(r.Note, 12, Tones.Muted);
+                GameUi.Wrap(note);
+                GameUi.Px(note, "marginTop", 4);
+                GameUi.Add(inner, note);
+            }
         }
 
         private static void Section(object body, PanelSection s)
@@ -415,7 +592,43 @@ namespace FMTrackerBridge
             public string Title = "", Subtitle = "", Score = "", Xg = "", Confidence = "";
             public int Win, Draw, Loss;
             public bool HasForecast;
+            public RealModel? Real;
             public List<PanelSection> Sections = new();
+        }
+
+        private sealed class RealModel
+        {
+            public int Played, Wins, Draws, Losses, WinPct, DrawPct, LossPct;
+            public string Goals = "", Scope = "", AsOf = "", Source = "", Confidence = "", Note = "", Delta = "", CombinedGoals = "";
+            public bool HasFm;
+            public int FmPlayed, FmWinPct, CombinedPlayed, CombinedWins, CombinedDraws, CombinedLosses;
+        }
+
+        private static RealModel? ParseReal(JsonElement p)
+        {
+            if (!p.TryGetProperty("realWorld", out var rw) || rw.ValueKind != JsonValueKind.Object) return null;
+            static int I(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : 0;
+            static string S(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+            var r = new RealModel
+            {
+                Played = I(rw, "played"), Wins = I(rw, "wins"), Draws = I(rw, "draws"), Losses = I(rw, "losses"),
+                Goals = S(rw, "goals"), Scope = S(rw, "scope"), AsOf = S(rw, "asOf"), Source = S(rw, "source"),
+                Confidence = S(rw, "confidence"), Note = S(rw, "note"), Delta = S(rw, "delta"),
+            };
+            if (rw.TryGetProperty("pct", out var pct) && pct.ValueKind == JsonValueKind.Object)
+            {
+                r.WinPct = I(pct, "w"); r.DrawPct = I(pct, "d"); r.LossPct = I(pct, "l");
+            }
+            if (rw.TryGetProperty("fm", out var fm) && fm.ValueKind == JsonValueKind.Object
+                && rw.TryGetProperty("combined", out var c) && c.ValueKind == JsonValueKind.Object)
+            {
+                r.HasFm = true;
+                r.FmPlayed = I(fm, "played");
+                r.FmWinPct = I(rw, "fmWinPct");
+                r.CombinedPlayed = I(c, "played"); r.CombinedWins = I(c, "wins"); r.CombinedDraws = I(c, "draws"); r.CombinedLosses = I(c, "losses");
+                r.CombinedGoals = S(c, "goals");
+            }
+            return r;
         }
 
         private static PanelModel? Parse(string? json, string key)
@@ -449,6 +662,7 @@ namespace FMTrackerBridge
                                 });
                         m.Sections.Add(sec);
                     }
+                m.Real = ParseReal(p);
                 return m;
             }
             catch (Exception e)

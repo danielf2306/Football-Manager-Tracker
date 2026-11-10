@@ -254,7 +254,7 @@ function Body({
       ) : !legacy ? (
         <div className="tp-b">
           <section>
-            <h3 className="tp-h">{useAllTime ? 'All-time record' : 'Record'}</h3>
+            <h3 className="tp-h">{useAllTime ? 'All-time record' : 'Record'} <span className="opt">· in FM</span></h3>
             <div className="kpis four">
               <div className="kpi"><div className="v pos">{primary.w}</div><div className="l">W</div></div>
               <div className="kpi"><div className="v">{primary.d}</div><div className="l">D</div></div>
