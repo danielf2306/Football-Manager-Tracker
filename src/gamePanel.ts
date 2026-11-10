@@ -18,7 +18,7 @@
 import type { PreMatchReport } from './preMatchReport.ts';
 import type { MatchPrediction } from './matchPrediction.ts';
 import type { CrossSaveHistory } from './crossSaveHistory.ts';
-import { combineRealAndFm, type RealH2h } from './realH2h.ts';
+import { realWorldCard, type RealH2h, type RealWorldCard } from './realH2h.ts';
 
 export type Tone = 'pos' | 'neg' | 'muted' | 'gold';
 
@@ -40,6 +40,8 @@ export interface GamePanel {
     confidence: MatchPrediction['confidence'];
   } | null;
   sections: PanelSection[];
+  /** The "All-time · real world" card (drawn above the sections). */
+  realWorld?: RealWorldCard | null;
 }
 
 export interface PanelInput {
@@ -54,26 +56,6 @@ export interface PanelInput {
   allSavesRecord?: CrossSaveHistory['record'] | null;
 }
 
-/** "Real world" rows: the real record, its source, and real + FM on top. */
-export function realWorldRows(real: RealH2h | null | undefined, fm: CrossSaveHistory['record'] | null | undefined): PanelRow[] {
-  if (!real || real.wins == null || real.draws == null || real.losses == null) return [];
-  const goals = (f: number | null, a: number | null) => (f != null && a != null ? `${f}-${a}` : undefined);
-  const rows: PanelRow[] = [{
-    text: `Played ${real.wins + real.draws + real.losses} · W${real.wins} D${real.draws} L${real.losses}`,
-    value: goals(real.goals_for, real.goals_against),
-  }];
-  const where = [real.scope, real.as_of ? `as of ${real.as_of}` : null].filter(Boolean).join(' · ');
-  if (where) rows.push({ text: where, tone: 'muted' });
-  const both = fm && fm.played > 0 ? combineRealAndFm(real, fm) : null;
-  if (both) {
-    rows.push({
-      text: `With your FM saves · Played ${both.played} · W${both.wins} D${both.draws} L${both.losses}`,
-      value: goals(both.goalsFor, both.goalsAgainst),
-      tone: 'gold',
-    });
-  }
-  return rows;
-}
 
 const ord = (n: number) => {
   const v = n % 100;
@@ -87,8 +69,6 @@ export function preMatchPanel(i: PanelInput): GamePanel {
   const r = i.report;
   const sections: PanelSection[] = [];
 
-  const real = realWorldRows(i.realWorld, i.allSavesRecord);
-  if (real.length) sections.push({ title: 'Real world', rows: real });
 
   if (r.record.played > 0) {
     const rows: PanelRow[] = [{
@@ -162,6 +142,7 @@ export function preMatchPanel(i: PanelInput): GamePanel {
       confidence: p.confidence,
     },
     sections,
+    realWorld: realWorldCard(i.realWorld, i.allSavesRecord),
   };
 }
 
@@ -174,14 +155,13 @@ const winPct = (r: { played: number; wins: number }) => (r.played ? `${Math.roun
 export function crossSavePanel(i: { ourTeam: string; opponent: string; history: CrossSaveHistory; realWorld?: RealH2h | null }): GamePanel {
   const h = i.history;
   const sections: PanelSection[] = [];
-  const real = realWorldRows(i.realWorld, h.record);
-  if (real.length) sections.push({ title: 'Real world', rows: real });
+  const realWorld = realWorldCard(i.realWorld, h.record);
   const saves = h.bySave.length;
   const subtitle = `${i.ourTeam} across ${saves} ${saves === 1 ? 'save' : 'saves'} · FM Stats Tracker`;
 
   if (h.record.played === 0) {
     sections.push({ title: 'All saves', rows: [{ text: `${i.ourTeam} has never played ${i.opponent} in any save`, tone: 'muted' }] });
-    return { title: `${i.ourTeam} vs ${i.opponent} · all saves`, subtitle, forecast: null, sections };
+    return { title: `${i.ourTeam} vs ${i.opponent} · all saves`, subtitle, forecast: null, sections, realWorld };
   }
 
   const overall: PanelRow[] = [{ text: recText(h.record), value: `${h.record.goalsFor}-${h.record.goalsAgainst}` }];
@@ -227,7 +207,7 @@ export function crossSavePanel(i: { ourTeam: string; opponent: string; history: 
     })),
   });
 
-  return { title: `${i.ourTeam} vs ${i.opponent} · all saves`, subtitle, forecast: null, sections };
+  return { title: `${i.ourTeam} vs ${i.opponent} · all saves`, subtitle, forecast: null, sections, realWorld };
 }
 
 /* ── In-game pop-ups ───────────────────────────────────────────────── */

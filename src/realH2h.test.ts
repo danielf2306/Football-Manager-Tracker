@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { planRealH2hSeed, combineRealAndFm, validateRealH2h, h2hKey, type RealH2h } from './realH2h';
+import { planRealH2hSeed, combineRealAndFm, validateRealH2h, h2hKey, pct3, sourceName, asOfLabel, realWorldCard, type RealH2h } from './realH2h';
 import { REAL_H2H_SEED } from './realH2hSeed';
 
 const key = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '');
 const row = (o: Partial<RealH2h>): RealH2h => ({
   team_name: 'Maccabi Haifa', opponent: 'Hapoel Tel Aviv', played: 10, wins: 5, draws: 3, losses: 2,
-  goals_for: 15, goals_against: 9, scope: 'all competitions', as_of: '2025-01', source_url: 'https://example.com', source_note: null, ...o,
+  goals_for: 15, goals_against: 9, scope: 'all competitions', as_of: '2025-01', source_url: 'https://example.com', source_note: null, confidence: 'medium', ...o,
 });
 
 describe('planRealH2hSeed', () => {
@@ -79,5 +79,43 @@ describe('h2hKey', () => {
     expect(h2hKey(ck, 'Maccabi Petach Tikva')).toBe(h2hKey(ck, 'Maccabi Petah Tikva'));
     expect(h2hKey(ck, 'Bnei Yehuda Tel Aviv')).toBe('bnei yehuda');
     expect(h2hKey(ck, 'Ironi Rishon LeZion')).toBe('hapoel rishon lezion');
+  });
+});
+
+describe('the card', () => {
+  it('pct3 always adds up to 100', () => {
+    expect(pct3(75, 30, 41)).toEqual([51, 21, 28]);
+    expect(pct3(84, 44, 46)).toEqual([48, 25, 27]);
+    expect(pct3(1, 1, 1)).toEqual([34, 33, 33]);
+    expect(pct3(0, 0, 0)).toEqual([0, 0, 0]);
+  });
+  it('names the source and the date', () => {
+    expect(sourceName('https://sports.walla.co.il/item/3875156')).toBe('Walla');
+    expect(sourceName('https://en.wikipedia.org/wiki/Haifa_derby')).toBe('Wikipedia');
+    expect(sourceName('https://www.example.org/x')).toBe('example.org');
+    expect(sourceName('not a url')).toBeNull();
+    expect(asOfLabel('2026-11-06')).toBe('6 Nov 2026');
+    expect(asOfLabel('2026-05')).toBe('May 2026');
+    expect(asOfLabel('2022')).toBe('2022');
+    expect(asOfLabel(null)).toBeNull();
+  });
+  it('builds the Netanya card from the mock-up', () => {
+    const card = realWorldCard(
+      row({ opponent: 'Maccabi Netanya', played: 146, wins: 75, draws: 30, losses: 41, goals_for: null, goals_against: null, scope: 'league only (top flight)', as_of: '2026-11-06', source_url: 'https://sports.walla.co.il/item/3875156' }),
+      { played: 1, wins: 1, draws: 0, losses: 0, goalsFor: 3, goalsAgainst: 0 },
+    );
+    expect(card).toMatchObject({
+      played: 146, pct: { w: 51, d: 21, l: 28 }, goals: null, scope: 'League only (top flight)', asOf: '6 Nov 2026', source: 'Walla',
+      confidence: 'medium', delta: '+1 W', realWinPct: 51, fmWinPct: 100,
+      combined: { played: 147, wins: 76, draws: 30, losses: 41, goals: null },
+    });
+  });
+  it('marks the user\'s own figures, and has no FM part before any meeting', () => {
+    const card = realWorldCard({ ...row({}), is_user_edited: 1 }, { played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0 });
+    expect(card?.confidence).toBe('user');
+    expect(card?.fm).toBeNull();
+    expect(card?.combined).toBeNull();
+    expect(card?.fmWinPct).toBeNull();
+    expect(realWorldCard(row({ wins: null }), null)).toBeNull();
   });
 });

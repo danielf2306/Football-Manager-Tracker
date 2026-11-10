@@ -429,7 +429,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   user's own figures (`PUT /api/real-h2h`, the pre-match report's "Real
   world" Edit, `RealWorldPanel`; also first on the club page via
   `GET /api/real-h2h/for`). Both panels and the app show it first, with "With your FM
-  saves" = real + every save's FM meetings (`combineRealAndFm`). Pairs
+  saves" = real + every save's FM meetings (`combineRealAndFm`). The card's
+  numbers come from the pure `realWorldCard()` (W/D/L %, real + FM,
+  "+1 W", source name, as-of, confidence — `real_h2h.confidence`, NULL =
+  the user's figures) for both the app (`RealWorldPanel`,
+  `src/v2/styles/realWorld.css`) and FM (panel `realWorld`, drawn by
+  `MatchPreview.RealWorld`, plugin 0.10.3). Pairs
   match on `h2hKey` (clubKey minus an FC / SC prefix: "S.C. Ashdod").
   `GameToasts.cs` pops up
   the pushes a plugin POST fired: `sendPush` notes each one it really

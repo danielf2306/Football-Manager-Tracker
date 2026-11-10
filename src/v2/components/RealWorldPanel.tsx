@@ -1,5 +1,7 @@
 import * as React from 'react';
 import { useToast } from '../hooks/ToastProvider';
+import { realWorldCard } from '@/src/realH2h';
+import '../styles/realWorld.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
    RealWorldPanel — the real-world all-time record of the club you manage
@@ -12,6 +14,7 @@ export type RealWorld = {
   team_name: string; opponent: string; played: number | null; wins: number | null; draws: number | null; losses: number | null;
   goals_for: number | null; goals_against: number | null; scope: string | null; as_of: string | null;
   source_url: string | null; source_note: string | null; is_user_edited: number;
+  confidence?: 'high' | 'medium' | 'low' | null;
 } | null;
 
 export type Rec = { played: number; wins: number; draws: number; losses: number; goalsFor: number; goalsAgainst: number };
@@ -59,13 +62,6 @@ export function RealWorldPanel({
     }
   };
 
-  const has = real && real.wins != null && real.draws != null && real.losses != null;
-  const goals = (f: number | null | undefined, a: number | null | undefined) => (f != null && a != null ? `${f}–${a}` : null);
-  const total = has && fm && fm.played > 0 ? {
-    played: real!.wins! + real!.draws! + real!.losses! + fm.played,
-    wins: real!.wins! + fm.wins, draws: real!.draws! + fm.draws, losses: real!.losses! + fm.losses,
-    goals: real!.goals_for != null && real!.goals_against != null ? goals(real!.goals_for + fm.goalsFor, real!.goals_against + fm.goalsAgainst) : null,
-  } : null;
   const field = (k: keyof typeof form, label: string, wide = false) => (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 3, flex: wide ? '1 1 100%' : '1 1 64px', fontSize: 11, color: 'var(--ink-3)' }}>
       {label}
@@ -78,48 +74,102 @@ export function RealWorldPanel({
     </label>
   );
 
+  const card = realWorldCard(real as any, fm);
+
   return (
-    <div className="panel">
-      <div className="ph">
-        <span className="pt">Real world</span>
-        {!editing && <button type="button" className="btn btn-ghost" style={{ width: 'auto', height: 26, padding: '0 12px', fontSize: 11, marginLeft: 'auto' }} onClick={start}>{has ? 'Edit' : 'Add'}</button>}
+    <div className="rw-card">
+      <div className="rw-head">
+        <span className="rw-eyebrow">All-time · real world</span>
+        {!editing && (
+          <button type="button" className="rw-edit" onClick={start}>{card ? 'Edit' : 'Add'}</button>
+        )}
       </div>
+
       {editing ? (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: '4px 2px 8px' }}>
+        <div className="rw-form">
           {field('wins', 'Won')}{field('draws', 'Drawn')}{field('losses', 'Lost')}
           {field('goals_for', 'Goals for')}{field('goals_against', 'Goals against')}
           {field('scope', 'Scope (all competitions / league only)', true)}
           {field('as_of', 'As of (e.g. 2025-03)', true)}
           {field('source_url', 'Source link', true)}
-          <div style={{ display: 'flex', gap: 8, width: '100%', justifyContent: 'flex-end' }}>
+          <div className="rw-form-actions">
             <button type="button" className="btn btn-ghost" style={{ width: 'auto', height: 36, padding: '0 16px' }} onClick={() => setEditing(false)} disabled={saving}>Cancel</button>
             <button type="button" className="btn btn-pri" style={{ width: 'auto', height: 36, padding: '0 16px' }} onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
           </div>
         </div>
-      ) : has ? (
+      ) : card ? (
         <>
-          <div className="rrow">
-            <div className="rmain">
-              <div className="a">Played {real!.wins! + real!.draws! + real!.losses!} · W{real!.wins} D{real!.draws} L{real!.losses}</div>
-              <div className="b">
-                {[real!.scope, real!.as_of ? `as of ${real!.as_of}` : null, real!.is_user_edited ? 'edited by you' : null].filter(Boolean).join(' · ')}
-                {real!.source_url && <> · <a href={real!.source_url} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>source</a></>}
-              </div>
-            </div>
-            {goals(real!.goals_for, real!.goals_against) && <span className="rval">{goals(real!.goals_for, real!.goals_against)}</span>}
+          <div className="rw-total">
+            <span className="rw-big">{card.played}</span>
+            <span className="rw-total-l">
+              <span className="rw-total-a">meetings</span>
+              {card.goals && <span className="rw-total-b">Goals {card.goals}</span>}
+            </span>
           </div>
-          {total && (
-            <div className="rrow">
-              <div className="rmain">
-                <div className="a">With your FM saves · Played {total.played}</div>
-                <div className="b">W{total.wins} D{total.draws} L{total.losses}</div>
+
+          <div className="rw-tiles">
+            <div className="rw-tile w"><span className="v">{card.wins}</span><span className="l">Won · <b>{card.pct.w}%</b></span></div>
+            <div className="rw-tile d"><span className="v">{card.draws}</span><span className="l">Drawn · <b>{card.pct.d}%</b></span></div>
+            <div className="rw-tile l"><span className="v">{card.losses}</span><span className="l">Lost · <b>{card.pct.l}%</b></span></div>
+          </div>
+
+          <div className="rw-bar" aria-hidden="true">
+            <span className="w" style={{ flexGrow: card.wins }} />
+            <span className="d" style={{ flexGrow: card.draws }} />
+            <span className="l" style={{ flexGrow: card.losses }} />
+          </div>
+
+          {card.combined && card.fm && (
+            <div className="rw-plus">
+              <div className="rw-plus-head">
+                <span className="rw-plus-eyebrow">Real + your FM saves</span>
+                {card.delta && <span className="rw-pill">{card.delta}</span>}
               </div>
-              {total.goals && <span className="rval" style={{ color: 'var(--gold)' }}>{total.goals}</span>}
+              <div className="rw-plus-total">
+                <span className="rw-mid">{card.combined.played}</span>
+                <span>W{card.combined.wins} · D{card.combined.draws} · L{card.combined.losses}{card.combined.goals ? ` · ${card.combined.goals}` : ''}</span>
+              </div>
+              <div className="rw-share" aria-hidden="true">
+                <span className="real" style={{ flexGrow: card.played }} />
+                <span className="fm" style={{ flexGrow: Math.max(card.fm.played, card.played / 60) }} />
+              </div>
+              <div className="rw-share-l"><span>Real history · {card.played}</span><span>FM · {card.fm.played}</span></div>
             </div>
           )}
+
+          {card.fmWinPct != null && (
+            <div className="rw-rates">
+              <div className="rw-rate">
+                <div className="rw-rate-l"><span>Real win rate</span><b>{card.realWinPct}%</b></div>
+                <div className="rw-meter"><span className="w" style={{ width: `${card.realWinPct}%` }} /></div>
+              </div>
+              <div className="rw-rate">
+                <div className="rw-rate-l"><span>Your FM win rate</span><b>{card.fmWinPct}%</b></div>
+                <div className="rw-meter"><span className="fm" style={{ width: `${card.fmWinPct}%` }} /></div>
+              </div>
+            </div>
+          )}
+
+          <div className="rw-foot">
+            <div className="rw-foot-l">
+              <span className="rw-foot-a">{[card.scope, card.asOf ? `as of ${card.asOf}` : null].filter(Boolean).join(' · ') || 'Real-world record'}</span>
+              <span className="rw-conf">
+                {card.confidence === 'user' ? 'Your own figures' : card.confidence ? (
+                  <>
+                    <span className="rw-dots" aria-hidden="true">
+                      {[0, 1, 2].map((i) => <span key={i} className={i < ({ low: 1, medium: 2, high: 3 } as const)[card.confidence as 'low' | 'medium' | 'high'] ? 'on' : ''} />)}
+                    </span>
+                    {card.confidence.charAt(0).toUpperCase() + card.confidence.slice(1)} confidence
+                  </>
+                ) : null}
+              </span>
+            </div>
+            {card.sourceUrl && <a className="rw-src" href={card.sourceUrl} target="_blank" rel="noreferrer">{card.source ?? 'Source'} ↗</a>}
+          </div>
+          {card.note && <div className="rw-note" dir="auto">{card.note}</div>}
         </>
       ) : (
-        <div className="hint" style={{ padding: '6px 4px' }}>No real-world record against {opponent} yet — add one from a source you trust.</div>
+        <div className="rw-empty">No real-world record against {opponent} yet — add one from a source you trust.</div>
       )}
     </div>
   );
