@@ -22,6 +22,7 @@ import '../styles/home.css';
      - The manager and formations they used against us
      - Our best players against them
      - Our players one step from a career milestone
+     - This club against them across every save (FM26 + FM27 …)
      - A way through to the club's full page
    ────────────────────────────────────────────────────────────────────── */
 
@@ -57,6 +58,15 @@ type PreMatchData = {
   report: Report;
   prediction?: Prediction;
   milestones?: Array<{ name: string; text: string; needed: number }>;
+  allSaves?: AllSaves;
+};
+type AllSaves = {
+  record: Rec;
+  bySave: Array<Rec & { id: number; name: string; gameVersion: string }>;
+  byVersion: Array<Rec & { gameVersion: string }>;
+  biggestWin: (Meeting & { saveName: string }) | null;
+  heaviestDefeat: (Meeting & { saveName: string }) | null;
+  ourScorers: Array<{ name: string; goals: number; assists: number; saves: number }>;
 };
 
 export function PreMatchSheet({
@@ -285,6 +295,10 @@ function Body({
         </div>
       )}
 
+      {data.allSaves && data.allSaves.bySave.length > 1 && (
+        <AllSavesPanel h={data.allSaves} opponent={fixture.opponent} onSelectMatch={onSelectMatch} onSelectPlayerByName={onSelectPlayerByName} />
+      )}
+
       {onOpenTeam && (
         <button type="button" className="btn btn-ghost" style={{ width: '100%' }} onClick={() => onOpenTeam(fixture.opponent)}>
           Full {fixture.opponent} page
@@ -315,6 +329,70 @@ function Forecast({ p }: { p: Prediction }) {
       {p.basis.length > 0 && (
         <div className="hint" style={{ padding: '2px 4px 6px', fontSize: 11 }}>From: {p.basis.join(' · ')}</div>
       )}
+    </div>
+  );
+}
+
+/** This club against them in every save — shown once more than one save has met them. */
+function AllSavesPanel({
+  h, opponent, onSelectMatch, onSelectPlayerByName,
+}: {
+  h: AllSaves;
+  opponent: string;
+  onSelectMatch?: (matchId: number) => void;
+  onSelectPlayerByName?: (name: string) => void;
+}) {
+  const r = h.record;
+  const extreme = (m: (Meeting & { saveName: string }) | null, label: string, tone: 'pos' | 'neg') => m && (
+    <button
+      type="button"
+      className="rrow"
+      onClick={onSelectMatch ? () => onSelectMatch(m.id) : undefined}
+      disabled={!onSelectMatch}
+    >
+      <div className="rmain">
+        <div className="a">{label}</div>
+        <div className="b">{[m.saveName, m.season_name, m.competition].filter(Boolean).join(' · ')}</div>
+      </div>
+      <span className={`rval ${tone}`}>{m.goals_for}–{m.goals_against}</span>
+    </button>
+  );
+  return (
+    <div className="panel">
+      <div className="ph"><span className="pt">Across all your saves<span className="ct">{h.bySave.length}</span></span></div>
+      <div className="rrow">
+        <div className="rmain">
+          <div className="a">Played {r.played} · W{r.wins} D{r.draws} L{r.losses}</div>
+          <div className="b">{h.byVersion.map((v) => `${v.gameVersion}: W${v.wins} D${v.draws} L${v.losses}`).join(' · ') || 'Every save of this club'}</div>
+        </div>
+        <span className="rval">{r.goalsFor}–{r.goalsAgainst}</span>
+      </div>
+      {h.bySave.map((s) => (
+        <div key={s.id} className="rrow">
+          <div className="rmain">
+            <div className="a">{s.name}</div>
+            <div className="b">{s.gameVersion} · W{s.wins} D{s.draws} L{s.losses}</div>
+          </div>
+          <span className={`rval ${s.wins > s.losses ? 'pos' : s.wins < s.losses ? 'neg' : ''}`}>{s.goalsFor}–{s.goalsAgainst}</span>
+        </div>
+      ))}
+      {extreme(h.biggestWin, 'Biggest win', 'pos')}
+      {extreme(h.heaviestDefeat, 'Heaviest defeat', 'neg')}
+      {h.ourScorers.slice(0, 3).map((p) => (
+        <button
+          key={p.name}
+          type="button"
+          className="rrow"
+          onClick={onSelectPlayerByName ? () => onSelectPlayerByName(p.name) : undefined}
+          disabled={!onSelectPlayerByName}
+        >
+          <div className="rmain">
+            <div className="a">{playerDisplayName(p.name)}</div>
+            <div className="b">vs {opponent}{p.saves > 1 ? ` · in ${p.saves} saves` : ''}</div>
+          </div>
+          <span className="rval pos">{p.goals}G {p.assists}A</span>
+        </button>
+      ))}
     </div>
   );
 }

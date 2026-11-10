@@ -7,6 +7,8 @@
        screen — the forecast, head-to-head, their scorers against us, the
        table, how they line up, our best against them and milestones
        within reach;
+     • crossSavePanel(): the same panel's "All saves" view — this club
+       against this opponent across every save (src/crossSaveHistory.ts);
      • gameToasts(): the pushes a plugin request just fired (milestones,
        records, streaks …), cut to the ones worth a pop-up in the game.
 
@@ -15,6 +17,7 @@
 
 import type { PreMatchReport } from './preMatchReport.ts';
 import type { MatchPrediction } from './matchPrediction.ts';
+import type { CrossSaveHistory } from './crossSaveHistory.ts';
 
 export type Tone = 'pos' | 'neg' | 'muted' | 'gold';
 
@@ -24,6 +27,7 @@ export interface PanelSection { title: string; rows: PanelRow[] }
 export interface GamePanel {
   title: string;
   subtitle: string;
+  /** null on the "All saves" view. */
   forecast: {
     win: number;
     draw: number;
@@ -33,7 +37,7 @@ export interface GamePanel {
     /** "1.8 - 0.9" */
     xg: string;
     confidence: MatchPrediction['confidence'];
-  };
+  } | null;
   sections: PanelSection[];
 }
 
@@ -131,6 +135,69 @@ export function preMatchPanel(i: PanelInput): GamePanel {
     },
     sections,
   };
+}
+
+/* ── All saves ─────────────────────────────────────────────────────── */
+
+const recText = (r: { played: number; wins: number; draws: number; losses: number }) =>
+  `Played ${r.played} · W${r.wins} D${r.draws} L${r.losses}`;
+const winPct = (r: { played: number; wins: number }) => (r.played ? `${Math.round((r.wins / r.played) * 100)}% won` : '');
+
+export function crossSavePanel(i: { ourTeam: string; opponent: string; history: CrossSaveHistory }): GamePanel {
+  const h = i.history;
+  const sections: PanelSection[] = [];
+  const saves = h.bySave.length;
+  const subtitle = `${i.ourTeam} across ${saves} ${saves === 1 ? 'save' : 'saves'} · FM Stats Tracker`;
+
+  if (h.record.played === 0) {
+    sections.push({ title: 'All saves', rows: [{ text: `${i.ourTeam} has never played ${i.opponent} in any save`, tone: 'muted' }] });
+    return { title: `${i.ourTeam} vs ${i.opponent} · all saves`, subtitle, forecast: null, sections };
+  }
+
+  const overall: PanelRow[] = [{ text: recText(h.record), value: `${h.record.goalsFor}-${h.record.goalsAgainst}` }];
+  overall.push({ text: winPct(h.record), tone: 'muted' });
+  for (const v of h.byVersion) overall.push({ text: `${v.gameVersion} · ${recText(v)}`, value: `${v.goalsFor}-${v.goalsAgainst}`, tone: 'muted' });
+  sections.push({ title: 'All saves', rows: overall });
+
+  sections.push({
+    title: 'Save by save',
+    rows: h.bySave.map((s) => ({
+      text: `${s.name} (${s.gameVersion}) · W${s.wins} D${s.draws} L${s.losses}`,
+      value: `${s.goalsFor}-${s.goalsAgainst}`,
+      tone: (s.wins > s.losses ? 'pos' : s.wins < s.losses ? 'neg' : 'muted') as Tone,
+    })),
+  });
+
+  const extremes: PanelRow[] = [];
+  const where = (m: { saveName: string; season_name: string | null; competition: string | null }) =>
+    [m.saveName, m.season_name, m.competition].filter(Boolean).join(' · ');
+  if (h.biggestWin) extremes.push({ text: `Biggest win · ${where(h.biggestWin)}`, value: `${h.biggestWin.goals_for}-${h.biggestWin.goals_against}`, tone: 'pos' });
+  if (h.heaviestDefeat) extremes.push({ text: `Heaviest defeat · ${where(h.heaviestDefeat)}`, value: `${h.heaviestDefeat.goals_for}-${h.heaviestDefeat.goals_against}`, tone: 'neg' });
+  if (extremes.length) sections.push({ title: 'Best and worst', rows: extremes });
+
+  if (h.ourScorers.length) {
+    sections.push({
+      title: `Your scorers vs ${i.opponent}`,
+      rows: h.ourScorers.map((p) => ({
+        text: `${p.name}${p.saves > 1 ? ` · in ${p.saves} saves` : ''}`,
+        value: `${p.goals}G ${p.assists}A`,
+        tone: 'pos' as Tone,
+      })),
+    });
+  }
+  if (h.theirScorers.length) {
+    sections.push({ title: 'Their scorers vs you', rows: h.theirScorers.map((s) => ({ text: s.name, value: String(s.goals), tone: 'neg' as Tone })) });
+  }
+  sections.push({
+    title: 'Latest meetings',
+    rows: h.lastMeetings.map((m) => ({
+      text: [`${m.saveName} (${m.gameVersion})`, m.season_name, m.competition].filter(Boolean).join(' · '),
+      value: `${m.result} ${m.goals_for}-${m.goals_against}`,
+      tone: m.result === 'W' ? 'pos' : m.result === 'L' ? 'neg' : 'muted',
+    })),
+  });
+
+  return { title: `${i.ourTeam} vs ${i.opponent} · all saves`, subtitle, forecast: null, sections };
 }
 
 /* ── In-game pop-ups ───────────────────────────────────────────────── */
