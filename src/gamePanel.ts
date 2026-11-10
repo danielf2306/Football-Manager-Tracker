@@ -142,8 +142,13 @@ export function preMatchPanel(i: PanelInput): GamePanel {
       confidence: p.confidence,
     },
     sections,
-    realWorld: realWorldCard(i.realWorld, i.allSavesRecord),
+    realWorld: gameCard(realWorldCard(i.realWorld, i.allSavesRecord)),
   };
+}
+
+/** The card for FM: no source there — it's opened from the app's Edit. */
+function gameCard(card: RealWorldCard | null): RealWorldCard | null {
+  return card ? { ...card, source: null, sourceUrl: null } : null;
 }
 
 /* ── All saves ─────────────────────────────────────────────────────── */
@@ -155,7 +160,7 @@ const winPct = (r: { played: number; wins: number }) => (r.played ? `${Math.roun
 export function crossSavePanel(i: { ourTeam: string; opponent: string; history: CrossSaveHistory; realWorld?: RealH2h | null }): GamePanel {
   const h = i.history;
   const sections: PanelSection[] = [];
-  const realWorld = realWorldCard(i.realWorld, h.record);
+  const realWorld = gameCard(realWorldCard(i.realWorld, h.record));
   const saves = h.bySave.length;
   const subtitle = `${i.ourTeam} across ${saves} ${saves === 1 ? 'save' : 'saves'} · FM Stats Tracker`;
 

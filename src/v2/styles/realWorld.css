@@ -93,10 +93,23 @@
 .rw-dots { display: inline-flex; gap: 3px; }
 .rw-dots span { width: 6px; height: 6px; border-radius: 3px; background: var(--line); }
 .rw-dots span.on { background: var(--gold); }
-.rw-src { font-size: 12px; font-weight: 600; color: var(--accent); text-decoration: none; white-space: nowrap; }
-.rw-src:hover { text-decoration: underline; }
+
+
 .rw-note { padding: 0 16px 14px; font-size: 11px; line-height: 1.45; color: var(--ink-3); }
 
 .rw-form { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px 14px; }
 .rw-form-actions { display: flex; gap: 8px; width: 100%; justify-content: flex-end; }
 .rw-empty { padding: 10px 16px 16px; font-size: 12.5px; color: var(--ink-3); }
+.rw-form-links { display: flex; gap: 8px; width: 100%; }
+.rw-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font: 600 13px var(--font-sans);
+  text-decoration: none;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.rw-btn.ghost { color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--line); }

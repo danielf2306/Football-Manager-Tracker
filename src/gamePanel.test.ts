@@ -90,7 +90,7 @@ describe('real-world card in the panels', () => {
   it('rides along both views, not as a section', () => {
     const panel = preMatchPanel({ opponent: 'Hapoel Tel Aviv', ourTeam: 'Maccabi Haifa', venue: 'home', report, prediction, milestones: [], realWorld: real, allSavesRecord: { played: 2, wins: 1, draws: 1, losses: 0, goalsFor: 3, goalsAgainst: 1 } });
     expect(panel.sections.map((s) => s.title)).not.toContain('Real world');
-    expect(panel.realWorld).toMatchObject({ played: 100, pct: { w: 50, d: 25, l: 25 }, source: 'Walla', asOf: 'Mar 2025', delta: '+1 W · +1 D' });
+    expect(panel.realWorld).toMatchObject({ played: 100, pct: { w: 50, d: 25, l: 25 }, source: null, sourceUrl: null, asOf: 'Mar 2025', delta: '+1 W · +1 D' });
     expect(panel.realWorld?.combined).toEqual({ played: 102, wins: 51, draws: 26, losses: 25, goals: '163–111' });
   });
   it('is null without a record', () => {

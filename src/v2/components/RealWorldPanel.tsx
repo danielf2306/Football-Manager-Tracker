@@ -32,13 +32,13 @@ export function RealWorldPanel({
   const { showToast } = useToast();
   const [editing, setEditing] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
-  const blank = { wins: '', draws: '', losses: '', goals_for: '', goals_against: '', scope: 'all competitions', as_of: '', source_url: '' };
+  const blank = { wins: '', draws: '', losses: '', goals_for: '', goals_against: '', scope: 'all competitions', as_of: '' };
   const [form, setForm] = React.useState(blank);
   const start = () => {
     setForm(real ? {
       wins: String(real.wins ?? ''), draws: String(real.draws ?? ''), losses: String(real.losses ?? ''),
       goals_for: real.goals_for == null ? '' : String(real.goals_for), goals_against: real.goals_against == null ? '' : String(real.goals_against),
-      scope: real.scope ?? '', as_of: real.as_of ?? '', source_url: real.source_url ?? '',
+      scope: real.scope ?? '', as_of: real.as_of ?? '',
     } : blank);
     setEditing(true);
   };
@@ -91,7 +91,10 @@ export function RealWorldPanel({
           {field('goals_for', 'Goals for')}{field('goals_against', 'Goals against')}
           {field('scope', 'Scope (all competitions / league only)', true)}
           {field('as_of', 'As of (e.g. 2025-03)', true)}
-          {field('source_url', 'Source link', true)}
+          <div className="rw-form-links">
+            {real?.source_url && <a className="rw-btn" href={real.source_url} target="_blank" rel="noreferrer">Source ↗</a>}
+            <a className="rw-btn ghost" href="/api/real-h2h" target="_blank" rel="noreferrer">All clubs ↗</a>
+          </div>
           <div className="rw-form-actions">
             <button type="button" className="btn btn-ghost" style={{ width: 'auto', height: 36, padding: '0 16px' }} onClick={() => setEditing(false)} disabled={saving}>Cancel</button>
             <button type="button" className="btn btn-pri" style={{ width: 'auto', height: 36, padding: '0 16px' }} onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
@@ -164,7 +167,6 @@ export function RealWorldPanel({
                 ) : null}
               </span>
             </div>
-            {card.sourceUrl && <a className="rw-src" href={card.sourceUrl} target="_blank" rel="noreferrer">{card.source ?? 'Source'} ↗</a>}
           </div>
           {card.note && <div className="rw-note" dir="auto">{card.note}</div>}
         </>

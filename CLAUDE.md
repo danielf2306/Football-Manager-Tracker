@@ -434,7 +434,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   "+1 W", source name, as-of, confidence — `real_h2h.confidence`, NULL =
   the user's figures) for both the app (`RealWorldPanel`,
   `src/v2/styles/realWorld.css`) and FM (panel `realWorld`, drawn by
-  `MatchPreview.RealWorld`, plugin 0.10.3). Pairs
+  `MatchPreview.RealWorld`, plugin 0.10.3). Every record is edited at
+  `GET /api/real-h2h` (HTML editor, `src/realH2hPage.ts` + its script at
+  `/api/real-h2h/editor.js` — the CSP blocks inline scripts; JSON to
+  fetch): per club, each record with its note, a Source button, Edit,
+  Reset to research / Delete (`POST /api/real-h2h/reset`), and the
+  opponents met in FM with no record. `PUT /api/real-h2h` keeps a text
+  field the caller leaves out. The source shows only behind Edit (app)
+  and never in FM. Pairs
   match on `h2hKey` (clubKey minus an FC / SC prefix: "S.C. Ashdod").
   `GameToasts.cs` pops up
   the pushes a plugin POST fired: `sendPush` notes each one it really
@@ -703,6 +710,7 @@ database in the same region.
 | **Missing match data report** | **https://fm-tracker.onrender.com/api/matches/missing-data** (`?season=all`, `?saveId=`) |
 | **Who keeps the server awake** | **https://fm-tracker.onrender.com/api/server/wakes** (`?format=json`) |
 | **Unify players across FM versions** | **https://fm-tracker.onrender.com/api/players/unify** (`?newer=FM27&older=FM26`, `?format=json`) |
+| **Real-world records editor** | **https://fm-tracker.onrender.com/api/real-h2h** (`?format=json`) |
 
 **Render free-plan hours.** The free instance sleeps after 15 minutes
 without a request, and the workspace gets 750 awake hours a month. Every
