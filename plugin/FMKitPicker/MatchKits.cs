@@ -163,10 +163,12 @@ namespace FMKitPicker
                     _nextBoardSearch = DateTime.Now.AddSeconds(1);
                     var root = NativeUi.MainRoot();
                     if (root == null) return;
-                    _scoreboard = Ui.Find(root, e => Ui.HasClass(e, "fm-scoreboard"));
+                    // A scoreboard FM has finished building: one with its colour chips. 0.11.4 took the
+                    // first .fm-scoreboard at kick-off, still empty, and kept it ("chip not found").
+                    _scoreboard = Ui.Find(root, e => Ui.HasClass(e, "fm-scoreboard") && Ui.Find(e, c => Ui.Name(c) == "SIStyleSetter_HColourPrimary") != null);
                     if (_scoreboard == null) return;
                 }
-                PaintScoreboard(_scoreboard, mine, theirs);
+                if (!PaintScoreboard(_scoreboard, mine, theirs)) _scoreboard = null; // no chips: look again
             }
             catch (Exception e)
             {
@@ -208,9 +210,10 @@ namespace FMKitPicker
         /// (the kit picture's chest, else the 3D texture's commonest colour), else the kit's colours.
         /// FM27 Heb Broadcast reads its team boxes from the primary chip, so it follows.
         /// </summary>
-        private static void PaintScoreboard(object board, MatchKits.Side? mine, MatchKits.Side? theirs)
+        private static bool PaintScoreboard(object board, MatchKits.Side? mine, MatchKits.Side? theirs)
         {
             var log = new List<string>();
+            var painted = 0;
             foreach (var s in new[] { mine, theirs })
             {
                 if (s == null || s.Look.Source == "none") continue;
@@ -221,6 +224,7 @@ namespace FMKitPicker
                     var setter = Ui.Find(board, e => Ui.Name(e) == $"SIStyleSetter_{letter}Colour{part}");
                     var chip = setter == null ? null : Ui.First(setter);
                     if (chip == null) { if (part == "Primary") log.Add($"{(s.Home ? "home" : "away")} chip not found"); continue; }
+                    painted++;
                     var had = ChipColour(chip);
                     if (had != null && had != Hex(colour))
                     {
@@ -230,11 +234,12 @@ namespace FMKitPicker
                     Ui.Bg(chip, colour);
                 }
             }
-            if (!_loggedBoard && log.Count > 0)
+            if (!_loggedBoard && painted > 0 && log.Count > 0)
             {
                 _loggedBoard = true;
                 Plugin.Log.LogInfo("[paint] scorebug chips in the worn kits' colours: " + string.Join("; ", log));
             }
+            return painted > 0;
         }
 
         private static bool _loggedBoard, _loggedReset;
