@@ -58,6 +58,8 @@ import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type Oppo
 import { HEBREW_PUNDIT_SYSTEM, seasonArticleContext, seasonArticleInstructions, type TableLine } from './src/aiWriting.ts';
 import { preMatchPanel, crossSavePanel, gameToasts } from './src/gamePanel.ts';
 import { buildCrossSaveHistory, type CrossSaveHistory } from './src/crossSaveHistory.ts';
+import { planRealH2hSeed, validateRealH2h, h2hKey, REAL_H2H_FIELDS, type RealH2h, type RealH2hRow } from './src/realH2h.ts';
+import { REAL_H2H_SEED } from './src/realH2hSeed.ts';
 import { predictMatch, nearMilestones, describeMilestone, type MatchPrediction, type NearMilestone } from './src/matchPrediction.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
 import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
@@ -11341,6 +11343,42 @@ async function unifyManagerNames(): Promise<number> {
  *  them into the app's names — a summer UEFA match into its qualifier
  *  variant, as at ingest (applySummerQualifierRule) — with the season's
  *  competition list, trophies and upcoming fixtures. Idempotent. */
+/** Writes src/realH2hSeed.ts into real_h2h: one read, then only the rows
+ *  the seed adds or changed (planRealH2hSeed) — user edits are kept. */
+async function syncRealH2hSeed(): Promise<number> {
+  if (REAL_H2H_SEED.length === 0) return 0;
+  const rows = await db.all(`SELECT team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited FROM real_h2h`) as RealH2hRow[];
+  const plan = planRealH2hSeed(rows, REAL_H2H_SEED, clubKey);
+  for (const r of plan.inserts) {
+    await db.run(
+      `INSERT INTO real_h2h (team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}) VALUES (?, ?, ${REAL_H2H_FIELDS.map(() => '?').join(', ')})`,
+      r.team_name, r.opponent, ...REAL_H2H_FIELDS.map((f) => r[f]),
+    );
+  }
+  for (const r of plan.updates) {
+    const stored = rows.find((x) => h2hKey(clubKey, x.team_name) === h2hKey(clubKey, r.team_name) && h2hKey(clubKey, x.opponent) === h2hKey(clubKey, r.opponent))!;
+    await db.run(
+      `UPDATE real_h2h SET ${REAL_H2H_FIELDS.map((f) => `${f} = ?`).join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE team_name = ? AND opponent = ? AND is_user_edited = 0`,
+      ...REAL_H2H_FIELDS.map((f) => r[f]), stored.team_name, stored.opponent,
+    );
+  }
+  return plan.inserts.length + plan.updates.length;
+}
+
+/** The stored real-world record of one club against another (any spelling). */
+async function realH2hFor(ourTeam: string, opponent: string): Promise<(RealH2h & { is_user_edited: number }) | null> {
+  const rows = await db.all(`SELECT team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited FROM real_h2h`) as any[];
+  const k = (n: string) => h2hKey(clubKey, n);
+  const r = rows.find((x) => k(x.team_name) === k(ourTeam) && k(x.opponent) === k(opponent));
+  if (!r) return null;
+  const n = (v: unknown) => (v == null ? null : Number(v));
+  return {
+    ...r,
+    played: n(r.played), wins: n(r.wins), draws: n(r.draws), losses: n(r.losses), goals_for: n(r.goals_for), goals_against: n(r.goals_against),
+    is_user_edited: Number(r.is_user_edited) || 0,
+  };
+}
+
 async function relabelFmCompetitionNames(): Promise<number> {
   const aliases = Object.keys(COMPETITION_NAME_MAP).filter((k) => /^(Gvia|UEFA )/i.test(k) && COMPETITION_NAME_MAP[k] !== k);
   if (aliases.length === 0) return 0;
@@ -12585,10 +12623,10 @@ async function pluginPreMatch(req: express.Request): Promise<{ status: number; b
       seasonId: target.seasonId,
       panel: preMatchPanel({
         opponent: data.opponent, ourTeam: data.ourTeam, venue, report: data.report, prediction: data.prediction,
-        milestones: data.milestones,
+        milestones: data.milestones, realWorld: data.realWorld, allSavesRecord: data.allSaves.record,
       }),
       // The panel's "All saves" view: the same club against them in every save.
-      allSavesPanel: crossSavePanel({ ourTeam: data.ourTeam, opponent: data.opponent, history: data.allSaves }),
+      allSavesPanel: crossSavePanel({ ourTeam: data.ourTeam, opponent: data.opponent, history: data.allSaves, realWorld: data.realWorld }),
     },
   };
 }
@@ -13421,6 +13459,8 @@ type PreMatchData = {
   ourTable: TableLine | null;
   /** This club against this opponent in every save (src/crossSaveHistory.ts). */
   allSaves: CrossSaveHistory;
+  /** The real-world all-time record, when one is stored (src/realH2h.ts). */
+  realWorld: (RealH2h & { is_user_edited: number }) | null;
 };
 
 /**
@@ -13576,8 +13616,42 @@ async function preMatchData(seasonId: number, opponentIn: string, venueIn: strin
     theirTable,
     ourTable,
     allSaves: await crossSaveHistoryFor(ourTeam, opponent),
+    realWorld: await realH2hFor(ourTeam, opponent),
   };
 }
+
+// The real-world head-to-head records (src/realH2h.ts). PUT stores the
+// user's own figures for one pair (marked edited, so the seed keeps off).
+app.get('/api/real-h2h', async (_req, res) => {
+  try {
+    res.json({ rows: await db.all(`SELECT id, team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited, updated_at FROM real_h2h ORDER BY team_name, opponent`) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/real-h2h', async (req, res) => {
+  try {
+    const v = validateRealH2h(req.body ?? {});
+    if ('error' in v) return res.status(400).json({ error: v.error });
+    const r = v.row;
+    const existing = await realH2hFor(r.team_name, r.opponent);
+    if (existing) {
+      await db.run(
+        `UPDATE real_h2h SET ${REAL_H2H_FIELDS.map((f) => `${f} = ?`).join(', ')}, is_user_edited = 1, updated_at = CURRENT_TIMESTAMP WHERE team_name = ? AND opponent = ?`,
+        ...REAL_H2H_FIELDS.map((f) => r[f]), existing.team_name, existing.opponent,
+      );
+    } else {
+      await db.run(
+        `INSERT INTO real_h2h (team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited) VALUES (?, ?, ${REAL_H2H_FIELDS.map(() => '?').join(', ')}, 1)`,
+        r.team_name, r.opponent, ...REAL_H2H_FIELDS.map((f) => r[f]),
+      );
+    }
+    res.json({ realWorld: await realH2hFor(r.team_name, r.opponent) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 app.get('/api/seasons/:id/pre-match', async (req, res) => {
   try {
@@ -22888,6 +22962,13 @@ async function startServer() {
     if (relabelled > 0) startupLog(`[startup] Relabelled ${relabelled} row(s) from FM's competition names to the app's`);
   } catch (err) {
     console.warn('[startup] relabelFmCompetitionNames failed:', (err as Error)?.message);
+  }
+
+  try {
+    const seeded = await syncRealH2hSeed();
+    if (seeded > 0) startupLog(`[startup] Real-world head-to-head: ${seeded} row(s) added / refreshed from the seed`);
+  } catch (err) {
+    console.warn('[startup] syncRealH2hSeed failed:', (err as Error)?.message);
   }
 
   // Fire-and-forget: bulk-import Wikipedia crests 15s after boot so it
