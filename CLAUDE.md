@@ -427,7 +427,8 @@ insensitive key) — so the card, team page and report all find the meetings.
   (`src/realH2hSeed.ts`, each row with scope / as-of / source; synced at
   boot by `syncRealH2hSeed()`, pre-checked, never over a user edit) or the
   user's own figures (`PUT /api/real-h2h`, the pre-match report's "Real
-  world" Edit). Both panels and the app show it first, with "With your FM
+  world" Edit, `RealWorldPanel`; also first on the club page via
+  `GET /api/real-h2h/for`). Both panels and the app show it first, with "With your FM
   saves" = real + every save's FM meetings (`combineRealAndFm`). Pairs
   match on `h2hKey` (clubKey minus an FC / SC prefix: "S.C. Ashdod").
   `GameToasts.cs` pops up

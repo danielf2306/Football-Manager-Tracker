@@ -13630,6 +13630,22 @@ app.get('/api/real-h2h', async (_req, res) => {
   }
 });
 
+// One pair, for the club page: the real record and this club's FM
+// meetings with that opponent across every save (real + FM on the page).
+app.get('/api/real-h2h/for', async (req, res) => {
+  try {
+    const team = typeof req.query.team === 'string' ? req.query.team.trim().slice(0, 120) : '';
+    const opponent = typeof req.query.opponent === 'string' ? req.query.opponent.trim().slice(0, 120) : '';
+    if (!team || !opponent) return res.status(400).json({ error: 'team and opponent required' });
+    res.json({
+      realWorld: await realH2hFor(team, opponent),
+      allSavesRecord: (await crossSaveHistoryFor(team, opponent)).record,
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.put('/api/real-h2h', async (req, res) => {
   try {
     const v = validateRealH2h(req.body ?? {});
