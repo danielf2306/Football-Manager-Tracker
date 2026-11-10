@@ -112,6 +112,7 @@ namespace FMKitPicker
 
         public static void Tick()
         {
+            BoardTick();
             // 0.6.11 repainted on a 1 s tick with a full search every 6 s, so a panel FM
             // had just drawn showed FM's shirts for up to 6 s. A shirt FM sets up now
             // triggers a search and repaint on the next frame (at most every 0.4 s).
@@ -128,18 +129,48 @@ namespace FMKitPicker
                 if (DateTime.Now >= _nextSearch)
                 {
                     _nextSearch = DateTime.Now.AddSeconds(6);
-                    if (_scoreboard == null || !Ui.Attached(_scoreboard)) _scoreboard = Ui.Find(root, e => Ui.HasClass(e, "fm-scoreboard"));
                     Shirts.Clear();
                     KeeperCache.Clear(); // a substitution can move shirts between columns
                     Shirts.AddRange(Ui.FindAll(root, e => Refl.Il2CppClassName(e) == "FM.UI.FMTacticsShirt"));
                     FindPanels(root, mine);
                 }
-                if (_scoreboard != null) PaintScoreboard(_scoreboard, mine, theirs);
                 if (Shirts.Count > 0) PaintShirts(root, mine, theirs);
             }
             catch (Exception e)
             {
                 if (!_failed) { _failed = true; Plugin.Log.LogWarning("[paint] repainting FM's match UI failed (game unaffected): " + (e.InnerException ?? e)); }
+            }
+        }
+
+        private static DateTime _nextBoard = DateTime.MinValue, _nextBoardSearch = DateTime.MinValue;
+
+        /// <summary>
+        /// The scorebug, several times a second: FM rebuilds it (a replay, the panel reopening) with
+        /// its own colours, which 0.11.3 left showing until the 6 s search found the new one.
+        /// </summary>
+        private static void BoardTick()
+        {
+            if (DateTime.Now < _nextBoard) return;
+            _nextBoard = DateTime.Now.AddMilliseconds(150);
+            var mine = MatchKits.Mine; var theirs = MatchKits.Theirs;
+            if (!ScreenWatch.MatchRunning || (mine == null && theirs == null)) return;
+            try
+            {
+                if (_scoreboard == null || !Ui.Attached(_scoreboard))
+                {
+                    _scoreboard = null;
+                    if (DateTime.Now < _nextBoardSearch) return;
+                    _nextBoardSearch = DateTime.Now.AddSeconds(1);
+                    var root = NativeUi.MainRoot();
+                    if (root == null) return;
+                    _scoreboard = Ui.Find(root, e => Ui.HasClass(e, "fm-scoreboard"));
+                    if (_scoreboard == null) return;
+                }
+                PaintScoreboard(_scoreboard, mine, theirs);
+            }
+            catch (Exception e)
+            {
+                if (!_failed) { _failed = true; Plugin.Log.LogWarning("[paint] repainting the scorebug failed (game unaffected): " + (e.InnerException ?? e)); }
             }
         }
 
@@ -174,7 +205,7 @@ namespace FMKitPicker
         /// (SIStyleSetter_{H|A}Colour{Primary|Secondary}, 8×14), and FM fills them from its
         /// database colours — not the 3D kit texture the players actually wear (an FMKitSwitcher /
         /// FM27_HEB kit can be another colour altogether). The chips get the worn texture's colours
-        /// (its commonest colour, and the commonest clearly different one), else the kit's colours.
+        /// (the kit picture's chest, else the 3D texture's commonest colour), else the kit's colours.
         /// FM27 Heb Broadcast reads its team boxes from the primary chip, so it follows.
         /// </summary>
         private static void PaintScoreboard(object board, MatchKits.Side? mine, MatchKits.Side? theirs)
@@ -234,15 +265,21 @@ namespace FMKitPicker
             var key = (s.Team, s.Kit);
             if (Worn.TryGetValue(key, out var known)) return known;
             var fallback = (s.Look.Shirt, s.Look.Trim, $"kit colours, {s.Look.Source}");
+            var picture = KitImages.PathOf(s.Team, s.Kit);
             var texture = KitImages.Texture3dOf(s.Team, KitName(s.Kit).ToLowerInvariant());
-            if (texture == null) { Worn[key] = fallback; return fallback; }
+            if (picture == null && texture == null) { Worn[key] = fallback; return fallback; }
             if (Sampling.TryAdd(key, true))
                 System.Threading.ThreadPool.QueueUserWorkItem(_ =>
                 {
                     try
                     {
-                        var look = KitImages.SampleTexture(texture);
-                        Worn[key] = look == null ? fallback : (look.Shirt, look.Trim, "3D kit texture " + Path.GetFileName(texture));
+                        // The kit picture's chest first: a 3D texture is a UV sheet, and its commonest
+                        // colour can be a dark unused area (Hapoel's red kit sampled #1A1D1A).
+                        if (picture != null && KitImages.Sample(s.Team, s.Kit) is { } pic)
+                            Worn[key] = (pic.Shirt, pic.Trim, "kit picture " + Path.GetFileName(picture));
+                        else if (texture != null && KitImages.SampleTexture(texture) is { } look)
+                            Worn[key] = (look.Shirt, look.Trim, "3D kit texture " + Path.GetFileName(texture));
+                        else Worn[key] = fallback;
                     }
                     catch { Worn[key] = fallback; }
                 });
