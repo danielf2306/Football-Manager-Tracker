@@ -1363,6 +1363,16 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
           ...tenures.map((t: any) => t.team_name)
         ) as any[]
       : [];
+    let aiTexts: any[] = [];
+    if (seasonIds.length) {
+      const all = await db.all('SELECT * FROM ai_texts') as any[];
+      const idSet = new Set(seasonIds.map(String));
+      aiTexts = all.filter((r: any) => {
+        const k = String(r.ref_key);
+        const sid = k.includes(':') ? k.split(':')[0] : k;
+        return idSet.has(sid);
+      });
+    }
     const data = {
       version: 1, type: 'save', exported_at: new Date().toISOString(),
       save: { name: save.name, game_version: save.game_version },
@@ -1374,6 +1384,7 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       team_historical_placements: teamPlacements,
       knockout_brackets: knockoutBrackets, knockout_ties: knockoutTies,
       player_transfers: playerTransfers,
+      ai_texts: aiTexts,
     };
     const safeName = save.name.replace(/[^a-zA-Z0-9_\-. ]/g, '').replace(/\s+/g, '_');
     res.setHeader('Content-Disposition', `attachment; filename="fm_save_${safeName}_${new Date().toISOString().slice(0, 10)}.json"`);
@@ -1390,7 +1401,7 @@ app.get('/api/saves/export-all', async (_req, res) => {
            seasonComps, seasonTrophies, seasonLeagueQuals, teamSeasonQuals,
            teamPlacements, hof, playerTransfers, leagueSnapshots, leagueEntries,
            knockoutBrackets, knockoutTies,
-           stadiums, knownClubs, preferences] = await Promise.all([
+           stadiums, knownClubs, preferences, aiTexts] = await Promise.all([
       db.all('SELECT * FROM saves'),
       db.all('SELECT * FROM tenures'),
       db.all('SELECT * FROM seasons'),
@@ -1413,6 +1424,7 @@ app.get('/api/saves/export-all', async (_req, res) => {
       db.all('SELECT * FROM stadiums'),
       db.all('SELECT * FROM known_clubs'),
       db.all('SELECT * FROM preferences'),
+      db.all('SELECT * FROM ai_texts'),
     ]);
     const data = {
       version: 1,
@@ -1440,6 +1452,7 @@ app.get('/api/saves/export-all', async (_req, res) => {
       stadiums,
       known_clubs: knownClubs,
       preferences,
+      ai_texts: aiTexts,
     };
     res.setHeader('Content-Disposition', `attachment; filename=fm_full_backup_${new Date().toISOString().slice(0, 10)}.json`);
     res.json(data);
@@ -1628,6 +1641,21 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
         return [nPlayerId, nSeasonId, t.season_label || null, t.transfer_type || null, t.club || null, t.fee || null, newSaveId];
       }).filter(Boolean) as any[][];
     await batchInsert(ptRows, 'INSERT INTO player_transfers (player_id, season_id, season_label, transfer_type, club, fee, save_id)', 7);
+
+    // AI-written texts (scouting reports, season columns) — remap season IDs in ref_key
+    for (const row of (data.ai_texts || [])) {
+      const k = String(row.ref_key);
+      const colonIdx = k.indexOf(':');
+      const oldSid = colonIdx >= 0 ? k.slice(0, colonIdx) : k;
+      const suffix = colonIdx >= 0 ? k.slice(colonIdx) : '';
+      const newSid = seasonIdMap[Number(oldSid)];
+      if (!newSid) continue;
+      const newKey = `${newSid}${suffix}`;
+      await tx.run(
+        'INSERT INTO ai_texts (kind, ref_key, body, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (kind, ref_key) DO UPDATE SET body = excluded.body, created_at = excluded.created_at',
+        row.kind, newKey, row.body, row.created_at ?? new Date().toISOString(),
+      );
+    }
   });
 
   return { saveId: newSaveId, seasons: Object.keys(seasonIdMap).length, matches: Object.keys(matchIdMap).length };
@@ -1653,6 +1681,7 @@ app.post('/api/saves/import', async (req, res) => {
       const allTies = data.knockout_ties || [];
       const allTransfers = data.player_transfers || [];
       const allPlayers = data.players || [];
+      const allAiTexts = data.ai_texts || [];
       let totalSeasons = 0, totalMatches = 0, lastSaveId: number | bigint = 0;
       for (const save of data.saves) {
         const tenures = allTenures.filter((t: any) => t.save_id === save.id);
@@ -1678,6 +1707,12 @@ app.post('/api/saves/import', async (req, res) => {
         const hof = allHof.filter((r: any) => teamNames.has(r.team_name));
         const playerIds = new Set(mps.map((r: any) => r.player_id));
         const players = allPlayers.filter((p: any) => playerIds.has(p.id));
+        const sidSet = new Set([...seasonIds].map(String));
+        const aiTexts = allAiTexts.filter((r: any) => {
+          const k = String(r.ref_key);
+          const sid = k.includes(':') ? k.split(':')[0] : k;
+          return sidSet.has(sid);
+        });
         const perSave = {
           type: 'save' as const, save: { name: save.name, game_version: save.game_version },
           tenures, seasons, players, matches,
@@ -1688,6 +1723,7 @@ app.post('/api/saves/import', async (req, res) => {
           league_table_entries: entries, team_historical_placements: placements,
           knockout_brackets: brackets, knockout_ties: ties,
           player_transfers: transfers,
+          ai_texts: aiTexts,
         };
         const inner = await importSingleSave(perSave);
         totalSeasons += inner.seasons; totalMatches += inner.matches; lastSaveId = inner.saveId;
@@ -13406,8 +13442,10 @@ async function readAiText(kind: string, refKey: string): Promise<{ body: string;
 }
 
 async function writeAiText(kind: string, refKey: string, body: string): Promise<void> {
-  await db.run('DELETE FROM ai_texts WHERE kind = ? AND ref_key = ?', kind, refKey);
-  await db.run('INSERT INTO ai_texts (kind, ref_key, body) VALUES (?, ?, ?)', kind, refKey, body);
+  await db.run(
+    'INSERT INTO ai_texts (kind, ref_key, body) VALUES (?, ?, ?) ON CONFLICT (kind, ref_key) DO UPDATE SET body = excluded.body, created_at = CURRENT_TIMESTAMP',
+    kind, refKey, body,
+  );
 }
 
 function storedScouting(row: { body: string; created_at: string | null } | null): PreMatchData['scouting'] {
