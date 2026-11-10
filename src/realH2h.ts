@@ -30,6 +30,14 @@ export interface RealH2h {
 
 export interface RealH2hRow extends RealH2h { is_user_edited: number | string | null }
 
+/**
+ * The key real_h2h pairs are matched on: the server's clubKey with a club
+ * prefix ("FC", "SC") dropped — the web says "FC Ashdod", FM "S.C. Ashdod".
+ */
+export function h2hKey(clubKey: (club: string) => string, name: string): string {
+  return clubKey(name).replace(/\b(f ?c|s ?c)\b/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 export const REAL_H2H_FIELDS = [
   'played', 'wins', 'draws', 'losses', 'goals_for', 'goals_against', 'scope', 'as_of', 'source_url', 'source_note',
 ] as const;
@@ -52,7 +60,7 @@ export function planRealH2hSeed(
   seed: RealH2h[],
   key: (club: string) => string,
 ): { inserts: RealH2h[]; updates: RealH2h[] } {
-  const pair = (r: { team_name: string; opponent: string }) => `${key(r.team_name)}|${key(r.opponent)}`;
+  const pair = (r: { team_name: string; opponent: string }) => `${h2hKey(key, r.team_name)}|${h2hKey(key, r.opponent)}`;
   const stored = new Map(rows.map((r) => [pair(r), r]));
   const inserts: RealH2h[] = [];
   const updates: RealH2h[] = [];

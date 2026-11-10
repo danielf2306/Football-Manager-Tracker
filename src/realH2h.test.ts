@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planRealH2hSeed, combineRealAndFm, validateRealH2h, type RealH2h } from './realH2h';
+import { planRealH2hSeed, combineRealAndFm, validateRealH2h, h2hKey, type RealH2h } from './realH2h';
 import { REAL_H2H_SEED } from './realH2hSeed';
 
 const key = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '');
@@ -67,5 +67,14 @@ describe('REAL_H2H_SEED', () => {
         expect(r.wins + r.draws + r.losses, r.opponent).toBe(r.played);
       }
     }
+  });
+});
+
+describe('h2hKey', () => {
+  const ck = (s: string) => s.toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
+  it('drops a club prefix so FM and the web meet', () => {
+    expect(h2hKey(ck, 'S.C. Ashdod')).toBe('ashdod');
+    expect(h2hKey(ck, 'FC Ashdod')).toBe('ashdod');
+    expect(h2hKey(ck, 'Hapoel Tel Aviv')).toBe('hapoel tel aviv');
   });
 });

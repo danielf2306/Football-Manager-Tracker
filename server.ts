@@ -58,7 +58,7 @@ import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type Oppo
 import { HEBREW_PUNDIT_SYSTEM, seasonArticleContext, seasonArticleInstructions, type TableLine } from './src/aiWriting.ts';
 import { preMatchPanel, crossSavePanel, gameToasts } from './src/gamePanel.ts';
 import { buildCrossSaveHistory, type CrossSaveHistory } from './src/crossSaveHistory.ts';
-import { planRealH2hSeed, validateRealH2h, REAL_H2H_FIELDS, type RealH2h, type RealH2hRow } from './src/realH2h.ts';
+import { planRealH2hSeed, validateRealH2h, h2hKey, REAL_H2H_FIELDS, type RealH2h, type RealH2hRow } from './src/realH2h.ts';
 import { REAL_H2H_SEED } from './src/realH2hSeed.ts';
 import { predictMatch, nearMilestones, describeMilestone, type MatchPrediction, type NearMilestone } from './src/matchPrediction.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
@@ -11356,7 +11356,7 @@ async function syncRealH2hSeed(): Promise<number> {
     );
   }
   for (const r of plan.updates) {
-    const stored = rows.find((x) => clubKey(x.team_name) === clubKey(r.team_name) && clubKey(x.opponent) === clubKey(r.opponent))!;
+    const stored = rows.find((x) => h2hKey(clubKey, x.team_name) === h2hKey(clubKey, r.team_name) && h2hKey(clubKey, x.opponent) === h2hKey(clubKey, r.opponent))!;
     await db.run(
       `UPDATE real_h2h SET ${REAL_H2H_FIELDS.map((f) => `${f} = ?`).join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE team_name = ? AND opponent = ? AND is_user_edited = 0`,
       ...REAL_H2H_FIELDS.map((f) => r[f]), stored.team_name, stored.opponent,
@@ -11368,7 +11368,8 @@ async function syncRealH2hSeed(): Promise<number> {
 /** The stored real-world record of one club against another (any spelling). */
 async function realH2hFor(ourTeam: string, opponent: string): Promise<(RealH2h & { is_user_edited: number }) | null> {
   const rows = await db.all(`SELECT team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited FROM real_h2h`) as any[];
-  const r = rows.find((x) => clubKey(x.team_name) === clubKey(ourTeam) && clubKey(x.opponent) === clubKey(opponent));
+  const k = (n: string) => h2hKey(clubKey, n);
+  const r = rows.find((x) => k(x.team_name) === k(ourTeam) && k(x.opponent) === k(opponent));
   if (!r) return null;
   const n = (v: unknown) => (v == null ? null : Number(v));
   return {
