@@ -5,8 +5,8 @@
 
      • preMatchPanel(): the "Match Data" panel on FM's Team Selection
        screen — the forecast, head-to-head, their scorers against us, the
-       table, how they line up, our best against them, milestones within
-       reach and the scouting report's English points;
+       table, how they line up, our best against them and milestones
+       within reach;
      • gameToasts(): the pushes a plugin request just fired (milestones,
        records, streaks …), cut to the ones worth a pop-up in the game.
 
@@ -35,8 +35,6 @@ export interface GamePanel {
     confidence: MatchPrediction['confidence'];
   };
   sections: PanelSection[];
-  /** True once a scouting report exists (its points are a section). */
-  hasScouting: boolean;
 }
 
 export interface PanelInput {
@@ -46,7 +44,6 @@ export interface PanelInput {
   report: PreMatchReport;
   prediction: MatchPrediction;
   milestones: Array<{ name: string; text: string }>;
-  scouting: { pointsEn: string[] } | null;
 }
 
 const ord = (n: number) => {
@@ -60,10 +57,6 @@ const toneOf = (r: 'W' | 'D' | 'L'): Tone => (r === 'W' ? 'pos' : r === 'L' ? 'n
 export function preMatchPanel(i: PanelInput): GamePanel {
   const r = i.report;
   const sections: PanelSection[] = [];
-
-  if (i.scouting && i.scouting.pointsEn.length) {
-    sections.push({ title: 'Scouting report', rows: i.scouting.pointsEn.map((text) => ({ text })) });
-  }
 
   if (r.record.played > 0) {
     const rows: PanelRow[] = [{
@@ -137,7 +130,6 @@ export function preMatchPanel(i: PanelInput): GamePanel {
       confidence: p.confidence,
     },
     sections,
-    hasScouting: !!(i.scouting && i.scouting.pointsEn.length),
   };
 }
 

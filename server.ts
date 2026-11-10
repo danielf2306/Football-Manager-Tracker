@@ -55,7 +55,7 @@ import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
 import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
-import { HEBREW_PUNDIT_SYSTEM, SCOUTING_TOOL, scoutingContext, scoutingInstructions, parseScouting, seasonArticleContext, seasonArticleInstructions, type TableLine, type FormLine, type ScoutingText } from './src/aiWriting.ts';
+import { HEBREW_PUNDIT_SYSTEM, seasonArticleContext, seasonArticleInstructions, type TableLine } from './src/aiWriting.ts';
 import { preMatchPanel, gameToasts } from './src/gamePanel.ts';
 import { predictMatch, nearMilestones, describeMilestone, type MatchPrediction, type NearMilestone } from './src/matchPrediction.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
@@ -1642,7 +1642,7 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
       }).filter(Boolean) as any[][];
     await batchInsert(ptRows, 'INSERT INTO player_transfers (player_id, season_id, season_label, transfer_type, club, fee, save_id)', 7);
 
-    // AI-written texts (scouting reports, season columns) — remap season IDs in ref_key
+    // AI-written texts (season columns) — remap season IDs in ref_key
     for (const row of (data.ai_texts || [])) {
       const k = String(row.ref_key);
       const colonIdx = k.indexOf(':');
@@ -12568,28 +12568,23 @@ pluginRouter.get('/inbox/:id', async (req, res) => {
 // The "Match Data" panel on FM's Team Selection screen (plugin 0.10,
 // MatchPreview.cs): the plugin names the next opponent and the venue, the
 // server answers with ready-to-draw rows (src/gamePanel.ts) for the save's
-// active season. `scout=1` (POST /scouting-report) writes the scouting
-// report first when there is none.
-async function pluginPreMatch(req: express.Request, write: boolean): Promise<{ status: number; body: any }> {
-  const src = write ? (req.body ?? {}) : req.query;
+// active season.
+async function pluginPreMatch(req: express.Request): Promise<{ status: number; body: any }> {
+  const src = req.query;
   const opponent = typeof src.opponent === 'string' ? src.opponent.trim().slice(0, 120) : '';
   if (!opponent) return { status: 400, body: { error: 'opponent required' } };
   const venue = src.venue === 'home' || src.venue === 'away' || src.venue === 'neutral' ? String(src.venue) : null;
   const target = await resolvePluginTarget({ save: typeof src.save === 'string' ? src.save : undefined }, req.headers['user-agent']);
   if ('error' in target) return { status: 409, body: { error: target.error } };
-  let data = await preMatchData(target.seasonId, opponent, venue);
+  const data = await preMatchData(target.seasonId, opponent, venue);
   if (!data) return { status: 404, body: { error: 'Season not found' } };
-  if (write) {
-    if (!process.env.ANTHROPIC_API_KEY) return { status: 500, body: { error: 'Scouting reports need ANTHROPIC_API_KEY on the server.' } };
-    data = { ...data, scouting: await generateScouting(target.seasonId, data, { venue }) };
-  }
   return {
     status: 200,
     body: {
       seasonId: target.seasonId,
       panel: preMatchPanel({
         opponent: data.opponent, ourTeam: data.ourTeam, venue, report: data.report, prediction: data.prediction,
-        milestones: data.milestones, scouting: data.scouting,
+        milestones: data.milestones,
       }),
     },
   };
@@ -12597,20 +12592,10 @@ async function pluginPreMatch(req: express.Request, write: boolean): Promise<{ s
 
 pluginRouter.get('/pre-match', async (req, res) => {
   try {
-    const out = await pluginPreMatch(req, false);
+    const out = await pluginPreMatch(req);
     res.status(out.status).json(out.body);
   } catch (err: any) {
     console.error('[plugin/pre-match]', err);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-pluginRouter.post('/scouting-report', async (req, res) => {
-  try {
-    const out = await pluginPreMatch(req, true);
-    res.status(out.status).json(out.body);
-  } catch (err: any) {
-    console.error('[plugin/scouting-report]', err);
     res.status(500).json({ error: err.message });
   }
 });
@@ -13421,7 +13406,7 @@ app.get('/api/seasons/:id/upcoming-fixtures', async (req, res) => {
 // The pre-match picture of one opponent for one season — the app's
 // PreMatchSheet and the in-game panel (/api/plugin/pre-match) both read it:
 // head-to-head (src/preMatchReport.ts), the forecast and the milestones
-// within reach (src/matchPrediction.ts), and the stored scouting report.
+// within reach (src/matchPrediction.ts).
 type PreMatchData = {
   opponent: string;
   ourTeam: string;
@@ -13431,11 +13416,7 @@ type PreMatchData = {
   milestones: Array<NearMilestone & { text: string }>;
   theirTable: TableLine | null;
   ourTable: TableLine | null;
-  ourForm: FormLine[];
-  scouting: (ScoutingText & { createdAt: string | null }) | null;
 };
-
-const scoutingKey = (seasonId: number, opponent: string) => `${seasonId}:${clubKey(opponent)}`;
 
 async function readAiText(kind: string, refKey: string): Promise<{ body: string; created_at: string | null } | null> {
   return (await db.get('SELECT body, created_at FROM ai_texts WHERE kind = ? AND ref_key = ?', kind, refKey) as any) ?? null;
@@ -13446,14 +13427,6 @@ async function writeAiText(kind: string, refKey: string, body: string): Promise<
     'INSERT INTO ai_texts (kind, ref_key, body) VALUES (?, ?, ?) ON CONFLICT (kind, ref_key) DO UPDATE SET body = excluded.body, created_at = CURRENT_TIMESTAMP',
     kind, refKey, body,
   );
-}
-
-function storedScouting(row: { body: string; created_at: string | null } | null): PreMatchData['scouting'] {
-  if (!row) return null;
-  try {
-    const o = JSON.parse(row.body);
-    return typeof o?.he === 'string' ? { he: o.he, pointsEn: Array.isArray(o.pointsEn) ? o.pointsEn : [], createdAt: row.created_at ?? null } : null;
-  } catch { return null; }
 }
 
 async function preMatchData(seasonId: number, opponentIn: string, venueIn: string | null): Promise<PreMatchData | null> {
@@ -13545,10 +13518,6 @@ async function preMatchData(seasonId: number, opponentIn: string, venueIn: strin
       .map((m) => ({ ...m, text: describeMilestone(m) }));
   }
 
-  const ourForm: FormLine[] = ours.slice(-5).reverse().map((m) => ({
-    opponent: m.opponent, goals_for: m.goals_for, goals_against: m.goals_against, venue: m.venue ?? null, competition: m.competition ?? null, match_date: m.match_date ?? null,
-  }));
-
   return {
     opponent,
     ourTeam,
@@ -13558,39 +13527,7 @@ async function preMatchData(seasonId: number, opponentIn: string, venueIn: strin
     milestones,
     theirTable,
     ourTable,
-    ourForm,
-    scouting: storedScouting(await readAiText('scouting', scoutingKey(seasonId, opponent))),
   };
-}
-
-/** Writes (or rewrites) the scouting report on one opponent with Claude and stores it. */
-async function generateScouting(seasonId: number, data: PreMatchData, extra: { competition?: string | null; date?: string | null; venue: string | null }): Promise<PreMatchData['scouting']> {
-  const context = scoutingContext({
-    ourTeam: data.ourTeam,
-    opponent: data.opponent,
-    venue: extra.venue,
-    competition: extra.competition ?? null,
-    date: extra.date ?? null,
-    report: data.report,
-    prediction: data.prediction,
-    theirTable: data.theirTable,
-    ourTable: data.ourTable,
-    ourForm: data.ourForm,
-    milestones: data.milestones,
-  });
-  const response = await anthropic.messages.create({
-    model: 'claude-sonnet-4-6',
-    max_tokens: 3000,
-    system: HEBREW_PUNDIT_SYSTEM,
-    tools: [SCOUTING_TOOL],
-    tool_choice: { type: 'tool', name: SCOUTING_TOOL.name },
-    messages: [{ role: 'user', content: [{ type: 'text', text: `${scoutingInstructions(data.ourTeam, data.opponent)}\n\n${context}` }] }],
-  });
-  const block = response.content.find((b: any) => b.type === 'tool_use') as any;
-  const parsed = parseScouting(block?.input);
-  if (!parsed) throw new Error('Claude returned no scouting report — try again.');
-  await writeAiText('scouting', scoutingKey(seasonId, data.opponent), JSON.stringify(parsed));
-  return storedScouting(await readAiText('scouting', scoutingKey(seasonId, data.opponent)));
 }
 
 app.get('/api/seasons/:id/pre-match', async (req, res) => {
@@ -13604,30 +13541,6 @@ app.get('/api/seasons/:id/pre-match', async (req, res) => {
     res.json(data);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
-  }
-});
-
-// Claude's scouting report on the next opponent (Hebrew for the app, a few
-// English points for the in-game panel). Stored per season + opponent, so
-// opening the report again costs nothing; POST writes it anew.
-app.post('/api/seasons/:id/scouting-report', async (req, res) => {
-  try {
-    if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: 'Scouting reports need ANTHROPIC_API_KEY on the server.' });
-    const seasonId = Number(req.params.id);
-    const opponent = typeof req.body?.opponent === 'string' ? req.body.opponent.trim().slice(0, 120) : '';
-    if (!opponent) return res.status(400).json({ error: 'opponent required' });
-    const venue = typeof req.body?.venue === 'string' ? req.body.venue : null;
-    const data = await preMatchData(seasonId, opponent, venue);
-    if (!data) return res.status(404).json({ error: 'Season not found' });
-    const scouting = await generateScouting(seasonId, data, {
-      venue,
-      competition: typeof req.body?.competition === 'string' ? req.body.competition : null,
-      date: typeof req.body?.date === 'string' ? req.body.date : null,
-    });
-    res.json({ scouting });
-  } catch (err: any) {
-    console.error('scouting report:', err);
-    res.status(500).json({ error: err.message || 'Scouting report failed' });
   }
 });
 
