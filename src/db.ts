@@ -627,6 +627,29 @@ export const PG_SCHEMA = `
 
   -- Claude-written texts kept so they aren't paid for twice (src/aiWriting.ts):
   -- a season column per season (kind = 'season_article').
+  -- The real-world head-to-head of a club against an opponent (Maccabi
+  -- Haifa vs Hapoel Haifa, all time), from the web — src/realH2h.ts. The
+  -- pre-match report and the in-game panel show it next to the FM record.
+  -- Seeded from src/realH2hSeed.ts; a row the user edits is kept.
+  CREATE TABLE IF NOT EXISTS real_h2h (
+    id SERIAL PRIMARY KEY,
+    team_name TEXT NOT NULL,
+    opponent TEXT NOT NULL,
+    played INTEGER,
+    wins INTEGER,
+    draws INTEGER,
+    losses INTEGER,
+    goals_for INTEGER,
+    goals_against INTEGER,
+    scope TEXT,
+    as_of TEXT,
+    source_url TEXT,
+    source_note TEXT,
+    is_user_edited INTEGER NOT NULL DEFAULT 0,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (team_name, opponent)
+  );
+
   CREATE TABLE IF NOT EXISTS ai_texts (
     id SERIAL PRIMARY KEY,
     kind TEXT NOT NULL,
@@ -1164,6 +1187,27 @@ const SQLITE_MIGRATIONS = [
       UNIQUE (kind, ref_key)
     )`,
     label: 'ai_texts',
+  },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS real_h2h (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      team_name TEXT NOT NULL,
+      opponent TEXT NOT NULL,
+      played INTEGER,
+      wins INTEGER,
+      draws INTEGER,
+      losses INTEGER,
+      goals_for INTEGER,
+      goals_against INTEGER,
+      scope TEXT,
+      as_of TEXT,
+      source_url TEXT,
+      source_note TEXT,
+      is_user_edited INTEGER NOT NULL DEFAULT 0,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (team_name, opponent)
+    )`,
+    label: 'real_h2h',
   },
 ];
 

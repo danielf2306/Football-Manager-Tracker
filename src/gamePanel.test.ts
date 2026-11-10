@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { preMatchPanel, gameToasts, stripEmoji } from './gamePanel';
+import { preMatchPanel, gameToasts, stripEmoji, realWorldRows } from './gamePanel';
 import { buildPreMatchReport, type Meeting } from './preMatchReport';
 import { predictMatch } from './matchPrediction';
 
@@ -78,5 +78,28 @@ describe('gameToasts', () => {
   it('stripEmoji leaves text alone', () => {
     expect(stripEmoji('🔥🔥 5 wins 👏🏽 in a row')).toBe('5 wins in a row');
     expect(stripEmoji("Be'er-Sheva 2-1")).toBe("Be'er-Sheva 2-1");
+  });
+});
+
+describe('realWorldRows', () => {
+  const real = {
+    team_name: 'Maccabi Haifa', opponent: 'Hapoel Tel Aviv', played: 100, wins: 50, draws: 25, losses: 25,
+    goals_for: 160, goals_against: 110, scope: 'all competitions', as_of: '2025-03', source_url: 'https://x.org', source_note: null,
+  };
+  it('shows the real record, its scope and real + FM', () => {
+    expect(realWorldRows(real, { played: 3, wins: 2, draws: 0, losses: 1, goalsFor: 6, goalsAgainst: 2 })).toEqual([
+      { text: 'Played 100 · W50 D25 L25', value: '160-110' },
+      { text: 'all competitions · as of 2025-03', tone: 'muted' },
+      { text: 'With your FM saves · Played 103 · W52 D25 L26', value: '166-112', tone: 'gold' },
+    ]);
+  });
+  it('is empty without a record, and skips the total before any FM meeting', () => {
+    expect(realWorldRows(null, null)).toEqual([]);
+    expect(realWorldRows({ ...real, goals_for: null, scope: null, as_of: null }, { played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0 }))
+      .toEqual([{ text: 'Played 100 · W50 D25 L25', value: undefined }]);
+  });
+  it('comes first in the panel', () => {
+    const panel = preMatchPanel({ opponent: 'Hapoel Tel Aviv', ourTeam: 'Maccabi Haifa', venue: 'home', report, prediction, milestones: [], realWorld: real, allSavesRecord: null });
+    expect(panel.sections[0].title).toBe('Real world');
   });
 });
