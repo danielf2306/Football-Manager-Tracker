@@ -1,0 +1,319 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using FMTrackerBridge;
+
+namespace FMMatchData
+{
+    /// <summary>
+    /// Builds elements inside FM's own UI (Unity UI Toolkit) by name — the
+    /// plugin compiles without Unity, so every type, style and enum is reached
+    /// through reflection. Copied from FMTrackerBridge (GameUi.cs), itself ported from FMKitPicker, where
+    /// this approach was proven on FM27: a button in the Team Selection title
+    /// bar and an overlay on FM's root element. Game thread only.
+    /// </summary>
+    internal static class GameUi
+    {
+        private static readonly Dictionary<string, Type> Types = new();
+        private static readonly List<object> KeepAlive = new();
+        private static object? _root;
+
+        public static uint Rgb(int r, int g, int b) => (uint)((r << 16) | (g << 8) | b);
+
+        public static Type T(string name)
+        {
+            if (Types.TryGetValue(name, out var t)) return t;
+            t = Refl.FindType(name) ?? throw new InvalidOperationException("type not found: " + name);
+            return Types[name] = t;
+        }
+
+        private static Type VE => T("UnityEngine.UIElements.VisualElement");
+
+        /// <summary>FM's main UI document's root element (MainUIDocument), cached while attached.</summary>
+        public static object? Root()
+        {
+            if (_root != null && Attached(_root)) return _root;
+            _root = null;
+            var docType = Refl.FindType("UnityEngine.UIElements.UIDocument");
+            if (docType == null) return null;
+            foreach (var doc in FindObjects(docType))
+            {
+                if (Refl.Get(Refl.Get(doc, "gameObject"), "name") as string != "MainUIDocument") continue;
+                _root = Refl.Get(doc, "rootVisualElement");
+                break;
+            }
+            return _root;
+        }
+
+        public static object El(string type = "UnityEngine.UIElements.VisualElement", string? classes = null, string? name = null)
+        {
+            var e = Activator.CreateInstance(T(type))!;
+            Prepare(e, classes, name);
+            return e;
+        }
+
+        private static void Prepare(object e, string? classes, string? name)
+        {
+            // Unity's default look would fight FM's classes.
+            foreach (var c in new[] { "unity-button", "unity-label", "unity-text-element" }) Call(e, "RemoveFromClassList", c);
+            if (name != null) Set(e, "name", name);
+            if (classes != null) foreach (var c in classes.Split(' ', StringSplitOptions.RemoveEmptyEntries)) Call(e, "AddToClassList", c);
+        }
+
+        public static object Label(string text, string classes = "sitext label-md global-text-primary")
+        {
+            var l = Activator.CreateInstance(T("UnityEngine.UIElements.Label"), text)!;
+            Prepare(l, classes, null);
+            return l;
+        }
+
+        public static void Text(object label, string text) => Set(label, "text", text);
+
+        private static Type? _textElement;
+        private static IntPtr _textClass;
+
+        /// <summary>The text of a Label / Button / TextElement found in FM's tree (wrapped as a
+        /// plain VisualElement, so it is re-wrapped first), else null. As FMKitPicker's UiTree.Text.</summary>
+        public static string? TextOf(object el)
+        {
+            _textElement ??= Refl.FindType("UnityEngine.UIElements.TextElement");
+            if (_textElement != null && _textClass == IntPtr.Zero)
+            {
+                var store = Refl.FindType("Il2CppInterop.Runtime.Il2CppClassPointerStore`1")?.MakeGenericType(_textElement);
+                _textClass = store?.GetField("NativeClassPtr", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) is IntPtr p ? p : IntPtr.Zero;
+            }
+            if (_textElement == null || _textClass == IntPtr.Zero) return null;
+            try
+            {
+                if (Refl.Get(el, "Pointer") is not IntPtr ptr || ptr == IntPtr.Zero) return null;
+                var cls = Il2CppInterop.Runtime.IL2CPP.il2cpp_object_get_class(ptr);
+                if (!Il2CppInterop.Runtime.IL2CPP.il2cpp_class_is_assignable_from(_textClass, cls)) return null;
+                var te = Activator.CreateInstance(_textElement, ptr);
+                var t = Refl.Get(te, "text") as string;
+                return string.IsNullOrEmpty(t) ? null : t;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>A UI Toolkit Button running the action when clicked.</summary>
+        public static object Button(Action onClick, string classes)
+        {
+            Action safe = () =>
+            {
+                try { onClick(); }
+                catch (Exception e) { Plugin.Log.LogError("[ui] click failed (game unaffected): " + (e.InnerException ?? e)); }
+            };
+            KeepAlive.Add(safe);
+            var conv = T("Il2CppSystem.Action").GetMethod("op_Implicit", new[] { typeof(Action) })!;
+            var il2cppAction = conv.Invoke(null, new object[] { safe });
+            var b = Activator.CreateInstance(T("UnityEngine.UIElements.Button"), il2cppAction)!;
+            Prepare(b, classes, null);
+            return b;
+        }
+
+        /// <summary>FM's own medium button with a text label.</summary>
+        public static object FmButton(string text, Action onClick, out object label)
+        {
+            var b = Button(onClick, "sibutton navigatable buttons-button-base-default button-size-medium row-direction-normal align-items-center");
+            label = Label(text, "sitext label-md global-text-primary sitext-hover-cursor content-no-wrap");
+            Add(b, label);
+            return b;
+        }
+
+        public static void Add(object parent, object child) => VE.GetMethod("Add", new[] { VE })!.Invoke(parent, new[] { child });
+        public static void Insert(object parent, int i, object child) => VE.GetMethod("Insert", new[] { typeof(int), VE })!.Invoke(parent, new[] { i, child });
+        public static void Clear(object e) => VE.GetMethod("Clear", Type.EmptyTypes)!.Invoke(e, null);
+        public static void Detach(object e) { try { VE.GetMethod("RemoveFromHierarchy", Type.EmptyTypes)!.Invoke(e, null); } catch { } }
+        public static bool Attached(object e) { try { return Refl.Get(e, "panel") != null; } catch { return false; } }
+        public static string Name(object e) => Refl.Get(e, "name") as string ?? "";
+        public static bool HasClass(object e, string c) => (bool)(Call(e, "ClassListContains", c) ?? false);
+
+        private static object? Call(object o, string method, string arg)
+        {
+            try { return o.GetType().GetMethod(method, new[] { typeof(string) })?.Invoke(o, new object[] { arg }); }
+            catch { return null; }
+        }
+
+        public static void Set(object o, string prop, object? v) => o.GetType().GetProperty(prop)!.SetValue(o, v);
+        public static object Style(object e) => Refl.Get(e, "style")!;
+
+        private static object StyleFloat(float v) => Activator.CreateInstance(T("UnityEngine.UIElements.StyleFloat"), v)!;
+        private static object StyleLength(float v) => Activator.CreateInstance(T("UnityEngine.UIElements.StyleLength"), v)!;
+        private static object UColor(uint rgb, float a) =>
+            Activator.CreateInstance(T("UnityEngine.Color"), ((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, a)!;
+        private static object StyleColor(uint rgb, float a) => Activator.CreateInstance(T("UnityEngine.UIElements.StyleColor"), UColor(rgb, a))!;
+
+        public static void Px(object e, string prop, float v) => Set(Style(e), prop, StyleLength(v));
+        public static void Opacity(object e, float v) => Set(Style(e), "opacity", StyleFloat(v));
+        public static void Grow(object e, float v) => Set(Style(e), "flexGrow", StyleFloat(v));
+        public static void Shrink(object e, float v) => Set(Style(e), "flexShrink", StyleFloat(v));
+        public static void Bg(object e, uint rgb, float a = 1) => Set(Style(e), "backgroundColor", StyleColor(rgb, a));
+        public static void Color(object e, uint rgb) => Set(Style(e), "color", StyleColor(rgb, 1));
+
+        /// <summary>A StyleEnum&lt;T&gt; property inline (flexDirection, justifyContent, alignItems, position, whiteSpace …);
+        /// a bare enum name is looked up in UnityEngine.UIElements.</summary>
+        public static void Enum(object e, string prop, string enumType, int value)
+        {
+            try
+            {
+                var et = T(enumType.Contains('.') ? enumType : "UnityEngine.UIElements." + enumType);
+                var styleEnum = T("UnityEngine.UIElements.StyleEnum`1").MakeGenericType(et);
+                Set(Style(e), prop, Activator.CreateInstance(styleEnum, System.Enum.ToObject(et, value))!);
+            }
+            catch (Exception ex) { Plugin.Log.LogInfo($"[ui] style {prop} unavailable ({(ex.InnerException ?? ex).Message})"); }
+        }
+
+        public static void Row(object e) => Enum(e, "flexDirection", "FlexDirection", 2);           // Row
+        public static void Center(object e) => Enum(e, "alignItems", "Align", 2);                   // Center
+        public static void SpaceBetween(object e) => Enum(e, "justifyContent", "Justify", 3);       // SpaceBetween
+        public static void JustifyCenter(object e) => Enum(e, "justifyContent", "Justify", 1);      // Center
+        public static void Absolute(object e) => Enum(e, "position", "Position", 1);                // Absolute
+        public static void Wrap(object e) => Enum(e, "whiteSpace", "WhiteSpace", 0);                // Normal
+        public static void NoWrap(object e) => Enum(e, "whiteSpace", "WhiteSpace", 1);              // NoWrap
+        public static void Bold(object e) => Enum(e, "unityFontStyleAndWeight", "UnityEngine.FontStyle", 1); // Bold
+
+        /// <summary>Clicks pass through (PickingMode.Ignore) — for pop-ups that must never block FM.</summary>
+        public static void ClickThrough(object e)
+        {
+            try { Set(e, "pickingMode", System.Enum.ToObject(T("UnityEngine.UIElements.PickingMode"), 1)); } catch { }
+        }
+
+        public static void Pad(object e, float v)
+        {
+            foreach (var s in new[] { "paddingLeft", "paddingRight", "paddingTop", "paddingBottom" }) Px(e, s, v);
+        }
+
+        public static void Pad(object e, float vertical, float horizontal)
+        {
+            Px(e, "paddingTop", vertical); Px(e, "paddingBottom", vertical);
+            Px(e, "paddingLeft", horizontal); Px(e, "paddingRight", horizontal);
+        }
+
+        public static void Radius(object e, float v)
+        {
+            foreach (var s in new[] { "borderTopLeftRadius", "borderTopRightRadius", "borderBottomLeftRadius", "borderBottomRightRadius" }) Px(e, s, v);
+        }
+
+        public static void Border(object e, float width, uint rgb)
+        {
+            var st = Style(e);
+            foreach (var s in new[] { "Top", "Left", "Right", "Bottom" })
+            {
+                Set(st, $"border{s}Width", StyleFloat(width));
+                Set(st, $"border{s}Color", StyleColor(rgb, 1));
+            }
+        }
+
+        public static void BorderLeft(object e, float width, uint rgb)
+        {
+            var st = Style(e);
+            Set(st, "borderLeftWidth", StyleFloat(width));
+            Set(st, "borderLeftColor", StyleColor(rgb, 1));
+        }
+
+        public static void BorderBottom(object e, float width, uint rgb)
+        {
+            var st = Style(e);
+            Set(st, "borderBottomWidth", StyleFloat(width));
+            Set(st, "borderBottomColor", StyleColor(rgb, 1));
+        }
+
+        /// <summary>The element's laid-out height in pixels (0 before the first layout).</summary>
+        public static float Height(object e)
+        {
+            try { return Convert.ToSingle(Refl.Get(Refl.Get(e, "layout"), "height") ?? 0f); } catch { return 0f; }
+        }
+
+        /// <summary>First element (depth-first) under root that matches.</summary>
+        public static object? Find(object root, Func<object, bool> match, int max = 20000)
+        {
+            var stack = new Stack<object>();
+            stack.Push(root);
+            var seen = 0;
+            while (stack.Count > 0 && seen++ < max)
+            {
+                var e = stack.Pop();
+                if (!ReferenceEquals(e, root) && match(e)) return e;
+                var h = Refl.Get(e, "hierarchy");
+                int count;
+                try { count = Convert.ToInt32(Refl.Get(h, "childCount") ?? 0); } catch { continue; }
+                var at = h?.GetType().GetMethod("ElementAt", new[] { typeof(int) });
+                for (var i = count - 1; i >= 0; i--)
+                {
+                    object? c;
+                    try { c = at?.Invoke(h, new object[] { i }); } catch { c = null; }
+                    if (c != null) stack.Push(c);
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Live instances of a Unity component type, re-wrapped as that type.</summary>
+        public static List<object> FindObjects(Type t)
+        {
+            var found = new List<object>();
+            var from = Refl.FindType("Il2CppInterop.Runtime.Il2CppType")?.GetMethod("From", new[] { typeof(Type) });
+            var unityObject = Refl.FindType("UnityEngine.Object");
+            if (from == null || unityObject == null) return found;
+            var il2cppType = from.Invoke(null, new object[] { t });
+            var find = unityObject.GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .FirstOrDefault(m => m.Name == "FindObjectsOfType" && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == il2cppType!.GetType());
+            if (find == null) return found;
+            foreach (var o in Refl.Items(find.Invoke(null, new[] { il2cppType })))
+                if (Refl.Get(o, "Pointer") is IntPtr ptr && ptr != IntPtr.Zero) found.Add(Activator.CreateInstance(t, ptr)!);
+            return found;
+        }
+    }
+
+    /// <summary>Reads one value of FM's binding tree by path ("Human/Team/NextMatchLocation").</summary>
+    internal static class BindPath
+    {
+        private static PropertyInfo? _name, _firstChild, _nextSibling, _value, _isNull;
+        private static MethodInfo? _asString;
+
+        public static string? ValueAt(object? bindings, string path)
+        {
+            var node = Refl.Get(bindings, "m_root");
+            foreach (var part in path.Split('/'))
+            {
+                if (node == null) return null;
+                Bind(node.GetType());
+                var child = Get(_firstChild, node);
+                while (child != null && (Get(_name, child) as string) != part) child = Get(_nextSibling, child);
+                node = child;
+            }
+            return node == null ? null : Text(Get(_value, node));
+        }
+
+        private static void Bind(Type t)
+        {
+            if (_name != null && _name.DeclaringType!.IsAssignableFrom(t)) return;
+            const BindingFlags F = BindingFlags.Public | BindingFlags.Instance;
+            _name = t.GetProperty("Name", F);
+            _firstChild = t.GetProperty("FirstChild", F);
+            _nextSibling = t.GetProperty("NextSibling", F);
+            _value = t.GetProperty("Value", F);
+        }
+
+        private static object? Get(PropertyInfo? p, object o)
+        {
+            if (p == null) return null;
+            try { return p.GetValue(o); } catch { return null; }
+        }
+
+        private static string? Text(object? typed)
+        {
+            if (typed == null) return null;
+            var t = typed.GetType();
+            _isNull ??= t.GetProperty("IsNull", BindingFlags.Public | BindingFlags.Instance);
+            _asString ??= t.GetMethod("AsString", BindingFlags.Public | BindingFlags.Instance, null, Type.EmptyTypes, null);
+            try
+            {
+                if (_isNull?.GetValue(typed) is true) return null;
+                return _asString?.Invoke(typed, null) as string ?? typed.ToString();
+            }
+            catch { return null; }
+        }
+    }
+}

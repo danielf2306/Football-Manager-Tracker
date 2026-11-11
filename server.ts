@@ -13625,6 +13625,70 @@ async function preMatchData(seasonId: number, opponentIn: string, venueIn: strin
 // user's own figures for one pair (marked edited, so the seed keeps off).
 // The editor page's behaviour, its own same-origin file (the production
 // CSP blocks inline scripts). Registered before the page route.
+// Everything the standalone in-game plugin (plugin/FMMatchData) needs to
+// start from what the app already has — saved once from the browser and
+// dropped into the plugin's data folder as import.json. Same shapes as the
+// plugin's Core/Store.cs (AppExport): saves, every match of the club you
+// managed in each (our players' goals / assists / ratings, their scorers),
+// and the real-world records (your edits included). A match the plugin
+// recorded keeps its "fm-<FM match id>" id, so a re-import never doubles it.
+app.get('/api/offline-export', async (_req, res) => {
+  try {
+    const saves = await db.all(
+      `SELECT sv.id, sv.name, sv.game_version, t.team_name FROM saves sv LEFT JOIN tenures t ON t.id = sv.current_tenure_id ORDER BY sv.id`,
+    ) as any[];
+    const matches = await db.all(
+      `SELECT m.id, m.fm_match_id, m.opponent, m.competition, m.match_date, m.venue, m.goals_for, m.goals_against, m.created_at,
+              s.name AS season_name, t.team_name, t.save_id
+       FROM matches m JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id
+       ORDER BY m.id`,
+    ) as any[];
+    const players = await db.all(
+      `SELECT mps.match_id, p.name, mps.goals, mps.assists, mps.rating
+       FROM match_player_stats mps JOIN players p ON p.id = mps.player_id`,
+    ) as any[];
+    const theirs = await db.all('SELECT match_id, scorer_name FROM match_opposition_goals ORDER BY match_id, minute') as any[];
+    const byMatch = new Map<number, any[]>();
+    for (const p of players) {
+      const k = Number(p.match_id);
+      if (!byMatch.has(k)) byMatch.set(k, []);
+      byMatch.get(k)!.push({ name: p.name, goals: Number(p.goals) || 0, assists: Number(p.assists) || 0, ...(Number(p.rating) > 0 ? { rating: Number(p.rating) } : {}) });
+    }
+    const theirByMatch = new Map<number, string[]>();
+    for (const g of theirs) {
+      const k = Number(g.match_id);
+      if (!theirByMatch.has(k)) theirByMatch.set(k, []);
+      theirByMatch.get(k)!.push(String(g.scorer_name ?? ''));
+    }
+    const iso = (v: unknown) => (v == null ? undefined : v instanceof Date ? v.toISOString() : String(v));
+    const body = {
+      exportedAt: new Date().toISOString(),
+      saves: saves.map((s) => ({ key: `app-${s.id}`, name: String(s.name ?? `Save ${s.id}`), gameVersion: gameVersionOf(s), club: s.team_name ?? '' })),
+      matches: matches.map((m) => ({
+        id: m.fm_match_id ? `fm-${m.fm_match_id}` : `app-${m.id}`,
+        saveKey: `app-${m.save_id}`,
+        club: m.team_name ?? '',
+        opponent: m.opponent,
+        competition: m.competition ?? undefined,
+        season: m.season_name ?? undefined,
+        date: m.match_date ? String(m.match_date).slice(0, 10) : undefined,
+        venue: m.venue === 'away' || m.venue === 'neutral' ? m.venue : 'home',
+        goalsFor: Number(m.goals_for) || 0,
+        goalsAgainst: Number(m.goals_against) || 0,
+        players: byMatch.get(Number(m.id)) ?? [],
+        theirScorers: theirByMatch.get(Number(m.id)) ?? [],
+        source: 'app',
+        recordedAt: iso(m.created_at),
+      })),
+      real: await db.all(`SELECT team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited FROM real_h2h ORDER BY team_name, opponent`),
+    };
+    res.setHeader('Content-Disposition', 'attachment; filename="import.json"');
+    res.json(body);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/real-h2h/editor.js', (_req, res) => {
   res.type('application/javascript; charset=utf-8').setHeader('Cache-Control', 'no-store');
   res.send(REAL_H2H_PAGE_SCRIPT);

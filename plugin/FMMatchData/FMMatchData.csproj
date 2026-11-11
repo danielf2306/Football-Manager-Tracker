@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    FM Match Data — a standalone BepInEx 6 IL2CPP plugin for Football Manager
+    (FM26, FM27). Everything the "Match Data" panel needs, inside FM and on the
+    PC: no web app, no server, no internet. Runs side by side with
+    FMTrackerBridge (own GUID, own button, own key, own data folder).
+
+    Build:  dotnet build plugin/FMMatchData/FMMatchData.csproj -c Release
+    Output: bin/Release/net6.0/FMMatchData.dll  →  <FM folder>/BepInEx/plugins/
+
+    Core/ is pure C# (tested by plugin/FMMatchData.Tests, no Unity needed).
+    The match reader and parser are FMTrackerBridge's own files, linked, so
+    both plugins read a finished match the same way.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>FMMatchData</AssemblyName>
+    <RootNamespace>FMMatchData</RootNamespace>
+    <Version>0.1.0</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <RestoreAdditionalProjectSources>
+      https://api.nuget.org/v3/index.json;
+      https://nuget.bepinex.dev/v3/index.json
+    </RestoreAdditionalProjectSources>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Compile-only: the game already ships these at runtime. -->
+    <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.*" IncludeAssets="compile" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Shared with FMTrackerBridge: reading and parsing a finished match. -->
+    <Compile Include="../FMTrackerBridge/MatchReading.cs" Link="Shared/MatchReading.cs" />
+    <Compile Include="../FMTrackerBridge/MatchParser.cs" Link="Shared/MatchParser.cs" />
+    <Compile Include="../FMTrackerBridge/Models.cs" Link="Shared/Models.cs" />
+    <Compile Include="../FMTrackerBridge/Refl.cs" Link="Shared/Refl.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The researched real-world records (generated from src/realH2hSeed.ts). -->
+    <EmbeddedResource Include="Data/realworld.json" LogicalName="FMMatchData.realworld.json" />
+  </ItemGroup>
+
+</Project>
