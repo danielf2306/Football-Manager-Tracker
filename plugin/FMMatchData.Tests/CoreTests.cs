@@ -191,3 +191,57 @@ public class PanelTests
         System.IO.File.Delete(path);
     }
 }
+
+public class SaveResolverTests
+{
+    private static History Saves()
+    {
+        var h = new History();
+        Store.EnsureSave(h, "app-8", "Maccabi Rebulid", "FM27", "Maccabi Haifa");
+        Store.EnsureSave(h, "app-7", "Maccabi Haifa Rebulid", "FM26", "Maccabi Haifa");
+        Store.EnsureSave(h, "app-5", "Bring Back Leicester", "FM27", "Leicester City");
+        h.Matches.Add(new StoredMatch { Id = "a", SaveKey = "app-8", Club = "Maccabi Haifa", Opponent = "X", Date = "2026-11-07" });
+        h.Matches.Add(new StoredMatch { Id = "b", SaveKey = "app-7", Club = "Maccabi Haifa", Opponent = "X", Date = "2026-11-30" });
+        h.Matches.Add(new StoredMatch { Id = "c", SaveKey = "app-5", Club = "Leicester City", Opponent = "X", Date = "2026-10-01" });
+        return h;
+    }
+
+    [Fact]
+    public void ContinuesTheSaveOfThisClubVersionAndDate()
+    {
+        var s = SaveResolver.Resolve(Saves(), "Maccabi Haifa", "FM27", "2026-11-10", create: false);
+        Assert.Equal("app-8", s!.Key);
+    }
+
+    [Fact]
+    public void ANewSaveStartsEarlierThanTheOldOnesLastMatch()
+    {
+        var h = Saves();
+        // A fresh FM27 Maccabi Haifa career in July 2026 can't be the save already in November.
+        Assert.Null(SaveResolver.Resolve(h, "Maccabi Haifa", "FM27", "2026-07-01", create: false));
+        var created = SaveResolver.Resolve(h, "Maccabi Haifa", "FM27", "2026-07-01", create: true)!;
+        Assert.StartsWith("local-", created.Key);
+        Assert.Equal("Maccabi Haifa (FM27)", created.Name);
+        Assert.Contains(h.Saves, s => s.Key == created.Key);
+    }
+
+    [Fact]
+    public void OtherClubsOtherVersionsAndLongGapsDontCount()
+    {
+        var h = Saves();
+        Assert.Null(SaveResolver.Resolve(h, "Hapoel Haifa", "FM27", "2026-11-10", create: false));
+        Assert.Equal("app-7", SaveResolver.Resolve(h, "Maccabi Haifa", "FM26", "2026-12-05", create: false)!.Key);
+        Assert.Null(SaveResolver.Resolve(h, "Maccabi Haifa", "FM27", "2028-03-01", create: false));
+    }
+
+    [Fact]
+    public void TheMostRecentlyPlayedWinsAndNamesStayUnique()
+    {
+        var h = Saves();
+        Store.EnsureSave(h, "local-x", "Maccabi Haifa (FM27)", "FM27", "Maccabi Haifa");
+        h.Matches.Add(new StoredMatch { Id = "d", SaveKey = "local-x", Club = "Maccabi Haifa", Opponent = "X", Date = "2026-11-09" });
+        Assert.Equal("local-x", SaveResolver.Resolve(h, "Maccabi Haifa", "FM27", "2026-11-10", create: false)!.Key);
+        var again = SaveResolver.Resolve(h, "Maccabi Haifa", "FM27", "2026-07-01", create: true)!;
+        Assert.Equal("Maccabi Haifa (FM27) 2", again.Name);
+    }
+}
