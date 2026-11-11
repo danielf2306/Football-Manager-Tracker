@@ -20,7 +20,7 @@ describe('renderRealH2hPage', () => {
         rec(row({ opponent: 'Hapoel Tel Aviv', is_user_edited: 1, confidence: null, source_url: null })),
         rec(row({ opponent: 'Own Club', source_url: null }), false),
       ],
-      missing: [{ opponent: 'Bnei Sakhnin', played: 3 }],
+      missing: [{ opponent: 'Bnei Sakhnin', played: 3 }, { opponent: 'Barcelona', played: 8, european: true }],
     }],
     suggestions: ['Bnei Sakhnin', 'Hapoel Haifa'],
   });
@@ -49,6 +49,9 @@ describe('renderRealH2hPage', () => {
 
   it('offers the clubs met in FM without a record, and loads its script from a file', () => {
     expect(html).toContain('data-fill="Bnei Sakhnin"');
+    expect(html.indexOf('Met in FM, no real record yet')).toBeLessThan(html.indexOf('European opponents'));
+    expect(html.indexOf('data-fill="Bnei Sakhnin"')).toBeLessThan(html.indexOf('European opponents'));
+    expect(html.indexOf('data-fill="Barcelona"')).toBeGreaterThan(html.indexOf('European opponents'));
     expect(html).toContain('<script src="/api/real-h2h/editor.js"></script>');
     expect(html).not.toMatch(/<script>(?!<\/script>)/);
     expect(REAL_H2H_PAGE_SCRIPT).toContain("send('PUT', '/api/real-h2h'");
