@@ -56,3 +56,17 @@ jobs:
           name: FMStadiumCamera
           path: plugin/FMStadiumCamera/bin/Release/net6.0/FMStadiumCamera.dll
           if-no-files-found: error
+
+      # A fourth, separate plugin: the Match Data panel without the app
+      # (plugin/FMMatchData). Its pure logic is tested first.
+      - name: Test FM Match Data core
+        run: dotnet test plugin/FMMatchData.Tests/FMMatchData.Tests.csproj
+
+      - name: Build FM Match Data
+        run: dotnet build plugin/FMMatchData/FMMatchData.csproj -c Release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FMMatchData
+          path: plugin/FMMatchData/bin/Release/net6.0/FMMatchData.dll
+          if-no-files-found: error
