@@ -13643,11 +13643,13 @@ async function realH2hEditorData(): Promise<EditorData> {
     }));
   const tenures = await db.all('SELECT id, team_name FROM tenures WHERE team_name IS NOT NULL') as any[];
   const matches = await db.all(
-    'SELECT m.opponent, m.goals_for, m.goals_against, s.tenure_id FROM matches m JOIN seasons s ON s.id = m.season_id',
+    'SELECT m.opponent, m.competition, m.goals_for, m.goals_against, s.tenure_id FROM matches m JOIN seasons s ON s.id = m.season_id',
   ) as any[];
   const teamOfTenure = new Map(tenures.map((t) => [Number(t.id), String(t.team_name)]));
   // club key → display name, FM tallies per opponent key
-  const clubs = new Map<string, { team: string; fm: Map<string, { opponent: string; played: number; wins: number; draws: number; losses: number }> }>();
+  const clubs = new Map<string, { team: string; fm: Map<string, { opponent: string; played: number; wins: number; draws: number; losses: number; domestic: boolean }> }>();
+  // UEFA / European competitions — those opponents are listed apart from the domestic ones.
+  const european = (comp: unknown) => /champions league|europa|conference|uefa|ליגת האלופות|הליגה האירופית|קונפרנס/i.test(String(comp ?? ''));
   const club = (team: string) => {
     const key = k(team);
     if (!clubs.has(key)) clubs.set(key, { team, fm: new Map() });
@@ -13660,7 +13662,8 @@ async function realH2hEditorData(): Promise<EditorData> {
     if (!team || !m.opponent) continue;
     const c = club(team);
     const ok = k(m.opponent);
-    const e = c.fm.get(ok) ?? { opponent: canonOpp(m.opponent), played: 0, wins: 0, draws: 0, losses: 0 };
+    const e = c.fm.get(ok) ?? { opponent: canonOpp(m.opponent), played: 0, wins: 0, draws: 0, losses: 0, domestic: false };
+    if (!european(m.competition)) e.domestic = true;
     const gf = Number(m.goals_for) || 0, ga = Number(m.goals_against) || 0;
     e.played++;
     if (gf > ga) e.wins++; else if (gf < ga) e.losses++; else e.draws++;
@@ -13683,7 +13686,7 @@ async function realH2hEditorData(): Promise<EditorData> {
     const have = new Set(records.map((r) => k(r.row.opponent)));
     const missing = [...c.fm.entries()]
       .filter(([ok]) => !have.has(ok) && ok !== ck)
-      .map(([, v]) => ({ opponent: v.opponent, played: v.played }))
+      .map(([, v]) => ({ opponent: v.opponent, played: v.played, european: !v.domestic }))
       .sort((a, b) => b.played - a.played || a.opponent.localeCompare(b.opponent));
     if (records.length || missing.length) out.push({ team: c.team, records, missing });
   }

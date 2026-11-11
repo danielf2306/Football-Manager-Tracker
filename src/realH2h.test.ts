@@ -79,6 +79,9 @@ describe('h2hKey', () => {
     expect(h2hKey(ck, 'Maccabi Petach Tikva')).toBe(h2hKey(ck, 'Maccabi Petah Tikva'));
     expect(h2hKey(ck, 'Bnei Yehuda Tel Aviv')).toBe('bnei yehuda');
     expect(h2hKey(ck, 'Ironi Rishon LeZion')).toBe('hapoel rishon lezion');
+    expect(h2hKey(ck, 'Bnei Reineh')).toBe(h2hKey(ck, 'Maccabi Bnei Reineh'));
+    expect(h2hKey(ck, 'Hapoel Ramat Gan Givatayim')).toBe(h2hKey(ck, 'Hapoel Ramat Gan'));
+    expect(h2hKey(ck, 'Hapoel Nazareth Illit')).toBe(h2hKey(ck, 'Hapoel Nof HaGalil'));
   });
 });
 

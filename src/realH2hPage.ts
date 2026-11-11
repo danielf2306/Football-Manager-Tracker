@@ -26,8 +26,9 @@ export interface EditorRecord {
 export interface EditorClub {
   team: string;
   records: EditorRecord[];
-  /** Opponents met in FM with no real record yet, most meetings first. */
-  missing: Array<{ opponent: string; played: number }>;
+  /** Opponents met in FM with no real record yet, most meetings first;
+   *  `european` = met only in UEFA competitions. */
+  missing: Array<{ opponent: string; played: number; european?: boolean }>;
 }
 
 export interface EditorData {
@@ -97,6 +98,17 @@ function recordCard(team: string, rec: EditorRecord): string {
   </article>`;
 }
 
+function missingLists(club: EditorClub): string {
+  const chip = (m: EditorClub['missing'][number]) =>
+    `<button type="button" class="chip fill" data-fill="${esc(m.opponent)}" data-team="${esc(club.team)}">${esc(m.opponent)} <span class="opt">· ${m.played}</span></button>`;
+  const home = club.missing.filter((m) => !m.european);
+  const away = club.missing.filter((m) => m.european);
+  const list = (title: string, items: typeof home) => items.length
+    ? `<div class="missing"><div class="mtitle">${esc(title)} <span class="opt">· ${items.length}</span></div><div class="mlist">${items.map(chip).join('')}</div></div>`
+    : '';
+  return list('Met in FM, no real record yet', home) + list('European opponents, no real record yet', away);
+}
+
 export function renderRealH2hPage(data: EditorData): string {
   const total = data.clubs.reduce((s, c) => s + c.records.length, 0);
   const edited = data.clubs.reduce((s, c) => s + c.records.filter((r) => r.row.is_user_edited).length, 0);
@@ -106,10 +118,7 @@ export function renderRealH2hPage(data: EditorData): string {
       <section class="club">
         <h2>${esc(club.team)} <span class="opt">· ${club.records.length} ${club.records.length === 1 ? 'record' : 'records'}</span></h2>
         ${club.records.map((r) => recordCard(club.team, r)).join('')}
-        ${club.missing.length ? `<div class="missing">
-          <div class="mtitle">Met in FM, no real record yet</div>
-          <div class="mlist">${club.missing.map((m) => `<button type="button" class="chip fill" data-fill="${esc(m.opponent)}" data-team="${esc(club.team)}">${esc(m.opponent)} <span class="opt">· ${m.played}</span></button>`).join('')}</div>
-        </div>` : ''}
+        ${missingLists(club)}
         <details class="add" data-team="${esc(club.team)}"><summary class="btn pri">Add a record for ${esc(club.team)}</summary>${recordForm(club.team, null, null)}</details>
       </section>`).join('');
 
@@ -179,7 +188,7 @@ details.add{margin-top:12px}
 .f input,.f textarea{background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--ink);font:14px var(--font-sans)}
 .factions{display:flex;align-items:center;gap:10px;width:100%}
 .status{font-size:12px;color:var(--ink-3)} .status.ok{color:var(--pos)} .status.err{color:var(--neg)}
-.missing{margin-top:6px;padding:12px 14px;border:1px dashed var(--line);border-radius:12px}
+.missing{margin-top:10px;padding:12px 14px;border:1px dashed var(--line);border-radius:12px}
 .mtitle{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin-bottom:8px}
 .mlist{display:flex;flex-wrap:wrap;gap:6px}
 .empty{text-align:center;padding:40px 18px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}

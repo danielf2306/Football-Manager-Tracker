@@ -50,6 +50,24 @@ const H2H_SAME_CLUB: Record<string, string> = {
   'bnei yehuda tel aviv': 'bnei yehuda',
   'hapoel ironi rishon lezion': 'hapoel rishon lezion',
   'ironi rishon lezion': 'hapoel rishon lezion',
+  // FM / the app say the short or full name, the web the other.
+  'bnei reineh': 'maccabi bnei reineh',
+  'maccabi bnei raina': 'maccabi bnei reineh',
+  'hapoel ramat gan givatayim': 'hapoel ramat gan',
+  // Renamed clubs: the whole history counts as one.
+  'hapoel nazareth illit': 'hapoel nof hagalil',
+  'hapoel ironi nazareth illit': 'hapoel nof hagalil',
+  'hapoel eilat': 'eilat',
+  'ms dimona': 'dimona',
+  'hapoel dimona': 'dimona',
+  'hakoah ramat gan': 'hakoah amidar ramat gan',
+  'hapoel ramat hasharon': 'hapoel nir ramat hasharon',
+  'hapoel tirat hacarmel': 'hapoel tirat carmel',
+  'maccabi ironi tirat hacarmel': 'hapoel tirat carmel',
+  'hapoel umm al fahm': 'hapoel umm el fahm',
+  'maccabi umm al fahm': 'hapoel umm el fahm',
+  'shimshon tel aviv': 'shimshon',
+  'hapoel kaukab abu al hija': 'hapoel kaukab',
 };
 
 export const REAL_H2H_FIELDS = [
