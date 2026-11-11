@@ -109,6 +109,13 @@ public class ReportTests
     }
 
     [Fact]
+    public void ImportedAndRecordedMatchesShareASeason()
+    {
+        Assert.Equal("2026/27", PanelBuilder.SeasonOf(new StoredMatch { Season = "26/27 Season", Date = "2026-08-10" }));
+        Assert.Equal("26/27 Season", PanelBuilder.SeasonOf(new StoredMatch { Season = "26/27 Season" }));
+    }
+
+    [Fact]
     public void SeasonFromDate()
     {
         Assert.Equal("2026/27", Store.SeasonOf("2026-09-14"));

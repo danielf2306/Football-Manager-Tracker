@@ -48,7 +48,9 @@ namespace FMMatchData.Core
         private static string F1(double x) => x.ToString("0.0", CultureInfo.InvariantCulture);
         private const string Brand = "FM Match Data";
 
-        public static string? SeasonOf(StoredMatch m) => m.Season ?? Store.SeasonOf(m.Date);
+        /// <summary>From the in-game date first ("2026/27"), so the app's "26/27 Season" and a match
+        /// recorded here land in one season; the stored label only when there's no date.</summary>
+        public static string? SeasonOf(StoredMatch m) => Store.SeasonOf(m.Date) ?? m.Season;
 
         public static PanelPair Build(History h, IEnumerable<RealRecord> real, string saveKey, string club, string opponent, string? venue, string? gameDate)
         {
