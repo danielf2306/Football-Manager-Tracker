@@ -1585,8 +1585,8 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
     for (const snap of (data.league_table_snapshots || [])) {
       const nSeasonId = seasonIdMap[snap.season_id];
       if (!nSeasonId) continue;
-      const sRes = await tx.run('INSERT INTO league_table_snapshots (season_id, matches_played_at_upload, label, uploaded_at) VALUES (?,?,?,?)',
-        nSeasonId, snap.matches_played_at_upload || 0, snap.label || null, snap.uploaded_at || new Date().toISOString());
+      const sRes = await tx.run('INSERT INTO league_table_snapshots (season_id, matches_played_at_upload, label, uploaded_at, competition) VALUES (?,?,?,?,?)',
+        nSeasonId, snap.matches_played_at_upload || 0, snap.label || null, snap.uploaded_at || new Date().toISOString(), snap.competition ?? null);
       snapshotIdMap[snap.id] = sRes.lastInsertRowid;
     }
 
