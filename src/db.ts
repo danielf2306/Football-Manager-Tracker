@@ -2883,6 +2883,8 @@ export async function initPgDb(): Promise<Db> {
     'stadium_merge_decisions', 'team_alternate_stadiums',
     'opposition_players', 'match_opposition_goals',
     'push_devices', 'save_rivals', 'push_events',
+    'knockout_brackets', 'knockout_ties', 'plugin_inbox',
+    'real_h2h', 'ai_texts', 'upcoming_fixtures',
   ];
   for (const table of SERIAL_TABLES) {
     try {
