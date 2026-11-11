@@ -12,7 +12,8 @@ namespace FMMatchData
     /// match with FMTrackerBridge's own reader and parser (linked files) and adds it to the
     /// local history: score, venue, date, our players' goals and assists, their scorers.
     /// Keyed "fm-&lt;FM match id&gt;", so the same match is never stored twice (an app import
-    /// of it carries the same id).
+    /// of it carries the same id). Filed under the save Data.SaveFor finds (club + FM version +
+    /// in-game date) — a new career gets its own save with its first match.
     /// </summary>
     internal static class Recorder
     {
@@ -45,8 +46,7 @@ namespace FMMatchData
                 var m = new StoredMatch
                 {
                     Id = !string.IsNullOrEmpty(parsed.FmMatchId) ? "fm-" + parsed.FmMatchId : "fm-" + Guid.NewGuid().ToString("N"),
-                    SaveKey = Data.Save.Key,
-                    Club = MatchParser.OurTeamName(rec) ?? Data.Save.Club,
+                    Club = MatchParser.OurTeamName(rec) ?? HeadToHead.LastClub,
                     Opponent = parsed.Opponent,
                     Competition = competition,
                     Date = date,

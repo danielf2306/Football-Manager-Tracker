@@ -457,7 +457,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   side by side with FMTrackerBridge: own GUID `com.fmstats.matchdata`, a
   "Head to Head" button, F7). Data on the PC (`Documents\FM Match Data`:
   `history.json`, `realworld.json` overrides, a one-off `import.json` from
-  `GET /api/offline-export`). `Core/` is pure C# — C# ports of
+  `GET /api/offline-export`). No save name to set: `Core/SaveResolver` finds
+  the save from the club, the FM version and the in-game date (the save of
+  that club + version whose last match is on or before today's game date,
+  within 400 days; none → a new save at its first recorded match). `Core/` is pure C# — C# ports of
   `predictMatch`, `buildPreMatchReport`, the cross-save history,
   `nearMilestones`, `realWorldCard` and the panel builders, plus `ClubKey`
   (mirror of `h2hKey`); `plugin/FMMatchData.Tests` pins them to what the
