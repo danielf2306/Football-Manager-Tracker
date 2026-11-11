@@ -21,14 +21,18 @@ namespace FMMatchData
         public static string Folder = "";
         public static History History = new();
         public static List<RealRecord> Real = new();
-        /// <summary>The save this FM session records into.</summary>
-        public static SaveInfo Save = new();
+        public static string GameVersion = "FM";
+        /// <summary>A save name from the config — only to force one; empty = found automatically.</summary>
+        public static string SaveOverride = "";
+        private static string _lastSaveKey = "";
 
         private static string HistoryPath => Path.Combine(Folder, "history.json");
         private static readonly object Gate = new();
 
-        public static void Load(string folder, string saveName, string gameVersion)
+        public static void Load(string folder, string saveOverride, string gameVersion)
         {
+            GameVersion = gameVersion;
+            SaveOverride = saveOverride.Trim();
             Folder = Directory.CreateDirectory(folder).FullName;
             try { History = Store.Load(HistoryPath); }
             catch (Exception e)
@@ -42,10 +46,11 @@ namespace FMMatchData
 
             var imported = ImportFromApp();
             Real = LoadReal();
-            Save = PickSave(saveName, gameVersion);
             Persist();
             Plugin.Log.LogInfo($"Data: {History.Matches.Count} matches in {History.Saves.Count} saves ({imported} just imported), {Real.Count} real-world records → {Folder}");
-            Plugin.Log.LogInfo($"Recording into save \"{Save.Name}\" ({Save.GameVersion})");
+            Plugin.Log.LogInfo(SaveOverride.Length > 0
+                ? $"Save forced in the config: \"{SaveOverride}\""
+                : "The save is found by itself — your club, the FM version and the in-game date");
         }
 
         private static int ImportFromApp()
@@ -106,17 +111,33 @@ namespace FMMatchData
         }
 
         /// <summary>
-        /// The save named in the config (an imported app save of that name continues), or one
-        /// per FM version when the config leaves it empty.
+        /// The save FM is playing: the one forced in the config, else found from the club,
+        /// the FM version and the in-game date (Core.SaveResolver). With <paramref name="create"/>
+        /// a new save is made when none fits (the first match of a new career).
         /// </summary>
-        private static SaveInfo PickSave(string name, string gameVersion)
+        public static SaveInfo? SaveFor(string club, string? gameDate, bool create)
         {
-            name = name.Trim();
-            if (name.Length == 0) name = $"My {gameVersion} save";
-            var existing = History.Saves.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
-            if (existing != null) return existing;
-            var key = "local-" + new string(name.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
-            return Store.EnsureSave(History, key, name, gameVersion, "");
+            SaveInfo? s;
+            lock (Gate)
+            {
+                if (SaveOverride.Length > 0)
+                {
+                    s = History.Saves.FirstOrDefault(x => string.Equals(x.Name, SaveOverride, StringComparison.OrdinalIgnoreCase));
+                    if (s == null && create)
+                    {
+                        var key = "local-" + new string(SaveOverride.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
+                        s = Store.EnsureSave(History, key, SaveOverride, GameVersion, club);
+                    }
+                }
+                else s = SaveResolver.Resolve(History, club, GameVersion, gameDate, create);
+                if (s != null && s.Club.Length == 0 && club.Length > 0) s.Club = club;
+            }
+            if (s != null && s.Key != _lastSaveKey)
+            {
+                _lastSaveKey = s.Key;
+                Plugin.Log.LogInfo($"Playing save \"{s.Name}\" ({s.GameVersion}, {s.Club})");
+            }
+            return s;
         }
 
         public static void Persist()
@@ -128,12 +149,13 @@ namespace FMMatchData
             }
         }
 
-        /// <summary>A match recorded at the final whistle; false when it was already stored.</summary>
+        /// <summary>A match recorded at the final whistle, filed under its save; false when already stored.</summary>
         public static bool Record(StoredMatch m)
         {
+            var save = SaveFor(m.Club, m.Date, create: true);
             lock (Gate)
             {
-                if (Save.Club.Length == 0 && m.Club.Length > 0) Save.Club = m.Club;
+                m.SaveKey = save?.Key ?? "";
                 if (!Store.Add(History, m)) return false;
             }
             Persist();
@@ -142,11 +164,9 @@ namespace FMMatchData
 
         public static PanelPair BuildPanel(string club, string opponent, string? venue, string? gameDate)
         {
-            lock (Gate)
-            {
-                if (Save.Club.Length == 0 && club.Length > 0) Save.Club = club;
-                return PanelBuilder.Build(History, Real, Save.Key, club, opponent, venue, gameDate);
-            }
+            // Before a new career's first match no save fits yet: this save's view is empty.
+            var save = SaveFor(club, gameDate, create: false);
+            lock (Gate) return PanelBuilder.Build(History, Real, save?.Key ?? "", club, opponent, venue, gameDate);
         }
     }
 }

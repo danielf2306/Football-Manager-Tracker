@@ -13,7 +13,7 @@ namespace FMMatchData
     {
         public const string Guid = "com.fmstats.matchdata";
         public const string Name = "FM Match Data";
-        public const string Version = "0.1.0";
+        public const string Version = "0.1.1";
     }
 
     /// <summary>
@@ -36,7 +36,7 @@ namespace FMMatchData
             var folder = Config.Bind("Data", "Folder", "",
                 "Where the history and real-world records live. Empty = Documents\\FM Match Data (shared by FM26 and FM27, so \"All saves\" spans both).");
             var save = Config.Bind("Data", "Save", "",
-                "The save this game records into. Use your save's name (e.g. Maccabi Rebulid) — a save of that name imported from the app continues. Empty = one per FM version.");
+                "Leave empty: the plugin finds the save by itself — the club you manage, the FM version and the in-game date (a save's date only moves forward). Only to force a save, type its name here.");
             var key = Config.Bind("Panel", "Key", 0x76,
                 "Windows virtual-key code that opens / closes the Head to Head panel on Team Selection (0x76 = F7, 0 = off).");
             var autoOpen = Config.Bind("Panel", "OpensItself", false,
