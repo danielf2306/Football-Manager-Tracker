@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace FMTrackerBridge
 {
     /// <summary>
-    /// Turns a recorded match (MatchRecorder.MatchRec) into the app's MatchDto.
+    /// Turns a recorded match (MatchReading.MatchRec) into the app's MatchDto.
     /// Every rule here was checked against a real match log (Maccabi
     /// Petach-Tikva 0-8 Maccabi Haifa) and its full-time screenshots:
     ///
@@ -38,7 +38,7 @@ namespace FMTrackerBridge
             public List<string> Notes = new();
         }
 
-        public static Result Parse(MatchRecorder.MatchRec r, string? gameDate)
+        public static Result Parse(MatchReading.MatchRec r, string? gameDate)
         {
             var res = new Result();
             var ours = r.UserTeam;
@@ -202,7 +202,7 @@ namespace FMTrackerBridge
         }
 
         /// <summary>The whole commentary, each kind named once.</summary>
-        private static MatchEventsDto Compact(List<MatchRecorder.EventRec> events, Func<int, int> minute)
+        private static MatchEventsDto Compact(List<MatchReading.EventRec> events, Func<int, int> minute)
         {
             var dto = new MatchEventsDto();
             var index = new Dictionary<string, int>();
@@ -223,7 +223,7 @@ namespace FMTrackerBridge
         /// isn't the restart owed to a goal. The match clock skips the break,
         /// so a 45+2 goal and the second-half kick-off can be a minute apart —
         /// timing can't tell them apart, pairing can.</summary>
-        private static List<int> PeriodStarts(List<MatchRecorder.EventRec> events)
+        private static List<int> PeriodStarts(List<MatchReading.EventRec> events)
         {
             var starts = new List<int> { 0 };
             var restartsOwed = 0;
@@ -240,7 +240,7 @@ namespace FMTrackerBridge
             return starts;
         }
 
-        private static bool Near(List<MatchRecorder.EventRec> events, int slice, Func<string, bool> kind) =>
+        private static bool Near(List<MatchReading.EventRec> events, int slice, Func<string, bool> kind) =>
             events.Any(x => Math.Abs(x.TimeSlice - slice) <= SlicesPerMinute / 2 && kind(x.Kind));
 
         /// <summary>Event kinds forwarded as fm_events (see src/pluginPushes.ts).</summary>
@@ -264,7 +264,7 @@ namespace FMTrackerBridge
 
         /// <summary>"O. Glazer" → "Glazer": the app keys players by the name
         /// the ratings panel shows, which drops the initial.</summary>
-        public static string AppName(MatchRecorder.PlayerRec p)
+        public static string AppName(MatchReading.PlayerRec p)
         {
             var n = p.BillboardName.Trim();
             var m = Regex.Match(n, @"^\p{Lu}\.\s+(.+)$");
@@ -288,7 +288,11 @@ namespace FMTrackerBridge
 
         /// <summary>The most common team name in restart commentary for a side —
         /// these lines use the short name the match screen shows.</summary>
-        private static string? TeamName(List<MatchRecorder.EventRec> events, string side)
+        /// <summary>Our own club's name as the commentary calls it (the other side of Opponent).</summary>
+        public static string? OurTeamName(MatchReading.MatchRec r) =>
+            TeamName(r.Events.OrderBy(e => e.TimeSlice).ToList(), r.UserTeam == 0 ? "Home" : "Away");
+
+        private static string? TeamName(List<MatchReading.EventRec> events, string side)
         {
             var counts = new Dictionary<string, int>();
             foreach (var e in events.Where(e => e.Team == side && e.PlayerIds.Length == 0))

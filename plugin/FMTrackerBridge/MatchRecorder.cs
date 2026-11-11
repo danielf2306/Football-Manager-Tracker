@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using HarmonyLib;
+using static FMTrackerBridge.MatchReading;
 
 namespace FMTrackerBridge
 {
@@ -66,7 +67,7 @@ namespace FMTrackerBridge
                 Directory.CreateDirectory(_outDir);
                 _lastStamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
                 var controller = Refl.Get(__instance, "Controller");
-                var rec = Read(controller);
+                var rec = MatchReading.Read(controller);
 
                 var date = ReadGameDate(controller);
                 var parsed = MatchParser.Parse(rec, date);
@@ -103,94 +104,6 @@ namespace FMTrackerBridge
         }
 
         // ── reading ──────────────────────────────────────────────────────
-
-        public sealed class PlayerRec
-        {
-            public int Id, Shirt, Team, Order;
-            public bool Captain, Keeper;
-            public string ShirtName = "", BillboardName = "";
-            public string Name => !string.IsNullOrWhiteSpace(BillboardName) ? BillboardName : ShirtName;
-        }
-
-        public sealed class EventRec
-        {
-            public int TimeSlice, Data1;
-            public string Kind = "", Team = "", Text = "", PlayerTeams = "";
-            public int[] PlayerIds = Array.Empty<int>();
-            // TimeSlice is a quarter-second of match time (5978.75 s ↔ slice 23915).
-            public int Minute => TimeSlice / 240 + 1;
-        }
-
-        public sealed class MatchRec
-        {
-            public int HomeGoals, AwayGoals, UserTeam, CompetitionYear;
-            public long MatchId;
-            public int ClubId, CompetitionId, StadiumId, Attendance;
-            public string CompetitionType = "", Period = "";
-            public bool UserIsHome => UserTeam == 0;
-            public List<PlayerRec> Players = new();
-            public List<EventRec> Events = new();
-        }
-
-        private static MatchRec Read(object? controller)
-        {
-            var setup = Refl.Get(controller, "Setup");
-            var match = Refl.Get(controller, "Match");
-            var state = Refl.Get(match, "m_matchState");
-            var info = Refl.Get(setup, "MatchInfo");
-            var ids = Refl.Get(setup, "UniqueIds");
-            var stadium = Refl.Get(Refl.Get(setup, "Stadium"), "stadiumSetupInfo");
-
-            var rec = new MatchRec
-            {
-                HomeGoals = Refl.Int(state, "HomeGoals"),
-                AwayGoals = Refl.Int(state, "AwayGoals"),
-                Period = Refl.Str(state, "Period"),
-                UserTeam = Refl.Int(info, "userTeamId"),
-                CompetitionType = Refl.Str(info, "competitionType"),
-                CompetitionYear = Refl.Int(info, "competitionYear"),
-                ClubId = Refl.Int(ids, "teamUniqueId"),
-                CompetitionId = Refl.Int(ids, "parentCompUniqueId"),
-                MatchId = Refl.Get<long>(ids, "matchUniqueId") ?? 0,
-                StadiumId = Refl.Int(stadium, "stadiumID"),
-                Attendance = Refl.Int(stadium, "attendance"),
-            };
-
-            var order = 0;
-            foreach (var e in Refl.Items(Refl.Get(setup, "Entities")))
-            {
-                if (Refl.Str(e, "kind") != "Player") continue;
-                rec.Players.Add(new PlayerRec
-                {
-                    Id = Refl.Int(e, "uniqueID"),
-                    Shirt = Refl.Int(e, "shirtNumber"),
-                    Team = Refl.Int(e, "teamIndex"),
-                    Order = order++,
-                    Captain = Refl.Int(Refl.Get(e, "isCaptain"), "value") != 0,
-                    Keeper = Refl.Int(Refl.Get(e, "isWearingGoalKeeperKit"), "value") != 0,
-                    // BlittableString.ToString() marshals the native C string.
-                    ShirtName = Refl.Get(e, "shirtName")?.ToString() ?? "",
-                    BillboardName = Refl.Get(e, "billboardName")?.ToString() ?? "",
-                });
-            }
-
-            foreach (var ev in Refl.Items(Refl.Get(match, "m_commentaryEvents")))
-            {
-                var past = Refl.Items(Refl.Get(ev, "TextPast")).FirstOrDefault()?.ToString();
-                var present = Refl.Items(Refl.Get(ev, "TextPresent")).FirstOrDefault()?.ToString();
-                rec.Events.Add(new EventRec
-                {
-                    TimeSlice = Refl.Int(ev, "TimeSlice"),
-                    Data1 = Refl.Int(ev, "Data1"),
-                    Kind = Refl.Str(ev, "CommentaryEventID"),
-                    Team = Refl.Str(ev, "Team"),
-                    PlayerTeams = Refl.Str(ev, "PlayerTeams"),
-                    Text = string.IsNullOrEmpty(past) ? present ?? "" : past!,
-                    PlayerIds = Refl.Items(Refl.Get(ev, "PlayerUniqueIDs")).Select(x => x is int i ? i : -1).Where(i => i != -1).ToArray(),
-                });
-            }
-            return rec;
-        }
 
         // ── output ───────────────────────────────────────────────────────
 
@@ -234,21 +147,7 @@ namespace FMTrackerBridge
             },
         };
 
-        /// <summary>The in-game date from the binding tree — during a match the
-        /// game date is the match day. "GameDate { Data1 = 265694249, … }".</summary>
-        private static string? ReadGameDate(object? controller)
-        {
-            try
-            {
-                // FM26 binds game/CurrentGameDate; FM27 renamed it CurrentGameDay.
-                var bindings = Refl.Get(controller, "m_bindingSubsystem");
-                var text = BindingTreeDump.ValueAt(bindings, "game/CurrentGameDate")
-                    ?? BindingTreeDump.ValueAt(bindings, "game/CurrentGameDay");
-                var m = text == null ? null : System.Text.RegularExpressions.Regex.Match(text, @"Data1\s*=\s*(\d+)");
-                return m != null && m.Success ? MatchParser.DecodeGameDate(long.Parse(m.Groups[1].Value)) : null;
-            }
-            catch { return null; }
-        }
+        private static string? ReadGameDate(object? controller) => MatchReading.ReadGameDate(controller, BindingTreeDump.ValueAt);
 
         /// <summary>Every value of the enums the parser will switch on — the
         /// type map cut them at 80.</summary>

@@ -453,6 +453,21 @@ insensitive key) — so the card, team page and report all find the meetings.
   `HEBREW_PUNDIT_SYSTEM` (shared with the match analysis) and the
   season column (`/api/seasons/:id/article`, SeasonArticleSheet from the
   season ⋯ menu). UI pieces in `src/v2/components/ClaudeText.tsx`.
+- **The panel without the app** — `plugin/FMMatchData` (separate DLL, runs
+  side by side with FMTrackerBridge: own GUID `com.fmstats.matchdata`, a
+  "Head to Head" button, F7). Data on the PC (`Documents\FM Match Data`:
+  `history.json`, `realworld.json` overrides, a one-off `import.json` from
+  `GET /api/offline-export`). `Core/` is pure C# — C# ports of
+  `predictMatch`, `buildPreMatchReport`, the cross-save history,
+  `nearMilestones`, `realWorldCard` and the panel builders, plus `ClubKey`
+  (mirror of `h2hKey`); `plugin/FMMatchData.Tests` pins them to what the
+  TypeScript gives (`dotnet test`, runs here — only BepInEx's feed is
+  blocked). It records at the final whistle with FMTrackerBridge's own
+  reader / parser, LINKED files (`MatchReading.cs` split out of
+  `MatchRecorder`, `MatchParser.cs`, `Models.cs`, `Refl.cs`) — keep them
+  free of anything that talks to the app. The researched records ship as
+  `Data/realworld.json` (embedded), equal to `src/realH2hSeed.ts`
+  (`src/realH2hPluginData.test.ts`).
 - **Auth**: `Authorization: Bearer <PLUGIN_TOKEN>`; the router is mounted
   *before* the cookie gate. A logged-in browser session is accepted too.
 - **Names that always mean one player** (`src/nameAliases.ts`):
