@@ -226,7 +226,7 @@ SendOnKey = true         # מקש ההעתקה שולח גם את המסך הנ�
 | `ScreenCapture.cs` | מחכה ל-Full-Time Report אחרי משחק ושולח את המסך; שליחת מסך במקש ההעתקה. ה-`LineFilter` חייב להיות זהה ל-`SCREEN_LINE_FILTER` בשרת |
 | `MatchCapture.cs` | `Report(match)` — לכאן ה-hooks של שלב 2 ישלחו |
 
-## FMMatchData — החלון "Head to Head" בלי האפליקציה (0.1.0)
+## FMMatchData — החלון "Head to Head" בלי האפליקציה (0.1.1)
 
 פלאגין נפרד שמציג בתוך FM את אותו חלון כמו Match Data, אבל **בלי אפליקציה, בלי שרת ובלי אינטרנט**. כל הנתונים נשמרים במחשב. הוא רץ במקביל ל-FMTrackerBridge, ולכל אחד מהם כפתור ומקש משלו.
 
@@ -243,8 +243,8 @@ SendOnKey = true         # מקש ההעתקה שולח גם את המסך הנ�
 **התקנה:**
 1. מורידים את `FMMatchData.dll` מה-artifact של הבנייה ושמים אותו ב-`<FM>\BepInEx\plugins\`.
 2. **ייבוא ממה שכבר יש באפליקציה (פעם אחת):** פותחים בדפדפן את **https://fm-tracker.onrender.com/api/offline-export**. הדפדפן מוריד קובץ `import.json`. שמים אותו בתיקייה `Documents\FM Match Data`. בהפעלה הבאה של FM הפלאגין מייבא את כל השמירות, המשחקים, הכובשים והמאזנים האמיתיים (כולל מה שתיקנת), ומשנה את שם הקובץ ל-`import.done.json`.
-3. ב-cfg ‏(`BepInEx\config\com.fmstats.matchdata.cfg`) כותבים ב-`[Data] Save` את שם השמירה, למשל `Maccabi Rebulid`. כך המשחקים החדשים ממשיכים את השמירה שיובאה מהאפליקציה. אם השדה ריק, נוצרת שמירה אחת לכל גרסה של FM.
-4. בלוג מופיע: `Data: N matches in M saves … ‏Recording into save "Maccabi Rebulid"` ו-`Head to Head panel armed`.
+3. **אין מה להגדיר:** הפלאגין מזהה לבד באיזו שמירה אתה נמצא, לפי שלושה דברים: הקבוצה שאתה מאמן, גרסת ה-FM והתאריך במשחק. התאריך בשמירה רק מתקדם, אז השמירה הנכונה היא זו של אותה קבוצה ואותה גרסה שהמשחק האחרון שלה הוא לפני התאריך הנוכחי. לכן השמירה שיובאה מהאפליקציה פשוט ממשיכה. קריירה חדשה מקבלת שמירה חדשה, למשל "Maccabi Haifa (FM27)", עם המשחק הראשון שלה. (`[Data] Save` בקובץ ההגדרות נשאר רק למקרה שתרצה לכפות שמירה מסוימת.)
+4. בלוג מופיע: `Data: N matches in M saves`, ‏`Head to Head panel armed`, ובמסך ההרכבים הראשון `Playing save "Maccabi Rebulid" (FM27, Maccabi Haifa)`.
 
 **מה עוד לא נכלל בגרסה הזו:**
 - טבלת הליגה בתחזית: התחזית נשענת על העונה שלך, על ראש בראש ועל בית/חוץ.
