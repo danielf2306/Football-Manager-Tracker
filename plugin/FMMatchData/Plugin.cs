@@ -13,7 +13,7 @@ namespace FMMatchData
     {
         public const string Guid = "com.fmstats.matchdata";
         public const string Name = "FM Match Data";
-        public const string Version = "0.3.0";
+        public const string Version = "0.4.0";
     }
 
     /// <summary>
@@ -45,8 +45,12 @@ namespace FMMatchData
             var record = Config.Bind("Recorder", "Enabled", true, "Record every match at the final whistle into the history.");
             var afterMatch = Config.Bind("Screens", "ReadReportAfterMatch", true,
                 "After a match, wait for its Full-Time Report and add the ratings, both teams' stats and every player's numbers to the match.");
+            var autoRead = Config.Bind("Screens", "AutoRead", true,
+                "Read every screen by itself — match reports, Player Stats, league tables, cup rounds — soon after it opens and every so often (never during a match). No key needed.");
+            var autoEvery = Config.Bind("Screens", "AutoReadSeconds", 20,
+                "How often an open screen is read again when it hasn't changed (it's read soon after every screen change anyway). Doubles by itself on a slow PC.");
             var screenKey = Config.Bind("Screens", "Key", 0x2D,
-                "Windows virtual-key code that saves the screen on show — a match's Full-Time Report (old ones too), its Advanced Stats, FM27's Player Stats (0x2D = INS, the same key as FMTrackerBridge, so one press feeds both; 0 = off).");
+                "Fallback: Windows virtual-key code that saves the screen on show right now, and says what it did (0x2D = INS, the same key as FMTrackerBridge, so one press feeds both; 0 = off). Not needed with AutoRead.");
             var toasts = Config.Bind("Screens", "PopUps", true, "Show a short pop-up in FM when a screen was saved.");
             if (!enabled.Value) { Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} disabled in config"); return; }
 
@@ -59,6 +63,8 @@ namespace FMMatchData
             var harmony = new Harmony(PluginInfo.Guid);
             if (record.Value) Recorder.Install(harmony);
             ScreenWatcher.AfterMatch = afterMatch.Value;
+            ScreenWatcher.Auto = autoRead.Value;
+            ScreenWatcher.Schedule = new FMMatchData.Core.AutoReadSchedule(TimeSpan.FromSeconds(Math.Max(5, autoEvery.Value)));
             Toasts.Enabled = toasts.Value;
             ScreenWatcher.Install(harmony, screenKey.Value);
             HeadToHead.AutoOpen = autoOpen.Value;

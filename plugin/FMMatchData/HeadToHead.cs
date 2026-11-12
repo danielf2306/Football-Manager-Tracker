@@ -41,6 +41,8 @@ namespace FMMatchData
         internal static (string Opponent, string Competition) LastFixture => (_opponent, _competition);
         /// <summary>The club you manage, as Team Selection last showed it.</summary>
         internal static string LastClub => _club;
+        /// <summary>A match is being played (its 3D started and FM hasn't shown another screen yet).</summary>
+        internal static bool MatchRunning => _matchRunning;
         /// <summary>0.10.2: false = this save's view, true = "All saves" — the club you manage
         /// against this opponent in every save (allSavesPanel, src/crossSaveHistory.ts).</summary>
         private static bool _allSaves;

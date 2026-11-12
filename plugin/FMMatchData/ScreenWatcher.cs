@@ -20,7 +20,10 @@ namespace FMMatchData
     ///    Full-Time Report is on screen (that's when FM loads ratings and team stats), then
     ///    the report completes it — ratings, both teams' stats, player numbers, the
     ///    opponent's manager, stadium, weather, player of the match. Fill-only.
-    ///  • The key (INS by default — the same as FMTrackerBridge, so one press feeds both):
+    ///  • By itself (0.4.0, [Screens] AutoRead): whatever FM shows is read soon after the
+    ///    screen changes and every 20 s or so, never during a match (Core.AutoReadSchedule) —
+    ///    the same screens as the key below, saved silently unless something new came in.
+    ///  • The key (INS by default — the same as FMTrackerBridge, so one press feeds both) — a fallback:
     ///    a Full-Time Report (also an old match's — it completes it, or adds it when the
     ///    history doesn't have it and the report's goals add up), its Advanced Stats tab,
     ///    FM27's Player Stats screen (numbers, minutes, missing ratings), a league table
@@ -45,6 +48,11 @@ namespace FMMatchData
         }
 
         internal static bool AfterMatch = true;
+        /// <summary>Read every screen by itself (Core.AutoReadSchedule) — the key is then only a fallback.</summary>
+        internal static bool Auto = true;
+        internal static AutoReadSchedule Schedule = new(TimeSpan.FromSeconds(20));
+        private static DateTime _nextTabCheck = DateTime.MinValue;
+        private static bool _walkLogged;
         private static Pending? _pending;
         private static volatile bool _keyRequested;
         private static readonly Dictionary<IntPtr, DateTime> NextCheck = new();
@@ -79,7 +87,7 @@ namespace FMMatchData
                     }
                 }) { IsBackground = true, Name = "FMMatchData screen key" }.Start();
             }
-            Plugin.Log.LogInfo($"Screens armed (reports after each match{(key > 0 ? $", key 0x{key:X2} reads the screen on show" : "")})");
+            Plugin.Log.LogInfo($"Screens armed ({(Auto ? $"every screen read by itself — on each screen change and every {Schedule.Interval.TotalSeconds:0} s" : "reports after each match")}{(key > 0 ? $"; key 0x{key:X2} reads the screen on show" : "")})");
         }
 
         /// <summary>From the recorder at the final whistle: wait for this match's report.</summary>
@@ -100,7 +108,7 @@ namespace FMMatchData
                 return;
             }
             var p = _pending;
-            if (p == null) return;
+            if (p == null) { AutoRead(__instance); return; }
             var now = DateTime.UtcNow;
             if (now - p.Since > Timeout)
             {
@@ -118,6 +126,41 @@ namespace FMMatchData
                 _pending = null;
                 Read(__instance, "auto", lines);
             }, "watching for the report");
+        }
+
+        /// <summary>
+        /// Reads whatever FM shows, by itself: soon after the screen changes and every so often
+        /// (Core.AutoReadSchedule), never during a match. Silent unless it saved something new.
+        /// </summary>
+        private static void AutoRead(object tree)
+        {
+            if (!Auto || HeadToHead.MatchRunning) return;
+            var now = DateTime.UtcNow;
+            if (now >= _nextTabCheck)
+            {
+                _nextTabCheck = now.AddMilliseconds(500);
+                Safe(() =>
+                {
+                    var tab = BindPath.ValueAt(tree, "gameworldsubtabsandbookmarks/PrimaryTabString");
+                    if (Schedule.SeeTab(tab, now)) Plugin.Log.LogDebug($"Screens: screen changed to \"{tab}\"");
+                }, "watching the screen");
+            }
+            var key = Refl.Get(tree, "Pointer") is IntPtr ptr ? ptr.ToInt64() : 0;
+            if (!Schedule.Due(key, now)) return;
+            Safe(() =>
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var lines = BindPath.Collect(tree, path => Bindings.LineFilter.IsMatch(path));
+                watch.Stop();
+                Schedule.Read(key, now, watch.Elapsed);
+                if (!_walkLogged)
+                {
+                    _walkLogged = true;
+                    Plugin.Log.LogInfo($"Screens: reading by itself — a screen read takes {watch.ElapsedMilliseconds} ms; next every {Schedule.Interval.TotalSeconds:0} s and whenever the screen changes");
+                }
+                if (lines.Count == 0 || !Schedule.Changed(key, lines)) return;
+                Read(tree, "auto", lines);
+            }, "reading the screen by itself");
         }
 
         private static void Safe(Action a, string what)
@@ -182,17 +225,20 @@ namespace FMMatchData
             }
         }
 
+        // Read by itself, a screen says something only when it saved something new; on the key
+        // it also says "already saved" / "not saved", so a press always gets an answer.
         private static void Show(ScreenResult r, string trigger)
         {
-            Plugin.Log.LogInfo($"Screens ({trigger}): {r.Log}");
-            if (r.Toast != null) Toasts.Show(r.Toast, r.Detail, r.Tone);
+            var quiet = trigger != "key" && r.Tone == "muted";
+            if (!(quiet && trigger == "auto" && r.Toast == "Already saved")) Plugin.Log.LogInfo($"Screens ({trigger}): {r.Log}");
+            if (r.Toast != null && !quiet) Toasts.Show(r.Toast, r.Detail, r.Tone);
         }
 
         private static void Show(StandingsResult r, string trigger)
         {
-            Plugin.Log.LogInfo($"Screens ({trigger}): {r.Log}");
-            if (r.Status == "unchanged" && trigger == "key") { Toasts.Show("Already saved", r.Log, "muted"); return; }
-            if (r.Status == "skipped" && trigger == "key") { Toasts.Show("Not saved", r.Log, "muted"); return; }
+            if (trigger == "key" || r.Status == "done") Plugin.Log.LogInfo($"Screens ({trigger}): {r.Log}");
+            if (r.Status == "unchanged") { if (trigger == "key") Toasts.Show("Already saved", r.Log, "muted"); return; }
+            if (r.Status == "skipped") { if (trigger == "key") Toasts.Show("Not saved", r.Log, "muted"); return; }
             foreach (var (title, body, tone) in r.Toasts) Toasts.Show(title, body, tone);
         }
     }
