@@ -515,7 +515,18 @@ insensitive key) — so the card, team page and report all find the meetings.
   (0.6.0): `Core/Screens/ScheduleParser` ports `parseSchedule` (golden
   `schedule`); `Core/Fixtures` keeps the save's upcoming fixtures
   (`history.fixtures`) by importScheduleScreen's window rule, competition
-  names the app's, and pops up "Next up: X (H)" when the next match changes. `GET /api/offline-export`
+  names the app's, and pops up "Next up: X (H)" when the next match changes.
+  **The Tracker window** (0.7.0, phase 3): `Core/Tracker/TrackerBuilder`
+  (pure, `TrackerTests`) builds each page — Home / Matches / Squad / Stats /
+  Records of a season, or a match / player / club opened from a row
+  (`open` = "match:<id>" / "player:<name>" / "club:<name>") — as blocks
+  (`tiles`, `lines`, `table`, `form`, `note`; `TrackerModel.cs`);
+  `TrackerWindow.cs` only draws them (a "TRACKER" tab bottom-left of FM's
+  root + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
+  redrawn on a click, never under the reader's scroll). Player totals key
+  on the FM id, folding rows stored by name before it was known
+  (`TrackerBuilder.Totals`). New in-game screens go into the builder as
+  blocks — the renderer stays generic. `GET /api/offline-export`
   (`src/offlineExport.ts`) hands out the same fields, and `Store.Import`
   fills an already-imported match from a richer export. It records at the final whistle with FMTrackerBridge's own
   reader / parser, LINKED files (`MatchReading.cs` split out of

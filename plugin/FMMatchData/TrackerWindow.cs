@@ -1,0 +1,415 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading;
+using FMMatchData.Core.Screens;
+using FMMatchData.Core.Tracker;
+using FMTrackerBridge;
+using HarmonyLib;
+
+namespace FMMatchData
+{
+    /// <summary>
+    /// The app inside FM (phase 3, SCOPE.md): a "Tracker" window over FM's UI with the app's
+    /// tabs — Home, Matches, Squad, Stats, Records — a season picker, and a match, a player or a
+    /// club opened from any row. Opened by a small "Tracker" tab at the bottom-left of FM's
+    /// screen or by a key (F9). Everything on it is built by Core.Tracker.TrackerBuilder from
+    /// the local history; this file only draws it (FM's UI Toolkit, by reflection — GameUi).
+    /// Hidden while a match is played. Game thread only.
+    /// </summary>
+    internal static class TrackerWindow
+    {
+        private const string OverlayName = "fmmatchdata-tracker", ButtonName = "fmmatchdata-tracker-button";
+        internal static bool ShowButton = true;
+
+        private static object? _overlay, _panel, _button;
+        private static volatile bool _toggleRequested;
+        private static bool _failedLogged;
+        private static DateTime _nextButtonCheck = DateTime.MinValue, _nextContextRead = DateTime.MinValue;
+
+        private static string _tab = "home";
+        private static string? _season;
+        private static readonly List<string> _opened = new();
+        private static string _club = "";
+        private static string? _today;
+        private static bool _dirty;
+
+        private static readonly uint Line = GameUi.Rgb(44, 52, 72), Panel = GameUi.Rgb(60, 70, 96), UsRow = GameUi.Rgb(40, 58, 96), TileBg = GameUi.Rgb(34, 40, 66);
+
+        [DllImport("user32.dll")]
+        private static extern short GetAsyncKeyState(int vKey);
+
+        public static void Install(Harmony harmony, int key)
+        {
+            var update = Refl.Method("SI.Bindable.Bindings:Update");
+            if (update == null)
+            {
+                Plugin.Log.LogWarning("Tracker: SI.Bindable.Bindings.Update not found — no Tracker window");
+                return;
+            }
+            harmony.Patch(update, postfix: new HarmonyMethod(typeof(TrackerWindow).GetMethod(nameof(OnUiFrame), BindingFlags.Static | BindingFlags.NonPublic)));
+            if (key > 0)
+            {
+                new Thread(() =>
+                {
+                    var was = false;
+                    GetAsyncKeyState(key);
+                    while (true)
+                    {
+                        var s = GetAsyncKeyState(key);
+                        var down = (s & 0x8000) != 0;
+                        if ((down && !was) || (!down && (s & 1) != 0)) _toggleRequested = true;
+                        was = down;
+                        Thread.Sleep(50);
+                    }
+                }) { IsBackground = true, Name = "FMMatchData tracker key" }.Start();
+            }
+            Plugin.Log.LogInfo($"Tracker window armed ({(ShowButton ? "a Tracker tab bottom-left" : "no on-screen tab")}{(key > 0 ? $", key 0x{key:X2}" : "")})");
+        }
+
+        private static void OnUiFrame(object __instance)
+        {
+            try
+            {
+                ReadContext(__instance);
+                if (HeadToHead.MatchRunning)
+                {
+                    if (_overlay != null) Close();
+                    if (_button != null) { GameUi.Detach(_button); _button = null; }
+                    _toggleRequested = false;
+                    return;
+                }
+                EnsureButton();
+                if (_toggleRequested) { _toggleRequested = false; if (_overlay != null) Close(); else Open(); }
+                if (_overlay != null && !GameUi.Attached(_overlay)) { _overlay = null; _panel = null; }
+                // Redrawn on a click (tab, season, row, back) — never under the reader's scroll.
+                if (_overlay != null && _dirty) Build();
+            }
+            catch (Exception e)
+            {
+                if (!_failedLogged) { _failedLogged = true; Plugin.Log.LogError("Tracker window failed (game unaffected): " + (e.InnerException ?? e)); }
+            }
+        }
+
+        /// <summary>The club you manage and the game date, from FM's tree (a few nodes; twice a second).</summary>
+        private static void ReadContext(object tree)
+        {
+            var now = DateTime.UtcNow;
+            if (now < _nextContextRead) return;
+            var clubRaw = BindPath.ValueAt(tree, "Human/Team/Name");
+            var date = BindPath.ValueAt(tree, "game/CurrentGameDate") ?? BindPath.ValueAt(tree, "game/CurrentGameDay");
+            if (clubRaw == null && date == null) return; // another tree
+            _nextContextRead = now.AddMilliseconds(500);
+            if (clubRaw != null) { var c = Bindings.DecodeLink(clubRaw).Display; if (c.Length > 0) _club = c; }
+            if (date != null && Bindings.DecodeGameDate(date) is { } d) _today = d;
+        }
+
+        private static void EnsureButton()
+        {
+            if (!ShowButton) return;
+            if (_button != null && GameUi.Attached(_button)) return;
+            _button = null;
+            var now = DateTime.UtcNow;
+            if (now < _nextButtonCheck) return;
+            _nextButtonCheck = now.AddSeconds(2);
+            var root = GameUi.Root();
+            if (root == null) return;
+            if (GameUi.Find(root, e => GameUi.Name(e) == ButtonName, 2000) is { } stale) GameUi.Detach(stale);
+            var b = GameUi.Button(() => _toggleRequested = true, "");
+            GameUi.Set(b, "name", ButtonName);
+            GameUi.Absolute(b);
+            GameUi.Px(b, "left", 14);
+            GameUi.Px(b, "bottom", 14);
+            GameUi.Pad(b, 6, 14);
+            GameUi.Radius(b, 14);
+            GameUi.Border(b, 1, GameUi.Rgb(94, 162, 255));
+            GameUi.Bg(b, GameUi.Rgb(24, 30, 50), 0.92f);
+            var l = GameUi.Label("TRACKER", "sitext label-sm content-no-wrap");
+            GameUi.Px(l, "fontSize", 12);
+            GameUi.Bold(l);
+            GameUi.Color(l, Tones.Accent);
+            GameUi.Add(b, l);
+            GameUi.Add(root, b);
+            _button = b;
+        }
+
+        private static void Open()
+        {
+            var root = GameUi.Root();
+            if (root == null) return;
+            if (_overlay != null) GameUi.Detach(_overlay);
+            _overlay = GameUi.El(name: OverlayName);
+            GameUi.Absolute(_overlay);
+            foreach (var side in new[] { "left", "top", "right", "bottom" }) GameUi.Px(_overlay, side, 0);
+            GameUi.JustifyCenter(_overlay);
+            GameUi.Center(_overlay);
+            GameUi.Bg(_overlay, GameUi.Rgb(0, 0, 0), 0.62f);
+
+            _panel = GameUi.El(classes: "midnight-background-colour");
+            GameUi.Px(_panel, "width", 1040);
+            var h = GameUi.Height(root);
+            GameUi.Px(_panel, "height", h > 300 ? Math.Min(940, h - 80) : 820);
+            GameUi.Radius(_panel, 14);
+            GameUi.Border(_panel, 1, Panel);
+            GameUi.Add(_overlay, _panel);
+            GameUi.Add(root, _overlay);
+            _dirty = true;
+            Build();
+            Plugin.Log.LogInfo("[tracker] window opened");
+        }
+
+        private static void Close()
+        {
+            if (_overlay != null) GameUi.Detach(_overlay);
+            _overlay = null; _panel = null;
+        }
+
+        private static void Go(Action change) { change(); _dirty = true; }
+
+        // ── drawing ──────────────────────────────────────────────────────
+
+        private static object Text(string text, float size, uint? colour = null, bool bold = false, string classes = "sitext label-md global-text-primary")
+        {
+            var l = GameUi.Label(text, classes);
+            GameUi.Px(l, "fontSize", size);
+            if (colour != null) GameUi.Color(l, colour.Value);
+            if (bold) GameUi.Bold(l);
+            return l;
+        }
+
+        /// <summary>A clickable area without FM's or Unity's button look.</summary>
+        private static object Clickable(Action onClick)
+        {
+            var b = GameUi.Button(onClick, "");
+            GameUi.Bg(b, 0, 0);
+            GameUi.Border(b, 0, 0);
+            foreach (var m in new[] { "marginLeft", "marginRight", "marginTop", "marginBottom" }) GameUi.Px(b, m, 0);
+            GameUi.Pad(b, 0, 0);
+            return b;
+        }
+
+        private static void Build()
+        {
+            _dirty = false;
+            if (_panel == null) return;
+            GameUi.Clear(_panel);
+            var open = _opened.Count > 0 ? _opened[^1] : null;
+            TrackerPage page;
+            try { page = Data.BuildTracker(_club, _today, _season, _tab, open); }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("[tracker] building the page failed: " + e);
+                page = new TrackerPage { Title = "FM Match Data", Blocks = { Block.Note_("Something went wrong", e.Message) } };
+            }
+            _season = page.Season;
+
+            // Header: title, season, back / close.
+            var head = GameUi.El();
+            GameUi.Row(head); GameUi.Center(head); GameUi.SpaceBetween(head);
+            GameUi.Pad(head, 14, 22);
+            GameUi.BorderBottom(head, 1, Panel);
+            var titles = GameUi.El();
+            GameUi.Shrink(titles, 1);
+            GameUi.Add(titles, Text("FM MATCH DATA · TRACKER", 11, Tones.Accent, true, "sitext label-sm content-no-wrap"));
+            GameUi.Add(titles, Text(page.Title, 22, Tones.Ink, true, "sitext thematic-lg"));
+            if (page.Subtitle.Length > 0) GameUi.Add(titles, Text(page.Subtitle, 13, Tones.Muted));
+            GameUi.Add(head, titles);
+            var buttons = GameUi.El();
+            GameUi.Row(buttons); GameUi.Center(buttons);
+            if (_opened.Count > 0)
+            {
+                var back = GameUi.FmButton("Back", () => Go(() => _opened.RemoveAt(_opened.Count - 1)), out _);
+                GameUi.Px(back, "marginRight", 8);
+                GameUi.Add(buttons, back);
+            }
+            GameUi.Add(buttons, GameUi.FmButton("Close", Close, out _));
+            GameUi.Add(head, buttons);
+            GameUi.Add(_panel, head);
+
+            // Tabs and seasons.
+            var bar = GameUi.El();
+            GameUi.Row(bar); GameUi.Center(bar); GameUi.SpaceBetween(bar);
+            GameUi.Pad(bar, 8, 18);
+            GameUi.BorderBottom(bar, 1, Panel);
+            var tabs = GameUi.El();
+            GameUi.Row(tabs);
+            foreach (var (id, label) in Tabs.All)
+            {
+                var active = id == _tab && _opened.Count == 0;
+                var t = Clickable(() => Go(() => { _tab = id; _opened.Clear(); }));
+                GameUi.Pad(t, 6, 14);
+                GameUi.Radius(t, 8);
+                GameUi.Px(t, "marginRight", 4);
+                if (active) GameUi.Bg(t, Tones.Accent, 0.22f);
+                GameUi.Add(t, Text(label, 14, active ? Tones.Ink : Tones.Muted, active, "sitext label-md content-no-wrap"));
+                GameUi.Add(tabs, t);
+            }
+            GameUi.Add(bar, tabs);
+            if (page.Seasons.Count > 1 && !page.Detail)
+            {
+                var seasons = GameUi.El();
+                GameUi.Row(seasons); GameUi.Center(seasons);
+                foreach (var s in page.Seasons.Take(6))
+                {
+                    var active = s == page.Season;
+                    var chip = Clickable(() => Go(() => _season = s));
+                    GameUi.Pad(chip, 4, 10);
+                    GameUi.Radius(chip, 10);
+                    GameUi.Px(chip, "marginLeft", 4);
+                    GameUi.Border(chip, 1, active ? Tones.Accent : Panel);
+                    if (active) GameUi.Bg(chip, Tones.Accent, 0.18f);
+                    GameUi.Add(chip, Text(s, 12, active ? Tones.Ink : Tones.Muted, false, "sitext label-sm content-no-wrap"));
+                    GameUi.Add(seasons, chip);
+                }
+                GameUi.Add(bar, seasons);
+            }
+            GameUi.Add(_panel, bar);
+
+            var scroll = GameUi.El("UnityEngine.UIElements.ScrollView");
+            GameUi.Grow(scroll, 1);
+            GameUi.Shrink(scroll, 1);
+            GameUi.Add(_panel, scroll);
+            var body = GameUi.El();
+            GameUi.Pad(body, 12, 22);
+            GameUi.Add(scroll, body);
+            foreach (var b in page.Blocks) DrawBlock(body, b);
+        }
+
+        private static void Heading(object body, string title)
+        {
+            if (title.Length == 0) return;
+            var label = Text(title.ToUpperInvariant(), 11, Tones.Accent, true, "sitext label-sm content-no-wrap");
+            GameUi.Px(label, "marginTop", 16);
+            GameUi.Px(label, "marginBottom", 4);
+            GameUi.Add(body, label);
+        }
+
+        private static void Opener(string? open, out Action? click) =>
+            click = open == null ? null : () => Go(() => _opened.Add(open));
+
+        private static void DrawBlock(object body, Block b)
+        {
+            switch (b.Kind)
+            {
+                case "tiles": Tiles(body, b); break;
+                case "form": Form(body, b); break;
+                case "table": Table(body, b); break;
+                case "note":
+                    Heading(body, b.Title);
+                    var n = Text(b.Note, 14, Tones.Muted);
+                    GameUi.Wrap(n);
+                    GameUi.Add(body, n);
+                    break;
+                default: Lines(body, b); break;
+            }
+        }
+
+        private static void Tiles(object body, Block b)
+        {
+            Heading(body, b.Title);
+            var row = GameUi.El();
+            GameUi.Row(row);
+            GameUi.Px(row, "marginTop", 6);
+            foreach (var t in b.Tiles)
+            {
+                var tile = GameUi.El();
+                GameUi.Grow(tile, 1);
+                GameUi.Center(tile);
+                GameUi.Pad(tile, 10, 8);
+                GameUi.Px(tile, "marginRight", 8);
+                GameUi.Radius(tile, 10);
+                GameUi.Bg(tile, TileBg);
+                GameUi.Add(tile, Text(t.Value, 24, t.Tone != null ? Tones.Of(t.Tone) : Tones.Ink, true, "sitext thematic-lg content-no-wrap"));
+                GameUi.Add(tile, Text(t.Label, 12, Tones.Muted, false, "sitext label-sm content-no-wrap"));
+                if (t.Sub != null) GameUi.Add(tile, Text(t.Sub, 11, Tones.Muted, false, "sitext label-sm content-no-wrap"));
+                GameUi.Add(row, tile);
+            }
+            GameUi.Add(body, row);
+        }
+
+        private static void Form(object body, Block b)
+        {
+            Heading(body, b.Title);
+            var row = GameUi.El();
+            GameUi.Row(row);
+            foreach (var c in b.Form)
+            {
+                var chip = GameUi.El();
+                GameUi.Center(chip); GameUi.JustifyCenter(chip);
+                GameUi.Px(chip, "width", 28); GameUi.Px(chip, "height", 28);
+                GameUi.Px(chip, "marginRight", 4);
+                GameUi.Radius(chip, 6);
+                GameUi.Bg(chip, c == 'W' ? Tones.Pos : c == 'L' ? Tones.Neg : Tones.Muted, 0.85f);
+                GameUi.Add(chip, Text(c.ToString(), 13, GameUi.Rgb(16, 20, 32), true, "sitext label-md content-no-wrap"));
+                GameUi.Add(row, chip);
+            }
+            GameUi.Add(body, row);
+        }
+
+        private static void Lines(object body, Block b)
+        {
+            Heading(body, b.Title);
+            foreach (var l in b.Lines)
+            {
+                Opener(l.Open, out var click);
+                var row = click != null ? Clickable(click) : GameUi.El();
+                GameUi.Row(row); GameUi.Center(row); GameUi.SpaceBetween(row);
+                GameUi.Pad(row, 7, 4);
+                GameUi.BorderBottom(row, 1, Line);
+                var left = GameUi.El();
+                GameUi.Shrink(left, 1);
+                var text = Text(l.Text, 14, l.Value == null && l.Tone != null ? Tones.Of(l.Tone) : Tones.Ink);
+                GameUi.Wrap(text);
+                GameUi.Add(left, text);
+                if (l.Sub != null) GameUi.Add(left, Text(l.Sub, 12, Tones.Muted));
+                GameUi.Add(row, left);
+                if (l.Value != null)
+                {
+                    var v = Text(l.Value, 14, l.Tone != null ? Tones.Of(l.Tone) : Tones.Ink, true, "sitext label-md content-no-wrap");
+                    GameUi.Px(v, "marginLeft", 12);
+                    GameUi.Add(row, v);
+                }
+                GameUi.Add(body, row);
+            }
+        }
+
+        private static object Cell(string text, Column c, uint colour, bool bold)
+        {
+            var cell = GameUi.El();
+            if (c.Width > 0) GameUi.Px(cell, "width", c.Width); else { GameUi.Grow(cell, 1); GameUi.Shrink(cell, 1); }
+            GameUi.Row(cell);
+            if (c.Numeric) GameUi.Enum(cell, "justifyContent", "Justify", 2); // FlexEnd
+            var l = Text(text, 13, colour, bold, "sitext label-md content-no-wrap");
+            GameUi.Add(cell, l);
+            return cell;
+        }
+
+        private static void Table(object body, Block b)
+        {
+            Heading(body, b.Title);
+            var header = GameUi.El();
+            GameUi.Row(header);
+            GameUi.Pad(header, 4, 6);
+            GameUi.BorderBottom(header, 1, Panel);
+            foreach (var c in b.Columns) GameUi.Add(header, Cell(c.Title, c, Tones.Muted, true));
+            GameUi.Add(body, header);
+            foreach (var r in b.Rows)
+            {
+                Opener(r.Open, out var click);
+                var row = click != null ? Clickable(click) : GameUi.El();
+                GameUi.Row(row); GameUi.Center(row);
+                GameUi.Pad(row, 6, 6);
+                GameUi.BorderBottom(row, 1, Line);
+                if (r.Us) GameUi.Bg(row, UsRow);
+                for (var i = 0; i < b.Columns.Count; i++)
+                {
+                    var tone = i < r.Tones.Count ? r.Tones[i] : null;
+                    GameUi.Add(row, Cell(i < r.Cells.Count ? r.Cells[i] : "", b.Columns[i], tone != null ? Tones.Of(tone) : Tones.Ink, r.Us || (tone is "pos" or "neg" or "gold" && b.Columns[i].Numeric)));
+                }
+                GameUi.Add(body, row);
+            }
+        }
+    }
+}

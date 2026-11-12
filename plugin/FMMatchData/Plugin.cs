@@ -13,7 +13,7 @@ namespace FMMatchData
     {
         public const string Guid = "com.fmstats.matchdata";
         public const string Name = "FM Match Data";
-        public const string Version = "0.6.0";
+        public const string Version = "0.7.0";
     }
 
     /// <summary>
@@ -52,6 +52,9 @@ namespace FMMatchData
             var screenKey = Config.Bind("Screens", "Key", 0x2D,
                 "Fallback: Windows virtual-key code that saves the screen on show right now, and says what it did (0x2D = INS, the same key as FMTrackerBridge, so one press feeds both; 0 = off). Not needed with AutoRead.");
             var toasts = Config.Bind("Screens", "PopUps", true, "Show a short pop-up in FM when a screen was saved.");
+            var trackerKey = Config.Bind("Tracker", "Key", 0x78,
+                "Windows virtual-key code that opens / closes the Tracker window — the app inside FM: Home, Matches, Squad, Stats, Records (0x78 = F9, 0 = off).");
+            var trackerButton = Config.Bind("Tracker", "Button", true, "Show a small \"Tracker\" tab at the bottom-left of FM's screen that opens the window.");
             if (!enabled.Value) { Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} disabled in config"); return; }
 
             var gameVersion = DetectGame();
@@ -67,6 +70,8 @@ namespace FMMatchData
             ScreenWatcher.Schedule = new FMMatchData.Core.AutoReadSchedule(TimeSpan.FromSeconds(Math.Max(5, autoEvery.Value)));
             Toasts.Enabled = toasts.Value;
             ScreenWatcher.Install(harmony, screenKey.Value);
+            TrackerWindow.ShowButton = trackerButton.Value;
+            TrackerWindow.Install(harmony, trackerKey.Value);
             HeadToHead.AutoOpen = autoOpen.Value;
             HeadToHead.Install(harmony, key.Value);
             Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} loaded ({gameVersion}) → {Data.Folder}");

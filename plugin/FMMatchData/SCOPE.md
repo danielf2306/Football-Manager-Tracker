@@ -10,7 +10,7 @@ UI is drawn in FM's own UI Toolkit, and Render is switched off at the end.
 |---|---|---|
 | 1 | **Capture everything without the server** — the whistle recording, Full-Time Report, Advanced Stats, FM27 Player Stats, league tables / UEFA league phase / cup groups, knockout rounds, squad, Transfer History, the schedule tile (next matches). Read by itself (`AutoReadSchedule`), INS as fallback. | ✅ 0.2.0 – 0.6.0 |
 | 2 | **Full local store** — `history.json` holds matches, tables, brackets, squads, transfers, fixtures; the app's data comes across once via `/api/offline-export`. | ✅ (grows with each screen) |
-| 3 | **"Tracker" window in FM** — a button in FM's bar + key; tabs Home / Matches / Squad / Stats / Records. | next |
+| 3 | **"Tracker" window in FM** — a "Tracker" tab bottom-left + F9; tabs Home / Matches / Squad / Stats / Records, a season picker, a match / player / club opened from any row (`Core/Tracker`, `TrackerWindow.cs`). | 🚧 0.7.0 — first version; the screens kept below are added tab by tab |
 | 4 | **Port the calculations** (`src/*.ts` → `Core/*.cs`, each pinned by tests). | |
 | 5 | **Data fixes in FM** — confirm similar names, merge players, edit a match. | |
 | 6 | **Switch Render off** — a last `/api/offline-export`, then shut it down. | |
