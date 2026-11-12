@@ -173,6 +173,9 @@ namespace FMMatchData.Core
         [JsonPropertyName("matches")] public List<StoredMatch> Matches { get; set; } = new();
         [JsonPropertyName("tables")] public List<StoredTable> Tables { get; set; } = new();
         [JsonPropertyName("brackets")] public List<StoredBracket> Brackets { get; set; } = new();
+        /// <summary>From 0.5.0: each save's first team (Squad screen) and its transfers (Transfer History).</summary>
+        [JsonPropertyName("squads")] public List<StoredSquad> Squads { get; set; } = new();
+        [JsonPropertyName("transfers")] public List<StoredTransfer> Transfers { get; set; } = new();
     }
 
     /// <summary>What the app's GET /api/offline-export hands out, once.</summary>
