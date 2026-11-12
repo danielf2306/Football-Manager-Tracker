@@ -465,7 +465,30 @@ insensitive key) — so the card, team page and report all find the meetings.
   `nearMilestones`, `realWorldCard` and the panel builders, plus `ClubKey`
   (mirror of `h2hKey`); `plugin/FMMatchData.Tests` pins them to what the
   TypeScript gives (`dotnet test`, runs here — only BepInEx's feed is
-  blocked). It records at the final whistle with FMTrackerBridge's own
+  blocked).
+  **Reading screens without the server** (0.2.0): `Core/Screens/` is a C#
+  port of `src/pluginScreens.ts` — `Bindings` (line filter, link blobs,
+  dates), `ReportParser` (parseMatchReport + reportToMatch / reportGoals /
+  reportMinutes …) and `PlayerStatsParser` (FM27's Player Stats screen,
+  statsScreenMinutes, pickStatsMatch). `src/pluginScreensGolden.ts` writes
+  what the TypeScript gives for every fixture in
+  `src/__fixtures__/plugin-screens` to `plugin/FMMatchData.Tests/golden/`;
+  `ScreenGoldenTests` must give the same JSON, and
+  `src/pluginScreensGolden.test.ts` fails when the golden files are stale
+  or the C# line filter differs from `SCREEN_LINE_FILTER` — so a change to
+  pluginScreens.ts means `UPDATE_GOLDEN=1 npx vitest run
+  src/pluginScreensGolden.test.ts` and porting it until `dotnet test`
+  passes. `Core/MatchMerge` builds the stored match (`FromWhistle`: FM ids,
+  minutes, subs, cards, goals with minutes / assisters, their goals) and
+  completes it FILL-ONLY from a report (`ApplyReport`: ratings, both teams'
+  stats, `fm_stats`, manager, stadium, POTM), from FM27's Player Stats
+  (`ApplyPlayerStats`) and from a re-import (`FillFrom`); an old match's
+  report creates it only when its goals add up (`FromReport`).
+  `ScreenWatcher.cs` waits for the report after the whistle and reads the
+  screen on INS (`[Screens] Key`, the same key as FMTrackerBridge);
+  `Toasts.cs` says what was saved. `GET /api/offline-export`
+  (`src/offlineExport.ts`) hands out the same fields, and `Store.Import`
+  fills an already-imported match from a richer export. It records at the final whistle with FMTrackerBridge's own
   reader / parser, LINKED files (`MatchReading.cs` split out of
   `MatchRecorder`, `MatchParser.cs`, `Models.cs`, `Refl.cs`) — keep them
   free of anything that talks to the app. The researched records ship as

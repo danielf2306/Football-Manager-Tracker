@@ -286,6 +286,45 @@ namespace FMMatchData
             return node == null ? null : Text(Get(_value, node));
         }
 
+        /// <summary>
+        /// The whole tree as "path = value" lines, keeping the paths <paramref name="keep"/> accepts —
+        /// the format of FMTrackerBridge's binding dumps (BindingTreeDump.Collect: same caps, a value
+        /// cut at 300 characters and kept on one line), so the screen parsers read both alike.
+        /// </summary>
+        public static List<string> Collect(object? bindings, Func<string, bool> keep)
+        {
+            const int MaxNodes = 400_000, MaxDepth = 40;
+            var lines = new List<string>();
+            var root = Refl.Get(bindings, "m_root");
+            if (root == null) return lines;
+            var visited = 0;
+            var stack = new Stack<(object node, string path, int depth)>();
+            stack.Push((root, "", 0));
+            while (stack.Count > 0 && visited < MaxNodes)
+            {
+                var (node, parent, depth) = stack.Pop();
+                visited++;
+                Bind(node.GetType());
+                var p = parent.Length == 0 ? (Get(_name, node) as string ?? "?") : parent + "/" + (Get(_name, node) as string ?? "?");
+                if (keep(p))
+                {
+                    var v = Text(Get(_value, node));
+                    if (v != null)
+                    {
+                        v = v.Replace("\r", " ").Replace("\n", " ");
+                        lines.Add($"{p} = {(v.Length > 300 ? v.Substring(0, 300) + "…" : v)}");
+                    }
+                }
+                if (depth >= MaxDepth) continue;
+                // Siblings first, so children are visited next (the dump's order).
+                var sibling = Get(_nextSibling, node);
+                if (sibling != null) stack.Push((sibling, parent, depth));
+                var child = Get(_firstChild, node);
+                if (child != null) stack.Push((child, p, depth + 1));
+            }
+            return lines;
+        }
+
         private static void Bind(Type t)
         {
             if (_name != null && _name.DeclaringType!.IsAssignableFrom(t)) return;
