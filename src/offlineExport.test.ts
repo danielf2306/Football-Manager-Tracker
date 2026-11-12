@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets } from './offlineExport';
+import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame } from './offlineExport';
 
 describe('offline export (the in-game plugin\'s import.json)', () => {
   it('carries a player\'s minutes, cards and FM numbers (Postgres or SQLite shapes)', () => {
@@ -75,5 +75,15 @@ describe('offline export of tables and knockout trees', () => {
     expect(b).toMatchObject({ saveKey: 'app-2', competition: 'State Cup' });
     expect((b.ties as any[]).map((t) => `${t.round_key}:${t.slot}:${t.home_team}`)).toEqual(['r16:0:A', 'r16:1:C', 'qf:0:A']);
     expect((b.ties as any[])[2]).toMatchObject({ agg_home: 2, agg_away: 1, winner_team: 'A', pens_home: null });
+  });
+});
+
+describe('offline export of the Hall of Fame', () => {
+  it('keeps each entry with a stable id, the numeric value when there is no text', () => {
+    const out = exportHallOfFame([
+      { id: 4, team_name: 'Maccabi Haifa', category: 'legend', player_name: 'Zahi Armeli', value: null, numeric_value: 1995, detail: 'striker', shirt_number: 9, sort_order: 2 },
+      { id: 5, team_name: '', category: 'legend', player_name: 'x' },
+    ]);
+    expect(out).toEqual([{ id: 'app-hof-4', club: 'Maccabi Haifa', category: 'legend', player: 'Zahi Armeli', value: '1995', detail: 'striker', shirt: 9, sort: 2 }]);
   });
 });

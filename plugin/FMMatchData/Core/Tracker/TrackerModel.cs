@@ -12,6 +12,24 @@ namespace FMMatchData.Core.Tracker
         public string? Sub;
     }
 
+    /// <summary>A button that changes data — its Action runs through TrackerActions.Run.</summary>
+    public sealed class ActionButton
+    {
+        public string Label = "";
+        /// <summary>"merge:&lt;keep&gt;|&lt;merge&gt;", "notsame:a|b", "match.save:&lt;id&gt;", "match.delete:&lt;id&gt;", "match.restore:&lt;id&gt;", "hof.save:&lt;id|new&gt;", "hof.delete:&lt;id&gt;".</summary>
+        public string Action = "";
+        public string? Tone;
+    }
+
+    /// <summary>A text box of an edit form (Options = the only allowed values, shown as choices).</summary>
+    public sealed class Field
+    {
+        public string Key = "";
+        public string Label = "";
+        public string Value = "";
+        public List<string>? Options;
+    }
+
     /// <summary>One line of a list: text on the left, a value on the right; Open = what a click opens.</summary>
     public sealed class Line
     {
@@ -21,6 +39,8 @@ namespace FMMatchData.Core.Tracker
         public string? Tone;
         /// <summary>"match:&lt;id&gt;" / "player:&lt;name&gt;" / "club:&lt;name&gt;" — a click opens it; null = not clickable.</summary>
         public string? Open;
+        /// <summary>Buttons at the end of the line (Same player / Different, Restore, Edit …).</summary>
+        public List<ActionButton> Actions = new();
     }
 
     public sealed class Column
@@ -55,7 +75,7 @@ namespace FMMatchData.Core.Tracker
     /// <summary>
     /// One block of a page. Kind: "tiles" (KPI tiles), "lines" (a titled list),
     /// "table" (columns + rows), "form" (a W/D/L strip, Form = "WWDLW…"), "note" (a sentence),
-    /// "bars" (a list of horizontal bars).
+    /// "bars" (a list of horizontal bars), "edit" (a form: Fields + Actions, which send the fields).
     /// </summary>
     public sealed class Block
     {
@@ -66,6 +86,8 @@ namespace FMMatchData.Core.Tracker
         public List<Column> Columns = new();
         public List<TableRowView> Rows = new();
         public List<Bar> Bars = new();
+        public List<Field> Fields = new();
+        public List<ActionButton> Actions = new();
         public string Form = "";
         public string Note = "";
 
@@ -96,7 +118,7 @@ namespace FMMatchData.Core.Tracker
     {
         public static readonly (string Id, string Label)[] All =
         {
-            ("home", "Home"), ("matches", "Matches"), ("squad", "Squad"), ("stats", "Stats"), ("records", "Records"),
+            ("home", "Home"), ("matches", "Matches"), ("squad", "Squad"), ("stats", "Stats"), ("records", "Records"), ("data", "Data"),
         };
 
         /// <summary>Each tab's sections — the app's screens kept in SCOPE.md, the first is the default.</summary>
@@ -111,7 +133,8 @@ namespace FMMatchData.Core.Tracker
                 ("league", "League analysis"), ("streaks", "Streaks & records"), ("projections", "Projections"),
                 ("partnerships", "Lineup & partnerships"), ("rivals", "Rivals"), ("stadiums", "Stadiums"),
             },
-            ["records"] = new[] { ("records", "Records"), ("compare", "Compare seasons"), ("trends", "Per season"), ("career", "Career") },
+            ["records"] = new[] { ("records", "Records"), ("compare", "Compare seasons"), ("trends", "Per season"), ("career", "Career"), ("hof", "Hall of Fame") },
+            ["data"] = new[] { ("names", "Check names"), ("merge", "Merge players"), ("deleted", "Deleted matches"), ("aliases", "Remembered names") },
         };
     }
 }

@@ -144,3 +144,19 @@ export function exportBrackets(brackets: any[], ties: any[]): Record<string, unk
   }
   return out;
 }
+
+/** The clubs' Hall of Fame (hall_of_fame) in the plugin's HofEntry shape — its ids stay, so a re-import never doubles one. */
+export function exportHallOfFame(rows: any[]): Record<string, unknown>[] {
+  return rows
+    .filter((r) => s(r.team_name) && s(r.category))
+    .map((r) => ({
+      id: `app-hof-${r.id}`,
+      club: String(r.team_name),
+      category: String(r.category),
+      player: s(r.player_name),
+      value: s(r.value) ?? (n(r.numeric_value) ? String(n(r.numeric_value)) : undefined),
+      detail: s(r.detail),
+      shirt: n(r.shirt_number),
+      sort: n(r.sort_order) ?? 0,
+    }));
+}

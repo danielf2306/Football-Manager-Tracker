@@ -48,8 +48,13 @@ namespace FMMatchData
 
                 var m = MatchMerge.FromWhistle(parsed, MatchParser.OurTeamName(rec) ?? HeadToHead.LastClub, competition, date);
                 if (m.Opponent.Length == 0) { Plugin.Log.LogWarning("Recorder: the opponent's name wasn't found in the commentary — match not stored"); return; }
-                var added = Data.Record(m);
-                Plugin.Log.LogInfo(added
+                var result = Data.Record(m);
+                if (result.StartsWith("foreign"))
+                {
+                    Plugin.Log.LogInfo($"Not recorded — {m.Club} {m.GoalsFor}-{m.GoalsAgainst} {m.Opponent} isn't your match ({result.Substring(9)})");
+                    return;
+                }
+                Plugin.Log.LogInfo(result == "added"
                     ? $"Recorded {m.Club} {m.GoalsFor}-{m.GoalsAgainst} {m.Opponent} ({m.Venue}{(m.Competition != null ? ", " + m.Competition : "")}, {date ?? "no date"}) → history.json"
                     : $"Already in the history: {m.Club} {m.GoalsFor}-{m.GoalsAgainst} {m.Opponent}");
                 // Its Full-Time Report completes it: ratings, both teams' stats, player numbers.

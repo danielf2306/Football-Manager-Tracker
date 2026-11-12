@@ -138,6 +138,19 @@ namespace FMMatchData.Core
         [JsonPropertyName("is_user_edited")] public int IsUserEdited { get; set; }
     }
 
+    /// <summary>One Hall of Fame entry of a club (the app's hall_of_fame row): a trophy, a legend, a record …</summary>
+    public sealed class HofEntry
+    {
+        [JsonPropertyName("id")] public string Id { get; set; } = "";
+        [JsonPropertyName("club")] public string Club { get; set; } = "";
+        [JsonPropertyName("category")] public string Category { get; set; } = "";
+        [JsonPropertyName("player")] public string? Player { get; set; }
+        [JsonPropertyName("value")] public string? Value { get; set; }
+        [JsonPropertyName("detail")] public string? Detail { get; set; }
+        [JsonPropertyName("shirt")] public int? Shirt { get; set; }
+        [JsonPropertyName("sort")] public int Sort { get; set; }
+    }
+
     /// <summary>A league table (or one group of a cup) as FM showed it at one point of a season.</summary>
     public sealed class StoredTable
     {
@@ -177,6 +190,14 @@ namespace FMMatchData.Core
         [JsonPropertyName("squads")] public List<StoredSquad> Squads { get; set; } = new();
         [JsonPropertyName("transfers")] public List<StoredTransfer> Transfers { get; set; } = new();
         [JsonPropertyName("fixtures")] public List<StoredFixture> Fixtures { get; set; } = new();
+        // ── data fixes (0.9.0, Core/DataFixes) ──
+        /// <summary>Names merged away → the name kept (keyed by NormName); applied to every match stored after.</summary>
+        [JsonPropertyName("nameAliases")] public Dictionary<string, string> NameAliases { get; set; } = new();
+        /// <summary>Pairs of names confirmed as two different players (NormName, sorted) — never suggested again.</summary>
+        [JsonPropertyName("notSame")] public List<List<string>> NotSame { get; set; } = new();
+        /// <summary>Deleted matches, restorable.</summary>
+        [JsonPropertyName("deleted")] public List<StoredMatch> Deleted { get; set; } = new();
+        [JsonPropertyName("hallOfFame")] public List<HofEntry> HallOfFame { get; set; } = new();
     }
 
     /// <summary>What the app's GET /api/offline-export hands out, once.</summary>
@@ -188,6 +209,7 @@ namespace FMMatchData.Core
         [JsonPropertyName("real")] public List<RealRecord> Real { get; set; } = new();
         [JsonPropertyName("tables")] public List<StoredTable> Tables { get; set; } = new();
         [JsonPropertyName("brackets")] public List<StoredBracket> Brackets { get; set; } = new();
+        [JsonPropertyName("hallOfFame")] public List<HofEntry> HallOfFame { get; set; } = new();
     }
 
     public static class Store
@@ -253,6 +275,8 @@ namespace FMMatchData.Core
             foreach (var b in e.Brackets)
                 if (!h.Brackets.Any(x => x.SaveKey == b.SaveKey && x.Season == b.Season && x.Competition == b.Competition))
                     h.Brackets.Add(b);
+            foreach (var f in e.HallOfFame)
+                if (!h.HallOfFame.Any(x => x.Id == f.Id)) h.HallOfFame.Add(f);
             return added;
         }
 
