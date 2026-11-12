@@ -526,7 +526,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   redrawn on a click, never under the reader's scroll). Player totals key
   on the FM id, folding rows stored by name before it was known
   (`TrackerBuilder.Totals`). New in-game screens go into the builder as
-  blocks — the renderer stays generic. `GET /api/offline-export`
+  blocks — the renderer stays generic. 0.8.0: each tab has sections
+  (`Tabs.Views`; `TrackerPage.Views` / `View`, drawn as chips) — the Stats
+  tab's ten (`TrackerStats.cs`), By month / Transfers / Season review /
+  Achievements / Compare seasons / Per season / Career (`TrackerExtras.cs`),
+  a `bars` block, and `manager:` / `stadium:` pages. `SCOPE.md` lists what
+  is built and what is still to come. `GET /api/offline-export`
   (`src/offlineExport.ts`) hands out the same fields, and `Store.Import`
   fills an already-imported match from a richer export. It records at the final whistle with FMTrackerBridge's own
   reader / parser, LINKED files (`MatchReading.cs` split out of

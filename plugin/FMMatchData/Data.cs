@@ -346,14 +346,14 @@ namespace FMMatchData
         }
 
         /// <summary>A page of the Tracker window for the save FM is playing (Core.Tracker.TrackerBuilder).</summary>
-        public static Core.Tracker.TrackerPage BuildTracker(string club, string? today, string? season, string tab, string? open)
+        public static Core.Tracker.TrackerPage BuildTracker(string club, string? today, string? season, string tab, string? open, string? view = null)
         {
             lock (Gate)
             {
                 var save = SaveFor(club, today, create: false)
                     ?? History.Saves.Where(x => x.GameVersion == GameVersion && (club.Length == 0 || ClubKey.Same(x.Club, club)))
                         .OrderByDescending(x => SaveResolver.LastDate(History, x.Key)).FirstOrDefault();
-                return Core.Tracker.TrackerBuilder.Build(History, save?.Key ?? "", club, season, tab, open, today);
+                return Core.Tracker.TrackerBuilder.Build(History, save?.Key ?? "", club, season, tab, open, today, view);
             }
         }
 

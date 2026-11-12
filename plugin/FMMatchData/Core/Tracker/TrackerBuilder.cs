@@ -12,23 +12,23 @@ namespace FMMatchData.Core.Tracker
     /// Pure: the plugin only draws what this returns (TrackerWindow.cs). English only — FM
     /// draws Hebrew back to front.
     /// </summary>
-    public static class TrackerBuilder
+    public static partial class TrackerBuilder
     {
-        private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+        internal static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
         // ── small helpers ───────────────────────────────────────────────
 
         public static string ResultOf(StoredMatch m) => m.GoalsFor > m.GoalsAgainst ? "W" : m.GoalsFor < m.GoalsAgainst ? "L" : "D";
-        private static string ToneOf(string r) => r == "W" ? "pos" : r == "L" ? "neg" : "muted";
-        private static string VenueLetter(string v) => v == "home" ? "H" : v == "away" ? "A" : "N";
-        private static string F1(double x) => (Math.Floor(x * 10 + 0.5) / 10).ToString("0.0", Inv);
-        private static string F2(double x) => (Math.Floor(x * 100 + 0.5) / 100).ToString("0.00", Inv);
+        internal static string ToneOf(string r) => r == "W" ? "pos" : r == "L" ? "neg" : "muted";
+        internal static string VenueLetter(string v) => v == "home" ? "H" : v == "away" ? "A" : "N";
+        internal static string F1(double x) => (Math.Floor(x * 10 + 0.5) / 10).ToString("0.0", Inv);
+        internal static string F2(double x) => (Math.Floor(x * 100 + 0.5) / 100).ToString("0.00", Inv);
 
         public static string ShortDate(string? date) =>
             date != null && DateTime.TryParseExact(date.Length >= 10 ? date.Substring(0, 10) : date, "yyyy-MM-dd", Inv, DateTimeStyles.None, out var d)
                 ? d.ToString("d MMM yy", Inv) : "—";
 
-        private static string DayDate(string? date) =>
+        internal static string DayDate(string? date) =>
             date != null && DateTime.TryParseExact(date.Length >= 10 ? date.Substring(0, 10) : date, "yyyy-MM-dd", Inv, DateTimeStyles.None, out var d)
                 ? d.ToString("ddd d MMM", Inv) : "—";
 
@@ -38,13 +38,13 @@ namespace FMMatchData.Core.Tracker
         public static List<StoredMatch> Chrono(IEnumerable<StoredMatch> ms) =>
             ms.OrderBy(m => m.Date ?? "9999").ThenBy(m => m.RecordedAt ?? "").ToList();
 
-        private static string Record(IEnumerable<StoredMatch> ms)
+        internal static string Record(IEnumerable<StoredMatch> ms)
         {
             var l = ms.ToList();
             return $"W{l.Count(m => ResultOf(m) == "W")} D{l.Count(m => ResultOf(m) == "D")} L{l.Count(m => ResultOf(m) == "L")}";
         }
 
-        private static Line MatchLine(StoredMatch m) => new()
+        internal static Line MatchLine(StoredMatch m) => new()
         {
             Text = $"{m.Opponent} ({VenueLetter(m.Venue)})",
             Sub = string.Join(" · ", new[] { m.Competition, ShortDate(m.Date) }.Where(x => !string.IsNullOrEmpty(x))),
@@ -99,7 +99,7 @@ namespace FMMatchData.Core.Tracker
 
         // ── the page ────────────────────────────────────────────────────
 
-        public static TrackerPage Build(History h, string saveKey, string club, string? season, string tab, string? open, string? today)
+        public static TrackerPage Build(History h, string saveKey, string club, string? season, string tab, string? open, string? today, string? view = null)
         {
             var save = h.Saves.FirstOrDefault(s => s.Key == saveKey);
             var all = Chrono(h.Matches.Where(m => m.SaveKey == saveKey));
@@ -125,12 +125,22 @@ namespace FMMatchData.Core.Tracker
             }
 
             if (open != null && OpenPage(page, h, saveKey, all, inSeason, open)) return page;
-            switch (page.Tab)
+            page.Views = Tabs.Views[page.Tab].ToList();
+            page.View = page.Views.Any(v => v.Id == view) ? view : page.Views[0].Id;
+            var ctx = new Ctx { H = h, SaveKey = saveKey, Club = club, Season = season, All = all, Ms = inSeason, Today = today };
+            switch (page.Tab, page.View)
             {
-                case "matches": MatchesTab(page, inSeason); break;
-                case "squad": SquadTab(page, h, saveKey, inSeason); break;
-                case "stats": StatsTab(page, inSeason); break;
-                case "records": RecordsTab(page, h, saveKey, all); break;
+                case ("matches", "months"): MonthsView(page, ctx); break;
+                case ("matches", _): MatchesTab(page, inSeason); break;
+                case ("squad", "transfers"): TransfersView(page, ctx); break;
+                case ("squad", _): SquadTab(page, h, saveKey, inSeason); break;
+                case ("stats", _): StatsView(page, ctx, page.View!); break;
+                case ("records", "compare"): CompareView(page, ctx); break;
+                case ("records", "trends"): TrendsView(page, ctx); break;
+                case ("records", "career"): CareerView(page, ctx); break;
+                case ("records", _): RecordsTab(page, h, saveKey, all); break;
+                case ("home", "review"): ReviewView(page, ctx); break;
+                case ("home", "achievements"): AchievementsView(page, ctx); break;
                 default: HomeTab(page, h, saveKey, club, season, all, inSeason, today); break;
             }
             return page;
@@ -191,7 +201,7 @@ namespace FMMatchData.Core.Tracker
                     && t.Rows.Any(r => ClubKey.Same(r.Team, club)))
                 .OrderByDescending(t => t.Played).ThenByDescending(t => t.ReadAt ?? "").FirstOrDefault();
 
-        private static Block TableBlock(StoredTable t, string club)
+        internal static Block TableBlock(StoredTable t, string club)
         {
             var b = new Block
             {
@@ -289,81 +299,6 @@ namespace FMMatchData.Core.Tracker
             if (totals.Count == 0 && squad == null) page.Blocks.Add(Block.Note_("Squad", "No players this season yet — they come in with the first match, or open Squad → First Team in FM."));
         }
 
-        // ── Stats ───────────────────────────────────────────────────────
-
-        private static void StatsTab(TrackerPage page, List<StoredMatch> ms)
-        {
-            if (ms.Count == 0) { page.Blocks.Add(Block.Note_("Stats", "No matches this season yet.")); return; }
-            string Rec(IEnumerable<StoredMatch> x)
-            {
-                var l = x.ToList();
-                return $"{l.Count}  ·  {Record(l)}  ·  {l.Sum(m => m.GoalsFor)}–{l.Sum(m => m.GoalsAgainst)}";
-            }
-            page.Blocks.Add(Block.Lines_("By competition", ms.GroupBy(m => m.Competition ?? "Other").OrderByDescending(g => g.Count())
-                .Select(g => new Line { Text = g.Key, Value = Rec(g) })));
-            page.Blocks.Add(Block.Lines_("Home and away", new[] { ("home", "Home"), ("away", "Away"), ("neutral", "Neutral") }
-                .Where(v => ms.Any(m => m.Venue == v.Item1)).Select(v => new Line { Text = v.Item2, Value = Rec(ms.Where(m => m.Venue == v.Item1)) })));
-
-            var n = ms.Count;
-            page.Blocks.Add(Block.Lines_("Goals", new[]
-            {
-                new Line { Text = "Scored per game", Value = F2(ms.Sum(m => m.GoalsFor) / (double)n) },
-                new Line { Text = "Conceded per game", Value = F2(ms.Sum(m => m.GoalsAgainst) / (double)n) },
-                new Line { Text = "Clean sheets", Value = ms.Count(m => m.GoalsAgainst == 0).ToString(Inv), Tone = "pos" },
-                new Line { Text = "Failed to score", Value = ms.Count(m => m.GoalsFor == 0).ToString(Inv), Tone = "neg" },
-                new Line { Text = "Both teams scored", Value = ms.Count(m => m.GoalsFor > 0 && m.GoalsAgainst > 0).ToString(Inv) },
-            }));
-
-            // When the goals come, ours and theirs, from the matches whose goals are known.
-            var ours = ms.SelectMany(m => m.Goals ?? new List<StoredGoal>()).Where(g => !g.Missed).ToList();
-            var theirs = ms.SelectMany(m => m.TheirGoals ?? new List<StoredTheirGoal>()).ToList();
-            if (ours.Count + theirs.Count > 0)
-            {
-                var bands = new[] { (1, 15, "1–15'"), (16, 30, "16–30'"), (31, 45, "31–45'"), (46, 60, "46–60'"), (61, 75, "61–75'"), (76, 90, "76–90'"), (91, 200, "90+ / ET") };
-                int Band(int minute) => Array.FindIndex(bands, b => minute >= b.Item1 && minute <= b.Item2);
-                page.Blocks.Add(Block.Lines_("When the goals come (for – against)", bands.Select((b, i) => new Line
-                {
-                    Text = b.Item3, Value = $"{ours.Count(g => Band(Math.Max(1, g.Minute)) == i)} – {theirs.Count(g => Band(Math.Max(1, g.Minute)) == i)}",
-                })));
-                var pens = ours.Count(g => g.Penalty);
-                var og = ours.Count(g => g.OwnGoal);
-                if (pens + og > 0) page.Blocks.Add(Block.Lines_("Our goals", new[]
-                {
-                    new Line { Text = "Penalties scored", Value = pens.ToString(Inv) },
-                    new Line { Text = "Own goals in our favour", Value = og.ToString(Inv) },
-                }));
-            }
-
-            // Both teams' FM numbers, per game over the matches that carry each.
-            var withStats = ms.Where(m => m.TeamStats != null).ToList();
-            if (withStats.Count > 0)
-            {
-                var keys = new[]
-                {
-                    ("possession", "Possession", "%"), ("xg", "xG", ""), ("shots", "Shots", ""), ("shotsOnTarget", "On target", ""),
-                    ("clearCutChances", "Clear-cut chances", ""), ("passAccuracy", "Pass accuracy", "%"), ("corners", "Corners", ""),
-                    ("fouls", "Fouls", ""), ("distance", "Distance (km)", ""),
-                };
-                var lines = new List<Line>();
-                foreach (var (key, label, unit) in keys)
-                {
-                    var us = withStats.Where(m => m.TeamStats!.Us.ContainsKey(key)).Select(m => m.TeamStats!.Us[key]).ToList();
-                    var them = withStats.Where(m => m.TeamStats!.Them.ContainsKey(key)).Select(m => m.TeamStats!.Them[key]).ToList();
-                    if (us.Count == 0) continue;
-                    string Avg(List<double> v) => v.Count == 0 ? "—" : (key == "xg" ? F2(v.Average()) : F1(v.Average())) + unit;
-                    lines.Add(new Line { Text = label, Value = $"{Avg(us)}  –  {Avg(them)}" });
-                }
-                if (lines.Count > 0) page.Blocks.Add(Block.Lines_($"Per game, us – them ({withStats.Count} matches with FM stats)", lines));
-            }
-
-            var totals = Totals(ms);
-            var assisters = totals.Where(t => t.Assists > 0).OrderByDescending(t => t.Assists).ThenByDescending(t => t.Goals).Take(5).ToList();
-            if (assisters.Count > 0) page.Blocks.Add(Block.Lines_("Top assists", assisters.Select(t => new Line { Text = t.Name, Value = t.Assists.ToString(Inv), Open = "player:" + t.Name })));
-            var minRated = Math.Max(3, n / 4);
-            var best = totals.Where(t => t.Rated >= minRated).OrderByDescending(t => t.Avg).Take(5).ToList();
-            if (best.Count > 0) page.Blocks.Add(Block.Lines_($"Best average rating ({minRated}+ rated games)", best.Select(t => new Line { Text = t.Name, Sub = $"{t.Rated} games", Value = F2(t.Avg!.Value), Tone = "gold", Open = "player:" + t.Name })));
-        }
-
         // ── Records (the whole save) ────────────────────────────────────
 
         public sealed class Run { public int Length; public string? From, To; }
@@ -458,6 +393,12 @@ namespace FMMatchData.Core.Tracker
                     return true;
                 case "club":
                     ClubPage(page, all, arg);
+                    return true;
+                case "manager":
+                    ManagerPage(page, all, arg);
+                    return true;
+                case "stadium":
+                    StadiumPage(page, all, arg);
                     return true;
             }
             return false;

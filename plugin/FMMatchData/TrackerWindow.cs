@@ -31,6 +31,8 @@ namespace FMMatchData
 
         private static string _tab = "home";
         private static string? _season;
+        /// <summary>The section shown in each tab (Tabs.Views), remembered while FM runs.</summary>
+        private static readonly Dictionary<string, string> _views = new();
         private static readonly List<string> _opened = new();
         private static string _club = "";
         private static string? _today;
@@ -197,7 +199,7 @@ namespace FMMatchData
             GameUi.Clear(_panel);
             var open = _opened.Count > 0 ? _opened[^1] : null;
             TrackerPage page;
-            try { page = Data.BuildTracker(_club, _today, _season, _tab, open); }
+            try { page = Data.BuildTracker(_club, _today, _season, _tab, open, _views.GetValueOrDefault(_tab)); }
             catch (Exception e)
             {
                 Plugin.Log.LogError("[tracker] building the page failed: " + e);
@@ -267,6 +269,31 @@ namespace FMMatchData
             }
             GameUi.Add(_panel, bar);
 
+            // The tab's sections (sub-tabs), wrapping onto a second line when they don't fit.
+            if (!page.Detail && page.Views.Count > 1)
+            {
+                var views = GameUi.El();
+                GameUi.Row(views);
+                GameUi.Enum(views, "flexWrap", "Wrap", 1); // Wrap
+                GameUi.Pad(views, 6, 18);
+                GameUi.BorderBottom(views, 1, Panel);
+                foreach (var (id, label) in page.Views)
+                {
+                    var active = id == page.View;
+                    var chip = Clickable(() => Go(() => _views[_tab] = id));
+                    GameUi.Pad(chip, 4, 10);
+                    GameUi.Radius(chip, 10);
+                    GameUi.Px(chip, "marginRight", 6);
+                    GameUi.Px(chip, "marginTop", 2);
+                    GameUi.Px(chip, "marginBottom", 2);
+                    GameUi.Border(chip, 1, active ? Tones.Accent : Panel);
+                    if (active) GameUi.Bg(chip, Tones.Accent, 0.18f);
+                    GameUi.Add(chip, Text(label, 12, active ? Tones.Ink : Tones.Muted, active, "sitext label-sm content-no-wrap"));
+                    GameUi.Add(views, chip);
+                }
+                GameUi.Add(_panel, views);
+            }
+
             var scroll = GameUi.El("UnityEngine.UIElements.ScrollView");
             GameUi.Grow(scroll, 1);
             GameUi.Shrink(scroll, 1);
@@ -296,6 +323,7 @@ namespace FMMatchData
                 case "tiles": Tiles(body, b); break;
                 case "form": Form(body, b); break;
                 case "table": Table(body, b); break;
+                case "bars": Bars(body, b); break;
                 case "note":
                     Heading(body, b.Title);
                     var n = Text(b.Note, 14, Tones.Muted);
@@ -371,6 +399,51 @@ namespace FMMatchData
                     GameUi.Px(v, "marginLeft", 12);
                     GameUi.Add(row, v);
                 }
+                GameUi.Add(body, row);
+            }
+        }
+
+        private static void Bars(object body, Block b)
+        {
+            Heading(body, b.Title);
+            foreach (var bar in b.Bars)
+            {
+                Opener(bar.Open, out var click);
+                var row = click != null ? Clickable(click) : GameUi.El();
+                GameUi.Row(row); GameUi.Center(row);
+                GameUi.Pad(row, 4, 4);
+                var label = GameUi.El();
+                GameUi.Px(label, "width", 260);
+                GameUi.Add(label, Text(bar.Label, 13, Tones.Ink, false, "sitext label-md content-no-wrap"));
+                GameUi.Add(row, label);
+                var track = GameUi.El();
+                GameUi.Row(track);
+                GameUi.Grow(track, 1);
+                GameUi.Px(track, "height", 12);
+                GameUi.Radius(track, 6);
+                GameUi.Bg(track, TileBg);
+                var fraction = (float)Math.Max(0, Math.Min(1, bar.Fraction));
+                if (fraction > 0)
+                {
+                    var fill = GameUi.El();
+                    GameUi.Grow(fill, fraction);
+                    GameUi.Radius(fill, 6);
+                    GameUi.Bg(fill, bar.Tone != null ? Tones.Of(bar.Tone) : Tones.Accent, 0.85f);
+                    GameUi.Add(track, fill);
+                }
+                if (fraction < 1)
+                {
+                    var rest = GameUi.El();
+                    GameUi.Grow(rest, 1 - fraction);
+                    GameUi.Add(track, rest);
+                }
+                GameUi.Add(row, track);
+                var value = GameUi.El();
+                GameUi.Px(value, "width", 120);
+                GameUi.Row(value);
+                GameUi.Enum(value, "justifyContent", "Justify", 2); // FlexEnd
+                GameUi.Add(value, Text(bar.Value, 13, bar.Tone != null ? Tones.Of(bar.Tone) : Tones.Ink, true, "sitext label-md content-no-wrap"));
+                GameUi.Add(row, value);
                 GameUi.Add(body, row);
             }
         }
