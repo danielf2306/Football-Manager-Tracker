@@ -43,8 +43,8 @@ public class TrackerTests
         return h;
     }
 
-    private static TrackerPage Page(string tab = "home", string? open = null, string? season = null) =>
-        TrackerBuilder.Build(Sample(), Save, Club, season, tab, open, "2026-09-12");
+    private static TrackerPage Page(string tab = "home", string? open = null, string? season = null, string? view = null) =>
+        TrackerBuilder.Build(Sample(), Save, Club, season, tab, open, "2026-09-12", view);
 
     [Fact]
     public void HomeShowsTheSeasonAtAGlance()
@@ -96,7 +96,7 @@ public class TrackerTests
         var when = p.Blocks.Single(b => b.Title.StartsWith("When the goals come")).Lines;
         Assert.Equal("1 – 0", when[0].Value);   // 12' ours
         Assert.Equal("0 – 1", when[1].Value);   // 30' theirs
-        var perGame = p.Blocks.Single(b => b.Title.StartsWith("Per game")).Lines;
+        var perGame = Page("stats", view: "style").Blocks.Single(b => b.Title.StartsWith("Per game")).Lines;
         Assert.Equal(("Possession", "60.0%  –  40.0%"), (perGame[0].Text, perGame[0].Value));
     }
 
@@ -160,5 +160,117 @@ public class TrackerTests
         };
         var t = Assert.Single(TrackerBuilder.Totals(ms));
         Assert.Equal((2, 3), (t.Apps, t.Goals));
+    }
+
+    [Fact]
+    public void EveryTabHasItsSections()
+    {
+        foreach (var (tab, _) in Tabs.All)
+            foreach (var (view, _) in Tabs.Views[tab])
+            {
+                var p = Page(tab, view: view);
+                Assert.Equal(view, p.View);
+                Assert.NotEmpty(p.Blocks);
+            }
+        Assert.Equal("overview", Page("home", view: "nonsense").View);
+    }
+
+    [Fact]
+    public void MatchAnalysisReadsTheTimeline()
+    {
+        var p = Page("stats");
+        var tiles = p.Blocks.First(b => b.Kind == "tiles").Tiles;
+        Assert.Equal(("1.75", "50%"), (tiles[0].Value, tiles[1].Value));   // 7 pts from 4 games, 2 of 4 won
+        var scores = p.Blocks.Single(b => b.Title == "Most common scores").Bars;
+        Assert.Equal(4, scores.Count);
+        var first = p.Blocks.Single(b => b.Title.StartsWith("First goal")).Lines;
+        Assert.Equal("W1 D0 L0", first[0].Value);   // 3-0: every goal known, we scored first
+        Assert.Equal("W0 D0 L1", first[1].Value);   // 0-2 Celtic
+    }
+
+    [Fact]
+    public void PlayersGoalsAndForm()
+    {
+        var goals = Page("stats", view: "goals").Blocks.First(b => b.Kind == "table").Rows;
+        Assert.Equal(("Kani", "4", "1", "1", "5"), (goals[0].Cells[0], goals[0].Cells[1], goals[0].Cells[2], goals[0].Cells[3], goals[0].Cells[4]));
+        Assert.Equal("1.25", goals[0].Cells[6]);   // 5 G+A in 360 min
+        var form = Page("stats", view: "form").Blocks.Single().Rows;
+        Assert.Equal(new[] { "Kani", "Lavi" }, form.Select(r => r.Cells[0]));   // Glazer: rated in only 2 of the last 4
+        Assert.Equal("8.4  7.1  6.2  7.8", form[0].Cells[1]);
+    }
+
+    [Fact]
+    public void LeagueAndProjections()
+    {
+        var league = Page("stats", view: "league");
+        Assert.Equal("1st", league.Blocks[0].Tiles[0].Value);
+        Assert.Equal("+1", league.Blocks[0].Tiles[2].Value);   // 7 vs 6
+        // A 14-club league: 26 games; 7 pts from 3 games → 7 + 7/3 × 23 ≈ 61.
+        var h = Sample();
+        var t = h.Tables.Single();
+        for (var i = 3; i <= 14; i++) t.Rows.Add(new TableRowDto { Position = i, Team = "Club " + i, Played = 3, Points = 3 });
+        var proj = TrackerBuilder.Build(h, Save, Club, null, "stats", null, "2026-09-12", "projections");
+        Assert.Equal("1st", proj.Blocks[0].Tiles[0].Value);
+        Assert.Equal(("61", "over 26 games"), (proj.Blocks[0].Tiles[1].Value, proj.Blocks[0].Tiles[1].Sub));
+        Assert.True(proj.Blocks[1].Rows[0].Us);
+    }
+
+    [Fact]
+    public void StreaksPartnershipsRivals()
+    {
+        var streaks = Page("stats", view: "streaks");
+        Assert.Equal("1", streaks.Blocks.Single(b => b.Title == "Going now").Lines.Single(l => l.Text == "Wins").Value);
+        var pairs = Page("stats", view: "partnerships").Blocks.First(b => b.Kind == "bars").Bars;
+        Assert.Equal("Lavi → Kani", pairs.Single().Label);
+        var rivals = Page("stats", view: "rivals").Blocks.First().Rows;
+        Assert.Equal(("Hapoel Haifa", "2", "3 · W3 D0 L0"), (rivals[0].Cells[0], rivals[0].Cells[1], rivals[0].Cells[6]));
+    }
+
+    [Fact]
+    public void ByMonthTransfersReview()
+    {
+        var months = Page("matches", view: "months").Blocks.First().Rows;
+        Assert.Equal(new[] { "August 2026", "September 2026" }, months.Select(r => r.Cells[0]));
+        Assert.Equal(("W1 D1 L0", "Kani (3)"), (months[0].Cells[2], months[0].Cells[4]));
+
+        var h = Sample();
+        h.Transfers.Add(new StoredTransfer { SaveKey = Save, Season = "2026/27", Direction = "in", Name = "New Guy", Club = "Ajax", Fee = 2_500_000, Date = "2026-07-10" });
+        h.Transfers.Add(new StoredTransfer { SaveKey = Save, Season = "2026/27", Direction = "out", Name = "Old Guy", Club = "Gent", Fee = 1_000_000 });
+        var t = TrackerBuilder.Build(h, Save, Club, null, "squad", null, "2026-09-12", "transfers");
+        Assert.Equal(new[] { "1", "1", "2.5M", "1.0M", "−1.5M" }, t.Blocks[0].Tiles.Select(x => x.Value));
+        Assert.Equal("from Ajax · 10 Jul 26", t.Blocks.Single(b => b.Title == "In").Lines[0].Sub);
+
+        var review = Page("home", view: "review");
+        Assert.Equal("1st", review.Blocks[0].Tiles[2].Value);
+        Assert.Equal("League now", review.Blocks[0].Tiles[2].Label);   // the season isn't over
+        Assert.Contains(review.Blocks.Single(b => b.Title == "The season's players").Lines, l => l.Text == "Top scorer" && l.Value == "Kani · 4");
+    }
+
+    [Fact]
+    public void AchievementsCompareCareerAndOpenedPages()
+    {
+        var h = Sample();
+        h.Brackets.Add(new StoredBracket { SaveKey = Save, Season = "2025/26", Competition = "State Cup", Ties = { new BracketTie { RoundKey = "final", HomeTeam = Club, AwayTeam = "Bnei Sakhnin", WinnerTeam = Club } } });
+        var c = new Ctx { H = h, SaveKey = Save, Club = Club, All = TrackerBuilder.Chrono(h.Matches), Today = "2026-09-12" };
+        var ach = TrackerBuilder.Achievements(c);
+        Assert.Contains(ach, l => l.Text == "State Cup winners" && l.Sub == "2025/26");
+        Assert.Contains(ach, l => l.Text == "Top of the Ligat Ha'Al" && l.Sub!.Contains("so far"));
+        Assert.Contains(ach, l => l.Text == "Kani — 3 goals" && l.Value == "Hat-trick");
+        Assert.Contains(ach, l => l.Text == "5-0 vs Hapoel Haifa");
+
+        var compare = Page("records", view: "compare").Blocks.Single().Rows;
+        Assert.Equal(("2026/27", "1.75"), (compare[0].Cells[0], compare[0].Cells[2]));
+        var career = TrackerBuilder.Build(h, Save, Club, null, "records", null, "2026-09-12", "career");
+        Assert.Equal("1", career.Blocks[0].Tiles[3].Value);   // the cup; the league is only "so far"
+
+        h.Matches[0].OpponentManager = "R. Kozuch";
+        h.Matches[3].OpponentManager = "R. Kozuch";
+        h.Matches[0].Stadium = h.Matches[2].Stadium = "Sammy Ofer";
+        h.Matches[0].Attendance = 30000;
+        var manager = TrackerBuilder.Build(h, Save, Club, null, "stats", "manager:R. Kozuch", "2026-09-12");
+        Assert.Equal(new[] { "2", "0", "0" }, manager.Blocks[0].Tiles.Take(3).Select(x => x.Value));
+        var ground = TrackerBuilder.Build(h, Save, Club, null, "stats", "stadium:Sammy Ofer", "2026-09-12");
+        Assert.Equal("2 matches in this save", ground.Subtitle);
+        Assert.Equal("30,000", ground.Blocks.Single(b => b.Title == "Crowds").Lines[0].Value);
     }
 }

@@ -32,6 +32,16 @@ namespace FMMatchData.Core.Tracker
         public bool Numeric;
     }
 
+    /// <summary>One bar of a bar list: a label, its value as text, and how full (0–1).</summary>
+    public sealed class Bar
+    {
+        public string Label = "";
+        public string Value = "";
+        public double Fraction;
+        public string? Tone;
+        public string? Open;
+    }
+
     public sealed class TableRowView
     {
         public List<string> Cells = new();
@@ -44,7 +54,8 @@ namespace FMMatchData.Core.Tracker
 
     /// <summary>
     /// One block of a page. Kind: "tiles" (KPI tiles), "lines" (a titled list),
-    /// "table" (columns + rows), "form" (a W/D/L strip, Form = "WWDLW…"), "note" (a sentence).
+    /// "table" (columns + rows), "form" (a W/D/L strip, Form = "WWDLW…"), "note" (a sentence),
+    /// "bars" (a list of horizontal bars).
     /// </summary>
     public sealed class Block
     {
@@ -54,11 +65,13 @@ namespace FMMatchData.Core.Tracker
         public List<Line> Lines = new();
         public List<Column> Columns = new();
         public List<TableRowView> Rows = new();
+        public List<Bar> Bars = new();
         public string Form = "";
         public string Note = "";
 
         public static Block Lines_(string title, IEnumerable<Line> lines) => new() { Kind = "lines", Title = title, Lines = new List<Line>(lines) };
         public static Block Note_(string title, string note) => new() { Kind = "note", Title = title, Note = note };
+        public static Block Bars_(string title, IEnumerable<Bar> bars) => new() { Kind = "bars", Title = title, Bars = new List<Bar>(bars) };
     }
 
     /// <summary>A whole page of the Tracker window: a tab of a season, or a match / player opened from one.</summary>
@@ -73,6 +86,9 @@ namespace FMMatchData.Core.Tracker
         public string Tab = "home";
         /// <summary>Set on an opened page (a back button returns to Tab's list).</summary>
         public bool Detail;
+        /// <summary>The tab's sections (sub-tabs) and the one shown.</summary>
+        public List<(string Id, string Label)> Views = new();
+        public string? View;
         public List<Block> Blocks = new();
     }
 
@@ -81,6 +97,21 @@ namespace FMMatchData.Core.Tracker
         public static readonly (string Id, string Label)[] All =
         {
             ("home", "Home"), ("matches", "Matches"), ("squad", "Squad"), ("stats", "Stats"), ("records", "Records"),
+        };
+
+        /// <summary>Each tab's sections — the app's screens kept in SCOPE.md, the first is the default.</summary>
+        public static readonly Dictionary<string, (string Id, string Label)[]> Views = new()
+        {
+            ["home"] = new[] { ("overview", "Overview"), ("review", "Season review"), ("achievements", "Achievements") },
+            ["matches"] = new[] { ("list", "All matches"), ("months", "By month") },
+            ["squad"] = new[] { ("players", "Players"), ("transfers", "Transfers") },
+            ["stats"] = new[]
+            {
+                ("analysis", "Match analysis"), ("style", "Playing style"), ("goals", "Players · Goals"), ("form", "Players · Form"),
+                ("league", "League analysis"), ("streaks", "Streaks & records"), ("projections", "Projections"),
+                ("partnerships", "Lineup & partnerships"), ("rivals", "Rivals"), ("stadiums", "Stadiums"),
+            },
+            ["records"] = new[] { ("records", "Records"), ("compare", "Compare seasons"), ("trends", "Per season"), ("career", "Career") },
         };
     }
 }
