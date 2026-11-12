@@ -13,7 +13,7 @@ namespace FMMatchData
     {
         public const string Guid = "com.fmstats.matchdata";
         public const string Name = "FM Match Data";
-        public const string Version = "0.4.0";
+        public const string Version = "0.4.1";
     }
 
     /// <summary>
@@ -46,9 +46,9 @@ namespace FMMatchData
             var afterMatch = Config.Bind("Screens", "ReadReportAfterMatch", true,
                 "After a match, wait for its Full-Time Report and add the ratings, both teams' stats and every player's numbers to the match.");
             var autoRead = Config.Bind("Screens", "AutoRead", true,
-                "Read every screen by itself — match reports, Player Stats, league tables, cup rounds — soon after it opens and every so often (never during a match). No key needed.");
+                "Read every screen by itself — match reports, Player Stats, league tables, cup rounds — 0.3 s after it opens (again at 0.8, 2 and 5 s) and every so often (never during a match). No key needed.");
             var autoEvery = Config.Bind("Screens", "AutoReadSeconds", 20,
-                "How often an open screen is read again when it hasn't changed (it's read soon after every screen change anyway). Doubles by itself on a slow PC.");
+                "How often an open screen is read again when it hasn't changed (it's read right after every screen change anyway). Doubles by itself on a slow PC.");
             var screenKey = Config.Bind("Screens", "Key", 0x2D,
                 "Fallback: Windows virtual-key code that saves the screen on show right now, and says what it did (0x2D = INS, the same key as FMTrackerBridge, so one press feeds both; 0 = off). Not needed with AutoRead.");
             var toasts = Config.Bind("Screens", "PopUps", true, "Show a short pop-up in FM when a screen was saved.");
