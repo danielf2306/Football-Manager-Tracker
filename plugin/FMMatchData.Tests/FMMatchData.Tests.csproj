@@ -17,7 +17,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="../FMMatchData/Core/*.cs" Link="Core/%(Filename)%(Extension)" />
+    <Compile Include="../FMMatchData/Core/**/*.cs" Link="Core/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- The whistle recording's shape (MatchMerge.FromWhistle) — pure data classes. -->
+    <Compile Include="../FMTrackerBridge/Models.cs" Link="Shared/Models.cs" />
   </ItemGroup>
 
   <ItemGroup>

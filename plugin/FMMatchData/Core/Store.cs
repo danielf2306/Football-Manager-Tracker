@@ -22,6 +22,54 @@ namespace FMMatchData.Core
         [JsonPropertyName("goals")] public int Goals { get; set; }
         [JsonPropertyName("assists")] public int Assists { get; set; }
         [JsonPropertyName("rating")] public double? Rating { get; set; }
+        // ── from 0.2.0: the whistle recording, the Full-Time Report and the Player Stats screen ──
+        [JsonPropertyName("fmId")] public int? FmId { get; set; }
+        [JsonPropertyName("fullName")] public string? FullName { get; set; }
+        [JsonPropertyName("position")] public string? Position { get; set; }
+        [JsonPropertyName("started")] public bool? Started { get; set; }
+        [JsonPropertyName("minutes")] public int? Minutes { get; set; }
+        [JsonPropertyName("subOn")] public int? SubOn { get; set; }
+        [JsonPropertyName("subOff")] public int? SubOff { get; set; }
+        /// <summary>null = unknown (FM27's report rows don't say), 0 = none.</summary>
+        [JsonPropertyName("yellow")] public int? Yellow { get; set; }
+        [JsonPropertyName("red")] public int? Red { get; set; }
+        [JsonPropertyName("yellowMinute")] public int? YellowMinute { get; set; }
+        [JsonPropertyName("redMinute")] public int? RedMinute { get; set; }
+        /// <summary>Every other number FM gives for him in this match, by FM's key (xG, passes, tackles …).</summary>
+        [JsonPropertyName("stats")] public Dictionary<string, double>? Stats { get; set; }
+    }
+
+    /// <summary>One of our goals (or a penalty we missed).</summary>
+    public sealed class StoredGoal
+    {
+        [JsonPropertyName("scorer")] public string Scorer { get; set; } = "";
+        [JsonPropertyName("assist")] public string? Assist { get; set; }
+        [JsonPropertyName("minute")] public int Minute { get; set; }
+        [JsonPropertyName("ownGoal")] public bool OwnGoal { get; set; }
+        [JsonPropertyName("penalty")] public bool Penalty { get; set; }
+        /// <summary>A penalty we missed — not a goal.</summary>
+        [JsonPropertyName("missed")] public bool Missed { get; set; }
+    }
+
+    /// <summary>A goal they scored against us.</summary>
+    public sealed class StoredTheirGoal
+    {
+        [JsonPropertyName("scorer")] public string Scorer { get; set; } = "";
+        [JsonPropertyName("minute")] public int Minute { get; set; }
+        [JsonPropertyName("penalty")] public bool Penalty { get; set; }
+    }
+
+    /// <summary>One of their players as the report rated him.</summary>
+    public sealed class StoredTheirPlayer
+    {
+        [JsonPropertyName("name")] public string Name { get; set; } = "";
+        [JsonPropertyName("fullName")] public string? FullName { get; set; }
+        [JsonPropertyName("shirt")] public int? Shirt { get; set; }
+        [JsonPropertyName("rating")] public double? Rating { get; set; }
+        [JsonPropertyName("goals")] public int Goals { get; set; }
+        [JsonPropertyName("assists")] public int Assists { get; set; }
+        [JsonPropertyName("red")] public bool Red { get; set; }
+        [JsonPropertyName("sub")] public bool Sub { get; set; }
     }
 
     /// <summary>One match of the club you manage, recorded in FM or imported from the app.</summary>
@@ -43,9 +91,32 @@ namespace FMMatchData.Core
         [JsonPropertyName("players")] public List<StoredPlayer> Players { get; set; } = new();
         /// <summary>One entry per goal they scored against us.</summary>
         [JsonPropertyName("theirScorers")] public List<string> TheirScorers { get; set; } = new();
-        /// <summary>"fm" (recorded by this plugin) or "app" (imported).</summary>
+        /// <summary>"fm" (recorded by this plugin), "report" (made from a Full-Time Report) or "app" (imported).</summary>
         [JsonPropertyName("source")] public string Source { get; set; } = "fm";
         [JsonPropertyName("recordedAt")] public string? RecordedAt { get; set; }
+
+        // ── from 0.2.0 ──
+        [JsonPropertyName("competitionId")] public long? CompetitionId { get; set; }
+        [JsonPropertyName("stadium")] public string? Stadium { get; set; }
+        /// <summary>As FM shows him: initial + surname ("R. Kozuch").</summary>
+        [JsonPropertyName("opponentManager")] public string? OpponentManager { get; set; }
+        [JsonPropertyName("attendance")] public int? Attendance { get; set; }
+        [JsonPropertyName("weather")] public string? Weather { get; set; }
+        [JsonPropertyName("potm")] public string? Potm { get; set; }
+        [JsonPropertyName("potmRating")] public double? PotmRating { get; set; }
+        /// <summary>Both teams' stats, ours first (possession, xg, shots, passes … — ReportParser.TeamStatKeys).</summary>
+        [JsonPropertyName("teamStats")] public TeamStatLines? TeamStats { get; set; }
+        [JsonPropertyName("goals")] public List<StoredGoal>? Goals { get; set; }
+        [JsonPropertyName("theirGoals")] public List<StoredTheirGoal>? TheirGoals { get; set; }
+        [JsonPropertyName("theirPlayers")] public List<StoredTheirPlayer>? TheirPlayers { get; set; }
+        /// <summary>Which FM screens filled this match: "whistle", "report", "player_stats".</summary>
+        [JsonPropertyName("reads")] public List<string>? Reads { get; set; }
+    }
+
+    public sealed class TeamStatLines
+    {
+        [JsonPropertyName("us")] public Dictionary<string, double> Us { get; set; } = new();
+        [JsonPropertyName("them")] public Dictionary<string, double> Them { get; set; } = new();
     }
 
     /// <summary>A real-world all-time record (the app's real_h2h row).</summary>
@@ -70,7 +141,7 @@ namespace FMMatchData.Core
     /// <summary>The whole local history — history.json in the data folder.</summary>
     public sealed class History
     {
-        [JsonPropertyName("version")] public int Version { get; set; } = 1;
+        [JsonPropertyName("version")] public int Version { get; set; } = 2;
         [JsonPropertyName("saves")] public List<SaveInfo> Saves { get; set; } = new();
         [JsonPropertyName("matches")] public List<StoredMatch> Matches { get; set; } = new();
     }
@@ -125,11 +196,22 @@ namespace FMMatchData.Core
             return s;
         }
 
-        /// <summary>Folds an app export in: its saves and matches (deduped by id); returns how many matches were new.</summary>
+        /// <summary>
+        /// Folds an app export in: its saves and matches (deduped by id) — a match already
+        /// stored is completed fill-only (MatchMerge.FillFrom), so importing a newer, richer
+        /// export over an older one adds ratings, minutes and stats; returns how many matches were new.
+        /// </summary>
         public static int Import(History h, AppExport e)
         {
             foreach (var s in e.Saves) EnsureSave(h, s.Key, s.Name, s.GameVersion, s.Club);
-            return e.Matches.Count(m => Add(h, m));
+            var added = 0;
+            foreach (var m in e.Matches)
+            {
+                var have = m.Id.Length > 0 ? h.Matches.FirstOrDefault(x => x.Id == m.Id) : null;
+                if (have != null) MatchMerge.FillFrom(have, m);
+                else if (Add(h, m)) added++;
+            }
+            return added;
         }
 
         /// <summary>"2026-09-14" → "2026/27" (an Israeli season runs July–June).</summary>

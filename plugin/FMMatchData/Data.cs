@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using FMMatchData.Core;
+using FMMatchData.Core.Screens;
 
 namespace FMMatchData
 {
@@ -44,6 +45,7 @@ namespace FMMatchData
                 History = new History();
             }
 
+            History.Version = 2;
             var imported = ImportFromApp();
             Real = LoadReal();
             Persist();
@@ -160,6 +162,95 @@ namespace FMMatchData
             }
             Persist();
             return true;
+        }
+
+        /// <summary>The club you manage in FM's tree, else every club this FM version has saves for.</summary>
+        private static IEnumerable<string> Clubs(string club) =>
+            club.Length > 0 ? new[] { club } : History.Saves.Where(x => x.GameVersion == GameVersion).Select(x => x.Club).Where(c => c.Length > 0).Distinct();
+
+        private static List<StoredMatch> MatchesOf(SaveInfo? save, string club) =>
+            save != null ? History.Matches.Where(m => m.SaveKey == save.Key).ToList()
+                : History.Matches.Where(m => ClubKey.Same(m.Club, club)).ToList();
+
+        private static string Line(StoredMatch m) => $"{m.Club} {m.GoalsFor}-{m.GoalsAgainst} {m.Opponent}{(m.Date != null ? $" ({m.Date})" : "")}";
+
+        /// <summary>
+        /// A Full-Time Report (or its Advanced Stats tab) folded into its match — the one just
+        /// recorded, or an old one — fill-only; a match the history lacks is added when the
+        /// report's goals add up.
+        /// </summary>
+        public static ScreenResult ApplyReport(MatchReport report, string club, string? today)
+        {
+            StoredMatch? m;
+            string? side = null, ourClub = null;
+            int added;
+            bool created = false;
+            lock (Gate)
+            {
+                foreach (var c in Clubs(club))
+                {
+                    side = MatchMerge.OurSide(report, c);
+                    if (side != null) { ourClub = c; break; }
+                }
+                if (side == null || ourClub == null)
+                    return new ScreenResult { Log = $"a report of {report.HomeTeam ?? "?"} v {report.AwayTeam ?? "?"} — not your club's match, nothing stored" };
+                var save = SaveFor(ourClub, today, create: false);
+                m = MatchMerge.FindForReport(MatchesOf(save, ourClub), report, side);
+                if (m != null) added = MatchMerge.ApplyReport(m, report, side);
+                else
+                {
+                    m = MatchMerge.FromReport(report, side, ourClub);
+                    if (m == null)
+                        return new ScreenResult
+                        {
+                            Log = $"report of {report.HomeTeam} {report.HomeGoals}-{report.AwayGoals} {report.AwayTeam} ({report.Date ?? "no date"}): not in the history, and its goal list doesn't add up — not added",
+                            Toast = "Match not in the history",
+                            Detail = "Its report doesn't list every goal, so it wasn't added",
+                            Tone = "muted",
+                        };
+                    save ??= SaveFor(ourClub, today ?? report.Date, create: true);
+                    m.SaveKey = save?.Key ?? "";
+                    created = Store.Add(History, m);
+                    added = created ? 1 : 0;
+                }
+            }
+            if (added > 0) Persist();
+            if (created)
+                return new ScreenResult { Log = $"added from its report: {Line(m)}", Toast = "Match added from its report", Detail = Line(m) };
+            return added > 0
+                ? new ScreenResult { Log = $"report → {Line(m)}: {added} values added", Toast = "Match report saved", Detail = $"{Line(m)} · {added} new values" }
+                : new ScreenResult { Log = $"report → {Line(m)}: nothing new", Toast = "Already saved", Detail = Line(m), Tone = "muted" };
+        }
+
+        /// <summary>FM27's Player Stats screen folded into the match it belongs to (found by the ratings).</summary>
+        public static ScreenResult ApplyPlayerStats(PlayerStatsScreen screen, string club, string? today)
+        {
+            StoredMatch? m = null;
+            int added = 0;
+            lock (Gate)
+            {
+                foreach (var c in Clubs(club))
+                {
+                    var pool = MatchesOf(SaveFor(c, today, create: false), c);
+                    var id = PlayerStatsParser.PickMatch(screen, MatchMerge.StatsRows(pool));
+                    if (id == null) continue;
+                    m = pool.First(x => x.Id == id);
+                    added = MatchMerge.ApplyPlayerStats(m, screen);
+                    break;
+                }
+            }
+            if (m == null)
+                return new ScreenResult
+                {
+                    Log = $"Player Stats screen ({screen.Players.Count} players): no stored match has these ratings — record the match (or read its report) first",
+                    Toast = "Which match is this?",
+                    Detail = "No saved match has these ratings — open its Full-Time Report and press the key first",
+                    Tone = "muted",
+                };
+            if (added > 0) Persist();
+            return added > 0
+                ? new ScreenResult { Log = $"player stats → {Line(m)}: {added} values added", Toast = "Player stats saved", Detail = $"{Line(m)} · {added} new values" }
+                : new ScreenResult { Log = $"player stats → {Line(m)}: nothing new", Toast = "Already saved", Detail = Line(m), Tone = "muted" };
         }
 
         public static PanelPair BuildPanel(string club, string opponent, string? venue, string? gameDate)

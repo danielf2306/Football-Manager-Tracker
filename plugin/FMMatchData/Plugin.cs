@@ -13,7 +13,7 @@ namespace FMMatchData
     {
         public const string Guid = "com.fmstats.matchdata";
         public const string Name = "FM Match Data";
-        public const string Version = "0.1.1";
+        public const string Version = "0.2.0";
     }
 
     /// <summary>
@@ -21,8 +21,9 @@ namespace FMMatchData
     /// FM's Team Selection screen (and F7) with the forecast, head-to-head in this save and
     /// across every save, their scorers, your best players against them, milestones within
     /// reach and the real-world all-time record — all from data on this PC (Data.cs). Every
-    /// match is recorded at the final whistle (Recorder.cs). Read-only towards the game, and
-    /// independent of FMTrackerBridge: both can run side by side.
+    /// match is recorded at the final whistle (Recorder.cs) and completed from its Full-Time
+    /// Report and, on the key, from FM27's Player Stats screen (ScreenWatcher.cs). Read-only
+    /// towards the game, and independent of FMTrackerBridge: both can run side by side.
     /// </summary>
     [BepInPlugin(PluginInfo.Guid, PluginInfo.Name, PluginInfo.Version)]
     public class Plugin : BasePlugin
@@ -42,6 +43,11 @@ namespace FMMatchData
             var autoOpen = Config.Bind("Panel", "OpensItself", false,
                 "Open the panel by itself when the Team Selection screen of a new fixture comes up.");
             var record = Config.Bind("Recorder", "Enabled", true, "Record every match at the final whistle into the history.");
+            var afterMatch = Config.Bind("Screens", "ReadReportAfterMatch", true,
+                "After a match, wait for its Full-Time Report and add the ratings, both teams' stats and every player's numbers to the match.");
+            var screenKey = Config.Bind("Screens", "Key", 0x2D,
+                "Windows virtual-key code that saves the screen on show — a match's Full-Time Report (old ones too), its Advanced Stats, FM27's Player Stats (0x2D = INS, the same key as FMTrackerBridge, so one press feeds both; 0 = off).");
+            var toasts = Config.Bind("Screens", "PopUps", true, "Show a short pop-up in FM when a screen was saved.");
             if (!enabled.Value) { Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} disabled in config"); return; }
 
             var gameVersion = DetectGame();
@@ -52,6 +58,9 @@ namespace FMMatchData
 
             var harmony = new Harmony(PluginInfo.Guid);
             if (record.Value) Recorder.Install(harmony);
+            ScreenWatcher.AfterMatch = afterMatch.Value;
+            Toasts.Enabled = toasts.Value;
+            ScreenWatcher.Install(harmony, screenKey.Value);
             HeadToHead.AutoOpen = autoOpen.Value;
             HeadToHead.Install(harmony, key.Value);
             Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} loaded ({gameVersion}) → {Data.Folder}");

@@ -52,6 +52,7 @@ import {
 import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from './src/auth.ts';
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
+import { exportPlayer, exportGoal, exportMatchExtras } from './src/offlineExport.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
 import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
@@ -13629,8 +13630,10 @@ async function preMatchData(seasonId: number, opponentIn: string, venueIn: strin
 // start from what the app already has — saved once from the browser and
 // dropped into the plugin's data folder as import.json. Same shapes as the
 // plugin's Core/Store.cs (AppExport): saves, every match of the club you
-// managed in each (our players' goals / assists / ratings, their scorers),
-// and the real-world records (your edits included). A match the plugin
+// managed in each — with everything it carries (src/offlineExport.ts:
+// ratings, minutes, cards, FM numbers, team stats, goals with minutes and
+// assisters, their goals and players) — and the real-world records (your
+// edits included). A match the plugin
 // recorded keeps its "fm-<FM match id>" id, so a re-import never doubles it.
 app.get('/api/offline-export', async (_req, res) => {
   try {
@@ -13639,27 +13642,34 @@ app.get('/api/offline-export', async (_req, res) => {
     ) as any[];
     const matches = await db.all(
       `SELECT m.id, m.fm_match_id, m.opponent, m.competition, m.match_date, m.venue, m.goals_for, m.goals_against, m.created_at,
+              m.stadium, m.opponent_manager, m.attendance, m.weather, m.fm_potm, m.fm_potm_rating, m.fm_team_stats, m.fm_opposition_players,
               s.name AS season_name, t.team_name, t.save_id
        FROM matches m JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id
        ORDER BY m.id`,
     ) as any[];
     const players = await db.all(
-      `SELECT mps.match_id, p.name, mps.goals, mps.assists, mps.rating
-       FROM match_player_stats mps JOIN players p ON p.id = mps.player_id`,
+      `SELECT mps.match_id, p.name, p.fm_id, mps.goals, mps.assists, mps.rating, mps.yellow_cards, mps.red_cards, mps.position,
+              mps.minutes_played, mps.started, mps.sub_on_minute, mps.sub_off_minute, mps.yellow_card_minute, mps.red_card_minute, mps.fm_stats
+       FROM match_player_stats mps JOIN players p ON p.id = mps.player_id ORDER BY mps.id`,
     ) as any[];
-    const theirs = await db.all('SELECT match_id, scorer_name FROM match_opposition_goals ORDER BY match_id, minute') as any[];
-    const byMatch = new Map<number, any[]>();
-    for (const p of players) {
-      const k = Number(p.match_id);
-      if (!byMatch.has(k)) byMatch.set(k, []);
-      byMatch.get(k)!.push({ name: p.name, goals: Number(p.goals) || 0, assists: Number(p.assists) || 0, ...(Number(p.rating) > 0 ? { rating: Number(p.rating) } : {}) });
-    }
-    const theirByMatch = new Map<number, string[]>();
-    for (const g of theirs) {
-      const k = Number(g.match_id);
-      if (!theirByMatch.has(k)) theirByMatch.set(k, []);
-      theirByMatch.get(k)!.push(String(g.scorer_name ?? ''));
-    }
+    const goals = await db.all(
+      `SELECT g.match_id, g.minute, g.is_own_goal, g.is_penalty, g.og_player_name, p.name AS scorer, a.name AS assist
+       FROM match_goals g LEFT JOIN players p ON p.id = g.player_id LEFT JOIN players a ON a.id = g.assist_player_id
+       ORDER BY g.match_id, g.minute, g.id`,
+    ) as any[];
+    const theirs = await db.all('SELECT match_id, scorer_name, minute, is_penalty FROM match_opposition_goals ORDER BY match_id, minute') as any[];
+    const group = <T,>(rows: any[], map: (r: any) => T) => {
+      const out = new Map<number, T[]>();
+      for (const r of rows) {
+        const k = Number(r.match_id);
+        if (!out.has(k)) out.set(k, []);
+        out.get(k)!.push(map(r));
+      }
+      return out;
+    };
+    const byMatch = group(players, exportPlayer);
+    const goalsByMatch = group(goals, exportGoal);
+    const theirByMatch = group(theirs, (g) => ({ scorer: String(g.scorer_name ?? ''), minute: Number(g.minute) || 0, penalty: Number(g.is_penalty) === 1 || g.is_penalty === true }));
     const iso = (v: unknown) => (v == null ? undefined : v instanceof Date ? v.toISOString() : String(v));
     const body = {
       exportedAt: new Date().toISOString(),
@@ -13676,9 +13686,12 @@ app.get('/api/offline-export', async (_req, res) => {
         goalsFor: Number(m.goals_for) || 0,
         goalsAgainst: Number(m.goals_against) || 0,
         players: byMatch.get(Number(m.id)) ?? [],
-        theirScorers: theirByMatch.get(Number(m.id)) ?? [],
+        theirScorers: (theirByMatch.get(Number(m.id)) ?? []).map((g) => g.scorer),
         source: 'app',
         recordedAt: iso(m.created_at),
+        ...exportMatchExtras(m),
+        goals: goalsByMatch.get(Number(m.id)),
+        theirGoals: theirByMatch.get(Number(m.id)),
       })),
       real: await db.all(`SELECT team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited FROM real_h2h ORDER BY team_name, opponent`),
     };
