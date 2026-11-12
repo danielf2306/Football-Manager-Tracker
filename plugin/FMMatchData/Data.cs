@@ -345,6 +345,18 @@ namespace FMMatchData
             return r;
         }
 
+        /// <summary>A page of the Tracker window for the save FM is playing (Core.Tracker.TrackerBuilder).</summary>
+        public static Core.Tracker.TrackerPage BuildTracker(string club, string? today, string? season, string tab, string? open)
+        {
+            lock (Gate)
+            {
+                var save = SaveFor(club, today, create: false)
+                    ?? History.Saves.Where(x => x.GameVersion == GameVersion && (club.Length == 0 || ClubKey.Same(x.Club, club)))
+                        .OrderByDescending(x => SaveResolver.LastDate(History, x.Key)).FirstOrDefault();
+                return Core.Tracker.TrackerBuilder.Build(History, save?.Key ?? "", club, season, tab, open, today);
+            }
+        }
+
         public static PanelPair BuildPanel(string club, string opponent, string? venue, string? gameDate)
         {
             // Before a new career's first match no save fits yet: this save's view is empty.

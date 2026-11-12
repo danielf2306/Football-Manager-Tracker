@@ -1,0 +1,86 @@
+using System.Collections.Generic;
+
+namespace FMMatchData.Core.Tracker
+{
+    /// <summary>A KPI tile: a big number with a label ("Won 12").</summary>
+    public sealed class Tile
+    {
+        public string Label = "";
+        public string Value = "";
+        /// <summary>"pos" / "neg" / "muted" / "gold" or null.</summary>
+        public string? Tone;
+        public string? Sub;
+    }
+
+    /// <summary>One line of a list: text on the left, a value on the right; Open = what a click opens.</summary>
+    public sealed class Line
+    {
+        public string Text = "";
+        public string? Sub;
+        public string? Value;
+        public string? Tone;
+        /// <summary>"match:&lt;id&gt;" / "player:&lt;name&gt;" / "club:&lt;name&gt;" — a click opens it; null = not clickable.</summary>
+        public string? Open;
+    }
+
+    public sealed class Column
+    {
+        public string Title = "";
+        /// <summary>Width in px; 0 = takes the rest of the row.</summary>
+        public float Width;
+        /// <summary>Right-aligned (numbers).</summary>
+        public bool Numeric;
+    }
+
+    public sealed class TableRowView
+    {
+        public List<string> Cells = new();
+        /// <summary>A tone per cell (null = default).</summary>
+        public List<string?> Tones = new();
+        public string? Open;
+        /// <summary>Highlighted (our club in a league table).</summary>
+        public bool Us;
+    }
+
+    /// <summary>
+    /// One block of a page. Kind: "tiles" (KPI tiles), "lines" (a titled list),
+    /// "table" (columns + rows), "form" (a W/D/L strip, Form = "WWDLW…"), "note" (a sentence).
+    /// </summary>
+    public sealed class Block
+    {
+        public string Kind = "lines";
+        public string Title = "";
+        public List<Tile> Tiles = new();
+        public List<Line> Lines = new();
+        public List<Column> Columns = new();
+        public List<TableRowView> Rows = new();
+        public string Form = "";
+        public string Note = "";
+
+        public static Block Lines_(string title, IEnumerable<Line> lines) => new() { Kind = "lines", Title = title, Lines = new List<Line>(lines) };
+        public static Block Note_(string title, string note) => new() { Kind = "note", Title = title, Note = note };
+    }
+
+    /// <summary>A whole page of the Tracker window: a tab of a season, or a match / player opened from one.</summary>
+    public sealed class TrackerPage
+    {
+        public string Title = "";
+        public string Subtitle = "";
+        /// <summary>The save's seasons, newest first ("2026/27").</summary>
+        public List<string> Seasons = new();
+        public string? Season;
+        /// <summary>"home", "matches", "squad", "stats", "records" — or "match" / "player" for an opened page.</summary>
+        public string Tab = "home";
+        /// <summary>Set on an opened page (a back button returns to Tab's list).</summary>
+        public bool Detail;
+        public List<Block> Blocks = new();
+    }
+
+    public static class Tabs
+    {
+        public static readonly (string Id, string Label)[] All =
+        {
+            ("home", "Home"), ("matches", "Matches"), ("squad", "Squad"), ("stats", "Stats"), ("records", "Records"),
+        };
+    }
+}
