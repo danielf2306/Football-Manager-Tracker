@@ -4,5 +4,289 @@
  "away": null,
  "minutes": null,
  "playerStats": null,
- "playerStatsMinutes": null
+ "playerStatsMinutes": null,
+ "tables": [],
+ "knockout": {
+  "kind": "knockout",
+  "competition": "UEFA Champions League",
+  "stage": "Knock Out Play Off Round",
+  "ties": [
+   {
+    "home": "Juventus",
+    "away": "SL Benfica",
+    "homeScore": 0,
+    "awayScore": 2,
+    "aggregateHome": 0,
+    "aggregateAway": 4,
+    "decidedOnPenalties": false,
+    "winner": "away"
+   },
+   {
+    "home": "Lille",
+    "away": "Olympiacos",
+    "homeScore": 1,
+    "awayScore": 0,
+    "aggregateHome": 2,
+    "aggregateAway": 1,
+    "decidedOnPenalties": false,
+    "winner": "home"
+   },
+   {
+    "home": "Chelsea",
+    "away": "Atlético",
+    "homeScore": 0,
+    "awayScore": 3,
+    "aggregateHome": 3,
+    "aggregateAway": 3,
+    "decidedOnPenalties": true,
+    "winner": "away"
+   },
+   {
+    "home": "Borussia Dortmund",
+    "away": "PSG",
+    "homeScore": 1,
+    "awayScore": 3,
+    "aggregateHome": 3,
+    "aggregateAway": 4,
+    "decidedOnPenalties": false,
+    "winner": "away"
+   },
+   {
+    "home": "Real Madrid",
+    "away": "Man City",
+    "homeScore": 1,
+    "awayScore": 4,
+    "aggregateHome": 3,
+    "aggregateAway": 5,
+    "decidedOnPenalties": false,
+    "winner": "away"
+   },
+   {
+    "home": "Feyenoord",
+    "away": "FC Porto",
+    "homeScore": 1,
+    "awayScore": 3,
+    "aggregateHome": 4,
+    "aggregateAway": 5,
+    "decidedOnPenalties": false,
+    "winner": "away"
+   },
+   {
+    "home": "Athletic Club",
+    "away": "Barcelona",
+    "homeScore": 0,
+    "awayScore": 5,
+    "aggregateHome": 1,
+    "aggregateAway": 6,
+    "decidedOnPenalties": false,
+    "winner": "away"
+   },
+   {
+    "home": "Club Brugge",
+    "away": "Roma",
+    "homeScore": 0,
+    "awayScore": 2,
+    "aggregateHome": 1,
+    "aggregateAway": 4,
+    "decidedOnPenalties": false,
+    "winner": "away"
+   }
+  ]
+ },
+ "knockoutRound": {
+  "competition": "Champions League",
+  "key": "playoff",
+  "ties": [
+   {
+    "round_key": "playoff",
+    "home_team": "Juventus",
+    "away_team": "SL Benfica",
+    "agg_home": 0,
+    "agg_away": 4,
+    "winner_team": "SL Benfica"
+   },
+   {
+    "round_key": "playoff",
+    "home_team": "Lille",
+    "away_team": "Olympiacos",
+    "agg_home": 2,
+    "agg_away": 1,
+    "winner_team": "Lille"
+   },
+   {
+    "round_key": "playoff",
+    "home_team": "Chelsea",
+    "away_team": "Atlético",
+    "agg_home": 3,
+    "agg_away": 3,
+    "winner_team": "Atlético"
+   },
+   {
+    "round_key": "playoff",
+    "home_team": "Borussia Dortmund",
+    "away_team": "PSG",
+    "agg_home": 3,
+    "agg_away": 4,
+    "winner_team": "PSG"
+   },
+   {
+    "round_key": "playoff",
+    "home_team": "Real Madrid",
+    "away_team": "Man City",
+    "agg_home": 3,
+    "agg_away": 5,
+    "winner_team": "Man City"
+   },
+   {
+    "round_key": "playoff",
+    "home_team": "Feyenoord",
+    "away_team": "FC Porto",
+    "agg_home": 4,
+    "agg_away": 5,
+    "winner_team": "FC Porto"
+   },
+   {
+    "round_key": "playoff",
+    "home_team": "Athletic Club",
+    "away_team": "Barcelona",
+    "agg_home": 1,
+    "agg_away": 6,
+    "winner_team": "Barcelona"
+   },
+   {
+    "round_key": "playoff",
+    "home_team": "Club Brugge",
+    "away_team": "Roma",
+    "agg_home": 1,
+    "agg_away": 4,
+    "winner_team": "Roma"
+   }
+  ]
+ },
+ "bracket": {
+  "ok": true,
+  "competition": "Champions League",
+  "ties": [
+   {
+    "round_key": "playoff",
+    "slot": 0,
+    "home_team": "Juventus",
+    "away_team": "SL Benfica",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": 0,
+    "agg_away": 4,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": "SL Benfica"
+   },
+   {
+    "round_key": "playoff",
+    "slot": 1,
+    "home_team": "Lille",
+    "away_team": "Olympiacos",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": 2,
+    "agg_away": 1,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": "Lille"
+   },
+   {
+    "round_key": "playoff",
+    "slot": 2,
+    "home_team": "Chelsea",
+    "away_team": "Atlético",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": 3,
+    "agg_away": 3,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": "Atlético"
+   },
+   {
+    "round_key": "playoff",
+    "slot": 3,
+    "home_team": "Borussia Dortmund",
+    "away_team": "PSG",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": 3,
+    "agg_away": 4,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": "PSG"
+   },
+   {
+    "round_key": "playoff",
+    "slot": 4,
+    "home_team": "Real Madrid",
+    "away_team": "Man City",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": 3,
+    "agg_away": 5,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": "Man City"
+   },
+   {
+    "round_key": "playoff",
+    "slot": 5,
+    "home_team": "Feyenoord",
+    "away_team": "FC Porto",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": 4,
+    "agg_away": 5,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": "FC Porto"
+   },
+   {
+    "round_key": "playoff",
+    "slot": 6,
+    "home_team": "Athletic Club",
+    "away_team": "Barcelona",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": 1,
+    "agg_away": 6,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": "Barcelona"
+   },
+   {
+    "round_key": "playoff",
+    "slot": 7,
+    "home_team": "Club Brugge",
+    "away_team": "Roma",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": 1,
+    "agg_away": 4,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": "Roma"
+   }
+  ]
+ }
 }

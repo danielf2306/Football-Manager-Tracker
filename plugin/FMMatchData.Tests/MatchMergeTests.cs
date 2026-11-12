@@ -8,6 +8,8 @@ using Xunit;
 /// <summary>The history completed from FM's screens — fill-only, as the app does it.</summary>
 public class MatchMergeTests
 {
+    public MatchMergeTests() => ScreenGoldenTests.LoadCompetitions();
+
     private static MatchReport Report(string name) => ReportParser.Parse(ScreenGoldenTests.Fixture(name))!;
 
     [Fact]
@@ -198,5 +200,20 @@ public class ImportTests
         Assert.Equal(8.1, kani.Rating); // what was stored stays
         Assert.Equal((9, 90), (kani.FmId!.Value, kani.Minutes!.Value));
         Assert.Contains(m.Players, p => p.Name == "Lavi");
+    }
+
+    [Fact]
+    public void TablesAndTreesComeAcrossOnce()
+    {
+        var h = new History();
+        var e = new AppExport
+        {
+            Tables = { new StoredTable { SaveKey = "app-1", Season = "2026/27", Competition = "Ligat Ha'Al", Played = 5 } },
+            Brackets = { new StoredBracket { SaveKey = "app-1", Season = "2026/27", Competition = "State Cup", Ties = { new BracketTie { RoundKey = "r16", HomeTeam = "A", AwayTeam = "B" } } } },
+        };
+        Store.Import(h, e);
+        Store.Import(h, e);
+        Assert.Single(h.Tables);
+        Assert.Single(h.Brackets);
     }
 }

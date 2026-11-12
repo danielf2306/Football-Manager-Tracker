@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { exportPlayer, exportGoal, exportMatchExtras } from './offlineExport';
+import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets } from './offlineExport';
 
 describe('offline export (the in-game plugin\'s import.json)', () => {
   it('carries a player\'s minutes, cards and FM numbers (Postgres or SQLite shapes)', () => {
@@ -37,5 +37,43 @@ describe('offline export (the in-game plugin\'s import.json)', () => {
       theirPlayers: [{ name: 'Høgh', fullName: 'Jonas Høgh', rating: 7.1, goals: 2, assists: 0, red: false, sub: false }],
     });
     expect(exportMatchExtras({}).teamStats).toBeUndefined();
+  });
+});
+
+describe('offline export of tables and knockout trees', () => {
+  it('files a league snapshot under the season\'s league and a cup group under its label', () => {
+    const snaps = [
+      { id: 1, save_id: 2, season_name: '2026/27', league_name: "Ligat Ha'Al", competition: null, label: 'In-game', matches_played_at_upload: 5, uploaded_at: '2026-10-01' },
+      { id: 2, save_id: 2, season_name: '2026/27', league_name: "Ligat Ha'Al", competition: 'Toto Cup', label: 'Group A', matches_played_at_upload: 3 },
+      { id: 3, save_id: 2, season_name: '2026/27', league_name: null, competition: null, label: null, matches_played_at_upload: 1 },
+    ];
+    const entries = [
+      { snapshot_id: 1, position: 2, team_name: 'B', matches_played: 5, wins: 3, draws: 0, losses: 2, goals_for: 7, goals_against: 5, goal_difference: 2, points: 9 },
+      { snapshot_id: 1, position: 1, team_name: 'A', matches_played: 5, wins: 4, draws: 1, losses: 0, goals_for: 9, goals_against: 2, goal_difference: 7, points: 13 },
+      { snapshot_id: 2, position: 1, team_name: 'C', matches_played: 3, points: 9 },
+      { snapshot_id: 3, position: 1, team_name: 'D', matches_played: 1, points: 3 },
+    ];
+    const out = exportTables(snaps, entries, (c) => c === 'Toto Cup');
+    expect(out).toHaveLength(2); // no competition for the third
+    expect(out[0]).toMatchObject({ saveKey: 'app-2', season: '2026/27', competition: "Ligat Ha'Al", group: null, played: 5 });
+    expect((out[0].rows as any[]).map((r) => r.team)).toEqual(['A', 'B']);
+    expect(out[1]).toMatchObject({ competition: 'Toto Cup', group: 'Group A', played: 3 });
+  });
+
+  it('keeps the latest bracket per competition, ties in round order', () => {
+    const brackets = [
+      { id: 1, season_id: 9, save_id: 2, season_name: '2026/27', competition: 'State Cup' },
+      { id: 4, season_id: 9, save_id: 2, season_name: '2026/27', competition: 'State Cup' },
+    ];
+    const ties = [
+      { bracket_id: 1, round_key: 'r16', slot: 0, home_team: 'Old', away_team: 'Tree' },
+      { bracket_id: 4, round_key: 'qf', slot: 0, home_team: 'A', away_team: 'B', agg_home: 2, agg_away: 1, winner_team: 'A' },
+      { bracket_id: 4, round_key: 'r16', slot: 1, home_team: 'C', away_team: 'D' },
+      { bracket_id: 4, round_key: 'r16', slot: 0, home_team: 'A', away_team: 'E' },
+    ];
+    const [b] = exportBrackets(brackets, ties);
+    expect(b).toMatchObject({ saveKey: 'app-2', competition: 'State Cup' });
+    expect((b.ties as any[]).map((t) => `${t.round_key}:${t.slot}:${t.home_team}`)).toEqual(['r16:0:A', 'r16:1:C', 'qf:0:A']);
+    expect((b.ties as any[])[2]).toMatchObject({ agg_home: 2, agg_away: 1, winner_team: 'A', pens_home: null });
   });
 });

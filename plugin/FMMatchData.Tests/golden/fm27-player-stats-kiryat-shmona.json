@@ -1320,5 +1320,9 @@
    "sub_on_minute": null,
    "sub_off_minute": 63
   }
- }
+ },
+ "tables": [],
+ "knockout": null,
+ "knockoutRound": null,
+ "bracket": null
 }

@@ -29,7 +29,8 @@ namespace FMMatchData.Core
                 Id = !string.IsNullOrEmpty(dto.FmMatchId) ? "fm-" + dto.FmMatchId : "fm-" + Guid.NewGuid().ToString("N"),
                 Club = club,
                 Opponent = dto.Opponent,
-                Competition = competition,
+                // FM's name ("Ligat TOTO Winner") filed as the app's ("Ligat Ha'Al").
+                Competition = Competitions.NormalizeOrNull(competition, date),
                 CompetitionId = dto.CompetitionId,
                 Date = date,
                 Season = Store.SeasonOf(date),
@@ -141,7 +142,7 @@ namespace FMMatchData.Core
                 set(value);
                 added++;
             }
-            Fill(() => m.Competition, v => m.Competition = v, x.Competition);
+            Fill(() => m.Competition, v => m.Competition = v, Competitions.NormalizeOrNull(x.Competition, x.MatchDate ?? m.Date));
             Fill(() => m.Stadium, v => m.Stadium = v, x.Stadium);
             Fill(() => m.OpponentManager, v => m.OpponentManager = v, x.OpponentManager);
             Fill(() => m.Weather, v => m.Weather = v, x.Info.Weather);

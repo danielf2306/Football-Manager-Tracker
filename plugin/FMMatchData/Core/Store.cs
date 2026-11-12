@@ -138,12 +138,41 @@ namespace FMMatchData.Core
         [JsonPropertyName("is_user_edited")] public int IsUserEdited { get; set; }
     }
 
+    /// <summary>A league table (or one group of a cup) as FM showed it at one point of a season.</summary>
+    public sealed class StoredTable
+    {
+        [JsonPropertyName("saveKey")] public string SaveKey { get; set; } = "";
+        /// <summary>"2026/27".</summary>
+        [JsonPropertyName("season")] public string? Season { get; set; }
+        /// <summary>The app's name ("Ligat Ha'Al", "Champions League", "Toto Cup").</summary>
+        [JsonPropertyName("competition")] public string Competition { get; set; } = "";
+        /// <summary>A cup group ("Group A"); null for a league table.</summary>
+        [JsonPropertyName("group")] public string? Group { get; set; }
+        /// <summary>Our games played when read (the most anyone played when we're not in it).</summary>
+        [JsonPropertyName("played")] public int Played { get; set; }
+        [JsonPropertyName("date")] public string? Date { get; set; }
+        [JsonPropertyName("readAt")] public string? ReadAt { get; set; }
+        [JsonPropertyName("rows")] public List<Screens.TableRowDto> Rows { get; set; } = new();
+    }
+
+    /// <summary>A knockout tree (UEFA, or a domestic cup from its 32-team round) of one season.</summary>
+    public sealed class StoredBracket
+    {
+        [JsonPropertyName("saveKey")] public string SaveKey { get; set; } = "";
+        [JsonPropertyName("season")] public string? Season { get; set; }
+        [JsonPropertyName("competition")] public string Competition { get; set; } = "";
+        [JsonPropertyName("updatedAt")] public string? UpdatedAt { get; set; }
+        [JsonPropertyName("ties")] public List<BracketTie> Ties { get; set; } = new();
+    }
+
     /// <summary>The whole local history — history.json in the data folder.</summary>
     public sealed class History
     {
         [JsonPropertyName("version")] public int Version { get; set; } = 2;
         [JsonPropertyName("saves")] public List<SaveInfo> Saves { get; set; } = new();
         [JsonPropertyName("matches")] public List<StoredMatch> Matches { get; set; } = new();
+        [JsonPropertyName("tables")] public List<StoredTable> Tables { get; set; } = new();
+        [JsonPropertyName("brackets")] public List<StoredBracket> Brackets { get; set; } = new();
     }
 
     /// <summary>What the app's GET /api/offline-export hands out, once.</summary>
@@ -153,6 +182,8 @@ namespace FMMatchData.Core
         [JsonPropertyName("saves")] public List<SaveInfo> Saves { get; set; } = new();
         [JsonPropertyName("matches")] public List<StoredMatch> Matches { get; set; } = new();
         [JsonPropertyName("real")] public List<RealRecord> Real { get; set; } = new();
+        [JsonPropertyName("tables")] public List<StoredTable> Tables { get; set; } = new();
+        [JsonPropertyName("brackets")] public List<StoredBracket> Brackets { get; set; } = new();
     }
 
     public static class Store
@@ -211,6 +242,13 @@ namespace FMMatchData.Core
                 if (have != null) MatchMerge.FillFrom(have, m);
                 else if (Add(h, m)) added++;
             }
+            // Tables and knockout trees: added where the history has none for that point / competition.
+            foreach (var t in e.Tables)
+                if (!h.Tables.Any(x => x.SaveKey == t.SaveKey && x.Season == t.Season && x.Competition == t.Competition && x.Group == t.Group && (t.Group != null || x.Played == t.Played)))
+                    h.Tables.Add(t);
+            foreach (var b in e.Brackets)
+                if (!h.Brackets.Any(x => x.SaveKey == b.SaveKey && x.Season == b.Season && x.Competition == b.Competition))
+                    h.Brackets.Add(b);
             return added;
         }
 

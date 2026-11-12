@@ -52,7 +52,9 @@ import {
 import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from './src/auth.ts';
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
-import { exportPlayer, exportGoal, exportMatchExtras } from './src/offlineExport.ts';
+import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets } from './src/offlineExport.ts';
+import { COMPETITION_NAME_MAP } from './src/competitionNames.ts';
+import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
 import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
@@ -292,76 +294,6 @@ function mapFmPosition(raw: string | null | undefined): string | null {
   return null;
 }
 
-// Competition name aliases — Hebrew → English (Israeli FM screenshots),
-// English sponsor names → canonical (e.g. "Carabao Cup" → "EFL Cup"),
-// and a few stylistic variants. Acts as the post-OCR safety net so the
-// DB always stores a canonical competition name regardless of how the
-// model phrased it. We DO NOT include `'Premier League': "Ligat Ha'Al"`
-// here — that was a legacy alias from when the app was Israel-only.
-const COMPETITION_NAME_MAP: Record<string, string> = {
-  // Hebrew (Israeli FM)
-  'ליגת העל': "Ligat Ha'Al",
-  'גביע המדינה': 'State Cup',
-  'גביע הטוטו': 'Toto Cup',
-  'ליגת האלופות': 'Champions League',
-  'מוקדמות ליגת האלופות': 'CL Qualifiers',
-  'אלוף האלופים': 'Super Cup',
-  // FM26's English-UI transliterations (what the in-game plugin sends) —
-  // the same targets the OCR prompt maps them to.
-  'Gvia HaMedina': 'State Cup',
-  'Gvia Ha-Medina': 'State Cup',
-  'Gvia Ha Medina': 'State Cup',
-  'Israel Cup': 'State Cup',
-  'Israeli State Cup': 'State Cup',
-  'Ligat HaAl': "Ligat Ha'Al",
-  'Ligat Ha-Al': "Ligat Ha'Al",
-  // FM27's (sponsored) name for the league.
-  'Ligat TOTO Winner': "Ligat Ha'Al",
-  'Gvia HaToto': 'Toto Cup',
-  // FM's name for the Ligat Ha'Al clubs' Toto Cup (knockout screens) and
-  // its groups screen's title.
-  'Gvia HaToto Al': 'Toto Cup',
-  'Toto Cup Al': 'Toto Cup',
-  'Aluf HaAlufim': 'Super Cup',
-  'Aluf Ha-Alufim': 'Super Cup',
-  // FM's UEFA names (plugin reports) → the app's; a summer match then
-  // becomes the qualifier variant (applySummerQualifierRule).
-  'UEFA Champions League': 'Champions League',
-  'UEFA Europa League': 'Europa League',
-  'UEFA Conference League': 'Conference League',
-  'UEFA Europa Conference League': 'Conference League',
-  // English cup sponsor aliases — every label below has historically been
-  // the EFL League Cup (the second-tier English knockout). The cup
-  // changes sponsor every few seasons and FM saves carry the era's name.
-  'League Cup': 'EFL Cup',
-  'Carabao Cup': 'EFL Cup',
-  'Carling Cup': 'EFL Cup',
-  'Capital One Cup': 'EFL Cup',
-  'Worthington Cup': 'EFL Cup',
-  // FA Cup naming variants
-  'The FA Cup': 'FA Cup',
-  'Emirates FA Cup': 'FA Cup',
-  // Community Shield naming variants
-  'FA Community Shield': 'Community Shield',
-  'Charity Shield': 'Community Shield',
-  // Other minor variants
-  'DFB Pokal': 'DFB-Pokal',
-  'German Super Cup': 'DFL-Supercup',
-  // UEFA Super Cup — the one-match final between CL and EL winners,
-  // played mid-August. Distinct from the Israeli 'Super Cup' / 'אלוף
-  // האלופים' (also played in August), so the client and the OCR need
-  // the UEFA-prefixed spelling. These aliases catch every spelling of
-  // the European trophy FM has ever shipped.
-  'European Super Cup': 'UEFA Super Cup',
-  'Super Cup Europe': 'UEFA Super Cup',
-  'UEFA SuperCup': 'UEFA Super Cup',
-  'Supercoppa UEFA': 'UEFA Super Cup',
-  'Supercopa de Europa': 'UEFA Super Cup',
-  'Supercoupe UEFA': 'UEFA Super Cup',
-  'UEFA-Superpokal': 'UEFA Super Cup',
-  'סופר קאפ אירופי': 'UEFA Super Cup',
-  'סופרקאפ אירופי': 'UEFA Super Cup',
-};
 const VENUE_NAME_MAP: Record<string, string> = {
   'בית': 'home',
   'משחק בית': 'home',
@@ -12536,36 +12468,16 @@ async function importTransfersScreen(target: PluginTarget, history: TransferHist
 /** One knockout round (FM shows one stage at a time) merged into the
  *  competition's stored tree, then saved and diffed like a whole tree. */
 async function importKnockoutScreen(target: PluginTarget, round: KnockoutRound, eventId?: string) {
-  // A UEFA round, or a domestic cup's (FM's "Gvia HaMedina" → State Cup)
-  // from its 32-team round on — the bracket the app draws for cups.
-  const uefa = uefaCompetition(round.competition);
-  const cupName = uefa ? null : normalizeCompetition(String(round.competition ?? '').trim());
-  const competition = uefa ?? (isCupCompetition(cupName) ? cupName : null);
-  const key = uefa ? knockoutRoundKey(round.stage) : cupRoundKey(round.stage, round.ties.length);
-  if (!competition) return { kind: 'knockout', status: 'skipped', reason: `not a knockout competition the app tracks (${round.competition ?? '?'} / ${round.stage ?? '?'})` };
-  if (!key) {
-    return { kind: 'knockout', status: 'skipped', reason: uefa
-      ? `not a UEFA knockout round the app knows (${round.competition ?? '?'} / ${round.stage ?? '?'})`
-      : `${competition}: ${round.stage ?? 'this round'} (${round.ties.length} ties) is before the 32-team bracket` };
-  }
+  const screen = knockoutScreenRound(round, normalizeCompetition);
+  if ('skip' in screen) return { kind: 'knockout', status: 'skipped', reason: screen.skip };
+  const { competition, key } = screen;
   const stored = await db.all(
     `SELECT kt.* FROM knockout_ties kt JOIN knockout_brackets kb ON kb.id = kt.bracket_id
      WHERE kb.season_id = ? AND kb.competition = ? ORDER BY kt.round_key, kt.slot`,
     target.seasonId, competition,
   ) as any[];
-  // Home side = leg-1 host (the app's leg convention). The screen shows one
-  // leg's score, not which leg, so only the aggregate and winner are kept.
-  const ties = [
-    ...stored.filter((t) => t.round_key !== key),
-    ...round.ties.map((t) => ({
-      round_key: key, home_team: t.home, away_team: t.away,
-      // A cup tie is one match: its score is the tie's (FM shows an
-      // aggregate only for two-legged ties).
-      ...(uefa || t.aggregateHome != null ? {} : { leg1_home_score: t.homeScore, leg1_away_score: t.awayScore }),
-      agg_home: t.aggregateHome ?? (uefa ? null : t.homeScore), agg_away: t.aggregateAway ?? (uefa ? null : t.awayScore),
-      winner_team: t.winner === 'home' ? t.home : t.winner === 'away' ? t.away : null,
-    })),
-  ];
+  // This round replaces its stored copy; the other rounds stay.
+  const ties = [...stored.filter((t) => t.round_key !== key), ...screen.ties];
   const payload = { eventId, seasonId: target.seasonId, competition, stage: round.stage, ties };
   const rec = await recordPluginEvent('knockout_bracket', payload, target);
   if (rec.existing) return { kind: 'knockout', status: rec.existing.status, inboxId: rec.id, duplicateEvent: true };
@@ -13671,6 +13583,16 @@ app.get('/api/offline-export', async (_req, res) => {
     const goalsByMatch = group(goals, exportGoal);
     const theirByMatch = group(theirs, (g) => ({ scorer: String(g.scorer_name ?? ''), minute: Number(g.minute) || 0, penalty: Number(g.is_penalty) === 1 || g.is_penalty === true }));
     const iso = (v: unknown) => (v == null ? undefined : v instanceof Date ? v.toISOString() : String(v));
+    const snapshots = await db.all(
+      `SELECT ls.id, ls.matches_played_at_upload, ls.label, ls.competition, ls.uploaded_at, s.name AS season_name, s.league_name, t.save_id
+       FROM league_table_snapshots ls JOIN seasons s ON s.id = ls.season_id JOIN tenures t ON t.id = s.tenure_id ORDER BY ls.id`,
+    ) as any[];
+    const entries = await db.all('SELECT * FROM league_table_entries ORDER BY snapshot_id, position') as any[];
+    const brackets = await db.all(
+      `SELECT kb.id, kb.season_id, kb.competition, s.name AS season_name, t.save_id
+       FROM knockout_brackets kb JOIN seasons s ON s.id = kb.season_id JOIN tenures t ON t.id = s.tenure_id ORDER BY kb.id`,
+    ) as any[];
+    const ties = await db.all('SELECT * FROM knockout_ties ORDER BY bracket_id, round_key, slot') as any[];
     const body = {
       exportedAt: new Date().toISOString(),
       saves: saves.map((s) => ({ key: `app-${s.id}`, name: String(s.name ?? `Save ${s.id}`), gameVersion: gameVersionOf(s), club: s.team_name ?? '' })),
@@ -13694,6 +13616,8 @@ app.get('/api/offline-export', async (_req, res) => {
         theirGoals: theirByMatch.get(Number(m.id)),
       })),
       real: await db.all(`SELECT team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited FROM real_h2h ORDER BY team_name, opponent`),
+      tables: exportTables(snapshots, entries, isCupCompetition),
+      brackets: exportBrackets(brackets, ties),
     };
     res.setHeader('Content-Disposition', 'attachment; filename="import.json"');
     res.json(body);
