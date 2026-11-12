@@ -31,7 +31,8 @@ namespace FMMatchData
     ///    (also a UEFA league phase or a cup's groups) and a knockout round (UEFA, or a
     ///    domestic cup from its 32-team round — merged into the competition's tree),
     ///    the squad (Squad → First Team, your club only: shirt numbers, positions, FM ids,
-    ///    who joined / left) and a season's Transfer History (0.5.0, Core.Squads).
+    ///    who joined / left) and a season's Transfer History (0.5.0, Core.Squads);
+    ///    and on most screens the schedule tile — the next matches (0.6.0, Core.Fixtures).
     ///
     /// Everything runs on the game's thread inside SI.Bindable.Bindings.Update; the key is
     /// polled on a background thread.
@@ -228,6 +229,17 @@ namespace FMMatchData
                 // A round's tie count decides which round it is — never stored from a half-filled list.
                 if (trigger == "key" || Schedule.Stable($"ko:{round.Competition}|{round.Stage}", System.Text.Json.JsonSerializer.Serialize(round.Ties)))
                     Show(Data.ApplyKnockout(round, club ?? "", today), trigger);
+                else waiting = true;
+            }
+            // The schedule tile rides along on most screens: the next matches. Not a reason to say
+            // "saved" on the key unless it changed, and never "nothing to save" because of it.
+            if (ScheduleParser.Parse(lines) is { } schedule)
+            {
+                if (trigger == "key" || Schedule.Stable("schedule", System.Text.Json.JsonSerializer.Serialize(schedule.Fixtures)))
+                {
+                    var r = Data.ApplySchedule(schedule, club ?? "", today);
+                    if (r.Status == "done") Show(r, trigger);
+                }
                 else waiting = true;
             }
             // Squad → First Team (the club you manage only) and Transfers → Transfer History.

@@ -1974,5 +1974,101 @@
  "knockoutRound": null,
  "bracket": null,
  "squad": null,
- "transfers": null
+ "transfers": null,
+ "schedule": {
+  "kind": "schedule",
+  "gameDate": "2027-03-09",
+  "fixtures": [
+   {
+    "date": "2027-02-27",
+    "opponent": "Maccabi Tel-Aviv",
+    "venue": "away",
+    "competition": "Ligat Ha'Al",
+    "kickoff": null,
+    "played": true,
+    "result": "0 - 1"
+   },
+   {
+    "date": "2027-03-03",
+    "opponent": "Roma",
+    "venue": "away",
+    "competition": "UEFA Champions League",
+    "kickoff": null,
+    "played": true,
+    "result": "0 - 6"
+   },
+   {
+    "date": "2027-03-06",
+    "opponent": "Hapoel Haifa",
+    "venue": "home",
+    "competition": "Ligat Ha'Al",
+    "kickoff": null,
+    "played": true,
+    "result": "2 - 1"
+   },
+   {
+    "date": "2027-03-09",
+    "opponent": "Roma",
+    "venue": "home",
+    "competition": "UEFA Champions League",
+    "kickoff": "20:00",
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-03-14",
+    "opponent": "Hapoel Tel-Aviv",
+    "venue": "home",
+    "competition": "Ligat Ha'Al",
+    "kickoff": "21:00",
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-03-21",
+    "opponent": "Beitar Jerusalem",
+    "venue": "away",
+    "competition": "Ligat Ha'Al",
+    "kickoff": "21:00",
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-04-03",
+    "opponent": "S.C. Ashdod",
+    "venue": "home",
+    "competition": "Ligat Ha'Al",
+    "kickoff": "16:00",
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-04-07",
+    "opponent": "Kfar Shalem",
+    "venue": "home",
+    "competition": "Gvia HaMedina",
+    "kickoff": "19:30",
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-04-10",
+    "opponent": "Hapoel Be'er-Sheva",
+    "venue": "away",
+    "competition": "Ligat Ha'Al",
+    "kickoff": "16:00",
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-04-19",
+    "opponent": "Maccabi Tel-Aviv",
+    "venue": "away",
+    "competition": "Ligat Ha'Al",
+    "kickoff": "21:00",
+    "played": false,
+    "result": null
+   }
+  ]
+ }
 }
