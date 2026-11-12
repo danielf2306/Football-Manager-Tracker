@@ -484,8 +484,15 @@ insensitive key) — so the card, team page and report all find the meetings.
   stats, `fm_stats`, manager, stadium, POTM), from FM27's Player Stats
   (`ApplyPlayerStats`) and from a re-import (`FillFrom`); an old match's
   report creates it only when its goals add up (`FromReport`).
-  `ScreenWatcher.cs` waits for the report after the whistle and reads the
-  screen on INS (`[Screens] Key`, the same key as FMTrackerBridge);
+  `ScreenWatcher.cs` waits for the report after the whistle and — 0.4.0,
+  `[Screens] AutoRead` — reads every screen BY ITSELF: the pure
+  `Core/AutoReadSchedule` reads each binding tree 1.5 s after FM's
+  `PrimaryTabString` changes, once more 5 s later, else every
+  `AutoReadSeconds` (20, doubling while a walk takes >150 ms), never while
+  `HeadToHead.MatchRunning`; a tree whose lines hash the same as its last
+  read is skipped, and auto reads pop up only what was newly saved. INS
+  (`[Screens] Key`, the same key as FMTrackerBridge) stays as a fallback
+  that always answers;
   `Toasts.cs` says what was saved. `GET /api/offline-export`
   (`src/offlineExport.ts`) hands out the same fields, and `Store.Import`
   fills an already-imported match from a richer export. It records at the final whistle with FMTrackerBridge's own
