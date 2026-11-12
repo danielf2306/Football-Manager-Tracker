@@ -531,7 +531,21 @@ insensitive key) — so the card, team page and report all find the meetings.
   tab's ten (`TrackerStats.cs`), By month / Transfers / Season review /
   Achievements / Compare seasons / Per season / Career (`TrackerExtras.cs`),
   a `bars` block, and `manager:` / `stadium:` pages. `SCOPE.md` lists what
-  is built and what is still to come. `GET /api/offline-export`
+  is built and what is still to come. **Fixing data** (0.9.0, phase 5):
+  the pure `Core/DataFixes` — `SuspectedDuplicates` (same FM id / same name
+  but accents = sure; same surname / initial, or ≤2 letters apart = check;
+  never two names from one match, two FM ids, or a pair in
+  `history.notSame`), `MergePlayers` (every save's rows, goals, squads,
+  transfers; remembered in `history.nameAliases`, applied by `ApplyAliases`
+  to every match stored after — whistle, report, Player Stats),
+  `Foreign` (the app's foreignMatchCheck; `Data.Record` also rejects a
+  match where neither side is `Data.CurrentClub`), match edit / delete
+  (`history.deleted`) / restore, and the Hall of Fame (`history.hallOfFame`,
+  `HofEntry`; exported by `/api/offline-export` as `hallOfFame`). The
+  window's buttons are `ActionButton`s run by `TrackerActions.Run`; an
+  `edit` block draws UI Toolkit `TextField`s whose values go with the
+  button; merges / deletes need a second click. Data tab + Records → Hall
+  of Fame + the match page's edit form live in `TrackerData.cs`. `GET /api/offline-export`
   (`src/offlineExport.ts`) hands out the same fields, and `Store.Import`
   fills an already-imported match from a richer export. It records at the final whistle with FMTrackerBridge's own
   reader / parser, LINKED files (`MatchReading.cs` split out of

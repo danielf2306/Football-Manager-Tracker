@@ -87,7 +87,7 @@ namespace FMMatchData
                 var done = Path.Combine(Folder, "import.done.json");
                 if (File.Exists(done)) File.Delete(done);
                 File.Move(path, done);
-                Plugin.Log.LogInfo($"Imported the app's export: {added} new matches, {export.Saves.Count} saves, {export.Tables.Count} tables, {export.Brackets.Count} knockout trees, {export.Real.Count} real-world records");
+                Plugin.Log.LogInfo($"Imported the app's export: {added} new matches, {export.Saves.Count} saves, {export.Tables.Count} tables, {export.Brackets.Count} knockout trees, {export.HallOfFame.Count} Hall of Fame entries, {export.Real.Count} real-world records");
                 return added;
             }
             catch (Exception e)
@@ -174,16 +174,48 @@ namespace FMMatchData
         }
 
         /// <summary>A match recorded at the final whistle, filed under its save; false when already stored.</summary>
-        public static bool Record(StoredMatch m)
+        /// <summary>The club you manage, as FM's tree names it (the Tracker window reads it twice a second).</summary>
+        public static volatile string CurrentClub = "";
+
+        /// <summary>
+        /// A match from the final whistle: "added", "exists", or "foreign: …" when it isn't the club
+        /// you manage (FM27 runs other clubs' matches through the engine, and the recorder hears
+        /// their whistle — DataFixes.Foreign, the app's foreignMatchCheck). Names merged earlier
+        /// are applied first.
+        /// </summary>
+        public static string Record(StoredMatch m)
         {
-            var save = SaveFor(m.Club, m.Date, create: true);
+            var current = CurrentClub;
+            // Neither side is the club you manage (checked on both, so a name FM spells two ways never rejects your own match).
+            if (current.Length > 0 && m.Club.Length > 0 && !ClubKey.Same(current, m.Club) && !ClubKey.Same(current, m.Opponent))
+                return $"foreign: neither {m.Club} nor {m.Opponent} is {current}";
             lock (Gate)
             {
+                var known = SaveFor(m.Club, m.Date, create: false);
+                if (known != null && DataFixes.Foreign(History, known.Key, m))
+                    return "foreign: hardly any of its players play for you";
+                var save = known ?? SaveFor(m.Club, m.Date, create: true);
                 m.SaveKey = save?.Key ?? "";
-                if (!Store.Add(History, m)) return false;
+                DataFixes.ApplyAliases(History, m);
+                if (!Store.Add(History, m)) return "exists";
             }
             Persist();
-            return true;
+            return "added";
+        }
+
+        /// <summary>A Tracker button (edit, delete, merge, Hall of Fame …) on the save FM is playing; saved when it changed something.</summary>
+        public static Core.Tracker.ActionResult RunAction(string club, string? today, string action, IDictionary<string, string> fields)
+        {
+            Core.Tracker.ActionResult r;
+            lock (Gate)
+            {
+                var save = SaveFor(club, today, create: false);
+                if (club.Length == 0) club = save?.Club ?? "";
+                r = Core.Tracker.TrackerActions.Run(History, save?.Key ?? "", club, action, fields);
+            }
+            if (r.Changed) Persist();
+            Plugin.Log.LogInfo($"[tracker] {action}: {r.Message}");
+            return r;
         }
 
         /// <summary>The club you manage in FM's tree, else every club this FM version has saves for.</summary>
@@ -218,7 +250,7 @@ namespace FMMatchData
                     return new ScreenResult { Log = $"a report of {report.HomeTeam ?? "?"} v {report.AwayTeam ?? "?"} — not your club's match, nothing stored" };
                 var save = SaveFor(ourClub, today, create: false);
                 m = MatchMerge.FindForReport(MatchesOf(save, ourClub), report, side);
-                if (m != null) added = MatchMerge.ApplyReport(m, report, side);
+                if (m != null) { added = MatchMerge.ApplyReport(m, report, side); DataFixes.ApplyAliases(History, m); }
                 else
                 {
                     m = MatchMerge.FromReport(report, side, ourClub);
@@ -232,6 +264,7 @@ namespace FMMatchData
                         };
                     save ??= SaveFor(ourClub, today ?? report.Date, create: true);
                     m.SaveKey = save?.Key ?? "";
+                    DataFixes.ApplyAliases(History, m);
                     created = Store.Add(History, m);
                     added = created ? 1 : 0;
                 }
@@ -258,6 +291,7 @@ namespace FMMatchData
                     if (id == null) continue;
                     m = pool.First(x => x.Id == id);
                     added = MatchMerge.ApplyPlayerStats(m, screen);
+                    DataFixes.ApplyAliases(History, m);
                     break;
                 }
             }

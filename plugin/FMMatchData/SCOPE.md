@@ -12,7 +12,7 @@ UI is drawn in FM's own UI Toolkit, and Render is switched off at the end.
 | 2 | **Full local store** — `history.json` holds matches, tables, brackets, squads, transfers, fixtures; the app's data comes across once via `/api/offline-export`. | ✅ (grows with each screen) |
 | 3 | **"Tracker" window in FM** — a "Tracker" tab bottom-left + F9; tabs Home / Matches / Squad / Stats / Records, each with its sections, a season picker, a match / player / club / manager / stadium opened from any row (`Core/Tracker`, `TrackerWindow.cs`). | 🚧 0.8.0 — see "Built so far" |
 | 4 | **Port the calculations** (`src/*.ts` → `Core/*.cs`, each pinned by tests). | |
-| 5 | **Data fixes in FM** — confirm similar names, merge players, edit a match. | |
+| 5 | **Data fixes in FM** — a Data tab: names that may be one player (Same / Different), merging any two players, deleted matches (restore), remembered names; editing / deleting a match from its page; the Hall of Fame (Records → Hall of Fame, add / edit / delete); matches that aren't yours never recorded (`Core/DataFixes`, `TrackerData.cs`). | 🚧 0.9.0 — not yet tried in FM (text boxes are new) |
 | 6 | **Switch Render off** — a last `/api/offline-export`, then shut it down. | |
 
 ## Scope — decided 2026-11-12
@@ -52,12 +52,12 @@ Records, Projections, Lineup & Partnerships, Rivals, Stadiums).
 | Matches | All matches · By month (the Monthly Summary, with a player of the month) |
 | Squad | Players (+ who hasn't played) · Transfers |
 | Stats | Match analysis · Playing style · Players · Goals · Players · Form · League analysis · Streaks & records · Projections · Lineup & partnerships · Rivals · Stadiums |
-| Records | Records · Compare seasons · Per season (the stat-per-season charts) · Career |
+| Records | Records · Compare seasons · Per season (the stat-per-season charts) · Career · Hall of Fame (0.9.0, editable) |
+| Data (0.9.0) | Check names · Merge players · Deleted matches · Remembered names |
 | Opened from a row | a match · a player · a club · a manager (Rival stats / Manager profile) · a stadium |
 
 Still to come in FM:
 - **Players by nation** — FM's squad screen as read gives no nationality; needs a screen that does.
 - **Player / Career Universe, Career Atlas** — the visual maps; need a drawing primitive beyond bars.
-- **Hall of Fame editing**, and editing anything — needs text input in the window (phase 5).
 - **Season article** — Claude-written in the app; without the server there's no model to write it.
 - **Dashboard** and the **plugin screen** — their parts are spread over Home and the pop-ups; to revisit once the window has been seen in FM.

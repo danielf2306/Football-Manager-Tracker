@@ -1,0 +1,201 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using static FMMatchData.Core.Screens.Bindings;
+
+namespace FMMatchData.Core.Tracker
+{
+    /// <summary>
+    /// Phase 5 — fixing the data in FM: the Data tab (names that may be one player, merging,
+    /// deleted matches, remembered names), editing a match, and the club's Hall of Fame.
+    /// </summary>
+    public static partial class TrackerBuilder
+    {
+        private static ActionButton Act(string label, string action, string? tone = null) => new() { Label = label, Action = action, Tone = tone };
+
+        private static void DataView(TrackerPage page, Ctx c, string view)
+        {
+            switch (view)
+            {
+                case "merge":
+                    var players = Totals(c.All).OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
+                    if (players.Count == 0) { page.Blocks.Add(Block.Note_("Merge players", "No players in this save yet.")); return; }
+                    page.Blocks.Add(Block.Note_("", "Pick the player saved under a wrong name, then the one he really is."));
+                    page.Blocks.Add(Block.Lines_($"{players.Count} players in this save", players.Select(t => new Line
+                    {
+                        Text = t.Name, Sub = $"{t.Apps} apps{(t.FmId != null ? " · FM id " + t.FmId : "")}", Value = "Merge into…", Tone = "muted", Open = "mergeinto:" + t.Name,
+                    })));
+                    return;
+                case "deleted":
+                    var gone = c.H.Deleted.Where(m => m.SaveKey == c.SaveKey).ToList();
+                    if (gone.Count == 0) { page.Blocks.Add(Block.Note_("Deleted matches", "Nothing deleted. A match is deleted from its own page (open it, then Delete).")); return; }
+                    page.Blocks.Add(Block.Lines_("Deleted matches", gone.Select(m =>
+                    {
+                        var l = MatchLine(m);
+                        l.Open = null;
+                        l.Actions.Add(Act("Restore", "match.restore:" + m.Id, "pos"));
+                        return l;
+                    })));
+                    return;
+                case "aliases":
+                    if (c.H.NameAliases.Count == 0) { page.Blocks.Add(Block.Note_("Remembered names", "None yet — every merge is remembered here, so a later match under the old name lands on the right player.")); return; }
+                    page.Blocks.Add(Block.Lines_("A match under the name on the left is saved under the one on the right", c.H.NameAliases.OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                        .Select(kv => new Line { Text = kv.Key, Value = kv.Value })));
+                    return;
+                default:
+                    var pairs = DataFixes.SuspectedDuplicates(c.H, c.SaveKey);
+                    if (pairs.Count == 0) { page.Blocks.Add(Block.Note_("Check names", "No two names in this save look like one player.")); return; }
+                    page.Blocks.Add(Block.Lines_($"{pairs.Count} names that may be one player", pairs.Select(p => new Line
+                    {
+                        Text = $"{p.Keep}   /   {p.Merge}",
+                        Sub = $"{p.Reason} · {p.KeepApps} and {p.MergeApps} apps · never played in the same match",
+                        Tone = p.Sure ? "gold" : null,
+                        Actions =
+                        {
+                            Act($"Same — keep {p.Keep}", $"merge:{p.Keep}|{p.Merge}", "pos"),
+                            Act($"keep {p.Merge}", $"merge:{p.Merge}|{p.Keep}"),
+                            Act("Different", $"notsame:{p.Keep}|{p.Merge}", "muted"),
+                        },
+                    })));
+                    return;
+            }
+        }
+
+        private static void MergeIntoPage(TrackerPage page, Ctx c, string name)
+        {
+            page.Detail = true;
+            page.Title = $"Merge {name} into …";
+            page.Subtitle = "His matches, goals and transfers move to the player you pick, and the name is remembered.";
+            var others = Totals(c.All).Where(t => t.Name != name).OrderByDescending(t => DataFixes.SurnameMatch(t.Name, name)).ThenBy(t => t.Name, StringComparer.Ordinal).ToList();
+            page.Blocks.Add(Block.Lines_("Who he really is", others.Select(t => new Line
+            {
+                Text = t.Name,
+                Sub = $"{t.Apps} apps{(t.FmId != null ? " · FM id " + t.FmId : "")}{(DataFixes.SurnameMatch(t.Name, name) ? " · same surname" : "")}",
+                Actions = { Act("Merge into this", $"merge:{t.Name}|{name}", "pos") },
+            })));
+        }
+
+        /// <summary>The edit form under a match.</summary>
+        private static void MatchEdit(TrackerPage page, StoredMatch m)
+        {
+            page.Blocks.Add(new Block
+            {
+                Kind = "edit",
+                Title = "Edit this match",
+                Fields =
+                {
+                    new Field { Key = "opponent", Label = "Opponent", Value = m.Opponent },
+                    new Field { Key = "competition", Label = "Competition", Value = m.Competition ?? "" },
+                    new Field { Key = "date", Label = "Date (YYYY-MM-DD)", Value = m.Date ?? "" },
+                    new Field { Key = "venue", Label = "Venue", Value = m.Venue, Options = DataFixes.Venues.ToList() },
+                    new Field { Key = "stadium", Label = "Stadium", Value = m.Stadium ?? "" },
+                    new Field { Key = "goalsFor", Label = "Our goals", Value = m.GoalsFor.ToString(Inv) },
+                    new Field { Key = "goalsAgainst", Label = "Their goals", Value = m.GoalsAgainst.ToString(Inv) },
+                },
+                Actions = { Act("Save changes", "match.save:" + m.Id, "pos"), Act("Delete match", "match.delete:" + m.Id, "neg") },
+            });
+        }
+
+        // ── Hall of Fame ───────────────────────────────────────────────
+
+        private static void HofView(TrackerPage page, Ctx c)
+        {
+            var entries = c.H.HallOfFame.Where(e => ClubKey.Same(e.Club, c.Club)).ToList();
+            page.Blocks.Add(Block.Lines_("", new[] { new Line { Text = "Add an entry", Sub = "a legend, a trophy, a club record …", Value = "+", Tone = "pos", Open = "hof:new" } }));
+            if (entries.Count == 0) { page.Blocks.Add(Block.Note_($"{c.Club} Hall of Fame", "Empty — the app's Hall of Fame comes across with import.json, or add entries here.")); return; }
+            foreach (var g in entries.GroupBy(e => e.Category).OrderBy(g => g.Min(e => e.Sort)))
+                page.Blocks.Add(Block.Lines_(g.Key, g.OrderBy(e => e.Sort).Select(e => new Line
+                {
+                    Text = (e.Shirt != null ? $"#{e.Shirt}  " : "") + (e.Player ?? e.Value ?? ""),
+                    Sub = string.Join(" · ", new[] { e.Player != null ? e.Value : null, e.Detail }.Where(x => !string.IsNullOrEmpty(x))),
+                    Open = "hof:" + e.Id,
+                    Actions = { Act("Delete", "hof.delete:" + e.Id, "neg") },
+                })));
+        }
+
+        private static void HofPage(TrackerPage page, Ctx c, string id)
+        {
+            page.Detail = true;
+            var e = id == "new" ? null : c.H.HallOfFame.FirstOrDefault(x => x.Id == id);
+            page.Title = e == null ? $"New Hall of Fame entry · {c.Club}" : (e.Player ?? e.Value ?? "Entry");
+            page.Subtitle = e?.Category ?? "";
+            var categories = c.H.HallOfFame.Where(x => ClubKey.Same(x.Club, c.Club)).Select(x => x.Category).Distinct().ToList();
+            page.Blocks.Add(new Block
+            {
+                Kind = "edit",
+                Title = e == null ? "Add" : "Edit",
+                Fields =
+                {
+                    new Field { Key = "category", Label = categories.Count > 0 ? $"Category ({string.Join(", ", categories.Take(5))} …)" : "Category", Value = e?.Category ?? "" },
+                    new Field { Key = "player", Label = "Player / name", Value = e?.Player ?? "" },
+                    new Field { Key = "value", Label = "Value (a number, a year, a title)", Value = e?.Value ?? "" },
+                    new Field { Key = "detail", Label = "Detail", Value = e?.Detail ?? "" },
+                    new Field { Key = "shirt", Label = "Shirt number", Value = e?.Shirt?.ToString(Inv) ?? "" },
+                },
+                Actions = e == null
+                    ? new List<ActionButton> { Act("Add", "hof.save:new", "pos") }
+                    : new List<ActionButton> { Act("Save", "hof.save:" + e.Id, "pos"), Act("Delete", "hof.delete:" + e.Id, "neg") },
+            });
+        }
+    }
+
+    /// <summary>What a button did — said in a pop-up; Back = return from the page it was on.</summary>
+    public sealed class ActionResult
+    {
+        public string Message = "";
+        public string Tone = "pos";
+        public bool Back;
+        public bool Changed;
+    }
+
+    /// <summary>Runs a Tracker button (ActionButton.Action) on the history. Pure; Data.cs saves when Changed.</summary>
+    public static class TrackerActions
+    {
+        public static ActionResult Run(History h, string saveKey, string club, string action, IDictionary<string, string> fields)
+        {
+            var i = action.IndexOf(':');
+            var kind = i < 0 ? action : action.Substring(0, i);
+            var arg = i < 0 ? "" : action.Substring(i + 1);
+            string[] Two() { var p = arg.Split('|'); return p.Length == 2 ? p : new[] { arg, "" }; }
+            switch (kind)
+            {
+                case "merge":
+                {
+                    var (keep, merge) = (Two()[0], Two()[1]);
+                    if (keep.Length == 0 || merge.Length == 0 || keep == merge) return new ActionResult { Message = "Pick two different players.", Tone = "neg" };
+                    var n = DataFixes.MergePlayers(h, keep, merge);
+                    return new ActionResult { Message = $"{merge} is now {keep} ({n} rows) — remembered for later matches", Changed = true, Back = true };
+                }
+                case "notsame":
+                {
+                    var (a, b) = (Two()[0], Two()[1]);
+                    DataFixes.MarkNotSame(h, a, b);
+                    return new ActionResult { Message = $"{a} and {b} stay two players", Tone = "muted", Changed = true };
+                }
+                case "match.save":
+                {
+                    var error = DataFixes.EditMatch(h, arg, fields);
+                    return error != null ? new ActionResult { Message = error, Tone = "neg" } : new ActionResult { Message = "Match saved", Changed = true };
+                }
+                case "match.delete":
+                    return DataFixes.DeleteMatch(h, arg)
+                        ? new ActionResult { Message = "Match deleted — Data → Deleted matches brings it back", Tone = "neg", Changed = true, Back = true }
+                        : new ActionResult { Message = "That match is no longer there.", Tone = "neg" };
+                case "match.restore":
+                    return DataFixes.RestoreMatch(h, arg)
+                        ? new ActionResult { Message = "Match restored", Changed = true }
+                        : new ActionResult { Message = "That match is no longer in the bin.", Tone = "neg" };
+                case "hof.save":
+                {
+                    var error = DataFixes.SaveHof(h, club, arg, fields);
+                    return error != null ? new ActionResult { Message = error, Tone = "neg" } : new ActionResult { Message = arg == "new" ? "Added to the Hall of Fame" : "Saved", Changed = true, Back = true };
+                }
+                case "hof.delete":
+                    return DataFixes.DeleteHof(h, arg)
+                        ? new ActionResult { Message = "Removed from the Hall of Fame", Tone = "neg", Changed = true, Back = true }
+                        : new ActionResult { Message = "That entry is no longer there.", Tone = "neg" };
+            }
+            return new ActionResult { Message = "Unknown action: " + action, Tone = "neg" };
+        }
+    }
+}

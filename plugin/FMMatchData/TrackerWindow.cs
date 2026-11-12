@@ -33,6 +33,11 @@ namespace FMMatchData
         private static string? _season;
         /// <summary>The section shown in each tab (Tabs.Views), remembered while FM runs.</summary>
         private static readonly Dictionary<string, string> _views = new();
+        /// <summary>The edit form's text boxes on the page shown (key → TextField), read when a button sends them.</summary>
+        private static readonly Dictionary<string, object> _inputs = new();
+        /// <summary>A merge / delete waits for a second click (within a few seconds) before it runs.</summary>
+        private static string? _armed;
+        private static DateTime _armedUntil;
         private static readonly List<string> _opened = new();
         private static string _club = "";
         private static string? _today;
@@ -104,7 +109,7 @@ namespace FMMatchData
             var date = BindPath.ValueAt(tree, "game/CurrentGameDate") ?? BindPath.ValueAt(tree, "game/CurrentGameDay");
             if (clubRaw == null && date == null) return; // another tree
             _nextContextRead = now.AddMilliseconds(500);
-            if (clubRaw != null) { var c = Bindings.DecodeLink(clubRaw).Display; if (c.Length > 0) _club = c; }
+            if (clubRaw != null) { var c = Bindings.DecodeLink(clubRaw).Display; if (c.Length > 0) Data.CurrentClub = _club = c; }
             if (date != null && Bindings.DecodeGameDate(date) is { } d) _today = d;
         }
 
@@ -197,6 +202,7 @@ namespace FMMatchData
             _dirty = false;
             if (_panel == null) return;
             GameUi.Clear(_panel);
+            _inputs.Clear();
             var open = _opened.Count > 0 ? _opened[^1] : null;
             TrackerPage page;
             try { page = Data.BuildTracker(_club, _today, _season, _tab, open, _views.GetValueOrDefault(_tab)); }
@@ -324,6 +330,7 @@ namespace FMMatchData
                 case "form": Form(body, b); break;
                 case "table": Table(body, b); break;
                 case "bars": Bars(body, b); break;
+                case "edit": Edit(body, b); break;
                 case "note":
                     Heading(body, b.Title);
                     var n = Text(b.Note, 14, Tones.Muted);
@@ -399,8 +406,94 @@ namespace FMMatchData
                     GameUi.Px(v, "marginLeft", 12);
                     GameUi.Add(row, v);
                 }
+                if (l.Actions.Count > 0)
+                {
+                    var buttons = GameUi.El();
+                    GameUi.Row(buttons); GameUi.Center(buttons);
+                    GameUi.Px(buttons, "marginLeft", 12);
+                    foreach (var a in l.Actions) GameUi.Add(buttons, ActionButtonEl(a));
+                    GameUi.Add(row, buttons);
+                }
                 GameUi.Add(body, row);
             }
+        }
+
+        private static object ActionButtonEl(ActionButton a)
+        {
+            var b = Clickable(() => Run(a.Action));
+            GameUi.Pad(b, 5, 12);
+            GameUi.Radius(b, 8);
+            GameUi.Px(b, "marginLeft", 6);
+            var colour = a.Tone != null ? Tones.Of(a.Tone) : Tones.Accent;
+            GameUi.Border(b, 1, colour);
+            GameUi.Bg(b, colour, 0.12f);
+            GameUi.Add(b, Text(a.Label, 12, colour, true, "sitext label-sm content-no-wrap"));
+            return b;
+        }
+
+        private static bool NeedsConfirm(string action) =>
+            action.StartsWith("merge:") || action.StartsWith("match.delete:") || action.StartsWith("hof.delete:");
+
+        /// <summary>A button was clicked: the form's text boxes go with it; a merge / delete asks for a second click.</summary>
+        private static void Run(string action)
+        {
+            if (NeedsConfirm(action) && (_armed != action || DateTime.UtcNow > _armedUntil))
+            {
+                _armed = action;
+                _armedUntil = DateTime.UtcNow.AddSeconds(5);
+                Toasts.Show("Click again to confirm", action.StartsWith("merge:") ? "Merging moves every match of one name to the other" : "It can be undone from the Data tab", "gold");
+                return;
+            }
+            _armed = null;
+            var fields = new Dictionary<string, string>();
+            foreach (var (key, input) in _inputs)
+                fields[key] = Refl.Get(input, "value") as string ?? "";
+            var r = Data.RunAction(_club, _today, action, fields);
+            Toasts.Show(r.Message, "", r.Tone);
+            if (r.Changed) Go(() => { if (r.Back && _opened.Count > 0) _opened.RemoveAt(_opened.Count - 1); });
+        }
+
+        /// <summary>An edit form: a label and a text box per field, then its buttons.</summary>
+        private static void Edit(object body, Block b)
+        {
+            Heading(body, b.Title);
+            var form = GameUi.El();
+            GameUi.Pad(form, 10, 14);
+            GameUi.Radius(form, 10);
+            GameUi.Bg(form, TileBg);
+            foreach (var f in b.Fields)
+            {
+                var row = GameUi.El();
+                GameUi.Row(row); GameUi.Center(row);
+                GameUi.Px(row, "marginBottom", 6);
+                var label = GameUi.El();
+                GameUi.Px(label, "width", 220);
+                GameUi.Add(label, Text(f.Label + (f.Options != null ? $" ({string.Join(" / ", f.Options)})" : ""), 13, Tones.Muted));
+                GameUi.Add(row, label);
+                object input;
+                try
+                {
+                    input = GameUi.El("UnityEngine.UIElements.TextField");
+                    GameUi.Set(input, "value", f.Value);
+                }
+                catch (Exception e)
+                {
+                    Plugin.Log.LogWarning("[tracker] a text box couldn't be made: " + (e.InnerException ?? e).Message);
+                    GameUi.Add(row, Text(f.Value, 13, Tones.Ink));
+                    GameUi.Add(form, row);
+                    continue;
+                }
+                GameUi.Grow(input, 1);
+                GameUi.Add(row, input);
+                _inputs[f.Key] = input;
+                GameUi.Add(form, row);
+            }
+            var buttons = GameUi.El();
+            GameUi.Row(buttons);
+            GameUi.Px(buttons, "marginTop", 6);
+            foreach (var a in b.Actions) GameUi.Add(buttons, ActionButtonEl(a));
+            GameUi.Add(form, buttons);
+            GameUi.Add(body, form);
         }
 
         private static void Bars(object body, Block b)

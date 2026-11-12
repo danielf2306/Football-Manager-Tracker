@@ -118,15 +118,16 @@ namespace FMMatchData.Core.Tracker
                 Season = season,
                 Tab = Tabs.All.Any(t => t.Id == tab) ? tab : "home",
             };
-            if (all.Count == 0 && open == null)
+            page.Views = Tabs.Views[page.Tab].ToList();
+            page.View = page.Views.Any(v => v.Id == view) ? view : page.Views[0].Id;
+            // The Data tab and the Hall of Fame work before the first match too.
+            if (all.Count == 0 && open == null && page.Tab != "data" && !(page.Tab == "records" && page.View == "hof"))
             {
                 page.Blocks.Add(Block.Note_("No matches yet", "Play a match — it's recorded at the final whistle. Your history from the app comes in once from import.json (see the plugin's README)."));
                 return page;
             }
 
-            if (open != null && OpenPage(page, h, saveKey, all, inSeason, open)) return page;
-            page.Views = Tabs.Views[page.Tab].ToList();
-            page.View = page.Views.Any(v => v.Id == view) ? view : page.Views[0].Id;
+            if (open != null && OpenPage(page, new Ctx { H = h, SaveKey = saveKey, Club = club, Season = season, All = all, Ms = inSeason, Today = today }, open)) return page;
             var ctx = new Ctx { H = h, SaveKey = saveKey, Club = club, Season = season, All = all, Ms = inSeason, Today = today };
             switch (page.Tab, page.View)
             {
@@ -138,6 +139,8 @@ namespace FMMatchData.Core.Tracker
                 case ("records", "compare"): CompareView(page, ctx); break;
                 case ("records", "trends"): TrendsView(page, ctx); break;
                 case ("records", "career"): CareerView(page, ctx); break;
+                case ("records", "hof"): HofView(page, ctx); break;
+                case ("data", _): DataView(page, ctx, page.View!); break;
                 case ("records", _): RecordsTab(page, h, saveKey, all); break;
                 case ("home", "review"): ReviewView(page, ctx); break;
                 case ("home", "achievements"): AchievementsView(page, ctx); break;
@@ -375,8 +378,9 @@ namespace FMMatchData.Core.Tracker
 
         // ── opened pages ────────────────────────────────────────────────
 
-        private static bool OpenPage(TrackerPage page, History h, string saveKey, List<StoredMatch> all, List<StoredMatch> inSeason, string open)
+        private static bool OpenPage(TrackerPage page, Ctx ctx, string open)
         {
+            var all = ctx.All;
             var i = open.IndexOf(':');
             if (i < 0) return false;
             var kind = open.Substring(0, i);
@@ -387,6 +391,7 @@ namespace FMMatchData.Core.Tracker
                     var m = all.FirstOrDefault(x => x.Id == arg);
                     if (m == null) return false;
                     MatchPage(page, m);
+                    MatchEdit(page, m);
                     return true;
                 case "player":
                     PlayerPage(page, all, arg);
@@ -399,6 +404,12 @@ namespace FMMatchData.Core.Tracker
                     return true;
                 case "stadium":
                     StadiumPage(page, all, arg);
+                    return true;
+                case "mergeinto":
+                    MergeIntoPage(page, ctx, arg);
+                    return true;
+                case "hof":
+                    HofPage(page, ctx, arg);
                     return true;
             }
             return false;
