@@ -20,9 +20,10 @@ namespace FMMatchData
     ///    Full-Time Report is on screen (that's when FM loads ratings and team stats), then
     ///    the report completes it — ratings, both teams' stats, player numbers, the
     ///    opponent's manager, stadium, weather, player of the match. Fill-only.
-    ///  • By itself (0.4.0, [Screens] AutoRead): whatever FM shows is read soon after the
-    ///    screen changes and every 20 s or so, never during a match (Core.AutoReadSchedule) —
-    ///    the same screens as the key below, saved silently unless something new came in.
+    ///  • By itself (0.4.0, [Screens] AutoRead): whatever FM shows is read 0.3 s after the
+    ///    screen changes (and again at 0.8, 2 and 5 s), else every 20 s or so, never during a
+    ///    match (Core.AutoReadSchedule) — the same screens as the key below, saved silently
+    ///    unless something new came in; a table or a cup round once two reads agree.
     ///  • The key (INS by default — the same as FMTrackerBridge, so one press feeds both) — a fallback:
     ///    a Full-Time Report (also an old match's — it completes it, or adds it when the
     ///    history doesn't have it and the report's goals add up), its Advanced Stats tab,
@@ -51,7 +52,6 @@ namespace FMMatchData
         /// <summary>Read every screen by itself (Core.AutoReadSchedule) — the key is then only a fallback.</summary>
         internal static bool Auto = true;
         internal static AutoReadSchedule Schedule = new(TimeSpan.FromSeconds(20));
-        private static DateTime _nextTabCheck = DateTime.MinValue;
         private static bool _walkLogged;
         private static Pending? _pending;
         private static volatile bool _keyRequested;
@@ -136,9 +136,8 @@ namespace FMMatchData
         {
             if (!Auto || HeadToHead.MatchRunning) return;
             var now = DateTime.UtcNow;
-            if (now >= _nextTabCheck)
+            if (Schedule.TabCheckDue(now))
             {
-                _nextTabCheck = now.AddMilliseconds(500);
                 Safe(() =>
                 {
                     var tab = BindPath.ValueAt(tree, "gameworldsubtabsandbookmarks/PrimaryTabString");
@@ -159,7 +158,9 @@ namespace FMMatchData
                     Plugin.Log.LogInfo($"Screens: reading by itself — a screen read takes {watch.ElapsedMilliseconds} ms; next every {Schedule.Interval.TotalSeconds:0} s and whenever the screen changes");
                 }
                 if (lines.Count == 0 || !Schedule.Changed(key, lines)) return;
-                Read(tree, "auto", lines);
+                // A table or a cup round seen for the first time waits for the next read to agree;
+                // forgetting this read makes the next one (even with the same lines) count.
+                if (Read(tree, "auto", lines)) Schedule.Forget(key);
             }, "reading the screen by itself");
         }
 
@@ -184,8 +185,10 @@ namespace FMMatchData
             return score && lines.Any(l => l.Contains("/row/TotalRating = ") || (l.Contains("/StreamedTable") && l.Contains("/binding/TotalRating = ")));
         }
 
-        private static void Read(object tree, string trigger, List<string>? collected = null)
+        /// <summary>Reads the screen and stores what it shows; true when a table or a cup round waits for a second read to agree.</summary>
+        private static bool Read(object tree, string trigger, List<string>? collected = null)
         {
+            var waiting = false;
             var raw = collected ?? BindPath.Collect(tree, path => Bindings.LineFilter.IsMatch(path));
             var lines = Bindings.Parse(raw);
             var clubRaw = BindPath.ValueAt(tree, "Human/Team/Name");
@@ -211,18 +214,26 @@ namespace FMMatchData
             if (tables.Count > 0)
             {
                 found = true;
-                foreach (var r in Data.ApplyTables(tables, club ?? "", today)) Show(r, trigger);
+                // Read by itself the first read can come before FM filled the table: stored once two reads agree.
+                var ready = trigger == "key" ? tables
+                    : tables.Where(t => Schedule.Stable($"table:{t.Competition}|{t.Group}", System.Text.Json.JsonSerializer.Serialize(t.Rows))).ToList();
+                waiting |= ready.Count < tables.Count;
+                if (ready.Count > 0) foreach (var r in Data.ApplyTables(ready, club ?? "", today)) Show(r, trigger);
             }
             if (TableParser.ParseKnockoutRound(lines) is { } round)
             {
                 found = true;
-                Show(Data.ApplyKnockout(round, club ?? "", today), trigger);
+                // A round's tie count decides which round it is — never stored from a half-filled list.
+                if (trigger == "key" || Schedule.Stable($"ko:{round.Competition}|{round.Stage}", System.Text.Json.JsonSerializer.Serialize(round.Ties)))
+                    Show(Data.ApplyKnockout(round, club ?? "", today), trigger);
+                else waiting = true;
             }
             if (!found && trigger == "key")
             {
                 Plugin.Log.LogInfo($"Screens (key): nothing to store on this screen ({raw.Count} lines read) — open a match report, its Player Stats, a league table or a knockout round");
                 Toasts.Show("Nothing to save here", "Open a match report, a league table or a cup round and press the key again", "muted");
             }
+            return waiting;
         }
 
         // Read by itself, a screen says something only when it saved something new; on the key

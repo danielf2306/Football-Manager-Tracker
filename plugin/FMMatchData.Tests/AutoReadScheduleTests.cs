@@ -2,41 +2,65 @@ using System;
 using FMMatchData.Core;
 using Xunit;
 
-/// <summary>The plugin reads FM's screens by itself — how often, and when not.</summary>
+/// <summary>The plugin reads FM's screens by itself — how soon, how often, and when not.</summary>
 public class AutoReadScheduleTests
 {
     private static readonly DateTime T0 = new(2026, 11, 12, 20, 0, 0);
     private static DateTime At(double s) => T0.AddSeconds(s);
 
     [Fact]
-    public void ReadsANewTreeOnceItSettledThenEveryInterval()
+    public void ReadsANewTreeAlmostAtOnceThenEveryInterval()
     {
         var s = new AutoReadSchedule(TimeSpan.FromSeconds(20));
         Assert.False(s.Due(1, At(0)));
-        Assert.True(s.Due(1, At(1.5)));
-        s.Read(1, At(1.5), TimeSpan.FromMilliseconds(20));
+        Assert.True(s.Due(1, At(0.3)));
+        s.Read(1, At(0.3), TimeSpan.FromMilliseconds(20));
         Assert.False(s.Due(1, At(20)));
-        Assert.True(s.Due(1, At(21.5)));
+        Assert.True(s.Due(1, At(20.3)));
     }
 
     [Fact]
-    public void AScreenChangeReadsEveryTreeSoonAndOnceMore()
+    public void AScreenChangeIsReadWithinASecondAndAFewTimesMore()
     {
         var s = new AutoReadSchedule(TimeSpan.FromSeconds(20));
-        s.Due(1, At(0)); s.Due(2, At(0));
-        s.Read(1, At(2), TimeSpan.Zero);
-        s.Read(2, At(2), TimeSpan.Zero);
-        Assert.False(s.SeeTab("Overview", At(3)));      // the first title seen is no change
-        Assert.True(s.SeeTab("Competitions", At(4)));
-        Assert.False(s.Due(1, At(5)));
-        Assert.True(s.Due(1, At(5.5)));
-        Assert.True(s.Due(2, At(5.5)));
-        s.Read(1, At(5.5), TimeSpan.Zero);
-        Assert.True(s.Due(1, At(10.5)));                // the follow-up, 5 s on
-        s.Read(1, At(10.5), TimeSpan.Zero);
-        Assert.False(s.Due(1, At(30)));                 // then back to every 20 s
-        Assert.True(s.Due(1, At(30.5)));
-        Assert.False(s.SeeTab("Competitions", At(31))); // the same title again: nothing
+        s.Due(1, At(0));
+        s.Read(1, At(1), TimeSpan.Zero);
+        Assert.False(s.SeeTab("Overview", At(2)));          // the first title seen is no change
+        Assert.True(s.SeeTab("Competitions", At(10)));
+        Assert.False(s.Due(1, At(10.2)));
+        Assert.True(s.Due(1, At(10.3)));                    // 0.3 s after the change
+        s.Read(1, At(10.3), TimeSpan.Zero);
+        Assert.True(s.Due(1, At(10.8)));                    // then 0.8, 2 and 5 s
+        s.Read(1, At(10.8), TimeSpan.Zero);
+        Assert.True(s.Due(1, At(12)));
+        s.Read(1, At(12), TimeSpan.Zero);
+        Assert.True(s.Due(1, At(15)));
+        s.Read(1, At(15), TimeSpan.Zero);
+        Assert.False(s.Due(1, At(34)));                     // then back to every 20 s
+        Assert.True(s.Due(1, At(35)));
+        Assert.False(s.SeeTab("Competitions", At(36)));     // the same title again: nothing
+    }
+
+    [Fact]
+    public void ASlowReadSkipsTheBurstTimesItOverran()
+    {
+        var s = new AutoReadSchedule(TimeSpan.FromSeconds(20));
+        s.Due(1, At(0));
+        s.SeeTab("A", At(0));
+        s.SeeTab("B", At(1));
+        // The first read only finishes at 3.5 s: the 0.8 and 2 s reads are gone, the 5 s one stays.
+        s.Read(1, At(3.5), TimeSpan.Zero);
+        Assert.False(s.Due(1, At(5.9)));
+        Assert.True(s.Due(1, At(6)));
+    }
+
+    [Fact]
+    public void TheTabTitleIsLookedAtFiveTimesASecond()
+    {
+        var s = new AutoReadSchedule(TimeSpan.FromSeconds(20));
+        Assert.True(s.TabCheckDue(At(0)));
+        Assert.False(s.TabCheckDue(At(0.1)));
+        Assert.True(s.TabCheckDue(At(0.2)));
     }
 
     [Fact]
@@ -60,5 +84,15 @@ public class AutoReadScheduleTests
         Assert.True(s.Changed(2, new[] { "a = 1", "b = 2" }));   // another tree
         Assert.True(s.Changed(1, new[] { "a = 1", "b = 3" }));
         Assert.NotEqual(AutoReadSchedule.Hash(new[] { "ab", "c" }), AutoReadSchedule.Hash(new[] { "a", "bc" }));
+    }
+
+    [Fact]
+    public void ATableIsStoredOnlyOnceTwoReadsAgree()
+    {
+        var s = new AutoReadSchedule(TimeSpan.FromSeconds(20));
+        Assert.False(s.Stable("table:Ligat Ha'Al", "8 rows"));   // FM still filling it
+        Assert.False(s.Stable("table:Ligat Ha'Al", "14 rows"));
+        Assert.True(s.Stable("table:Ligat Ha'Al", "14 rows"));   // two reads agree
+        Assert.False(s.Stable("ko:State Cup", "16 ties"));       // each part on its own
     }
 }

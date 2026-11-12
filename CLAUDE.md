@@ -486,11 +486,15 @@ insensitive key) — so the card, team page and report all find the meetings.
   report creates it only when its goals add up (`FromReport`).
   `ScreenWatcher.cs` waits for the report after the whistle and — 0.4.0,
   `[Screens] AutoRead` — reads every screen BY ITSELF: the pure
-  `Core/AutoReadSchedule` reads each binding tree 1.5 s after FM's
-  `PrimaryTabString` changes, once more 5 s later, else every
-  `AutoReadSeconds` (20, doubling while a walk takes >150 ms), never while
-  `HeadToHead.MatchRunning`; a tree whose lines hash the same as its last
-  read is skipped, and auto reads pop up only what was newly saved. INS
+  `Core/AutoReadSchedule` checks FM's `PrimaryTabString` every 200 ms and
+  reads each binding tree 0.3 s after it changes, again at 0.8 / 2 / 5 s,
+  else every `AutoReadSeconds` (20, doubling while a walk takes >150 ms),
+  never while `HeadToHead.MatchRunning`; a tree whose lines hash the same
+  as its last read is skipped. A table or knockout round read by itself is
+  stored only once two reads in a row agree (`Stable` — a round's tie count
+  picks its round, so a half-filled list must never be stored; the tree's
+  hash is forgotten so the confirming read counts); reports go in at once
+  (fill-only). Auto reads pop up only what was newly saved. INS
   (`[Screens] Key`, the same key as FMTrackerBridge) stays as a fallback
   that always answers;
   `Toasts.cs` says what was saved. `GET /api/offline-export`
