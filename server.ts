@@ -1405,7 +1405,7 @@ app.get('/api/saves/export-all', async (_req, res) => {
            seasonComps, seasonTrophies, seasonLeagueQuals, teamSeasonQuals,
            teamPlacements, hof, playerTransfers, leagueSnapshots, leagueEntries,
            knockoutBrackets, knockoutTies,
-           stadiums, knownClubs, preferences, aiTexts] = await Promise.all([
+           stadiums, knownClubs, preferences, aiTexts, realH2hRows] = await Promise.all([
       db.all('SELECT * FROM saves'),
       db.all('SELECT * FROM tenures'),
       db.all('SELECT * FROM seasons'),
@@ -1429,6 +1429,7 @@ app.get('/api/saves/export-all', async (_req, res) => {
       db.all('SELECT * FROM known_clubs'),
       db.all('SELECT * FROM preferences'),
       db.all('SELECT * FROM ai_texts'),
+      db.all('SELECT * FROM real_h2h'),
     ]);
     const data = {
       version: 1,
@@ -1457,6 +1458,7 @@ app.get('/api/saves/export-all', async (_req, res) => {
       known_clubs: knownClubs,
       preferences,
       ai_texts: aiTexts,
+      real_h2h: realH2hRows,
     };
     res.setHeader('Content-Disposition', `attachment; filename=fm_full_backup_${new Date().toISOString().slice(0, 10)}.json`);
     res.json(data);
@@ -1733,6 +1735,15 @@ app.post('/api/saves/import', async (req, res) => {
         totalSeasons += inner.seasons; totalMatches += inner.matches; lastSaveId = inner.saveId;
       }
       await unifyManagerNames().catch((e) => console.warn('[saves] unifyManagerNames failed:', e.message));
+      // Restore real_h2h (global, not per-save): upsert each row, keeping
+      // the user-edited flag and never overwriting a row already here.
+      for (const r of (data.real_h2h || [])) {
+        await db.run(
+          `INSERT INTO real_h2h (team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited) VALUES (?, ?, ${REAL_H2H_FIELDS.map(() => '?').join(', ')}, ?)
+           ON CONFLICT (team_name, opponent) DO NOTHING`,
+          r.team_name, r.opponent, ...REAL_H2H_FIELDS.map((f) => r[f] ?? null), r.is_user_edited ?? 0,
+        );
+      }
       return res.json({ success: true, saveId: lastSaveId, saves: data.saves.length, seasons: totalSeasons, matches: totalMatches });
     } catch (err: any) {
       console.error('[saves] full-backup import error:', err.message);
@@ -13607,6 +13618,11 @@ async function preMatchData(seasonId: number, opponentIn: string, venueIn: strin
       .map((m) => ({ ...m, text: describeMilestone(m) }));
   }
 
+  const [allSaves, realWorld] = await Promise.all([
+    crossSaveHistoryFor(ourTeam, opponent),
+    realH2hFor(ourTeam, opponent),
+  ]);
+
   return {
     opponent,
     ourTeam,
@@ -13616,8 +13632,8 @@ async function preMatchData(seasonId: number, opponentIn: string, venueIn: strin
     milestones,
     theirTable,
     ourTable,
-    allSaves: await crossSaveHistoryFor(ourTeam, opponent),
-    realWorld: await realH2hFor(ourTeam, opponent),
+    allSaves,
+    realWorld,
   };
 }
 
