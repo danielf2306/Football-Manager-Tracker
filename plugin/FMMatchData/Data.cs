@@ -304,6 +304,20 @@ namespace FMMatchData
         }
 
         /// <summary>Squad → First Team (the club you manage only), as the save's current squad.</summary>
+        /// <summary>FM's schedule tile (on most screens): the save's next matches.</summary>
+        public static StandingsResult ApplySchedule(Schedule schedule, string club, string? today)
+        {
+            StandingsResult r;
+            lock (Gate)
+            {
+                var save = SaveFor(club, today ?? schedule.GameDate, create: club.Length > 0);
+                if (save == null) return new StandingsResult { Log = "schedule: no save found (the club you manage isn't known yet)" };
+                r = Fixtures.Apply(History, save.Key, schedule);
+            }
+            if (r.Status == "done") Persist();
+            return r;
+        }
+
         public static StandingsResult ApplySquad(Squad squad, string club, string? today)
         {
             StandingsResult r;

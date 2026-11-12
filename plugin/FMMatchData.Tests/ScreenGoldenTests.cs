@@ -76,6 +76,7 @@ public class ScreenGoldenTests
             ["bracket"] = bracket != null ? new Dictionary<string, object?> { ["ok"] = true, ["competition"] = round!.Competition, ["ties"] = bracket } : null,
             ["squad"] = SquadParser.ParseSquad(lines),
             ["transfers"] = SquadParser.ParseTransferHistory(lines),
+            ["schedule"] = ScheduleParser.Parse(lines),
         };
         var actual = JsonNode.Parse(JsonSerializer.Serialize(mine, Json));
         var expected = JsonNode.Parse(File.ReadAllText(Path.Combine(RepoRoot(), "plugin", "FMMatchData.Tests", "golden", name + ".json")));

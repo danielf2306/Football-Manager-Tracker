@@ -453,7 +453,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   `HEBREW_PUNDIT_SYSTEM` (shared with the match analysis) and the
   season column (`/api/seasons/:id/article`, SeasonArticleSheet from the
   season ⋯ menu). UI pieces in `src/v2/components/ClaudeText.tsx`.
-- **The panel without the app** — `plugin/FMMatchData` (separate DLL, runs
+- **The panel without the app** — `plugin/FMMatchData` is to become the whole
+  app inside FM (Render switched off at the end): phases and the user's
+  scope decisions — which app screens are NOT ported — are in
+  `plugin/FMMatchData/SCOPE.md`; read it before building in-game UI.
+  `plugin/FMMatchData` (separate DLL, runs
   side by side with FMTrackerBridge: own GUID `com.fmstats.matchdata`, a
   "Head to Head" button, F7). Data on the PC (`Documents\FM Match Data`:
   `history.json`, `realworld.json` overrides, a one-off `import.json` from
@@ -507,7 +511,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   — pop-ups as the app's `squad_update` / transfer pushes (≤3 new
   transfers one each, more one summary). Read by itself, both wait for two
   agreeing reads (`Stable`) so a half-filled list never drops players.
-  Injuries are not read yet (no Medical Centre fixture). `GET /api/offline-export`
+  Injuries are not read yet (no Medical Centre fixture). **Next matches**
+  (0.6.0): `Core/Screens/ScheduleParser` ports `parseSchedule` (golden
+  `schedule`); `Core/Fixtures` keeps the save's upcoming fixtures
+  (`history.fixtures`) by importScheduleScreen's window rule, competition
+  names the app's, and pops up "Next up: X (H)" when the next match changes. `GET /api/offline-export`
   (`src/offlineExport.ts`) hands out the same fields, and `Store.Import`
   fills an already-imported match from a richer export. It records at the final whistle with FMTrackerBridge's own
   reader / parser, LINKED files (`MatchReading.cs` split out of

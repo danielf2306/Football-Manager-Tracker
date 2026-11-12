@@ -2070,5 +2070,74 @@
  "knockoutRound": null,
  "bracket": null,
  "squad": null,
- "transfers": null
+ "transfers": null,
+ "schedule": {
+  "kind": "schedule",
+  "gameDate": "2027-02-27",
+  "fixtures": [
+   {
+    "date": "2027-02-21",
+    "opponent": "Hapoel Jerusalem",
+    "venue": "home",
+    "competition": "Ligat Ha'Al",
+    "kickoff": null,
+    "played": true,
+    "result": "3 - 0"
+   },
+   {
+    "date": "2027-02-24",
+    "opponent": "Kiryat-Shmona",
+    "venue": "home",
+    "competition": "Gvia HaMedina",
+    "kickoff": null,
+    "played": true,
+    "result": "3 - 0"
+   },
+   {
+    "date": "2027-02-27",
+    "opponent": "Maccabi Tel-Aviv",
+    "venue": "away",
+    "competition": "Ligat Ha'Al",
+    "kickoff": null,
+    "played": true,
+    "result": "0 - 1"
+   },
+   {
+    "date": "2027-03-03",
+    "opponent": "Roma",
+    "venue": "away",
+    "competition": "UEFA Champions League",
+    "kickoff": "20:00",
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-03-06",
+    "opponent": "Hapoel Haifa",
+    "venue": "home",
+    "competition": "Ligat Ha'Al",
+    "kickoff": "19:00",
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-03-09",
+    "opponent": "Roma",
+    "venue": "home",
+    "competition": "UEFA Champions League",
+    "kickoff": "20:00",
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-04-07",
+    "opponent": "Kfar Shalem",
+    "venue": "home",
+    "competition": "Gvia HaMedina",
+    "kickoff": "19:30",
+    "played": false,
+    "result": null
+   }
+  ]
+ }
 }
