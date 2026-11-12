@@ -1962,5 +1962,9 @@
   }
  ],
  "playerStats": null,
- "playerStatsMinutes": null
+ "playerStatsMinutes": null,
+ "tables": [],
+ "knockout": null,
+ "knockoutRound": null,
+ "bracket": null
 }

@@ -46,10 +46,20 @@ namespace FMMatchData
             }
 
             History.Version = 2;
+            LoadCompetitions();
             var imported = ImportFromApp();
+            // Matches stored under FM's own competition names (before 0.3.0) → the app's.
+            var renamed = 0;
+            foreach (var m in History.Matches)
+            {
+                if (m.Competition == null) continue;
+                var c = Competitions.Normalize(m.Competition, m.Date);
+                if (c != m.Competition) { m.Competition = c; renamed++; }
+            }
+            if (renamed > 0) Plugin.Log.LogInfo($"{renamed} matches filed under the app's competition names");
             Real = LoadReal();
             Persist();
-            Plugin.Log.LogInfo($"Data: {History.Matches.Count} matches in {History.Saves.Count} saves ({imported} just imported), {Real.Count} real-world records → {Folder}");
+            Plugin.Log.LogInfo($"Data: {History.Matches.Count} matches in {History.Saves.Count} saves ({imported} just imported), {History.Tables.Count} tables, {History.Brackets.Count} knockout trees, {Real.Count} real-world records → {Folder}");
             Plugin.Log.LogInfo(SaveOverride.Length > 0
                 ? $"Save forced in the config: \"{SaveOverride}\""
                 : "The save is found by itself — your club, the FM version and the in-game date");
@@ -77,7 +87,7 @@ namespace FMMatchData
                 var done = Path.Combine(Folder, "import.done.json");
                 if (File.Exists(done)) File.Delete(done);
                 File.Move(path, done);
-                Plugin.Log.LogInfo($"Imported the app's export: {added} new matches, {export.Saves.Count} saves, {export.Real.Count} real-world records");
+                Plugin.Log.LogInfo($"Imported the app's export: {added} new matches, {export.Saves.Count} saves, {export.Tables.Count} tables, {export.Brackets.Count} knockout trees, {export.Real.Count} real-world records");
                 return added;
             }
             catch (Exception e)
@@ -85,6 +95,18 @@ namespace FMMatchData
                 Plugin.Log.LogError("import.json couldn't be imported (left in place): " + e.Message);
                 return 0;
             }
+        }
+
+        private static void LoadCompetitions()
+        {
+            try
+            {
+                using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("FMMatchData.competitions.json");
+                if (s == null) { Plugin.Log.LogWarning("Built-in competition names missing — FM's names are kept as they are"); return; }
+                using var r = new StreamReader(s);
+                Competitions.Load(r.ReadToEnd());
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Built-in competition names couldn't be read: " + e.Message); }
         }
 
         private static List<RealRecord> ReadRealFile(string path)
@@ -251,6 +273,34 @@ namespace FMMatchData
             return added > 0
                 ? new ScreenResult { Log = $"player stats → {Line(m)}: {added} values added", Toast = "Player stats saved", Detail = $"{Line(m)} · {added} new values" }
                 : new ScreenResult { Log = $"player stats → {Line(m)}: nothing new", Toast = "Already saved", Detail = Line(m), Tone = "muted" };
+        }
+
+        /// <summary>League tables / cup groups read on screen, into the save FM is playing.</summary>
+        public static List<StandingsResult> ApplyTables(List<LeagueTable> tables, string club, string? today)
+        {
+            var results = new List<StandingsResult>();
+            lock (Gate)
+            {
+                var save = SaveFor(club, today, create: club.Length > 0);
+                if (save == null) return new List<StandingsResult> { new() { Log = "tables: no save found (the club you manage isn't known yet)" } };
+                foreach (var t in tables) results.Add(Standings.ApplyTable(History, save.Key, club.Length > 0 ? club : save.Club, Store.SeasonOf(today), t, today));
+            }
+            if (results.Any(r => r.Status == "done")) Persist();
+            return results;
+        }
+
+        /// <summary>A knockout round read on screen, merged into its tree.</summary>
+        public static StandingsResult ApplyKnockout(KnockoutRound round, string club, string? today)
+        {
+            StandingsResult r;
+            lock (Gate)
+            {
+                var save = SaveFor(club, today, create: club.Length > 0);
+                if (save == null) return new StandingsResult { Log = "knockout: no save found (the club you manage isn't known yet)" };
+                r = Standings.ApplyKnockout(History, save.Key, club.Length > 0 ? club : save.Club, Store.SeasonOf(today), round);
+            }
+            if (r.Status == "done") Persist();
+            return r;
         }
 
         public static PanelPair BuildPanel(string club, string opponent, string? venue, string? gameDate)

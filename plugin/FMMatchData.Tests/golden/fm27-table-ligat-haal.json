@@ -4,5 +4,185 @@
  "away": null,
  "minutes": null,
  "playerStats": null,
- "playerStatsMinutes": null
+ "playerStatsMinutes": null,
+ "tables": [
+  {
+   "kind": "league_table",
+   "competition": "Ligat Ha'Al",
+   "stage": "League Table",
+   "rows": [
+    {
+     "position": 1,
+     "team": "Beitar Jerusalem",
+     "played": 0,
+     "won": 0,
+     "drawn": 0,
+     "lost": 0,
+     "goalsFor": 0,
+     "goalsAgainst": 0,
+     "goalDifference": 0,
+     "points": 0
+    },
+    {
+     "position": 2,
+     "team": "Bnei Sakhnin",
+     "played": 0,
+     "won": 0,
+     "drawn": 0,
+     "lost": 0,
+     "goalsFor": 0,
+     "goalsAgainst": 0,
+     "goalDifference": 0,
+     "points": 0
+    },
+    {
+     "position": 3,
+     "team": "Hapoel Be'er-Sheva",
+     "played": 0,
+     "won": 0,
+     "drawn": 0,
+     "lost": 0,
+     "goalsFor": 0,
+     "goalsAgainst": 0,
+     "goalDifference": 0,
+     "points": 0
+    },
+    {
+     "position": 4,
+     "team": "Hapoel Haifa",
+     "played": 0,
+     "won": 0,
+     "drawn": 0,
+     "lost": 0,
+     "goalsFor": 0,
+     "goalsAgainst": 0,
+     "goalDifference": 0,
+     "points": 0
+    },
+    {
+     "position": 5,
+     "team": "Hapoel Jerusalem",
+     "played": 0,
+     "won": 0,
+     "drawn": 0,
+     "lost": 0,
+     "goalsFor": 0,
+     "goalsAgainst": 0,
+     "goalDifference": 0,
+     "points": 0
+    },
+    {
+     "position": 6,
+     "team": "Hapoel Petach-Tikva",
+     "played": 0,
+     "won": 0,
+     "drawn": 0,
+     "lost": 0,
+     "goalsFor": 0,
+     "goalsAgainst": 0,
+     "goalDifference": 0,
+     "points": 0
+    },
+    {
+     "position": 7,
+     "team": "Hapoel Ramat-Gan",
+     "played": 0,
+     "won": 0,
+     "drawn": 0,
+     "lost": 0,
+     "goalsFor": 0,
+     "goalsAgainst": 0,
+     "goalDifference": 0,
+     "points": 0
+    },
+    {
+     "position": 8,
+     "team": "Hapoel Tel-Aviv",
+     "played": 0,
+     "won": 0,
+     "drawn": 0,
+     "lost": 0,
+     "goalsFor": 0,
+     "goalsAgainst": 0,
+     "goalDifference": 0,
+     "points": 0
+    },
+    {
+     "position": 9,
+     "team": "Kiryat-Shmona",
+     "played": 0,
+     "won": 0,
+     "drawn": 0,
+     "lost": 0,
+     "goalsFor": 0,
+     "goalsAgainst": 0,
+     "goalDifference": 0,
+     "points": 0
+    },
+    {
+     "position": 10,
+     "team": "Maccabi Haifa",
+     "played": 0,
+     "won": 0,
+     "drawn": 0,
+     "lost": 0,
+     "goalsFor": 0,
+     "goalsAgainst": 0,
+     "goalDifference": 0,
+     "points": 0
+    },
+    {
+     "position": 11,
+     "team": "Maccabi Netanya",
+     "played": 0,
+     "won": 0,
+     "drawn": 0,
+     "lost": 0,
+     "goalsFor": 0,
+     "goalsAgainst": 0,
+     "goalDifference": 0,
+     "points": 0
+    },
+    {
+     "position": 12,
+     "team": "Maccabi Petach-Tikva",
+     "played": 0,
+     "won": 0,
+     "drawn": 0,
+     "lost": 0,
+     "goalsFor": 0,
+     "goalsAgainst": 0,
+     "goalDifference": 0,
+     "points": 0
+    },
+    {
+     "position": 13,
+     "team": "Maccabi Tel-Aviv",
+     "played": 0,
+     "won": 0,
+     "drawn": 0,
+     "lost": 0,
+     "goalsFor": 0,
+     "goalsAgainst": 0,
+     "goalDifference": 0,
+     "points": 0
+    },
+    {
+     "position": 14,
+     "team": "Ironi Tiberias",
+     "played": 0,
+     "won": 0,
+     "drawn": 0,
+     "lost": 0,
+     "goalsFor": 0,
+     "goalsAgainst": 0,
+     "goalDifference": 0,
+     "points": -6
+    }
+   ]
+  }
+ ],
+ "knockout": null,
+ "knockoutRound": null,
+ "bracket": null
 }

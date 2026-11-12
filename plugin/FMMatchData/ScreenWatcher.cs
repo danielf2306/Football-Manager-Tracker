@@ -23,7 +23,9 @@ namespace FMMatchData
     ///  • The key (INS by default — the same as FMTrackerBridge, so one press feeds both):
     ///    a Full-Time Report (also an old match's — it completes it, or adds it when the
     ///    history doesn't have it and the report's goals add up), its Advanced Stats tab,
-    ///    and FM27's Player Stats screen (numbers, minutes, missing ratings).
+    ///    FM27's Player Stats screen (numbers, minutes, missing ratings), a league table
+    ///    (also a UEFA league phase or a cup's groups) and a knockout round (UEFA, or a
+    ///    domestic cup from its 32-team round — merged into the competition's tree).
     ///
     /// Everything runs on the game's thread inside SI.Bindable.Bindings.Update; the key is
     /// polled on a background thread.
@@ -148,27 +150,50 @@ namespace FMMatchData
             if (string.IsNullOrEmpty(club)) club = HeadToHead.LastClub;
             var today = Bindings.DecodeGameDate(BindPath.ValueAt(tree, "game/CurrentGameDate") ?? BindPath.ValueAt(tree, "game/CurrentGameDay"));
 
+            var found = false;
             var report = ReportParser.Parse(lines);
             if (report != null && (report.Players.Count > 0 || report.HomeGoals != null))
             {
-                var r = Data.ApplyReport(report, club ?? "", today);
-                Plugin.Log.LogInfo($"Screens ({trigger}): {r.Log}");
-                if (r.Toast != null) Toasts.Show(r.Toast, r.Detail, r.Tone);
-                return;
+                found = true;
+                Show(Data.ApplyReport(report, club ?? "", today), trigger);
             }
-            var stats = PlayerStatsParser.Parse(lines);
-            if (stats != null)
+            else if (PlayerStatsParser.Parse(lines) is { } stats)
             {
-                var r = Data.ApplyPlayerStats(stats, club ?? "", today);
-                Plugin.Log.LogInfo($"Screens ({trigger}): {r.Log}");
-                if (r.Toast != null) Toasts.Show(r.Toast, r.Detail, r.Tone);
-                return;
+                found = true;
+                Show(Data.ApplyPlayerStats(stats, club ?? "", today), trigger);
             }
-            if (trigger == "key")
+            // The report screen carries no table; on any other screen a table and a knockout round
+            // are read too (the server's parseScreen does the same).
+            var tables = TableParser.ParseLeagueTables(lines);
+            if (tables.Count > 0)
             {
-                Plugin.Log.LogInfo($"Screens (key): nothing to store on this screen ({raw.Count} lines read) — open a match's Full-Time Report, its Advanced Stats or Player Stats");
-                Toasts.Show("Nothing to save here", "Open a match report (or its Player Stats) and press the key again", "muted");
+                found = true;
+                foreach (var r in Data.ApplyTables(tables, club ?? "", today)) Show(r, trigger);
             }
+            if (TableParser.ParseKnockoutRound(lines) is { } round)
+            {
+                found = true;
+                Show(Data.ApplyKnockout(round, club ?? "", today), trigger);
+            }
+            if (!found && trigger == "key")
+            {
+                Plugin.Log.LogInfo($"Screens (key): nothing to store on this screen ({raw.Count} lines read) — open a match report, its Player Stats, a league table or a knockout round");
+                Toasts.Show("Nothing to save here", "Open a match report, a league table or a cup round and press the key again", "muted");
+            }
+        }
+
+        private static void Show(ScreenResult r, string trigger)
+        {
+            Plugin.Log.LogInfo($"Screens ({trigger}): {r.Log}");
+            if (r.Toast != null) Toasts.Show(r.Toast, r.Detail, r.Tone);
+        }
+
+        private static void Show(StandingsResult r, string trigger)
+        {
+            Plugin.Log.LogInfo($"Screens ({trigger}): {r.Log}");
+            if (r.Status == "unchanged" && trigger == "key") { Toasts.Show("Already saved", r.Log, "muted"); return; }
+            if (r.Status == "skipped" && trigger == "key") { Toasts.Show("Not saved", r.Log, "muted"); return; }
+            foreach (var (title, body, tone) in r.Toasts) Toasts.Show(title, body, tone);
         }
     }
 

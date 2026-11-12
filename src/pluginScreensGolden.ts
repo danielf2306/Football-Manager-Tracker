@@ -21,7 +21,12 @@ import {
   reportMatchLength,
   parsePlayerMatchStats,
   statsScreenMinutes,
+  parseLeagueTables,
+  parseKnockoutRound,
 } from './pluginScreens';
+import { knockoutScreenRound } from './knockoutScreen';
+import { normalizePluginBracket } from './knockoutBracket';
+import { COMPETITION_NAME_MAP } from './competitionNames';
 
 export const FIXTURE_DIR = join(__dirname, '__fixtures__/plugin-screens');
 export const GOLDEN_DIR = join(__dirname, '..', 'plugin/FMMatchData.Tests/golden');
@@ -45,6 +50,8 @@ export function buildGolden(name: string): unknown {
     return m;
   };
   const stats = parsePlayerMatchStats(lines);
+  const knockout = parseKnockoutRound(lines);
+  const round = knockout ? knockoutScreenRound(knockout, (n) => COMPETITION_NAME_MAP[n] || n) : null;
   return JSON.parse(JSON.stringify({
     report,
     home: report ? side('home') : null,
@@ -52,5 +59,9 @@ export function buildGolden(name: string): unknown {
     minutes: report ? report.players.map((p) => reportMinutes(p, reportMatchLength(report))) : null,
     playerStats: stats,
     playerStatsMinutes: stats ? Object.fromEntries(statsScreenMinutes(stats)) : null,
+    tables: parseLeagueTables(lines),
+    knockout,
+    knockoutRound: round,
+    bracket: round && 'ties' in round ? normalizePluginBracket({ competition: round.competition, ties: round.ties }) : null,
   }));
 }

@@ -18,7 +18,7 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>FMMatchData</AssemblyName>
     <RootNamespace>FMMatchData</RootNamespace>
-    <Version>0.1.1</Version>
+    <Version>0.3.0</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -47,6 +47,8 @@
   <ItemGroup>
     <!-- The researched real-world records (generated from src/realH2hSeed.ts). -->
     <EmbeddedResource Include="Data/realworld.json" LogicalName="FMMatchData.realworld.json" />
+    <!-- The app's competition names and cups (generated from src/competitionNames.ts — src/competitionNames.test.ts). -->
+    <EmbeddedResource Include="Data/competitions.json" LogicalName="FMMatchData.competitions.json" />
   </ItemGroup>
 
 </Project>

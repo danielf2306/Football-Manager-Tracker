@@ -4,5 +4,146 @@
  "away": null,
  "minutes": null,
  "playerStats": null,
- "playerStatsMinutes": null
+ "playerStatsMinutes": null,
+ "tables": [
+  {
+   "kind": "league_table",
+   "competition": "Gvia HaToto Al",
+   "stage": "Group Stage",
+   "group": "Group A",
+   "rows": [
+    {
+     "position": 1,
+     "team": "Maccabi Netanya",
+     "played": 4,
+     "won": 3,
+     "drawn": 1,
+     "lost": 0,
+     "goalsFor": 8,
+     "goalsAgainst": 3,
+     "goalDifference": 5,
+     "points": 10
+    },
+    {
+     "position": 2,
+     "team": "Hapoel Haifa",
+     "played": 4,
+     "won": 2,
+     "drawn": 2,
+     "lost": 0,
+     "goalsFor": 5,
+     "goalsAgainst": 2,
+     "goalDifference": 3,
+     "points": 8
+    },
+    {
+     "position": 3,
+     "team": "Kiryat-Shmona",
+     "played": 4,
+     "won": 2,
+     "drawn": 1,
+     "lost": 1,
+     "goalsFor": 5,
+     "goalsAgainst": 4,
+     "goalDifference": 1,
+     "points": 7
+    },
+    {
+     "position": 4,
+     "team": "Bnei Sakhnin",
+     "played": 4,
+     "won": 1,
+     "drawn": 0,
+     "lost": 3,
+     "goalsFor": 3,
+     "goalsAgainst": 7,
+     "goalDifference": -4,
+     "points": 3
+    },
+    {
+     "position": 5,
+     "team": "Hapoel Jerusalem",
+     "played": 4,
+     "won": 0,
+     "drawn": 0,
+     "lost": 4,
+     "goalsFor": 4,
+     "goalsAgainst": 9,
+     "goalDifference": -5,
+     "points": 0
+    }
+   ]
+  },
+  {
+   "kind": "league_table",
+   "competition": "Gvia HaToto Al",
+   "stage": "Group Stage",
+   "group": "Group B",
+   "rows": [
+    {
+     "position": 1,
+     "team": "Beitar Jerusalem",
+     "played": 4,
+     "won": 2,
+     "drawn": 2,
+     "lost": 0,
+     "goalsFor": 6,
+     "goalsAgainst": 3,
+     "goalDifference": 3,
+     "points": 8
+    },
+    {
+     "position": 2,
+     "team": "Hapoel Petach-Tikva",
+     "played": 4,
+     "won": 1,
+     "drawn": 3,
+     "lost": 0,
+     "goalsFor": 6,
+     "goalsAgainst": 4,
+     "goalDifference": 2,
+     "points": 6
+    },
+    {
+     "position": 3,
+     "team": "Maccabi Petach-Tikva",
+     "played": 4,
+     "won": 1,
+     "drawn": 3,
+     "lost": 0,
+     "goalsFor": 5,
+     "goalsAgainst": 4,
+     "goalDifference": 1,
+     "points": 6
+    },
+    {
+     "position": 4,
+     "team": "Hapoel Ramat-Gan",
+     "played": 4,
+     "won": 1,
+     "drawn": 1,
+     "lost": 2,
+     "goalsFor": 3,
+     "goalsAgainst": 5,
+     "goalDifference": -2,
+     "points": 4
+    },
+    {
+     "position": 5,
+     "team": "S.C. Ashdod",
+     "played": 4,
+     "won": 0,
+     "drawn": 1,
+     "lost": 3,
+     "goalsFor": 1,
+     "goalsAgainst": 5,
+     "goalDifference": -4,
+     "points": 1
+    }
+   ]
+  }
+ ],
+ "knockout": null,
+ "knockoutRound": null,
+ "bracket": null
 }

@@ -82,3 +82,65 @@ export function exportMatchExtras(m: any): Record<string, unknown> {
       : undefined,
   };
 }
+
+/** Our league's tables (competition NULL = the season's league), UEFA
+ *  league phases and cup groups (label = the group), in the plugin's
+ *  StoredTable shape. A snapshot with no competition to file it under is left out. */
+export function exportTables(snapshots: any[], entries: any[], isCup: (name: string) => boolean): Record<string, unknown>[] {
+  const rows = new Map<number, any[]>();
+  for (const e of entries) {
+    const k = Number(e.snapshot_id);
+    if (!rows.has(k)) rows.set(k, []);
+    rows.get(k)!.push(e);
+  }
+  const out: Record<string, unknown>[] = [];
+  for (const snap of snapshots) {
+    const competition = snap.competition ?? snap.league_name;
+    const list = rows.get(Number(snap.id)) ?? [];
+    if (!competition || list.length === 0) continue;
+    out.push({
+      saveKey: `app-${snap.save_id}`,
+      season: snap.season_name ?? undefined,
+      competition,
+      group: isCup(competition) ? snap.label ?? null : null,
+      played: n(snap.matches_played_at_upload) ?? 0,
+      readAt: snap.uploaded_at == null ? undefined : snap.uploaded_at instanceof Date ? snap.uploaded_at.toISOString() : String(snap.uploaded_at),
+      rows: list.sort((a, b) => Number(a.position) - Number(b.position)).map((e) => ({
+        position: n(e.position) ?? 0, team: String(e.team_name ?? ''), played: n(e.matches_played) ?? 0,
+        won: n(e.wins), drawn: n(e.draws), lost: n(e.losses), goalsFor: n(e.goals_for) ?? 0, goalsAgainst: n(e.goals_against) ?? 0,
+        goalDifference: n(e.goal_difference) ?? 0, points: n(e.points) ?? 0,
+      })),
+    });
+  }
+  return out;
+}
+
+const ROUND_ORDER = ['r32', 'playoff', 'r16', 'qf', 'sf', 'final'];
+
+/** Each season's knockout trees (the latest bracket per competition), in the plugin's StoredBracket shape. */
+export function exportBrackets(brackets: any[], ties: any[]): Record<string, unknown>[] {
+  const latest = new Map<string, any>();
+  for (const b of brackets) {
+    const k = `${b.season_id}|${b.competition}`;
+    if (!latest.has(k) || Number(b.id) > Number(latest.get(k).id)) latest.set(k, b);
+  }
+  const out: Record<string, unknown>[] = [];
+  for (const b of latest.values()) {
+    const list = ties.filter((t) => Number(t.bracket_id) === Number(b.id))
+      .sort((x, y) => ROUND_ORDER.indexOf(x.round_key) - ROUND_ORDER.indexOf(y.round_key) || Number(x.slot) - Number(y.slot));
+    if (list.length === 0) continue;
+    out.push({
+      saveKey: `app-${b.save_id}`,
+      season: b.season_name ?? undefined,
+      competition: String(b.competition),
+      ties: list.map((t) => ({
+        round_key: t.round_key, slot: n(t.slot) ?? 0, home_team: String(t.home_team ?? ''), away_team: s(t.away_team) ?? null,
+        leg1_home_score: n(t.leg1_home_score) ?? null, leg1_away_score: n(t.leg1_away_score) ?? null,
+        leg2_home_score: n(t.leg2_home_score) ?? null, leg2_away_score: n(t.leg2_away_score) ?? null,
+        agg_home: n(t.agg_home) ?? null, agg_away: n(t.agg_away) ?? null, pens_home: n(t.pens_home) ?? null, pens_away: n(t.pens_away) ?? null,
+        winner_team: s(t.winner_team) ?? null,
+      })),
+    });
+  }
+  return out;
+}

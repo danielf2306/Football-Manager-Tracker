@@ -37,11 +37,29 @@ public class ScreenGoldenTests
 
     private static readonly JsonSerializerOptions Json = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
+    private static readonly object CompetitionsGate = new();
+    private static bool _competitionsLoaded;
+
+    /// <summary>The app's competition names (Data/competitions.json, as the DLL embeds it).</summary>
+    public static void LoadCompetitions()
+    {
+        lock (CompetitionsGate)
+        {
+            if (_competitionsLoaded) return;
+            FMMatchData.Core.Competitions.Load(File.ReadAllText(Path.Combine(RepoRoot(), "plugin", "FMMatchData", "Data", "competitions.json")));
+            _competitionsLoaded = true;
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Names))]
     public void SameAsTheApp(string name)
     {
+        LoadCompetitions();
         var lines = Fixture(name);
+        var knockout = TableParser.ParseKnockoutRound(lines);
+        var round = knockout != null ? FMMatchData.Core.Brackets.ScreenRound(knockout) : null;
+        var bracket = round?.Ties != null ? FMMatchData.Core.Brackets.Normalize(round.Ties) : null;
         var report = ReportParser.Parse(lines);
         var stats = PlayerStatsParser.Parse(lines);
         var mine = new Dictionary<string, object?>
@@ -52,6 +70,10 @@ public class ScreenGoldenTests
             ["minutes"] = report?.Players.Select(p => ReportParser.PlayerMinutes(p, ReportParser.MatchLength(report))).ToList(),
             ["playerStats"] = stats,
             ["playerStatsMinutes"] = stats != null ? PlayerStatsParser.PlayerMinutes(stats).ToDictionary(kv => kv.Key.ToString(), kv => kv.Value) : null,
+            ["tables"] = TableParser.ParseLeagueTables(lines),
+            ["knockout"] = knockout,
+            ["knockoutRound"] = round,
+            ["bracket"] = bracket != null ? new Dictionary<string, object?> { ["ok"] = true, ["competition"] = round!.Competition, ["ties"] = bracket } : null,
         };
         var actual = JsonNode.Parse(JsonSerializer.Serialize(mine, Json));
         var expected = JsonNode.Parse(File.ReadAllText(Path.Combine(RepoRoot(), "plugin", "FMMatchData.Tests", "golden", name + ".json")));
