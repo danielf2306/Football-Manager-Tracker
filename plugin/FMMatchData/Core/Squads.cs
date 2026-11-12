@@ -1,0 +1,216 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Serialization;
+using FMMatchData.Core.Screens;
+
+namespace FMMatchData.Core
+{
+    public sealed class StoredSquadPlayer
+    {
+        [JsonPropertyName("fmId")] public long FmId { get; set; }
+        [JsonPropertyName("name")] public string Name { get; set; } = "";
+        [JsonPropertyName("fullName")] public string? FullName { get; set; }
+        [JsonPropertyName("shirt")] public int? Shirt { get; set; }
+        /// <summary>The app's codes, FM's order ("RB", "CDM" …).</summary>
+        [JsonPropertyName("positions")] public List<string> Positions { get; set; } = new();
+        /// <summary>As FM shows them: "D/WB (R), DM, M (C)".</summary>
+        [JsonPropertyName("fmPositions")] public string? FmPositions { get; set; }
+        /// <summary>The in-game date he was first seen in the squad.</summary>
+        [JsonPropertyName("since")] public string? Since { get; set; }
+    }
+
+    /// <summary>A player who was in a squad read and is gone from a later one.</summary>
+    public sealed class StoredFormerPlayer
+    {
+        [JsonPropertyName("fmId")] public long FmId { get; set; }
+        [JsonPropertyName("name")] public string Name { get; set; } = "";
+        [JsonPropertyName("fullName")] public string? FullName { get; set; }
+        [JsonPropertyName("shirt")] public int? Shirt { get; set; }
+        [JsonPropertyName("since")] public string? Since { get; set; }
+        /// <summary>The in-game date of the first read he was missing from.</summary>
+        [JsonPropertyName("until")] public string? Until { get; set; }
+    }
+
+    /// <summary>The club's first team as the last Squad screen showed it — one per save.</summary>
+    public sealed class StoredSquad
+    {
+        [JsonPropertyName("saveKey")] public string SaveKey { get; set; } = "";
+        [JsonPropertyName("club")] public string Club { get; set; } = "";
+        /// <summary>The in-game date of the last read.</summary>
+        [JsonPropertyName("date")] public string? Date { get; set; }
+        [JsonPropertyName("readAt")] public string? ReadAt { get; set; }
+        [JsonPropertyName("players")] public List<StoredSquadPlayer> Players { get; set; } = new();
+        /// <summary>Who left the squad since the first read (sold, loaned out, released, moved to the reserves).</summary>
+        [JsonPropertyName("former")] public List<StoredFormerPlayer> Former { get; set; } = new();
+    }
+
+    /// <summary>One arrival or departure from FM's Transfer History.</summary>
+    public sealed class StoredTransfer
+    {
+        [JsonPropertyName("saveKey")] public string SaveKey { get; set; } = "";
+        /// <summary>"2026/27".</summary>
+        [JsonPropertyName("season")] public string? Season { get; set; }
+        /// <summary>"in" or "out".</summary>
+        [JsonPropertyName("direction")] public string Direction { get; set; } = "in";
+        [JsonPropertyName("date")] public string? Date { get; set; }
+        [JsonPropertyName("name")] public string Name { get; set; } = "";
+        [JsonPropertyName("fullName")] public string? FullName { get; set; }
+        [JsonPropertyName("club")] public string? Club { get; set; }
+        [JsonPropertyName("fee")] public double? Fee { get; set; }
+        /// <summary>"€4.37M" — the app's fee string.</summary>
+        [JsonPropertyName("feeText")] public string? FeeText { get; set; }
+        [JsonPropertyName("loan")] public bool Loan { get; set; }
+        /// <summary>"Bought", "Free", "Loan", "Sold", "Released" or "Loan Out".</summary>
+        [JsonPropertyName("type")] public string Type { get; set; } = "";
+        [JsonPropertyName("readAt")] public string? ReadAt { get; set; }
+    }
+
+    /// <summary>
+    /// The squad and Transfer History screens in the local history — what the server's
+    /// importSquadScreen / importTransferScreen do with them (server.ts), on the PC:
+    ///  • squad: one current list per save; new players, shirt-number changes and players
+    ///    gone from the list become pop-ups (the app's squad_update push, minus emoji);
+    ///  • transfers: kept once per player / type / club / season; up to 3 new ones get a
+    ///    pop-up each, more (a first read of a season) one summary — as the app's pushes.
+    /// </summary>
+    public static class Squads
+    {
+        private static string List(IReadOnlyList<string> xs) => xs.Count > 3 ? $"{string.Join(", ", xs.Take(3))} +{xs.Count - 3}" : string.Join(", ", xs);
+
+        public static StandingsResult ApplySquad(History h, string saveKey, string club, Squad squad, string? today)
+        {
+            var r = new StandingsResult();
+            var stored = h.Squads.FirstOrDefault(s => s.SaveKey == saveKey);
+            var first = stored == null;
+            if (stored == null) { stored = new StoredSquad { SaveKey = saveKey, Club = club }; h.Squads.Add(stored); }
+
+            var before = stored.Players.ToDictionary(p => p.FmId);
+            var added = new List<string>();
+            var shirts = new List<string>();
+            var changed = false;
+            var players = new List<StoredSquadPlayer>();
+            foreach (var p in squad.Players)
+            {
+                before.TryGetValue(p.FmId, out var was);
+                var now = new StoredSquadPlayer
+                {
+                    FmId = p.FmId, Name = p.Name, FullName = p.FullName ?? was?.FullName,
+                    Shirt = p.ShirtNumber ?? was?.Shirt, Positions = p.Positions.Count > 0 ? p.Positions : was?.Positions ?? new(),
+                    FmPositions = p.FmPositions ?? was?.FmPositions, Since = was?.Since ?? today,
+                };
+                if (was == null)
+                {
+                    changed = true;
+                    if (!first) added.Add(p.Name);
+                    // Back in the squad (from a loan, the reserves): no longer a former player.
+                    stored.Former.RemoveAll(f => f.FmId == p.FmId);
+                }
+                else
+                {
+                    if (p.ShirtNumber != null && p.ShirtNumber != was.Shirt)
+                        shirts.Add($"{p.Name} #{p.ShirtNumber}{(was.Shirt != null ? $" (was #{was.Shirt})" : "")}");
+                    if (now.Name != was.Name || now.FullName != was.FullName || now.Shirt != was.Shirt
+                        || now.FmPositions != was.FmPositions || !now.Positions.SequenceEqual(was.Positions)) changed = true;
+                }
+                players.Add(now);
+            }
+            var incoming = new HashSet<long>(squad.Players.Select(p => p.FmId));
+            var gone = stored.Players.Where(p => !incoming.Contains(p.FmId)).ToList();
+            foreach (var g in gone)
+                stored.Former.Add(new StoredFormerPlayer { FmId = g.FmId, Name = g.Name, FullName = g.FullName, Shirt = g.Shirt, Since = g.Since, Until = today });
+            changed |= gone.Count > 0;
+
+            stored.Players = players;
+            if (club.Length > 0) stored.Club = club;
+            if (!changed)
+            {
+                r.Status = "unchanged";
+                r.Log = $"squad: {players.Count} players, nothing new";
+                return r;
+            }
+            stored.Date = today;
+            stored.ReadAt = DateTime.UtcNow.ToString("o");
+            r.Status = "done";
+            if (first)
+            {
+                r.Log = $"squad: {players.Count} players saved";
+                r.Toasts.Add(("Squad saved", $"{players.Count} players · shirt numbers and positions", "pos"));
+                return r;
+            }
+            var parts = new List<string>();
+            if (added.Count > 0) parts.Add($"New in the squad: {List(added)}");
+            if (shirts.Count > 0) parts.Add($"Shirt numbers: {List(shirts)}");
+            if (gone.Count > 0) parts.Add($"Left the squad: {List(gone.Select(g => g.Name).ToList())}");
+            r.Log = parts.Count > 0 ? $"squad: {string.Join(" · ", parts)}" : $"squad: {players.Count} players, positions updated";
+            if (parts.Count > 0)
+            {
+                var title = added.Count == 1 && shirts.Count == 0 && gone.Count == 0 ? $"{added[0]} joins the squad" : "Squad updated";
+                r.Toasts.Add((title, string.Join(" · ", parts) + ".", "pos"));
+            }
+            return r;
+        }
+
+        private static string Norm(string? s) => Bindings.NormName(s);
+
+        /// <summary>The same move already kept: the player (shown or full name), the type, the club and the season.</summary>
+        private static bool Known(History h, string saveKey, string? season, ScreenTransfer t) =>
+            h.Transfers.Any(x => x.SaveKey == saveKey && x.Season == season
+                && string.Equals(x.Type, t.Type, StringComparison.OrdinalIgnoreCase)
+                && Norm(x.Club) == Norm(t.Club)
+                && (Norm(x.Name) == Norm(t.Name) || (x.FullName != null && t.FullName != null && Norm(x.FullName) == Norm(t.FullName))));
+
+        public static StandingsResult ApplyTransfers(History h, string saveKey, TransferHistory screen, string? today)
+        {
+            var r = new StandingsResult();
+            var season = screen.Season ?? Store.SeasonOf(today);
+            var added = new List<StoredTransfer>();
+            foreach (var t in screen.Transfers)
+            {
+                if (Known(h, saveKey, season, t)) continue;
+                var s = new StoredTransfer
+                {
+                    SaveKey = saveKey, Season = season, Direction = t.Direction, Date = t.Date, Name = t.Name, FullName = t.FullName,
+                    Club = t.Club, Fee = t.Fee, FeeText = SquadParser.FormatFee(t.Fee), Loan = t.Loan, Type = t.Type,
+                    ReadAt = DateTime.UtcNow.ToString("o"),
+                };
+                h.Transfers.Add(s);
+                added.Add(s);
+            }
+            if (added.Count == 0)
+            {
+                r.Status = "unchanged";
+                r.Log = $"transfers {season ?? "?"}: {screen.Transfers.Count} on screen, all kept already";
+                return r;
+            }
+            r.Status = "done";
+            r.Log = $"transfers {season ?? "?"}: {added.Count} new — " + string.Join(", ", added.Select(a => $"{a.Name} ({a.Type}{(a.Club != null ? $", {a.Club}" : "")})"));
+            if (added.Count <= 3)
+                foreach (var a in added) r.Toasts.Add(TransferToast(a));
+            else
+            {
+                var ins = added.Where(a => a.Direction == "in").Select(a => a.Name).ToList();
+                var outs = added.Where(a => a.Direction == "out").Select(a => a.Name).ToList();
+                var parts = new List<string>();
+                if (ins.Count > 0) parts.Add($"In ({ins.Count}): {List(ins)}");
+                if (outs.Count > 0) parts.Add($"Out ({outs.Count}): {List(outs)}");
+                r.Toasts.Add(($"{(season != null ? $"{season} t" : "T")}ransfers saved", string.Join(" · ", parts) + ".", "pos"));
+            }
+            return r;
+        }
+
+        /// <summary>"Signed: Gilberto Mora" / "From Tijuana · €7.92M".</summary>
+        public static (string, string, string) TransferToast(StoredTransfer t)
+        {
+            var verb = t.Type switch
+            {
+                "Bought" => "Signed", "Free" => "Signed on a free", "Loan" => "Loaned in",
+                "Sold" => "Sold", "Released" => "Released", "Loan Out" => "Loaned out", _ => t.Type,
+            };
+            var body = new List<string>();
+            if (t.Club != null) body.Add((t.Direction == "in" ? "From " : "To ") + t.Club);
+            if (t.FeeText != null) body.Add(t.FeeText);
+            return ($"{verb}: {t.Name}", string.Join(" · ", body), t.Direction == "in" ? "pos" : "muted");
+        }
+    }
+}

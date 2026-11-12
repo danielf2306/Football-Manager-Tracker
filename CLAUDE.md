@@ -497,7 +497,17 @@ insensitive key) — so the card, team page and report all find the meetings.
   (fill-only). Auto reads pop up only what was newly saved. INS
   (`[Screens] Key`, the same key as FMTrackerBridge) stays as a fallback
   that always answers;
-  `Toasts.cs` says what was saved. `GET /api/offline-export`
+  `Toasts.cs` says what was saved. **Squad & transfers** (0.5.0):
+  `Core/Screens/SquadParser` ports `parseSquad` / `fmPositions` /
+  `parseTransferHistory` / `formatScreenFee` (golden `squad` /
+  `transfers` keys); `Core/Squads` keeps one current squad per save
+  (`history.squads`: shirt, positions, FM id, full name, `since`; players
+  gone from a later read move to `former` with `until`) and each Transfer
+  History move once per player / type / club / season (`history.transfers`)
+  — pop-ups as the app's `squad_update` / transfer pushes (≤3 new
+  transfers one each, more one summary). Read by itself, both wait for two
+  agreeing reads (`Stable`) so a half-filled list never drops players.
+  Injuries are not read yet (no Medical Centre fixture). `GET /api/offline-export`
   (`src/offlineExport.ts`) hands out the same fields, and `Store.Import`
   fills an already-imported match from a richer export. It records at the final whistle with FMTrackerBridge's own
   reader / parser, LINKED files (`MatchReading.cs` split out of

@@ -2179,5 +2179,7 @@
  "tables": [],
  "knockout": null,
  "knockoutRound": null,
- "bracket": null
+ "bracket": null,
+ "squad": null,
+ "transfers": null
 }

@@ -23,6 +23,8 @@ import {
   statsScreenMinutes,
   parseLeagueTables,
   parseKnockoutRound,
+  parseSquad,
+  parseTransferHistory,
 } from './pluginScreens';
 import { knockoutScreenRound } from './knockoutScreen';
 import { normalizePluginBracket } from './knockoutBracket';
@@ -63,5 +65,7 @@ export function buildGolden(name: string): unknown {
     knockout,
     knockoutRound: round,
     bracket: round && 'ties' in round ? normalizePluginBracket({ competition: round.competition, ties: round.ties }) : null,
+    squad: parseSquad(lines),
+    transfers: parseTransferHistory(lines),
   }));
 }

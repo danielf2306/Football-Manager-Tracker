@@ -303,6 +303,34 @@ namespace FMMatchData
             return r;
         }
 
+        /// <summary>Squad → First Team (the club you manage only), as the save's current squad.</summary>
+        public static StandingsResult ApplySquad(Squad squad, string club, string? today)
+        {
+            StandingsResult r;
+            lock (Gate)
+            {
+                var save = SaveFor(club, today, create: club.Length > 0);
+                if (save == null) return new StandingsResult { Log = "squad: no save found (the club you manage isn't known yet)" };
+                r = Squads.ApplySquad(History, save.Key, club.Length > 0 ? club : save.Club, squad, today);
+            }
+            if (r.Status == "done") Persist();
+            return r;
+        }
+
+        /// <summary>A season's Transfer History, each move kept once.</summary>
+        public static StandingsResult ApplyTransfers(TransferHistory screen, string club, string? today)
+        {
+            StandingsResult r;
+            lock (Gate)
+            {
+                var save = SaveFor(club, today, create: club.Length > 0);
+                if (save == null) return new StandingsResult { Log = "transfers: no save found (the club you manage isn't known yet)" };
+                r = Squads.ApplyTransfers(History, save.Key, screen, today);
+            }
+            if (r.Status == "done") Persist();
+            return r;
+        }
+
         public static PanelPair BuildPanel(string club, string opponent, string? venue, string? gameDate)
         {
             // Before a new career's first match no save fits yet: this save's view is empty.

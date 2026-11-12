@@ -29,7 +29,9 @@ namespace FMMatchData
     ///    history doesn't have it and the report's goals add up), its Advanced Stats tab,
     ///    FM27's Player Stats screen (numbers, minutes, missing ratings), a league table
     ///    (also a UEFA league phase or a cup's groups) and a knockout round (UEFA, or a
-    ///    domestic cup from its 32-team round — merged into the competition's tree).
+    ///    domestic cup from its 32-team round — merged into the competition's tree),
+    ///    the squad (Squad → First Team, your club only: shirt numbers, positions, FM ids,
+    ///    who joined / left) and a season's Transfer History (0.5.0, Core.Squads).
     ///
     /// Everything runs on the game's thread inside SI.Bindable.Bindings.Update; the key is
     /// polled on a background thread.
@@ -228,10 +230,27 @@ namespace FMMatchData
                     Show(Data.ApplyKnockout(round, club ?? "", today), trigger);
                 else waiting = true;
             }
+            // Squad → First Team (the club you manage only) and Transfers → Transfer History.
+            // Read by themselves they wait for a second read to agree, so a list FM is still
+            // filling never drops players from the squad.
+            if (SquadParser.ParseSquad(lines) is { } squad)
+            {
+                found = true;
+                if (trigger == "key" || Schedule.Stable("squad", System.Text.Json.JsonSerializer.Serialize(squad.Players)))
+                    Show(Data.ApplySquad(squad, club ?? "", today), trigger);
+                else waiting = true;
+            }
+            if (SquadParser.ParseTransferHistory(lines) is { } transfers)
+            {
+                found = true;
+                if (trigger == "key" || Schedule.Stable($"transfers:{transfers.Season}", System.Text.Json.JsonSerializer.Serialize(transfers.Transfers)))
+                    Show(Data.ApplyTransfers(transfers, club ?? "", today), trigger);
+                else waiting = true;
+            }
             if (!found && trigger == "key")
             {
-                Plugin.Log.LogInfo($"Screens (key): nothing to store on this screen ({raw.Count} lines read) — open a match report, its Player Stats, a league table or a knockout round");
-                Toasts.Show("Nothing to save here", "Open a match report, a league table or a cup round and press the key again", "muted");
+                Plugin.Log.LogInfo($"Screens (key): nothing to store on this screen ({raw.Count} lines read) — open a match report, its Player Stats, a league table, a knockout round, the squad or the Transfer History");
+                Toasts.Show("Nothing to save here", "Open a match report, a table, a cup round, the squad or the Transfer History and press the key again", "muted");
             }
             return waiting;
         }

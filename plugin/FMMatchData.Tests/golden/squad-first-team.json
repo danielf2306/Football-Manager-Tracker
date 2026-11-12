@@ -8,5 +8,296 @@
  "tables": [],
  "knockout": null,
  "knockoutRound": null,
- "bracket": null
+ "bracket": null,
+ "squad": {
+  "kind": "squad",
+  "players": [
+   {
+    "fmId": 2000257921,
+    "name": "Karim Coulibaly",
+    "fullName": "Abdoul Karim Coulibaly",
+    "shirtNumber": 2,
+    "positions": [
+     "LB",
+     "CB",
+     "CDM"
+    ],
+    "fmPositions": "D (LC), DM"
+   },
+   {
+    "fmId": 85057862,
+    "name": "Laurent Abergel",
+    "fullName": "Laurent Abergel",
+    "shirtNumber": 19,
+    "positions": [
+     "RB",
+     "RWB",
+     "CDM",
+     "CM"
+    ],
+    "fmPositions": "D/WB (R), DM, M (C)"
+   },
+   {
+    "fmId": 2000250347,
+    "name": "Tomer Lannes Arbel",
+    "fullName": "Tomer Lannes Arbel",
+    "shirtNumber": 41,
+    "positions": [
+     "LB",
+     "CB"
+    ],
+    "fmPositions": "D (LC)"
+   },
+   {
+    "fmId": 95076451,
+    "name": "Stav Lemkin",
+    "fullName": "Stav Lemkin",
+    "shirtNumber": 18,
+    "positions": [
+     "CB"
+    ],
+    "fmPositions": "D (C)"
+   },
+   {
+    "fmId": 2000136977,
+    "name": "Niv Eliasi",
+    "fullName": "Niv Eliasi",
+    "shirtNumber": 1,
+    "positions": [
+     "GK"
+    ],
+    "fmPositions": "GK"
+   },
+   {
+    "fmId": 19338024,
+    "name": "Bruninho",
+    "fullName": "Bruno Roberto Pereira da Silva",
+    "shirtNumber": 10,
+    "positions": [
+     "LW",
+     "CAM"
+    ],
+    "fmPositions": "AM (LC)"
+   },
+   {
+    "fmId": 48038601,
+    "name": "Pierre Cornud",
+    "fullName": "Pierre Cornud",
+    "shirtNumber": 27,
+    "positions": [
+     "LB",
+     "LWB",
+     "LM"
+    ],
+    "fmPositions": "D/WB/M (L)"
+   },
+   {
+    "fmId": 2000130356,
+    "name": "Camil Jebara",
+    "fullName": "Camil Abdelhakim Jebara",
+    "shirtNumber": 12,
+    "positions": [
+     "RM",
+     "RW",
+     "ST"
+    ],
+    "fmPositions": "M/AM (R), ST (C)"
+   },
+   {
+    "fmId": 42102601,
+    "name": "Liel Abada",
+    "fullName": "Liel Abada",
+    "shirtNumber": 11,
+    "positions": [
+     "RW",
+     "LW",
+     "ST"
+    ],
+    "fmPositions": "AM (RL), ST (C)"
+   },
+   {
+    "fmId": 42107551,
+    "name": "Ilay Feingold",
+    "fullName": "Ilay Feingold",
+    "shirtNumber": 25,
+    "positions": [
+     "RB",
+     "CB",
+     "RWB"
+    ],
+    "fmPositions": "D (RC), WB (R)"
+   },
+   {
+    "fmId": 2000440282,
+    "name": "Daniel Dappa",
+    "fullName": "Daniel Dappa",
+    "shirtNumber": 44,
+    "positions": [
+     "ST"
+    ],
+    "fmPositions": "ST (C)"
+   },
+   {
+    "fmId": 42058467,
+    "name": "Neta Lavi",
+    "fullName": "Neta Lavi",
+    "shirtNumber": 6,
+    "positions": [
+     "CDM",
+     "CM"
+    ],
+    "fmPositions": "DM, M (C)"
+   },
+   {
+    "fmId": 43297394,
+    "name": "Antonino Gallo",
+    "fullName": "Antonino Gallo",
+    "shirtNumber": 21,
+    "positions": [
+     "LB",
+     "LWB",
+     "LM"
+    ],
+    "fmPositions": "D/WB/M (L)"
+   },
+   {
+    "fmId": 42094193,
+    "name": "Omri Gandelman",
+    "fullName": "Omri Gandelman",
+    "shirtNumber": 23,
+    "positions": [
+     "CDM",
+     "CM",
+     "CAM"
+    ],
+    "fmPositions": "DM, M/AM (C)"
+   },
+   {
+    "fmId": 2000326671,
+    "name": "Viktor Bjarki Daðason",
+    "fullName": "Viktor Bjarki Daðason",
+    "shirtNumber": 9,
+    "positions": [
+     "ST"
+    ],
+    "fmPositions": "ST (C)"
+   },
+   {
+    "fmId": 2000526346,
+    "name": "Niv Gabay",
+    "fullName": "Niv Michael Gabay",
+    "shirtNumber": 39,
+    "positions": [
+     "LW",
+     "ST"
+    ],
+    "fmPositions": "AM (L), ST (C)"
+   },
+   {
+    "fmId": 2000218544,
+    "name": "Rayan",
+    "fullName": "Rayan Vitor Simplício Rocha",
+    "shirtNumber": 24,
+    "positions": [
+     "RW",
+     "CAM",
+     "ST"
+    ],
+    "fmPositions": "AM (RC), ST (C)"
+   },
+   {
+    "fmId": 2000496104,
+    "name": "Gilberto Mora",
+    "fullName": "Gilberto Rafael Mora Zambrano",
+    "shirtNumber": 16,
+    "positions": [
+     "CDM",
+     "CM",
+     "RW",
+     "LW",
+     "CAM"
+    ],
+    "fmPositions": "DM, M (C), AM (RLC)"
+   },
+   {
+    "fmId": 37065567,
+    "name": "Crysencio Summerville",
+    "fullName": "Crysencio Summerville",
+    "shirtNumber": 15,
+    "positions": [
+     "LM",
+     "RW",
+     "LW"
+    ],
+    "fmPositions": "M (L), AM (RL)"
+   },
+   {
+    "fmId": 2000272969,
+    "name": "Itay Ehud",
+    "fullName": "Itay Ehud-Zeira",
+    "shirtNumber": 5,
+    "positions": [
+     "CDM",
+     "CM",
+     "CAM"
+    ],
+    "fmPositions": "DM, M/AM (C)"
+   },
+   {
+    "fmId": 2000360197,
+    "name": "Yinon Faingezicht",
+    "fullName": "Yinon Faingezicht",
+    "shirtNumber": 3,
+    "positions": [
+     "LB",
+     "LWB",
+     "LM",
+     "LW"
+    ],
+    "fmPositions": "D/WB/M/AM (L)"
+   },
+   {
+    "fmId": 2000515602,
+    "name": "Noam Shtaifman",
+    "fullName": "Noam Shtaifman",
+    "shirtNumber": 35,
+    "positions": [
+     "CB"
+    ],
+    "fmPositions": "D (C)"
+   },
+   {
+    "fmId": 2000308968,
+    "name": "Elad Amir",
+    "fullName": "Elad Amir",
+    "shirtNumber": 37,
+    "positions": [
+     "CB"
+    ],
+    "fmPositions": "D (C)"
+   },
+   {
+    "fmId": 61098180,
+    "name": "Calvin Ramsay",
+    "fullName": "Calvin Ramsay",
+    "shirtNumber": 17,
+    "positions": [
+     "RB",
+     "RWB"
+    ],
+    "fmPositions": "D/WB (R)"
+   },
+   {
+    "fmId": 42058059,
+    "name": "Omri Glazer",
+    "fullName": "Omri Glazer",
+    "shirtNumber": 55,
+    "positions": [
+     "GK"
+    ],
+    "fmPositions": "GK"
+   }
+  ]
+ },
+ "transfers": null
 }
