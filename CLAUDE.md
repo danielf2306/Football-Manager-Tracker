@@ -2,6 +2,10 @@
 
 This file provides guidance for AI assistants working in this repository.
 
+> **Language: always answer the user in Hebrew** — every chat reply,
+> explanation and question, in every session. Code, comments, commit
+> messages, PRs and these docs stay in English.
+
 ## Project Overview
 
 **FM Stats Tracker** is a full-stack Football Manager statistics tracking application. It uses Claude AI (Anthropic) to extract match and player stats from Football Manager screenshots via OCR, and stores them in SQLite (or PostgreSQL). The app provides season-level aggregations, player leaderboards, streaks, and visual analytics. It ships as a web app (Render) and an optional Electron desktop app.
