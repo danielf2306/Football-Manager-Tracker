@@ -380,14 +380,34 @@ namespace FMMatchData
         }
 
         /// <summary>A page of the Tracker window for the save FM is playing (Core.Tracker.TrackerBuilder).</summary>
-        public static Core.Tracker.TrackerPage BuildTracker(string club, string? today, string? season, string tab, string? open, string? view = null)
+        /// <summary>
+        /// The Tracker page of a save: <paramref name="saveKey"/> when one was picked, else the save
+        /// FM is playing (or this FM version's latest of the club). Every save is offered in the picker,
+        /// FM26 and FM27 alike — the playing one first, then the most recently played.
+        /// </summary>
+        public static Core.Tracker.TrackerPage BuildTracker(string club, string? today, string? saveKey, string? season, string tab, string? open, string? view = null)
         {
             lock (Gate)
             {
-                var save = SaveFor(club, today, create: false)
+                var playing = SaveFor(club, today, create: false)
                     ?? History.Saves.Where(x => x.GameVersion == GameVersion && (club.Length == 0 || ClubKey.Same(x.Club, club)))
                         .OrderByDescending(x => SaveResolver.LastDate(History, x.Key)).FirstOrDefault();
-                return Core.Tracker.TrackerBuilder.Build(History, save?.Key ?? "", club, season, tab, open, today, view);
+                var save = saveKey != null ? History.Saves.FirstOrDefault(x => x.Key == saveKey) ?? playing : playing;
+                var other = save != null && playing != null && save.Key != playing.Key;
+                var page = Core.Tracker.TrackerBuilder.Build(History, save?.Key ?? "", other || club.Length == 0 ? save?.Club ?? club : club,
+                    season, tab, open, other ? null : today, view);
+                page.SaveKey = save?.Key;
+                var counts = History.Matches.GroupBy(m => m.SaveKey).ToDictionary(g => g.Key, g => g.Count());
+                foreach (var s in History.Saves
+                    .Where(x => counts.ContainsKey(x.Key) || x.Key == playing?.Key)
+                    .OrderByDescending(x => x.Key == playing?.Key)
+                    .ThenByDescending(x => SaveResolver.LastDate(History, x.Key) ?? DateTime.MinValue))
+                {
+                    var name = s.Name.Length > 0 ? s.Name : s.Club;
+                    var label = $"{name} · {(s.GameVersion.Length > 0 ? s.GameVersion : "FM")}{(s.Key == playing?.Key ? " · now" : "")}";
+                    page.Saves.Add((s.Key, label));
+                }
+                return page;
             }
         }
 

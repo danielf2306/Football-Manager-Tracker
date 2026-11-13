@@ -15,7 +15,7 @@ namespace FMMatchData
     /// The app inside FM (phase 3, SCOPE.md): a "Tracker" window over FM's UI with the app's
     /// tabs — Home, Matches, Squad, Stats, Records — a season picker, and a match, a player or a
     /// club opened from any row. Opened by a "TRACKER" tab in FM's top bar (beside the DoF button,
-    /// else Search; bottom-left only while no bar is on screen) or by a key (F9). Everything on it is built by Core.Tracker.TrackerBuilder from
+    /// else Search; only once a save is loaded) or by a key (F9). Everything on it is built by Core.Tracker.TrackerBuilder from
     /// the local history; this file only draws it (FM's UI Toolkit, by reflection — GameUi).
     /// Hidden while a match is played. Game thread only.
     /// </summary>
@@ -31,6 +31,8 @@ namespace FMMatchData
 
         private static string _tab = "home";
         private static string? _season;
+        /// <summary>The save picked in the window; null = the one FM is playing.</summary>
+        private static string? _saveKey;
         /// <summary>The section shown in each tab (Tabs.Views), remembered while FM runs.</summary>
         private static readonly Dictionary<string, string> _views = new();
         /// <summary>The edit form's text boxes on the page shown (key → TextField), read when a button sends them.</summary>
@@ -113,45 +115,26 @@ namespace FMMatchData
             if (date != null && Bindings.DecodeGameDate(date) is { } d) _today = d;
         }
 
-        private static bool _inBar, _placeLogged, _fallbackLogged;
-        private static int _barTries;
+        private static bool _placeLogged;
 
         /// <summary>
-        /// The "TRACKER" tab: in FM's top bar beside the DoF button (The Director) or the Search
-        /// button; bottom-left over the screen only while no bar is found (start screens), and
-        /// moved into the bar as soon as one shows. Re-added whenever FM rebuilds the bar.
+        /// The "TRACKER" tab, only ever in FM's top bar: beside the DoF button (The Director), else
+        /// the Search button. Looked for only once a save is loaded (the club you manage is known),
+        /// never on the start screens or while a save loads; re-added whenever FM rebuilds the bar.
         /// </summary>
         private static void EnsureButton()
         {
             if (!ShowButton) return;
-            var now = DateTime.UtcNow;
-            if (_button != null && GameUi.Attached(_button))
-            {
-                if (_inBar || now < _nextButtonCheck) return;
-                _nextButtonCheck = now.AddSeconds(10);
-                if (TopBarSpot() is not { } better) return;
-                GameUi.Detach(_button);
-                _button = null;
-                PlaceInBar(better);
-                return;
-            }
+            if (_button != null && GameUi.Attached(_button)) return;
             _button = null;
+            if (_club.Length == 0) return; // no save loaded yet: no bar to put it in
+            var now = DateTime.UtcNow;
             if (now < _nextButtonCheck) return;
-            _nextButtonCheck = now.AddSeconds(2);
+            _nextButtonCheck = now.AddSeconds(1);
+            if (TopBarSpot() is not { } spot) return;
             foreach (var r in GameUi.Roots())
                 if (GameUi.Find(r, e => GameUi.Name(e) == ButtonName, 30000) is { } stale) GameUi.Detach(stale);
-            if (TopBarSpot() is { } spot) { PlaceInBar(spot); return; }
-            if (++_barTries < 10) return; // give the bar ~20 s to show before the fallback
-            var root = GameUi.Root();
-            if (root == null) return;
-            var b = NewButton();
-            GameUi.Absolute(b);
-            GameUi.Px(b, "left", 14);
-            GameUi.Px(b, "bottom", 14);
-            GameUi.Add(root, b);
-            _button = b;
-            _inBar = false;
-            if (!_fallbackLogged) { _fallbackLogged = true; Plugin.Log.LogInfo("Tracker tab: FM's top bar not found yet — shown bottom-left until it is"); }
+            PlaceInBar(spot);
         }
 
         private static object NewButton()
@@ -179,8 +162,6 @@ namespace FMMatchData
             GameUi.Shrink(b, 0);
             GameUi.Insert(spot.Parent, Math.Max(0, Math.Min(spot.Index, GameUi.ChildCount(spot.Parent))), b);
             _button = b;
-            _inBar = true;
-            _barTries = 0;
             if (!_placeLogged) { _placeLogged = true; Plugin.Log.LogInfo($"Tracker tab placed in FM's top bar, beside {spot.Beside}"); }
         }
 
@@ -310,7 +291,7 @@ namespace FMMatchData
             _inputs.Clear();
             var open = _opened.Count > 0 ? _opened[^1] : null;
             TrackerPage page;
-            try { page = Data.BuildTracker(_club, _today, _season, _tab, open, _views.GetValueOrDefault(_tab)); }
+            try { page = Data.BuildTracker(_club, _today, _saveKey, _season, _tab, open, _views.GetValueOrDefault(_tab)); }
             catch (Exception e)
             {
                 Plugin.Log.LogError("[tracker] building the page failed: " + e);
@@ -340,6 +321,31 @@ namespace FMMatchData
             GameUi.Add(buttons, GameUi.FmButton("Close", Close, out _));
             GameUi.Add(head, buttons);
             GameUi.Add(_panel, head);
+
+            // Saves: every save in the history (FM26 and FM27), the one FM is playing first.
+            if (page.Saves.Count > 1 && !page.Detail)
+            {
+                var saves = GameUi.El();
+                GameUi.Row(saves);
+                GameUi.Enum(saves, "flexWrap", "Wrap", 1); // Wrap
+                GameUi.Pad(saves, 6, 18);
+                GameUi.BorderBottom(saves, 1, Panel);
+                foreach (var (key, label) in page.Saves)
+                {
+                    var active = key == page.SaveKey;
+                    var chip = Clickable(() => Go(() => { _saveKey = key; _season = null; _opened.Clear(); }));
+                    GameUi.Pad(chip, 4, 10);
+                    GameUi.Radius(chip, 10);
+                    GameUi.Px(chip, "marginRight", 6);
+                    GameUi.Px(chip, "marginTop", 2);
+                    GameUi.Px(chip, "marginBottom", 2);
+                    GameUi.Border(chip, 1, active ? Tones.Gold : Panel);
+                    if (active) GameUi.Bg(chip, Tones.Gold, 0.16f);
+                    GameUi.Add(chip, Text(label, 12, active ? Tones.Ink : Tones.Muted, active, "sitext label-sm content-no-wrap"));
+                    GameUi.Add(saves, chip);
+                }
+                GameUi.Add(_panel, saves);
+            }
 
             // Tabs and seasons.
             var bar = GameUi.El();

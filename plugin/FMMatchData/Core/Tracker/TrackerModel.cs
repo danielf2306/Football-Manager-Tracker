@@ -101,6 +101,9 @@ namespace FMMatchData.Core.Tracker
     {
         public string Title = "";
         public string Subtitle = "";
+        /// <summary>Every save in the history (key, label), the one FM is playing first; and the one shown.</summary>
+        public List<(string Key, string Label)> Saves = new();
+        public string? SaveKey;
         /// <summary>The save's seasons, newest first ("2026/27").</summary>
         public List<string> Seasons = new();
         public string? Season;
