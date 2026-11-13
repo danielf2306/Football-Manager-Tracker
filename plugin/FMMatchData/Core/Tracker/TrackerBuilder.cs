@@ -225,6 +225,7 @@ namespace FMMatchData.Core.Tracker
                     Cells = { r.Position.ToString(Inv), r.Team, r.Played.ToString(Inv), (r.Won ?? 0).ToString(Inv), (r.Drawn ?? 0).ToString(Inv), (r.Lost ?? 0).ToString(Inv), (r.GoalDifference > 0 ? "+" : "") + r.GoalDifference.ToString(Inv), r.Points.ToString(Inv) },
                     Us = ClubKey.Same(r.Team, club),
                     Open = ClubKey.Same(r.Team, club) ? null : "club:" + r.Team,
+                    Club = r.Team,
                 });
             }
             return b;

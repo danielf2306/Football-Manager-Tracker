@@ -70,6 +70,8 @@ namespace FMMatchData.Core.Tracker
         public string? Open;
         /// <summary>Highlighted (our club in a league table).</summary>
         public bool Us;
+        /// <summary>The club the row is about (a league table's row) — its crest and colour are drawn beside it.</summary>
+        public string? Club;
     }
 
     /// <summary>
@@ -104,6 +106,8 @@ namespace FMMatchData.Core.Tracker
         /// <summary>Every save in the history (key, label), the one FM is playing first; and the one shown.</summary>
         public List<(string Key, string Label)> Saves = new();
         public string? SaveKey;
+        /// <summary>The save's club — its crest and colours head the window.</summary>
+        public string? Club;
         /// <summary>The save's seasons, newest first ("2026/27").</summary>
         public List<string> Seasons = new();
         public string? Season;

@@ -13,7 +13,7 @@ namespace FMMatchData
     {
         public const string Guid = "com.fmstats.matchdata";
         public const string Name = "FM Match Data";
-        public const string Version = "0.9.2";
+        public const string Version = "0.10.0";
     }
 
     /// <summary>
@@ -55,6 +55,8 @@ namespace FMMatchData
             var trackerKey = Config.Bind("Tracker", "Key", 0x78,
                 "Windows virtual-key code that opens / closes the Tracker window — the app inside FM: Home, Matches, Squad, Stats, Records (0x78 = F9, 0 = off).");
             var trackerButton = Config.Bind("Tracker", "Button", true, "Show a \"TRACKER\" tab in FM's top bar (beside the DoF / Search buttons) that opens the window.");
+            var graphicsFolder = Config.Bind("Images", "GraphicsFolder", "",
+                "FM's graphics folder, where your logo packs and facepacks are (crests, competition logos and faces in the Tracker). Empty = Documents\\Sports Interactive\\Football Manager 27\\graphics.");
             if (!enabled.Value) { Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} disabled in config"); return; }
 
             var gameVersion = DetectGame();
@@ -62,6 +64,7 @@ namespace FMMatchData
                 ? folder.Value.Trim()
                 : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "FM Match Data");
             Data.Load(dataFolder, save.Value, gameVersion);
+            Data.StartImages(graphicsFolder.Value);
 
             var harmony = new Harmony(PluginInfo.Guid);
             if (record.Value) Recorder.Install(harmony);

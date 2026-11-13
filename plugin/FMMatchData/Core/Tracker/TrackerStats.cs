@@ -360,6 +360,7 @@ namespace FMMatchData.Core.Tracker
                 {
                     Cells = { (i + 1).ToString(Inv), r.Team, r.Points.ToString(Inv), r.Played.ToString(Inv), r.Played > 0 ? F2(r.Points / (double)r.Played) : "—", Math.Round(pts).ToString(Inv) },
                     Us = i == us,
+                    Club = r.Team,
                 });
             }
             page.Blocks.Add(b);
