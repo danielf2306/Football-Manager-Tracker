@@ -46,6 +46,38 @@ namespace FMMatchData
             return _root;
         }
 
+        /// <summary>Every UI document's root (FM's main one first) — another mod's bar can live in any of them.</summary>
+        public static List<object> Roots()
+        {
+            var roots = new List<object>();
+            if (Root() is { } main) roots.Add(main);
+            var docType = Refl.FindType("UnityEngine.UIElements.UIDocument");
+            if (docType == null) return roots;
+            foreach (var doc in FindObjects(docType))
+            {
+                try
+                {
+                    if (Refl.Get(doc, "rootVisualElement") is { } r && !roots.Any(x => Refl.Get(x, "Pointer") is IntPtr a && Refl.Get(r, "Pointer") is IntPtr b && a == b))
+                        roots.Add(r);
+                }
+                catch { }
+            }
+            return roots;
+        }
+
+        public static object? Parent(object e) { try { return Refl.Get(e, "parent"); } catch { return null; } }
+        public static int ChildCount(object e) { try { return Convert.ToInt32(Refl.Get(e, "childCount") ?? 0); } catch { return 0; } }
+        public static int IndexOf(object parent, object child)
+        {
+            try { return Convert.ToInt32(VE.GetMethod("IndexOf", new[] { VE })!.Invoke(parent, new[] { child }) ?? -1); } catch { return -1; }
+        }
+
+        /// <summary>Where the element is drawn on screen (its top edge, in UI pixels); NaN when unknown.</summary>
+        public static float Top(object e)
+        {
+            try { return Convert.ToSingle(Refl.Get(Refl.Get(e, "worldBound"), "y") ?? float.NaN); } catch { return float.NaN; }
+        }
+
         public static object El(string type = "UnityEngine.UIElements.VisualElement", string? classes = null, string? name = null)
         {
             var e = Activator.CreateInstance(T(type))!;
