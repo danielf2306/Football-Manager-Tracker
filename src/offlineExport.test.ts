@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame } from './offlineExport';
+import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles } from './offlineExport';
 
 describe('offline export (the in-game plugin\'s import.json)', () => {
   it('carries a player\'s minutes, cards and FM numbers (Postgres or SQLite shapes)', () => {
@@ -85,5 +85,13 @@ describe('offline export of the Hall of Fame', () => {
       { id: 5, team_name: '', category: 'legend', player_name: 'x' },
     ]);
     expect(out).toEqual([{ id: 'app-hof-4', club: 'Maccabi Haifa', category: 'legend', player: 'Zahi Armeli', value: '1995', detail: 'striker', shirt: 9, sort: 2 }]);
+  });
+
+  it('carries the players\' own details, only rows with something to carry', () => {
+    const out = exportPlayerProfiles([
+      { name: 'Glazer', full_name: 'Omri Glazer', fm_id: 123, birth_date: '1996-03-11T00:00:00Z', position: 'GK', shirt_number: 1, nation: 'Israel' },
+      { name: 'Nobody' },
+    ]);
+    expect(out).toEqual([{ name: 'Glazer', fullName: 'Omri Glazer', fmId: 123, birthDate: '1996-03-11', position: 'GK', secondaryPositions: undefined, shirt: 1, nation: 'Israel', secondNation: undefined }]);
   });
 });

@@ -181,6 +181,14 @@ namespace FMMatchData.Core
             h.NameAliases[NormName(merge)] = keep;
             // Names that pointed at the merged one now point at the one kept.
             foreach (var k in h.NameAliases.Where(kv => NormName(kv.Value) == NormName(merge)).Select(kv => kv.Key).ToList()) h.NameAliases[k] = keep;
+            // His details follow him: the merged name's profile fills the kept one (or becomes it).
+            var gone = h.Players.FirstOrDefault(p => NormName(p.Name) == NormName(merge));
+            if (gone != null)
+            {
+                h.Players.Remove(gone);
+                gone.Name = keep;
+                Profiles.FillFrom(h, gone);
+            }
             return n;
         }
 

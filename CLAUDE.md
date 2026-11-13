@@ -541,7 +541,21 @@ insensitive key) — so the card, team page and report all find the meetings.
   ("club:" / "match:" → opponent) or face ("player:" → FM id from the
   history); rows get a colour rail and a picture, tables a crest in their
   name column (`TableRowView.Club`), the header the save's club colour band
-  and crest (`TrackerPage.Club`). `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
+  and crest (`TrackerPage.Club`). **0.11.0** (`TrackerTables.cs`): a Tables
+  tab — League (each table's latest read, ours first, + "Our place through
+  the season" bars), Cup groups, Europe (UEFA league phase), Knockouts
+  (every tree of the season, latest round first, our tie gold / pos / neg,
+  `CupRun` note); the club page leads with the real-world card
+  (`RealWorld.Card` over `Ctx.Real` = built-in + realworld.json, real +
+  every save's meetings) and "Every save" (that club in each save, FM26 +
+  FM27); the player page gets "About him" (born + age on the game date,
+  position, shirt, nation, FM id) and an edit form (`player.save:<name>|<fmId>`
+  → the pure `Core/Profiles.Save`, `history.players` = `PlayerProfile`,
+  filled from the save's squad read where empty). `/api/offline-export`
+  now carries `players` (`exportPlayerProfiles`: birth date, positions,
+  shirt, nation, full name, FM id) and `Store.Import` fills only empty
+  fields (`Profiles.FillFrom`); a player merge carries his profile.
+  `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key
   on the FM id, folding rows stored by name before it was known

@@ -15,6 +15,8 @@ namespace FMMatchData.Core.Tracker
         public List<StoredMatch> All = new();
         /// <summary>The season's matches, oldest first.</summary>
         public List<StoredMatch> Ms = new();
+        /// <summary>The real-world all-time records (built in + realworld.json).</summary>
+        public IEnumerable<RealRecord> Real = Array.Empty<RealRecord>();
     }
 
     /// <summary>The Stats tab's ten sections (the app's Statistics screen).</summary>

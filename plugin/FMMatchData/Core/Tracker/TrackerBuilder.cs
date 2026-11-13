@@ -99,7 +99,7 @@ namespace FMMatchData.Core.Tracker
 
         // ── the page ────────────────────────────────────────────────────
 
-        public static TrackerPage Build(History h, string saveKey, string club, string? season, string tab, string? open, string? today, string? view = null)
+        public static TrackerPage Build(History h, string saveKey, string club, string? season, string tab, string? open, string? today, string? view = null, IEnumerable<RealRecord>? real = null)
         {
             var save = h.Saves.FirstOrDefault(s => s.Key == saveKey);
             var all = Chrono(h.Matches.Where(m => m.SaveKey == saveKey));
@@ -127,14 +127,15 @@ namespace FMMatchData.Core.Tracker
                 return page;
             }
 
-            if (open != null && OpenPage(page, new Ctx { H = h, SaveKey = saveKey, Club = club, Season = season, All = all, Ms = inSeason, Today = today }, open)) return page;
-            var ctx = new Ctx { H = h, SaveKey = saveKey, Club = club, Season = season, All = all, Ms = inSeason, Today = today };
+            var ctx = new Ctx { H = h, SaveKey = saveKey, Club = club, Season = season, All = all, Ms = inSeason, Today = today, Real = real ?? Array.Empty<RealRecord>() };
+            if (open != null && OpenPage(page, ctx, open)) return page;
             switch (page.Tab, page.View)
             {
                 case ("matches", "months"): MonthsView(page, ctx); break;
                 case ("matches", _): MatchesTab(page, inSeason); break;
                 case ("squad", "transfers"): TransfersView(page, ctx); break;
                 case ("squad", _): SquadTab(page, h, saveKey, inSeason); break;
+                case ("tables", _): TablesView(page, ctx, page.View!); break;
                 case ("stats", _): StatsView(page, ctx, page.View!); break;
                 case ("records", "compare"): CompareView(page, ctx); break;
                 case ("records", "trends"): TrendsView(page, ctx); break;
@@ -396,9 +397,11 @@ namespace FMMatchData.Core.Tracker
                     return true;
                 case "player":
                     PlayerPage(page, all, arg);
+                    PlayerProfileBlocks(page, ctx, arg);
                     return true;
                 case "club":
                     ClubPage(page, all, arg);
+                    ClubExtras(page, ctx, arg);
                     return true;
                 case "manager":
                     ManagerPage(page, all, arg);

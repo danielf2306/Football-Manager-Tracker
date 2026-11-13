@@ -52,7 +52,7 @@ import {
 import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from './src/auth.ts';
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
-import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame } from './src/offlineExport.ts';
+import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles } from './src/offlineExport.ts';
 import { COMPETITION_NAME_MAP } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
@@ -13619,6 +13619,9 @@ app.get('/api/offline-export', async (_req, res) => {
       tables: exportTables(snapshots, entries, isCupCompetition),
       brackets: exportBrackets(brackets, ties),
       hallOfFame: exportHallOfFame(await db.all('SELECT * FROM hall_of_fame ORDER BY team_name, sort_order, id') as any[]),
+      players: exportPlayerProfiles(await db.all(
+        'SELECT name, full_name, fm_id, birth_date, position, secondary_positions, shirt_number, nation, second_nation FROM players ORDER BY name',
+      ) as any[]),
     };
     res.setHeader('Content-Disposition', 'attachment; filename="import.json"');
     res.json(body);
