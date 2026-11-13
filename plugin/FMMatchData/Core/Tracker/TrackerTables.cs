@@ -1,0 +1,226 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace FMMatchData.Core.Tracker
+{
+    /// <summary>
+    /// 0.11.0: the Tables tab (league, cup groups, UEFA league phase, knockout trees), the club
+    /// page's real-world card and record across every save, and the player page's details
+    /// (age, position, shirt, nation) with their edit form.
+    /// </summary>
+    public static partial class TrackerBuilder
+    {
+        // ── Tables ──────────────────────────────────────────────────────
+
+        public static readonly Dictionary<string, string> RoundNames = new()
+        {
+            ["r32"] = "Round of 32", ["playoff"] = "Knockout play-off", ["r16"] = "Round of 16",
+            ["qf"] = "Quarter-finals", ["sf"] = "Semi-finals", ["final"] = "Final",
+        };
+
+        /// <summary>Each table's latest read this season: one per competition (and group).</summary>
+        private static List<StoredTable> LatestTables(Ctx c, Func<StoredTable, bool> keep) =>
+            c.H.Tables.Where(t => t.SaveKey == c.SaveKey && t.Season == c.Season && keep(t))
+                .GroupBy(t => (t.Competition, t.Group))
+                .Select(g => g.OrderByDescending(t => t.Played).ThenByDescending(t => t.ReadAt ?? "", StringComparer.Ordinal).First())
+                .OrderBy(t => t.Competition, StringComparer.Ordinal).ThenBy(t => t.Group ?? "", StringComparer.Ordinal)
+                .ToList();
+
+        private static void TablesView(TrackerPage page, Ctx c, string view)
+        {
+            switch (view)
+            {
+                case "cups":
+                {
+                    var groups = LatestTables(c, t => t.Group != null);
+                    if (groups.Count == 0) { page.Blocks.Add(Block.Note_("Cup groups", "No cup group read this season yet — open the Toto Cup's group stage in FM.")); return; }
+                    // Our group first.
+                    foreach (var t in groups.OrderByDescending(t => t.Rows.Any(r => ClubKey.Same(r.Team, c.Club)))) page.Blocks.Add(TableBlock(t, c.Club));
+                    return;
+                }
+                case "europe":
+                {
+                    var phases = LatestTables(c, t => t.Group == null && Competitions.Uefa(t.Competition) != null);
+                    if (phases.Count == 0) { page.Blocks.Add(Block.Note_("Europe", "No UEFA league phase read this season — open its table in FM.")); return; }
+                    foreach (var t in phases) page.Blocks.Add(TableBlock(t, c.Club));
+                    return;
+                }
+                case "knockouts":
+                    KnockoutsView(page, c);
+                    return;
+                default:
+                {
+                    var leagues = LatestTables(c, t => t.Group == null && Competitions.Uefa(t.Competition) == null);
+                    if (leagues.Count == 0) { page.Blocks.Add(Block.Note_("League", "No league table read this season yet — open the league table in FM.")); return; }
+                    // Ours first, then any other league table FM showed.
+                    foreach (var t in leagues.OrderByDescending(t => t.Rows.Any(r => ClubKey.Same(r.Team, c.Club)))) page.Blocks.Add(TableBlock(t, c.Club));
+                    LeaguePath(page, c, leagues.FirstOrDefault(t => t.Rows.Any(r => ClubKey.Same(r.Team, c.Club))));
+                    return;
+                }
+            }
+        }
+
+        /// <summary>Our place each time the table was read this season.</summary>
+        private static void LeaguePath(TrackerPage page, Ctx c, StoredTable? league)
+        {
+            if (league == null) return;
+            var reads = c.H.Tables.Where(t => t.SaveKey == c.SaveKey && t.Season == c.Season && t.Competition == league.Competition && t.Group == null)
+                .Select(t => (t.Played, Row: t.Rows.FirstOrDefault(r => ClubKey.Same(r.Team, c.Club))))
+                .Where(x => x.Row != null).GroupBy(x => x.Played).Select(g => g.First()).OrderBy(x => x.Played).ToList();
+            if (reads.Count < 2) return;
+            var size = Math.Max(1, league.Rows.Count);
+            page.Blocks.Add(Block.Bars_("Our place through the season", reads.Select(x => new Bar
+            {
+                Label = $"After {x.Played} games",
+                Value = $"{Standings.Ordinal(x.Row!.Position)} · {x.Row.Points} pts",
+                Fraction = (size - x.Row.Position + 1) / (double)size,
+                Tone = x.Row.Position == 1 ? "gold" : null,
+            })));
+        }
+
+        /// <summary>
+        /// Every knockout tree of the season, round by round. A tie: both sides and the score
+        /// (aggregate over two legs, penalties) — ours highlighted, through / out.
+        /// </summary>
+        private static void KnockoutsView(TrackerPage page, Ctx c)
+        {
+            var trees = c.H.Brackets.Where(b => b.SaveKey == c.SaveKey && b.Season == c.Season && b.Ties.Count > 0)
+                .OrderByDescending(b => b.Ties.Any(t => Ours(t, c.Club))).ThenBy(b => b.Competition, StringComparer.Ordinal).ToList();
+            if (trees.Count == 0) { page.Blocks.Add(Block.Note_("Knockouts", "No cup round read this season yet — open a cup's or Europe's knockout round in FM.")); return; }
+            foreach (var b in trees)
+            {
+                var run = CupRun(b, c.Club);
+                if (run != null) page.Blocks.Add(Block.Note_(b.Competition, run));
+                foreach (var round in b.Ties.GroupBy(t => t.RoundKey).OrderByDescending(g => Array.IndexOf(Brackets.Rounds, g.Key)))
+                {
+                    var title = $"{b.Competition} · {RoundNames.GetValueOrDefault(round.Key, round.Key)}";
+                    page.Blocks.Add(Block.Lines_(title, round.OrderByDescending(t => Ours(t, c.Club)).ThenBy(t => t.Slot ?? 99).Select(t => TieLine(t, c.Club))));
+                }
+            }
+        }
+
+        private static bool Ours(BracketTie t, string club) => ClubKey.Same(t.HomeTeam, club) || (t.AwayTeam != null && ClubKey.Same(t.AwayTeam, club));
+
+        private static Line TieLine(BracketTie t, string club)
+        {
+            var ours = Ours(t, club);
+            var opponent = ClubKey.Same(t.HomeTeam, club) ? t.AwayTeam : t.HomeTeam;
+            string? score = null;
+            var legs = new List<string>();
+            if (t.Leg1HomeScore != null && t.Leg1AwayScore != null) legs.Add($"{t.Leg1HomeScore}-{t.Leg1AwayScore}");
+            if (t.Leg2HomeScore != null && t.Leg2AwayScore != null) legs.Add($"{t.Leg2AwayScore}-{t.Leg2HomeScore}");
+            if (t.AggHome != null && t.AggAway != null) score = $"{t.AggHome}–{t.AggAway}";
+            else if (legs.Count == 1) score = legs[0].Replace("-", "–");
+            if (score != null && t.PensHome != null && t.PensAway != null) score += $" ({t.PensHome}–{t.PensAway} p)";
+            var sub = new List<string>();
+            if (legs.Count == 2) sub.Add("legs " + string.Join(", ", legs));
+            if (t.WinnerTeam != null) sub.Add(t.WinnerTeam + " through");
+            else sub.Add("to play");
+            return new Line
+            {
+                Text = $"{t.HomeTeam}  v  {t.AwayTeam ?? "?"}",
+                Sub = string.Join(" · ", sub),
+                Value = score ?? "—",
+                Tone = !ours ? null : t.WinnerTeam == null ? "gold" : ClubKey.Same(t.WinnerTeam, club) ? "pos" : "neg",
+                Open = ours && opponent != null ? "club:" + opponent : null,
+            };
+        }
+
+        // ── Club page: the real world and every save ────────────────────
+
+        private static void ClubExtras(TrackerPage page, Ctx c, string club)
+        {
+            // Every save of this club (FM26 and FM27 alike), as the Head to Head panel's "All saves".
+            var clubKey = ClubKey.Of(c.Club);
+            var saves = c.H.Saves.Where(s => ClubKey.Of(s.Club) == clubKey || s.Key == c.SaveKey).ToList();
+            var keys = saves.Select(s => s.Key).ToHashSet();
+            var every = c.H.Matches.Where(m => keys.Contains(m.SaveKey) && ClubKey.Of(m.Club) == clubKey && ClubKey.Same(m.Opponent, club)).ToList();
+            var rec = Rec.Of(every);
+
+            var realRow = c.Real.FirstOrDefault(r => ClubKey.Of(r.TeamName) == clubKey && ClubKey.Of(r.Opponent) == ClubKey.Of(club));
+            var card = RealWorld.Card(realRow, rec.Played > 0 ? rec : null);
+            if (card != null)
+            {
+                var tiles = new Block
+                {
+                    Kind = "tiles",
+                    Title = "All-time · real world" + (card.Scope != null ? " · " + card.Scope : ""),
+                    Tiles =
+                    {
+                        new Tile { Label = "Meetings", Value = card.Played.ToString(Inv), Sub = card.Goals != null ? "goals " + card.Goals : null },
+                        new Tile { Label = "Won", Value = card.Wins.ToString(Inv), Sub = card.PctW + "%", Tone = "pos" },
+                        new Tile { Label = "Drawn", Value = card.Draws.ToString(Inv), Sub = card.PctD + "%", Tone = "muted" },
+                        new Tile { Label = "Lost", Value = card.Losses.ToString(Inv), Sub = card.PctL + "%", Tone = "neg" },
+                    },
+                };
+                page.Blocks.Insert(0, tiles);
+                var lines = new List<Line>();
+                if (card.Combined != null)
+                    lines.Add(new Line
+                    {
+                        Text = "Real + your FM saves",
+                        Sub = card.Delta,
+                        Value = $"{card.Combined.Played} · W{card.Combined.Wins} D{card.Combined.Draws} L{card.Combined.Losses}",
+                        Tone = "gold",
+                    });
+                lines.Add(new Line { Text = "Real win rate", Value = card.RealWinPct + "%" });
+                if (card.FmWinPct != null) lines.Add(new Line { Text = "Your FM win rate", Value = card.FmWinPct + "%", Tone = card.FmWinPct > card.RealWinPct ? "pos" : card.FmWinPct < card.RealWinPct ? "neg" : null });
+                var asOf = string.Join(" · ", new[] { card.AsOf != null ? "as of " + card.AsOf : null, card.Confidence == "user" ? "your figures" : card.Confidence != null ? card.Confidence + " confidence" : null }.Where(x => x != null));
+                if (asOf.Length > 0) lines.Add(new Line { Text = asOf, Sub = card.Note, Tone = "muted" });
+                page.Blocks.Insert(1, Block.Lines_("", lines));
+            }
+
+            if (every.Count > 0 && saves.Count > 1)
+            {
+                var bySave = every.GroupBy(m => m.SaveKey).Select(g => (Save: saves.FirstOrDefault(s => s.Key == g.Key), Rec: Rec.Of(g))).Where(x => x.Save != null)
+                    .OrderByDescending(x => x.Rec.Played).ToList();
+                page.Blocks.Add(Block.Lines_($"Every save · {rec.Played} meetings · W{rec.Wins} D{rec.Draws} L{rec.Losses}", bySave.Select(x => new Line
+                {
+                    Text = x.Save!.Name.Length > 0 ? x.Save.Name : x.Save.Club,
+                    Sub = x.Save.GameVersion,
+                    Value = $"W{x.Rec.Wins} D{x.Rec.Draws} L{x.Rec.Losses} · {x.Rec.GoalsFor}–{x.Rec.GoalsAgainst}",
+                    Tone = x.Save.Key == c.SaveKey ? "gold" : null,
+                })));
+            }
+        }
+
+        // ── Player page: who he is, and editing it ──────────────────────
+
+        private static void PlayerProfileBlocks(TrackerPage page, Ctx c, string name)
+        {
+            long? fmId = c.All.SelectMany(m => m.Players).Where(p => Screens.Bindings.NormName(p.Name) == Screens.Bindings.NormName(name) && p.FmId != null)
+                .Select(p => (long?)p.FmId!.Value).FirstOrDefault();
+            var v = Profiles.View(c.H, c.SaveKey, name, fmId);
+            var facts = new List<Line>();
+            var age = Profiles.Age(v.BirthDate, c.Today);
+            if (v.BirthDate != null)
+            {
+                var born = DateTime.TryParseExact(v.BirthDate, "yyyy-MM-dd", Inv, System.Globalization.DateTimeStyles.None, out var b) ? b.ToString("d MMM yyyy", Inv) : v.BirthDate;
+                facts.Add(new Line { Text = "Born", Value = born + (age != null ? $" · {age}" : "") });
+            }
+            if (v.Position != null) facts.Add(new Line { Text = "Position", Value = v.Position + (string.IsNullOrEmpty(v.SecondaryPositions) ? "" : $" ({v.SecondaryPositions.Replace(",", ", ")})") });
+            if (v.Shirt != null) facts.Add(new Line { Text = "Shirt", Value = "#" + v.Shirt.Value.ToString(Inv) });
+            if (v.Nation != null) facts.Add(new Line { Text = "Nation", Value = v.Nation + (v.SecondNation != null ? " / " + v.SecondNation : "") });
+            if (v.FmId != null) facts.Add(new Line { Text = "FM id", Value = v.FmId.Value.ToString(Inv), Tone = "muted" });
+            // Under his tiles (apps, goals …), above the season table.
+            if (facts.Count > 0) page.Blocks.Insert(Math.Min(page.Blocks.Count, page.Blocks.FindIndex(b => b.Kind == "tiles") + 1), Block.Lines_("About him", facts));
+            if (age != null && page.Subtitle.IndexOf("age", StringComparison.Ordinal) < 0)
+                page.Subtitle = string.Join(" · ", new[] { page.Subtitle, $"age {age}", v.Position }.Where(x => !string.IsNullOrEmpty(x)));
+
+            page.Blocks.Add(new Block
+            {
+                Kind = "edit",
+                Title = "Edit his details",
+                Fields =
+                {
+                    new Field { Key = "birthDate", Label = "Born (YYYY-MM-DD)", Value = v.BirthDate ?? "" },
+                    new Field { Key = "position", Label = "Position", Value = v.Position ?? "", Options = Profiles.Positions.ToList() },
+                    new Field { Key = "shirt", Label = "Shirt number", Value = v.Shirt?.ToString(Inv) ?? "" },
+                    new Field { Key = "nation", Label = "Nation", Value = v.Nation ?? "" },
+                },
+                Actions = { new ActionButton { Label = "Save", Action = "player.save:" + name + (v.FmId != null ? "|" + v.FmId.Value.ToString(Inv) : ""), Tone = "pos" } },
+            });
+        }
+    }
+}

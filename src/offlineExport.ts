@@ -160,3 +160,22 @@ export function exportHallOfFame(rows: any[]): Record<string, unknown>[] {
       sort: n(r.sort_order) ?? 0,
     }));
 }
+
+/** The players' own details (players) in the plugin's PlayerProfile shape — only rows with
+ *  something to carry (birth date, position, shirt, nation, full name), so the Tracker's
+ *  player pages start with what the app already knows. */
+export function exportPlayerProfiles(rows: any[]): Record<string, unknown>[] {
+  return rows
+    .filter((r) => s(r.name) && (s(r.birth_date) || s(r.position) || n(r.shirt_number) || s(r.nation) || s(r.full_name)))
+    .map((r) => ({
+      name: String(r.name),
+      fullName: s(r.full_name),
+      fmId: n(r.fm_id),
+      birthDate: s(r.birth_date)?.slice(0, 10),
+      position: s(r.position),
+      secondaryPositions: s(r.secondary_positions),
+      shirt: n(r.shirt_number),
+      nation: s(r.nation),
+      secondNation: s(r.second_nation),
+    }));
+}

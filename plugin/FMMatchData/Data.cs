@@ -481,7 +481,7 @@ namespace FMMatchData
                 var save = saveKey != null ? History.Saves.FirstOrDefault(x => x.Key == saveKey) ?? playing : playing;
                 var other = save != null && playing != null && save.Key != playing.Key;
                 var page = Core.Tracker.TrackerBuilder.Build(History, save?.Key ?? "", other || club.Length == 0 ? save?.Club ?? club : club,
-                    season, tab, open, other ? null : today, view);
+                    season, tab, open, other ? null : today, view, Real);
                 page.SaveKey = save?.Key;
                 page.Club = other || club.Length == 0 ? save?.Club ?? club : club;
                 var counts = History.Matches.GroupBy(m => m.SaveKey).ToDictionary(g => g.Key, g => g.Count());

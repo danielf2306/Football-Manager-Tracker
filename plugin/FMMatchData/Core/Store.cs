@@ -151,6 +151,22 @@ namespace FMMatchData.Core
         [JsonPropertyName("sort")] public int Sort { get; set; }
     }
 
+    /// <summary>A player's own details (the app's players row): birth date, positions, shirt, nation — edited on his Tracker page.</summary>
+    public sealed class PlayerProfile
+    {
+        [JsonPropertyName("name")] public string Name { get; set; } = "";
+        [JsonPropertyName("fullName")] public string? FullName { get; set; }
+        [JsonPropertyName("fmId")] public long? FmId { get; set; }
+        /// <summary>"1996-03-11".</summary>
+        [JsonPropertyName("birthDate")] public string? BirthDate { get; set; }
+        /// <summary>The app's code ("CB", "CAM" …).</summary>
+        [JsonPropertyName("position")] public string? Position { get; set; }
+        [JsonPropertyName("secondaryPositions")] public string? SecondaryPositions { get; set; }
+        [JsonPropertyName("shirt")] public int? Shirt { get; set; }
+        [JsonPropertyName("nation")] public string? Nation { get; set; }
+        [JsonPropertyName("secondNation")] public string? SecondNation { get; set; }
+    }
+
     /// <summary>A league table (or one group of a cup) as FM showed it at one point of a season.</summary>
     public sealed class StoredTable
     {
@@ -198,6 +214,8 @@ namespace FMMatchData.Core
         /// <summary>Deleted matches, restorable.</summary>
         [JsonPropertyName("deleted")] public List<StoredMatch> Deleted { get; set; } = new();
         [JsonPropertyName("hallOfFame")] public List<HofEntry> HallOfFame { get; set; } = new();
+        /// <summary>From 0.11.0: players' own details (birth date, position, shirt, nation).</summary>
+        [JsonPropertyName("players")] public List<PlayerProfile> Players { get; set; } = new();
     }
 
     /// <summary>What the app's GET /api/offline-export hands out, once.</summary>
@@ -210,6 +228,7 @@ namespace FMMatchData.Core
         [JsonPropertyName("tables")] public List<StoredTable> Tables { get; set; } = new();
         [JsonPropertyName("brackets")] public List<StoredBracket> Brackets { get; set; } = new();
         [JsonPropertyName("hallOfFame")] public List<HofEntry> HallOfFame { get; set; } = new();
+        [JsonPropertyName("players")] public List<PlayerProfile> Players { get; set; } = new();
     }
 
     public static class Store
@@ -277,6 +296,8 @@ namespace FMMatchData.Core
                     h.Brackets.Add(b);
             foreach (var f in e.HallOfFame)
                 if (!h.HallOfFame.Any(x => x.Id == f.Id)) h.HallOfFame.Add(f);
+            // Players' details: a new one is added, one already here only gets its empty fields filled.
+            foreach (var p in e.Players) Profiles.FillFrom(h, p);
             return added;
         }
 

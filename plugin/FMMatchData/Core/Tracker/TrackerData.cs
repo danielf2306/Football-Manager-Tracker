@@ -190,6 +190,13 @@ namespace FMMatchData.Core.Tracker
                     var error = DataFixes.SaveHof(h, club, arg, fields);
                     return error != null ? new ActionResult { Message = error, Tone = "neg" } : new ActionResult { Message = arg == "new" ? "Added to the Hall of Fame" : "Saved", Changed = true, Back = true };
                 }
+                case "player.save":
+                {
+                    var (name, id) = (Two()[0], Two()[1]);
+                    long? fmId = long.TryParse(id, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : null;
+                    var error = Profiles.Save(h, name, fmId, fields);
+                    return error != null ? new ActionResult { Message = error, Tone = "neg" } : new ActionResult { Message = $"{name}'s details saved", Changed = true };
+                }
                 case "hof.delete":
                     return DataFixes.DeleteHof(h, arg)
                         ? new ActionResult { Message = "Removed from the Hall of Fame", Tone = "neg", Changed = true, Back = true }
