@@ -14,8 +14,8 @@ namespace FMMatchData
     /// <summary>
     /// The app inside FM (phase 3, SCOPE.md): a "Tracker" window over FM's UI with the app's
     /// tabs — Home, Matches, Squad, Stats, Records — a season picker, and a match, a player or a
-    /// club opened from any row. Opened by a small "Tracker" tab at the bottom-left of FM's
-    /// screen or by a key (F9). Everything on it is built by Core.Tracker.TrackerBuilder from
+    /// club opened from any row. Opened by a "TRACKER" tab in FM's top bar (beside the DoF button,
+    /// else Search; bottom-left only while no bar is on screen) or by a key (F9). Everything on it is built by Core.Tracker.TrackerBuilder from
     /// the local history; this file only draws it (FM's UI Toolkit, by reflection — GameUi).
     /// Hidden while a match is played. Game thread only.
     /// </summary>
@@ -73,7 +73,7 @@ namespace FMMatchData
                     }
                 }) { IsBackground = true, Name = "FMMatchData tracker key" }.Start();
             }
-            Plugin.Log.LogInfo($"Tracker window armed ({(ShowButton ? "a Tracker tab bottom-left" : "no on-screen tab")}{(key > 0 ? $", key 0x{key:X2}" : "")})");
+            Plugin.Log.LogInfo($"Tracker window armed ({(ShowButton ? "a Tracker tab in FM's top bar" : "no on-screen tab")}{(key > 0 ? $", key 0x{key:X2}" : "")})");
         }
 
         private static void OnUiFrame(object __instance)
@@ -113,24 +113,53 @@ namespace FMMatchData
             if (date != null && Bindings.DecodeGameDate(date) is { } d) _today = d;
         }
 
+        private static bool _inBar, _placeLogged, _fallbackLogged;
+        private static int _barTries;
+
+        /// <summary>
+        /// The "TRACKER" tab: in FM's top bar beside the DoF button (The Director) or the Search
+        /// button; bottom-left over the screen only while no bar is found (start screens), and
+        /// moved into the bar as soon as one shows. Re-added whenever FM rebuilds the bar.
+        /// </summary>
         private static void EnsureButton()
         {
             if (!ShowButton) return;
-            if (_button != null && GameUi.Attached(_button)) return;
-            _button = null;
             var now = DateTime.UtcNow;
+            if (_button != null && GameUi.Attached(_button))
+            {
+                if (_inBar || now < _nextButtonCheck) return;
+                _nextButtonCheck = now.AddSeconds(10);
+                if (TopBarSpot() is not { } better) return;
+                GameUi.Detach(_button);
+                _button = null;
+                PlaceInBar(better);
+                return;
+            }
+            _button = null;
             if (now < _nextButtonCheck) return;
             _nextButtonCheck = now.AddSeconds(2);
+            foreach (var r in GameUi.Roots())
+                if (GameUi.Find(r, e => GameUi.Name(e) == ButtonName, 30000) is { } stale) GameUi.Detach(stale);
+            if (TopBarSpot() is { } spot) { PlaceInBar(spot); return; }
+            if (++_barTries < 10) return; // give the bar ~20 s to show before the fallback
             var root = GameUi.Root();
             if (root == null) return;
-            if (GameUi.Find(root, e => GameUi.Name(e) == ButtonName, 2000) is { } stale) GameUi.Detach(stale);
-            var b = GameUi.Button(() => _toggleRequested = true, "");
-            GameUi.Set(b, "name", ButtonName);
+            var b = NewButton();
             GameUi.Absolute(b);
             GameUi.Px(b, "left", 14);
             GameUi.Px(b, "bottom", 14);
-            GameUi.Pad(b, 6, 14);
-            GameUi.Radius(b, 14);
+            GameUi.Add(root, b);
+            _button = b;
+            _inBar = false;
+            if (!_fallbackLogged) { _fallbackLogged = true; Plugin.Log.LogInfo("Tracker tab: FM's top bar not found yet — shown bottom-left until it is"); }
+        }
+
+        private static object NewButton()
+        {
+            var b = GameUi.Button(() => _toggleRequested = true, "");
+            GameUi.Set(b, "name", ButtonName);
+            GameUi.Pad(b, 4, 12);
+            GameUi.Radius(b, 12);
             GameUi.Border(b, 1, GameUi.Rgb(94, 162, 255));
             GameUi.Bg(b, GameUi.Rgb(24, 30, 50), 0.92f);
             var l = GameUi.Label("TRACKER", "sitext label-sm content-no-wrap");
@@ -138,8 +167,84 @@ namespace FMMatchData
             GameUi.Bold(l);
             GameUi.Color(l, Tones.Accent);
             GameUi.Add(b, l);
-            GameUi.Add(root, b);
+            return b;
+        }
+
+        private static void PlaceInBar((object Parent, int Index, string Beside) spot)
+        {
+            var b = NewButton();
+            GameUi.Enum(b, "alignSelf", "Align", 2); // Center
+            GameUi.Px(b, "marginLeft", 6);
+            GameUi.Px(b, "marginRight", 6);
+            GameUi.Shrink(b, 0);
+            GameUi.Insert(spot.Parent, Math.Max(0, Math.Min(spot.Index, GameUi.ChildCount(spot.Parent))), b);
             _button = b;
+            _inBar = true;
+            _barTries = 0;
+            if (!_placeLogged) { _placeLogged = true; Plugin.Log.LogInfo($"Tracker tab placed in FM's top bar, beside {spot.Beside}"); }
+        }
+
+        /// <summary>A text shown in the top strip of the screen ("DoF", "Search").</summary>
+        private static object? BarText(object root, string text) =>
+            GameUi.Find(root, e =>
+            {
+                if (GameUi.TextOf(e)?.Trim() != text) return false;
+                var y = GameUi.Top(e);
+                return float.IsNaN(y) || y < 160;
+            }, 30000);
+
+        private static List<object> Chain(object e)
+        {
+            var chain = new List<object>();
+            for (var x = e; x != null && chain.Count < 40; x = GameUi.Parent(x)) chain.Add(x);
+            return chain;
+        }
+
+        private static bool Same(object a, object b) =>
+            Refl.Get(a, "Pointer") is IntPtr x && Refl.Get(b, "Pointer") is IntPtr y && x == y;
+
+        /// <summary>
+        /// Where the tab goes: right after the DoF button — the child of the row that holds both
+        /// DoF and Search — else just before Search's button; null when the bar isn't on screen.
+        /// </summary>
+        private static (object Parent, int Index, string Beside)? TopBarSpot()
+        {
+            foreach (var root in GameUi.Roots())
+            {
+                var search = BarText(root, "Search");
+                var dof = BarText(root, "DoF");
+                if (dof != null && search != null)
+                {
+                    var dofChain = Chain(dof);
+                    var searchChain = Chain(search);
+                    for (var i = 1; i < dofChain.Count; i++)
+                    {
+                        if (!searchChain.Any(x => Same(x, dofChain[i]))) continue;
+                        var row = dofChain[i];
+                        var item = dofChain[i - 1];
+                        var at = GameUi.IndexOf(row, item);
+                        if (at >= 0) return (row, at + 1, "DoF");
+                        break;
+                    }
+                }
+                var anchor = search ?? dof;
+                if (anchor == null) continue;
+                // No pair to compare: climb from the text to the button sitting in a row of several.
+                var it = anchor;
+                for (var up = 0; up < 6; up++)
+                {
+                    var p = GameUi.Parent(it);
+                    if (p == null) break;
+                    if (GameUi.ChildCount(p) >= 4)
+                    {
+                        var at = GameUi.IndexOf(p, it);
+                        if (at >= 0) return (p, ReferenceEquals(anchor, dof) ? at + 1 : at, ReferenceEquals(anchor, dof) ? "DoF" : "Search");
+                        break;
+                    }
+                    it = p;
+                }
+            }
+            return null;
         }
 
         private static void Open()

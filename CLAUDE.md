@@ -521,8 +521,8 @@ insensitive key) — so the card, team page and report all find the meetings.
   Records of a season, or a match / player / club opened from a row
   (`open` = "match:<id>" / "player:<name>" / "club:<name>") — as blocks
   (`tiles`, `lines`, `table`, `form`, `note`; `TrackerModel.cs`);
-  `TrackerWindow.cs` only draws them (a "TRACKER" tab bottom-left of FM's
-  root + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
+  `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; bottom-left only while no bar shows) —
+  + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key
   on the FM id, folding rows stored by name before it was known
   (`TrackerBuilder.Totals`). New in-game screens go into the builder as
