@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
+using FMMatchData.Core;
 using FMMatchData.Core.Screens;
 using FMMatchData.Core.Tracker;
 using FMTrackerBridge;
@@ -304,12 +305,21 @@ namespace FMMatchData
             GameUi.Row(head); GameUi.Center(head); GameUi.SpaceBetween(head);
             GameUi.Pad(head, 14, 22);
             GameUi.BorderBottom(head, 1, Panel);
+            // The save's club colours: a band under the header, and its crest (or what the page opened: a club's crest, a player's face).
+            if (page.Club != null) GameUi.BorderBottom(head, 3, GameUi.Hex(ClubColors.Of(page.Club)));
+            var headVisual = open != null ? Data.Visual(open) : default;
+            if (!headVisual.Any && page.Club != null) headVisual = Data.Visual(null, page.Club);
+            var lead = GameUi.El();
+            GameUi.Row(lead); GameUi.Center(lead);
+            GameUi.Shrink(lead, 1);
+            if (Badge(headVisual, 52) is { } headBadge) { GameUi.Px(headBadge, "marginRight", 14); GameUi.Add(lead, headBadge); }
             var titles = GameUi.El();
             GameUi.Shrink(titles, 1);
-            GameUi.Add(titles, Text("FM MATCH DATA · TRACKER", 11, Tones.Accent, true, "sitext label-sm content-no-wrap"));
+            GameUi.Add(titles, Text("FM MATCH DATA · TRACKER", 11, page.Club != null ? GameUi.Hex(ClubColors.Of(page.Club)) : Tones.Accent, true, "sitext label-sm content-no-wrap"));
             GameUi.Add(titles, Text(page.Title, 22, Tones.Ink, true, "sitext thematic-lg"));
             if (page.Subtitle.Length > 0) GameUi.Add(titles, Text(page.Subtitle, 13, Tones.Muted));
-            GameUi.Add(head, titles);
+            GameUi.Add(lead, titles);
+            GameUi.Add(head, lead);
             var buttons = GameUi.El();
             GameUi.Row(buttons); GameUi.Center(buttons);
             if (_opened.Count > 0)
@@ -504,13 +514,20 @@ namespace FMMatchData
                 GameUi.Row(row); GameUi.Center(row); GameUi.SpaceBetween(row);
                 GameUi.Pad(row, 7, 4);
                 GameUi.BorderBottom(row, 1, Line);
+                var visual = Data.Visual(l.Open);
+                var lead = GameUi.El();
+                GameUi.Row(lead); GameUi.Center(lead);
+                GameUi.Shrink(lead, 1);
+                if (visual.Color != null) { GameUi.BorderLeft(row, 3, GameUi.Hex(visual.Color)); GameUi.Px(row, "paddingLeft", 8); }
+                if (Badge(visual, visual.Face != null ? 30 : 24) is { } badge) { GameUi.Px(badge, "marginRight", 10); GameUi.Add(lead, badge); }
                 var left = GameUi.El();
                 GameUi.Shrink(left, 1);
                 var text = Text(l.Text, 14, l.Value == null && l.Tone != null ? Tones.Of(l.Tone) : Tones.Ink);
                 GameUi.Wrap(text);
                 GameUi.Add(left, text);
                 if (l.Sub != null) GameUi.Add(left, Text(l.Sub, 12, Tones.Muted));
-                GameUi.Add(row, left);
+                GameUi.Add(lead, left);
+                GameUi.Add(row, lead);
                 if (l.Value != null)
                 {
                     var v = Text(l.Value, 14, l.Tone != null ? Tones.Of(l.Tone) : Tones.Ink, true, "sitext label-md content-no-wrap");
@@ -652,11 +669,17 @@ namespace FMMatchData
             }
         }
 
-        private static object Cell(string text, Column c, uint colour, bool bold)
+        /// <summary>A row's picture: a player's face, else a club's crest; null when the PC has neither.</summary>
+        private static object? Badge(Data.RowVisual v, float size) =>
+            v.Face != null ? GameUi.Image(v.Face, size) : v.Crest != null ? GameUi.Image(v.Crest, size) : null;
+
+        private static object Cell(string text, Column c, uint colour, bool bold, object? badge = null)
         {
             var cell = GameUi.El();
             if (c.Width > 0) GameUi.Px(cell, "width", c.Width); else { GameUi.Grow(cell, 1); GameUi.Shrink(cell, 1); }
             GameUi.Row(cell);
+            GameUi.Center(cell);
+            if (badge != null) { GameUi.Px(badge, "marginRight", 8); GameUi.Add(cell, badge); }
             if (c.Numeric) GameUi.Enum(cell, "justifyContent", "Justify", 2); // FlexEnd
             var l = Text(text, 13, colour, bold, "sitext label-md content-no-wrap");
             GameUi.Add(cell, l);
@@ -680,10 +703,15 @@ namespace FMMatchData
                 GameUi.Pad(row, 6, 6);
                 GameUi.BorderBottom(row, 1, Line);
                 if (r.Us) GameUi.Bg(row, UsRow);
+                var visual = r.Club != null ? Data.Visual(null, r.Club) : Data.Visual(r.Open);
+                if (visual.Color != null) GameUi.BorderLeft(row, 3, GameUi.Hex(visual.Color));
+                // The picture goes in the first text column (the club / player name).
+                var nameCol = b.Columns.FindIndex(c => !c.Numeric);
                 for (var i = 0; i < b.Columns.Count; i++)
                 {
                     var tone = i < r.Tones.Count ? r.Tones[i] : null;
-                    GameUi.Add(row, Cell(i < r.Cells.Count ? r.Cells[i] : "", b.Columns[i], tone != null ? Tones.Of(tone) : Tones.Ink, r.Us || (tone is "pos" or "neg" or "gold" && b.Columns[i].Numeric)));
+                    var badge = i == nameCol ? Badge(visual, visual.Face != null ? 24 : 20) : null;
+                    GameUi.Add(row, Cell(i < r.Cells.Count ? r.Cells[i] : "", b.Columns[i], tone != null ? Tones.Of(tone) : Tones.Ink, r.Us || (tone is "pos" or "neg" or "gold" && b.Columns[i].Numeric), badge));
                 }
                 GameUi.Add(body, row);
             }

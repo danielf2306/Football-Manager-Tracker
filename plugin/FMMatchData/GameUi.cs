@@ -78,6 +78,62 @@ namespace FMMatchData
             try { return Convert.ToSingle(Refl.Get(Refl.Get(e, "worldBound"), "y") ?? float.NaN); } catch { return float.NaN; }
         }
 
+        private static readonly Dictionary<string, object?> Textures = new();
+
+        /// <summary>A PNG as a Texture2D (cached, kept from Unity's asset unloading), or null. As FMKitPicker's Ui.Texture.</summary>
+        public static object? Texture(string? path)
+        {
+            if (path == null) return null;
+            // A cached texture can be gone: Unity unloads unreferenced assets when a scene loads.
+            if (Textures.TryGetValue(path, out var cached) && (cached == null || Alive(cached))) return cached;
+            object? tex = null;
+            try
+            {
+                var bytes = System.IO.File.ReadAllBytes(path);
+                tex = Activator.CreateInstance(T("UnityEngine.Texture2D"), 2, 2)!;
+                var arrType = T("Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray`1").MakeGenericType(typeof(byte));
+                var arr = Activator.CreateInstance(arrType, bytes)!;
+                var load = T("UnityEngine.ImageConversion").GetMethods(BindingFlags.Public | BindingFlags.Static)
+                    .First(m => m.Name == "LoadImage" && m.GetParameters().Length == 2);
+                if (!(bool)load.Invoke(null, new[] { tex, arr })!) tex = null;
+                else Set(tex, "hideFlags", System.Enum.ToObject(T("UnityEngine.HideFlags"), 32)); // DontUnloadUnusedAsset
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"[ui] picture {System.IO.Path.GetFileName(path)}: {(e.InnerException ?? e).Message}"); tex = null; }
+            Textures[path] = tex;
+            return tex;
+        }
+
+        /// <summary>A Unity object that hasn't been destroyed (UnityEngine.Object's bool operator).</summary>
+        public static bool Alive(object o)
+        {
+            try
+            {
+                var op = T("UnityEngine.Object").GetMethod("op_Implicit", new[] { T("UnityEngine.Object") });
+                return op == null || (bool)op.Invoke(null, new[] { o })!;
+            }
+            catch { return false; }
+        }
+
+        /// <summary>A square picture (scaled to fit, aspect kept), or null when the file can't be loaded.</summary>
+        public static object? Image(string? path, float size)
+        {
+            var tex = Texture(path);
+            if (tex == null) return null;
+            var img = El("UnityEngine.UIElements.Image");
+            Set(img, "image", tex);
+            Set(img, "scaleMode", System.Enum.ToObject(Refl.FindType("UnityEngine.ScaleMode")!, 2)); // ScaleToFit
+            Px(img, "width", size); Px(img, "height", size);
+            Shrink(img, 0);
+            return img;
+        }
+
+        /// <summary>"#179244" → 0x179244.</summary>
+        public static uint Hex(string hex)
+        {
+            var v = hex.TrimStart('#');
+            return v.Length == 6 && uint.TryParse(v, System.Globalization.NumberStyles.HexNumber, null, out var x) ? x : 0x808080;
+        }
+
         public static object El(string type = "UnityEngine.UIElements.VisualElement", string? classes = null, string? name = null)
         {
             var e = Activator.CreateInstance(T(type))!;

@@ -47,6 +47,7 @@ namespace FMMatchData
 
             History.Version = 2;
             LoadCompetitions();
+            LoadClubColors();
             var imported = ImportFromApp();
             // Matches stored under FM's own competition names (before 0.3.0) → the app's.
             var renamed = 0;
@@ -107,6 +108,91 @@ namespace FMMatchData
                 Competitions.Load(r.ReadToEnd());
             }
             catch (Exception e) { Plugin.Log.LogWarning("Built-in competition names couldn't be read: " + e.Message); }
+        }
+
+        private static void LoadClubColors()
+        {
+            try
+            {
+                using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("FMMatchData.clubcolors.json");
+                if (s == null) { Plugin.Log.LogWarning("Built-in club colours missing — clubs get colours from their names"); return; }
+                using var r = new StreamReader(s);
+                ClubColors.Load(r.ReadToEnd());
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Built-in club colours couldn't be read: " + e.Message); }
+        }
+
+        // ── Pictures from FM's graphics folder (Core.Images.ImageIndex) ──────────────────
+
+        /// <summary>The crests, competition logos and faces on this PC; empty until the background index is built.</summary>
+        public static Core.Images.ImageIndex Images = new();
+
+        /// <summary>Indexes FM's graphics folder in the background (the configured one, else Documents\Sports Interactive\Football Manager NN\graphics).</summary>
+        public static void StartImages(string configured)
+        {
+            var nn = GameVersion.StartsWith("FM") && GameVersion.Length > 2 ? GameVersion.Substring(2) : "27";
+            var folder = configured.Trim().Length > 0 ? configured.Trim()
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Sports Interactive", $"Football Manager {nn}", "graphics");
+            new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    var watch = System.Diagnostics.Stopwatch.StartNew();
+                    var ix = Core.Images.ImageIndex.Build(folder);
+                    Images = ix;
+                    Plugin.Log.LogInfo($"Pictures: {ix.Crests.Count + ix.CrestsByName.Count} club crests, {ix.CompLogos.Count + ix.CompLogosByName.Count} competition logos, {ix.FaceFolders.Count} facepack folders ({ix.MappedFaces.Count} mapped faces) in {folder} — {watch.ElapsedMilliseconds} ms");
+                }
+                catch (Exception e) { Plugin.Log.LogWarning($"Pictures: {folder} couldn't be read: {e.Message}"); }
+            }) { IsBackground = true, Name = "FMMatchData pictures" }.Start();
+        }
+
+        /// <summary>What a row of the Tracker shows beside its text: a club's crest and colour, or a player's face.</summary>
+        public readonly struct RowVisual
+        {
+            public readonly string? Crest, Color, Face;
+            public RowVisual(string? crest, string? color, string? face) { Crest = crest; Color = color; Face = face; }
+            public bool Any => Crest != null || Color != null || Face != null;
+        }
+
+        private static Dictionary<string, long>? _fmIds;
+        private static int _fmIdsFor = -1;
+
+        /// <summary>The FM person id of a player by the name the history keeps him under.</summary>
+        public static long? FmIdOf(string name)
+        {
+            lock (Gate)
+            {
+                if (_fmIds == null || _fmIdsFor != History.Matches.Count)
+                {
+                    var ids = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var sq in History.Squads)
+                        foreach (var p in sq.Players) { ids.TryAdd(p.Name, p.FmId); if (p.FullName != null) ids.TryAdd(p.FullName, p.FmId); }
+                    foreach (var m in History.Matches)
+                        foreach (var p in m.Players)
+                            if (p.FmId is int id && id > 0) ids.TryAdd(p.Name, id);
+                    _fmIds = ids;
+                    _fmIdsFor = History.Matches.Count;
+                }
+                return _fmIds.TryGetValue(name, out var v) ? v : null;
+            }
+        }
+
+        /// <summary>The picture + colour for what a row opens ("club:…", "match:…", "player:…") or a named club.</summary>
+        public static RowVisual Visual(string? open, string? club = null)
+        {
+            if (club == null && open != null)
+            {
+                if (open.StartsWith("club:")) club = open.Substring(5);
+                else if (open.StartsWith("match:"))
+                {
+                    var id = open.Substring(6);
+                    lock (Gate) club = History.Matches.FirstOrDefault(m => m.Id == id)?.Opponent;
+                }
+                else if (open.StartsWith("player:"))
+                    return new RowVisual(null, null, FmIdOf(open.Substring(7)) is long fm ? Images.Face(fm) : null);
+            }
+            if (string.IsNullOrEmpty(club)) return default;
+            return new RowVisual(Images.Crest(club), ClubColors.Of(club), null);
         }
 
         private static List<RealRecord> ReadRealFile(string path)
@@ -397,6 +483,7 @@ namespace FMMatchData
                 var page = Core.Tracker.TrackerBuilder.Build(History, save?.Key ?? "", other || club.Length == 0 ? save?.Club ?? club : club,
                     season, tab, open, other ? null : today, view);
                 page.SaveKey = save?.Key;
+                page.Club = other || club.Length == 0 ? save?.Club ?? club : club;
                 var counts = History.Matches.GroupBy(m => m.SaveKey).ToDictionary(g => g.Key, g => g.Count());
                 foreach (var s in History.Saves
                     .Where(x => counts.ContainsKey(x.Key) || x.Key == playing?.Key)

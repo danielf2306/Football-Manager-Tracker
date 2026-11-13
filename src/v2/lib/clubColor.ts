@@ -59,6 +59,13 @@ const ALIASES: Record<string, string> = {
 
 const KEYS = Object.keys(CLUB_COLORS);
 
+/** The registries as data — plugin/FMMatchData/Data/clubcolors.json is
+ *  generated from this (src/clubColorsPluginData.test.ts), so the in-game
+ *  Tracker paints every club the colour the app does. */
+export function clubColorTable(): { colors: Record<string, string>; aliases: Record<string, string>; secondaries: Record<string, string> } {
+  return { colors: CLUB_COLORS, aliases: ALIASES, secondaries: CLUB_SECONDARIES };
+}
+
 /** Lowercase, strip accents/punctuation, drop only the generic fc/afc tokens.
     MUST mirror the normalisation the registry keys were generated with. */
 function normalize(s: string): string {

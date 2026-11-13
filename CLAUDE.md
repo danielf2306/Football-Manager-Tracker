@@ -523,7 +523,21 @@ insensitive key) — so the card, team page and report all find the meetings.
   (`tiles`, `lines`, `table`, `form`, `note`; `TrackerModel.cs`);
   A save picker (0.9.2: `TrackerPage.Saves`, every save of the history — FM26
   and FM27 — the playing one first; `Data.BuildTracker(…, saveKey, …)`) sits
-  above the tabs. `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
+  above the tabs. **Colour & pictures** (0.10.0): `Core/ClubColors` ports
+  `clubBrandColors` / the hashed fallback over `Data/clubcolors.json`
+  (generated from `src/v2/lib/clubColor.ts` by
+  `src/clubColorsPluginData.test.ts`, `clubColorTable()`), and
+  `Core/Images/ImageIndex` indexes FM's graphics folder (`[Images]
+  GraphicsFolder`, default Documents\Sports Interactive\Football Manager NN\
+  graphics) in the background: crests / competition logos from the logo
+  packs (by FM id, by a file named after the club, or a config.xml record's
+  `from` name → id), faces from the facepacks (the app's `facepackFileId`
+  rule + `person/<id>/portrait` records; folders only, looked up with
+  File.Exists). `Data.Visual(open, club)` gives a row its crest + colour
+  ("club:" / "match:" → opponent) or face ("player:" → FM id from the
+  history); rows get a colour rail and a picture, tables a crest in their
+  name column (`TableRowView.Club`), the header the save's club colour band
+  and crest (`TrackerPage.Club`). `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key
   on the FM id, folding rows stored by name before it was known
