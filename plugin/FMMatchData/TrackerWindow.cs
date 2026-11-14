@@ -586,7 +586,8 @@ namespace FMMatchData
             foreach (var (key, input) in _inputs)
                 fields[key] = Refl.Get(input, "value") as string ?? "";
             var r = Data.RunAction(_club, _today, action, fields);
-            Toasts.Show(r.Message, "", r.Tone);
+            if (r.Message.Length > 0) Toasts.Show(r.Message, "", r.Tone);
+            if (r.Open != null) { var page = r.Open; Go(() => { if (_opened.Count > 0 && _opened[^1].StartsWith("careerplayers:")) _opened.RemoveAt(_opened.Count - 1); _opened.Add(page); }); }
             if (r.Changed && (action.StartsWith("save.new") || action.StartsWith("save.play"))) { _saveKey = null; _season = null; } // show the new save
             if (r.Changed) Go(() => { if (r.Back && _opened.Count > 0) _opened.RemoveAt(_opened.Count - 1); });
         }

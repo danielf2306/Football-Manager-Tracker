@@ -127,7 +127,7 @@ namespace FMMatchData.Core.Tracker
     {
         public static readonly (string Id, string Label)[] All =
         {
-            ("home", "Home"), ("matches", "Matches"), ("squad", "Squad"), ("tables", "Tables"), ("stats", "Stats"), ("records", "Records"), ("data", "Data"),
+            ("home", "Home"), ("matches", "Matches"), ("squad", "Squad"), ("tables", "Tables"), ("stats", "Stats"), ("records", "Records"), ("allsaves", "All saves"), ("data", "Data"),
         };
 
         /// <summary>Each tab's sections — the app's screens kept in SCOPE.md, the first is the default.</summary>
@@ -144,6 +144,7 @@ namespace FMMatchData.Core.Tracker
                 ("partnerships", "Lineup & partnerships"), ("rivals", "Rivals"), ("stadiums", "Stadiums"),
             },
             ["records"] = new[] { ("records", "Records"), ("compare", "Compare seasons"), ("trends", "Per season"), ("career", "Career"), ("hof", "Hall of Fame") },
+            ["allsaves"] = new[] { ("universe", "Career"), ("players", "Players"), ("nations", "Nations") },
             ["data"] = new[] { ("saves", "Saves"), ("missing", "Missing data"), ("activity", "Activity"), ("names", "Check names"), ("merge", "Merge players"), ("deleted", "Deleted matches"), ("aliases", "Remembered names") },
         };
     }

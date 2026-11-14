@@ -691,6 +691,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   `Core/Activity.Add`, 300 kept: every non-muted pop-up of a screen read
   and each match recorded, by game day, with how it came — by itself /
   INS / final whistle; `Data.NoteActivity`, flushed with `FlushLearnt`).
+  **All saves** (0.19.0, `TrackerCareer.cs`): a tab over every save of the
+  history — Career (the app's Career Universe), Players (Player Universe;
+  its search is an `edit` block whose action `career.search:` returns
+  `ActionResult.Open` = "careerplayers:<q>", which the window opens) and
+  Nations (Career Atlas as bars + lists, no drawn map); rows open
+  `allplayer:<name>` (his line in each save) / `nation:<name>`. A player is
+  one person across saves by FM id, else by name. The season article is
+  NOT ported (no model without the server) — it stays in the web app.
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key
