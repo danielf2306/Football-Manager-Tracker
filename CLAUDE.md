@@ -677,6 +677,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   shows a player as FM's squad list names him ("Omri Glazer") while his
   match rows stay stored — and matched by later reports — under the
   report's name ("Glazer"); rows still open `player:<stored name>`.
+  **Dashboard & nations** (0.17.0, `TrackerDashboard.cs`): Home's first
+  section is the app's Dashboard (`DashboardView`: last match, W/D/L
+  tiles, per-game tiles, the five table rows around us with the gap to
+  the leader / the drop, runs of 2+, next matches, scorers / assists /
+  ratings, injuries); Squad → By nation (`NationsView`) groups everyone
+  who played in the save + the squad by `PlayerProfile.Nation` — read
+  from each player's FM profile, so unread players sit in their own group.
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key

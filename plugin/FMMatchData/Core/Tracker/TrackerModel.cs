@@ -133,9 +133,9 @@ namespace FMMatchData.Core.Tracker
         /// <summary>Each tab's sections — the app's screens kept in SCOPE.md, the first is the default.</summary>
         public static readonly Dictionary<string, (string Id, string Label)[]> Views = new()
         {
-            ["home"] = new[] { ("overview", "Overview"), ("review", "Season review"), ("achievements", "Achievements") },
+            ["home"] = new[] { ("overview", "Dashboard"), ("review", "Season review"), ("achievements", "Achievements") },
             ["matches"] = new[] { ("list", "All matches"), ("months", "By month") },
-            ["squad"] = new[] { ("players", "Players"), ("transfers", "Transfers") },
+            ["squad"] = new[] { ("players", "Players"), ("nations", "By nation"), ("transfers", "Transfers") },
             ["tables"] = new[] { ("league", "League"), ("cups", "Cup groups"), ("europe", "Europe"), ("knockouts", "Knockouts") },
             ["stats"] = new[]
             {

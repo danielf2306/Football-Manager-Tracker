@@ -66,6 +66,46 @@ public class TrackerTests
     }
 
     [Fact]
+    public void TheDashboardLeadsWithTheLastMatchAndTheLeagueAroundUs()
+    {
+        var p = Page();
+        Assert.Equal("Dashboard", p.Views[0].Label);
+        var last = p.Blocks[0];
+        Assert.Equal("Last match", last.Title);
+        Assert.Equal(("Hapoel Haifa 1–2 " + Club, "W", "match:m4"), (last.Lines[0].Text, last.Lines[0].Value, last.Lines[0].Open));
+        Assert.Equal("Kani, Lavi", last.Lines[1].Text);                       // no goal list: from the players' goals
+        Assert.Equal(("Kani", "7.8", "Best of ours"), (last.Lines[2].Text, last.Lines[2].Value, last.Lines[2].Sub));
+        var per = p.Blocks.First(b => b.Title == "Per game").Tiles;
+        Assert.Equal(new[] { "1.50", "1.00", "1" }, per.Take(3).Select(t => t.Value));
+        Assert.Equal("60%", per.First(t => t.Label == "Possession").Value);
+        var around = p.Blocks.First(b => b.Kind == "table");
+        Assert.Equal("Ligat Ha'Al — around us", around.Title);
+        Assert.Equal("1 pt clear at the top · after 3 games", around.Note);
+        Assert.True(around.Rows[0].Us);
+        Assert.DoesNotContain(p.Blocks, b => b.Title == "Going now");        // W D L W: no run of two yet
+        Assert.DoesNotContain(p.Blocks, b => b.Title == "Latest results" && b.Lines[0].Open == "match:m4");   // the last match isn't listed twice
+    }
+
+    [Fact]
+    public void TheSquadByNation()
+    {
+        var h = Sample();
+        h.Players.Add(new PlayerProfile { Name = "Kani", FmId = 1, Nation = "Brazil", Position = "ST" });
+        h.Players.Add(new PlayerProfile { Name = "Lavi", FmId = 2, Nation = "Israel" });
+        h.Players.Add(new PlayerProfile { Name = "Glazer", FmId = 3, Nation = "Israel", SecondNation = "Germany" });
+        var p = TrackerBuilder.Build(h, Save, Club, null, "squad", null, "2026-09-12", "nations");
+        var tiles = p.Blocks[0].Tiles;
+        Assert.Equal(new[] { "5", "2", "2" }, tiles.Select(t => t.Value));   // Kani, Lavi, Glazer, Sub Guy + the reserve keeper; two nations; two unread
+        Assert.Equal("Israel", p.Blocks.First(b => b.Kind == "bars").Bars[0].Label);
+        var israel = p.Blocks.First(b => b.Title == "Israel · 2");
+        Assert.Equal(new[] { "Lavi", "Glazer" }, israel.Lines.Select(l => l.Text));
+        Assert.Contains("also Germany", israel.Lines[1].Sub);
+        Assert.Equal("player:Lavi", israel.Lines[0].Open);
+        var unknown = p.Blocks.First(b => b.Title == "Nation not read yet · 2");
+        Assert.Contains(unknown.Lines, l => l.Text == "Reserve Keeper" && l.Value == "not played");
+    }
+
+    [Fact]
     public void MatchesAreNewestFirstAndOpenTheMatch()
     {
         var p = Page("matches");
