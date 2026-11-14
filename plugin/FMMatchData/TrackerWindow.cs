@@ -728,6 +728,8 @@ namespace FMMatchData
                 GameUi.Pad(row, 6, 6);
                 GameUi.BorderBottom(row, 1, Line);
                 if (r.Us) GameUi.Bg(row, UsRow);
+                // A league table's zones (title, Europe, relegation): a rail on the left, as FM draws them.
+                if (r.Zone != null) GameUi.BorderLeft(row, 3, Tones.Of(r.Zone));
                 var visual = r.Club != null ? Data.Visual(null, r.Club) : Data.Visual(r.Open);
                 // No colour rail in a table: down a league table it reads as qualification / relegation zones.
                 // The club's colour is a dot beside its name instead, where the PC has no crest for it.
@@ -739,6 +741,13 @@ namespace FMMatchData
                     GameUi.Add(row, Cell(i < r.Cells.Count ? r.Cells[i] : "", b.Columns[i], tone != null ? Tones.Of(tone) : Tones.Ink, r.Us || (tone is "pos" or "neg" or "gold" && b.Columns[i].Numeric), badge));
                 }
                 GameUi.Add(body, row);
+            }
+            if (b.Note.Length > 0)
+            {
+                var legend = Text(b.Note, 13, Tones.Muted);
+                GameUi.Wrap(legend);
+                GameUi.Pad(legend, 6, 6);
+                GameUi.Add(body, legend);
             }
         }
     }

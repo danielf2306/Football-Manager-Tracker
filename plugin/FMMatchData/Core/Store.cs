@@ -215,6 +215,8 @@ namespace FMMatchData.Core
         [JsonPropertyName("date")] public string? Date { get; set; }
         [JsonPropertyName("readAt")] public string? ReadAt { get; set; }
         [JsonPropertyName("rows")] public List<Screens.TableRowDto> Rows { get; set; } = new();
+        /// <summary>The zones FM draws on this table: place → FM's short name ("Ch.", "Rel.") — LeagueZones.</summary>
+        [JsonPropertyName("zones")] public Dictionary<int, string>? Zones { get; set; }
     }
 
     /// <summary>A knockout tree (UEFA, or a domestic cup from its 32-team round) of one season.</summary>

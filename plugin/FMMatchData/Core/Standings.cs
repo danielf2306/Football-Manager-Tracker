@@ -93,7 +93,15 @@ namespace FMMatchData.Core
             var mine = h.Tables.Where(x => x.SaveKey == saveKey && x.Season == season && x.Competition == competition && x.Group == null).ToList();
             var same = mine.FirstOrDefault(x => x.Played == at);
             if (same != null && SameContent(same.Rows, t.Rows))
+            {
+                // The zones FM marks ride along with a table already kept (read before they were).
+                if (t.Zones is { Count: > 0 } && (same.Zones == null || same.Zones.Count != t.Zones.Count || same.Zones.Any(z => !t.Zones.TryGetValue(z.Key, out var v) || v != z.Value)))
+                {
+                    same.Zones = new Dictionary<int, string>(t.Zones);
+                    return new StandingsResult { Status = "done", Log = $"{competition} after {at} games: zones saved" };
+                }
                 return new StandingsResult { Status = "unchanged", Log = $"{competition} after {at} games: unchanged" };
+            }
             int? previous = null;
             if (ourRow != null)
             {
@@ -101,7 +109,7 @@ namespace FMMatchData.Core
                 previous = before?.Rows.First(r => ClubKey.Same(r.Team, club)).Position;
             }
             if (same != null) h.Tables.Remove(same);
-            h.Tables.Add(new StoredTable { SaveKey = saveKey, Season = season, Competition = competition, Played = at, Date = date, ReadAt = now, Rows = Copy(t.Rows) });
+            h.Tables.Add(new StoredTable { SaveKey = saveKey, Season = season, Competition = competition, Played = at, Date = date, ReadAt = now, Rows = Copy(t.Rows), Zones = t.Zones is { Count: > 0 } ? new Dictionary<int, string>(t.Zones) : null });
             var done = new StandingsResult { Status = "done", Log = $"{competition} table after {at} games saved ({t.Rows.Count} rows{(same != null ? ", replaced the earlier read" : "")})" };
             if (ourRow != null) done.Toasts.Add(TableToast(competition, ourRow, previous));
             else done.Toasts.Add(($"{competition} table saved", $"After {at} games", "pos"));

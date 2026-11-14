@@ -72,6 +72,8 @@ namespace FMMatchData.Core.Tracker
         public bool Us;
         /// <summary>The club the row is about (a league table's row) — its crest and colour are drawn beside it.</summary>
         public string? Club;
+        /// <summary>A league table's zone for this place (LeagueZones.Tone) — drawn as a rail on the row's left edge.</summary>
+        public string? Zone;
     }
 
     /// <summary>

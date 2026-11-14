@@ -18,7 +18,7 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>FMMatchData</AssemblyName>
     <RootNamespace>FMMatchData</RootNamespace>
-    <Version>0.14.1</Version>
+    <Version>0.15.0</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -51,6 +51,7 @@
     <EmbeddedResource Include="Data/competitions.json" LogicalName="FMMatchData.competitions.json" />
     <!-- The app's club colours (generated from src/v2/lib/clubColor.ts — src/clubColorsPluginData.test.ts). -->
     <EmbeddedResource Include="Data/clubcolors.json" LogicalName="FMMatchData.clubcolors.json" />
+    <EmbeddedResource Include="Data/leaguerules.json" LogicalName="FMMatchData.leaguerules.json" />
   </ItemGroup>
 
 </Project>

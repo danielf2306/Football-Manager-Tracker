@@ -641,8 +641,16 @@ insensitive key) — so the card, team page and report all find the meetings.
   `fm27-league-table-links`); `Data.IdOf` gives a club without a named id
   `row + gap` — certain between two known clubs with one gap, else from
   the nearest known club within 64 rows, never crossing a known id. FM's
-  league table rows also bind `binding/StageQualificationPlaceColorGroupId`
-  (the qualification / relegation zones — not used yet).
+  **Table zones** (0.15.0, `Core/LeagueZones`): FM's league table rows
+  bind `binding/StageQualificationPlaceColorGroupId` and the legend under
+  the table names the groups (`…/items0/<n>/row/{ShortName,
+  LeagueTableColorGroupId}` — "Ch.", "Rel."); `LeagueZones.Parse` keeps
+  them on the stored table (`StoredTable.Zones`). FM's regular-season
+  stage marks no European places, so those come from the app's
+  `LEAGUE_FORMATS[…].defaultRules`, shipped as `Data/leaguerules.json`
+  (`src/leagueRulesPluginData.test.ts`, `UPDATE_GOLDEN=1`). A table row
+  gets a rail (gold title / pos Europe, promotion / neg relegation —
+  `TableRowView.Zone`) and the table a legend line (`Block.Note`).
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key
