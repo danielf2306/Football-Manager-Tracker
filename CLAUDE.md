@@ -515,7 +515,7 @@ insensitive key) — so the card, team page and report all find the meetings.
   — pop-ups as the app's `squad_update` / transfer pushes (≤3 new
   transfers one each, more one summary). Read by itself, both wait for two
   agreeing reads (`Stable`) so a half-filled list never drops players.
-  Injuries are not read yet (no Medical Centre fixture). **Next matches**
+  Injuries: see 0.12.0 below. **Next matches**
   (0.6.0): `Core/Screens/ScheduleParser` ports `parseSchedule` (golden
   `schedule`); `Core/Fixtures` keeps the save's upcoming fixtures
   (`history.fixtures`) by importScheduleScreen's window rule, competition
@@ -555,6 +555,28 @@ insensitive key) — so the card, team page and report all find the meetings.
   now carries `players` (`exportPlayerProfiles`: birth date, positions,
   shirt, nation, full name, FM id) and `Store.Import` fills only empty
   fields (`Profiles.FillFrom`); a player merge carries his profile.
+  **Player profiles & injuries, read by themselves** (0.12.0,
+  `Core/Screens/ProfileParser`, C#-only — the server never saw these
+  screens, so their lines come through `ProfileParser.ExtraFilter`, kept
+  apart from `Bindings.LineFilter`, which must stay the app's): FM27's
+  profile header (`…/PlayerReportHeaderRemapper…/3/Person/{Name,DateOfBirth,
+  Age,PositionCombinedStringLong,SquadNumber,FullContract/…}`, nation at
+  `3/<n>/Nation/Name`, club at `3/<n>/Team/Name`, FM id at
+  `PictureTeamRemapper<n>/3/1/Person/UniqueId`, height `…/5/Person/Height`,
+  feet `…FootednessString`; fixture `plugin/FMMatchData.Tests/fixtures/
+  fm27-player-profile-dasa`) → `Profiles.ApplyScreen` (FM's values win;
+  only the club's own players — `Data.ApplyProfile`; long position names →
+  codes via `LongPositions`); any list row carrying an `InjuryDescription`
+  (the Medical Centre's "Nearing return" table — fixture
+  `fm27-medical-centre`) → `Core/Injuries` (`history.injuries`, one open
+  injury per player + description; closed when he plays a recorded match
+  after it began or a week past FM's expected return — a list leaving him
+  out never closes it). Squad tab "Out injured", the player page's
+  Injuries + height / feet / contract / value. Both wait for two agreeing
+  auto-reads. The TRACKER tab is placed once FM's tab strip
+  (`gameworldsubtabsandbookmarks/PrimaryTabString`) is bound — 0.9.2
+  waited for `Human/Team/Name`, which FM27 doesn't bind at a tree's root,
+  so the tab never appeared.
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key

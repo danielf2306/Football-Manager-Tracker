@@ -55,7 +55,8 @@ Records, Projections, Lineup & Partnerships, Rivals, Stadiums).
 | Tables (0.11.0) | League (+ our place through the season) · Cup groups · Europe (UEFA league phase) · Knockouts (every tree, round by round) |
 | Records | Records · Compare seasons · Per season (the stat-per-season charts) · Career · Hall of Fame (0.9.0, editable) |
 | Data (0.9.0) | Check names · Merge players · Deleted matches · Remembered names |
-| Opened from a row | a match · a player (+ his details, editable — 0.11.0) · a club (+ the real-world record and every save — 0.11.0) · a manager (Rival stats / Manager profile) · a stadium |
+| Squad (0.12.0) | + Out injured (the Medical Centre, read by itself) |
+| Opened from a row | a match · a player (+ his details, editable — 0.11.0; read from his FM profile + injuries — 0.12.0) · a club (+ the real-world record and every save — 0.11.0) · a manager (Rival stats / Manager profile) · a stadium |
 
 Still to come in FM:
 - **Players by nation** — FM's squad screen as read gives no nationality; needs a screen that does.

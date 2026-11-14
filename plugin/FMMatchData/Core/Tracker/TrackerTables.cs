@@ -202,11 +202,33 @@ namespace FMMatchData.Core.Tracker
             if (v.Position != null) facts.Add(new Line { Text = "Position", Value = v.Position + (string.IsNullOrEmpty(v.SecondaryPositions) ? "" : $" ({v.SecondaryPositions.Replace(",", ", ")})") });
             if (v.Shirt != null) facts.Add(new Line { Text = "Shirt", Value = "#" + v.Shirt.Value.ToString(Inv) });
             if (v.Nation != null) facts.Add(new Line { Text = "Nation", Value = v.Nation + (v.SecondNation != null ? " / " + v.SecondNation : "") });
+            if (v.Height != null) facts.Add(new Line { Text = "Height", Value = v.Height + " cm" });
+            if (v.Feet != null) facts.Add(new Line { Text = "Feet", Value = v.Feet });
+            if (v.ContractEnd != null) facts.Add(new Line { Text = "Contract", Value = "until " + v.ContractEnd + (v.Wage != null ? " · " + v.Wage : "") });
+            if (v.Value != null) facts.Add(new Line { Text = "Value", Value = v.Value });
+            if (v.Caps != null) facts.Add(new Line { Text = "International", Value = v.Caps });
             if (v.FmId != null) facts.Add(new Line { Text = "FM id", Value = v.FmId.Value.ToString(Inv), Tone = "muted" });
+            if (v.ReadOn != null) facts.Add(new Line { Text = "From his FM profile", Value = DayDate(v.ReadOn), Tone = "muted" });
             // Under his tiles (apps, goals …), above the season table.
             if (facts.Count > 0) page.Blocks.Insert(Math.Min(page.Blocks.Count, page.Blocks.FindIndex(b => b.Kind == "tiles") + 1), Block.Lines_("About him", facts));
             if (age != null && page.Subtitle.IndexOf("age", StringComparison.Ordinal) < 0)
                 page.Subtitle = string.Join(" · ", new[] { page.Subtitle, $"age {age}", v.Position }.Where(x => !string.IsNullOrEmpty(x)));
+
+            // His injuries (Medical Centre reads), newest first.
+            var hurt = v.FmId is long id
+                ? c.H.Injuries.Where(i => i.SaveKey == c.SaveKey && i.FmId == id).OrderByDescending(i => i.Since ?? "", StringComparer.Ordinal).ToList()
+                : new List<StoredInjury>();
+            if (hurt.Count > 0)
+            {
+                Injuries.Close(c.H, c.SaveKey, c.Today);
+                page.Blocks.Add(Block.Lines_("Injuries", hurt.Select(i => new Line
+                {
+                    Text = i.Description,
+                    Sub = string.Join(" · ", new[] { i.Since != null ? "from " + DayDate(i.Since) : null, i.Duration }.Where(x => x != null)),
+                    Value = i.Recovered != null ? "back " + DayDate(i.Recovered) : i.Expected != null ? "out " + i.Expected : "out",
+                    Tone = i.Recovered != null ? "muted" : "neg",
+                })));
+            }
 
             page.Blocks.Add(new Block
             {
@@ -221,6 +243,21 @@ namespace FMMatchData.Core.Tracker
                 },
                 Actions = { new ActionButton { Label = "Save", Action = "player.save:" + name + (v.FmId != null ? "|" + v.FmId.Value.ToString(Inv) : ""), Tone = "pos" } },
             });
+        }
+
+        /// <summary>Who is out injured now (Medical Centre reads) — on the Squad tab.</summary>
+        internal static Block? InjuredBlock(History h, string saveKey, string? today)
+        {
+            var now = Injuries.Current(h, saveKey, today);
+            if (now.Count == 0) return null;
+            return Block.Lines_("Out injured", now.Select(i => new Line
+            {
+                Text = i.Name,
+                Sub = i.Description + (i.Since != null ? " · since " + DayDate(i.Since) : ""),
+                Value = i.ExpectedReturn != null ? "back ~" + DayDate(i.ExpectedReturn) : i.Expected ?? "out",
+                Tone = "neg",
+                Open = "player:" + i.Name,
+            }));
         }
     }
 }

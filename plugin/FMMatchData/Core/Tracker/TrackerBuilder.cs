@@ -134,7 +134,10 @@ namespace FMMatchData.Core.Tracker
                 case ("matches", "months"): MonthsView(page, ctx); break;
                 case ("matches", _): MatchesTab(page, inSeason); break;
                 case ("squad", "transfers"): TransfersView(page, ctx); break;
-                case ("squad", _): SquadTab(page, h, saveKey, inSeason); break;
+                case ("squad", _):
+                    if (InjuredBlock(h, saveKey, today) is { } injured) page.Blocks.Add(injured);
+                    SquadTab(page, h, saveKey, inSeason);
+                    break;
                 case ("tables", _): TablesView(page, ctx, page.View!); break;
                 case ("stats", _): StatsView(page, ctx, page.View!); break;
                 case ("records", "compare"): CompareView(page, ctx); break;

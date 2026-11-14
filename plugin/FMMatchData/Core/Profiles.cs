@@ -87,6 +87,47 @@ namespace FMMatchData.Core
             return null;
         }
 
+        /// <summary>
+        /// His FM profile screen, read by itself: what FM shows is right (it's the game), so it
+        /// replaces what's stored — birth date, nation, shirt, positions, height, feet, contract.
+        /// Returns what changed ("born 3 Dec 1992", "Israel" …), empty when nothing did.
+        /// </summary>
+        public static List<string> ApplyScreen(History h, Screens.ScreenProfile s, string? today)
+        {
+            var changed = new List<string>();
+            var p = Find(h, s.Name, s.FmId) ?? (s.FullName != null ? Find(h, s.FullName, s.FmId) : null);
+            if (p == null) { p = new PlayerProfile { Name = s.Name, FmId = s.FmId }; h.Players.Add(p); }
+            void Set<T>(T? now, T? had, Action<T?> put, string? say)
+            {
+                if (now == null || Equals(now, had)) return;
+                put(now);
+                if (say != null) changed.Add(say);
+            }
+            p.FmId ??= s.FmId;
+            Set(s.FullName, p.FullName, v => p.FullName = v, null);
+            Set(s.BirthDate, p.BirthDate, v => p.BirthDate = v, s.BirthDate != null && DateTime.TryParseExact(s.BirthDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var b) ? "born " + b.ToString("d MMM yyyy", CultureInfo.InvariantCulture) : null);
+            Set(s.Nation, p.Nation, v => p.Nation = v, s.Nation);
+            Set(s.Shirt, p.Shirt, v => p.Shirt = v, s.Shirt != null ? "#" + s.Shirt : null);
+            if (s.Positions.Count > 0)
+            {
+                // FM orders positions by pitch, not preference: a primary FM still lists stays primary.
+                var primary = p.Position != null && s.Positions.Contains(p.Position) ? p.Position : s.Positions[0];
+                var secondary = string.Join(",", s.Positions.Where(x => x != primary));
+                if (primary != p.Position) changed.Add(primary);
+                p.Position = primary;
+                p.SecondaryPositions = secondary.Length > 0 ? secondary : null;
+            }
+            Set(s.Height, p.Height, v => p.Height = v, s.Height != null ? s.Height + " cm" : null);
+            var feet = s.RightFoot != null || s.LeftFoot != null ? $"Right: {s.RightFoot ?? "?"} · Left: {s.LeftFoot ?? "?"}" : null;
+            Set(feet, p.Feet, v => p.Feet = v, null);
+            Set(s.ContractEnd, p.ContractEnd, v => p.ContractEnd = v, null);
+            Set(s.Wage, p.Wage, v => p.Wage = v, null);
+            Set(s.Value, p.Value, v => p.Value = v, null);
+            Set(s.Caps, p.Caps, v => p.Caps = v, null);
+            p.ReadOn = today ?? p.ReadOn;
+            return changed;
+        }
+
         /// <summary>What his page shows: the profile, filled from the save's squad read where it says nothing.</summary>
         public static PlayerProfile View(History h, string saveKey, string name, long? fmId)
         {
@@ -95,6 +136,7 @@ namespace FMMatchData.Core
             {
                 Name = name, FullName = p?.FullName, FmId = p?.FmId ?? fmId, BirthDate = p?.BirthDate, Position = p?.Position,
                 SecondaryPositions = p?.SecondaryPositions, Shirt = p?.Shirt, Nation = p?.Nation, SecondNation = p?.SecondNation,
+                Height = p?.Height, Feet = p?.Feet, ContractEnd = p?.ContractEnd, Wage = p?.Wage, Value = p?.Value, Caps = p?.Caps, ReadOn = p?.ReadOn,
             };
             var squad = h.Squads.FirstOrDefault(s => s.SaveKey == saveKey);
             var sp = squad?.Players.FirstOrDefault(x => (v.FmId != null && x.FmId == v.FmId) || Key(x.Name) == Key(name) || (x.FullName != null && Key(x.FullName) == Key(name)));

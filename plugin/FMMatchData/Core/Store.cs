@@ -165,6 +165,36 @@ namespace FMMatchData.Core
         [JsonPropertyName("shirt")] public int? Shirt { get; set; }
         [JsonPropertyName("nation")] public string? Nation { get; set; }
         [JsonPropertyName("secondNation")] public string? SecondNation { get; set; }
+        // ── from 0.12.0: read from his FM profile screen ──
+        /// <summary>cm.</summary>
+        [JsonPropertyName("height")] public int? Height { get; set; }
+        /// <summary>"Right: Very Strong · Left: Reasonable".</summary>
+        [JsonPropertyName("feet")] public string? Feet { get; set; }
+        [JsonPropertyName("contractEnd")] public string? ContractEnd { get; set; }
+        [JsonPropertyName("wage")] public string? Wage { get; set; }
+        [JsonPropertyName("value")] public string? Value { get; set; }
+        [JsonPropertyName("caps")] public string? Caps { get; set; }
+        /// <summary>The in-game date FM's profile screen was last read.</summary>
+        [JsonPropertyName("readOn")] public string? ReadOn { get; set; }
+    }
+
+    /// <summary>An injury, as the Medical Centre showed it.</summary>
+    public sealed class StoredInjury
+    {
+        [JsonPropertyName("saveKey")] public string SaveKey { get; set; } = "";
+        [JsonPropertyName("fmId")] public long FmId { get; set; }
+        [JsonPropertyName("name")] public string Name { get; set; } = "";
+        [JsonPropertyName("description")] public string Description { get; set; } = "";
+        /// <summary>The in-game date it was first seen.</summary>
+        [JsonPropertyName("since")] public string? Since { get; set; }
+        /// <summary>FM's estimate when last seen ("6 - 8 months") and the date it gives.</summary>
+        [JsonPropertyName("expected")] public string? Expected { get; set; }
+        [JsonPropertyName("expectedReturn")] public string? ExpectedReturn { get; set; }
+        [JsonPropertyName("duration")] public string? Duration { get; set; }
+        [JsonPropertyName("severity")] public int? Severity { get; set; }
+        /// <summary>The in-game date he was seen fit again (played, or past the expected return); null = still out.</summary>
+        [JsonPropertyName("recovered")] public string? Recovered { get; set; }
+        [JsonPropertyName("lastSeen")] public string? LastSeen { get; set; }
     }
 
     /// <summary>A league table (or one group of a cup) as FM showed it at one point of a season.</summary>
@@ -216,6 +246,8 @@ namespace FMMatchData.Core
         [JsonPropertyName("hallOfFame")] public List<HofEntry> HallOfFame { get; set; } = new();
         /// <summary>From 0.11.0: players' own details (birth date, position, shirt, nation).</summary>
         [JsonPropertyName("players")] public List<PlayerProfile> Players { get; set; } = new();
+        /// <summary>From 0.12.0: injuries read from the Medical Centre.</summary>
+        [JsonPropertyName("injuries")] public List<StoredInjury> Injuries { get; set; } = new();
     }
 
     /// <summary>What the app's GET /api/offline-export hands out, once.</summary>

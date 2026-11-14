@@ -108,6 +108,9 @@ namespace FMMatchData
         {
             var now = DateTime.UtcNow;
             if (now < _nextContextRead) return;
+            // A save is open once FM's in-game tab strip is bound (FM27 doesn't bind Human/Team/Name at
+            // the root of most trees, so the club alone can't tell — 0.9.2 waited for it and never placed the tab).
+            if (!_inSave && BindPath.ValueAt(tree, "gameworldsubtabsandbookmarks/PrimaryTabString") != null) _inSave = true;
             var clubRaw = BindPath.ValueAt(tree, "Human/Team/Name");
             var date = BindPath.ValueAt(tree, "game/CurrentGameDate") ?? BindPath.ValueAt(tree, "game/CurrentGameDay");
             if (clubRaw == null && date == null) return; // another tree
@@ -117,6 +120,8 @@ namespace FMMatchData
         }
 
         private static bool _placeLogged;
+        /// <summary>Set once FM's in-save screens are up (the tab strip is bound) — the top bar exists from then on.</summary>
+        private static bool _inSave;
 
         /// <summary>
         /// The "TRACKER" tab, only ever in FM's top bar: beside the DoF button (The Director), else
@@ -128,7 +133,7 @@ namespace FMMatchData
             if (!ShowButton) return;
             if (_button != null && GameUi.Attached(_button)) return;
             _button = null;
-            if (_club.Length == 0) return; // no save loaded yet: no bar to put it in
+            if (!_inSave && _club.Length == 0 && HeadToHead.LastClub.Length == 0) return; // no save loaded yet: no bar to put it in
             var now = DateTime.UtcNow;
             if (now < _nextButtonCheck) return;
             _nextButtonCheck = now.AddSeconds(1);

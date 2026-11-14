@@ -498,6 +498,47 @@ namespace FMMatchData
             }
         }
 
+        /// <summary>
+        /// A player's FM profile screen → his details (FM's values win). Only the club's own players:
+        /// the profile names his club, else he must already be in this save's squad or matches.
+        /// </summary>
+        public static StandingsResult ApplyProfile(ScreenProfile p, string club, string? today)
+        {
+            List<string> changed;
+            lock (Gate)
+            {
+                // FM27's tree may not name the club you manage on this screen: the profile's own club stands in.
+                if (club.Length == 0) club = CurrentClub.Length > 0 ? CurrentClub : p.Club ?? "";
+                var save = SaveFor(club, today, create: false);
+                if (save == null) return new StandingsResult { Log = $"profile of {p.Name}: no save yet" };
+                var ours = (p.Club != null && ClubKey.Same(p.Club, club.Length > 0 ? club : save.Club))
+                    || History.Squads.Any(s => s.SaveKey == save.Key && s.Players.Any(x => x.FmId == p.FmId))
+                    || History.Matches.Any(m => m.SaveKey == save.Key && m.Players.Any(x => x.FmId == p.FmId));
+                if (!ours) return new StandingsResult { Status = "skipped", Log = $"profile of {p.Name} ({p.Club ?? "?"}): not your player, not kept" };
+                changed = Profiles.ApplyScreen(History, p, today);
+            }
+            if (changed.Count == 0) return new StandingsResult { Status = "unchanged", Log = $"profile of {p.Name}: nothing new" };
+            Persist();
+            var r = new StandingsResult { Status = "done", Log = $"profile of {p.Name}: {string.Join(", ", changed)}" };
+            r.Toasts.Add(($"Saved: {p.Name}", string.Join(" · ", changed), "pos"));
+            return r;
+        }
+
+        /// <summary>The Medical Centre's injury lists, into the save FM is playing.</summary>
+        public static StandingsResult ApplyInjuries(List<ScreenInjury> injuries, string club, string? today)
+        {
+            StandingsResult r;
+            lock (Gate)
+            {
+                if (club.Length == 0) club = CurrentClub;
+                var save = SaveFor(club, today, create: false);
+                if (save == null) return new StandingsResult { Log = "injuries: no save yet" };
+                r = Injuries.Apply(History, save.Key, injuries, today);
+            }
+            if (r.Status == "done") Persist();
+            return r;
+        }
+
         public static PanelPair BuildPanel(string club, string opponent, string? venue, string? gameDate)
         {
             // Before a new career's first match no save fits yet: this save's view is empty.
