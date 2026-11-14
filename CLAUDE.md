@@ -628,7 +628,17 @@ insensitive key) — so the card, team page and report all find the meetings.
   rows of each step are collected, the bars put back, and the union stored
   once. Auto-reading waits while a sweep runs. 0.15.1: a match report
   / FM27's Player Stats is swept too (`ScreenWatcher.ReadMatch` at every
-  step, fill-only — the substitutes below the fold), told once. **Out on loan**: FM's squad
+  step, fill-only — the substitutes below the fold), told once. **Clicks**
+  (0.16.0, `ScreenClicks.cs`, `[Screens] ClickThrough`): after the sweep a
+  report's player-list dropdown ("Key Statistics") is opened — its options
+  are the texts that appear — every view picked and read, the first put
+  back; "View Stats" is opened, read once `HomeTeamStats` is bound, and
+  closed with Esc (only when FM is the foreground window). A click =
+  `PointerDownEvent` / `PointerUpEvent` built from an IMGUI `Event` at the
+  element's centre and sent through its document's root
+  (`GameUi.PointerDown/Up`). Written without FM's UI tree at hand: every
+  step logs "Clicks: …"; FMKitPicker's F10 dumps the tree
+  (`BepInEx/FMKitPicker/ui-tree-*.txt`) when it needs tuning. **Out on loan**: FM's squad
   list still shows a loaned-out player, so `Squads.Away` (his latest
   Transfer History move is a departure of the running season, until
   30 June) keeps him out of the stored squad and drops him when the
