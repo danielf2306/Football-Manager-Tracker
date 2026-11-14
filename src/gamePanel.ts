@@ -49,7 +49,7 @@ export interface PanelInput {
   ourTeam: string;
   venue: string | null;
   report: PreMatchReport;
-  prediction: MatchPrediction;
+  prediction: MatchPrediction | null;
   milestones: Array<{ name: string; text: string }>;
   /** The real-world all-time record and the FM meetings across every save. */
   realWorld?: RealH2h | null;
@@ -135,12 +135,12 @@ export function preMatchPanel(i: PanelInput): GamePanel {
   return {
     title: `${i.ourTeam} vs ${i.opponent}`,
     subtitle: [venueWord(i.venue), 'FM Stats Tracker'].filter(Boolean).join(' · '),
-    forecast: {
+    forecast: p ? {
       win: p.win, draw: p.draw, loss: p.loss,
       score: `${p.score.for}-${p.score.against}`,
       xg: `${p.ourGoals.toFixed(1)} - ${p.theirGoals.toFixed(1)}`,
       confidence: p.confidence,
-    },
+    } : null,
     sections,
     realWorld: gameCard(realWorldCard(i.realWorld, i.allSavesRecord)),
   };

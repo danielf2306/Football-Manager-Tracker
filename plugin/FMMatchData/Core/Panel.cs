@@ -74,7 +74,11 @@ namespace FMMatchData.Core
             var card = RealWorld.Card(realRow, allRec);
 
             var report = PreMatch.Build(meetings, venue);
-            var prediction = Forecast.Predict(thisSeason, null, Array.Empty<TableRow>(), meetings, venue);
+            // No forecast from nothing: with fewer than 3 matches this season and no meeting it would only be
+            // the home / away baseline (an away trip to a lower-league side came out "45% loss").
+            var prediction = thisSeason.Count < 3 && meetings.Count == 0
+                ? null
+                : Forecast.Predict(thisSeason, null, Array.Empty<TableRow>(), meetings, venue);
             var milestones = Milestones.Near(Milestones.Totals(saveMatches, thisSeason));
 
             return new PanelPair
@@ -84,7 +88,7 @@ namespace FMMatchData.Core
             };
         }
 
-        private static PanelModel ThisSave(string club, string opponent, string? venue, PreMatchReport r, Prediction p, List<NearMilestone> milestones, RealCard? card)
+        private static PanelModel ThisSave(string club, string opponent, string? venue, PreMatchReport r, Prediction? p, List<NearMilestone> milestones, RealCard? card)
         {
             var model = new PanelModel
             {

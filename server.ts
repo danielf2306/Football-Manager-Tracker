@@ -10990,7 +10990,29 @@ async function resolvePluginTarget(body: any, userAgent?: string | string[]): Pr
     'SELECT id, is_ended FROM seasons WHERE tenure_id = ? ORDER BY id DESC',
     save.current_tenure_id,
   ) as any[];
-  const season = pickActiveSeason(seasons);
+  let season = pickActiveSeason(seasons);
+  // A save just made in the app has a club but no season: the plugin's first
+  // call opens its first one (named like the app's own, "26/27 Season" — FM27
+  // starts in 2026), so nothing has to be created by hand before playing.
+  if (!season && seasons.length === 0 && save.current_tenure_id) {
+    const tenure = await db.get('SELECT team_name, team_color, team_color_2 FROM tenures WHERE id = ?', save.current_tenure_id) as any;
+    if (tenure?.team_name) {
+      const date = String(body?.gameDate ?? body?.match?.match_date ?? body?.matches?.[0]?.match_date ?? '');
+      const dm = date.match(/^(\d{4})-(\d{2})/);
+      const fm = String(save.game_version ?? '').match(/(\d{2})$/);
+      const start = dm ? (Number(dm[2]) >= 7 ? Number(dm[1]) : Number(dm[1]) - 1) : fm ? 2000 + Number(fm[1]) - 1 : new Date().getFullYear();
+      const name = `${String(start % 100).padStart(2, '0')}/${String((start + 1) % 100).padStart(2, '0')} Season`;
+      const league = await db.get(
+        'SELECT league_name FROM seasons WHERE team_name = ? AND league_name IS NOT NULL ORDER BY id DESC LIMIT 1', tenure.team_name,
+      ) as any;
+      const made = await db.run(
+        'INSERT INTO seasons (name, team_name, team_color, team_color_2, tenure_id, league_name) VALUES (?, ?, ?, ?, ?, ?)',
+        name, tenure.team_name, tenure.team_color ?? null, tenure.team_color_2 ?? null, save.current_tenure_id, league?.league_name ?? null,
+      );
+      console.log(`[plugin] opened the first season "${name}" of save "${save.name}"`);
+      season = { id: Number(made.lastInsertRowid), is_ended: 0 } as any;
+    }
+  }
   if (!season) return { error: `Save "${save.name}" has no season yet — create one in the app first` };
   return { saveId: save.id, seasonId: season.id };
 }
@@ -13367,7 +13389,7 @@ type PreMatchData = {
   ourTeam: string;
   seasonName: string | null;
   report: ReturnType<typeof buildPreMatchReport>;
-  prediction: MatchPrediction;
+  prediction: MatchPrediction | null;
   milestones: Array<NearMilestone & { text: string }>;
   theirTable: TableLine | null;
   ourTable: TableLine | null;
@@ -13492,7 +13514,9 @@ async function preMatchData(seasonId: number, opponentIn: string, venueIn: strin
     ourRow: ourTable ? { position: ourTable.position, points: ourTable.points, played: ourTable.played } : null,
   });
 
-  const prediction = predictMatch({
+  // No forecast from nothing: under 3 matches this season, no meeting and no table row of theirs
+  // leaves only the home / away baseline (an away trip to a lower-league side read "45% loss").
+  const prediction = ours.length < 3 && meetings.length === 0 && !theirTable ? null : predictMatch({
     ours,
     theirRow: theirTable,
     leagueRows: entries.map((e) => ({ played: Number(e.matches_played) || 0, goalsFor: Number(e.goals_for) || 0, goalsAgainst: Number(e.goals_against) || 0 })),
