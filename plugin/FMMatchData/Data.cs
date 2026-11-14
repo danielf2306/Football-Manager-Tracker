@@ -326,7 +326,7 @@ namespace FMMatchData
         /// from database rows (ClubIdGuess); in the user's game that drew other clubs' crests, so a club
         /// FM hasn't named has no crest until it does.
         /// </summary>
-        private static long? IdOf(string club) { lock (Gate) return History.ClubIds.TryGetValue(ClubKey.Of(club), out var id) ? id : null; }
+        private static long? IdOf(string club) { lock (Gate) return History.ClubIds.TryGetValue(ClubKey.Of(club), out var id) ? id : KnownClubIds.Of(club); }
 
         /// <summary>The clubs whose database row AND id are both known, for the log: what the two have to do with each other.</summary>
         public static string KnownRowsAndIds()

@@ -47,5 +47,19 @@ public class ClubIdGuessTests
     }
 
     [Fact]
+    public void TheLeaguesKnownIdsClimbWithTheirRows()
+    {
+        // Every built-in id against the row its league-table link carries: rows and ids rise together.
+        var rows = ProfileInjuryTests.Dump("fm27-league-table-links")
+            .Where(l => l.Path.EndsWith("Team/LeagueTableName"))
+            .Select(l => Bindings.DecodeLink(l.Value)).GroupBy(l => l.Display).ToDictionary(g => g.Key, g => g.First().RefIndex!.Value);
+        var known = rows.Where(r => KnownClubIds.Of(r.Key) != null).OrderBy(r => r.Value).Select(r => (r.Key, Row: r.Value, Id: KnownClubIds.Of(r.Key)!.Value)).ToList();
+        Assert.Equal(13, known.Count);                               // all but Ironi Tiberias
+        for (var i = 1; i < known.Count; i++) Assert.True(known[i].Id > known[i - 1].Id, $"{known[i].Key} after {known[i - 1].Key}");
+        Assert.Equal(1093, KnownClubIds.Of("Maccabi Haifa"));
+        Assert.Null(KnownClubIds.Of("Ironi Tiberias"));
+    }
+
+    [Fact]
     public void NothingKnownNothingGuessed() => Assert.Null(ClubIdGuess.Of(893, System.Array.Empty<(int, long)>()));
 }
