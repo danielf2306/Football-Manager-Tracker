@@ -62,10 +62,16 @@ namespace FMMatchData.Core.Tracker
         public string? Open;
     }
 
-    /// <summary>One country on the world map: where (0–1 of the map), how big (0–1), and what a click opens.</summary>
+    /// <summary>
+    /// One country on the world map: its marker's place (0–1 of the map) and what a click opens.
+    /// With an Iso the country itself is painted — its picture laid over Box, Shade strong;
+    /// without one (a small state the outlines don't draw) it is a dot.
+    /// </summary>
     public sealed class MapDot
     {
-        public double X, Y, Size;
+        public double X, Y, Shade;
+        public string? Iso;
+        public (double X, double Y, double W, double H) Box;
         public string Label = "";
         public string Value = "";
         public string? Open;

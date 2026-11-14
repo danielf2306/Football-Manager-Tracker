@@ -699,11 +699,16 @@ insensitive key) — so the card, team page and report all find the meetings.
   `allplayer:<name>` (his line in each save) / `nation:<name>`. A player is
   one person across saves by FM id, else by name. The season article is
   NOT ported (no model without the server) — it stays in the web app.
-  **The Atlas map** (0.19.1): a `map` block (`MapDot`: place 0–1, size,
-  what a click opens) drawn over `Data/worldmap.png` — the app's own
-  outlines, white on clear, tinted by the window — with a circle per
-  country (`Core/WorldMap.Iso` / `Place` over `Data/worldmap.json`; a
-  player counts once per shape, second passport included). Both files come
+  **The Atlas map** (0.19.2): a `map` block (`MapDot`) drawn over
+  `Data/worldmap.png` — the app's own outlines, white on clear, tinted by
+  the window. A country with players is PAINTED as in the app: its own
+  picture (`Data/worldmap/<ISO>.png`, embedded as
+  `FMMatchData.worldmap.<ISO>.png`) laid over its box (`WorldMap.Shape`)
+  in the accent colour, as strong as the app's steps (`WorldMap.Shade` =
+  WorldMap.tsx `bucketOpacityFor`), with its number on it — the click
+  target; a small state without an outline is a dot (`WorldMap.Iso` /
+  `Place` over `Data/worldmap.json`; a player counts once per shape,
+  second passport included). All of it comes
   from `src/worldMapPluginData.test.ts` (WorldMap.tsx's projection +
   `countryIsoTable()`): `UPDATE_GOLDEN=1 npx vitest run
   src/worldMapPluginData.test.ts && node scripts/render_plugin_worldmap.mjs`.

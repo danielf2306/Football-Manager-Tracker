@@ -636,7 +636,12 @@ namespace FMMatchData
             GameUi.Add(body, form);
         }
 
-        /// <summary>The world map (Data/worldmap.png, white land tinted down) with a clickable circle per country.</summary>
+        /// <summary>
+        /// The world map as the app paints it: all the land faint (Data/worldmap.png, white, tinted
+        /// down), each country with players laid over it in the accent colour — its own picture
+        /// (Data/worldmap/&lt;ISO&gt;.png), stronger with more players — and its number on it, which
+        /// opens the country. A small state without an outline is a dot.
+        /// </summary>
         private static void Map(object body, Block b)
         {
             Heading(body, b.Title);
@@ -647,38 +652,44 @@ namespace FMMatchData
             GameUi.Radius(map, 10);
             GameUi.Bg(map, TileBg);
             GameUi.Enum(map, "overflow", "Overflow", 1); // Hidden
-            var tex = GameUi.EmbeddedTexture("FMMatchData.worldmap.png");
-            if (tex != null)
+            void Layer(string resource, float x, float y, float w, float tall, uint? tint, float opacity)
             {
-                var land = GameUi.El("UnityEngine.UIElements.Image");
-                GameUi.Set(land, "image", tex);
-                GameUi.Set(land, "scaleMode", System.Enum.ToObject(Refl.FindType("UnityEngine.ScaleMode")!, 0)); // StretchToFill
-                GameUi.Absolute(land);
-                GameUi.Px(land, "left", 0); GameUi.Px(land, "top", 0);
-                GameUi.Px(land, "width", W); GameUi.Px(land, "height", h);
-                GameUi.Opacity(land, 0.2f);
-                GameUi.ClickThrough(land);
-                GameUi.Add(map, land);
+                var tex = GameUi.EmbeddedTexture(resource);
+                if (tex == null) return;
+                var img = GameUi.El("UnityEngine.UIElements.Image");
+                GameUi.Set(img, "image", tex);
+                GameUi.Set(img, "scaleMode", System.Enum.ToObject(Refl.FindType("UnityEngine.ScaleMode")!, 0)); // StretchToFill
+                if (tint is uint colour) { try { GameUi.Tint(img, colour); } catch { } }
+                GameUi.Absolute(img);
+                GameUi.Px(img, "left", x); GameUi.Px(img, "top", y);
+                GameUi.Px(img, "width", w); GameUi.Px(img, "height", tall);
+                GameUi.Opacity(img, opacity);
+                GameUi.ClickThrough(img);
+                GameUi.Add(map, img);
             }
+            Layer("FMMatchData.worldmap.png", 0, 0, W, h, null, 0.2f);
+            foreach (var d in b.Dots)
+                if (d.Iso != null)
+                    Layer($"FMMatchData.worldmap.{d.Iso}.png", (float)(d.Box.X * W), (float)(d.Box.Y * h), (float)(d.Box.W * W), (float)(d.Box.H * h), Tones.Accent, (float)d.Shade);
+            // The numbers go on last, over every painted country.
             foreach (var d in b.Dots)
             {
-                var size = 12 + 26 * (float)Math.Max(0, Math.Min(1, d.Size));
+                var size = d.Value.Length > 1 ? 22f : 18f;
+                // A country smaller than its number (Israel) would hide under it — the number takes the colour.
+                var painted = d.Iso != null && d.Box.W * W > size * 1.4 && d.Box.H * h > size * 1.4;
                 Opener(d.Open, out var click);
                 var dot = click != null ? Clickable(click) : GameUi.El();
                 GameUi.Absolute(dot);
                 GameUi.Px(dot, "left", (float)(d.X * W) - size / 2); GameUi.Px(dot, "top", (float)(d.Y * h) - size / 2);
                 GameUi.Px(dot, "width", size); GameUi.Px(dot, "height", size);
                 GameUi.Radius(dot, size / 2);
-                GameUi.Bg(dot, Tones.Accent, 0.82f);
-                GameUi.Border(dot, 1, Tones.Ink);
+                if (painted) GameUi.Bg(dot, Panel, 0.78f);
+                else { GameUi.Bg(dot, Tones.Accent, (float)Math.Max(d.Shade, 0.72)); GameUi.Border(dot, 1, Tones.Ink); }
                 GameUi.Center(dot); GameUi.JustifyCenter(dot);
                 try { GameUi.Set(dot, "tooltip", $"{d.Label} · {d.Value}"); } catch { }
-                if (size >= 20)
-                {
-                    var n = Text(d.Value, 11, Tones.Ink, true, "sitext label-sm content-no-wrap");
-                    GameUi.ClickThrough(n);
-                    GameUi.Add(dot, n);
-                }
+                var n = Text(d.Value, 11, Tones.Ink, true, "sitext label-sm content-no-wrap");
+                GameUi.ClickThrough(n);
+                GameUi.Add(dot, n);
                 GameUi.Add(map, dot);
             }
             GameUi.Add(body, map);

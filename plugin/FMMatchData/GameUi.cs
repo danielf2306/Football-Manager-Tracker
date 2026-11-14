@@ -255,6 +255,8 @@ namespace FMMatchData
         private static object StyleColor(uint rgb, float a) => Activator.CreateInstance(T("UnityEngine.UIElements.StyleColor"), UColor(rgb, a))!;
 
         public static void Px(object e, string prop, float v) => Set(Style(e), prop, StyleLength(v));
+        /// <summary>An Image's tint: a white picture drawn in this colour.</summary>
+        public static void Tint(object image, uint rgb) => Set(image, "tintColor", UColor(rgb, 1));
         public static void Opacity(object e, float v) => Set(Style(e), "opacity", StyleFloat(v));
         public static void Grow(object e, float v) => Set(Style(e), "flexGrow", StyleFloat(v));
         public static void Shrink(object e, float v) => Set(Style(e), "flexShrink", StyleFloat(v));

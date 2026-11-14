@@ -18,7 +18,7 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>FMMatchData</AssemblyName>
     <RootNamespace>FMMatchData</RootNamespace>
-    <Version>0.19.1</Version>
+    <Version>0.19.2</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -55,6 +55,8 @@
     <!-- The Career Atlas map: the app's outlines and where each country sits (src/worldMapPluginData.test.ts). -->
     <EmbeddedResource Include="Data/worldmap.json" LogicalName="FMMatchData.worldmap.json" />
     <EmbeddedResource Include="Data/worldmap.png" LogicalName="FMMatchData.worldmap.png" />
+    <!-- Each country alone (Data/worldmap/IL.png → FMMatchData.worldmap.IL.png), laid over the map to paint it. -->
+    <EmbeddedResource Include="Data/worldmap/*.png" LogicalName="FMMatchData.worldmap.%(Filename).png" />
   </ItemGroup>
 
 </Project>

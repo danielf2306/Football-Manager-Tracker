@@ -300,7 +300,8 @@ public class TrackerTests
         WorldMap.Load(File.ReadAllText(Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData", "Data", "worldmap.json")));
         var dots = All("nations").Blocks.Single(b => b.Kind == "map").Dots;
         Assert.Equal(new[] { ("Israel", "2", "nation:Israel"), ("Haiti", "1", "nation:Haiti") }, dots.Select(d => (d.Label, d.Value, d.Open!)));
-        Assert.Equal(1.0, dots[0].Size);
+        Assert.Equal((0.42, "IL", 0.28, "HT"), (dots[0].Shade, dots[0].Iso, dots[1].Shade, dots[1].Iso));   // painted, stronger with 2
+        Assert.InRange(dots[0].X, dots[0].Box.X, dots[0].Box.X + dots[0].Box.W);   // the number sits inside the country's picture
         Assert.InRange(dots[0].X, 0.58, 0.61);   // the eastern Mediterranean
         Assert.True(dots[1].X < 0.35 && dots[1].Y > dots[0].Y - 0.1);   // the Caribbean, west of it
         var israel = All("nations", "nation:Israel");

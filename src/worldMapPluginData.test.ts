@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
-import { geoArea, geoCentroid } from 'd3-geo';
-import { MAP_FEATURES, PATHS, VIEW_H, VIEW_W, featureIso, projection } from './v2/components/WorldMap';
+import { geoArea, geoCentroid, geoPath } from 'd3-geo';
+import { MAP_FEATURES, PATHS, VIEW_H, VIEW_W, bucketOpacityFor, featureIso, projection } from './v2/components/WorldMap';
 import { countryIsoTable } from './v2/lib/countryFlags';
 import { SMALL_NATION_COORDS } from './v2/lib/worldMapData';
 
@@ -10,8 +10,11 @@ import { SMALL_NATION_COORDS } from './v2/lib/worldMapData';
 // files made here, both embedded in its DLL:
 //  • Data/worldmap.json — where each country sits on the map (a fraction of
 //    its width / height) and every spelling of a country → its ISO;
-//  • Data/worldmap.svg — the app's own outlines, rendered once to
-//    Data/worldmap.png by scripts/render_plugin_worldmap.mjs.
+//  • Data/worldmap.svg — the app's own outlines, one path per country,
+//    rendered by scripts/render_plugin_worldmap.mjs to Data/worldmap.png (all
+//    the land) and Data/worldmap/<ISO>.png (each country alone, cut to the
+//    box worldmap.json's `shapes` gives it) — the plugin lays a country's
+//    picture over the map, tinted, to paint it as the app does.
 // Core/WorldMap.cs ports the lookup; its tests pin the samples below.
 const DIR = join(__dirname, '..', 'plugin/FMMatchData/Data');
 const HOW = 'UPDATE_GOLDEN=1 npx vitest run src/worldMapPluginData.test.ts && node scripts/render_plugin_worldmap.mjs';
@@ -41,6 +44,28 @@ function places(): Record<string, [number, number]> {
   return out;
 }
 
+/** ISO → the box [x, y, w, h] (0–1 of the map, on whole map units) its
+ *  outline fits in — every piece of it (the USA with Alaska). */
+function shapes(): Record<string, [number, number, number, number]> {
+  const path = geoPath(projection);
+  const box: Record<string, [number, number, number, number]> = {};
+  for (const f of MAP_FEATURES) {
+    const iso = featureIso(f);
+    if (!iso) continue;
+    const [[x0, y0], [x1, y1]] = path.bounds(f as never);
+    if (![x0, y0, x1, y1].every(Number.isFinite)) continue;
+    const b = box[iso];
+    box[iso] = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1];
+  }
+  const out: Record<string, [number, number, number, number]> = {};
+  for (const [iso, [x0, y0, x1, y1]] of Object.entries(box)) {
+    const l = Math.max(0, Math.floor(x0 - 1)), t = Math.max(0, Math.floor(y0 - 1));
+    const r = Math.min(VIEW_W, Math.ceil(x1 + 1)), b = Math.min(VIEW_H, Math.ceil(y1 + 1));
+    out[iso] = [round(l / VIEW_W), round(t / VIEW_H), round((r - l) / VIEW_W), round((b - t) / VIEW_H)];
+  }
+  return out;
+}
+
 function expected() {
   const where = places();
   // Home nations sit on the one UK shape, as in the app (mapIsoFor).
@@ -49,12 +74,15 @@ function expected() {
     const mapIso = iso.startsWith('GB-') ? 'GB' : iso;
     if (where[mapIso]) names[name] = mapIso;
   }
-  return { width: VIEW_W, height: VIEW_H, places: where, names };
+  return { width: VIEW_W, height: VIEW_H, places: where, shapes: shapes(), names };
 }
 
 const svg = () =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VIEW_W} ${VIEW_H}" width="${VIEW_W * 2}" height="${VIEW_H * 2}">`
-  + `<path fill="#ffffff" stroke="#ffffff" stroke-width="0.3" d="${PATHS.map((p) => p.d).join(' ')}"/></svg>\n`;
+  + `<g fill="#ffffff" stroke="#ffffff" stroke-width="0.3">`
+  + [...new Set(PATHS.map((p) => p.iso ?? 'none'))].sort()
+    .map((iso) => `<path id="s-${iso}" d="${PATHS.filter((p) => (p.iso ?? 'none') === iso).map((p) => p.d).join(' ')}"/>`).join('')
+  + `</g></svg>\n`;
 
 describe('the plugin\'s world map', () => {
   it('worldmap.json holds the app\'s map places and country names', () => {
@@ -70,6 +98,12 @@ describe('the plugin\'s world map', () => {
     expect(existsSync(file), HOW).toBe(true);
     expect(readFileSync(file, 'utf8') === svg(), HOW).toBe(true);
     expect(existsSync(join(DIR, 'worldmap.png')), HOW).toBe(true);
+    for (const iso of Object.keys(shapes())) expect(existsSync(join(DIR, 'worldmap', `${iso}.png`)), `${iso} — ${HOW}`).toBe(true);
+  });
+
+  // The same steps in Core/WorldMap.Shade (WorldMapTests.cs).
+  it.each([[0, 0], [1, 0.28], [2, 0.42], [4, 0.56], [5, 0.72], [8, 0.9], [30, 0.9]])('%i players → shade %f', (n, shade) => {
+    expect(bucketOpacityFor(n)).toBe(shade);
   });
 
   // The same names in plugin/FMMatchData.Tests/WorldMapTests.cs.
