@@ -36,7 +36,23 @@ public class SquadTests
     }
 
     [Fact]
-    public void JoinsLeavesAndShirtChangesBecomeOnePopUp()
+    public void AReadThatShowsPartOfTheListNeverDropsPlayers()
+    {
+        // FM binds only the rows on screen: scrolling shows other players, nobody "left".
+        var h = new History();
+        var top = RealSquad(); top.Players.RemoveRange(15, top.Players.Count - 15);
+        var bottom = RealSquad(); bottom.Players.RemoveRange(0, 10);
+        Squads.ApplySquad(h, "s1", "Maccabi Haifa", top, "2026-08-01");
+        var r = Squads.ApplySquad(h, "s1", "Maccabi Haifa", bottom, "2026-08-01");
+        Assert.Equal("done", r.Status);
+        Assert.Empty(r.Toasts);                           // the list filling up isn't news
+        Assert.Equal(25, h.Squads.Single().Players.Count);
+        Assert.Empty(h.Squads.Single().Former);
+        Assert.Equal("unchanged", Squads.ApplySquad(h, "s1", "Maccabi Haifa", top, "2026-08-02").Status);
+    }
+
+    [Fact]
+    public void JoinsAndShirtChangesBecomeOnePopUpAndATransferOutLeaves()
     {
         var h = new History();
         Squads.ApplySquad(h, "s1", "Maccabi Haifa", RealSquad(), "2026-08-01");
@@ -47,13 +63,17 @@ public class SquadTests
         next.Players.Add(new SquadPlayer { FmId = 42, Name = "New Boy", ShirtNumber = 30, Positions = { "ST" }, FmPositions = "ST (C)" });
 
         var r = Squads.ApplySquad(h, "s1", "Maccabi Haifa", next, "2027-01-10");
-        Assert.Equal("done", r.Status);
         var (title, body, _) = r.Toasts.Single();
         Assert.Equal("Squad updated", title);
-        Assert.Equal($"New in the squad: New Boy · Shirt numbers: Karim Coulibaly #5 (was #2) · Left the squad: {leaving.Name}.", body);
-        var former = h.Squads.Single().Former.Single();
-        Assert.Equal((leaving.FmId, "2026-08-01", "2027-01-10"), (former.FmId, former.Since, former.Until));
+        Assert.Equal("New in the squad: New Boy · Shirt numbers: Karim Coulibaly #5 (was #2).", body);
+        Assert.Contains(h.Squads.Single().Players, p => p.FmId == leaving.FmId); // missing from a read ≠ gone
         Assert.Equal("2027-01-10", h.Squads.Single().Players.Single(p => p.FmId == 42).Since);
+
+        // He leaves when the Transfer History says so.
+        var sale = new TransferHistory { Season = "2026/27", Transfers = { new ScreenTransfer { Direction = "out", Type = "Sold", Name = leaving.Name, Club = "Elsewhere", Date = "2027-01-20", Fee = 1000000 } } };
+        Squads.ApplyTransfers(h, "s1", sale, "2027-01-21");
+        var former = h.Squads.Single().Former.Single();
+        Assert.Equal((leaving.FmId, "2026-08-01", "2027-01-20"), (former.FmId, former.Since, former.Until));
 
         // Back from a loan: in the squad again, no longer a former player.
         Squads.ApplySquad(h, "s1", "Maccabi Haifa", RealSquad(), "2027-07-01");

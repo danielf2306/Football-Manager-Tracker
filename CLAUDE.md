@@ -600,7 +600,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   `Human/Team/NextMatchOpponent/UniqueId`) and give the club back by id;
   with the club still unknown, the ONE open save of this FM version is the
   one played. `Data.Visual` passes a learnt id to `ImageIndex.Crest` —
-  logo packs name crests by id, so a name alone found none.
+  logo packs name crests by id, so a name alone found none. 0.13.4:
+  Home / Squad / Tables show what the screens gave before the first match.
+  0.13.5: FM binds only the squad rows on screen (~30 of 51), so a squad
+  read is MERGED, never a full list — a player missing from a read stays;
+  he leaves only through a Transfer History departure (`Squads.Leave`).
+  Joins pop up only for ≤3 new players on a later day than the squad's
+  first read (`StoredSquad.Started`); the list filling up as you scroll is
+  silent.
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key

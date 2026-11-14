@@ -40,6 +40,8 @@ namespace FMMatchData.Core
         /// <summary>The in-game date of the last read.</summary>
         [JsonPropertyName("date")] public string? Date { get; set; }
         [JsonPropertyName("readAt")] public string? ReadAt { get; set; }
+        /// <summary>The in-game date of the first read — the list fills up as you scroll that day, without pop-ups.</summary>
+        [JsonPropertyName("started")] public string? Started { get; set; }
         [JsonPropertyName("players")] public List<StoredSquadPlayer> Players { get; set; } = new();
         /// <summary>Who left the squad since the first read (sold, loaned out, released, moved to the reserves).</summary>
         [JsonPropertyName("former")] public List<StoredFormerPlayer> Former { get; set; } = new();
@@ -85,6 +87,15 @@ namespace FMMatchData.Core
             var first = stored == null;
             if (stored == null) { stored = new StoredSquad { SaveKey = saveKey, Club = club }; h.Squads.Add(stored); }
 
+            // Before 0.13.5 a read that showed part of the list moved the others to "former": anyone
+            // there without a departure in the Transfer History is put back.
+            foreach (var f in stored.Former.Where(f => !h.Transfers.Any(t => t.SaveKey == saveKey && t.Direction == "out"
+                         && (Norm(t.Name) == Norm(f.Name) || (t.FullName != null && f.FullName != null && Norm(t.FullName) == Norm(f.FullName))))).ToList())
+            {
+                stored.Former.Remove(f);
+                if (stored.Players.All(p => p.FmId != f.FmId))
+                    stored.Players.Add(new StoredSquadPlayer { FmId = f.FmId, Name = f.Name, FullName = f.FullName, Shirt = f.Shirt, Since = f.Since });
+            }
             var before = stored.Players.ToDictionary(p => p.FmId);
             var added = new List<string>();
             var shirts = new List<string>();
@@ -115,11 +126,11 @@ namespace FMMatchData.Core
                 }
                 players.Add(now);
             }
+            // FM draws only the rows on screen (a 51-player list binds ~30), so a read is never the
+            // whole squad: players it doesn't show stay. A player leaves through the Transfer History
+            // (ApplyTransfers), never because a read left him out.
             var incoming = new HashSet<long>(squad.Players.Select(p => p.FmId));
-            var gone = stored.Players.Where(p => !incoming.Contains(p.FmId)).ToList();
-            foreach (var g in gone)
-                stored.Former.Add(new StoredFormerPlayer { FmId = g.FmId, Name = g.Name, FullName = g.FullName, Shirt = g.Shirt, Since = g.Since, Until = today });
-            changed |= gone.Count > 0;
+            players.AddRange(stored.Players.Where(p => !incoming.Contains(p.FmId)));
 
             stored.Players = players;
             if (club.Length > 0) stored.Club = club;
@@ -129,6 +140,8 @@ namespace FMMatchData.Core
                 r.Log = $"squad: {players.Count} players, nothing new";
                 return r;
             }
+            var firstDay = stored.Started == null || stored.Started == today;
+            stored.Started ??= today;
             stored.Date = today;
             stored.ReadAt = DateTime.UtcNow.ToString("o");
             r.Status = "done";
@@ -141,12 +154,15 @@ namespace FMMatchData.Core
             var parts = new List<string>();
             if (added.Count > 0) parts.Add($"New in the squad: {List(added)}");
             if (shirts.Count > 0) parts.Add($"Shirt numbers: {List(shirts)}");
-            if (gone.Count > 0) parts.Add($"Left the squad: {List(gone.Select(g => g.Name).ToList())}");
-            r.Log = parts.Count > 0 ? $"squad: {string.Join(" · ", parts)}" : $"squad: {players.Count} players, positions updated";
-            if (parts.Count > 0)
+            r.Log = parts.Count > 0 ? $"squad ({players.Count}): {string.Join(" · ", parts)}" : $"squad: {players.Count} players, positions updated";
+            // The rest of the list coming in as you scroll isn't news: only a few new faces on a later day are.
+            var news = new List<string>();
+            if (added.Count is > 0 and <= 3 && !firstDay) news.Add($"New in the squad: {List(added)}");
+            if (shirts.Count > 0) news.Add($"Shirt numbers: {List(shirts)}");
+            if (news.Count > 0)
             {
-                var title = added.Count == 1 && shirts.Count == 0 && gone.Count == 0 ? $"{added[0]} joins the squad" : "Squad updated";
-                r.Toasts.Add((title, string.Join(" · ", parts) + ".", "pos"));
+                var title = news.Count == 1 && added.Count == 1 && shirts.Count == 0 ? $"{added[0]} joins the squad" : "Squad updated";
+                r.Toasts.Add((title, string.Join(" · ", news) + ".", "pos"));
             }
             return r;
         }
@@ -176,6 +192,7 @@ namespace FMMatchData.Core
                 };
                 h.Transfers.Add(s);
                 added.Add(s);
+                if (t.Direction == "out") Leave(h, saveKey, t, today);
             }
             if (added.Count == 0)
             {
@@ -197,6 +214,17 @@ namespace FMMatchData.Core
                 r.Toasts.Add(($"{(season != null ? $"{season} t" : "T")}ransfers saved", string.Join(" · ", parts) + ".", "pos"));
             }
             return r;
+        }
+
+        /// <summary>A departure in the Transfer History takes the player out of the stored squad (he joined before it).</summary>
+        private static void Leave(History h, string saveKey, ScreenTransfer t, string? today)
+        {
+            var squad = h.Squads.FirstOrDefault(s => s.SaveKey == saveKey);
+            var p = squad?.Players.FirstOrDefault(x => Norm(x.Name) == Norm(t.Name) || (x.FullName != null && t.FullName != null && Norm(x.FullName) == Norm(t.FullName)));
+            if (squad == null || p == null) return;
+            if (t.Date != null && p.Since != null && string.CompareOrdinal(t.Date, p.Since) < 0) return; // an old move: he's back since
+            squad.Players.Remove(p);
+            squad.Former.Add(new StoredFormerPlayer { FmId = p.FmId, Name = p.Name, FullName = p.FullName, Shirt = p.Shirt, Since = p.Since, Until = t.Date ?? today });
         }
 
         /// <summary>"Signed: Gilberto Mora" / "From Tijuana · €7.92M".</summary>
