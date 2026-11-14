@@ -238,6 +238,8 @@ namespace FMMatchData
             var tables = TableParser.ParseLeagueTables(lines);
             if (tables.Count > 0)
             {
+                // FM's own zones (title, relegation …) belong to the one league table on the screen.
+                if (tables.Count(t => !t.IsGroup) == 1) tables.First(t => !t.IsGroup).Zones = LeagueZones.Parse(lines);
                 found = true;
                 // Read by itself the first read can come before FM filled the table: stored once two reads agree.
                 var ready = trigger == "key" ? tables

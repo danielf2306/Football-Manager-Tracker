@@ -30,6 +30,8 @@ namespace FMMatchData.Core.Screens
         /// <summary>Set (maybe to null) only on a group-stage screen — the TypeScript's optional `group`.</summary>
         [JsonPropertyName("group")] public string? Group { get; set; }
         [JsonIgnore] public bool IsGroup { get; set; }
+        /// <summary>FM's own zones for this table (LeagueZones.Parse) — set by the reader, not by the parser.</summary>
+        [JsonIgnore] public Dictionary<int, string>? Zones { get; set; }
         [JsonPropertyName("rows")] public List<TableRowDto> Rows { get; set; } = new();
     }
 

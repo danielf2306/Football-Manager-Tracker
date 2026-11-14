@@ -48,6 +48,7 @@ namespace FMMatchData
             History.Version = 2;
             LoadCompetitions();
             LoadClubColors();
+            LoadLeagueRules();
             var imported = ImportFromApp();
             // Matches stored under FM's own competition names (before 0.3.0) → the app's.
             var renamed = 0;
@@ -108,6 +109,18 @@ namespace FMMatchData
                 Competitions.Load(r.ReadToEnd());
             }
             catch (Exception e) { Plugin.Log.LogWarning("Built-in competition names couldn't be read: " + e.Message); }
+        }
+
+        private static void LoadLeagueRules()
+        {
+            try
+            {
+                using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("FMMatchData.leaguerules.json");
+                if (s == null) { Plugin.Log.LogWarning("Built-in league rules missing — tables show only the zones FM marks"); return; }
+                using var r = new StreamReader(s);
+                LeagueZones.Load(r.ReadToEnd());
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Built-in league rules couldn't be read: " + e.Message); }
         }
 
         private static void LoadClubColors()

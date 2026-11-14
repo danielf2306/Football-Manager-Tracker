@@ -227,10 +227,14 @@ namespace FMMatchData.Core.Tracker
                     new Column { Title = "GD", Width = 50, Numeric = true }, new Column { Title = "Pts", Width = 50, Numeric = true },
                 },
             };
+            b.Note = LeagueZones.Legend_(t);
             foreach (var r in t.Rows)
             {
+                var zone = LeagueZones.Label(t, r.Position) is { } label ? LeagueZones.Tone(label) : null;
                 b.Rows.Add(new TableRowView
                 {
+                    Zone = zone,
+                    Tones = { zone is "muted" ? null : zone },
                     Cells = { r.Position.ToString(Inv), r.Team, r.Played.ToString(Inv), (r.Won ?? 0).ToString(Inv), (r.Drawn ?? 0).ToString(Inv), (r.Lost ?? 0).ToString(Inv), (r.GoalDifference > 0 ? "+" : "") + r.GoalDifference.ToString(Inv), r.Points.ToString(Inv) },
                     Us = ClubKey.Same(r.Team, club),
                     Open = ClubKey.Same(r.Team, club) ? null : "club:" + r.Team,
