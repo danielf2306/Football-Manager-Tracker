@@ -204,7 +204,8 @@ namespace FMMatchData.Core.Tracker
             if (v.Nation != null) facts.Add(new Line { Text = "Nation", Value = v.Nation + (v.SecondNation != null ? " / " + v.SecondNation : "") });
             if (v.FmId != null) facts.Add(new Line { Text = "FM id", Value = v.FmId.Value.ToString(Inv), Tone = "muted" });
             // Under his tiles (apps, goals …), above the season table.
-            if (facts.Count > 0) page.Blocks.Insert(Math.Min(page.Blocks.Count, page.Blocks.FindIndex(b => b.Kind == "tiles") + 1), Block.Lines_("About him", facts));
+            var tilesIdx = page.Blocks.FindIndex(b => b.Kind == "tiles");
+            if (facts.Count > 0) page.Blocks.Insert(Math.Min(page.Blocks.Count, tilesIdx >= 0 ? tilesIdx + 1 : page.Blocks.Count), Block.Lines_("About him", facts));
             if (age != null && page.Subtitle.IndexOf("age", StringComparison.Ordinal) < 0)
                 page.Subtitle = string.Join(" · ", new[] { page.Subtitle, $"age {age}", v.Position }.Where(x => !string.IsNullOrEmpty(x)));
 
