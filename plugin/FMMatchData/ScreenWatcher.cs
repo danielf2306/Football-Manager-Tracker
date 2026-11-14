@@ -152,7 +152,7 @@ namespace FMMatchData
             Safe(() =>
             {
                 var watch = System.Diagnostics.Stopwatch.StartNew();
-                var lines = BindPath.Collect(tree, path => Bindings.LineFilter.IsMatch(path));
+                var lines = BindPath.Collect(tree, Keep);
                 watch.Stop();
                 Schedule.Read(key, now, watch.Elapsed);
                 if (!_walkLogged)
@@ -166,6 +166,9 @@ namespace FMMatchData
                 if (Read(tree, "auto", lines)) Schedule.Forget(key);
             }, "reading the screen by itself");
         }
+
+        /// <summary>The lines read from a screen: the app's filter plus the player profile / Medical Centre lines (ProfileParser).</summary>
+        private static bool Keep(string path) => Bindings.LineFilter.IsMatch(path) || ProfileParser.ExtraFilter.IsMatch(path);
 
         private static void Safe(Action a, string what)
         {
@@ -192,7 +195,7 @@ namespace FMMatchData
         private static bool Read(object tree, string trigger, List<string>? collected = null)
         {
             var waiting = false;
-            var raw = collected ?? BindPath.Collect(tree, path => Bindings.LineFilter.IsMatch(path));
+            var raw = collected ?? BindPath.Collect(tree, Keep);
             var lines = Bindings.Parse(raw);
             var clubRaw = BindPath.ValueAt(tree, "Human/Team/Name");
             var club = clubRaw != null ? Bindings.DecodeLink(clubRaw).Display : "";
@@ -259,9 +262,26 @@ namespace FMMatchData
                     Show(Data.ApplyTransfers(transfers, club ?? "", today), trigger);
                 else waiting = true;
             }
+            // A player's profile (his details) and the Medical Centre (injuries) — 0.12.0. Profiles of
+            // other clubs' players are skipped (Data.ApplyProfile), injuries are the club's own lists.
+            if (ProfileParser.ParseProfile(lines) is { } profile)
+            {
+                found = true;
+                if (trigger == "key" || Schedule.Stable($"profile:{profile.FmId}", $"{profile.BirthDate}|{profile.Nation}|{profile.Shirt}|{profile.PositionsText}|{profile.Height}"))
+                    Show(Data.ApplyProfile(profile, club ?? "", today), trigger);
+                else waiting = true;
+            }
+            var injuries = ProfileParser.ParseInjuries(lines);
+            if (injuries.Count > 0)
+            {
+                found = true;
+                if (trigger == "key" || Schedule.Stable("injuries", string.Join("|", injuries.Select(i => $"{i.FmId}:{i.Description}:{i.ReturnDays}"))))
+                    Show(Data.ApplyInjuries(injuries, club ?? "", today), trigger);
+                else waiting = true;
+            }
             if (!found && trigger == "key")
             {
-                Plugin.Log.LogInfo($"Screens (key): nothing to store on this screen ({raw.Count} lines read) — open a match report, its Player Stats, a league table, a knockout round, the squad or the Transfer History");
+                Plugin.Log.LogInfo($"Screens (key): nothing to store on this screen ({raw.Count} lines read) — open a match report, its Player Stats, a league table, a knockout round, the squad, the Transfer History, a player's profile or the Medical Centre");
                 Toasts.Show("Nothing to save here", "Open a match report, a table, a cup round, the squad or the Transfer History and press the key again", "muted");
             }
             return waiting;
