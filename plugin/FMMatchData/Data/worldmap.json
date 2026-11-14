@@ -1,0 +1,1194 @@
+{
+ "width": 640,
+ "height": 340,
+ "places": {
+  "FJ": [
+   0.9997,
+   0.6343
+  ],
+  "TZ": [
+   0.5988,
+   0.5623
+  ],
+  "EH": [
+   0.4662,
+   0.3725
+  ],
+  "CA": [
+   0.269,
+   0.1637
+  ],
+  "US": [
+   0.2403,
+   0.2753
+  ],
+  "KZ": [
+   0.6694,
+   0.2229
+  ],
+  "UZ": [
+   0.6652,
+   0.2635
+  ],
+  "PG": [
+   0.9104,
+   0.5648
+  ],
+  "ID": [
+   0.8249,
+   0.5251
+  ],
+  "AR": [
+   0.3261,
+   0.7388
+  ],
+  "CL": [
+   0.3096,
+   0.747
+  ],
+  "CD": [
+   0.5672,
+   0.5411
+  ],
+  "SO": [
+   0.6301,
+   0.4941
+  ],
+  "KE": [
+   0.6077,
+   0.5198
+  ],
+  "SD": [
+   0.584,
+   0.4243
+  ],
+  "TD": [
+   0.5523,
+   0.4286
+  ],
+  "HT": [
+   0.2964,
+   0.4061
+  ],
+  "DO": [
+   0.3026,
+   0.4062
+  ],
+  "RU": [
+   0.7129,
+   0.1219
+  ],
+  "BS": [
+   0.2843,
+   0.3711
+  ],
+  "FK": [
+   0.3532,
+   0.844
+  ],
+  "NO": [
+   0.5279,
+   0.1321
+  ],
+  "GL": [
+   0.4127,
+   0.0842
+  ],
+  "TL": [
+   0.8576,
+   0.5779
+  ],
+  "ZA": [
+   0.5688,
+   0.7036
+  ],
+  "LS": [
+   0.5769,
+   0.7079
+  ],
+  "MX": [
+   0.2166,
+   0.3748
+  ],
+  "UY": [
+   0.3486,
+   0.7276
+  ],
+  "BR": [
+   0.3493,
+   0.5897
+  ],
+  "BO": [
+   0.3182,
+   0.6273
+  ],
+  "PE": [
+   0.2887,
+   0.5803
+  ],
+  "CO": [
+   0.2919,
+   0.4992
+  ],
+  "PA": [
+   0.2725,
+   0.4706
+  ],
+  "CR": [
+   0.2613,
+   0.4617
+  ],
+  "NI": [
+   0.2596,
+   0.4438
+  ],
+  "HN": [
+   0.2558,
+   0.4315
+  ],
+  "SV": [
+   0.249,
+   0.4383
+  ],
+  "GT": [
+   0.2455,
+   0.426
+  ],
+  "BZ": [
+   0.2507,
+   0.4167
+  ],
+  "VE": [
+   0.312,
+   0.4791
+  ],
+  "GY": [
+   0.3322,
+   0.4938
+  ],
+  "SR": [
+   0.3408,
+   0.498
+  ],
+  "FR": [
+   0.506,
+   0.2341
+  ],
+  "EC": [
+   0.2767,
+   0.5326
+  ],
+  "PR": [
+   0.3135,
+   0.4102
+  ],
+  "JM": [
+   0.2831,
+   0.4108
+  ],
+  "CU": [
+   0.28,
+   0.3889
+  ],
+  "ZW": [
+   0.5835,
+   0.641
+  ],
+  "BW": [
+   0.5662,
+   0.6608
+  ],
+  "NA": [
+   0.5477,
+   0.6606
+  ],
+  "SN": [
+   0.4591,
+   0.4344
+  ],
+  "ML": [
+   0.4899,
+   0.4164
+  ],
+  "MR": [
+   0.4711,
+   0.3981
+  ],
+  "BJ": [
+   0.5066,
+   0.4637
+  ],
+  "NE": [
+   0.5261,
+   0.4158
+  ],
+  "NG": [
+   0.5227,
+   0.4643
+  ],
+  "CM": [
+   0.5359,
+   0.4884
+  ],
+  "TG": [
+   0.5028,
+   0.4712
+  ],
+  "GH": [
+   0.4965,
+   0.4744
+  ],
+  "CI": [
+   0.4841,
+   0.4767
+  ],
+  "GN": [
+   0.4687,
+   0.4587
+  ],
+  "GW": [
+   0.4572,
+   0.4489
+  ],
+  "LR": [
+   0.4732,
+   0.4836
+  ],
+  "SL": [
+   0.4665,
+   0.4706
+  ],
+  "BF": [
+   0.495,
+   0.4471
+  ],
+  "CF": [
+   0.5579,
+   0.4829
+  ],
+  "CG": [
+   0.5431,
+   0.5287
+  ],
+  "GA": [
+   0.5333,
+   0.5275
+  ],
+  "GQ": [
+   0.5295,
+   0.5133
+  ],
+  "ZM": [
+   0.5784,
+   0.6067
+  ],
+  "MW": [
+   0.5966,
+   0.6052
+  ],
+  "MZ": [
+   0.5999,
+   0.6301
+  ],
+  "SZ": [
+   0.5865,
+   0.6883
+  ],
+  "AO": [
+   0.5495,
+   0.5997
+  ],
+  "BI": [
+   0.5852,
+   0.5445
+  ],
+  "IL": [
+   0.595,
+   0.3275
+  ],
+  "LB": [
+   0.5966,
+   0.3123
+  ],
+  "MG": [
+   0.6308,
+   0.6435
+  ],
+  "PS": [
+   0.5956,
+   0.3246
+  ],
+  "GM": [
+   0.4564,
+   0.4398
+  ],
+  "TN": [
+   0.5257,
+   0.3109
+  ],
+  "DZ": [
+   0.5072,
+   0.3487
+  ],
+  "JO": [
+   0.5999,
+   0.329
+  ],
+  "AE": [
+   0.6503,
+   0.3751
+  ],
+  "QA": [
+   0.6414,
+   0.366
+  ],
+  "KW": [
+   0.6301,
+   0.3411
+  ],
+  "IQ": [
+   0.6183,
+   0.318
+  ],
+  "OM": [
+   0.6566,
+   0.3957
+  ],
+  "VU": [
+   0.9705,
+   0.6181
+  ],
+  "KH": [
+   0.7966,
+   0.4448
+  ],
+  "TH": [
+   0.7848,
+   0.4305
+  ],
+  "LA": [
+   0.791,
+   0.409
+  ],
+  "MM": [
+   0.7694,
+   0.3933
+  ],
+  "VN": [
+   0.7991,
+   0.4207
+  ],
+  "KP": [
+   0.834,
+   0.2736
+  ],
+  "KR": [
+   0.841,
+   0.2967
+  ],
+  "MN": [
+   0.7617,
+   0.2317
+  ],
+  "IN": [
+   0.7211,
+   0.3816
+  ],
+  "BD": [
+   0.7504,
+   0.3753
+  ],
+  "BT": [
+   0.7486,
+   0.3528
+  ],
+  "NP": [
+   0.7304,
+   0.3477
+  ],
+  "PK": [
+   0.6889,
+   0.3373
+  ],
+  "AF": [
+   0.6778,
+   0.3128
+  ],
+  "TJ": [
+   0.6879,
+   0.2832
+  ],
+  "KG": [
+   0.6947,
+   0.265
+  ],
+  "TM": [
+   0.6566,
+   0.28
+  ],
+  "IR": [
+   0.6473,
+   0.3213
+  ],
+  "SY": [
+   0.6033,
+   0.3055
+  ],
+  "AM": [
+   0.6182,
+   0.2731
+  ],
+  "SE": [
+   0.5369,
+   0.1413
+  ],
+  "BY": [
+   0.5683,
+   0.1925
+  ],
+  "UA": [
+   0.5785,
+   0.2182
+  ],
+  "PL": [
+   0.5477,
+   0.2005
+  ],
+  "AT": [
+   0.5356,
+   0.2277
+  ],
+  "HU": [
+   0.5491,
+   0.2302
+  ],
+  "MD": [
+   0.5721,
+   0.2302
+  ],
+  "RO": [
+   0.5638,
+   0.2384
+  ],
+  "LT": [
+   0.5577,
+   0.182
+  ],
+  "LV": [
+   0.5593,
+   0.1731
+  ],
+  "EE": [
+   0.5609,
+   0.1626
+  ],
+  "DE": [
+   0.5255,
+   0.2068
+  ],
+  "BG": [
+   0.5654,
+   0.2574
+  ],
+  "GR": [
+   0.5594,
+   0.2786
+  ],
+  "TR": [
+   0.5934,
+   0.2803
+  ],
+  "AL": [
+   0.5524,
+   0.2674
+  ],
+  "HR": [
+   0.5425,
+   0.2436
+  ],
+  "CH": [
+   0.5206,
+   0.2327
+  ],
+  "LU": [
+   0.5149,
+   0.2147
+  ],
+  "BE": [
+   0.5114,
+   0.2094
+  ],
+  "NL": [
+   0.5135,
+   0.1996
+  ],
+  "PT": [
+   0.4788,
+   0.2769
+  ],
+  "ES": [
+   0.4905,
+   0.2725
+  ],
+  "IE": [
+   0.4804,
+   0.1944
+  ],
+  "NC": [
+   0.9617,
+   0.6557
+  ],
+  "SB": [
+   0.952,
+   0.5726
+  ],
+  "NZ": [
+   0.9402,
+   0.7971
+  ],
+  "AU": [
+   0.8706,
+   0.6829
+  ],
+  "LK": [
+   0.7292,
+   0.4757
+  ],
+  "CN": [
+   0.7755,
+   0.2946
+  ],
+  "TW": [
+   0.8356,
+   0.3759
+  ],
+  "IT": [
+   0.532,
+   0.2533
+  ],
+  "DK": [
+   0.5223,
+   0.1766
+  ],
+  "GB": [
+   0.4937,
+   0.1909
+  ],
+  "IS": [
+   0.458,
+   0.1266
+  ],
+  "AZ": [
+   0.6252,
+   0.2727
+  ],
+  "GE": [
+   0.6132,
+   0.261
+  ],
+  "PH": [
+   0.8423,
+   0.4258
+  ],
+  "MY": [
+   0.8265,
+   0.5015
+  ],
+  "BN": [
+   0.8271,
+   0.4944
+  ],
+  "SI": [
+   0.5381,
+   0.2367
+  ],
+  "FI": [
+   0.559,
+   0.1311
+  ],
+  "SK": [
+   0.549,
+   0.2209
+  ],
+  "CZ": [
+   0.5384,
+   0.2146
+  ],
+  "ER": [
+   0.609,
+   0.4277
+  ],
+  "JP": [
+   0.8653,
+   0.2993
+  ],
+  "PY": [
+   0.3377,
+   0.668
+  ],
+  "YE": [
+   0.6338,
+   0.4246
+  ],
+  "SA": [
+   0.6237,
+   0.3737
+  ],
+  "CY": [
+   0.5899,
+   0.3038
+  ],
+  "MA": [
+   0.4763,
+   0.3379
+  ],
+  "EG": [
+   0.5823,
+   0.3588
+  ],
+  "LY": [
+   0.5496,
+   0.3556
+  ],
+  "ET": [
+   0.6123,
+   0.4699
+  ],
+  "DJ": [
+   0.6203,
+   0.4504
+  ],
+  "UG": [
+   0.5922,
+   0.5155
+  ],
+  "RW": [
+   0.5852,
+   0.536
+  ],
+  "BA": [
+   0.5459,
+   0.2487
+  ],
+  "MK": [
+   0.5566,
+   0.2645
+  ],
+  "RS": [
+   0.5537,
+   0.2484
+  ],
+  "ME": [
+   0.55,
+   0.2572
+  ],
+  "XK": [
+   0.5543,
+   0.2585
+  ],
+  "TT": [
+   0.3261,
+   0.4588
+  ],
+  "SS": [
+   0.5858,
+   0.4783
+  ],
+  "AD": [
+   0.5039,
+   0.2587
+  ],
+  "AG": [
+   0.3263,
+   0.4173
+  ],
+  "AI": [
+   0.3231,
+   0.4103
+  ],
+  "AS": [
+   0.0182,
+   0.6123
+  ],
+  "AW": [
+   0.3021,
+   0.4458
+  ],
+  "BB": [
+   0.3317,
+   0.4416
+  ],
+  "BH": [
+   0.6394,
+   0.3613
+  ],
+  "BM": [
+   0.3247,
+   0.3224
+  ],
+  "CK": [
+   0.0543,
+   0.6556
+  ],
+  "CV": [
+   0.4335,
+   0.4297
+  ],
+  "CW": [
+   0.3048,
+   0.448
+  ],
+  "DM": [
+   0.3271,
+   0.4278
+  ],
+  "FM": [
+   0.9498,
+   0.4806
+  ],
+  "FO": [
+   0.4841,
+   0.1442
+  ],
+  "GD": [
+   0.3254,
+   0.4483
+  ],
+  "GF": [
+   0.3488,
+   0.4991
+  ],
+  "GI": [
+   0.4857,
+   0.2984
+  ],
+  "GP": [
+   0.3268,
+   0.4226
+  ],
+  "GU": [
+   0.9091,
+   0.4401
+  ],
+  "HK": [
+   0.8177,
+   0.3847
+  ],
+  "KI": [
+   0.9929,
+   0.5119
+  ],
+  "KM": [
+   0.6242,
+   0.5973
+  ],
+  "KN": [
+   0.3236,
+   0.4157
+  ],
+  "KY": [
+   0.2725,
+   0.4036
+  ],
+  "LC": [
+   0.3278,
+   0.4371
+  ],
+  "LI": [
+   0.5242,
+   0.2305
+  ],
+  "MC": [
+   0.5192,
+   0.2514
+  ],
+  "MF": [
+   0.323,
+   0.4113
+  ],
+  "MH": [
+   0.9866,
+   0.4793
+  ],
+  "MO": [
+   0.8161,
+   0.3855
+  ],
+  "MP": [
+   0.9108,
+   0.4291
+  ],
+  "MQ": [
+   0.3279,
+   0.4326
+  ],
+  "MS": [
+   0.3251,
+   0.4195
+  ],
+  "MT": [
+   0.5384,
+   0.2997
+  ],
+  "MU": [
+   0.6608,
+   0.65
+  ],
+  "MV": [
+   0.7085,
+   0.5037
+  ],
+  "NR": [
+   0.9756,
+   0.5268
+  ],
+  "NU": [
+   0.0242,
+   0.6419
+  ],
+  "PF": [
+   0.0805,
+   0.6332
+  ],
+  "PW": [
+   0.8825,
+   0.4769
+  ],
+  "RE": [
+   0.6549,
+   0.6548
+  ],
+  "SC": [
+   0.658,
+   0.5526
+  ],
+  "SG": [
+   0.7958,
+   0.5152
+  ],
+  "SM": [
+   0.5322,
+   0.2501
+  ],
+  "ST": [
+   0.5188,
+   0.5224
+  ],
+  "SX": [
+   0.3231,
+   0.4114
+  ],
+  "TC": [
+   0.3,
+   0.388
+  ],
+  "TK": [
+   0.0123,
+   0.5806
+  ],
+  "TO": [
+   0.0113,
+   0.6552
+  ],
+  "TV": [
+   1.0089,
+   0.5764
+  ],
+  "VA": [
+   0.5324,
+   0.2627
+  ],
+  "VC": [
+   0.327,
+   0.4413
+  ],
+  "VG": [
+   0.3188,
+   0.4091
+  ],
+  "VI": [
+   0.318,
+   0.4096
+  ],
+  "WF": [
+   0.0021,
+   0.6061
+  ],
+  "WS": [
+   0.0139,
+   0.609
+  ]
+ },
+ "names": {
+  "israel": "IL",
+  "israeli": "IL",
+  "palestine": "PS",
+  "jordan": "JO",
+  "lebanon": "LB",
+  "syria": "SY",
+  "syrian arab republic": "SY",
+  "iraq": "IQ",
+  "iran": "IR",
+  "ir iran": "IR",
+  "saudi arabia": "SA",
+  "united arab emirates": "AE",
+  "uae": "AE",
+  "qatar": "QA",
+  "bahrain": "BH",
+  "kuwait": "KW",
+  "oman": "OM",
+  "yemen": "YE",
+  "albania": "AL",
+  "andorra": "AD",
+  "armenia": "AM",
+  "austria": "AT",
+  "azerbaijan": "AZ",
+  "belarus": "BY",
+  "belgium": "BE",
+  "bosnia and herzegovina": "BA",
+  "bosnia": "BA",
+  "bosnia herzegovina": "BA",
+  "bulgaria": "BG",
+  "croatia": "HR",
+  "cyprus": "CY",
+  "czech republic": "CZ",
+  "czechia": "CZ",
+  "czech rep": "CZ",
+  "denmark": "DK",
+  "england": "GB",
+  "estonia": "EE",
+  "faroe islands": "FO",
+  "faroes": "FO",
+  "finland": "FI",
+  "france": "FR",
+  "georgia": "GE",
+  "germany": "DE",
+  "gibraltar": "GI",
+  "greece": "GR",
+  "holland": "NL",
+  "hungary": "HU",
+  "iceland": "IS",
+  "ireland": "IE",
+  "republic of ireland": "IE",
+  "italy": "IT",
+  "kosovo": "XK",
+  "latvia": "LV",
+  "liechtenstein": "LI",
+  "lithuania": "LT",
+  "luxembourg": "LU",
+  "malta": "MT",
+  "moldova": "MD",
+  "republic of moldova": "MD",
+  "monaco": "MC",
+  "montenegro": "ME",
+  "netherlands": "NL",
+  "north macedonia": "MK",
+  "macedonia": "MK",
+  "n macedonia": "MK",
+  "northern ireland": "GB",
+  "norway": "NO",
+  "poland": "PL",
+  "portugal": "PT",
+  "romania": "RO",
+  "russia": "RU",
+  "russian federation": "RU",
+  "san marino": "SM",
+  "scotland": "GB",
+  "serbia": "RS",
+  "slovakia": "SK",
+  "slovenia": "SI",
+  "spain": "ES",
+  "sweden": "SE",
+  "switzerland": "CH",
+  "turkey": "TR",
+  "turkiye": "TR",
+  "ukraine": "UA",
+  "united kingdom": "GB",
+  "uk": "GB",
+  "great britain": "GB",
+  "vatican city": "VA",
+  "wales": "GB",
+  "algeria": "DZ",
+  "angola": "AO",
+  "benin": "BJ",
+  "botswana": "BW",
+  "burkina faso": "BF",
+  "burundi": "BI",
+  "cabo verde": "CV",
+  "cape verde": "CV",
+  "cape verde islands": "CV",
+  "cameroon": "CM",
+  "central african republic": "CF",
+  "chad": "TD",
+  "comoros": "KM",
+  "congo": "CG",
+  "republic of congo": "CG",
+  "democratic republic of the congo": "CD",
+  "dr congo": "CD",
+  "congo dr": "CD",
+  "djibouti": "DJ",
+  "egypt": "EG",
+  "equatorial guinea": "GQ",
+  "eritrea": "ER",
+  "eswatini": "SZ",
+  "swaziland": "SZ",
+  "ethiopia": "ET",
+  "gabon": "GA",
+  "gambia": "GM",
+  "the gambia": "GM",
+  "ghana": "GH",
+  "guinea": "GN",
+  "guinea bissau": "GW",
+  "ivory coast": "CI",
+  "cote d'ivoire": "CI",
+  "cote d ivoire": "CI",
+  "kenya": "KE",
+  "lesotho": "LS",
+  "liberia": "LR",
+  "libya": "LY",
+  "madagascar": "MG",
+  "malawi": "MW",
+  "mali": "ML",
+  "mauritania": "MR",
+  "mauritius": "MU",
+  "morocco": "MA",
+  "mozambique": "MZ",
+  "namibia": "NA",
+  "niger": "NE",
+  "nigeria": "NG",
+  "reunion": "RE",
+  "rwanda": "RW",
+  "sao tome and principe": "ST",
+  "senegal": "SN",
+  "seychelles": "SC",
+  "sierra leone": "SL",
+  "somalia": "SO",
+  "south africa": "ZA",
+  "south sudan": "SS",
+  "sudan": "SD",
+  "tanzania": "TZ",
+  "togo": "TG",
+  "tunisia": "TN",
+  "uganda": "UG",
+  "western sahara": "EH",
+  "zambia": "ZM",
+  "zanzibar": "TZ",
+  "zimbabwe": "ZW",
+  "anguilla": "AI",
+  "antigua and barbuda": "AG",
+  "aruba": "AW",
+  "bahamas": "BS",
+  "barbados": "BB",
+  "belize": "BZ",
+  "bermuda": "BM",
+  "british virgin islands": "VG",
+  "canada": "CA",
+  "cayman islands": "KY",
+  "costa rica": "CR",
+  "cuba": "CU",
+  "curacao": "CW",
+  "dominica": "DM",
+  "dominican republic": "DO",
+  "el salvador": "SV",
+  "grenada": "GD",
+  "guadeloupe": "GP",
+  "guatemala": "GT",
+  "haiti": "HT",
+  "honduras": "HN",
+  "jamaica": "JM",
+  "martinique": "MQ",
+  "mexico": "MX",
+  "montserrat": "MS",
+  "nicaragua": "NI",
+  "panama": "PA",
+  "puerto rico": "PR",
+  "saint kitts and nevis": "KN",
+  "saint lucia": "LC",
+  "saint martin": "MF",
+  "saint vincent and the grenadines": "VC",
+  "sint maarten": "SX",
+  "trinidad and tobago": "TT",
+  "turks and caicos islands": "TC",
+  "united states": "US",
+  "united states of america": "US",
+  "usa": "US",
+  "us": "US",
+  "us virgin islands": "VI",
+  "argentina": "AR",
+  "bolivia": "BO",
+  "brazil": "BR",
+  "chile": "CL",
+  "colombia": "CO",
+  "ecuador": "EC",
+  "french guiana": "GF",
+  "guyana": "GY",
+  "paraguay": "PY",
+  "peru": "PE",
+  "suriname": "SR",
+  "uruguay": "UY",
+  "venezuela": "VE",
+  "afghanistan": "AF",
+  "bangladesh": "BD",
+  "bhutan": "BT",
+  "brunei": "BN",
+  "cambodia": "KH",
+  "china": "CN",
+  "china pr": "CN",
+  "chinese taipei": "TW",
+  "hong kong": "HK",
+  "india": "IN",
+  "indonesia": "ID",
+  "japan": "JP",
+  "kazakhstan": "KZ",
+  "kyrgyzstan": "KG",
+  "kyrgyz republic": "KG",
+  "laos": "LA",
+  "macau": "MO",
+  "macao": "MO",
+  "malaysia": "MY",
+  "maldives": "MV",
+  "mongolia": "MN",
+  "myanmar": "MM",
+  "burma": "MM",
+  "nepal": "NP",
+  "north korea": "KP",
+  "korea dpr": "KP",
+  "pakistan": "PK",
+  "philippines": "PH",
+  "singapore": "SG",
+  "south korea": "KR",
+  "korea republic": "KR",
+  "sri lanka": "LK",
+  "taiwan": "TW",
+  "tajikistan": "TJ",
+  "thailand": "TH",
+  "timor leste": "TL",
+  "east timor": "TL",
+  "turkmenistan": "TM",
+  "uzbekistan": "UZ",
+  "vietnam": "VN",
+  "viet nam": "VN",
+  "american samoa": "AS",
+  "australia": "AU",
+  "cook islands": "CK",
+  "fiji": "FJ",
+  "french polynesia": "PF",
+  "tahiti": "PF",
+  "guam": "GU",
+  "kiribati": "KI",
+  "marshall islands": "MH",
+  "micronesia": "FM",
+  "nauru": "NR",
+  "new caledonia": "NC",
+  "new zealand": "NZ",
+  "niue": "NU",
+  "palau": "PW",
+  "papua new guinea": "PG",
+  "samoa": "WS",
+  "solomon islands": "SB",
+  "tonga": "TO",
+  "tuvalu": "TV",
+  "vanuatu": "VU",
+  "wallis and futuna": "WF"
+ }
+}

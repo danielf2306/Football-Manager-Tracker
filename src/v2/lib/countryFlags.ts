@@ -327,6 +327,12 @@ const NON_LATIN_ALIASES: Record<string, string> = {
   'ישראלית': 'israel',
 };
 
+/** Every spelling the registry knows (normalised) → ISO. For the in-game
+ *  plugin's world map data (src/worldMapPluginData.test.ts). */
+export function countryIsoTable(): Record<string, string> {
+  return { ...COUNTRY_TO_ISO };
+}
+
 /** ISO code (or null) for a free-text country name. */
 export function countryToIso(name: string | null | undefined): string | null {
   if (!name) return null;

@@ -1,3 +1,4 @@
+using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 using FMMatchData.Core;
@@ -295,6 +296,13 @@ public class TrackerTests
         var tiles = p.Blocks.First(b => b.Kind == "tiles").Tiles;
         // Kani, Lavi, Glazer, Sub Guy, Pierrot + the reserve keeper from the squad read; two have a country.
         Assert.Equal(new[] { "6", "2", "4" }, tiles.Select(t => t.Value));
+        // The map: Israel once for Kani and once for Pierrot's second passport; Haiti once.
+        WorldMap.Load(File.ReadAllText(Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData", "Data", "worldmap.json")));
+        var dots = All("nations").Blocks.Single(b => b.Kind == "map").Dots;
+        Assert.Equal(new[] { ("Israel", "2", "nation:Israel"), ("Haiti", "1", "nation:Haiti") }, dots.Select(d => (d.Label, d.Value, d.Open!)));
+        Assert.Equal(1.0, dots[0].Size);
+        Assert.InRange(dots[0].X, 0.58, 0.61);   // the eastern Mediterranean
+        Assert.True(dots[1].X < 0.35 && dots[1].Y > dots[0].Y - 0.1);   // the Caribbean, west of it
         var israel = All("nations", "nation:Israel");
         Assert.Equal("Kani", israel.Blocks.First(b => b.Kind == "lines").Lines.Single().Text);
         Assert.Equal("Pierrot", israel.Blocks.Single(b => b.Title.StartsWith("Second passport")).Lines.Single().Text);

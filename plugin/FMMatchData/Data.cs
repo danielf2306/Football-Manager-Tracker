@@ -48,6 +48,7 @@ namespace FMMatchData
             History.Version = 2;
             LoadCompetitions();
             LoadClubColors();
+            LoadWorldMap();
             LoadLeagueRules();
             var imported = ImportFromApp();
             // Matches stored under FM's own competition names (before 0.3.0) → the app's.
@@ -121,6 +122,18 @@ namespace FMMatchData
                 LeagueZones.Load(r.ReadToEnd());
             }
             catch (Exception e) { Plugin.Log.LogWarning("Built-in league rules couldn't be read: " + e.Message); }
+        }
+
+        private static void LoadWorldMap()
+        {
+            try
+            {
+                using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("FMMatchData.worldmap.json");
+                if (s == null) { Plugin.Log.LogWarning("Built-in world map missing — All saves → Nations shows no map"); return; }
+                using var r = new StreamReader(s);
+                WorldMap.Load(r.ReadToEnd());
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Built-in world map couldn't be read: " + e.Message); }
         }
 
         private static void LoadClubColors()

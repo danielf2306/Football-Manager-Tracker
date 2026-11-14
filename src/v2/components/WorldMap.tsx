@@ -57,9 +57,9 @@ function bucketOpacityFor(n: number): number {
 // Natural Earth 1 with the map fit to a 640×340 viewBox — good aspect
 // for the sheet layout (roughly 1.88:1, matches the projection's own
 // aspect closely enough that the map doesn't clip).
-const VIEW_W = 640;
-const VIEW_H = 340;
-const projection = geoNaturalEarth1()
+export const VIEW_W = 640;
+export const VIEW_H = 340;
+export const projection = geoNaturalEarth1()
   .scale(120)
   .translate([VIEW_W / 2, VIEW_H / 2 + 8]);
 const pathGen = geoPath(projection);
@@ -68,7 +68,13 @@ const pathGen = geoPath(projection);
 // re-renders don't hammer d3-geo. Also drop Antarctica — it dominates
 // the frame without contributing anything (no FM saves there).
 type PathRow = { iso: string | null; name: string; d: string; key: string };
-const PATHS: PathRow[] = COUNTRIES.features
+/** The country outlines with Antarctica left out — also what the in-game
+ *  plugin's map is made from (src/worldMapPluginData.test.ts). */
+export const MAP_FEATURES: CountryFeature[] = COUNTRIES.features.filter((f) => f.id !== '010');
+/** A feature's ISO alpha-2, or null. */
+export const featureIso = (f: CountryFeature): string | null =>
+  (f.id ? M49_TO_ISO[f.id] : UNNAMED_FEATURE_ISO[f.properties.name]) ?? null;
+export const PATHS: PathRow[] = COUNTRIES.features
   .filter((f) => f.id !== '010') // Antarctica
   .map((f) => ({
     iso: (f.id ? M49_TO_ISO[f.id] : UNNAMED_FEATURE_ISO[f.properties.name]) ?? null,

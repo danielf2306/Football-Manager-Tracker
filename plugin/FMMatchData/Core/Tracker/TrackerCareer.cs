@@ -220,6 +220,7 @@ namespace FMMatchData.Core.Tracker
                 page.Blocks.Add(Block.Note_("Nations", "No player has a country yet. It is read from a player's profile in FM — open it once — or typed on his page here."));
                 return;
             }
+            AtlasMap(page, people);
             page.Blocks.Add(Block.Bars_("Players per country", groups.Take(15).Select(g => new Bar { Label = g.Key, Value = g.Count().ToString(Inv), Fraction = g.Count() / (double)groups[0].Count(), Open = "nation:" + g.Key })));
             page.Blocks.Add(Block.Lines_("Every country", groups.Select(g =>
             {
@@ -232,6 +233,47 @@ namespace FMMatchData.Core.Tracker
                 };
             })));
             if (unknown > 0) page.Blocks.Add(Block.Note_("", $"{unknown} player(s) have no country yet — Squad → By nation lists them for the save on screen."));
+        }
+
+        /// <summary>
+        /// The world map: a circle per map shape with players, sized by how many — a player counts
+        /// once per shape, by his first or second passport (England + Wales → the UK once), as the
+        /// app's countPlayersByMapIso. A click opens the country most of them are from.
+        /// </summary>
+        private static void AtlasMap(TrackerPage page, List<(PlayerTotals t, PlayerProfile? profile)> people)
+        {
+            var count = new Dictionary<string, int>();
+            var names = new Dictionary<string, Dictionary<string, int>>();
+            var off = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (_, profile) in people)
+            {
+                var seen = new HashSet<string>();
+                foreach (var nation in new[] { profile?.Nation, profile?.SecondNation })
+                {
+                    if (string.IsNullOrWhiteSpace(nation)) continue;
+                    var iso = WorldMap.Iso(nation);
+                    if (iso == null || WorldMap.Place(iso) == null) { off.Add(nation.Trim()); continue; }
+                    if (seen.Add(iso)) count[iso] = count.GetValueOrDefault(iso) + 1;
+                    if (!names.TryGetValue(iso, out var by)) names[iso] = by = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                    by[nation.Trim()] = by.GetValueOrDefault(nation.Trim()) + 1;
+                }
+            }
+            if (count.Count == 0) return;
+            var most = count.Values.Max();
+            var block = new Block
+            {
+                Kind = "map", Title = "Where your players come from",
+                Note = $"{count.Count} countr{(count.Count == 1 ? "y" : "ies")} on the map — a circle grows with its players; click one to open it."
+                    + (off.Count > 0 ? $" Not on the map: {string.Join(", ", off)}." : ""),
+            };
+            // Biggest first, so a small neighbour is drawn on top and stays clickable.
+            foreach (var (iso, n) in count.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal))
+            {
+                var (x, y) = WorldMap.Place(iso)!.Value;
+                var name = names[iso].OrderByDescending(v => v.Value).ThenBy(v => v.Key, StringComparer.Ordinal).First().Key;
+                block.Dots.Add(new MapDot { X = x, Y = y, Size = Math.Sqrt(n / (double)most), Label = name, Value = n.ToString(Inv), Open = "nation:" + name });
+            }
+            page.Blocks.Add(block);
         }
 
         /// <summary>The players from one country, across every save — first passport, then second.</summary>
