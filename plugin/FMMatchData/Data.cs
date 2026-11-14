@@ -314,7 +314,7 @@ namespace FMMatchData
                 r = Core.Tracker.TrackerActions.Run(History, save?.Key ?? "", club, action, fields);
             }
             if (r.Changed) Persist();
-            if (action.StartsWith("save.new") && r.Changed && History.Clubs.TryGetValue(GameVersion, out var started)) CurrentClub = started;
+            if ((action.StartsWith("save.new") || action.StartsWith("save.play")) && r.Changed && History.Clubs.TryGetValue(GameVersion, out var started)) CurrentClub = started;
             Plugin.Log.LogInfo($"[tracker] {action}: {r.Message}");
             return r;
         }

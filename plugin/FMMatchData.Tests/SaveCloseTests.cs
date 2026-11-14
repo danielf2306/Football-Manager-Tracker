@@ -80,4 +80,20 @@ public class SaveCloseTests
         TrackerActions.Run(h, "old", Club, "save.close:" + made.Key, new Dictionary<string, string>());
         Assert.Empty(h.Playing);
     }
+
+    [Fact]
+    public void AnImportedSaveCanBeSetAsTheOnePlayed()
+    {
+        var h = Career();
+        h.Saves[0].Closed = true;
+        h.Saves.Add(new SaveInfo { Key = "app-9", Name = "Haifa Again", GameVersion = "FM27", Club = Club });
+        h.Saves.Add(new SaveInfo { Key = "app-1", Name = "Maccabi Dynasty", GameVersion = "FM26", Club = Club });
+        var lines = TrackerBuilder.Build(h, "", Club, null, "data", null, "2026-06-08").Blocks.Single(b => b.Title == "Saves").Lines;
+        Assert.Contains(lines.Single(l => l.Text == "Haifa Again").Actions, a => a.Action == "save.play:app-9");
+        var fm27 = new Dictionary<string, string> { ["gameVersion"] = "FM27" };
+        Assert.Equal("neg", TrackerActions.Run(h, "", Club, "save.play:app-1", fm27).Tone);  // an FM26 save
+        Assert.Equal("neg", TrackerActions.Run(h, "", Club, "save.play:old", fm27).Tone);    // closed
+        Assert.True(TrackerActions.Run(h, "", Club, "save.play:app-9", fm27).Changed);
+        Assert.Equal(("app-9", Club), (h.Playing["FM27"], h.Clubs["FM27"]));
+    }
 }
