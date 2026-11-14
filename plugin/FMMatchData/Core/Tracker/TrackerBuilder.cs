@@ -139,6 +139,7 @@ namespace FMMatchData.Core.Tracker
                 case ("matches", "months"): MonthsView(page, ctx); break;
                 case ("matches", _): MatchesTab(page, inSeason); break;
                 case ("squad", "transfers"): TransfersView(page, ctx); break;
+                case ("squad", "nations"): NationsView(page, ctx); break;
                 case ("squad", _):
                     if (InjuredBlock(h, saveKey, today) is { } injured) page.Blocks.Add(injured);
                     SquadTab(page, h, saveKey, inSeason);
@@ -153,58 +154,9 @@ namespace FMMatchData.Core.Tracker
                 case ("records", _): RecordsTab(page, h, saveKey, all); break;
                 case ("home", "review"): ReviewView(page, ctx); break;
                 case ("home", "achievements"): AchievementsView(page, ctx); break;
-                default: HomeTab(page, h, saveKey, club, season, all, inSeason, today); break;
+                default: DashboardView(page, ctx); break;
             }
             return page;
-        }
-
-        // ── Home ────────────────────────────────────────────────────────
-
-        private static void HomeTab(TrackerPage page, History h, string saveKey, string club, string? season, List<StoredMatch> all, List<StoredMatch> ms, string? today)
-        {
-            var w = ms.Count(m => ResultOf(m) == "W");
-            var d = ms.Count(m => ResultOf(m) == "D");
-            var l = ms.Count(m => ResultOf(m) == "L");
-            var tiles = new Block { Kind = "tiles" };
-            tiles.Tiles.Add(new Tile { Label = "Played", Value = ms.Count.ToString(Inv) });
-            tiles.Tiles.Add(new Tile { Label = "Won", Value = w.ToString(Inv), Tone = "pos" });
-            tiles.Tiles.Add(new Tile { Label = "Drawn", Value = d.ToString(Inv), Tone = "muted" });
-            tiles.Tiles.Add(new Tile { Label = "Lost", Value = l.ToString(Inv), Tone = "neg" });
-            tiles.Tiles.Add(new Tile { Label = "Goals", Value = $"{ms.Sum(m => m.GoalsFor)}–{ms.Sum(m => m.GoalsAgainst)}" });
-            var table = LeagueTable(h, saveKey, season, club);
-            var us = table?.Rows.FirstOrDefault(r => ClubKey.Same(r.Team, club));
-            if (us != null) tiles.Tiles.Add(new Tile { Label = table!.Competition, Value = Standings.Ordinal(us.Position), Sub = $"{us.Points} pts", Tone = "gold" });
-            page.Blocks.Add(tiles);
-
-            if (ms.Count > 0) page.Blocks.Add(new Block { Kind = "form", Title = "Form", Form = string.Concat(ms.TakeLast(10).Select(ResultOf)) });
-
-            var next = h.Fixtures.Where(f => f.SaveKey == saveKey && (today == null || string.CompareOrdinal(f.Date, today) >= 0))
-                .OrderBy(f => f.Date, StringComparer.Ordinal).Take(5).ToList();
-            if (next.Count > 0)
-                page.Blocks.Add(Block.Lines_("Next matches", next.Select(f =>
-                {
-                    var met = all.Where(m => ClubKey.Same(m.Opponent, f.Opponent)).ToList();
-                    return new Line
-                    {
-                        Text = $"{(f.Venue == "away" ? "at " : "vs ")}{f.Opponent}",
-                        Sub = string.Join(" · ", new[] { f.Competition, DayDate(f.Date) + (f.Kickoff != null ? ", " + f.Kickoff : "") }.Where(x => !string.IsNullOrEmpty(x))),
-                        Value = met.Count > 0 ? Record(met) : "first meeting",
-                        Tone = met.Count > 0 ? null : "muted",
-                        Open = "club:" + f.Opponent,
-                    };
-                })));
-
-            if (ms.Count > 0) page.Blocks.Add(Block.Lines_("Latest results", ms.AsEnumerable().Reverse().Take(5).Select(MatchLine)));
-
-            var totals = Totals(ms);
-            var scorers = totals.Where(t => t.Goals > 0).OrderByDescending(t => t.Goals).ThenByDescending(t => t.Assists).Take(5).ToList();
-            if (scorers.Count > 0)
-                page.Blocks.Add(Block.Lines_("Top scorers", scorers.Select(t => new Line
-                {
-                    Text = t.Name, Sub = $"{t.Assists} assists · {t.Apps} apps", Value = t.Goals.ToString(Inv), Open = "player:" + t.Name,
-                })));
-
-            if (table != null) page.Blocks.Add(TableBlock(table, club));
         }
 
         /// <summary>The latest read of our league's table this season (the one we're in, not a UEFA phase or a cup group).</summary>

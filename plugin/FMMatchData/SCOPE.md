@@ -48,9 +48,9 @@ Records, Projections, Lineup & Partnerships, Rivals, Stadiums).
 
 | Tab | Sections |
 |---|---|
-| Home | Overview · Season review · Achievements |
+| Home | Dashboard (0.17.0: the last match, the season at a glance, per-game numbers, the league around us, runs going now, next matches, scorers / assists / ratings, who is injured) · Season review · Achievements |
 | Matches | All matches · By month (the Monthly Summary, with a player of the month) |
-| Squad | Players (+ who hasn't played) · Transfers |
+| Squad | Players (+ who hasn't played) · By nation (0.17.0) · Transfers |
 | Stats | Match analysis · Playing style · Players · Goals · Players · Form · League analysis · Streaks & records · Projections · Lineup & partnerships · Rivals · Stadiums |
 | Tables (0.11.0) | League (+ our place through the season) · Cup groups · Europe (UEFA league phase) · Knockouts (every tree, round by round) |
 | Records | Records · Compare seasons · Per season (the stat-per-season charts) · Career · Hall of Fame (0.9.0, editable) |
@@ -59,7 +59,6 @@ Records, Projections, Lineup & Partnerships, Rivals, Stadiums).
 | Opened from a row | a match · a player (+ his details, editable — 0.11.0; read from his FM profile + injuries — 0.12.0) · a club (+ the real-world record and every save — 0.11.0) · a manager (Rival stats / Manager profile) · a stadium |
 
 Still to come in FM:
-- **Players by nation** — FM's squad screen as read gives no nationality; needs a screen that does.
 - **Player / Career Universe, Career Atlas** — the visual maps; need a drawing primitive beyond bars.
 - **Season article** — Claude-written in the app; without the server there's no model to write it.
-- **Dashboard** and the **plugin screen** — their parts are spread over Home and the pop-ups; to revisit once the window has been seen in FM.
+- The **plugin screen** — what was read and when; today that is the pop-ups and the log.
