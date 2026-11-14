@@ -126,7 +126,7 @@ namespace FMMatchData.Core.Tracker
             var hasScreens = h.Squads.Any(s => s.SaveKey == saveKey) || h.Tables.Any(t => t.SaveKey == saveKey)
                 || h.Fixtures.Any(f => f.SaveKey == saveKey) || h.Brackets.Any(b => b.SaveKey == saveKey) || h.Transfers.Any(t => t.SaveKey == saveKey);
             var needsMatches = !(hasScreens && (page.Tab is "squad" or "tables" or "home" && page.View is not ("review" or "achievements")));
-            if (all.Count == 0 && open == null && needsMatches && page.Tab != "data" && !(page.Tab == "records" && page.View == "hof"))
+            if (all.Count == 0 && open == null && needsMatches && page.Tab != "data" && page.Tab != "allsaves" && !(page.Tab == "records" && page.View == "hof"))
             {
                 page.Blocks.Add(Block.Note_("No matches yet", "Play a match — it's recorded at the final whistle. Your history from the app comes in once from import.json (see the plugin's README)."));
                 return page;
@@ -151,6 +151,7 @@ namespace FMMatchData.Core.Tracker
                 case ("records", "career"): CareerView(page, ctx); break;
                 case ("records", "hof"): HofView(page, ctx); break;
                 case ("data", _): DataView(page, ctx, page.View!); break;
+                case ("allsaves", _): AllSavesView(page, ctx, page.View!); break;
                 case ("records", _): RecordsTab(page, h, saveKey, all); break;
                 case ("home", "review"): ReviewView(page, ctx); break;
                 case ("home", "achievements"): AchievementsView(page, ctx); break;
@@ -369,6 +370,17 @@ namespace FMMatchData.Core.Tracker
                     return true;
                 case "manager":
                     ManagerPage(page, all, arg);
+                    return true;
+                case "allplayer":
+                    AllPlayerPage(page, ctx, arg);
+                    return true;
+                case "nation":
+                    NationPage(page, ctx, arg);
+                    return true;
+                case "careerplayers":
+                    page.Title = "Players";
+                    page.Subtitle = "Every save";
+                    AllPlayersView(page, ctx, Chrono(ctx.H.Matches), arg);
                     return true;
                 case "stadium":
                     StadiumPage(page, all, arg);

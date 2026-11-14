@@ -235,6 +235,71 @@ public class TrackerTests
         Assert.Equal((2, 3), (t.Apps, t.Goals));
     }
 
+    /// <summary>A second save (FM26) where Kani — the same FM id — played too, plus a player of its own.</summary>
+    private static History TwoSaves()
+    {
+        var h = Sample();
+        h.Saves.Add(new SaveInfo { Key = "old-save", Name = "First go", GameVersion = "FM26", Club = Club });
+        var a = M("o1", "2025-09-01", "Hapoel Haifa", 4, 0, "home", "Ligat Ha'Al", P("Kani", 1, g: 2, rating: 8.0), P("Pierrot", 7, g: 2, rating: 8.2));
+        var b = M("o2", "2025-09-08", "Maccabi Tel-Aviv", 0, 1, "away", "Ligat Ha'Al", P("Kani", 1, rating: 6.0), P("Pierrot", 7, rating: 6.1));
+        a.SaveKey = b.SaveKey = "old-save";
+        h.Matches.Add(a); h.Matches.Add(b);
+        h.Players.Add(new PlayerProfile { Name = "Kani", FmId = 1, Nation = "Israel" });
+        h.Players.Add(new PlayerProfile { Name = "Pierrot", FmId = 7, Nation = "Haiti", SecondNation = "Israel" });
+        return h;
+    }
+
+    private static TrackerPage All(string view, string? open = null) =>
+        TrackerBuilder.Build(TwoSaves(), Save, Club, null, "allsaves", open, "2026-09-12", view);
+
+    [Fact]
+    public void CareerAddsUpEverySave()
+    {
+        var p = All("universe");
+        var tiles = p.Blocks.First(b => b.Kind == "tiles").Tiles;
+        Assert.Equal(new[] { "2", "3", "7", "4", "1", "2", "15–5" }, tiles.Select(t => t.Value));   // saves, seasons, matches, W, D, L, goals
+        var saves = p.Blocks.Single(b => b.Title == "Your saves").Lines;
+        Assert.Equal(new[] { "Maccabi Rebuild", "First go" }, saves.Select(l => l.Text));
+        var top = p.Blocks.Single(b => b.Title.StartsWith("Top scorers")).Lines[0];
+        Assert.Equal(("Kani", "9", "allplayer:Kani"), (top.Text, top.Value, top.Open));   // 7 in one save + 2 in the other
+        Assert.Contains("2 saves", top.Sub);
+        Assert.Equal("+5", p.Blocks.Single(b => b.Title == "Biggest wins").Lines[0].Value);
+    }
+
+    [Fact]
+    public void APlayerIsShownAcrossSaves()
+    {
+        var p = All("players", "allplayer:Kani");
+        Assert.Equal("Kani", p.Title);
+        Assert.Equal(new[] { "7", "9" }, p.Blocks.First(b => b.Kind == "tiles").Tiles.Take(2).Select(t => t.Value));
+        var each = p.Blocks.Single(b => b.Title == "In each save").Lines;
+        Assert.Equal(new[] { "Maccabi Rebuild", "First go" }, each.Select(l => l.Text));
+        Assert.StartsWith("2 apps · 2 G", each[1].Value);
+    }
+
+    [Fact]
+    public void SearchingOpensThePlayersFound()
+    {
+        var r = TrackerActions.Run(TwoSaves(), Save, Club, "career.search:", new Dictionary<string, string> { ["q"] = " pier " });
+        Assert.Equal("careerplayers:pier", r.Open);
+        Assert.False(r.Changed);
+        var found = All("players", r.Open).Blocks.Single(b => b.Kind == "lines").Lines;
+        Assert.Equal(new[] { "Pierrot" }, found.Select(l => l.Text));
+        Assert.Null(TrackerActions.Run(TwoSaves(), Save, Club, "career.search:", new Dictionary<string, string>()).Open);
+    }
+
+    [Fact]
+    public void NationsCountEachPlayerOnce()
+    {
+        var p = All("nations");
+        var tiles = p.Blocks.First(b => b.Kind == "tiles").Tiles;
+        // Kani, Lavi, Glazer, Sub Guy, Pierrot + the reserve keeper from the squad read; two have a country.
+        Assert.Equal(new[] { "6", "2", "4" }, tiles.Select(t => t.Value));
+        var israel = All("nations", "nation:Israel");
+        Assert.Equal("Kani", israel.Blocks.First(b => b.Kind == "lines").Lines.Single().Text);
+        Assert.Equal("Pierrot", israel.Blocks.Single(b => b.Title.StartsWith("Second passport")).Lines.Single().Text);
+    }
+
     [Fact]
     public void EveryTabHasItsSections()
     {

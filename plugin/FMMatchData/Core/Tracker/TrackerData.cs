@@ -262,6 +262,8 @@ namespace FMMatchData.Core.Tracker
         public string Tone = "pos";
         public bool Back;
         public bool Changed;
+        /// <summary>A page to open next (a search's results) — nothing was changed.</summary>
+        public string? Open;
     }
 
     /// <summary>Runs a Tracker button (ActionButton.Action) on the history. Pure; Data.cs saves when Changed.</summary>
@@ -275,6 +277,11 @@ namespace FMMatchData.Core.Tracker
             string[] Two() { var p = arg.Split('|'); return p.Length == 2 ? p : new[] { arg, "" }; }
             switch (kind)
             {
+                case "career.search":
+                {
+                    var q = (fields.TryGetValue("q", out var text) ? text : "").Trim();
+                    return q.Length == 0 ? new ActionResult { Message = "Type a name first", Tone = "muted" } : new ActionResult { Message = "", Open = "careerplayers:" + q };
+                }
                 case "merge":
                 {
                     var (keep, merge) = (Two()[0], Two()[1]);

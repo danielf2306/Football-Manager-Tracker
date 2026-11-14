@@ -38,7 +38,7 @@ Kept and to be built in FM: the match sheet, Home / Matches / Squad, player
 profile + edit, club page, pre-match, league tables, knockout / cup trees,
 Dashboard, the plugin screen, Monthly Summary, Goal Partnerships, Transfers,
 Hall of Fame editing, Stadiums, Players by nation, the career maps (Player /
-Career Universe, Career Atlas), Season Review + season article, Achievements,
+Career Universe, Career Atlas), Season Review, Achievements,
 Compare Seasons, Rival stats + manager profile, Records, Career Summary,
 Stat-per-season charts, and all ten Stats-tab sections (Match Analysis,
 Playing Style, Players · Goals, Players · Form, League Analysis, Streaks &
@@ -56,8 +56,8 @@ Records, Projections, Lineup & Partnerships, Rivals, Stadiums).
 | Records | Records · Compare seasons · Per season (the stat-per-season charts) · Career · Hall of Fame (0.9.0, editable) |
 | Data (0.9.0) | Saves (close / reopen / rename — 0.13.0) · Missing data · Activity (0.18.0 — the app's plugin screen) · Check names · Merge players · Deleted matches · Remembered names |
 | Squad (0.12.0) | + Out injured (the Medical Centre, read by itself) |
+| All saves (0.19.0) | Career (Career Universe: every save added up, each save's record, leaderboards with a player merged across saves, biggest wins, opponents met most) · Players (Player Universe: everyone, with a search box) · Nations (Career Atlas: players per country, each once — bars and lists, no drawn world map) |
 | Opened from a row | a match · a player (+ his details, editable — 0.11.0; read from his FM profile + injuries — 0.12.0) · a club (+ the real-world record and every save — 0.11.0) · a manager (Rival stats / Manager profile) · a stadium |
 
-Still to come in FM:
-- **Player / Career Universe, Career Atlas** — the visual maps; need a drawing primitive beyond bars.
-- **Season article** — Claude-written in the app; without the server there's no model to write it.
+Not ported (user's decision, 0.19.0): the **season article** — it is Claude-written,
+and without the server there's no model to write it. It stays in the web app.

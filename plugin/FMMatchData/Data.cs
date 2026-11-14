@@ -186,6 +186,13 @@ namespace FMMatchData
                 }
                 else if (open.StartsWith("player:"))
                     return new RowVisual(null, null, FmIdOf(open.Substring(7)) is long fm ? Images.Face(fm) : null);
+                else if (open.StartsWith("allplayer:"))
+                {
+                    // Across every save: his face only when the name is one person everywhere.
+                    long? id;
+                    lock (Gate) id = FaceIds.Of(History, null, open.Substring(10));
+                    return new RowVisual(null, null, id is long fm ? Images.Face(fm) : null);
+                }
             }
             if (string.IsNullOrEmpty(club)) return default;
             return new RowVisual(Images.Crest(club, IdOf(club!)), ClubColors.Of(club), null);
