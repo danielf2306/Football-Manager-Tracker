@@ -681,9 +681,24 @@ namespace FMMatchData
         private static object? Badge(Data.RowVisual v, float size) =>
             v.Face != null ? GameUi.Image(v.Face, size) : v.Crest != null ? GameUi.Image(v.Crest, size) : null;
 
+        /// <summary>A club's colour as a small round dot (a table row without a crest).</summary>
+        private static object? Dot(string? colour)
+        {
+            if (colour == null) return null;
+            var dot = GameUi.El();
+            GameUi.Px(dot, "width", 12); GameUi.Px(dot, "height", 12);
+            GameUi.Px(dot, "marginLeft", 4); GameUi.Px(dot, "marginRight", 4);
+            GameUi.Radius(dot, 6);
+            GameUi.Bg(dot, GameUi.Hex(colour));
+            GameUi.Shrink(dot, 0);
+            return dot;
+        }
+
         private static object Cell(string text, Column c, uint colour, bool bold, object? badge = null)
         {
             var cell = GameUi.El();
+            // A number column right before a text one (a table's "#") keeps a gap from the name.
+            if (c.Numeric && c.Width > 0 && c.Width < 40) GameUi.Px(cell, "marginRight", 10);
             if (c.Width > 0) GameUi.Px(cell, "width", c.Width); else { GameUi.Grow(cell, 1); GameUi.Shrink(cell, 1); }
             GameUi.Row(cell);
             GameUi.Center(cell);
@@ -712,13 +727,13 @@ namespace FMMatchData
                 GameUi.BorderBottom(row, 1, Line);
                 if (r.Us) GameUi.Bg(row, UsRow);
                 var visual = r.Club != null ? Data.Visual(null, r.Club) : Data.Visual(r.Open);
-                if (visual.Color != null) GameUi.BorderLeft(row, 3, GameUi.Hex(visual.Color));
-                // The picture goes in the first text column (the club / player name).
+                // No colour rail in a table: down a league table it reads as qualification / relegation zones.
+                // The club's colour is a dot beside its name instead, where the PC has no crest for it.
                 var nameCol = b.Columns.FindIndex(c => !c.Numeric);
                 for (var i = 0; i < b.Columns.Count; i++)
                 {
                     var tone = i < r.Tones.Count ? r.Tones[i] : null;
-                    var badge = i == nameCol ? Badge(visual, visual.Face != null ? 24 : 20) : null;
+                    var badge = i == nameCol ? Badge(visual, visual.Face != null ? 24 : 20) ?? Dot(visual.Color) : null;
                     GameUi.Add(row, Cell(i < r.Cells.Count ? r.Cells[i] : "", b.Columns[i], tone != null ? Tones.Of(tone) : Tones.Ink, r.Us || (tone is "pos" or "neg" or "gold" && b.Columns[i].Numeric), badge));
                 }
                 GameUi.Add(body, row);
