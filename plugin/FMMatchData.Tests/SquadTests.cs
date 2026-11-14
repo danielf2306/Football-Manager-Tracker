@@ -131,6 +131,21 @@ public class SquadTests
         Assert.Equal(new[] { ("Sold: Jon Morcillo", "To Athletic Club · €2.98M", "muted"), ("Signed: Crysencio Summerville", "From Al-Hilal · €4.37M", "pos") }, r.Toasts);
     }
 
+    [Fact]
+    public void Fm27TransferHistoryNamesItsOwnTables()
+    {
+        // FM27 has no TransferHistoryTable level, and its arrivals table is not the first one.
+        var t = SquadParser.ParseTransferHistory(ProfileInjuryTests.Dump("fm27-transfer-history"))!;
+        Assert.Equal(("2026/27", 2026), (t.Season, t.Year));
+        var lavi = t.Transfers.Single(x => x.Name == "Neta Lavi");
+        Assert.Equal(("in", "Bought", "FC Machida", "2026-06-11"), (lavi.Direction, lavi.Type, lavi.Club, lavi.Date));
+        var arazi = t.Transfers.Single(x => x.Name == "Amit Arazi");
+        Assert.Equal(("out", "Loan Out", "Bnei Yehuda"), (arazi.Direction, arazi.Type, arazi.Club));
+        Assert.Equal(("in", "Free"), t.Transfers.Where(x => x.Name == "Eli Dasa").Select(x => (x.Direction, x.Type)).Single());
+        Assert.Equal(("out", "Released", (string?)null), t.Transfers.Where(x => x.Name == "Michael Ohana").Select(x => (x.Direction, x.Type, x.Club)).Single());
+        Assert.Equal(10, t.Transfers.Count(x => x.Direction == "in")); // of 11: FM binds the rows near the screen
+    }
+
     [Theory]
     [InlineData(4369499d, "€4.37M")]
     [InlineData(216992d, "€217K")]

@@ -126,19 +126,30 @@ namespace FMMatchData.Core.Screens
             return output;
         }
 
-        private static readonly Regex TransferRow = new(@"/table(\d+)/Items/([0-9A-F]+)/(.*)$", RegexOptions.Compiled);
-        private static readonly Regex TransferKey = new(@"^(binding/(?:Date|Fee|IsOnLoan)|\d+/binding/Name|\w+/BindingRemapper1/Club/ShortName)$", RegexOptions.Compiled);
+        private static readonly Regex TransferRow = new(@"^(.*/table(\d+))/Items/([0-9A-F]+)/(.*)$", RegexOptions.Compiled);
+        private static readonly Regex TransferKey = new(@"^(binding/(?:Date|Fee|IsOnLoan)|\d+/binding/Name|\w+/BindingRemapper1/Club/ShortName|\w+/1/Club/ShortName)$", RegexOptions.Compiled);
         private static readonly Regex SeasonPrefix = new(@"^Season\s+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex Fm27Direction = new(@"^(.*/table\d+)/Team/Club/DomesticDivision/SeasonTransferInfo/SeasonTransfers(In|Out)Players$", RegexOptions.Compiled);
 
-        /// <summary>The season's arrivals (the first table) and departures (the second).</summary>
+        /// <summary>
+        /// The season's arrivals and departures. FM26: the two tables under TransferHistoryTable, arrivals
+        /// first. FM27 (fixture fm27-transfer-history, C# only) drops that level: each table says which it
+        /// is (`table<n>/Team/…/SeasonTransfersInPlayers` / `…OutPlayers`) and the club sits at `<col>/1/Club`.
+        /// </summary>
         public static TransferHistory? ParseTransferHistory(List<BindingLine> lines)
         {
-            var tables = new Dictionary<int, (Dictionary<string, Dictionary<string, string>> Rows, List<string> Order)>();
+            // FM27: the tables that name their direction. Other tables on the screen (a scouting tile) don't.
+            var fm27 = new Dictionary<string, string>();
+            foreach (var l in lines)
+                if (Fm27Direction.Match(l.Path) is { Success: true } d) fm27[d.Groups[1].Value] = d.Groups[2].Value == "In" ? "in" : "out";
+            var fm26 = fm27.Count == 0;
+
+            var tables = new Dictionary<string, (int No, Dictionary<string, Dictionary<string, string>> Rows, List<string> Order)>();
             string? season = null;
             int? year = null;
             foreach (var l in lines)
             {
-                if (!l.Path.Contains("/TransferHistoryTable")) continue;
+                if (fm26 && !l.Path.Contains("/TransferHistoryTable")) continue;
                 if (l.Path.EndsWith("selectedyeartest/DisplayValue", StringComparison.Ordinal) && season == null)
                 {
                     var s = SeasonPrefix.Replace(l.Value, "").Trim();
@@ -147,23 +158,24 @@ namespace FMMatchData.Core.Screens
                 if (l.Path.EndsWith("selectedyeartest/PropertyValue", StringComparison.Ordinal) && year == null && Num(l.Value) is double y) year = (int)y;
                 var m = TransferRow.Match(l.Path);
                 if (!m.Success) continue;
-                var k = TransferKey.Match(m.Groups[3].Value);
+                var table = fm26 ? m.Groups[2].Value : m.Groups[1].Value;
+                if (!fm26 && !fm27.ContainsKey(table)) continue;
+                var k = TransferKey.Match(m.Groups[4].Value);
                 if (!k.Success) continue;
                 var key = k.Groups[1].Value;
                 if (Regex.IsMatch(key, @"^\d+/binding/Name$")) key = "name";
-                else if (key.EndsWith("/BindingRemapper1/Club/ShortName", StringComparison.Ordinal)) key = "club";
-                var no = int.Parse(m.Groups[1].Value);
-                if (!tables.TryGetValue(no, out var t)) { t = (new(), new()); tables[no] = t; }
-                if (!t.Rows.TryGetValue(m.Groups[2].Value, out var r)) { r = new(); t.Rows[m.Groups[2].Value] = r; t.Order.Add(m.Groups[2].Value); }
+                else if (key.EndsWith("/Club/ShortName", StringComparison.Ordinal)) key = "club";
+                if (!tables.TryGetValue(table, out var t)) { t = (int.Parse(m.Groups[2].Value), new(), new()); tables[table] = t; }
+                if (!t.Rows.TryGetValue(m.Groups[3].Value, out var r)) { r = new(); t.Rows[m.Groups[3].Value] = r; t.Order.Add(m.Groups[3].Value); }
                 if (!r.ContainsKey(key)) r[key] = l.Value;
             }
             if (tables.Count == 0) return null;
             var transfers = new List<ScreenTransfer>();
             var i = 0;
-            foreach (var no in tables.Keys.OrderBy(x => x).Take(2))
+            foreach (var name in fm26 ? tables.Keys.OrderBy(x => tables[x].No).Take(2) : tables.Keys.OrderBy(x => fm27[x], StringComparer.Ordinal))
             {
-                var direction = i++ == 0 ? "in" : "out";
-                var t = tables[no];
+                var direction = fm26 ? (i++ == 0 ? "in" : "out") : fm27[name];
+                var t = tables[name];
                 foreach (var id in t.Order)
                 {
                     var r = t.Rows[id];
