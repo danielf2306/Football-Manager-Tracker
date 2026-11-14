@@ -593,7 +593,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   the club (`history.clubs`, `Data.KnownClub` — the fallback wherever the
   tree doesn't name it). 0.13.2: "Play this save" (`save.play:<key>`) pins
   an existing open save of this FM version the same way — for one that came
-  in with import.json.
+  in with import.json. 0.13.3: no button needed in the usual case —
+  `Human/Team/UniqueId` IS bound at the root of FM27's trees
+  (`Data.CurrentClubId`), ids are learnt per club (`history.clubIds`,
+  `Data.LearnClub`: ours once the name is known, the next opponent's from
+  `Human/Team/NextMatchOpponent/UniqueId`) and give the club back by id;
+  with the club still unknown, the ONE open save of this FM version is the
+  one played. `Data.Visual` passes a learnt id to `ImageIndex.Crest` —
+  logo packs name crests by id, so a name alone found none.
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key

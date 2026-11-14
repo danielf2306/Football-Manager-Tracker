@@ -112,11 +112,13 @@ namespace FMMatchData
             // the root of most trees, so the club alone can't tell — 0.9.2 waited for it and never placed the tab).
             if (!_inSave && BindPath.ValueAt(tree, "gameworldsubtabsandbookmarks/PrimaryTabString") != null) _inSave = true;
             var clubRaw = BindPath.ValueAt(tree, "Human/Team/Name");
+            if (long.TryParse(BindPath.ValueAt(tree, "Human/Team/UniqueId"), out var clubId) && clubId > 0) Data.CurrentClubId = clubId;
             var date = BindPath.ValueAt(tree, "game/CurrentGameDate") ?? BindPath.ValueAt(tree, "game/CurrentGameDay");
             if (clubRaw == null && date == null) return; // another tree
             _nextContextRead = now.AddMilliseconds(500);
             if (clubRaw != null) { var c = Bindings.DecodeLink(clubRaw).Display; if (c.Length > 0) Data.CurrentClub = _club = c; }
             if (date != null && Bindings.DecodeGameDate(date) is { } d) _today = d;
+            Data.FlushLearnt();
         }
 
         private static bool _placeLogged;
