@@ -13,7 +13,7 @@ namespace FMMatchData
     {
         public const string Guid = "com.fmstats.matchdata";
         public const string Name = "FM Match Data";
-        public const string Version = "0.14.0";
+        public const string Version = "0.14.1";
     }
 
     /// <summary>
@@ -51,6 +51,8 @@ namespace FMMatchData
                 "How often an open screen is read again when it hasn't changed (it's read right after every screen change anyway). Doubles by itself on a slow PC.");
             var wholeLists = Config.Bind("Screens", "ReadWholeLists", true,
                 "FM only loads the rows of a list that are on screen. true = the squad and the Transfer History are scrolled through by themselves once (a few seconds, then put back) so every row is read; false = only the rows on screen.");
+            var feeRate = Config.Bind("Screens", "FeeRate", 1.1641,
+                "FM holds transfer fees in pounds. The rate to the currency FM shows you: 1.1641 = euro (FM's own rate), 1 = pounds as held.");
             var screenKey = Config.Bind("Screens", "Key", 0x2D,
                 "Fallback: Windows virtual-key code that saves the screen on show right now, and says what it did (0x2D = INS, the same key as FMTrackerBridge, so one press feeds both; 0 = off). Not needed with AutoRead.");
             var toasts = Config.Bind("Screens", "PopUps", true, "Show a short pop-up in FM when a screen was saved.");
@@ -73,6 +75,7 @@ namespace FMMatchData
             ScreenWatcher.AfterMatch = afterMatch.Value;
             ScreenWatcher.Auto = autoRead.Value;
             ListSweep.Enabled = wholeLists.Value;
+            FMMatchData.Core.Squads.FeeRate = feeRate.Value > 0 ? feeRate.Value : 1;
             ScreenWatcher.Schedule = new FMMatchData.Core.AutoReadSchedule(TimeSpan.FromSeconds(Math.Max(5, autoEvery.Value)));
             Toasts.Enabled = toasts.Value;
             ScreenWatcher.Install(harmony, screenKey.Value);

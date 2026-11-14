@@ -305,7 +305,34 @@ namespace FMMatchData
         /// <summary>Saves newly learnt club ids (called now and then from the game thread, never per frame).</summary>
         public static void FlushLearnt() { if (_clubIdsDirty) { _clubIdsDirty = false; Persist(); } }
 
-        private static long? IdOf(string club) { lock (Gate) return History.ClubIds.TryGetValue(ClubKey.Of(club), out var id) ? id : null; }
+        /// <summary>Remembers a team's database row, as its link in FM's tree carries it (a league-table row, the next opponent).</summary>
+        public static void LearnClubRow(string club, int? row)
+        {
+            var key = ClubKey.Of(club);
+            if (key.Length == 0 || row is not int r || r <= 0) return;
+            lock (Gate)
+            {
+                var k = $"{GameVersion}|{key}";
+                if (History.ClubRows.TryGetValue(k, out var had) && had == r) return;
+                History.ClubRows[k] = r;
+            }
+            _clubIdsDirty = true;
+        }
+
+        /// <summary>FM's id of a club: as FM named it, else worked out from its database row (ClubIdGuess).</summary>
+        private static long? IdOf(string club)
+        {
+            lock (Gate)
+            {
+                var key = ClubKey.Of(club);
+                if (History.ClubIds.TryGetValue(key, out var id)) return id;
+                var prefix = GameVersion + "|";
+                if (!History.ClubRows.TryGetValue(prefix + key, out var row)) return null;
+                var known = History.ClubRows.Where(kv => kv.Key.StartsWith(prefix, StringComparison.Ordinal) && History.ClubIds.ContainsKey(kv.Key.Substring(prefix.Length)))
+                    .Select(kv => (kv.Value, History.ClubIds[kv.Key.Substring(prefix.Length)])).ToList();
+                return ClubIdGuess.Of(row, known);
+            }
+        }
 
         /// <summary>The club you manage: as FM's tree names it, else the last one known for this FM version (kept in the history).</summary>
         public static string KnownClub
