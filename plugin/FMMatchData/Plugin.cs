@@ -13,7 +13,7 @@ namespace FMMatchData
     {
         public const string Guid = "com.fmstats.matchdata";
         public const string Name = "FM Match Data";
-        public const string Version = "0.16.1";
+        public const string Version = "0.16.2";
     }
 
     /// <summary>
@@ -51,8 +51,6 @@ namespace FMMatchData
                 "How often an open screen is read again when it hasn't changed (it's read right after every screen change anyway). Doubles by itself on a slow PC.");
             var wholeLists = Config.Bind("Screens", "ReadWholeLists", true,
                 "FM only loads the rows of a list that are on screen. true = the squad, the Transfer History and a match report's player list are scrolled through by themselves once (a few seconds, then put back) so every row is read; false = only the rows on screen.");
-            var clickThrough = Config.Bind("Screens", "ClickThrough", true,
-                "On a match report the plugin clicks for you: every view of the player list's dropdown (\"Key Statistics\" …) is picked, read and the first one put back, and \"View Stats\" is opened, read and closed. A few seconds, once per report. false = only what is on screen is read.");
             var feeRate = Config.Bind("Screens", "FeeRate", 1.1641,
                 "FM holds transfer fees in pounds. The rate to the currency FM shows you: 1.1641 = euro (FM's own rate), 1 = pounds as held.");
             var screenKey = Config.Bind("Screens", "Key", 0x2D,
@@ -77,7 +75,6 @@ namespace FMMatchData
             ScreenWatcher.AfterMatch = afterMatch.Value;
             ScreenWatcher.Auto = autoRead.Value;
             ListSweep.Enabled = wholeLists.Value;
-            ScreenClicks.Enabled = clickThrough.Value;
             FMMatchData.Core.Squads.FeeRate = feeRate.Value > 0 ? feeRate.Value : 1;
             ScreenWatcher.Schedule = new FMMatchData.Core.AutoReadSchedule(TimeSpan.FromSeconds(Math.Max(5, autoEvery.Value)));
             Toasts.Enabled = toasts.Value;

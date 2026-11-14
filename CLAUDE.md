@@ -628,19 +628,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   rows of each step are collected, the bars put back, and the union stored
   once. Auto-reading waits while a sweep runs. 0.15.1: a match report
   / FM27's Player Stats is swept too (`ScreenWatcher.ReadMatch` at every
-  step, fill-only — the substitutes below the fold), told once. **Clicks**
-  (0.16.0, `ScreenClicks.cs`, `[Screens] ClickThrough`): after the sweep a
-  report's player-list dropdown ("Key Statistics") is opened — its options
-  are the texts that appear — every view picked and read, the first put
-  back; "View Stats" is opened, read once `HomeTeamStats` is bound, and
-  closed with Esc (only when FM is the foreground window). A click =
-  `PointerDownEvent` / `PointerUpEvent` built from an IMGUI `Event` at the
-  element's centre and sent through its document's root
-  (`GameUi.PointerDown/Up`). Written without FM's UI tree at hand: every
-  step logs "Clicks: …"; FMKitPicker's F10 dumps the tree
-  (`BepInEx/FMKitPicker/ui-tree-*.txt`) when it needs tuning. 0.16.1:
+  step, fill-only — the substitutes below the fold), told once. Clicking FM's
+  controls for the user (0.16.0 `ScreenClicks`: the report's view dropdown,
+  "View Stats") was taken out again in 0.16.2 at the user's request — the
+  plugin reads and adds what a screen shows, it doesn't press anything. 0.16.1:
   `HeadToHead.MatchLive` (the 3D match's start → `FullTimeState`): while
-  it is set no report is stored, swept or clicked — half-time shows a
+  it is set no report is stored or swept — half-time shows a
   report with half a match's numbers, and storing is fill-only. **Out on loan**: FM's squad
   list still shows a loaned-out player, so `Squads.Away` (his latest
   Transfer History move is a departure of the running season, until

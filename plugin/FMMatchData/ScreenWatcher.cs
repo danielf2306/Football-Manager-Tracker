@@ -117,12 +117,6 @@ namespace FMMatchData
                 else ListSweep.ExpireIfStale();
                 return;
             }
-            if (ScreenClicks.Active)
-            {
-                if (ScreenClicks.ActiveOn(TreeKey(__instance))) ScreenClicks.Tick(__instance, Keep);
-                else ScreenClicks.ExpireIfStale();
-                return;
-            }
             var p = _pending;
             if (p == null) { AutoRead(__instance); return; }
             var now = DateTime.UtcNow;
@@ -257,8 +251,6 @@ namespace FMMatchData
                 found = true;
                 if (ListSweep.Begin(TreeKey(tree), match.Id, trigger, club ?? "", today)) ListSweep.Offer(match.Result);
                 else Show(match.Result, trigger);
-                // A report's dropdown views and "View Stats" are clicked through, after the lists were read.
-                if (match.Id.StartsWith("report|", StringComparison.Ordinal)) ScreenClicks.Request(TreeKey(tree), match.Id, trigger, club ?? "", today);
             }
             // The report screen carries no table; on any other screen a table and a knockout round
             // are read too (the server's parseScreen does the same).

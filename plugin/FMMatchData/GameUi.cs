@@ -348,42 +348,6 @@ namespace FMMatchData
             catch { return false; }
         }
 
-        /// <summary>The mouse button going down on the element's centre, sent through FM's panel (see PointerEvent).</summary>
-        public static void PointerDown(object el) => PointerEvent(TopOf(el), el, "UnityEngine.UIElements.PointerDownEvent", 0);
-        public static void PointerUp(object el) => PointerEvent(TopOf(el), el, "UnityEngine.UIElements.PointerUpEvent", 1);
-
-        /// <summary>The root of the element's own UI document.</summary>
-        public static object TopOf(object el)
-        {
-            var at = el;
-            for (var i = 0; i < 300; i++) { var p = Parent(at); if (p == null) break; at = p; }
-            return at;
-        }
-
-        /// <summary>
-        /// A pointer event as UI Toolkit builds it from a mouse event: an IMGUI Event (MouseDown = 0 /
-        /// MouseUp = 1, left button) at the element's centre in panel coordinates → PointerXEvent.GetPooled(Event)
-        /// → VisualElement.SendEvent. No target is set: the panel picks the element under that point,
-        /// exactly as it does for the real mouse.
-        /// </summary>
-        private static void PointerEvent(object root, object el, string eventType, int mouseType)
-        {
-            var center = Refl.Get(Refl.Get(el, "worldBound"), "center") ?? throw new InvalidOperationException("the element has no position");
-            var evType = T("UnityEngine.Event");
-            var ev = Activator.CreateInstance(evType)!;
-            Set(ev, "type", System.Enum.ToObject(T("UnityEngine.EventType"), mouseType));
-            Set(ev, "mousePosition", center);
-            Set(ev, "button", 0);
-            Set(ev, "clickCount", 1);
-            var pooled = T(eventType).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
-                .FirstOrDefault(m => m.Name == "GetPooled" && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == evType)
-                ?? throw new InvalidOperationException(eventType + ".GetPooled(Event) not found");
-            var e = pooled.Invoke(null, new[] { ev })!;
-            var send = VE.GetMethods(BindingFlags.Public | BindingFlags.Instance).First(m => m.Name == "SendEvent" && m.GetParameters().Length == 1);
-            send.Invoke(root, new[] { e });
-            try { e.GetType().GetMethod("Dispose", Type.EmptyTypes)?.Invoke(e, null); } catch { }
-        }
-
         /// <summary>Is `e` the element `ancestor` or drawn inside it?</summary>
         public static bool Inside(object e, object? ancestor)
         {
