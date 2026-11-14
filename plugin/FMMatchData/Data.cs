@@ -316,7 +316,13 @@ namespace FMMatchData
         private static volatile bool _clubIdsDirty;
 
         /// <summary>Saves newly learnt club ids (called now and then from the game thread, never per frame).</summary>
-        public static void FlushLearnt() { if (_clubIdsDirty) { _clubIdsDirty = false; Persist(); } }
+        public static void FlushLearnt()
+        {
+            if (!_clubIdsDirty) return;
+            _clubIdsDirty = false;
+            Persist();
+            Plugin.Log.LogInfo("Crests: clubs FM named — " + KnownRowsAndIds());
+        }
 
         /// <summary>Remembers a team's database row, as its link in FM's tree carries it (a league-table row, the next opponent).</summary>
         public static void LearnClubRow(string club, int? row)
@@ -332,18 +338,21 @@ namespace FMMatchData
             _clubIdsDirty = true;
         }
 
-        /// <summary>FM's id of a club: as FM named it, else worked out from its database row (ClubIdGuess).</summary>
-        private static long? IdOf(string club)
+        /// <summary>
+        /// FM's id of a club — only when FM named it (ours, an opponent's). 0.14.1 also worked ids out
+        /// from database rows (ClubIdGuess); in the user's game that drew other clubs' crests, so a club
+        /// FM hasn't named has no crest until it does.
+        /// </summary>
+        private static long? IdOf(string club) { lock (Gate) return History.ClubIds.TryGetValue(ClubKey.Of(club), out var id) ? id : null; }
+
+        /// <summary>The clubs whose database row AND id are both known, for the log: what the two have to do with each other.</summary>
+        public static string KnownRowsAndIds()
         {
             lock (Gate)
             {
-                var key = ClubKey.Of(club);
-                if (History.ClubIds.TryGetValue(key, out var id)) return id;
                 var prefix = GameVersion + "|";
-                if (!History.ClubRows.TryGetValue(prefix + key, out var row)) return null;
-                var known = History.ClubRows.Where(kv => kv.Key.StartsWith(prefix, StringComparison.Ordinal) && History.ClubIds.ContainsKey(kv.Key.Substring(prefix.Length)))
-                    .Select(kv => (kv.Value, History.ClubIds[kv.Key.Substring(prefix.Length)])).ToList();
-                return ClubIdGuess.Of(row, known);
+                return string.Join(", ", History.ClubRows.Where(kv => kv.Key.StartsWith(prefix, StringComparison.Ordinal) && History.ClubIds.ContainsKey(kv.Key.Substring(prefix.Length)))
+                    .OrderBy(kv => kv.Value).Select(kv => $"{kv.Key.Substring(prefix.Length)} row {kv.Value} = id {History.ClubIds[kv.Key.Substring(prefix.Length)]}"));
             }
         }
 
