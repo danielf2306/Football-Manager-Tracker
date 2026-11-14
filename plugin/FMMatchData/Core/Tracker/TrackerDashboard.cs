@@ -182,7 +182,7 @@ namespace FMMatchData.Core.Tracker
                 },
             });
             if (groups.Count > 0)
-                page.Blocks.Add(Block.Bars_("Players per nation", groups.Select(g => new Bar { Label = g.Key, Value = g.Count().ToString(Inv), Fraction = g.Count() / (double)groups[0].Count() })));
+                page.Blocks.Add(Block.Bars_("Players per nation", groups.Select(g => new Bar { Label = g.Key, Flag = g.Key, Value = g.Count().ToString(Inv), Fraction = g.Count() / (double)groups[0].Count() })));
 
             Line Row((PlayerTotals t, PlayerProfile profile) r) => new Line
             {
@@ -193,7 +193,7 @@ namespace FMMatchData.Core.Tracker
                 Open = "player:" + r.t.Name,
             };
             foreach (var g in groups)
-                page.Blocks.Add(Block.Lines_($"{g.Key} · {g.Count()}", g.OrderByDescending(r => r.t.Apps).ThenBy(r => r.t.Name, StringComparer.Ordinal).Select(Row)));
+                page.Blocks.Add(new Block { Title = $"{g.Key} · {g.Count()}", Flag = g.Key, Lines = g.OrderByDescending(r => r.t.Apps).ThenBy(r => r.t.Name, StringComparer.Ordinal).Select(Row).ToList() });
             if (unknown.Count > 0)
             {
                 page.Blocks.Add(Block.Lines_($"Nation not read yet · {unknown.Count}", unknown.OrderByDescending(r => r.t.Apps).ThenBy(r => r.t.Name, StringComparer.Ordinal).Select(Row)));

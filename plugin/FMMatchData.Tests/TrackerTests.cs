@@ -310,6 +310,39 @@ public class TrackerTests
     }
 
     [Fact]
+    public void AgeIsCountedOnTheGameDateElseTheSavesLastMatch()
+    {
+        var h = Sample();
+        h.Players.Add(new PlayerProfile { Name = "Kani", FmId = 1, BirthDate = "2000-09-11", Nation = "England" });
+        string Born(string? today) => TrackerBuilder.Build(h, Save, Club, null, "squad", "player:Kani", today, null)
+            .Blocks.SelectMany(b => b.Lines).Single(l => l.Text == "Born").Value!;
+        Assert.Equal("11 Sep 2000 · age 26", Born("2026-09-12"));
+        Assert.Equal("11 Sep 2000 · age 25", Born(null));   // another save's page: its last match, 10 Sep 2026
+    }
+
+    [Fact]
+    public void PlayerRowsGetTheirFlag()
+    {
+        WorldMap.Load(File.ReadAllText(Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData", "Data", "worldmap.json")));
+        var h = Sample();
+        h.Players.Add(new PlayerProfile { Name = "Kani", FmId = 1, Nation = "England" });
+        var page = TrackerBuilder.Build(h, Save, Club, null, "squad", null, "2026-09-12", null);
+        Flags.Apply(page, h, Save);
+        var rows = page.Blocks.SelectMany(b => b.Lines.Select(l => (l.Open, l.Flag)).Concat(b.Rows.Select(r => (r.Open, r.Flag))))
+            .Where(l => l.Open != null && l.Open.StartsWith("player:")).ToList();
+        Assert.All(rows, l => Assert.Equal(l.Open == "player:Kani" ? "England" : null, l.Flag));
+        Assert.Contains(rows, l => l.Flag == "England");
+        Assert.Equal("GB-ENG", WorldMap.FlagIso("England"));   // its own flag, though it sits on the UK on the map
+        Assert.Equal("GB", WorldMap.Iso("England"));
+        Assert.True(File.Exists(Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData", "Data", "flags", "GB-ENG.png")));
+        // A nation's own list is headed by the flag — its rows stay clean.
+        var byNation = TrackerBuilder.Build(h, Save, Club, null, "squad", null, "2026-09-12", "nations");
+        Flags.Apply(byNation, h, Save);
+        var england = byNation.Blocks.Single(b => b.Flag == "England" && b.Lines.Count > 0);
+        Assert.All(england.Lines, l => Assert.Null(l.Flag));
+    }
+
+    [Fact]
     public void EveryTabHasItsSections()
     {
         foreach (var (tab, _) in Tabs.All)

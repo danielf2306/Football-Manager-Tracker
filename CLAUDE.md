@@ -712,6 +712,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   from `src/worldMapPluginData.test.ts` (WorldMap.tsx's projection +
   `countryIsoTable()`): `UPDATE_GOLDEN=1 npx vitest run
   src/worldMapPluginData.test.ts && node scripts/render_plugin_worldmap.mjs`.
+  **Flags & age** (0.20.0): `Line` / `Bar` / `Block` / `TableRowView`
+  carry `Flag` (a nation's name), drawn from `Data/flags/<ISO>.png`
+  (229 embedded as `FMMatchData.flag.<ISO>.png`, made from flag-icons —
+  MIT — by `scripts/render_plugin_flags.mjs`; `WorldMap.FlagIso`, England
+  its own). `Core/Tracker/Flags.Apply` (after `DisplayNames`) gives every
+  player row its flag from his profile. Ages count on `Ctx.AgeDay` — the
+  game date, else the shown save's last match ("11 Mar 1996 · age 30").
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key
@@ -988,6 +995,18 @@ insensitive key) — so the card, team page and report all find the meetings.
   15 minutes (`ScreenCapture.FollowUp`): a read with a rated row or a
   block of team stats not sent yet (substitutes scrolled into view,
   "View Stats") is sent again as a plain screen, which back-fills.
+- **A player's profile screen** (Bridge 0.10.5, `src/pluginProfile.ts`):
+  INS on a player's profile sends FM27's header
+  (`…/PlayerReportHeaderRemapper…`, in `SCREEN_LINE_FILTER` and both C#
+  copies) and `/screens` runs `parsePlayerProfile` beside `parseScreen`
+  (the squad list FM keeps bound underneath is read as before) →
+  `importProfileScreen`: birth date, nation, positions, shirt, FM id, full
+  name onto the player's card (`planProfile` — FM's values win, the app's
+  primary position stays when FM lists it). Only our players: the profile
+  names our club, or the save knows him. Logged as `player_profile`, push
+  `player_profile` (`playerProfileMessage`), and a filled birth date clears
+  the missing-birth-date alert. FM Match Data reads the same screen for
+  itself (0.12.0), so one INS updates both.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs

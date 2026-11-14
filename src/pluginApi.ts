@@ -16,7 +16,7 @@ import { decodeMatchEvents, type MatchEvent } from './matchEventStats';
  * dedup / name-resolution / stadium / milestone behaviour as a screenshot.
  */
 
-export const PLUGIN_KINDS = ['matches', 'knockout_bracket', 'league_table', 'squad', 'transfers', 'player_stats', 'discovery', 'raw'] as const;
+export const PLUGIN_KINDS = ['matches', 'knockout_bracket', 'league_table', 'squad', 'transfers', 'player_stats', 'player_profile', 'discovery', 'raw'] as const;
 export type PluginKind = typeof PLUGIN_KINDS[number];
 
 /** Pulls the token from `Authorization: Bearer …` or `X-Plugin-Token`. */

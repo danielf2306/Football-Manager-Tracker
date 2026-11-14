@@ -193,15 +193,15 @@ namespace FMMatchData.Core.Tracker
                 .Select(p => (long?)p.FmId!.Value).FirstOrDefault();
             var v = Profiles.View(c.H, c.SaveKey, name, fmId);
             var facts = new List<Line>();
-            var age = Profiles.Age(v.BirthDate, c.Today);
+            var age = Profiles.Age(v.BirthDate, c.AgeDay);
             if (v.BirthDate != null)
             {
                 var born = DateTime.TryParseExact(v.BirthDate, "yyyy-MM-dd", Inv, System.Globalization.DateTimeStyles.None, out var b) ? b.ToString("d MMM yyyy", Inv) : v.BirthDate;
-                facts.Add(new Line { Text = "Born", Value = born + (age != null ? $" · {age}" : "") });
+                facts.Add(new Line { Text = "Born", Value = born + (age != null ? $" · age {age}" : "") });
             }
             if (v.Position != null) facts.Add(new Line { Text = "Position", Value = v.Position + (string.IsNullOrEmpty(v.SecondaryPositions) ? "" : $" ({v.SecondaryPositions.Replace(",", ", ")})") });
             if (v.Shirt != null) facts.Add(new Line { Text = "Shirt", Value = "#" + v.Shirt.Value.ToString(Inv) });
-            if (v.Nation != null) facts.Add(new Line { Text = "Nation", Value = v.Nation + (v.SecondNation != null ? " / " + v.SecondNation : "") });
+            if (v.Nation != null) facts.Add(new Line { Text = "Nation", Flag = v.Nation, Value = v.Nation + (v.SecondNation != null ? " / " + v.SecondNation : "") });
             if (v.Height != null) facts.Add(new Line { Text = "Height", Value = v.Height + " cm" });
             if (v.Feet != null) facts.Add(new Line { Text = "Feet", Value = v.Feet });
             if (v.ContractEnd != null) facts.Add(new Line { Text = "Contract", Value = "until " + v.ContractEnd + (v.Wage != null ? " · " + v.Wage : "") });

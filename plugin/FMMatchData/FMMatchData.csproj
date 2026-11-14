@@ -18,7 +18,7 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>FMMatchData</AssemblyName>
     <RootNamespace>FMMatchData</RootNamespace>
-    <Version>0.19.2</Version>
+    <Version>0.20.0</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -57,6 +57,8 @@
     <EmbeddedResource Include="Data/worldmap.png" LogicalName="FMMatchData.worldmap.png" />
     <!-- Each country alone (Data/worldmap/IL.png → FMMatchData.worldmap.IL.png), laid over the map to paint it. -->
     <EmbeddedResource Include="Data/worldmap/*.png" LogicalName="FMMatchData.worldmap.%(Filename).png" />
+    <!-- Flags (Data/flags/IL.png → FMMatchData.flag.IL.png), drawn from flag-icons (MIT) by scripts/render_plugin_flags.mjs. -->
+    <EmbeddedResource Include="Data/flags/*.png" LogicalName="FMMatchData.flag.%(Filename).png" />
   </ItemGroup>
 
 </Project>

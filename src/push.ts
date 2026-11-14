@@ -245,6 +245,13 @@ export const PUSH_CATEGORIES = [
     severity: 'regular',
   },
   {
+    key: 'player_profile',
+    label: 'Player details from the game',
+    description: 'A player\'s birth date, nation, positions or shirt number, whenever the FM plugin reads his profile screen.',
+    defaultEnabled: true,
+    severity: 'regular',
+  },
+  {
     key: 'european_knockouts',
     label: 'European knockouts',
     description: 'Your draw, your progress or exit in a UEFA knockout round — and who wins the final.',

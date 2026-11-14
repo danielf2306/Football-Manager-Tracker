@@ -39,6 +39,8 @@ namespace FMMatchData.Core.Tracker
         public string? Tone;
         /// <summary>"match:&lt;id&gt;" / "player:&lt;name&gt;" / "club:&lt;name&gt;" — a click opens it; null = not clickable.</summary>
         public string? Open;
+        /// <summary>A nation's name — its flag is drawn before the text.</summary>
+        public string? Flag;
         /// <summary>Buttons at the end of the line (Same player / Different, Restore, Edit …).</summary>
         public List<ActionButton> Actions = new();
     }
@@ -60,6 +62,8 @@ namespace FMMatchData.Core.Tracker
         public double Fraction;
         public string? Tone;
         public string? Open;
+        /// <summary>A nation's name — its flag is drawn before the label.</summary>
+        public string? Flag;
     }
 
     /// <summary>
@@ -87,6 +91,8 @@ namespace FMMatchData.Core.Tracker
         public bool Us;
         /// <summary>The club the row is about (a league table's row) — its crest and colour are drawn beside it.</summary>
         public string? Club;
+        /// <summary>A nation's name — its flag is drawn in the name column (a player's row).</summary>
+        public string? Flag;
         /// <summary>A league table's zone for this place (LeagueZones.Tone) — drawn as a rail on the row's left edge.</summary>
         public string? Zone;
     }
@@ -100,6 +106,8 @@ namespace FMMatchData.Core.Tracker
     {
         public string Kind = "lines";
         public string Title = "";
+        /// <summary>A nation's name — its flag is drawn beside the title.</summary>
+        public string? Flag;
         public List<Tile> Tiles = new();
         public List<Line> Lines = new();
         public List<Column> Columns = new();

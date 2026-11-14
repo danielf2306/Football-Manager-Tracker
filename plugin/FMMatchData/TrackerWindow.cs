@@ -440,10 +440,35 @@ namespace FMMatchData
             foreach (var b in page.Blocks) DrawBlock(body, b);
         }
 
-        private static void Heading(object body, string title)
+        /// <summary>A nation's flag (Data/flags/&lt;ISO&gt;.png, built in), or null when it has none.</summary>
+        private static object? FlagEl(string? nation, float height = 14)
+        {
+            if (WorldMap.FlagIso(nation) is not { } iso || GameUi.EmbeddedTexture($"FMMatchData.flag.{iso}.png") is not { } tex) return null;
+            var img = GameUi.El("UnityEngine.UIElements.Image");
+            GameUi.Set(img, "image", tex);
+            GameUi.Set(img, "scaleMode", System.Enum.ToObject(Refl.FindType("UnityEngine.ScaleMode")!, 0)); // StretchToFill
+            GameUi.Px(img, "width", height * 4 / 3); GameUi.Px(img, "height", height);
+            GameUi.Px(img, "marginRight", 8);
+            GameUi.Radius(img, 2);
+            GameUi.Shrink(img, 0);
+            return img;
+        }
+
+        private static void Heading(object body, string title, string? flag = null)
         {
             if (title.Length == 0) return;
             var label = Text(title.ToUpperInvariant(), 11, Tones.Accent, true, "sitext label-sm content-no-wrap");
+            if (FlagEl(flag, 12) is { } f)
+            {
+                var row = GameUi.El();
+                GameUi.Row(row); GameUi.Center(row);
+                GameUi.Px(row, "marginTop", 16);
+                GameUi.Px(row, "marginBottom", 4);
+                GameUi.Add(row, f);
+                GameUi.Add(row, label);
+                GameUi.Add(body, row);
+                return;
+            }
             GameUi.Px(label, "marginTop", 16);
             GameUi.Px(label, "marginBottom", 4);
             GameUi.Add(body, label);
@@ -463,10 +488,19 @@ namespace FMMatchData
                 case "map": Map(body, b); break;
                 case "edit": Edit(body, b); break;
                 case "note":
-                    Heading(body, b.Title);
+                    Heading(body, b.Title, b.Title.Length > 0 ? b.Flag : null);
                     var n = Text(b.Note, 14, Tones.Muted);
                     GameUi.Wrap(n);
-                    GameUi.Add(body, n);
+                    if (b.Title.Length == 0 && FlagEl(b.Flag) is { } noteFlag)
+                    {
+                        var noteRow = GameUi.El();
+                        GameUi.Row(noteRow); GameUi.Center(noteRow);
+                        GameUi.Px(noteRow, "marginTop", 8);
+                        GameUi.Add(noteRow, noteFlag);
+                        GameUi.Add(noteRow, n);
+                        GameUi.Add(body, noteRow);
+                    }
+                    else GameUi.Add(body, n);
                     break;
                 default: Lines(body, b); break;
             }
@@ -516,7 +550,7 @@ namespace FMMatchData
 
         private static void Lines(object body, Block b)
         {
-            Heading(body, b.Title);
+            Heading(body, b.Title, b.Flag);
             foreach (var l in b.Lines)
             {
                 Opener(l.Open, out var click);
@@ -530,6 +564,7 @@ namespace FMMatchData
                 GameUi.Shrink(lead, 1);
                 if (visual.Color != null) { GameUi.BorderLeft(row, 3, GameUi.Hex(visual.Color)); GameUi.Px(row, "paddingLeft", 8); }
                 if (Badge(visual, visual.Face != null ? 30 : 24) is { } badge) { GameUi.Px(badge, "marginRight", 10); GameUi.Add(lead, badge); }
+                if (FlagEl(l.Flag) is { } flag) GameUi.Add(lead, flag);
                 var left = GameUi.El();
                 GameUi.Shrink(left, 1);
                 var text = Text(l.Text, 14, l.Value == null && l.Tone != null ? Tones.Of(l.Tone) : Tones.Ink);
@@ -713,6 +748,8 @@ namespace FMMatchData
                 GameUi.Pad(row, 4, 4);
                 var label = GameUi.El();
                 GameUi.Px(label, "width", 260);
+                GameUi.Row(label); GameUi.Center(label);
+                if (FlagEl(bar.Flag, 12) is { } flag) GameUi.Add(label, flag);
                 GameUi.Add(label, Text(bar.Label, 13, Tones.Ink, false, "sitext label-md content-no-wrap"));
                 GameUi.Add(row, label);
                 var track = GameUi.El();
@@ -806,6 +843,17 @@ namespace FMMatchData
                 {
                     var tone = i < r.Tones.Count ? r.Tones[i] : null;
                     var badge = i == nameCol ? Badge(visual, visual.Face != null ? 24 : 20) ?? Dot(visual.Color) : null;
+                    if (i == nameCol && FlagEl(r.Flag, 12) is { } flag)
+                    {
+                        // Face, then flag, then the name.
+                        var both = GameUi.El();
+                        GameUi.Row(both); GameUi.Center(both);
+                        GameUi.Shrink(both, 0);
+                        if (badge != null) { GameUi.Px(badge, "marginRight", 6); GameUi.Add(both, badge); }
+                        GameUi.Px(flag, "marginRight", 0);
+                        GameUi.Add(both, flag);
+                        badge = both;
+                    }
                     GameUi.Add(row, Cell(i < r.Cells.Count ? r.Cells[i] : "", b.Columns[i], tone != null ? Tones.Of(tone) : Tones.Ink, r.Us || (tone is "pos" or "neg" or "gold" && b.Columns[i].Numeric), badge));
                 }
                 GameUi.Add(body, row);

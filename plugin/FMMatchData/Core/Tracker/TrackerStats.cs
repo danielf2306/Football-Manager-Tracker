@@ -11,6 +11,8 @@ namespace FMMatchData.Core.Tracker
         public History H = new();
         public string SaveKey = "", Club = "";
         public string? Season, Today;
+        /// <summary>The day a player's age is counted on: the game date, else the shown save's last match.</summary>
+        public string? AgeDay;
         /// <summary>Every match of the save, oldest first.</summary>
         public List<StoredMatch> All = new();
         /// <summary>The season's matches, oldest first.</summary>

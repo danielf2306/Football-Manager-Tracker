@@ -17,6 +17,7 @@ namespace FMMatchData.Core
     public static class WorldMap
     {
         private static Dictionary<string, string> _names = new();
+        private static Dictionary<string, string> _flags = new();
         private static Dictionary<string, (double X, double Y)> _places = new();
         private static Dictionary<string, (double X, double Y, double W, double H)> _shapes = new();
 
@@ -33,6 +34,9 @@ namespace FMMatchData.Core
             _places = root.GetProperty("places").EnumerateObject().ToDictionary(p => p.Name, p => (p.Value[0].GetDouble(), p.Value[1].GetDouble()));
             _shapes = root.TryGetProperty("shapes", out var shapes)
                 ? shapes.EnumerateObject().ToDictionary(p => p.Name, p => (p.Value[0].GetDouble(), p.Value[1].GetDouble(), p.Value[2].GetDouble(), p.Value[3].GetDouble()))
+                : new();
+            _flags = root.TryGetProperty("flags", out var flags)
+                ? flags.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString() ?? "")
                 : new();
             if (root.TryGetProperty("width", out var w) && root.TryGetProperty("height", out var h) && h.GetDouble() > 0) Aspect = w.GetDouble() / h.GetDouble();
         }
@@ -66,6 +70,18 @@ namespace FMMatchData.Core
         /// <summary>How strongly a country is painted for its number of players — the app's steps (WorldMap.tsx BUCKETS).</summary>
         public static double Shade(int players) =>
             players >= 8 ? 0.9 : players >= 5 ? 0.72 : players >= 3 ? 0.56 : players >= 2 ? 0.42 : players >= 1 ? 0.28 : 0;
+
+        /// <summary>
+        /// The ISO a nation's flag is filed under (Data/flags/&lt;ISO&gt;.png) — England, Scotland, Wales
+        /// and Northern Ireland keep their own ("GB-ENG"), unlike on the map. Null = no flag known.
+        /// </summary>
+        public static string? FlagIso(string? nation)
+        {
+            if (string.IsNullOrWhiteSpace(nation)) return null;
+            var key = Normalize(nation);
+            if (_flags.TryGetValue(key, out var iso)) return iso;
+            return key.StartsWith("st ") && _flags.TryGetValue("saint " + key.Substring(3), out iso) ? iso : null;
+        }
 
         /// <summary>Where a map shape sits: fractions of the map's width and height.</summary>
         public static (double X, double Y)? Place(string iso) => _places.TryGetValue(iso, out var p) ? p : null;

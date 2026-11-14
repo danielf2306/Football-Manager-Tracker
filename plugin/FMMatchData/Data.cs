@@ -596,11 +596,13 @@ namespace FMMatchData
                 var save = saveKey != null ? History.Saves.FirstOrDefault(x => x.Key == saveKey) ?? playing : playing;
                 var other = save != null && playing != null && save.Key != playing.Key;
                 var page = Core.Tracker.TrackerBuilder.Build(History, save?.Key ?? "", other || club.Length == 0 ? save?.Club ?? club : club,
-                    season, tab, open, other ? null : today, view, Real);
+                    season, tab, open, other ? null : today ?? LastGameDay, view, Real);
                 page.SaveKey = save?.Key;
                 _shownSave = save?.Key;
                 // Players are shown as FM's squad list names them ("Omri Glazer"), not as a report does ("Glazer").
                 Core.Tracker.DisplayNames.Apply(page, History, save?.Key, open);
+                // …and with the flag of the nation his FM profile gave.
+                Core.Tracker.Flags.Apply(page, History, save?.Key);
                 page.Club = other || club.Length == 0 ? save?.Club ?? club : club;
                 var counts = History.Matches.GroupBy(m => m.SaveKey).ToDictionary(g => g.Key, g => g.Count());
                 foreach (var s in History.Saves
