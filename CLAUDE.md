@@ -684,6 +684,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   ratings, injuries); Squad → By nation (`NationsView`) groups everyone
   who played in the save + the squad by `PlayerProfile.Nation` — read
   from each player's FM profile, so unread players sit in their own group.
+  **The plugin screen** (0.18.0): Data → Missing data (`Core/Coverage`,
+  the app's `matchGaps` / `screensFor`: per match of the season, what is
+  missing — ratings, minutes, team stats, advanced stats, player stats —
+  and the FM screens to open) and Data → Activity (`history.activity`,
+  `Core/Activity.Add`, 300 kept: every non-muted pop-up of a screen read
+  and each match recorded, by game day, with how it came — by itself /
+  INS / final whistle; `Data.NoteActivity`, flushed with `FlushLearnt`).
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key

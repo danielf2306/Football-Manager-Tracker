@@ -106,6 +106,39 @@ public class TrackerTests
     }
 
     [Fact]
+    public void MissingDataNamesTheScreensToOpen()
+    {
+        var p = Page("data", view: "missing");
+        var tiles = p.Blocks[0].Tiles;
+        Assert.Equal(("Matches", "4"), (tiles[0].Label, tiles[0].Value));
+        Assert.Equal("0", tiles[1].Value);                                    // none has its advanced stats
+        var rows = p.Blocks.Last(b => b.Lines.Count > 0).Lines;
+        Assert.Equal(4, rows.Count);
+        Assert.Equal("match:m4", rows[0].Open);                               // newest first
+        Assert.Contains("missing team stats, advanced stats", rows[0].Sub);   // rated, with minutes: only the report's stats
+        Assert.Equal("Full-Time Report → View Stats (FM27) / Advanced Stats tab", rows[0].Value);
+        // m1 has possession + xG (the report), not the advanced ones.
+        Assert.Contains("missing advanced stats", rows[3].Sub);
+        Assert.DoesNotContain("team stats,", rows[3].Sub);
+    }
+
+    [Fact]
+    public void ActivityListsWhatWasSavedNewestFirst()
+    {
+        var h = Sample();
+        var t = new System.DateTime(2026, 11, 14, 10, 0, 0, System.DateTimeKind.Utc);
+        Activity.Add(h, Save, "Match recorded", "Maccabi Haifa 2-1 Hapoel Haifa", "pos", "whistle", "2026-09-10", t);
+        Activity.Add(h, Save, "Squad saved", "25 players", "pos", "auto", "2026-09-11", t.AddMinutes(1));
+        Activity.Add(h, Save, "Squad saved", "25 players", "pos", "auto", "2026-09-11", t.AddMinutes(2));   // read again: one entry
+        Activity.Add(h, "another", "Elsewhere", null, "pos", "key", "2026-09-11", t);
+        Assert.Equal(3, h.Activity.Count);
+        var p = TrackerBuilder.Build(h, Save, Club, null, "data", null, "2026-09-12", "activity");
+        Assert.Equal(2, p.Blocks.Count);                                      // one block per game day, this save only
+        Assert.Equal(("Squad saved", "by itself"), (p.Blocks[0].Lines[0].Text, p.Blocks[0].Lines[0].Value));
+        Assert.Equal(("Match recorded", "final whistle"), (p.Blocks[1].Lines[0].Text, p.Blocks[1].Lines[0].Value));
+    }
+
+    [Fact]
     public void MatchesAreNewestFirstAndOpenTheMatch()
     {
         var p = Page("matches");

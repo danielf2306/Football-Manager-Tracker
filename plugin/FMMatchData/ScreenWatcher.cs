@@ -225,6 +225,7 @@ namespace FMMatchData
             if (string.IsNullOrEmpty(club)) club = HeadToHead.LastClub;
             if (string.IsNullOrEmpty(club)) club = Data.KnownClub;
             var today = Bindings.DecodeGameDate(BindPath.ValueAt(tree, "game/CurrentGameDate") ?? BindPath.ValueAt(tree, "game/CurrentGameDay"));
+            if (today != null) Data.LastGameDay = today;
 
             // Every link to a team carries its database row — with the ids FM does name, that finds
             // the other clubs' crests (Core.ClubIdGuess).
@@ -337,6 +338,7 @@ namespace FMMatchData
             var quiet = trigger != "key" && r.Tone == "muted";
             if (!(quiet && trigger == "auto" && r.Toast == "Already saved")) Plugin.Log.LogInfo($"Screens ({trigger}): {r.Log}");
             if (r.Toast != null && !quiet) Toasts.Show(r.Toast, r.Detail, r.Tone);
+            if (r.Toast != null && r.Tone != "muted") Data.NoteActivity(r.Toast, r.Detail, r.Tone, trigger == "key" ? "key" : "auto");
         }
 
         internal static void Show(StandingsResult r, string trigger)
@@ -344,7 +346,11 @@ namespace FMMatchData
             if (trigger == "key" || r.Status == "done") Plugin.Log.LogInfo($"Screens ({trigger}): {r.Log}");
             if (r.Status == "unchanged") { if (trigger == "key") Toasts.Show("Already saved", r.Log, "muted"); return; }
             if (r.Status == "skipped") { if (trigger == "key") Toasts.Show("Not saved", r.Log, "muted"); return; }
-            foreach (var (title, body, tone) in r.Toasts) Toasts.Show(title, body, tone);
+            foreach (var (title, body, tone) in r.Toasts)
+            {
+                Toasts.Show(title, body, tone);
+                Data.NoteActivity(title, body, tone, trigger == "key" ? "key" : "auto");
+            }
         }
     }
 

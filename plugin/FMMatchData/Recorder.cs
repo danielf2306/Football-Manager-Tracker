@@ -58,6 +58,11 @@ namespace FMMatchData
                 Plugin.Log.LogInfo(result == "added"
                     ? $"Recorded {m.Club} {m.GoalsFor}-{m.GoalsAgainst} {m.Opponent} ({m.Venue}{(m.Competition != null ? ", " + m.Competition : "")}, {date ?? "no date"}) → history.json"
                     : $"Already in the history: {m.Club} {m.GoalsFor}-{m.GoalsAgainst} {m.Opponent}");
+                if (result == "added")
+                {
+                    if (date != null) Data.LastGameDay = date;
+                    Data.NoteActivity("Match recorded", $"{m.Club} {m.GoalsFor}-{m.GoalsAgainst} {m.Opponent}{(m.Competition != null ? " · " + m.Competition : "")}", "pos", "whistle");
+                }
                 // Its Full-Time Report completes it: ratings, both teams' stats, player numbers.
                 ScreenWatcher.MatchRecorded(m.Id, rec.HomeGoals, rec.AwayGoals);
             }

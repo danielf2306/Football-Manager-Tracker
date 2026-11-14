@@ -54,11 +54,10 @@ Records, Projections, Lineup & Partnerships, Rivals, Stadiums).
 | Stats | Match analysis · Playing style · Players · Goals · Players · Form · League analysis · Streaks & records · Projections · Lineup & partnerships · Rivals · Stadiums |
 | Tables (0.11.0) | League (+ our place through the season) · Cup groups · Europe (UEFA league phase) · Knockouts (every tree, round by round) |
 | Records | Records · Compare seasons · Per season (the stat-per-season charts) · Career · Hall of Fame (0.9.0, editable) |
-| Data (0.9.0) | Saves (close / reopen / rename — 0.13.0) · Check names · Merge players · Deleted matches · Remembered names |
+| Data (0.9.0) | Saves (close / reopen / rename — 0.13.0) · Missing data · Activity (0.18.0 — the app's plugin screen) · Check names · Merge players · Deleted matches · Remembered names |
 | Squad (0.12.0) | + Out injured (the Medical Centre, read by itself) |
 | Opened from a row | a match · a player (+ his details, editable — 0.11.0; read from his FM profile + injuries — 0.12.0) · a club (+ the real-world record and every save — 0.11.0) · a manager (Rival stats / Manager profile) · a stadium |
 
 Still to come in FM:
 - **Player / Career Universe, Career Atlas** — the visual maps; need a drawing primitive beyond bars.
 - **Season article** — Claude-written in the app; without the server there's no model to write it.
-- The **plugin screen** — what was read and when; today that is the pop-ups and the log.
