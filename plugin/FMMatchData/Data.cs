@@ -167,28 +167,11 @@ namespace FMMatchData
             public bool Any => Crest != null || Color != null || Face != null;
         }
 
-        private static Dictionary<string, long>? _fmIds;
-        private static int _fmIdsFor = -1;
+        /// <summary>The save the Tracker window shows — a player's face is looked up in it (Core.FaceIds).</summary>
+        private static string? _shownSave;
 
-        /// <summary>The FM person id of a player by the name the history keeps him under.</summary>
-        public static long? FmIdOf(string name)
-        {
-            lock (Gate)
-            {
-                if (_fmIds == null || _fmIdsFor != History.Matches.Count)
-                {
-                    var ids = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
-                    foreach (var sq in History.Squads)
-                        foreach (var p in sq.Players) { ids.TryAdd(p.Name, p.FmId); if (p.FullName != null) ids.TryAdd(p.FullName, p.FmId); }
-                    foreach (var m in History.Matches)
-                        foreach (var p in m.Players)
-                            if (p.FmId is int id && id > 0) ids.TryAdd(p.Name, id);
-                    _fmIds = ids;
-                    _fmIdsFor = History.Matches.Count;
-                }
-                return _fmIds.TryGetValue(name, out var v) ? v : null;
-            }
-        }
+        /// <summary>The FM person id of a player by the name the shown save keeps him under.</summary>
+        public static long? FmIdOf(string name) { lock (Gate) return FaceIds.Of(History, _shownSave, name); }
 
         /// <summary>The picture + colour for what a row opens ("club:…", "match:…", "player:…") or a named club.</summary>
         public static RowVisual Visual(string? open, string? club = null)
@@ -585,6 +568,9 @@ namespace FMMatchData
                 var page = Core.Tracker.TrackerBuilder.Build(History, save?.Key ?? "", other || club.Length == 0 ? save?.Club ?? club : club,
                     season, tab, open, other ? null : today, view, Real);
                 page.SaveKey = save?.Key;
+                _shownSave = save?.Key;
+                // Players are shown as FM's squad list names them ("Omri Glazer"), not as a report does ("Glazer").
+                Core.Tracker.DisplayNames.Apply(page, History, save?.Key, open);
                 page.Club = other || club.Length == 0 ? save?.Club ?? club : club;
                 var counts = History.Matches.GroupBy(m => m.SaveKey).ToDictionary(g => g.Key, g => g.Count());
                 foreach (var s in History.Saves
