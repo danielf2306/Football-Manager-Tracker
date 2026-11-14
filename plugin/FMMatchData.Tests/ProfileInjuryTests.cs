@@ -11,7 +11,7 @@ using Xunit;
 public class ProfileInjuryTests
 {
     /// <summary>A dump as the plugin would read it: only the lines its filters keep.</summary>
-    private static List<BindingLine> Dump(string name)
+    internal static List<BindingLine> Dump(string name)
     {
         using var gz = new GZipStream(File.OpenRead(Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData.Tests", "fixtures", name + ".txt.gz")), CompressionMode.Decompress);
         using var reader = new StreamReader(gz, Encoding.UTF8);

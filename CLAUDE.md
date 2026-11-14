@@ -608,6 +608,17 @@ insensitive key) — so the card, team page and report all find the meetings.
   Joins pop up only for ≤3 new players on a later day than the squad's
   first read (`StoredSquad.Started`); the list filling up as you scroll is
   silent.
+  0.13.6–0.13.8: tables draw no colour rail (it read as a qualification
+  zone) — a crest, else a colour dot; no forecast before 3 season matches
+  or a past meeting (`Core/Panel`, and `preMatchData` in server.ts);
+  `resolvePluginTarget` opens a save's first season by itself. FM27's
+  Transfer History (fixture `plugin/FMMatchData.Tests/fixtures/
+  fm27-transfer-history`, C# only, lines via `ProfileParser.ExtraFilter`)
+  has no `TransferHistoryTable` level: each table names its direction
+  (`table<n>/Team/Club/DomesticDivision/SeasonTransferInfo/
+  SeasonTransfers{In,Out}Players` — arrivals are NOT the lower number),
+  the club at `<col>/1/Club/ShortName`. `binding/Fee` is in £ while FM
+  shows € (429516 → "€500K"); fees are still written raw.
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key
