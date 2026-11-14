@@ -117,7 +117,11 @@ namespace FMMatchData.Core.Tracker
                 Tone = s.Closed ? "muted" : s.Key == c.SaveKey ? "gold" : null,
                 Value = s.Key == c.SaveKey && !s.Closed ? "now playing" : null,
                 Open = "save:" + s.Key,
-                Actions = { s.Closed ? Act("Reopen", "save.reopen:" + s.Key, "pos") : Act("Close", "save.close:" + s.Key, "neg") },
+                Actions = s.Closed
+                    ? new List<ActionButton> { Act("Reopen", "save.reopen:" + s.Key, "pos") }
+                    : s.Key == c.SaveKey
+                        ? new List<ActionButton> { Act("Close", "save.close:" + s.Key, "neg") }
+                        : new List<ActionButton> { Act("Play this save", "save.play:" + s.Key, "pos"), Act("Close", "save.close:" + s.Key, "neg") },
             })));
         }
 
@@ -277,6 +281,20 @@ namespace FMMatchData.Core.Tracker
                     h.Playing[gv] = made.Key;
                     h.Clubs[gv] = club2;
                     return new ActionResult { Message = $"\"{name2}\" started — everything from now on is saved in it", Changed = true };
+                }
+                case "save.play":
+                {
+                    // An existing save (an imported one, say) set as the one being played — as "save.new" does for a new one.
+                    var save = h.Saves.FirstOrDefault(x => x.Key == arg);
+                    if (save == null) return new ActionResult { Message = "That save is no longer there.", Tone = "neg" };
+                    if (save.Closed) return new ActionResult { Message = "Reopen the save first.", Tone = "neg" };
+                    if (save.Club.Length == 0) return new ActionResult { Message = "That save has no club — start a new save instead.", Tone = "neg" };
+                    var gv = fields.TryGetValue("gameVersion", out var g) && g.Length > 0 ? g : save.GameVersion;
+                    if (save.GameVersion.Length > 0 && save.GameVersion != gv)
+                        return new ActionResult { Message = $"\"{save.Name}\" is an {save.GameVersion} save — this is {gv}.", Tone = "neg" };
+                    h.Playing[gv] = save.Key;
+                    h.Clubs[gv] = save.Club;
+                    return new ActionResult { Message = $"Now playing \"{(save.Name.Length > 0 ? save.Name : save.Club)}\" — everything from now on is saved in it", Changed = true };
                 }
                 case "save.close":
                 case "save.reopen":

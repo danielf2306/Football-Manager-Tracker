@@ -591,7 +591,9 @@ insensitive key) — so the card, team page and report all find the meetings.
   pins the save as the one played for this FM version (`history.playing`,
   dropped when it's closed; `Data.SaveFor` prefers the pin) and remembers
   the club (`history.clubs`, `Data.KnownClub` — the fallback wherever the
-  tree doesn't name it).
+  tree doesn't name it). 0.13.2: "Play this save" (`save.play:<key>`) pins
+  an existing open save of this FM version the same way — for one that came
+  in with import.json.
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key
