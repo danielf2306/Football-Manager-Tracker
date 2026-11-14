@@ -653,7 +653,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   crests (the row → id gap isn't the constant the one known pair
   suggested). `Data.IdOf` uses only ids FM named; `ClubIdGuess` stays,
   unused, and every newly learnt pair is logged ("Crests: clubs FM named
-  — … row N = id M") so the real relation can be read off a log. FM's
+  — … row N = id M") so the real relation can be read off a log. 0.16.5:
+  `Core/KnownClubIds` — the Ligat Ha'Al clubs' real ids (from the user's
+  log: the FM27 Heb Stadiums mod prints each ground's club ids; each
+  agrees with its database row) are the fallback when FM hasn't named one. FM's
   **Table zones** (0.15.0, `Core/LeagueZones`): FM's league table rows
   bind `binding/StageQualificationPlaceColorGroupId` and the legend under
   the table names the groups (`…/items0/<n>/row/{ShortName,
