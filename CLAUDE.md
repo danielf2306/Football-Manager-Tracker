@@ -944,6 +944,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   that mapping are folded in on boot (`relabelFmCompetitionNames()`).
   After a match the plugin waits for the report to open
   and sends it with the match; the dump key sends whatever screen is open.
+  0.10.4: FM binds a report's rows before their ratings, and one send at
+  first sight left a match in the app with no ratings — the plugin now
+  waits for 7 rated rows (20 s at most) and then FOLLOWS the report for
+  15 minutes (`ScreenCapture.FollowUp`): a read with a rated row or a
+  block of team stats not sent yet (substitutes scrolled into view,
+  "View Stats") is sent again as a plain screen, which back-fills.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs
