@@ -13,10 +13,56 @@ namespace FMMatchData.Core.Tracker
     {
         private static ActionButton Act(string label, string action, string? tone = null) => new() { Label = label, Action = action, Tone = tone };
 
+        // ── Data → Missing data / Activity: the app's plugin screen ──────
+
+        /// <summary>The season's matches that still lack in-game data, and the FM screens to open for each.</summary>
+        private static void MissingView(TrackerPage page, Ctx c)
+        {
+            if (c.Ms.Count == 0) { page.Blocks.Add(Block.Note_("Missing data", "No matches in this season yet.")); return; }
+            var inUse = c.Ms.Any(Coverage.HasPlayerStats);
+            var rows = c.Ms.Select(m => (m, gaps: Coverage.Of(m, inUse))).ToList();
+            var open = rows.Where(r => r.gaps.Count > 0).ToList();
+            var tiles = new Block { Kind = "tiles" };
+            tiles.Tiles.Add(new Tile { Label = "Matches", Value = rows.Count.ToString(Inv) });
+            tiles.Tiles.Add(new Tile { Label = "Complete", Value = (rows.Count - open.Count).ToString(Inv), Tone = "pos" });
+            foreach (var g in Coverage.Gaps)
+            {
+                var n = rows.Count(r => r.gaps.Contains(g.Id));
+                if (n > 0) tiles.Tiles.Add(new Tile { Label = "No " + g.Label.ToLowerInvariant(), Value = n.ToString(Inv), Tone = "neg" });
+            }
+            page.Blocks.Add(tiles);
+            if (open.Count == 0) { page.Blocks.Add(Block.Note_("", "Every match of the season has its ratings, minutes, team stats and advanced stats.")); return; }
+            page.Blocks.Add(Block.Note_("", "Open the match in FM and then the screens named on its row — each is read by itself (never while a match is being played)."));
+            page.Blocks.Add(Block.Lines_($"{open.Count} matches to complete", open.AsEnumerable().Reverse().Select(r =>
+            {
+                var l = MatchLine(r.m);
+                l.Sub = string.Join(" · ", new[] { l.Sub, "missing " + string.Join(", ", r.gaps.Select(g => Coverage.Label(g).ToLowerInvariant())) }.Where(x => !string.IsNullOrEmpty(x)));
+                l.Value = string.Join(" → ", Coverage.Screens(r.gaps));
+                l.Tone = "muted";
+                return l;
+            })));
+        }
+
+        /// <summary>What the plugin saved lately, newest first — this save's entries and the ones tied to no save.</summary>
+        private static void ActivityView(TrackerPage page, Ctx c)
+        {
+            var mine = c.H.Activity.Where(a => a.SaveKey == null || a.SaveKey == c.SaveKey).Reverse().Take(80).ToList();
+            if (mine.Count == 0) { page.Blocks.Add(Block.Note_("Activity", "Nothing saved yet in this save. Every screen FM shows is read by itself; what it saves is listed here.")); return; }
+            foreach (var day in mine.GroupBy(a => a.Day ?? "").Select(g => g.ToList()))
+                page.Blocks.Add(Block.Lines_(day[0].Day != null ? DayDate(day[0].Day) : "Before a date was known", day.Select(a => new Line
+                {
+                    Text = a.Title, Sub = a.Detail,
+                    Value = a.How switch { "key" => "INS", "whistle" => "final whistle", _ => "by itself" },
+                    Tone = a.Tone is "pos" or "neg" or "gold" ? a.Tone : "muted",
+                })));
+        }
+
         private static void DataView(TrackerPage page, Ctx c, string view)
         {
             switch (view)
             {
+                case "missing": MissingView(page, c); return;
+                case "activity": ActivityView(page, c); return;
                 case "merge":
                     var players = Totals(c.All).OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
                     if (players.Count == 0) { page.Blocks.Add(Block.Note_("Merge players", "No players in this save yet.")); return; }

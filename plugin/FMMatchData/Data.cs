@@ -296,6 +296,16 @@ namespace FMMatchData
             _clubIdsDirty = true;
         }
 
+        /// <summary>The in-game date of the last screen read — what Data → Activity files an entry under.</summary>
+        public static volatile string? LastGameDay;
+
+        /// <summary>Notes something the plugin saved (Data → Activity); written out with the next flush.</summary>
+        public static void NoteActivity(string title, string? detail, string tone, string how)
+        {
+            lock (Gate) Activity.Add(History, _lastSaveKey.Length > 0 ? _lastSaveKey : null, title, detail, tone, how, LastGameDay, DateTime.UtcNow);
+            _clubIdsDirty = true;
+        }
+
         private static volatile bool _clubIdsDirty;
 
         /// <summary>Saves newly learnt club ids (called now and then from the game thread, never per frame).</summary>

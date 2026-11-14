@@ -258,6 +258,8 @@ namespace FMMatchData.Core
         /// <summary>From 0.13.3: clubs' FM ids, learnt as FM shows them (ClubKey → id) — the id is what finds a crest in the logo packs.</summary>
         [JsonPropertyName("clubIds")] public Dictionary<string, long> ClubIds { get; set; } = new();
         /// <summary>"FM27|maccabihaifa" → the team's row in that FM's database (from its links) — see ClubIdGuess.</summary>
+        /// <summary>What was saved and when — Data → Activity (the newest last, Activity.Keep at most).</summary>
+        [JsonPropertyName("activity")] public List<ActivityEntry> Activity { get; set; } = new();
         [JsonPropertyName("clubRows")] public Dictionary<string, int> ClubRows { get; set; } = new();
         /// <summary>From 0.12.0: injuries read from the Medical Centre.</summary>
         [JsonPropertyName("injuries")] public List<StoredInjury> Injuries { get; set; } = new();
