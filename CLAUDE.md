@@ -664,6 +664,16 @@ insensitive key) — so the card, team page and report all find the meetings.
   (`src/leagueRulesPluginData.test.ts`, `UPDATE_GOLDEN=1`). A table row
   gets a rail (gold title / pos Europe, promotion / neg relegation —
   `TableRowView.Zone`) and the table a legend line (`Block.Note`).
+  **Faces & names per save** (0.16.4): the history holds every save, and
+  imported ones kept players by name alone, so one name ("Levi") carries
+  different FM ids in different saves. `Core/FaceIds.Of` looks a row's
+  player up in the save ON SCREEN (`Data._shownSave`: its squad, then its
+  matches, latest first; another save only for a name that is one person
+  everywhere) — before, the first id anywhere won and drew another man's
+  face. `Core/Tracker/DisplayNames.Apply` (run by `Data.BuildTracker`)
+  shows a player as FM's squad list names him ("Omri Glazer") while his
+  match rows stay stored — and matched by later reports — under the
+  report's name ("Glazer"); rows still open `player:<stored name>`.
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key
