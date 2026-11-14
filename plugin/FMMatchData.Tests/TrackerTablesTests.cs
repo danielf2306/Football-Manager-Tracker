@@ -131,4 +131,19 @@ public class TrackerTablesTests
         Assert.Equal((10, "1996-03-11"), (h.Players[0].Shirt, h.Players[0].BirthDate));
         Assert.Equal(2, h.Players.Count);
     }
+
+    [Fact]
+    public void ANewSaveShowsItsSquadBeforeTheFirstMatch()
+    {
+        var h = new History { Saves = { new SaveInfo { Key = "new", Name = "Maccabi Saved", GameVersion = "FM27", Club = Club } } };
+        Assert.Equal("No matches yet", TrackerBuilder.Build(h, "new", Club, null, "squad", null, "2026-07-02").Blocks.Single().Title);
+        h.Squads.Add(new StoredSquad { SaveKey = "new", Club = Club, Players = { new StoredSquadPlayer { FmId = 1, Name = "Omri Glazer", Shirt = 1, Positions = { "GK" } } } });
+        var squad = TrackerBuilder.Build(h, "new", Club, null, "squad", null, "2026-07-02");
+        Assert.Equal("1. Omri Glazer", squad.Blocks.Single(b => b.Title == "Not played yet").Lines.Single().Text);
+        Assert.DoesNotContain(TrackerBuilder.Build(h, "new", Club, null, "home", null, "2026-07-02").Blocks, b => b.Title == "No matches yet");
+        Assert.Equal("No matches yet", TrackerBuilder.Build(h, "new", Club, null, "stats", null, "2026-07-02").Blocks.Single().Title);
+        // His page opens too, with what the squad screen gave.
+        var page = TrackerBuilder.Build(h, "new", Club, null, "squad", "player:Omri Glazer", "2026-07-02");
+        Assert.Equal("GK", page.Blocks.Single(b => b.Title == "About him").Lines.Single(l => l.Text == "Position").Value);
+    }
 }
