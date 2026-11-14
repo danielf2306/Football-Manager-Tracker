@@ -648,7 +648,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   link (`history.clubRows`, per FM version; fixture
   `fm27-league-table-links`); `Data.IdOf` gives a club without a named id
   `row + gap` — certain between two known clubs with one gap, else from
-  the nearest known club within 64 rows, never crossing a known id. FM's
+  the nearest known club within 64 rows, never crossing a known id. **0.16.3:
+  the guess is switched off** — in the user's game it drew other clubs'
+  crests (the row → id gap isn't the constant the one known pair
+  suggested). `Data.IdOf` uses only ids FM named; `ClubIdGuess` stays,
+  unused, and every newly learnt pair is logged ("Crests: clubs FM named
+  — … row N = id M") so the real relation can be read off a log. FM's
   **Table zones** (0.15.0, `Core/LeagueZones`): FM's league table rows
   bind `binding/StageQualificationPlaceColorGroupId` and the legend under
   the table names the groups (`…/items0/<n>/row/{ShortName,
