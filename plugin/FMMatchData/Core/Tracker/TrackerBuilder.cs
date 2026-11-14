@@ -121,7 +121,12 @@ namespace FMMatchData.Core.Tracker
             page.Views = Tabs.Views[page.Tab].ToList();
             page.View = page.Views.Any(v => v.Id == view) ? view : page.Views[0].Id;
             // The Data tab and the Hall of Fame work before the first match too.
-            if (all.Count == 0 && open == null && page.Tab != "data" && !(page.Tab == "records" && page.View == "hof"))
+            // Before the first match the save can already hold what FM's screens gave: the squad, injuries,
+            // tables, the next matches — those tabs show it; only the match-based ones wait for a match.
+            var hasScreens = h.Squads.Any(s => s.SaveKey == saveKey) || h.Tables.Any(t => t.SaveKey == saveKey)
+                || h.Fixtures.Any(f => f.SaveKey == saveKey) || h.Brackets.Any(b => b.SaveKey == saveKey) || h.Transfers.Any(t => t.SaveKey == saveKey);
+            var needsMatches = !(hasScreens && (page.Tab is "squad" or "tables" or "home" && page.View is not ("review" or "achievements")));
+            if (all.Count == 0 && open == null && needsMatches && page.Tab != "data" && !(page.Tab == "records" && page.View == "hof"))
             {
                 page.Blocks.Add(Block.Note_("No matches yet", "Play a match — it's recorded at the final whistle. Your history from the app comes in once from import.json (see the plugin's README)."));
                 return page;
