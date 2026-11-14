@@ -200,6 +200,7 @@ namespace FMMatchData
             var clubRaw = BindPath.ValueAt(tree, "Human/Team/Name");
             var club = clubRaw != null ? Bindings.DecodeLink(clubRaw).Display : "";
             if (string.IsNullOrEmpty(club)) club = HeadToHead.LastClub;
+            if (string.IsNullOrEmpty(club)) club = Data.KnownClub;
             var today = Bindings.DecodeGameDate(BindPath.ValueAt(tree, "game/CurrentGameDate") ?? BindPath.ValueAt(tree, "game/CurrentGameDay"));
 
             var found = false;

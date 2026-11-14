@@ -96,6 +96,19 @@ namespace FMMatchData.Core.Tracker
         {
             page.Blocks.Add(Block.Note_("", "Starting a new career with a club you already have a save of? Close the old save first — the next match then starts a new one. A closed save stays here and in every \"All saves\" record; reopen it any time."));
             var saves = c.H.Saves.OrderBy(s => s.Closed).ThenByDescending(s => s.Key == c.SaveKey).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            // A new career by hand: for when FM hasn't told the plugin which club you manage yet.
+            var lastClub = c.Club.Length > 0 ? c.Club : saves.LastOrDefault()?.Club ?? "";
+            page.Blocks.Add(new Block
+            {
+                Kind = "edit",
+                Title = "Start a new save",
+                Fields =
+                {
+                    new Field { Key = "name", Label = "Save name", Value = "" },
+                    new Field { Key = "club", Label = "The club you manage", Value = lastClub },
+                },
+                Actions = { Act("Start new save", "save.new:", "pos") },
+            });
             if (saves.Count == 0) { page.Blocks.Add(Block.Note_("Saves", "No saves yet — the first recorded match makes one.")); return; }
             page.Blocks.Add(Block.Lines_("Saves", saves.Select(s => new Line
             {
@@ -250,6 +263,21 @@ namespace FMMatchData.Core.Tracker
                     var error = Profiles.Save(h, name, fmId, fields);
                     return error != null ? new ActionResult { Message = error, Tone = "neg" } : new ActionResult { Message = $"{name}'s details saved", Changed = true };
                 }
+                case "save.new":
+                {
+                    var club2 = fields.TryGetValue("club", out var cl) ? cl.Trim() : "";
+                    var name2 = fields.TryGetValue("name", out var nm) ? nm.Trim() : "";
+                    var gv = fields.TryGetValue("gameVersion", out var g) && g.Length > 0 ? g : "FM";
+                    if (club2.Length == 0) return new ActionResult { Message = "Write the club you manage.", Tone = "neg" };
+                    if (name2.Length == 0) name2 = $"{club2} ({gv})";
+                    if (h.Saves.Any(x => string.Equals(x.Name, name2, StringComparison.OrdinalIgnoreCase)))
+                        return new ActionResult { Message = $"A save is already called \"{name2}\" — give this one another name.", Tone = "neg" };
+                    var made = new SaveInfo { Key = "local-" + Guid.NewGuid().ToString("N").Substring(0, 12), Name = name2, GameVersion = gv, Club = club2 };
+                    h.Saves.Add(made);
+                    h.Playing[gv] = made.Key;
+                    h.Clubs[gv] = club2;
+                    return new ActionResult { Message = $"\"{name2}\" started — everything from now on is saved in it", Changed = true };
+                }
                 case "save.close":
                 case "save.reopen":
                 {
@@ -258,6 +286,7 @@ namespace FMMatchData.Core.Tracker
                     var close = kind == "save.close";
                     if (save.Closed == close) return new ActionResult { Message = close ? "Already closed" : "Already open", Tone = "muted" };
                     save.Closed = close;
+                    if (close) foreach (var k in h.Playing.Where(kv => kv.Value == save.Key).Select(kv => kv.Key).ToList()) h.Playing.Remove(k);
                     save.ClosedOn = close ? (fields.TryGetValue("today", out var on) ? on : save.ClosedOn) : null;
                     var name = save.Name.Length > 0 ? save.Name : save.Club;
                     return close

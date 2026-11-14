@@ -583,6 +583,7 @@ namespace FMMatchData
                 fields[key] = Refl.Get(input, "value") as string ?? "";
             var r = Data.RunAction(_club, _today, action, fields);
             Toasts.Show(r.Message, "", r.Tone);
+            if (r.Changed && action.StartsWith("save.new")) { _saveKey = null; _season = null; } // show the new save
             if (r.Changed) Go(() => { if (r.Back && _opened.Count > 0) _opened.RemoveAt(_opened.Count - 1); });
         }
 

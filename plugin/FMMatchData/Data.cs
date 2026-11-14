@@ -230,7 +230,13 @@ namespace FMMatchData
             SaveInfo? s;
             lock (Gate)
             {
-                if (SaveOverride.Length > 0)
+                // FM27 doesn't name the club you manage on most screens: the last one known stands in.
+                if (club.Length == 0) club = CurrentClub.Length > 0 ? CurrentClub : History.Clubs.GetValueOrDefault(GameVersion, "");
+                else if (History.Clubs.GetValueOrDefault(GameVersion) != club) History.Clubs[GameVersion] = club;
+                // A save started by hand in the Tracker is the one being played, until it's closed.
+                var pinned = History.Playing.TryGetValue(GameVersion, out var pk) ? History.Saves.FirstOrDefault(x => x.Key == pk && !x.Closed) : null;
+                if (pinned != null && (club.Length == 0 || ClubKey.Same(pinned.Club, club))) s = pinned;
+                else if (SaveOverride.Length > 0)
                 {
                     s = History.Saves.FirstOrDefault(x => string.Equals(x.Name, SaveOverride, StringComparison.OrdinalIgnoreCase));
                     if (s == null && create)
@@ -262,6 +268,12 @@ namespace FMMatchData
         /// <summary>A match recorded at the final whistle, filed under its save; false when already stored.</summary>
         /// <summary>The club you manage, as FM's tree names it (the Tracker window reads it twice a second).</summary>
         public static volatile string CurrentClub = "";
+
+        /// <summary>The club you manage: as FM's tree names it, else the last one known for this FM version (kept in the history).</summary>
+        public static string KnownClub
+        {
+            get { if (CurrentClub.Length > 0) return CurrentClub; lock (Gate) return History.Clubs.GetValueOrDefault(GameVersion, ""); }
+        }
 
         /// <summary>
         /// A match from the final whistle: "added", "exists", or "foreign: …" when it isn't the club
@@ -297,10 +309,12 @@ namespace FMMatchData
             {
                 var save = SaveFor(club, today, create: false);
                 if (club.Length == 0) club = save?.Club ?? "";
-                if (today != null && !fields.ContainsKey("today")) fields = new Dictionary<string, string>(fields) { ["today"] = today };
+                fields = new Dictionary<string, string>(fields) { ["gameVersion"] = GameVersion };
+                if (today != null && !fields.ContainsKey("today")) fields["today"] = today;
                 r = Core.Tracker.TrackerActions.Run(History, save?.Key ?? "", club, action, fields);
             }
             if (r.Changed) Persist();
+            if (action.StartsWith("save.new") && r.Changed && History.Clubs.TryGetValue(GameVersion, out var started)) CurrentClub = started;
             Plugin.Log.LogInfo($"[tracker] {action}: {r.Message}");
             return r;
         }

@@ -249,6 +249,10 @@ namespace FMMatchData.Core
         [JsonPropertyName("hallOfFame")] public List<HofEntry> HallOfFame { get; set; } = new();
         /// <summary>From 0.11.0: players' own details (birth date, position, shirt, nation).</summary>
         [JsonPropertyName("players")] public List<PlayerProfile> Players { get; set; } = new();
+        /// <summary>From 0.13.1: per FM version ("FM27"), the save started by hand in the Tracker (Data → Saves) —
+        /// the one FM is playing until it's closed — and the club you manage, kept for the screens that don't name it.</summary>
+        [JsonPropertyName("playing")] public Dictionary<string, string> Playing { get; set; } = new();
+        [JsonPropertyName("clubs")] public Dictionary<string, string> Clubs { get; set; } = new();
         /// <summary>From 0.12.0: injuries read from the Medical Centre.</summary>
         [JsonPropertyName("injuries")] public List<StoredInjury> Injuries { get; set; } = new();
     }

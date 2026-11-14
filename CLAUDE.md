@@ -584,6 +584,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   version starts its own save at its first match instead of joining the
   old one (whose last match may well be before the new career's date);
   the closed save stays in the picker ("· closed") and every All-saves record.
+  **Starting one by hand** (0.13.1): FM27 doesn't bind `Human/Team/Name` on
+  most screens, so before the first Team Selection the plugin doesn't know
+  the club and no screen can open a save ("squad: no save found"). Data →
+  Saves has a "Start a new save" form (name + club → `save.new:`), which
+  pins the save as the one played for this FM version (`history.playing`,
+  dropped when it's closed; `Data.SaveFor` prefers the pin) and remembers
+  the club (`history.clubs`, `Data.KnownClub` — the fallback wherever the
+  tree doesn't name it).
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key

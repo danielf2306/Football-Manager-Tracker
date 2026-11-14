@@ -54,6 +54,7 @@ public class SaveCloseTests
         var h = Career();
         var page = TrackerBuilder.Build(h, "old", Club, null, "data", null, "2026-11-14");
         Assert.Equal("saves", page.View);
+        Assert.Equal("save.new:", page.Blocks.Single(b => b.Title == "Start a new save").Actions.Single().Action);
         var line = page.Blocks.Single(b => b.Title == "Saves").Lines.Single();
         Assert.Equal(("Maccabi Rebuild", "save.close:old", "now playing"), (line.Text, line.Actions.Single().Action, line.Value));
         h.Saves[0].Closed = true;
@@ -61,5 +62,22 @@ public class SaveCloseTests
         Assert.Equal(("save.reopen:old", "muted"), (line.Actions.Single().Action, line.Tone));
         var edit = TrackerBuilder.Build(h, "old", Club, null, "data", "save:old", "2026-11-14").Blocks.Single(b => b.Kind == "edit");
         Assert.Equal("Maccabi Rebuild", edit.Fields.Single().Value);
+    }
+
+    [Fact]
+    public void ANewSaveStartedByHandIsPinnedUntilClosed()
+    {
+        var h = Career();
+        var none = TrackerActions.Run(h, "old", Club, "save.new:", new Dictionary<string, string> { ["club"] = " ", ["gameVersion"] = "FM27" });
+        Assert.Equal("neg", none.Tone);
+        var r = TrackerActions.Run(h, "old", Club, "save.new:", new Dictionary<string, string> { ["name"] = "", ["club"] = Club, ["gameVersion"] = "FM27" });
+        Assert.True(r.Changed);
+        var made = h.Saves.Last();
+        Assert.Equal(("Maccabi Haifa (FM27)", Club, "FM27"), (made.Name, made.Club, made.GameVersion));
+        Assert.Equal((made.Key, Club), (h.Playing["FM27"], h.Clubs["FM27"]));
+        // The same name again is refused; closing the save drops the pin.
+        Assert.Equal("neg", TrackerActions.Run(h, "old", Club, "save.new:", new Dictionary<string, string> { ["club"] = Club, ["gameVersion"] = "FM27" }).Tone);
+        TrackerActions.Run(h, "old", Club, "save.close:" + made.Key, new Dictionary<string, string>());
+        Assert.Empty(h.Playing);
     }
 }
