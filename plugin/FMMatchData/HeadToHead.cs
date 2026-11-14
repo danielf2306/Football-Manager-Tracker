@@ -30,6 +30,8 @@ namespace FMMatchData
         private static IntPtr _tree;
         private static DateTime _lastCheck = DateTime.MinValue, _lastRead = DateTime.MinValue, _nextSearch = DateTime.MinValue;
         private static bool _onScreen, _failedLogged, _autoOpenedFor;
+        /// <summary>Is the element part of this window? (ListSweep leaves our own scroll bars alone.)</summary>
+        internal static bool Owns(object e) => _overlay != null && GameUi.Inside(e, _overlay);
 
         // What's on screen, and what was fetched for it (written by the fetch task, read on the game thread).
         private static string _opponent = "", _venue = "", _shownKey = "";

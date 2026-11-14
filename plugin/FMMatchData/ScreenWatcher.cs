@@ -110,6 +110,13 @@ namespace FMMatchData
                 Safe(() => Read(__instance, "key"), "reading the screen");
                 return;
             }
+            // A list being read whole (ListSweep) has the screen to itself until it is done.
+            if (ListSweep.Active)
+            {
+                if (ListSweep.ActiveOn(TreeKey(__instance))) ListSweep.Tick(__instance, Keep);
+                else ListSweep.ExpireIfStale();
+                return;
+            }
             var p = _pending;
             if (p == null) { AutoRead(__instance); return; }
             var now = DateTime.UtcNow;
@@ -192,6 +199,8 @@ namespace FMMatchData
         }
 
         /// <summary>Reads the screen and stores what it shows; true when a table or a cup round waits for a second read to agree.</summary>
+        private static long TreeKey(object tree) => Refl.Get(tree, "Pointer") is IntPtr ptr ? ptr.ToInt64() : 0;
+
         private static bool Read(object tree, string trigger, List<string>? collected = null)
         {
             var waiting = false;
@@ -253,14 +262,17 @@ namespace FMMatchData
             if (SquadParser.ParseSquad(lines) is { } squad)
             {
                 found = true;
-                if (trigger == "key" || Schedule.Stable("squad", System.Text.Json.JsonSerializer.Serialize(squad.Players)))
+                // FM binds only the rows on screen: the list is scrolled through once and stored whole.
+                if (ListSweep.Begin(TreeKey(tree), $"squad|{today}", trigger, club ?? "", today)) ListSweep.Offer(squad);
+                else if (trigger == "key" || Schedule.Stable("squad", System.Text.Json.JsonSerializer.Serialize(squad.Players)))
                     Show(Data.ApplySquad(squad, club ?? "", today), trigger);
                 else waiting = true;
             }
             if (SquadParser.ParseTransferHistory(lines) is { } transfers)
             {
                 found = true;
-                if (trigger == "key" || Schedule.Stable($"transfers:{transfers.Season}", System.Text.Json.JsonSerializer.Serialize(transfers.Transfers)))
+                if (ListSweep.Begin(TreeKey(tree), $"transfers|{transfers.Season}|{today}", trigger, club ?? "", today)) ListSweep.Offer(transfers);
+                else if (trigger == "key" || Schedule.Stable($"transfers:{transfers.Season}", System.Text.Json.JsonSerializer.Serialize(transfers.Transfers)))
                     Show(Data.ApplyTransfers(transfers, club ?? "", today), trigger);
                 else waiting = true;
             }
@@ -291,14 +303,14 @@ namespace FMMatchData
 
         // Read by itself, a screen says something only when it saved something new; on the key
         // it also says "already saved" / "not saved", so a press always gets an answer.
-        private static void Show(ScreenResult r, string trigger)
+        internal static void Show(ScreenResult r, string trigger)
         {
             var quiet = trigger != "key" && r.Tone == "muted";
             if (!(quiet && trigger == "auto" && r.Toast == "Already saved")) Plugin.Log.LogInfo($"Screens ({trigger}): {r.Log}");
             if (r.Toast != null && !quiet) Toasts.Show(r.Toast, r.Detail, r.Tone);
         }
 
-        private static void Show(StandingsResult r, string trigger)
+        internal static void Show(StandingsResult r, string trigger)
         {
             if (trigger == "key" || r.Status == "done") Plugin.Log.LogInfo($"Screens ({trigger}): {r.Log}");
             if (r.Status == "unchanged") { if (trigger == "key") Toasts.Show("Already saved", r.Log, "muted"); return; }

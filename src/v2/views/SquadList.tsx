@@ -173,15 +173,23 @@ export const SquadList = React.memo(function SquadList({
   );
 
   if (players.length === 0) {
+    // Before the first match the squad FM lists (the plugin's read) is all there is.
     return (
       <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6">
-        <KpiTile>
-          <EmptyState
-            icon={<span>👥</span>}
-            title="No players yet"
-            description="Upload a match to populate the squad."
-          />
-        </KpiTile>
+        <NotPlayedYet
+          saveId={saveId}
+          players={players}
+          onSelectPlayer={onSelectPlayer}
+          empty={
+            <KpiTile>
+              <EmptyState
+                icon={<span>👥</span>}
+                title="No players yet"
+                description="Upload a match to populate the squad."
+              />
+            </KpiTile>
+          }
+        />
       </div>
     );
   }
@@ -277,11 +285,11 @@ type SquadMember = { id: number; name: string; position: string | null; shirt_nu
 /** Squad players FM lists who haven't played this season (a reserve
  *  keeper, a new signing) — from the plugin's last squad read. Tapping one
  *  opens his card, so a missing birth date can be added. */
-function NotPlayedYet({ saveId, players, onSelectPlayer }: { saveId: number; players: SquadPlayer[]; onSelectPlayer?: (p: SquadPlayer) => void }) {
+function NotPlayedYet({ saveId, players, onSelectPlayer, empty = null }: { saveId: number; players: SquadPlayer[]; onSelectPlayer?: (p: SquadPlayer) => void; empty?: React.ReactNode }) {
   const { data } = useFetch<{ players: SquadMember[] }>(`/api/saves/${saveId}/squad-members`);
   const played = React.useMemo(() => new Set(players.map((p) => p.name)), [players]);
   const rest = (data?.players ?? []).filter((m) => !played.has(m.name) && !m.retired);
-  if (rest.length === 0) return null;
+  if (rest.length === 0) return <>{empty}</>;
   return (
     <div className="mt-4">
       <span className="block text-[12px] font-bold uppercase tracking-[0.13em] mb-2" style={{ color: 'var(--ink-3)' }}>

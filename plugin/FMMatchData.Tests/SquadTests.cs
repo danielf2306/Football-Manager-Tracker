@@ -81,6 +81,26 @@ public class SquadTests
     }
 
     [Fact]
+    public void APlayerOutOnLoanIsNotInTheSquadThoughFmListsHim()
+    {
+        // FM's squad list keeps showing a player who is out on loan (Kenji Gorré at Baltika).
+        var h = new History();
+        var loaned = RealSquad().Players[3];
+        var loan = new TransferHistory { Season = "2026/27", Transfers = { new ScreenTransfer { Direction = "out", Type = "Loan Out", Loan = true, Name = loaned.Name, Club = "Baltika", Date = "2026-07-23" } } };
+        // The squad was read first (he's in), then the Transfer History: he leaves, though the loan began before the read.
+        Squads.ApplySquad(h, "s1", "Maccabi Haifa", RealSquad(), "2026-07-24");
+        Squads.ApplyTransfers(h, "s1", loan, "2026-07-24");
+        Assert.DoesNotContain(h.Squads.Single().Players, p => p.FmId == loaned.FmId);
+        // Later squad reads still list him: he stays out, and nobody "joins".
+        var again = Squads.ApplySquad(h, "s1", "Maccabi Haifa", RealSquad(), "2026-09-01");
+        Assert.Equal("unchanged", again.Status);
+        Assert.Equal(24, h.Squads.Single().Players.Count);
+        // The season after, the list has him back.
+        Squads.ApplySquad(h, "s1", "Maccabi Haifa", RealSquad(), "2027-07-05");
+        Assert.Contains(h.Squads.Single().Players, p => p.FmId == loaned.FmId);
+    }
+
+    [Fact]
     public void OneNewPlayerJoins()
     {
         var h = new History();

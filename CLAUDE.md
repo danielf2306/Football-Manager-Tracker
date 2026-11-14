@@ -619,6 +619,17 @@ insensitive key) — so the card, team page and report all find the meetings.
   SeasonTransfers{In,Out}Players` — arrivals are NOT the lower number),
   the club at `<col>/1/Club/ShortName`. `binding/Fee` is in £ while FM
   shows € (429516 → "€500K"); fees are still written raw.
+  **Whole lists** (0.14.0, `ListSweep.cs`, `[Screens] ReadWholeLists`):
+  FM binds only the rows on screen, so the squad and the Transfer History
+  are swept once per screen and game day (always on INS): every vertical
+  `Scroller` on FM's screen is moved top to bottom (0.3 s a step), the
+  rows of each step are collected, the bars put back, and the union stored
+  once. Auto-reading waits while a sweep runs. **Out on loan**: FM's squad
+  list still shows a loaned-out player, so `Squads.Away` (his latest
+  Transfer History move is a departure of the running season, until
+  30 June) keeps him out of the stored squad and drops him when the
+  transfers arrive. The app's Squad tab shows the plugin's squad read
+  before the first match (`NotPlayedYet` in the empty state).
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key
