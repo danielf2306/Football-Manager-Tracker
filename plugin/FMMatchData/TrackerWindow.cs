@@ -565,7 +565,7 @@ namespace FMMatchData
         }
 
         private static bool NeedsConfirm(string action) =>
-            action.StartsWith("merge:") || action.StartsWith("match.delete:") || action.StartsWith("hof.delete:");
+            action.StartsWith("merge:") || action.StartsWith("match.delete:") || action.StartsWith("hof.delete:") || action.StartsWith("save.close:");
 
         /// <summary>A button was clicked: the form's text boxes go with it; a merge / delete asks for a second click.</summary>
         private static void Run(string action)

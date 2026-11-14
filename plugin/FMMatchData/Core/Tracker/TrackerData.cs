@@ -37,6 +37,9 @@ namespace FMMatchData.Core.Tracker
                         return l;
                     })));
                     return;
+                case "saves":
+                    SavesView(page, c);
+                    return;
                 case "aliases":
                     if (c.H.NameAliases.Count == 0) { page.Blocks.Add(Block.Note_("Remembered names", "None yet — every merge is remembered here, so a later match under the old name lands on the right player.")); return; }
                     page.Blocks.Add(Block.Lines_("A match under the name on the left is saved under the one on the right", c.H.NameAliases.OrderBy(kv => kv.Key, StringComparer.Ordinal)
@@ -73,6 +76,56 @@ namespace FMMatchData.Core.Tracker
                 Sub = $"{t.Apps} apps{(t.FmId != null ? " · FM id " + t.FmId : "")}{(DataFixes.SurnameMatch(t.Name, name) ? " · same surname" : "")}",
                 Actions = { Act("Merge into this", $"merge:{t.Name}|{name}", "pos") },
             })));
+        }
+
+        // ── Saves: close a finished career, reopen it, rename ───────────
+
+        private static string SaveSummary(History h, SaveInfo s)
+        {
+            var ms = h.Matches.Where(m => m.SaveKey == s.Key).ToList();
+            var last = ms.Select(m => m.Date).Where(d => d != null).OrderByDescending(d => d, StringComparer.Ordinal).FirstOrDefault();
+            return string.Join(" · ", new[]
+            {
+                s.GameVersion.Length > 0 ? s.GameVersion : null, s.Club.Length > 0 ? s.Club : null, $"{ms.Count} matches",
+                last != null ? "last " + DayDate(last) + " " + last.Substring(0, 4) : null,
+                s.Closed ? "closed" + (s.ClosedOn != null ? " " + DayDate(s.ClosedOn) : "") : null,
+            }.Where(x => x != null));
+        }
+
+        private static void SavesView(TrackerPage page, Ctx c)
+        {
+            page.Blocks.Add(Block.Note_("", "Starting a new career with a club you already have a save of? Close the old save first — the next match then starts a new one. A closed save stays here and in every \"All saves\" record; reopen it any time."));
+            var saves = c.H.Saves.OrderBy(s => s.Closed).ThenByDescending(s => s.Key == c.SaveKey).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            if (saves.Count == 0) { page.Blocks.Add(Block.Note_("Saves", "No saves yet — the first recorded match makes one.")); return; }
+            page.Blocks.Add(Block.Lines_("Saves", saves.Select(s => new Line
+            {
+                Text = s.Name.Length > 0 ? s.Name : s.Club,
+                Sub = SaveSummary(c.H, s),
+                Tone = s.Closed ? "muted" : s.Key == c.SaveKey ? "gold" : null,
+                Value = s.Key == c.SaveKey && !s.Closed ? "now playing" : null,
+                Open = "save:" + s.Key,
+                Actions = { s.Closed ? Act("Reopen", "save.reopen:" + s.Key, "pos") : Act("Close", "save.close:" + s.Key, "neg") },
+            })));
+        }
+
+        private static void SavePage(TrackerPage page, Ctx c, string key)
+        {
+            page.Detail = true;
+            var s = c.H.Saves.FirstOrDefault(x => x.Key == key);
+            if (s == null) { page.Title = "Save"; page.Blocks.Add(Block.Note_("", "That save is no longer there.")); return; }
+            page.Title = s.Name.Length > 0 ? s.Name : s.Club;
+            page.Subtitle = SaveSummary(c.H, s);
+            page.Blocks.Add(new Block
+            {
+                Kind = "edit",
+                Title = "Rename",
+                Fields = { new Field { Key = "name", Label = "Save name", Value = s.Name } },
+                Actions =
+                {
+                    Act("Save name", "save.rename:" + s.Key, "pos"),
+                    s.Closed ? Act("Reopen this save", "save.reopen:" + s.Key, "pos") : Act("Close this save", "save.close:" + s.Key, "neg"),
+                },
+            });
         }
 
         /// <summary>The edit form under a match.</summary>
@@ -196,6 +249,31 @@ namespace FMMatchData.Core.Tracker
                     long? fmId = long.TryParse(id, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : null;
                     var error = Profiles.Save(h, name, fmId, fields);
                     return error != null ? new ActionResult { Message = error, Tone = "neg" } : new ActionResult { Message = $"{name}'s details saved", Changed = true };
+                }
+                case "save.close":
+                case "save.reopen":
+                {
+                    var save = h.Saves.FirstOrDefault(x => x.Key == arg);
+                    if (save == null) return new ActionResult { Message = "That save is no longer there.", Tone = "neg" };
+                    var close = kind == "save.close";
+                    if (save.Closed == close) return new ActionResult { Message = close ? "Already closed" : "Already open", Tone = "muted" };
+                    save.Closed = close;
+                    save.ClosedOn = close ? (fields.TryGetValue("today", out var on) ? on : save.ClosedOn) : null;
+                    var name = save.Name.Length > 0 ? save.Name : save.Club;
+                    return close
+                        ? new ActionResult { Message = $"\"{name}\" closed — your next match with {save.Club} starts a new save", Tone = "muted", Changed = true }
+                        : new ActionResult { Message = $"\"{name}\" reopened", Changed = true };
+                }
+                case "save.rename":
+                {
+                    var save = h.Saves.FirstOrDefault(x => x.Key == arg);
+                    var name = fields.TryGetValue("name", out var typed) ? typed.Trim() : "";
+                    if (save == null) return new ActionResult { Message = "That save is no longer there.", Tone = "neg" };
+                    if (name.Length == 0) return new ActionResult { Message = "Give the save a name.", Tone = "neg" };
+                    if (h.Saves.Any(x => x.Key != arg && string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)))
+                        return new ActionResult { Message = $"Another save is already called \"{name}\".", Tone = "neg" };
+                    save.Name = name;
+                    return new ActionResult { Message = $"Renamed to \"{name}\"", Changed = true };
                 }
                 case "hof.delete":
                     return DataFixes.DeleteHof(h, arg)

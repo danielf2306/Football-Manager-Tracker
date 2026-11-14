@@ -14,6 +14,9 @@ namespace FMMatchData.Core
         [JsonPropertyName("name")] public string Name { get; set; } = "";
         [JsonPropertyName("gameVersion")] public string GameVersion { get; set; } = "";
         [JsonPropertyName("club")] public string Club { get; set; } = "";
+        /// <summary>From 0.13.0: a finished career — kept and shown, but never picked as the save FM is playing.</summary>
+        [JsonPropertyName("closed")] public bool Closed { get; set; }
+        [JsonPropertyName("closedOn")] public string? ClosedOn { get; set; }
     }
 
     public sealed class StoredPlayer
