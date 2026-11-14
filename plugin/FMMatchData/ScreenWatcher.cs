@@ -198,6 +198,7 @@ namespace FMMatchData
             var raw = collected ?? BindPath.Collect(tree, Keep);
             var lines = Bindings.Parse(raw);
             var clubRaw = BindPath.ValueAt(tree, "Human/Team/Name");
+            if (long.TryParse(BindPath.ValueAt(tree, "Human/Team/UniqueId"), out var clubId) && clubId > 0) Data.CurrentClubId = clubId;
             var club = clubRaw != null ? Bindings.DecodeLink(clubRaw).Display : "";
             if (string.IsNullOrEmpty(club)) club = HeadToHead.LastClub;
             if (string.IsNullOrEmpty(club)) club = Data.KnownClub;

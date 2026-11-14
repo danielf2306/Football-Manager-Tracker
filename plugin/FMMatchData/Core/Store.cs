@@ -253,6 +253,8 @@ namespace FMMatchData.Core
         /// the one FM is playing until it's closed — and the club you manage, kept for the screens that don't name it.</summary>
         [JsonPropertyName("playing")] public Dictionary<string, string> Playing { get; set; } = new();
         [JsonPropertyName("clubs")] public Dictionary<string, string> Clubs { get; set; } = new();
+        /// <summary>From 0.13.3: clubs' FM ids, learnt as FM shows them (ClubKey → id) — the id is what finds a crest in the logo packs.</summary>
+        [JsonPropertyName("clubIds")] public Dictionary<string, long> ClubIds { get; set; } = new();
         /// <summary>From 0.12.0: injuries read from the Medical Centre.</summary>
         [JsonPropertyName("injuries")] public List<StoredInjury> Injuries { get; set; } = new();
     }

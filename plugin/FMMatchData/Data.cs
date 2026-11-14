@@ -192,7 +192,7 @@ namespace FMMatchData
                     return new RowVisual(null, null, FmIdOf(open.Substring(7)) is long fm ? Images.Face(fm) : null);
             }
             if (string.IsNullOrEmpty(club)) return default;
-            return new RowVisual(Images.Crest(club), ClubColors.Of(club), null);
+            return new RowVisual(Images.Crest(club, IdOf(club!)), ClubColors.Of(club), null);
         }
 
         private static List<RealRecord> ReadRealFile(string path)
@@ -231,8 +231,15 @@ namespace FMMatchData
             lock (Gate)
             {
                 // FM27 doesn't name the club you manage on most screens: the last one known stands in.
-                if (club.Length == 0) club = CurrentClub.Length > 0 ? CurrentClub : History.Clubs.GetValueOrDefault(GameVersion, "");
-                else if (History.Clubs.GetValueOrDefault(GameVersion) != club) History.Clubs[GameVersion] = club;
+                if (club.Length == 0) club = CurrentClub.Length > 0 ? CurrentClub : ClubOfId(CurrentClubId) ?? History.Clubs.GetValueOrDefault(GameVersion, "");
+                // Still unknown, and this FM version has exactly one open save: that's the one (a career just started).
+                if (club.Length == 0)
+                {
+                    var open = History.Saves.Where(x => !x.Closed && x.GameVersion == GameVersion && x.Club.Length > 0).ToList();
+                    if (open.Count == 1) club = open[0].Club;
+                }
+                if (club.Length > 0 && History.Clubs.GetValueOrDefault(GameVersion) != club) History.Clubs[GameVersion] = club;
+                if (club.Length > 0 && CurrentClubId > 0) LearnClub(club, CurrentClubId);
                 // A save started by hand in the Tracker is the one being played, until it's closed.
                 var pinned = History.Playing.TryGetValue(GameVersion, out var pk) ? History.Saves.FirstOrDefault(x => x.Key == pk && !x.Closed) : null;
                 if (pinned != null && (club.Length == 0 || ClubKey.Same(pinned.Club, club))) s = pinned;
@@ -268,6 +275,37 @@ namespace FMMatchData
         /// <summary>A match recorded at the final whistle, filed under its save; false when already stored.</summary>
         /// <summary>The club you manage, as FM's tree names it (the Tracker window reads it twice a second).</summary>
         public static volatile string CurrentClub = "";
+
+        /// <summary>FM's id of the club you manage (Human/Team/UniqueId — bound at the root of FM27's trees, unlike its name).</summary>
+        public static long CurrentClubId;
+
+        private static string? ClubOfId(long id)
+        {
+            if (id <= 0) return null;
+            var key = History.ClubIds.FirstOrDefault(kv => kv.Value == id).Key;
+            if (key == null) return null;
+            return History.Saves.Select(x => x.Club).FirstOrDefault(c => c.Length > 0 && ClubKey.Of(c) == key);
+        }
+
+        /// <summary>Remembers a club's FM id (ours, the next opponent's) — it finds the crest in a logo pack named by id.</summary>
+        public static void LearnClub(string club, long id)
+        {
+            var key = ClubKey.Of(club);
+            if (key.Length == 0 || id <= 0) return;
+            lock (Gate)
+            {
+                if (History.ClubIds.TryGetValue(key, out var had) && had == id) return;
+                History.ClubIds[key] = id;
+            }
+            _clubIdsDirty = true;
+        }
+
+        private static volatile bool _clubIdsDirty;
+
+        /// <summary>Saves newly learnt club ids (called now and then from the game thread, never per frame).</summary>
+        public static void FlushLearnt() { if (_clubIdsDirty) { _clubIdsDirty = false; Persist(); } }
+
+        private static long? IdOf(string club) { lock (Gate) return History.ClubIds.TryGetValue(ClubKey.Of(club), out var id) ? id : null; }
 
         /// <summary>The club you manage: as FM's tree names it, else the last one known for this FM version (kept in the history).</summary>
         public static string KnownClub
