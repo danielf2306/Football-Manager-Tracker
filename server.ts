@@ -11852,11 +11852,16 @@ pluginRouter.post('/screens', async (req, res) => {
     const target = await resolvePluginTarget(req.body, req.headers['user-agent']);
     if ('error' in target) return res.status(409).json({ error: target.error });
     const lines = Array.isArray(req.body?.lines) ? req.body.lines.filter((l: unknown): l is string => typeof l === 'string') : [];
-    const screens = parseScreen(filterScreenLines(parseBindingLines(lines)));
-    if (screens.length === 0) return res.json({ status: 'ignored', reason: 'no known screen in these lines' });
+    const kept = filterScreenLines(parseBindingLines(lines));
+    const screens = parseScreen(kept);
+    // A player's profile: the one screen with his birth date and nation.
+    const { parsePlayerProfile } = await import('./src/pluginProfile.js');
+    const profile = parsePlayerProfile(kept);
+    if (screens.length === 0 && !profile) return res.json({ status: 'ignored', reason: 'no known screen in these lines' });
 
     const baseId = typeof req.body?.eventId === 'string' ? req.body.eventId.trim().slice(0, 180) : '';
     const results: any[] = [];
+    if (profile) results.push(await logScreenImport('player_profile', baseId ? `${baseId}:player_profile` : undefined, target, await importProfileScreen(target, profile)));
     for (const screen of screens) {
       // One screen can hold several tables (a cup's groups) — each its own event.
       const part = screen.kind === 'league_table' && screen.group ? `:${screen.group}` : '';
@@ -11963,9 +11968,10 @@ async function importPlayerStatsScreen(target: PluginTarget, screen: PlayerMatch
 
 /** Squad / transfer reads that changed something go into the inbox too, so
  *  the app's plugin screen shows them (an unchanged re-read stays out). */
-async function logScreenImport(kind: 'squad' | 'transfers', eventId: string | undefined, target: PluginTarget, result: any) {
+async function logScreenImport(kind: 'squad' | 'transfers' | 'player_profile', eventId: string | undefined, target: PluginTarget, result: any) {
   const changed = kind === 'squad'
     ? (Number(result?.updated) || 0) + (result?.added?.length ?? 0) > 0
+    : kind === 'player_profile' ? (result?.changes?.length ?? 0) > 0 || !!result?.created
     : (result?.added?.length ?? 0) > 0;
   if (!changed) return result;
   try {
@@ -12323,6 +12329,59 @@ async function findOrCreatePlayer(name: string, extra: { fmId?: number | null; f
     name, extra.fmId ?? null, extra.fullName && extra.fullName !== name ? extra.fullName : null, extra.shirtNumber ?? null, extra.position ?? null, extra.secondary ?? null,
   );
   return { id: Number(r.lastInsertRowid), created: true };
+}
+
+const PLAYER_PROFILE_COLUMNS = new Set(['fm_id', 'full_name', 'birth_date', 'nation', 'shirt_number', 'position', 'secondary_positions']);
+
+/** A player's profile screen → his card: birth date, nation, positions,
+ *  shirt number, FM id, full name (planProfile — FM's values win). Only our
+ *  own players: the profile names our club, or the save already knows him —
+ *  a player you're scouting is never added. */
+async function importProfileScreen(target: PluginTarget, profile: import('./src/pluginProfile.js').PlayerProfileScreen) {
+  const { planProfile } = await import('./src/pluginProfile.js');
+  const saveId = await saveIdOfSeason(target);
+  const season = await ourSeasonTeam(target.seasonId);
+  const ours = !!profile.club && !!season?.team_name && clubKey(profile.club) === clubKey(season.team_name);
+  const known = await saveKnownPlayers(target, saveId, [profile.fmId]);
+  const pair = matchPlayers([{ name: profile.name, fullName: profile.fullName, fmId: profile.fmId }], known).get(0);
+  let playerId = pair ?? null;
+  let created = false;
+  if (playerId == null) {
+    if (!ours) return { kind: 'player_profile', status: 'ignored', player: profile.name, reason: `${profile.name} isn't one of this save's players`, changes: [] };
+    const r = await findOrCreatePlayer(profile.name, { fmId: profile.fmId, fullName: profile.fullName });
+    if (!r) return { kind: 'player_profile', status: 'ignored', player: profile.name, reason: `another player is already called ${profile.name}`, changes: [] };
+    playerId = r.id;
+    created = r.created;
+  }
+  const row = await db.get('SELECT name, fm_id, full_name, birth_date, nation, position, secondary_positions, shirt_number FROM players WHERE id = ?', playerId) as any;
+  const plan = planProfile(profile, {
+    name: row.name, fmId: row.fm_id != null ? Number(row.fm_id) : null, fullName: row.full_name ?? null, birthDate: row.birth_date ?? null,
+    nation: row.nation ?? null, position: row.position ?? null, secondaryPositions: row.secondary_positions ?? null,
+    shirtNumber: row.shirt_number != null ? Number(row.shirt_number) : null,
+  });
+  const cols = Object.keys(plan.set).filter((c) => PLAYER_PROFILE_COLUMNS.has(c));
+  if (plan.set.fm_id != null) {
+    const owner = await db.get('SELECT id FROM players WHERE fm_id = ? AND id != ?', plan.set.fm_id, playerId) as any;
+    if (owner) cols.splice(cols.indexOf('fm_id'), 1);
+  }
+  if (cols.length > 0) {
+    await db.run(`UPDATE players SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...cols.map((c) => plan.set[c]), playerId);
+    if (cols.includes('shirt_number')) {
+      await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE player_name = ?', plan.set.shirt_number, row.name).catch(() => {});
+    }
+  }
+  try {
+    const { sendPush } = await import('./src/push.js');
+    if (cols.includes('birth_date')) {
+      // The "no birth date" alert that named him has nothing left to ask for.
+      const { sweepResolvedBirthDatePushes } = await import('./src/pushTriggers.js');
+      await sweepResolvedBirthDatePushes(db);
+    }
+    const { playerProfileMessage } = await import('./src/pluginPushes.js');
+    const msg = saveId ? playerProfileMessage({ saveId, name: row.name, changes: plan.changes }, season?.team_color ?? null) : null;
+    if (msg) await sendPush(db, msg);
+  } catch (err: any) { console.warn('[plugin] profile push failed:', err.message); }
+  return { kind: 'player_profile', status: 'done', player: row.name, created, changes: plan.changes };
 }
 
 const PLAYER_SQUAD_COLUMNS = new Set(['fm_id', 'full_name', 'shirt_number', 'position', 'secondary_positions']);

@@ -74,7 +74,9 @@ function expected() {
     const mapIso = iso.startsWith('GB-') ? 'GB' : iso;
     if (where[mapIso]) names[name] = mapIso;
   }
-  return { width: VIEW_W, height: VIEW_H, places: where, shapes: shapes(), names };
+  // Every spelling → the ISO its flag is filed under (England keeps its own:
+  // Data/flags/GB-ENG.png, drawn by scripts/render_plugin_flags.mjs).
+  return { width: VIEW_W, height: VIEW_H, places: where, shapes: shapes(), names, flags: countryIsoTable() };
 }
 
 const svg = () =>
@@ -99,6 +101,11 @@ describe('the plugin\'s world map', () => {
     expect(readFileSync(file, 'utf8') === svg(), HOW).toBe(true);
     expect(existsSync(join(DIR, 'worldmap.png')), HOW).toBe(true);
     for (const iso of Object.keys(shapes())) expect(existsSync(join(DIR, 'worldmap', `${iso}.png`)), `${iso} — ${HOW}`).toBe(true);
+  });
+
+  it('every country has its flag picture', () => {
+    const how = 'node scripts/render_plugin_flags.mjs <flag-icons folder>';
+    for (const iso of new Set(Object.values(countryIsoTable()))) expect(existsSync(join(DIR, 'flags', `${iso}.png`)), `${iso} — ${how}`).toBe(true);
   });
 
   // The same steps in Core/WorldMap.Shade (WorldMapTests.cs).

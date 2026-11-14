@@ -133,6 +133,8 @@ namespace FMMatchData.Core.Tracker
             }
 
             var ctx = new Ctx { H = h, SaveKey = saveKey, Club = club, Season = season, All = all, Ms = inSeason, Today = today, Real = real ?? Array.Empty<RealRecord>() };
+            // A player's age is his age "now" in the save shown: the game date, else the save's last match.
+            ctx.AgeDay = today ?? all.Select(m => m.Date).Where(d => !string.IsNullOrEmpty(d)).OrderBy(d => d, StringComparer.Ordinal).LastOrDefault();
             if (open != null && OpenPage(page, ctx, open)) return page;
             switch (page.Tab, page.View)
             {

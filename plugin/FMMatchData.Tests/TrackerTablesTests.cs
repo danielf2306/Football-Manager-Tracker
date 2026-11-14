@@ -118,7 +118,7 @@ public class TrackerTablesTests
         Assert.True(ok.Changed);
         var after = Page(open: "player:Kani", h: h);
         var lines = after.Blocks.Single(b => b.Title == "About him").Lines;
-        Assert.Equal("11 Mar 1996 · 30", lines.Single(l => l.Text == "Born").Value);
+        Assert.Equal("11 Mar 1996 · age 30", lines.Single(l => l.Text == "Born").Value);
         Assert.Equal("#10", lines.Single(l => l.Text == "Shirt").Value);
         Assert.Contains("age 30", after.Subtitle);
     }

@@ -272,6 +272,22 @@ export function squadUpdateMessage(
   };
 }
 
+/** A player's profile screen filled in his card (birth date, nation, positions, shirt). */
+export function playerProfileMessage(
+  u: { saveId: number; name: string; changes: string[] },
+  teamColor: string | null,
+): PushMessage | null {
+  if (u.changes.length === 0) return null;
+  return {
+    eventKey: `profile:${u.saveId}:${u.name}:${u.changes.join('|')}`,
+    category: 'player_profile',
+    title: `🪪 ${u.name} — details updated`,
+    body: u.changes.join(' · ') + '.',
+    data: { saveId: String(u.saveId), playerName: u.name },
+    teamColor: teamColor ?? undefined,
+  };
+}
+
 /** Many transfers at once (a first read of a season's Transfer History):
  *  one summary instead of a push per player. */
 export function transfersSyncedMessage(

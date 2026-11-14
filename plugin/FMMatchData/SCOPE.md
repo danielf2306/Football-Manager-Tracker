@@ -59,5 +59,7 @@ Records, Projections, Lineup & Partnerships, Rivals, Stadiums).
 | All saves (0.19.0) | Career (Career Universe: every save added up, each save's record, leaderboards with a player merged across saves, biggest wins, opponents met most) · Players (Player Universe: everyone, with a search box) · Nations (Career Atlas: players per country, each once — a world map with each country painted as in the app — 0.19.2 — then bars and lists) |
 | Opened from a row | a match · a player (+ his details, editable — 0.11.0; read from his FM profile + injuries — 0.12.0) · a club (+ the real-world record and every save — 0.11.0) · a manager (Rival stats / Manager profile) · a stadium |
 
+0.20.0: every player row carries his nation's flag (built-in pictures), and a birth date shows his age on the save's current day.
+
 Not ported (user's decision, 0.19.0): the **season article** — it is Claude-written,
 and without the server there's no model to write it. It stays in the web app.

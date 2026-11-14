@@ -163,8 +163,8 @@ namespace FMMatchData.Core.Tracker
                 },
             });
             var profile = Profiles.Find(c.H, t.Name, t.FmId);
-            var facts = new[] { profile?.FullName, profile?.Position, profile?.Nation, profile?.BirthDate != null ? "born " + DayDate(profile.BirthDate) : null }.Where(v => !string.IsNullOrEmpty(v)).ToList();
-            if (facts.Count > 0) page.Blocks.Add(Block.Note_("", string.Join(" · ", facts)));
+            var facts = new[] { profile?.FullName, profile?.Position, profile?.Nation, profile?.BirthDate != null ? "born " + DayDate(profile.BirthDate) + (Profiles.Age(profile.BirthDate, c.AgeDay) is int age ? $" · age {age}" : "") : null }.Where(v => !string.IsNullOrEmpty(v)).ToList();
+            if (facts.Count > 0) page.Blocks.Add(new Block { Kind = "note", Flag = profile?.Nation, Note = string.Join(" · ", facts) });
             var mine = all.Where(m => m.Players.Any(p => Same(p, t))).ToList();
             page.Blocks.Add(Block.Lines_("In each save", c.H.Saves.Select(s => (s, ms: mine.Where(m => m.SaveKey == s.Key).ToList())).Where(x => x.ms.Count > 0)
                 .OrderByDescending(x => x.ms.Last().Date ?? "", StringComparer.Ordinal).Select(x =>
@@ -221,14 +221,14 @@ namespace FMMatchData.Core.Tracker
                 return;
             }
             AtlasMap(page, people);
-            page.Blocks.Add(Block.Bars_("Players per country", groups.Take(15).Select(g => new Bar { Label = g.Key, Value = g.Count().ToString(Inv), Fraction = g.Count() / (double)groups[0].Count(), Open = "nation:" + g.Key })));
+            page.Blocks.Add(Block.Bars_("Players per country", groups.Take(15).Select(g => new Bar { Label = g.Key, Flag = g.Key, Value = g.Count().ToString(Inv), Fraction = g.Count() / (double)groups[0].Count(), Open = "nation:" + g.Key })));
             page.Blocks.Add(Block.Lines_("Every country", groups.Select(g =>
             {
                 var stars = g.OrderByDescending(x => x.t.Apps).Take(3).Select(x => x.t.Name).ToList();
                 var second = people.Count(x => string.Equals(x.profile?.SecondNation?.Trim(), g.Key, StringComparison.OrdinalIgnoreCase));
                 return new Line
                 {
-                    Text = g.Key, Sub = string.Join(", ", stars) + (second > 0 ? $" · +{second} with a second passport" : ""),
+                    Text = g.Key, Flag = g.Key, Sub = string.Join(", ", stars) + (second > 0 ? $" · +{second} with a second passport" : ""),
                     Value = $"{g.Count()} · {g.Sum(x => x.t.Apps)} apps · {g.Sum(x => x.t.Goals)} G", Open = "nation:" + g.Key,
                 };
             })));
@@ -303,7 +303,7 @@ namespace FMMatchData.Core.Tracker
                     new Tile { Label = "Goals", Value = first.Sum(x => x.t.Goals).ToString(Inv), Tone = "pos" },
                 },
             });
-            if (first.Count > 0) page.Blocks.Add(Block.Lines_($"{first.Count} players", first.Select(Row)));
+            if (first.Count > 0) page.Blocks.Add(new Block { Title = $"{first.Count} players", Flag = nation, Lines = first.Select(Row).ToList() });
             if (second.Count > 0) page.Blocks.Add(Block.Lines_($"Second passport · {second.Count}", second.Select(Row)));
             if (first.Count + second.Count == 0) page.Blocks.Add(Block.Note_(nation, "No players from there."));
         }

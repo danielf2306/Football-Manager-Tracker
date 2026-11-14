@@ -116,6 +116,11 @@ export function summarizeInboxItem(row: InboxRow): ActivityItem {
       }
       break;
     }
+    case 'player_profile': {
+      icon = '🪪'; title = `Player profile${r.player ? ` · ${r.player}` : ''}`;
+      if (row.status === 'done') detail = Array.isArray(r.changes) && r.changes.length ? r.changes.join(' · ') : r.created ? 'Added' : 'Up to date';
+      break;
+    }
     case 'transfers': {
       icon = '🔁'; title = `Transfers${r.season ? ` ${r.season}` : ''}`;
       if (row.status === 'done') detail = Array.isArray(r.added) && r.added.length ? `${plural(r.added.length, 'new transfer')}` : 'Up to date';
@@ -179,7 +184,7 @@ export function gameMismatchWarning(pluginGame: string | null, save: { name: str
 
 /** The newest plugin build — kept equal to PluginInfo.Version in
  *  plugin/FMTrackerBridge/Plugin.cs (pluginActivity.test.ts checks). */
-export const LATEST_PLUGIN_VERSION = '0.10.4';
+export const LATEST_PLUGIN_VERSION = '0.10.5';
 
 /** -1 / 0 / 1 for dotted versions ("0.9.4" < "0.9.5" < "0.10.0"). */
 export function compareVersions(a: string, b: string): number {

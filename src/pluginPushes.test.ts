@@ -11,6 +11,7 @@ import {
   tableUpdateMessage,
   nextFixtureMessage,
   squadUpdateMessage,
+  playerProfileMessage,
   transfersSyncedMessage,
   repeatOppositionScorerMessage,
   type PushMatchContext,
@@ -152,6 +153,18 @@ describe('nextFixtureMessage', () => {
       category: 'upcoming_fixtures', title: '📅 Next up: Kiryat-Shmona (H)', body: 'Gvia HaMedina · Wed 24 Feb, 20:30', eventKey: 'next_fixture:3:2027-02-24:Kiryat-Shmona',
     });
     expect(nextFixtureMessage({ ...f, venue: 'away', competition: null, kickoff: null }, null)).toMatchObject({ title: '📅 Next up: Kiryat-Shmona (A)', body: 'Wed 24 Feb' });
+  });
+});
+
+describe('playerProfileMessage', () => {
+  it('says what the profile filled in, and opens the player', () => {
+    expect(playerProfileMessage({ saveId: 7, name: 'Eli Dasa', changes: ['born 1992-12-03', 'Israel'] }, '#179244')).toMatchObject({
+      category: 'player_profile', title: '🪪 Eli Dasa — details updated', body: 'born 1992-12-03 · Israel.',
+      data: { saveId: '7', playerName: 'Eli Dasa' }, eventKey: 'profile:7:Eli Dasa:born 1992-12-03|Israel',
+    });
+  });
+  it('is silent when nothing changed', () => {
+    expect(playerProfileMessage({ saveId: 7, name: 'Eli Dasa', changes: [] }, null)).toBeNull();
   });
 });
 
