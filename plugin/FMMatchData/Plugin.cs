@@ -13,7 +13,7 @@ namespace FMMatchData
     {
         public const string Guid = "com.fmstats.matchdata";
         public const string Name = "FM Match Data";
-        public const string Version = "0.15.0";
+        public const string Version = "0.15.1";
     }
 
     /// <summary>
@@ -50,7 +50,7 @@ namespace FMMatchData
             var autoEvery = Config.Bind("Screens", "AutoReadSeconds", 20,
                 "How often an open screen is read again when it hasn't changed (it's read right after every screen change anyway). Doubles by itself on a slow PC.");
             var wholeLists = Config.Bind("Screens", "ReadWholeLists", true,
-                "FM only loads the rows of a list that are on screen. true = the squad and the Transfer History are scrolled through by themselves once (a few seconds, then put back) so every row is read; false = only the rows on screen.");
+                "FM only loads the rows of a list that are on screen. true = the squad, the Transfer History and a match report's player list are scrolled through by themselves once (a few seconds, then put back) so every row is read; false = only the rows on screen.");
             var feeRate = Config.Bind("Screens", "FeeRate", 1.1641,
                 "FM holds transfer fees in pounds. The rate to the currency FM shows you: 1.1641 = euro (FM's own rate), 1 = pounds as held.");
             var screenKey = Config.Bind("Screens", "Key", 0x2D,
