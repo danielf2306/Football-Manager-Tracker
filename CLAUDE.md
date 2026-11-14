@@ -638,7 +638,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   element's centre and sent through its document's root
   (`GameUi.PointerDown/Up`). Written without FM's UI tree at hand: every
   step logs "Clicks: …"; FMKitPicker's F10 dumps the tree
-  (`BepInEx/FMKitPicker/ui-tree-*.txt`) when it needs tuning. **Out on loan**: FM's squad
+  (`BepInEx/FMKitPicker/ui-tree-*.txt`) when it needs tuning. 0.16.1:
+  `HeadToHead.MatchLive` (the 3D match's start → `FullTimeState`): while
+  it is set no report is stored, swept or clicked — half-time shows a
+  report with half a match's numbers, and storing is fill-only. **Out on loan**: FM's squad
   list still shows a loaned-out player, so `Squads.Away` (his latest
   Transfer History move is a departure of the running season, until
   30 June) keeps him out of the stored squad and drops him when the

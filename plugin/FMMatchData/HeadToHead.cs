@@ -96,7 +96,14 @@ namespace FMMatchData
             Plugin.Log.LogInfo($"Head to Head panel armed (Team Selection button{(key > 0 ? $", key 0x{key:X2}" : "")}{(AutoOpen ? ", opens by itself" : "")})");
         }
 
-        private static void OnMatchStarts() => _matchRunning = true;
+        /// <summary>
+        /// A match is being played: from its 3D start to the final whistle (Recorder). The half-time
+        /// screens show a report too — with half a match's numbers — so nothing reads, scrolls or
+        /// clicks a report while this is set.
+        /// </summary>
+        internal static volatile bool MatchLive;
+
+        private static void OnMatchStarts() { _matchRunning = true; MatchLive = true; }
 
         private static void OnUiFrame(object __instance)
         {
@@ -126,6 +133,7 @@ namespace FMMatchData
                 if (!on)
                 {
                     _matchRunning = false;
+                    MatchLive = false;
                     _onScreen = false;
                     return true;
                 }

@@ -39,7 +39,7 @@ namespace FMMatchData
         /// <summary>Asks for the report on screen to be clicked through (after any list sweep).</summary>
         internal static void Request(long tree, string id, string trigger, string club, string? today)
         {
-            if (!Enabled || _run != null) return;
+            if (!Enabled || _run != null || HeadToHead.MatchLive) return;
             if (trigger != "key" && !Done.Add(id)) return;
             Done.Add(id);
             _tree = tree; _club = club; _today = today; _trigger = trigger; _result = null;
@@ -53,6 +53,7 @@ namespace FMMatchData
             _treeNow = tree; _keep = keep;
             try
             {
+                if (HeadToHead.MatchLive) { Plugin.Log.LogInfo("Clicks: a match started — stopped"); End(); return; }
                 if (DateTime.UtcNow - _started > TimeSpan.FromSeconds(30)) { Plugin.Log.LogWarning("Clicks: took too long — stopped"); End(); return; }
                 if (_run.MoveNext()) _due = DateTime.UtcNow + TimeSpan.FromMilliseconds(_run.Current);
                 else End();

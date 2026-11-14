@@ -36,6 +36,7 @@ namespace FMMatchData
 
         private static void OnFullTime(object __instance)
         {
+            HeadToHead.MatchLive = false;   // the whistle went: the report is the whole match from here on
             try
             {
                 var controller = Refl.Get(__instance, "Controller");
