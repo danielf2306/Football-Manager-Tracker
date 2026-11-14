@@ -74,8 +74,8 @@ namespace FMMatchData.Core.Tracker
             string Money(double v) => v >= 1_000_000 ? $"{F1(v / 1_000_000)}M" : v >= 1_000 ? $"{v / 1_000:0}K" : $"{v:0}";
             var ins = moves.Where(t => t.Direction == "in").OrderBy(t => t.Date ?? "").ToList();
             var outs = moves.Where(t => t.Direction != "in").OrderBy(t => t.Date ?? "").ToList();
-            var spent = ins.Where(t => !t.Loan).Sum(t => t.Fee ?? 0);
-            var got = outs.Where(t => !t.Loan).Sum(t => t.Fee ?? 0);
+            var spent = ins.Where(t => !t.Loan).Sum(t => t.Fee ?? 0) * Squads.FeeRate;
+            var got = outs.Where(t => !t.Loan).Sum(t => t.Fee ?? 0) * Squads.FeeRate;
             page.Blocks.Add(new Block
             {
                 Kind = "tiles",

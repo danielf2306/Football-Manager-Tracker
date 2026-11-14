@@ -167,6 +167,20 @@ public class SquadTests
     }
 
     [Theory]
+    [InlineData(429516d, "€500K")]
+    [InlineData(1374451d, "€1.6M")]
+    [InlineData(3865644d, "€4.5M")]
+    [InlineData(257710d, "€300K")]
+    [InlineData(0d, null)]
+    public void FeesAreShownInFmsCurrency(double held, string? shown)
+    {
+        // FM holds £; with the € rate the plugin writes what FM's Transfer History shows.
+        Squads.FeeRate = 1.1641;
+        try { Assert.Equal(shown, Squads.FeeText(held)); }
+        finally { Squads.FeeRate = 1; }
+    }
+
+    [Theory]
     [InlineData(4369499d, "€4.37M")]
     [InlineData(216992d, "€217K")]
     [InlineData(1000000d, "€1M")]

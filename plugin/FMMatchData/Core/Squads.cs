@@ -213,6 +213,25 @@ namespace FMMatchData.Core
                 && Norm(x.Club) == Norm(t.Club)
                 && (Norm(x.Name) == Norm(t.Name) || (x.FullName != null && t.FullName != null && Norm(x.FullName) == Norm(t.FullName))));
 
+        /// <summary>
+        /// FM holds every fee in £ and shows it in the currency chosen in its preferences; this is that
+        /// currency's rate (€: 1.1641 — 429,516 is FM's "€500K"). 1 = written as FM holds it.
+        /// </summary>
+        public static double FeeRate = 1;
+
+        /// <summary>The fee as FM shows it: converted, then cut to three figures ("€500K", "€1.6M").</summary>
+        public static string? FeeText(double? fee)
+        {
+            if (fee is not double f || f <= 0) return null;
+            var shown = f * FeeRate;
+            if (FeeRate != 1 && shown >= 1000)
+            {
+                var unit = Math.Pow(10, Math.Floor(Math.Log10(shown)) - 2);
+                shown = Math.Round(shown / unit, MidpointRounding.AwayFromZero) * unit;
+            }
+            return SquadParser.FormatFee(shown);
+        }
+
         public static StandingsResult ApplyTransfers(History h, string saveKey, TransferHistory screen, string? today)
         {
             var r = new StandingsResult();
@@ -220,11 +239,17 @@ namespace FMMatchData.Core
             var added = new List<StoredTransfer>();
             foreach (var t in screen.Transfers)
             {
-                if (Known(h, saveKey, season, t)) continue;
+                if (Known(h, saveKey, season, t))
+                {
+                    // Kept before the fee was converted: shown as FM shows it from now on.
+                    foreach (var k in h.Transfers.Where(x => x.SaveKey == saveKey && x.Season == season && x.Fee == t.Fee && SamePlayer(x.Name, x.FullName, t.Name, t.FullName)))
+                        k.FeeText = FeeText(k.Fee);
+                    continue;
+                }
                 var s = new StoredTransfer
                 {
                     SaveKey = saveKey, Season = season, Direction = t.Direction, Date = t.Date, Name = t.Name, FullName = t.FullName,
-                    Club = t.Club, Fee = t.Fee, FeeText = SquadParser.FormatFee(t.Fee), Loan = t.Loan, Type = t.Type,
+                    Club = t.Club, Fee = t.Fee, FeeText = FeeText(t.Fee), Loan = t.Loan, Type = t.Type,
                     ReadAt = DateTime.UtcNow.ToString("o"),
                 };
                 h.Transfers.Add(s);

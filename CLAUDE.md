@@ -618,7 +618,9 @@ insensitive key) — so the card, team page and report all find the meetings.
   (`table<n>/Team/Club/DomesticDivision/SeasonTransferInfo/
   SeasonTransfers{In,Out}Players` — arrivals are NOT the lower number),
   the club at `<col>/1/Club/ShortName`. `binding/Fee` is in £ while FM
-  shows € (429516 → "€500K"); fees are still written raw.
+  shows € (429516 → "€500K"): 0.14.1 writes `feeText` through
+  `Squads.FeeText` (× `[Screens] FeeRate`, FM's 1.1641, cut to three
+  figures; `fee` stays as FM holds it).
   **Whole lists** (0.14.0, `ListSweep.cs`, `[Screens] ReadWholeLists`):
   FM binds only the rows on screen, so the squad and the Transfer History
   are swept once per screen and game day (always on INS): every vertical
@@ -630,6 +632,17 @@ insensitive key) — so the card, team page and report all find the meetings.
   30 June) keeps him out of the stored squad and drops him when the
   transfers arrive. The app's Squad tab shows the plugin's squad read
   before the first match (`NotPlayedYet` in the empty state).
+  **Other clubs' crests** (0.14.1, `Core/ClubIdGuess`): FM binds a
+  club's `UniqueId` only for ours and the next opponent, but every team
+  link carries the team's database ROW (`LinkText.RefIndex` — Maccabi
+  Haifa row 893 / id 1093, Beitar 885 / 1085), and rows climb with ids.
+  `ScreenWatcher` learns rows from every `Team/LeagueTableName` / `Team/Name`
+  link (`history.clubRows`, per FM version; fixture
+  `fm27-league-table-links`); `Data.IdOf` gives a club without a named id
+  `row + gap` — certain between two known clubs with one gap, else from
+  the nearest known club within 64 rows, never crossing a known id. FM's
+  league table rows also bind `binding/StageQualificationPlaceColorGroupId`
+  (the qualification / relegation zones — not used yet).
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key

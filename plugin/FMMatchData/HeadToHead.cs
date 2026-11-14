@@ -162,6 +162,7 @@ namespace FMMatchData
             if (!string.IsNullOrEmpty(club)) _club = StripLink(club!);
             // FM's ids of both clubs, for their crests.
             if (long.TryParse(BindPath.ValueAt(tree, "Human/Team/NextMatchOpponent/UniqueId"), out var oppId)) Data.LearnClub(StripLink(name!), oppId);
+            Data.LearnClubRow(StripLink(name!), FMMatchData.Core.Screens.Bindings.DecodeLink(name!).RefIndex);
             if (_club.Length > 0 && long.TryParse(BindPath.ValueAt(tree, "Human/Team/UniqueId"), out var ourId)) Data.LearnClub(_club, ourId);
             var comp = BindPath.ValueAt(tree, "Human/Team/NextMatchCompetition/Name")
                 ?? BindPath.ValueAt(tree, "game/GameCurrentManager/Team/NextMatchCompetition/Name");

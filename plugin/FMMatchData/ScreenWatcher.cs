@@ -199,6 +199,8 @@ namespace FMMatchData
         }
 
         /// <summary>Reads the screen and stores what it shows; true when a table or a cup round waits for a second read to agree.</summary>
+        private static readonly Regex TeamLink = new(@"/Team/(LeagueTableName|Name)$", RegexOptions.Compiled);
+
         private static long TreeKey(object tree) => Refl.Get(tree, "Pointer") is IntPtr ptr ? ptr.ToInt64() : 0;
 
         private static bool Read(object tree, string trigger, List<string>? collected = null)
@@ -212,6 +214,12 @@ namespace FMMatchData
             if (string.IsNullOrEmpty(club)) club = HeadToHead.LastClub;
             if (string.IsNullOrEmpty(club)) club = Data.KnownClub;
             var today = Bindings.DecodeGameDate(BindPath.ValueAt(tree, "game/CurrentGameDate") ?? BindPath.ValueAt(tree, "game/CurrentGameDay"));
+
+            // Every link to a team carries its database row — with the ids FM does name, that finds
+            // the other clubs' crests (Core.ClubIdGuess).
+            foreach (var l in lines)
+                if (TeamLink.IsMatch(l.Path) && Bindings.DecodeLink(l.Value) is { RefIndex: int row } link && link.Display.Length > 0)
+                    Data.LearnClubRow(link.Display, row);
 
             var found = false;
             var report = ReportParser.Parse(lines);
