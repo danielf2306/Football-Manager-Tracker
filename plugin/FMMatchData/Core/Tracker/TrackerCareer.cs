@@ -236,7 +236,8 @@ namespace FMMatchData.Core.Tracker
         }
 
         /// <summary>
-        /// The world map: a circle per map shape with players, sized by how many — a player counts
+        /// The world map: each country with players painted, stronger with more of them (a small
+        /// state the outlines don't draw gets a dot) — a player counts
         /// once per shape, by his first or second passport (England + Wales → the UK once), as the
         /// app's countPlayersByMapIso. A click opens the country most of them are from.
         /// </summary>
@@ -259,19 +260,18 @@ namespace FMMatchData.Core.Tracker
                 }
             }
             if (count.Count == 0) return;
-            var most = count.Values.Max();
             var block = new Block
             {
                 Kind = "map", Title = "Where your players come from",
-                Note = $"{count.Count} countr{(count.Count == 1 ? "y" : "ies")} on the map — a circle grows with its players; click one to open it."
+                Note = $"{count.Count} countr{(count.Count == 1 ? "y" : "ies")} painted — the more players, the stronger the colour; click a number to open its country."
                     + (off.Count > 0 ? $" Not on the map: {string.Join(", ", off)}." : ""),
             };
-            // Biggest first, so a small neighbour is drawn on top and stays clickable.
             foreach (var (iso, n) in count.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal))
             {
                 var (x, y) = WorldMap.Place(iso)!.Value;
                 var name = names[iso].OrderByDescending(v => v.Value).ThenBy(v => v.Key, StringComparer.Ordinal).First().Key;
-                block.Dots.Add(new MapDot { X = x, Y = y, Size = Math.Sqrt(n / (double)most), Label = name, Value = n.ToString(Inv), Open = "nation:" + name });
+                var shape = WorldMap.Shape(iso);
+                block.Dots.Add(new MapDot { X = x, Y = y, Shade = WorldMap.Shade(n), Iso = shape != null ? iso : null, Box = shape ?? default, Label = name, Value = n.ToString(Inv), Open = "nation:" + name });
             }
             page.Blocks.Add(block);
         }

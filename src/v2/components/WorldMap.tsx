@@ -48,7 +48,7 @@ const BUCKETS: ReadonlyArray<{ min: number; opacity: number }> = [
   { min: 8, opacity: 0.9 },
 ];
 
-function bucketOpacityFor(n: number): number {
+export function bucketOpacityFor(n: number): number {
   let op = 0;
   for (const b of BUCKETS) if (n >= b.min) op = b.opacity;
   return op;

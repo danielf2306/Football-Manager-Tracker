@@ -21,6 +21,25 @@ public class WorldMapTests
     [InlineData("", null)]
     public void ANationIsFoundAsTheAppFindsIt(string nation, string? iso) => Assert.Equal(iso, WorldMap.Iso(nation));
 
+    // The same steps in src/worldMapPluginData.test.ts.
+    [Theory]
+    [InlineData(0, 0)] [InlineData(1, 0.28)] [InlineData(2, 0.42)] [InlineData(4, 0.56)]
+    [InlineData(5, 0.72)] [InlineData(8, 0.9)] [InlineData(30, 0.9)]
+    public void MorePlayersPaintStronger(int players, double shade) => Assert.Equal(shade, WorldMap.Shade(players));
+
+    [Fact]
+    public void ACountryHasItsOwnPictureAndASmallStateADot()
+    {
+        var dir = Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData", "Data", "worldmap");
+        foreach (var iso in new[] { "IL", "BR", "GB", "US", "FR" })
+        {
+            Assert.NotNull(WorldMap.Shape(iso));
+            Assert.True(File.Exists(Path.Combine(dir, iso + ".png")));
+        }
+        Assert.Null(WorldMap.Shape("MT"));
+        Assert.NotNull(WorldMap.Place("MT"));
+    }
+
     [Fact]
     public void EveryNameHasAPlaceOnTheMap()
     {

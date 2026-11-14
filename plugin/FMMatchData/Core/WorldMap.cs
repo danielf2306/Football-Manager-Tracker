@@ -18,6 +18,7 @@ namespace FMMatchData.Core
     {
         private static Dictionary<string, string> _names = new();
         private static Dictionary<string, (double X, double Y)> _places = new();
+        private static Dictionary<string, (double X, double Y, double W, double H)> _shapes = new();
 
         /// <summary>The map's width over its height.</summary>
         public static double Aspect { get; private set; } = 640.0 / 340.0;
@@ -30,6 +31,9 @@ namespace FMMatchData.Core
             var root = doc.RootElement;
             _names = root.GetProperty("names").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString() ?? "");
             _places = root.GetProperty("places").EnumerateObject().ToDictionary(p => p.Name, p => (p.Value[0].GetDouble(), p.Value[1].GetDouble()));
+            _shapes = root.TryGetProperty("shapes", out var shapes)
+                ? shapes.EnumerateObject().ToDictionary(p => p.Name, p => (p.Value[0].GetDouble(), p.Value[1].GetDouble(), p.Value[2].GetDouble(), p.Value[3].GetDouble()))
+                : new();
             if (root.TryGetProperty("width", out var w) && root.TryGetProperty("height", out var h) && h.GetDouble() > 0) Aspect = w.GetDouble() / h.GetDouble();
         }
 
@@ -52,6 +56,16 @@ namespace FMMatchData.Core
             if (_names.TryGetValue(key, out var iso)) return iso;
             return key.StartsWith("st ") && _names.TryGetValue("saint " + key.Substring(3), out iso) ? iso : null;
         }
+
+        /// <summary>
+        /// The box a country's own picture (Data/worldmap/&lt;ISO&gt;.png) covers, as fractions of the
+        /// map — null for a small state the outlines don't draw (it gets a dot).
+        /// </summary>
+        public static (double X, double Y, double W, double H)? Shape(string iso) => _shapes.TryGetValue(iso, out var s) ? s : null;
+
+        /// <summary>How strongly a country is painted for its number of players — the app's steps (WorldMap.tsx BUCKETS).</summary>
+        public static double Shade(int players) =>
+            players >= 8 ? 0.9 : players >= 5 ? 0.72 : players >= 3 ? 0.56 : players >= 2 ? 0.42 : players >= 1 ? 0.28 : 0;
 
         /// <summary>Where a map shape sits: fractions of the map's width and height.</summary>
         public static (double X, double Y)? Place(string iso) => _places.TryGetValue(iso, out var p) ? p : null;
