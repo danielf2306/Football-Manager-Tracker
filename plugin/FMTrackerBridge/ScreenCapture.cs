@@ -44,6 +44,51 @@ namespace FMTrackerBridge
         }
 
         private static Pending? _pending;
+
+        /// <summary>
+        /// The report already sent, watched on (0.10.4): FM fills a report in stages — the ratings
+        /// after the screen opens, the substitutes' rows as the list scrolls, the advanced team stats
+        /// when "View Stats" is opened — and one send, the moment the report appeared, missed all of
+        /// that (a match in the app with no ratings). While the same report stays on screen, a read
+        /// that shows a rated row or a team stat not sent yet is sent again; the app fills, never overwrites.
+        /// </summary>
+        private sealed class Follow
+        {
+            public int HomeGoals, AwayGoals, Sends;
+            public DateTime Until;
+            public readonly HashSet<string> Sent = new();
+        }
+
+        private static Follow? _follow;
+        private static readonly TimeSpan FollowFor = TimeSpan.FromMinutes(15);
+        private const int MaxFollowSends = 8, EnoughRated = 7;
+        private static readonly TimeSpan RatingsWait = TimeSpan.FromSeconds(20);
+        private static DateTime? _reportSeen;
+        private static readonly Regex RatedRow = new(@"^(.*)/(?:row|binding)/TotalRating = ([0-9.]+)", RegexOptions.Compiled);
+
+        /// <summary>What a report read holds that's worth sending: every row with a rating above 0, every team stat.</summary>
+        private static HashSet<string> Worth(List<string> lines)
+        {
+            var found = new HashSet<string>();
+            foreach (var l in lines)
+            {
+                var m = RatedRow.Match(l);
+                if (m.Success)
+                {
+                    if (double.TryParse(m.Groups[2].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var r) && r > 0) found.Add("r:" + m.Groups[1].Value);
+                    continue;
+                }
+                var eq = l.IndexOf(" = ", StringComparison.Ordinal);
+                if (eq > 0 && l.IndexOf("Stats/", StringComparison.Ordinal) is var at && at >= 0 && at < eq) found.Add("s:" + l.Substring(0, eq));
+            }
+            return found;
+        }
+
+        private static bool ScoreOnScreen(List<string> lines, int home, int away) => lines.Any(l =>
+        {
+            var m = ReportResult.Match(l);
+            return m.Success && int.Parse(m.Groups[2].Value) == home && int.Parse(m.Groups[3].Value) == away;
+        });
         // Per Bindings instance (by native pointer): several trees may tick.
         private static readonly Dictionary<IntPtr, DateTime> NextCheck = new();
 
@@ -64,6 +109,7 @@ namespace FMTrackerBridge
         {
             if (!AutoSend) return;
             Flush("the next match started before its report was opened");
+            _follow = null; _reportSeen = null;
             _pending = new Pending { Match = match, HomeGoals = homeGoals, AwayGoals = awayGoals, Since = DateTime.UtcNow };
             Plugin.Log.LogInfo("Match waiting for its Full-Time Report (ratings + team stats) before it is sent");
         }
@@ -86,7 +132,7 @@ namespace FMTrackerBridge
         private static void OnUpdate(object __instance)
         {
             var p = _pending;
-            if (p == null) return;
+            if (p == null) { FollowUp(__instance); return; }
             try
             {
                 var now = DateTime.UtcNow;
@@ -97,13 +143,51 @@ namespace FMTrackerBridge
 
                 var lines = Collect(__instance);
                 if (!IsReportFor(lines, p)) return;
-                _pending = null;
+                // The rows are bound before their ratings: wait for most of the XI to be rated
+                // (20 s at most — a report that never rates is still sent).
+                var worth = Worth(lines);
+                var rated = worth.Count(w => w.StartsWith("r:", StringComparison.Ordinal));
+                _reportSeen ??= now;
+                if (rated < EnoughRated && now - _reportSeen.Value < RatingsWait) return;
+                _pending = null; _reportSeen = null;
+                _follow = new Follow { HomeGoals = p.HomeGoals, AwayGoals = p.AwayGoals, Until = now + FollowFor };
+                foreach (var w in worth) _follow.Sent.Add(w);
+                Plugin.Log.LogInfo($"Report read with {rated} rated player(s) — watching it for more (ratings, substitutes, View Stats)");
                 Send(lines, p.Match, "auto");
             }
             catch (Exception e)
             {
                 Plugin.Log.LogError("Watching for the match report failed (game unaffected): " + e);
                 Flush("error while reading the report");
+            }
+        }
+
+        /// <summary>The report already sent is still on screen and shows something new: sent again.</summary>
+        private static void FollowUp(object bindings)
+        {
+            var f = _follow;
+            if (f == null) return;
+            try
+            {
+                var now = DateTime.UtcNow;
+                if (now > f.Until || f.Sends >= MaxFollowSends) { _follow = null; return; }
+                var key = Pointer(bindings);
+                if (NextCheck.TryGetValue(key, out var next) && now < next) return;
+                NextCheck[key] = now + CheckEvery;
+                var lines = Collect(bindings);
+                if (!ScoreOnScreen(lines, f.HomeGoals, f.AwayGoals)) return;
+                var fresh = Worth(lines).Where(w => !f.Sent.Contains(w)).ToList();
+                // A few new numbers at a time aren't worth a request: a new rated row, or a block of stats.
+                if (!fresh.Any(w => w.StartsWith("r:", StringComparison.Ordinal)) && fresh.Count < 6) return;
+                foreach (var w in fresh) f.Sent.Add(w);
+                f.Sends++;
+                Plugin.Log.LogInfo($"The report shows more ({fresh.Count(w => w.StartsWith("r:", StringComparison.Ordinal))} more rated, {fresh.Count(w => w.StartsWith("s:", StringComparison.Ordinal))} more team stats) — sending it again");
+                Send(lines, null, "auto");
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("Following the match report failed (game unaffected): " + e);
+                _follow = null;
             }
         }
 
