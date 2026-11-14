@@ -201,6 +201,17 @@ namespace FMMatchData
         /// <summary>Reads the screen and stores what it shows; true when a table or a cup round waits for a second read to agree.</summary>
         private static readonly Regex TeamLink = new(@"/Team/(LeagueTableName|Name)$", RegexOptions.Compiled);
 
+        /// <summary>The match report (or FM27's Player Stats screen) in these lines, stored fill-only; null when the screen is neither.</summary>
+        internal static (ScreenResult Result, string Id)? ReadMatch(List<BindingLine> lines, string club, string? today)
+        {
+            var report = ReportParser.Parse(lines);
+            if (report != null && (report.Players.Count > 0 || report.HomeGoals != null))
+                return (Data.ApplyReport(report, club, today), $"report|{report.HomeTeam}|{report.AwayTeam}|{report.Date}|{report.HomeGoals}-{report.AwayGoals}");
+            if (PlayerStatsParser.Parse(lines) is { } stats)
+                return (Data.ApplyPlayerStats(stats, club, today), $"stats|{today}|{string.Join(",", stats.Players.Take(4).Select(p => p.Name))}");
+            return null;
+        }
+
         private static long TreeKey(object tree) => Refl.Get(tree, "Pointer") is IntPtr ptr ? ptr.ToInt64() : 0;
 
         private static bool Read(object tree, string trigger, List<string>? collected = null)
@@ -222,16 +233,13 @@ namespace FMMatchData
                     Data.LearnClubRow(link.Display, row);
 
             var found = false;
-            var report = ReportParser.Parse(lines);
-            if (report != null && (report.Players.Count > 0 || report.HomeGoals != null))
+            // A match report or its Player Stats: stored at once (fill-only), then its lists are
+            // scrolled through so the rows FM hadn't loaded — the substitutes — are added too.
+            if (ReadMatch(lines, club ?? "", today) is { } match)
             {
                 found = true;
-                Show(Data.ApplyReport(report, club ?? "", today), trigger);
-            }
-            else if (PlayerStatsParser.Parse(lines) is { } stats)
-            {
-                found = true;
-                Show(Data.ApplyPlayerStats(stats, club ?? "", today), trigger);
+                if (ListSweep.Begin(TreeKey(tree), match.Id, trigger, club ?? "", today)) ListSweep.Offer(match.Result);
+                else Show(match.Result, trigger);
             }
             // The report screen carries no table; on any other screen a table and a knockout round
             // are read too (the server's parseScreen does the same).

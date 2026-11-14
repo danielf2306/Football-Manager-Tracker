@@ -9,7 +9,7 @@ namespace FMMatchData
     /// <summary>
     /// FM draws — and binds — only the rows of a list that are on screen (a 51-player squad binds
     /// ~30, a 34-row Transfer History ~10). To read the WHOLE list without the user scrolling, the
-    /// squad and Transfer History screens are swept once: every vertical scroll bar on the screen is
+    /// squad, Transfer History and match report (its player list: the substitutes) screens are swept once: every vertical scroll bar on the screen is
     /// moved top to bottom in steps, the rows FM binds at each step are collected, the bars are put
     /// back, and the union is stored once (one pop-up). ~0.3 s per step. `[Screens] ReadWholeLists`.
     /// Once per screen and in-game day by itself; always on the key.
@@ -33,6 +33,7 @@ namespace FMMatchData
         private static string? _today;
         private static Squad? _squad;
         private static TransferHistory? _transfers;
+        private static ScreenResult? _match;
 
         internal static bool Active => _bars != null;
         internal static bool ActiveOn(long tree) => _bars != null && _tree == tree;
@@ -57,9 +58,16 @@ namespace FMMatchData
             }
             _bars = bars; _tree = tree; _bar = 0; _steps = 0; _pos = bars[0].Low; _moved = false;
             _next = DateTime.UtcNow; _started = _next;
-            _club = club; _today = today; _trigger = trigger; _squad = null; _transfers = null;
+            _club = club; _today = today; _trigger = trigger; _squad = null; _transfers = null; _match = null;
             Plugin.Log.LogInfo($"Whole list: scrolling {bars.Count} list(s) to read every row — " + string.Join(", ", bars.Select(b => $"{b.High - b.Low:0} px in steps of {b.Step:0}")));
             return true;
+        }
+
+        /// <summary>A match report read at one step: the first read that saved something is the one told.</summary>
+        internal static void Offer(ScreenResult match)
+        {
+            if (_match == null || (_match.Tone == "muted" && match.Tone != "muted")) _match = match;
+            else if (match.Tone != "muted") Plugin.Log.LogInfo("Screens (scrolling): " + match.Log);
         }
 
         internal static void Offer(Squad squad)
@@ -119,6 +127,7 @@ namespace FMMatchData
             var lines = Bindings.Parse(BindPath.Collect(tree, keep));
             if (SquadParser.ParseSquad(lines) is { } squad) Offer(squad);
             if (SquadParser.ParseTransferHistory(lines) is { } transfers) Offer(transfers);
+            if (ScreenWatcher.ReadMatch(lines, _club, _today) is { } match) Offer(match.Result);
         }
 
         /// <summary>The screen being swept went away (its tree no longer updates): store what was read.</summary>
@@ -134,10 +143,11 @@ namespace FMMatchData
             if (bars != null)
                 foreach (var b in bars) { try { if (GameUi.Attached(b.Scroller)) Move(b, b.Original); } catch { } }
             try { if (tree != null) Collect(tree, keep); } catch { }
-            Plugin.Log.LogInfo($"Whole list: read {(_squad != null ? $"{_squad.Players.Count} squad players" : "")}{(_squad != null && _transfers != null ? " and " : "")}{(_transfers != null ? $"{_transfers.Transfers.Count} transfers" : "")}{(_squad == null && _transfers == null ? "nothing" : "")} in {(DateTime.UtcNow - _started).TotalSeconds:0.0} s");
+            Plugin.Log.LogInfo($"Whole list: read {(_squad != null ? $"{_squad.Players.Count} squad players" : "")}{(_squad != null && _transfers != null ? " and " : "")}{(_transfers != null ? $"{_transfers.Transfers.Count} transfers" : "")}{(_match != null ? " a match report" : "")}{(_squad == null && _transfers == null && _match == null ? "nothing" : "")} in {(DateTime.UtcNow - _started).TotalSeconds:0.0} s");
+            if (_match != null) ScreenWatcher.Show(_match, _trigger);
             if (_squad != null) ScreenWatcher.Show(Data.ApplySquad(_squad, _club, _today), _trigger);
             if (_transfers != null) ScreenWatcher.Show(Data.ApplyTransfers(_transfers, _club, _today), _trigger);
-            _squad = null; _transfers = null;
+            _squad = null; _transfers = null; _match = null;
         }
 
         private static void Move(Bar b, float value) => GameUi.Set(b.Scroller, "value", Math.Max(b.Low, Math.Min(b.High, value)));

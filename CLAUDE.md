@@ -626,7 +626,9 @@ insensitive key) — so the card, team page and report all find the meetings.
   are swept once per screen and game day (always on INS): every vertical
   `Scroller` on FM's screen is moved top to bottom (0.3 s a step), the
   rows of each step are collected, the bars put back, and the union stored
-  once. Auto-reading waits while a sweep runs. **Out on loan**: FM's squad
+  once. Auto-reading waits while a sweep runs. 0.15.1: a match report
+  / FM27's Player Stats is swept too (`ScreenWatcher.ReadMatch` at every
+  step, fill-only — the substitutes below the fold), told once. **Out on loan**: FM's squad
   list still shows a loaned-out player, so `Squads.Away` (his latest
   Transfer History move is a departure of the running season, until
   30 June) keeps him out of the stored squad and drops him when the
