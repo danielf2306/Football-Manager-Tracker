@@ -142,7 +142,7 @@ namespace FMMatchData.Core.Tracker
                 ("partnerships", "Lineup & partnerships"), ("rivals", "Rivals"), ("stadiums", "Stadiums"),
             },
             ["records"] = new[] { ("records", "Records"), ("compare", "Compare seasons"), ("trends", "Per season"), ("career", "Career"), ("hof", "Hall of Fame") },
-            ["data"] = new[] { ("names", "Check names"), ("merge", "Merge players"), ("deleted", "Deleted matches"), ("aliases", "Remembered names") },
+            ["data"] = new[] { ("saves", "Saves"), ("names", "Check names"), ("merge", "Merge players"), ("deleted", "Deleted matches"), ("aliases", "Remembered names") },
         };
     }
 }

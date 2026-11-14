@@ -9,7 +9,9 @@ namespace FMMatchData.Core
     /// the club you manage in one FM version, and its in-game date only moves forward. So the
     /// save is the one of the same club and FM version whose last match is on or before
     /// today's game date (and not more than MaxGapDays before it); of several, the one played
-    /// most recently. None → a new save, created when its first match is recorded.
+    /// most recently. None → a new save, created when its first match is recorded. A closed
+    /// save (a finished career, closed in the Tracker's Data → Saves) is never picked — so a new
+    /// career with the same club starts its own save instead of joining the old one.
     /// </summary>
     public static class SaveResolver
     {
@@ -32,7 +34,7 @@ namespace FMMatchData.Core
             var ck = ClubKey.Of(club);
             var today = Parse(gameDate);
             var candidates = h.Saves
-                .Where(s => s.GameVersion == gameVersion && ClubKey.Of(s.Club) == ck)
+                .Where(s => !s.Closed && s.GameVersion == gameVersion && ClubKey.Of(s.Club) == ck)
                 .Select(s => (Save: s, Last: LastDate(h, s.Key), Count: h.Matches.Count(m => m.SaveKey == s.Key)))
                 .Where(c => today == null || c.Last == null || (c.Last <= today && (today.Value - c.Last.Value).TotalDays <= MaxGapDays))
                 .OrderByDescending(c => c.Last.HasValue)

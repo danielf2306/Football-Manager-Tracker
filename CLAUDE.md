@@ -576,7 +576,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   auto-reads. The TRACKER tab is placed once FM's tab strip
   (`gameworldsubtabsandbookmarks/PrimaryTabString`) is bound — 0.9.2
   waited for `Human/Team/Name`, which FM27 doesn't bind at a tree's root,
-  so the tab never appeared.
+  so the tab never appeared. **Closing a save** (0.13.0): Data → Saves
+  (the Data tab's first section) lists every save with Close / Reopen and a
+  rename page (`save:<key>`; actions `save.close|reopen|rename:<key>`, close
+  needs a second click). `SaveInfo.Closed` / `ClosedOn`: `SaveResolver`
+  never picks a closed save, so a new career with the same club and FM
+  version starts its own save at its first match instead of joining the
+  old one (whose last match may well be before the new career's date);
+  the closed save stays in the picker ("· closed") and every All-saves record.
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key

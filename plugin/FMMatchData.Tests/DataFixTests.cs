@@ -116,14 +116,14 @@ public class DataFixTests
         var h = new History();
         h.Matches.Add(M("1", "2026-08-01", P("Omri Glazer", 3)));
         h.Matches.Add(M("2", "2026-08-08", P("Glazer")));
-        var page = TrackerBuilder.Build(h, Save, Club, null, "data", null, "2026-09-01");
+        var page = TrackerBuilder.Build(h, Save, Club, null, "data", null, "2026-09-01", "names");
         var line = page.Blocks.Single().Lines.Single();
         Assert.Equal(new[] { "merge:Omri Glazer|Glazer", "merge:Glazer|Omri Glazer", "notsame:Omri Glazer|Glazer" }, line.Actions.Select(a => a.Action));
         var r = TrackerActions.Run(h, Save, Club, line.Actions[0].Action, new Dictionary<string, string>());
         Assert.True(r.Changed);
         Assert.Equal("Omri Glazer", h.Matches[1].Players[0].Name);
         Assert.Equal("Omri Glazer", h.NameAliases["glazer"]);
-        Assert.Equal("No two names in this save look like one player.", TrackerBuilder.Build(h, Save, Club, null, "data", null, "2026-09-01").Blocks.Single().Note);
+        Assert.Equal("No two names in this save look like one player.", TrackerBuilder.Build(h, Save, Club, null, "data", null, "2026-09-01", "names").Blocks.Single().Note);
 
         var mergeInto = TrackerBuilder.Build(h, Save, Club, null, "data", "mergeinto:Omri Glazer", "2026-09-01");
         Assert.True(mergeInto.Detail);

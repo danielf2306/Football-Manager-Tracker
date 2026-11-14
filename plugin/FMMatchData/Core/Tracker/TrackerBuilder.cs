@@ -418,6 +418,9 @@ namespace FMMatchData.Core.Tracker
                 case "hof":
                     HofPage(page, ctx, arg);
                     return true;
+                case "save":
+                    SavePage(page, ctx, arg);
+                    return true;
             }
             return false;
         }

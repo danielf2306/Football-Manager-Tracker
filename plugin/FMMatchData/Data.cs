@@ -297,6 +297,7 @@ namespace FMMatchData
             {
                 var save = SaveFor(club, today, create: false);
                 if (club.Length == 0) club = save?.Club ?? "";
+                if (today != null && !fields.ContainsKey("today")) fields = new Dictionary<string, string>(fields) { ["today"] = today };
                 r = Core.Tracker.TrackerActions.Run(History, save?.Key ?? "", club, action, fields);
             }
             if (r.Changed) Persist();
@@ -476,7 +477,7 @@ namespace FMMatchData
             lock (Gate)
             {
                 var playing = SaveFor(club, today, create: false)
-                    ?? History.Saves.Where(x => x.GameVersion == GameVersion && (club.Length == 0 || ClubKey.Same(x.Club, club)))
+                    ?? History.Saves.Where(x => !x.Closed && x.GameVersion == GameVersion && (club.Length == 0 || ClubKey.Same(x.Club, club)))
                         .OrderByDescending(x => SaveResolver.LastDate(History, x.Key)).FirstOrDefault();
                 var save = saveKey != null ? History.Saves.FirstOrDefault(x => x.Key == saveKey) ?? playing : playing;
                 var other = save != null && playing != null && save.Key != playing.Key;
@@ -491,7 +492,7 @@ namespace FMMatchData
                     .ThenByDescending(x => SaveResolver.LastDate(History, x.Key) ?? DateTime.MinValue))
                 {
                     var name = s.Name.Length > 0 ? s.Name : s.Club;
-                    var label = $"{name} · {(s.GameVersion.Length > 0 ? s.GameVersion : "FM")}{(s.Key == playing?.Key ? " · now" : "")}";
+                    var label = $"{name} · {(s.GameVersion.Length > 0 ? s.GameVersion : "FM")}{(s.Key == playing?.Key ? " · now" : s.Closed ? " · closed" : "")}";
                     page.Saves.Add((s.Key, label));
                 }
                 return page;
