@@ -241,7 +241,18 @@ namespace FMMatchData
             var found = false;
             // A match report or its Player Stats: stored at once (fill-only), then its lists are
             // scrolled through so the rows FM hadn't loaded — the substitutes — are added too.
-            if (ReadMatch(lines, club ?? "", today) is { } match)
+            if (HeadToHead.MatchLive)
+            {
+                // Half-time shows a report with half a match's numbers, and what is stored is never
+                // overwritten: a report is read — and scrolled, and clicked through — after the whistle only.
+                var report = ReportParser.Parse(lines);
+                if (report != null && (report.Players.Count > 0 || report.HomeGoals != null) || PlayerStatsParser.Parse(lines) != null)
+                {
+                    found = true;
+                    if (trigger == "key") Toasts.Show("The match is still being played", "Its report is read after the final whistle", "muted");
+                }
+            }
+            else if (ReadMatch(lines, club ?? "", today) is { } match)
             {
                 found = true;
                 if (ListSweep.Begin(TreeKey(tree), match.Id, trigger, club ?? "", today)) ListSweep.Offer(match.Result);

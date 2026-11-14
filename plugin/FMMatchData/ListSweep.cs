@@ -44,7 +44,7 @@ namespace FMMatchData
         /// </summary>
         internal static bool Begin(long tree, string id, string trigger, string club, string? today)
         {
-            if (!Enabled) return false;
+            if (!Enabled || HeadToHead.MatchLive) return false;
             if (_bars != null) return _tree == tree;
             if (trigger != "key" && Done.Contains(id)) return false;
             List<Bar> bars;
