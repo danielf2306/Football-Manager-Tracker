@@ -28,6 +28,8 @@ namespace FMMatchData
         private static object? _overlay, _panel, _button;
         private static volatile bool _toggleRequested;
         private static bool _failedLogged;
+        /// <summary>Is the element part of this window? (ListSweep leaves our own scroll bars alone.)</summary>
+        internal static bool Owns(object e) => _overlay != null && GameUi.Inside(e, _overlay);
         private static DateTime _nextButtonCheck = DateTime.MinValue, _nextContextRead = DateTime.MinValue;
 
         private static string _tab = "home";

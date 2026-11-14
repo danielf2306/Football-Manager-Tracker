@@ -313,6 +313,66 @@ namespace FMMatchData
             try { return Convert.ToSingle(Refl.Get(Refl.Get(e, "layout"), "height") ?? 0f); } catch { return 0f; }
         }
 
+        private static readonly Dictionary<string, IntPtr> ClassPtrs = new();
+
+        /// <summary>The element re-wrapped as that UI Toolkit type (elements found in FM's tree come
+        /// wrapped as plain VisualElements), or null when it isn't one.</summary>
+        public static object? As(object el, string typeName)
+        {
+            try
+            {
+                var type = T(typeName);
+                if (!ClassPtrs.TryGetValue(typeName, out var cls))
+                {
+                    var store = Refl.FindType("Il2CppInterop.Runtime.Il2CppClassPointerStore`1")?.MakeGenericType(type);
+                    cls = store?.GetField("NativeClassPtr", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) is IntPtr p ? p : IntPtr.Zero;
+                    ClassPtrs[typeName] = cls;
+                }
+                if (cls == IntPtr.Zero || Refl.Get(el, "Pointer") is not IntPtr ptr || ptr == IntPtr.Zero) return null;
+                var own = Il2CppInterop.Runtime.IL2CPP.il2cpp_object_get_class(ptr);
+                return Il2CppInterop.Runtime.IL2CPP.il2cpp_class_is_assignable_from(cls, own) ? Activator.CreateInstance(type, ptr) : null;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>Is `e` the element `ancestor` or drawn inside it?</summary>
+        public static bool Inside(object e, object? ancestor)
+        {
+            if (ancestor == null || Refl.Get(ancestor, "Pointer") is not IntPtr target) return false;
+            object? at = e;
+            for (var i = 0; at != null && i < 200; i++)
+            {
+                if (Refl.Get(at, "Pointer") is IntPtr p && p == target) return true;
+                at = Parent(at);
+            }
+            return false;
+        }
+
+        /// <summary>Every element (depth-first) under root that matches.</summary>
+        public static List<object> FindAll(object root, Func<object, bool> match, int max = 60000)
+        {
+            var found = new List<object>();
+            var stack = new Stack<object>();
+            stack.Push(root);
+            var seen = 0;
+            while (stack.Count > 0 && seen++ < max)
+            {
+                var e = stack.Pop();
+                if (!ReferenceEquals(e, root) && match(e)) found.Add(e);
+                var h = Refl.Get(e, "hierarchy");
+                int count;
+                try { count = Convert.ToInt32(Refl.Get(h, "childCount") ?? 0); } catch { continue; }
+                var at = h?.GetType().GetMethod("ElementAt", new[] { typeof(int) });
+                for (var i = count - 1; i >= 0; i--)
+                {
+                    object? c;
+                    try { c = at?.Invoke(h, new object[] { i }); } catch { c = null; }
+                    if (c != null) stack.Push(c);
+                }
+            }
+            return found;
+        }
+
         /// <summary>First element (depth-first) under root that matches.</summary>
         public static object? Find(object root, Func<object, bool> match, int max = 20000)
         {

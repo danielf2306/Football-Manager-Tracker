@@ -80,6 +80,41 @@ namespace FMMatchData.Core
     {
         private static string List(IReadOnlyList<string> xs) => xs.Count > 3 ? $"{string.Join(", ", xs.Take(3))} +{xs.Count - 3}" : string.Join(", ", xs);
 
+        private static bool SamePlayer(string name, string? full, string otherName, string? otherFull) =>
+            Norm(name) == Norm(otherName) || (full != null && otherFull != null && Norm(full) == Norm(otherFull));
+
+        /// <summary>
+        /// Away from the club on that day: his latest move in the Transfer History is a departure — a loan
+        /// out, a sale, a release — of the season still running (until the 30 June after it). FM's squad
+        /// list still shows a player out on loan; he isn't in the squad until the loan's season is over.
+        /// </summary>
+        public static bool Away(History h, string saveKey, string name, string? fullName, string? today)
+        {
+            var last = h.Transfers.Where(t => t.SaveKey == saveKey && t.Date != null && SamePlayer(t.Name, t.FullName, name, fullName))
+                .OrderBy(t => t.Date, StringComparer.Ordinal).LastOrDefault();
+            if (last == null || last.Direction != "out" || last.Date!.Length < 10) return false;
+            if (today == null || today.Length < 10) return true;
+            if (string.CompareOrdinal(today, last.Date) < 0) return false;
+            if (!int.TryParse(last.Date.Substring(0, 4), out var year) || !int.TryParse(last.Date.Substring(5, 2), out var month)) return false;
+            var until = $"{(month >= 7 ? year + 1 : year):0000}-06-30";
+            return string.CompareOrdinal(today, until) <= 0;
+        }
+
+        /// <summary>Stored squad players who are away (see Away) move to the former players.</summary>
+        private static bool DropAway(History h, StoredSquad stored, string? today)
+        {
+            var gone = stored.Players.Where(p => Away(h, stored.SaveKey, p.Name, p.FullName, today)).ToList();
+            foreach (var p in gone)
+            {
+                stored.Players.Remove(p);
+                var move = h.Transfers.Where(t => t.SaveKey == stored.SaveKey && t.Direction == "out" && SamePlayer(t.Name, t.FullName, p.Name, p.FullName))
+                    .OrderBy(t => t.Date, StringComparer.Ordinal).LastOrDefault();
+                stored.Former.RemoveAll(f => f.FmId == p.FmId);
+                stored.Former.Add(new StoredFormerPlayer { FmId = p.FmId, Name = p.Name, FullName = p.FullName, Shirt = p.Shirt, Since = p.Since, Until = move?.Date ?? today });
+            }
+            return gone.Count > 0;
+        }
+
         public static StandingsResult ApplySquad(History h, string saveKey, string club, Squad squad, string? today)
         {
             var r = new StandingsResult();
@@ -96,13 +131,15 @@ namespace FMMatchData.Core
                 if (stored.Players.All(p => p.FmId != f.FmId))
                     stored.Players.Add(new StoredSquadPlayer { FmId = f.FmId, Name = f.Name, FullName = f.FullName, Shirt = f.Shirt, Since = f.Since });
             }
+            // FM's list still shows the players out on loan: they aren't in the squad.
+            var changed = DropAway(h, stored, today);
             var before = stored.Players.ToDictionary(p => p.FmId);
             var added = new List<string>();
             var shirts = new List<string>();
-            var changed = false;
             var players = new List<StoredSquadPlayer>();
             foreach (var p in squad.Players)
             {
+                if (Away(h, saveKey, p.Name, p.FullName, today)) continue;
                 before.TryGetValue(p.FmId, out var was);
                 var now = new StoredSquadPlayer
                 {
@@ -192,8 +229,8 @@ namespace FMMatchData.Core
                 };
                 h.Transfers.Add(s);
                 added.Add(s);
-                if (t.Direction == "out") Leave(h, saveKey, t, today);
             }
+            if (h.Squads.FirstOrDefault(x => x.SaveKey == saveKey) is { } squad) DropAway(h, squad, today);
             if (added.Count == 0)
             {
                 r.Status = "unchanged";
@@ -214,17 +251,6 @@ namespace FMMatchData.Core
                 r.Toasts.Add(($"{(season != null ? $"{season} t" : "T")}ransfers saved", string.Join(" · ", parts) + ".", "pos"));
             }
             return r;
-        }
-
-        /// <summary>A departure in the Transfer History takes the player out of the stored squad (he joined before it).</summary>
-        private static void Leave(History h, string saveKey, ScreenTransfer t, string? today)
-        {
-            var squad = h.Squads.FirstOrDefault(s => s.SaveKey == saveKey);
-            var p = squad?.Players.FirstOrDefault(x => Norm(x.Name) == Norm(t.Name) || (x.FullName != null && t.FullName != null && Norm(x.FullName) == Norm(t.FullName)));
-            if (squad == null || p == null) return;
-            if (t.Date != null && p.Since != null && string.CompareOrdinal(t.Date, p.Since) < 0) return; // an old move: he's back since
-            squad.Players.Remove(p);
-            squad.Former.Add(new StoredFormerPlayer { FmId = p.FmId, Name = p.Name, FullName = p.FullName, Shirt = p.Shirt, Since = p.Since, Until = t.Date ?? today });
         }
 
         /// <summary>"Signed: Gilberto Mora" / "From Tijuana · €7.92M".</summary>
