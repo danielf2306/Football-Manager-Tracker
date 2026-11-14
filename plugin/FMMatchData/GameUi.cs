@@ -86,10 +86,33 @@ namespace FMMatchData
             if (path == null) return null;
             // A cached texture can be gone: Unity unloads unreferenced assets when a scene loads.
             if (Textures.TryGetValue(path, out var cached) && (cached == null || Alive(cached))) return cached;
+            var tex = Decode(path, () => System.IO.File.ReadAllBytes(path));
+            Textures[path] = tex;
+            return tex;
+        }
+
+        /// <summary>A PNG built into the DLL (an embedded resource) as a Texture2D, or null.</summary>
+        public static object? EmbeddedTexture(string resource)
+        {
+            var key = "res:" + resource;
+            if (Textures.TryGetValue(key, out var cached) && (cached == null || Alive(cached))) return cached;
+            var tex = Decode(resource, () =>
+            {
+                using var s = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(resource) ?? throw new Exception("not built in");
+                using var m = new System.IO.MemoryStream();
+                s.CopyTo(m);
+                return m.ToArray();
+            });
+            Textures[key] = tex;
+            return tex;
+        }
+
+        private static object? Decode(string name, Func<byte[]> read)
+        {
             object? tex = null;
             try
             {
-                var bytes = System.IO.File.ReadAllBytes(path);
+                var bytes = read();
                 tex = Activator.CreateInstance(T("UnityEngine.Texture2D"), 2, 2)!;
                 var arrType = T("Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray`1").MakeGenericType(typeof(byte));
                 var arr = Activator.CreateInstance(arrType, bytes)!;
@@ -98,8 +121,7 @@ namespace FMMatchData
                 if (!(bool)load.Invoke(null, new[] { tex, arr })!) tex = null;
                 else Set(tex, "hideFlags", System.Enum.ToObject(T("UnityEngine.HideFlags"), 32)); // DontUnloadUnusedAsset
             }
-            catch (Exception e) { Plugin.Log.LogWarning($"[ui] picture {System.IO.Path.GetFileName(path)}: {(e.InnerException ?? e).Message}"); tex = null; }
-            Textures[path] = tex;
+            catch (Exception e) { Plugin.Log.LogWarning($"[ui] picture {System.IO.Path.GetFileName(name)}: {(e.InnerException ?? e).Message}"); tex = null; }
             return tex;
         }
 

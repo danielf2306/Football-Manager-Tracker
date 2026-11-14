@@ -18,7 +18,7 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>FMMatchData</AssemblyName>
     <RootNamespace>FMMatchData</RootNamespace>
-    <Version>0.19.0</Version>
+    <Version>0.19.1</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -52,6 +52,9 @@
     <!-- The app's club colours (generated from src/v2/lib/clubColor.ts — src/clubColorsPluginData.test.ts). -->
     <EmbeddedResource Include="Data/clubcolors.json" LogicalName="FMMatchData.clubcolors.json" />
     <EmbeddedResource Include="Data/leaguerules.json" LogicalName="FMMatchData.leaguerules.json" />
+    <!-- The Career Atlas map: the app's outlines and where each country sits (src/worldMapPluginData.test.ts). -->
+    <EmbeddedResource Include="Data/worldmap.json" LogicalName="FMMatchData.worldmap.json" />
+    <EmbeddedResource Include="Data/worldmap.png" LogicalName="FMMatchData.worldmap.png" />
   </ItemGroup>
 
 </Project>

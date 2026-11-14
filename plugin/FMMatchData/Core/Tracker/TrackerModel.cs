@@ -62,6 +62,15 @@ namespace FMMatchData.Core.Tracker
         public string? Open;
     }
 
+    /// <summary>One country on the world map: where (0–1 of the map), how big (0–1), and what a click opens.</summary>
+    public sealed class MapDot
+    {
+        public double X, Y, Size;
+        public string Label = "";
+        public string Value = "";
+        public string? Open;
+    }
+
     public sealed class TableRowView
     {
         public List<string> Cells = new();
@@ -90,6 +99,8 @@ namespace FMMatchData.Core.Tracker
         public List<Column> Columns = new();
         public List<TableRowView> Rows = new();
         public List<Bar> Bars = new();
+        /// <summary>Kind "map": the world map with a circle per country; Note = the line under it.</summary>
+        public List<MapDot> Dots = new();
         public List<Field> Fields = new();
         public List<ActionButton> Actions = new();
         public string Form = "";

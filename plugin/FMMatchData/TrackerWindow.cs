@@ -460,6 +460,7 @@ namespace FMMatchData
                 case "form": Form(body, b); break;
                 case "table": Table(body, b); break;
                 case "bars": Bars(body, b); break;
+                case "map": Map(body, b); break;
                 case "edit": Edit(body, b); break;
                 case "note":
                     Heading(body, b.Title);
@@ -633,6 +634,61 @@ namespace FMMatchData
             foreach (var a in b.Actions) GameUi.Add(buttons, ActionButtonEl(a));
             GameUi.Add(form, buttons);
             GameUi.Add(body, form);
+        }
+
+        /// <summary>The world map (Data/worldmap.png, white land tinted down) with a clickable circle per country.</summary>
+        private static void Map(object body, Block b)
+        {
+            Heading(body, b.Title);
+            const float W = 940;
+            var h = (float)(W / WorldMap.Aspect);
+            var map = GameUi.El();
+            GameUi.Px(map, "width", W); GameUi.Px(map, "height", h);
+            GameUi.Radius(map, 10);
+            GameUi.Bg(map, TileBg);
+            GameUi.Enum(map, "overflow", "Overflow", 1); // Hidden
+            var tex = GameUi.EmbeddedTexture("FMMatchData.worldmap.png");
+            if (tex != null)
+            {
+                var land = GameUi.El("UnityEngine.UIElements.Image");
+                GameUi.Set(land, "image", tex);
+                GameUi.Set(land, "scaleMode", System.Enum.ToObject(Refl.FindType("UnityEngine.ScaleMode")!, 0)); // StretchToFill
+                GameUi.Absolute(land);
+                GameUi.Px(land, "left", 0); GameUi.Px(land, "top", 0);
+                GameUi.Px(land, "width", W); GameUi.Px(land, "height", h);
+                GameUi.Opacity(land, 0.2f);
+                GameUi.ClickThrough(land);
+                GameUi.Add(map, land);
+            }
+            foreach (var d in b.Dots)
+            {
+                var size = 12 + 26 * (float)Math.Max(0, Math.Min(1, d.Size));
+                Opener(d.Open, out var click);
+                var dot = click != null ? Clickable(click) : GameUi.El();
+                GameUi.Absolute(dot);
+                GameUi.Px(dot, "left", (float)(d.X * W) - size / 2); GameUi.Px(dot, "top", (float)(d.Y * h) - size / 2);
+                GameUi.Px(dot, "width", size); GameUi.Px(dot, "height", size);
+                GameUi.Radius(dot, size / 2);
+                GameUi.Bg(dot, Tones.Accent, 0.82f);
+                GameUi.Border(dot, 1, Tones.Ink);
+                GameUi.Center(dot); GameUi.JustifyCenter(dot);
+                try { GameUi.Set(dot, "tooltip", $"{d.Label} · {d.Value}"); } catch { }
+                if (size >= 20)
+                {
+                    var n = Text(d.Value, 11, Tones.Ink, true, "sitext label-sm content-no-wrap");
+                    GameUi.ClickThrough(n);
+                    GameUi.Add(dot, n);
+                }
+                GameUi.Add(map, dot);
+            }
+            GameUi.Add(body, map);
+            if (b.Note.Length > 0)
+            {
+                var note = Text(b.Note, 12, Tones.Muted);
+                GameUi.Wrap(note);
+                GameUi.Px(note, "marginTop", 6);
+                GameUi.Add(body, note);
+            }
         }
 
         private static void Bars(object body, Block b)

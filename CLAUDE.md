@@ -695,10 +695,18 @@ insensitive key) — so the card, team page and report all find the meetings.
   history — Career (the app's Career Universe), Players (Player Universe;
   its search is an `edit` block whose action `career.search:` returns
   `ActionResult.Open` = "careerplayers:<q>", which the window opens) and
-  Nations (Career Atlas as bars + lists, no drawn map); rows open
+  Nations (Career Atlas); rows open
   `allplayer:<name>` (his line in each save) / `nation:<name>`. A player is
   one person across saves by FM id, else by name. The season article is
   NOT ported (no model without the server) — it stays in the web app.
+  **The Atlas map** (0.19.1): a `map` block (`MapDot`: place 0–1, size,
+  what a click opens) drawn over `Data/worldmap.png` — the app's own
+  outlines, white on clear, tinted by the window — with a circle per
+  country (`Core/WorldMap.Iso` / `Place` over `Data/worldmap.json`; a
+  player counts once per shape, second passport included). Both files come
+  from `src/worldMapPluginData.test.ts` (WorldMap.tsx's projection +
+  `countryIsoTable()`): `UPDATE_GOLDEN=1 npx vitest run
+  src/worldMapPluginData.test.ts && node scripts/render_plugin_worldmap.mjs`.
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key
