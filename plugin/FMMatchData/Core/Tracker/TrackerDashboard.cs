@@ -28,22 +28,29 @@ namespace FMMatchData.Core.Tracker
             if (last != null)
             {
                 var home = last.Venue != "away";
-                var lines = new List<Line>
+                // A scoreboard: each club with its own crest, the score between them — as the app's card.
+                page.Blocks.Add(new Block
                 {
-                    new Line
+                    Kind = "scoreline", Title = "Last match",
+                    Home = home ? c.Club : last.Opponent, Away = home ? last.Opponent : c.Club,
+                    Score = home ? $"{last.GoalsFor} – {last.GoalsAgainst}" : $"{last.GoalsAgainst} – {last.GoalsFor}",
+                    Tone = ToneOf(ResultOf(last)), Open = "match:" + last.Id,
+                    Note = string.Join(" · ", new[]
                     {
-                        Text = home ? $"{c.Club} {last.GoalsFor}–{last.GoalsAgainst} {last.Opponent}" : $"{last.Opponent} {last.GoalsAgainst}–{last.GoalsFor} {c.Club}",
-                        Sub = string.Join(" · ", new[] { last.Competition, DayDate(last.Date), last.Stadium, last.Attendance is > 0 ? $"{last.Attendance.Value.ToString("N0", Inv)} there" : null }.Where(x => !string.IsNullOrEmpty(x))),
-                        Value = ResultOf(last), Tone = ToneOf(ResultOf(last)), Open = "match:" + last.Id,
-                    },
-                };
+                        last.Competition, DayDate(last.Date), last.Stadium,
+                        last.Attendance is > 0 ? $"{last.Attendance.Value.ToString("N0", Inv)} fans" : null,
+                    }.Where(x => !string.IsNullOrEmpty(x))),
+                });
+                var lines = new List<Line>();
+                // No "match:" link here: a row that opens a match is drawn with the opponent's crest,
+                // and these are our scorers.
                 var scorers = GoalLine(last);
-                if (scorers.Length > 0) lines.Add(new Line { Text = scorers, Sub = "Scorers", Open = "match:" + last.Id });
+                if (scorers.Length > 0) lines.Add(new Line { Text = scorers, Sub = "Scorers" });
                 var best = last.Potm != null ? (Name: last.Potm, Rating: last.PotmRating)
                     : last.Players.Where(p => p.Rating is > 0).OrderByDescending(p => p.Rating).Select(p => (Name: p.Name, Rating: p.Rating)).FirstOrDefault();
                 if (!string.IsNullOrEmpty(best.Name))
                     lines.Add(new Line { Text = best.Name!, Sub = last.Potm != null ? "Player of the match" : "Best of ours", Value = best.Rating is > 0 ? F1(best.Rating.Value) : null, Tone = "gold", Open = last.Players.Any(p => p.Name == best.Name) ? "player:" + best.Name : null });
-                page.Blocks.Add(Block.Lines_("Last match", lines));
+                if (lines.Count > 0) page.Blocks.Add(Block.Lines_("", lines));
             }
 
             // ── the season at a glance ──

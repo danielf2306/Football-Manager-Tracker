@@ -745,6 +745,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   `ScreenClicks.cs` picks every view of the player list's dropdown, opens
   and closes View Stats, then picks the Player Stats tab (FM stays on it).
   Once per report, after its lists were swept, never while `MatchLive`.
+  0.21.1: the Dashboard's last match is a `scoreline` block (each club
+  beside its own crest, the score between them, competition · date ·
+  ground · crowd under it) — a `Line` that opens "match:" is drawn with
+  the OPPONENT's crest, so our scorers' line carries no link. The player
+  page shows how he came: "Signed from" in About him and a Transfers
+  block (`TransfersOf` — Transfer History names him as the squad does,
+  his page may be opened under a report's surname).
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key

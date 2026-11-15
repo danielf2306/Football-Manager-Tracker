@@ -113,6 +113,13 @@ namespace FMMatchData.Core.Tracker
         public List<Column> Columns = new();
         public List<TableRowView> Rows = new();
         public List<Bar> Bars = new();
+        /// <summary>
+        /// Kind "scoreline": one match as a scoreboard — Home's crest and name, Score, Away's name
+        /// and crest; Note = the line under it (competition · date · ground · crowd); Tone colours
+        /// the score (our result); Open = what a click opens.
+        /// </summary>
+        public string Home = "", Away = "", Score = "";
+        public string? Tone, Open;
         /// <summary>Kind "map": the world map with a circle per country; Note = the line under it.</summary>
         public List<MapDot> Dots = new();
         public List<Field> Fields = new();
