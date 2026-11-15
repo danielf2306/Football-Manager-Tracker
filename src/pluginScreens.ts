@@ -32,7 +32,7 @@ import { sanitizeTeamStats, type MatchTeamStats } from './matchTeamStats';
 
 /** Keep in sync with Plugin's ScreenCapture.LineFilter (C#). */
 export const SCREEN_LINE_FILTER =
-  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDa(te|y)$|FixtureSchedule\d+\/|\/BindingVariables0\/2\/4\/3\/A\/0\/6\/3\/[0-9A-F]+\/6\/Items\/[0-9A-F]+\/[0-9A-F]+\/(_remap0\/Fixture\/FixtureDate|Team\/Name|2\/binding\/MatchVenueShort|binding\/HasResult|HasData1\/binding\/ResultLinkableNoSpaces|comp\/ShortName)$|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$|\/PlayerStatsExpanded\d+\/.*\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/binding\/Name|\d+\/3\/Person\/UniqueId)$|\/TileVariables\d+\/IsFixture\d+\/items\d+\/[0-9A-F]+\/(ReportTeamSetter\d+\/)?row\/(TimeString|IncidentType|TeamSelectionIndex|Player\/InitialSurname|Player2\/InitialSurname)$|^\.\/[0-9a-f]{32}[0-9A-F]+\/Fixture\/(Result|FixtureDate)$|\/Fixture\/(PlayerOfTheMatch\/Name|PlayerOfTheMatchRating|Stadium\/NameForComp|Weather\/WeatherWindDescriptionString)$|\/(Home|Away)Team\d+\/(Team\/Name|Fixture\/(Home|Away)TeamManager\/Name)$|\/0\/comp\/Name$|\/(home|away)Stats\/|\/ishometeam$|\/shotmapreference\/Shots[A-Za-z]+$|\/_remap\d+\/(Home|Away)ShotMap$|\/tactic-positions\d+\/[0-9A-F]+\/(Position\/MatchRating|2\/Position\/(Player\/ShirtName|SquadNumber|ScoredInMatch|RedCardedInMatch|MatchWasSubbedOn))$|\/reportteamremapper[0-9A-F]+\/StreamedTable[0-9A-F]+\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/1\/_remap0\/InitialSurname)$|\/Items\/[0-9A-F]+\/(binding\/[A-Z][A-Za-z]+|[0-9A-F]+\/binding\/Name|[0-9A-F]+\/2\/3\/1\/Person\/UniqueId|[0-9A-F]+\/Player\/SquadNumber)$|\/group-table\d+\/Items\/[0-9A-F]+\/([0-9A-F]+\/)+(row\/LeagueGames(Won|Drawn|Lost)|Team\/LeagueTableName)$|^\.\/[0-9a-f]{32}[0-9A-F]+\/\d+\/\d+\/SpeakToVariables\d+\/BindingVariables\d+\/comp\/Name$|\/items0\/[0-9A-F]+\/1\/([0-9A-F]+\/(Team\/Name|_remap0\/(Home|Away)Team)|row\/(HomeScore|AwayScore|AggregateHomeScore|AggregateAwayScore|ScoreType|HomeResultType|AwayResultType)|is(Home|Away)TeamGreyedOut)$|\/PlayerReportHeaderRemapper[^\/]*\/(3\/Person\/(Name|DateOfBirth|PositionCombinedStringLong|SquadNumber)|3\/[0-9A-F]+\/(Nation\/Name|Team\/Name)|PictureTeamRemapper\d+\/3\/1\/Person\/UniqueId)$)/;
+  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDa(te|y)$|FixtureSchedule\d+\/|\/BindingVariables0\/2\/4\/3\/A\/0\/6\/3\/[0-9A-F]+\/6\/Items\/[0-9A-F]+\/[0-9A-F]+\/(_remap0\/Fixture\/FixtureDate|Team\/Name|2\/binding\/MatchVenueShort|binding\/HasResult|HasData1\/binding\/ResultLinkableNoSpaces|comp\/ShortName)$|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$|\/PlayerStatsExpanded\d+\/.*\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/binding\/Name|\d+\/3\/Person\/UniqueId)$|\/TileVariables\d+\/IsFixture\d+\/items\d+\/[0-9A-F]+\/(ReportTeamSetter\d+\/)?row\/(TimeString|IncidentType|TeamSelectionIndex|Player\/InitialSurname|Player2\/InitialSurname)$|^\.\/[0-9a-f]{32}[0-9A-F]+\/Fixture\/(Result|FixtureDate)$|\/Fixture\/(PlayerOfTheMatch\/Name|PlayerOfTheMatchRating|Stadium\/NameForComp|Weather\/WeatherWindDescriptionString)$|\/(Home|Away)Team\d+\/(Team\/Name|Fixture\/(Home|Away)TeamManager\/Name)$|\/0\/comp\/Name$|\/(home|away)Stats\/|\/ishometeam$|\/shotmapreference\/Shots[A-Za-z]+$|\/_remap\d+\/(Home|Away)ShotMap$|\/tactic-positions\d+\/[0-9A-F]+\/(Position\/MatchRating|2\/Position\/(Player\/ShirtName|SquadNumber|ScoredInMatch|RedCardedInMatch|MatchWasSubbedOn))$|\/reportteamremapper[0-9A-F]+\/StreamedTable[0-9A-F]+\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/1\/_remap0\/InitialSurname)$|\/Items\/[0-9A-F]+\/(binding\/[A-Z][A-Za-z]+|[0-9A-F]+\/binding\/Name|[0-9A-F]+\/2\/3\/1\/Person\/UniqueId|[0-9A-F]+\/Player\/SquadNumber)$|\/group-table\d+\/Items\/[0-9A-F]+\/([0-9A-F]+\/)+(row\/LeagueGames(Won|Drawn|Lost)|Team\/LeagueTableName)$|^\.\/[0-9a-f]{32}[0-9A-F]+\/\d+\/\d+\/SpeakToVariables\d+\/BindingVariables\d+\/comp\/Name$|\/items0\/[0-9A-F]+\/1\/([0-9A-F]+\/(Team\/Name|_remap0\/(Home|Away)Team)|row\/(HomeScore|AwayScore|AggregateHomeScore|AggregateAwayScore|ScoreType|HomeResultType|AwayResultType)|is(Home|Away)TeamGreyedOut)$|\/PlayerReportHeaderRemapper[^\/]*\/(3\/Person\/(Name|DateOfBirth|PositionCombinedStringLong|SquadNumber)|3\/[0-9A-F]+\/(Nation\/Name|Team\/Name)|PictureTeamRemapper\d+\/3\/1\/Person\/UniqueId)$|\/table\d+\/Team\/Club\/DomesticDivision\/SeasonTransferInfo\/SeasonTransfers(In|Out)Players$)/;
 
 export interface BindingLine { path: string; value: string }
 
@@ -932,32 +932,47 @@ export interface ScreenTransfer {
 
 export interface TransferHistory { kind: 'transfers'; season: string | null; year: number | null; transfers: ScreenTransfer[] }
 
-/** The season's arrivals (the first table) and departures (the second). */
+/** The season's arrivals and departures. FM26: the first two tables under
+ *  TransferHistoryTable (arrivals, then departures). FM27 (fixture
+ *  plugin/FMMatchData.Tests/fixtures/fm27-transfer-history, the C# twin is
+ *  SquadParser.ParseTransferHistory): no such level — each table names its
+ *  own direction (…/table<n>/Team/Club/DomesticDivision/SeasonTransferInfo/
+ *  SeasonTransfers{In,Out}Players; arrivals are NOT the lower number), the
+ *  club sits at <col>/1/Club/ShortName, and any other table is not ours. */
 export function parseTransferHistory(lines: BindingLine[]): TransferHistory | null {
-  const tables = new Map<number, Map<string, Record<string, string>>>();
+  const fm27 = new Map<string, 'in' | 'out'>();
+  for (const { path } of lines) {
+    const d = path.match(/^(.*\/table\d+)\/Team\/Club\/DomesticDivision\/SeasonTransferInfo\/SeasonTransfers(In|Out)Players$/);
+    if (d) fm27.set(d[1], d[2] === 'In' ? 'in' : 'out');
+  }
+  const fm26 = fm27.size === 0;
+  const tables = new Map<string, { no: number; rows: Map<string, Record<string, string>> }>();
   let season: string | null = null;
   let year: number | null = null;
   for (const { path, value } of lines) {
-    if (!path.includes('/TransferHistoryTable')) continue;
+    if (fm26 && !path.includes('/TransferHistoryTable')) continue;
     if (/selectedyeartest\/DisplayValue$/.test(path)) season ??= value.replace(/^Season\s+/i, '').trim() || null;
     if (/selectedyeartest\/PropertyValue$/.test(path)) year ??= num(value);
-    const m = path.match(/\/table(\d+)\/Items\/([0-9A-F]+)\/(.*)$/);
+    const m = path.match(/^(.*\/table(\d+))\/Items\/([0-9A-F]+)\/(.*)$/);
     if (!m) continue;
-    const key = m[3].match(/^(binding\/(?:Date|Fee|IsOnLoan)|\d+\/binding\/Name|\w+\/BindingRemapper1\/Club\/ShortName)$/)?.[1]
-      .replace(/^\d+\/binding\/Name$/, 'name').replace(/^\w+\/BindingRemapper1\/Club\/ShortName$/, 'club');
+    const table = fm26 ? m[2] : m[1];
+    if (!fm26 && !fm27.has(table)) continue;
+    const key = m[4].match(/^(binding\/(?:Date|Fee|IsOnLoan)|\d+\/binding\/Name|\w+\/BindingRemapper1\/Club\/ShortName|\w+\/1\/Club\/ShortName)$/)?.[1]
+      .replace(/^\d+\/binding\/Name$/, 'name').replace(/^.*\/Club\/ShortName$/, 'club');
     if (!key) continue;
-    const t = tables.get(Number(m[1])) ?? new Map<string, Record<string, string>>();
-    const r = t.get(m[2]) ?? {};
+    const t = tables.get(table) ?? { no: Number(m[2]), rows: new Map<string, Record<string, string>>() };
+    const r = t.rows.get(m[3]) ?? {};
     if (!(key in r)) r[key] = value;
-    t.set(m[2], r);
-    tables.set(Number(m[1]), t);
+    t.rows.set(m[3], r);
+    tables.set(table, t);
   }
-  const order = [...tables.keys()].sort((a, b) => a - b);
-  if (order.length === 0) return null;
+  if (tables.size === 0) return null;
+  const order: Array<[string, 'in' | 'out']> = fm26
+    ? [...tables.keys()].sort((a, b) => tables.get(a)!.no - tables.get(b)!.no).slice(0, 2).map((k, i) => [k, i === 0 ? 'in' : 'out'])
+    : [...tables.keys()].map((k) => [k, fm27.get(k)!]);
   const transfers: ScreenTransfer[] = [];
-  order.slice(0, 2).forEach((tableNo, i) => {
-    const direction = i === 0 ? 'in' : 'out';
-    for (const r of tables.get(tableNo)!.values()) {
+  for (const [table, direction] of order) {
+    for (const r of tables.get(table)!.rows.values()) {
       const link = r.name ? decodeLinkText(r.name) : null;
       if (!link?.display) continue;
       const loan = bool(r['binding/IsOnLoan']);
@@ -970,9 +985,26 @@ export function parseTransferHistory(lines: BindingLine[]): TransferHistory | nu
         club: r.club ? decodeLinkText(r.club).display || null : null, fee, loan, type,
       });
     }
-  });
+  }
   transfers.sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
   return transfers.length > 0 ? { kind: 'transfers', season, year, transfers } : null;
+}
+
+/** FM holds every fee in £ and shows it in the currency of its preferences —
+ *  €, at this rate (429,516 is FM's "€500K"). As the in-game plugin's
+ *  `[Screens] FeeRate` (Squads.FeeRate), so both show one number. */
+export const FM_FEE_RATE = 1.1641;
+
+/** The fee as FM shows it: converted, then cut to three figures ("€500K",
+ *  "€1.6M") — Squads.FeeText in the plugin. */
+export function shownScreenFee(amount: number | null | undefined, rate = FM_FEE_RATE): string | null {
+  if (!amount || amount <= 0) return null;
+  let shown = amount * rate;
+  if (rate !== 1 && shown >= 1000) {
+    const unit = 10 ** (Math.floor(Math.log10(shown)) - 2);
+    shown = Math.round(shown / unit) * unit;
+  }
+  return formatScreenFee(+shown.toFixed(2));
 }
 
 /** 4369499 → "€4.37M", 216992 → "€217K" — the app's fee strings. */

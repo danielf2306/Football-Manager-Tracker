@@ -59,6 +59,8 @@ describe('transfers', () => {
   });
   it('fills the player card', () => {
     expect(playerTransferFields(t, 3)).toEqual({ signed_from: 'Al-Hilal', transfer_type: 'Bought', transfer_fee: '€4.37M', signed_season_id: 3 });
+    // An FM27 save: the fee is held in £ and written as FM shows it, in €.
+    expect(playerTransferFields({ ...t, fee: 429516 }, 3, 1.1641).transfer_fee).toBe('€500K');
     expect(playerTransferFields({ ...t, direction: 'out', type: 'Loan Out', fee: null, club: 'CFR Cluj' }, 3)).toEqual({ left_to: 'CFR Cluj', departure_type: 'Loan Out', departure_fee: null });
   });
 });

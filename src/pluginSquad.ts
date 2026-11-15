@@ -7,7 +7,7 @@
    "Omri Glazer" on the squad screen finds the "Glazer" a match created.
    ────────────────────────────────────────────────────────────────────── */
 import { pairPlayers } from './pluginEnrich';
-import { formatScreenFee, type SquadPlayer, type ScreenTransfer } from './pluginScreens';
+import { shownScreenFee, type SquadPlayer, type ScreenTransfer } from './pluginScreens';
 
 export interface KnownPlayer {
   playerId: number;
@@ -85,8 +85,9 @@ export function isKnownTransfer(t: ScreenTransfer, playerId: number, seasonId: n
 }
 
 /** The player-card columns a transfer fills when they're still empty. */
-export function playerTransferFields(t: ScreenTransfer, seasonId: number | null): Record<string, string | number | null> {
-  const fee = formatScreenFee(t.fee);
+export function playerTransferFields(t: ScreenTransfer, seasonId: number | null, feeRate = 1): Record<string, string | number | null> {
+  // feeRate: FM27 binds fees in £ while showing € (FM_FEE_RATE); FM26's were read as shown.
+  const fee = shownScreenFee(t.fee, feeRate);
   return t.direction === 'in'
     ? { signed_from: t.club, transfer_type: t.type, transfer_fee: fee, signed_season_id: seasonId }
     : { left_to: t.club, departure_type: t.type, departure_fee: fee };

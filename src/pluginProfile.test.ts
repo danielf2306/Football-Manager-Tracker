@@ -61,3 +61,32 @@ describe('planProfile', () => {
     expect(plan).toEqual({ set: {}, changes: [] });
   });
 });
+
+// FM27's Transfer History — the dump the plugin's C# parser is tested on
+// (SquadTests.Fm27TransferHistoryNamesItsOwnTables): the app reads it too.
+import { parseTransferHistory, shownScreenFee } from './pluginScreens';
+
+describe('FM27 Transfer History', () => {
+  it('names its own tables — arrivals are not the first one', () => {
+    const t = parseTransferHistory(dump('fm27-transfer-history'))!;
+    expect([t.season, t.year]).toEqual(['2026/27', 2026]);
+    const one = (name: string) => t.transfers.filter((x) => x.name === name);
+    expect(one('Neta Lavi')).toMatchObject([{ direction: 'in', type: 'Bought', club: 'FC Machida', date: '2026-06-11' }]);
+    expect(one('Amit Arazi')).toMatchObject([{ direction: 'out', type: 'Loan Out', club: 'Bnei Yehuda' }]);
+    expect(one('Eli Dasa')).toMatchObject([{ direction: 'in', type: 'Free' }]);
+    expect(one('Michael Ohana')).toMatchObject([{ direction: 'out', type: 'Released', club: null }]);
+    expect(t.transfers.filter((x) => x.direction === 'in')).toHaveLength(10);
+  });
+
+  it('is found by parseScreen through the plugin\'s line filter', () => {
+    expect(parseScreen(dump('fm27-transfer-history')).map((s) => s.kind)).toContain('transfers');
+  });
+});
+
+describe('shownScreenFee', () => {
+  // The same numbers in SquadTests.FeesAreShownInFmsCurrency.
+  it.each([[429516, '€500K'], [1374451, '€1.6M'], [3865644, '€4.5M'], [257710, '€300K'], [0, null], [null, null]])('%s → %s', (held, shown) => {
+    expect(shownScreenFee(held)).toBe(shown);
+  });
+  it('writes the amount as held with rate 1', () => expect(shownScreenFee(4369499, 1)).toBe('€4.37M'));
+});

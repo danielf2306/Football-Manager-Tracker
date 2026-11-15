@@ -55,7 +55,7 @@ import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts
 import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles } from './src/offlineExport.ts';
 import { COMPETITION_NAME_MAP } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
-import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
+import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
 import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { HEBREW_PUNDIT_SYSTEM, seasonArticleContext, seasonArticleInstructions, type TableLine } from './src/aiWriting.ts';
@@ -12509,6 +12509,8 @@ async function importTransfersScreen(target: PluginTarget, history: TransferHist
     'SELECT player_id, transfer_type, club, season_id, season_label FROM player_transfers WHERE save_id = ? OR save_id IS NULL', saveId ?? -1,
   ) as any[]).map((r) => ({ playerId: Number(r.player_id), transferType: r.transfer_type ?? '', club: r.club ?? null, seasonId: r.season_id != null ? Number(r.season_id) : null, seasonLabel: r.season_label ?? null }));
 
+  const saveRow = saveId ? await db.get('SELECT game_version FROM saves WHERE id = ?', saveId) as any : null;
+  const feeRate = gameVersionOf({ game_version: saveRow?.game_version ?? null }) === 'FM27' ? FM_FEE_RATE : 1;
   const inserted: Array<{ id: number; t: TransferHistory['transfers'][number] }> = [];
   const skipped: string[] = [];
   for (const [i, t] of history.transfers.entries()) {
@@ -12519,7 +12521,8 @@ async function importTransfersScreen(target: PluginTarget, history: TransferHist
       playerId = r.id;
     }
     if (isKnownTransfer(t, playerId, seasonId, seasonLabel, existing)) continue;
-    const fee = formatScreenFee(t.fee);
+    // As FM shows it — FM27 holds £ and shows € — the number the in-game Tracker shows too.
+    const fee = shownScreenFee(t.fee, feeRate);
     const r = await db.run(
       'INSERT INTO player_transfers (player_id, season_id, season_label, transfer_type, club, fee, save_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
       playerId, seasonId, seasonLabel, t.type, t.club, fee, saveId,
@@ -12531,7 +12534,7 @@ async function importTransfersScreen(target: PluginTarget, history: TransferHist
         await db.run(db.isPg ? 'INSERT INTO known_clubs (name) VALUES (?) ON CONFLICT (name) DO NOTHING' : 'INSERT OR IGNORE INTO known_clubs (name) VALUES (?)', t.club);
       } catch {}
     }
-    for (const [col, val] of Object.entries(playerTransferFields(t, seasonId))) {
+    for (const [col, val] of Object.entries(playerTransferFields(t, seasonId, feeRate))) {
       if (val == null) continue;
       const empty = col === 'signed_season_id' ? `${col} IS NULL` : `(${col} IS NULL OR ${col} = '')`;
       await db.run(`UPDATE players SET ${col} = ? WHERE id = ? AND ${empty}`, val, playerId);
