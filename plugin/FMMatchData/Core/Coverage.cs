@@ -41,6 +41,20 @@ namespace FMMatchData.Core
             return gaps;
         }
 
+        /// <summary>
+        /// How many matches of a save's latest season still miss something — the number on the
+        /// Tracker tab, the same count as Data → Missing data's "matches to complete".
+        /// </summary>
+        public static int OpenCount(History h, string? saveKey)
+        {
+            if (string.IsNullOrEmpty(saveKey)) return 0;
+            var ms = h.Matches.Where(m => m.SaveKey == saveKey).ToList();
+            var season = ms.Select(PanelBuilder.SeasonOf).Where(s => s != null).OrderBy(s => s, StringComparer.Ordinal).LastOrDefault();
+            var inSeason = ms.Where(m => PanelBuilder.SeasonOf(m) == season).ToList();
+            var inUse = inSeason.Any(HasPlayerStats);
+            return inSeason.Count(m => Of(m, inUse).Count > 0);
+        }
+
         public static string Label(string gap) => Gaps.First(g => g.Id == gap).Label;
 
         /// <summary>The FM screens to open for a match, in the order to open them.</summary>

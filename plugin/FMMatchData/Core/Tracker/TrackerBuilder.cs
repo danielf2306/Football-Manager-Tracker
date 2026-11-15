@@ -260,7 +260,9 @@ namespace FMMatchData.Core.Tracker
             {
                 var playedIds = new HashSet<long>(totals.Where(t => t.FmId != null).Select(t => (long)t.FmId!.Value));
                 var playedNames = new HashSet<string>(totals.Select(t => NormName(t.Name)));
-                var idle = squad.Players.Where(p => !playedIds.Contains(p.FmId) && !playedNames.Contains(NormName(p.Name)) && !playedNames.Contains(NormName(AppName(p.Name))))
+                var idle = squad.Players.Where(p => !playedIds.Contains(p.FmId) && !playedNames.Contains(NormName(p.Name)) && !playedNames.Contains(NormName(AppName(p.Name)))
+                    // …nor under his surname alone, as an FM27 report stores him ("Glazer").
+                    && !RowNamesOf(h, saveKey, p.Name).Overlaps(playedNames))
                     .OrderBy(p => p.Shirt ?? 999).ToList();
                 if (idle.Count > 0)
                     page.Blocks.Add(Block.Lines_("Not played yet", idle.Select(p => new Line
@@ -363,7 +365,7 @@ namespace FMMatchData.Core.Tracker
                     MatchEdit(page, m);
                     return true;
                 case "player":
-                    PlayerPage(page, all, arg);
+                    PlayerPage(page, all, arg, ctx);
                     PlayerProfileBlocks(page, ctx, arg);
                     return true;
                 case "club":
@@ -467,12 +469,37 @@ namespace FMMatchData.Core.Tracker
             if (info.Count > 0) page.Blocks.Add(Block.Lines_("Match facts", info));
         }
 
-        private static void PlayerPage(TrackerPage page, List<StoredMatch> all, string name)
+        /// <summary>
+        /// The names a save's match rows keep for the player the page was opened as. A page opened from
+        /// the squad list carries FM's squad name ("Omri Glazer") while a report stores him as "Glazer":
+        /// such a row is his when it is the surname of exactly one squad player — him.
+        /// </summary>
+        internal static HashSet<string> RowNamesOf(History h, string saveKey, string name)
+        {
+            var mine = new HashSet<string> { NormName(name) };
+            var squad = h.Squads.Where(s => s.SaveKey == saveKey)
+                .SelectMany(s => s.Players.Select(p => (p.Name, p.FullName, p.FmId)).Concat(s.Former.Select(p => (p.Name, p.FullName, p.FmId)))).ToList();
+            var found = squad.Where(p => NormName(p.Name) == NormName(name) || (p.FullName != null && NormName(p.FullName) == NormName(name))).Take(1).ToList();
+            if (found.Count == 0) return mine;
+            var me = found[0];
+            bool EndsWith(string? full, string tail) => full != null && NormName(full).EndsWith(" " + tail, StringComparison.Ordinal);
+            foreach (var row in h.Matches.Where(m => m.SaveKey == saveKey).SelectMany(m => m.Players).Select(p => NormName(p.Name)).Distinct())
+            {
+                if (row.Length == 0 || mine.Contains(row)) continue;
+                var owners = squad.Where(p => EndsWith(p.Name, row) || EndsWith(p.FullName, row)).Select(p => p.FmId).Distinct().ToList();
+                if (owners.Count == 1 && owners[0] == me.FmId) mine.Add(row);
+            }
+            return mine;
+        }
+
+        private static void PlayerPage(TrackerPage page, List<StoredMatch> all, string name, Ctx c)
         {
             page.Detail = true;
-            var key = NormName(name);
-            bool Is(StoredPlayer p) => NormName(p.Name) == key || NormName(AppName(p.Name)) == NormName(AppName(name));
+            var names = RowNamesOf(c.H, c.SaveKey, name);
+            bool Is(StoredPlayer p) => names.Contains(NormName(p.Name)) || NormName(AppName(p.Name)) == NormName(AppName(name));
             var ids = new HashSet<int>(all.SelectMany(m => m.Players).Where(Is).Where(p => p.FmId != null).Select(p => p.FmId!.Value));
+            // …and the id FM's squad list gives him, whatever name his rows carry.
+            if (FaceIds.Of(c.H, c.SaveKey, name) is long squadId && squadId > 0 && squadId <= int.MaxValue) ids.Add((int)squadId);
             bool Mine(StoredPlayer p) => (p.FmId != null && ids.Contains(p.FmId.Value)) || Is(p);
             var games = all.Where(m => m.Players.Any(Mine)).ToList();
             page.Title = name;
