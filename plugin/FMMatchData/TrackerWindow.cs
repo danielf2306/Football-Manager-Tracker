@@ -529,6 +529,7 @@ namespace FMMatchData
                 case "table": Table(body, b); break;
                 case "bars": Bars(body, b); break;
                 case "map": Map(body, b); break;
+                case "scoreline": Scoreline(body, b); break;
                 case "edit": Edit(body, b); break;
                 case "note":
                     Heading(body, b.Title, b.Title.Length > 0 ? b.Flag : null);
@@ -712,6 +713,58 @@ namespace FMMatchData
             foreach (var a in b.Actions) GameUi.Add(buttons, ActionButtonEl(a));
             GameUi.Add(form, buttons);
             GameUi.Add(body, form);
+        }
+
+        /// <summary>
+        /// One match as a scoreboard: the home club's crest and name, the score, the away club's
+        /// name and crest — each crest beside its own club — and a line under it.
+        /// </summary>
+        private static void Scoreline(object body, Block b)
+        {
+            Heading(body, b.Title);
+            Opener(b.Open, out var click);
+            var card = click != null ? Clickable(click) : GameUi.El();
+            GameUi.Pad(card, 12, 14);
+            GameUi.Radius(card, 10);
+            GameUi.Bg(card, TileBg);
+            var row = GameUi.El();
+            GameUi.Row(row); GameUi.Center(row); GameUi.JustifyCenter(row);
+            object Side(string club, bool crestFirst)
+            {
+                var side = GameUi.El();
+                GameUi.Row(side); GameUi.Center(side);
+                GameUi.Grow(side, 1); GameUi.Shrink(side, 1);
+                GameUi.Px(side, "flexBasis", 0);
+                GameUi.Enum(side, "justifyContent", "Justify", crestFirst ? 2 : 0); // the home side hugs the score from the left
+                var visual = Data.Visual(null, club);
+                var crest = Badge(visual, 34) ?? Dot(visual.Color);
+                var name = Text(club, 17, Tones.Ink, true, "sitext label-md content-no-wrap");
+                if (crestFirst)
+                {
+                    if (crest != null) { GameUi.Px(crest, "marginRight", 10); GameUi.Add(side, crest); }
+                    GameUi.Add(side, name);
+                }
+                else
+                {
+                    GameUi.Add(side, name);
+                    if (crest != null) { GameUi.Px(crest, "marginLeft", 10); GameUi.Add(side, crest); }
+                }
+                return side;
+            }
+            GameUi.Add(row, Side(b.Home, true));
+            var score = Text(b.Score, 24, b.Tone != null ? Tones.Of(b.Tone) : Tones.Ink, true, "sitext thematic-lg content-no-wrap");
+            GameUi.Px(score, "marginLeft", 18); GameUi.Px(score, "marginRight", 18);
+            GameUi.Add(row, score);
+            GameUi.Add(row, Side(b.Away, false));
+            GameUi.Add(card, row);
+            if (b.Note.Length > 0)
+            {
+                var note = Text(b.Note, 12, Tones.Muted);
+                GameUi.Enum(note, "alignSelf", "Align", 2); // Center
+                GameUi.Px(note, "marginTop", 6);
+                GameUi.Add(card, note);
+            }
+            GameUi.Add(body, card);
         }
 
         /// <summary>

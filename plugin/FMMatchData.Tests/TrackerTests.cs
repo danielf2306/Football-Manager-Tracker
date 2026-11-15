@@ -73,9 +73,12 @@ public class TrackerTests
         Assert.Equal("Dashboard", p.Views[0].Label);
         var last = p.Blocks[0];
         Assert.Equal("Last match", last.Title);
-        Assert.Equal(("Hapoel Haifa 1–2 " + Club, "W", "match:m4"), (last.Lines[0].Text, last.Lines[0].Value, last.Lines[0].Open));
-        Assert.Equal("Kani, Lavi", last.Lines[1].Text);                       // no goal list: from the players' goals
-        Assert.Equal(("Kani", "7.8", "Best of ours"), (last.Lines[2].Text, last.Lines[2].Value, last.Lines[2].Sub));
+        // A scoreboard — each club beside its own crest (we were away), coloured by our result.
+        Assert.Equal(("scoreline", "Hapoel Haifa", "1 – 2", Club, "pos", "match:m4"), (last.Kind, last.Home, last.Score, last.Away, last.Tone, last.Open));
+        Assert.Contains("Ligat Ha'Al", last.Note);
+        var after = p.Blocks[1].Lines;
+        Assert.Equal(("Kani, Lavi", (string?)null), (after[0].Text, after[0].Open));   // our scorers: no link that would draw the opponent's crest
+        Assert.Equal(("Kani", "7.8", "Best of ours"), (after[1].Text, after[1].Value, after[1].Sub));
         var per = p.Blocks.First(b => b.Title == "Per game").Tiles;
         Assert.Equal(new[] { "1.50", "1.00", "1" }, per.Take(3).Select(t => t.Value));
         Assert.Equal("60%", per.First(t => t.Label == "Possession").Value);
@@ -337,6 +340,26 @@ public class TrackerTests
         h.Squads[0].Players.Add(new StoredSquadPlayer { FmId = 77, Name = "Dan Glazer", Shirt = 30 });
         var unsure = TrackerBuilder.Build(h, Save, Club, null, "squad", "player:Omri Glazer", "2026-09-12", null);
         Assert.Contains(unsure.Blocks, b => b.Title == "No matches");
+    }
+
+    [Fact]
+    public void APlayersPageShowsHowHeCame()
+    {
+        var h = Sample();
+        h.Squads[0].Players.Add(new StoredSquadPlayer { FmId = 2, Name = "Dor Lavi", Shirt = 8 });
+        // Transfer History names him as the squad does; his match rows say "Lavi".
+        h.Transfers.Add(new StoredTransfer { SaveKey = Save, Season = "2026/27", Direction = "in", Date = "2026-07-02", Name = "Dor Lavi", Club = "Hapoel Tel-Aviv", Fee = 429516, FeeText = "€500K", Type = "Bought" });
+        h.Transfers.Add(new StoredTransfer { SaveKey = Save, Season = "2026/27", Direction = "in", Date = "2026-07-05", Name = "Someone Else", Club = "Ashdod", Type = "Free" });
+        foreach (var open in new[] { "player:Lavi", "player:Dor Lavi" })
+        {
+            var page = TrackerBuilder.Build(h, Save, Club, null, "squad", open, "2026-09-12", null);
+            var signed = page.Blocks.Single(b => b.Title == "About him").Lines.Single(l => l.Text == "Signed from");
+            Assert.Equal("Hapoel Tel-Aviv · €500K · 2026/27", signed.Value);
+            var move = page.Blocks.Single(b => b.Title == "Transfers").Lines.Single();
+            Assert.Equal(("Bought — from Hapoel Tel-Aviv", "€500K", "club:Hapoel Tel-Aviv"), (move.Text, move.Value, move.Open));
+        }
+        // Nobody's moves leak onto another page.
+        Assert.DoesNotContain(TrackerBuilder.Build(h, Save, Club, null, "squad", "player:Kani", "2026-09-12", null).Blocks, b => b.Title == "Transfers");
     }
 
     [Fact]

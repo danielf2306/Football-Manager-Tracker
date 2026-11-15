@@ -187,6 +187,33 @@ namespace FMMatchData.Core.Tracker
 
         // ── Player page: who he is, and editing it ──────────────────────
 
+        internal static string MoveFee(StoredTransfer t) =>
+            t.Loan ? "loan" : t.FeeText ?? (t.Fee > 0 ? Squads.FeeText(t.Fee!.Value) : "free");
+
+        /// <summary>
+        /// A player's moves in a save, oldest first. Transfer History names him as FM's lists do
+        /// ("Tiago Morais") while his page may be opened under a report's name ("Morais"): his squad
+        /// row (by FM id, else by name) lends its names, and a surname counts when one squad player owns it.
+        /// </summary>
+        internal static List<StoredTransfer> TransfersOf(History h, string saveKey, string name, long? fmId)
+        {
+            string N(string? x) => Screens.Bindings.NormName(x ?? "");
+            var names = new HashSet<string> { N(name) };
+            var squad = h.Squads.Where(s => s.SaveKey == saveKey)
+                .SelectMany(s => s.Players.Select(p => (p.Name, p.FullName, p.FmId)).Concat(s.Former.Select(p => (p.Name, p.FullName, p.FmId)))).ToList();
+            var id = fmId ?? FaceIds.Of(h, saveKey, name);
+            var mine = squad.Where(p => (id != null && p.FmId == id) || N(p.Name) == N(name) || (p.FullName != null && N(p.FullName) == N(name))).ToList();
+            if (mine.Count == 0)
+            {
+                var bySurname = squad.Where(p => N(p.Name).EndsWith(" " + N(name), StringComparison.Ordinal)).ToList();
+                if (bySurname.Select(p => p.FmId).Distinct().Count() == 1) mine = bySurname;
+            }
+            foreach (var p in mine) { names.Add(N(p.Name)); if (p.FullName != null) names.Add(N(p.FullName)); }
+            names.Remove("");
+            return h.Transfers.Where(t => t.SaveKey == saveKey && (names.Contains(N(t.Name)) || (t.FullName != null && names.Contains(N(t.FullName)))))
+                .OrderBy(t => t.Date ?? t.Season ?? "", StringComparer.Ordinal).ToList();
+        }
+
         private static void PlayerProfileBlocks(TrackerPage page, Ctx c, string name)
         {
             long? fmId = c.All.SelectMany(m => m.Players).Where(p => Screens.Bindings.NormName(p.Name) == Screens.Bindings.NormName(name) && p.FmId != null)
@@ -210,6 +237,19 @@ namespace FMMatchData.Core.Tracker
             if (v.FmId != null) facts.Add(new Line { Text = "FM id", Value = v.FmId.Value.ToString(Inv), Tone = "muted" });
             if (v.ReadOn != null) facts.Add(new Line { Text = "From his FM profile", Value = DayDate(v.ReadOn), Tone = "muted" });
             // Under his tiles (apps, goals …), above the season table.
+            // How he came (and went): Transfers → Transfer History, as read for this save.
+            var moves = TransfersOf(c.H, c.SaveKey, name, v.FmId);
+            var signed = moves.LastOrDefault(t => t.Direction == "in");
+            if (signed != null)
+                facts.Add(new Line { Text = signed.Loan ? "On loan from" : "Signed from", Value = string.Join(" · ", new[] { signed.Club ?? "?", MoveFee(signed), signed.Season }.Where(x => !string.IsNullOrEmpty(x))) });
+            if (moves.Count > 0)
+                page.Blocks.Add(Block.Lines_("Transfers", moves.AsEnumerable().Reverse().Select(t => new Line
+                {
+                    Text = $"{t.Type} — {(t.Direction == "in" ? "from" : "to")} {t.Club ?? "?"}",
+                    Sub = string.Join(" · ", new[] { t.Season, ShortDate(t.Date) }.Where(x => !string.IsNullOrEmpty(x))),
+                    Value = MoveFee(t), Tone = t.Direction == "in" ? "pos" : "muted",
+                    Open = t.Club != null ? "club:" + t.Club : null,
+                })));
             if (facts.Count > 0) page.Blocks.Insert(Math.Min(page.Blocks.Count, page.Blocks.FindIndex(b => b.Kind == "tiles") + 1), Block.Lines_("About him", facts));
             if (age != null && page.Subtitle.IndexOf("age", StringComparison.Ordinal) < 0)
                 page.Subtitle = string.Join(" · ", new[] { page.Subtitle, $"age {age}", v.Position }.Where(x => !string.IsNullOrEmpty(x)));
