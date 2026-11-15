@@ -733,6 +733,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   `AutoReadSchedule.SeeShape`, one burst per tree per 3 s): a match report
   opened from a list, or its Player Stats tab, doesn't move FM's tab title,
   so it used to wait for the 20 s interval and looked read only after INS.
+  0.20.3: after the whistle the report is read as soon as its score is on
+  a tree, and again whenever its lines change — it used to wait for the
+  rated player table, which FM27 shows only in another view of the report,
+  so nothing came in by itself and `AutoRead` was off for 30 minutes. The
+  pending check no longer replaces `AutoRead`, and `HeadToHead.MatchOver()`
+  (final whistle) ends "match running" for the readers.
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key

@@ -105,6 +105,13 @@ namespace FMMatchData
 
         private static void OnMatchStarts() { _matchRunning = true; MatchLive = true; }
 
+        /// <summary>
+        /// The final whistle: the match is over for the readers too. FM's tab strip may not update
+        /// until the next screen change, and until then the post-match screens (the report, Player
+        /// Stats) counted as "a match being played" and were never read by themselves.
+        /// </summary>
+        internal static void MatchOver() { _matchRunning = false; MatchLive = false; }
+
         private static void OnUiFrame(object __instance)
         {
             if (!Enabled || !Check(__instance)) return;

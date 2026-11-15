@@ -48,6 +48,7 @@ namespace FMMatchData
         {
             public string MatchId = "";
             public int HomeGoals, AwayGoals;
+            public bool Seen;
             public DateTime Since;
         }
 
@@ -98,7 +99,7 @@ namespace FMMatchData
         {
             if (!AfterMatch) return;
             _pending = new Pending { MatchId = matchId, HomeGoals = homeGoals, AwayGoals = awayGoals, Since = DateTime.UtcNow };
-            Plugin.Log.LogInfo("Waiting for the Full-Time Report (ratings + team stats)");
+            Plugin.Log.LogInfo("The match is recorded — its report is read as soon as FM shows it");
         }
 
         private static void OnUpdate(object __instance)
@@ -117,25 +118,33 @@ namespace FMMatchData
                 else ListSweep.ExpireIfStale();
                 return;
             }
+            // After the whistle: this match's report is read as soon as FM shows it, and again whenever
+            // it shows more — also on the post-match screens, which still count as "the match" for
+            // AutoRead. 0.20.3: it used to wait for the players' rated table, which FM27 shows only in
+            // another view of the report, so nothing was read by itself (not even the team stats in
+            // front of it) and every other screen went unread for half an hour.
             var p = _pending;
-            if (p == null) { AutoRead(__instance); return; }
-            var now = DateTime.UtcNow;
-            if (now - p.Since > Timeout)
+            if (p != null)
             {
-                _pending = null;
-                Plugin.Log.LogWarning("No Full-Time Report within 30 minutes — the match stays without ratings (open its report later and press the key)");
-                return;
+                var now = DateTime.UtcNow;
+                if (now - p.Since > Timeout) _pending = null;
+                else
+                {
+                    var ptr = Refl.Get(__instance, "Pointer") is IntPtr x ? x : IntPtr.Zero;
+                    if (!NextCheck.TryGetValue(ptr, out var next) || now >= next)
+                    {
+                        NextCheck[ptr] = now + CheckEvery;
+                        Safe(() =>
+                        {
+                            var lines = BindPath.Collect(__instance, Keep);
+                            if (!IsReportFor(lines, p) || !Schedule.Changed(ptr.ToInt64(), lines)) return;
+                            if (!p.Seen) { p.Seen = true; Plugin.Log.LogInfo("The match's report is on screen — reading what it shows (and again as it shows more)"); }
+                            Read(__instance, "auto", lines);
+                        }, "watching for the report");
+                    }
+                }
             }
-            var ptr = Refl.Get(__instance, "Pointer") is IntPtr x ? x : IntPtr.Zero;
-            if (NextCheck.TryGetValue(ptr, out var next) && now < next) return;
-            NextCheck[ptr] = now + CheckEvery;
-            Safe(() =>
-            {
-                var lines = BindPath.Collect(__instance, path => Bindings.LineFilter.IsMatch(path));
-                if (!IsReportFor(lines, p)) return;
-                _pending = null;
-                Read(__instance, "auto", lines);
-            }, "watching for the report");
+            AutoRead(__instance);
         }
 
         /// <summary>
@@ -190,16 +199,14 @@ namespace FMMatchData
             }
         }
 
-        /// <summary>The report of the waiting match, with ratings loaded.</summary>
+        /// <summary>The report of the waiting match (its score is on this tree) — whatever part of it FM shows.</summary>
         private static bool IsReportFor(List<string> lines, Pending p)
         {
-            var score = lines.Any(l =>
+            return lines.Any(l =>
             {
                 var m = ReportResult.Match(l);
                 return m.Success && int.Parse(m.Groups[2].Value) == p.HomeGoals && int.Parse(m.Groups[3].Value) == p.AwayGoals;
             });
-            // FM26 rows bind row/TotalRating, FM27's table binding/TotalRating.
-            return score && lines.Any(l => l.Contains("/row/TotalRating = ") || (l.Contains("/StreamedTable") && l.Contains("/binding/TotalRating = ")));
         }
 
         /// <summary>Reads the screen and stores what it shows; true when a table or a cup round waits for a second read to agree.</summary>
