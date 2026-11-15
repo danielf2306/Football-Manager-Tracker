@@ -59,7 +59,7 @@ import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch
 import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { HEBREW_PUNDIT_SYSTEM, seasonArticleContext, seasonArticleInstructions, type TableLine } from './src/aiWriting.ts';
-import { preMatchPanel, crossSavePanel, gameToasts } from './src/gamePanel.ts';
+import { preMatchPanel, crossSavePanel, gameToasts, type GameToast } from './src/gamePanel.ts';
 import { buildCrossSaveHistory, type CrossSaveHistory } from './src/crossSaveHistory.ts';
 import { planRealH2hSeed, validateRealH2h, h2hKey, realWorldCard, REAL_H2H_FIELDS, type RealH2h, type RealH2hRow } from './src/realH2h.ts';
 import { REAL_H2H_SEED } from './src/realH2hSeed.ts';
@@ -509,10 +509,15 @@ pluginRouter.use((req, res, next) => {
       console.log(`[plugin] ${req.path} ${describeTiming(timing)}`);
       // The milestones / records / streaks this request just pushed to the
       // phone, for the plugin to pop up inside FM too (GameToasts.cs).
-      const toasts = gameToasts(tally.fired);
-      return json(body && typeof body === 'object' && !Array.isArray(body)
-        ? { ...body, timing, ...(toasts.length ? { toasts } : {}) }
-        : body);
+      // A route can add its own (`gameToasts` on the body): an answer to a
+      // key press that changed nothing and so pushed nothing.
+      const own: GameToast[] = Array.isArray(body?.gameToasts) ? body.gameToasts : [];
+      const toasts = [...gameToasts(tally.fired), ...own];
+      if (body && typeof body === 'object' && !Array.isArray(body)) {
+        const { gameToasts: _own, ...rest } = body;
+        return json({ ...rest, timing, ...(toasts.length ? { toasts } : {}) });
+      }
+      return json(body);
     }) as typeof res.json;
     next();
   });
@@ -11874,7 +11879,13 @@ pluginRouter.post('/screens', async (req, res) => {
       else if (screen.kind === 'player_match_stats') results.push(await importPlayerStatsScreen(target, screen, eventId));
       else results.push(await importKnockoutScreen(target, screen, eventId));
     }
-    res.json({ status: 'done', screens: results });
+    // A profile read that changed nothing pushes nothing — say so in the game,
+    // or the key seems dead.
+    const quiet = results.find((r) => r?.kind === 'player_profile' && !(r.changes?.length > 0) && !r.created);
+    const ownToasts = quiet
+      ? [{ title: String(quiet.player), body: quiet.status === 'ignored' ? `Not saved — ${quiet.reason}.` : 'Profile read — the app already has all of it.', tone: 'muted' }]
+      : [];
+    res.json({ status: 'done', screens: results, ...(ownToasts.length ? { gameToasts: ownToasts } : {}) });
   } catch (err: any) {
     console.error('[plugin/screens]', err);
     res.status(500).json({ error: err.message });
