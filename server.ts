@@ -12427,7 +12427,11 @@ app.get('/api/saves/:id/squad-members', async (req, res) => {
       try { for (const id of String(JSON.parse(a.data_json ?? '{}').playerIds ?? '').split(',')) if (Number(id) > 0) ids.add(Number(id)); } catch { /* skip */ }
     }
     if (ids.size === 0) return res.json({ players: [], readAt: null });
-    const list = [...ids];
+    // FM's squad list keeps a loaned-out player: one who left without playing here isn't "not played yet".
+    const { awayWithoutPlaying } = await import('./src/pushTriggers.js');
+    const away = await awayWithoutPlaying(db, saveId, [...ids]).catch(() => new Set<number>());
+    const list = [...ids].filter((id) => !away.has(id));
+    if (list.length === 0) return res.json({ players: [], readAt: stored?.updated_at ?? null });
     const players = await db.all(
       `SELECT id, name, position, shirt_number, birth_date, fm_id, is_regen, retired FROM players WHERE id IN (${list.map(() => '?').join(',')}) ORDER BY name`,
       ...list,
@@ -12551,6 +12555,11 @@ async function importTransfersScreen(target: PluginTarget, history: TransferHist
       }
     } catch (err: any) { console.warn('[plugin] transfer push failed:', err.message); }
   }
+  // A player who just went out on loan without playing here leaves the birth-date alert.
+  try {
+    const { sweepResolvedBirthDatePushes } = await import('./src/pushTriggers.js');
+    await sweepResolvedBirthDatePushes(db);
+  } catch (err: any) { console.warn('[plugin] birth-date sweep failed:', err.message); }
   return {
     kind: 'transfers', status: 'done', season: seasonLabel, seasonId, read: history.transfers.length,
     added: inserted.map((x) => ({ name: x.t.name, type: x.t.type, club: x.t.club, fee: x.t.fee })), ...(skipped.length ? { skipped } : {}),

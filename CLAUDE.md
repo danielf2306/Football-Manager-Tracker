@@ -965,7 +965,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   don't need one) get ONE sticky `missing_birth_date` alert per save
   listing them (ids in `data.playerIds`); a later read adds new names
   by replacing it, and `sweepResolvedBirthDatePushes` clears it once every
-  listed player has a date. Each squad read is kept per save
+  listed player has a date. A squad player whose latest move in the save
+  is a departure (loan out / sold / released) and who never played in it
+  is left out (`awayWithoutPlaying`, `src/pushTriggers.ts`): the alert
+  skips him, the sweep rewrites an open alert in place without him (no new
+  push; also after a Transfer History read), and "Not played yet" doesn't
+  list him. Each squad read is kept per save
   (`app_config` `plugin_squad:<saveId>`); `GET /api/saves/:id/squad-members`
   returns it plus anyone an open birth-date alert names, and the Squad tab
   lists those without a season row under "Not played yet" (a reserve
