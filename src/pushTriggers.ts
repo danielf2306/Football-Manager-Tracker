@@ -1672,11 +1672,51 @@ const alertPlayerIds = (dataJson: string | null): number[] => {
   } catch { return []; }
 };
 
+/** A transfer that takes a player away from the club (as the ledger names them). */
+export function isDepartureType(type: string | null | undefined): boolean {
+  return ['loan out', 'loaned out', 'sold', 'released'].includes(String(type ?? '').trim().toLowerCase());
+}
+
+/**
+ * The players among `ids` who are away without ever having played here: FM's
+ * squad list still shows a loaned-out player, but one whose latest move in
+ * this save is a departure (loan out / sold / released) and who has no
+ * appearance in it isn't someone to chase a birth date for — or to list as
+ * "not played yet". He counts again once he comes back and plays.
+ */
+export async function awayWithoutPlaying(db: Db, saveId: number, ids: number[]): Promise<Set<number>> {
+  const away = new Set<number>();
+  if (ids.length === 0) return away;
+  const ph = ids.map(() => '?').join(',');
+  const moves = (await db.all(
+    `SELECT player_id, transfer_type FROM player_transfers WHERE save_id = ? AND player_id IN (${ph}) ORDER BY id`,
+    saveId, ...ids,
+  )) as Array<{ player_id: number; transfer_type: string }>;
+  const latest = new Map<number, string>();
+  for (const m of moves) latest.set(Number(m.player_id), m.transfer_type);
+  const gone = [...latest].filter(([, type]) => isDepartureType(type)).map(([id]) => id);
+  if (gone.length === 0) return away;
+  const played = (await db.all(
+    `SELECT DISTINCT mps.player_id FROM match_player_stats mps
+       JOIN matches m ON m.id = mps.match_id
+       JOIN seasons s ON s.id = m.season_id
+       JOIN tenures t ON t.id = s.tenure_id
+     WHERE t.save_id = ? AND mps.player_id IN (${gone.map(() => '?').join(',')})`,
+    saveId, ...gone,
+  )) as Array<{ player_id: number }>;
+  const hasPlayed = new Set(played.map((r) => Number(r.player_id)));
+  for (const id of gone) if (!hasPlayed.has(id)) away.add(id);
+  return away;
+}
+
 /** For the squad the plugin just read. Players already in an open alert
  *  don't raise a new one; anyone new replaces the open alert with one
  *  covering everybody still missing. */
 export async function checkMissingBirthDateAndPush(db: Db, saveId: number, playerIds: number[], teamColor?: string | null): Promise<number> {
   try {
+    // Loaned out / sold without an appearance: nobody to ask a birth date for.
+    const away = await awayWithoutPlaying(db, saveId, playerIds);
+    playerIds = playerIds.filter((id) => !away.has(id));
     if (playerIds.length === 0) return 0;
     const missing = (await db.all(
       `SELECT id, name FROM players
@@ -1696,7 +1736,9 @@ export async function checkMissingBirthDateAndPush(db: Db, saveId: number, playe
     const covered = new Set(open.flatMap((o) => alertPlayerIds(o.data_json)));
     if (missing.every((p) => covered.has(Number(p.id)))) return missing.length;
     // The new alert replaces the open ones, so it carries their players too.
-    const all = [...new Set([...covered, ...missing.map((p) => Number(p.id))])];
+    const union = [...new Set([...covered, ...missing.map((p) => Number(p.id))])];
+    const awayToo = await awayWithoutPlaying(db, saveId, union);
+    const all = union.filter((id) => !awayToo.has(id));
     const stillMissing = (await db.all(
       `SELECT id, name FROM players WHERE id IN (${all.map(() => '?').join(',')})
          AND (birth_date IS NULL OR TRIM(birth_date) = '') AND (is_regen IS NULL OR is_regen = 0) ORDER BY name`,
@@ -1717,19 +1759,36 @@ export async function checkMissingBirthDateAndPush(db: Db, saveId: number, playe
 export async function sweepResolvedBirthDatePushes(db: Db): Promise<{ resolved: number }> {
   try {
     const open = (await db.all(
-      "SELECT id, data_json FROM push_events WHERE category = 'missing_birth_date' AND resolved_at IS NULL",
-    )) as Array<{ id: number; data_json: string | null }>;
+      "SELECT id, event_key, data_json, team_color FROM push_events WHERE category = 'missing_birth_date' AND resolved_at IS NULL",
+    )) as Array<{ id: number; event_key: string; data_json: string | null; team_color: string | null }>;
     let resolved = 0;
     for (const o of open) {
       const ids = alertPlayerIds(o.data_json);
-      const left = ids.length === 0 ? null : (await db.get(
-        `SELECT COUNT(*) AS n FROM players WHERE id IN (${ids.map(() => '?').join(',')})
-           AND (birth_date IS NULL OR TRIM(birth_date) = '') AND (is_regen IS NULL OR is_regen = 0)`,
+      let left = ids.length === 0 ? [] : (await db.all(
+        `SELECT id, name FROM players WHERE id IN (${ids.map(() => '?').join(',')})
+           AND (birth_date IS NULL OR TRIM(birth_date) = '') AND (is_regen IS NULL OR is_regen = 0) ORDER BY name`,
         ...ids,
-      )) as { n: number } | undefined;
-      if (Number(left?.n ?? 0) > 0) continue;
-      await db.run('UPDATE push_events SET resolved_at = CURRENT_TIMESTAMP WHERE id = ?', o.id);
-      resolved += 1;
+      )) as Array<{ id: number; name: string }>;
+      // …and whoever went out on loan / was sold without ever playing here.
+      const saveId = Number(o.event_key.match(/^missing_birth_date:save:(\d+):/)?.[1] ?? NaN);
+      if (Number.isFinite(saveId) && left.length > 0) {
+        const away = await awayWithoutPlaying(db, saveId, left.map((p) => Number(p.id)));
+        left = left.filter((p) => !away.has(Number(p.id)));
+      }
+      if (left.length === 0) {
+        await db.run('UPDATE push_events SET resolved_at = CURRENT_TIMESTAMP WHERE id = ?', o.id);
+        resolved += 1;
+        continue;
+      }
+      if (left.length < ids.length && Number.isFinite(saveId)) {
+        // Fewer names than the alert carries: it is rewritten in place — the same
+        // alert, no new notification.
+        const msg = missingBirthDateMessage({ saveId, players: left.map((p) => ({ id: Number(p.id), name: p.name })), teamColor: o.team_color });
+        const data = JSON.stringify(msg.data ?? {});
+        await db.run('UPDATE push_events SET event_key = ?, title = ?, body = ?, data_json = ? WHERE id = ?', msg.eventKey, msg.title, msg.body, data, o.id)
+          // The shorter key can belong to an older (resolved) alert — keep ours, change the text.
+          .catch(() => db.run('UPDATE push_events SET title = ?, body = ?, data_json = ? WHERE id = ?', msg.title, msg.body, data, o.id));
+      }
     }
     return { resolved };
   } catch (err) {

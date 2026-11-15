@@ -2,6 +2,7 @@ import * as React from 'react';
 import { LINE } from '../lib/squadPositions';
 import { FORM_KEYS, isValidFormation, parseBands, type Slot } from '../lib/bestXI';
 import { playerDisplayName } from '../lib/playerDisplay';
+import { pitchName } from '../lib/pitchName';
 import { usePlayerPhotoSrc } from '../lib/playerPhotos';
 import { countryToFlag } from '../lib/countryFlags';
 import type { UseLineup } from '../hooks/useLineup';
@@ -131,9 +132,11 @@ function PitchToken({
         ) : null}
         <span
           className="truncate"
+          // The surname alone — a full name was cut off with "…" under the token.
+          title={playerDisplayName(p.name)}
           style={{ fontSize: 10.5, fontWeight: 700, color: '#fff', textShadow: '0 1px 3px rgba(0,0,0,.65)', minWidth: 0 }}
         >
-          {playerDisplayName(p.name)}
+          {pitchName(playerDisplayName(p.name))}
         </span>
       </div>
       <div className="fmx-num" style={{ fontSize: 9.5, fontWeight: 800, color: '#ffe8a3', textShadow: '0 1px 2px rgba(0,0,0,.65)' }}>
