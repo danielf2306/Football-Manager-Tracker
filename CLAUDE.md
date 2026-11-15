@@ -739,6 +739,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   so nothing came in by itself and `AutoRead` was off for 30 minutes. The
   pending check no longer replaces `AutoRead`, and `HeadToHead.MatchOver()`
   (final whistle) ends "match running" for the readers.
+  0.21.0: the report click-through is back at the user's request, behind
+  `[Screens] ClickThroughReports` (default OFF — a new key, so an old
+  `ClickThrough = true` left in a cfg doesn't switch it on):
+  `ScreenClicks.cs` picks every view of the player list's dropdown, opens
+  and closes View Stats, then picks the Player Stats tab (FM stays on it).
+  Once per report, after its lists were swept, never while `MatchLive`.
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key

@@ -13,7 +13,7 @@ namespace FMMatchData
     {
         public const string Guid = "com.fmstats.matchdata";
         public const string Name = "FM Match Data";
-        public const string Version = "0.20.3";
+        public const string Version = "0.21.0";
     }
 
     /// <summary>
@@ -51,6 +51,8 @@ namespace FMMatchData
                 "How often an open screen is read again when it hasn't changed (it's read right after every screen change anyway). Doubles by itself on a slow PC.");
             var wholeLists = Config.Bind("Screens", "ReadWholeLists", true,
                 "FM only loads the rows of a list that are on screen. true = the squad, the Transfer History and a match report's player list are scrolled through by themselves once (a few seconds, then put back) so every row is read; false = only the rows on screen.");
+            var clickReports = Config.Bind("Screens", "ClickThroughReports", false,
+                "OFF unless you switch it on. On a match report the plugin clicks for you, once per report (always on the key): every view of the player list's dropdown (\"Key Statistics\" …) is picked, read and the first one put back; \"View Stats\" is opened, read and closed with Esc; then the \"Player Stats\" tab is picked and read — FM stays on that tab. A few seconds of screens changing by themselves, never while the match is being played. Every step is logged as \"Clicks: …\".");
             var feeRate = Config.Bind("Screens", "FeeRate", 1.1641,
                 "FM holds transfer fees in pounds. The rate to the currency FM shows you: 1.1641 = euro (FM's own rate), 1 = pounds as held.");
             var screenKey = Config.Bind("Screens", "Key", 0x2D,
@@ -75,6 +77,7 @@ namespace FMMatchData
             ScreenWatcher.AfterMatch = afterMatch.Value;
             ScreenWatcher.Auto = autoRead.Value;
             ListSweep.Enabled = wholeLists.Value;
+            ScreenClicks.Enabled = clickReports.Value;
             FMMatchData.Core.Squads.FeeRate = feeRate.Value > 0 ? feeRate.Value : 1;
             ScreenWatcher.Schedule = new FMMatchData.Core.AutoReadSchedule(TimeSpan.FromSeconds(Math.Max(5, autoEvery.Value)));
             Toasts.Enabled = toasts.Value;

@@ -118,6 +118,12 @@ namespace FMMatchData
                 else ListSweep.ExpireIfStale();
                 return;
             }
+            if (ScreenClicks.Active)
+            {
+                if (ScreenClicks.ActiveOn(TreeKey(__instance))) ScreenClicks.Tick(__instance, Keep);
+                else ScreenClicks.ExpireIfStale();
+                return;
+            }
             // After the whistle: this match's report is read as soon as FM shows it, and again whenever
             // it shows more — also on the post-match screens, which still count as "the match" for
             // AutoRead. 0.20.3: it used to wait for the players' rated table, which FM27 shows only in
@@ -263,6 +269,9 @@ namespace FMMatchData
                 found = true;
                 if (ListSweep.Begin(TreeKey(tree), match.Id, trigger, club ?? "", today)) ListSweep.Offer(match.Result);
                 else Show(match.Result, trigger);
+                // With [Screens] ClickThroughReports: the report's other views, View Stats and the
+                // Player Stats tab are clicked through, after the lists were read.
+                if (match.Id.StartsWith("report|", StringComparison.Ordinal)) ScreenClicks.Request(TreeKey(tree), match.Id, trigger, club ?? "", today);
             }
             // The report screen carries no table; on any other screen a table and a knockout round
             // are read too (the server's parseScreen does the same).
