@@ -34,6 +34,9 @@ namespace FMMatchData.Core
             public DateTime Due;
             public readonly Queue<DateTime> Burst = new();
             public ulong? LastHash;
+            public ulong? Shape;
+            public DateTime NextShapeCheck = DateTime.MinValue, LastShapeBurst = DateTime.MinValue;
+            public bool ShapePending;
         }
 
         private readonly Dictionary<long, Tree> _trees = new();
@@ -74,6 +77,38 @@ namespace FMMatchData.Core
                 foreach (var after in AfterChange) t.Burst.Enqueue(now + after);
                 t.Due = t.Burst.Dequeue();
             }
+            return true;
+        }
+
+        /// <summary>At most one burst per tree in this long from its shape changing — a tree that keeps moving is not read all the time.</summary>
+        public TimeSpan ShapeCooldown = TimeSpan.FromSeconds(3);
+
+        /// <summary>True when it's time to look at this tree's shape again (5× a second, as the tab title).</summary>
+        public bool ShapeCheckDue(long key, DateTime now)
+        {
+            var t = Of(key, now);
+            if (now < t.NextShapeCheck) return false;
+            t.NextShapeCheck = now + TabCheck;
+            return true;
+        }
+
+        /// <summary>
+        /// This tree's shape (its top levels' names) as seen now. FM's tab title doesn't move when a
+        /// match report is opened from a list, or when its Player Stats tab is picked — the tree's
+        /// shape does (0.20.2); such a change reads THIS tree in a burst, as a tab change reads all.
+        /// True when a burst was started.
+        /// </summary>
+        public bool SeeShape(long key, ulong shape, DateTime now)
+        {
+            var t = Of(key, now);
+            if (t.Shape == null) { t.Shape = shape; return false; }
+            if (t.Shape != shape) { t.Shape = shape; t.ShapePending = true; }
+            if (!t.ShapePending || now - t.LastShapeBurst < ShapeCooldown) return false;
+            t.ShapePending = false;
+            t.LastShapeBurst = now;
+            t.Burst.Clear();
+            foreach (var after in AfterChange) t.Burst.Enqueue(now + after);
+            t.Due = t.Burst.Dequeue();
             return true;
         }
 
