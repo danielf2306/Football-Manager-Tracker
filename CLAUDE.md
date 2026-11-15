@@ -1045,6 +1045,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   `player_profile` (`playerProfileMessage`), and a filled birth date clears
   the missing-birth-date alert. FM Match Data reads the same screen for
   itself (0.12.0), so one INS updates both.
+- **FM27's Transfer History in the app** (Bridge 0.10.6): until then only
+  FM Match Data read it, so the app had no FM27 transfers — no signed-from
+  on a player's card, and no way to know who was loaned out.
+  `parseTransferHistory` now reads FM27's tables as the C# parser does
+  (each names its direction; the direction line is in `SCREEN_LINE_FILTER`
+  and both C# copies), and an FM27 save's fees are written as FM shows them
+  (`shownScreenFee` × `FM_FEE_RATE` = the plugin's `Squads.FeeText`; FM26
+  saves keep the amount as read). One INS on Transfer History updates both.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs
