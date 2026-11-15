@@ -728,6 +728,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   Club / Team column. The tab is placed as soon as any tree binds the
   club id or the game date (the tab strip's tree may not update until the
   first screen change).
+  0.20.2: a screen change is also seen by a tree's SHAPE (`BindPath.Shape`
+  — the names of its top three levels, checked 5× a second;
+  `AutoReadSchedule.SeeShape`, one burst per tree per 3 s): a match report
+  opened from a list, or its Player Stats tab, doesn't move FM's tab title,
+  so it used to wait for the 20 s interval and looked read only after INS.
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key

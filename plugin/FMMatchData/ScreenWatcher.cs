@@ -155,6 +155,10 @@ namespace FMMatchData
                 }, "watching the screen");
             }
             var key = Refl.Get(tree, "Pointer") is IntPtr ptr ? ptr.ToInt64() : 0;
+            // A report opened from a list, or its Player Stats tab, doesn't move the tab title —
+            // the tree's own shape does, and reads this tree at once instead of on the next interval.
+            if (Schedule.ShapeCheckDue(key, now))
+                Safe(() => { if (Schedule.SeeShape(key, BindPath.Shape(tree), now)) Plugin.Log.LogDebug("Screens: a screen's content changed — reading it"); }, "watching a screen's shape");
             if (!Schedule.Due(key, now)) return;
             Safe(() =>
             {

@@ -42,6 +42,32 @@ public class AutoReadScheduleTests
     }
 
     [Fact]
+    public void ATreeWhoseShapeChangesIsReadAtOnceButNotAllTheTime()
+    {
+        var s = new AutoReadSchedule(TimeSpan.FromSeconds(20));
+        s.Read(1, At(0), TimeSpan.Zero);
+        s.Read(2, At(0), TimeSpan.Zero);
+        Assert.False(s.SeeShape(1, 111, At(1)));          // first sight: nothing to compare with
+        Assert.False(s.SeeShape(1, 111, At(1.2)));
+        Assert.True(s.SeeShape(1, 222, At(5)));            // a report was opened: this tree, now
+        Assert.False(s.Due(1, At(5.2)));
+        Assert.True(s.Due(1, At(5.31)));
+        Assert.False(s.Due(2, At(5.3)));                   // the other tree keeps its interval
+        s.Read(1, At(5.31), TimeSpan.Zero);
+        Assert.True(s.Due(1, At(5.82)));                    // …and again at 0.8, 2 and 5 s
+        // A tree that keeps moving starts one burst per 3 s, and the change isn't lost.
+        Assert.False(s.SeeShape(1, 333, At(6)));
+        Assert.False(s.SeeShape(1, 444, At(7)));
+        Assert.True(s.SeeShape(1, 444, At(8.1)));
+        Assert.False(s.SeeShape(1, 444, At(12)));
+        // Looked at five times a second, each tree on its own.
+        Assert.True(s.ShapeCheckDue(1, At(20)));
+        Assert.False(s.ShapeCheckDue(1, At(20.1)));
+        Assert.True(s.ShapeCheckDue(2, At(20.1)));
+        Assert.True(s.ShapeCheckDue(1, At(20.21)));
+    }
+
+    [Fact]
     public void ASlowReadSkipsTheBurstTimesItOverran()
     {
         var s = new AutoReadSchedule(TimeSpan.FromSeconds(20));

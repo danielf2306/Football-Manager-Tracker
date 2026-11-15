@@ -472,6 +472,37 @@ namespace FMMatchData
         }
 
         /// <summary>
+        /// A cheap fingerprint of what a tree holds: the names of its top three levels (a few
+        /// hundred nodes at most, no values). It moves when FM puts another screen card in the tree
+        /// or swaps a card's content — a match report opened from a list, its Player Stats tab.
+        /// </summary>
+        public static ulong Shape(object? bindings, int maxNodes = 400)
+        {
+            unchecked
+            {
+                ulong h = 14695981039346656037;
+                var root = Refl.Get(bindings, "m_root");
+                if (root == null) return h;
+                var queue = new Queue<(object node, int depth)>();
+                queue.Enqueue((root, 0));
+                var visited = 0;
+                while (queue.Count > 0 && visited < maxNodes)
+                {
+                    var (node, depth) = queue.Dequeue();
+                    Bind(node.GetType());
+                    for (var child = Get(_firstChild, node); child != null && visited < maxNodes; child = Get(_nextSibling, child))
+                    {
+                        visited++;
+                        foreach (var ch in Get(_name, child) as string ?? "?") { h ^= ch; h *= 1099511628211; }
+                        h ^= (ulong)(depth + 1); h *= 1099511628211;
+                        if (depth < 2) queue.Enqueue((child, depth + 1));
+                    }
+                }
+                return h;
+            }
+        }
+
+        /// <summary>
         /// The whole tree as "path = value" lines, keeping the paths <paramref name="keep"/> accepts —
         /// the format of FMTrackerBridge's binding dumps (BindingTreeDump.Collect: same caps, a value
         /// cut at 300 characters and kept on one line), so the screen parsers read both alike.
