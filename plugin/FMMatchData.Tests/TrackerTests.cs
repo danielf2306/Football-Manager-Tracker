@@ -321,6 +321,35 @@ public class TrackerTests
     }
 
     [Fact]
+    public void APlayerOpenedByHisSquadNameGetsTheMatchesStoredUnderHisSurname()
+    {
+        var h = Sample();
+        // FM27's report names him "Glazer" (and those rows carry no FM id); the squad list "Omri Glazer".
+        foreach (var p in h.Matches.SelectMany(m => m.Players).Where(p => p.Name == "Glazer")) p.FmId = null;
+        h.Squads[0].Players.Add(new StoredSquadPlayer { FmId = 3, Name = "Omri Glazer", Shirt = 1 });
+        var page = TrackerBuilder.Build(h, Save, Club, null, "squad", "player:Omri Glazer", "2026-09-12", null);
+        Assert.Equal("2", page.Blocks.First(b => b.Kind == "tiles").Tiles[0].Value);   // m1 + m2
+        Assert.DoesNotContain(page.Blocks, b => b.Title == "No matches");
+        // …and the Squad tab doesn't list him again as someone who hasn't played.
+        var squadTab = TrackerBuilder.Build(h, Save, Club, null, "squad", null, "2026-09-12", null);
+        Assert.DoesNotContain(squadTab.Blocks.Where(x => x.Title == "Not played yet").SelectMany(x => x.Lines), l => l.Text == "Omri Glazer");
+        // Two squad players sharing the surname: the rows are nobody's by name alone.
+        h.Squads[0].Players.Add(new StoredSquadPlayer { FmId = 77, Name = "Dan Glazer", Shirt = 30 });
+        var unsure = TrackerBuilder.Build(h, Save, Club, null, "squad", "player:Omri Glazer", "2026-09-12", null);
+        Assert.Contains(unsure.Blocks, b => b.Title == "No matches");
+    }
+
+    [Fact]
+    public void TheTabCountsMatchesMissingData()
+    {
+        var h = Sample();
+        // This season's four matches: none has minutes for all… m1 alone has team stats.
+        Assert.Equal(4, Coverage.OpenCount(h, Save));
+        Assert.Equal(0, Coverage.OpenCount(h, "no-such-save"));
+        Assert.Equal(0, Coverage.OpenCount(h, null));
+    }
+
+    [Fact]
     public void PlayerRowsGetTheirFlag()
     {
         WorldMap.Load(File.ReadAllText(Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData", "Data", "worldmap.json")));

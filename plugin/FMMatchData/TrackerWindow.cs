@@ -116,6 +116,10 @@ namespace FMMatchData
             var clubRaw = BindPath.ValueAt(tree, "Human/Team/Name");
             if (long.TryParse(BindPath.ValueAt(tree, "Human/Team/UniqueId"), out var clubId) && clubId > 0) Data.CurrentClubId = clubId;
             var date = BindPath.ValueAt(tree, "game/CurrentGameDate") ?? BindPath.ValueAt(tree, "game/CurrentGameDay");
+            // 0.20.1: the tab strip's tree may not update again until the screen changes, so the tab
+            // waited for the first click. The club's id or the game date — bound on every in-save
+            // tree — say a save is open just as well.
+            if (!_inSave && (clubId > 0 || date != null)) _inSave = true;
             if (clubRaw == null && date == null) return; // another tree
             _nextContextRead = now.AddMilliseconds(500);
             if (clubRaw != null) { var c = Bindings.DecodeLink(clubRaw).Display; if (c.Length > 0) Data.CurrentClub = _club = c; }
@@ -135,9 +139,9 @@ namespace FMMatchData
         private static void EnsureButton()
         {
             if (!ShowButton) return;
-            if (_button != null && GameUi.Attached(_button)) return;
-            _button = null;
-            if (!_inSave && _club.Length == 0 && HeadToHead.LastClub.Length == 0) return; // no save loaded yet: no bar to put it in
+            if (_button != null && GameUi.Attached(_button)) { RefreshBadge(); return; }
+            _button = null; _badge = null; _badgeShown = -1;
+            if (!_inSave && _club.Length == 0 && HeadToHead.LastClub.Length == 0 && Data.LastGameDay == null) return; // no save loaded yet: no bar to put it in
             var now = DateTime.UtcNow;
             if (now < _nextButtonCheck) return;
             _nextButtonCheck = now.AddSeconds(1);
@@ -145,6 +149,44 @@ namespace FMMatchData
             foreach (var r in GameUi.Roots())
                 if (GameUi.Find(r, e => GameUi.Name(e) == ButtonName, 30000) is { } stale) GameUi.Detach(stale);
             PlaceInBar(spot);
+        }
+
+        private static object? _badge;
+        private static int _badgeShown = -1;
+        private static DateTime _nextBadge = DateTime.MinValue;
+
+        /// <summary>
+        /// The mark on the tab: how many matches of the season still miss data (Data → Missing data),
+        /// a small red count on its top-right corner — gone when nothing is missing. Counted every 3 s.
+        /// </summary>
+        private static void RefreshBadge()
+        {
+            var now = DateTime.UtcNow;
+            if (_button == null || now < _nextBadge) return;
+            _nextBadge = now.AddSeconds(3);
+            int n;
+            try { n = Data.MissingCount(_club, _today); } catch { return; }
+            if (n == _badgeShown) return;
+            _badgeShown = n;
+            if (_badge != null) { GameUi.Detach(_badge); _badge = null; }
+            if (n <= 0) return;
+            var dot = GameUi.El();
+            GameUi.Absolute(dot);
+            GameUi.Px(dot, "top", -7); GameUi.Px(dot, "right", -7);
+            GameUi.Px(dot, "minWidth", 16); GameUi.Px(dot, "height", 16);
+            GameUi.Radius(dot, 8);
+            GameUi.Bg(dot, Tones.Neg);
+            GameUi.Center(dot); GameUi.JustifyCenter(dot);
+            GameUi.Pad(dot, 0, 3);
+            GameUi.ClickThrough(dot);
+            try { GameUi.Set(_button, "tooltip", $"{n} match{(n == 1 ? "" : "es")} missing data — Data → Missing data"); } catch { }
+            var t = GameUi.Label(n > 9 ? "9+" : n.ToString(), "sitext label-sm content-no-wrap");
+            GameUi.Px(t, "fontSize", 10);
+            GameUi.Bold(t);
+            GameUi.Color(t, GameUi.Rgb(255, 255, 255));
+            GameUi.Add(dot, t);
+            GameUi.Add(_button, dot);
+            _badge = dot;
         }
 
         private static object NewButton()
@@ -172,6 +214,7 @@ namespace FMMatchData
             GameUi.Shrink(b, 0);
             GameUi.Insert(spot.Parent, Math.Max(0, Math.Min(spot.Index, GameUi.ChildCount(spot.Parent))), b);
             _button = b;
+            _nextBadge = DateTime.MinValue;
             if (!_placeLogged) { _placeLogged = true; Plugin.Log.LogInfo($"Tracker tab placed in FM's top bar, beside {spot.Beside}"); }
         }
 
@@ -838,7 +881,10 @@ namespace FMMatchData
                 var visual = r.Club != null ? Data.Visual(null, r.Club) : Data.Visual(r.Open);
                 // No colour rail in a table: down a league table it reads as qualification / relegation zones.
                 // The club's colour is a dot beside its name instead, where the PC has no crest for it.
-                var nameCol = b.Columns.FindIndex(c => !c.Numeric);
+                // The picture goes beside the name it belongs to: a club's crest in the Opponent / Club
+                // column (not the date before it), else in the first text column.
+                var nameCol = b.Columns.FindIndex(c => c.Title is "Opponent" or "Club" or "Team");
+                if (nameCol < 0) nameCol = b.Columns.FindIndex(c => !c.Numeric);
                 for (var i = 0; i < b.Columns.Count; i++)
                 {
                     var tone = i < r.Tones.Count ? r.Tones[i] : null;

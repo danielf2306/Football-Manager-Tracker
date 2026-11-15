@@ -586,6 +586,18 @@ namespace FMMatchData
         /// FM is playing (or this FM version's latest of the club). Every save is offered in the picker,
         /// FM26 and FM27 alike — the playing one first, then the most recently played.
         /// </summary>
+        /// <summary>Matches of the save being played (its latest season) that still miss data — the Tracker tab's badge.</summary>
+        public static int MissingCount(string club, string? today)
+        {
+            lock (Gate)
+            {
+                var playing = SaveFor(club, today ?? LastGameDay, create: false)
+                    ?? History.Saves.Where(x => !x.Closed && x.GameVersion == GameVersion && (club.Length == 0 || ClubKey.Same(x.Club, club)))
+                        .OrderByDescending(x => SaveResolver.LastDate(History, x.Key)).FirstOrDefault();
+                return Coverage.OpenCount(History, playing?.Key);
+            }
+        }
+
         public static Core.Tracker.TrackerPage BuildTracker(string club, string? today, string? saveKey, string? season, string tab, string? open, string? view = null)
         {
             lock (Gate)

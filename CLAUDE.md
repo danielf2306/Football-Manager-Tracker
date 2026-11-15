@@ -719,6 +719,15 @@ insensitive key) — so the card, team page and report all find the meetings.
   its own). `Core/Tracker/Flags.Apply` (after `DisplayNames`) gives every
   player row its flag from his profile. Ages count on `Ctx.AgeDay` — the
   game date, else the shown save's last match ("11 Mar 1996 · age 30").
+  0.20.1: a player page opened by his squad name ("Omri Glazer") takes the
+  rows a report stored under his surname ("Glazer" — `RowNamesOf`: the
+  surname of exactly one squad player) and the squad's FM id; the Squad
+  tab doesn't list him again under "Not played yet". The tab carries a red
+  count of the season's matches missing data (`Coverage.OpenCount`,
+  `Data.MissingCount`, every 3 s). A table's crest sits in its Opponent /
+  Club / Team column. The tab is placed as soon as any tree binds the
+  club id or the game date (the tab strip's tree may not update until the
+  first screen change).
   `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
   + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
   redrawn on a click, never under the reader's scroll). Player totals key
