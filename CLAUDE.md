@@ -766,6 +766,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   `ImageIndex.DroppedFaces`, ahead of the packs), and a player row without
   a face logs why once ("Pictures: no face for …": id unknown, or no
   picture for that id).
+  0.22.0 (`FaceCapture.cs`, `[Images] KeepGamePictures`): a player with no
+  picture file gets FM's OWN picture — while his profile or his squad row
+  is on screen, the loaded texture named after him ("person_<FM id>") is
+  drawn into a render target, read back and written to
+  `Documents\FM Match Data\faces\<id>.png` (`ImageIndex.CapturedFolder`,
+  `ForgetFace`). The texture naming is inferred from other mods' logs, not
+  seen: when nothing fits, the "person…" textures FM had loaded are logged.
   0.21.1: the Dashboard's last match is a `scoreline` block (each club
   beside its own crest, the score between them, competition · date ·
   ground · crowd under it) — a `Line` that opens "match:" is drawn with

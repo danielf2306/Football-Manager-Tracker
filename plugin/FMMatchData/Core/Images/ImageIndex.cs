@@ -39,6 +39,15 @@ namespace FMMatchData.Core.Images
         /// </summary>
         public readonly Dictionary<long, string> DroppedFaces = new();
 
+        /// <summary>
+        /// Where FM's own pictures are kept once copied (FaceCapture): &lt;id&gt;.png — looked at after
+        /// FaceDrop and before the packs' loose files, and on every index (it isn't part of one).
+        /// </summary>
+        public static string? CapturedFolder;
+
+        /// <summary>A picture was just written for this player: look for it again.</summary>
+        public void ForgetFace(long id) { lock (_gate) _faceCache.Remove(id); }
+
         private static readonly Regex DroppedId = new(@"(?<!\d)(\d{4,10})(?!\d)", RegexOptions.Compiled);
 
         /// <summary>Indexes a FaceDrop folder: any png / jpg whose name carries a person id (the last number in it).</summary>
@@ -226,6 +235,7 @@ namespace FMMatchData.Core.Images
             {
                 if (_faceCache.TryGetValue(id, out var cached)) return cached;
                 string? found = DroppedFaces.TryGetValue(id, out var dropped) && File.Exists(dropped) ? dropped : null;
+                if (found == null && CapturedFolder != null && Path.Combine(CapturedFolder, id + ".png") is { } kept && File.Exists(kept)) found = kept;
                 found ??= MappedFaces.TryGetValue(id, out var mapped) && File.Exists(mapped) ? mapped : null;
                 if (found == null)
                     foreach (var (dir, prefix) in FaceFolders)

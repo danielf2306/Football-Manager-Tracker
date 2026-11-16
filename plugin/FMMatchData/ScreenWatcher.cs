@@ -312,6 +312,8 @@ namespace FMMatchData
             if (SquadParser.ParseSquad(lines) is { } squad)
             {
                 found = true;
+                // The rows on screen show their faces: FM's own pictures are kept for players without a file.
+                FaceCapture.Capture(squad.Players.Select(p => p.FmId));
                 // FM binds only the rows on screen: the list is scrolled through once and stored whole.
                 if (ListSweep.Begin(TreeKey(tree), $"squad|{today}", trigger, club ?? "", today)) ListSweep.Offer(squad);
                 else if (trigger == "key" || Schedule.Stable("squad", System.Text.Json.JsonSerializer.Serialize(squad.Players)))
@@ -331,6 +333,8 @@ namespace FMMatchData
             if (ProfileParser.ParseProfile(lines) is { } profile)
             {
                 found = true;
+                // His profile is on screen, so FM has his picture loaded: kept if no file has one.
+                FaceCapture.Capture(new[] { profile.FmId }, always: true);
                 if (trigger == "key" || Schedule.Stable($"profile:{profile.FmId}", $"{profile.BirthDate}|{profile.Nation}|{profile.Shirt}|{profile.PositionsText}|{profile.Height}"))
                     Show(Data.ApplyProfile(profile, club ?? "", today), trigger);
                 else waiting = true;
