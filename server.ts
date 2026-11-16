@@ -932,6 +932,9 @@ app.delete('/api/saves/:saveId', async (req, res) => {
         await tx.run('UPDATE saves SET current_tenure_id = NULL WHERE id = ?', saveId);
         await tx.run(`DELETE FROM tenures WHERE id IN (${tenureIds.map(() => '?').join(',')})`, ...tenureIds);
       }
+      await tx.run('DELETE FROM save_rivals WHERE save_id = ?', saveId);
+      await tx.run('DELETE FROM plugin_inbox WHERE save_id = ?', saveId);
+      await tx.run("DELETE FROM app_config WHERE key = ?", `plugin_squad:${saveId}`);
       await tx.run('DELETE FROM saves WHERE id = ?', saveId);
     });
     res.json({ success: true });
