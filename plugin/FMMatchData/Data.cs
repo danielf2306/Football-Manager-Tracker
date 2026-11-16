@@ -166,7 +166,7 @@ namespace FMMatchData
                     var watch = System.Diagnostics.Stopwatch.StartNew();
                     var ix = Core.Images.ImageIndex.Build(folder);
                     Images = ix;
-                    Plugin.Log.LogInfo($"Pictures: {ix.Crests.Count + ix.CrestsByName.Count} club crests, {ix.CompLogos.Count + ix.CompLogosByName.Count} competition logos, {ix.FaceFolders.Count} facepack folders ({ix.MappedFaces.Count} mapped faces) in {folder} — {watch.ElapsedMilliseconds} ms");
+                    Plugin.Log.LogInfo($"Pictures: {ix.Crests.Count + ix.CrestsByName.Count} club crests, {ix.CompLogos.Count + ix.CompLogosByName.Count} competition logos, {ix.DroppedFaces.Count} FaceDrop pictures, {ix.FaceFolders.Count} facepack folders ({ix.MappedFaces.Count} mapped faces) in {folder} — {watch.ElapsedMilliseconds} ms");
                 }
                 catch (Exception e) { Plugin.Log.LogWarning($"Pictures: {folder} couldn't be read: {e.Message}"); }
             }) { IsBackground = true, Name = "FMMatchData pictures" }.Start();
@@ -186,6 +186,8 @@ namespace FMMatchData
         /// <summary>The FM person id of a player by the name the shown save keeps him under.</summary>
         public static long? FmIdOf(string name) { lock (Gate) return FaceIds.Of(History, _shownSave, name); }
 
+        private static readonly HashSet<string> NoFaceLogged = new();
+
         /// <summary>The picture + colour for what a row opens ("club:…", "match:…", "player:…") or a named club.</summary>
         public static RowVisual Visual(string? open, string? club = null)
         {
@@ -198,7 +200,17 @@ namespace FMMatchData
                     lock (Gate) club = History.Matches.FirstOrDefault(m => m.Id == id)?.Opponent;
                 }
                 else if (open.StartsWith("player:"))
-                    return new RowVisual(null, null, FmIdOf(open.Substring(7)) is long fm ? Images.Face(fm) : null);
+                {
+                    var player = open.Substring(7);
+                    var fmId = FmIdOf(player);
+                    var face = fmId is long fm ? Images.Face(fm) : null;
+                    // Why a player has no picture, once per player — the log answers it without guessing.
+                    if (face == null && Images.FaceFolders.Count + Images.MappedFaces.Count > 0 && NoFaceLogged.Add(player))
+                        Plugin.Log.LogInfo(fmId == null
+                            ? $"Pictures: no face for \"{player}\" — his FM id isn't known in this save (not in the squad read, a match or a profile under that name)"
+                            : $"Pictures: no face for \"{player}\" — FM id {fmId}, and no picture named for that id in the facepacks or the facedrop folder");
+                    return new RowVisual(null, null, face);
+                }
                 else if (open.StartsWith("allplayer:"))
                 {
                     // Across every save: his face only when the name is one person everywhere.

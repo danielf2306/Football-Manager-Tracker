@@ -761,6 +761,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   the squad read (`Squads.Away`) and had none. His id is now kept among the
   squad's `former` players, and `FaceIds.Of` also looks at former players
   and at the profiles read from FM.
+  0.21.5: faces also come from the FaceDrop mod's folder ("facedrop"
+  beside "graphics": any png / jpg whose name carries a person id —
+  `ImageIndex.DroppedFaces`, ahead of the packs), and a player row without
+  a face logs why once ("Pictures: no face for …": id unknown, or no
+  picture for that id).
   0.21.1: the Dashboard's last match is a `scoreline` block (each club
   beside its own crest, the score between them, competition · date ·
   ground · crowd under it) — a `Line` that opens "match:" is drawn with
