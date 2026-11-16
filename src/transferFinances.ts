@@ -25,3 +25,27 @@ export function seasonPlayerFinances(moves: SeasonMove[]): Record<number, Player
   }
   return out;
 }
+
+/* ── which transfer rows belong to a save ───────────────────────────────
+   A player's row is shared by every save, and so is his transfer ledger:
+   each row names its save, except older ones written before saves were
+   tracked (save_id NULL). Those used to show in EVERY save's player card —
+   a sale from one career beside the same player in another. */
+
+export interface SaveScope {
+  saveId: number;
+  /** The seasons of this save. */
+  seasonIds: ReadonlySet<number>;
+  /** True when the player also played, or has a transfer, in another save. */
+  elsewhere: boolean;
+}
+
+/** Is this ledger row part of the save's story?
+ *   • it names the save → yes; another save → no;
+ *   • it names no save but a season → that season decides;
+ *   • it names neither → only when the player exists in this save alone. */
+export function transferBelongsToSave(row: { save_id?: number | null; season_id?: number | null }, scope: SaveScope): boolean {
+  if (row.save_id != null) return Number(row.save_id) === scope.saveId;
+  if (row.season_id != null) return scope.seasonIds.has(Number(row.season_id));
+  return !scope.elsewhere;
+}
