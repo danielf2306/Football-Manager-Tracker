@@ -139,7 +139,18 @@ namespace FMMatchData.Core
             var players = new List<StoredSquadPlayer>();
             foreach (var p in squad.Players)
             {
-                if (Away(h, saveKey, p.Name, p.FullName, today)) continue;
+                if (Away(h, saveKey, p.Name, p.FullName, today))
+                {
+                    // Not in the squad — but FM's list just named his id: kept among the former
+                    // players, so his face and his page are found (0.21.4: a player signed and
+                    // loaned straight out had no picture anywhere).
+                    if (p.FmId > 0 && stored.Former.All(f => f.FmId != p.FmId))
+                    {
+                        var move = h.Transfers.LastOrDefault(t => t.SaveKey == saveKey && t.Direction == "out" && SamePlayer(t.Name, t.FullName, p.Name, p.FullName));
+                        stored.Former.Add(new StoredFormerPlayer { FmId = p.FmId, Name = p.Name, FullName = p.FullName, Shirt = p.ShirtNumber, Since = today, Until = move?.Date ?? today });
+                    }
+                    continue;
+                }
                 before.TryGetValue(p.FmId, out var was);
                 var now = new StoredSquadPlayer
                 {

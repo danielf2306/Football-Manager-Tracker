@@ -34,8 +34,13 @@ namespace FMMatchData.Core
             var ids = new HashSet<long>();
             foreach (var sq in h.Squads)
                 foreach (var p in sq.Players) if (p.FmId > 0 && (Is(p.Name) || Is(p.FullName))) ids.Add(p.FmId);
+            foreach (var sq in h.Squads)
+                foreach (var p in sq.Former) if (p.FmId > 0 && (Is(p.Name) || Is(p.FullName))) ids.Add(p.FmId);
             foreach (var m in h.Matches)
                 foreach (var p in m.Players) if (p.FmId is int id && id > 0 && Is(p.Name)) ids.Add(id);
+            // …and the profiles read from FM: a player who never played and isn't in a squad list
+            // (signed and loaned straight out) is known only from there.
+            foreach (var p in h.Players) if (p.FmId is long pid && pid > 0 && (Is(p.Name) || Is(p.FullName))) ids.Add(pid);
             return ids.Count == 1 ? ids.First() : null;
         }
     }
