@@ -35,6 +35,7 @@ namespace FMMatchData
             GameVersion = gameVersion;
             SaveOverride = saveOverride.Trim();
             Folder = Directory.CreateDirectory(folder).FullName;
+            Core.Images.ImageIndex.CapturedFolder = Path.Combine(Folder, "faces");
             try { History = Store.Load(HistoryPath); }
             catch (Exception e)
             {
@@ -208,7 +209,7 @@ namespace FMMatchData
                     if (face == null && Images.FaceFolders.Count + Images.MappedFaces.Count > 0 && NoFaceLogged.Add(player))
                         Plugin.Log.LogInfo(fmId == null
                             ? $"Pictures: no face for \"{player}\" — his FM id isn't known in this save (not in the squad read, a match or a profile under that name)"
-                            : $"Pictures: no face for \"{player}\" — FM id {fmId}, and no picture named for that id in the facepacks or the facedrop folder");
+                            : $"Pictures: no face for \"{player}\" — FM id {fmId}: no picture file for that id; open his profile in FM once and FM's own picture is kept");
                     return new RowVisual(null, null, face);
                 }
                 else if (open.StartsWith("allplayer:"))

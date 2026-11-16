@@ -77,6 +77,24 @@ public class ImageIndexTests : IDisposable
         Assert.Equal(packed, ImageIndex.Build(graphics).Face(12093350));
     }
 
+    [Fact]
+    public void APictureKeptFromFmIsFoundOnceItIsWritten()
+    {
+        var graphics = Path.Combine(_root, "graphics");
+        Touch("graphics", "Sortitout", "faces", "111.png");
+        ImageIndex.CapturedFolder = Path.Combine(_root, "faces");
+        try
+        {
+            var ix = ImageIndex.Build(graphics);
+            Assert.Null(ix.Face(43001122));               // no file for him yet (and that answer is remembered)
+            var kept = Touch("faces", "43001122.png");    // FaceCapture just wrote it
+            Assert.Null(ix.Face(43001122));
+            ix.ForgetFace(43001122);
+            Assert.Equal(kept, ix.Face(43001122));
+        }
+        finally { ImageIndex.CapturedFolder = null; }
+    }
+
     [Theory]
     [InlineData("12093350.png", 12093350L)]
     [InlineData("mhfc_face_2000350338.png", 2000350338L)]

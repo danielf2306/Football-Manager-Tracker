@@ -314,6 +314,9 @@ namespace FMMatchData
 
         private static void Go(Action change) { change(); _dirty = true; }
 
+        /// <summary>Something the window shows changed outside it (a picture was just kept): draw it again.</summary>
+        internal static void Redraw() => _dirty = true;
+
         // ── drawing ──────────────────────────────────────────────────────
 
         private static object Text(string text, float size, uint? colour = null, bool bold = false, string classes = "sitext label-md global-text-primary")
