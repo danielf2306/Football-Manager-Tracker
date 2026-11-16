@@ -172,6 +172,13 @@ saves → tenures → seasons → matches → match_player_stats / match_goals
 
 Notes:
 - `players` is **global** (shared across saves), keyed by unique name.
+- So a player's **transfer rows are read per save** (`transferBelongsToSave`,
+  `src/transferFinances.ts`; `playerSaveScope()` in server.ts): a row naming
+  the save, a save-less row by its season, and one with neither only for a
+  player of that save alone. The profile (`/api/players/:name/seasons`) and
+  the edit sheet (`/api/players/:id/transfers`) share the rule — keep them
+  the same — and the season list's money badge counts the season's own rows
+  (`seasonPlayerFinances`).
 - Seasons link to a save via `tenure_id` (there is **no** direct `season.save_id`).
 - Foreign keys are not enforced by SQLite by default — clean up dependent rows explicitly when deleting.
 

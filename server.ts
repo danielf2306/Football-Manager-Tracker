@@ -56,7 +56,7 @@ import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBracke
 import { COMPETITION_NAME_MAP } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
-import { seasonPlayerFinances } from './src/transferFinances.ts';
+import { seasonPlayerFinances, transferBelongsToSave, type SaveScope } from './src/transferFinances.ts';
 import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { HEBREW_PUNDIT_SYSTEM, seasonArticleContext, seasonArticleInstructions, type TableLine } from './src/aiWriting.ts';
@@ -19541,6 +19541,25 @@ app.get('/api/players-universe', async (_req, res) => {
   }
 });
 
+/** What decides whether one of a player's transfer rows belongs to a save
+ *  (transferBelongsToSave): the save's seasons, and whether the player also
+ *  lives in another save. */
+async function playerSaveScope(playerId: number, saveId: number): Promise<SaveScope> {
+  const seasons = await db.all(
+    'SELECT s.id FROM seasons s JOIN tenures t ON t.id = s.tenure_id WHERE t.save_id = ?', saveId,
+  ) as any[];
+  const other = await db.get(
+    `SELECT 1 AS x FROM match_player_stats mps
+       JOIN matches m ON m.id = mps.match_id JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id
+      WHERE mps.player_id = ? AND t.save_id != ?
+     UNION ALL
+     SELECT 1 AS x FROM player_transfers WHERE player_id = ? AND save_id IS NOT NULL AND save_id != ?
+     LIMIT 1`,
+    playerId, saveId, playerId, saveId,
+  ) as any;
+  return { saveId, seasonIds: new Set(seasons.map((s: any) => Number(s.id))), elsewhere: !!other };
+}
+
 app.get('/api/players/:name/seasons', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
@@ -19805,14 +19824,20 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     }
 
     // Transfer ledger.
-    const transferRows = await db.all(
-      `SELECT pt.season_label, pt.transfer_type, pt.club, pt.fee, pt.save_id, sv.name AS save_name
+    // Inside a save: only that save's rows. A row written before saves were
+    // tracked (save_id NULL) is placed by its season, or — with no season
+    // either — shown only when the player lives in this save alone; it used
+    // to show in every save.
+    const allTransferRows = await db.all(
+      `SELECT pt.season_label, pt.season_id, pt.transfer_type, pt.club, pt.fee, pt.save_id, sv.name AS save_name
        FROM player_transfers pt
        LEFT JOIN saves sv ON sv.id = pt.save_id
-       WHERE pt.player_id = ?${saveId ? ' AND (pt.save_id = ? OR pt.save_id IS NULL)' : ''}
+       WHERE pt.player_id = ?
        ORDER BY pt.id ASC`,
-      ...(saveId ? [player.id, saveId] : [player.id])
+      player.id,
     ) as any[];
+    const transferScope = saveId ? await playerSaveScope(Number(player.id), saveId) : null;
+    const transferRows = transferScope ? allTransferRows.filter((t: any) => transferBelongsToSave(t, transferScope)) : allTransferRows;
     const transfers = transferRows.map((t: any) => ({
       season: t.season_label || null,
       type: t.transfer_type,
@@ -20571,15 +20596,14 @@ app.get('/api/players/:id/transfers', async (req, res) => {
     // used the same `OR save_id IS NULL` rule; the two paths diverging was
     // why some players' transfers appeared in the profile but vanished here.
     const saveId = req.query.save_id ? Number(req.query.save_id) : null;
-    const rows = saveId
-      ? await db.all(
-          `SELECT pt.*, s.name as season_name FROM player_transfers pt LEFT JOIN seasons s ON pt.season_id = s.id WHERE pt.player_id = ? AND (pt.save_id = ? OR pt.save_id IS NULL) ORDER BY COALESCE(s.name, pt.season_label) ASC, pt.created_at ASC`,
-          Number(req.params.id), saveId
-        ) as any[]
-      : await db.all(
-          `SELECT pt.*, s.name as season_name FROM player_transfers pt LEFT JOIN seasons s ON pt.season_id = s.id WHERE pt.player_id = ? ORDER BY COALESCE(s.name, pt.season_label) ASC, pt.created_at ASC`,
-          Number(req.params.id)
-        ) as any[];
+    const allRows = await db.all(
+      `SELECT pt.*, s.name as season_name FROM player_transfers pt LEFT JOIN seasons s ON pt.season_id = s.id WHERE pt.player_id = ? ORDER BY COALESCE(s.name, pt.season_label) ASC, pt.created_at ASC`,
+      Number(req.params.id)
+    ) as any[];
+    // The same rule as the profile read: a save's own rows, a save-less row by
+    // its season, and one with neither only for a player of this save alone.
+    const scope = saveId ? await playerSaveScope(Number(req.params.id), saveId) : null;
+    const rows = scope ? allRows.filter((t: any) => transferBelongsToSave(t, scope)) : allRows;
     // Best-effort: for legacy rows saved without a season_id, resolve the label's
     // year token to an existing season so the row reads as the real season name.
     const allSeasons = rows.some((t: any) => !t.season_name && t.season_label)
