@@ -81,13 +81,17 @@ namespace FMMatchData
             _result = null;
         }
 
-        private static void Read(string what)
+        /// <summary>Reads the screen as it is now; true when what it showed was the Player Stats table (not the report).</summary>
+        private static bool Read(string what, bool statsOnly = false)
         {
-            if (_treeNow == null) return;
+            if (_treeNow == null) return false;
             var lines = Bindings.Parse(BindPath.Collect(_treeNow, _keep));
-            if (ScreenWatcher.ReadMatch(lines, _club, _today) is not { } match) return;
+            // Waiting for the Player Stats tab: the report still on screen is not it — don't store it again.
+            if (statsOnly && PlayerStatsParser.Parse(lines) == null) return false;
+            if (ScreenWatcher.ReadMatch(lines, _club, _today) is not { } match) return false;
             Plugin.Log.LogInfo($"Clicks: {what} → {match.Result.Log}");
             if (_result == null || (_result.Tone == "muted" && match.Result.Tone != "muted")) _result = match.Result;
+            return match.Id.StartsWith("stats|", StringComparison.Ordinal);
         }
 
         private static bool HasAdvancedStats()
@@ -104,7 +108,7 @@ namespace FMMatchData
 
             // ── the player list's views ──
             var label = Texts(root).FirstOrDefault(t => t.Text == ViewLabel).El;
-            if (label == null) Plugin.Log.LogInfo($"Clicks: no \"{ViewLabel}\" dropdown on this report");
+            if (label == null) Plugin.Log.LogInfo($"Clicks: no \"{ViewLabel}\" dropdown on this report — nothing to pick there");
             else
             {
                 var current = ViewLabel;
@@ -181,10 +185,18 @@ namespace FMMatchData
             var tab = Texts(root).FirstOrDefault(t => t.Text == PlayerStatsTab).El;
             if (tab == null) { Plugin.Log.LogInfo($"Clicks: no \"{PlayerStatsTab}\" tab on this report"); yield break; }
             GameUi.PointerDown(tab); yield return 40;
-            GameUi.PointerUp(tab); yield return 700;
-            Read("Player Stats");
-            yield return 600;
-            Read("Player Stats (again)");   // FM fills the table's columns in a moment later
+            GameUi.PointerUp(tab);
+            // 0.21.3: FM takes a moment to put the table up — in the first run both reads (0.7 s and
+            // 1.3 s after the click) still saw the report. Wait for the table itself, up to 6 s.
+            var tableUp = false;
+            for (var i = 0; i < 12 && !tableUp; i++)
+            {
+                yield return 500;
+                tableUp = Read("Player Stats", statsOnly: true);
+            }
+            if (!tableUp) { Plugin.Log.LogInfo("Clicks: the Player Stats table didn't come up within 6 s of the click — it is read by itself once it does"); yield break; }
+            yield return 800;
+            Read("Player Stats (again)", statsOnly: true);   // FM fills the table's columns a moment later
             Plugin.Log.LogInfo("Clicks: Player Stats read — FM stays on that tab");
         }
 

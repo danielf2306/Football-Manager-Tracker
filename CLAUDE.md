@@ -752,6 +752,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   `ScreenClicks.cs` picks every view of the player list's dropdown, opens
   and closes View Stats, then picks the Player Stats tab (FM stays on it).
   Once per report, after its lists were swept, never while `MatchLive`.
+  0.21.3 (first run in the user's game): View Stats is clicked, read and
+  closed; the report had no "Key Statistics" dropdown; the Player Stats
+  click took effect but FM put the table up later than the two fixed reads
+  — the step now waits for the table itself (up to 6 s, `statsOnly`).
   0.21.1: the Dashboard's last match is a `scoreline` block (each club
   beside its own crest, the score between them, competition · date ·
   ground · crowd under it) — a `Line` that opens "match:" is drawn with
