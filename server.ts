@@ -56,6 +56,7 @@ import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBracke
 import { COMPETITION_NAME_MAP } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
+import { seasonPlayerFinances } from './src/transferFinances.ts';
 import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { HEBREW_PUNDIT_SYSTEM, seasonArticleContext, seasonArticleInstructions, type TableLine } from './src/aiWriting.ts';
@@ -22035,21 +22036,13 @@ app.get('/api/seasons/:id/transfers', async (req, res) => {
     const spent = arrivals.filter((t: any) => ['Bought', 'Loan'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
     const received = departures.filter((t: any) => ['Sold', 'Loan Out'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
 
-    // Per-player profit/loss (across ALL seasons, not just this one)
-    const allPlayerIds = [...new Set([...arrivals.map((a: any) => a.player_id), ...departures.map((d: any) => d.player_id)])];
-    const playerFinances: Record<number, { spent: number; received: number; net: number }> = {};
-    if (allPlayerIds.length > 0) {
-      const pPlaceholders = allPlayerIds.map(() => '?').join(',');
-      const allPlayerTransfers = await db.all(
-        `SELECT * FROM player_transfers WHERE player_id IN (${pPlaceholders})`, ...allPlayerIds
-      ) as any[];
-      for (const pid of allPlayerIds) {
-        const pt = allPlayerTransfers.filter((t: any) => t.player_id === pid);
-        const pSpent = pt.filter((t: any) => ['Bought', 'Loan'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
-        const pReceived = pt.filter((t: any) => ['Sold', 'Loan Out'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
-        if (pSpent > 0 || pReceived > 0) playerFinances[pid] = { spent: pSpent, received: pReceived, net: pReceived - pSpent };
-      }
-    }
+    // Per-player money of THIS season only: what was paid for him and what came
+    // in for him in the rows above. It used to add up every transfer row the
+    // player has — and players are global, so a fee from another save (a sale
+    // in a different career) showed up beside a loan in this one.
+    const playerFinances = seasonPlayerFinances([...arrivals, ...departures].map((t: any) => ({
+      playerId: Number(t.player_id), type: String(t.transfer_type ?? ''), fee: parseFee(t.fee),
+    })));
 
     res.json({
       arrivals, departures, seasonName: season.name,
