@@ -58,6 +58,25 @@ public class ImageIndexTests : IDisposable
         Assert.Null(ix.Face(42));
     }
 
+    [Fact]
+    public void APictureDroppedWithFaceDropWinsOverThePacks()
+    {
+        // FM's documents folder: graphics\ and, beside it, the FaceDrop mod's facedrop\.
+        var graphics = Path.Combine(_root, "graphics");
+        var packed = Touch("graphics", "Sortitout", "faces", "12093350.png");
+        var dropped = Touch("facedrop", "My career", "person_12093350.jpg");
+        var only = Touch("facedrop", "43001122.png");
+        Touch("facedrop", "notes.txt");
+        Touch("facedrop", "person_default.png");   // no id in the name: nobody's picture
+
+        var ix = ImageIndex.Build(graphics);
+        Assert.Equal(dropped, ix.Face(12093350));   // the user's own choice
+        Assert.Equal(only, ix.Face(43001122));      // a player the packs don't have
+        Assert.Equal(2, ix.DroppedFaces.Count);
+        File.Delete(dropped);
+        Assert.Equal(packed, ImageIndex.Build(graphics).Face(12093350));
+    }
+
     [Theory]
     [InlineData("12093350.png", 12093350L)]
     [InlineData("mhfc_face_2000350338.png", 2000350338L)]

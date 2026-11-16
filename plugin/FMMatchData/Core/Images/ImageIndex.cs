@@ -32,6 +32,28 @@ namespace FMMatchData.Core.Images
         /// <summary>Facepack folders and the file-name prefix their faces carry ("" or "mhfc_face_").</summary>
         public readonly List<(string Dir, string Prefix)> FaceFolders = new();
         private readonly Dictionary<long, string?> _faceCache = new();
+        /// <summary>
+        /// Pictures the user dropped on players with the FaceDrop mod — the "facedrop" folder beside
+        /// "graphics" — by FM person id. They win over a facepack: they are the user's own choice,
+        /// and the only picture a player missing from the packs has.
+        /// </summary>
+        public readonly Dictionary<long, string> DroppedFaces = new();
+
+        private static readonly Regex DroppedId = new(@"(?<!\d)(\d{4,10})(?!\d)", RegexOptions.Compiled);
+
+        /// <summary>Indexes a FaceDrop folder: any png / jpg whose name carries a person id (the last number in it).</summary>
+        public static void IndexDropped(ImageIndex ix, string folder)
+        {
+            if (!Directory.Exists(folder)) return;
+            foreach (var f in SafeFiles(folder, "*.*"))
+            {
+                var ext = Path.GetExtension(f).ToLowerInvariant();
+                if (ext != ".png" && ext != ".jpg" && ext != ".jpeg") continue;
+                var ids = DroppedId.Matches(Path.GetFileNameWithoutExtension(f));
+                if (ids.Count == 0 || !long.TryParse(ids[ids.Count - 1].Value, out var id) || id <= 0) continue;
+                ix.DroppedFaces[id] = f;
+            }
+        }
         private readonly object _gate = new();
         public string Folder = "";
 
@@ -67,6 +89,7 @@ namespace FMMatchData.Core.Images
         public static ImageIndex Build(string graphics)
         {
             var ix = new ImageIndex { Folder = graphics };
+            try { if (Path.GetDirectoryName(graphics.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) is { } parent) IndexDropped(ix, Path.Combine(parent, "facedrop")); } catch { }
             if (!Directory.Exists(graphics)) return ix;
             var crestRank = new Dictionary<long, int>();
             var crestNameRank = new Dictionary<string, int>();
@@ -202,7 +225,8 @@ namespace FMMatchData.Core.Images
             lock (_gate)
             {
                 if (_faceCache.TryGetValue(id, out var cached)) return cached;
-                string? found = MappedFaces.TryGetValue(id, out var mapped) && File.Exists(mapped) ? mapped : null;
+                string? found = DroppedFaces.TryGetValue(id, out var dropped) && File.Exists(dropped) ? dropped : null;
+                found ??= MappedFaces.TryGetValue(id, out var mapped) && File.Exists(mapped) ? mapped : null;
                 if (found == null)
                     foreach (var (dir, prefix) in FaceFolders)
                     {
