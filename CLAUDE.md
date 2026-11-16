@@ -756,6 +756,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   closed; the report had no "Key Statistics" dropdown; the Player Stats
   click took effect but FM put the table up later than the two fixed reads
   — the step now waits for the table itself (up to 6 s, `statsOnly`).
+  0.21.4: FM27's Transfer History rows carry no `UniqueId`, so a face needs
+  the id from somewhere else — a player loaned straight out was skipped by
+  the squad read (`Squads.Away`) and had none. His id is now kept among the
+  squad's `former` players, and `FaceIds.Of` also looks at former players
+  and at the profiles read from FM.
   0.21.1: the Dashboard's last match is a `scoreline` block (each club
   beside its own crest, the score between them, competition · date ·
   ground · crowd under it) — a `Line` that opens "match:" is drawn with

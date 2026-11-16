@@ -363,6 +363,23 @@ public class TrackerTests
     }
 
     [Fact]
+    public void APlayerLoanedStraightOutStillHasHisFace()
+    {
+        var h = Sample();
+        // Out on loan this season: FM's squad list still shows him, and that read is where his id comes from.
+        h.Transfers.Add(new StoredTransfer { SaveKey = Save, Season = "2026/27", Direction = "out", Date = "2026-08-01", Name = "Gilad Litman", Club = "Hapoel Acre", Loan = true, Type = "Loan Out" });
+        var squad = new Squad { Players = { new SquadPlayer { FmId = 555, Name = "Gilad Litman" }, new SquadPlayer { FmId = 1, Name = "Kani", ShirtNumber = 9 } } };
+        Squads.ApplySquad(h, Save, Club, squad, "2026-09-12");
+        Assert.DoesNotContain(h.Squads[0].Players, p => p.Name == "Gilad Litman");   // not in the squad…
+        Assert.Equal(555, FaceIds.Of(h, Save, "Gilad Litman"));                       // …but his face is found
+        Squads.ApplySquad(h, Save, Club, squad, "2026-09-13");
+        Assert.Single(h.Squads[0].Former, f => f.FmId == 555);                        // once
+        // A player known only from his FM profile is found too.
+        h.Players.Add(new PlayerProfile { Name = "Ondrej Duda", FmId = 777 });
+        Assert.Equal(777, FaceIds.Of(h, Save, "Ondrej Duda"));
+    }
+
+    [Fact]
     public void TheTabCountsMatchesMissingData()
     {
         var h = Sample();
