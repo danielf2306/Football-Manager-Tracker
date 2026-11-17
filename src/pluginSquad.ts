@@ -71,17 +71,30 @@ export function matchPlayers(incoming: Array<{ name: string; fullName: string | 
   return pairs;
 }
 
-export interface KnownTransfer { playerId: number; transferType: string; club: string | null; seasonId: number | null; seasonLabel: string | null }
+export interface KnownTransfer { playerId: number; transferType: string; club: string | null; seasonId: number | null; seasonLabel: string | null; id?: number; fee?: string | null; saveId?: number | null }
 
 const sameClub = (a: string | null, b: string | null) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
 
-/** A transfer already in the ledger (entered by hand or a previous read). */
-export function isKnownTransfer(t: ScreenTransfer, playerId: number, seasonId: number | null, seasonLabel: string | null, existing: KnownTransfer[]): boolean {
-  return existing.some((e) =>
+/** The ledger row of a transfer already there (entered by hand or a previous read). */
+export function findKnownTransfer(t: ScreenTransfer, playerId: number, seasonId: number | null, seasonLabel: string | null, existing: KnownTransfer[]): KnownTransfer | null {
+  return existing.find((e) =>
     e.playerId === playerId
     && e.transferType.toLowerCase() === t.type.toLowerCase()
     && (sameClub(e.club, t.club) || !e.club)
-    && ((seasonId != null && e.seasonId === seasonId) || (!!seasonLabel && e.seasonLabel === seasonLabel) || (e.seasonId == null && !e.seasonLabel)));
+    && ((seasonId != null && e.seasonId === seasonId) || (!!seasonLabel && e.seasonLabel === seasonLabel) || (e.seasonId == null && !e.seasonLabel))) ?? null;
+}
+
+export function isKnownTransfer(t: ScreenTransfer, playerId: number, seasonId: number | null, seasonLabel: string | null, existing: KnownTransfer[]): boolean {
+  return findKnownTransfer(t, playerId, seasonId, seasonLabel, existing) != null;
+}
+
+/** A stored fee that a new read replaces: the row is this save's own, was
+ *  read from FM (it has a fee — a hand-entered "free" stays), and FM now
+ *  shows another amount. */
+export function feeToRewrite(known: KnownTransfer, saveId: number | null, shown: string | null): string | null {
+  if (!shown || known.id == null || saveId == null || known.saveId !== saveId) return null;
+  if (!known.fee || !/^€[\d.]+[KM]?$/.test(known.fee) || known.fee === shown) return null;
+  return shown;
 }
 
 /** The player-card columns a transfer fills when they're still empty. */

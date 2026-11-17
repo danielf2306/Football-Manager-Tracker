@@ -166,11 +166,32 @@ public class SquadTests
         Assert.Equal(10, t.Transfers.Count(x => x.Direction == "in")); // of 11: FM binds the rows near the screen
     }
 
+    [Fact]
+    public void StoredFeesAreWrittenAgainForTheRunningGame()
+    {
+        var h = new History();
+        h.Saves.Add(new SaveInfo { Key = "a", GameVersion = "FM27" });
+        h.Saves.Add(new SaveInfo { Key = "b", GameVersion = "FM26" });
+        h.Transfers.Add(new StoredTransfer { SaveKey = "a", Name = "Bataille", Fee = 627008, FeeText = "€627K" });
+        h.Transfers.Add(new StoredTransfer { SaveKey = "b", Name = "Old", Fee = 627008, FeeText = "€627K" });
+        Squads.FeeRate = 1.1641;
+        try
+        {
+            Assert.True(Squads.RefreshFeeTexts(h, "FM27"));
+            Assert.Equal(new[] { "€725K", "€627K" }, h.Transfers.Select(t => t.FeeText));
+            Assert.False(Squads.RefreshFeeTexts(h, "FM27"));
+        }
+        finally { Squads.FeeRate = 1; }
+    }
+
     [Theory]
     [InlineData(429516d, "€500K")]
     [InlineData(1374451d, "€1.6M")]
     [InlineData(3865644d, "€4.5M")]
     [InlineData(257710d, "€300K")]
+    [InlineData(209948d, "€245K")]
+    [InlineData(627008d, "€725K")]
+    [InlineData(11166567d, "€13M")]
     [InlineData(0d, null)]
     public void FeesAreShownInFmsCurrency(double held, string? shown)
     {

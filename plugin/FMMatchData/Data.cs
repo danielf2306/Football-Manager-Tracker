@@ -342,6 +342,17 @@ namespace FMMatchData
         private static volatile bool _clubIdsDirty;
 
         /// <summary>Saves newly learnt club ids (called now and then from the game thread, never per frame).</summary>
+        /// <summary>Stored fee texts written again in the game's currency (after the rate is known).</summary>
+        public static void RefreshFees()
+        {
+            lock (Gate)
+            {
+                if (History == null || !Core.Squads.RefreshFeeTexts(History, GameVersion)) return;
+                Persist();
+                Plugin.Log.LogInfo("Transfers: stored fees written again as FM shows them");
+            }
+        }
+
         public static void FlushLearnt()
         {
             if (!_clubIdsDirty) return;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer } from './pluginSquad';
+import { planSquad, matchPlayers, isKnownTransfer, feeToRewrite, playerTransferFields, type KnownPlayer } from './pluginSquad';
 import type { SquadPlayer, ScreenTransfer } from './pluginScreens';
 
 const known = (o: Partial<KnownPlayer>): KnownPlayer => ({
@@ -62,5 +62,17 @@ describe('transfers', () => {
     // An FM27 save: the fee is held in £ and written as FM shows it, in €.
     expect(playerTransferFields({ ...t, fee: 429516 }, 3, 1.1641).transfer_fee).toBe('€500K');
     expect(playerTransferFields({ ...t, direction: 'out', type: 'Loan Out', fee: null, club: 'CFR Cluj' }, 3)).toEqual({ left_to: 'CFR Cluj', departure_type: 'Loan Out', departure_fee: null });
+  });
+});
+
+describe('feeToRewrite', () => {
+  const row = { playerId: 5, transferType: 'Sold', club: 'Partizan', seasonId: 3, seasonLabel: '2026/27', id: 9, fee: '€730K', saveId: 2 };
+  it('replaces a fee read earlier with what FM shows now', () => expect(feeToRewrite(row, 2, '€725K')).toBe('€725K'));
+  it('leaves an equal fee, a hand-entered text, and another save\'s row', () => {
+    expect(feeToRewrite({ ...row, fee: '€725K' }, 2, '€725K')).toBeNull();
+    expect(feeToRewrite({ ...row, fee: 'undisclosed' }, 2, '€725K')).toBeNull();
+    expect(feeToRewrite({ ...row, fee: null }, 2, '€725K')).toBeNull();
+    expect(feeToRewrite({ ...row, saveId: null }, 2, '€725K')).toBeNull();
+    expect(feeToRewrite(row, 2, null)).toBeNull();
   });
 });

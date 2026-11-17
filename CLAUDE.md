@@ -626,8 +626,15 @@ insensitive key) — so the card, team page and report all find the meetings.
   SeasonTransfers{In,Out}Players` — arrivals are NOT the lower number),
   the club at `<col>/1/Club/ShortName`. `binding/Fee` is in £ while FM
   shows € (429516 → "€500K"): 0.14.1 writes `feeText` through
-  `Squads.FeeText` (× `[Screens] FeeRate`, FM's 1.1641, cut to three
-  figures; `fee` stays as FM holds it).
+  `Squads.FeeText` (× `[Screens] FeeRate`, FM's 1.1641; `fee` stays as FM
+  holds it). 0.22.1: rounded in FM's own steps (5K below 250K, 25K below
+  1M, 0.1M below 10M, 0.5M above — "€245K", "€725K"; the app's
+  `shownScreenFee` the same), and stored texts are written again from the
+  held amount at load (`Squads.RefreshFeeTexts`, the running FM's saves
+  only). In the app a Transfer History read rewrites a known row's fee
+  when FM now shows another amount (`feeToRewrite`, `src/pluginSquad.ts`:
+  this save's own "€…" rows only, and the player card's fee when it held
+  the old text).
   **Whole lists** (0.14.0, `ListSweep.cs`, `[Screens] ReadWholeLists`):
   FM binds only the rows on screen, so the squad and the Transfer History
   are swept once per screen and game day (always on INS): every vertical

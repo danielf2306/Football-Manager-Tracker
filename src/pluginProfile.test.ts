@@ -85,7 +85,7 @@ describe('FM27 Transfer History', () => {
 
 describe('shownScreenFee', () => {
   // The same numbers in SquadTests.FeesAreShownInFmsCurrency.
-  it.each([[429516, '€500K'], [1374451, '€1.6M'], [3865644, '€4.5M'], [257710, '€300K'], [0, null], [null, null]])('%s → %s', (held, shown) => {
+  it.each([[429516, '€500K'], [1374451, '€1.6M'], [3865644, '€4.5M'], [257710, '€300K'], [209948, '€245K'], [627008, '€725K'], [11166567, '€13M'], [42000, '€49K'], [0, null], [null, null]])('%s → %s', (held, shown) => {
     expect(shownScreenFee(held)).toBe(shown);
   });
   it('writes the amount as held with rate 1', () => expect(shownScreenFee(4369499, 1)).toBe('€4.37M'));
