@@ -5703,8 +5703,25 @@ async function applyUserNameAliases(): Promise<number> {
   return plan.merge.length;
 }
 
+/** What the kept row takes from the folded one when it has none itself. */
+const MERGE_FILL_FIELDS = [
+  'full_name', 'nation', 'second_nation', 'birth_country', 'national_team_country', 'birth_date', 'position', 'secondary_positions', 'shirt_number',
+  'signed_from', 'transfer_type', 'transfer_fee', 'signed_season_id', 'left_to', 'departure_type', 'departure_fee',
+] as const;
+
 async function mergePlayerRows(source: { id: number }, target: { id: number }, sourcePlayerName: string, targetPlayerName: string): Promise<void> {
   await db.transaction(async (tx) => {
+    // His details follow him: the row that goes may be the one that held the
+    // birth date, the positions, the shirt and the FM id (a merge used to
+    // delete them with it).
+    const from = await tx.get('SELECT * FROM players WHERE id = ?', source.id) as any;
+    const into = await tx.get('SELECT * FROM players WHERE id = ?', target.id) as any;
+    if (from && into) {
+      const fill = fieldsToFill(into, from, MERGE_FILL_FIELDS.filter((f) => f in from && f in into));
+      const cols = Object.keys(fill); // from MERGE_FILL_FIELDS — safe to splice
+      if (cols.length > 0) await tx.run(`UPDATE players SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...cols.map((c) => fill[c]), target.id);
+    }
+    const fromFmId = from?.fm_id != null ? Number(from.fm_id) : null;
     // Handle match_player_stats — merge duplicates for same match
     const sourceStats = await tx.all('SELECT * FROM match_player_stats WHERE player_id = ?', source.id) as any[];
     for (const ss of sourceStats) {
@@ -5753,6 +5770,14 @@ async function mergePlayerRows(source: { id: number }, target: { id: number }, s
     await retargetPlayerNameAcrossTables(tx, sourcePlayerName, targetPlayerName);
     // Delete source player
     await tx.run('DELETE FROM players WHERE id = ?', source.id);
+    // His FM id: the kept row's own when it has none, else an alias (the plugin looks both up).
+    if (fromFmId != null) {
+      if (into?.fm_id == null) await tx.run('UPDATE players SET fm_id = ? WHERE id = ?', fromFmId, target.id);
+      else if (Number(into.fm_id) !== fromFmId) {
+        await tx.run('DELETE FROM player_fm_aliases WHERE fm_id = ?', fromFmId).catch(() => {});
+        await tx.run('INSERT INTO player_fm_aliases (fm_id, player_id) VALUES (?, ?)', fromFmId, target.id).catch(() => {});
+      }
+    }
   });
 }
 
