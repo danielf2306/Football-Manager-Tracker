@@ -57,7 +57,7 @@ import { COMPETITION_NAME_MAP } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
 import { seasonPlayerFinances, transferBelongsToSave, type SaveScope } from './src/transferFinances.ts';
-import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
+import { planSquad, matchPlayers, findKnownTransfer, feeToRewrite, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { HEBREW_PUNDIT_SYSTEM, seasonArticleContext, seasonArticleInstructions, type TableLine } from './src/aiWriting.ts';
 import { preMatchPanel, crossSavePanel, gameToasts, type GameToast } from './src/gamePanel.ts';
@@ -12507,13 +12507,17 @@ async function importTransfersScreen(target: PluginTarget, history: TransferHist
   const known = await saveKnownPlayers(target, saveId);
   const pairs = matchPlayers(history.transfers, known);
   const existing: KnownTransfer[] = (await db.all(
-    'SELECT player_id, transfer_type, club, season_id, season_label FROM player_transfers WHERE save_id = ? OR save_id IS NULL', saveId ?? -1,
-  ) as any[]).map((r) => ({ playerId: Number(r.player_id), transferType: r.transfer_type ?? '', club: r.club ?? null, seasonId: r.season_id != null ? Number(r.season_id) : null, seasonLabel: r.season_label ?? null }));
+    'SELECT id, player_id, transfer_type, club, season_id, season_label, fee, save_id FROM player_transfers WHERE save_id = ? OR save_id IS NULL', saveId ?? -1,
+  ) as any[]).map((r) => ({
+    playerId: Number(r.player_id), transferType: r.transfer_type ?? '', club: r.club ?? null, seasonId: r.season_id != null ? Number(r.season_id) : null, seasonLabel: r.season_label ?? null,
+    id: Number(r.id), fee: r.fee ?? null, saveId: r.save_id != null ? Number(r.save_id) : null,
+  }));
 
   const saveRow = saveId ? await db.get('SELECT game_version FROM saves WHERE id = ?', saveId) as any : null;
   const feeRate = gameVersionOf({ game_version: saveRow?.game_version ?? null }) === 'FM27' ? FM_FEE_RATE : 1;
   const inserted: Array<{ id: number; t: TransferHistory['transfers'][number] }> = [];
   const skipped: string[] = [];
+  const feesRewritten: string[] = [];
   for (const [i, t] of history.transfers.entries()) {
     let playerId = pairs.get(i) ?? null;
     if (playerId == null) {
@@ -12521,9 +12525,21 @@ async function importTransfersScreen(target: PluginTarget, history: TransferHist
       if (!r) { skipped.push(t.name); continue; }
       playerId = r.id;
     }
-    if (isKnownTransfer(t, playerId, seasonId, seasonLabel, existing)) continue;
     // As FM shows it — FM27 holds £ and shows € — the number the in-game Tracker shows too.
     const fee = shownScreenFee(t.fee, feeRate);
+    const knownRow = findKnownTransfer(t, playerId, seasonId, seasonLabel, existing);
+    if (knownRow) {
+      // A fee kept from an earlier read (another rate / rounding) is written again as FM shows it now.
+      const rewrite = feeToRewrite(knownRow, saveId, fee);
+      if (rewrite) {
+        const col = t.direction === 'in' ? 'transfer_fee' : 'departure_fee';
+        await db.run('UPDATE player_transfers SET fee = ? WHERE id = ?', rewrite, knownRow.id);
+        await db.run(`UPDATE players SET ${col} = ? WHERE id = ? AND ${col} = ?`, rewrite, playerId, knownRow.fee);
+        knownRow.fee = rewrite;
+        feesRewritten.push(t.name);
+      }
+      continue;
+    }
     const r = await db.run(
       'INSERT INTO player_transfers (player_id, season_id, season_label, transfer_type, club, fee, save_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
       playerId, seasonId, seasonLabel, t.type, t.club, fee, saveId,
@@ -12567,6 +12583,7 @@ async function importTransfersScreen(target: PluginTarget, history: TransferHist
   return {
     kind: 'transfers', status: 'done', season: seasonLabel, seasonId, read: history.transfers.length,
     added: inserted.map((x) => ({ name: x.t.name, type: x.t.type, club: x.t.club, fee: x.t.fee })), ...(skipped.length ? { skipped } : {}),
+    ...(feesRewritten.length ? { feesRewritten } : {}),
   };
 }
 

@@ -995,13 +995,15 @@ export function parseTransferHistory(lines: BindingLine[]): TransferHistory | nu
  *  `[Screens] FeeRate` (Squads.FeeRate), so both show one number. */
 export const FM_FEE_RATE = 1.1641;
 
-/** The fee as FM shows it: converted, then cut to three figures ("€500K",
- *  "€1.6M") — Squads.FeeText in the plugin. */
+/** The fee as FM shows it: converted, then rounded in FM's own steps — 5K
+ *  below 250K ("€245K"), 25K below 1M ("€725K"), 0.1M below 10M ("€1.6M"),
+ *  0.5M above — Squads.FeeText in the plugin. */
 export function shownScreenFee(amount: number | null | undefined, rate = FM_FEE_RATE): string | null {
   if (!amount || amount <= 0) return null;
   let shown = amount * rate;
   if (rate !== 1 && shown >= 1000) {
-    const unit = 10 ** (Math.floor(Math.log10(shown)) - 2);
+    const unit = shown < 100_000 ? 10 ** (Math.floor(Math.log10(shown)) - 2)
+      : shown < 250_000 ? 5_000 : shown < 1_000_000 ? 25_000 : shown < 10_000_000 ? 100_000 : 500_000;
     shown = Math.round(shown / unit) * unit;
   }
   return formatScreenFee(+shown.toFixed(2));

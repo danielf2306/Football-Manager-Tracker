@@ -230,17 +230,42 @@ namespace FMMatchData.Core
         /// </summary>
         public static double FeeRate = 1;
 
-        /// <summary>The fee as FM shows it: converted, then cut to three figures ("€500K", "€1.6M").</summary>
+        /// <summary>
+        /// The fee as FM shows it: converted, then rounded in FM's own steps — 5K below 250K ("€245K"),
+        /// 25K below 1M ("€725K"), 0.1M below 10M ("€1.6M"), 0.5M above. shownScreenFee in the app.
+        /// </summary>
         public static string? FeeText(double? fee)
         {
             if (fee is not double f || f <= 0) return null;
             var shown = f * FeeRate;
             if (FeeRate != 1 && shown >= 1000)
             {
-                var unit = Math.Pow(10, Math.Floor(Math.Log10(shown)) - 2);
+                var unit = shown < 100_000 ? Math.Pow(10, Math.Floor(Math.Log10(shown)) - 2)
+                    : shown < 250_000 ? 5_000 : shown < 1_000_000 ? 25_000 : shown < 10_000_000 ? 100_000 : 500_000;
                 shown = Math.Round(shown / unit, MidpointRounding.AwayFromZero) * unit;
             }
             return SquadParser.FormatFee(shown);
+        }
+
+        /// <summary>
+        /// Every kept fee written again from the amount FM holds — after the currency rate or the
+        /// rounding changed, the stored texts would otherwise stay as they were first written.
+        /// True when a text changed.
+        /// </summary>
+        public static bool RefreshFeeTexts(History h, string gameVersion)
+        {
+            // Only the saves of the FM that is running: the rate is that game's currency.
+            var saves = new HashSet<string>(h.Saves.Where(s => s.GameVersion == gameVersion).Select(s => s.Key));
+            var changed = false;
+            foreach (var t in h.Transfers)
+            {
+                if (!saves.Contains(t.SaveKey) || t.Fee is not double f || f <= 0) continue;
+                var text = FeeText(f);
+                if (text == t.FeeText) continue;
+                t.FeeText = text;
+                changed = true;
+            }
+            return changed;
         }
 
         public static StandingsResult ApplyTransfers(History h, string saveKey, TransferHistory screen, string? today)
