@@ -26,6 +26,8 @@ namespace FMMatchData.Core.Screens
     {
         [JsonPropertyName("kind")] public string Kind { get; set; } = "squad";
         [JsonPropertyName("players")] public List<SquadPlayer> Players { get; set; } = new();
+        /// <summary>The club the list belongs to, as the screen around it names it (FM27) — null when it names none.</summary>
+        [JsonPropertyName("team")] public string? Team { get; set; }
     }
 
     public sealed class ScreenTransfer
@@ -65,10 +67,12 @@ namespace FMMatchData.Core.Screens
             var rows = new Dictionary<string, Dictionary<string, string>>();
             var order = new List<string>();
             var human = false;
+            string? table = null;
             foreach (var l in lines)
             {
                 var m = SquadRow.Match(l.Path);
                 if (!m.Success) continue;
+                table ??= l.Path.Substring(0, m.Index);
                 var k = SquadKey.Match(m.Groups[2].Value);
                 if (!k.Success) continue;
                 var key = k.Groups[1].Value;
@@ -94,7 +98,27 @@ namespace FMMatchData.Core.Screens
                     Positions = FmPositions(pos), FmPositions = pos,
                 });
             }
-            return players.Count > 0 ? new Squad { Players = players } : null;
+            return players.Count > 0 ? new Squad { Players = players, Team = ListTeam(lines, table) } : null;
+        }
+
+        /// <summary>
+        /// Whose list it is: the nearest "…/Team/Name" above the table (FM27: the squad screen's
+        /// frame, "…/frame-…/Team/Name" over "…/frame-…/frame-…/playertable7").
+        /// </summary>
+        private static string? ListTeam(List<BindingLine> lines, string? table)
+        {
+            if (table == null) return null;
+            string? best = null; var depth = -1;
+            foreach (var l in lines)
+            {
+                if (!l.Path.EndsWith("/Team/Name", StringComparison.Ordinal)) continue;
+                var parent = l.Path.Substring(0, l.Path.Length - "/Team/Name".Length);
+                if (parent.Length <= depth || !table.StartsWith(parent + "/", StringComparison.Ordinal)) continue;
+                var name = DecodeLink(l.Value).Display;
+                if (name.Length == 0) continue;
+                best = name; depth = parent.Length;
+            }
+            return best;
         }
 
         private static readonly Dictionary<string, Dictionary<char, string>> PositionMap = new()

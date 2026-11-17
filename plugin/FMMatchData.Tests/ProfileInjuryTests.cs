@@ -58,6 +58,15 @@ public class ProfileInjuryTests
     }
 
     [Fact]
+    public void TheSquadListNamesItsClub()
+    {
+        // FM27 keeps the squad list bound under a profile; the frame above it names whose it is.
+        var squad = SquadParser.ParseSquad(Dump("fm27-player-profile-dasa"))!;
+        Assert.Equal("Maccabi Haifa", squad.Team);
+        Assert.True(squad.Players.Count > 20);
+    }
+
+    [Fact]
     public void ProfileReadsFillHisDetailsAndSayWhatChanged()
     {
         var h = new History { Players = { new PlayerProfile { Name = "Dasa", FmId = 42017841, Position = "RWB", Shirt = 22 } } };
