@@ -105,3 +105,17 @@ export function playerTransferFields(t: ScreenTransfer, seasonId: number | null,
     ? { signed_from: t.club, transfer_type: t.type, transfer_fee: fee, signed_season_id: seasonId }
     : { left_to: t.club, departure_type: t.type, departure_fee: fee };
 }
+
+/**
+ * FM27 binds "Team/IsHuman = True" on every squad list — it is the tactic's
+ * team, not the list's — so another club's squad looked like ours. The
+ * players decide instead: once 11+ FM ids are known to be the save's own
+ * (they played its matches), a list is ours only when a quarter of it (3 at
+ * least) is among them. Squads.LooksOurs in the plugin.
+ */
+export function squadLooksOurs(readIds: number[], trusted: Set<number>): boolean {
+  const ids = [...new Set(readIds.filter((i) => i > 0))];
+  if (trusted.size < 11 || ids.length === 0) return true;
+  const known = ids.filter((i) => trusted.has(i)).length;
+  return known >= 3 && known * 4 >= ids.length;
+}

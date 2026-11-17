@@ -47,6 +47,16 @@ namespace FMMatchData
             }
 
             History.Version = 2;
+            var repaired = DataFixes.ApplyBuiltInAliases(History);
+            if (!History.Repairs.Contains("squads-foreign"))
+            {
+                // Before 0.22.2 every squad opened in FM — any club's — was added to ours.
+                var gone = Squads.DropForeign(History);
+                History.Repairs.Add("squads-foreign");
+                repaired = true;
+                if (gone > 0) Plugin.Log.LogInfo($"Squad: {gone} players of other clubs taken out — open Squad → First Team once to read your reserves again");
+            }
+            if (repaired) { try { Store.Save(History, HistoryPath); } catch { } }
             LoadCompetitions();
             LoadClubColors();
             LoadWorldMap();
@@ -663,8 +673,9 @@ namespace FMMatchData
             List<string> changed;
             lock (Gate)
             {
-                // FM27's tree may not name the club you manage on this screen: the profile's own club stands in.
-                if (club.Length == 0) club = CurrentClub.Length > 0 ? CurrentClub : p.Club ?? "";
+                // FM27's tree may not name the club you manage on this screen — never the profile's own
+                // club instead: that made every player opened in FM "ours".
+                if (club.Length == 0) club = CurrentClub.Length > 0 ? CurrentClub : History.Clubs.GetValueOrDefault(GameVersion, "");
                 var save = SaveFor(club, today, create: false);
                 if (save == null) return new StandingsResult { Log = $"profile of {p.Name}: no save yet" };
                 var ours = (p.Club != null && ClubKey.Same(p.Club, club.Length > 0 ? club : save.Club))

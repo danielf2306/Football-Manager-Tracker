@@ -192,6 +192,26 @@ namespace FMMatchData.Core
             return n;
         }
 
+        /// <summary>
+        /// Names the user said are always one player (USER_NAME_ALIASES, src/nameAliases.ts): FM27's
+        /// formation tile names Bruninho by his shirt, "Bruno".
+        /// </summary>
+        public static readonly (string From, string To)[] BuiltInAliases = { ("Bruno", "Bruninho") };
+
+        /// <summary>The built-in aliases remembered, and rows already stored under the old name folded in. True when something changed.</summary>
+        public static bool ApplyBuiltInAliases(History h)
+        {
+            var changed = false;
+            foreach (var (from, to) in BuiltInAliases)
+            {
+                var stored = h.Matches.Any(m => m.Players.Any(p => NormName(p.Name) == NormName(from)) || (m.Goals ?? new List<StoredGoal>()).Any(g => NormName(g.Scorer) == NormName(from) || (g.Assist != null && NormName(g.Assist) == NormName(from))));
+                if (!stored && h.NameAliases.TryGetValue(NormName(from), out var was) && was == to) continue;
+                MergePlayers(h, to, from);
+                changed = true;
+            }
+            return changed;
+        }
+
         /// <summary>A match coming in: its names merged away earlier become the names kept.</summary>
         public static int ApplyAliases(History h, StoredMatch m)
         {

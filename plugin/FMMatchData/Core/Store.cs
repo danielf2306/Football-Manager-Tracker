@@ -233,6 +233,8 @@ namespace FMMatchData.Core
     public sealed class History
     {
         [JsonPropertyName("version")] public int Version { get; set; } = 2;
+        /// <summary>One-off repairs already run on this history (Data.Load).</summary>
+        [JsonPropertyName("repairs")] public List<string> Repairs { get; set; } = new();
         [JsonPropertyName("saves")] public List<SaveInfo> Saves { get; set; } = new();
         [JsonPropertyName("matches")] public List<StoredMatch> Matches { get; set; } = new();
         [JsonPropertyName("tables")] public List<StoredTable> Tables { get; set; } = new();

@@ -635,6 +635,18 @@ insensitive key) — so the card, team page and report all find the meetings.
   when FM now shows another amount (`feeToRewrite`, `src/pluginSquad.ts`:
   this save's own "€…" rows only, and the player card's fee when it held
   the old text).
+  **Whose squad** (0.22.2): FM27 binds `Tactic/Team/IsHuman = True` on
+  EVERY squad list (the tactic's team, not the list's), so each squad
+  opened in FM was added to ours. The players decide: with 11+ FM ids
+  known from the save's matches (else its stored squad), a list is kept
+  only when a quarter of it (3 at least) is among them
+  (`Squads.LooksOurs` / `Trusted`; the app's `squadLooksOurs` in
+  `importSquadScreen`). `Squads.DropForeign` repairs stored squads once
+  (`history.repairs`): only who played in the save or came in its Transfer
+  History stays — reserves return with the next Squad read. A profile is
+  "ours" by the club we manage, never by the profile's own club.
+  `DataFixes.BuiltInAliases` mirrors `USER_NAME_ALIASES` ("Bruno" →
+  "Bruninho"), folded at load.
   **Whole lists** (0.14.0, `ListSweep.cs`, `[Screens] ReadWholeLists`):
   FM binds only the rows on screen, so the squad and the Transfer History
   are swept once per screen and game day (always on INS): every vertical

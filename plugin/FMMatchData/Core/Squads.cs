@@ -115,9 +115,59 @@ namespace FMMatchData.Core
             return gone.Count > 0;
         }
 
+        /// <summary>
+        /// squadLooksOurs (src/pluginSquad.ts). FM27 binds "Team/IsHuman = True" on every squad list —
+        /// it is the tactic's team, not the list's — so another club's squad looked like ours and
+        /// every squad opened in FM was added. The players decide instead: once 11+ FM ids are known
+        /// to be ours, a list is ours only when a quarter of it (3 at least) is among them.
+        /// </summary>
+        public static bool LooksOurs(IEnumerable<long> read, ICollection<long> trusted)
+        {
+            var ids = read.Where(i => i > 0).Distinct().ToList();
+            if (trusted.Count < 11 || ids.Count == 0) return true;
+            var known = ids.Count(trusted.Contains);
+            return known >= 3 && known * 4 >= ids.Count;
+        }
+
+        /// <summary>FM ids known to be the save's own: who played its matches — else, before 11 of those, its stored squad.</summary>
+        public static HashSet<long> Trusted(History h, string saveKey)
+        {
+            var played = new HashSet<long>(h.Matches.Where(m => m.SaveKey == saveKey).SelectMany(m => m.Players).Where(p => p.FmId > 0).Select(p => (long)p.FmId!.Value));
+            if (played.Count >= 11) return played;
+            var squad = h.Squads.FirstOrDefault(s => s.SaveKey == saveKey);
+            return squad == null ? played : new HashSet<long>(played.Concat(squad.Players.Select(p => p.FmId)));
+        }
+
+        /// <summary>
+        /// One-off repair of squads that took in other clubs' lists: with 11+ players known from the
+        /// save's matches, a squad player stays only if he played in the save or its Transfer History
+        /// brought him in. Our own reserves come back with the next read of Squad → First Team.
+        /// How many were taken out.
+        /// </summary>
+        public static int DropForeign(History h)
+        {
+            var n = 0;
+            foreach (var squad in h.Squads)
+            {
+                var rows = h.Matches.Where(m => m.SaveKey == squad.SaveKey).SelectMany(m => m.Players).ToList();
+                var ids = new HashSet<long>(rows.Where(p => p.FmId > 0).Select(p => (long)p.FmId!.Value));
+                if (ids.Count < 11) continue;
+                var names = new HashSet<string>(rows.Select(p => Norm(p.Name)));
+                var surnames = squad.Players.GroupBy(p => Norm(p.Name.Split(' ').Last())).ToDictionary(g => g.Key, g => g.Count());
+                bool Ours(StoredSquadPlayer p) =>
+                    ids.Contains(p.FmId) || names.Contains(Norm(p.Name)) || (p.FullName != null && names.Contains(Norm(p.FullName)))
+                    || (names.Contains(Norm(p.Name.Split(' ').Last())) && surnames[Norm(p.Name.Split(' ').Last())] == 1)
+                    || h.Transfers.Any(t => t.SaveKey == squad.SaveKey && t.Direction == "in" && SamePlayer(t.Name, t.FullName, p.Name, p.FullName));
+                n += squad.Players.RemoveAll(p => !Ours(p));
+            }
+            return n;
+        }
+
         public static StandingsResult ApplySquad(History h, string saveKey, string club, Squad squad, string? today)
         {
             var r = new StandingsResult();
+            if (!LooksOurs(squad.Players.Select(p => p.FmId), Trusted(h, saveKey)))
+                return new StandingsResult { Status = "skipped", Log = $"squad: {squad.Players.Count} players, hardly any of them yours — another club's list, not kept" };
             var stored = h.Squads.FirstOrDefault(s => s.SaveKey == saveKey);
             var first = stored == null;
             if (stored == null) { stored = new StoredSquad { SaveKey = saveKey, Club = club }; h.Squads.Add(stored); }
