@@ -1109,6 +1109,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   and both C# copies), and an FM27 save's fees are written as FM shows them
   (`shownScreenFee` × `FM_FEE_RATE` = the plugin's `Squads.FeeText`; FM26
   saves keep the amount as read). One INS on Transfer History updates both.
+- **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
+  polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
+  only as "pressed since the last call" — a bit the first caller clears,
+  so a press reached one plugin and not the other. Whoever sees a press
+  writes its tick to `AppDomain` data `FMPlugins.KeyPress.<vk>`; the other
+  takes a changed tick as its own press (one trigger per 500 ms). Keep
+  the two polling loops (`HotkeyDump.cs`, `ScreenWatcher.Install`) alike.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs
