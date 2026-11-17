@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planSquad, matchPlayers, isKnownTransfer, feeToRewrite, playerTransferFields, type KnownPlayer } from './pluginSquad';
+import { planSquad, matchPlayers, isKnownTransfer, feeToRewrite, squadLooksOurs, playerTransferFields, type KnownPlayer } from './pluginSquad';
 import type { SquadPlayer, ScreenTransfer } from './pluginScreens';
 
 const known = (o: Partial<KnownPlayer>): KnownPlayer => ({
@@ -74,5 +74,19 @@ describe('feeToRewrite', () => {
     expect(feeToRewrite({ ...row, fee: null }, 2, '€725K')).toBeNull();
     expect(feeToRewrite({ ...row, saveId: null }, 2, '€725K')).toBeNull();
     expect(feeToRewrite(row, 2, null)).toBeNull();
+  });
+});
+
+describe('squadLooksOurs', () => {
+  const ours = new Set(Array.from({ length: 20 }, (_, i) => 100 + i));
+  it('takes our list, with new signings and reserves in it', () => {
+    expect(squadLooksOurs([100, 101, 102, 103, 104, 105, 106, 107, 900, 901, 902, 903, 904, 905, 906, 907, 908, 909, 910, 911], ours)).toBe(true);
+  });
+  it('refuses another club\'s list', () => {
+    expect(squadLooksOurs(Array.from({ length: 28 }, (_, i) => 500 + i), ours)).toBe(false);
+    expect(squadLooksOurs([100, ...Array.from({ length: 27 }, (_, i) => 500 + i)], ours)).toBe(false);
+  });
+  it('takes anything before the save has a team of its own', () => {
+    expect(squadLooksOurs([500, 501], new Set([100, 101]))).toBe(true);
   });
 });

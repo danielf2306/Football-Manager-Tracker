@@ -57,7 +57,7 @@ import { COMPETITION_NAME_MAP } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
 import { seasonPlayerFinances, transferBelongsToSave, type SaveScope } from './src/transferFinances.ts';
-import { planSquad, matchPlayers, findKnownTransfer, feeToRewrite, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
+import { planSquad, matchPlayers, squadLooksOurs, findKnownTransfer, feeToRewrite, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { HEBREW_PUNDIT_SYSTEM, seasonArticleContext, seasonArticleInstructions, type TableLine } from './src/aiWriting.ts';
 import { preMatchPanel, crossSavePanel, gameToasts, type GameToast } from './src/gamePanel.ts';
@@ -12445,6 +12445,14 @@ app.get('/api/saves/:id/squad-members', async (req, res) => {
 
 async function importSquadScreen(target: PluginTarget, squad: Squad) {
   const saveId = await saveIdOfSeason(target);
+  // Another club's squad list (FM27 marks every list "human"): told by its players, never stored.
+  const played = await db.all(
+    `SELECT DISTINCT p.fm_id FROM players p JOIN match_player_stats mps ON mps.player_id = p.id JOIN matches m ON m.id = mps.match_id
+     WHERE p.fm_id IS NOT NULL AND m.season_id IN (SELECT s.id FROM seasons s JOIN tenures t ON t.id = s.tenure_id WHERE t.save_id = ?)`, saveId ?? -1,
+  ) as any[];
+  if (!squadLooksOurs(squad.players.map((p) => p.fmId), new Set(played.map((r) => Number(r.fm_id))))) {
+    return { kind: 'squad', status: 'skipped', reason: 'another club\'s squad', players: squad.players.length };
+  }
   const known = await saveKnownPlayers(target, saveId, squad.players.map((p) => p.fmId));
   const plan = planSquad(squad.players, known);
   for (const u of plan.updates) {

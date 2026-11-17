@@ -166,6 +166,62 @@ public class SquadTests
         Assert.Equal(10, t.Transfers.Count(x => x.Direction == "in")); // of 11: FM binds the rows near the screen
     }
 
+    private static History WithOurMatch()
+    {
+        var h = new History();
+        h.Saves.Add(new SaveInfo { Key = "a", GameVersion = "FM27" });
+        var m = new StoredMatch { SaveKey = "a" };
+        for (var i = 0; i < 14; i++) m.Players.Add(new StoredPlayer { Name = "Ours" + i, FmId = 100 + i });
+        m.Players.Add(new StoredPlayer { Name = "Bruno", Rating = 6.59 });
+        m.Players.Add(new StoredPlayer { Name = "Bruninho", FmId = 300 });
+        h.Matches.Add(m);
+        return h;
+    }
+
+    private static Squad List(int from, int count) =>
+        new() { Players = Enumerable.Range(from, count).Select(i => new SquadPlayer { FmId = i, Name = "P" + i }).ToList() };
+
+    [Fact]
+    public void AnotherClubsSquadIsNeverStored()
+    {
+        var h = WithOurMatch();
+        Assert.Equal("skipped", Squads.ApplySquad(h, "a", "Maccabi Haifa", List(500, 28), "2026-08-20").Status);
+        Assert.Empty(h.Squads);
+        // Ours: the players who played, plus reserves and a new signing.
+        var ours = List(100, 14);
+        ours.Players.AddRange(List(900, 12).Players);
+        Assert.Equal("done", Squads.ApplySquad(h, "a", "Maccabi Haifa", ours, "2026-08-20").Status);
+        Assert.Equal(26, h.Squads.Single().Players.Count);
+    }
+
+    [Fact]
+    public void ForeignPlayersAreTakenOutOfAStoredSquad()
+    {
+        var h = WithOurMatch();
+        var squad = new StoredSquad { SaveKey = "a" };
+        squad.Players.Add(new StoredSquadPlayer { FmId = 100, Name = "Ours0" });
+        squad.Players.Add(new StoredSquadPlayer { FmId = 0, Name = "Some Ours3" });
+        squad.Players.Add(new StoredSquadPlayer { FmId = 777, Name = "New Signing" });
+        squad.Players.Add(new StoredSquadPlayer { FmId = 501, Name = "Nitai Greis" });
+        h.Squads.Add(squad);
+        h.Transfers.Add(new StoredTransfer { SaveKey = "a", Direction = "in", Name = "New Signing" });
+        Assert.Equal(1, Squads.DropForeign(h));
+        Assert.Equal(new[] { "Ours0", "Some Ours3", "New Signing" }, squad.Players.Select(p => p.Name));
+    }
+
+    [Fact]
+    public void BrunoIsBruninho()
+    {
+        var h = WithOurMatch();
+        Assert.True(DataFixes.ApplyBuiltInAliases(h));
+        var rows = h.Matches[0].Players.Where(p => p.Name.StartsWith("Brun")).ToList();
+        Assert.Equal("Bruninho", rows.Single().Name);
+        Assert.Equal(300, rows.Single().FmId);
+        Assert.Equal(6.59, rows.Single().Rating);
+        Assert.Equal("Bruninho", DataFixes.Resolve(h, "Bruno"));
+        Assert.False(DataFixes.ApplyBuiltInAliases(h));
+    }
+
     [Fact]
     public void StoredFeesAreWrittenAgainForTheRunningGame()
     {
