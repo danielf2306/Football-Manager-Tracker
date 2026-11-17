@@ -1101,6 +1101,15 @@ insensitive key) — so the card, team page and report all find the meetings.
   `player_profile` (`playerProfileMessage`), and a filled birth date clears
   the missing-birth-date alert. FM Match Data reads the same screen for
   itself (0.12.0), so one INS updates both.
+- **One man, one row** (`matchPlayers`, `src/pluginSquad.ts`):
+  `pairPlayers` never pairs two different FM ids, so a profile / squad /
+  transfer naming a player whose row carries another id (players are
+  global) made a second row — "Duda" beside "Ondrej Duda". A last pass
+  pairs an unpaired name with the ONE save player of the same name or full
+  name, whatever the ids; the other id is kept in `player_fm_aliases`
+  (`rememberFmAlias`; `saveKnownPlayers` looks aliases up too). A profile
+  that still adds a player beside a same-surname one says so on the plugin
+  screen (`similar`).
 - **FM27's Transfer History in the app** (Bridge 0.10.6): until then only
   FM Match Data read it, so the app had no FM27 transfers — no signed-from
   on a player's card, and no way to know who was loaned out.

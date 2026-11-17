@@ -90,3 +90,21 @@ describe('squadLooksOurs', () => {
     expect(squadLooksOurs([500, 501], new Set([100, 101]))).toBe(true);
   });
 });
+
+describe('matchPlayers · one full name is one person in a save', () => {
+  const k = (playerId: number, name: string, fullName: string | null, fmId: number | null): KnownPlayer => ({ playerId, name, fullName, fmId, shirtNumber: null, position: null, secondaryPositions: null });
+  it('pairs a profile named by his short name with the row that carries another FM id', () => {
+    // The row came with id 111 (an older save's); FM27's profile says 222 and names him "Duda".
+    const pairs = matchPlayers([{ name: 'Duda', fullName: 'Ondrej Duda', fmId: 222 }], [k(1, 'Ondrej Duda', null, 111), k(2, 'Lavi', null, 3)]);
+    expect([...pairs]).toEqual([[0, 1]]);
+  });
+  it('pairs by the stored full name too', () => {
+    expect([...matchPlayers([{ name: 'Ondrej Duda', fullName: null, fmId: 222 }], [k(1, 'Duda', 'Ondrej Duda', 111)])]).toEqual([[0, 1]]);
+  });
+  it('leaves two namesakes alone', () => {
+    expect(matchPlayers([{ name: 'Levi', fullName: 'Dan Levi', fmId: 9 }], [k(1, 'Dan Levi', null, 7), k(2, 'Levi', 'Dan Levi', 8)]).size).toBe(0);
+  });
+  it('never pairs a different full name on a different id', () => {
+    expect(matchPlayers([{ name: 'Duda', fullName: 'Peter Duda', fmId: 222 }], [k(1, 'Ondrej Duda', null, 111)]).size).toBe(0);
+  });
+});

@@ -12332,8 +12332,8 @@ async function saveKnownPlayers(target: PluginTarget, saveId: number | null, fmI
        SELECT mps.player_id FROM match_player_stats mps JOIN matches m ON m.id = mps.match_id
        WHERE m.season_id = ? OR m.season_id IN (SELECT s.id FROM seasons s JOIN tenures t ON t.id = s.tenure_id WHERE t.save_id = ?)
        UNION SELECT pt.player_id FROM player_transfers pt WHERE pt.save_id = ?
-     )${fmIds.length ? ` OR p.fm_id IN (${ph})` : ''}`,
-    target.seasonId, saveId ?? -1, saveId ?? -1, ...fmIds,
+     )${fmIds.length ? ` OR p.fm_id IN (${ph}) OR p.id IN (SELECT a.player_id FROM player_fm_aliases a WHERE a.fm_id IN (${ph}))` : ''}`,
+    target.seasonId, saveId ?? -1, saveId ?? -1, ...fmIds, ...fmIds,
   ) as any[];
   return rows.map((r) => ({
     playerId: Number(r.id), name: r.name, fullName: r.full_name ?? null, fmId: r.fm_id != null ? Number(r.fm_id) : null,
@@ -12368,6 +12368,18 @@ async function findOrCreatePlayer(name: string, extra: { fmId?: number | null; f
   return { id: Number(r.lastInsertRowid), created: true };
 }
 
+/** FM names a player by an id his row doesn't carry (the row has another):
+ *  kept as an alias, so the plugin finds him by either. */
+async function rememberFmAlias(playerId: number, fmId: number | null | undefined) {
+  if (!fmId) return;
+  const row = await db.get('SELECT fm_id FROM players WHERE id = ?', playerId) as any;
+  if (row?.fm_id == null || Number(row.fm_id) === fmId) return;
+  const owner = await db.get('SELECT id FROM players WHERE fm_id = ?', fmId) as any;
+  if (owner) return; // another player's own id — never taken
+  const has = await db.get('SELECT player_id FROM player_fm_aliases WHERE fm_id = ?', fmId).catch(() => null) as any;
+  if (!has) await db.run('INSERT INTO player_fm_aliases (fm_id, player_id) VALUES (?, ?)', fmId, playerId).catch(() => {});
+}
+
 const PLAYER_PROFILE_COLUMNS = new Set(['fm_id', 'full_name', 'birth_date', 'nation', 'shirt_number', 'position', 'secondary_positions']);
 
 /** A player's profile screen → his card: birth date, nation, positions,
@@ -12390,6 +12402,7 @@ async function importProfileScreen(target: PluginTarget, profile: import('./src/
     playerId = r.id;
     created = r.created;
   }
+  await rememberFmAlias(playerId, profile.fmId);
   const row = await db.get('SELECT name, fm_id, full_name, birth_date, nation, position, secondary_positions, shirt_number FROM players WHERE id = ?', playerId) as any;
   const plan = planProfile(profile, {
     name: row.name, fmId: row.fm_id != null ? Number(row.fm_id) : null, fullName: row.full_name ?? null, birthDate: row.birth_date ?? null,
@@ -12418,7 +12431,10 @@ async function importProfileScreen(target: PluginTarget, profile: import('./src/
     const msg = saveId ? playerProfileMessage({ saveId, name: row.name, changes: plan.changes }, season?.team_color ?? null) : null;
     if (msg) await sendPush(db, msg);
   } catch (err: any) { console.warn('[plugin] profile push failed:', err.message); }
-  return { kind: 'player_profile', status: 'done', player: row.name, created, changes: plan.changes };
+  // A new row beside a player of the save with the same surname may be one man twice — said on the plugin screen.
+  const surname = (n: string) => n.trim().split(/\s+/).pop()!.toLowerCase();
+  const similar = created ? known.filter((k) => k.playerId !== playerId && surname(k.name) === surname(row.name)).map((k) => k.name) : [];
+  return { kind: 'player_profile', status: 'done', player: row.name, created, changes: plan.changes, ...(similar.length ? { similar } : {}) };
 }
 
 const PLAYER_SQUAD_COLUMNS = new Set(['fm_id', 'full_name', 'shirt_number', 'position', 'secondary_positions']);
@@ -12485,6 +12501,7 @@ async function importSquadScreen(target: PluginTarget, squad: Squad) {
   }
   const known = await saveKnownPlayers(target, saveId, squad.players.map((p) => p.fmId));
   const plan = planSquad(squad.players, known);
+  for (const o of plan.otherIds) await rememberFmAlias(o.playerId, o.fmId);
   for (const u of plan.updates) {
     const cols = Object.keys(u.set).filter((c) => PLAYER_SQUAD_COLUMNS.has(c));
     if (u.set.fm_id != null) {
