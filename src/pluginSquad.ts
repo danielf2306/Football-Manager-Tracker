@@ -6,7 +6,7 @@
    Players are matched with pairPlayers (FM id → name → unique surname), so
    "Omri Glazer" on the squad screen finds the "Glazer" a match created.
    ────────────────────────────────────────────────────────────────────── */
-import { pairPlayers } from './pluginEnrich';
+import { pairPlayers, normPlayerName } from './pluginEnrich';
 import { shownScreenFee, type SquadPlayer, type ScreenTransfer } from './pluginScreens';
 
 export interface KnownPlayer {
@@ -21,6 +21,8 @@ export interface KnownPlayer {
 
 export interface SquadPlan {
   updates: Array<{ playerId: number; name: string; set: Record<string, string | number | null> }>;
+  /** Paired players whose row carries another FM id than the list names — kept as an alias. */
+  otherIds: Array<{ playerId: number; fmId: number }>;
   /** Not in the app yet — created with their FM id, so a later match with
    *  the shirt name lands on them (applyFmIdentity). */
   creates: SquadPlayer[];
@@ -32,7 +34,7 @@ export interface SquadPlan {
  *  positions by pitch, not preference); otherwise FM's first one wins. */
 export function planSquad(squad: SquadPlayer[], known: KnownPlayer[]): SquadPlan {
   const pairs = matchPlayers(squad, known);
-  const plan: SquadPlan = { updates: [], creates: [], shirtChanges: [] };
+  const plan: SquadPlan = { updates: [], creates: [], shirtChanges: [], otherIds: [] };
   squad.forEach((p, i) => {
     const id = pairs.get(i);
     const k = id != null ? known.find((x) => x.playerId === id) : undefined;
@@ -50,6 +52,7 @@ export function planSquad(squad: SquadPlayer[], known: KnownPlayer[]): SquadPlan
       if (primary !== k.position) set.position = primary;
       if (secondary !== (k.secondaryPositions || null)) set.secondary_positions = secondary;
     }
+    if (k.fmId != null && k.fmId !== p.fmId) plan.otherIds.push({ playerId: k.playerId, fmId: p.fmId });
     if (Object.keys(set).length > 0) plan.updates.push({ playerId: k.playerId, name: k.name, set });
   });
   return plan;
@@ -68,6 +71,19 @@ export function matchPlayers(incoming: Array<{ name: string; fullName: string | 
     const second = pairPlayers(rest.map(({ p }) => ({ name: p.fullName ?? p.name, fmId: p.fmId ?? null })), [...byFull, ...free]);
     second.forEach((playerId, j) => { if (![...pairs.values()].includes(playerId)) pairs.set(rest[j].i, playerId); });
   }
+  // Still unpaired: the SAME name or full name as exactly one of the save's
+  // players, whatever the FM ids say. pairPlayers never pairs two different
+  // ids, so a player whose row carries another id (players are global: an
+  // older save's, or FM naming him by two ids) got a second row — "Duda"
+  // beside "Ondrej Duda". Within one save, one full name is one person.
+  const taken = new Set(pairs.values());
+  incoming.forEach((p, i) => {
+    if (pairs.has(i)) return;
+    const names = new Set([p.name, p.fullName ?? ''].map(normPlayerName).filter(Boolean));
+    const same = known.filter((k) => !taken.has(k.playerId) && (names.has(normPlayerName(k.name)) || (!!k.fullName && names.has(normPlayerName(k.fullName)))));
+    const others = incoming.filter((q, j) => j !== i && !pairs.has(j) && [q.name, q.fullName ?? ''].map(normPlayerName).some((n) => n && names.has(n)));
+    if (same.length === 1 && others.length === 0) { pairs.set(i, same[0].playerId); taken.add(same[0].playerId); }
+  });
   return pairs;
 }
 
