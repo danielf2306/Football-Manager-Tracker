@@ -42,6 +42,11 @@ namespace FMTrackerBridge
             new Thread(() =>
             {
                 var wasDown = false;
+                // Both plugins poll the same key. A remote-desktop tap is seen only through
+                // "pressed since the last call", which the FIRST caller clears — so one press
+                // reached one plugin. Whoever sees the press says so here, for the other one.
+                var shared = $"FMPlugins.KeyPress.{virtualKey}";
+                long seen = AppDomain.CurrentDomain.GetData(shared) is long s0 ? s0 : 0, mine = 0;
                 GetAsyncKeyState(virtualKey); // clears a stale "pressed since last call" bit
                 while (true)
                 {
@@ -51,10 +56,17 @@ namespace FMTrackerBridge
                     // one poll, so "is down now" never sees it; the low bit —
                     // pressed since the last call — still does.
                     var tapped = !down && (state & 0x0001) != 0;
-                    if ((down && !wasDown) || tapped)
+                    var now = Environment.TickCount64;
+                    var local = (down && !wasDown) || tapped;
+                    var told = AppDomain.CurrentDomain.GetData(shared) is long t ? t : 0;
+                    var remote = told != seen;
+                    seen = told;
+                    if ((local || remote) && now - mine > 500)
                     {
+                        mine = now;
+                        if (local && !remote) { seen = now; AppDomain.CurrentDomain.SetData(shared, now); }
                         _requested = true;
-                        Plugin.Log.LogInfo("Hotkey: binding dump requested — writing on the next UI update");
+                        Plugin.Log.LogInfo($"Hotkey: binding dump requested{(local ? "" : " (the press was seen by FM Match Data)")} — writing on the next UI update");
                     }
                     wasDown = down;
                     Thread.Sleep(50);

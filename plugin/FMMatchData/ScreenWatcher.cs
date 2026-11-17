@@ -79,13 +79,28 @@ namespace FMMatchData
                 new Thread(() =>
                 {
                     var was = false;
+                    // FMTrackerBridge polls the same key. A remote-desktop tap is seen only through
+                    // "pressed since the last call", which the FIRST caller clears — so one press
+                    // reached one plugin. Whoever sees the press says so here, for the other one.
+                    var shared = $"FMPlugins.KeyPress.{key}";
+                    long seen = AppDomain.CurrentDomain.GetData(shared) is long s0 ? s0 : 0, mine = 0;
                     GetAsyncKeyState(key); // clears a stale "pressed since last call" bit
                     while (true)
                     {
                         var s = GetAsyncKeyState(key);
                         var down = (s & 0x8000) != 0;
                         // A remote-desktop tap goes down and up within one poll; the low bit still sees it.
-                        if ((down && !was) || (!down && (s & 1) != 0)) _keyRequested = true;
+                        var local = (down && !was) || (!down && (s & 1) != 0);
+                        var now = Environment.TickCount64;
+                        var told = AppDomain.CurrentDomain.GetData(shared) is long t ? t : 0;
+                        var remote = told != seen;
+                        seen = told;
+                        if ((local || remote) && now - mine > 500)
+                        {
+                            mine = now;
+                            if (local && !remote) { seen = now; AppDomain.CurrentDomain.SetData(shared, now); }
+                            _keyRequested = true;
+                        }
                         was = down;
                         Thread.Sleep(50);
                     }
