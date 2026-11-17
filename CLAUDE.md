@@ -413,7 +413,9 @@ insensitive key) — so the card, team page and report all find the meetings.
   players (same FM id / full name = sure; a name match = check it);
   `POST /api/players/unify { keepId, mergeId }` folds the newer row into
   the older (`mergePlayerRows`, shared with `/api/player-merge`: matches,
-  goals, transfers, photo; empty personal fields filled), takes its FM id
+  goals, transfers, photo; the kept row's empty personal fields —
+  `MERGE_FILL_FIELDS` — and FM id are filled from the folded row inside
+  `mergePlayerRows` itself, so "Merge two players" keeps them too), takes its FM id
   (or `player_fm_aliases` when the kept row has its own) and remembers the
   name in `player_name_resolutions` — which plugin matches now apply
   before the pipeline and back-fill (`applyNameAliases`), so the next
