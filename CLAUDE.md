@@ -466,8 +466,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   `HEBREW_PUNDIT_SYSTEM` (shared with the match analysis) and the
   season column (`/api/seasons/:id/article`, SeasonArticleSheet from the
   season ⋯ menu). UI pieces in `src/v2/components/ClaudeText.tsx`.
-- **The panel without the app** — `plugin/FMMatchData` is to become the whole
-  app inside FM (Render switched off at the end): phases and the user's
+- **The panel without the app** — `plugin/FMMatchData` is the whole
+  app inside FM. The web app STAYS beside it (decided 2026-11-17, Render is
+  not switched off): keep the two in sync — what FM Match Data reads,
+  FMTrackerBridge sends, and a fix goes into both. Phases and the user's
   scope decisions — which app screens are NOT ported — are in
   `plugin/FMMatchData/SCOPE.md`; read it before building in-game UI.
   `plugin/FMMatchData` (separate DLL, runs
