@@ -1,8 +1,13 @@
-# FM Match Data — replacing the Render app inside FM
+# FM Match Data — the app inside FM, beside the web app
 
-The goal: `plugin/FMMatchData` becomes the whole app, inside Football Manager —
-no server, no internet. Data lives on the PC (`Documents\FM Match Data`), the
-UI is drawn in FM's own UI Toolkit, and Render is switched off at the end.
+The goal: `plugin/FMMatchData` is the whole app inside Football Manager — no
+server, no internet needed. Data lives on the PC (`Documents\FM Match Data`)
+and the UI is drawn in FM's own UI Toolkit.
+
+**Decided 2026-11-17: the web app (Render) stays.** The Tracker in FM and the
+web app run side by side and are kept in sync — FMTrackerBridge sends what FM
+Match Data reads, so a fix or a new screen goes into BOTH. Render is not
+switched off.
 
 ## Phases
 
@@ -13,7 +18,7 @@ UI is drawn in FM's own UI Toolkit, and Render is switched off at the end.
 | 3 | **"Tracker" window in FM** — a "TRACKER" tab in FM's top bar (beside DoF / Search, 0.9.1) + F9; a save picker (every save, FM26 + FM27, 0.9.2); club colours, crests, competition logos and faces from your graphics packs (0.10.0); tabs Home / Matches / Squad / Stats / Records, each with its sections, a season picker, a match / player / club / manager / stadium opened from any row (`Core/Tracker`, `TrackerWindow.cs`). | 🚧 0.8.0 — see "Built so far" |
 | 4 | **Port the calculations** (`src/*.ts` → `Core/*.cs`, each pinned by tests). | |
 | 5 | **Data fixes in FM** — a Data tab: names that may be one player (Same / Different), merging any two players, deleted matches (restore), remembered names; editing / deleting a match from its page; the Hall of Fame (Records → Hall of Fame, add / edit / delete); matches that aren't yours never recorded (`Core/DataFixes`, `TrackerData.cs`). | 🚧 0.9.0 — not yet tried in FM (text boxes are new) |
-| 6 | **Switch Render off** — a last `/api/offline-export`, then shut it down. | |
+| 6 | ~~Switch Render off~~ — dropped (2026-11-17): the web app stays beside the Tracker. | ✖ |
 
 ## Scope — decided 2026-11-12
 
