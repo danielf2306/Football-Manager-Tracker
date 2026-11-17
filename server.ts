@@ -12445,6 +12445,11 @@ app.get('/api/saves/:id/squad-members', async (req, res) => {
 
 async function importSquadScreen(target: PluginTarget, squad: Squad) {
   const saveId = await saveIdOfSeason(target);
+  // The list names its club (FM27): another club's is never ours, whoever is in it.
+  const ourClub = (await ourSeasonTeam(target.seasonId))?.team_name ?? null;
+  if (squad.team && ourClub && clubKey(squad.team) !== clubKey(ourClub)) {
+    return { kind: 'squad', status: 'skipped', reason: `${squad.team}'s squad, not ours`, players: squad.players.length };
+  }
   // Another club's squad list (FM27 marks every list "human"): told by its players, never stored.
   const played = await db.all(
     `SELECT DISTINCT p.fm_id FROM players p JOIN match_player_stats mps ON mps.player_id = p.id JOIN matches m ON m.id = mps.match_id

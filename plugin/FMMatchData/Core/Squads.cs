@@ -166,6 +166,9 @@ namespace FMMatchData.Core
         public static StandingsResult ApplySquad(History h, string saveKey, string club, Squad squad, string? today)
         {
             var r = new StandingsResult();
+            // The list names its club (FM27): another club's is never ours, whoever is in it.
+            if (squad.Team != null && club.Length > 0 && !ClubKey.Same(squad.Team, club))
+                return new StandingsResult { Status = "skipped", Log = $"squad: the list is {squad.Team}'s, not {club}'s — not kept" };
             if (!LooksOurs(squad.Players.Select(p => p.FmId), Trusted(h, saveKey)))
                 return new StandingsResult { Status = "skipped", Log = $"squad: {squad.Players.Count} players, hardly any of them yours — another club's list, not kept" };
             var stored = h.Squads.FirstOrDefault(s => s.SaveKey == saveKey);

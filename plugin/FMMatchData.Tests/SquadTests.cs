@@ -195,6 +195,20 @@ public class SquadTests
     }
 
     [Fact]
+    public void AListNamingAnotherClubIsNeverOurs()
+    {
+        var h = WithOurMatch();
+        var theirs = List(100, 14); // even with our own players in it
+        theirs.Team = "Hapoel Tel-Aviv";
+        var r = Squads.ApplySquad(h, "a", "Maccabi Haifa", theirs, "2026-08-20");
+        Assert.Equal("skipped", r.Status);
+        Assert.Contains("Hapoel Tel-Aviv", r.Log);
+        var ours = List(100, 14);
+        ours.Team = "Maccabi Haifa";
+        Assert.Equal("done", Squads.ApplySquad(h, "a", "Maccabi Haifa", ours, "2026-08-20").Status);
+    }
+
+    [Fact]
     public void ForeignPlayersAreTakenOutOfAStoredSquad()
     {
         var h = WithOurMatch();

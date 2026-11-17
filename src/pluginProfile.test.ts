@@ -64,7 +64,7 @@ describe('planProfile', () => {
 
 // FM27's Transfer History — the dump the plugin's C# parser is tested on
 // (SquadTests.Fm27TransferHistoryNamesItsOwnTables): the app reads it too.
-import { parseTransferHistory, shownScreenFee } from './pluginScreens';
+import { parseTransferHistory, shownScreenFee, parseSquad } from './pluginScreens';
 
 describe('FM27 Transfer History', () => {
   it('names its own tables — arrivals are not the first one', () => {
@@ -89,4 +89,10 @@ describe('shownScreenFee', () => {
     expect(shownScreenFee(held)).toBe(shown);
   });
   it('writes the amount as held with rate 1', () => expect(shownScreenFee(4369499, 1)).toBe('€4.37M'));
+});
+
+describe('parseSquad · whose list', () => {
+  it('names the club of the list from the frame above it (FM27)', () => {
+    expect(parseSquad(dump('fm27-player-profile-dasa'))?.team).toBe('Maccabi Haifa');
+  });
 });

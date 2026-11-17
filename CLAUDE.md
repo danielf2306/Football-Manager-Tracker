@@ -647,6 +647,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   "ours" by the club we manage, never by the profile's own club.
   `DataFixes.BuiltInAliases` mirrors `USER_NAME_ALIASES` ("Bruno" →
   "Bruninho"), folded at load.
+  0.22.3 / Bridge 0.10.7: the list also names its club — the nearest
+  `…/Team/Name` above the table (FM27: `…/frame-<n>/Team/Name`, in
+  `SCREEN_LINE_FILTER` and both C# copies; `Squad.team`,
+  `SquadParser.ListTeam` / `listTeam`). A list naming another club is
+  never stored, whoever is in it; both checks must pass. Seen only on our
+  own squad so far (fixture `fm27-player-profile-dasa`) — the skip is
+  logged with the club's name.
   **Whole lists** (0.14.0, `ListSweep.cs`, `[Screens] ReadWholeLists`):
   FM binds only the rows on screen, so the squad and the Transfer History
   are swept once per screen and game day (always on INS): every vertical
