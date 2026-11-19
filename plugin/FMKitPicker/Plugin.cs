@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.12.0";
+        public const string Version = "0.12.1";
     }
 
     /// <summary>
@@ -78,6 +78,7 @@ namespace FMKitPicker
         private ConfigEntry<int> _buttonY = null!;
         private ConfigEntry<int> _uiDumpKey = null!;
         private ConfigEntry<string> _kitsFolder = null!;
+        private ConfigEntry<bool> _preferPacks = null!;
         private ConfigEntry<string> _style = null!;
         internal static bool NativeMode;
 
@@ -106,6 +107,8 @@ namespace FMKitPicker
                 "Windows virtual-key code that writes FM's UI tree to BepInEx/FMKitPicker/ui-tree-*.txt (0x79 = F10, 0 = off). Read-only.");
             _kitsFolder = Config.Bind("Picker", "KitsFolder", "",
                 "Folder with the kit pictures — <teamId>_home.png / _away.png / _third.png, or a per-club pack <league>\\<club>\\<teamId>_home_kit.png with its 3D textures in a 3d folder beside them (<teamId>_home_kit.png, <teamId>_gk_home_kit.png …). Searched with every subfolder. Empty = Documents\\Sports Interactive\\Football Manager 27\\graphics\\kits.");
+            _preferPacks = Config.Bind("Kits", "PreferClubPacks", true,
+                "A club with its own pack (kits\\<league>\\<club>\\3d\\<teamId>_home_kit.png …) takes its kits from that pack only. An older 3D folder (kits\\3D, kits\\GK, FM27_HEB\\kits3d) holding nothing but such clubs has its config.xml renamed config.xml.fmkitpicker-off so FM loads the pack's; every other club keeps the older folders. false = rename them all back.");
             _style = Config.Bind("Picker", "Style", "Native",
                 new ConfigDescription("Native = the Kit Picker inside FM's own UI (0.6); Window = the separate window laid over FM (0.4–0.5).",
                     new AcceptableValueList<string>("Native", "Window")));
@@ -121,7 +124,7 @@ namespace FMKitPicker
             GkProbe.Install(harmony);
             KitCache.Load(OutDir);
             GoalkeeperAlternatives.Load(OutDir);
-            KitImages.Start(_kitsFolder.Value.Trim());
+            KitImages.Start(_kitsFolder.Value.Trim(), _preferPacks.Value);
             ScreenWatch.Install(harmony);
             if (NativeMode) { if (_pickerKey.Value > 0) KeyWatch.Start(_pickerKey.Value, () => NativeUi.ToggleRequested = true); }
             else PickerWindow.Start(_showButton.Value, _buttonX.Value, _buttonY.Value, _pickerKey.Value);
