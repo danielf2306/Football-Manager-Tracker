@@ -261,22 +261,37 @@ namespace FMMatchData
             //    (Key Statistics · Passing · Attacking · Defending · Goalkeeping · Set Pieces) each
             //    bind other columns: every one is picked and read in turn, then the first tab is put
             //    back and the screen is left again (the user's order, 0.23.3). ──
-            var tab = Texts(root).FirstOrDefault(t => t.Text == PlayerStatsTab).El
-                ?? Texts(root).FirstOrDefault(t => t.Text.EndsWith(" " + PlayerStatsTab, StringComparison.Ordinal)).El;
+            // 0.23.6: the user opens it by clicking the tile's title, "MHFC Player Stats" — a text
+            // LINK. A link answers only a click on the link under the pointer: the pointer has to
+            // move onto the text first, and the middle of the label isn't on the text. So the
+            // pointer is moved onto the title a little in from its left, then clicked there; a few
+            // points along the text are tried until the table is up.
+            var titles = Texts(root).Where(t => Plain(t.Text) == PlayerStatsTab || Plain(t.Text).EndsWith(" " + PlayerStatsTab, StringComparison.Ordinal)).ToList();
             var tableUp = false;
-            if (tab == null) Plugin.Log.LogInfo($"Clicks: no \"{PlayerStatsTab}\" to open on this report");
-            else
+            if (titles.Count == 0) Plugin.Log.LogInfo($"Clicks: no \"{PlayerStatsTab}\" title to open on this report");
+            foreach (var title in titles)
             {
-                GameUi.PointerDown(tab); yield return 40;
-                GameUi.PointerUp(tab);
-                // 0.21.3: FM takes a moment to put the table up — wait for the table itself, up to 6 s.
-                for (var i = 0; i < 12 && !tableUp; i++)
+                foreach (var at in new[] { 10f, 28f, 55f, -1f })
                 {
-                    yield return 500;
-                    tableUp = Read("Player Stats", statsOnly: true);
+                    if (at < 0) { GameUi.PointerDown(title.El); yield return 40; GameUi.PointerUp(title.El); }
+                    else
+                    {
+                        GameUi.PointerMoveAt(title.El, at); yield return 90;
+                        GameUi.PointerDownAt(title.El, at); yield return 40;
+                        GameUi.PointerUpAt(title.El, at);
+                    }
+                    // FM takes a moment to put the table up — wait for the table itself.
+                    for (var i = 0; i < 5 && !tableUp; i++)
+                    {
+                        yield return 500;
+                        tableUp = Read("Player Stats", statsOnly: true);
+                    }
+                    if (tableUp) { Plugin.Log.LogInfo($"Clicks: \"{Plain(title.Text)}\" opened the Player Stats screen (clicked {(at < 0 ? "its middle" : at + " px in")})"); break; }
                 }
-                if (!tableUp) Plugin.Log.LogInfo("Clicks: the Player Stats table didn't come up within 6 s of the click — it is read by itself once it does");
+                if (tableUp) break;
             }
+            if (titles.Count > 0 && !tableUp)
+                Plugin.Log.LogInfo($"Clicks: the Player Stats screen didn't open from {string.Join(" / ", titles.Select(t => "\"" + t.Text + "\""))} — the views of the tile are read instead");
             if (tableUp)
             {
                 yield return 800;
@@ -294,7 +309,10 @@ namespace FMMatchData
                     read++;
                 }
                 // Back: the first tab again, then out of the screen the way the keyboard leaves it.
-                var firstTab = Texts(root).FirstOrDefault(t => t.Text == ViewLabel).El;
+                // (the tile underneath shows "Key Statistics" too: the tab is the one level with "Passing")
+                var level = Texts(root).Where(t => t.Text == StatsTabs[0]).Select(t => GameUi.Top(t.El)).DefaultIfEmpty(float.NaN).First();
+                var firstTab = Texts(root).Where(t => t.Text == ViewLabel)
+                    .OrderBy(t => float.IsNaN(level) ? 0 : Math.Abs(GameUi.Top(t.El) - level)).Select(t => t.El).FirstOrDefault();
                 if (firstTab != null) { GameUi.PointerDown(firstTab); yield return 40; GameUi.PointerUp(firstTab); yield return 400; }
                 if (GetForegroundWindow() == System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle)
                 {

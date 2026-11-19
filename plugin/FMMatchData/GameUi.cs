@@ -376,6 +376,16 @@ namespace FMMatchData
         public static void PointerDown(object el) => PointerEvent(TopOf(el), el, "UnityEngine.UIElements.PointerDownEvent", 0);
         public static void PointerUp(object el) => PointerEvent(TopOf(el), el, "UnityEngine.UIElements.PointerUpEvent", 1);
 
+        /// <summary>
+        /// The same three mouse steps at a point <paramref name="fromLeft"/> pixels into the element
+        /// (its vertical middle): moving there first, as a hand does. FM's text links only answer a
+        /// click on the link under the pointer — they need the move, and a point on the text itself,
+        /// which the centre of a wide label is not.
+        /// </summary>
+        public static void PointerMoveAt(object el, float fromLeft) => PointerEvent(TopOf(el), el, "UnityEngine.UIElements.PointerMoveEvent", 2, fromLeft);
+        public static void PointerDownAt(object el, float fromLeft) => PointerEvent(TopOf(el), el, "UnityEngine.UIElements.PointerDownEvent", 0, fromLeft);
+        public static void PointerUpAt(object el, float fromLeft) => PointerEvent(TopOf(el), el, "UnityEngine.UIElements.PointerUpEvent", 1, fromLeft);
+
         /// <summary>The root of the element's own UI document.</summary>
         public static object TopOf(object el)
         {
@@ -390,9 +400,16 @@ namespace FMMatchData
         /// → VisualElement.SendEvent. No target is set: the panel picks the element under that point,
         /// exactly as it does for the real mouse.
         /// </summary>
-        private static void PointerEvent(object root, object el, string eventType, int mouseType)
+        private static void PointerEvent(object root, object el, string eventType, int mouseType, float fromLeft = -1)
         {
-            var center = Refl.Get(Refl.Get(el, "worldBound"), "center") ?? throw new InvalidOperationException("the element has no position");
+            var bound = Refl.Get(el, "worldBound");
+            var center = Refl.Get(bound, "center") ?? throw new InvalidOperationException("the element has no position");
+            if (fromLeft >= 0)
+            {
+                float F(string n) => Convert.ToSingle(Refl.Get(bound, n) ?? 0f);
+                var x = F("x") + Math.Min(fromLeft, Math.Max(1, F("width") - 2));
+                center = Activator.CreateInstance(T("UnityEngine.Vector2"), x, F("y") + F("height") / 2)!;
+            }
             var evType = T("UnityEngine.Event");
             var ev = Activator.CreateInstance(evType)!;
             Set(ev, "type", System.Enum.ToObject(T("UnityEngine.EventType"), mouseType));
