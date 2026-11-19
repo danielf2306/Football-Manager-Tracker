@@ -815,6 +815,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   put back, and the screen left with Esc (the user's order). The tile's
   own "Key Statistics" dropdown is only a fallback when that screen
   doesn't come up.
+  0.23.4 (first run, the user's log): a tile's title is rich text with a
+  club LINK in it (`<color…><link="0">…MHFC…</link></color> Formation
+  (IP)`) — clicking it opened nothing, so the element FM names
+  "…dropdown…" beside it is clicked (`Near`); and Esc did NOT close FM27's
+  View Stats window, which then covered every later click — it is closed
+  with its own X (an element named close / exit / dismiss), checked by its
+  "Advanced Stats" tab being gone, and that tab is now picked and read
+  too. When either isn't found the log lists the element names around it.
   0.21.4: FM27's Transfer History rows carry no `UniqueId`, so a face needs
   the id from somewhere else — a player loaned straight out was skipped by
   the squad read (`Squads.Away`) and had none. His id is now kept among the
