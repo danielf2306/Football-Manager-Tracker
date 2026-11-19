@@ -228,12 +228,18 @@ namespace FMMatchData
                     // window, which then covered everything after it). Checked: the window is gone
                     // when its "Advanced Stats" tab is.
                     var mark = advanced ?? Texts(root).FirstOrDefault(t => t.Text == "Key Stats").El;
-                    var close = mark == null ? null : Near(mark, e =>
+                    // 0.23.5 (the user's log): nothing in the window is named "close" — its X has no
+                    // telling name. It is found by where it is: a small element in the window's top
+                    // right corner. Each candidate is clicked until the window is gone.
+                    var tried = new List<string>();
+                    foreach (var x in mark == null ? new List<object>() : CornerButtons(mark))
                     {
-                        var n = GameUi.Name(e);
-                        return n.IndexOf("close", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("exit", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("dismiss", StringComparison.OrdinalIgnoreCase) >= 0;
-                    }, 10);
-                    if (close != null) { GameUi.PointerDown(close); yield return 40; GameUi.PointerUp(close); yield return 450; }
+                        if (!WindowOpen()) break;
+                        tried.Add(GameUi.Name(x).Length > 0 ? GameUi.Name(x) : "(unnamed)");
+                        GameUi.PointerDown(x); yield return 40;
+                        GameUi.PointerUp(x); yield return 450;
+                    }
+                    var byX = !WindowOpen();
                     if (WindowOpen() && GetForegroundWindow() == System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle)
                     {
                         keybd_event(0x1B, 0, 0, UIntPtr.Zero);
@@ -244,10 +250,10 @@ namespace FMMatchData
                     if (WindowOpen())
                     {
                         // The window covers the report: nothing more can be clicked safely.
-                        Plugin.Log.LogWarning($"Clicks: View Stats read, but it wouldn't close ({(close == null ? "no close button found" : $"clicked \"{GameUi.Name(close)}\"")}, then Esc) — close it yourself; elements in the window: {(mark == null ? "?" : NamesNear(mark, 10))}");
+                        Plugin.Log.LogWarning($"Clicks: View Stats read, but it wouldn't close (clicked in its top right corner: {(tried.Count == 0 ? "nothing found there" : string.Join(", ", tried))}; then Esc) — close it yourself");
                         yield break;
                     }
-                    Plugin.Log.LogInfo($"Clicks: View Stats read and closed ({(close != null ? "its X" : "Esc")})");
+                    Plugin.Log.LogInfo($"Clicks: View Stats read and closed ({(byX ? $"its X — \"{tried.Last()}\"" : "Esc")})");
                 }
             }
 
@@ -315,6 +321,42 @@ namespace FMMatchData
         private const string AdvancedTab = "Advanced Stats";
 
         private static bool WindowOpen() => Texts(null!).Any(t => t.Text == AdvancedTab);
+
+        private static (float X, float Y, float W, float H) Box(object e)
+        {
+            try
+            {
+                var r = FMTrackerBridge.Refl.Get(e, "worldBound");
+                float F(string n) => Convert.ToSingle(FMTrackerBridge.Refl.Get(r, n) ?? 0f);
+                return (F("x"), F("y"), F("width"), F("height"));
+            }
+            catch { return (0, 0, 0, 0); }
+        }
+
+        /// <summary>
+        /// The small elements in the top right corner of the window <paramref name="inside"/> belongs to —
+        /// where a window's X is. The window is the widest ancestor that is still clearly narrower
+        /// than the screen; the candidates come smallest-last, so the button is clicked before its icon.
+        /// </summary>
+        private static List<object> CornerButtons(object inside)
+        {
+            var screen = Box(GameUi.TopOf(inside)).W;
+            if (screen <= 0) return new List<object>();
+            var frame = inside;
+            for (var p = GameUi.Parent(frame); p != null && Box(p).W < screen * 0.75f; p = GameUi.Parent(p)) frame = p;
+            var f = Box(frame);
+            // Not a window after all (a whole screen's corner holds FM's own buttons): nothing is clicked.
+            if (f.W < 200 || f.W > screen * 0.6f) return new List<object>();
+            var scope = GameUi.Parent(frame) ?? frame;
+            return GameUi.FindAll(scope, e =>
+            {
+                if (!GameUi.OnScreen(e) || GameUi.TextOf(e) != null) return false;
+                var b = Box(e);
+                if (b.W < 14 || b.W > 64 || b.H < 14 || b.H > 64) return false;
+                var cx = b.X + b.W / 2; var cy = b.Y + b.H / 2;
+                return cx > f.X + f.W - 90 && cx < f.X + f.W + 10 && cy > f.Y - 10 && cy < f.Y + 70;
+            }, 6000).OrderByDescending(e => Box(e).W * Box(e).H).Take(3).ToList();
+        }
 
         /// <summary>FM's rich text without its tags: "&lt;color…&gt;MHFC&lt;/color&gt; Formation (IP)" → "MHFC Formation (IP)".</summary>
         private static string Plain(string text) => System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", "");
