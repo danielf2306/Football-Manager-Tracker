@@ -11,8 +11,9 @@ namespace FMMatchData
     /// `[Screens] ClickThroughReports` (off unless switched on; 0.16.0's were taken out in 0.16.2):
     ///  • the player list's view dropdown ("Key Statistics") — every other view is picked in turn,
     ///    read (each binds more columns for the same rows), and the first one is put back;
-    ///  • FM27 (0.23.1): the two side tiles ("MHFC Formation (IP)") are dropdowns too — every view
-    ///    of each is picked and read (one of them is the rated player table), the formation put back;
+    ///  • FM27 (0.23.2): our club's side tile ("MHFC Formation (IP)") is a dropdown too — its
+    ///    "<club> Stats" view is picked (the rated player table) and left on; the other club's
+    ///    tile is not touched;
     ///  • "View Stats" — opened, read (the advanced team stats), and closed with Esc;
     ///  • the "Player Stats" tab (0.21.0) — picked and read; FM stays on it (which tab was open
     ///    before isn't known, so nothing is clicked back).
@@ -155,18 +156,54 @@ namespace FMMatchData
             var root = GameUi.Root();
             if (root == null) yield break;
 
-            // ── the player list's views (FM26's report) ──
-            if (Texts(root).All(t => t.Text != ViewLabel)) Plugin.Log.LogInfo($"Clicks: no \"{ViewLabel}\" dropdown on this report — nothing to pick there");
-            else foreach (var wait in Views(root, ViewLabel)) yield return wait;
+            // ── FM27's report: the side tile of OUR club ("MHFC Formation (IP)") is a dropdown —
+            //    "Maccabi Haifa Formation (IP)", "… Formation (OOP)", "Maccabi Haifa Stats". The last
+            //    one turns the tile into "MHFC Player Stats": the rated player table, with its own
+            //    "Key Statistics" dropdown of views. The tile is left on it (what the user wants to
+            //    see, and the table is then read by itself on the next reports).
+            var us = _club.Length > 0 ? _club : Data.KnownClub;
+            foreach (var tile in Texts(root).Select(t => t.Text).Where(t => TileLabel.IsMatch(t)).Distinct().Take(2).ToList())
+            {
+                var shown = Texts(root);
+                var before = new HashSet<IntPtr>(shown.Select(t => t.Ptr));
+                var anchor = shown.FirstOrDefault(t => t.Text == tile).El;
+                if (anchor == null) continue;
+                GameUi.PointerDown(anchor); yield return 40;
+                GameUi.PointerUp(anchor); yield return 250;
+                var options = Texts(root).Where(t => !before.Contains(t.Ptr) && t.Text.Length is > 1 and < 60).ToList();
+                if (options.Count == 0)
+                {
+                    // The first click may only have closed the other tile's list: once more.
+                    GameUi.PointerDown(anchor); yield return 40;
+                    GameUi.PointerUp(anchor); yield return 250;
+                    options = Texts(root).Where(t => !before.Contains(t.Ptr) && t.Text.Length is > 1 and < 60).ToList();
+                }
+                if (options.Count == 0) { Plugin.Log.LogInfo($"Clicks: \"{tile}\" didn't open a list (no new texts after the click)"); continue; }
+                Plugin.Log.LogInfo($"Clicks: \"{tile}\" offers — {string.Join(", ", options.Select(o => o.Text).Distinct())}");
+                var stats = options.FirstOrDefault(o => o.Text.EndsWith(" Stats", StringComparison.Ordinal) && !o.Text.Contains("Formation")
+                    && us.Length > 0 && FMMatchData.Core.ClubKey.Same(o.Text.Substring(0, o.Text.Length - " Stats".Length), us));
+                if (stats.El == null)
+                {
+                    // The other club's tile (or no "… Stats" view): closed again, as it was.
+                    GameUi.PointerDown(anchor); yield return 40;
+                    GameUi.PointerUp(anchor); yield return 200;
+                    continue;
+                }
+                GameUi.PointerDown(stats.El); yield return 40;
+                GameUi.PointerUp(stats.El); yield return 500;
+                Read($"\"{stats.Text}\"");
+                yield return 500;
+                Read($"\"{stats.Text}\" (again)");   // FM fills the ratings a moment after the rows
+                Plugin.Log.LogInfo($"Clicks: the tile now shows {stats.Text} — left that way");
+                break;
+            }
 
-            // ── FM27's report: each side tile ("MHFC Formation (IP)") is a dropdown of views — the
-            //    rated player table is one of them. Every view of both tiles is picked, read, and the
-            //    formation put back. What the views are called isn't known in advance: they are the
-            //    texts that appear when the tile's dropdown opens, and the log lists them.
-            var tiles = Texts(root).Select(t => t.Text).Where(t => TileLabel.IsMatch(t)).Distinct().Take(2).ToList();
-            if (tiles.Count == 0) Plugin.Log.LogInfo("Clicks: no \"… Formation (…)\" tile on this report");
-            foreach (var tile in tiles)
-                foreach (var wait in Views(root, tile)) yield return wait;
+            // ── the player table's views ("Key Statistics" and the others): FM26's report has the
+            //    dropdown from the start, FM27's once the tile shows the player stats ──
+            var viewLabels = Texts(root).Count(t => t.Text == ViewLabel);
+            if (viewLabels == 0) Plugin.Log.LogInfo($"Clicks: no \"{ViewLabel}\" dropdown on this report — nothing to pick there");
+            else if (viewLabels > 1) Plugin.Log.LogInfo($"Clicks: {viewLabels} \"{ViewLabel}\" dropdowns on screen — which is yours can't be told, none is touched");
+            else foreach (var wait in Views(root, ViewLabel)) yield return wait;
 
             // ── View Stats: the advanced team stats ──
             var button = Texts(root).FirstOrDefault(t => t.Text == StatsButton).El;

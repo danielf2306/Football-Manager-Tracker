@@ -800,12 +800,15 @@ insensitive key) — so the card, team page and report all find the meetings.
   closed; the report had no "Key Statistics" dropdown; the Player Stats
   click took effect but FM put the table up later than the two fixed reads
   — the step now waits for the table itself (up to 6 s, `statsOnly`).
-  0.23.1: FM27's report (the user's screenshot) has no view dropdown on a
-  player list — its two side tiles ("HTA Formation (IP)" / "MHFC
-  Formation (IP)") are the dropdowns. `ScreenClicks.Views` opens each,
-  logs the views it offers, picks and reads every one and puts the
-  formation back; the views' names aren't known yet — read them off the
-  log ("Clicks: … views — …").
+  0.23.2: FM27's report (the user's screenshots) has no view dropdown on
+  a player list at first — the side tile of each club ("MHFC Formation
+  (IP)") is a dropdown: "Maccabi Haifa Formation (IP)", "… Formation
+  (OOP)", "Maccabi Haifa Stats". `ScreenClicks` picks OUR club's "… Stats"
+  (the option that names `_club`), which turns the tile into "MHFC Player
+  Stats" — the rated table with its own "Key Statistics" dropdown, whose
+  views `Views` then picks and reads. The tile is left on the stats (the
+  user wants it there); the other club's tile is opened, seen not to be
+  ours, and closed.
   0.21.4: FM27's Transfer History rows carry no `UniqueId`, so a face needs
   the id from somewhere else — a player loaned straight out was skipped by
   the squad read (`Squads.Away`) and had none. His id is now kept among the
