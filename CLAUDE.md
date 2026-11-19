@@ -809,6 +809,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   views `Views` then picks and reads. The tile is left on the stats (the
   user wants it there); the other club's tile is opened, seen not to be
   ours, and closed.
+  0.23.3: then the Player Stats screen — its tabs (Key Statistics ·
+  Passing · Attacking · Defending · Goalkeeping · Set Pieces, the user's
+  screenshot) are picked and read one by one to the last, the first tab
+  put back, and the screen left with Esc (the user's order). The tile's
+  own "Key Statistics" dropdown is only a fallback when that screen
+  doesn't come up.
   0.21.4: FM27's Transfer History rows carry no `UniqueId`, so a face needs
   the id from somewhere else — a player loaned straight out was skipped by
   the squad read (`Squads.Away`) and had none. His id is now kept among the
