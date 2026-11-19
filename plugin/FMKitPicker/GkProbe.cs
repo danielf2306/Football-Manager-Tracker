@@ -11,10 +11,12 @@ namespace FMKitPicker
     /// licensed texture when licensedTextureResourceID names one (outfield players:
     /// 'kit3d_1093_third'), else a kit generated from colours — always so for keepers
     /// (licensedTextureResourceID ''). FM27_HEB's kits3d config.xml registers each club's
-    /// keeper texture (k3d_&lt;id&gt;_goalkeeper → pictures/club/&lt;id&gt;/kit_textures/goalkeeper), so
-    /// when the keeper kit chosen in the picker is the club's own ("Club"), the keeper's setup
-    /// gets that resource before the routine runs — FM then loads it like an outfield kit,
-    /// number included. Only a resource FM's ResourcesSubsystem says exists is used; otherwise
+    /// keeper texture (k3d_&lt;id&gt;_goalkeeper → pictures/club/&lt;id&gt;/kit_textures/goalkeeper), a
+    /// per-club pack's 3d\config.xml its three (1093_gk_home_kit … — the names are read from the
+    /// file, KitImages.PackResources). When the keeper kit chosen in the picker is the club's own
+    /// ("Club"), or FM's own keeper kit (Auto included) and the club has a texture in its colours
+    /// (0.12.2), the keeper's setup gets that resource before the routine runs — FM then loads it
+    /// like an outfield kit, number included. Only a resource FM's ResourcesSubsystem says exists is used; otherwise
     /// the keeper keeps his colour kit. The first characters of a match are also logged.
     /// </summary>
     internal static class GkProbe
@@ -65,15 +67,19 @@ namespace FMKitPicker
                 Plugin.Log.LogInfo($"[keeper] {(homeSide ? "home" : "away")} keeper (no.{number}): the match's kits aren't known yet — his kit stays FM's");
                 return;
             }
-            if (keeperKit is not { Source: "k3d" })
+            var kind = TextureFor(team, keeperKit);
+            if (kind == null)
             {
-                Plugin.Log.LogInfo($"[keeper] team {team}'s keeper (no.{number}): the chosen keeper kit is {(keeperKit == null ? "FM's (Auto)" : "'" + keeperKit.Source + "' colours")}, not the club's own — FM builds it from colours");
+                Plugin.Log.LogInfo($"[keeper] team {team}'s keeper (no.{number}): the chosen keeper kit is {(keeperKit == null ? "FM's (Auto)" : "'" + keeperKit.Source + "' colours")}" +
+                                   " and the club has no 3D keeper texture in those colours — FM builds it from colours");
                 return;
             }
-            var resource = Candidates(team).FirstOrDefault(Exists);
+            var tried = KitImages.PackResources(team, kind).Concat(KitFiles.KeeperResources(team, kind)).Distinct().ToList();
+            var resource = tried.FirstOrDefault(Exists);
             if (resource == null)
             {
-                Plugin.Log.LogInfo($"[keeper] team {team}: no goalkeeper texture registered with FM (kit3d_{team}_goalkeeper …) — his colour kit stays");
+                Plugin.Log.LogInfo($"[keeper] team {team}: FM has no keeper texture '{kind}' registered (tried {string.Join(", ", tried)}) — his colour kit stays." +
+                                   $" Texture file: {KitImages.Texture3dOf(team, kind) ?? "none"}");
                 return;
             }
             var prop = setup.GetType().GetProperty("licensedTextureResourceID");
@@ -90,8 +96,23 @@ namespace FMKitPicker
                                (check == resource ? "" : $" — but the setup still reads '{check}'"));
         }
 
-        private static string[] Candidates(long team) =>
-            new[] { $"kit3d_{team}_goalkeeper", $"kit3d_{team}_goalkeeper home", $"kit3d_{team}_gk_home", $"kit3d_{team}_gk" };
+        /// <summary>
+        /// Which of the club's 3D keeper textures he wears, or null: the one chosen in the picker; for
+        /// FM's own keeper kit (Auto, or one of FM's three) the club's texture in the same colours —
+        /// it's that kit, drawn for real (Auto: FM's one keeper kit, else the first texture). A colour
+        /// alternative stays colours.
+        /// </summary>
+        private static string? TextureFor(long team, KitLook? chosen)
+        {
+            var kinds = new[] { "gk_home", "gk_away", "gk_third" }.Where(k => KitImages.Texture3dOf(team, k) != null).ToList();
+            if (kinds.Count == 0) return null;
+            if (chosen is { Source: "k3d" }) return chosen.Texture is { } t && kinds.Contains(t) ? t : kinds.Contains("gk_home") ? "gk_home" : kinds[0];
+            if (chosen != null && chosen.Source != "fm" && chosen.Source != "match") return null; // a colour alternative
+            var colours = chosen ?? KitCache.Get(team, KitCache.GkOffset);
+            if (colours == null) return kinds[0];
+            return kinds.FirstOrDefault(k => KitImages.SampleTexture(KitImages.Texture3dOf(team, k)!) is { } look
+                                              && GoalkeeperAlternatives.Distance(look.Shirt, colours.Shirt) <= 20);
+        }
 
         /// <summary>SI.Core.ResourcesSubsystem.ResourceExists(key, null) — false when it can't be asked.</summary>
         private static bool Exists(string key)

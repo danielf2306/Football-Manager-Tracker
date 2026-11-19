@@ -19,6 +19,8 @@ namespace FMKitPicker
         public int Style;
         /// <summary>"fm" (FM's own data for this kit), "match" (learnt when a match loaded), "club" (club colours — a guess).</summary>
         public string Source = "fm";
+        /// <summary>For a club's own 3D keeper texture ("k3d"): which one — "gk_home", "gk_away" or "gk_third". In memory only.</summary>
+        public string? Texture;
 
         public string Line(long teamId, int kitType) =>
             string.Join("|", new object[] { teamId, kitType, Shirt, Trim, Outline, Number, ShortsBg, ShortsFg, SocksBg, SocksFg, Style, Source }
@@ -328,17 +330,21 @@ namespace FMKitPicker
                 var fmKeeper = gk.Take(3).FirstOrDefault(k => k != null);
                 for (var j = first; j < KitCache.GkKits; j++) { gk[j] = null; has[j] = false; }
                 var offered = gk.Take(3).Where(k => k != null).Select(k => k!.Shirt).ToList();
+                var textured = new List<uint>();
                 foreach (var kind in new[] { "gk_home", "gk_away", "gk_third" })
                 {
                     if (first >= KitCache.GkKits - 1) break; // keep a place for one alternative
                     if (KitImages.Texture3dOf(team, kind) is not { } gkTexture || KitImages.SampleTexture(gkTexture) is not { } clubKeeper) continue;
-                    if (offered.Any(c => GoalkeeperAlternatives.Distance(c, clubKeeper.Shirt) <= 20)) continue; // the same as one already offered
+                    // The club's real keeper textures are always offered — even in FM's keeper colours (they
+                    // usually are: it's the same kit, drawn for real) — but one of them only once.
+                    if (textured.Any(c => GoalkeeperAlternatives.Distance(c, clubKeeper.Shirt) <= 20)) continue;
                     var look = new KitLook
                     {
                         Shirt = clubKeeper.Shirt, Trim = clubKeeper.Trim, Outline = clubKeeper.Outline, Number = clubKeeper.Number,
                         NumberOutline = clubKeeper.NumberOutline, ShortsBg = clubKeeper.ShortsBg, ShortsFg = clubKeeper.ShortsFg,
-                        SocksBg = clubKeeper.SocksBg, SocksFg = clubKeeper.SocksFg, Style = fmKeeper?.Style ?? 0, Source = "k3d",
+                        SocksBg = clubKeeper.SocksBg, SocksFg = clubKeeper.SocksFg, Style = fmKeeper?.Style ?? 0, Source = "k3d", Texture = kind,
                     };
+                    textured.Add(look.Shirt);
                     gk[first] = look;
                     has[first] = true;
                     offered.Add(look.Shirt);

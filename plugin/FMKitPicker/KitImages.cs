@@ -134,9 +134,38 @@ namespace FMKitPicker
             catch (Exception e) { Plugin.Log.LogWarning("[images] reading the clubs' kit packs: " + e.Message); }
             _packTextures = textures;
             _packTeams = new HashSet<long>(textures.Keys.Select(k => k.Item1));
+            // The resource names the packs' config.xml files give their textures — FM loads a keeper's by that name.
+            var resources = new Dictionary<(long, string), List<string>>();
+            foreach (var dir in textures.Values.Select(Path.GetDirectoryName).Distinct())
+            {
+                if (dir == null) continue;
+                foreach (var cfg in new[] { dir, Path.GetDirectoryName(dir) }.Where(d => d != null).Select(d => Path.Combine(d!, "config.xml")).Where(File.Exists))
+                {
+                    try
+                    {
+                        foreach (var (from, to) in KitFiles.ConfigRecords(File.ReadAllText(cfg)))
+                        {
+                            if (KitFiles.PackTextureOfRecord(from) is not { } t) continue;
+                            var names = KitFiles.ResourceNames(to);
+                            if (t.Kind.StartsWith("gk_")) Plugin.Log.LogInfo($"[images] {cfg}: keeper texture {from} → '{to}'" + (names.Length > 0 ? " (" + string.Join(" / ", names) + ")" : " — not a kit texture path"));
+                            if (names.Length == 0) continue;
+                            if (!resources.TryGetValue((t.Team, t.Kind), out var list)) resources[(t.Team, t.Kind)] = list = new List<string>();
+                            foreach (var n in names) if (!list.Contains(n)) list.Add(n);
+                        }
+                    }
+                    catch (Exception e) { Plugin.Log.LogWarning($"[images] reading {cfg}: {e.Message}"); }
+                }
+            }
+            _packResources = resources;
             Plugin.Log.LogInfo($"[images] {textures.Count} 3D kit textures of {_packTeams.Count} clubs in the clubs' 3d folders under {Folder} ({watch.ElapsedMilliseconds} ms)" +
                                (_packTeams.Count > 0 ? " — these clubs use their own pack only: " + string.Join(", ", _packTeams.OrderBy(t => t).Take(20)) : ""));
         }
+
+        private static Dictionary<(long team, string kind), List<string>> _packResources = new();
+
+        /// <summary>The resource names a pack's config.xml registered a club's texture under (kind "gk_home" …), first to try first.</summary>
+        public static IReadOnlyList<string> PackResources(long team, string kind) =>
+            _packResources.TryGetValue((team, kind), out var list) ? list : Array.Empty<string>();
 
         /// <summary>
         /// An older 3D layout (FMKitSwitcher's kits\3D, kits\GK; FM27_HEB\kits3d) that holds only clubs with
