@@ -11,6 +11,8 @@ namespace FMMatchData
     /// `[Screens] ClickThroughReports` (off unless switched on; 0.16.0's were taken out in 0.16.2):
     ///  • the player list's view dropdown ("Key Statistics") — every other view is picked in turn,
     ///    read (each binds more columns for the same rows), and the first one is put back;
+    ///  • FM27 (0.23.1): the two side tiles ("MHFC Formation (IP)") are dropdowns too — every view
+    ///    of each is picked and read (one of them is the rated player table), the formation put back;
     ///  • "View Stats" — opened, read (the advanced team stats), and closed with Esc;
     ///  • the "Player Stats" tab (0.21.0) — picked and read; FM stays on it (which tab was open
     ///    before isn't known, so nothing is clicked back).
@@ -24,7 +26,7 @@ namespace FMMatchData
     {
         internal static bool Enabled;
         private const string ViewLabel = "Key Statistics", StatsButton = "View Stats", PlayerStatsTab = "Player Stats";
-        private const int MaxViews = 10;
+        private const int MaxViews = 6;
 
         private static readonly HashSet<string> Done = new();
         private static IEnumerator<int>? _run;
@@ -57,7 +59,7 @@ namespace FMMatchData
             try
             {
                 if (HeadToHead.MatchLive) { Plugin.Log.LogInfo("Clicks: a match started — stopped"); End(); return; }
-                if (DateTime.UtcNow - _started > TimeSpan.FromSeconds(30)) { Plugin.Log.LogWarning("Clicks: took too long — stopped"); End(); return; }
+                if (DateTime.UtcNow - _started > TimeSpan.FromSeconds(50)) { Plugin.Log.LogWarning("Clicks: took too long — stopped"); End(); return; }
                 if (_run.MoveNext()) _due = DateTime.UtcNow + TimeSpan.FromMilliseconds(_run.Current);
                 else End();
             }
@@ -71,7 +73,7 @@ namespace FMMatchData
         /// <summary>The report's screen went away: nothing more to click.</summary>
         internal static void ExpireIfStale()
         {
-            if (_run != null && DateTime.UtcNow - _started > TimeSpan.FromSeconds(30)) End();
+            if (_run != null && DateTime.UtcNow - _started > TimeSpan.FromSeconds(50)) End();
         }
 
         private static void End()
@@ -100,55 +102,71 @@ namespace FMMatchData
             return BindPath.Collect(_treeNow, p => p.Contains("HomeTeamStats")).Count > 0;
         }
 
+        private static readonly System.Text.RegularExpressions.Regex TileLabel = new(@"^\S+ Formation \((IP|OOP)\)$", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        /// <summary>
+        /// One dropdown, all its views: opened by clicking the text it shows (<paramref name="first"/>),
+        /// each other option picked and read in turn, then the first one put back.
+        /// </summary>
+        private static IEnumerable<int> Views(object root, string first)
+        {
+            var current = first;
+            List<string>? views = null;
+            for (var i = 0; i <= MaxViews; i++)
+            {
+                // Open the dropdown: its options are the texts that weren't there before.
+                var shown = Texts(root);
+                var before = new HashSet<IntPtr>(shown.Select(t => t.Ptr));
+                var anchor = shown.FirstOrDefault(t => t.Text == current).El;
+                if (anchor == null) { Plugin.Log.LogInfo($"Clicks: the dropdown showing \"{current}\" is gone — stopped"); yield break; }
+                GameUi.PointerDown(anchor); yield return 40;
+                GameUi.PointerUp(anchor); yield return 220;
+                var options = Texts(root).Where(t => !before.Contains(t.Ptr) && t.Text.Length is > 1 and < 40).ToList();
+                if (views == null)
+                {
+                    views = options.Select(o => o.Text).Distinct().Where(t => t != first).Take(MaxViews).ToList();
+                    Plugin.Log.LogInfo(options.Count == 0
+                        ? $"Clicks: \"{first}\" didn't open a list (no new texts after the click)"
+                        : $"Clicks: \"{first}\" views — {string.Join(", ", options.Select(o => o.Text).Distinct())}");
+                    if (options.Count == 0) yield break;
+                }
+                // The next view to read; after the last one, the first view goes back.
+                var done = i >= views.Count;
+                var want = done ? first : views[i];
+                var option = options.FirstOrDefault(o => o.Text == want).El;
+                if (option == null)
+                {
+                    Plugin.Log.LogInfo($"Clicks: \"{want}\" isn't in the open list — closing it");
+                    GameUi.PointerDown(anchor); yield return 40;
+                    GameUi.PointerUp(anchor); yield return 150;
+                    yield break;
+                }
+                GameUi.PointerDown(option); yield return 40;
+                GameUi.PointerUp(option); yield return 330;
+                current = want;
+                if (done) yield break;
+                Read($"view \"{want}\"");
+            }
+        }
+
         private static IEnumerator<int> Steps()
         {
             yield return 150;
             var root = GameUi.Root();
             if (root == null) yield break;
 
-            // ── the player list's views ──
-            var label = Texts(root).FirstOrDefault(t => t.Text == ViewLabel).El;
-            if (label == null) Plugin.Log.LogInfo($"Clicks: no \"{ViewLabel}\" dropdown on this report — nothing to pick there");
-            else
-            {
-                var current = ViewLabel;
-                List<string>? views = null;
-                for (var i = 0; i <= MaxViews; i++)
-                {
-                    // Open the dropdown: its options are the texts that weren't there before.
-                    var shown = Texts(root);
-                    var before = new HashSet<IntPtr>(shown.Select(t => t.Ptr));
-                    var anchor = shown.FirstOrDefault(t => t.Text == current).El;
-                    if (anchor == null) { Plugin.Log.LogInfo($"Clicks: the dropdown showing \"{current}\" is gone — stopped"); break; }
-                    GameUi.PointerDown(anchor); yield return 40;
-                    GameUi.PointerUp(anchor); yield return 220;
-                    var options = Texts(root).Where(t => !before.Contains(t.Ptr) && t.Text.Length is > 1 and < 40).ToList();
-                    if (views == null)
-                    {
-                        views = options.Select(o => o.Text).Distinct().Where(t => t != ViewLabel).Take(MaxViews).ToList();
-                        Plugin.Log.LogInfo(options.Count == 0
-                            ? "Clicks: the dropdown didn't open (no new texts after the click)"
-                            : $"Clicks: views — {string.Join(", ", options.Select(o => o.Text).Distinct())}");
-                        if (options.Count == 0) break;
-                    }
-                    // The next view to read; after the last one, the first view goes back.
-                    var done = i >= views.Count;
-                    var want = done ? ViewLabel : views[i];
-                    var option = options.FirstOrDefault(o => o.Text == want).El;
-                    if (option == null)
-                    {
-                        Plugin.Log.LogInfo($"Clicks: \"{want}\" isn't in the open list — closing it");
-                        GameUi.PointerDown(anchor); yield return 40;
-                        GameUi.PointerUp(anchor); yield return 150;
-                        break;
-                    }
-                    GameUi.PointerDown(option); yield return 40;
-                    GameUi.PointerUp(option); yield return 330;
-                    current = want;
-                    if (done) break;
-                    Read($"view \"{want}\"");
-                }
-            }
+            // ── the player list's views (FM26's report) ──
+            if (Texts(root).All(t => t.Text != ViewLabel)) Plugin.Log.LogInfo($"Clicks: no \"{ViewLabel}\" dropdown on this report — nothing to pick there");
+            else foreach (var wait in Views(root, ViewLabel)) yield return wait;
+
+            // ── FM27's report: each side tile ("MHFC Formation (IP)") is a dropdown of views — the
+            //    rated player table is one of them. Every view of both tiles is picked, read, and the
+            //    formation put back. What the views are called isn't known in advance: they are the
+            //    texts that appear when the tile's dropdown opens, and the log lists them.
+            var tiles = Texts(root).Select(t => t.Text).Where(t => TileLabel.IsMatch(t)).Distinct().Take(2).ToList();
+            if (tiles.Count == 0) Plugin.Log.LogInfo("Clicks: no \"… Formation (…)\" tile on this report");
+            foreach (var tile in tiles)
+                foreach (var wait in Views(root, tile)) yield return wait;
 
             // ── View Stats: the advanced team stats ──
             var button = Texts(root).FirstOrDefault(t => t.Text == StatsButton).El;
