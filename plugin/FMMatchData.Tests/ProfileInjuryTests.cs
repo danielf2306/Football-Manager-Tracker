@@ -15,7 +15,7 @@ public class ProfileInjuryTests
     {
         using var gz = new GZipStream(File.OpenRead(Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData.Tests", "fixtures", name + ".txt.gz")), CompressionMode.Decompress);
         using var reader = new StreamReader(gz, Encoding.UTF8);
-        return Bindings.Parse(reader.ReadToEnd()).Where(l => Bindings.LineFilter.IsMatch(l.Path) || ProfileParser.ExtraFilter.IsMatch(l.Path)).ToList();
+        return Bindings.Parse(reader.ReadToEnd()).Where(l => Bindings.LineFilter.IsMatch(l.Path) || ProfileParser.ExtraFilter.IsMatch(l.Path) || ClubPageParser.Filter.IsMatch(l.Path)).ToList();
     }
 
     [Fact]
@@ -55,6 +55,39 @@ public class ProfileInjuryTests
         Assert.Equal(("5 months", "6 - 8 months", 187), (kayouf.Duration, kayouf.Expected, kayouf.ReturnDays));
         Assert.Contains(list, i => i.Description == "A torn PCL");
         Assert.Empty(ProfileParser.ParseInjuries(Dump("fm27-player-profile-dasa")));
+    }
+
+    [Fact]
+    public void AClubPageNamesTheClubWithItsId()
+    {
+        // The title bar, the card's id and the card's own name all say Hapoel Haifa.
+        Assert.Equal(("Hapoel Haifa", 1087L), ClubPageParser.Parse(Dump("fm27-club-page-hapoel-haifa")));
+        // No club page on screen (a player's profile over the squad list): nothing is learnt.
+        Assert.Null(ClubPageParser.Parse(Dump("fm27-player-profile-dasa")));
+        // A card naming another club than the title bar never counts.
+        var lines = Dump("fm27-club-page-hapoel-haifa").Where(l => !l.Path.Contains("/BindingVariables2/4/4/0/2/Team/Name")).ToList();
+        Assert.Null(ClubPageParser.Parse(lines));
+    }
+
+    [Fact]
+    public void TheNextOpponentsIdGoesToTheNextFixture()
+    {
+        var h = new History();
+        h.Fixtures.Add(new StoredFixture { SaveKey = "a", Date = "2026-08-24", Opponent = "Sturm Graz" });
+        h.Fixtures.Add(new StoredFixture { SaveKey = "a", Date = "2026-08-30", Opponent = "Hapoel Tel-Aviv" });
+        Assert.Equal("Sturm Graz", ClubIdLearning.NextOpponent(h, "a", 555, "2026-08-20"));
+        Assert.Null(ClubIdLearning.NextOpponent(h, "a", 555, null));
+        Assert.Null(ClubIdLearning.NextOpponent(h, "b", 555, "2026-08-20"));
+        // Already known, or the id is another club's, or the fixture is far off: nothing.
+        h.ClubIds[ClubKey.Of("Someone Else")] = 555;
+        Assert.Null(ClubIdLearning.NextOpponent(h, "a", 555, "2026-08-20"));
+        h.ClubIds.Clear();
+        h.ClubIds[ClubKey.Of("Sturm Graz")] = 9;
+        Assert.Null(ClubIdLearning.NextOpponent(h, "a", 555, "2026-08-20"));
+        h.ClubIds.Clear();
+        Assert.Null(ClubIdLearning.NextOpponent(h, "a", 555, "2026-07-01"));
+        // A built-in id that disagrees wins.
+        Assert.Null(ClubIdLearning.NextOpponent(h, "a", 555, "2026-08-25"));
     }
 
     [Fact]

@@ -209,7 +209,7 @@ namespace FMMatchData
         }
 
         /// <summary>The lines read from a screen: the app's filter plus the player profile / Medical Centre lines (ProfileParser).</summary>
-        private static bool Keep(string path) => Bindings.LineFilter.IsMatch(path) || ProfileParser.ExtraFilter.IsMatch(path);
+        private static bool Keep(string path) => Bindings.LineFilter.IsMatch(path) || ProfileParser.ExtraFilter.IsMatch(path) || ClubPageParser.Filter.IsMatch(path);
 
         private static void Safe(Action a, string what)
         {
@@ -264,6 +264,17 @@ namespace FMMatchData
             foreach (var l in lines)
                 if (TeamLink.IsMatch(l.Path) && Bindings.DecodeLink(l.Value) is { RefIndex: int row } link && link.Display.Length > 0)
                     Data.LearnClubRow(link.Display, row);
+
+            // Crests: a club's own page names it together with its id (any club in the game), and
+            // every tree names the next opponent's id — paired with the save's next fixture.
+            if (ClubPageParser.Parse(lines) is { } page && Data.LearnClubNamed(page.Club, page.Id))
+            {
+                Plugin.Log.LogInfo($"Crests: {page.Club} is FM id {page.Id} (its club page)");
+                Toasts.Show($"Crest: {page.Club}", "Its crest is now shown in the Tracker", "pos");
+            }
+            if (long.TryParse(BindPath.ValueAt(tree, "Human/Team/NextMatchOpponent/UniqueId"), out var nextId) && nextId > 0
+                && Data.LearnNextOpponent(nextId, club ?? "", today) is { } nextClub)
+                Plugin.Log.LogInfo($"Crests: {nextClub} is FM id {nextId} (the next opponent)");
 
             var found = false;
             // A match report or its Player Stats: stored at once (fill-only), then its lists are
