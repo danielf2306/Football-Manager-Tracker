@@ -10,14 +10,15 @@ namespace FMKitPicker
     /// <summary>
     /// The real kits, as pictures: FM's graphics\kits folder (a kit pack)
     /// holds a front image per club and kit — &lt;teamId&gt;_home.png,
-    /// _away.png, _third.png (the _3d.png files beside them are the textures
+    /// _away.png, _third.png, or in a per-club pack &lt;league&gt;\&lt;club&gt;\&lt;teamId&gt;_home_kit.png
+    /// (KitFiles; the _3d.png files and a club's 3d folder are the textures
     /// painted on the 3D players, not pictures). The folder is indexed once
     /// in the background; the picker draws an image with GDI+ when a club has
     /// one, else its colours.
     /// </summary>
     internal static class KitImages
     {
-        private static readonly string[] KitFiles = { "home", "away", "third" };
+        private static readonly string[] KitKinds = { "home", "away", "third" };
         private static volatile Dictionary<string, string>? _index;
         private static readonly Dictionary<string, IntPtr> Bitmaps = new();
         private static IntPtr _gdiToken;
@@ -34,8 +35,11 @@ namespace FMKitPicker
                 {
                     if (!Directory.Exists(Folder)) { Plugin.Log.LogInfo($"[images] no kits folder at {Folder} — kits are drawn from their colours"); _index = index; return; }
                     // The folder's own files first, then the packs in its subfolders (a file the root has wins).
+                    // A 3d folder holds textures, never front pictures — even under a front picture's name
+                    // (kits\<league>\<club>\3d\1093_home_kit.png beside the club's 1093_home_kit.png).
                     foreach (var f in Directory.EnumerateFiles(Folder, "*.png", SearchOption.TopDirectoryOnly)) index.TryAdd(Path.GetFileName(f), f);
-                    foreach (var f in Directory.EnumerateFiles(Folder, "*.png", SearchOption.AllDirectories)) index.TryAdd(Path.GetFileName(f), f);
+                    foreach (var f in Directory.EnumerateFiles(Folder, "*.png", SearchOption.AllDirectories))
+                        if (!KitFiles.InFolder3d(Folder, f)) index.TryAdd(Path.GetFileName(f), f);
                     Plugin.Log.LogInfo($"[images] {index.Count} kit images indexed in {Folder}");
                     var keepers = index.Keys.Where(n => n.IndexOf("gk", StringComparison.OrdinalIgnoreCase) >= 0
                                                      || n.IndexOf("goalkeeper", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
@@ -70,7 +74,18 @@ namespace FMKitPicker
             var found = new Dictionary<(long, string), string>();
             try
             {
-                // FMKitSwitcher's layout first (the user's own arrangement), then FM27_HEB's.
+                // The per-club packs first: kits\<league>\<club>\3d\<id>_home_kit.png, <id>_gk_home_kit.png …
+                if (Directory.Exists(Folder))
+                {
+                    var before = found.Count;
+                    foreach (var f in Directory.EnumerateFiles(Folder, "*_kit.png", SearchOption.AllDirectories))
+                    {
+                        if (!KitFiles.InFolder3d(Folder, f) || KitFiles.PackTextureOf(Path.GetFileName(f)) is not { } t) continue;
+                        found.TryAdd((t.Team, t.Kind), f);
+                    }
+                    Plugin.Log.LogInfo($"[images] {found.Count - before} 3D kit textures in the clubs' 3d folders under {Folder}");
+                }
+                // FMKitSwitcher's layout next, then FM27_HEB's.
                 foreach (var sub in new[] { "3D", "GK" })
                 {
                     var dir = Path.Combine(Folder, sub);
@@ -195,7 +210,7 @@ namespace FMKitPicker
         {
             var index = _index;
             if (index == null || team <= 0 || kit < 0 || kit > 2) return null;
-            foreach (var name in new[] { $"{team}_gk_{KitFiles[kit]}.png", $"{team}_{KitFiles[kit]}_gk.png", $"{team}_goalkeeper_{KitFiles[kit]}.png",
+            foreach (var name in new[] { $"{team}_gk_{KitKinds[kit]}.png", $"{team}_{KitKinds[kit]}_gk.png", $"{team}_goalkeeper_{KitKinds[kit]}.png",
                                          kit == 0 ? $"{team}_gk.png" : $"{team}_gk{kit + 1}.png" })
                 if (index.TryGetValue(name, out var p)) return p;
             return null;
@@ -206,7 +221,9 @@ namespace FMKitPicker
         {
             var index = _index;
             if (index == null || team <= 0 || kit < 0 || kit > 2) return null;
-            return index.TryGetValue($"{team}_{KitFiles[kit]}.png", out var p) ? p : null;
+            foreach (var name in KitFiles.FrontNames(team, kit))
+                if (index.TryGetValue(name, out var p)) return p;
+            return null;
         }
 
         /// <summary>Draws the image fitted (aspect kept) and centred in the rectangle. False when there is none or it can't be read. Window thread only.</summary>

@@ -266,6 +266,14 @@ SendOnKey = true         # מקש ההעתקה שולח גם את המסך הנ�
 - המערכים של היריבה, וסטטיסטיקות מהפרשנות (בעיטות, מסירות מפתח) של FM26.
 - התראות לטלפון.
 
+## FMKitPicker — חבילות ערכות לפי קבוצה (0.12.0)
+
+בוחר הערכות מוצא עכשיו גם חבילות שמסודרות לפי ליגה וקבוצה, כמו ב-`graphics\kits\Ligat Ha'al\Maccabi Haifa\`:
+
+- **תמונות הערכה** (מה שמוצג בבוחר): `1093_home_kit.png`, `1093_away_kit.png`, `1093_third_kit.png` — וגם השמות הישנים `1093_home.png` וכו'.
+- **הטקסטורות התלת-ממדיות** בתיקייה `3d` שליד: `1093_home_kit.png` … ושל השוער — `1093_gk_home_kit.png`, `1093_gk_away_kit.png`, `1093_gk_third_kit.png`. קובץ בתיקייה בשם `3d` הוא תמיד טקסטורה ולא תמונה, גם כשהשם שלו זהה לשם של תמונת ערכה.
+- כל תת-תיקייה של `kits` נסרקת, אז ליגות וקבוצות נוספות נמצאות לבד. בלוג: `[images] N 3D kit textures in the clubs' 3d folders`.
+
 ## FMStadiumCamera (FM27)
 
 `plugin/FMStadiumCamera` — a small, separate plugin for custom stadium models

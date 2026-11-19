@@ -1171,6 +1171,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   writes its tick to `AppDomain` data `FMPlugins.KeyPress.<vk>`; the other
   takes a changed tick as its own press (one trigger per 500 ms). Keep
   the two polling loops (`HotkeyDump.cs`, `ScreenWatcher.Install`) alike.
+- **FMKitPicker's kit files** (0.12.0, `plugin/FMKitPicker/KitFiles.cs`, pure,
+  tested in `FMMatchData.Tests/KitFileTests.cs`): front pictures are
+  `<id>_home.png` or a per-club pack's `<league>\<club>\<id>_home_kit.png`;
+  a folder named `3d` anywhere under `kits` holds the 3D textures — same
+  names, plus the keeper's `<id>_gk_home_kit.png` … — and is never taken
+  for a front picture, even when a file there shares a picture's name.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs

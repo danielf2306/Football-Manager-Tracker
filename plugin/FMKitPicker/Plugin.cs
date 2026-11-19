@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.11.5";
+        public const string Version = "0.12.0";
     }
 
     /// <summary>
@@ -105,7 +105,7 @@ namespace FMKitPicker
             _uiDumpKey = Config.Bind("Probe", "UiTreeKey", 0x79,
                 "Windows virtual-key code that writes FM's UI tree to BepInEx/FMKitPicker/ui-tree-*.txt (0x79 = F10, 0 = off). Read-only.");
             _kitsFolder = Config.Bind("Picker", "KitsFolder", "",
-                "Folder with the kit pictures (<teamId>_home.png / _away.png / _third.png). Empty = Documents\\Sports Interactive\\Football Manager 27\\graphics\\kits.");
+                "Folder with the kit pictures — <teamId>_home.png / _away.png / _third.png, or a per-club pack <league>\\<club>\\<teamId>_home_kit.png with its 3D textures in a 3d folder beside them (<teamId>_home_kit.png, <teamId>_gk_home_kit.png …). Searched with every subfolder. Empty = Documents\\Sports Interactive\\Football Manager 27\\graphics\\kits.");
             _style = Config.Bind("Picker", "Style", "Native",
                 new ConfigDescription("Native = the Kit Picker inside FM's own UI (0.6); Window = the separate window laid over FM (0.4–0.5).",
                     new AcceptableValueList<string>("Native", "Window")));
