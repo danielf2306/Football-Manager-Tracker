@@ -823,6 +823,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   with its own X (an element named close / exit / dismiss), checked by its
   "Advanced Stats" tab being gone, and that tab is now picked and read
   too. When either isn't found the log lists the element names around it.
+  0.23.5 (second run): the dropdown click works and our tile is switched
+  to "Maccabi Haifa Stats"; View Stats and its Advanced tab are read. The
+  window's X has no telling name (its elements: `KeyStatsTab`,
+  `MoreStatsTab`, `TabsContent`, `…Row`), so it is found by place —
+  `CornerButtons`: small non-text elements in the top right corner of the
+  window (the widest ancestor under 60% of the screen), clicked until the
+  window is gone.
   0.21.4: FM27's Transfer History rows carry no `UniqueId`, so a face needs
   the id from somewhere else — a player loaned straight out was skipped by
   the squad read (`Squads.Away`) and had none. His id is now kept among the
