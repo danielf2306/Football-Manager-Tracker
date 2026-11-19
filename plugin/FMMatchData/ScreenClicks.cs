@@ -60,7 +60,7 @@ namespace FMMatchData
             try
             {
                 if (HeadToHead.MatchLive) { Plugin.Log.LogInfo("Clicks: a match started — stopped"); End(); return; }
-                if (DateTime.UtcNow - _started > TimeSpan.FromSeconds(50)) { Plugin.Log.LogWarning("Clicks: took too long — stopped"); End(); return; }
+                if (DateTime.UtcNow - _started > TimeSpan.FromSeconds(75)) { Plugin.Log.LogWarning("Clicks: took too long — stopped"); End(); return; }
                 if (_run.MoveNext()) _due = DateTime.UtcNow + TimeSpan.FromMilliseconds(_run.Current);
                 else End();
             }
@@ -74,7 +74,7 @@ namespace FMMatchData
         /// <summary>The report's screen went away: nothing more to click.</summary>
         internal static void ExpireIfStale()
         {
-            if (_run != null && DateTime.UtcNow - _started > TimeSpan.FromSeconds(50)) End();
+            if (_run != null && DateTime.UtcNow - _started > TimeSpan.FromSeconds(75)) End();
         }
 
         private static void End()
@@ -198,13 +198,6 @@ namespace FMMatchData
                 break;
             }
 
-            // ── the player table's views ("Key Statistics" and the others): FM26's report has the
-            //    dropdown from the start, FM27's once the tile shows the player stats ──
-            var viewLabels = Texts(root).Count(t => t.Text == ViewLabel);
-            if (viewLabels == 0) Plugin.Log.LogInfo($"Clicks: no \"{ViewLabel}\" dropdown on this report — nothing to pick there");
-            else if (viewLabels > 1) Plugin.Log.LogInfo($"Clicks: {viewLabels} \"{ViewLabel}\" dropdowns on screen — which is yours can't be told, none is touched");
-            else foreach (var wait in Views(root, ViewLabel)) yield return wait;
-
             // ── View Stats: the advanced team stats ──
             var button = Texts(root).FirstOrDefault(t => t.Text == StatsButton).El;
             if (button == null) Plugin.Log.LogInfo($"Clicks: no \"{StatsButton}\" button on this report");
@@ -236,24 +229,68 @@ namespace FMMatchData
                 }
             }
 
-            // ── the Player Stats tab: every player's numbers, the minutes, the FM ids ──
-            var tab = Texts(root).FirstOrDefault(t => t.Text == PlayerStatsTab).El;
-            if (tab == null) { Plugin.Log.LogInfo($"Clicks: no \"{PlayerStatsTab}\" tab on this report"); yield break; }
-            GameUi.PointerDown(tab); yield return 40;
-            GameUi.PointerUp(tab);
-            // 0.21.3: FM takes a moment to put the table up — in the first run both reads (0.7 s and
-            // 1.3 s after the click) still saw the report. Wait for the table itself, up to 6 s.
+            // ── the Player Stats screen: every player's numbers, the minutes, the FM ids. Its tabs
+            //    (Key Statistics · Passing · Attacking · Defending · Goalkeeping · Set Pieces) each
+            //    bind other columns: every one is picked and read in turn, then the first tab is put
+            //    back and the screen is left again (the user's order, 0.23.3). ──
+            var tab = Texts(root).FirstOrDefault(t => t.Text == PlayerStatsTab).El
+                ?? Texts(root).FirstOrDefault(t => t.Text.EndsWith(" " + PlayerStatsTab, StringComparison.Ordinal)).El;
             var tableUp = false;
-            for (var i = 0; i < 12 && !tableUp; i++)
+            if (tab == null) Plugin.Log.LogInfo($"Clicks: no \"{PlayerStatsTab}\" to open on this report");
+            else
             {
-                yield return 500;
-                tableUp = Read("Player Stats", statsOnly: true);
+                GameUi.PointerDown(tab); yield return 40;
+                GameUi.PointerUp(tab);
+                // 0.21.3: FM takes a moment to put the table up — wait for the table itself, up to 6 s.
+                for (var i = 0; i < 12 && !tableUp; i++)
+                {
+                    yield return 500;
+                    tableUp = Read("Player Stats", statsOnly: true);
+                }
+                if (!tableUp) Plugin.Log.LogInfo("Clicks: the Player Stats table didn't come up within 6 s of the click — it is read by itself once it does");
             }
-            if (!tableUp) { Plugin.Log.LogInfo("Clicks: the Player Stats table didn't come up within 6 s of the click — it is read by itself once it does"); yield break; }
-            yield return 800;
-            Read("Player Stats (again)", statsOnly: true);   // FM fills the table's columns a moment later
-            Plugin.Log.LogInfo("Clicks: Player Stats read — FM stays on that tab");
+            if (tableUp)
+            {
+                yield return 800;
+                Read("Player Stats · Key Statistics", statsOnly: true);   // FM fills the table's columns a moment later
+                var read = 1;
+                foreach (var name in StatsTabs)
+                {
+                    var el = Texts(root).FirstOrDefault(t => t.Text == name).El;
+                    if (el == null) { Plugin.Log.LogInfo($"Clicks: no \"{name}\" tab on the Player Stats screen"); continue; }
+                    GameUi.PointerDown(el); yield return 40;
+                    GameUi.PointerUp(el); yield return 650;
+                    Read($"Player Stats · {name}", statsOnly: true);
+                    yield return 450;
+                    Read($"Player Stats · {name} (again)", statsOnly: true);
+                    read++;
+                }
+                // Back: the first tab again, then out of the screen the way the keyboard leaves it.
+                var firstTab = Texts(root).FirstOrDefault(t => t.Text == ViewLabel).El;
+                if (firstTab != null) { GameUi.PointerDown(firstTab); yield return 40; GameUi.PointerUp(firstTab); yield return 400; }
+                if (GetForegroundWindow() == System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle)
+                {
+                    keybd_event(0x1B, 0, 0, UIntPtr.Zero);
+                    yield return 30;
+                    keybd_event(0x1B, 0, 2, UIntPtr.Zero);
+                    yield return 600;
+                    var still = _treeNow != null && PlayerStatsParser.Parse(Bindings.Parse(BindPath.Collect(_treeNow, _keep))) != null;
+                    Plugin.Log.LogInfo(still
+                        ? $"Clicks: Player Stats — {read} tabs read; Esc didn't leave the screen, FM stays on it"
+                        : $"Clicks: Player Stats — {read} tabs read, back on the report");
+                }
+                else Plugin.Log.LogInfo($"Clicks: Player Stats — {read} tabs read; FM isn't the window in front, so it stays on that screen");
+                yield break;
+            }
+
+            // ── no Player Stats screen: the views of the report's own player table instead
+            //    ("Key Statistics" dropdown — FM26's report, or FM27's tile once it shows the stats) ──
+            var viewLabels = Texts(root).Count(t => t.Text == ViewLabel);
+            if (viewLabels == 1) foreach (var wait in Views(root, ViewLabel)) yield return wait;
+            else if (viewLabels > 1) Plugin.Log.LogInfo($"Clicks: {viewLabels} \"{ViewLabel}\" dropdowns on screen — which is yours can't be told, none is touched");
         }
+
+        private static readonly string[] StatsTabs = { "Passing", "Attacking", "Defending", "Goalkeeping", "Set Pieces" };
 
         /// <summary>Every text drawn by FM right now — in any UI document: a dropdown's list can open in its own.</summary>
         private static List<(object El, string Text, IntPtr Ptr)> Texts(object _)
