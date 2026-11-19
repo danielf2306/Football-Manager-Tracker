@@ -1184,6 +1184,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   Maccabi Haifa) has its config.xml renamed `config.xml.fmkitpicker-off`
   at load, so FM registers the pack's kit3d resources alone; renamed back
   when the pack goes or `[Kits] PreferClubPacks` is false.
+  0.12.2: the club's 3D keeper textures are always offered in the picker
+  (they used to be dropped as "the same" as FM's keeper colours, so they
+  could never be chosen); `KitLook.Texture` says which one. The keeper
+  (`GkProbe.TextureFor`) wears the chosen texture, or — Auto / FM's own
+  keeper kit — the club's texture in the same colours; his resource name
+  comes from the pack's config.xml (`KitImages.PackResources`, pure
+  `KitFiles.ConfigRecords` / `ResourceNames`), then `KeeperResources`.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs

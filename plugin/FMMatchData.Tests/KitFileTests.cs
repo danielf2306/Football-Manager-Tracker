@@ -68,4 +68,31 @@ public class KitFileTests
         Assert.False(KitFiles.ShadowedByPacks(System.Array.Empty<string>(), packs));
         Assert.True(KitFiles.ShadowedByPacks(new[] { "k3d_885_home.png", "k3d_885_goalkeeper.png" }, packs));
     }
+
+    [Fact]
+    public void APacksConfigNamesItsKeeperTextures()
+    {
+        var xml = @"<record>
+  <list id=""maps"">
+    <record from=""1093_gk_home_kit"" to=""graphics/pictures/club/1093/kit_textures/goalkeeper""/>
+    <record to=""graphics/pictures/club/1093/kit_textures/goalkeeper_away"" from=""1093_gk_away_kit""/>
+    <record from=""1093_home_kit"" to=""graphics/pictures/club/1093/kit_textures/home""/>
+  </list>
+</record>";
+        var records = KitFiles.ConfigRecords(xml);
+        Assert.Equal(3, records.Length);
+        Assert.Equal(("1093_gk_away_kit", "graphics/pictures/club/1093/kit_textures/goalkeeper_away"), records[1]);
+        Assert.Equal((1093L, "gk_away"), KitFiles.PackTextureOfRecord(records[1].From));
+        Assert.Equal((1093L, "gk_home"), KitFiles.PackTextureOfRecord("3d/1093_gk_home_kit.png"));
+        Assert.Equal(new[] { "kit3d_1093_goalkeeper", "pictures/club/1093/kit_textures/goalkeeper" }, KitFiles.ResourceNames(records[0].To));
+        Assert.Empty(KitFiles.ResourceNames("graphics/pictures/club/1093/logo"));
+    }
+
+    [Fact]
+    public void AKeeperNeverBorrowsAnotherKitsTexture()
+    {
+        Assert.Contains("kit3d_1093_goalkeeper", KitFiles.KeeperResources(1093, "gk_home"));
+        Assert.Contains("kit3d_1093_gk_away", KitFiles.KeeperResources(1093, "gk_away"));
+        Assert.DoesNotContain("kit3d_1093_goalkeeper", KitFiles.KeeperResources(1093, "gk_away"));
+    }
 }

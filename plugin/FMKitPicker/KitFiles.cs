@@ -84,5 +84,57 @@ namespace FMKitPicker
             }
             return any;
         }
+    
+        private static readonly Regex Record = new(@"<record\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex Attr = new(@"\b(?<name>from|to)\s*=\s*""(?<value>[^""]*)""", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex KitTexturePath = new(
+            @"(?:^|/)(?:graphics/)?(?:pictures/)?(?:club|team)/(?<id>\d+)/kit_textures/(?<name>[^/]+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        /// <summary>A config.xml's records: (from, to), in order.</summary>
+        public static (string From, string To)[] ConfigRecords(string xml) => Record.Matches(xml).Cast<Match>()
+            .Select(m =>
+            {
+                string from = "", to = "";
+                foreach (Match a in Attr.Matches(m.Value))
+                    if (a.Groups["name"].Value.Equals("from", StringComparison.OrdinalIgnoreCase)) from = a.Groups["value"].Value;
+                    else to = a.Groups["value"].Value;
+                return (from, to);
+            })
+            .Where(r => r.from.Length > 0 && r.to.Length > 0)
+            .ToArray();
+
+        /// <summary>
+        /// The resource names FM may know a texture record by: graphics/pictures/club/1093/kit_textures/goalkeeper
+        /// → "kit3d_1093_goalkeeper" (FM names the outfield kits kit3d_1093_home …) and the path itself
+        /// ("pictures/club/1093/kit_textures/goalkeeper"). Empty when the record isn't a kit texture.
+        /// </summary>
+        public static string[] ResourceNames(string to)
+        {
+            var path = to.Replace('\\', '/').Trim().TrimStart('/');
+            var m = KitTexturePath.Match(path);
+            if (!m.Success) return Array.Empty<string>();
+            var bare = path.StartsWith("graphics/", StringComparison.OrdinalIgnoreCase) ? path.Substring("graphics/".Length) : path;
+            return new[] { $"kit3d_{m.Groups["id"].Value}_{m.Groups["name"].Value}", bare }.Distinct().ToArray();
+        }
+
+        /// <summary>The per-club pack texture a config record's "from" names (1093_gk_home_kit, 3d/1093_gk_home_kit.png), or null.</summary>
+        public static (long Team, string Kind)? PackTextureOfRecord(string from)
+        {
+            var name = from.Replace('\\', '/').Split('/').Last();
+            return PackTextureOf(name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? name : name + ".png");
+        }
+
+        /// <summary>
+        /// The names FM may register a club's keeper texture under when no config.xml said (kind "gk_home" |
+        /// "gk_away" | "gk_third"): FM27_HEB's kit3d_1093_goalkeeper for the first kit, the kind's own
+        /// names for each. A keeper never borrows another kit's texture.
+        /// </summary>
+        public static string[] KeeperResources(long team, string kind)
+        {
+            var k = kind.StartsWith("gk_", StringComparison.OrdinalIgnoreCase) ? kind.Substring(3) : kind;
+            var names = new List<string> { $"kit3d_{team}_gk_{k}", $"kit3d_{team}_goalkeeper_{k}", $"kit3d_{team}_goalkeeper {k}" };
+            if (k == "home") names.AddRange(new[] { $"kit3d_{team}_goalkeeper", $"kit3d_{team}_gk" });
+            return names.ToArray();
+        }
     }
 }
