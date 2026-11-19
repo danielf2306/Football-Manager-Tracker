@@ -166,22 +166,27 @@ namespace FMMatchData
             {
                 var shown = Texts(root);
                 var before = new HashSet<IntPtr>(shown.Select(t => t.Ptr));
-                var anchor = shown.FirstOrDefault(t => t.Text == tile).El;
-                if (anchor == null) continue;
-                GameUi.PointerDown(anchor); yield return 40;
-                GameUi.PointerUp(anchor); yield return 250;
-                var options = Texts(root).Where(t => !before.Contains(t.Ptr) && t.Text.Length is > 1 and < 60).ToList();
-                if (options.Count == 0)
+                var label = shown.FirstOrDefault(t => t.Text == tile).El;
+                if (label == null) continue;
+                // 0.23.4: the title is a link to the club, not the dropdown — a click on it opened
+                // nothing. The dropdown is the element beside it (FM names it "…dropdown…").
+                var anchor = Near(label, e => GameUi.Name(e).IndexOf("dropdown", StringComparison.OrdinalIgnoreCase) >= 0) ?? label;
+                var options = new List<(object El, string Text, IntPtr Ptr)>();
+                for (var attempt = 0; attempt < 2 && options.Count == 0; attempt++)
                 {
-                    // The first click may only have closed the other tile's list: once more.
+                    // (a first click may only close the other tile's list: once more)
                     GameUi.PointerDown(anchor); yield return 40;
-                    GameUi.PointerUp(anchor); yield return 250;
+                    GameUi.PointerUp(anchor); yield return 280;
                     options = Texts(root).Where(t => !before.Contains(t.Ptr) && t.Text.Length is > 1 and < 60).ToList();
                 }
-                if (options.Count == 0) { Plugin.Log.LogInfo($"Clicks: \"{tile}\" didn't open a list (no new texts after the click)"); continue; }
-                Plugin.Log.LogInfo($"Clicks: \"{tile}\" offers — {string.Join(", ", options.Select(o => o.Text).Distinct())}");
-                var stats = options.FirstOrDefault(o => o.Text.EndsWith(" Stats", StringComparison.Ordinal) && !o.Text.Contains("Formation")
-                    && us.Length > 0 && FMMatchData.Core.ClubKey.Same(o.Text.Substring(0, o.Text.Length - " Stats".Length), us));
+                if (options.Count == 0)
+                {
+                    Plugin.Log.LogInfo($"Clicks: \"{Plain(tile)}\" didn't open a list — clicked \"{GameUi.Name(anchor)}\"; elements around the title: {NamesNear(label)}");
+                    continue;
+                }
+                Plugin.Log.LogInfo($"Clicks: \"{Plain(tile)}\" offers — {string.Join(", ", options.Select(o => Plain(o.Text)).Distinct())}");
+                var stats = options.FirstOrDefault(o => Plain(o.Text).EndsWith(" Stats", StringComparison.Ordinal) && !o.Text.Contains("Formation")
+                    && us.Length > 0 && FMMatchData.Core.ClubKey.Same(Plain(o.Text).Substring(0, Plain(o.Text).Length - " Stats".Length), us));
                 if (stats.El == null)
                 {
                     // The other club's tile (or no "… Stats" view): closed again, as it was.
@@ -211,21 +216,38 @@ namespace FMMatchData
                 else
                 {
                     Read("View Stats");
-                    // Closed the way the keyboard closes it — only when FM is the window in front.
-                    if (GetForegroundWindow() == System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle)
+                    // The window has two tabs: the second one is the advanced stats.
+                    var advanced = Texts(root).FirstOrDefault(t => t.Text == AdvancedTab).El;
+                    if (advanced != null)
+                    {
+                        GameUi.PointerDown(advanced); yield return 40;
+                        GameUi.PointerUp(advanced); yield return 450;
+                        Read("View Stats · Advanced Stats");
+                    }
+                    // 0.23.4: closed with its own X (Esc was sent before and FM27 stayed on the
+                    // window, which then covered everything after it). Checked: the window is gone
+                    // when its "Advanced Stats" tab is.
+                    var mark = advanced ?? Texts(root).FirstOrDefault(t => t.Text == "Key Stats").El;
+                    var close = mark == null ? null : Near(mark, e =>
+                    {
+                        var n = GameUi.Name(e);
+                        return n.IndexOf("close", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("exit", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("dismiss", StringComparison.OrdinalIgnoreCase) >= 0;
+                    }, 10);
+                    if (close != null) { GameUi.PointerDown(close); yield return 40; GameUi.PointerUp(close); yield return 450; }
+                    if (WindowOpen() && GetForegroundWindow() == System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle)
                     {
                         keybd_event(0x1B, 0, 0, UIntPtr.Zero);
                         yield return 30;
                         keybd_event(0x1B, 0, 2, UIntPtr.Zero);
-                        Plugin.Log.LogInfo("Clicks: View Stats read and closed (Esc)");
-                        yield return 400;
+                        yield return 450;
                     }
-                    else
+                    if (WindowOpen())
                     {
-                        // The window covers the report's tabs: nothing more can be clicked safely.
-                        Plugin.Log.LogInfo("Clicks: View Stats read — left open (FM isn't the window in front, so no Esc was sent)");
+                        // The window covers the report: nothing more can be clicked safely.
+                        Plugin.Log.LogWarning($"Clicks: View Stats read, but it wouldn't close ({(close == null ? "no close button found" : $"clicked \"{GameUi.Name(close)}\"")}, then Esc) — close it yourself; elements in the window: {(mark == null ? "?" : NamesNear(mark, 10))}");
                         yield break;
                     }
+                    Plugin.Log.LogInfo($"Clicks: View Stats read and closed ({(close != null ? "its X" : "Esc")})");
                 }
             }
 
@@ -288,6 +310,34 @@ namespace FMMatchData
             var viewLabels = Texts(root).Count(t => t.Text == ViewLabel);
             if (viewLabels == 1) foreach (var wait in Views(root, ViewLabel)) yield return wait;
             else if (viewLabels > 1) Plugin.Log.LogInfo($"Clicks: {viewLabels} \"{ViewLabel}\" dropdowns on screen — which is yours can't be told, none is touched");
+        }
+
+        private const string AdvancedTab = "Advanced Stats";
+
+        private static bool WindowOpen() => Texts(null!).Any(t => t.Text == AdvancedTab);
+
+        /// <summary>FM's rich text without its tags: "&lt;color…&gt;MHFC&lt;/color&gt; Formation (IP)" → "MHFC Formation (IP)".</summary>
+        private static string Plain(string text) => System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", "");
+
+        /// <summary>The first element on screen that <paramref name="match"/> accepts, under the nearest ancestor of <paramref name="from"/> that has one.</summary>
+        private static object? Near(object from, Func<object, bool> match, int levels = 6)
+        {
+            var at = GameUi.Parent(from);
+            for (var i = 0; i < levels && at != null; i++, at = GameUi.Parent(at))
+            {
+                var hit = GameUi.FindAll(at, e => GameUi.OnScreen(e) && match(e), 4000).FirstOrDefault();
+                if (hit != null) return hit;
+            }
+            return null;
+        }
+
+        /// <summary>The names FM gave the elements around one — for the log, when what to click isn't found.</summary>
+        private static string NamesNear(object from, int levels = 5)
+        {
+            var at = from;
+            for (var i = 0; i < levels && GameUi.Parent(at) != null; i++) at = GameUi.Parent(at)!;
+            var names = GameUi.FindAll(at, e => GameUi.OnScreen(e) && GameUi.Name(e).Length > 0, 4000).Select(GameUi.Name).Distinct().Take(40);
+            return string.Join(", ", names);
         }
 
         private static readonly string[] StatsTabs = { "Passing", "Attacking", "Defending", "Goalkeeping", "Set Pieces" };
