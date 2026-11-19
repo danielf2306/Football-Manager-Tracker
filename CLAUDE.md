@@ -1177,6 +1177,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   a folder named `3d` anywhere under `kits` holds the 3D textures — same
   names, plus the keeper's `<id>_gk_home_kit.png` … — and is never taken
   for a front picture, even when a file there shares a picture's name.
+  0.12.1: a club with textures in such a 3d folder takes its kits from
+  the pack ONLY (front pictures `_kit` name first); every other club keeps
+  kits\3D / kits\GK / FM27_HEB\kits3d. An older folder holding nothing
+  but pack clubs (`KitFiles.ShadowedByPacks`, e.g. kits\3D\Man\Israel\
+  Maccabi Haifa) has its config.xml renamed `config.xml.fmkitpicker-off`
+  at load, so FM registers the pack's kit3d resources alone; renamed back
+  when the pack goes or `[Kits] PreferClubPacks` is false.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs

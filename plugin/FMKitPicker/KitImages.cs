@@ -24,10 +24,17 @@ namespace FMKitPicker
         private static IntPtr _gdiToken;
         public static string Folder = "";
 
-        public static void Start(string configured)
+        /// <summary>Clubs with textures in a per-club pack's 3d folder → those textures (kits\&lt;league&gt;\&lt;club&gt;\3d\…).</summary>
+        private static Dictionary<(long team, string kind), string> _packTextures = new();
+        private static HashSet<long> _packTeams = new();
+
+        public static void Start(string configured, bool preferPacks = true)
         {
             Folder = configured.Length > 0 ? configured
                 : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Sports Interactive", "Football Manager 27", "graphics", "kits");
+            // Before FM reads the graphics' config.xml files, so the first start already counts.
+            IndexPacks();
+            SetAsideOlderLayouts(preferPacks);
             new Thread(() =>
             {
                 var index = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -74,18 +81,9 @@ namespace FMKitPicker
             var found = new Dictionary<(long, string), string>();
             try
             {
-                // The per-club packs first: kits\<league>\<club>\3d\<id>_home_kit.png, <id>_gk_home_kit.png …
-                if (Directory.Exists(Folder))
-                {
-                    var before = found.Count;
-                    foreach (var f in Directory.EnumerateFiles(Folder, "*_kit.png", SearchOption.AllDirectories))
-                    {
-                        if (!KitFiles.InFolder3d(Folder, f) || KitFiles.PackTextureOf(Path.GetFileName(f)) is not { } t) continue;
-                        found.TryAdd((t.Team, t.Kind), f);
-                    }
-                    Plugin.Log.LogInfo($"[images] {found.Count - before} 3D kit textures in the clubs' 3d folders under {Folder}");
-                }
-                // FMKitSwitcher's layout next, then FM27_HEB's.
+                // The per-club packs first (IndexPacks) — a club with one takes its textures from there
+                // only; FMKitSwitcher's layout for every other club, then FM27_HEB's.
+                foreach (var e in _packTextures) found[e.Key] = e.Value;
                 foreach (var sub in new[] { "3D", "GK" })
                 {
                     var dir = Path.Combine(Folder, sub);
@@ -94,7 +92,7 @@ namespace FMKitPicker
                     foreach (var f in Directory.EnumerateFiles(dir, "*_3d.png", SearchOption.AllDirectories))
                     {
                         var m = SwitcherName.Match(Path.GetFileName(f));
-                        if (!m.Success || !long.TryParse(m.Groups["id"].Value, out var id)) continue;
+                        if (!m.Success || !long.TryParse(m.Groups["id"].Value, out var id) || _packTeams.Contains(id)) continue;
                         found.TryAdd((id, (m.Groups["gk"].Success ? "gk_" : "") + m.Groups["kind"].Value.ToLowerInvariant()), f);
                     }
                     Plugin.Log.LogInfo($"[images] {found.Count - before} 3D kit textures in {dir}");
@@ -107,7 +105,7 @@ namespace FMKitPicker
                     foreach (var f in Directory.EnumerateFiles(root, "k3d_*.png", SearchOption.AllDirectories))
                     {
                         var m = Texture3dName.Match(Path.GetFileName(f));
-                        if (!m.Success || !long.TryParse(m.Groups["id"].Value, out var id)) continue;
+                        if (!m.Success || !long.TryParse(m.Groups["id"].Value, out var id) || _packTeams.Contains(id)) continue;
                         var kind = m.Groups["kind"].Value.ToLowerInvariant();
                         found.TryAdd((id, kind == "goalkeeper" ? "gk_home" : kind), f);
                     }
@@ -120,6 +118,69 @@ namespace FMKitPicker
             }
             catch (Exception e) { Plugin.Log.LogWarning("[images] reading FM27_HEB\\kits3d: " + e.Message); }
             _textures3d = found;
+        }
+
+        /// <summary>The per-club packs' 3D textures (kits\<league>\<club>\3d\<id>_home_kit.png …) and the clubs they cover.</summary>
+        private static void IndexPacks()
+        {
+            var textures = new Dictionary<(long, string), string>();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                if (Directory.Exists(Folder))
+                    foreach (var f in Directory.EnumerateFiles(Folder, "*_kit.png", SearchOption.AllDirectories))
+                        if (KitFiles.InFolder3d(Folder, f) && KitFiles.PackTextureOf(Path.GetFileName(f)) is { } t) textures.TryAdd((t.Team, t.Kind), f);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[images] reading the clubs' kit packs: " + e.Message); }
+            _packTextures = textures;
+            _packTeams = new HashSet<long>(textures.Keys.Select(k => k.Item1));
+            Plugin.Log.LogInfo($"[images] {textures.Count} 3D kit textures of {_packTeams.Count} clubs in the clubs' 3d folders under {Folder} ({watch.ElapsedMilliseconds} ms)" +
+                               (_packTeams.Count > 0 ? " — these clubs use their own pack only: " + string.Join(", ", _packTeams.OrderBy(t => t).Take(20)) : ""));
+        }
+
+        /// <summary>
+        /// An older 3D layout (FMKitSwitcher's kits\3D, kits\GK; FM27_HEB\kits3d) that holds only clubs with
+        /// their own pack would register the same kit3d_<id>_home… as the pack, and FM keeps one of the two.
+        /// Its config.xml is renamed config.xml.fmkitpicker-off, so FM registers the pack's alone; it is
+        /// renamed back once the pack is gone or [Kits] PreferClubPacks is off. A folder with any other
+        /// club in it is left as it is (logged).
+        /// </summary>
+        private static void SetAsideOlderLayouts(bool on)
+        {
+            var roots = new List<string> { Path.Combine(Folder, "3D"), Path.Combine(Folder, "GK") };
+            var graphics = Path.GetDirectoryName(Folder.TrimEnd('\\', '/'));
+            if (graphics != null) roots.Add(Path.Combine(graphics, "FM27_HEB", "kits3d"));
+            foreach (var root in roots.Where(Directory.Exists))
+            {
+                try
+                {
+                    foreach (var cfg in Directory.EnumerateFiles(root, "config.xml", SearchOption.AllDirectories).ToList())
+                    {
+                        var dir = Path.GetDirectoryName(cfg)!;
+                        var pictures = Directory.EnumerateFiles(dir, "*.png", SearchOption.AllDirectories).Select(Path.GetFileName).ToList();
+                        if (on && KitFiles.ShadowedByPacks(pictures!, _packTeams))
+                        {
+                            var aside = Path.Combine(dir, KitFiles.SetAsideName);
+                            if (File.Exists(aside)) File.Delete(aside);
+                            File.Move(cfg, aside);
+                            Plugin.Log.LogInfo($"[images] {cfg} set aside ({KitFiles.SetAsideName}) — its clubs have their own pack, so FM loads the pack's 3D kits");
+                        }
+                        else if (on && pictures.Any(n => KitFiles.OldTextureTeam(n!) is { } t && _packTeams.Contains(t)))
+                            Plugin.Log.LogInfo($"[images] {cfg} also holds clubs without a pack, so it stays — FM may load its 3D kits for: " +
+                                               string.Join(", ", pictures.Select(n => KitFiles.OldTextureTeam(n!)).OfType<long>().Where(_packTeams.Contains).Distinct().Take(10)));
+                    }
+                    foreach (var aside in Directory.EnumerateFiles(root, KitFiles.SetAsideName, SearchOption.AllDirectories).ToList())
+                    {
+                        var dir = Path.GetDirectoryName(aside)!;
+                        var cfg = Path.Combine(dir, "config.xml");
+                        if (File.Exists(cfg)) continue;
+                        if (on && KitFiles.ShadowedByPacks(Directory.EnumerateFiles(dir, "*.png", SearchOption.AllDirectories).Select(Path.GetFileName)!, _packTeams)) continue;
+                        File.Move(aside, cfg);
+                        Plugin.Log.LogInfo($"[images] {cfg} restored — " + (on ? "its clubs no longer have their own pack" : "PreferClubPacks is off"));
+                    }
+                }
+                catch (Exception e) { Plugin.Log.LogWarning($"[images] setting aside the older 3D kits in {root}: " + e.Message); }
+            }
         }
 
         /// <summary>A club's 3D kit texture — kind "home", "away", "third", "gk_home", "gk_away" or "gk_third" — or null.</summary>
@@ -221,7 +282,7 @@ namespace FMKitPicker
         {
             var index = _index;
             if (index == null || team <= 0 || kit < 0 || kit > 2) return null;
-            foreach (var name in KitFiles.FrontNames(team, kit))
+            foreach (var name in KitFiles.FrontNames(team, kit, packFirst: _packTeams.Contains(team)))
                 if (index.TryGetValue(name, out var p)) return p;
             return null;
         }
