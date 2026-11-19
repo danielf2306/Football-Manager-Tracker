@@ -5234,8 +5234,8 @@ app.post('/api/admin/player-merge', async (req, res) => {
     if (!Number.isInteger(kId) || !Number.isInteger(dId) || kId === dId) {
       return res.status(400).json({ error: 'keeperId and duplicateId must be distinct integers' });
     }
-    const keeper = await db.get('SELECT id, name, full_name, fm_id, position, shirt_number, nation, second_nation FROM players WHERE id = ?', kId) as any;
-    const dup = await db.get('SELECT id, name, full_name, fm_id, position, shirt_number, nation, second_nation FROM players WHERE id = ?', dId) as any;
+    const keeper = await db.get('SELECT * FROM players WHERE id = ?', kId) as any;
+    const dup = await db.get('SELECT * FROM players WHERE id = ?', dId) as any;
     if (!keeper || !dup) return res.status(404).json({ error: 'keeper or duplicate not found' });
 
     // Preview: how many rows would move?
@@ -5284,18 +5284,16 @@ app.post('/api/admin/player-merge', async (req, res) => {
         await tx.run('UPDATE player_photos SET player_id = ? WHERE player_id = ?', kId, dId).catch(() => undefined);
       }
       // Backfill null keeper columns from the duplicate before dropping it.
-      const fields: Array<[string, any]> = [
-        ['full_name', dup.full_name],
-        ['fm_id', dup.fm_id],
-        ['position', dup.position],
-        ['shirt_number', dup.shirt_number],
-        ['nation', dup.nation],
-        ['second_nation', dup.second_nation],
-      ];
-      for (const [col, val] of fields) {
-        if (val != null && (keeper as any)[col] == null) {
-          await tx.run(`UPDATE players SET ${col} = ? WHERE id = ? AND ${col} IS NULL`, val, kId);
-        }
+      // Uses the same MERGE_FILL_FIELDS list as mergePlayerRows so birth_date,
+      // secondary_positions, transfer fields etc. are never lost.
+      const fill = fieldsToFill(keeper, dup, MERGE_FILL_FIELDS.filter((f) => f in dup && f in keeper));
+      const fillCols = Object.keys(fill); // from MERGE_FILL_FIELDS — safe to splice
+      if (fillCols.length > 0) {
+        await tx.run(`UPDATE players SET ${fillCols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...fillCols.map((c) => fill[c]), kId);
+      }
+      // fm_id is not in MERGE_FILL_FIELDS — it has its own alias logic below.
+      if (dup.fm_id != null && keeper.fm_id == null) {
+        await tx.run('UPDATE players SET fm_id = ? WHERE id = ? AND fm_id IS NULL', dup.fm_id, kId);
       }
       // Retarget name-resolutions + player_save_full_names via the shared
       // helper (logs on failure instead of silently dropping). HoF is
@@ -5323,11 +5321,11 @@ app.post('/api/admin/player-merge', async (req, res) => {
       // — if the keeper already has an HoF entry with the same
       // team_name the duplicate one is dropped instead of merged.
       try {
-        const dupHof = await tx.all('SELECT id, team_name FROM hall_of_fame WHERE player_name = ?', dup.name) as Array<{ id: number; team_name: string | null }>;
+        const dupHof = await tx.all('SELECT id, team_name, category FROM hall_of_fame WHERE player_name = ?', dup.name) as Array<{ id: number; team_name: string | null; category: string }>;
         for (const h of dupHof) {
           const clash = await tx.get(
-            'SELECT id FROM hall_of_fame WHERE player_name = ? AND COALESCE(team_name, \'\') = COALESCE(?, \'\')',
-            keeper.name, h.team_name,
+            'SELECT id FROM hall_of_fame WHERE player_name = ? AND COALESCE(team_name, \'\') = COALESCE(?, \'\') AND category = ?',
+            keeper.name, h.team_name, h.category,
           ) as { id: number } | undefined;
           if (clash) {
             await tx.run('DELETE FROM hall_of_fame WHERE id = ?', h.id);
@@ -5338,6 +5336,12 @@ app.post('/api/admin/player-merge', async (req, res) => {
       } catch { /* HoF table may not exist on legacy DBs */ }
       await tx.run('DELETE FROM player_fm_aliases WHERE player_id = ? AND fm_id IN (SELECT fm_id FROM player_fm_aliases WHERE player_id = ?)', dId, kId).catch(() => {});
       await tx.run('UPDATE player_fm_aliases SET player_id = ? WHERE player_id = ?', kId, dId).catch(() => {});
+      // The duplicate's own fm_id: an alias when the keeper already has a different one.
+      const dupFmId = dup.fm_id != null ? Number(dup.fm_id) : null;
+      if (dupFmId != null && keeper.fm_id != null && Number(keeper.fm_id) !== dupFmId) {
+        await tx.run('DELETE FROM player_fm_aliases WHERE fm_id = ?', dupFmId).catch(() => {});
+        await tx.run('INSERT INTO player_fm_aliases (fm_id, player_id) VALUES (?, ?)', dupFmId, kId).catch(() => {});
+      }
       await tx.run('DELETE FROM players WHERE id = ?', dId);
       return {
         matchesMoved: (r1 as any).changes || 0,
@@ -22096,7 +22100,9 @@ app.get('/api/known-clubs', async (_req, res) => {
 // Delete a transfer event
 app.delete('/api/player-transfers/:id', async (req, res) => {
   try {
-    await db.run('DELETE FROM player_transfers WHERE id = ?', Number(req.params.id));
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id)) return res.status(400).json({ error: 'invalid id' });
+    await db.run('DELETE FROM player_transfers WHERE id = ?', id);
     res.json({ success: true });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
