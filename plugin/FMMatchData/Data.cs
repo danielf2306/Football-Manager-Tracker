@@ -327,16 +327,39 @@ namespace FMMatchData
         }
 
         /// <summary>Remembers a club's FM id (ours, the next opponent's) — it finds the crest in a logo pack named by id.</summary>
-        public static void LearnClub(string club, long id)
+        public static void LearnClub(string club, long id) => LearnClubNamed(club, id);
+
+        /// <summary>
+        /// A club FM named together with its id (its club page): kept, and the id taken away from any
+        /// other name it was paired with by inference. True when it is news.
+        /// </summary>
+        public static bool LearnClubNamed(string club, long id)
         {
             var key = ClubKey.Of(club);
-            if (key.Length == 0 || id <= 0) return;
+            if (key.Length == 0 || id <= 0) return false;
             lock (Gate)
             {
-                if (History.ClubIds.TryGetValue(key, out var had) && had == id) return;
+                if (History.ClubIds.TryGetValue(key, out var had) && had == id) return false;
+                foreach (var other in History.ClubIds.Where(kv => kv.Value == id && kv.Key != key).Select(kv => kv.Key).ToList()) History.ClubIds.Remove(other);
                 History.ClubIds[key] = id;
             }
             _clubIdsDirty = true;
+            return true;
+        }
+
+        /// <summary>The next opponent's id, paired with the save's next fixture (Core.ClubIdLearning). The club learnt, or null.</summary>
+        public static string? LearnNextOpponent(long id, string club, string? today)
+        {
+            lock (Gate)
+            {
+                var save = SaveFor(club, today, create: false);
+                if (save == null) return null;
+                var name = ClubIdLearning.NextOpponent(History, save.Key, id, today);
+                if (name == null) return null;
+                History.ClubIds[ClubKey.Of(name)] = id;
+                _clubIdsDirty = true;
+                return name;
+            }
         }
 
         /// <summary>The in-game date of the last screen read — what Data → Activity files an entry under.</summary>

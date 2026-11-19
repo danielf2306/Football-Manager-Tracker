@@ -13,7 +13,7 @@ namespace FMMatchData
     {
         public const string Guid = "com.fmstats.matchdata";
         public const string Name = "FM Match Data";
-        public const string Version = "0.22.4";
+        public const string Version = "0.23.0";
     }
 
     /// <summary>

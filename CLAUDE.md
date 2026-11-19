@@ -694,6 +694,20 @@ insensitive key) — so the card, team page and report all find the meetings.
   `Core/KnownClubIds` — the Ligat Ha'Al clubs' real ids (from the user's
   log: the FM27 Heb Stadiums mod prints each ground's club ids; each
   agrees with its database row) are the fallback when FM hasn't named one. FM's
+0.23.0 — crests of ANY club, never guessed: a club's own page is the
+  one screen binding a club's name and id together (fixture
+  `fm27-club-page-hapoel-haifa`: title bar `./OverviewTitleBar…/Club…/
+  Club/Name`, the card's `…/BindingVariables<n>/Team/UniqueId`, and the
+  same name under that card — all three must agree; `Core/Screens/
+  ClubPageParser`, its own `Filter`), so opening a club's page once gives
+  its crest everywhere, FM26 saves included (`Data.LearnClubNamed`, which
+  also takes the id away from a name it was paired with by inference).
+  Every tree also binds `Human/Team/NextMatchOpponent/UniqueId` with no
+  name: `Core/ClubIdLearning.NextOpponent` pairs it with the save's next
+  fixture (within 3 weeks, the club without an id, the id nobody's) — so
+  each opponent is learnt before its match, from any screen. There is no
+  bulk source of ids (no public table; the row → id relation isn't
+  regular). FM's
   **Table zones** (0.15.0, `Core/LeagueZones`): FM's league table rows
   bind `binding/StageQualificationPlaceColorGroupId` and the legend under
   the table names the groups (`…/items0/<n>/row/{ShortName,
