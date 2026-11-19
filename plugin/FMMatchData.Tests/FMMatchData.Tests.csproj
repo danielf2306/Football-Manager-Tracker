@@ -20,6 +20,8 @@
     <Compile Include="../FMMatchData/Core/**/*.cs" Link="Core/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- The whistle recording's shape (MatchMerge.FromWhistle) — pure data classes. -->
     <Compile Include="../FMTrackerBridge/Models.cs" Link="Shared/Models.cs" />
+    <!-- FM Kit Picker's kit file names (pure). -->
+    <Compile Include="../FMKitPicker/KitFiles.cs" Link="Shared/KitFiles.cs" />
   </ItemGroup>
 
   <ItemGroup>
