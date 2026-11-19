@@ -830,6 +830,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   `CornerButtons`: small non-text elements in the top right corner of the
   window (the widest ancestor under 60% of the screen), clicked until the
   window is gone.
+  0.23.6 (third run): the X is found ("ShouldShowCloseButton") and the
+  tile's views are read, but the full Player Stats screen didn't open. The
+  user opens it by clicking the tile's title "MHFC Player Stats" — a text
+  link, which answers only a click on the link under the pointer: the
+  pointer is now MOVED onto the text first (`GameUi.PointerMoveAt`, a few
+  points in from the label's left) and clicked there.
   0.21.4: FM27's Transfer History rows carry no `UniqueId`, so a face needs
   the id from somewhere else — a player loaned straight out was skipped by
   the squad read (`Squads.Away`) and had none. His id is now kept among the
