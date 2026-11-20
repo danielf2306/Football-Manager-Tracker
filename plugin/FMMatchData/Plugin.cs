@@ -13,7 +13,7 @@ namespace FMMatchData
     {
         public const string Guid = "com.fmstats.matchdata";
         public const string Name = "FM Match Data";
-        public const string Version = "0.23.9";
+        public const string Version = "0.23.10";
     }
 
     /// <summary>
@@ -79,6 +79,8 @@ namespace FMMatchData
             ScreenWatcher.AfterMatch = afterMatch.Value;
             ScreenWatcher.Auto = autoRead.Value;
             ListSweep.Enabled = wholeLists.Value;
+            ScreenClicks.MoveMouse = Config.Bind("Screens", "MoveMouseForClicks", true,
+                "While a report is clicked through, put the real mouse pointer on each thing clicked (it goes back afterwards). Without it the clicks only work while the mouse is off FM's window.").Value;
             ScreenClicks.Enabled = clickReports.Value;
             FaceCapture.Enabled = keepFaces.Value;
             FMMatchData.Core.Squads.FeeRate = feeRate.Value > 0 ? feeRate.Value : 1;

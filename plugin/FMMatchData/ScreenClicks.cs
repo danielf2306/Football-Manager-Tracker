@@ -80,6 +80,7 @@ namespace FMMatchData
         private static void End()
         {
             _run = null; _treeNow = null;
+            if (_aimed) { _aimed = false; try { SetCursorPos(_cursorWas.X, _cursorWas.Y); } catch { } }
             if (_result != null && _result.Tone != "muted") ScreenWatcher.Show(_result, _trigger);
             _result = null;
         }
@@ -120,7 +121,7 @@ namespace FMMatchData
                 var before = new HashSet<IntPtr>(shown.Select(t => t.Ptr));
                 var anchor = shown.FirstOrDefault(t => t.Text == current).El;
                 if (anchor == null) { Plugin.Log.LogInfo($"Clicks: the dropdown showing \"{current}\" is gone — stopped"); yield break; }
-                GameUi.Click(anchor); yield return 220;
+                Aim(anchor); GameUi.PointerDown(anchor); yield return 40; GameUi.PointerUp(anchor); yield return 220;
                 var options = Texts(root).Where(t => !before.Contains(t.Ptr) && t.Text.Length is > 1 and < 40).ToList();
                 if (views == null)
                 {
@@ -137,10 +138,10 @@ namespace FMMatchData
                 if (option == null)
                 {
                     Plugin.Log.LogInfo($"Clicks: \"{want}\" isn't in the open list — closing it");
-                    GameUi.Click(anchor); yield return 150;
+                    Aim(anchor); GameUi.PointerDown(anchor); yield return 40; GameUi.PointerUp(anchor); yield return 150;
                     yield break;
                 }
-                GameUi.Click(option); yield return 330;
+                Aim(option); GameUi.PointerDown(option); yield return 40; GameUi.PointerUp(option); yield return 330;
                 current = want;
                 if (done) yield break;
                 Read($"view \"{want}\"");
@@ -172,7 +173,7 @@ namespace FMMatchData
                 for (var attempt = 0; attempt < 2 && options.Count == 0; attempt++)
                 {
                     // (a first click may only close the other tile's list: once more)
-                    GameUi.Click(anchor); yield return 280;
+                    Aim(anchor); GameUi.PointerDown(anchor); yield return 40; GameUi.PointerUp(anchor); yield return 280;
                     options = Texts(root).Where(t => !before.Contains(t.Ptr) && t.Text.Length is > 1 and < 60).ToList();
                 }
                 if (options.Count == 0)
@@ -186,14 +187,17 @@ namespace FMMatchData
                 if (stats.El == null)
                 {
                     // The other club's tile (or no "… Stats" view): closed again, as it was.
-                    GameUi.Click(anchor); yield return 200;
+                    Aim(anchor); GameUi.PointerDown(anchor); yield return 40; GameUi.PointerUp(anchor); yield return 200;
                     continue;
                 }
-                GameUi.Click(stats.El); yield return 500;
+                Aim(stats.El); GameUi.PointerDown(stats.El); yield return 40; GameUi.PointerUp(stats.El); yield return 500;
                 Read($"\"{stats.Text}\"");
                 yield return 500;
                 Read($"\"{stats.Text}\" (again)");   // FM fills the ratings a moment after the rows
-                Plugin.Log.LogInfo($"Clicks: the tile now shows {stats.Text} — left that way");
+                var switched = Texts(root).Any(t => Plain(t.Text).EndsWith(" " + PlayerStatsTab, StringComparison.Ordinal));
+                Plugin.Log.LogInfo(switched
+                    ? $"Clicks: the tile now shows {Plain(stats.Text)} — left that way"
+                    : $"Clicks: \"{Plain(stats.Text)}\" was clicked but the tile didn't change");
                 break;
             }
 
@@ -203,7 +207,7 @@ namespace FMMatchData
             else if (HasAdvancedStats()) Plugin.Log.LogInfo("Clicks: the advanced stats are on screen already");
             else
             {
-                GameUi.Click(button); yield return 450;
+                Aim(button); GameUi.PointerDown(button); yield return 40; GameUi.PointerUp(button); yield return 450;
                 if (!HasAdvancedStats()) { yield return 500; }
                 if (!HasAdvancedStats()) Plugin.Log.LogInfo($"Clicks: \"{StatsButton}\" didn't open (no advanced stats after the click)");
                 else
@@ -213,7 +217,7 @@ namespace FMMatchData
                     var advanced = Texts(root).FirstOrDefault(t => t.Text == AdvancedTab).El;
                     if (advanced != null)
                     {
-                        GameUi.Click(advanced); yield return 450;
+                        Aim(advanced); GameUi.PointerDown(advanced); yield return 40; GameUi.PointerUp(advanced); yield return 450;
                         Read("View Stats · Advanced Stats");
                     }
                     // 0.23.4: closed with its own X (Esc was sent before and FM27 stayed on the
@@ -228,7 +232,7 @@ namespace FMMatchData
                     {
                         if (!WindowOpen()) break;
                         tried.Add(GameUi.Name(x).Length > 0 ? GameUi.Name(x) : "(unnamed)");
-                        GameUi.Click(x); yield return 450;
+                        Aim(x); GameUi.PointerDown(x); yield return 40; GameUi.PointerUp(x); yield return 450;
                     }
                     var byX = !WindowOpen();
                     if (WindowOpen() && GetForegroundWindow() == GameWindow())
@@ -267,21 +271,23 @@ namespace FMMatchData
             // tile's title, "<club> Player Stats", is clicked; a bare "Player Stats" is tried (with
             // events alone, never the real mouse) only when there is no such title at all.
             var titles = Texts(root).Where(t => Plain(t.Text).EndsWith(" " + PlayerStatsTab, StringComparison.Ordinal)).Take(1).ToList();
-            var bare = titles.Count == 0;
-            if (bare) titles = Texts(root).Where(t => Plain(t.Text) == PlayerStatsTab).Take(1).ToList();
+            // 0.23.10: a bare "Player Stats" is NEVER clicked. With the tile still on the formation
+            // (its switch hadn't taken), the only such text was a link to the LEAGUE's player
+            // stats — FM left the report altogether.
             var tableUp = false;
-            if (titles.Count == 0) Plugin.Log.LogInfo($"Clicks: no \"{PlayerStatsTab}\" title to open on this report");
+            if (titles.Count == 0) Plugin.Log.LogInfo($"Clicks: the tile doesn't show \"… {PlayerStatsTab}\" (its switch to the stats didn't take) — the Player Stats screen isn't opened");
             foreach (var title in titles)
             {
                 foreach (var how in new[] { "events", "mouse", "mouse-middle" })
                 {
                     if (how == "events")
                     {
-                        GameUi.Click(title.El, 12);
+                        Aim(title.El, 12); GameUi.PointerMoveAt(title.El, 12); yield return 90;
+                        GameUi.PointerDownAt(title.El, 12); yield return 40;
+                        GameUi.PointerUpAt(title.El, 12);
                     }
                     else
                     {
-                        if (bare) break;
                         if (!RealMouseDown(title.El, how == "mouse" ? 14 : -1)) { Plugin.Log.LogInfo("Clicks: FM isn't the window in front — the real mouse isn't used"); break; }
                         yield return 70;
                         RealMouseUp(); yield return 120;
@@ -308,7 +314,7 @@ namespace FMMatchData
                 {
                     var el = Texts(root).FirstOrDefault(t => t.Text == name).El;
                     if (el == null) { Plugin.Log.LogInfo($"Clicks: no \"{name}\" tab on the Player Stats screen"); continue; }
-                    GameUi.Click(el); yield return 650;
+                    Aim(el); GameUi.PointerDown(el); yield return 40; GameUi.PointerUp(el); yield return 650;
                     Read($"Player Stats · {name}", statsOnly: true);
                     yield return 450;
                     Read($"Player Stats · {name} (again)", statsOnly: true);
@@ -319,14 +325,14 @@ namespace FMMatchData
                 var level = Texts(root).Where(t => t.Text == StatsTabs[0]).Select(t => GameUi.Top(t.El)).DefaultIfEmpty(float.NaN).First();
                 var firstTab = Texts(root).Where(t => t.Text == ViewLabel)
                     .OrderBy(t => float.IsNaN(level) ? 0 : Math.Abs(GameUi.Top(t.El) - level)).Select(t => t.El).FirstOrDefault();
-                if (firstTab != null) { GameUi.Click(firstTab); yield return 400; }
+                if (firstTab != null) { Aim(firstTab); GameUi.PointerDown(firstTab); yield return 40; GameUi.PointerUp(firstTab); yield return 400; }
                 // Out again the way the user leaves it: FM's back arrow, top left of the screen.
                 var left = new List<string>();
                 foreach (var arrow in BackArrows())
                 {
                     if (!StatsScreenOpen()) break;
                     left.Add(GameUi.Name(arrow).Length > 0 ? GameUi.Name(arrow) : "(unnamed)");
-                    GameUi.Click(arrow); yield return 800;
+                    Aim(arrow); GameUi.PointerDown(arrow); yield return 40; GameUi.PointerUp(arrow); yield return 800;
                 }
                 Plugin.Log.LogInfo(StatsScreenOpen()
                     ? $"Clicks: Player Stats — {read} tabs read; the back arrow didn't leave the screen (clicked: {(left.Count == 0 ? "nothing found top left" : string.Join(", ", left))}) — FM stays on it"
@@ -336,6 +342,9 @@ namespace FMMatchData
 
             // ── no Player Stats screen: the views of the report's own player table instead
             //    ("Key Statistics" dropdown — FM26's report, or FM27's tile once it shows the stats) ──
+            // Only on a tile that did switch to the stats: with no "… Player Stats" title this may
+            // not be the report at all, and nothing more is clicked (0.23.10).
+            if (titles.Count == 0) yield break;
             var viewLabels = Texts(root).Count(t => t.Text == ViewLabel);
             if (viewLabels == 1) foreach (var wait in Views(root, ViewLabel)) yield return wait;
             else if (viewLabels > 1) Plugin.Log.LogInfo($"Clicks: {viewLabels} \"{ViewLabel}\" dropdowns on screen — which is yours can't be told, none is touched");
@@ -382,6 +391,7 @@ namespace FMMatchData
         [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hwnd, out Rc r);
         [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr hwnd, ref Pt p);
         [DllImport("user32.dll")] private static extern bool GetCursorPos(out Pt p);
+        [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Pt p);
         [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
         [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
 
@@ -404,6 +414,50 @@ namespace FMMatchData
                 return false;
             }, IntPtr.Zero);
             return _gameWindow;
+        }
+
+        internal static bool MoveMouse = true;
+        private static bool _aimed;
+
+        /// <summary>Where on the real screen a point of the element is; false when it can't be told.</summary>
+        private static bool ScreenPoint(object el, float fromLeft, out Pt p)
+        {
+            p = default;
+            var hwnd = GameWindow();
+            if (hwnd == IntPtr.Zero || !GetClientRect(hwnd, out var client)) return false;
+            var panel = Box(GameUi.TopOf(el));
+            var b = Box(el);
+            if (panel.W <= 0 || panel.H <= 0 || b.W <= 0) return false;
+            var x = fromLeft < 0 ? b.X + b.W / 2 : b.X + Math.Min(fromLeft, Math.Max(1, b.W - 2));
+            p = new Pt
+            {
+                X = (int)Math.Round((x - panel.X) * (client.R - client.L) / panel.W),
+                Y = (int)Math.Round((b.Y + b.H / 2 - panel.Y) * (client.B - client.T) / panel.H),
+            };
+            return ClientToScreen(hwnd, ref p);
+        }
+
+        /// <summary>
+        /// The real mouse pointer put on what is about to be clicked (0.23.10). The clicks are events
+        /// sent into FM's panel, and they worked only while the real mouse was off FM's window: with
+        /// it over the window FM keeps taking the pointer back to where the mouse is, between the
+        /// press and the release. With the mouse ON the target, the two agree. Only while FM is the
+        /// window in front AND the mouse is over it (off the window it is left alone); the pointer goes back where it was when the run ends.
+        /// </summary>
+        private static void Aim(object el, float fromLeft = -1)
+        {
+            if (!MoveMouse) return;
+            try
+            {
+                var hwnd = GameWindow();
+                if (hwnd == IntPtr.Zero || GetForegroundWindow() != hwnd || !ScreenPoint(el, fromLeft, out var p)) return;
+                // A mouse that is off FM's window is left alone: that is the case that works as it is.
+                if (!GetCursorPos(out var now)) return;
+                if (!_aimed && WindowFromPoint(now) != hwnd) return;
+                if (!_aimed) { _cursorWas = now; _aimed = true; }
+                SetCursorPos(p.X, p.Y);
+            }
+            catch { }
         }
 
         /// <summary>
