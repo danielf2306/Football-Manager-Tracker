@@ -11,7 +11,9 @@ namespace FMKitPicker
     /// a V-neck, a curved cut with set-in sleeves (seams), soft folds from the armpits and
     /// at the hem, light from the upper left with the sides rounding away, a ribbed
     /// collar and cuffs in the trim, the inside of the back above the neckline, a
-    /// faint knit, the outline colour as piping, and a soft shadow underneath. Written once per look as a PNG under
+    /// faint knit, the outline colour as piping, and a soft shadow underneath. A club's keeper kit
+    /// from a 3D texture (KitLook.TexturePath, 0.12.4) is covered with the texture's own front and
+    /// sleeves (KitFiles.FabricUv), so the real design shows. Written once per look as a PNG under
     /// BepInEx/FMKitPicker/drawn/ and shown like a kit picture; the number goes on
     /// top as a label.
     /// </summary>
@@ -37,9 +39,18 @@ namespace FMKitPicker
             lock (Gate) return Make(look);
         }
 
+        /// <summary>A drawn shirt covered with its 3D texture's front (a club's keeper kit): the real design shows, crest and sponsor included.</summary>
+        public static bool Textured(KitLook look) => look.TexturePath != null && File.Exists(look.TexturePath);
+
         private static string? Make(KitLook look)
         {
             var key = $"{look.Shirt:X6}_{look.Trim:X6}_{look.Outline:X6}";
+            var textured = Textured(look);
+            if (textured)
+            {
+                var info = new FileInfo(look.TexturePath!);
+                key += "_t" + ((uint)(look.TexturePath!.ToLowerInvariant().GetHashCode() ^ info.Length.GetHashCode() ^ info.LastWriteTimeUtc.Ticks.GetHashCode())).ToString("X8");
+            }
             if (Made.TryGetValue(key, out var known)) return known;
             string? path = null;
             try
@@ -47,7 +58,13 @@ namespace FMKitPicker
                 var dir = Path.Combine(Plugin.OutDir, "drawn");
                 Directory.CreateDirectory(dir);
                 path = Path.Combine(dir, "shirt3_" + key + ".png");
-                if (!File.Exists(path)) File.WriteAllBytes(path, Png(Draw(look)));
+                if (!File.Exists(path))
+                {
+                    var fabric = textured ? KitImages.ReadPixels(look.TexturePath!) : null;
+                    if (textured && fabric == null) Plugin.Log.LogInfo($"[art] {look.TexturePath} can't be read — the keeper shirt is drawn in its colours");
+                    File.WriteAllBytes(path, Png(Draw(look, fabric)));
+                    if (fabric != null) Plugin.Log.LogInfo($"[art] keeper shirt drawn from {Path.GetFileName(look.TexturePath)}");
+                }
             }
             catch (Exception e) { Plugin.Log.LogWarning("[art] drawing a shirt: " + e.Message); path = null; }
             Made[key] = path;
@@ -195,9 +212,18 @@ namespace FMKitPicker
         // ── drawing ────────────────────────────────────────────────────
 
         /// <summary>RGBA, N×N, SS×SS samples a pixel.</summary>
-        private static byte[] Draw(KitLook look)
+        private static byte[] Draw(KitLook look, (int W, int H, byte[] Rgba)? fabric = null)
         {
             Shapes();
+            // The texture's colour at a point of the drawing (KitFiles.FabricUv), or null for the flat shirt colour.
+            double[]? Fabric(double x, double y)
+            {
+                if (fabric is not { } f) return null;
+                var (u, v) = KitFiles.FabricUv(x, y);
+                int px = Math.Min(f.W - 1, (int)(u * f.W)), py = Math.Min(f.H - 1, (int)(v * f.H));
+                var o = (py * f.W + px) * 4;
+                return f.Rgba[o + 3] < 128 ? null : new double[] { f.Rgba[o], f.Rgba[o + 1], f.Rgba[o + 2] };
+            }
             var shirt = Rgb(look.Shirt);
             var trim = Rgb(look.Trim);
             var piping = look.Outline != look.Shirt ? Rgb(look.Outline) : null;
@@ -259,7 +285,7 @@ namespace FMKitPicker
                     {
                         var collar = Inside(_frontCollar!, x, y);
                         var cuff = Inside(_cuffL!, x, y) || Inside(_cuffR!, x, y);
-                        baseCol = collar || cuff ? trim : shirt;
+                        baseCol = collar || cuff ? trim : Fabric(x, y) ?? shirt;
 
                         // light from the upper left; the body rounds away at the sides
                         light = 1.0 + 0.08 * (0.45 - y);

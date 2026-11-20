@@ -173,5 +173,27 @@ namespace FMKitPicker
             }
             return (textures, strays);
         }
+    
+        /// <summary>
+        /// Where a point of the drawn shirt (ShirtArt: 0..1, y down, the viewer's view) is on a 3D kit
+        /// texture (FM's layout, as the user's packs show it: the front of the body is the lower
+        /// middle column — collar ring at the top, crest and sponsor below it, the image as seen from
+        /// the front — and the sleeves the top left / right blocks). The front starts just below the
+        /// collar ring, which the drawing's own collar replaces. (u, v) in 0..1.
+        /// </summary>
+        public static (double U, double V) FabricUv(double x, double y)
+        {
+            static double Clamp(double v) => v < 0 ? 0 : v > 1 ? 1 : v;
+            const double SleeveTop = 0.085, SleeveBottom = 0.47;
+            if (y < SleeveBottom && (x < 0.25 || x > 0.75))
+            {
+                // A sleeve: its box on the shirt onto the sleeve block (left x 0.03–0.33, right 0.67–0.97, v 0–0.29).
+                var along = Clamp((y - SleeveTop) / (SleeveBottom - SleeveTop));
+                var across = x < 0.5 ? Clamp((x - 0.04) / 0.21) : Clamp((x - 0.75) / 0.21);
+                return (x < 0.5 ? 0.03 + across * 0.30 : 0.67 + across * 0.30, along * 0.29);
+            }
+            // The body: x 0.22–0.78 → u 0.355–0.645, y 0.085–0.93 → v 0.575–0.995.
+            return (Clamp(0.355 + (x - 0.22) / 0.56 * 0.29), Clamp(0.575 + (y - 0.085) / 0.845 * 0.42));
+        }
     }
 }

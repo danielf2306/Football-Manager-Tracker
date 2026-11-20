@@ -559,6 +559,8 @@ namespace FMKitPicker
             Ui.Set(shirt, "scaleMode", Enum.ToObject(Refl.FindType("UnityEngine.ScaleMode")!, 2));
             Ui.Px(shirt, "width", size); Ui.Px(shirt, "height", size);
             Ui.Add(holder, shirt);
+            // A shirt from the club's texture carries its own crest and sponsor (and no front number).
+            if (ShirtArt.Textured(look)) { Ui.Add(box, holder); return; }
             // FM's layout: the club's crest on the left breast (the viewer's right), the number below the collar
             if (Ui.Texture(KitImages.LogoOf(team)) is { } crestTex)
             {

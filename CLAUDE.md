@@ -1217,6 +1217,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   beats one named for that club in another's (the user's Hapoel Petach
   Tikva folder held 1093_gk_* — Maccabi Haifa's id — and was read first),
   and each such stray is logged as a warning.
+  0.12.4: a club keeper kit's shirt in the picker (and line-up) is drawn
+  from its 3D texture (`KitLook.TexturePath` → `ShirtArt`, pixels via
+  `KitImages.ReadPixels`): the front is the texture's lower middle column
+  below the collar ring, the sleeves its top left / right blocks
+  (`KitFiles.FabricUv`, pure) — crest and sponsor included, so no crest /
+  number is laid on top.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs
