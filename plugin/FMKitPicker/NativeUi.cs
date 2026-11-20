@@ -172,8 +172,9 @@ namespace FMKitPicker
                 var same = c != null && c.Opponent == _shown.Opponent;
                 _my = same ? c!.My + 1 : 0;
                 _opp = same ? c!.Opp + 1 : 0;
-                _myGk = same ? c!.MyGk + 1 : 0;
-                _oppGk = same ? c!.OppGk + 1 : 0;
+                // a keeper kit chosen before that is no longer offered (FM's / a drawn one, once the club has its own) → Auto
+                _myGk = same && Offered(_shown.MyGkHas, c!.MyGk) ? c.MyGk + 1 : 0;
+                _oppGk = same && Offered(_shown.OppGkHas, c!.OppGk) ? c.OppGk + 1 : 0;
                 _gk = false;
                 Names(root);
 
@@ -460,7 +461,9 @@ namespace FMKitPicker
             var fromFm = side.Gk ? side.Has.Take(3).Count(h => h) : 0;
             var club = side.Gk ? side.Kits.Skip(3).Count(k => k?.Source == "k3d") : 0;
             var altCount = count - fromFm - club;
-            Ui.Add(head, Ui.Label(side.Gk ? $"{fromFm} from FM{(club > 0 ? " + the club's" : "")} + {altCount} alternative{(altCount == 1 ? "" : "s")}" : $"{1 + count} kits",
+            var gkNote = club > 0 && fromFm == 0 && altCount <= 0 ? $"the club's {club} keeper kit{(club == 1 ? "" : "s")}"
+                : $"{fromFm} from FM{(club > 0 ? " + the club's" : "")} + {altCount} alternative{(altCount == 1 ? "" : "s")}";
+            Ui.Add(head, Ui.Label(side.Gk ? gkNote : $"{1 + count} kits",
                 "sitext body-small-12px-regular global-text-secondary"));
             Ui.Add(col, head);
 
@@ -582,6 +585,8 @@ namespace FMKitPicker
             Ui.Add(holder, num);
             Ui.Add(box, holder);
         }
+
+        private static bool Offered(bool[] has, int kit) => kit >= 0 && kit < has.Length && has[kit];
 
         private static int Step(int sel, int dir, bool[] has)
         {
