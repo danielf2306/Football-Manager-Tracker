@@ -136,5 +136,42 @@ namespace FMKitPicker
             if (k == "home") names.AddRange(new[] { $"kit3d_{team}_goalkeeper", $"kit3d_{team}_gk" });
             return names.ToArray();
         }
+    
+        /// <summary>
+        /// The per-club packs' 3D textures, one per club and kind, and the files that sit in another
+        /// club's folder. A club's folder is the club most of its 3d folder's textures are named for
+        /// (Hapoel Petach Tikva\3d holds 1089_home_kit … — and, by mistake, 1093_gk_home_kit, Maccabi
+        /// Haifa's id); a texture in its own club's folder beats one found in another club's, whatever
+        /// order the folders are read in. Strays are still used when the club has nothing better.
+        /// </summary>
+        public static (Dictionary<(long Team, string Kind), string> Textures, List<(string Path, long Team, long FolderTeam)> Strays) PickPackTextures(IEnumerable<string> paths)
+        {
+            var found = paths.Select(p => (Path: p, Dir: Path.GetDirectoryName(p) ?? "", Tex: PackTextureOf(Path.GetFileName(p))))
+                .Where(x => x.Tex != null)
+                .Select(x => (x.Path, x.Dir, Team: x.Tex!.Value.Team, Kind: x.Tex!.Value.Kind))
+                .ToList();
+            var owners = new Dictionary<string, long?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var g in found.GroupBy(x => x.Dir, StringComparer.OrdinalIgnoreCase))
+            {
+                var counts = g.GroupBy(x => x.Team).Select(t => (Team: t.Key, Count: t.Count())).OrderByDescending(t => t.Count).ToList();
+                owners[g.Key] = counts.Count == 1 || counts[0].Count > counts[1].Count ? counts[0].Team : null;
+            }
+            var textures = new Dictionary<(long, string), string>();
+            var own = new HashSet<(long, string)>();
+            var strays = new List<(string, long, long)>();
+            foreach (var x in found)
+            {
+                var owner = owners[x.Dir];
+                var isOwn = owner == null || owner == x.Team;
+                if (!isOwn) strays.Add((x.Path, x.Team, owner!.Value));
+                var key = (x.Team, x.Kind);
+                if (!textures.ContainsKey(key) || (isOwn && !own.Contains(key)))
+                {
+                    textures[key] = x.Path;
+                    if (isOwn) own.Add(key);
+                }
+            }
+            return (textures, strays);
+        }
     }
 }
