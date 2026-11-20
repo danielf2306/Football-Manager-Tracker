@@ -847,6 +847,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   put back). The screen is left as the user leaves it: FM's back arrow,
   the small element top left of the screen (`BackArrows`), checked by the
   "Set Pieces" tab being gone.
+  0.23.8: the user saw those clicks land on a player's name — every row
+  of the tile's table carries a bare "Player Stats" text, matched before
+  the title. Only "<club> Player Stats" (the tile's title) is clicked,
+  and the real mouse is never used on anything else.
   0.21.4: FM27's Transfer History rows carry no `UniqueId`, so a face needs
   the id from somewhere else — a player loaned straight out was skipped by
   the squad read (`Squads.Away`) and had none. His id is now kept among the
