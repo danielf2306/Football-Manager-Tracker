@@ -447,6 +447,8 @@ namespace FMMatchData.Core.Tracker
                     });
                 }
                 page.Blocks.Add(b);
+                // every other number FM's Player Stats screen gave, a table per tab
+                page.Blocks.AddRange(PlayerStatCatalog.MatchBlocks(m));
             }
 
             if (m.TeamStats != null && m.TeamStats.Us.Count > 0)
@@ -544,6 +546,7 @@ namespace FMMatchData.Core.Tracker
                 line.Sub = string.Join(" · ", new[] { line.Sub, string.Join("  ", bits) }.Where(x => !string.IsNullOrEmpty(x)));
                 return line;
             })));
+            page.Blocks.AddRange(PlayerStatCatalog.TotalsBlocks(games.Select(m => m.Players.First(Mine))));
         }
 
         private static void ClubPage(TrackerPage page, List<StoredMatch> all, string club)
