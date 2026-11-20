@@ -56,7 +56,7 @@ import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBracke
 import { COMPETITION_NAME_MAP } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
-import { seasonPlayerFinances, transferBelongsToSave, type SaveScope } from './src/transferFinances.ts';
+import { seasonPlayerFinances, transferBelongsToSave, duplicateTransferIds, type SaveScope } from './src/transferFinances.ts';
 import { planSquad, matchPlayers, squadLooksOurs, findKnownTransfer, feeToRewrite, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { HEBREW_PUNDIT_SYSTEM, seasonArticleContext, seasonArticleInstructions, type TableLine } from './src/aiWriting.ts';
@@ -5276,6 +5276,7 @@ app.post('/api/admin/player-merge', async (req, res) => {
       const r2 = await tx.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', kId, dId).catch(() => ({ changes: 0 } as any));
       const r3 = await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', kId, dId).catch(() => ({ changes: 0 } as any));
       const r4 = await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', kId, dId).catch(() => ({ changes: 0 } as any));
+      await dropRepeatedTransfers(tx, kId).catch(() => 0);
       // Photos: keeper wins if both have one; otherwise move.
       const keeperHasPhoto = await tx.get('SELECT 1 AS x FROM player_photos WHERE player_id = ?', kId) as any;
       if (keeperHasPhoto) {
@@ -5684,6 +5685,19 @@ async function rememberPlayerName(from: string, to: string): Promise<void> {
   await db.run('INSERT INTO player_name_resolutions (ocr_name, resolved_name) VALUES (?, ?)', from, to);
 }
 
+/** One move, one ledger row: drops the rows repeating another row's move
+ *  (same player, save, season, type, club) — what a merge of two player rows
+ *  leaves when each had the signing. With no player, the whole ledger. */
+async function dropRepeatedTransfers(q: { all: typeof db.all; run: typeof db.run }, playerId?: number): Promise<number> {
+  const cols = 'id, player_id, save_id, season_id, season_label, transfer_type, club, fee';
+  const rows = (playerId != null
+    ? await q.all(`SELECT ${cols} FROM player_transfers WHERE player_id = ?`, playerId)
+    : await q.all(`SELECT ${cols} FROM player_transfers`)) as any[];
+  const ids = duplicateTransferIds(rows);
+  if (ids.length) await q.run(`DELETE FROM player_transfers WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids);
+  return ids.length;
+}
+
 /** USER_NAME_ALIASES (src/nameAliases.ts): remember each name, and fold a
  *  row already stored under it into the player — once; later boots only
  *  read. Returns how many rows were folded. */
@@ -5752,6 +5766,7 @@ async function mergePlayerRows(source: { id: number }, target: { id: number }, s
     await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', target.id, source.id);
     // Move player_transfers
     await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', target.id, source.id);
+    await dropRepeatedTransfers(tx, target.id);
     // Move player_photos: keep target's if it has one, otherwise move source's
     const targetHasPhoto = await tx.get('SELECT 1 AS x FROM player_photos WHERE player_id = ?', target.id).catch(() => undefined) as any;
     if (targetHasPhoto) {
@@ -17538,6 +17553,7 @@ app.post('/api/admin/merge-duplicate-rows', async (req, res) => {
         await tx.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', tgt.id, src.id);
         await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', tgt.id, src.id);
         await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', tgt.id, src.id);
+        await dropRepeatedTransfers(tx, tgt.id);
         // Photos: target wins if both have one; otherwise move.
         const tgtHasPhoto = await tx.get('SELECT 1 AS x FROM player_photos WHERE player_id = ?', tgt.id).catch(() => undefined) as any;
         if (tgtHasPhoto) {
@@ -20441,6 +20457,7 @@ app.put('/api/players/:id', async (req, res) => {
         await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', targetId, sourceId);
         // Move player_transfers
         await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', targetId, sourceId);
+        await dropRepeatedTransfers(tx, targetId);
         // Move player_photos: keep target's if it has one, otherwise move source's
         const tgtPhoto = await tx.get('SELECT 1 AS x FROM player_photos WHERE player_id = ?', targetId).catch(() => undefined) as any;
         if (tgtPhoto) {
@@ -23180,6 +23197,14 @@ async function startServer() {
     if (folded > 0) startupLog(`[startup] Folded ${folded} player row(s) into the player their name always means`);
   } catch (err) {
     console.warn('[startup] applyUserNameAliases failed:', (err as Error)?.message);
+  }
+
+  try {
+    // After the folds above: a merge can leave one signing on a player twice.
+    const dropped = await dropRepeatedTransfers(db);
+    if (dropped > 0) startupLog(`[startup] Dropped ${dropped} transfer row(s) repeating a move already in the ledger`);
+  } catch (err) {
+    console.warn('[startup] dropRepeatedTransfers failed:', (err as Error)?.message);
   }
 
   try {
