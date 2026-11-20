@@ -46,6 +46,15 @@ namespace FMMatchData
         internal static void Request(long tree, string id, string trigger, string club, string? today)
         {
             if (!Enabled || _run != null || HeadToHead.MatchLive) return;
+            // 0.23.12: by itself, never under the Tracker window (it covers FM's screen: every click of
+            // the user's second run landed on it), and never for a report without a date — the short
+            // copy FM keeps on another tree ("Maccabi Haifa - Kiryat-Shmona"), which is no stored match.
+            if (trigger != "key")
+            {
+                if (TrackerWindow.IsOpen) return;
+                var parts = id.Split('|');
+                if (parts.Length > 3 && parts[3].Length == 0) return;
+            }
             if (trigger != "key" && !Done.Add(id)) return;
             Done.Add(id);
             _tree = tree; _club = club; _today = today; _trigger = trigger; _result = null;
@@ -60,6 +69,7 @@ namespace FMMatchData
             try
             {
                 if (HeadToHead.MatchLive) { Plugin.Log.LogInfo("Clicks: a match started — stopped"); End(); return; }
+                if (TrackerWindow.IsOpen) { Plugin.Log.LogInfo("Clicks: the Tracker window was opened over the report — stopped"); End(); return; }
                 if (DateTime.UtcNow - _started > TimeSpan.FromSeconds(75)) { Plugin.Log.LogWarning("Clicks: took too long — stopped"); End(); return; }
                 if (_run.MoveNext()) _due = DateTime.UtcNow + TimeSpan.FromMilliseconds(_run.Current);
                 else End();

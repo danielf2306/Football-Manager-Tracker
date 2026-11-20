@@ -29,6 +29,8 @@ namespace FMMatchData
         private static volatile bool _toggleRequested;
         private static bool _failedLogged;
         /// <summary>Is the element part of this window? (ListSweep leaves our own scroll bars alone.)</summary>
+        /// <summary>The Tracker window is over FM's screen.</summary>
+        internal static bool IsOpen => _overlay != null;
         internal static bool Owns(object e) => _overlay != null && GameUi.Inside(e, _overlay);
         private static DateTime _nextButtonCheck = DateTime.MinValue, _nextContextRead = DateTime.MinValue;
 
