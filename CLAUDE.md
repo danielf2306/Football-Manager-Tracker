@@ -864,6 +864,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   pointer back to the mouse every frame, so a press and a release sent
   40 ms apart ended on different elements. `GameUi.Click` sends move +
   down + up together, with no frame between.
+  0.23.10 (the 0.23.9 run left the report for the league's Stats page):
+  `GameUi.Click` is no longer used — every click is 0.23.8's press, 40 ms,
+  release. A bare "Player Stats" text is NEVER clicked (with the tile not
+  switched it was a link out of the report), the tile's switch is checked
+  ("… Player Stats" on screen) and without it nothing more is clicked.
+  For a mouse over FM's window (`[Screens] MoveMouseForClicks`, `Aim`):
+  the real pointer is put on each target before its click and put back
+  when the run ends; a mouse off the window is left alone. Unverified.
   0.21.4: FM27's Transfer History rows carry no `UniqueId`, so a face needs
   the id from somewhere else — a player loaned straight out was skipped by
   the squad read (`Squads.Away`) and had none. His id is now kept among the
