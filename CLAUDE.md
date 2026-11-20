@@ -883,6 +883,7 @@ insensitive key) — so the card, team page and report all find the meetings.
   keeps on another tree — made while the Tracker window was open over
   FM. By itself a run never starts under the Tracker (`TrackerWindow.
   IsOpen`; one in progress stops) nor for a report without a date.
+  0.23.13: nor on INS while the Tracker is open (it only moved the mouse).
   0.21.4: FM27's Transfer History rows carry no `UniqueId`, so a face needs
   the id from somewhere else — a player loaned straight out was skipped by
   the squad read (`Squads.Away`) and had none. His id is now kept among the
