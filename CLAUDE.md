@@ -872,6 +872,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   For a mouse over FM's window (`[Screens] MoveMouseForClicks`, `Aim`):
   the real pointer is put on each target before its click and put back
   when the run ends; a mouse off the window is left alone. Unverified.
+  0.23.11: the route ran whole in the user's game (777 player numbers
+  from one match) but no Tracker page showed `StoredPlayer.Stats`.
+  `Core/Tracker/PlayerStatCatalog` (the C# side of `GROUPS` in
+  `src/playerMatchStats.ts` — keep the two alike) adds to the match page
+  a table per FM tab ("Player stats · Passing" …) and to the player page
+  his totals with per 90 (270+ min) — `MatchBlocks` / `TotalsBlocks`.
   0.21.4: FM27's Transfer History rows carry no `UniqueId`, so a face needs
   the id from somewhere else — a player loaned straight out was skipped by
   the squad read (`Squads.Away`) and had none. His id is now kept among the
