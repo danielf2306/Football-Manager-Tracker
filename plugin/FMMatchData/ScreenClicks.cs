@@ -271,8 +271,13 @@ namespace FMMatchData
             // panel can't reach them. After one try with events, the real pointer is put on the
             // title and the real button pressed (only when FM is the window in front; the pointer
             // goes back where it was). The tile's own title — the longest text — is tried first.
-            var titles = Texts(root).Where(t => Plain(t.Text) == PlayerStatsTab || Plain(t.Text).EndsWith(" " + PlayerStatsTab, StringComparison.Ordinal))
-                .OrderByDescending(t => Plain(t.Text).Length).Take(3).ToList();
+            // 0.23.8 (the user watched it): the clicks were landing on a player's name — FM draws a
+            // bare "Player Stats" text in every row of the table, and those came first. Only the
+            // tile's title, "<club> Player Stats", is clicked; a bare "Player Stats" is tried (with
+            // events alone, never the real mouse) only when there is no such title at all.
+            var titles = Texts(root).Where(t => Plain(t.Text).EndsWith(" " + PlayerStatsTab, StringComparison.Ordinal)).Take(1).ToList();
+            var bare = titles.Count == 0;
+            if (bare) titles = Texts(root).Where(t => Plain(t.Text) == PlayerStatsTab).Take(1).ToList();
             var tableUp = false;
             if (titles.Count == 0) Plugin.Log.LogInfo($"Clicks: no \"{PlayerStatsTab}\" title to open on this report");
             foreach (var title in titles)
@@ -287,6 +292,7 @@ namespace FMMatchData
                     }
                     else
                     {
+                        if (bare) break;
                         if (!RealMouseDown(title.El, how == "mouse" ? 14 : -1)) { Plugin.Log.LogInfo("Clicks: FM isn't the window in front — the real mouse isn't used"); break; }
                         yield return 70;
                         RealMouseUp(); yield return 120;
