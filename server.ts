@@ -57,7 +57,7 @@ import { COMPETITION_NAME_MAP } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
 import { seasonPlayerFinances, transferBelongsToSave, duplicateTransferIds, type SaveScope } from './src/transferFinances.ts';
-import { planSquad, matchPlayers, squadLooksOurs, findKnownTransfer, feeToRewrite, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
+import { planSquad, matchPlayers, squadLooksOurs, transfersLookOurs, findKnownTransfer, feeToRewrite, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { HEBREW_PUNDIT_SYSTEM, seasonArticleContext, seasonArticleInstructions, type TableLine } from './src/aiWriting.ts';
 import { preMatchPanel, crossSavePanel, gameToasts, type GameToast } from './src/gamePanel.ts';
@@ -12576,6 +12576,11 @@ async function importTransfersScreen(target: PluginTarget, history: TransferHist
   const seasonLabel = seasonName ?? history.season;
   const known = await saveKnownPlayers(target, saveId);
   const pairs = matchPlayers(history.transfers, known);
+  // FM27's Transfer History names no club: another club's list is never stored as ours.
+  const ourTeam = (await ourSeasonTeam(target.seasonId))?.team_name ?? null;
+  if (!transfersLookOurs(history.transfers, pairs.size, known.length, (c) => !!ourTeam && clubKey(c) === clubKey(ourTeam))) {
+    return { kind: 'transfers', status: 'skipped', reason: "another club's transfer list", read: history.transfers.length };
+  }
   const existing: KnownTransfer[] = (await db.all(
     'SELECT id, player_id, transfer_type, club, season_id, season_label, fee, save_id FROM player_transfers WHERE save_id = ? OR save_id IS NULL', saveId ?? -1,
   ) as any[]).map((r) => ({

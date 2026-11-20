@@ -123,6 +123,21 @@ export function playerTransferFields(t: ScreenTransfer, seasonId: number | null,
 }
 
 /**
+ * FM27's Transfer History names no club, so any club's list read like ours.
+ * A list with a move from / to OUR club is another club's (ours never names
+ * us); and once the save knows 11 players, a quarter of the list — one at
+ * least — must be among them. Squads.TransfersLookOurs in the plugin.
+ */
+export function transfersLookOurs(
+  rows: Array<{ club: string | null }>, paired: number, knownPlayers: number, isOurClub: (club: string) => boolean,
+): boolean {
+  if (rows.length === 0) return true;
+  if (rows.some((r) => r.club && isOurClub(r.club))) return false;
+  if (knownPlayers < 11) return true;
+  return paired >= 1 && paired * 4 >= rows.length;
+}
+
+/**
  * FM27 binds "Team/IsHuman = True" on every squad list — it is the tactic's
  * team, not the list's — so another club's squad looked like ours. The
  * players decide instead: once 11+ FM ids are known to be the save's own

@@ -56,6 +56,14 @@ namespace FMMatchData
                 repaired = true;
                 if (gone > 0) Plugin.Log.LogInfo($"Squad: {gone} players of other clubs taken out — open Squad → First Team once to read your reserves again");
             }
+            if (!History.Repairs.Contains("transfers-foreign"))
+            {
+                // Before 0.23.14 any club's Transfer History opened in FM was stored as ours.
+                var gone = Squads.DropForeignTransfers(History);
+                History.Repairs.Add("transfers-foreign");
+                repaired = true;
+                if (gone > 0) Plugin.Log.LogInfo($"Transfers: {gone} moves of other clubs taken out");
+            }
             if (repaired) { try { Store.Save(History, HistoryPath); } catch { } }
             LoadCompetitions();
             LoadClubColors();
