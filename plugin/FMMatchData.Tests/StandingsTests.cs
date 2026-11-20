@@ -82,6 +82,12 @@ public class StandingsTests
     public void KnockoutRoundsBuildOneTree()
     {
         var h = new History();
+        // We aren't in the play-off round (straight to the Round of 16): with no Champions League
+        // match of ours this season the tree isn't ours to keep…
+        Assert.Contains("doesn't play in it", Standings.ApplyKnockout(h, Save, "Maccabi Haifa", Season, Round("ko-ucl-playoff")).Log);
+        Assert.Empty(h.Brackets);
+        // …with one, it is.
+        h.Matches.Add(new StoredMatch { Id = "cl", SaveKey = Save, Club = "Maccabi Haifa", Opponent = "Celtic", Competition = "Champions League", Date = "2026-10-20" });
         var playoff = Standings.ApplyKnockout(h, Save, "Maccabi Haifa", Season, Round("ko-ucl-playoff"));
         Assert.Equal("done", playoff.Status);
         var draw = Standings.ApplyKnockout(h, Save, "Maccabi Haifa", Season, Round("ko-ucl-r16-draw"));
