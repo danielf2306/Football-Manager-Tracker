@@ -253,7 +253,7 @@ namespace FMMatchData
                         Plugin.Log.LogWarning($"Clicks: View Stats read, but it wouldn't close (clicked in its top right corner: {(tried.Count == 0 ? "nothing found there" : string.Join(", ", tried))}; then Esc) — close it yourself");
                         yield break;
                     }
-                    Plugin.Log.LogInfo($"Clicks: View Stats read and closed ({(byX ? $"its X — \"{tried.Last()}\"" : "Esc")})");
+                    Plugin.Log.LogInfo($"Clicks: View Stats read and closed ({(byX && tried.Count > 0 ? $"its X — \"{tried.Last()}\"" : "Esc")})");
                 }
             }
 
