@@ -121,4 +121,26 @@ public class KitFileTests
         var alone = KitFiles.PickPackTextures(paths.Take(5));
         Assert.Equal(P("Hapoel Petach Tikva", "1093_gk_home_kit.png"), alone.Textures[(1093, "gk_home")]);
     }
+
+    [Fact]
+    public void TheDrawnShirtTakesTheTexturesFrontAndSleeves()
+    {
+        // The chest: the texture's lower middle column, below the collar ring.
+        var (u, v) = KitFiles.FabricUv(0.5, 0.4);
+        Assert.InRange(u, 0.49, 0.51);
+        Assert.InRange(v, 0.70, 0.76);
+        // The hem: the bottom of that column.
+        Assert.InRange(KitFiles.FabricUv(0.5, 0.93).V, 0.99, 1.0);
+        // The viewer's left sleeve: the top left block; the right one the top right.
+        var left = KitFiles.FabricUv(0.12, 0.3);
+        Assert.True(left.U < 0.33 && left.V < 0.3);
+        var right = KitFiles.FabricUv(0.88, 0.3);
+        Assert.True(right.U > 0.67 && right.V < 0.3);
+        // Never outside the texture.
+        foreach (var (x, y) in new[] { (0.0, 0.0), (1.0, 1.0), (0.0, 1.0), (1.0, 0.0) })
+        {
+            var p = KitFiles.FabricUv(x, y);
+            Assert.InRange(p.U, 0, 1); Assert.InRange(p.V, 0, 1);
+        }
+    }
 }

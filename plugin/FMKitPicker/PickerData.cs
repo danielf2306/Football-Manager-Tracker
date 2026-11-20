@@ -21,6 +21,8 @@ namespace FMKitPicker
         public string Source = "fm";
         /// <summary>For a club's own 3D keeper texture ("k3d"): which one — "gk_home", "gk_away" or "gk_third". In memory only.</summary>
         public string? Texture;
+        /// <summary>The 3D texture file of a club's keeper kit — the drawn shirt is covered with its front (ShirtArt). In memory only.</summary>
+        public string? TexturePath;
 
         public string Line(long teamId, int kitType) =>
             string.Join("|", new object[] { teamId, kitType, Shirt, Trim, Outline, Number, ShortsBg, ShortsFg, SocksBg, SocksFg, Style, Source }
@@ -342,7 +344,7 @@ namespace FMKitPicker
                     {
                         Shirt = clubKeeper.Shirt, Trim = clubKeeper.Trim, Outline = clubKeeper.Outline, Number = clubKeeper.Number,
                         NumberOutline = clubKeeper.NumberOutline, ShortsBg = clubKeeper.ShortsBg, ShortsFg = clubKeeper.ShortsFg,
-                        SocksBg = clubKeeper.SocksBg, SocksFg = clubKeeper.SocksFg, Style = fmKeeper?.Style ?? 0, Source = "k3d", Texture = kind,
+                        SocksBg = clubKeeper.SocksBg, SocksFg = clubKeeper.SocksFg, Style = fmKeeper?.Style ?? 0, Source = "k3d", Texture = kind, TexturePath = gkTexture,
                     };
                     textured.Add(look.Shirt);
                     gk[first] = look;

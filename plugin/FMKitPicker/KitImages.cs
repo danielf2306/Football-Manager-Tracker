@@ -435,6 +435,58 @@ namespace FMKitPicker
         private static uint Avg((long r, long g, long b, int n) v) => Native.Rgb((int)(v.r / v.n), (int)(v.g / v.n), (int)(v.b / v.n));
         private static int Dist(uint a, uint b) => Math.Abs(Native.R(a) - Native.R(b)) + Math.Abs(Native.G(a) - Native.G(b)) + Math.Abs(Native.B(a) - Native.B(b));
 
+        /// <summary>
+        /// An image's pixels, scaled down to at most maxSide a side (box average): (width, height, RGBA rows).
+        /// Null when it can't be read. Any thread.
+        /// </summary>
+        public static (int W, int H, byte[] Rgba)? ReadPixels(string path, int maxSide = 512)
+        {
+            IntPtr bmp = IntPtr.Zero;
+            try
+            {
+                if (!Gdi() || GdipCreateBitmapFromFile(path, out bmp) != 0) return null;
+                GdipGetImageWidth(bmp, out var w0);
+                GdipGetImageHeight(bmp, out var h0);
+                int w = (int)w0, h = (int)h0;
+                if (w <= 0 || h <= 0) return null;
+                var rect = new GpRect { X = 0, Y = 0, Width = w, Height = h };
+                var data = new BitmapData();
+                if (GdipBitmapLockBits(bmp, ref rect, 1 /* read */, 0x26200A /* 32bpp ARGB */, data) != 0) return null;
+                var src = new byte[Math.Abs(data.Stride) * h];
+                try { Marshal.Copy(data.Scan0, src, 0, src.Length); }
+                finally { GdipBitmapUnlockBits(bmp, data); }
+                var step = Math.Max(1, (int)Math.Ceiling(Math.Max(w, h) / (double)maxSide));
+                int ow = w / step, oh = h / step;
+                var dst = new byte[ow * oh * 4];
+                for (var y = 0; y < oh; y++)
+                for (var x = 0; x < ow; x++)
+                {
+                    long r = 0, g = 0, b = 0, a = 0;
+                    for (var dy = 0; dy < step; dy++)
+                    for (var dx = 0; dx < step; dx++)
+                    {
+                        var i = (y * step + dy) * Math.Abs(data.Stride) + (x * step + dx) * 4; // BGRA in memory
+                        b += src[i]; g += src[i + 1]; r += src[i + 2]; a += src[i + 3];
+                    }
+                    var n = step * step;
+                    var o = (y * ow + x) * 4;
+                    dst[o] = (byte)(r / n); dst[o + 1] = (byte)(g / n); dst[o + 2] = (byte)(b / n); dst[o + 3] = (byte)(a / n);
+                }
+                return (ow, oh, dst);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"[images] reading {Path.GetFileName(path)}: {e.Message}"); return null; }
+            finally { if (bmp != IntPtr.Zero) GdipDisposeImage(bmp); }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct GpRect { public int X, Y, Width, Height; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private sealed class BitmapData { public uint Width, Height; public int Stride, PixelFormat; public IntPtr Scan0; public UIntPtr Reserved; }
+
+        [DllImport("gdiplus.dll")] private static extern int GdipBitmapLockBits(IntPtr bitmap, ref GpRect rect, uint flags, int format, [In, Out] BitmapData data);
+        [DllImport("gdiplus.dll")] private static extern int GdipBitmapUnlockBits(IntPtr bitmap, BitmapData data);
+
         [DllImport("gdiplus.dll")] private static extern int GdipBitmapGetPixel(IntPtr bitmap, int x, int y, out uint argb);
         [DllImport("gdiplus.dll")] private static extern int GdipDisposeImage(IntPtr image);
 
