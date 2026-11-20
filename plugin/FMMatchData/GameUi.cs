@@ -377,6 +377,21 @@ namespace FMMatchData
         public static void PointerUp(object el) => PointerEvent(TopOf(el), el, "UnityEngine.UIElements.PointerUpEvent", 1);
 
         /// <summary>
+        /// A whole click in ONE go: the pointer moved onto the element, the button down and up, with
+        /// nothing in between. While the real mouse is over FM's window, FM puts the pointer back at
+        /// the real mouse's place on every frame — a press and a release sent a few frames apart
+        /// then end on different elements and make no click (0.23.9: the clicks worked only with the
+        /// mouse off the screen). Sent together, the frame's own pointer update can't come between.
+        /// </summary>
+        public static void Click(object el, float fromLeft = -1)
+        {
+            var root = TopOf(el);
+            PointerEvent(root, el, "UnityEngine.UIElements.PointerMoveEvent", 2, fromLeft);
+            PointerEvent(root, el, "UnityEngine.UIElements.PointerDownEvent", 0, fromLeft);
+            PointerEvent(root, el, "UnityEngine.UIElements.PointerUpEvent", 1, fromLeft);
+        }
+
+        /// <summary>
         /// The same three mouse steps at a point <paramref name="fromLeft"/> pixels into the element
         /// (its vertical middle): moving there first, as a hand does. FM's text links only answer a
         /// click on the link under the pointer — they need the move, and a point on the text itself,

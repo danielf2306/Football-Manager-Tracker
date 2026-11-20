@@ -851,6 +851,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   of the tile's table carries a bare "Player Stats" text, matched before
   the title. Only "<club> Player Stats" (the tile's title) is clicked,
   and the real mouse is never used on anything else.
+  0.23.9 (fifth run): the whole route works by panel events alone — tile
+  → View Stats (both tabs, closed by its X) → the title "<club> Player
+  Stats" → six tabs → `BackButtonWidget` — but, the user saw, only while
+  the real mouse is OFF FM's window: with it over the window FM moves the
+  pointer back to the mouse every frame, so a press and a release sent
+  40 ms apart ended on different elements. `GameUi.Click` sends move +
+  down + up together, with no frame between.
   0.21.4: FM27's Transfer History rows carry no `UniqueId`, so a face needs
   the id from somewhere else — a player loaned straight out was skipped by
   the squad read (`Squads.Away`) and had none. His id is now kept among the
