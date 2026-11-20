@@ -109,9 +109,11 @@ namespace FMKitPicker
             if (chosen is { Source: "k3d" }) return chosen.Texture is { } t && kinds.Contains(t) ? t : kinds.Contains("gk_home") ? "gk_home" : kinds[0];
             if (chosen != null && chosen.Source != "fm" && chosen.Source != "match") return null; // a colour alternative
             var colours = chosen ?? KitCache.Get(team, KitCache.GkOffset);
-            if (colours == null) return kinds[0];
-            return kinds.FirstOrDefault(k => KitImages.SampleTexture(KitImages.Texture3dOf(team, k)!) is { } look
-                                              && GoalkeeperAlternatives.Distance(look.Shirt, colours.Shirt) <= 20);
+            var same = colours == null ? null : kinds.FirstOrDefault(k => KitImages.SampleTexture(KitImages.Texture3dOf(team, k)!) is { } look
+                                                                        && GoalkeeperAlternatives.Distance(look.Shirt, colours.Shirt) <= 20);
+            // Auto, with no texture in FM's colours: the club's first keeper kit — FM's colour kits
+            // aren't offered beside a club's own (0.12.6).
+            return same ?? (chosen == null ? kinds[0] : null);
         }
 
         /// <summary>SI.Core.ResourcesSubsystem.ResourceExists(key, null) — false when it can't be asked.</summary>

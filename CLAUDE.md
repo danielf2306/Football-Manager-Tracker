@@ -1232,6 +1232,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   number is laid on top.
   0.12.5: the texture is read at up to 1536 a side and sampled bilinearly,
   so the front (~450 px of it) is shrunk onto the shirt, never blown up.
+  0.12.6 (the user's choice): a club with its own 3D keeper kits is offered
+  only those (+ Auto) — FM's colour kits and the drawn alternatives are
+  hidden; a remembered choice no longer offered falls back to Auto, and
+  Auto with no texture in FM's colours wears the club's first keeper kit.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs

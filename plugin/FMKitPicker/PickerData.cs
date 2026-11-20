@@ -354,8 +354,15 @@ namespace FMKitPicker
                     KitCache.Remember(team, KitCache.GkOffset + first, look);
                     first++;
                 }
-                // one alternative after the club's own keeper kits; two when it has none
-                var alts = GoalkeeperAlternatives.For(team, clubColours, taken, fmKeeper, first > 3 ? 1 : 2);
+                // A club with its own 3D keeper kits is offered those alone (0.12.6): FM's colour kits
+                // and the drawn alternatives are left out — the user's choice.
+                if (first > 3)
+                {
+                    for (var k = 0; k < 3; k++) has[k] = false;
+                    continue;
+                }
+                // two alternatives when the club has no keeper kits of its own
+                var alts = GoalkeeperAlternatives.For(team, clubColours, taken, fmKeeper, 2);
                 for (var j = 0; j < alts.Count && first + j < KitCache.GkKits; j++)
                 {
                     gk[first + j] = alts[j];
