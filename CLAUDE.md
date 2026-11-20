@@ -893,6 +893,15 @@ insensitive key) — so the card, team page and report all find the meetings.
   DropForeignTransfers` takes the stored ones out once (`history.repairs`
   "transfers-foreign": each read judged whole by its `readAt`). Rows the
   APP already stored from another club's list are not cleaned up.
+  **Every reader, whose club** (0.23.15 audit): report = our club is a
+  side (`MatchMerge.OurSide`); Player Stats = ratings of a stored match;
+  whistle = `Data.Record` + `DataFixes.Foreign`; league table = our row;
+  squad / transfers / profile as above. Two had no check: injuries (any
+  list row with an `InjuryDescription`) — now only players the save knows
+  (`Injuries.Ours`, 11+ known ids; `DropForeign` repairs once) — and the
+  schedule — one listing OUR club as the opponent is another club's
+  (`Fixtures.Apply`). Still stored whoever plays in them (the user's
+  call): UEFA league-phase tables, cup groups and knockout trees.
   0.21.4: FM27's Transfer History rows carry no `UniqueId`, so a face needs
   the id from somewhere else — a player loaned straight out was skipped by
   the squad read (`Squads.Away`) and had none. His id is now kept among the

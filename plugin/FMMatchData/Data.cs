@@ -64,6 +64,14 @@ namespace FMMatchData
                 repaired = true;
                 if (gone > 0) Plugin.Log.LogInfo($"Transfers: {gone} moves of other clubs taken out");
             }
+            if (!History.Repairs.Contains("injuries-foreign"))
+            {
+                // Before 0.23.15 an injured player on any club's list was stored as ours.
+                var gone = Injuries.DropForeign(History);
+                History.Repairs.Add("injuries-foreign");
+                repaired = true;
+                if (gone > 0) Plugin.Log.LogInfo($"Injuries: {gone} of other clubs' players taken out");
+            }
             if (repaired) { try { Store.Save(History, HistoryPath); } catch { } }
             LoadCompetitions();
             LoadClubColors();
@@ -731,7 +739,9 @@ namespace FMMatchData
                 if (club.Length == 0) club = CurrentClub;
                 var save = SaveFor(club, today, create: false);
                 if (save == null) return new StandingsResult { Log = "injuries: no save yet" };
-                r = Injuries.Apply(History, save.Key, injuries, today);
+                var ours = Injuries.Ours(History, save.Key, injuries);
+                if (ours.Count == 0) return new StandingsResult { Log = $"injuries: {injuries.Count} on screen, none of your players — not stored" };
+                r = Injuries.Apply(History, save.Key, ours, today);
             }
             if (r.Status == "done") Persist();
             return r;
