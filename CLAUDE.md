@@ -1223,6 +1223,8 @@ insensitive key) — so the card, team page and report all find the meetings.
   below the collar ring, the sleeves its top left / right blocks
   (`KitFiles.FabricUv`, pure) — crest and sponsor included, so no crest /
   number is laid on top.
+  0.12.5: the texture is read at up to 1536 a side and sampled bilinearly,
+  so the front (~450 px of it) is shrunk onto the shirt, never blown up.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs

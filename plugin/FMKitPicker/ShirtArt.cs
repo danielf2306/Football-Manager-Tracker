@@ -42,6 +42,14 @@ namespace FMKitPicker
         /// <summary>A drawn shirt covered with its 3D texture's front (a club's keeper kit): the real design shows, crest and sponsor included.</summary>
         public static bool Textured(KitLook look) => look.TexturePath != null && File.Exists(look.TexturePath);
 
+        /// <summary>FNV-1a — the same every run (string.GetHashCode isn't), so a drawn shirt is found again next start.</summary>
+        private static uint StableHash(string text)
+        {
+            var h = 2166136261u;
+            foreach (var c in text) { h ^= c; h *= 16777619u; }
+            return h;
+        }
+
         private static string? Make(KitLook look)
         {
             var key = $"{look.Shirt:X6}_{look.Trim:X6}_{look.Outline:X6}";
@@ -49,7 +57,7 @@ namespace FMKitPicker
             if (textured)
             {
                 var info = new FileInfo(look.TexturePath!);
-                key += "_t" + ((uint)(look.TexturePath!.ToLowerInvariant().GetHashCode() ^ info.Length.GetHashCode() ^ info.LastWriteTimeUtc.Ticks.GetHashCode())).ToString("X8");
+                key += "_t2" + StableHash($"{look.TexturePath!.ToLowerInvariant()}|{info.Length}|{info.LastWriteTimeUtc.Ticks}").ToString("X8");
             }
             if (Made.TryGetValue(key, out var known)) return known;
             string? path = null;
@@ -60,7 +68,9 @@ namespace FMKitPicker
                 path = Path.Combine(dir, "shirt3_" + key + ".png");
                 if (!File.Exists(path))
                 {
-                    var fabric = textured ? KitImages.ReadPixels(look.TexturePath!) : null;
+                    // The front is ~29% of the texture's width: at 1536 a side it is ~450 pixels across,
+                    // more than the drawn shirt's 180, so it is shrunk (sharp) rather than blown up.
+                    var fabric = textured ? KitImages.ReadPixels(look.TexturePath!, 1536) : null;
                     if (textured && fabric == null) Plugin.Log.LogInfo($"[art] {look.TexturePath} can't be read — the keeper shirt is drawn in its colours");
                     File.WriteAllBytes(path, Png(Draw(look, fabric)));
                     if (fabric != null) Plugin.Log.LogInfo($"[art] keeper shirt drawn from {Path.GetFileName(look.TexturePath)}");
@@ -220,9 +230,17 @@ namespace FMKitPicker
             {
                 if (fabric is not { } f) return null;
                 var (u, v) = KitFiles.FabricUv(x, y);
-                int px = Math.Min(f.W - 1, (int)(u * f.W)), py = Math.Min(f.H - 1, (int)(v * f.H));
-                var o = (py * f.W + px) * 4;
-                return f.Rgba[o + 3] < 128 ? null : new double[] { f.Rgba[o], f.Rgba[o + 1], f.Rgba[o + 2] };
+                // Bilinear: between the four texture pixels around the point, so edges stay smooth.
+                double fx = Math.Max(0, Math.Min(f.W - 1.001, u * f.W - 0.5)), fy = Math.Max(0, Math.Min(f.H - 1.001, v * f.H - 0.5));
+                int x0 = (int)fx, y0 = (int)fy;
+                double tx = fx - x0, ty = fy - y0;
+                double r = 0, g = 0, b = 0, a = 0;
+                foreach (var (dx, dy, w) in new[] { (0, 0, (1 - tx) * (1 - ty)), (1, 0, tx * (1 - ty)), (0, 1, (1 - tx) * ty), (1, 1, tx * ty) })
+                {
+                    var o = ((y0 + dy) * f.W + x0 + dx) * 4;
+                    r += f.Rgba[o] * w; g += f.Rgba[o + 1] * w; b += f.Rgba[o + 2] * w; a += f.Rgba[o + 3] * w;
+                }
+                return a < 128 ? null : new double[] { r, g, b };
             }
             var shirt = Rgb(look.Shirt);
             var trim = Rgb(look.Trim);
