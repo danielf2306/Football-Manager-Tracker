@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using FMKitPicker;
 using Xunit;
 
@@ -94,5 +95,30 @@ public class KitFileTests
         Assert.Contains("kit3d_1093_goalkeeper", KitFiles.KeeperResources(1093, "gk_home"));
         Assert.Contains("kit3d_1093_gk_away", KitFiles.KeeperResources(1093, "gk_away"));
         Assert.DoesNotContain("kit3d_1093_goalkeeper", KitFiles.KeeperResources(1093, "gk_away"));
+    }
+
+    [Fact]
+    public void AClubsOwnFolderWinsOverAFileNamedForItElsewhere()
+    {
+        string P(string club, string file) => System.IO.Path.Combine(Kits.Replace('\\', System.IO.Path.DirectorySeparatorChar), "Ligat Ha'al", club, "3d", file);
+        // The user's pack: Hapoel Petach Tikva (1089) also holds 1093_gk_home_kit / _gk_away_kit, and is read first.
+        var paths = new[]
+        {
+            P("Hapoel Petach Tikva", "1089_home_kit.png"), P("Hapoel Petach Tikva", "1089_away_kit.png"), P("Hapoel Petach Tikva", "1089_third_kit.png"),
+            P("Hapoel Petach Tikva", "1093_gk_home_kit.png"), P("Hapoel Petach Tikva", "1093_gk_away_kit.png"),
+            P("Maccabi Haifa", "1093_home_kit.png"), P("Maccabi Haifa", "1093_gk_home_kit.png"), P("Maccabi Haifa", "1093_gk_away_kit.png"), P("Maccabi Haifa", "1093_gk_third_kit.png"),
+            P("Beitar Jerusalem", "1083_home_kit.png"), P("Beitar Jerusalem", "7777_gk_home_kit.png"),
+        };
+        var (textures, strays) = KitFiles.PickPackTextures(paths);
+        Assert.Equal(P("Maccabi Haifa", "1093_gk_home_kit.png"), textures[(1093, "gk_home")]);
+        Assert.Equal(P("Maccabi Haifa", "1093_gk_away_kit.png"), textures[(1093, "gk_away")]);
+        Assert.Equal(P("Hapoel Petach Tikva", "1089_home_kit.png"), textures[(1089, "home")]);
+        Assert.Equal(2, strays.Count);
+        Assert.All(strays, s => Assert.Equal((1093L, 1089L), (s.Team, s.FolderTeam)));
+        // A folder with no clear owner (one file each) keeps every file as its own.
+        Assert.Equal(P("Beitar Jerusalem", "7777_gk_home_kit.png"), textures[(7777, "gk_home")]);
+        // A stray is still used when the club has nothing else.
+        var alone = KitFiles.PickPackTextures(paths.Take(5));
+        Assert.Equal(P("Hapoel Petach Tikva", "1093_gk_home_kit.png"), alone.Textures[(1093, "gk_home")]);
     }
 }

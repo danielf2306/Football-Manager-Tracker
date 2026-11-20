@@ -1197,6 +1197,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   keeper kit — the club's texture in the same colours; his resource name
   comes from the pack's config.xml (`KitImages.PackResources`, pure
   `KitFiles.ConfigRecords` / `ResourceNames`), then `KeeperResources`.
+  0.12.3: a 3d folder belongs to the club most of its textures are named
+  for (`KitFiles.PickPackTextures`); a texture in its own club's folder
+  beats one named for that club in another's (the user's Hapoel Petach
+  Tikva folder held 1093_gk_* — Maccabi Haifa's id — and was read first),
+  and each such stray is logged as a warning.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs

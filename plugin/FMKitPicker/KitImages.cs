@@ -128,8 +128,16 @@ namespace FMKitPicker
             try
             {
                 if (Directory.Exists(Folder))
-                    foreach (var f in Directory.EnumerateFiles(Folder, "*_kit.png", SearchOption.AllDirectories))
-                        if (KitFiles.InFolder3d(Folder, f) && KitFiles.PackTextureOf(Path.GetFileName(f)) is { } t) textures.TryAdd((t.Team, t.Kind), f);
+                {
+                    var picked = KitFiles.PickPackTextures(Directory.EnumerateFiles(Folder, "*_kit.png", SearchOption.AllDirectories).Where(f => KitFiles.InFolder3d(Folder, f)));
+                    textures = picked.Textures;
+                    // A file named for another club in a club's folder: FM registers it for that other club
+                    // too (the same kit3d name from two config.xml files) and keeps one of the two.
+                    foreach (var (path, team, folderTeam) in picked.Strays)
+                        Plugin.Log.LogWarning($"[images] {path} is named for club {team}, but its folder's textures are club {folderTeam}'s" +
+                                              (textures.TryGetValue((team, KitFiles.PackTextureOf(Path.GetFileName(path))!.Value.Kind), out var used) && used != path ? $" — club {team} uses {used}" : "") +
+                                              $". FM may still load it for club {team}: rename it (and its config.xml record) to {folderTeam}_… if it is club {folderTeam}'s kit.");
+                }
             }
             catch (Exception e) { Plugin.Log.LogWarning("[images] reading the clubs' kit packs: " + e.Message); }
             _packTextures = textures;
