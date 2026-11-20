@@ -49,9 +49,10 @@ namespace FMMatchData
             // 0.23.12: by itself, never under the Tracker window (it covers FM's screen: every click of
             // the user's second run landed on it), and never for a report without a date — the short
             // copy FM keeps on another tree ("Maccabi Haifa - Kiryat-Shmona"), which is no stored match.
+            // (0.23.13: nor on the key — the clicks would land on the Tracker and only move the mouse)
+            if (TrackerWindow.IsOpen) return;
             if (trigger != "key")
             {
-                if (TrackerWindow.IsOpen) return;
                 var parts = id.Split('|');
                 if (parts.Length > 3 && parts[3].Length == 0) return;
             }
