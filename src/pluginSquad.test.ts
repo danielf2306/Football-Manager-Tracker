@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planSquad, matchPlayers, isKnownTransfer, feeToRewrite, squadLooksOurs, playerTransferFields, type KnownPlayer } from './pluginSquad';
+import { planSquad, matchPlayers, isKnownTransfer, feeToRewrite, squadLooksOurs, transfersLookOurs, playerTransferFields, type KnownPlayer } from './pluginSquad';
 import type { SquadPlayer, ScreenTransfer } from './pluginScreens';
 
 const known = (o: Partial<KnownPlayer>): KnownPlayer => ({
@@ -106,5 +106,19 @@ describe('matchPlayers · one full name is one person in a save', () => {
   });
   it('never pairs a different full name on a different id', () => {
     expect(matchPlayers([{ name: 'Duda', fullName: 'Peter Duda', fmId: 222 }], [k(1, 'Ondrej Duda', null, 111)]).size).toBe(0);
+  });
+});
+
+describe('transfersLookOurs', () => {
+  const ours = (c: string) => c === 'Maccabi Haifa';
+  const rows = (n: number, club = 'Elsewhere') => Array.from({ length: n }, () => ({ club }));
+  it("drops another club's list: nobody known, or a move from / to our club", () => {
+    expect(transfersLookOurs(rows(16), 0, 30, ours)).toBe(false);
+    expect(transfersLookOurs(rows(16), 2, 30, ours)).toBe(false);
+    expect(transfersLookOurs([...rows(3), { club: 'Maccabi Haifa' }], 4, 30, ours)).toBe(false);
+  });
+  it('keeps ours, and any list while the save knows too few players to tell', () => {
+    expect(transfersLookOurs(rows(16), 4, 30, ours)).toBe(true);
+    expect(transfersLookOurs(rows(16), 0, 5, ours)).toBe(true);
   });
 });

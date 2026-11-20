@@ -321,9 +321,72 @@ namespace FMMatchData.Core
             return changed;
         }
 
+        /// <summary>
+        /// Whose Transfer History this is (0.23.14). FM27's screen names no club — any club's list read
+        /// like ours, and the user's Tracker filled with other clubs' signings. The rows decide: a list
+        /// with a move from / to OUR club is another club's (ours never names us), and once the save
+        /// knows 11 players (its squad, former players, who played) a quarter of the list — one at
+        /// least — must be among them. A save that knows fewer can't tell and keeps the list.
+        /// </summary>
+        public static bool TransfersLookOurs(History h, string saveKey, IEnumerable<(string Name, string? FullName, string? Club)> rows)
+        {
+            var list = rows.ToList();
+            if (list.Count == 0) return true;
+            var club = h.Saves.FirstOrDefault(x => x.Key == saveKey)?.Club;
+            if (!string.IsNullOrEmpty(club) && list.Any(t => !string.IsNullOrEmpty(t.Club) && ClubKey.Same(t.Club!, club!))) return false;
+            var names = new HashSet<string>();
+            foreach (var sq in h.Squads.Where(x => x.SaveKey == saveKey))
+                foreach (var p in sq.Players.Select(x => (x.Name, x.FullName)).Concat(sq.Former.Select(x => (x.Name, x.FullName))))
+                {
+                    if (Norm(p.Name).Length > 0) names.Add(Norm(p.Name));
+                    if (p.FullName != null && Norm(p.FullName).Length > 0) names.Add(Norm(p.FullName));
+                }
+            // match rows carry a report's name — often the surname alone
+            var played = new HashSet<string>();
+            foreach (var p in h.Matches.Where(m => m.SaveKey == saveKey).SelectMany(m => m.Players))
+            {
+                if (Norm(p.Name).Length > 0) played.Add(Norm(p.Name));
+                if (p.FullName != null && Norm(p.FullName).Length > 0) names.Add(Norm(p.FullName));
+            }
+            if (names.Count + played.Count < 11) return true;
+            bool Hit(string? n)
+            {
+                var k = Norm(n);
+                if (k.Length == 0) return false;
+                if (names.Contains(k) || played.Contains(k)) return true;
+                var last = k.Split(' ').Last();
+                return last != k && played.Contains(last);
+            }
+            var hits = list.Count(t => Hit(t.Name) || Hit(t.FullName));
+            return hits >= 1 && hits * 4 >= list.Count;
+        }
+
+        /// <summary>
+        /// Takes out the transfers of other clubs' lists stored before 0.23.14: each read (rows
+        /// stored in the same few seconds) is judged as a whole by <see cref="TransfersLookOurs"/>.
+        /// Rows without a read time (an import) stay.
+        /// </summary>
+        public static int DropForeignTransfers(History h)
+        {
+            var gone = 0;
+            foreach (var batch in h.Transfers.Where(t => t.ReadAt is { Length: >= 18 }).GroupBy(t => (t.SaveKey, t.ReadAt![..18])).ToList())
+            {
+                // judged without the squad's former list being fed by these very rows: names only
+                if (TransfersLookOurs(h, batch.Key.SaveKey, batch.Select(t => (t.Name, t.FullName, t.Club)))) continue;
+                foreach (var t in batch.ToList()) { h.Transfers.Remove(t); gone++; }
+            }
+            return gone;
+        }
+
         public static StandingsResult ApplyTransfers(History h, string saveKey, TransferHistory screen, string? today)
         {
             var r = new StandingsResult();
+            if (!TransfersLookOurs(h, saveKey, screen.Transfers.Select(t => (t.Name, t.FullName, t.Club))))
+            {
+                r.Status = "unchanged";
+                r.Log = $"transfers: another club's list ({screen.Transfers.Count} moves, e.g. {screen.Transfers[0].Name}) — not stored";
+                return r;
+            }
             var season = screen.Season ?? Store.SeasonOf(today);
             var added = new List<StoredTransfer>();
             foreach (var t in screen.Transfers)

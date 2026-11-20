@@ -884,6 +884,15 @@ insensitive key) — so the card, team page and report all find the meetings.
   FM. By itself a run never starts under the Tracker (`TrackerWindow.
   IsOpen`; one in progress stops) nor for a report without a date.
   0.23.13: nor on INS while the Tracker is open (it only moved the mouse).
+  **Whose transfers** (0.23.14): FM27's Transfer History names no club,
+  so every club's list opened in FM was stored as ours. A list with a
+  move from / to OUR club is another club's, and once the save knows 11
+  players a quarter of the list (one at least) must be among them
+  (`Squads.TransfersLookOurs`; the app's `transfersLookOurs` in
+  `importTransfersScreen`, no plugin change). `Squads.
+  DropForeignTransfers` takes the stored ones out once (`history.repairs`
+  "transfers-foreign": each read judged whole by its `readAt`). Rows the
+  APP already stored from another club's list are not cleaned up.
   0.21.4: FM27's Transfer History rows carry no `UniqueId`, so a face needs
   the id from somewhere else — a player loaned straight out was skipped by
   the squad read (`Squads.Away`) and had none. His id is now kept among the
