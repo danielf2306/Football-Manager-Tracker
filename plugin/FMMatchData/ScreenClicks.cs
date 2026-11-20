@@ -120,8 +120,7 @@ namespace FMMatchData
                 var before = new HashSet<IntPtr>(shown.Select(t => t.Ptr));
                 var anchor = shown.FirstOrDefault(t => t.Text == current).El;
                 if (anchor == null) { Plugin.Log.LogInfo($"Clicks: the dropdown showing \"{current}\" is gone — stopped"); yield break; }
-                GameUi.PointerDown(anchor); yield return 40;
-                GameUi.PointerUp(anchor); yield return 220;
+                GameUi.Click(anchor); yield return 220;
                 var options = Texts(root).Where(t => !before.Contains(t.Ptr) && t.Text.Length is > 1 and < 40).ToList();
                 if (views == null)
                 {
@@ -138,12 +137,10 @@ namespace FMMatchData
                 if (option == null)
                 {
                     Plugin.Log.LogInfo($"Clicks: \"{want}\" isn't in the open list — closing it");
-                    GameUi.PointerDown(anchor); yield return 40;
-                    GameUi.PointerUp(anchor); yield return 150;
+                    GameUi.Click(anchor); yield return 150;
                     yield break;
                 }
-                GameUi.PointerDown(option); yield return 40;
-                GameUi.PointerUp(option); yield return 330;
+                GameUi.Click(option); yield return 330;
                 current = want;
                 if (done) yield break;
                 Read($"view \"{want}\"");
@@ -175,8 +172,7 @@ namespace FMMatchData
                 for (var attempt = 0; attempt < 2 && options.Count == 0; attempt++)
                 {
                     // (a first click may only close the other tile's list: once more)
-                    GameUi.PointerDown(anchor); yield return 40;
-                    GameUi.PointerUp(anchor); yield return 280;
+                    GameUi.Click(anchor); yield return 280;
                     options = Texts(root).Where(t => !before.Contains(t.Ptr) && t.Text.Length is > 1 and < 60).ToList();
                 }
                 if (options.Count == 0)
@@ -190,12 +186,10 @@ namespace FMMatchData
                 if (stats.El == null)
                 {
                     // The other club's tile (or no "… Stats" view): closed again, as it was.
-                    GameUi.PointerDown(anchor); yield return 40;
-                    GameUi.PointerUp(anchor); yield return 200;
+                    GameUi.Click(anchor); yield return 200;
                     continue;
                 }
-                GameUi.PointerDown(stats.El); yield return 40;
-                GameUi.PointerUp(stats.El); yield return 500;
+                GameUi.Click(stats.El); yield return 500;
                 Read($"\"{stats.Text}\"");
                 yield return 500;
                 Read($"\"{stats.Text}\" (again)");   // FM fills the ratings a moment after the rows
@@ -209,8 +203,7 @@ namespace FMMatchData
             else if (HasAdvancedStats()) Plugin.Log.LogInfo("Clicks: the advanced stats are on screen already");
             else
             {
-                GameUi.PointerDown(button); yield return 40;
-                GameUi.PointerUp(button); yield return 450;
+                GameUi.Click(button); yield return 450;
                 if (!HasAdvancedStats()) { yield return 500; }
                 if (!HasAdvancedStats()) Plugin.Log.LogInfo($"Clicks: \"{StatsButton}\" didn't open (no advanced stats after the click)");
                 else
@@ -220,8 +213,7 @@ namespace FMMatchData
                     var advanced = Texts(root).FirstOrDefault(t => t.Text == AdvancedTab).El;
                     if (advanced != null)
                     {
-                        GameUi.PointerDown(advanced); yield return 40;
-                        GameUi.PointerUp(advanced); yield return 450;
+                        GameUi.Click(advanced); yield return 450;
                         Read("View Stats · Advanced Stats");
                     }
                     // 0.23.4: closed with its own X (Esc was sent before and FM27 stayed on the
@@ -236,8 +228,7 @@ namespace FMMatchData
                     {
                         if (!WindowOpen()) break;
                         tried.Add(GameUi.Name(x).Length > 0 ? GameUi.Name(x) : "(unnamed)");
-                        GameUi.PointerDown(x); yield return 40;
-                        GameUi.PointerUp(x); yield return 450;
+                        GameUi.Click(x); yield return 450;
                     }
                     var byX = !WindowOpen();
                     if (WindowOpen() && GetForegroundWindow() == GameWindow())
@@ -286,9 +277,7 @@ namespace FMMatchData
                 {
                     if (how == "events")
                     {
-                        GameUi.PointerMoveAt(title.El, 12); yield return 90;
-                        GameUi.PointerDownAt(title.El, 12); yield return 40;
-                        GameUi.PointerUpAt(title.El, 12);
+                        GameUi.Click(title.El, 12);
                     }
                     else
                     {
@@ -319,8 +308,7 @@ namespace FMMatchData
                 {
                     var el = Texts(root).FirstOrDefault(t => t.Text == name).El;
                     if (el == null) { Plugin.Log.LogInfo($"Clicks: no \"{name}\" tab on the Player Stats screen"); continue; }
-                    GameUi.PointerDown(el); yield return 40;
-                    GameUi.PointerUp(el); yield return 650;
+                    GameUi.Click(el); yield return 650;
                     Read($"Player Stats · {name}", statsOnly: true);
                     yield return 450;
                     Read($"Player Stats · {name} (again)", statsOnly: true);
@@ -331,15 +319,14 @@ namespace FMMatchData
                 var level = Texts(root).Where(t => t.Text == StatsTabs[0]).Select(t => GameUi.Top(t.El)).DefaultIfEmpty(float.NaN).First();
                 var firstTab = Texts(root).Where(t => t.Text == ViewLabel)
                     .OrderBy(t => float.IsNaN(level) ? 0 : Math.Abs(GameUi.Top(t.El) - level)).Select(t => t.El).FirstOrDefault();
-                if (firstTab != null) { GameUi.PointerDown(firstTab); yield return 40; GameUi.PointerUp(firstTab); yield return 400; }
+                if (firstTab != null) { GameUi.Click(firstTab); yield return 400; }
                 // Out again the way the user leaves it: FM's back arrow, top left of the screen.
                 var left = new List<string>();
                 foreach (var arrow in BackArrows())
                 {
                     if (!StatsScreenOpen()) break;
                     left.Add(GameUi.Name(arrow).Length > 0 ? GameUi.Name(arrow) : "(unnamed)");
-                    GameUi.PointerDown(arrow); yield return 40;
-                    GameUi.PointerUp(arrow); yield return 800;
+                    GameUi.Click(arrow); yield return 800;
                 }
                 Plugin.Log.LogInfo(StatsScreenOpen()
                     ? $"Clicks: Player Stats — {read} tabs read; the back arrow didn't leave the screen (clicked: {(left.Count == 0 ? "nothing found top left" : string.Join(", ", left))}) — FM stays on it"
