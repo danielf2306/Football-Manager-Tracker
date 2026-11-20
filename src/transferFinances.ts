@@ -49,3 +49,30 @@ export function transferBelongsToSave(row: { save_id?: number | null; season_id?
   if (row.season_id != null) return scope.seasonIds.has(Number(row.season_id));
   return !scope.elsewhere;
 }
+
+/* ── one move, one ledger row ───────────────────────────────────────────
+   Merging two player rows moves both rows' transfers onto the kept one, so
+   a signing read for each of them ("Lonwijk", "Nigel Lonwijk") ended up
+   listed two or three times — and its fee counted as many times. */
+
+export interface LedgerRow {
+  id: number; player_id: number; save_id?: number | null; season_id?: number | null;
+  season_label?: string | null; transfer_type?: string | null; club?: string | null; fee?: string | null;
+}
+
+/** The ids of rows repeating another row's move — same player, save, season,
+ *  type and club. The row with a fee stays, then the oldest. A row naming no
+ *  season is never taken for a repeat. */
+export function duplicateTransferIds(rows: LedgerRow[]): number[] {
+  const text = (v: unknown) => String(v ?? '').trim().toLowerCase();
+  const kept = new Map<string, LedgerRow>();
+  const drop: number[] = [];
+  for (const r of [...rows].sort((a, b) => Number(a.id) - Number(b.id))) {
+    if (r.season_id == null && !text(r.season_label)) continue;
+    const key = [r.player_id, r.save_id ?? '', r.season_id ?? '', r.season_id == null ? text(r.season_label) : '', text(r.transfer_type), text(r.club)].join('|');
+    const first = kept.get(key);
+    if (!first) { kept.set(key, r); continue; }
+    if (!text(first.fee) && text(r.fee)) { drop.push(Number(first.id)); kept.set(key, r); } else drop.push(Number(r.id));
+  }
+  return drop.sort((a, b) => a - b);
+}

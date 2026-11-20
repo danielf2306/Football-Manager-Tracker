@@ -179,6 +179,12 @@ Notes:
   the edit sheet (`/api/players/:id/transfers`) share the rule — keep them
   the same — and the season list's money badge counts the season's own rows
   (`seasonPlayerFinances`).
+- **One move, one ledger row**: merging two player rows moves both rows'
+  transfers onto the kept one, so a signing each had was listed (and its
+  fee counted) twice. Every merge path and the boot run
+  `dropRepeatedTransfers()` (server.ts; pure `duplicateTransferIds`,
+  `src/transferFinances.ts` — same player, save, season, type, club; rows
+  naming no season are never dropped).
 - Seasons link to a save via `tenure_id` (there is **no** direct `season.save_id`).
 - Foreign keys are not enforced by SQLite by default — clean up dependent rows explicitly when deleting.
 

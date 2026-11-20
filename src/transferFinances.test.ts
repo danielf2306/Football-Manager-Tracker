@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { seasonPlayerFinances, transferBelongsToSave, type SaveScope } from './transferFinances';
+import { seasonPlayerFinances, transferBelongsToSave, duplicateTransferIds, type LedgerRow, type SaveScope } from './transferFinances';
 
 describe('seasonPlayerFinances', () => {
   it('counts only the season\'s own rows', () => {
@@ -40,5 +40,34 @@ describe('transferBelongsToSave', () => {
   it('shows a row with neither only for a player of this save alone', () => {
     expect(transferBelongsToSave({ save_id: null, season_id: null }, here)).toBe(false);
     expect(transferBelongsToSave({}, { ...here, elsewhere: false })).toBe(true);
+  });
+});
+
+describe('duplicateTransferIds', () => {
+  const row = (id: number, o: Partial<LedgerRow> = {}): LedgerRow => ({
+    id, player_id: 7, save_id: 3, season_id: 40, season_label: '26/27', transfer_type: 'Bought', club: 'Wolverhampton', fee: '€500K', ...o,
+  });
+
+  it('keeps one row of a move repeated by a player merge', () => {
+    expect(duplicateTransferIds([row(1), row(2), row(3, { club: ' wolverhampton ' })])).toEqual([2, 3]);
+  });
+
+  it('keeps the row that has a fee', () => {
+    expect(duplicateTransferIds([row(1, { fee: null }), row(2)])).toEqual([1]);
+  });
+
+  it('leaves different moves alone', () => {
+    expect(duplicateTransferIds([
+      row(1), row(2, { player_id: 8 }), row(3, { save_id: 4 }), row(4, { season_id: 41 }),
+      row(5, { transfer_type: 'Loan' }), row(6, { club: 'Lille' }),
+    ])).toEqual([]);
+  });
+
+  it('never drops rows that name no season', () => {
+    expect(duplicateTransferIds([row(1, { season_id: null, season_label: null }), row(2, { season_id: null, season_label: '' })])).toEqual([]);
+  });
+
+  it('matches season-less rows by their label', () => {
+    expect(duplicateTransferIds([row(1, { season_id: null }), row(2, { season_id: null }), row(3, { season_id: null, season_label: '27/28' })])).toEqual([2]);
   });
 });
