@@ -836,6 +836,17 @@ insensitive key) — so the card, team page and report all find the meetings.
   link, which answers only a click on the link under the pointer: the
   pointer is now MOVED onto the text first (`GameUi.PointerMoveAt`, a few
   points in from the label's left) and clicked there.
+  0.23.7 (fourth run): all six tabs of the Player Stats screen are read —
+  but the screen opened only when the user clicked the title himself;
+  events sent into the panel (with a pointer move, at several points) do
+  nothing to FM's text links, which follow the REAL mouse. After one try
+  with events the real pointer is put on the title and the real button
+  pressed (`RealMouseDown` — only when FM's own window, found by class
+  `UnityWndClass`, is in front: `MainWindowHandle` can be BepInEx's
+  console, which made every "is FM in front" check fail; the pointer is
+  put back). The screen is left as the user leaves it: FM's back arrow,
+  the small element top left of the screen (`BackArrows`), checked by the
+  "Set Pieces" tab being gone.
   0.21.4: FM27's Transfer History rows carry no `UniqueId`, so a face needs
   the id from somewhere else — a player loaned straight out was skipped by
   the squad read (`Squads.Away`) and had none. His id is now kept among the

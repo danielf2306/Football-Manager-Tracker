@@ -240,7 +240,7 @@ namespace FMMatchData
                         GameUi.PointerUp(x); yield return 450;
                     }
                     var byX = !WindowOpen();
-                    if (WindowOpen() && GetForegroundWindow() == System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle)
+                    if (WindowOpen() && GetForegroundWindow() == GameWindow())
                     {
                         keybd_event(0x1B, 0, 0, UIntPtr.Zero);
                         yield return 30;
@@ -266,27 +266,39 @@ namespace FMMatchData
             // move onto the text first, and the middle of the label isn't on the text. So the
             // pointer is moved onto the title a little in from its left, then clicked there; a few
             // points along the text are tried until the table is up.
-            var titles = Texts(root).Where(t => Plain(t.Text) == PlayerStatsTab || Plain(t.Text).EndsWith(" " + PlayerStatsTab, StringComparison.Ordinal)).ToList();
+            // 0.23.7 (fourth run): none of that opened it — it came up only when the user clicked
+            // himself. FM's text links look at where the REAL mouse is, so events sent into the
+            // panel can't reach them. After one try with events, the real pointer is put on the
+            // title and the real button pressed (only when FM is the window in front; the pointer
+            // goes back where it was). The tile's own title — the longest text — is tried first.
+            var titles = Texts(root).Where(t => Plain(t.Text) == PlayerStatsTab || Plain(t.Text).EndsWith(" " + PlayerStatsTab, StringComparison.Ordinal))
+                .OrderByDescending(t => Plain(t.Text).Length).Take(3).ToList();
             var tableUp = false;
             if (titles.Count == 0) Plugin.Log.LogInfo($"Clicks: no \"{PlayerStatsTab}\" title to open on this report");
             foreach (var title in titles)
             {
-                foreach (var at in new[] { 10f, 28f, 55f, -1f })
+                foreach (var how in new[] { "events", "mouse", "mouse-middle" })
                 {
-                    if (at < 0) { GameUi.PointerDown(title.El); yield return 40; GameUi.PointerUp(title.El); }
+                    if (how == "events")
+                    {
+                        GameUi.PointerMoveAt(title.El, 12); yield return 90;
+                        GameUi.PointerDownAt(title.El, 12); yield return 40;
+                        GameUi.PointerUpAt(title.El, 12);
+                    }
                     else
                     {
-                        GameUi.PointerMoveAt(title.El, at); yield return 90;
-                        GameUi.PointerDownAt(title.El, at); yield return 40;
-                        GameUi.PointerUpAt(title.El, at);
+                        if (!RealMouseDown(title.El, how == "mouse" ? 14 : -1)) { Plugin.Log.LogInfo("Clicks: FM isn't the window in front — the real mouse isn't used"); break; }
+                        yield return 70;
+                        RealMouseUp(); yield return 120;
+                        RealMouseBack();
                     }
                     // FM takes a moment to put the table up — wait for the table itself.
-                    for (var i = 0; i < 5 && !tableUp; i++)
+                    for (var i = 0; i < 4 && !tableUp; i++)
                     {
                         yield return 500;
                         tableUp = Read("Player Stats", statsOnly: true);
                     }
-                    if (tableUp) { Plugin.Log.LogInfo($"Clicks: \"{Plain(title.Text)}\" opened the Player Stats screen (clicked {(at < 0 ? "its middle" : at + " px in")})"); break; }
+                    if (tableUp) { Plugin.Log.LogInfo($"Clicks: \"{title.Text}\" opened the Player Stats screen ({how})"); break; }
                 }
                 if (tableUp) break;
             }
@@ -314,18 +326,18 @@ namespace FMMatchData
                 var firstTab = Texts(root).Where(t => t.Text == ViewLabel)
                     .OrderBy(t => float.IsNaN(level) ? 0 : Math.Abs(GameUi.Top(t.El) - level)).Select(t => t.El).FirstOrDefault();
                 if (firstTab != null) { GameUi.PointerDown(firstTab); yield return 40; GameUi.PointerUp(firstTab); yield return 400; }
-                if (GetForegroundWindow() == System.Diagnostics.Process.GetCurrentProcess().MainWindowHandle)
+                // Out again the way the user leaves it: FM's back arrow, top left of the screen.
+                var left = new List<string>();
+                foreach (var arrow in BackArrows())
                 {
-                    keybd_event(0x1B, 0, 0, UIntPtr.Zero);
-                    yield return 30;
-                    keybd_event(0x1B, 0, 2, UIntPtr.Zero);
-                    yield return 600;
-                    var still = _treeNow != null && PlayerStatsParser.Parse(Bindings.Parse(BindPath.Collect(_treeNow, _keep))) != null;
-                    Plugin.Log.LogInfo(still
-                        ? $"Clicks: Player Stats — {read} tabs read; Esc didn't leave the screen, FM stays on it"
-                        : $"Clicks: Player Stats — {read} tabs read, back on the report");
+                    if (!StatsScreenOpen()) break;
+                    left.Add(GameUi.Name(arrow).Length > 0 ? GameUi.Name(arrow) : "(unnamed)");
+                    GameUi.PointerDown(arrow); yield return 40;
+                    GameUi.PointerUp(arrow); yield return 800;
                 }
-                else Plugin.Log.LogInfo($"Clicks: Player Stats — {read} tabs read; FM isn't the window in front, so it stays on that screen");
+                Plugin.Log.LogInfo(StatsScreenOpen()
+                    ? $"Clicks: Player Stats — {read} tabs read; the back arrow didn't leave the screen (clicked: {(left.Count == 0 ? "nothing found top left" : string.Join(", ", left))}) — FM stays on it"
+                    : $"Clicks: Player Stats — {read} tabs read, back on the report (\"{left.LastOrDefault()}\")");
                 yield break;
             }
 
@@ -335,6 +347,99 @@ namespace FMMatchData
             if (viewLabels == 1) foreach (var wait in Views(root, ViewLabel)) yield return wait;
             else if (viewLabels > 1) Plugin.Log.LogInfo($"Clicks: {viewLabels} \"{ViewLabel}\" dropdowns on screen — which is yours can't be told, none is touched");
         }
+
+        /// <summary>The Player Stats screen is the one on show: its last tab is on screen.</summary>
+        private static bool StatsScreenOpen() => Texts(null!).Any(t => t.Text == StatsTabs[StatsTabs.Length - 1]);
+
+        /// <summary>
+        /// FM's back arrow: the small elements in the top left corner of the screen (the first 5% of
+        /// its width, 10% of its height). One named "back" / "prev" comes first, then the leftmost.
+        /// </summary>
+        private static List<object> BackArrows()
+        {
+            var found = new List<(object El, float X, bool Named)>();
+            foreach (var root in GameUi.Roots())
+            {
+                var r = Box(root);
+                if (r.W < 400 || r.H < 300) continue;
+                foreach (var e in GameUi.FindAll(root, x =>
+                {
+                    if (!GameUi.OnScreen(x) || GameUi.TextOf(x) != null || TrackerWindow.Owns(x) || HeadToHead.Owns(x)) return false;
+                    var b = Box(x);
+                    if (b.W < 16 || b.W > 80 || b.H < 16 || b.H > 80) return false;
+                    var cx = b.X + b.W / 2; var cy = b.Y + b.H / 2;
+                    return cx > r.X && cx < r.X + r.W * 0.05f && cy > r.Y && cy < r.Y + r.H * 0.10f;
+                }, 8000))
+                {
+                    var n = GameUi.Name(e);
+                    found.Add((e, Box(e).X, n.IndexOf("back", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("prev", StringComparison.OrdinalIgnoreCase) >= 0));
+                }
+            }
+            return found.OrderByDescending(f => f.Named).ThenBy(f => f.X).Select(f => f.El).Take(3).ToList();
+        }
+
+        // ── the real mouse (text links only answer it) ──
+
+        [StructLayout(LayoutKind.Sequential)] private struct Pt { public int X, Y; }
+        [StructLayout(LayoutKind.Sequential)] private struct Rc { public int L, T, R, B; }
+        private delegate bool EnumProc(IntPtr hwnd, IntPtr l);
+        [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc f, IntPtr l);
+        [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder s, int n);
+        [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hwnd, out Rc r);
+        [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr hwnd, ref Pt p);
+        [DllImport("user32.dll")] private static extern bool GetCursorPos(out Pt p);
+        [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
+        [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+
+        private static IntPtr _gameWindow;
+        private static Pt _cursorWas;
+
+        /// <summary>FM's own window (the process also owns BepInEx's console, which MainWindowHandle may name instead).</summary>
+        private static IntPtr GameWindow()
+        {
+            if (_gameWindow != IntPtr.Zero) return _gameWindow;
+            var me = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+            EnumWindows((h, _) =>
+            {
+                GetWindowThreadProcessId(h, out var pid);
+                if (pid != me) return true;
+                var name = new System.Text.StringBuilder(64);
+                GetClassName(h, name, 64);
+                if (name.ToString() != "UnityWndClass") return true;
+                _gameWindow = h;
+                return false;
+            }, IntPtr.Zero);
+            return _gameWindow;
+        }
+
+        /// <summary>
+        /// The real pointer onto the element (<paramref name="fromLeft"/> pixels in, or its middle when
+        /// negative) and the left button down. False — and nothing done — unless FM is the window in front.
+        /// </summary>
+        private static bool RealMouseDown(object el, float fromLeft)
+        {
+            var hwnd = GameWindow();
+            if (hwnd == IntPtr.Zero || GetForegroundWindow() != hwnd || !GetClientRect(hwnd, out var client)) return false;
+            var panel = Box(GameUi.TopOf(el));
+            var b = Box(el);
+            if (panel.W <= 0 || panel.H <= 0 || b.W <= 0) return false;
+            var x = fromLeft < 0 ? b.X + b.W / 2 : b.X + Math.Min(fromLeft, Math.Max(1, b.W - 2));
+            var p = new Pt
+            {
+                X = (int)Math.Round((x - panel.X) * (client.R - client.L) / panel.W),
+                Y = (int)Math.Round((b.Y + b.H / 2 - panel.Y) * (client.B - client.T) / panel.H),
+            };
+            if (!ClientToScreen(hwnd, ref p)) return false;
+            GetCursorPos(out _cursorWas);
+            SetCursorPos(p.X, p.Y);
+            mouse_event(0x0001, 0, 0, 0, UIntPtr.Zero);   // a move in place, so FM sees the pointer arrive
+            mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);   // left button down
+            return true;
+        }
+
+        private static void RealMouseUp() => mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+        private static void RealMouseBack() => SetCursorPos(_cursorWas.X, _cursorWas.Y);
 
         private const string AdvancedTab = "Advanced Stats";
 
