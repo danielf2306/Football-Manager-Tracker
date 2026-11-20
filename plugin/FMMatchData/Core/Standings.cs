@@ -123,6 +123,17 @@ namespace FMMatchData.Core
             var competition = screen.Competition!;
             var bracket = h.Brackets.FirstOrDefault(b => b.SaveKey == saveKey && b.Season == season && b.Competition == competition);
             var before = bracket?.Ties ?? new List<BracketTie>();
+            // 0.23.16 (the user's call): a tree is kept only for a competition the club plays in — it is
+            // in this round, already in the stored tree, in the cup's group tables, or has a match in
+            // the competition this season. Tables are still kept whoever plays in them.
+            if (club.Length > 0)
+            {
+                bool In(IEnumerable<BracketTie> ties) => ties.Any(t => ClubKey.Same(t.HomeTeam, club) || (t.AwayTeam != null && ClubKey.Same(t.AwayTeam, club)));
+                var plays = In(screen.Ties!) || In(before)
+                    || h.Matches.Any(m => m.SaveKey == saveKey && Store.SeasonOf(m.Date) == season && Competitions.Normalize((m.Competition ?? "").Trim()) == competition)
+                    || h.Tables.Any(t => t.SaveKey == saveKey && t.Season == season && t.Competition == competition && t.Rows.Any(r => ClubKey.Same(r.Team, club)));
+                if (!plays) return new StandingsResult { Log = $"{competition} {Brackets.RoundLabel(screen.Key!)}: {club} doesn't play in it — not saved" };
+            }
             var merged = Brackets.Normalize(before.Where(t => t.RoundKey != screen.Key).Concat(screen.Ties!));
             if (merged == null) return new StandingsResult { Log = $"{competition}: no usable ties" };
             if (bracket != null && JsonSerializer.Serialize(bracket.Ties) == JsonSerializer.Serialize(merged))

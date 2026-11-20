@@ -900,8 +900,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   list row with an `InjuryDescription`) — now only players the save knows
   (`Injuries.Ours`, 11+ known ids; `DropForeign` repairs once) — and the
   schedule — one listing OUR club as the opponent is another club's
-  (`Fixtures.Apply`). Still stored whoever plays in them (the user's
-  call): UEFA league-phase tables, cup groups and knockout trees.
+  (`Fixtures.Apply`). The user's call (0.23.16): tables (UEFA league
+  phase, cup groups) are stored whoever plays in them; a knockout tree
+  only for a competition the club plays in — in the round, the stored
+  tree, the cup's groups or a match of the season (`Standings.
+  ApplyKnockout`).
   0.21.4: FM27's Transfer History rows carry no `UniqueId`, so a face needs
   the id from somewhere else — a player loaned straight out was skipped by
   the squad read (`Squads.Away`) and had none. His id is now kept among the
