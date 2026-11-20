@@ -19,6 +19,37 @@ namespace FMMatchData.Core
 
         private static string Ymd(DateTime d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+        /// <summary>
+        /// FM ids known to be the save's own players — its squad (also who left) and who played its
+        /// matches; null while fewer than 11 are known (too few to tell whose list this is).
+        /// </summary>
+        private static HashSet<long>? OurIds(History h, string saveKey)
+        {
+            var ids = new HashSet<long>(h.Matches.Where(m => m.SaveKey == saveKey).SelectMany(m => m.Players).Where(p => p.FmId > 0).Select(p => (long)p.FmId!.Value));
+            foreach (var s in h.Squads.Where(x => x.SaveKey == saveKey))
+            {
+                foreach (var p in s.Players) if (p.FmId > 0) ids.Add(p.FmId);
+                foreach (var p in s.Former) if (p.FmId > 0) ids.Add(p.FmId);
+            }
+            return ids.Count >= 11 ? ids : null;
+        }
+
+        /// <summary>
+        /// The injuries of OUR players among a screen's rows (0.23.15): any list row with an injury
+        /// was stored — another club's squad list or medical page made its injured players ours.
+        /// </summary>
+        public static List<ScreenInjury> Ours(History h, string saveKey, List<ScreenInjury> screen) =>
+            OurIds(h, saveKey) is { } ids ? screen.Where(i => ids.Contains(i.FmId)).ToList() : screen;
+
+        /// <summary>One-off repair: stored injuries of players the save doesn't know. How many went.</summary>
+        public static int DropForeign(History h)
+        {
+            var gone = 0;
+            foreach (var save in h.Injuries.Select(i => i.SaveKey).Distinct().ToList())
+                if (OurIds(h, save) is { } ids) gone += h.Injuries.RemoveAll(i => i.SaveKey == save && !ids.Contains(i.FmId));
+            return gone;
+        }
+
         public static StandingsResult Apply(History h, string saveKey, List<ScreenInjury> screen, string? today)
         {
             var r = new StandingsResult();

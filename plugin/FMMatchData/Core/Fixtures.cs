@@ -29,6 +29,10 @@ namespace FMMatchData.Core
     {
         public static StandingsResult Apply(History h, string saveKey, Schedule schedule)
         {
+            // 0.23.15: a schedule that lists OUR club as the opponent is another club's fixture list.
+            var club = h.Saves.FirstOrDefault(x => x.Key == saveKey)?.Club;
+            if (!string.IsNullOrEmpty(club) && schedule.Fixtures.Any(f => ClubKey.Same(f.Opponent, club!)))
+                return new StandingsResult { Log = $"schedule: another club's fixtures ({club} is listed as the opponent) — not stored" };
             var upcoming = schedule.Fixtures.Where(f => !f.Played && (schedule.GameDate == null || string.CompareOrdinal(f.Date, schedule.GameDate) >= 0)).ToList();
             if (upcoming.Count == 0) return new StandingsResult { Log = "schedule: no upcoming fixtures" };
             var from = upcoming[0].Date;
