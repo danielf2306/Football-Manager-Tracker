@@ -42,7 +42,7 @@ namespace FMKitPicker
             try
             {
                 harmony.Patch(_lookup, postfix: new HarmonyMethod(typeof(KitSwap).GetMethod(nameof(After), BindingFlags.Static | BindingFlags.NonPublic)));
-                Plugin.Log.LogInfo("[swap] kit texture lookup hooked");
+                Plugin.Log.LogInfo($"[swap] kit texture lookup hooked (FM's kit types: {string.Join(", ", Enum.GetNames(_kitEnum))})");
             }
             catch (Exception e) { Plugin.Log.LogError("[swap] could not hook the kit texture lookup: " + e.Message); }
             HookLocker(harmony);
@@ -147,11 +147,30 @@ namespace FMKitPicker
             return -1;
         }
 
-        private static void After(long teamID, ref string resourceID, ref bool __result)
+        private static void After(long teamID, ref string resourceID, ref bool __result, object[] __args)
         {
             if (_inside) return;
             try
             {
+                // 0.12.8: every lookup FM makes, once per club and kit type — does it ever ask for a keeper?
+                var kitType = __args.Length > 1 ? __args[1]?.ToString() ?? "?" : "?";
+                lock (Logged)
+                    if (Logged.Add((teamID, "asked" + kitType)))
+                        Plugin.Log.LogInfo($"[swap] FM looked up team {teamID}'s {kitType} kit texture → {(__result ? resourceID : "none")}");
+                // A keeper kit type (if FM has one): the club's keeper texture.
+                if (kitType.IndexOf("goal", StringComparison.OrdinalIgnoreCase) >= 0 || kitType.IndexOf("gk", StringComparison.OrdinalIgnoreCase) >= 0
+                    || kitType.IndexOf("keeper", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    if (GkProbe.KeeperResource(teamID) is { } keeper && keeper != resourceID)
+                    {
+                        resourceID = keeper;
+                        __result = true;
+                        lock (Logged)
+                            if (Logged.Add((teamID, "gk" + keeper)))
+                                Plugin.Log.LogInfo($"[swap] team {teamID}'s keeper: {keeper}");
+                    }
+                    return;
+                }
                 var want = Wanted(teamID);
                 if (want < 0 || want > 2) return;
                 var id = LicensedId(teamID, want);

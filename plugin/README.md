@@ -308,6 +308,14 @@ SendOnKey = true         # מקש ההעתקה שולח גם את המסך הנ�
 - **בדיקה לפני ההחלפה:** הפלאגין לא מחליף לחולצה ש-FM לא מכיר (`[swap] … isn't registered with FM`), ובמקרה כזה נשארת החולצה של FM.
 - **בלוג:** מה ש-FM ביקש ומה קיבל (`[swap] team …`), חדר ההלבשה (`[swap] dressing room: team …, FM's kit …, chosen …`), וקבוצה שלחבילה שלה אין רשומה ב-`config.xml` לחלק מהטקסטורות (`[images] club 1093's pack: no config.xml record for home, away …`).
 
+### חולצת השוער במשחק (0.12.8)
+
+בלוגים של המשתמש הקוד שמלביש את השוער לא רץ אף פעם: FM לא עבר דרך הפונקציה היחידה שהפלאגין חיבר אליה (`_CreateKitAndCopyToTextureArray_d__41`). מעכשיו הפלאגין מתחבר לכל פונקציה של `MatchCharacterFactory`, ולכל coroutine שלה, שמקבלים את ההגדרות של השחקן (`MatchCharacterSetup`). שוער שעובר דרך אחת מהן מקבל את טקסטורת השוער של הקבוצה.
+
+- **בלוג:** איזו פונקציה FM באמת הפעיל (`[gk-probe] FM builds a character through …`). כל חיפוש של טקסטורת ערכה (`[swap] FM looked up team … kit texture → …`). סוגי הערכות של FM, בשורת ההתקנה.
+- **אם FM מחפש בחיפוש הזה גם ערכת שוער** (סוג ערכה עם goal / gk / keeper בשם), התשובה היא טקסטורת השוער של הקבוצה.
+- **הקובץ `BepInEx\FMKitPicker\gk-probe-api.txt`:** כל הפונקציות וה-coroutines של `MatchCharacterFactory`. אם גם זה לא תפס את השוער, הקובץ מראה איפה לחפש בפעם הבאה.
+
 ## FMStadiumCamera (FM27)
 
 `plugin/FMStadiumCamera` — a small, separate plugin for custom stadium models
