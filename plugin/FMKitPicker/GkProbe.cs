@@ -84,6 +84,23 @@ namespace FMKitPicker
                 try { harmony.Patch(moveNext, prefix: list); ListsOf[t] = lists; hooked.Add($"{t.Name}[{string.Join(", ", lists.Select(x => x.Name))}]"); }
                 catch (Exception e) { Plugin.Log.LogWarning($"[gk-probe] could not hook {t.Name}: {e.Message}"); }
             }
+            // 0.12.13: FM ignores a keeper's licensed texture (0.12.11 set it on both keepers and they
+            // still wore colours), so once CreateKits is done the keeper's texture is put on his kit
+            // slot with FM's own ApplyLicensedKit — the call FM makes for an outfield licensed kit.
+            var kits = factory.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic).FirstOrDefault(t => t.Name.Contains("_CreateKits_d__"));
+            var kitsMove = kits?.GetMethod("MoveNext", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            _apply = factory.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).FirstOrDefault(m => m.Name == "ApplyLicensedKit" && m.GetParameters().Length == 4);
+            _getTexture = factory.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance).FirstOrDefault(m => m.Name == "GetLicensedKitTexture" && m.GetParameters().Length == 1);
+            if (kitsMove != null && _apply != null)
+            {
+                try
+                {
+                    harmony.Patch(kitsMove, postfix: new HarmonyMethod(typeof(GkProbe).GetMethod(nameof(KitsStepped), BindingFlags.Static | BindingFlags.NonPublic)));
+                    hooked.Add($"{kits!.Name} (keeper kits put on with ApplyLicensedKit)");
+                }
+                catch (Exception e) { Plugin.Log.LogWarning($"[gk-probe] could not hook the end of {kits!.Name}: {e.Message}"); }
+            }
+            else Plugin.Log.LogInfo("[gk-probe] CreateKits / ApplyLicensedKit not found — keepers keep FM's kit");
             try { System.IO.File.WriteAllText(System.IO.Path.Combine(Plugin.OutDir, "gk-probe-api.txt"), api.ToString()); } catch { }
             Plugin.Log.LogInfo(hooked.Count == 0
                 ? "[gk-probe] no factory routine carries a character setup — keepers keep FM's kit (see gk-probe-api.txt)"
@@ -145,6 +162,53 @@ namespace FMKitPicker
             catch (Exception e) { _failed = true; Plugin.Log.LogWarning("[gk-probe] " + (e.InnerException ?? e).Message); }
         }
 
+        private static MethodInfo? _apply, _getTexture;
+        /// <summary>The keeper resources set this match → the texture file each one names.</summary>
+        private static readonly System.Collections.Generic.Dictionary<string, string?> Dressed = new();
+
+        /// <summary>
+        /// After a CreateKits step: once it has finished (MoveNext false), every keeper whose setup
+        /// carries one of our keeper resources gets that texture on his kit slot (ApplyLicensedKit:
+        /// FM's texture if it loaded it, else the PNG read from disk; his own number texture).
+        /// </summary>
+        private static void KitsStepped(object __instance, bool __result)
+        {
+            if (__result) return;
+            try
+            {
+                var factory = Refl.Get(__instance, "__4__this");
+                var desc = Refl.Get(__instance, "_renderTextureDescriptor_5__3");
+                var chars = Refl.Items(Refl.Get(__instance, "characters")).ToList();
+                var numbers = Refl.Items(Refl.Get(__instance, "_numberTextures_5__5")).ToList();
+                if (factory == null || desc == null || _apply == null) { Once("[keeper] CreateKits finished, but its factory / texture layout can't be read — keepers keep FM's kit"); return; }
+                for (var i = 0; i < chars.Count; i++)
+                {
+                    var item = chars[i];
+                    if (item == null) continue;
+                    var setup = Refl.Get(item, "Setup");
+                    if (setup == null || !true.Equals(Refl.Get(setup, "IsGoalkeeper"))) continue;
+                    var resource = Refl.Get(setup, "licensedTextureResourceID") as string;
+                    string? file;
+                    lock (Dressed) if (resource == null || !Dressed.TryGetValue(resource, out file)) continue;
+                    var slot = Convert.ToInt32(Refl.Get(item, "KitTextureIndex") ?? -1);
+                    var number = Refl.Get(setup, "shirtNumber");
+                    object? tex = null;
+                    try { tex = _getTexture?.Invoke(factory, new object[] { resource }); } catch { tex = null; }
+                    var from = "FM's";
+                    if (tex == null || !Ui.Alive(tex)) { tex = Ui.Texture(file); from = "the file"; }
+                    object? num = numbers.Count == chars.Count ? numbers[i] : slot >= 0 && slot < numbers.Count ? numbers[slot] : null;
+                    if (tex == null || slot < 0 || num == null || !Ui.Alive(num))
+                    {
+                        Once($"[keeper] no.{number}: can't put on {resource} — texture {(tex == null ? "missing" : "ok")}, slot {slot}, number texture {(num == null ? "missing" : "ok")} ({numbers.Count} for {chars.Count} characters)");
+                        continue;
+                    }
+                    _apply.Invoke(factory, new[] { tex, slot, desc, num });
+                    Once($"[keeper] no.{number}: {resource} put on kit slot {slot} with ApplyLicensedKit ({from} texture)");
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[keeper] putting the keeper kits on (FM's stay): " + (e.InnerException ?? e).Message); }
+        }
+
         /// <summary>FM's per-character setup (MatchCharacterSetup): the type with licensedTextureResourceID.</summary>
         private static bool IsSetup(Type t)
         {
@@ -153,7 +217,7 @@ namespace FMKitPicker
         }
 
         /// <summary>A new match: log again.</summary>
-        public static void Reset() { _logged = 0; lock (Calls) Calls.Clear(); lock (Said) Said.Clear(); FmResources.Forget(); }
+        public static void Reset() { _logged = 0; lock (Calls) Calls.Clear(); lock (Said) Said.Clear(); lock (Dressed) Dressed.Clear(); FmResources.Forget(); }
 
         
         /// <summary>A keeper whose chosen kit is his club's own texture gets it as his licensed kit.</summary>
@@ -203,6 +267,7 @@ namespace FMKitPicker
                 Plugin.Log.LogInfo("[keeper] the keeper's setup can't be written — his colour kit stays");
                 return false;
             }
+            lock (Dressed) Dressed[resource] = KitImages.Texture3dOf(team, kind);
             Once($"[keeper] team {team}'s keeper (no.{number}) in his club texture '{resource}' ({via})");
             return true;
         }

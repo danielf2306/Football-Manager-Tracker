@@ -1321,6 +1321,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   copy, and only the first was coloured (2D dots, walk-out line-up, team
   talk kept FM's colours) — `KitOverride.Before` now writes the chosen
   kit / keeper colours into every component's setup.
+  0.12.13: FM ignores a keeper's `licensedTextureResourceID` (both keepers
+  still wore colour kits in 0.12.12). A postfix on `_CreateKits_d__43.
+  MoveNext` (when it returns false) CALLS — never hooks — FM's
+  `ApplyLicensedKit(texture, KitTextureIndex, _renderTextureDescriptor_5__3,
+  number texture)` for each keeper whose setup holds a resource GkProbe set
+  (`GetLicensedKitTexture`, else the PNG via `Ui.Texture`).
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs
