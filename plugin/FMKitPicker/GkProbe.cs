@@ -31,8 +31,8 @@ namespace FMKitPicker
         /// <summary>
         /// 0.12.8: in the user's FM27 the one routine hooked until 0.12.7 never ran (no keeper was ever
         /// dressed, no slot ever logged). Now every coroutine of MatchCharacterFactory that carries a
-        /// MatchCharacterSetup is hooked, and every factory method taking one; what FM really calls is
-        /// logged, and the factory's API is written to gk-probe-api.txt.
+        /// MatchCharacterSetup is hooked (_CreateMatchCharacter, _RenderPendingKits …); what FM really
+        /// runs is logged, and the factory's API is written to gk-probe-api.txt.
         /// </summary>
         public static void Install(Harmony harmony)
         {
@@ -42,19 +42,14 @@ namespace FMKitPicker
             var api = new System.Text.StringBuilder();
             api.AppendLine($"# FM Kit Picker {PluginInfo.Version} — {factory.FullName}, {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             var step = new HarmonyMethod(typeof(GkProbe).GetMethod(nameof(Step), BindingFlags.Static | BindingFlags.NonPublic));
-            var call = new HarmonyMethod(typeof(GkProbe).GetMethod(nameof(Call), BindingFlags.Static | BindingFlags.NonPublic));
             var hooked = new System.Collections.Generic.List<string>();
 
+            // 0.12.9: methods are only LISTED, never hooked — 0.12.8's prefix on the factory's methods
+            // crashed FM (RandomiseCharacter takes the setup by reference; Il2CppInterop's
+            // trampoline read it as an object → AccessViolation). Only coroutines (objects) are hooked.
             api.AppendLine("## methods");
             foreach (var m in factory.GetMethods(all))
-            {
-                var ps = m.GetParameters();
-                api.AppendLine($"  {m.ReturnType.Name} {m.Name}({string.Join(", ", ps.Select(x => x.ParameterType.Name + " " + x.Name))})");
-                if (m.IsAbstract || m.ContainsGenericParameters || m.Name.StartsWith("get_") || m.Name.StartsWith("set_")) continue;
-                if (!ps.Any(x => IsSetup(x.ParameterType))) continue;
-                try { harmony.Patch(m, prefix: call); hooked.Add(m.Name); }
-                catch (Exception e) { Plugin.Log.LogWarning($"[gk-probe] could not hook {m.Name}: {e.Message}"); }
-            }
+                api.AppendLine($"  {m.ReturnType.Name} {m.Name}({string.Join(", ", m.GetParameters().Select(x => x.ParameterType.Name + " " + x.Name))})");
             api.AppendLine("## nested types");
             foreach (var t in factory.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
             {
@@ -79,29 +74,8 @@ namespace FMKitPicker
             return t.GetProperty("licensedTextureResourceID") != null || t.GetField("licensedTextureResourceID") != null;
         }
 
-        /// <summary>A factory method handed a character setup: logged, and a keeper's setup dressed in place.</summary>
-        private static void Call(MethodBase __originalMethod, object[] __args)
-        {
-            if (_failed) return;
-            try
-            {
-                var name = __originalMethod.Name;
-                int n;
-                lock (Calls) { Calls.TryGetValue(name, out n); Calls[name] = ++n; }
-                if (n == 1) Plugin.Log.LogInfo($"[gk-probe] FM builds a character through {name}");
-                for (var i = 0; i < __args.Length; i++)
-                {
-                    var setup = __args[i];
-                    if (setup == null || !IsSetup(setup.GetType())) continue;
-                    if (Dress(setup, name)) __args[i] = setup;
-                    LogSlot(name, setup);
-                }
-            }
-            catch (Exception e) { _failed = true; Plugin.Log.LogWarning("[gk-probe] " + (e.InnerException ?? e).Message); }
-        }
-
         /// <summary>A new match: log again.</summary>
-        public static void Reset() { _logged = 0; lock (Calls) Calls.Clear(); FmResources.Forget(); }
+        public static void Reset() { _logged = 0; lock (Calls) Calls.Clear(); lock (Said) Said.Clear(); FmResources.Forget(); }
 
         
         /// <summary>A keeper whose chosen kit is his club's own texture gets it as his licensed kit.</summary>
@@ -125,13 +99,13 @@ namespace FMKitPicker
             }
             else
             {
-                Plugin.Log.LogInfo($"[keeper] {(homeSide ? "home" : "away")} keeper (no.{number}): the match's kits aren't known yet — his kit stays FM's");
+                Once($"[keeper] {(homeSide ? "home" : "away")} keeper (no.{number}): the match's kits aren't known yet — his kit stays FM's");
                 return false;
             }
             var kind = TextureFor(team, keeperKit);
             if (kind == null)
             {
-                Plugin.Log.LogInfo($"[keeper] team {team}'s keeper (no.{number}): the chosen keeper kit is {(keeperKit == null ? "FM's (Auto)" : "'" + keeperKit.Source + "' colours")}" +
+                Once($"[keeper] team {team}'s keeper (no.{number}): the chosen keeper kit is {(keeperKit == null ? "FM's (Auto)" : "'" + keeperKit.Source + "' colours")}" +
                                    " and the club has no 3D keeper texture in those colours — FM builds it from colours");
                 return false;
             }
@@ -139,7 +113,7 @@ namespace FMKitPicker
             var resource = tried.FirstOrDefault(Exists);
             if (resource == null)
             {
-                Plugin.Log.LogInfo($"[keeper] team {team}: FM has no keeper texture '{kind}' registered (tried {string.Join(", ", tried)}) — his colour kit stays." +
+                Once($"[keeper] team {team}: FM has no keeper texture '{kind}' registered (tried {string.Join(", ", tried)}) — his colour kit stays." +
                                    $" Texture file: {KitImages.Texture3dOf(team, kind) ?? "none"}");
                 return false;
             }
@@ -151,7 +125,7 @@ namespace FMKitPicker
                 Plugin.Log.LogInfo("[keeper] the keeper's setup can't be written — his colour kit stays");
                 return false;
             }
-            Plugin.Log.LogInfo($"[keeper] team {team}'s keeper (no.{number}) in his club texture '{resource}' ({via})");
+            Once($"[keeper] team {team}'s keeper (no.{number}) in his club texture '{resource}' ({via})");
             return true;
         }
 
@@ -202,8 +176,10 @@ namespace FMKitPicker
             if (_failed) return;
             try
             {
-                if (Convert.ToInt32(Refl.Get(__instance, "__1__state") ?? -1) != 0) return;
                 if (!SetupOf.TryGetValue(__instance.GetType(), out var prop)) return;
+                // A routine's own setup (characterSetup) is dressed as it starts; a setup it holds in a
+                // local (_RenderPendingKits' _characterSetup_5__2, one per pending kit) at every step.
+                if (prop.Name == "characterSetup" && Convert.ToInt32(Refl.Get(__instance, "__1__state") ?? -1) != 0) return;
                 var setup = prop.GetValue(__instance);
                 if (setup == null) return;
                 var name = __instance.GetType().Name;
@@ -214,11 +190,20 @@ namespace FMKitPicker
                 {
                     if (prop.CanWrite) prop.SetValue(__instance, setup); // the setup is a copy: write it back into the routine
                     var check = Refl.Get(prop.GetValue(__instance), "licensedTextureResourceID") as string;
-                    if (string.IsNullOrEmpty(check)) Plugin.Log.LogInfo($"[keeper] … but {name}'s setup still reads '{check}'");
+                    if (string.IsNullOrEmpty(check)) Once($"[keeper] … but {name}'s setup still reads '{check}'");
                 }
                 LogSlot(name, setup);
             }
             catch (Exception e) { _failed = true; Plugin.Log.LogWarning("[gk-probe] " + (e.InnerException ?? e).Message); }
+        }
+
+        private static readonly System.Collections.Generic.HashSet<string> Said = new();
+
+        /// <summary>A keeper line once per match — a routine can run its step many times.</summary>
+        private static void Once(string line)
+        {
+            lock (Said) if (!Said.Add(line)) return;
+            Plugin.Log.LogInfo(line);
         }
 
         private static void LogSlot(string via, object setup)
