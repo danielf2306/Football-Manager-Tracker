@@ -1304,6 +1304,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   struct by ref; only coroutine MoveNexts are hooked now (methods are just
   listed in gk-probe-api.txt). `_RenderPendingKits` keeps its setup in a
   local, so it is dressed at every step; `[keeper]` lines log once a match.
+  0.12.10: `__args` on the lookup postfix (0.12.8) made the plugin's own
+  `LicensedId` invoke come back empty, so no chosen kit was swapped. It's
+  gone; `LicensedId` falls back to `kit3d_<team>_<kit>` and the swap to
+  FM's own answer with the wanted kit (`KitSwap.Sibling`), each only when
+  FM's registry has it. In the user's FM27 no factory coroutine builds a
+  keeper (only `_CreateManager` / `_ApplyArmband` ran) — still open.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs

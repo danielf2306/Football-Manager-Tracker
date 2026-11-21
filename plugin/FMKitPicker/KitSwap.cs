@@ -79,11 +79,12 @@ namespace FMKitPicker
                 var team = Convert.ToInt64(Refl.Get(locker, "KitTeamUniqueID") ?? 0);
                 var want = Wanted(team);
                 var current = Convert.ToInt32(Refl.Get(locker, "KitType") ?? -1);
-                lock (Logged)
-                    if (Logged.Add((team, $"locker{current}/{want}")))
-                        Plugin.Log.LogInfo($"[swap] dressing room: team {team}, FM's kit {(current is >= 0 and <= 2 ? KitNames[current] : current.ToString())}, " +
-                                           (want < 0 ? "no kit chosen for this club" : "chosen " + KitNames[want]) +
-                                           (want >= 0 ? $" (texture {LicensedId(team, want) ?? "none"})" : ""));
+                bool first;
+                lock (Logged) first = Logged.Add((team, $"locker{current}/{want}"));
+                if (first)
+                    Plugin.Log.LogInfo($"[swap] dressing room: team {team}, FM's kit {(current is >= 0 and <= 2 ? KitNames[current] : current.ToString())}, " +
+                                       (want < 0 ? "no kit chosen for this club" : "chosen " + KitNames[want]) +
+                                       (want >= 0 ? $" (texture {LicensedId(team, want) ?? "none"})" : ""));
                 if (want < 0 || current == want) return;
                 var p = locker.GetType().GetProperty("_KitType_k__BackingField") ?? locker.GetType().GetProperty("KitType");
                 if (p == null) return;
@@ -147,34 +148,23 @@ namespace FMKitPicker
             return -1;
         }
 
-        private static void After(long teamID, ref string resourceID, ref bool __result, object[] __args)
+        // 0.12.9 → 0.12.10: no __args here. With it (0.12.8) the plugin's own call of the lookup
+        // (LicensedId) came back empty — "no licensed texture" for kits FM itself found a moment later.
+        private static void After(long teamID, ref string resourceID, ref bool __result)
         {
             if (_inside) return;
             try
             {
-                // 0.12.8: every lookup FM makes, once per club and kit type — does it ever ask for a keeper?
-                var kitType = __args.Length > 1 ? __args[1]?.ToString() ?? "?" : "?";
+                var asked = __result ? resourceID : "none";
                 lock (Logged)
-                    if (Logged.Add((teamID, "asked" + kitType)))
-                        Plugin.Log.LogInfo($"[swap] FM looked up team {teamID}'s {kitType} kit texture → {(__result ? resourceID : "none")}");
-                // A keeper kit type (if FM has one): the club's keeper texture.
-                if (kitType.IndexOf("goal", StringComparison.OrdinalIgnoreCase) >= 0 || kitType.IndexOf("gk", StringComparison.OrdinalIgnoreCase) >= 0
-                    || kitType.IndexOf("keeper", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    if (GkProbe.KeeperResource(teamID) is { } keeper && keeper != resourceID)
-                    {
-                        resourceID = keeper;
-                        __result = true;
-                        lock (Logged)
-                            if (Logged.Add((teamID, "gk" + keeper)))
-                                Plugin.Log.LogInfo($"[swap] team {teamID}'s keeper: {keeper}");
-                    }
-                    return;
-                }
+                    if (Logged.Add((teamID, "asked" + asked)))
+                        Plugin.Log.LogInfo($"[swap] FM looked up team {teamID}'s kit texture → {asked}");
                 var want = Wanted(teamID);
                 if (want < 0 || want > 2) return;
-                var id = LicensedId(teamID, want);
                 var was = __result ? resourceID : "(none)";
+                // FM's own answer names the club's textures (kit3d_1093_home): the wanted kit is the
+                // same name with its kit, when FM's registry has it.
+                var id = LicensedId(teamID, want) ?? Sibling(__result ? resourceID : null, want);
                 if (id == null)
                 {
                     lock (Logged)
@@ -202,6 +192,16 @@ namespace FMKitPicker
             catch (Exception e) { Plugin.Log.LogWarning("[swap] (FM's own kit stays): " + e.Message); }
         }
 
+        private static readonly Regex KitSuffix = new(@"_(home|away|third)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        /// <summary>kit3d_1093_home → kit3d_1093_third for kit 2, if FM's registry knows it; else null.</summary>
+        internal static string? Sibling(string? fmId, int kit)
+        {
+            if (string.IsNullOrEmpty(fmId) || kit < 0 || kit > 2 || !KitSuffix.IsMatch(fmId)) return null;
+            var id = KitSuffix.Replace(fmId, "_" + KitFiles[kit]);
+            return id == fmId || FmResources.Exists(id) == true ? id : null;
+        }
+
         /// <summary>A new match: FM is asked again and every swap logged again.</summary>
         public static void Reset()
         {
@@ -221,9 +221,17 @@ namespace FMKitPicker
                     var args = new object?[] { team, Enum.Parse(_kitEnum, KitNames[kit]), null };
                     _inside = true;
                     try { if ((bool)_lookup.Invoke(null, args)!) id = args[2]?.ToString(); }
-                    catch { id = null; }
+                    catch (Exception e)
+                    {
+                        id = null;
+                        lock (Logged)
+                            if (Logged.Add((team, "invoke")))
+                                Plugin.Log.LogWarning($"[swap] asking FM for team {team}'s kit textures failed: {(e.InnerException ?? e).Message}");
+                    }
                     finally { _inside = false; }
                 }
+                // The name FM gives a club's kits (kit3d_<id>_<kit>), when its registry has it.
+                if (id == null && FmResources.Exists($"kit3d_{team}_{KitFiles[kit]}") == true) id = $"kit3d_{team}_{KitFiles[kit]}";
                 Ids[(team, kit)] = id;
                 return id;
             }
