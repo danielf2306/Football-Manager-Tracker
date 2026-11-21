@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.12.11";
+        public const string Version = "0.12.12";
     }
 
     /// <summary>
@@ -298,6 +298,7 @@ namespace FMKitPicker
         internal static int Wanted(string v) => Array.IndexOf(KitNames, v); // -1 = Auto
 
         private static readonly HashSet<long> Learnt = new();
+        private static int _coloured;
 
         private static void Before(object[] __args)
         {
@@ -325,7 +326,25 @@ namespace FMKitPicker
 
                 // 0.5: the kit type stays FM's — KitSwap answers FM's texture lookup with the chosen kit.
                 var myTeam = userTeam == 1 ? awayId : homeId;
-                if (!firstCall) return; // once per match (15 components initialise)
+                if (!firstCall)
+                {
+                    // 0.12.12: every match component is handed its OWN copy of the setup, and until
+                    // now only the first got the chosen kit's colours — the 2D match's dots, the
+                    // walk-out line-up and the team talk kept FM's. Each one is coloured now.
+                    if (my < 0 && opp < 0 && myGk < 0 && oppGk < 0) return;
+                    var mf = userTeam == 1 ? "awayTeamKit" : "homeTeamKit";
+                    var of = userTeam == 1 ? "homeTeamKit" : "awayTeamKit";
+                    var changed = KitColours(env, mf, my, ChosenLook(myTeam, my));
+                    changed |= KitColours(env, of, opp, ChosenLook(opponent, opp));
+                    changed |= GoalkeeperColours(env, mf, myGk, myTeam);
+                    changed |= GoalkeeperColours(env, of, oppGk, opponent);
+                    if (!changed) return;
+                    (setup.GetType().GetProperty("_Environment_k__BackingField") ?? setup.GetType().GetProperty("Environment"))?.SetValue(setup, env);
+                    var n = System.Threading.Interlocked.Increment(ref _coloured);
+                    Plugin.Log.LogInfo($"[kits] chosen kit colours written into match component setup #{n + 1}");
+                    return;
+                }
+                _coloured = 0;
                 KitSwap.MatchMyTeam = myTeam;
                 KitSwap.MatchOpponent = opponent;
                 KitSwap.MatchMyHome = userTeam != 1;
