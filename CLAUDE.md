@@ -1310,6 +1310,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   FM's own answer with the wanted kit (`KitSwap.Sibling`), each only when
   FM's registry has it. In the user's FM27 no factory coroutine builds a
   keeper (only `_CreateManager` / `_ApplyArmband` ran) — still open.
+  0.12.11 (the user's gk-probe-api.txt): FM27 builds players in bulk —
+  `_CreateMatchCharacters_d__37._prepared_5__3` (PreparedCharacter
+  objects, `.Setup`) and `_CreateKits_d__43.characters` (Player). `GkProbe.
+  ListStep` hooks those coroutines and dresses each keeper's setup ON the
+  object (read, Dress, write back) before the kits load; an item type
+  without a setup property logs its property names.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs
