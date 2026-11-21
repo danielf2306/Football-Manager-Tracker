@@ -61,10 +61,88 @@ namespace FMKitPicker
                 try { harmony.Patch(moveNext, prefix: step); SetupOf[t] = setup; hooked.Add($"{t.Name}.{setup.Name}"); }
                 catch (Exception e) { Plugin.Log.LogWarning($"[gk-probe] could not hook {t.Name}: {e.Message}"); }
             }
+            // 0.12.11: FM27 builds a match's players in bulk — CreateMatchCharacters keeps every prepared
+            // character (PreparedCharacter.Setup) in _prepared_5__3, then CreateKits gets the built
+            // players (characters) and loads their licensed kits. Both lists hold OBJECTS, so a keeper's
+            // setup is dressed on the object itself before the kits are loaded.
+            var list = new HarmonyMethod(typeof(GkProbe).GetMethod(nameof(ListStep), BindingFlags.Static | BindingFlags.NonPublic));
+            foreach (var t in factory.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic))
+            {
+                if (SetupOf.ContainsKey(t)) continue;
+                var moveNext = t.GetMethod("MoveNext", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                if (moveNext == null) continue;
+                var lists = t.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                    .Where(x => x.PropertyType.IsGenericType && x.PropertyType.Name.StartsWith("Il2CppReferenceArray")
+                                && x.PropertyType.GetGenericArguments()[0] is { } e && (e.Name == "Player" || SetupProp(e) != null))
+                    .ToList();
+                if (lists.Count == 0) continue;
+                foreach (var l in lists)
+                {
+                    var e = l.PropertyType.GetGenericArguments()[0];
+                    api.AppendLine($"## {t.Name}.{l.Name}: {e.FullName} — {string.Join(", ", e.GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(x => x.PropertyType.Name + " " + x.Name))}");
+                }
+                try { harmony.Patch(moveNext, prefix: list); ListsOf[t] = lists; hooked.Add($"{t.Name}[{string.Join(", ", lists.Select(x => x.Name))}]"); }
+                catch (Exception e) { Plugin.Log.LogWarning($"[gk-probe] could not hook {t.Name}: {e.Message}"); }
+            }
             try { System.IO.File.WriteAllText(System.IO.Path.Combine(Plugin.OutDir, "gk-probe-api.txt"), api.ToString()); } catch { }
             Plugin.Log.LogInfo(hooked.Count == 0
                 ? "[gk-probe] no factory routine carries a character setup — keepers keep FM's kit (see gk-probe-api.txt)"
                 : $"[gk-probe] watching the match kits being built: {string.Join(", ", hooked)} (FM's API → gk-probe-api.txt)");
+        }
+
+        private static readonly System.Collections.Generic.Dictionary<Type, System.Collections.Generic.List<PropertyInfo>> ListsOf = new();
+        private static readonly System.Collections.Generic.Dictionary<Type, PropertyInfo?> ItemSetup = new();
+
+        /// <summary>A type's own writable MatchCharacterSetup property (PreparedCharacter.Setup), or null.</summary>
+        private static PropertyInfo? SetupProp(Type t) =>
+            t.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+             .FirstOrDefault(x => IsSetup(x.PropertyType) && x.CanRead && x.CanWrite);
+
+        /// <summary>
+        /// Each step of a routine holding a list of characters: every keeper's setup on those objects
+        /// gets his club's texture (Dress skips anyone already dressed or not a keeper).
+        /// </summary>
+        private static void ListStep(object __instance)
+        {
+            if (_failed) return;
+            try
+            {
+                if (!ListsOf.TryGetValue(__instance.GetType(), out var lists)) return;
+                var routine = __instance.GetType().Name;
+                foreach (var l in lists)
+                {
+                    foreach (var item in Refl.Items(l.GetValue(__instance)))
+                    {
+                        if (item == null) continue;
+                        var t = item.GetType();
+                        PropertyInfo? prop;
+                        lock (ItemSetup)
+                            if (!ItemSetup.TryGetValue(t, out prop))
+                            {
+                                ItemSetup[t] = prop = SetupProp(t);
+                                Plugin.Log.LogInfo(prop != null
+                                    ? $"[gk-probe] {routine}.{l.Name}: each {t.Name} holds its setup in .{prop.Name}"
+                                    : $"[gk-probe] {routine}.{l.Name}: {t.Name} has no setup of its own — props: " +
+                                      string.Join(", ", t.GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(x => x.PropertyType.Name + " " + x.Name).Take(40)));
+                            }
+                        if (prop == null) continue;
+                        var setup = prop.GetValue(item);
+                        if (setup == null) continue;
+                        var via = $"{routine}.{l.Name}";
+                        int n;
+                        lock (Calls) { Calls.TryGetValue(via, out n); Calls[via] = ++n; }
+                        if (n == 1) Plugin.Log.LogInfo($"[gk-probe] FM builds the characters through {via}");
+                        if (Dress(setup, via))
+                        {
+                            prop.SetValue(item, setup); // the setup is a copy: put it back on the object
+                            var back = Refl.Get(prop.GetValue(item), "licensedTextureResourceID") as string;
+                            Once($"[keeper] {via}: the {t.Name} now reads '{back ?? "?"}'");
+                        }
+                        LogSlot(via, setup);
+                    }
+                }
+            }
+            catch (Exception e) { _failed = true; Plugin.Log.LogWarning("[gk-probe] " + (e.InnerException ?? e).Message); }
         }
 
         /// <summary>FM's per-character setup (MatchCharacterSetup): the type with licensedTextureResourceID.</summary>
