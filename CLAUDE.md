@@ -1298,6 +1298,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   writes the factory's API to `gk-probe-api.txt`, and logs which path FM
   used. `KitSwap` logs each licensed lookup (club + kit type) and answers
   a keeper kit type with `GkProbe.KeeperResource`.
+  0.12.9: hooking the factory's METHODS crashed FM (AccessViolation in
+  `RandomiseCharacter`, which takes the setup by ref — Il2CppInterop's
+  trampoline read it as an object). Never hook a method taking an IL2CPP
+  struct by ref; only coroutine MoveNexts are hooked now (methods are just
+  listed in gk-probe-api.txt). `_RenderPendingKits` keeps its setup in a
+  local, so it is dressed at every step; `[keeper]` lines log once a match.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs

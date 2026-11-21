@@ -316,6 +316,10 @@ SendOnKey = true         # מקש ההעתקה שולח גם את המסך הנ�
 - **אם FM מחפש בחיפוש הזה גם ערכת שוער** (סוג ערכה עם goal / gk / keeper בשם), התשובה היא טקסטורת השוער של הקבוצה.
 - **הקובץ `BepInEx\FMKitPicker\gk-probe-api.txt`:** כל הפונקציות וה-coroutines של `MatchCharacterFactory`. אם גם זה לא תפס את השוער, הקובץ מראה איפה לחפש בפעם הבאה.
 
+### קריסה ב-0.12.8, תוקנה ב-0.12.9
+
+גרסה 0.12.8 התחברה גם לפונקציות רגילות של `MatchCharacterFactory`. אחת מהן, `RandomiseCharacter`, מקבלת את ההגדרות של השחקן לפי reference, ו-FM קרס כשהשחקנים נבנו (`AccessViolationException`). מ-0.12.9 הפונקציות האלה רק נרשמות ב-`gk-probe-api.txt` ולא מחוברים אליהן. הפלאגין מתחבר רק ל-coroutines, שהם אובייקטים ובטוח להתחבר אליהם: `_CreateMatchCharacter`, `_RenderPendingKits`, `_CreateKitAndCopyToTextureArray` ועוד. ב-`_RenderPendingKits` ההגדרות של השחקן שמורות במשתנה מקומי, ולכן השוער מטופל בכל צעד שלה. כל שורת `[keeper]` נרשמת בלוג פעם אחת לכל משחק.
+
 ## FMStadiumCamera (FM27)
 
 `plugin/FMStadiumCamera` — a small, separate plugin for custom stadium models
