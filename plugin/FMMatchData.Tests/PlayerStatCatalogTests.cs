@@ -49,7 +49,7 @@ public class PlayerStatCatalogTests
         var key = blocks[0].Lines.Single();
         Assert.Equal(("Key passes", "6", "2.00 per 90"), (key.Text, key.Value, key.Sub));
         var passes = blocks[1].Lines.Single();
-        Assert.Equal(("60/80 · 75%", (string?)null), (passes.Value, passes.Sub));   // 180 minutes carry it: no per 90 yet
+        Assert.Equal(("60/80 · 75%", "30.00 per 90"), (passes.Value, passes.Sub));   // 180 minutes (≥90): per 90 shown
         Assert.Equal("Zebras", blocks[2].Lines.Single().Text);
         Assert.Equal("Passes completed", PlayerStatCatalog.Label("PassesCompleted"));
         Assert.Empty(PlayerStatCatalog.TotalsBlocks(new[] { P("X", 90, true, null) }));

@@ -489,7 +489,7 @@ namespace FMMatchData
                 Y = (int)Math.Round((b.Y + b.H / 2 - panel.Y) * (client.B - client.T) / panel.H),
             };
             if (!ClientToScreen(hwnd, ref p)) return false;
-            GetCursorPos(out _cursorWas);
+            if (!_aimed) { GetCursorPos(out _cursorWas); _aimed = true; }
             SetCursorPos(p.X, p.Y);
             mouse_event(0x0001, 0, 0, 0, UIntPtr.Zero);   // a move in place, so FM sees the pointer arrive
             mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);   // left button down

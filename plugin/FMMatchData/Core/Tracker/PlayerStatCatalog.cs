@@ -53,6 +53,8 @@ namespace FMMatchData.Core.Tracker
         private static readonly HashSet<string> Known = new(Groups.SelectMany(g => g.Defs).SelectMany(d => new[] { d.Key, d.Made, d.Tried }).Where(k => k != null)!
             .Append("PassCompletionPercentage")!);
 
+        private static readonly HashSet<string> NotSummed = new() { "PassCompletionPercentage", "SavesPercentage" };
+
         /// <summary>"PassesCompleted" → "Passes completed" (a key the catalogue doesn't know).</summary>
         public static string Label(string key)
         {
@@ -142,7 +144,7 @@ namespace FMMatchData.Core.Tracker
                 if (has.Count == 0) return null;
                 return (has.Sum(p => p.Stats![key]), has.Sum(p => p.Minutes ?? 0), has.Count);
             }
-            string? Per90((double Sum, int Minutes, int N) t) => t.Minutes >= 270 ? $"{TrackerBuilder.F2(t.Sum / t.Minutes * 90)} per 90" : null;
+            string? Per90((double Sum, int Minutes, int N) t) => t.Minutes >= 90 ? $"{TrackerBuilder.F2(t.Sum / t.Minutes * 90)} per 90" : null;
             foreach (var (group, defs) in Groups)
             {
                 var lines = new List<Line>();
@@ -162,13 +164,10 @@ namespace FMMatchData.Core.Tracker
                             Value = t != null ? $"{Num(made, "")}/{Num(t.Value.Sum, "")}" + (t.Value.Sum > 0 ? $" · {Math.Round(made / t.Value.Sum * 100, MidpointRounding.AwayFromZero).ToString("0", Inv)}%" : "") : Num(made, ""),
                         });
                     }
-                    else if (Total(d.Key) is { } v)
+                    else if (d.Key != null && !NotSummed.Contains(d.Key) && Total(d.Key) is { } v)
                     {
                         if (v.Sum > 0) any = true;
-                        // a percentage is averaged, never added up
-                        lines.Add(d.Fmt == "%"
-                            ? new Line { Text = d.Label, Value = Num(v.Sum / v.N, "%") }
-                            : new Line { Text = d.Label, Sub = Per90(v), Value = Num(v.Sum, d.Fmt) });
+                        lines.Add(new Line { Text = d.Label, Sub = Per90(v), Value = Num(v.Sum, d.Fmt) });
                     }
                 }
                 if (any) blocks.Add(Block.Lines_($"FM match stats · {group}", lines));
