@@ -320,6 +320,10 @@ SendOnKey = true         # מקש ההעתקה שולח גם את המסך הנ�
 
 גרסה 0.12.8 התחברה גם לפונקציות רגילות של `MatchCharacterFactory`. אחת מהן, `RandomiseCharacter`, מקבלת את ההגדרות של השחקן לפי reference, ו-FM קרס כשהשחקנים נבנו (`AccessViolationException`). מ-0.12.9 הפונקציות האלה רק נרשמות ב-`gk-probe-api.txt` ולא מחוברים אליהן. הפלאגין מתחבר רק ל-coroutines, שהם אובייקטים ובטוח להתחבר אליהם: `_CreateMatchCharacter`, `_RenderPendingKits`, `_CreateKitAndCopyToTextureArray` ועוד. ב-`_RenderPendingKits` ההגדרות של השחקן שמורות במשתנה מקומי, ולכן השוער מטופל בכל צעד שלה. כל שורת `[keeper]` נרשמת בלוג פעם אחת לכל משחק.
 
+### בחירת ערכה לשחקנים עובדת שוב (0.12.10)
+
+ב-0.12.8 נוסף לחיבור של הפלאגין לחיפוש הטקסטורות של FM פרמטר `__args`. מאז, כשהפלאגין עצמו שאל את FM ("איזו טקסטורה יש לקבוצה לערכה X"), התשובה חזרה ריקה. זה קרה גם כש-FM מצא את הטקסטורה בעצמו רגע אחר כך, ולכן ערכה שנבחרה בבוחר לא הוחלפה במשחק (`no licensed texture — FM's stays`). ב-0.12.10 הפרמטר הוסר. בנוסף, כשהשאלה חוזרת ריקה, הפלאגין בונה את השם מהתשובה של FM עצמו (`kit3d_1093_home` הופך ל-`kit3d_1093_third`), בתנאי ש-FM מכיר את השם הזה. כשהשאלה ל-FM נכשלת, הלוג אומר זאת.
+
 ## FMStadiumCamera (FM27)
 
 `plugin/FMStadiumCamera` — a small, separate plugin for custom stadium models
