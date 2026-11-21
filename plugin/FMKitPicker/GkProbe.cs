@@ -39,10 +39,9 @@ namespace FMKitPicker
         }
 
         /// <summary>A new match: log again.</summary>
-        public static void Reset() { _logged = 0; Known.Clear(); }
+        public static void Reset() { _logged = 0; FmResources.Forget(); }
 
-        private static readonly System.Collections.Generic.Dictionary<string, bool> Known = new();
-
+        
         /// <summary>A keeper whose chosen kit is his club's own texture gets it as his licensed kit.</summary>
         private static void DressKeeper(object routine, object setup)
         {
@@ -116,29 +115,7 @@ namespace FMKitPicker
             return same ?? (chosen == null ? kinds[0] : null);
         }
 
-        /// <summary>SI.Core.ResourcesSubsystem.ResourceExists(key, null) — false when it can't be asked.</summary>
-        private static bool Exists(string key)
-        {
-            if (Known.TryGetValue(key, out var known)) return known;
-            var found = false;
-            try
-            {
-                var type = Refl.FindType("SI.Core.ResourcesSubsystem");
-                var subsystem = type == null ? null : Ui.FindObjects(type).FirstOrDefault();
-                var method = type?.GetMethods(BindingFlags.Public | BindingFlags.Instance)
-                    .FirstOrDefault(x => x.Name == "ResourceExists" && x.GetParameters().Length == 2);
-                var objType = Refl.FindType("Il2CppSystem.Object");
-                if (subsystem != null && method != null && objType != null)
-                {
-                    var boxed = Activator.CreateInstance(objType, Il2CppInterop.Runtime.IL2CPP.ManagedStringToIl2Cpp(key));
-                    found = true.Equals(method.Invoke(subsystem, new[] { boxed, null }));
-                }
-                else Plugin.Log.LogInfo("[keeper] FM's resource registry not found — keepers keep their colour kits");
-            }
-            catch (Exception e) { Plugin.Log.LogWarning("[keeper] asking FM for " + key + ": " + (e.InnerException ?? e).Message); }
-            Known[key] = found;
-            return found;
-        }
+        private static bool Exists(string key) => FmResources.Exists(key) == true;
 
         private static void Step(object __instance)
         {

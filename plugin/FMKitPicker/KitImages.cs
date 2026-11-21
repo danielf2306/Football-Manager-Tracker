@@ -165,6 +165,15 @@ namespace FMKitPicker
                 }
             }
             _packResources = resources;
+            // What FM can load of each pack club: a texture no config.xml record maps is never painted by FM.
+            foreach (var team in _packTeams.OrderBy(t => t))
+            {
+                var kinds = textures.Keys.Where(k => k.Item1 == team).Select(k => k.Item2).OrderBy(k => k).ToList();
+                var unmapped = kinds.Where(k => !resources.ContainsKey((team, k))).ToList();
+                if (unmapped.Count > 0)
+                    Plugin.Log.LogWarning($"[images] club {team}'s pack: no config.xml record for {string.Join(", ", unmapped)} — FM can load only " +
+                                          (kinds.Count > unmapped.Count ? string.Join(", ", kinds.Except(unmapped)) : "none of them") + " from the pack");
+            }
             Plugin.Log.LogInfo($"[images] {textures.Count} 3D kit textures of {_packTeams.Count} clubs in the clubs' 3d folders under {Folder} ({watch.ElapsedMilliseconds} ms)" +
                                (_packTeams.Count > 0 ? " — these clubs use their own pack only: " + string.Join(", ", _packTeams.OrderBy(t => t).Take(20)) : ""));
         }
@@ -179,7 +188,7 @@ namespace FMKitPicker
         /// An older 3D layout (FMKitSwitcher's kits\3D, kits\GK; FM27_HEB\kits3d) that holds only clubs with
         /// their own pack would register the same kit3d_<id>_home… as the pack, and FM keeps one of the two.
         /// Its config.xml is renamed config.xml.fmkitpicker-off, so FM registers the pack's alone; it is
-        /// renamed back once the pack is gone or [Kits] PreferClubPacks is off. A folder with any other
+        /// renamed back once the pack is gone or [Kits] SetAsideOlderKits is off (the default since 0.12.7). A folder with any other
         /// club in it is left as it is (logged).
         /// </summary>
         private static void SetAsideOlderLayouts(bool on)
@@ -213,7 +222,7 @@ namespace FMKitPicker
                         if (File.Exists(cfg)) continue;
                         if (on && KitFiles.ShadowedByPacks(Directory.EnumerateFiles(dir, "*.png", SearchOption.AllDirectories).Select(Path.GetFileName)!, _packTeams)) continue;
                         File.Move(aside, cfg);
-                        Plugin.Log.LogInfo($"[images] {cfg} restored — " + (on ? "its clubs no longer have their own pack" : "PreferClubPacks is off"));
+                        Plugin.Log.LogInfo($"[images] {cfg} restored — " + (on ? "its clubs no longer have their own pack" : "FM loads its 3D kits again ([Kits] SetAsideOlderKits is off)"));
                     }
                 }
                 catch (Exception e) { Plugin.Log.LogWarning($"[images] setting aside the older 3D kits in {root}: " + e.Message); }
