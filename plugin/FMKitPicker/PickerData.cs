@@ -211,6 +211,7 @@ namespace FMKitPicker
         private static void OnMatchGone()
         {
             GkProbe.Reset();
+            KitSwap.Reset();
             MatchKits.Clear();
             if (Choice != null && ChoiceUsed) { Choice = null; ChoiceUsed = false; Plugin.Log.LogInfo("[picker] match over — the kit choice is back to Auto"); }
         }

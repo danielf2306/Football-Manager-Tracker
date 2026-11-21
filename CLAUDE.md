@@ -1283,6 +1283,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   only those (+ Auto) — FM's colour kits and the drawn alternatives are
   hidden; a remembered choice no longer offered falls back to Auto, and
   Auto with no texture in FM's colours wears the club's first keeper kit.
+  0.12.7: the set-aside is OFF by default (`[Kits] SetAsideOlderKits`,
+  new key — 0.12.1's `PreferClubPacks` is ignored): the older folders'
+  config.xml carried the outfield 3D kits a pack's 3d config may not
+  register, so the players came out blank (name + number only); every
+  `config.xml.fmkitpicker-off` is renamed back. `KitSwap` never answers
+  a kit3d id FM's registry doesn't know (`FmResources.Exists`, shared
+  with `GkProbe`), logs the dressing room's kit per club and match, and
+  `IndexPacks` warns about pack textures no config.xml record maps.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs
