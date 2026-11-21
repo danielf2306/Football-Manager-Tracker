@@ -328,6 +328,10 @@ SendOnKey = true         # מקש ההעתקה שולח גם את המסך הנ�
 
 הקובץ `gk-probe-api.txt` של המשתמש הראה ש-FM27 בונה את כל השחקנים של המשחק בבת אחת. `CreateMatchCharacters` שומר כל שחקן מוכן ברשימה `_prepared_5__3`, והגדרות השחקן נמצאות ב-`PreparedCharacter.Setup`. אחרי זה `CreateKits` מקבל את השחקנים שנבנו (`characters`) וטוען את הטקסטורות שלהם. שתי הרשימות מחזיקות אובייקטים, ולכן לפני שהטקסטורות נטענות הפלאגין שם את טקסטורת השוער של הקבוצה ישירות על האובייקט של השוער. לשתי הפונקציות האלה הפלאגין מתחבר דרך ה-coroutine, כמו ב-0.12.9, ולא דרך הפונקציה עצמה. בלוג: `[gk-probe] … holds its setup in .Setup`, ואחריו `[keeper] … in his club texture …` ו-`[keeper] …: the PreparedCharacter now reads '…'`.
 
+### צבעי הערכה בכל מסכי המשחק (0.12.12)
+
+ב-0.12.11 השוערים כבר קיבלו את הטקסטורה שלהם (`[keeper] … now reads 'kit3d_1093_gk_home'`), וגם הערכה השלישית שנבחרה עברה. אבל המשחק הדו-ממדי (העיגולים), מסך העלייה לדשא וה-Team Talk עדיין הציגו את הצבעים של FM. הסיבה: כל רכיב של המשחק מקבל עותק נפרד של הגדרות המשחק (`Initialise`), ועד עכשיו רק הרכיב הראשון קיבל את הצבעים של הערכה שנבחרה. מעכשיו כל רכיב מקבל אותם. בלוג: `[kits] chosen kit colours written into match component setup #N`.
+
 ## FMStadiumCamera (FM27)
 
 `plugin/FMStadiumCamera` — a small, separate plugin for custom stadium models

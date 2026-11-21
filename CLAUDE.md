@@ -1316,6 +1316,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   ListStep` hooks those coroutines and dresses each keeper's setup ON the
   object (read, Dress, write back) before the kits load; an item type
   without a setup property logs its property names.
+  It works: both keepers read `kit3d_<id>_gk_home` in the user's log.
+  0.12.12: each match component's `Initialise` gets its OWN MatchSetup
+  copy, and only the first was coloured (2D dots, walk-out line-up, team
+  talk kept FM's colours) — `KitOverride.Before` now writes the chosen
+  kit / keeper colours into every component's setup.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs
