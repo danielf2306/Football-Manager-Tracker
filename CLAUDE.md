@@ -1291,6 +1291,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   a kit3d id FM's registry doesn't know (`FmResources.Exists`, shared
   with `GkProbe`), logs the dressing room's kit per club and match, and
   `IndexPacks` warns about pack textures no config.xml record maps.
+  0.12.8: the keeper hook (`_CreateKitAndCopyToTextureArray_d__41`)
+  never ran in the user's FM27. `GkProbe` now hooks EVERY
+  MatchCharacterFactory coroutine with a MatchCharacterSetup property and
+  every factory method taking one (dressing the keeper in place),
+  writes the factory's API to `gk-probe-api.txt`, and logs which path FM
+  used. `KitSwap` logs each licensed lookup (club + kit type) and answers
+  a keeper kit type with `GkProbe.KeeperResource`.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs
