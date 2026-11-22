@@ -156,7 +156,9 @@ namespace FMKitPicker
             if (DateTime.Now < _nextBoard) return;
             _nextBoard = DateTime.Now.AddMilliseconds(150);
             var mine = MatchKits.Mine; var theirs = MatchKits.Theirs;
-            if (!ScreenWatch.MatchRunning || (mine == null && theirs == null)) return;
+            if (!ScreenWatch.MatchRunning || (mine == null && theirs == null)) { _pitch = null; _pitchPtr = IntPtr.Zero; _loggedDots = false; return; }
+            try { DotsTick(mine, theirs); }
+            catch (Exception e) { if (!_dotsFailed) { _dotsFailed = true; Plugin.Log.LogWarning("[paint] repainting the 2D match's dots failed (game unaffected): " + (e.InnerException ?? e).Message); } }
             try
             {
                 if (_scoreboard == null || !Ui.Attached(_scoreboard))
@@ -246,6 +248,78 @@ namespace FMKitPicker
         }
 
         private static bool _loggedBoard, _loggedReset;
+
+        // ── the 2D match's dots (0.12.17) ───────────────────────────────
+        // FMMatchSimulationWidget draws each player as a "circle" (class player-match-simulation-circle,
+        // FM's colour bound by an SIStyleSetter) with his KitNumber beside it — FM's kit colours, never
+        // the chosen kit. The user's ui-tree: the home squad first (its keeper first), then the away
+        // squad. Each widget is read once while still in FM's colours: where the colours change to a
+        // third one the away squad starts, and a block's own first colour is its keepers'.
+        private static object? _pitch;
+        private static IntPtr _pitchPtr;
+        private static int _split = -1;
+        private static readonly List<bool> DotKeeper = new();
+        private static DateTime _nextDots = DateTime.MinValue, _nextPitchSearch = DateTime.MinValue;
+        private static bool _loggedDots, _dotsFailed, _loggedDotsUnread;
+
+        private static void DotsTick(MatchKits.Side? mine, MatchKits.Side? theirs)
+        {
+            if (DateTime.Now < _nextDots) return;
+            _nextDots = DateTime.Now.AddMilliseconds(400);
+            if (_pitch == null || !Ui.Attached(_pitch))
+            {
+                _pitch = null;
+                if (DateTime.Now < _nextPitchSearch) return;
+                _nextPitchSearch = DateTime.Now.AddSeconds(1);
+                var root = NativeUi.MainRoot();
+                if (root == null) return;
+                _pitch = Ui.Find(root, e => Refl.Il2CppClassName(e) == "FM.UI.MatchSimulation.FMMatchSimulationWidget");
+                if (_pitch == null) return;
+            }
+            var circles = Ui.FindAll(_pitch, e => Ui.HasClass(e, "player-match-simulation-circle"));
+            if (circles.Count < 4) return;
+            var ptr = Refl.Get(_pitch, "Pointer") is IntPtr p ? p : IntPtr.Zero;
+            if (ptr != _pitchPtr || _split < 0 || DotKeeper.Count != circles.Count)
+            {
+                var colours = circles.Select(ChipColour).ToList();
+                var first = colours[0];
+                var k = colours.FindIndex(c => c != first);
+                if (k < 0) return;
+                var home = new HashSet<string?> { first, colours[k] };
+                var split = colours.FindIndex(k, c => !home.Contains(c));
+                if (split < 0)
+                {
+                    if (!_loggedDotsUnread) { _loggedDotsUnread = true; Plugin.Log.LogInfo($"[paint] 2D dots: the two squads can't be told apart ({string.Join(" ", colours.Distinct())})"); }
+                    return;
+                }
+                DotKeeper.Clear();
+                for (var i = 0; i < colours.Count; i++) DotKeeper.Add(colours[i] == colours[i < split ? 0 : split]);
+                _split = split;
+                _pitchPtr = ptr;
+            }
+            var homeSide = mine != null && mine.Home ? mine : theirs;
+            var awaySide = ReferenceEquals(homeSide, mine) ? theirs : mine;
+            var painted = 0;
+            for (var i = 0; i < circles.Count; i++)
+            {
+                var side = i < _split ? homeSide : awaySide;
+                if (side == null) continue;
+                var keeper = DotKeeper[i];
+                if (keeper && side.Gk == null) continue;
+                if (!keeper && side.Look.Source == "none") continue;
+                var fill = keeper ? side.Gk!.Shirt : WornColours(side).shirt;
+                var numberColour = keeper ? side.Gk!.Number : side.Look.Number;
+                if (ChipColour(circles[i]) != Hex(fill)) Ui.Bg(circles[i], fill);
+                var entry = Refl.Get(Refl.Get(circles[i], "parent"), "parent");
+                if (entry != null && Ui.Find(entry, e => Ui.Name(e) == "KitNumber") is { } num) Ui.Color(num, numberColour);
+                painted++;
+            }
+            if (!_loggedDots && painted > 0)
+            {
+                _loggedDots = true;
+                Plugin.Log.LogInfo($"[paint] 2D match dots in the worn kits: {painted} ({_split} home, {circles.Count - _split} away, {DotKeeper.Count(x => x)} keepers)");
+            }
+        }
         private static string KitName(int kit) => kit switch { 1 => "Away", 2 => "Third", _ => "Home" };
         private static string Hex(uint c) => $"#{Native.R(c):X2}{Native.G(c):X2}{Native.B(c):X2}";
 
@@ -414,17 +488,20 @@ namespace FMKitPicker
             var layer = Ui.Last(el) is { } last && Ui.Name(last) == OverlayName ? last : null;
             if (layer == null)
             {
+                // 0.12.17: sized in percent of FM's shirt — a shirt not laid out yet (the team talk's)
+                // reads 0×0, and a layer that size showed only the number, off to the left.
                 var layout = Refl.Get(el, "layout");
-                float w = Convert.ToSingle(Refl.Get(layout, "width") ?? 32f), h = Convert.ToSingle(Refl.Get(layout, "height") ?? 32f);
+                float h = Convert.ToSingle(Refl.Get(layout, "height") ?? 0f);
+                if (!(h > 1)) h = Convert.ToSingle(Refl.Get(Refl.Get(el, "worldBound"), "height") ?? 0f);
                 layer = Ui.El(classes: "position-absolute justify-content-center align-items-center", name: OverlayName);
                 Ui.Absolute(layer);
                 Ui.Px(layer, "left", 0); Ui.Px(layer, "top", 0);
-                Ui.Px(layer, "width", w); Ui.Px(layer, "height", h);
+                Ui.Pct(layer, "width", 100); Ui.Pct(layer, "height", 100);
                 Ui.Set(layer, "pickingMode", Enum.ToObject(Ui.T("UnityEngine.UIElements.PickingMode"), 1)); // clicks reach FM's shirt
                 var img = Ui.El("UnityEngine.UIElements.Image", "position-absolute");
                 Ui.Absolute(img);
                 Ui.Px(img, "left", 0); Ui.Px(img, "top", 0);
-                Ui.Px(img, "width", w); Ui.Px(img, "height", h);
+                Ui.Pct(img, "width", 100); Ui.Pct(img, "height", 100);
                 Ui.Set(img, "image", tex);
                 try { Ui.Set(img, "scaleMode", Enum.ToObject(Ui.T("UnityEngine.ScaleMode"), 2)); } catch { }
                 Ui.Set(img, "pickingMode", Enum.ToObject(Ui.T("UnityEngine.UIElements.PickingMode"), 1));
@@ -433,6 +510,13 @@ namespace FMKitPicker
                 var classes = numberSource == null ? "sitext label-md" : string.Join(" ", Refl.Items(Refl.Get(numberSource, "m_ClassList")).Select(c => c?.ToString()));
                 var label = Ui.Label(number, classes);
                 Ui.Color(label, numberColour);
+                // centred over the whole shirt, and small enough for a small one (the team talk's 24 px)
+                Ui.Absolute(label);
+                Ui.Px(label, "left", 0); Ui.Px(label, "top", 0);
+                Ui.Pct(label, "width", 100); Ui.Pct(label, "height", 100);
+                foreach (var m in new[] { "marginLeft", "marginRight", "marginTop", "marginBottom", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom" }) Ui.Px(label, m, 0);
+                Ui.CenterText(label);
+                if (h > 1 && h < 30) Ui.Px(label, "fontSize", Math.Max(7f, h * 0.42f));
                 Ui.Set(label, "pickingMode", Enum.ToObject(Ui.T("UnityEngine.UIElements.PickingMode"), 1));
                 Ui.Add(layer, label);
                 Ui.Add(el, layer);

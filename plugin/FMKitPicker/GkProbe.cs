@@ -165,6 +165,7 @@ namespace FMKitPicker
         private static MethodInfo? _apply, _getTexture;
         /// <summary>The keeper resources set this match → the texture file each one names.</summary>
         private static readonly System.Collections.Generic.Dictionary<string, string?> Dressed = new();
+        private static readonly System.Collections.Generic.Dictionary<(bool home, int number), (string resource, string? file)> ByKeeper = new();
 
         /// <summary>
         /// After a CreateKits step: once it has finished (MoveNext false), every keeper whose setup
@@ -216,8 +217,17 @@ namespace FMKitPicker
                     var resource = Refl.Get(setup, "licensedTextureResourceID") as string;
                     string? file;
                     bool ours;
-                    lock (Dressed) { file = null; ours = resource != null && Dressed.TryGetValue(resource, out file); }
-                    if (!ours) { Once($"[keeper] {when}: keeper no.{Refl.Get(setup, "shirtNumber")} reads '{resource ?? "?"}' — not a texture the plugin set"); continue; }
+                    lock (Dressed) { file = null; ours = !string.IsNullOrEmpty(resource) && Dressed.TryGetValue(resource!, out file); }
+                    if (!ours)
+                    {
+                        var home = Convert.ToInt32(Refl.Get(setup, "teamID") ?? -1) == 0;
+                        var no = Convert.ToInt32(Refl.Get(setup, "shirtNumber") ?? -1);
+                        (string resource, string? file) known;
+                        lock (Dressed) ours = ByKeeper.TryGetValue((home, no), out known);
+                        if (!ours) { Once($"[keeper] {when}: keeper no.{no} reads '{resource ?? "?"}' and wasn't dressed by the plugin — FM's kit stays"); continue; }
+                        resource = known.resource;
+                        file = known.file;
+                    }
                     var slot = Convert.ToInt32(Refl.Get(item, "KitTextureIndex") ?? -1);
                     var number = Refl.Get(setup, "shirtNumber");
                     object? tex = null;
@@ -246,7 +256,7 @@ namespace FMKitPicker
         }
 
         /// <summary>A new match: log again.</summary>
-        public static void Reset() { _logged = 0; lock (Calls) Calls.Clear(); lock (Said) Said.Clear(); lock (Dressed) Dressed.Clear(); _lastKits = null; _putOn = false; FmResources.Forget(); }
+        public static void Reset() { _logged = 0; lock (Calls) Calls.Clear(); lock (Said) Said.Clear(); lock (Dressed) { Dressed.Clear(); ByKeeper.Clear(); } _lastKits = null; _putOn = false; FmResources.Forget(); }
 
         
         /// <summary>A keeper whose chosen kit is his club's own texture gets it as his licensed kit.</summary>
@@ -296,7 +306,13 @@ namespace FMKitPicker
                 Plugin.Log.LogInfo("[keeper] the keeper's setup can't be written — his colour kit stays");
                 return false;
             }
-            lock (Dressed) Dressed[resource] = KitImages.Texture3dOf(team, kind);
+            lock (Dressed)
+            {
+                Dressed[resource] = KitImages.Texture3dOf(team, kind);
+                // 0.12.17: FM empties a keeper's licensedTextureResourceID inside CreateKits (the user's
+                // log: "reads ''" once it finished), so he is found again by side + shirt number.
+                ByKeeper[(homeSide, Convert.ToInt32(number ?? -1))] = (resource, KitImages.Texture3dOf(team, kind));
+            }
             Once($"[keeper] team {team}'s keeper (no.{number}) in his club texture '{resource}' ({via})");
             return true;
         }
