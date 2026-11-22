@@ -184,8 +184,46 @@ namespace FMKitPicker
                 Once($"[gk-probe] CreateKits step: state {state}, {(__result ? "goes on" : "finished")}");
             }
             catch { }
-            if (__result) return;
+            if (__result) { KeepNumbers(__instance); return; }
             PutOnKeeperKits(__instance, "CreateKits finished");
+        }
+
+        /// <summary>
+        /// 0.12.18: by the time CreateKits finishes, FM has released its number textures (the user's
+        /// 0.12.17 log: every keeper "can't put on … number texture" — destroyed). Each step, while
+        /// they live, a keeper's number is copied into a render texture of our own.
+        /// </summary>
+        private static readonly System.Collections.Generic.Dictionary<int, object> NumberCopies = new();
+        private static bool _copyFailed;
+
+        private static void KeepNumbers(object routine)
+        {
+            if (_copyFailed) return;
+            try
+            {
+                var chars = Refl.Items(Refl.Get(routine, "characters")).ToList();
+                var numbers = Refl.Items(Refl.Get(routine, "_numberTextures_5__5")).ToList();
+                if (numbers.Count == 0) return;
+                for (var i = 0; i < chars.Count; i++)
+                {
+                    var setup = chars[i] == null ? null : Refl.Get(chars[i]!, "Setup");
+                    if (setup == null || !true.Equals(Refl.Get(setup, "IsGoalkeeper"))) continue;
+                    var slot = Convert.ToInt32(Refl.Get(chars[i]!, "KitTextureIndex") ?? -1);
+                    var num = numbers.Count == chars.Count ? numbers[i] : slot >= 0 && slot < numbers.Count ? numbers[slot] : null;
+                    if (num == null || !Ui.Alive(num)) continue;
+                    int w = Convert.ToInt32(Refl.Get(num, "width") ?? 0), h = Convert.ToInt32(Refl.Get(num, "height") ?? 0);
+                    if (w <= 0 || h <= 0) continue;
+                    if (!NumberCopies.TryGetValue(slot, out var copy) || !Ui.Alive(copy))
+                    {
+                        copy = Activator.CreateInstance(Ui.T("UnityEngine.RenderTexture"), w, h, 0)!;
+                        Ui.Set(copy, "hideFlags", Enum.ToObject(Ui.T("UnityEngine.HideFlags"), 32)); // DontUnloadUnusedAsset
+                        NumberCopies[slot] = copy;
+                    }
+                    var blit = Ui.T("UnityEngine.Graphics").GetMethod("Blit", new[] { Ui.T("UnityEngine.Texture"), Ui.T("UnityEngine.RenderTexture") });
+                    blit?.Invoke(null, new[] { num, copy });
+                }
+            }
+            catch (Exception e) { _copyFailed = true; Plugin.Log.LogWarning("[keeper] copying the keepers' numbers: " + (e.InnerException ?? e).Message); }
         }
 
         private static object? _lastKits;
@@ -235,9 +273,10 @@ namespace FMKitPicker
                     var from = "FM's";
                     if (tex == null || !Ui.Alive(tex)) { tex = Ui.Texture(file); from = "the file"; }
                     object? num = numbers.Count == chars.Count ? numbers[i] : slot >= 0 && slot < numbers.Count ? numbers[slot] : null;
+                    if ((num == null || !Ui.Alive(num)) && NumberCopies.TryGetValue(slot, out var kept) && Ui.Alive(kept)) num = kept; // FM's was released
                     if (tex == null || slot < 0 || num == null || !Ui.Alive(num))
                     {
-                        Once($"[keeper] no.{number}: can't put on {resource} — texture {(tex == null ? "missing" : "ok")}, slot {slot}, number texture {(num == null ? "missing" : "ok")} ({numbers.Count} for {chars.Count} characters)");
+                        Once($"[keeper] no.{number}: can't put on {resource} — texture {(tex == null ? "missing" : "ok")}, slot {slot}, number texture {(num == null ? "missing" : Ui.Alive(num) ? "ok" : "released")} ({numbers.Count} for {chars.Count} characters)");
                         continue;
                     }
                     _apply.Invoke(factory, new[] { tex, slot, desc, num });
@@ -256,7 +295,7 @@ namespace FMKitPicker
         }
 
         /// <summary>A new match: log again.</summary>
-        public static void Reset() { _logged = 0; lock (Calls) Calls.Clear(); lock (Said) Said.Clear(); lock (Dressed) { Dressed.Clear(); ByKeeper.Clear(); } _lastKits = null; _putOn = false; FmResources.Forget(); }
+        public static void Reset() { _logged = 0; lock (Calls) Calls.Clear(); lock (Said) Said.Clear(); lock (Dressed) { Dressed.Clear(); ByKeeper.Clear(); } _lastKits = null; _putOn = false; NumberCopies.Clear(); FmResources.Forget(); }
 
         
         /// <summary>A keeper whose chosen kit is his club's own texture gets it as his licensed kit.</summary>

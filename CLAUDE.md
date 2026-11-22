@@ -1353,6 +1353,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   DotsTick` — the split read once per widget from FM's own colours. The
   shirt overlay is sized in percent (a team-talk shirt read 0×0 when
   painted) with the number centred and scaled for small shirts.
+  0.12.18 (0.12.17's log: dots painted, keepers found, but "can't put
+  on" — FM releases `_numberTextures_5__5` before CreateKits returns
+  false): `GkProbe.KeepNumbers` blits each keeper's number into our own
+  RenderTexture at every step while it lives, and the final
+  ApplyLicensedKit uses that copy.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs
