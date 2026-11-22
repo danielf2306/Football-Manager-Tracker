@@ -173,14 +173,40 @@ namespace FMKitPicker
         /// </summary>
         private static void KitsStepped(object __instance, bool __result)
         {
+            // 0.12.15: in the user's 0.12.14 game this never put a kit on and never said why —
+            // so every step is noted (once per state), the routine is kept for a late try from the
+            // line-up screen, and a finished one is tried at once.
+            try
+            {
+                _lastKits = __instance;
+                var state = Refl.Get(__instance, "__1__state");
+                Once($"[gk-probe] CreateKits step: state {state}, {(__result ? "goes on" : "finished")}");
+            }
+            catch { }
             if (__result) return;
+            PutOnKeeperKits(__instance, "CreateKits finished");
+        }
+
+        private static object? _lastKits;
+        private static bool _putOn;
+
+        /// <summary>The line-up screen: the kits are built by now — the keepers' textures go on if they haven't.</summary>
+        public static void PutOnLate()
+        {
+            if (_putOn) return;
+            if (_lastKits == null) { Once("[keeper] line-up screen: no CreateKits routine was seen this match — keepers keep FM's kit"); return; }
+            PutOnKeeperKits(_lastKits, "line-up screen");
+        }
+
+        private static void PutOnKeeperKits(object __instance, string when)
+        {
             try
             {
                 var factory = Refl.Get(__instance, "__4__this");
                 var desc = Refl.Get(__instance, "_renderTextureDescriptor_5__3");
                 var chars = Refl.Items(Refl.Get(__instance, "characters")).ToList();
                 var numbers = Refl.Items(Refl.Get(__instance, "_numberTextures_5__5")).ToList();
-                if (factory == null || desc == null || _apply == null) { Once("[keeper] CreateKits finished, but its factory / texture layout can't be read — keepers keep FM's kit"); return; }
+                if (factory == null || desc == null || _apply == null) { Once($"[keeper] {when}: CreateKits' factory {(factory == null ? "missing" : "ok")}, texture layout {(desc == null ? "missing" : "ok")} — keepers keep FM's kit"); return; }
                 for (var i = 0; i < chars.Count; i++)
                 {
                     var item = chars[i];
@@ -189,7 +215,9 @@ namespace FMKitPicker
                     if (setup == null || !true.Equals(Refl.Get(setup, "IsGoalkeeper"))) continue;
                     var resource = Refl.Get(setup, "licensedTextureResourceID") as string;
                     string? file;
-                    lock (Dressed) if (resource == null || !Dressed.TryGetValue(resource, out file)) continue;
+                    bool ours;
+                    lock (Dressed) { file = null; ours = resource != null && Dressed.TryGetValue(resource, out file); }
+                    if (!ours) { Once($"[keeper] {when}: keeper no.{Refl.Get(setup, "shirtNumber")} reads '{resource ?? "?"}' — not a texture the plugin set"); continue; }
                     var slot = Convert.ToInt32(Refl.Get(item, "KitTextureIndex") ?? -1);
                     var number = Refl.Get(setup, "shirtNumber");
                     object? tex = null;
@@ -203,7 +231,8 @@ namespace FMKitPicker
                         continue;
                     }
                     _apply.Invoke(factory, new[] { tex, slot, desc, num });
-                    Once($"[keeper] no.{number}: {resource} put on kit slot {slot} with ApplyLicensedKit ({from} texture)");
+                    _putOn = true;
+                    Once($"[keeper] no.{number}: {resource} put on kit slot {slot} with ApplyLicensedKit ({from} texture, {when})");
                 }
             }
             catch (Exception e) { Plugin.Log.LogWarning("[keeper] putting the keeper kits on (FM's stay): " + (e.InnerException ?? e).Message); }
@@ -217,7 +246,7 @@ namespace FMKitPicker
         }
 
         /// <summary>A new match: log again.</summary>
-        public static void Reset() { _logged = 0; lock (Calls) Calls.Clear(); lock (Said) Said.Clear(); lock (Dressed) Dressed.Clear(); FmResources.Forget(); }
+        public static void Reset() { _logged = 0; lock (Calls) Calls.Clear(); lock (Said) Said.Clear(); lock (Dressed) Dressed.Clear(); _lastKits = null; _putOn = false; FmResources.Forget(); }
 
         
         /// <summary>A keeper whose chosen kit is his club's own texture gets it as his licensed kit.</summary>

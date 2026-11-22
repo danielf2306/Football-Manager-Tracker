@@ -344,6 +344,13 @@ SendOnKey = true         # מקש ההעתקה שולח גם את המסך הנ�
 
 ב-0.12.12 הצבעים של הערכה שנבחרה נכתבו לכל רכיבי המשחק (25 שורות `[kits] chosen kit colours written…`). למרות זאת, העיגולים במשחק הדו-ממדי והחולצות ב-Team Talk נשארו בצבעים של ערכת הבית. כנראה הרכיבים האלה מחפשים את הערכה לפי הסוג שלה (בית / חוץ / שלישית) ולא לפי הצבעים. מעכשיו הרכיבים `Match2DSimulation`, `FMMatchUIComponent`, `MatchStateCache` ו-`PlayerBillboardsComponent` מקבלים גם את סוג הערכה שנבחרה. בנייה של השחקנים בתלת-ממד לא מקבלת אותו: ב-0.2 עד 0.4 שינוי הסוג שם השאיר את השחקנים בלבן, ואת הטקסטורה ממילא מחליף `KitSwap`. ההגדרה `[Kits] ChosenKitInMatchUi = false` מחזירה את ההתנהגות של 0.12.12 (צבעים בלבד). בלוג: `[kits] chosen kit type and colours written into Match2DSimulation's setup`.
 
+### חולצת השוער: ניסיון נוסף ממסך ההרכבים (0.12.15)
+
+בהרצה של 0.12.14 שחקני השדה לבשו את הערכה שנבחרה בכל מקום. FM עצמו כבר ביקש `kit3d_1093_third` ו-`kit3d_7860423_away`, כי סוג הערכה משותף לכל הרכיבים. השוערים לעומת זאת נשארו בצבעים, ומ-`ApplyLicensedKit` לא הגיעה אף שורה בלוג, לא הצלחה ולא סיבה. מעכשיו:
+- **רישום:** כל שלב של `CreateKits` נרשם פעם אחת (`[gk-probe] CreateKits step: state …`).
+- **ניסיון נוסף:** כשמסך ההרכבים של המשחק עולה, הפלאגין מנסה שוב להלביש את השוערים, כי בשלב הזה הערכות כבר בנויות.
+- **סיבה בלוג:** כשהשוער מדולג, הלוג אומר למה (`[keeper] … not a texture the plugin set`, או חלק חסר).
+
 ## FMStadiumCamera (FM27)
 
 `plugin/FMStadiumCamera` — a small, separate plugin for custom stadium models
