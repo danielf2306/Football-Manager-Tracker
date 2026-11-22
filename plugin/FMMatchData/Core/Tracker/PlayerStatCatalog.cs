@@ -29,7 +29,7 @@ namespace FMMatchData.Core.Tracker
             {
                 new Def("Passes", Made: "PassCompleted", Tried: "PassAttempts"), new Def("Short", Made: "ShortPassesCompleted", Tried: "ShortPassesAttempted"),
                 new Def("Medium", Made: "MediumPassesCompleted", Tried: "MediumPassesAttempted"), new Def("Long", Made: "LongPassesCompleted", Tried: "LongPassesAttempted"),
-                new Def("Progressive", "ProgressivePasses"), new Def("Final third", "OpenPlayFinalThirdPasses"),
+                new Def("Progressive", "ProgressivePasses"), new Def("Final third (open play)", "OpenPlayFinalThirdPasses"),
                 new Def("Crosses", Made: "CrossesCompleted", Tried: "CrossAttempts"), new Def("Open-play crosses", Made: "OpenPlayCrossesCompleted", Tried: "OpenPlayCrossesAttempted"),
             }),
             ("Defending", new[]
@@ -43,7 +43,7 @@ namespace FMMatchData.Core.Tracker
                 new Def("Saves", "TotalSaves"), new Def("Held", "SavesHeld"), new Def("Parried", "SavesParried"), new Def("Tipped", "SavesTipped"),
                 new Def("Save attempts", "SaveAttempts"), new Def("Save %", "SavesPercentage", Fmt: "%"), new Def("Shots faced", "ShotsFaced"), new Def("Conceded", "Conceded"),
             }),
-            ("Physical", new[] { new Def("Distance (km)", "DistanceRan", Fmt: "1"), new Def("Sprints", "Sprints") }),
+            ("Physical", new[] { new Def("Distance", "DistanceRan", Fmt: "km"), new Def("Sprints", "Sprints") }),
             ("Set pieces", new[]
             {
                 new Def("Corners", "Corners"), new Def("Throw-ins", "ThrowIns"), new Def("Attacking free kicks", "AttackingFreeKicks"), new Def("Defending free kicks", "DefendingFreeKicks"),
@@ -72,6 +72,7 @@ namespace FMMatchData.Core.Tracker
         {
             "2" => TrackerBuilder.F2(v),
             "1" => TrackerBuilder.F1(v),
+            "km" => TrackerBuilder.F1(v) + " km",
             "%" => Math.Round(v, MidpointRounding.AwayFromZero).ToString("0", Inv) + "%",
             _ => v % 1 == 0 ? v.ToString("0", Inv) : TrackerBuilder.F1(v),
         };
@@ -144,7 +145,8 @@ namespace FMMatchData.Core.Tracker
                 if (has.Count == 0) return null;
                 return (has.Sum(p => p.Stats![key]), has.Sum(p => p.Minutes ?? 0), has.Count);
             }
-            string? Per90((double Sum, int Minutes, int N) t) => t.Minutes >= 90 ? $"{TrackerBuilder.F2(t.Sum / t.Minutes * 90)} per 90" : null;
+            string? Per90((double Sum, int Minutes, int N) t, string fmt = "") => t.Minutes >= 90
+                ? $"{(fmt == "km" ? TrackerBuilder.F1(t.Sum / t.Minutes * 90) + " km" : TrackerBuilder.F2(t.Sum / t.Minutes * 90))} per 90" : null;
             foreach (var (group, defs) in Groups)
             {
                 var lines = new List<Line>();
@@ -167,7 +169,7 @@ namespace FMMatchData.Core.Tracker
                     else if (d.Key != null && !NotSummed.Contains(d.Key) && Total(d.Key) is { } v)
                     {
                         if (v.Sum > 0) any = true;
-                        lines.Add(new Line { Text = d.Label, Sub = Per90(v), Value = Num(v.Sum, d.Fmt) });
+                        lines.Add(new Line { Text = d.Label, Sub = Per90(v, d.Fmt), Value = Num(v.Sum, d.Fmt) });
                     }
                 }
                 if (any) blocks.Add(Block.Lines_($"FM match stats · {group}", lines));
