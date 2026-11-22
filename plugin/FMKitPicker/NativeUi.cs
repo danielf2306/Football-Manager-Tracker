@@ -661,6 +661,32 @@ namespace FMKitPicker
         public static void Clear(object e) => VE.GetMethod("Clear", Type.EmptyTypes)!.Invoke(e, null);
         public static void Detach(object e) { try { VE.GetMethod("RemoveFromHierarchy", Type.EmptyTypes)!.Invoke(e, null); } catch { } }
         public static bool Attached(object e) { try { return Refl.Get(e, "panel") != null; } catch { return false; } }
+
+        /// <summary>The native pointer — two wrappers of one element compare equal by it.</summary>
+        public static IntPtr Ptr(object? e) => e != null && Refl.Get(e, "Pointer") is IntPtr p ? p : IntPtr.Zero;
+
+        /// <summary>
+        /// On screen: neither it nor an ancestor is display:none, hidden or fully transparent.
+        /// FM keeps a screen it left in the tree (the match screen under the half-time tactics),
+        /// still laid out where it was.
+        /// </summary>
+        public static bool Shown(object e)
+        {
+            try
+            {
+                var cur = (object?)e;
+                for (var up = 0; cur != null && up < 80; up++, cur = Refl.Get(cur, "parent"))
+                {
+                    var rs = Refl.Get(cur, "resolvedStyle");
+                    if (rs == null) continue;
+                    if (Convert.ToInt32(Refl.Get(rs, "display") ?? 0) == 1) return false;    // DisplayStyle.None
+                    if (Convert.ToInt32(Refl.Get(rs, "visibility") ?? 0) == 1) return false; // Visibility.Hidden
+                    if (Convert.ToSingle(Refl.Get(rs, "opacity") ?? 1f) <= 0.01f) return false;
+                }
+                return true;
+            }
+            catch { return true; }
+        }
         public static string Name(object e) => Refl.Get(e, "name") as string ?? "";
         public static bool HasClass(object e, string c) => (bool)(Call(e, "ClassListContains", c) ?? false);
 

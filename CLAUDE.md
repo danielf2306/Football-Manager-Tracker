@@ -1358,6 +1358,18 @@ insensitive key) — so the card, team page and report all find the meetings.
   false): `GkProbe.KeepNumbers` blits each keeper's number into our own
   RenderTexture at every step while it lives, and the final
   ApplyLicensedKit uses that copy.
+  0.12.19 (the user's half-time screenshot): FM keeps the match screen's
+  formation panels in the tree under the in-match tactics, laid out where
+  they were, so shirts in their area got the other side's kit. Panels
+  count only when `Ui.Shown` (no display:none / hidden / transparent
+  ancestor), a shirt's panel is found by its ancestors first
+  (`PanelOf`), and a screen showing "Team Shape" + "Team Instructions"
+  paints its unplaced shirts ours. Every painted number goes through
+  `MatchPainter.Readable` (the kit's number, then the worn trim, else
+  black / white — 3:1 contrast on the worn shirt): Hapoel Ramat-Gan's
+  away texture is white, FM's kit red with a white number. A 2D dot's
+  `KitNumber` is the circle's cousin (`DotNumber`), never recoloured
+  before.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs
