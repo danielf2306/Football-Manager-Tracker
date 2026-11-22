@@ -91,7 +91,10 @@ namespace FMKitPicker
         private static DateTime _next = DateTime.MinValue, _nextSearch = DateTime.MinValue;
         private static object? _scoreboard;
         private static readonly List<object> Shirts = new();
-        private static bool _loggedShirts, _loggedKeepers, _loggedTalk, _talk, _failed, _shirtFailed;
+        private static bool _loggedShirts, _loggedKeepers, _loggedTalk, _loggedTactics, _talk, _tactics, _failed, _shirtFailed;
+
+        private static bool Shown(object root, string text) =>
+            Ui.Find(root, e => (UiTree.Text(e) ?? "").Trim() == text && Ui.Shown(e)) != null;
 
         /// <summary>Set when FM finishes a line-up shirt (FMTacticsShirt.TrySetupShirt): repaint now, not at the next sweep.</summary>
         private static volatile bool _shirtsChanged;
@@ -121,7 +124,7 @@ namespace FMKitPicker
             if (eager) { _shirtsChanged = false; _lastEager = DateTime.Now; _nextSearch = DateTime.MinValue; }
             _next = DateTime.Now.AddSeconds(1);
             var mine = MatchKits.Mine; var theirs = MatchKits.Theirs;
-            if (!ScreenWatch.MatchRunning || (mine == null && theirs == null)) { _scoreboard = null; _loggedBoard = _loggedReset = _loggedTalk = false; Shirts.Clear(); return; }
+            if (!ScreenWatch.MatchRunning || (mine == null && theirs == null)) { _scoreboard = null; _loggedBoard = _loggedReset = _loggedTalk = _loggedTactics = false; Shirts.Clear(); return; }
             try
             {
                 var root = NativeUi.MainRoot();
@@ -135,7 +138,10 @@ namespace FMKitPicker
                     FindPanels(root, mine);
                     // 0.12.16: a team talk ("Pep Talk", "Team Talk", half-time …) lists only our players,
                     // its shirts bound to matchplayer.CurrentKit — FM's kit, not the one chosen.
-                    _talk = Ui.Find(root, e => (UiTree.Text(e) ?? "").Trim() is { Length: > 0 } t && t.Length < 40 && t.EndsWith("Talk", StringComparison.OrdinalIgnoreCase)) != null;
+                    _talk = Ui.Find(root, e => (UiTree.Text(e) ?? "").Trim() is { Length: > 0 } t && t.Length < 40 && t.EndsWith("Talk", StringComparison.OrdinalIgnoreCase) && Ui.Shown(e)) != null;
+                    // 0.12.19: the in-match tactics screen (half-time, a pause) shows our side alone —
+                    // its tabs "Team Shape" and "Team Instructions" on screen.
+                    _tactics = Shown(root, "Team Shape") && Shown(root, "Team Instructions");
                 }
                 if (Shirts.Count > 0) PaintShirts(root, mine, theirs);
             }
@@ -307,11 +313,13 @@ namespace FMKitPicker
                 var keeper = DotKeeper[i];
                 if (keeper && side.Gk == null) continue;
                 if (!keeper && side.Look.Source == "none") continue;
-                var fill = keeper ? side.Gk!.Shirt : WornColours(side).shirt;
-                var numberColour = keeper ? side.Gk!.Number : side.Look.Number;
+                var worn = WornColours(side);
+                var fill = keeper ? side.Gk!.Shirt : worn.shirt;
+                var numberColour = keeper ? Readable(fill, side.Gk!.Number, side.Gk.Trim) : Readable(fill, side.Look.Number, worn.trim);
                 if (ChipColour(circles[i]) != Hex(fill)) Ui.Bg(circles[i], fill);
-                var entry = Refl.Get(Refl.Get(circles[i], "parent"), "parent");
-                if (entry != null && Ui.Find(entry, e => Ui.Name(e) == "KitNumber") is { } num) Ui.Color(num, numberColour);
+                // 0.12.19: the number is the circle's cousin (Main → SIVisible → … → KitNumber, the circle
+                // under Main → Rotation → …), so 0.12.17's look two levels up never found it.
+                if (DotNumber(circles[i]) is { } num) Ui.Color(num, numberColour);
                 painted++;
             }
             if (!_loggedDots && painted > 0)
@@ -320,6 +328,37 @@ namespace FMKitPicker
                 Plugin.Log.LogInfo($"[paint] 2D match dots in the worn kits: {painted} ({_split} home, {circles.Count - _split} away, {DotKeeper.Count(x => x)} keepers)");
             }
         }
+        private static object? DotNumber(object circle)
+        {
+            var up = Refl.Get(circle, "parent");
+            for (var level = 0; up != null && level < 5; level++, up = Refl.Get(up, "parent"))
+                if (Ui.Find(up, e => Ui.Name(e) == "KitNumber", 60) is { } n) return n;
+            return null;
+        }
+
+        // ── a number that reads on its shirt (0.12.19) ─────────────────
+        // The kit's number colour belongs to FM's kit; the shirt can be the 3D texture's (Hapoel
+        // Ramat-Gan's away: FM's red shirt, white number — the texture's shirt is white).
+        private static double Lum(uint c)
+        {
+            static double L(int v) { var s = v / 255.0; return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4); }
+            return 0.2126 * L(Native.R(c)) + 0.7152 * L(Native.G(c)) + 0.0722 * L(Native.B(c));
+        }
+
+        internal static double Contrast(uint a, uint b)
+        {
+            double x = Lum(a), y = Lum(b);
+            return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+        }
+
+        /// <summary>The first wanted colour that reads on bg (contrast 3:1), else black or white, whichever reads better.</summary>
+        internal static uint Readable(uint bg, params uint[] wanted)
+        {
+            foreach (var c in wanted) if (Contrast(bg, c) >= 3) return c;
+            uint black = Native.Rgb(17, 17, 17), white = Native.Rgb(255, 255, 255);
+            return Contrast(bg, black) >= Contrast(bg, white) ? black : white;
+        }
+
         private static string KitName(int kit) => kit switch { 1 => "Away", 2 => "Third", _ => "Home" };
         private static string Hex(uint c) => $"#{Native.R(c):X2}{Native.G(c):X2}{Native.B(c):X2}";
 
@@ -375,7 +414,7 @@ namespace FMKitPicker
         }
 
         private const string OverlayName = "fmkitpicker-shirt";
-        private sealed class Panel { public float X, Y, W, H; public bool Ours; }
+        private sealed class Panel { public float X, Y, W, H; public bool Ours; public IntPtr Ptr; }
         private static readonly List<Panel> Panels = new();
 
         /// <summary>
@@ -394,7 +433,9 @@ namespace FMKitPicker
             var theirAbbr = mine.Home ? awayAbbr : homeAbbr;
             if (string.IsNullOrEmpty(ourAbbr) || string.IsNullOrEmpty(theirAbbr)) return;
             var rootWidth = Convert.ToSingle(Refl.Get(Refl.Get(root, "layout"), "width") ?? 0f);
-            foreach (var title in Ui.FindAll(root, e => (UiTree.Text(e) ?? "").Contains(" Formation")))
+            // 0.12.19: only panels on screen — the match screen's stay in the tree under the half-time
+            // tactics, laid out where they were, and their area painted our shirts in the other kit.
+            foreach (var title in Ui.FindAll(root, e => (UiTree.Text(e) ?? "").Contains(" Formation") && Ui.Shown(e)))
             {
                 var text = UiTree.Text(title) ?? "";
                 bool ours = text.Contains(ourAbbr!), theirs = text.Contains(theirAbbr!);
@@ -414,16 +455,29 @@ namespace FMKitPicker
                 Panels.Add(new Panel
                 {
                     X = Convert.ToSingle(Refl.Get(wb, "x")), Y = Convert.ToSingle(Refl.Get(wb, "y")),
-                    W = Convert.ToSingle(Refl.Get(wb, "width")), H = Convert.ToSingle(Refl.Get(wb, "height")), Ours = ours,
+                    W = Convert.ToSingle(Refl.Get(wb, "width")), H = Convert.ToSingle(Refl.Get(wb, "height")), Ours = ours, Ptr = Ui.Ptr(panel),
                 });
             }
+        }
+
+        /// <summary>The formation panel a shirt sits in, by its ancestors (0.12.19; the area was only a fallback).</summary>
+        private static Panel? PanelOf(object shirt)
+        {
+            if (Panels.Count == 0) return null;
+            var up = Refl.Get(shirt, "parent");
+            for (var level = 0; up != null && level < 40; level++, up = Refl.Get(up, "parent"))
+            {
+                var ptr = Ui.Ptr(up);
+                if (Panels.FirstOrDefault(p => p.Ptr == ptr && ptr != IntPtr.Zero) is { } hit) return hit;
+            }
+            return null;
         }
 
         private static void PaintShirts(object root, MatchKits.Side? mine, MatchKits.Side? theirs)
         {
             var rootHeight = Convert.ToSingle(Refl.Get(Refl.Get(root, "layout"), "height") ?? 0f);
             var shirtType = Ui.T("FM.UI.FMTacticsShirt");
-            int ours = 0, others = 0, keepers = 0, talk = 0;
+            int ours = 0, others = 0, keepers = 0, talk = 0, tactics = 0;
             foreach (var el in Shirts)
             {
               try
@@ -435,20 +489,22 @@ namespace FMKitPicker
                       y = Convert.ToSingle(Refl.Get(wb, "y") ?? 0f) + Convert.ToSingle(Refl.Get(wb, "height") ?? 0f) / 2;
                 var inBar = rootHeight > 0 && y > rootHeight * 0.75f;
                 var keeper = IsKeeper(el, shirt, inBar);
-                bool? isOurs = inBar ? true
-                    : Panels.Where(p => x >= p.X && x <= p.X + p.W && y >= p.Y && y <= p.Y + p.H).OrderBy(p => p.W * p.H).FirstOrDefault()?.Ours;
+                bool? isOurs = inBar ? true : PanelOf(el)?.Ours
+                    ?? Panels.Where(p => x >= p.X && x <= p.X + p.W && y >= p.Y && y <= p.Y + p.H).OrderBy(p => p.W * p.H).FirstOrDefault()?.Ours;
                 if (isOurs == null && _talk) { isOurs = true; talk++; }
+                if (isOurs == null && _tactics) { isOurs = true; tactics++; }
                 if (isOurs == null) continue;
                 var side = isOurs.Value ? mine : theirs;
                 if (side == null) continue;
                 if (keeper)
                 {
                     if (side.Gk == null) continue;
-                    if (Overlay(el, shirt, ShirtArt.PathFor(side.Gk), side.Gk.Number)) keepers++;
+                    if (Overlay(el, shirt, ShirtArt.PathFor(side.Gk), Readable(side.Gk.Shirt, side.Gk.Number, side.Gk.Trim))) keepers++;
                     continue;
                 }
                 if (isOurs.Value) ours++; else others++;
-                Overlay(el, shirt, KitImages.PathOf(side.Team, side.Kit), side.Look.Number);
+                var worn = WornColours(side);
+                Overlay(el, shirt, KitImages.PathOf(side.Team, side.Kit), Readable(worn.shirt, side.Look.Number, worn.trim));
               }
               catch (Exception e)
               {
@@ -459,6 +515,11 @@ namespace FMKitPicker
             {
                 _loggedShirts = true;
                 Plugin.Log.LogInfo($"[paint] line-up shirts repainted: {ours} ours, {others} theirs ({Panels.Count} formation panel(s) found)");
+            }
+            if (!_loggedTactics && tactics > 0)
+            {
+                _loggedTactics = true;
+                Plugin.Log.LogInfo($"[paint] match tactics screen shirts in our kit: {tactics}");
             }
             if (!_loggedTalk && talk > 0)
             {
