@@ -1345,6 +1345,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   `matchplayer.CurrentKit` (the user's ui-tree), outside any Formation
   panel or the squad bar, so `MatchPainter` skipped them. A screen with a
   title ending in "Talk" makes every unplaced shirt ours.
+  0.12.17: FM EMPTIES a keeper's licensedTextureResourceID inside
+  CreateKits (the user's log: "reads ''" at the end), so `PutOnKeeperKits`
+  finds him by side + shirt number (`GkProbe.ByKeeper`, filled by Dress).
+  The 2D match's dots (`FMMatchSimulationWidget` → `circle` + `KitNumber`,
+  home squad then away, keepers first) are repainted by `MatchPainter.
+  DotsTick` — the split read once per widget from FM's own colours. The
+  shirt overlay is sized in percent (a team-talk shirt read 0×0 when
+  painted) with the number centred and scaled for small shirts.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs

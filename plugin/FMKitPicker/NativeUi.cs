@@ -700,6 +700,25 @@ namespace FMKitPicker
         private static object StyleColor(uint rgb, float a) => Activator.CreateInstance(T("UnityEngine.UIElements.StyleColor"), UColor(rgb, a))!;
 
         public static void Px(object e, string prop, float v) => Set(Style(e), prop, StyleLength(v));
+
+        /// <summary>A length in percent of the parent (Length + LengthUnit.Percent).</summary>
+        public static void Pct(object e, string prop, float v)
+        {
+            var length = Activator.CreateInstance(T("UnityEngine.UIElements.Length"), v, Enum.ToObject(T("UnityEngine.UIElements.LengthUnit"), 1))!;
+            Set(Style(e), prop, Activator.CreateInstance(T("UnityEngine.UIElements.StyleLength"), length)!);
+        }
+
+        /// <summary>Text centred in its box (unityTextAlign = MiddleCenter).</summary>
+        public static void CenterText(object e)
+        {
+            try
+            {
+                var anchor = T("UnityEngine.TextAnchor");
+                var styleEnum = T("UnityEngine.UIElements.StyleEnum`1").MakeGenericType(anchor);
+                Set(Style(e), "unityTextAlign", Activator.CreateInstance(styleEnum, Enum.ToObject(anchor, 4))!); // MiddleCenter
+            }
+            catch { }
+        }
         public static void Bg(object e, uint rgb, float a = 1) => Set(Style(e), "backgroundColor", StyleColor(rgb, a));
         public static void Color(object e, uint rgb) => Set(Style(e), "color", StyleColor(rgb, 1));
 
