@@ -1341,6 +1341,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   0.12.15: `KitsStepped` logs each CreateKits state once and keeps the
   routine; `KitProbe.OnLineupEnter` calls `GkProbe.PutOnLate()` to try
   again; a keeper skipped says why.
+  0.12.16: the Pep Talk's shirts are `FMTacticsShirt`s bound to
+  `matchplayer.CurrentKit` (the user's ui-tree), outside any Formation
+  panel or the squad bar, so `MatchPainter` skipped them. A screen with a
+  title ending in "Talk" makes every unplaced shirt ours.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs
