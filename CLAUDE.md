@@ -1334,6 +1334,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   FMMatchUIComponent, MatchStateCache, PlayerBillboardsComponent) — never
   the 3D builder; `[Kits] ChosenKitInMatchUi` (default true) turns it off.
   `Set` writes an enum field with `Enum.ToObject`.
+  In the user's run the setup turned out SHARED: the one Set on
+  FMMatchUIComponent changed every component's kitType (the line-up probe
+  read 1 / 2) and FM itself asked for kit3d_<id>_third / _away — outfield
+  kits right everywhere 3D. The keeper's ApplyLicensedKit never logged.
+  0.12.15: `KitsStepped` logs each CreateKits state once and keeps the
+  routine; `KitProbe.OnLineupEnter` calls `GkProbe.PutOnLate()` to try
+  again; a keeper skipped says why.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs

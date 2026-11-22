@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.12.14";
+        public const string Version = "0.12.15";
     }
 
     /// <summary>
@@ -184,6 +184,7 @@ namespace FMKitPicker
 
         private static void OnLineupEnter(object __instance)
         {
+            GkProbe.PutOnLate();
             try
             {
                 var isHome = Refl.Get(__instance, "m_isHomeTeam");
