@@ -340,6 +340,10 @@ SendOnKey = true         # מקש ההעתקה שולח גם את המסך הנ�
 
 הפלאגין לא מתחבר לפונקציה הזו, רק קורא לה, כך שאין כאן את הסיכון שהקריס את 0.12.8. בלוג: `[keeper] no.1: kit3d_1093_gk_home put on kit slot N with ApplyLicensedKit`. כשמשהו חסר, הלוג אומר מה.
 
+### סוג הערכה במסכי המשחק (0.12.14)
+
+ב-0.12.12 הצבעים של הערכה שנבחרה נכתבו לכל רכיבי המשחק (25 שורות `[kits] chosen kit colours written…`). למרות זאת, העיגולים במשחק הדו-ממדי והחולצות ב-Team Talk נשארו בצבעים של ערכת הבית. כנראה הרכיבים האלה מחפשים את הערכה לפי הסוג שלה (בית / חוץ / שלישית) ולא לפי הצבעים. מעכשיו הרכיבים `Match2DSimulation`, `FMMatchUIComponent`, `MatchStateCache` ו-`PlayerBillboardsComponent` מקבלים גם את סוג הערכה שנבחרה. בנייה של השחקנים בתלת-ממד לא מקבלת אותו: ב-0.2 עד 0.4 שינוי הסוג שם השאיר את השחקנים בלבן, ואת הטקסטורה ממילא מחליף `KitSwap`. ההגדרה `[Kits] ChosenKitInMatchUi = false` מחזירה את ההתנהגות של 0.12.12 (צבעים בלבד). בלוג: `[kits] chosen kit type and colours written into Match2DSimulation's setup`.
+
 ## FMStadiumCamera (FM27)
 
 `plugin/FMStadiumCamera` — a small, separate plugin for custom stadium models

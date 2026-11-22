@@ -1327,6 +1327,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   `ApplyLicensedKit(texture, KitTextureIndex, _renderTextureDescriptor_5__3,
   number texture)` for each keeper whose setup holds a resource GkProbe set
   (`GetLicensedKitTexture`, else the PNG via `Ui.Texture`).
+  0.12.14: with the colours in all 25 component setups, the 2D dots and
+  team-talk shirts still showed the home kit — they look a kit up by
+  TYPE. `KitOverride.Before` (now taking `__instance`) also sets the
+  chosen `kitType` for `UiComponents` (Match2DSimulation,
+  FMMatchUIComponent, MatchStateCache, PlayerBillboardsComponent) — never
+  the 3D builder; `[Kits] ChosenKitInMatchUi` (default true) turns it off.
+  `Set` writes an enum field with `Enum.ToObject`.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs

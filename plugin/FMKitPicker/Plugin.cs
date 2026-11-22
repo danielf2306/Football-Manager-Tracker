@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.12.13";
+        public const string Version = "0.12.14";
     }
 
     /// <summary>
@@ -79,6 +79,7 @@ namespace FMKitPicker
         private ConfigEntry<int> _uiDumpKey = null!;
         private ConfigEntry<string> _kitsFolder = null!;
         private ConfigEntry<bool> _preferPacks = null!;
+        internal static bool UiKitTypes = true;
         private ConfigEntry<string> _style = null!;
         internal static bool NativeMode;
 
@@ -110,6 +111,8 @@ namespace FMKitPicker
             // 0.12.7: a new key, off by default — 0.12.1's PreferClubPacks (true in every cfg it wrote)
             // renamed the older folders' config.xml, and with it went the outfield 3D kits FM loaded
             // from them: players in plain kits, only the name and number drawn.
+            UiKitTypes = Config.Bind("Kits", "ChosenKitInMatchUi", true,
+                "true = the 2D match, the team talk and the match screens get the chosen kit's TYPE as well as its colours (they look a kit up by type). false = colours only (0.12.12) — if a match screen misbehaves.").Value;
             _preferPacks = Config.Bind("Kits", "SetAsideOlderKits", false,
                 "true = an older 3D folder (kits\\3D, kits\\GK, FM27_HEB\\kits3d) holding nothing but clubs with their own pack (kits\\<league>\\<club>\\3d) has its config.xml renamed config.xml.fmkitpicker-off, so FM loads only the pack's. false (default) = every config.xml stays, and any renamed one is put back. The picker shows a pack's kits either way.");
             _style = Config.Bind("Picker", "Style", "Native",
@@ -299,8 +302,10 @@ namespace FMKitPicker
 
         private static readonly HashSet<long> Learnt = new();
         private static int _coloured;
+        /// <summary>Match components that draw a kit by its type rather than from the 3D kit slots.</summary>
+        private static readonly HashSet<string> UiComponents = new() { "Match2DSimulation", "FMMatchUIComponent", "MatchStateCache", "PlayerBillboardsComponent" };
 
-        private static void Before(object[] __args)
+        private static void Before(object __instance, object[] __args)
         {
             try
             {
@@ -338,10 +343,21 @@ namespace FMKitPicker
                     changed |= KitColours(env, of, opp, ChosenLook(opponent, opp));
                     changed |= GoalkeeperColours(env, mf, myGk, myTeam);
                     changed |= GoalkeeperColours(env, of, oppGk, opponent);
-                    if (!changed) return;
+                    // 0.12.14: the 2D match, the team talk and the match UI still drew FM's kit with
+                    // the colours written — they look a kit up by its TYPE. Those components (never
+                    // the 3D builder: its kit slots stay FM's, the texture is swapped by KitSwap)
+                    // get the chosen kit type too.
+                    var component = __instance?.GetType().Name ?? "?";
+                    var typed = false;
+                    if (Plugin.UiKitTypes && UiComponents.Contains(component))
+                    {
+                        typed |= Set(env, mf, my);
+                        typed |= Set(env, of, opp);
+                    }
+                    if (!changed && !typed) return;
                     (setup.GetType().GetProperty("_Environment_k__BackingField") ?? setup.GetType().GetProperty("Environment"))?.SetValue(setup, env);
                     var n = System.Threading.Interlocked.Increment(ref _coloured);
-                    Plugin.Log.LogInfo($"[kits] chosen kit colours written into match component setup #{n + 1}");
+                    Plugin.Log.LogInfo($"[kits] chosen kit {(typed ? "type and colours" : "colours")} written into {component}'s setup (#{n + 1})");
                     return;
                 }
                 _coloured = 0;
@@ -387,6 +403,9 @@ namespace FMKitPicker
                 if (KitColours(env, oppField, opp, oppLook)) coloured.Add($"opponent (colours from {oppLook!.Source})");
                 if (GoalkeeperColours(env, myField, myGk, myTeam)) coloured.Add($"my goalkeeper ({GkName(myGk)} GK)");
                 if (GoalkeeperColours(env, oppField, oppGk, opponent)) coloured.Add($"opponent's goalkeeper ({GkName(oppGk)} GK)");
+                var firstComponent = __instance?.GetType().Name ?? "?";
+                if (Plugin.UiKitTypes && UiComponents.Contains(firstComponent) && (Set(env, myField, my) | Set(env, oppField, opp)))
+                    coloured.Add($"kit type for {firstComponent}");
                 if (coloured.Count > 0)
                 {
                     (setup.GetType().GetProperty("_Environment_k__BackingField") ?? setup.GetType().GetProperty("Environment"))?.SetValue(setup, env);
@@ -561,7 +580,7 @@ namespace FMKitPicker
             var kf = teamKit?.GetType().GetField("kitType");
             if (tf == null || teamKit == null || kf == null) return false;
             if (Convert.ToInt32(kf.GetValue(teamKit)) == kitType) return false;
-            kf.SetValue(teamKit, Convert.ChangeType(kitType, kf.FieldType));
+            kf.SetValue(teamKit, kf.FieldType.IsEnum ? Enum.ToObject(kf.FieldType, kitType) : Convert.ChangeType(kitType, kf.FieldType));
             tf.SetValue(env, teamKit);
             return true;
         }
