@@ -351,6 +351,10 @@ SendOnKey = true         # מקש ההעתקה שולח גם את המסך הנ�
 - **ניסיון נוסף:** כשמסך ההרכבים של המשחק עולה, הפלאגין מנסה שוב להלביש את השוערים, כי בשלב הזה הערכות כבר בנויות.
 - **סיבה בלוג:** כשהשוער מדולג, הלוג אומר למה (`[keeper] … not a texture the plugin set`, או חלק חסר).
 
+### החולצות ב-Team Talk (0.12.16)
+
+ה-ui-tree שנשמר במסך ה-Pep Talk הראה שהחולצות שם הן `FMTacticsShirt`, כמו בהרכבים, אבל הן קשורות ל-`matchplayer.CurrentKit`, כלומר לערכה של FM. הפלאגין צבע מחדש רק חולצות שנמצאות בפאנל הרכב (Formation) או בפס הסגל שבתחתית המסך, ולכן דילג עליהן. מעכשיו, כשעל המסך יש כותרת שמסתיימת ב-"Talk" (Pep Talk, Team Talk, השיחה במחצית), כל חולצה שלא שייכת לפאנל אחר נחשבת שלנו. היא מקבלת את התמונה של הערכה שנבחרה, ושל השוער את החולצה שלו. בלוג: `[paint] team talk shirts repainted: N`.
+
 ## FMStadiumCamera (FM27)
 
 `plugin/FMStadiumCamera` — a small, separate plugin for custom stadium models

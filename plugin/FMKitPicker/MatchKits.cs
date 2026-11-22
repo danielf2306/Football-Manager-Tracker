@@ -91,7 +91,7 @@ namespace FMKitPicker
         private static DateTime _next = DateTime.MinValue, _nextSearch = DateTime.MinValue;
         private static object? _scoreboard;
         private static readonly List<object> Shirts = new();
-        private static bool _loggedShirts, _loggedKeepers, _failed, _shirtFailed;
+        private static bool _loggedShirts, _loggedKeepers, _loggedTalk, _talk, _failed, _shirtFailed;
 
         /// <summary>Set when FM finishes a line-up shirt (FMTacticsShirt.TrySetupShirt): repaint now, not at the next sweep.</summary>
         private static volatile bool _shirtsChanged;
@@ -121,7 +121,7 @@ namespace FMKitPicker
             if (eager) { _shirtsChanged = false; _lastEager = DateTime.Now; _nextSearch = DateTime.MinValue; }
             _next = DateTime.Now.AddSeconds(1);
             var mine = MatchKits.Mine; var theirs = MatchKits.Theirs;
-            if (!ScreenWatch.MatchRunning || (mine == null && theirs == null)) { _scoreboard = null; _loggedBoard = _loggedReset = false; Shirts.Clear(); return; }
+            if (!ScreenWatch.MatchRunning || (mine == null && theirs == null)) { _scoreboard = null; _loggedBoard = _loggedReset = _loggedTalk = false; Shirts.Clear(); return; }
             try
             {
                 var root = NativeUi.MainRoot();
@@ -133,6 +133,9 @@ namespace FMKitPicker
                     KeeperCache.Clear(); // a substitution can move shirts between columns
                     Shirts.AddRange(Ui.FindAll(root, e => Refl.Il2CppClassName(e) == "FM.UI.FMTacticsShirt"));
                     FindPanels(root, mine);
+                    // 0.12.16: a team talk ("Pep Talk", "Team Talk", half-time …) lists only our players,
+                    // its shirts bound to matchplayer.CurrentKit — FM's kit, not the one chosen.
+                    _talk = Ui.Find(root, e => (UiTree.Text(e) ?? "").Trim() is { Length: > 0 } t && t.Length < 40 && t.EndsWith("Talk", StringComparison.OrdinalIgnoreCase)) != null;
                 }
                 if (Shirts.Count > 0) PaintShirts(root, mine, theirs);
             }
@@ -346,7 +349,7 @@ namespace FMKitPicker
         {
             var rootHeight = Convert.ToSingle(Refl.Get(Refl.Get(root, "layout"), "height") ?? 0f);
             var shirtType = Ui.T("FM.UI.FMTacticsShirt");
-            int ours = 0, others = 0, keepers = 0;
+            int ours = 0, others = 0, keepers = 0, talk = 0;
             foreach (var el in Shirts)
             {
               try
@@ -360,6 +363,7 @@ namespace FMKitPicker
                 var keeper = IsKeeper(el, shirt, inBar);
                 bool? isOurs = inBar ? true
                     : Panels.Where(p => x >= p.X && x <= p.X + p.W && y >= p.Y && y <= p.Y + p.H).OrderBy(p => p.W * p.H).FirstOrDefault()?.Ours;
+                if (isOurs == null && _talk) { isOurs = true; talk++; }
                 if (isOurs == null) continue;
                 var side = isOurs.Value ? mine : theirs;
                 if (side == null) continue;
@@ -381,6 +385,11 @@ namespace FMKitPicker
             {
                 _loggedShirts = true;
                 Plugin.Log.LogInfo($"[paint] line-up shirts repainted: {ours} ours, {others} theirs ({Panels.Count} formation panel(s) found)");
+            }
+            if (!_loggedTalk && talk > 0)
+            {
+                _loggedTalk = true;
+                Plugin.Log.LogInfo($"[paint] team talk shirts repainted: {talk}");
             }
             if (!_loggedKeepers && keepers > 0)
             {
