@@ -16,7 +16,7 @@ namespace FMKitPicker
     {
         public const string Guid = "com.fmstats.kitpicker";
         public const string Name = "FM Kit Picker";
-        public const string Version = "0.12.19";
+        public const string Version = "0.12.20";
     }
 
     /// <summary>
@@ -414,6 +414,8 @@ namespace FMKitPicker
                 }
                 string Plan(int k, long team) => k < 0 ? "FM's" : $"{KitNames[k]} ({KitSwap.LicensedId(team, k) ?? "no licensed texture — FM's stays"})";
                 Plugin.Log.LogInfo($"[kits] match loading{(picked ? " (Kit Picker)" : " (config)")}: my team {myTeam} → {Plan(my, myTeam)}, opponent {opponent} → {Plan(opp, opponent)}; FM picked home {Describe(env, "homeTeamKit")}, away {Describe(env, "awayTeamKit")}");
+                KitImages.ReportRegistrations(myTeam, my);
+                KitImages.ReportRegistrations(opponent, opp);
             }
             catch (Exception e)
             {
