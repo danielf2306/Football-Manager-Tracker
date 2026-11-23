@@ -28,6 +28,46 @@ namespace FMKitPicker
         private static Dictionary<(long team, string kind), string> _packTextures = new();
         private static HashSet<long> _packTeams = new();
 
+        private static readonly HashSet<string> Reported = new();
+
+        /// <summary>
+        /// 0.12.20: every config.xml under graphics\ that registers a club's 3D kit texture (kit3d_&lt;id&gt;_&lt;kind&gt;),
+        /// logged once per kit — when two folders register it, which picture FM shows is FM's choice
+        /// (the user's Maccabi Haifa away kit came out without its sponsor). Background thread.
+        /// </summary>
+        public static void ReportRegistrations(long team, int kit)
+        {
+            if (team <= 0 || kit < 0 || kit > 2 || string.IsNullOrEmpty(Folder)) return;
+            var kind = new[] { "home", "away", "third" }[kit];
+            lock (Reported) if (!Reported.Add($"{team}/{kind}")) return;
+            new Thread(() =>
+            {
+                try
+                {
+                    var graphics = Path.GetDirectoryName(Folder.TrimEnd('\\', '/'));
+                    if (graphics == null || !Directory.Exists(graphics)) return;
+                    var hits = new List<string>();
+                    foreach (var cfg in Directory.EnumerateFiles(graphics, "config.xml", SearchOption.AllDirectories))
+                    {
+                        string text;
+                        try { text = File.ReadAllText(cfg); } catch { continue; }
+                        if (text.IndexOf($"/{team}/", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        foreach (var (from, to) in KitFiles.ConfigRecords(text))
+                        {
+                            if (!KitFiles.ResourceNames(to).Contains($"kit3d_{team}_{kind}", StringComparer.OrdinalIgnoreCase)) continue;
+                            var dir = Path.GetDirectoryName(cfg)!;
+                            var file = new[] { ".png", ".dds", ".jpg", "" }.Select(e => Path.Combine(dir, from + e)).FirstOrDefault(File.Exists);
+                            var where = cfg.Length > graphics.Length ? cfg.Substring(graphics.Length).TrimStart('\\', '/') : cfg;
+                            hits.Add($"{where}: '{from}' → '{to}'" + (file == null ? " (no such picture beside it)" : $" ({new FileInfo(file).Length / 1024} KB, {File.GetLastWriteTime(file):yyyy-MM-dd})"));
+                        }
+                    }
+                    var line = $"[images] kit3d_{team}_{kind} is registered by {hits.Count} config.xml record(s)" + (hits.Count == 0 ? "" : ":\n    " + string.Join("\n    ", hits));
+                    if (hits.Count == 1) Plugin.Log.LogInfo(line); else Plugin.Log.LogWarning(line + (hits.Count > 1 ? "\n    FM shows one of them — keep only the pack's record if the kit looks wrong" : ""));
+                }
+                catch (Exception e) { Plugin.Log.LogWarning($"[images] looking up who registers kit3d_{team}_{kind}: {e.Message}"); }
+            }) { IsBackground = true }.Start();
+        }
+
         public static void Start(string configured, bool preferPacks = true)
         {
             Folder = configured.Length > 0 ? configured

@@ -95,7 +95,11 @@ namespace FMKitPicker
             {
                 try
                 {
-                    harmony.Patch(kitsMove, postfix: new HarmonyMethod(typeof(GkProbe).GetMethod(nameof(KitsStepped), BindingFlags.Static | BindingFlags.NonPublic)));
+                    // 0.12.20: a prefix too — FM renders the numbers between frames (OnRenderKitNumberCompleted),
+                    // so the copy taken after the last step but one could still be empty.
+                    harmony.Patch(kitsMove,
+                        prefix: new HarmonyMethod(typeof(GkProbe).GetMethod(nameof(KitsStepping), BindingFlags.Static | BindingFlags.NonPublic)),
+                        postfix: new HarmonyMethod(typeof(GkProbe).GetMethod(nameof(KitsStepped), BindingFlags.Static | BindingFlags.NonPublic)));
                     hooked.Add($"{kits!.Name} (keeper kits put on with ApplyLicensedKit)");
                 }
                 catch (Exception e) { Plugin.Log.LogWarning($"[gk-probe] could not hook the end of {kits!.Name}: {e.Message}"); }
@@ -172,6 +176,8 @@ namespace FMKitPicker
         /// carries one of our keeper resources gets that texture on his kit slot (ApplyLicensedKit:
         /// FM's texture if it loaded it, else the PNG read from disk; his own number texture).
         /// </summary>
+        private static void KitsStepping(object __instance) => KeepNumbers(__instance);
+
         private static void KitsStepped(object __instance, bool __result)
         {
             // 0.12.15: in the user's 0.12.14 game this never put a kit on and never said why —
@@ -209,21 +215,79 @@ namespace FMKitPicker
                     var setup = chars[i] == null ? null : Refl.Get(chars[i]!, "Setup");
                     if (setup == null || !true.Equals(Refl.Get(setup, "IsGoalkeeper"))) continue;
                     var slot = Convert.ToInt32(Refl.Get(chars[i]!, "KitTextureIndex") ?? -1);
-                    var num = numbers.Count == chars.Count ? numbers[i] : slot >= 0 && slot < numbers.Count ? numbers[slot] : null;
-                    if (num == null || !Ui.Alive(num)) continue;
-                    int w = Convert.ToInt32(Refl.Get(num, "width") ?? 0), h = Convert.ToInt32(Refl.Get(num, "height") ?? 0);
-                    if (w <= 0 || h <= 0) continue;
-                    if (!NumberCopies.TryGetValue(slot, out var copy) || !Ui.Alive(copy))
+                    // 0.12.20: which list index is a keeper's number isn't known (the list is as long as the
+                    // characters, its index may be the character's or his kit slot's) — both are kept, and
+                    // the one with a number drawn in it is used.
+                    foreach (var (key, at) in new[] { (i, i), (1000 + slot, slot) })
                     {
-                        copy = Activator.CreateInstance(Ui.T("UnityEngine.RenderTexture"), w, h, 0)!;
-                        Ui.Set(copy, "hideFlags", Enum.ToObject(Ui.T("UnityEngine.HideFlags"), 32)); // DontUnloadUnusedAsset
-                        NumberCopies[slot] = copy;
+                        var num = at >= 0 && at < numbers.Count ? numbers[at] : null;
+                        if (num == null || !Ui.Alive(num)) continue;
+                        int w = Convert.ToInt32(Refl.Get(num, "width") ?? 0), h = Convert.ToInt32(Refl.Get(num, "height") ?? 0);
+                        if (w <= 0 || h <= 0) continue;
+                        if (!NumberCopies.TryGetValue(key, out var copy) || !Ui.Alive(copy))
+                        {
+                            copy = Activator.CreateInstance(Ui.T("UnityEngine.RenderTexture"), w, h, 0)!;
+                            Ui.Set(copy, "hideFlags", Enum.ToObject(Ui.T("UnityEngine.HideFlags"), 32)); // DontUnloadUnusedAsset
+                            NumberCopies[key] = copy;
+                        }
+                        Blit(num, copy);
                     }
-                    var blit = Ui.T("UnityEngine.Graphics").GetMethod("Blit", new[] { Ui.T("UnityEngine.Texture"), Ui.T("UnityEngine.RenderTexture") });
-                    blit?.Invoke(null, new[] { num, copy });
                 }
             }
             catch (Exception e) { _copyFailed = true; Plugin.Log.LogWarning("[keeper] copying the keepers' numbers: " + (e.InnerException ?? e).Message); }
+        }
+
+        private static void Blit(object from, object to) =>
+            Ui.T("UnityEngine.Graphics").GetMethod("Blit", new[] { Ui.T("UnityEngine.Texture"), Ui.T("UnityEngine.RenderTexture") })?.Invoke(null, new[] { from, to });
+
+        /// <summary>
+        /// How much is drawn in a texture: the share of its pixels (read at 64×64) that differ from
+        /// its corner. A number texture with nothing in it reads 0. Null when it can't be read.
+        /// </summary>
+        private static double? Ink(object tex)
+        {
+            object? small = null, cpu = null;
+            var rtType = Ui.T("UnityEngine.RenderTexture");
+            var active = rtType.GetProperty("active", BindingFlags.Public | BindingFlags.Static);
+            var prev = active?.GetValue(null);
+            try
+            {
+                small = Activator.CreateInstance(rtType, 64, 64, 0)!;
+                Blit(tex, small);
+                active!.SetValue(null, small);
+                cpu = Activator.CreateInstance(Ui.T("UnityEngine.Texture2D"), 64, 64)!;
+                var rect = Activator.CreateInstance(Ui.T("UnityEngine.Rect"), 0f, 0f, 64f, 64f)!;
+                cpu.GetType().GetMethod("ReadPixels", new[] { Ui.T("UnityEngine.Rect"), typeof(int), typeof(int) })!.Invoke(cpu, new object[] { rect, 0, 0 });
+                var px = Refl.Items(cpu.GetType().GetMethod("GetPixels32", Type.EmptyTypes)!.Invoke(cpu, null)).ToList();
+                if (px.Count == 0) return null;
+                int C(object? p, string f) => Convert.ToInt32(Refl.Get(p, f) ?? 0);
+                int r0 = C(px[0], "r"), g0 = C(px[0], "g"), b0 = C(px[0], "b"), a0 = C(px[0], "a");
+                var drawn = px.Count(p => Math.Abs(C(p, "r") - r0) + Math.Abs(C(p, "g") - g0) + Math.Abs(C(p, "b") - b0) + Math.Abs(C(p, "a") - a0) > 60);
+                return drawn / (double)px.Count;
+            }
+            catch (Exception e) { Once("[keeper] reading a number texture back: " + (e.InnerException ?? e).Message); return null; }
+            finally
+            {
+                try { active?.SetValue(null, prev); } catch { }
+                try { if (small != null) rtType.GetMethod("Release", Type.EmptyTypes)?.Invoke(small, null); } catch { }
+                try { if (cpu != null) Ui.T("UnityEngine.Object").GetMethod("Destroy", new[] { Ui.T("UnityEngine.Object") })?.Invoke(null, new[] { cpu }); } catch { }
+            }
+        }
+
+        /// <summary>A keeper's number texture: of FM's live ones and our copies, the first with a number drawn in it.</summary>
+        private static (object? tex, string from) KeeperNumber(System.Collections.Generic.List<object?> numbers, int i, int slot, object? number)
+        {
+            var found = new System.Collections.Generic.List<(object tex, string from)>();
+            void Add(object? t, string from) { if (t != null && Ui.Alive(t)) found.Add((t, from)); }
+            Add(i < numbers.Count ? numbers[i] : null, $"FM's no.{i}");
+            Add(slot >= 0 && slot < numbers.Count ? numbers[slot] : null, $"FM's no.{slot}");
+            Add(NumberCopies.TryGetValue(i, out var a) ? a : null, $"copy of no.{i}");
+            Add(NumberCopies.TryGetValue(1000 + slot, out var b) ? b : null, $"copy of no.{slot}");
+            if (found.Count == 0) return (null, "none");
+            var inks = found.Select(f => (f.tex, f.from, ink: Ink(f.tex))).ToList();
+            Once($"[keeper] no.{number}: number textures — " + string.Join(", ", inks.Select(x => $"{x.from} {(x.ink is { } v ? $"{v:P1} drawn" : "unread")}")));
+            var best = inks.Where(x => x.ink > 0.005).OrderByDescending(x => x.ink).FirstOrDefault();
+            return best.tex != null ? (best.tex, best.from) : (found[0].tex, found[0].from + ", nothing drawn");
         }
 
         private static object? _lastKits;
@@ -272,8 +336,7 @@ namespace FMKitPicker
                     try { tex = _getTexture?.Invoke(factory, new object[] { resource }); } catch { tex = null; }
                     var from = "FM's";
                     if (tex == null || !Ui.Alive(tex)) { tex = Ui.Texture(file); from = "the file"; }
-                    object? num = numbers.Count == chars.Count ? numbers[i] : slot >= 0 && slot < numbers.Count ? numbers[slot] : null;
-                    if ((num == null || !Ui.Alive(num)) && NumberCopies.TryGetValue(slot, out var kept) && Ui.Alive(kept)) num = kept; // FM's was released
+                    var (num, numFrom) = KeeperNumber(numbers, i, slot, number);
                     if (tex == null || slot < 0 || num == null || !Ui.Alive(num))
                     {
                         Once($"[keeper] no.{number}: can't put on {resource} — texture {(tex == null ? "missing" : "ok")}, slot {slot}, number texture {(num == null ? "missing" : Ui.Alive(num) ? "ok" : "released")} ({numbers.Count} for {chars.Count} characters)");
@@ -281,7 +344,7 @@ namespace FMKitPicker
                     }
                     _apply.Invoke(factory, new[] { tex, slot, desc, num });
                     _putOn = true;
-                    Once($"[keeper] no.{number}: {resource} put on kit slot {slot} with ApplyLicensedKit ({from} texture, {when})");
+                    Once($"[keeper] no.{number}: {resource} put on kit slot {slot} with ApplyLicensedKit ({from} texture, number: {numFrom}, {when})");
                 }
             }
             catch (Exception e) { Plugin.Log.LogWarning("[keeper] putting the keeper kits on (FM's stay): " + (e.InnerException ?? e).Message); }

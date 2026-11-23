@@ -1391,6 +1391,16 @@ insensitive key) — so the card, team page and report all find the meetings.
   away texture is white, FM's kit red with a white number. A 2D dot's
   `KitNumber` is the circle's cousin (`DotNumber`), never recoloured
   before.
+  0.12.20 (the user's 0.12.19 run: every keeper wore his club texture,
+  but with no number): the numbers are copied BEFORE each CreateKits step
+  too (a prefix — FM renders them between frames), both list entries a
+  keeper's number may be at (his character index, his kit slot) are kept,
+  and `KeeperNumber` reads each candidate back (`Ink`: the share of a
+  64×64 read that differs from its corner) and uses the one with a number
+  in it — logged per keeper. And `KitImages.ReportRegistrations` logs, at
+  match load, every config.xml record registering the worn
+  `kit3d_<id>_<kind>` (Maccabi Haifa's away kit came out without its
+  sponsor — likely a second registration).
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs
