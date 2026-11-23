@@ -9,6 +9,7 @@ import { clubAccent } from '@/src/v2/lib/clubColor';
 import { competitionAccent } from '@/src/v2/lib/competitionColor';
 import { ClubCrest } from '@/src/v2/components/ClubCrest';
 import { useToast } from '../hooks/ToastProvider';
+import { decidedLabel } from '@/src/matchDecided';
 
 /* ──────────────────────────────────────────────────────────────────────────
    MatchesList — every match of the active season, grouped by month and
@@ -28,6 +29,10 @@ export type MatchRow = {
   competition: string;
   goals_for: number;
   goals_against: number;
+  /** How it was settled beyond 90' (src/matchDecided.ts). */
+  extra_time?: number | null;
+  pens_for?: number | null;
+  pens_against?: number | null;
   match_date: string | null;
   venue: 'home' | 'away' | 'neutral';
   /** Best-rated player (server: only when the upload rated the whole XI). */
@@ -515,6 +520,11 @@ function ResultRow({
         {match.goals_for}
         <span style={{ color: 'var(--ink-4)', margin: '0 3px' }}>–</span>
         {match.goals_against}
+        {decidedLabel(match) && (
+          <span className="block text-right" style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--ink-3)', letterSpacing: '0.02em' }}>
+            {decidedLabel(match)}
+          </span>
+        )}
       </span>
     </button>
   );

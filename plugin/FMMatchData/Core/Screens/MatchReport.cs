@@ -689,11 +689,48 @@ namespace FMMatchData.Core.Screens
             "corners", "offsides", "fouls", "yellowCards", "redCards", "oppda", "distance", "averageRating",
         };
 
+        /// <summary>
+        /// The shootout's score, ours first (reportShootout): the tile's kicks
+        /// (4 scored / 5 missed, in FM's order) only when they end the shootout
+        /// by the rules on the very last kick listed — five each, then sudden
+        /// death. A tile that stops short or runs on gives nothing.
+        /// </summary>
+        public static (int For, int Against)? Shootout(MatchReport r, string side)
+        {
+            if (!r.Shootout) return null;
+            var kicks = r.Events.Where(e => (e.Incident == EventShootoutScored || e.Incident == EventShootoutMissed) && (e.Side == "home" || e.Side == "away")).ToList();
+            if (kicks.Count == 0) return null;
+            int takenH = 0, takenA = 0, scoredH = 0, scoredA = 0;
+            bool Decided()
+            {
+                if (takenH <= 5 && takenA <= 5)
+                {
+                    if (scoredH > scoredA + (5 - takenA)) return true;
+                    if (scoredA > scoredH + (5 - takenH)) return true;
+                }
+                return takenH == takenA && takenH >= 5 && scoredH != scoredA;
+            }
+            for (var i = 0; i < kicks.Count; i++)
+            {
+                var k = kicks[i];
+                var scored = k.Incident == EventShootoutScored;
+                if (k.Side == "home") { takenH++; if (scored) scoredH++; }
+                else { takenA++; if (scored) scoredA++; }
+                if (Decided())
+                {
+                    if (i != kicks.Count - 1) return null;
+                    return side == "home" ? (scoredH, scoredA) : (scoredA, scoredH);
+                }
+            }
+            return null;
+        }
+
         /// <summary>A whole match from a report alone (reportToMatch).</summary>
         public static ReportMatch ToMatch(MatchReport r, string side)
         {
             var us = side == "home";
             var goals = Goals(r, side);
+            var pens = Shootout(r, side);
             return new ReportMatch
             {
                 Opponent = (us ? r.AwayTeam : r.HomeTeam) ?? "",
@@ -702,6 +739,8 @@ namespace FMMatchData.Core.Screens
                 GoalsFor = (us ? r.HomeGoals : r.AwayGoals) ?? 0,
                 GoalsAgainst = (us ? r.AwayGoals : r.HomeGoals) ?? 0,
                 Venue = side,
+                PensFor = pens?.For,
+                PensAgainst = pens?.Against,
                 Stadium = r.Stadium,
                 OpponentManager = us ? r.AwayManager : r.HomeManager,
                 TeamStats = new TeamStatsPair { Us = CleanTeamStats(r.Stats(side)), Them = CleanTeamStats(r.Stats(Other(side))) },
@@ -795,6 +834,9 @@ namespace FMMatchData.Core.Screens
         [JsonPropertyName("goals_for")] public int GoalsFor { get; set; }
         [JsonPropertyName("goals_against")] public int GoalsAgainst { get; set; }
         [JsonPropertyName("venue")] public string Venue { get; set; } = "home";
+        /// <summary>The shootout, ours first (reportShootout) — absent without one.</summary>
+        [JsonPropertyName("pens_for")] public int? PensFor { get; set; }
+        [JsonPropertyName("pens_against")] public int? PensAgainst { get; set; }
         [JsonPropertyName("stadium")] public string? Stadium { get; set; }
         [JsonPropertyName("opponent_manager")] public string? OpponentManager { get; set; }
         [JsonPropertyName("fm_team_stats")] public TeamStatsPair TeamStats { get; set; } = new();

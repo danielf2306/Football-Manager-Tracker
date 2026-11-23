@@ -66,5 +66,7 @@ Records, Projections, Lineup & Partnerships, Rivals, Stadiums).
 
 0.20.0: every player row carries his nation's flag (built-in pictures), and a birth date shows his age on the save's current day.
 
+0.24.0: a match settled beyond 90' says so — "AET" / "pens 4–3" on its row, in the Matches table's score, on the match page and the Dashboard's last match (`Core/Decided`, the app's `src/matchDecided.ts`).
+
 Not ported (user's decision, 0.19.0): the **season article** — it is Claude-written,
 and without the server there's no model to write it. It stays in the web app.

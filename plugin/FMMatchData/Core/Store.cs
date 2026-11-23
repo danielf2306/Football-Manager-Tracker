@@ -114,6 +114,13 @@ namespace FMMatchData.Core
         [JsonPropertyName("theirPlayers")] public List<StoredTheirPlayer>? TheirPlayers { get; set; }
         /// <summary>Which FM screens filled this match: "whistle", "report", "player_stats".</summary>
         [JsonPropertyName("reads")] public List<string>? Reads { get; set; }
+
+        // ── 0.24.0: how it was settled beyond 90' (Core/Decided, the app's matchDecided.ts) ──
+        /// <summary>Extra time was played (null = not known — Decided falls back to the minutes).</summary>
+        [JsonPropertyName("extraTime")] public bool? ExtraTime { get; set; }
+        /// <summary>The penalty shootout, ours first — both or neither.</summary>
+        [JsonPropertyName("pensFor")] public int? PensFor { get; set; }
+        [JsonPropertyName("pensAgainst")] public int? PensAgainst { get; set; }
     }
 
     public sealed class TeamStatLines

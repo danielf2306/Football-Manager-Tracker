@@ -21,6 +21,7 @@ import { LEAGUE_FORMATS, LEAGUE_COMPETITIONS, CUP_COMPETITIONS } from '@/src/lea
 import { usePreferences } from '../hooks/PreferencesProvider';
 import { NextMatchesCards } from '../components/UpcomingFixturesSection';
 import '../styles/home.css';
+import { resultLine } from '@/src/matchDecided';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Dashboard — the home screen of a save.
@@ -41,6 +42,10 @@ type Match = {
   competition: string;
   goals_for: number;
   goals_against: number;
+  /** How it was settled beyond 90' (src/matchDecided.ts). */
+  extra_time?: number | null;
+  pens_for?: number | null;
+  pens_against?: number | null;
   match_date: string | null;
   venue: 'home' | 'away' | 'neutral';
   created_at?: string;
@@ -590,8 +595,8 @@ function LastMatchBroadcast({
   const openPlayer = useOpenPlayer();
   useMetaVersion(); // re-render when short-name overrides change
   usePlayerFullNameVersion(); // re-render when a player's full_name is saved
-  const res = match.goals_for > match.goals_against ? 'WIN' : match.goals_for < match.goals_against ? 'LOSS' : 'DRAW';
-  const resCls = match.goals_for > match.goals_against ? 'bc-win' : match.goals_for < match.goals_against ? 'bc-loss' : 'bc-draw';
+  const result = resultLine(match);
+  const resCls = result.tone === 'W' ? 'bc-win' : result.tone === 'L' ? 'bc-loss' : 'bc-draw';
   const club = clubName ?? 'You';
   const accent = clubAccent(match.opponent);
 
@@ -644,7 +649,7 @@ function LastMatchBroadcast({
             {positions && <PosChip p={positions[match.opponent.toLowerCase()]} />}
           </div>
         </div>
-        <div className={'bc-result ' + resCls}>FULL TIME · {res}</div>
+        <div className={'bc-result ' + resCls}>{result.text}</div>
         {byScorer.length > 0 && (
           <div className="bc-scorers">
             {byScorer.map((s, i) => {

@@ -62,6 +62,8 @@ namespace FMMatchData.Core
                 Source = "fm",
                 RecordedAt = DateTime.UtcNow.ToString("o"),
                 Reads = new List<string> { "whistle" },
+                // The recorder plays a match of more than two periods as 120' (MatchParser).
+                ExtraTime = Decided.FromMinutes(dto.Players.Select(p => p.MinutesPlayed)) ? true : null,
             };
         }
 
@@ -149,6 +151,10 @@ namespace FMMatchData.Core
             Fill(() => m.Potm, v => m.Potm = v, x.Info.Potm);
             if (m.PotmRating == null && x.Info.PotmRating != null) { m.PotmRating = x.Info.PotmRating; added++; }
             if (m.Date == null && x.MatchDate != null) { m.Date = x.MatchDate; m.Season ??= Store.SeasonOf(x.MatchDate); added++; }
+            if (m.PensFor == null && m.PensAgainst == null && x.PensFor != null && x.PensAgainst != null)
+            {
+                m.PensFor = x.PensFor; m.PensAgainst = x.PensAgainst; added++;
+            }
 
             // Both teams' stats — the Full-Time Report has the basics, its Advanced Stats tab the rest.
             m.TeamStats ??= new TeamStatLines();
@@ -265,6 +271,11 @@ namespace FMMatchData.Core
             m.CompetitionId = PickV(m.CompetitionId, from.CompetitionId);
             m.Attendance = PickV(m.Attendance, from.Attendance);
             m.PotmRating = PickV(m.PotmRating, from.PotmRating);
+            m.ExtraTime = PickV(m.ExtraTime, from.ExtraTime);
+            if (m.PensFor == null && m.PensAgainst == null && from.PensFor != null && from.PensAgainst != null)
+            {
+                m.PensFor = from.PensFor; m.PensAgainst = from.PensAgainst; added++;
+            }
             if (from.TeamStats != null)
             {
                 m.TeamStats ??= new TeamStatLines();

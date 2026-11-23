@@ -1212,6 +1212,10 @@ const SQLITE_MIGRATIONS = [
     label: 'real_h2h',
   },
   { sql: 'ALTER TABLE real_h2h ADD COLUMN confidence TEXT', label: 'real_h2h_confidence' },
+  // How a match was settled beyond 90' (src/matchDecided.ts).
+  { sql: 'ALTER TABLE matches ADD COLUMN extra_time INTEGER', label: 'matches_extra_time' },
+  { sql: 'ALTER TABLE matches ADD COLUMN pens_for INTEGER', label: 'matches_pens_for' },
+  { sql: 'ALTER TABLE matches ADD COLUMN pens_against INTEGER', label: 'matches_pens_against' },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
@@ -2734,6 +2738,10 @@ export async function initPgDb(): Promise<Db> {
     'ALTER TABLE tenures ADD COLUMN IF NOT EXISTS team_color_2 TEXT',
     'ALTER TABLE seasons ADD COLUMN IF NOT EXISTS team_color_2 TEXT',
     'ALTER TABLE matches ADD COLUMN IF NOT EXISTS tactical_analysis TEXT',
+    // How a match was settled beyond 90' (src/matchDecided.ts).
+    'ALTER TABLE matches ADD COLUMN IF NOT EXISTS extra_time INTEGER',
+    'ALTER TABLE matches ADD COLUMN IF NOT EXISTS pens_for INTEGER',
+    'ALTER TABLE matches ADD COLUMN IF NOT EXISTS pens_against INTEGER',
   ]) {
     try { await db.run(stmt); } catch (e: any) {
       if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
