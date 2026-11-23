@@ -119,6 +119,29 @@ namespace FMTrackerBridge
             return null;
         }
 
+        /// <summary>GET /api/plugin/pre-match — the Match Data panel's rows (MatchPreview). (true, json) or (false, why).</summary>
+        public Task<(bool Ok, string Body)> GetPreMatchAsync(string opponent, string venue, string save)
+        {
+            var q = "api/plugin/pre-match?opponent=" + Uri.EscapeDataString(opponent)
+                + (venue.Length > 0 ? "&venue=" + venue : "")
+                + (string.IsNullOrWhiteSpace(save) ? "" : "&save=" + Uri.EscapeDataString(save.Trim()));
+            return AskAsync(() => _http.GetAsync(q, _stop.Token));
+        }
+
+        private async Task<(bool, string)> AskAsync(Func<Task<HttpResponseMessage>> send)
+        {
+            try
+            {
+                using var res = await send().ConfigureAwait(false);
+                var body = await res.Content.ReadAsStringAsync().ConfigureAwait(false);
+                if (res.IsSuccessStatusCode) return (true, body);
+                var why = body;
+                try { using var doc = JsonDocument.Parse(body); if (doc.RootElement.TryGetProperty("error", out var e)) why = e.GetString() ?? body; } catch { }
+                return (false, $"HTTP {(int)res.StatusCode} — {why}");
+            }
+            catch (Exception e) { return (false, e.Message); }
+        }
+
         // File name = "<ticks>__<route with / as ~>__<eventId>.json", so the
         // outbox sorts oldest-first and each file knows where it's going.
         private void Enqueue(string route, string eventId, string json)
@@ -173,6 +196,7 @@ namespace FMTrackerBridge
                 if (res.IsSuccessStatusCode)
                 {
                     _log.LogInfo($"→ {route}: {Summarize(body)} ({clock.Elapsed.TotalSeconds:0.0} s)");
+                    GameToasts.FromResponse(body);
                     Move(file, _sent);
                     PruneSent();
                     return Outcome.Sent;

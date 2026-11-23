@@ -1,0 +1,101 @@
+{
+ "report": null,
+ "home": null,
+ "away": null,
+ "minutes": null,
+ "playerStats": null,
+ "playerStatsMinutes": null,
+ "tables": [],
+ "knockout": {
+  "kind": "knockout",
+  "competition": "Gvia HaToto Al",
+  "stage": "Semi Final",
+  "ties": [
+   {
+    "home": "Hapoel Tel-Aviv",
+    "away": "Maccabi Haifa",
+    "homeScore": null,
+    "awayScore": null,
+    "aggregateHome": null,
+    "aggregateAway": null,
+    "decidedOnPenalties": false,
+    "winner": null
+   },
+   {
+    "home": "Hapoel Be'er-Sheva",
+    "away": "Maccabi Petach-Tikva",
+    "homeScore": null,
+    "awayScore": null,
+    "aggregateHome": null,
+    "aggregateAway": null,
+    "decidedOnPenalties": false,
+    "winner": null
+   }
+  ]
+ },
+ "knockoutRound": {
+  "competition": "Toto Cup",
+  "key": "sf",
+  "ties": [
+   {
+    "round_key": "sf",
+    "home_team": "Hapoel Tel-Aviv",
+    "away_team": "Maccabi Haifa",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "agg_home": null,
+    "agg_away": null,
+    "winner_team": null
+   },
+   {
+    "round_key": "sf",
+    "home_team": "Hapoel Be'er-Sheva",
+    "away_team": "Maccabi Petach-Tikva",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "agg_home": null,
+    "agg_away": null,
+    "winner_team": null
+   }
+  ]
+ },
+ "bracket": {
+  "ok": true,
+  "competition": "Toto Cup",
+  "ties": [
+   {
+    "round_key": "sf",
+    "slot": 0,
+    "home_team": "Hapoel Tel-Aviv",
+    "away_team": "Maccabi Haifa",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": null,
+    "agg_away": null,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": null
+   },
+   {
+    "round_key": "sf",
+    "slot": 1,
+    "home_team": "Hapoel Be'er-Sheva",
+    "away_team": "Maccabi Petach-Tikva",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": null,
+    "agg_away": null,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": null
+   }
+  ]
+ },
+ "squad": null,
+ "transfers": null,
+ "schedule": null
+}

@@ -2,6 +2,10 @@
 
 This file provides guidance for AI assistants working in this repository.
 
+> **Language: always answer the user in Hebrew** — every chat reply,
+> explanation and question, in every session. Code, comments, commit
+> messages, PRs and these docs stay in English.
+
 ## Project Overview
 
 **FM Stats Tracker** is a full-stack Football Manager statistics tracking application. It uses Claude AI (Anthropic) to extract match and player stats from Football Manager screenshots via OCR, and stores them in SQLite (or PostgreSQL). The app provides season-level aggregations, player leaderboards, streaks, and visual analytics. It ships as a web app (Render) and an optional Electron desktop app.
@@ -168,6 +172,19 @@ saves → tenures → seasons → matches → match_player_stats / match_goals
 
 Notes:
 - `players` is **global** (shared across saves), keyed by unique name.
+- So a player's **transfer rows are read per save** (`transferBelongsToSave`,
+  `src/transferFinances.ts`; `playerSaveScope()` in server.ts): a row naming
+  the save, a save-less row by its season, and one with neither only for a
+  player of that save alone. The profile (`/api/players/:name/seasons`) and
+  the edit sheet (`/api/players/:id/transfers`) share the rule — keep them
+  the same — and the season list's money badge counts the season's own rows
+  (`seasonPlayerFinances`).
+- **One move, one ledger row**: merging two player rows moves both rows'
+  transfers onto the kept one, so a signing each had was listed (and its
+  fee counted) twice. Every merge path and the boot run
+  `dropRepeatedTransfers()` (server.ts; pure `duplicateTransferIds`,
+  `src/transferFinances.ts` — same player, save, season, type, club; rows
+  naming no season are never dropped).
 - Seasons link to a save via `tenure_id` (there is **no** direct `season.save_id`).
 - Foreign keys are not enforced by SQLite by default — clean up dependent rows explicitly when deleting.
 
@@ -402,12 +419,548 @@ insensitive key) — so the card, team page and report all find the meetings.
   players (same FM id / full name = sure; a name match = check it);
   `POST /api/players/unify { keepId, mergeId }` folds the newer row into
   the older (`mergePlayerRows`, shared with `/api/player-merge`: matches,
-  goals, transfers, photo; empty personal fields filled), takes its FM id
+  goals, transfers, photo; the kept row's empty personal fields —
+  `MERGE_FILL_FIELDS` — and FM id are filled from the folded row inside
+  `mergePlayerRows` itself, so "Merge two players" keeps them too), takes its FM id
   (or `player_fm_aliases` when the kept row has its own) and remembers the
   name in `player_name_resolutions` — which plugin matches now apply
   before the pipeline and back-fill (`applyNameAliases`), so the next
   match lands on him even from a report without FM ids.
 
+- **The app inside FM** (0.10.x, read-only): `MatchPreview.cs` adds a
+  "Match Data" button to FM's Team Selection title bar (FMKitPicker's
+  UI-Toolkit approach, ported as `GameUi.cs`; F8 too) that opens a panel
+  over FM from `GET /api/plugin/pre-match?opponent=&venue=` — rows built
+  server-side by the pure `preMatchPanel()` (`src/gamePanel.ts`, English
+  only: FM draws Hebrew back to front) from `preMatchData()` in server.ts,
+  the same builder as the app's `/api/seasons/:id/pre-match`: the
+  forecast (`predictMatch`, Poisson on our season + their table row +
+  venue + H2H, `src/matchPrediction.ts`), head-to-head and milestones
+  within reach (`nearMilestones`). Its "All saves" button (0.10.2) shows
+  `allSavesPanel` — the club you manage against this opponent in EVERY
+  save, FM26 and FM27 alike (`crossSaveHistoryFor()` in server.ts: tenures
+  matched by `clubKey`; pure `buildCrossSaveHistory()`,
+  `src/crossSaveHistory.ts`; also the app's "Across all your saves").
+  **Real world**: `real_h2h` (`src/realH2h.ts`) holds the club's real
+  all-time record against an opponent, from web research
+  (`src/realH2hSeed.ts`, each row with scope / as-of / source; synced at
+  boot by `syncRealH2hSeed()`, pre-checked, never over a user edit) or the
+  user's own figures (`PUT /api/real-h2h`, the pre-match report's "Real
+  world" Edit, `RealWorldPanel`; also first on the club page via
+  `GET /api/real-h2h/for`). Both panels and the app show it first, with "With your FM
+  saves" = real + every save's FM meetings (`combineRealAndFm`). The card's
+  numbers come from the pure `realWorldCard()` (W/D/L %, real + FM,
+  "+1 W", source name, as-of, confidence — `real_h2h.confidence`, NULL =
+  the user's figures) for both the app (`RealWorldPanel`,
+  `src/v2/styles/realWorld.css`) and FM (panel `realWorld`, drawn by
+  `MatchPreview.RealWorld`, plugin 0.10.3). Every record is edited at
+  `GET /api/real-h2h` (HTML editor, `src/realH2hPage.ts` + its script at
+  `/api/real-h2h/editor.js` — the CSP blocks inline scripts; JSON to
+  fetch): per club, each record with its note, a Source button, Edit,
+  Reset to research / Delete (`POST /api/real-h2h/reset`), and the
+  opponents met in FM with no record. `PUT /api/real-h2h` keeps a text
+  field the caller leaves out. The source shows only behind Edit (app)
+  and never in FM. Pairs
+  match on `h2hKey` (clubKey minus an FC / SC prefix: "S.C. Ashdod").
+  `GameToasts.cs` pops up
+  the pushes a plugin POST fired: `sendPush` notes each one it really
+  sends on the request tally (`noteFiredPush`, `src/requestTiming.ts`)
+  and the plugin router adds them as `toasts` (`gameToasts()` drops the
+  bookkeeping categories and emoji).
+- **Claude-written texts** (`src/aiWriting.ts`, stored in `ai_texts` by
+  kind + ref_key so nothing is paid for twice): the Hebrew pundit voice
+  `HEBREW_PUNDIT_SYSTEM` (shared with the match analysis) and the
+  season column (`/api/seasons/:id/article`, SeasonArticleSheet from the
+  season ⋯ menu). UI pieces in `src/v2/components/ClaudeText.tsx`.
+- **The panel without the app** — `plugin/FMMatchData` is the whole
+  app inside FM. The web app STAYS beside it (decided 2026-11-17, Render is
+  not switched off): keep the two in sync — what FM Match Data reads,
+  FMTrackerBridge sends, and a fix goes into both. Phases and the user's
+  scope decisions — which app screens are NOT ported — are in
+  `plugin/FMMatchData/SCOPE.md`; read it before building in-game UI.
+  `plugin/FMMatchData` (separate DLL, runs
+  side by side with FMTrackerBridge: own GUID `com.fmstats.matchdata`, a
+  "Head to Head" button, F7). Data on the PC (`Documents\FM Match Data`:
+  `history.json`, `realworld.json` overrides, a one-off `import.json` from
+  `GET /api/offline-export`). No save name to set: `Core/SaveResolver` finds
+  the save from the club, the FM version and the in-game date (the save of
+  that club + version whose last match is on or before today's game date,
+  within 400 days; none → a new save at its first recorded match). `Core/` is pure C# — C# ports of
+  `predictMatch`, `buildPreMatchReport`, the cross-save history,
+  `nearMilestones`, `realWorldCard` and the panel builders, plus `ClubKey`
+  (mirror of `h2hKey`); `plugin/FMMatchData.Tests` pins them to what the
+  TypeScript gives (`dotnet test`, runs here — only BepInEx's feed is
+  blocked).
+  **Reading screens without the server** (0.2.0): `Core/Screens/` is a C#
+  port of `src/pluginScreens.ts` — `Bindings` (line filter, link blobs,
+  dates), `ReportParser` (parseMatchReport + reportToMatch / reportGoals /
+  reportMinutes …) and `PlayerStatsParser` (FM27's Player Stats screen,
+  statsScreenMinutes, pickStatsMatch). `src/pluginScreensGolden.ts` writes
+  what the TypeScript gives for every fixture in
+  `src/__fixtures__/plugin-screens` to `plugin/FMMatchData.Tests/golden/`;
+  `ScreenGoldenTests` must give the same JSON, and
+  `src/pluginScreensGolden.test.ts` fails when the golden files are stale
+  or the C# line filter differs from `SCREEN_LINE_FILTER` — so a change to
+  pluginScreens.ts means `UPDATE_GOLDEN=1 npx vitest run
+  src/pluginScreensGolden.test.ts` and porting it until `dotnet test`
+  passes. `Core/MatchMerge` builds the stored match (`FromWhistle`: FM ids,
+  minutes, subs, cards, goals with minutes / assisters, their goals) and
+  completes it FILL-ONLY from a report (`ApplyReport`: ratings, both teams'
+  stats, `fm_stats`, manager, stadium, POTM), from FM27's Player Stats
+  (`ApplyPlayerStats`) and from a re-import (`FillFrom`); an old match's
+  report creates it only when its goals add up (`FromReport`).
+  `ScreenWatcher.cs` waits for the report after the whistle and — 0.4.0,
+  `[Screens] AutoRead` — reads every screen BY ITSELF: the pure
+  `Core/AutoReadSchedule` checks FM's `PrimaryTabString` every 200 ms and
+  reads each binding tree 0.3 s after it changes, again at 0.8 / 2 / 5 s,
+  else every `AutoReadSeconds` (20, doubling while a walk takes >150 ms),
+  never while `HeadToHead.MatchRunning`; a tree whose lines hash the same
+  as its last read is skipped. A table or knockout round read by itself is
+  stored only once two reads in a row agree (`Stable` — a round's tie count
+  picks its round, so a half-filled list must never be stored; the tree's
+  hash is forgotten so the confirming read counts); reports go in at once
+  (fill-only). Auto reads pop up only what was newly saved. INS
+  (`[Screens] Key`, the same key as FMTrackerBridge) stays as a fallback
+  that always answers;
+  `Toasts.cs` says what was saved. **Squad & transfers** (0.5.0):
+  `Core/Screens/SquadParser` ports `parseSquad` / `fmPositions` /
+  `parseTransferHistory` / `formatScreenFee` (golden `squad` /
+  `transfers` keys); `Core/Squads` keeps one current squad per save
+  (`history.squads`: shirt, positions, FM id, full name, `since`; players
+  gone from a later read move to `former` with `until`) and each Transfer
+  History move once per player / type / club / season (`history.transfers`)
+  — pop-ups as the app's `squad_update` / transfer pushes (≤3 new
+  transfers one each, more one summary). Read by itself, both wait for two
+  agreeing reads (`Stable`) so a half-filled list never drops players.
+  Injuries: see 0.12.0 below. **Next matches**
+  (0.6.0): `Core/Screens/ScheduleParser` ports `parseSchedule` (golden
+  `schedule`); `Core/Fixtures` keeps the save's upcoming fixtures
+  (`history.fixtures`) by importScheduleScreen's window rule, competition
+  names the app's, and pops up "Next up: X (H)" when the next match changes.
+  **The Tracker window** (0.7.0, phase 3): `Core/Tracker/TrackerBuilder`
+  (pure, `TrackerTests`) builds each page — Home / Matches / Squad / Stats /
+  Records of a season, or a match / player / club opened from a row
+  (`open` = "match:<id>" / "player:<name>" / "club:<name>") — as blocks
+  (`tiles`, `lines`, `table`, `form`, `note`; `TrackerModel.cs`);
+  A save picker (0.9.2: `TrackerPage.Saves`, every save of the history — FM26
+  and FM27 — the playing one first; `Data.BuildTracker(…, saveKey, …)`) sits
+  above the tabs. **Colour & pictures** (0.10.0): `Core/ClubColors` ports
+  `clubBrandColors` / the hashed fallback over `Data/clubcolors.json`
+  (generated from `src/v2/lib/clubColor.ts` by
+  `src/clubColorsPluginData.test.ts`, `clubColorTable()`), and
+  `Core/Images/ImageIndex` indexes FM's graphics folder (`[Images]
+  GraphicsFolder`, default Documents\Sports Interactive\Football Manager NN\
+  graphics) in the background: crests / competition logos from the logo
+  packs (by FM id, by a file named after the club, or a config.xml record's
+  `from` name → id), faces from the facepacks (the app's `facepackFileId`
+  rule + `person/<id>/portrait` records; folders only, looked up with
+  File.Exists). `Data.Visual(open, club)` gives a row its crest + colour
+  ("club:" / "match:" → opponent) or face ("player:" → FM id from the
+  history); rows get a colour rail and a picture, tables a crest in their
+  name column (`TableRowView.Club`), the header the save's club colour band
+  and crest (`TrackerPage.Club`). **0.11.0** (`TrackerTables.cs`): a Tables
+  tab — League (each table's latest read, ours first, + "Our place through
+  the season" bars), Cup groups, Europe (UEFA league phase), Knockouts
+  (every tree of the season, latest round first, our tie gold / pos / neg,
+  `CupRun` note); the club page leads with the real-world card
+  (`RealWorld.Card` over `Ctx.Real` = built-in + realworld.json, real +
+  every save's meetings) and "Every save" (that club in each save, FM26 +
+  FM27); the player page gets "About him" (born + age on the game date,
+  position, shirt, nation, FM id) and an edit form (`player.save:<name>|<fmId>`
+  → the pure `Core/Profiles.Save`, `history.players` = `PlayerProfile`,
+  filled from the save's squad read where empty). `/api/offline-export`
+  now carries `players` (`exportPlayerProfiles`: birth date, positions,
+  shirt, nation, full name, FM id) and `Store.Import` fills only empty
+  fields (`Profiles.FillFrom`); a player merge carries his profile.
+  **Player profiles & injuries, read by themselves** (0.12.0,
+  `Core/Screens/ProfileParser`, C#-only — the server never saw these
+  screens, so their lines come through `ProfileParser.ExtraFilter`, kept
+  apart from `Bindings.LineFilter`, which must stay the app's): FM27's
+  profile header (`…/PlayerReportHeaderRemapper…/3/Person/{Name,DateOfBirth,
+  Age,PositionCombinedStringLong,SquadNumber,FullContract/…}`, nation at
+  `3/<n>/Nation/Name`, club at `3/<n>/Team/Name`, FM id at
+  `PictureTeamRemapper<n>/3/1/Person/UniqueId`, height `…/5/Person/Height`,
+  feet `…FootednessString`; fixture `plugin/FMMatchData.Tests/fixtures/
+  fm27-player-profile-dasa`) → `Profiles.ApplyScreen` (FM's values win;
+  only the club's own players — `Data.ApplyProfile`; long position names →
+  codes via `LongPositions`); any list row carrying an `InjuryDescription`
+  (the Medical Centre's "Nearing return" table — fixture
+  `fm27-medical-centre`) → `Core/Injuries` (`history.injuries`, one open
+  injury per player + description; closed when he plays a recorded match
+  after it began or a week past FM's expected return — a list leaving him
+  out never closes it). Squad tab "Out injured", the player page's
+  Injuries + height / feet / contract / value. Both wait for two agreeing
+  auto-reads. The TRACKER tab is placed once FM's tab strip
+  (`gameworldsubtabsandbookmarks/PrimaryTabString`) is bound — 0.9.2
+  waited for `Human/Team/Name`, which FM27 doesn't bind at a tree's root,
+  so the tab never appeared. **Closing a save** (0.13.0): Data → Saves
+  (the Data tab's first section) lists every save with Close / Reopen and a
+  rename page (`save:<key>`; actions `save.close|reopen|rename:<key>`, close
+  needs a second click). `SaveInfo.Closed` / `ClosedOn`: `SaveResolver`
+  never picks a closed save, so a new career with the same club and FM
+  version starts its own save at its first match instead of joining the
+  old one (whose last match may well be before the new career's date);
+  the closed save stays in the picker ("· closed") and every All-saves record.
+  **Starting one by hand** (0.13.1): FM27 doesn't bind `Human/Team/Name` on
+  most screens, so before the first Team Selection the plugin doesn't know
+  the club and no screen can open a save ("squad: no save found"). Data →
+  Saves has a "Start a new save" form (name + club → `save.new:`), which
+  pins the save as the one played for this FM version (`history.playing`,
+  dropped when it's closed; `Data.SaveFor` prefers the pin) and remembers
+  the club (`history.clubs`, `Data.KnownClub` — the fallback wherever the
+  tree doesn't name it). 0.13.2: "Play this save" (`save.play:<key>`) pins
+  an existing open save of this FM version the same way — for one that came
+  in with import.json. 0.13.3: no button needed in the usual case —
+  `Human/Team/UniqueId` IS bound at the root of FM27's trees
+  (`Data.CurrentClubId`), ids are learnt per club (`history.clubIds`,
+  `Data.LearnClub`: ours once the name is known, the next opponent's from
+  `Human/Team/NextMatchOpponent/UniqueId`) and give the club back by id;
+  with the club still unknown, the ONE open save of this FM version is the
+  one played. `Data.Visual` passes a learnt id to `ImageIndex.Crest` —
+  logo packs name crests by id, so a name alone found none. 0.13.4:
+  Home / Squad / Tables show what the screens gave before the first match.
+  0.13.5: FM binds only the squad rows on screen (~30 of 51), so a squad
+  read is MERGED, never a full list — a player missing from a read stays;
+  he leaves only through a Transfer History departure (`Squads.Leave`).
+  Joins pop up only for ≤3 new players on a later day than the squad's
+  first read (`StoredSquad.Started`); the list filling up as you scroll is
+  silent.
+  0.13.6–0.13.8: tables draw no colour rail (it read as a qualification
+  zone) — a crest, else a colour dot; no forecast before 3 season matches
+  or a past meeting (`Core/Panel`, and `preMatchData` in server.ts);
+  `resolvePluginTarget` opens a save's first season by itself. FM27's
+  Transfer History (fixture `plugin/FMMatchData.Tests/fixtures/
+  fm27-transfer-history`, C# only, lines via `ProfileParser.ExtraFilter`)
+  has no `TransferHistoryTable` level: each table names its direction
+  (`table<n>/Team/Club/DomesticDivision/SeasonTransferInfo/
+  SeasonTransfers{In,Out}Players` — arrivals are NOT the lower number),
+  the club at `<col>/1/Club/ShortName`. `binding/Fee` is in £ while FM
+  shows € (429516 → "€500K"): 0.14.1 writes `feeText` through
+  `Squads.FeeText` (× `[Screens] FeeRate`, FM's 1.1641; `fee` stays as FM
+  holds it). 0.22.1: rounded in FM's own steps (5K below 250K, 25K below
+  1M, 0.1M below 10M, 0.5M above — "€245K", "€725K"; the app's
+  `shownScreenFee` the same), and stored texts are written again from the
+  held amount at load (`Squads.RefreshFeeTexts`, the running FM's saves
+  only). In the app a Transfer History read rewrites a known row's fee
+  when FM now shows another amount (`feeToRewrite`, `src/pluginSquad.ts`:
+  this save's own "€…" rows only, and the player card's fee when it held
+  the old text).
+  **Whose squad** (0.22.2): FM27 binds `Tactic/Team/IsHuman = True` on
+  EVERY squad list (the tactic's team, not the list's), so each squad
+  opened in FM was added to ours. The players decide: with 11+ FM ids
+  known from the save's matches (else its stored squad), a list is kept
+  only when a quarter of it (3 at least) is among them
+  (`Squads.LooksOurs` / `Trusted`; the app's `squadLooksOurs` in
+  `importSquadScreen`). `Squads.DropForeign` repairs stored squads once
+  (`history.repairs`): only who played in the save or came in its Transfer
+  History stays — reserves return with the next Squad read. A profile is
+  "ours" by the club we manage, never by the profile's own club.
+  `DataFixes.BuiltInAliases` mirrors `USER_NAME_ALIASES` ("Bruno" →
+  "Bruninho"), folded at load.
+  0.22.3 / Bridge 0.10.7: the list also names its club — the nearest
+  `…/Team/Name` above the table (FM27: `…/frame-<n>/Team/Name`, in
+  `SCREEN_LINE_FILTER` and both C# copies; `Squad.team`,
+  `SquadParser.ListTeam` / `listTeam`). A list naming another club is
+  never stored, whoever is in it; both checks must pass. Seen only on our
+  own squad so far (fixture `fm27-player-profile-dasa`) — the skip is
+  logged with the club's name.
+  **Whole lists** (0.14.0, `ListSweep.cs`, `[Screens] ReadWholeLists`):
+  FM binds only the rows on screen, so the squad and the Transfer History
+  are swept once per screen and game day (always on INS): every vertical
+  `Scroller` on FM's screen is moved top to bottom (0.3 s a step), the
+  rows of each step are collected, the bars put back, and the union stored
+  once. Auto-reading waits while a sweep runs. 0.15.1: a match report
+  / FM27's Player Stats is swept too (`ScreenWatcher.ReadMatch` at every
+  step, fill-only — the substitutes below the fold), told once. Clicking FM's
+  controls for the user (0.16.0 `ScreenClicks`: the report's view dropdown,
+  "View Stats") was taken out again in 0.16.2 at the user's request — the
+  plugin reads and adds what a screen shows, it doesn't press anything. 0.16.1:
+  `HeadToHead.MatchLive` (the 3D match's start → `FullTimeState`): while
+  it is set no report is stored or swept — half-time shows a
+  report with half a match's numbers, and storing is fill-only. **Out on loan**: FM's squad
+  list still shows a loaned-out player, so `Squads.Away` (his latest
+  Transfer History move is a departure of the running season, until
+  30 June) keeps him out of the stored squad and drops him when the
+  transfers arrive. The app's Squad tab shows the plugin's squad read
+  before the first match (`NotPlayedYet` in the empty state).
+  **Other clubs' crests** (0.14.1, `Core/ClubIdGuess`): FM binds a
+  club's `UniqueId` only for ours and the next opponent, but every team
+  link carries the team's database ROW (`LinkText.RefIndex` — Maccabi
+  Haifa row 893 / id 1093, Beitar 885 / 1085), and rows climb with ids.
+  `ScreenWatcher` learns rows from every `Team/LeagueTableName` / `Team/Name`
+  link (`history.clubRows`, per FM version; fixture
+  `fm27-league-table-links`); `Data.IdOf` gives a club without a named id
+  `row + gap` — certain between two known clubs with one gap, else from
+  the nearest known club within 64 rows, never crossing a known id. **0.16.3:
+  the guess is switched off** — in the user's game it drew other clubs'
+  crests (the row → id gap isn't the constant the one known pair
+  suggested). `Data.IdOf` uses only ids FM named; `ClubIdGuess` stays,
+  unused, and every newly learnt pair is logged ("Crests: clubs FM named
+  — … row N = id M") so the real relation can be read off a log. 0.16.5:
+  `Core/KnownClubIds` — the Ligat Ha'Al clubs' real ids (from the user's
+  log: the FM27 Heb Stadiums mod prints each ground's club ids; each
+  agrees with its database row) are the fallback when FM hasn't named one. FM's
+0.23.0 — crests of ANY club, never guessed: a club's own page is the
+  one screen binding a club's name and id together (fixture
+  `fm27-club-page-hapoel-haifa`: title bar `./OverviewTitleBar…/Club…/
+  Club/Name`, the card's `…/BindingVariables<n>/Team/UniqueId`, and the
+  same name under that card — all three must agree; `Core/Screens/
+  ClubPageParser`, its own `Filter`), so opening a club's page once gives
+  its crest everywhere, FM26 saves included (`Data.LearnClubNamed`, which
+  also takes the id away from a name it was paired with by inference).
+  Every tree also binds `Human/Team/NextMatchOpponent/UniqueId` with no
+  name: `Core/ClubIdLearning.NextOpponent` pairs it with the save's next
+  fixture (within 3 weeks, the club without an id, the id nobody's) — so
+  each opponent is learnt before its match, from any screen. There is no
+  bulk source of ids (no public table; the row → id relation isn't
+  regular). FM's
+  **Table zones** (0.15.0, `Core/LeagueZones`): FM's league table rows
+  bind `binding/StageQualificationPlaceColorGroupId` and the legend under
+  the table names the groups (`…/items0/<n>/row/{ShortName,
+  LeagueTableColorGroupId}` — "Ch.", "Rel."); `LeagueZones.Parse` keeps
+  them on the stored table (`StoredTable.Zones`). FM's regular-season
+  stage marks no European places, so those come from the app's
+  `LEAGUE_FORMATS[…].defaultRules`, shipped as `Data/leaguerules.json`
+  (`src/leagueRulesPluginData.test.ts`, `UPDATE_GOLDEN=1`). A table row
+  gets a rail (gold title / pos Europe, promotion / neg relegation —
+  `TableRowView.Zone`) and the table a legend line (`Block.Note`).
+  **Faces & names per save** (0.16.4): the history holds every save, and
+  imported ones kept players by name alone, so one name ("Levi") carries
+  different FM ids in different saves. `Core/FaceIds.Of` looks a row's
+  player up in the save ON SCREEN (`Data._shownSave`: its squad, then its
+  matches, latest first; another save only for a name that is one person
+  everywhere) — before, the first id anywhere won and drew another man's
+  face. `Core/Tracker/DisplayNames.Apply` (run by `Data.BuildTracker`)
+  shows a player as FM's squad list names him ("Omri Glazer") while his
+  match rows stay stored — and matched by later reports — under the
+  report's name ("Glazer"); rows still open `player:<stored name>`.
+  **Dashboard & nations** (0.17.0, `TrackerDashboard.cs`): Home's first
+  section is the app's Dashboard (`DashboardView`: last match, W/D/L
+  tiles, per-game tiles, the five table rows around us with the gap to
+  the leader / the drop, runs of 2+, next matches, scorers / assists /
+  ratings, injuries); Squad → By nation (`NationsView`) groups everyone
+  who played in the save + the squad by `PlayerProfile.Nation` — read
+  from each player's FM profile, so unread players sit in their own group.
+  **The plugin screen** (0.18.0): Data → Missing data (`Core/Coverage`,
+  the app's `matchGaps` / `screensFor`: per match of the season, what is
+  missing — ratings, minutes, team stats, advanced stats, player stats —
+  and the FM screens to open) and Data → Activity (`history.activity`,
+  `Core/Activity.Add`, 300 kept: every non-muted pop-up of a screen read
+  and each match recorded, by game day, with how it came — by itself /
+  INS / final whistle; `Data.NoteActivity`, flushed with `FlushLearnt`).
+  **All saves** (0.19.0, `TrackerCareer.cs`): a tab over every save of the
+  history — Career (the app's Career Universe), Players (Player Universe;
+  its search is an `edit` block whose action `career.search:` returns
+  `ActionResult.Open` = "careerplayers:<q>", which the window opens) and
+  Nations (Career Atlas); rows open
+  `allplayer:<name>` (his line in each save) / `nation:<name>`. A player is
+  one person across saves by FM id, else by name. The season article is
+  NOT ported (no model without the server) — it stays in the web app.
+  **The Atlas map** (0.19.2): a `map` block (`MapDot`) drawn over
+  `Data/worldmap.png` — the app's own outlines, white on clear, tinted by
+  the window. A country with players is PAINTED as in the app: its own
+  picture (`Data/worldmap/<ISO>.png`, embedded as
+  `FMMatchData.worldmap.<ISO>.png`) laid over its box (`WorldMap.Shape`)
+  in the accent colour, as strong as the app's steps (`WorldMap.Shade` =
+  WorldMap.tsx `bucketOpacityFor`), with its number on it — the click
+  target; a small state without an outline is a dot (`WorldMap.Iso` /
+  `Place` over `Data/worldmap.json`; a player counts once per shape,
+  second passport included). All of it comes
+  from `src/worldMapPluginData.test.ts` (WorldMap.tsx's projection +
+  `countryIsoTable()`): `UPDATE_GOLDEN=1 npx vitest run
+  src/worldMapPluginData.test.ts && node scripts/render_plugin_worldmap.mjs`.
+  **Flags & age** (0.20.0): `Line` / `Bar` / `Block` / `TableRowView`
+  carry `Flag` (a nation's name), drawn from `Data/flags/<ISO>.png`
+  (229 embedded as `FMMatchData.flag.<ISO>.png`, made from flag-icons —
+  MIT — by `scripts/render_plugin_flags.mjs`; `WorldMap.FlagIso`, England
+  its own). `Core/Tracker/Flags.Apply` (after `DisplayNames`) gives every
+  player row its flag from his profile. Ages count on `Ctx.AgeDay` — the
+  game date, else the shown save's last match ("11 Mar 1996 · age 30").
+  0.20.1: a player page opened by his squad name ("Omri Glazer") takes the
+  rows a report stored under his surname ("Glazer" — `RowNamesOf`: the
+  surname of exactly one squad player) and the squad's FM id; the Squad
+  tab doesn't list him again under "Not played yet". The tab carries a red
+  count of the season's matches missing data (`Coverage.OpenCount`,
+  `Data.MissingCount`, every 3 s). A table's crest sits in its Opponent /
+  Club / Team column. The tab is placed as soon as any tree binds the
+  club id or the game date (the tab strip's tree may not update until the
+  first screen change).
+  0.20.2: a screen change is also seen by a tree's SHAPE (`BindPath.Shape`
+  — the names of its top three levels, checked 5× a second;
+  `AutoReadSchedule.SeeShape`, one burst per tree per 3 s): a match report
+  opened from a list, or its Player Stats tab, doesn't move FM's tab title,
+  so it used to wait for the 20 s interval and looked read only after INS.
+  0.20.3: after the whistle the report is read as soon as its score is on
+  a tree, and again whenever its lines change — it used to wait for the
+  rated player table, which FM27 shows only in another view of the report,
+  so nothing came in by itself and `AutoRead` was off for 30 minutes. The
+  pending check no longer replaces `AutoRead`, and `HeadToHead.MatchOver()`
+  (final whistle) ends "match running" for the readers.
+  0.21.0: the report click-through is back at the user's request, behind
+  `[Screens] ClickThroughReports` (default OFF — a new key, so an old
+  `ClickThrough = true` left in a cfg doesn't switch it on):
+  `ScreenClicks.cs` picks every view of the player list's dropdown, opens
+  and closes View Stats, then picks the Player Stats tab (FM stays on it).
+  Once per report, after its lists were swept, never while `MatchLive`.
+  0.21.3 (first run in the user's game): View Stats is clicked, read and
+  closed; the report had no "Key Statistics" dropdown; the Player Stats
+  click took effect but FM put the table up later than the two fixed reads
+  — the step now waits for the table itself (up to 6 s, `statsOnly`).
+  0.23.2: FM27's report (the user's screenshots) has no view dropdown on
+  a player list at first — the side tile of each club ("MHFC Formation
+  (IP)") is a dropdown: "Maccabi Haifa Formation (IP)", "… Formation
+  (OOP)", "Maccabi Haifa Stats". `ScreenClicks` picks OUR club's "… Stats"
+  (the option that names `_club`), which turns the tile into "MHFC Player
+  Stats" — the rated table with its own "Key Statistics" dropdown, whose
+  views `Views` then picks and reads. The tile is left on the stats (the
+  user wants it there); the other club's tile is opened, seen not to be
+  ours, and closed.
+  0.23.3: then the Player Stats screen — its tabs (Key Statistics ·
+  Passing · Attacking · Defending · Goalkeeping · Set Pieces, the user's
+  screenshot) are picked and read one by one to the last, the first tab
+  put back, and the screen left with Esc (the user's order). The tile's
+  own "Key Statistics" dropdown is only a fallback when that screen
+  doesn't come up.
+  0.23.4 (first run, the user's log): a tile's title is rich text with a
+  club LINK in it (`<color…><link="0">…MHFC…</link></color> Formation
+  (IP)`) — clicking it opened nothing, so the element FM names
+  "…dropdown…" beside it is clicked (`Near`); and Esc did NOT close FM27's
+  View Stats window, which then covered every later click — it is closed
+  with its own X (an element named close / exit / dismiss), checked by its
+  "Advanced Stats" tab being gone, and that tab is now picked and read
+  too. When either isn't found the log lists the element names around it.
+  0.23.5 (second run): the dropdown click works and our tile is switched
+  to "Maccabi Haifa Stats"; View Stats and its Advanced tab are read. The
+  window's X has no telling name (its elements: `KeyStatsTab`,
+  `MoreStatsTab`, `TabsContent`, `…Row`), so it is found by place —
+  `CornerButtons`: small non-text elements in the top right corner of the
+  window (the widest ancestor under 60% of the screen), clicked until the
+  window is gone.
+  0.23.6 (third run): the X is found ("ShouldShowCloseButton") and the
+  tile's views are read, but the full Player Stats screen didn't open. The
+  user opens it by clicking the tile's title "MHFC Player Stats" — a text
+  link, which answers only a click on the link under the pointer: the
+  pointer is now MOVED onto the text first (`GameUi.PointerMoveAt`, a few
+  points in from the label's left) and clicked there.
+  0.23.7 (fourth run): all six tabs of the Player Stats screen are read —
+  but the screen opened only when the user clicked the title himself;
+  events sent into the panel (with a pointer move, at several points) do
+  nothing to FM's text links, which follow the REAL mouse. After one try
+  with events the real pointer is put on the title and the real button
+  pressed (`RealMouseDown` — only when FM's own window, found by class
+  `UnityWndClass`, is in front: `MainWindowHandle` can be BepInEx's
+  console, which made every "is FM in front" check fail; the pointer is
+  put back). The screen is left as the user leaves it: FM's back arrow,
+  the small element top left of the screen (`BackArrows`), checked by the
+  "Set Pieces" tab being gone.
+  0.23.8: the user saw those clicks land on a player's name — every row
+  of the tile's table carries a bare "Player Stats" text, matched before
+  the title. Only "<club> Player Stats" (the tile's title) is clicked,
+  and the real mouse is never used on anything else.
+  0.23.9 (fifth run): the whole route works by panel events alone — tile
+  → View Stats (both tabs, closed by its X) → the title "<club> Player
+  Stats" → six tabs → `BackButtonWidget` — but, the user saw, only while
+  the real mouse is OFF FM's window: with it over the window FM moves the
+  pointer back to the mouse every frame, so a press and a release sent
+  40 ms apart ended on different elements. `GameUi.Click` sends move +
+  down + up together, with no frame between.
+  0.23.10 (the 0.23.9 run left the report for the league's Stats page):
+  `GameUi.Click` is no longer used — every click is 0.23.8's press, 40 ms,
+  release. A bare "Player Stats" text is NEVER clicked (with the tile not
+  switched it was a link out of the report), the tile's switch is checked
+  ("… Player Stats" on screen) and without it nothing more is clicked.
+  For a mouse over FM's window (`[Screens] MoveMouseForClicks`, `Aim`):
+  the real pointer is put on each target before its click and put back
+  when the run ends; a mouse off the window is left alone. Unverified.
+  0.23.11: the route ran whole in the user's game (777 player numbers
+  from one match) but no Tracker page showed `StoredPlayer.Stats`.
+  `Core/Tracker/PlayerStatCatalog` (the C# side of `GROUPS` in
+  `src/playerMatchStats.ts` — keep the two alike) adds to the match page
+  a table per FM tab ("Player stats · Passing" …) and to the player page
+  his totals with per 90 (270+ min) — `MatchBlocks` / `TotalsBlocks`.
+  0.23.12: the runs that "didn't open" anything in the user's logs were a
+  SECOND run by itself — for the dateless short copy of the report FM
+  keeps on another tree — made while the Tracker window was open over
+  FM. By itself a run never starts under the Tracker (`TrackerWindow.
+  IsOpen`; one in progress stops) nor for a report without a date.
+  0.23.13: nor on INS while the Tracker is open (it only moved the mouse).
+  **Whose transfers** (0.23.14): FM27's Transfer History names no club,
+  so every club's list opened in FM was stored as ours. A list with a
+  move from / to OUR club is another club's, and once the save knows 11
+  players a quarter of the list (one at least) must be among them
+  (`Squads.TransfersLookOurs`; the app's `transfersLookOurs` in
+  `importTransfersScreen`, no plugin change). `Squads.
+  DropForeignTransfers` takes the stored ones out once (`history.repairs`
+  "transfers-foreign": each read judged whole by its `readAt`). Rows the
+  APP already stored from another club's list are not cleaned up.
+  **Every reader, whose club** (0.23.15 audit): report = our club is a
+  side (`MatchMerge.OurSide`); Player Stats = ratings of a stored match;
+  whistle = `Data.Record` + `DataFixes.Foreign`; league table = our row;
+  squad / transfers / profile as above. Two had no check: injuries (any
+  list row with an `InjuryDescription`) — now only players the save knows
+  (`Injuries.Ours`, 11+ known ids; `DropForeign` repairs once) — and the
+  schedule — one listing OUR club as the opponent is another club's
+  (`Fixtures.Apply`). The user's call (0.23.16): tables (UEFA league
+  phase, cup groups) are stored whoever plays in them; a knockout tree
+  only for a competition the club plays in — in the round, the stored
+  tree, the cup's groups or a match of the season (`Standings.
+  ApplyKnockout`).
+  0.21.4: FM27's Transfer History rows carry no `UniqueId`, so a face needs
+  the id from somewhere else — a player loaned straight out was skipped by
+  the squad read (`Squads.Away`) and had none. His id is now kept among the
+  squad's `former` players, and `FaceIds.Of` also looks at former players
+  and at the profiles read from FM.
+  0.21.5: faces also come from the FaceDrop mod's folder ("facedrop"
+  beside "graphics": any png / jpg whose name carries a person id —
+  `ImageIndex.DroppedFaces`, ahead of the packs), and a player row without
+  a face logs why once ("Pictures: no face for …": id unknown, or no
+  picture for that id).
+  0.22.0 (`FaceCapture.cs`, `[Images] KeepGamePictures`): a player with no
+  picture file gets FM's OWN picture — while his profile or his squad row
+  is on screen, the loaded texture named after him ("person_<FM id>") is
+  drawn into a render target, read back and written to
+  `Documents\FM Match Data\faces\<id>.png` (`ImageIndex.CapturedFolder`,
+  `ForgetFace`). The texture naming is inferred from other mods' logs, not
+  seen: when nothing fits, the "person…" textures FM had loaded are logged.
+  0.21.1: the Dashboard's last match is a `scoreline` block (each club
+  beside its own crest, the score between them, competition · date ·
+  ground · crowd under it) — a `Line` that opens "match:" is drawn with
+  the OPPONENT's crest, so our scorers' line carries no link. The player
+  page shows how he came: "Signed from" in About him and a Transfers
+  block (`TransfersOf` — Transfer History names him as the squad does,
+  his page may be opened under a report's surname).
+  `TrackerWindow.cs` only draws them (a "TRACKER" tab in FM's top bar — 0.9.1: after The Director's "DoF" button, found as the child of the row holding both "DoF" and "Search" (else before Search; looked for only once a save is loaded, never bottom-left — 0.9.2) —
+  + `[Tracker] Key` F9; closed while `HeadToHead.MatchRunning`;
+  redrawn on a click, never under the reader's scroll). Player totals key
+  on the FM id, folding rows stored by name before it was known
+  (`TrackerBuilder.Totals`). New in-game screens go into the builder as
+  blocks — the renderer stays generic. 0.8.0: each tab has sections
+  (`Tabs.Views`; `TrackerPage.Views` / `View`, drawn as chips) — the Stats
+  tab's ten (`TrackerStats.cs`), By month / Transfers / Season review /
+  Achievements / Compare seasons / Per season / Career (`TrackerExtras.cs`),
+  a `bars` block, and `manager:` / `stadium:` pages. `SCOPE.md` lists what
+  is built and what is still to come. **Fixing data** (0.9.0, phase 5):
+  the pure `Core/DataFixes` — `SuspectedDuplicates` (same FM id / same name
+  but accents = sure; same surname / initial, or ≤2 letters apart = check;
+  never two names from one match, two FM ids, or a pair in
+  `history.notSame`), `MergePlayers` (every save's rows, goals, squads,
+  transfers; remembered in `history.nameAliases`, applied by `ApplyAliases`
+  to every match stored after — whistle, report, Player Stats),
+  `Foreign` (the app's foreignMatchCheck; `Data.Record` also rejects a
+  match where neither side is `Data.CurrentClub`), match edit / delete
+  (`history.deleted`) / restore, and the Hall of Fame (`history.hallOfFame`,
+  `HofEntry`; exported by `/api/offline-export` as `hallOfFame`). The
+  window's buttons are `ActionButton`s run by `TrackerActions.Run`; an
+  `edit` block draws UI Toolkit `TextField`s whose values go with the
+  button; merges / deletes need a second click. Data tab + Records → Hall
+  of Fame + the match page's edit form live in `TrackerData.cs`. `GET /api/offline-export`
+  (`src/offlineExport.ts`) hands out the same fields, and `Store.Import`
+  fills an already-imported match from a richer export. It records at the final whistle with FMTrackerBridge's own
+  reader / parser, LINKED files (`MatchReading.cs` split out of
+  `MatchRecorder`, `MatchParser.cs`, `Models.cs`, `Refl.cs`) — keep them
+  free of anything that talks to the app. The researched records ship as
+  `Data/realworld.json` (embedded), equal to `src/realH2hSeed.ts`
+  (`src/realH2hPluginData.test.ts`).
 - **Auth**: `Authorization: Bearer <PLUGIN_TOKEN>`; the router is mounted
   *before* the cookie gate. A logged-in browser session is accepted too.
 - **Names that always mean one player** (`src/nameAliases.ts`):
@@ -422,6 +975,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   player list and calls `/api/player-merge`). Settings → Import from FM
   hands out `scripts/upload_facepack.ps1` (bundled via Vite `?raw`,
   `src/rawImports.d.ts`) with a ready PowerShell command for this server.
+  It (and `upload_facepack.py`) points at FM's `graphics` folder and finds
+  a face by name — `<id>`, `face_<id>`, a club pack's `mhfc_face_<id>` —
+  or by a `config.xml` record (`…/person/<id>/portrait`); kits / logos /
+  iconfaces and non-portrait config records are never taken. The browser
+  picker uses the same name rule (`src/v2/lib/facepackFileId.ts`).
 - **FM27 report names** ("N. Ratner" → "Ratner", no FM id): before the
   similar-name prompt, `applySaveNames` (`src/pluginApi.ts`) maps a name
   the save doesn't have to the save player with the full name FM's link
@@ -591,7 +1149,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   don't need one) get ONE sticky `missing_birth_date` alert per save
   listing them (ids in `data.playerIds`); a later read adds new names
   by replacing it, and `sweepResolvedBirthDatePushes` clears it once every
-  listed player has a date. Each squad read is kept per save
+  listed player has a date. A squad player whose latest move in the save
+  is a departure (loan out / sold / released) and who never played in it
+  is left out (`awayWithoutPlaying`, `src/pushTriggers.ts`): the alert
+  skips him, the sweep rewrites an open alert in place without him (no new
+  push; also after a Transfer History read), and "Not played yet" doesn't
+  list him. Each squad read is kept per save
   (`app_config` `plugin_squad:<saveId>`); `GET /api/saves/:id/squad-members`
   returns it plus anyone an open birth-date alert names, and the Squad tab
   lists those without a season row under "Not played yet" (a reserve
@@ -641,6 +1204,172 @@ insensitive key) — so the card, team page and report all find the meetings.
   that mapping are folded in on boot (`relabelFmCompetitionNames()`).
   After a match the plugin waits for the report to open
   and sends it with the match; the dump key sends whatever screen is open.
+  0.10.4: FM binds a report's rows before their ratings, and one send at
+  first sight left a match in the app with no ratings — the plugin now
+  waits for 7 rated rows (20 s at most) and then FOLLOWS the report for
+  15 minutes (`ScreenCapture.FollowUp`): a read with a rated row or a
+  block of team stats not sent yet (substitutes scrolled into view,
+  "View Stats") is sent again as a plain screen, which back-fills.
+- **A player's profile screen** (Bridge 0.10.5, `src/pluginProfile.ts`):
+  INS on a player's profile sends FM27's header
+  (`…/PlayerReportHeaderRemapper…`, in `SCREEN_LINE_FILTER` and both C#
+  copies) and `/screens` runs `parsePlayerProfile` beside `parseScreen`
+  (the squad list FM keeps bound underneath is read as before) →
+  `importProfileScreen`: birth date, nation, positions, shirt, FM id, full
+  name onto the player's card (`planProfile` — FM's values win, the app's
+  primary position stays when FM lists it). Only our players: the profile
+  names our club, or the save knows him. Logged as `player_profile`, push
+  `player_profile` (`playerProfileMessage`), and a filled birth date clears
+  the missing-birth-date alert. FM Match Data reads the same screen for
+  itself (0.12.0), so one INS updates both.
+- **One man, one row** (`matchPlayers`, `src/pluginSquad.ts`):
+  `pairPlayers` never pairs two different FM ids, so a profile / squad /
+  transfer naming a player whose row carries another id (players are
+  global) made a second row — "Duda" beside "Ondrej Duda". A last pass
+  pairs an unpaired name with the ONE save player of the same name or full
+  name, whatever the ids; the other id is kept in `player_fm_aliases`
+  (`rememberFmAlias`; `saveKnownPlayers` looks aliases up too). A profile
+  that still adds a player beside a same-surname one says so on the plugin
+  screen (`similar`).
+- **FM27's Transfer History in the app** (Bridge 0.10.6): until then only
+  FM Match Data read it, so the app had no FM27 transfers — no signed-from
+  on a player's card, and no way to know who was loaned out.
+  `parseTransferHistory` now reads FM27's tables as the C# parser does
+  (each names its direction; the direction line is in `SCREEN_LINE_FILTER`
+  and both C# copies), and an FM27 save's fees are written as FM shows them
+  (`shownScreenFee` × `FM_FEE_RATE` = the plugin's `Squads.FeeText`; FM26
+  saves keep the amount as read). One INS on Transfer History updates both.
+- **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
+  polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
+  only as "pressed since the last call" — a bit the first caller clears,
+  so a press reached one plugin and not the other. Whoever sees a press
+  writes its tick to `AppDomain` data `FMPlugins.KeyPress.<vk>`; the other
+  takes a changed tick as its own press (one trigger per 500 ms). Keep
+  the two polling loops (`HotkeyDump.cs`, `ScreenWatcher.Install`) alike.
+- **FMKitPicker's kit files** (0.12.0, `plugin/FMKitPicker/KitFiles.cs`, pure,
+  tested in `FMMatchData.Tests/KitFileTests.cs`): front pictures are
+  `<id>_home.png` or a per-club pack's `<league>\<club>\<id>_home_kit.png`;
+  a folder named `3d` anywhere under `kits` holds the 3D textures — same
+  names, plus the keeper's `<id>_gk_home_kit.png` … — and is never taken
+  for a front picture, even when a file there shares a picture's name.
+  0.12.1: a club with textures in such a 3d folder takes its kits from
+  the pack ONLY (front pictures `_kit` name first); every other club keeps
+  kits\3D / kits\GK / FM27_HEB\kits3d. An older folder holding nothing
+  but pack clubs (`KitFiles.ShadowedByPacks`, e.g. kits\3D\Man\Israel\
+  Maccabi Haifa) has its config.xml renamed `config.xml.fmkitpicker-off`
+  at load, so FM registers the pack's kit3d resources alone; renamed back
+  when the pack goes or `[Kits] PreferClubPacks` is false.
+  0.12.2: the club's 3D keeper textures are always offered in the picker
+  (they used to be dropped as "the same" as FM's keeper colours, so they
+  could never be chosen); `KitLook.Texture` says which one. The keeper
+  (`GkProbe.TextureFor`) wears the chosen texture, or — Auto / FM's own
+  keeper kit — the club's texture in the same colours; his resource name
+  comes from the pack's config.xml (`KitImages.PackResources`, pure
+  `KitFiles.ConfigRecords` / `ResourceNames`), then `KeeperResources`.
+  0.12.3: a 3d folder belongs to the club most of its textures are named
+  for (`KitFiles.PickPackTextures`); a texture in its own club's folder
+  beats one named for that club in another's (the user's Hapoel Petach
+  Tikva folder held 1093_gk_* — Maccabi Haifa's id — and was read first),
+  and each such stray is logged as a warning.
+  0.12.4: a club keeper kit's shirt in the picker (and line-up) is drawn
+  from its 3D texture (`KitLook.TexturePath` → `ShirtArt`, pixels via
+  `KitImages.ReadPixels`): the front is the texture's lower middle column
+  below the collar ring, the sleeves its top left / right blocks
+  (`KitFiles.FabricUv`, pure) — crest and sponsor included, so no crest /
+  number is laid on top.
+  0.12.5: the texture is read at up to 1536 a side and sampled bilinearly,
+  so the front (~450 px of it) is shrunk onto the shirt, never blown up.
+  0.12.6 (the user's choice): a club with its own 3D keeper kits is offered
+  only those (+ Auto) — FM's colour kits and the drawn alternatives are
+  hidden; a remembered choice no longer offered falls back to Auto, and
+  Auto with no texture in FM's colours wears the club's first keeper kit.
+  0.12.7: the set-aside is OFF by default (`[Kits] SetAsideOlderKits`,
+  new key — 0.12.1's `PreferClubPacks` is ignored): the older folders'
+  config.xml carried the outfield 3D kits a pack's 3d config may not
+  register, so the players came out blank (name + number only); every
+  `config.xml.fmkitpicker-off` is renamed back. `KitSwap` never answers
+  a kit3d id FM's registry doesn't know (`FmResources.Exists`, shared
+  with `GkProbe`), logs the dressing room's kit per club and match, and
+  `IndexPacks` warns about pack textures no config.xml record maps.
+  0.12.8: the keeper hook (`_CreateKitAndCopyToTextureArray_d__41`)
+  never ran in the user's FM27. `GkProbe` now hooks EVERY
+  MatchCharacterFactory coroutine with a MatchCharacterSetup property and
+  every factory method taking one (dressing the keeper in place),
+  writes the factory's API to `gk-probe-api.txt`, and logs which path FM
+  used. `KitSwap` logs each licensed lookup (club + kit type) and answers
+  a keeper kit type with `GkProbe.KeeperResource`.
+  0.12.9: hooking the factory's METHODS crashed FM (AccessViolation in
+  `RandomiseCharacter`, which takes the setup by ref — Il2CppInterop's
+  trampoline read it as an object). Never hook a method taking an IL2CPP
+  struct by ref; only coroutine MoveNexts are hooked now (methods are just
+  listed in gk-probe-api.txt). `_RenderPendingKits` keeps its setup in a
+  local, so it is dressed at every step; `[keeper]` lines log once a match.
+  0.12.10: `__args` on the lookup postfix (0.12.8) made the plugin's own
+  `LicensedId` invoke come back empty, so no chosen kit was swapped. It's
+  gone; `LicensedId` falls back to `kit3d_<team>_<kit>` and the swap to
+  FM's own answer with the wanted kit (`KitSwap.Sibling`), each only when
+  FM's registry has it. In the user's FM27 no factory coroutine builds a
+  keeper (only `_CreateManager` / `_ApplyArmband` ran) — still open.
+  0.12.11 (the user's gk-probe-api.txt): FM27 builds players in bulk —
+  `_CreateMatchCharacters_d__37._prepared_5__3` (PreparedCharacter
+  objects, `.Setup`) and `_CreateKits_d__43.characters` (Player). `GkProbe.
+  ListStep` hooks those coroutines and dresses each keeper's setup ON the
+  object (read, Dress, write back) before the kits load; an item type
+  without a setup property logs its property names.
+  It works: both keepers read `kit3d_<id>_gk_home` in the user's log.
+  0.12.12: each match component's `Initialise` gets its OWN MatchSetup
+  copy, and only the first was coloured (2D dots, walk-out line-up, team
+  talk kept FM's colours) — `KitOverride.Before` now writes the chosen
+  kit / keeper colours into every component's setup.
+  0.12.13: FM ignores a keeper's `licensedTextureResourceID` (both keepers
+  still wore colour kits in 0.12.12). A postfix on `_CreateKits_d__43.
+  MoveNext` (when it returns false) CALLS — never hooks — FM's
+  `ApplyLicensedKit(texture, KitTextureIndex, _renderTextureDescriptor_5__3,
+  number texture)` for each keeper whose setup holds a resource GkProbe set
+  (`GetLicensedKitTexture`, else the PNG via `Ui.Texture`).
+  0.12.14: with the colours in all 25 component setups, the 2D dots and
+  team-talk shirts still showed the home kit — they look a kit up by
+  TYPE. `KitOverride.Before` (now taking `__instance`) also sets the
+  chosen `kitType` for `UiComponents` (Match2DSimulation,
+  FMMatchUIComponent, MatchStateCache, PlayerBillboardsComponent) — never
+  the 3D builder; `[Kits] ChosenKitInMatchUi` (default true) turns it off.
+  `Set` writes an enum field with `Enum.ToObject`.
+  In the user's run the setup turned out SHARED: the one Set on
+  FMMatchUIComponent changed every component's kitType (the line-up probe
+  read 1 / 2) and FM itself asked for kit3d_<id>_third / _away — outfield
+  kits right everywhere 3D. The keeper's ApplyLicensedKit never logged.
+  0.12.15: `KitsStepped` logs each CreateKits state once and keeps the
+  routine; `KitProbe.OnLineupEnter` calls `GkProbe.PutOnLate()` to try
+  again; a keeper skipped says why.
+  0.12.16: the Pep Talk's shirts are `FMTacticsShirt`s bound to
+  `matchplayer.CurrentKit` (the user's ui-tree), outside any Formation
+  panel or the squad bar, so `MatchPainter` skipped them. A screen with a
+  title ending in "Talk" makes every unplaced shirt ours.
+  0.12.17: FM EMPTIES a keeper's licensedTextureResourceID inside
+  CreateKits (the user's log: "reads ''" at the end), so `PutOnKeeperKits`
+  finds him by side + shirt number (`GkProbe.ByKeeper`, filled by Dress).
+  The 2D match's dots (`FMMatchSimulationWidget` → `circle` + `KitNumber`,
+  home squad then away, keepers first) are repainted by `MatchPainter.
+  DotsTick` — the split read once per widget from FM's own colours. The
+  shirt overlay is sized in percent (a team-talk shirt read 0×0 when
+  painted) with the number centred and scaled for small shirts.
+  0.12.18 (0.12.17's log: dots painted, keepers found, but "can't put
+  on" — FM releases `_numberTextures_5__5` before CreateKits returns
+  false): `GkProbe.KeepNumbers` blits each keeper's number into our own
+  RenderTexture at every step while it lives, and the final
+  ApplyLicensedKit uses that copy.
+  0.12.19 (the user's half-time screenshot): FM keeps the match screen's
+  formation panels in the tree under the in-match tactics, laid out where
+  they were, so shirts in their area got the other side's kit. Panels
+  count only when `Ui.Shown` (no display:none / hidden / transparent
+  ancestor), a shirt's panel is found by its ancestors first
+  (`PanelOf`), and a screen showing "Team Shape" + "Team Instructions"
+  paints its unplaced shirts ours. Every painted number goes through
+  `MatchPainter.Readable` (the kit's number, then the worn trim, else
+  black / white — 3:1 contrast on the worn shirt): Hapoel Ramat-Gan's
+  away texture is white, FM's kit red with a white number. A 2D dot's
+  `KitNumber` is the circle's cousin (`DotNumber`), never recoloured
+  before.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs
@@ -660,6 +1389,7 @@ database in the same region.
 | **Missing match data report** | **https://fm-tracker.onrender.com/api/matches/missing-data** (`?season=all`, `?saveId=`) |
 | **Who keeps the server awake** | **https://fm-tracker.onrender.com/api/server/wakes** (`?format=json`) |
 | **Unify players across FM versions** | **https://fm-tracker.onrender.com/api/players/unify** (`?newer=FM27&older=FM26`, `?format=json`) |
+| **Real-world records editor** | **https://fm-tracker.onrender.com/api/real-h2h** (`?format=json`) |
 
 **Render free-plan hours.** The free instance sleeps after 15 minutes
 without a request, and the workspace gets 750 awake hours a month. Every

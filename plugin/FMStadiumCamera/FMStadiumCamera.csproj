@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    FM Stadium Camera — a BepInEx 6 (bleeding edge) IL2CPP plugin for Football
+    Manager 27: keeps a custom stadium model (FM27 Heb Stadiums) from blocking
+    a high camera (Tactical) by not drawing what lies between the camera and
+    the pitch. Separate from the other plugins; compiles without the game
+    (every game type is reached by name at runtime).
+
+    Build:  dotnet build -c Release
+    Output: bin/Release/net6.0/FMStadiumCamera.dll → <FM folder>/BepInEx/plugins/
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>FMStadiumCamera</AssemblyName>
+    <RootNamespace>FMStadiumCamera</RootNamespace>
+    <Version>0.3.0</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <RestoreAdditionalProjectSources>
+      https://api.nuget.org/v3/index.json;
+      https://nuget.bepinex.dev/v3/index.json
+    </RestoreAdditionalProjectSources>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Compile-only: the game already ships these at runtime. -->
+    <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.*" IncludeAssets="compile" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Unit tests for the standalone plugin's pure logic (plugin/FMMatchData/Core —
+    no Unity, no BepInEx), so they build and run anywhere:
+      dotnet test plugin/FMMatchData.Tests
+    The expected numbers are what the app's TypeScript gives for the same input,
+    so the panel in FM and the app agree.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../FMMatchData/Core/**/*.cs" Link="Core/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- The whistle recording's shape (MatchMerge.FromWhistle) — pure data classes. -->
+    <Compile Include="../FMTrackerBridge/Models.cs" Link="Shared/Models.cs" />
+    <!-- FM Kit Picker's kit file names (pure). -->
+    <Compile Include="../FMKitPicker/KitFiles.cs" Link="Shared/KitFiles.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+</Project>

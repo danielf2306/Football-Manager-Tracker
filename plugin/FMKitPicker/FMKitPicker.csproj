@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    FM Kit Picker — a BepInEx 6 (bleeding edge) IL2CPP plugin for Football
+    Manager 27: choose both teams' kits on the pre-match line-up screen.
+
+    Separate from FMTrackerBridge on purpose: a problem here must never stop
+    match data reaching the web app.
+
+    Build:  dotnet build -c Release
+    Output: bin/Release/net6.0/FMKitPicker.dll → <FM folder>/BepInEx/plugins/
+
+    Like the bridge, it compiles without the game installed (CI builds it):
+    every game type is reached by name at runtime.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>FMKitPicker</AssemblyName>
+    <RootNamespace>FMKitPicker</RootNamespace>
+    <Version>0.12.19</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <RestoreAdditionalProjectSources>
+      https://api.nuget.org/v3/index.json;
+      https://nuget.bepinex.dev/v3/index.json
+    </RestoreAdditionalProjectSources>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Compile-only: the game already ships these at runtime. -->
+    <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.*" IncludeAssets="compile" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

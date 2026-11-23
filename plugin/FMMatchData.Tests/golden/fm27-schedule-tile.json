@@ -1,0 +1,200 @@
+{
+ "report": null,
+ "home": null,
+ "away": null,
+ "minutes": null,
+ "playerStats": null,
+ "playerStatsMinutes": null,
+ "tables": [],
+ "knockout": null,
+ "knockoutRound": null,
+ "bracket": null,
+ "squad": null,
+ "transfers": null,
+ "schedule": {
+  "kind": "schedule",
+  "gameDate": "2026-08-29",
+  "fixtures": [
+   {
+    "date": "2026-07-22",
+    "opponent": "Portimonense",
+    "venue": "home",
+    "competition": "Friendly",
+    "kickoff": null,
+    "played": true,
+    "result": "3 - 0"
+   },
+   {
+    "date": "2026-07-25",
+    "opponent": "Ironi Tiberias",
+    "venue": "home",
+    "competition": "Toto Cup Al",
+    "kickoff": null,
+    "played": true,
+    "result": "2 - 2"
+   },
+   {
+    "date": "2026-07-28",
+    "opponent": "Kiryat-Shmona",
+    "venue": "away",
+    "competition": "Toto Cup Al",
+    "kickoff": null,
+    "played": true,
+    "result": "1 - 1"
+   },
+   {
+    "date": "2026-08-01",
+    "opponent": "Dimona",
+    "venue": "away",
+    "competition": "Friendly",
+    "kickoff": null,
+    "played": true,
+    "result": "3 - 3"
+   },
+   {
+    "date": "2026-08-06",
+    "opponent": "Bnei Sakhnin",
+    "venue": "home",
+    "competition": "Toto Cup Al",
+    "kickoff": null,
+    "played": true,
+    "result": "4 - 1"
+   },
+   {
+    "date": "2026-08-09",
+    "opponent": "Hapoel Haifa",
+    "venue": "away",
+    "competition": "Toto Cup Al",
+    "kickoff": null,
+    "played": true,
+    "result": "0 - 1"
+   },
+   {
+    "date": "2026-08-16",
+    "opponent": "Hapoel Tel-Aviv",
+    "venue": "away",
+    "competition": "Toto Cup Al",
+    "kickoff": null,
+    "played": true,
+    "result": "0 - 1"
+   },
+   {
+    "date": "2026-08-22",
+    "opponent": "Ironi Tiberias",
+    "venue": "home",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": true,
+    "result": "2 - 0"
+   },
+   {
+    "date": "2026-08-29",
+    "opponent": "Beitar Jerusalem",
+    "venue": "home",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2026-09-02",
+    "opponent": "Hapoel Petach-Tikva",
+    "venue": "away",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2026-09-06",
+    "opponent": "Hapoel Be'er-Sheva",
+    "venue": "home",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2026-09-19",
+    "opponent": "Hapoel Jerusalem",
+    "venue": "home",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2026-10-12",
+    "opponent": "Maccabi Tel-Aviv",
+    "venue": "away",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2026-10-17",
+    "opponent": "Maccabi Petach-Tikva",
+    "venue": "home",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2026-10-21",
+    "opponent": "Kiryat-Shmona",
+    "venue": "away",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2026-10-24",
+    "opponent": "Hapoel Ramat-Gan",
+    "venue": "away",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2026-10-28",
+    "opponent": "Maccabi Netanya",
+    "venue": "away",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2026-11-02",
+    "opponent": "Hapoel Haifa",
+    "venue": "home",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2026-11-09",
+    "opponent": "Hapoel Tel-Aviv",
+    "venue": "away",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2026-12-01",
+    "opponent": "Hapoel Be'er-Sheva",
+    "venue": "neutral",
+    "competition": "Toto Cup Al",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   }
+  ]
+ }
+}

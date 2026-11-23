@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer } from './pluginSquad';
+import { planSquad, matchPlayers, isKnownTransfer, feeToRewrite, squadLooksOurs, transfersLookOurs, playerTransferFields, type KnownPlayer } from './pluginSquad';
 import type { SquadPlayer, ScreenTransfer } from './pluginScreens';
 
 const known = (o: Partial<KnownPlayer>): KnownPlayer => ({
@@ -59,6 +59,66 @@ describe('transfers', () => {
   });
   it('fills the player card', () => {
     expect(playerTransferFields(t, 3)).toEqual({ signed_from: 'Al-Hilal', transfer_type: 'Bought', transfer_fee: '€4.37M', signed_season_id: 3 });
+    // An FM27 save: the fee is held in £ and written as FM shows it, in €.
+    expect(playerTransferFields({ ...t, fee: 429516 }, 3, 1.1641).transfer_fee).toBe('€500K');
     expect(playerTransferFields({ ...t, direction: 'out', type: 'Loan Out', fee: null, club: 'CFR Cluj' }, 3)).toEqual({ left_to: 'CFR Cluj', departure_type: 'Loan Out', departure_fee: null });
+  });
+});
+
+describe('feeToRewrite', () => {
+  const row = { playerId: 5, transferType: 'Sold', club: 'Partizan', seasonId: 3, seasonLabel: '2026/27', id: 9, fee: '€730K', saveId: 2 };
+  it('replaces a fee read earlier with what FM shows now', () => expect(feeToRewrite(row, 2, '€725K')).toBe('€725K'));
+  it('leaves an equal fee, a hand-entered text, and another save\'s row', () => {
+    expect(feeToRewrite({ ...row, fee: '€725K' }, 2, '€725K')).toBeNull();
+    expect(feeToRewrite({ ...row, fee: 'undisclosed' }, 2, '€725K')).toBeNull();
+    expect(feeToRewrite({ ...row, fee: null }, 2, '€725K')).toBeNull();
+    expect(feeToRewrite({ ...row, saveId: null }, 2, '€725K')).toBeNull();
+    expect(feeToRewrite(row, 2, null)).toBeNull();
+  });
+});
+
+describe('squadLooksOurs', () => {
+  const ours = new Set(Array.from({ length: 20 }, (_, i) => 100 + i));
+  it('takes our list, with new signings and reserves in it', () => {
+    expect(squadLooksOurs([100, 101, 102, 103, 104, 105, 106, 107, 900, 901, 902, 903, 904, 905, 906, 907, 908, 909, 910, 911], ours)).toBe(true);
+  });
+  it('refuses another club\'s list', () => {
+    expect(squadLooksOurs(Array.from({ length: 28 }, (_, i) => 500 + i), ours)).toBe(false);
+    expect(squadLooksOurs([100, ...Array.from({ length: 27 }, (_, i) => 500 + i)], ours)).toBe(false);
+  });
+  it('takes anything before the save has a team of its own', () => {
+    expect(squadLooksOurs([500, 501], new Set([100, 101]))).toBe(true);
+  });
+});
+
+describe('matchPlayers · one full name is one person in a save', () => {
+  const k = (playerId: number, name: string, fullName: string | null, fmId: number | null): KnownPlayer => ({ playerId, name, fullName, fmId, shirtNumber: null, position: null, secondaryPositions: null });
+  it('pairs a profile named by his short name with the row that carries another FM id', () => {
+    // The row came with id 111 (an older save's); FM27's profile says 222 and names him "Duda".
+    const pairs = matchPlayers([{ name: 'Duda', fullName: 'Ondrej Duda', fmId: 222 }], [k(1, 'Ondrej Duda', null, 111), k(2, 'Lavi', null, 3)]);
+    expect([...pairs]).toEqual([[0, 1]]);
+  });
+  it('pairs by the stored full name too', () => {
+    expect([...matchPlayers([{ name: 'Ondrej Duda', fullName: null, fmId: 222 }], [k(1, 'Duda', 'Ondrej Duda', 111)])]).toEqual([[0, 1]]);
+  });
+  it('leaves two namesakes alone', () => {
+    expect(matchPlayers([{ name: 'Levi', fullName: 'Dan Levi', fmId: 9 }], [k(1, 'Dan Levi', null, 7), k(2, 'Levi', 'Dan Levi', 8)]).size).toBe(0);
+  });
+  it('never pairs a different full name on a different id', () => {
+    expect(matchPlayers([{ name: 'Duda', fullName: 'Peter Duda', fmId: 222 }], [k(1, 'Ondrej Duda', null, 111)]).size).toBe(0);
+  });
+});
+
+describe('transfersLookOurs', () => {
+  const ours = (c: string) => c === 'Maccabi Haifa';
+  const rows = (n: number, club = 'Elsewhere') => Array.from({ length: n }, () => ({ club }));
+  it("drops another club's list: nobody known, or a move from / to our club", () => {
+    expect(transfersLookOurs(rows(16), 0, 30, ours)).toBe(false);
+    expect(transfersLookOurs(rows(16), 2, 30, ours)).toBe(false);
+    expect(transfersLookOurs([...rows(3), { club: 'Maccabi Haifa' }], 4, 30, ours)).toBe(false);
+  });
+  it('keeps ours, and any list while the save knows too few players to tell', () => {
+    expect(transfersLookOurs(rows(16), 4, 30, ours)).toBe(true);
+    expect(transfersLookOurs(rows(16), 0, 5, ours)).toBe(true);
   });
 });

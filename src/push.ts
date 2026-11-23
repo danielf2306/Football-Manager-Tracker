@@ -15,7 +15,7 @@
    ────────────────────────────────────────────────────────────────────── */
 
 import type { Db } from './db-wrapper.js';
-import { timed } from './requestTiming.js';
+import { timed, noteFiredPush } from './requestTiming.js';
 
 /** The categories the UI + rule engine agree on. Kept in code (not the DB)
  *  so a mistyped category can't silently disable pushes.
@@ -245,6 +245,13 @@ export const PUSH_CATEGORIES = [
     severity: 'regular',
   },
   {
+    key: 'player_profile',
+    label: 'Player details from the game',
+    description: 'A player\'s birth date, nation, positions or shirt number, whenever the FM plugin reads his profile screen.',
+    defaultEnabled: true,
+    severity: 'regular',
+  },
+  {
     key: 'european_knockouts',
     label: 'European knockouts',
     description: 'Your draw, your progress or exit in a UEFA knockout round — and who wins the final.',
@@ -353,6 +360,7 @@ async function sendPushNow(
   if (await alreadySent(db, message.eventKey)) {
     return { delivered: false, reason: 'already sent' };
   }
+  noteFiredPush(message);
 
   const devices = (await db.all(
     'SELECT device_token FROM push_devices WHERE enabled = 1',

@@ -1,0 +1,598 @@
+{
+ "Ligat Ha'Al": {
+  "1": "Champion",
+  "2": "Europa League Qualifiers",
+  "3": "Conference League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "13": "Relegation",
+  "14": "Relegation"
+ },
+ "Liga Leumit": {
+  "1": "Promotion",
+  "2": "Promotion",
+  "3": "Promotion Playoff",
+  "15": "Relegation",
+  "16": "Relegation"
+ },
+ "Premier League": {
+  "1": "Champion",
+  "2": "Champions League Group Stage",
+  "3": "Champions League Group Stage",
+  "4": "Champions League Group Stage",
+  "5": "Europa League Group Stage",
+  "6": "Conference League Qualifiers",
+  "18": "Relegation",
+  "19": "Relegation",
+  "20": "Relegation"
+ },
+ "EFL Championship": {
+  "1": "Promotion",
+  "2": "Promotion",
+  "3": "Promotion Playoff",
+  "4": "Promotion Playoff",
+  "5": "Promotion Playoff",
+  "6": "Promotion Playoff",
+  "22": "Relegation",
+  "23": "Relegation",
+  "24": "Relegation"
+ },
+ "League One": {
+  "1": "Promotion",
+  "2": "Promotion",
+  "3": "Promotion Playoff",
+  "4": "Promotion Playoff",
+  "5": "Promotion Playoff",
+  "6": "Promotion Playoff",
+  "21": "Relegation",
+  "22": "Relegation",
+  "23": "Relegation",
+  "24": "Relegation"
+ },
+ "La Liga": {
+  "1": "Champion",
+  "2": "Champions League Group Stage",
+  "3": "Champions League Group Stage",
+  "4": "Champions League Group Stage",
+  "5": "Europa League Group Stage",
+  "6": "Conference League Qualifiers",
+  "18": "Relegation",
+  "19": "Relegation",
+  "20": "Relegation"
+ },
+ "La Liga 2": {
+  "1": "Promotion",
+  "2": "Promotion",
+  "3": "Promotion Playoff",
+  "4": "Promotion Playoff",
+  "5": "Promotion Playoff",
+  "6": "Promotion Playoff",
+  "19": "Relegation",
+  "20": "Relegation",
+  "21": "Relegation",
+  "22": "Relegation"
+ },
+ "Bundesliga": {
+  "1": "Champion",
+  "2": "Champions League Group Stage",
+  "3": "Champions League Group Stage",
+  "4": "Champions League Group Stage",
+  "5": "Europa League Group Stage",
+  "6": "Conference League Qualifiers",
+  "16": "Relegation Playoff",
+  "17": "Relegation",
+  "18": "Relegation"
+ },
+ "2. Bundesliga": {
+  "1": "Promotion",
+  "2": "Promotion",
+  "3": "Promotion Playoff",
+  "16": "Relegation Playoff",
+  "17": "Relegation",
+  "18": "Relegation"
+ },
+ "3. Liga": {
+  "1": "Promotion",
+  "2": "Promotion",
+  "3": "Promotion Playoff",
+  "17": "Relegation Playoff",
+  "18": "Relegation",
+  "19": "Relegation",
+  "20": "Relegation"
+ },
+ "Serie A": {
+  "1": "Champion",
+  "2": "Champions League Group Stage",
+  "3": "Champions League Group Stage",
+  "4": "Champions League Group Stage",
+  "5": "Europa League Group Stage",
+  "6": "Conference League Qualifiers",
+  "18": "Relegation",
+  "19": "Relegation",
+  "20": "Relegation"
+ },
+ "Serie B": {
+  "1": "Promotion",
+  "2": "Promotion",
+  "3": "Promotion Playoff",
+  "4": "Promotion Playoff",
+  "5": "Promotion Playoff",
+  "6": "Promotion Playoff",
+  "7": "Promotion Playoff",
+  "8": "Promotion Playoff",
+  "18": "Relegation Playoff",
+  "19": "Relegation",
+  "20": "Relegation"
+ },
+ "Ligue 1": {
+  "1": "Champion",
+  "2": "Champions League Group Stage",
+  "3": "Champions League Qualifiers",
+  "4": "Europa League Group Stage",
+  "5": "Conference League Qualifiers",
+  "16": "Relegation Playoff",
+  "17": "Relegation",
+  "18": "Relegation"
+ },
+ "Ligue 2": {
+  "1": "Promotion",
+  "2": "Promotion",
+  "3": "Promotion Playoff",
+  "16": "Relegation Playoff",
+  "17": "Relegation",
+  "18": "Relegation"
+ },
+ "Championnat National": {
+  "1": "Promotion",
+  "2": "Promotion",
+  "3": "Promotion Playoff",
+  "14": "Relegation",
+  "15": "Relegation",
+  "16": "Relegation"
+ },
+ "Liga Portugal": {
+  "1": "Champion",
+  "2": "Champions League Group Stage",
+  "3": "Champions League Qualifiers",
+  "4": "Europa League Group Stage",
+  "5": "Conference League Qualifiers",
+  "16": "Relegation",
+  "17": "Relegation",
+  "18": "Relegation"
+ },
+ "Liga Portugal 2": {
+  "1": "Promotion",
+  "2": "Promotion",
+  "3": "Promotion Playoff",
+  "17": "Relegation",
+  "18": "Relegation"
+ },
+ "Eredivisie": {
+  "1": "Champion",
+  "2": "Champions League Group Stage",
+  "3": "Champions League Qualifiers",
+  "4": "Europa League Qualifiers",
+  "5": "Conference League Qualifiers",
+  "16": "Relegation Playoff",
+  "17": "Relegation",
+  "18": "Relegation"
+ },
+ "Scottish Premiership": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "11": "Relegation Playoff",
+  "12": "Relegation"
+ },
+ "Süper Lig": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "16": "Relegation",
+  "17": "Relegation",
+  "18": "Relegation"
+ },
+ "Belgian Pro League": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "15": "Relegation Playoff",
+  "16": "Relegation"
+ },
+ "Austrian Bundesliga": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "11": "Relegation Playoff",
+  "12": "Relegation"
+ },
+ "Swiss Super League": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "11": "Relegation Playoff",
+  "12": "Relegation"
+ },
+ "Swiss Challenge League": {
+  "1": "Promotion",
+  "2": "Promotion Playoff",
+  "10": "Relegation"
+ },
+ "Czech First League": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "15": "Relegation",
+  "16": "Relegation"
+ },
+ "Super League Greece": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "13": "Relegation",
+  "14": "Relegation"
+ },
+ "Ukrainian Premier League": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "15": "Relegation",
+  "16": "Relegation"
+ },
+ "Danish Superliga": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "11": "Relegation Playoff",
+  "12": "Relegation"
+ },
+ "Eliteserien": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "14": "Relegation Playoff",
+  "15": "Relegation",
+  "16": "Relegation"
+ },
+ "Allsvenskan": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "14": "Relegation Playoff",
+  "15": "Relegation",
+  "16": "Relegation"
+ },
+ "Ekstraklasa": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "17": "Relegation",
+  "18": "Relegation"
+ },
+ "HNL": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "9": "Relegation Playoff",
+  "10": "Relegation"
+ },
+ "Serbian SuperLiga": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "15": "Relegation",
+  "16": "Relegation"
+ },
+ "Liga I": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "15": "Relegation",
+  "16": "Relegation"
+ },
+ "Nemzeti Bajnoksag I": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "11": "Relegation",
+  "12": "Relegation"
+ },
+ "Cypriot First Division": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "13": "Relegation",
+  "14": "Relegation"
+ },
+ "First Professional League": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "15": "Relegation",
+  "16": "Relegation"
+ },
+ "Slovak First League": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "11": "Relegation Playoff",
+  "12": "Relegation"
+ },
+ "PrvaLiga": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "9": "Relegation Playoff",
+  "10": "Relegation"
+ },
+ "Azerbaijan Premier League": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "10": "Relegation"
+ },
+ "Kazakhstan Premier League": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "13": "Relegation",
+  "14": "Relegation"
+ },
+ "Moldovan Super Liga": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "8": "Relegation"
+ },
+ "Latvian Higher League": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "10": "Relegation"
+ },
+ "A Lyga": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "10": "Relegation"
+ },
+ "Meistriliiga": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "10": "Relegation"
+ },
+ "Veikkausliiga": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "11": "Relegation Playoff",
+  "12": "Relegation"
+ },
+ "Armenian Premier League": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "10": "Relegation"
+ },
+ "Erovnuli Liga": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "9": "Relegation Playoff",
+  "10": "Relegation"
+ },
+ "Belarusian Premier League": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "15": "Relegation",
+  "16": "Relegation"
+ },
+ "Football Superleague of Kosovo": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "10": "Relegation"
+ },
+ "Besta deild karla": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "11": "Relegation",
+  "12": "Relegation"
+ },
+ "NIFL Premiership": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "11": "Relegation Playoff",
+  "12": "Relegation"
+ },
+ "Cymru Premier": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "11": "Relegation",
+  "12": "Relegation"
+ },
+ "League of Ireland Premier Division": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "9": "Relegation Playoff",
+  "10": "Relegation"
+ },
+ "Luxembourg National Division": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "15": "Relegation",
+  "16": "Relegation"
+ },
+ "Maltese Premier League": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "13": "Relegation",
+  "14": "Relegation"
+ },
+ "Kategoria Superiore": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "9": "Relegation Playoff",
+  "10": "Relegation"
+ },
+ "Macedonian First League": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "11": "Relegation",
+  "12": "Relegation"
+ },
+ "Montenegrin First League": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "9": "Relegation Playoff",
+  "10": "Relegation"
+ },
+ "Premier League of Bosnia and Herzegovina": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "11": "Relegation",
+  "12": "Relegation"
+ },
+ "Betri deildin": {
+  "1": "Champion",
+  "2": "Champions League Qualifiers",
+  "3": "Europa League Qualifiers",
+  "4": "Conference League Qualifiers",
+  "10": "Relegation"
+ },
+ "Primera Divisio": {
+  "1": "Champion",
+  "2": "Europa League Qualifiers",
+  "3": "Conference League Qualifiers",
+  "8": "Relegation"
+ },
+ "Campionato Sammarinese": {
+  "1": "Champion",
+  "2": "Conference League Qualifiers"
+ },
+ "Gibraltar Football League": {
+  "1": "Champion",
+  "2": "Europa League Qualifiers",
+  "3": "Conference League Qualifiers",
+  "10": "Relegation"
+ },
+ "Liechtenstein Cup League": {
+  "1": "Champion"
+ },
+ "Saudi Pro League": {
+  "1": "Champion",
+  "16": "Relegation",
+  "17": "Relegation",
+  "18": "Relegation"
+ },
+ "J1 League": {
+  "1": "Champion",
+  "18": "Relegation",
+  "19": "Relegation",
+  "20": "Relegation"
+ },
+ "J2 League": {
+  "1": "Promotion",
+  "2": "Promotion",
+  "3": "Promotion Playoff",
+  "19": "Relegation",
+  "20": "Relegation"
+ },
+ "Major League Soccer": {
+  "1": "Champion"
+ },
+ "Primera A": {
+  "1": "Champion",
+  "19": "Relegation",
+  "20": "Relegation"
+ },
+ "Primera División (Chile)": {
+  "1": "Champion",
+  "15": "Relegation",
+  "16": "Relegation"
+ },
+ "Primera División (Uruguay)": {
+  "1": "Champion",
+  "15": "Relegation",
+  "16": "Relegation"
+ },
+ "LigaPro": {
+  "1": "Champion",
+  "15": "Relegation",
+  "16": "Relegation"
+ },
+ "División Profesional (Paraguay)": {
+  "1": "Champion",
+  "11": "Relegation",
+  "12": "Relegation"
+ },
+ "Liga 1": {
+  "1": "Champion",
+  "17": "Relegation",
+  "18": "Relegation"
+ },
+ "Liga Profesional": {
+  "1": "Champion",
+  "29": "Relegation",
+  "30": "Relegation"
+ },
+ "Brasileirão": {
+  "1": "Champion",
+  "17": "Relegation",
+  "18": "Relegation",
+  "19": "Relegation",
+  "20": "Relegation"
+ }
+}

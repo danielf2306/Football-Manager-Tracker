@@ -6,6 +6,7 @@ import { playerDisplayName } from '../lib/playerDisplay';
 import { useFetch } from '../hooks/useFetch';
 import { ClubCrest } from '../components/ClubCrest';
 import { WdlBar } from '../components/WdlBar';
+import { RealWorldPanel, type RealWorld } from '../components/RealWorldPanel';
 import '../styles/sheets.css';
 import '../styles/home.css';
 
@@ -15,11 +16,15 @@ import '../styles/home.css';
    in the RivalStatsSheet vocabulary:
 
      - Hero in the opponent's colours: date, competition, H/A, kickoff
+     - The forecast (src/matchPrediction.ts): W/D/L %, likely score, xG
+     - The real-world all-time record (src/realH2h.ts) + FM on top; editable
      - Head-to-head: W/D/L + goals, our record at this venue, last meetings
      - Their scorers against us (repeat scorers marked)
      - Their place in the latest league table, and the gap to us
      - The manager and formations they used against us
      - Our best players against them
+     - Our players one step from a career milestone
+     - This club against them across every save (FM26 + FM27 …)
      - A way through to the club's full page
    ────────────────────────────────────────────────────────────────────── */
 
@@ -46,6 +51,27 @@ type Report = {
   formations: Array<{ formation: string; count: number }>;
   ourBest: Array<{ name: string; apps: number; goals: number; assists: number; avgRating: number | null }>;
 };
+type Prediction = {
+  ourGoals: number; theirGoals: number; win: number; draw: number; loss: number;
+  score: { for: number; against: number }; confidence: 'low' | 'medium' | 'high'; basis: string[];
+};
+type PreMatchData = {
+  opponent: string;
+  ourTeam?: string;
+  realWorld?: RealWorld;
+  report: Report;
+  prediction?: Prediction;
+  milestones?: Array<{ name: string; text: string; needed: number }>;
+  allSaves?: AllSaves;
+};
+type AllSaves = {
+  record: Rec;
+  bySave: Array<Rec & { id: number; name: string; gameVersion: string }>;
+  byVersion: Array<Rec & { gameVersion: string }>;
+  biggestWin: (Meeting & { saveName: string }) | null;
+  heaviestDefeat: (Meeting & { saveName: string }) | null;
+  ourScorers: Array<{ name: string; goals: number; assists: number; saves: number }>;
+};
 
 export function PreMatchSheet({
   open,
@@ -67,7 +93,7 @@ export function PreMatchSheet({
   const url = open && seasonId && fixture
     ? `/api/seasons/${seasonId}/pre-match?opponent=${encodeURIComponent(fixture.opponent)}&venue=${fixture.venue}`
     : null;
-  const { data, loading, error, refetch } = useFetch<{ opponent: string; report: Report }>(url);
+  const { data, loading, error, refetch } = useFetch<PreMatchData>(url);
 
   return (
     <Sheet open={open} onClose={onClose} desktopWidth={520} ariaLabel="Pre-match report">
@@ -82,7 +108,7 @@ export function PreMatchSheet({
             </div>
           )
           : data
-            ? <Body fixture={fixture} report={data.report} onClose={onClose} onOpenTeam={onOpenTeam} onSelectMatch={onSelectMatch} onSelectPlayerByName={onSelectPlayerByName} />
+            ? <Body fixture={fixture} data={data} onSaved={refetch} onClose={onClose} onOpenTeam={onOpenTeam} onSelectMatch={onSelectMatch} onSelectPlayerByName={onSelectPlayerByName} />
             : null
       )}
     </Sheet>
@@ -102,15 +128,17 @@ const ord = (n: number) => {
 };
 
 function Body({
-  fixture, report, onClose, onOpenTeam, onSelectMatch, onSelectPlayerByName,
+  fixture, data, onSaved, onClose, onOpenTeam, onSelectMatch, onSelectPlayerByName,
 }: {
   fixture: PreMatchFixture;
-  report: Report;
+  data: PreMatchData;
+  onSaved: () => void;
   onClose: () => void;
   onOpenTeam?: (teamName: string) => void;
   onSelectMatch?: (matchId: number) => void;
   onSelectPlayerByName?: (name: string) => void;
 }) {
+  const report = data.report;
   const colours = clubBrandColors(fixture.opponent);
   const heroPrimary = colours?.primary ?? '#2C3E70';
   const heroSecondary = colours?.secondary ?? readableForeground(heroPrimary);
@@ -133,6 +161,18 @@ function Body({
           </div>
         </div>
       </div>
+
+      {data.prediction && <Forecast p={data.prediction} />}
+
+      {data.ourTeam && (
+        <RealWorldPanel
+          real={data.realWorld ?? null}
+          fm={data.allSaves?.record ?? null}
+          ourTeam={data.ourTeam}
+          opponent={data.opponent}
+          onSaved={onSaved}
+        />
+      )}
 
       {r.played === 0 ? (
         <div className="hint" style={{ padding: '16px 4px', textAlign: 'center' }}>
@@ -249,6 +289,31 @@ function Body({
         </div>
       )}
 
+      {data.milestones && data.milestones.length > 0 && (
+        <div className="panel">
+          <div className="ph"><span className="pt">Milestones within reach<span className="ct">{data.milestones.length}</span></span></div>
+          {data.milestones.map((m) => (
+            <button
+              key={`${m.name}-${m.text}`}
+              type="button"
+              className="rrow"
+              onClick={onSelectPlayerByName ? () => onSelectPlayerByName(m.name) : undefined}
+              disabled={!onSelectPlayerByName}
+            >
+              <div className="rmain">
+                <div className="a">{playerDisplayName(m.name)}</div>
+                <div className="b">{m.text}</div>
+              </div>
+              <span className="rval" style={{ color: 'var(--gold)' }}>{m.needed === 1 ? 'Next' : `${m.needed} to go`}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {data.allSaves && data.allSaves.bySave.length > 1 && (
+        <AllSavesPanel h={data.allSaves} opponent={fixture.opponent} onSelectMatch={onSelectMatch} onSelectPlayerByName={onSelectPlayerByName} />
+      )}
+
       {onOpenTeam && (
         <button type="button" className="btn btn-ghost" style={{ width: '100%' }} onClick={() => onOpenTeam(fixture.opponent)}>
           Full {fixture.opponent} page
@@ -257,3 +322,93 @@ function Body({
     </div>
   );
 }
+
+/** The forecast: W/D/L chances on one bar, the likely score and xG. */
+function Forecast({ p }: { p: Prediction }) {
+  const conf = p.confidence === 'high' ? 'Plenty of data' : p.confidence === 'medium' ? 'Some data' : 'Little data yet — a rough guess';
+  return (
+    <div className="panel">
+      <div className="ph"><span className="pt">Forecast</span></div>
+      <div className="kpis">
+        <div className="kpi"><div className="v pos">{p.win}%</div><div className="l">Win</div></div>
+        <div className="kpi"><div className="v">{p.draw}%</div><div className="l">Draw</div></div>
+        <div className="kpi"><div className="v neg">{p.loss}%</div><div className="l">Loss</div></div>
+      </div>
+      <WdlBar w={p.win} d={p.draw} l={p.loss} />
+      <div className="rrow">
+        <div className="rmain">
+          <div className="a">Most likely {p.score.for}–{p.score.against}</div>
+          <div className="b">Expected goals {p.ourGoals.toFixed(1)}–{p.theirGoals.toFixed(1)} · {conf}</div>
+        </div>
+      </div>
+      {p.basis.length > 0 && (
+        <div className="hint" style={{ padding: '2px 4px 6px', fontSize: 11 }}>From: {p.basis.join(' · ')}</div>
+      )}
+    </div>
+  );
+}
+
+/** This club against them in every save — shown once more than one save has met them. */
+function AllSavesPanel({
+  h, opponent, onSelectMatch, onSelectPlayerByName,
+}: {
+  h: AllSaves;
+  opponent: string;
+  onSelectMatch?: (matchId: number) => void;
+  onSelectPlayerByName?: (name: string) => void;
+}) {
+  const r = h.record;
+  const extreme = (m: (Meeting & { saveName: string }) | null, label: string, tone: 'pos' | 'neg') => m && (
+    <button
+      type="button"
+      className="rrow"
+      onClick={onSelectMatch ? () => onSelectMatch(m.id) : undefined}
+      disabled={!onSelectMatch}
+    >
+      <div className="rmain">
+        <div className="a">{label}</div>
+        <div className="b">{[m.saveName, m.season_name, m.competition].filter(Boolean).join(' · ')}</div>
+      </div>
+      <span className={`rval ${tone}`}>{m.goals_for}–{m.goals_against}</span>
+    </button>
+  );
+  return (
+    <div className="panel">
+      <div className="ph"><span className="pt">Across all your saves<span className="ct">{h.bySave.length}</span></span></div>
+      <div className="rrow">
+        <div className="rmain">
+          <div className="a">Played {r.played} · W{r.wins} D{r.draws} L{r.losses}</div>
+          <div className="b">{h.byVersion.map((v) => `${v.gameVersion}: W${v.wins} D${v.draws} L${v.losses}`).join(' · ') || 'Every save of this club'}</div>
+        </div>
+        <span className="rval">{r.goalsFor}–{r.goalsAgainst}</span>
+      </div>
+      {h.bySave.map((s) => (
+        <div key={s.id} className="rrow">
+          <div className="rmain">
+            <div className="a">{s.name}</div>
+            <div className="b">{s.gameVersion} · W{s.wins} D{s.draws} L{s.losses}</div>
+          </div>
+          <span className={`rval ${s.wins > s.losses ? 'pos' : s.wins < s.losses ? 'neg' : ''}`}>{s.goalsFor}–{s.goalsAgainst}</span>
+        </div>
+      ))}
+      {extreme(h.biggestWin, 'Biggest win', 'pos')}
+      {extreme(h.heaviestDefeat, 'Heaviest defeat', 'neg')}
+      {h.ourScorers.slice(0, 3).map((p) => (
+        <button
+          key={p.name}
+          type="button"
+          className="rrow"
+          onClick={onSelectPlayerByName ? () => onSelectPlayerByName(p.name) : undefined}
+          disabled={!onSelectPlayerByName}
+        >
+          <div className="rmain">
+            <div className="a">{playerDisplayName(p.name)}</div>
+            <div className="b">vs {opponent}{p.saves > 1 ? ` · in ${p.saves} saves` : ''}</div>
+          </div>
+          <span className="rval pos">{p.goals}G {p.assists}A</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+

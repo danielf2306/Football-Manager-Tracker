@@ -25,7 +25,7 @@ namespace FMTrackerBridge
     {
         // Keep in sync with SCREEN_LINE_FILTER in src/pluginScreens.ts.
         private static readonly Regex LineFilter = new(
-            @"(/MatchResult\d+/0/|AllPlayerStats|/tactic-positions\d+/[0-9A-F]+/2/5/(Person/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats/|/table\d+/Items/|/Stages\d+/|StageName$|PanelTitle$|IsPanelActive$|game/CurrentGameDa(te|y)$|FixtureSchedule\d+/|/BindingVariables0/2/4/3/A/0/6/3/[0-9A-F]+/6/Items/[0-9A-F]+/[0-9A-F]+/(_remap0/Fixture/FixtureDate|Team/Name|2/binding/MatchVenueShort|binding/HasResult|HasData1/binding/ResultLinkableNoSpaces|comp/ShortName)$|/playertable\d+/Items/[0-9A-F]+/(.*/)?(binding/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person/UniqueId|Team/IsHuman)$|selectedyeartest/(PropertyValue|DisplayValue)$|/PlayerStatsExpanded\d+/.*/Items/[0-9A-F]+/(binding/[A-Za-z]+|\d+/binding/Name|\d+/3/Person/UniqueId)$|/TileVariables\d+/IsFixture\d+/items\d+/[0-9A-F]+/(ReportTeamSetter\d+/)?row/(TimeString|IncidentType|TeamSelectionIndex|Player/InitialSurname|Player2/InitialSurname)$|^\./[0-9a-f]{32}[0-9A-F]+/Fixture/(Result|FixtureDate)$|/Fixture/(PlayerOfTheMatch/Name|PlayerOfTheMatchRating|Stadium/NameForComp|Weather/WeatherWindDescriptionString)$|/(Home|Away)Team\d+/(Team/Name|Fixture/(Home|Away)TeamManager/Name)$|/0/comp/Name$|/(home|away)Stats/|/ishometeam$|/shotmapreference/Shots[A-Za-z]+$|/_remap\d+/(Home|Away)ShotMap$|/tactic-positions\d+/[0-9A-F]+/(Position/MatchRating|2/Position/(Player/ShirtName|SquadNumber|ScoredInMatch|RedCardedInMatch|MatchWasSubbedOn))$|/reportteamremapper[0-9A-F]+/StreamedTable[0-9A-F]+/Items/[0-9A-F]+/(binding/[A-Za-z]+|\d+/1/_remap0/InitialSurname)$|/Items/[0-9A-F]+/(binding/[A-Z][A-Za-z]+|[0-9A-F]+/binding/Name|[0-9A-F]+/2/3/1/Person/UniqueId|[0-9A-F]+/Player/SquadNumber)$|/group-table\d+/Items/[0-9A-F]+/([0-9A-F]+/)+(row/LeagueGames(Won|Drawn|Lost)|Team/LeagueTableName)$|^\./[0-9a-f]{32}[0-9A-F]+/\d+/\d+/SpeakToVariables\d+/BindingVariables\d+/comp/Name$|/items0/[0-9A-F]+/1/([0-9A-F]+/(Team/Name|_remap0/(Home|Away)Team)|row/(HomeScore|AwayScore|AggregateHomeScore|AggregateAwayScore|ScoreType|HomeResultType|AwayResultType)|is(Home|Away)TeamGreyedOut)$)",
+            @"(/MatchResult\d+/0/|AllPlayerStats|/tactic-positions\d+/[0-9A-F]+/2/5/(Person/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats/|/table\d+/Items/|/Stages\d+/|StageName$|PanelTitle$|IsPanelActive$|game/CurrentGameDa(te|y)$|FixtureSchedule\d+/|/BindingVariables0/2/4/3/A/0/6/3/[0-9A-F]+/6/Items/[0-9A-F]+/[0-9A-F]+/(_remap0/Fixture/FixtureDate|Team/Name|2/binding/MatchVenueShort|binding/HasResult|HasData1/binding/ResultLinkableNoSpaces|comp/ShortName)$|/playertable\d+/Items/[0-9A-F]+/(.*/)?(binding/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person/UniqueId|Team/IsHuman)$|selectedyeartest/(PropertyValue|DisplayValue)$|/PlayerStatsExpanded\d+/.*/Items/[0-9A-F]+/(binding/[A-Za-z]+|\d+/binding/Name|\d+/3/Person/UniqueId)$|/TileVariables\d+/IsFixture\d+/items\d+/[0-9A-F]+/(ReportTeamSetter\d+/)?row/(TimeString|IncidentType|TeamSelectionIndex|Player/InitialSurname|Player2/InitialSurname)$|^\./[0-9a-f]{32}[0-9A-F]+/Fixture/(Result|FixtureDate)$|/Fixture/(PlayerOfTheMatch/Name|PlayerOfTheMatchRating|Stadium/NameForComp|Weather/WeatherWindDescriptionString)$|/(Home|Away)Team\d+/(Team/Name|Fixture/(Home|Away)TeamManager/Name)$|/0/comp/Name$|/(home|away)Stats/|/ishometeam$|/shotmapreference/Shots[A-Za-z]+$|/_remap\d+/(Home|Away)ShotMap$|/tactic-positions\d+/[0-9A-F]+/(Position/MatchRating|2/Position/(Player/ShirtName|SquadNumber|ScoredInMatch|RedCardedInMatch|MatchWasSubbedOn))$|/reportteamremapper[0-9A-F]+/StreamedTable[0-9A-F]+/Items/[0-9A-F]+/(binding/[A-Za-z]+|\d+/1/_remap0/InitialSurname)$|/Items/[0-9A-F]+/(binding/[A-Z][A-Za-z]+|[0-9A-F]+/binding/Name|[0-9A-F]+/2/3/1/Person/UniqueId|[0-9A-F]+/Player/SquadNumber)$|/group-table\d+/Items/[0-9A-F]+/([0-9A-F]+/)+(row/LeagueGames(Won|Drawn|Lost)|Team/LeagueTableName)$|^\./[0-9a-f]{32}[0-9A-F]+/\d+/\d+/SpeakToVariables\d+/BindingVariables\d+/comp/Name$|/items0/[0-9A-F]+/1/([0-9A-F]+/(Team/Name|_remap0/(Home|Away)Team)|row/(HomeScore|AwayScore|AggregateHomeScore|AggregateAwayScore|ScoreType|HomeResultType|AwayResultType)|is(Home|Away)TeamGreyedOut)$|/PlayerReportHeaderRemapper[^/]*/(3/Person/(Name|DateOfBirth|PositionCombinedStringLong|SquadNumber)|3/[0-9A-F]+/(Nation/Name|Team/Name)|PictureTeamRemapper\d+/3/1/Person/UniqueId)$|/table\d+/Team/Club/DomesticDivision/SeasonTransferInfo/SeasonTransfers(In|Out)Players$|/frame-\d+/Team/Name$)",
             RegexOptions.Compiled);
         // FM26: …/MatchResult<n>/0/Fixture/Result; FM27: the report card's own ./<id>/Fixture/Result.
         private static readonly Regex ReportResult = new(@"(/MatchResult\d+/0|^\./[0-9a-f]{32}[0-9A-F]+)/Fixture/Result = (\d+) - (\d+)( [A-Za-z]+)?$", RegexOptions.Compiled);
@@ -44,6 +44,51 @@ namespace FMTrackerBridge
         }
 
         private static Pending? _pending;
+
+        /// <summary>
+        /// The report already sent, watched on (0.10.4): FM fills a report in stages — the ratings
+        /// after the screen opens, the substitutes' rows as the list scrolls, the advanced team stats
+        /// when "View Stats" is opened — and one send, the moment the report appeared, missed all of
+        /// that (a match in the app with no ratings). While the same report stays on screen, a read
+        /// that shows a rated row or a team stat not sent yet is sent again; the app fills, never overwrites.
+        /// </summary>
+        private sealed class Follow
+        {
+            public int HomeGoals, AwayGoals, Sends;
+            public DateTime Until;
+            public readonly HashSet<string> Sent = new();
+        }
+
+        private static Follow? _follow;
+        private static readonly TimeSpan FollowFor = TimeSpan.FromMinutes(15);
+        private const int MaxFollowSends = 8, EnoughRated = 7;
+        private static readonly TimeSpan RatingsWait = TimeSpan.FromSeconds(20);
+        private static DateTime? _reportSeen;
+        private static readonly Regex RatedRow = new(@"^(.*)/(?:row|binding)/TotalRating = ([0-9.]+)", RegexOptions.Compiled);
+
+        /// <summary>What a report read holds that's worth sending: every row with a rating above 0, every team stat.</summary>
+        private static HashSet<string> Worth(List<string> lines)
+        {
+            var found = new HashSet<string>();
+            foreach (var l in lines)
+            {
+                var m = RatedRow.Match(l);
+                if (m.Success)
+                {
+                    if (double.TryParse(m.Groups[2].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var r) && r > 0) found.Add("r:" + m.Groups[1].Value);
+                    continue;
+                }
+                var eq = l.IndexOf(" = ", StringComparison.Ordinal);
+                if (eq > 0 && l.IndexOf("Stats/", StringComparison.Ordinal) is var at && at >= 0 && at < eq) found.Add("s:" + l.Substring(0, eq));
+            }
+            return found;
+        }
+
+        private static bool ScoreOnScreen(List<string> lines, int home, int away) => lines.Any(l =>
+        {
+            var m = ReportResult.Match(l);
+            return m.Success && int.Parse(m.Groups[2].Value) == home && int.Parse(m.Groups[3].Value) == away;
+        });
         // Per Bindings instance (by native pointer): several trees may tick.
         private static readonly Dictionary<IntPtr, DateTime> NextCheck = new();
 
@@ -64,6 +109,7 @@ namespace FMTrackerBridge
         {
             if (!AutoSend) return;
             Flush("the next match started before its report was opened");
+            _follow = null; _reportSeen = null;
             _pending = new Pending { Match = match, HomeGoals = homeGoals, AwayGoals = awayGoals, Since = DateTime.UtcNow };
             Plugin.Log.LogInfo("Match waiting for its Full-Time Report (ratings + team stats) before it is sent");
         }
@@ -86,7 +132,7 @@ namespace FMTrackerBridge
         private static void OnUpdate(object __instance)
         {
             var p = _pending;
-            if (p == null) return;
+            if (p == null) { FollowUp(__instance); return; }
             try
             {
                 var now = DateTime.UtcNow;
@@ -97,13 +143,51 @@ namespace FMTrackerBridge
 
                 var lines = Collect(__instance);
                 if (!IsReportFor(lines, p)) return;
-                _pending = null;
+                // The rows are bound before their ratings: wait for most of the XI to be rated
+                // (20 s at most — a report that never rates is still sent).
+                var worth = Worth(lines);
+                var rated = worth.Count(w => w.StartsWith("r:", StringComparison.Ordinal));
+                _reportSeen ??= now;
+                if (rated < EnoughRated && now - _reportSeen.Value < RatingsWait) return;
+                _pending = null; _reportSeen = null;
+                _follow = new Follow { HomeGoals = p.HomeGoals, AwayGoals = p.AwayGoals, Until = now + FollowFor };
+                foreach (var w in worth) _follow.Sent.Add(w);
+                Plugin.Log.LogInfo($"Report read with {rated} rated player(s) — watching it for more (ratings, substitutes, View Stats)");
                 Send(lines, p.Match, "auto");
             }
             catch (Exception e)
             {
                 Plugin.Log.LogError("Watching for the match report failed (game unaffected): " + e);
                 Flush("error while reading the report");
+            }
+        }
+
+        /// <summary>The report already sent is still on screen and shows something new: sent again.</summary>
+        private static void FollowUp(object bindings)
+        {
+            var f = _follow;
+            if (f == null) return;
+            try
+            {
+                var now = DateTime.UtcNow;
+                if (now > f.Until || f.Sends >= MaxFollowSends) { _follow = null; return; }
+                var key = Pointer(bindings);
+                if (NextCheck.TryGetValue(key, out var next) && now < next) return;
+                NextCheck[key] = now + CheckEvery;
+                var lines = Collect(bindings);
+                if (!ScoreOnScreen(lines, f.HomeGoals, f.AwayGoals)) return;
+                var fresh = Worth(lines).Where(w => !f.Sent.Contains(w)).ToList();
+                // A few new numbers at a time aren't worth a request: a new rated row, or a block of stats.
+                if (!fresh.Any(w => w.StartsWith("r:", StringComparison.Ordinal)) && fresh.Count < 6) return;
+                foreach (var w in fresh) f.Sent.Add(w);
+                f.Sends++;
+                Plugin.Log.LogInfo($"The report shows more ({fresh.Count(w => w.StartsWith("r:", StringComparison.Ordinal))} more rated, {fresh.Count(w => w.StartsWith("s:", StringComparison.Ordinal))} more team stats) — sending it again");
+                Send(lines, null, "auto");
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("Following the match report failed (game unaffected): " + e);
+                _follow = null;
             }
         }
 

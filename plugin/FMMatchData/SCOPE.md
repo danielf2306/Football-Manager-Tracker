@@ -1,0 +1,70 @@
+# FM Match Data — the app inside FM, beside the web app
+
+The goal: `plugin/FMMatchData` is the whole app inside Football Manager — no
+server, no internet needed. Data lives on the PC (`Documents\FM Match Data`)
+and the UI is drawn in FM's own UI Toolkit.
+
+**Decided 2026-11-17: the web app (Render) stays.** The Tracker in FM and the
+web app run side by side and are kept in sync — FMTrackerBridge sends what FM
+Match Data reads, so a fix or a new screen goes into BOTH. Render is not
+switched off.
+
+## Phases
+
+| # | Phase | State |
+|---|---|---|
+| 1 | **Capture everything without the server** — the whistle recording, Full-Time Report, Advanced Stats, FM27 Player Stats, league tables / UEFA league phase / cup groups, knockout rounds, squad, Transfer History, the schedule tile (next matches). Read by itself (`AutoReadSchedule`), INS as fallback. | ✅ 0.2.0 – 0.6.0 |
+| 2 | **Full local store** — `history.json` holds matches, tables, brackets, squads, transfers, fixtures; the app's data comes across once via `/api/offline-export`. | ✅ (grows with each screen) |
+| 3 | **"Tracker" window in FM** — a "TRACKER" tab in FM's top bar (beside DoF / Search, 0.9.1) + F9; a save picker (every save, FM26 + FM27, 0.9.2); club colours, crests, competition logos and faces from your graphics packs (0.10.0); tabs Home / Matches / Squad / Stats / Records, each with its sections, a season picker, a match / player / club / manager / stadium opened from any row (`Core/Tracker`, `TrackerWindow.cs`). | 🚧 0.8.0 — see "Built so far" |
+| 4 | **Port the calculations** (`src/*.ts` → `Core/*.cs`, each pinned by tests). | |
+| 5 | **Data fixes in FM** — a Data tab: names that may be one player (Same / Different), merging any two players, deleted matches (restore), remembered names; editing / deleting a match from its page; the Hall of Fame (Records → Hall of Fame, add / edit / delete); matches that aren't yours never recorded (`Core/DataFixes`, `TrackerData.cs`). | 🚧 0.9.0 — not yet tried in FM (text boxes are new) |
+| 6 | ~~Switch Render off~~ — dropped (2026-11-17): the web app stays beside the Tracker. | ✖ |
+
+## Scope — decided 2026-11-12
+
+Built in FM: everything the app has, **except** the screens below, which are
+**not** ported (the user's decision):
+
+| # | Not ported |
+|---|---|
+| 9 | Compare Saves |
+| 11 | Streak matches (the sheet listing a streak's matches) |
+| 12 | What If |
+| 13 | Adding a match by hand + editing a league-table row (FM gives both) |
+| 14 | Clutch |
+| 28 | Trophies / Competitions manager (season trophies and competitions are derived from the data: final table position, cup brackets) |
+
+Gone with the server anyway (no in-game equivalent): screenshot OCR uploads,
+Google Drive, phone push notifications (in-game pop-ups instead), the login,
+the Electron app, the browser HTML reports, Wikipedia / trophy-photo imports,
+CSV import / export.
+
+Kept and to be built in FM: the match sheet, Home / Matches / Squad, player
+profile + edit, club page, pre-match, league tables, knockout / cup trees,
+Dashboard, the plugin screen, Monthly Summary, Goal Partnerships, Transfers,
+Hall of Fame editing, Stadiums, Players by nation, the career maps (Player /
+Career Universe, Career Atlas), Season Review, Achievements,
+Compare Seasons, Rival stats + manager profile, Records, Career Summary,
+Stat-per-season charts, and all ten Stats-tab sections (Match Analysis,
+Playing Style, Players · Goals, Players · Form, League Analysis, Streaks &
+Records, Projections, Lineup & Partnerships, Rivals, Stadiums).
+
+## Built so far (0.8.0)
+
+| Tab | Sections |
+|---|---|
+| Home | Dashboard (0.17.0: the last match, the season at a glance, per-game numbers, the league around us, runs going now, next matches, scorers / assists / ratings, who is injured) · Season review · Achievements |
+| Matches | All matches · By month (the Monthly Summary, with a player of the month) |
+| Squad | Players (+ who hasn't played) · By nation (0.17.0) · Transfers |
+| Stats | Match analysis · Playing style · Players · Goals · Players · Form · League analysis · Streaks & records · Projections · Lineup & partnerships · Rivals · Stadiums |
+| Tables (0.11.0) | League (+ our place through the season) · Cup groups · Europe (UEFA league phase) · Knockouts (every tree, round by round) |
+| Records | Records · Compare seasons · Per season (the stat-per-season charts) · Career · Hall of Fame (0.9.0, editable) |
+| Data (0.9.0) | Saves (close / reopen / rename — 0.13.0) · Missing data · Activity (0.18.0 — the app's plugin screen) · Check names · Merge players · Deleted matches · Remembered names |
+| Squad (0.12.0) | + Out injured (the Medical Centre, read by itself) |
+| All saves (0.19.0) | Career (Career Universe: every save added up, each save's record, leaderboards with a player merged across saves, biggest wins, opponents met most) · Players (Player Universe: everyone, with a search box) · Nations (Career Atlas: players per country, each once — a world map with each country painted as in the app — 0.19.2 — then bars and lists) |
+| Opened from a row | a match · a player (+ his details, editable — 0.11.0; read from his FM profile + injuries — 0.12.0) · a club (+ the real-world record and every save — 0.11.0) · a manager (Rival stats / Manager profile) · a stadium |
+
+0.20.0: every player row carries his nation's flag (built-in pictures), and a birth date shows his age on the save's current day.
+
+Not ported (user's decision, 0.19.0): the **season article** — it is Claude-written,
+and without the server there's no model to write it. It stays in the web app.

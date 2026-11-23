@@ -15,6 +15,7 @@ import { useToast } from '../hooks/ToastProvider';
 import { RivalToggleButton } from '../components/RivalToggleButton';
 import { ClubCrest } from '../components/ClubCrest';
 import { WdlBar } from '../components/WdlBar';
+import { RealWorldPanel, type RealWorld, type Rec } from '../components/RealWorldPanel';
 import { StadiumSuggestInput } from '../components/StadiumSuggestInput';
 import {
   getClubShortNameOverride,
@@ -102,7 +103,7 @@ export function TeamProfileSheet({
   return (
     <Sheet open={open} onClose={onClose} desktopWidth={460} ariaLabel="Team profile">
       {teamName && (
-        <Body teamName={teamName} matches={vs} isSelf={isSelf} saveId={saveId} h2h={h2h ?? null} onClose={onClose} onSelectMatch={onSelectMatch} onColourSaved={onClose} />
+        <Body teamName={teamName} clubName={clubName ?? null} matches={vs} isSelf={isSelf} saveId={saveId} h2h={h2h ?? null} onClose={onClose} onSelectMatch={onSelectMatch} onColourSaved={onClose} />
       )}
     </Sheet>
   );
@@ -110,6 +111,7 @@ export function TeamProfileSheet({
 
 function Body({
   teamName,
+  clubName,
   matches,
   isSelf,
   saveId,
@@ -119,6 +121,8 @@ function Body({
   onColourSaved,
 }: {
   teamName: string;
+  /** The club you manage — whose real-world record against them shows. */
+  clubName: string | null;
   matches: FullMatch[];
   isSelf: boolean;
   saveId?: number;
@@ -128,6 +132,10 @@ function Body({
   onColourSaved?: () => void;
 }) {
   const summary = React.useMemo(() => summarize(matches), [matches]);
+  const realUrl = clubName && !isSelf
+    ? `/api/real-h2h/for?team=${encodeURIComponent(clubName)}&opponent=${encodeURIComponent(teamName)}`
+    : null;
+  const { data: real, refetch: refetchReal } = useFetch<{ realWorld: RealWorld; allSavesRecord: Rec | null }>(realUrl);
   const allTime = h2h?.record ?? null;
   const allTimeMatches = h2h?.matches ?? [];
 
@@ -213,6 +221,16 @@ function Body({
         </div>
       </div>
 
+      {clubName && !isSelf && real && (
+        <RealWorldPanel
+          real={real.realWorld ?? null}
+          fm={real.allSavesRecord ?? null}
+          ourTeam={clubName}
+          opponent={teamName}
+          onSaved={refetchReal}
+        />
+      )}
+
       {empty ? (
         <>
           <div className="hint" style={{ textAlign: 'center', padding: 18 }}>
@@ -236,7 +254,7 @@ function Body({
       ) : !legacy ? (
         <div className="tp-b">
           <section>
-            <h3 className="tp-h">{useAllTime ? 'All-time record' : 'Record'}</h3>
+            <h3 className="tp-h">{useAllTime ? 'All-time record' : 'Record'} <span className="opt">· in FM</span></h3>
             <div className="kpis four">
               <div className="kpi"><div className="v pos">{primary.w}</div><div className="l">W</div></div>
               <div className="kpi"><div className="v">{primary.d}</div><div className="l">D</div></div>

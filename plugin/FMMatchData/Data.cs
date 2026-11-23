@@ -1,0 +1,757 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json;
+using FMMatchData.Core;
+using FMMatchData.Core.Screens;
+
+namespace FMMatchData
+{
+    /// <summary>
+    /// The plugin's data, all on this PC (default Documents\FM Match Data, shared by FM26
+    /// and FM27 so "All saves" spans both):
+    ///   history.json    every match recorded here or imported from the app
+    ///   import.json     the app's one-off export (GET /api/offline-export) — folded in at
+    ///                   start, then renamed import.done.json
+    ///   realworld.json  your own real-world records; override the ones built in
+    /// </summary>
+    internal static class Data
+    {
+        public static string Folder = "";
+        public static History History = new();
+        public static List<RealRecord> Real = new();
+        public static string GameVersion = "FM";
+        /// <summary>A save name from the config — only to force one; empty = found automatically.</summary>
+        public static string SaveOverride = "";
+        private static string _lastSaveKey = "";
+
+        private static string HistoryPath => Path.Combine(Folder, "history.json");
+        private static readonly object Gate = new();
+
+        public static void Load(string folder, string saveOverride, string gameVersion)
+        {
+            GameVersion = gameVersion;
+            SaveOverride = saveOverride.Trim();
+            Folder = Directory.CreateDirectory(folder).FullName;
+            Core.Images.ImageIndex.CapturedFolder = Path.Combine(Folder, "faces");
+            try { History = Store.Load(HistoryPath); }
+            catch (Exception e)
+            {
+                // Never lose a history that didn't parse: keep it aside and start a new one.
+                var bad = HistoryPath + $".unreadable-{DateTime.Now:yyyyMMdd-HHmmss}";
+                try { File.Move(HistoryPath, bad); } catch { }
+                Plugin.Log.LogError($"history.json couldn't be read ({e.Message}) — kept as {Path.GetFileName(bad)}, starting a new one");
+                History = new History();
+            }
+
+            History.Version = 2;
+            var repaired = DataFixes.ApplyBuiltInAliases(History);
+            if (!History.Repairs.Contains("squads-foreign"))
+            {
+                // Before 0.22.2 every squad opened in FM — any club's — was added to ours.
+                var gone = Squads.DropForeign(History);
+                History.Repairs.Add("squads-foreign");
+                repaired = true;
+                if (gone > 0) Plugin.Log.LogInfo($"Squad: {gone} players of other clubs taken out — open Squad → First Team once to read your reserves again");
+            }
+            if (!History.Repairs.Contains("transfers-foreign"))
+            {
+                // Before 0.23.14 any club's Transfer History opened in FM was stored as ours.
+                var gone = Squads.DropForeignTransfers(History);
+                History.Repairs.Add("transfers-foreign");
+                repaired = true;
+                if (gone > 0) Plugin.Log.LogInfo($"Transfers: {gone} moves of other clubs taken out");
+            }
+            if (!History.Repairs.Contains("injuries-foreign"))
+            {
+                // Before 0.23.15 an injured player on any club's list was stored as ours.
+                var gone = Injuries.DropForeign(History);
+                History.Repairs.Add("injuries-foreign");
+                repaired = true;
+                if (gone > 0) Plugin.Log.LogInfo($"Injuries: {gone} of other clubs' players taken out");
+            }
+            if (repaired) { try { Store.Save(History, HistoryPath); } catch { } }
+            LoadCompetitions();
+            LoadClubColors();
+            LoadWorldMap();
+            LoadLeagueRules();
+            var imported = ImportFromApp();
+            // Matches stored under FM's own competition names (before 0.3.0) → the app's.
+            var renamed = 0;
+            foreach (var m in History.Matches)
+            {
+                if (m.Competition == null) continue;
+                var c = Competitions.Normalize(m.Competition, m.Date);
+                if (c != m.Competition) { m.Competition = c; renamed++; }
+            }
+            if (renamed > 0) Plugin.Log.LogInfo($"{renamed} matches filed under the app's competition names");
+            Real = LoadReal();
+            Persist();
+            Plugin.Log.LogInfo($"Data: {History.Matches.Count} matches in {History.Saves.Count} saves ({imported} just imported), {History.Tables.Count} tables, {History.Brackets.Count} knockout trees, {Real.Count} real-world records → {Folder}");
+            Plugin.Log.LogInfo(SaveOverride.Length > 0
+                ? $"Save forced in the config: \"{SaveOverride}\""
+                : "The save is found by itself — your club, the FM version and the in-game date");
+        }
+
+        private static int ImportFromApp()
+        {
+            var path = Path.Combine(Folder, "import.json");
+            if (!File.Exists(path)) return 0;
+            try
+            {
+                var export = JsonSerializer.Deserialize<AppExport>(File.ReadAllText(path), Store.Json) ?? new AppExport();
+                var added = Store.Import(History, export);
+                if (export.Real.Count > 0)
+                {
+                    // The app's rows (your edits included) become the local overrides.
+                    var mine = ReadRealFile(Path.Combine(Folder, "realworld.json"));
+                    foreach (var r in export.Real)
+                    {
+                        mine.RemoveAll(x => ClubKey.Same(x.TeamName, r.TeamName) && ClubKey.Same(x.Opponent, r.Opponent));
+                        mine.Add(r);
+                    }
+                    File.WriteAllText(Path.Combine(Folder, "realworld.json"), JsonSerializer.Serialize(mine, new JsonSerializerOptions(Store.Json) { WriteIndented = true }));
+                }
+                var done = Path.Combine(Folder, "import.done.json");
+                if (File.Exists(done)) File.Delete(done);
+                File.Move(path, done);
+                Plugin.Log.LogInfo($"Imported the app's export: {added} new matches, {export.Saves.Count} saves, {export.Tables.Count} tables, {export.Brackets.Count} knockout trees, {export.HallOfFame.Count} Hall of Fame entries, {export.Real.Count} real-world records");
+                return added;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("import.json couldn't be imported (left in place): " + e.Message);
+                return 0;
+            }
+        }
+
+        private static void LoadCompetitions()
+        {
+            try
+            {
+                using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("FMMatchData.competitions.json");
+                if (s == null) { Plugin.Log.LogWarning("Built-in competition names missing — FM's names are kept as they are"); return; }
+                using var r = new StreamReader(s);
+                Competitions.Load(r.ReadToEnd());
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Built-in competition names couldn't be read: " + e.Message); }
+        }
+
+        private static void LoadLeagueRules()
+        {
+            try
+            {
+                using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("FMMatchData.leaguerules.json");
+                if (s == null) { Plugin.Log.LogWarning("Built-in league rules missing — tables show only the zones FM marks"); return; }
+                using var r = new StreamReader(s);
+                LeagueZones.Load(r.ReadToEnd());
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Built-in league rules couldn't be read: " + e.Message); }
+        }
+
+        private static void LoadWorldMap()
+        {
+            try
+            {
+                using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("FMMatchData.worldmap.json");
+                if (s == null) { Plugin.Log.LogWarning("Built-in world map missing — All saves → Nations shows no map"); return; }
+                using var r = new StreamReader(s);
+                WorldMap.Load(r.ReadToEnd());
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Built-in world map couldn't be read: " + e.Message); }
+        }
+
+        private static void LoadClubColors()
+        {
+            try
+            {
+                using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("FMMatchData.clubcolors.json");
+                if (s == null) { Plugin.Log.LogWarning("Built-in club colours missing — clubs get colours from their names"); return; }
+                using var r = new StreamReader(s);
+                ClubColors.Load(r.ReadToEnd());
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Built-in club colours couldn't be read: " + e.Message); }
+        }
+
+        // ── Pictures from FM's graphics folder (Core.Images.ImageIndex) ──────────────────
+
+        /// <summary>The crests, competition logos and faces on this PC; empty until the background index is built.</summary>
+        public static Core.Images.ImageIndex Images = new();
+
+        /// <summary>Indexes FM's graphics folder in the background (the configured one, else Documents\Sports Interactive\Football Manager NN\graphics).</summary>
+        public static void StartImages(string configured)
+        {
+            var nn = GameVersion.StartsWith("FM") && GameVersion.Length > 2 ? GameVersion.Substring(2) : "27";
+            var folder = configured.Trim().Length > 0 ? configured.Trim()
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Sports Interactive", $"Football Manager {nn}", "graphics");
+            new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    var watch = System.Diagnostics.Stopwatch.StartNew();
+                    var ix = Core.Images.ImageIndex.Build(folder);
+                    Images = ix;
+                    Plugin.Log.LogInfo($"Pictures: {ix.Crests.Count + ix.CrestsByName.Count} club crests, {ix.CompLogos.Count + ix.CompLogosByName.Count} competition logos, {ix.DroppedFaces.Count} FaceDrop pictures, {ix.FaceFolders.Count} facepack folders ({ix.MappedFaces.Count} mapped faces) in {folder} — {watch.ElapsedMilliseconds} ms");
+                }
+                catch (Exception e) { Plugin.Log.LogWarning($"Pictures: {folder} couldn't be read: {e.Message}"); }
+            }) { IsBackground = true, Name = "FMMatchData pictures" }.Start();
+        }
+
+        /// <summary>What a row of the Tracker shows beside its text: a club's crest and colour, or a player's face.</summary>
+        public readonly struct RowVisual
+        {
+            public readonly string? Crest, Color, Face;
+            public RowVisual(string? crest, string? color, string? face) { Crest = crest; Color = color; Face = face; }
+            public bool Any => Crest != null || Color != null || Face != null;
+        }
+
+        /// <summary>The save the Tracker window shows — a player's face is looked up in it (Core.FaceIds).</summary>
+        private static string? _shownSave;
+
+        /// <summary>The FM person id of a player by the name the shown save keeps him under.</summary>
+        public static long? FmIdOf(string name) { lock (Gate) return FaceIds.Of(History, _shownSave, name); }
+
+        private static readonly HashSet<string> NoFaceLogged = new();
+
+        /// <summary>The picture + colour for what a row opens ("club:…", "match:…", "player:…") or a named club.</summary>
+        public static RowVisual Visual(string? open, string? club = null)
+        {
+            if (club == null && open != null)
+            {
+                if (open.StartsWith("club:")) club = open.Substring(5);
+                else if (open.StartsWith("match:"))
+                {
+                    var id = open.Substring(6);
+                    lock (Gate) club = History.Matches.FirstOrDefault(m => m.Id == id)?.Opponent;
+                }
+                else if (open.StartsWith("player:"))
+                {
+                    var player = open.Substring(7);
+                    var fmId = FmIdOf(player);
+                    var face = fmId is long fm ? Images.Face(fm) : null;
+                    // Why a player has no picture, once per player — the log answers it without guessing.
+                    if (face == null && Images.FaceFolders.Count + Images.MappedFaces.Count > 0 && NoFaceLogged.Add(player))
+                        Plugin.Log.LogInfo(fmId == null
+                            ? $"Pictures: no face for \"{player}\" — his FM id isn't known in this save (not in the squad read, a match or a profile under that name)"
+                            : $"Pictures: no face for \"{player}\" — FM id {fmId}: no picture file for that id; open his profile in FM once and FM's own picture is kept");
+                    return new RowVisual(null, null, face);
+                }
+                else if (open.StartsWith("allplayer:"))
+                {
+                    // Across every save: his face only when the name is one person everywhere.
+                    long? id;
+                    lock (Gate) id = FaceIds.Of(History, null, open.Substring(10));
+                    return new RowVisual(null, null, id is long fm ? Images.Face(fm) : null);
+                }
+            }
+            if (string.IsNullOrEmpty(club)) return default;
+            return new RowVisual(Images.Crest(club, IdOf(club!)), ClubColors.Of(club), null);
+        }
+
+        private static List<RealRecord> ReadRealFile(string path)
+        {
+            if (!File.Exists(path)) return new List<RealRecord>();
+            try { return JsonSerializer.Deserialize<List<RealRecord>>(File.ReadAllText(path), Store.Json) ?? new List<RealRecord>(); }
+            catch (Exception e) { Plugin.Log.LogWarning($"{Path.GetFileName(path)} couldn't be read: {e.Message}"); return new List<RealRecord>(); }
+        }
+
+        /// <summary>The records built into the DLL, with realworld.json's rows replacing theirs.</summary>
+        private static List<RealRecord> LoadReal()
+        {
+            var built = new List<RealRecord>();
+            try
+            {
+                using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("FMMatchData.realworld.json");
+                if (s != null) built = JsonSerializer.Deserialize<List<RealRecord>>(s, Store.Json) ?? built;
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Built-in real-world records couldn't be read: " + e.Message); }
+            foreach (var r in ReadRealFile(Path.Combine(Folder, "realworld.json")))
+            {
+                built.RemoveAll(x => ClubKey.Same(x.TeamName, r.TeamName) && ClubKey.Same(x.Opponent, r.Opponent));
+                built.Add(r);
+            }
+            return built;
+        }
+
+        /// <summary>
+        /// The save FM is playing: the one forced in the config, else found from the club,
+        /// the FM version and the in-game date (Core.SaveResolver). With <paramref name="create"/>
+        /// a new save is made when none fits (the first match of a new career).
+        /// </summary>
+        public static SaveInfo? SaveFor(string club, string? gameDate, bool create)
+        {
+            SaveInfo? s;
+            lock (Gate)
+            {
+                // FM27 doesn't name the club you manage on most screens: the last one known stands in.
+                if (club.Length == 0) club = CurrentClub.Length > 0 ? CurrentClub : ClubOfId(CurrentClubId) ?? History.Clubs.GetValueOrDefault(GameVersion, "");
+                // Still unknown, and this FM version has exactly one open save: that's the one (a career just started).
+                if (club.Length == 0)
+                {
+                    var open = History.Saves.Where(x => !x.Closed && x.GameVersion == GameVersion && x.Club.Length > 0).ToList();
+                    if (open.Count == 1) club = open[0].Club;
+                }
+                if (club.Length > 0 && History.Clubs.GetValueOrDefault(GameVersion) != club) History.Clubs[GameVersion] = club;
+                if (club.Length > 0 && CurrentClubId > 0) LearnClub(club, CurrentClubId);
+                // A save started by hand in the Tracker is the one being played, until it's closed.
+                var pinned = History.Playing.TryGetValue(GameVersion, out var pk) ? History.Saves.FirstOrDefault(x => x.Key == pk && !x.Closed) : null;
+                if (pinned != null && (club.Length == 0 || ClubKey.Same(pinned.Club, club))) s = pinned;
+                else if (SaveOverride.Length > 0)
+                {
+                    s = History.Saves.FirstOrDefault(x => string.Equals(x.Name, SaveOverride, StringComparison.OrdinalIgnoreCase));
+                    if (s == null && create)
+                    {
+                        var key = "local-" + new string(SaveOverride.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
+                        s = Store.EnsureSave(History, key, SaveOverride, GameVersion, club);
+                    }
+                }
+                else s = SaveResolver.Resolve(History, club, GameVersion, gameDate, create);
+                if (s != null && s.Club.Length == 0 && club.Length > 0) s.Club = club;
+            }
+            if (s != null && s.Key != _lastSaveKey)
+            {
+                _lastSaveKey = s.Key;
+                Plugin.Log.LogInfo($"Playing save \"{s.Name}\" ({s.GameVersion}, {s.Club})");
+            }
+            return s;
+        }
+
+        public static void Persist()
+        {
+            lock (Gate)
+            {
+                try { Store.Save(History, HistoryPath); }
+                catch (Exception e) { Plugin.Log.LogError("history.json couldn't be written: " + e.Message); }
+            }
+        }
+
+        /// <summary>A match recorded at the final whistle, filed under its save; false when already stored.</summary>
+        /// <summary>The club you manage, as FM's tree names it (the Tracker window reads it twice a second).</summary>
+        public static volatile string CurrentClub = "";
+
+        /// <summary>FM's id of the club you manage (Human/Team/UniqueId — bound at the root of FM27's trees, unlike its name).</summary>
+        public static long CurrentClubId;
+
+        private static string? ClubOfId(long id)
+        {
+            if (id <= 0) return null;
+            var key = History.ClubIds.FirstOrDefault(kv => kv.Value == id).Key;
+            if (key == null) return null;
+            return History.Saves.Select(x => x.Club).FirstOrDefault(c => c.Length > 0 && ClubKey.Of(c) == key);
+        }
+
+        /// <summary>Remembers a club's FM id (ours, the next opponent's) — it finds the crest in a logo pack named by id.</summary>
+        public static void LearnClub(string club, long id) => LearnClubNamed(club, id);
+
+        /// <summary>
+        /// A club FM named together with its id (its club page): kept, and the id taken away from any
+        /// other name it was paired with by inference. True when it is news.
+        /// </summary>
+        public static bool LearnClubNamed(string club, long id)
+        {
+            var key = ClubKey.Of(club);
+            if (key.Length == 0 || id <= 0) return false;
+            lock (Gate)
+            {
+                if (History.ClubIds.TryGetValue(key, out var had) && had == id) return false;
+                foreach (var other in History.ClubIds.Where(kv => kv.Value == id && kv.Key != key).Select(kv => kv.Key).ToList()) History.ClubIds.Remove(other);
+                History.ClubIds[key] = id;
+            }
+            _clubIdsDirty = true;
+            return true;
+        }
+
+        /// <summary>The next opponent's id, paired with the save's next fixture (Core.ClubIdLearning). The club learnt, or null.</summary>
+        public static string? LearnNextOpponent(long id, string club, string? today)
+        {
+            lock (Gate)
+            {
+                var save = SaveFor(club, today, create: false);
+                if (save == null) return null;
+                var name = ClubIdLearning.NextOpponent(History, save.Key, id, today);
+                if (name == null) return null;
+                History.ClubIds[ClubKey.Of(name)] = id;
+                _clubIdsDirty = true;
+                return name;
+            }
+        }
+
+        /// <summary>The in-game date of the last screen read — what Data → Activity files an entry under.</summary>
+        public static volatile string? LastGameDay;
+
+        /// <summary>Notes something the plugin saved (Data → Activity); written out with the next flush.</summary>
+        public static void NoteActivity(string title, string? detail, string tone, string how)
+        {
+            lock (Gate) Activity.Add(History, _lastSaveKey.Length > 0 ? _lastSaveKey : null, title, detail, tone, how, LastGameDay, DateTime.UtcNow);
+            _clubIdsDirty = true;
+        }
+
+        private static volatile bool _clubIdsDirty;
+
+        /// <summary>Saves newly learnt club ids (called now and then from the game thread, never per frame).</summary>
+        /// <summary>Stored fee texts written again in the game's currency (after the rate is known).</summary>
+        public static void RefreshFees()
+        {
+            lock (Gate)
+            {
+                if (History == null || !Core.Squads.RefreshFeeTexts(History, GameVersion)) return;
+                Persist();
+                Plugin.Log.LogInfo("Transfers: stored fees written again as FM shows them");
+            }
+        }
+
+        public static void FlushLearnt()
+        {
+            if (!_clubIdsDirty) return;
+            _clubIdsDirty = false;
+            Persist();
+            Plugin.Log.LogInfo("Crests: clubs FM named — " + KnownRowsAndIds());
+        }
+
+        /// <summary>Remembers a team's database row, as its link in FM's tree carries it (a league-table row, the next opponent).</summary>
+        public static void LearnClubRow(string club, int? row)
+        {
+            var key = ClubKey.Of(club);
+            if (key.Length == 0 || row is not int r || r <= 0) return;
+            lock (Gate)
+            {
+                var k = $"{GameVersion}|{key}";
+                if (History.ClubRows.TryGetValue(k, out var had) && had == r) return;
+                History.ClubRows[k] = r;
+            }
+            _clubIdsDirty = true;
+        }
+
+        /// <summary>
+        /// FM's id of a club — only when FM named it (ours, an opponent's). 0.14.1 also worked ids out
+        /// from database rows (ClubIdGuess); in the user's game that drew other clubs' crests, so a club
+        /// FM hasn't named has no crest until it does.
+        /// </summary>
+        private static long? IdOf(string club) { lock (Gate) return History.ClubIds.TryGetValue(ClubKey.Of(club), out var id) ? id : KnownClubIds.Of(club); }
+
+        /// <summary>The clubs whose database row AND id are both known, for the log: what the two have to do with each other.</summary>
+        public static string KnownRowsAndIds()
+        {
+            lock (Gate)
+            {
+                var prefix = GameVersion + "|";
+                return string.Join(", ", History.ClubRows.Where(kv => kv.Key.StartsWith(prefix, StringComparison.Ordinal) && History.ClubIds.ContainsKey(kv.Key.Substring(prefix.Length)))
+                    .OrderBy(kv => kv.Value).Select(kv => $"{kv.Key.Substring(prefix.Length)} row {kv.Value} = id {History.ClubIds[kv.Key.Substring(prefix.Length)]}"));
+            }
+        }
+
+        /// <summary>The club you manage: as FM's tree names it, else the last one known for this FM version (kept in the history).</summary>
+        public static string KnownClub
+        {
+            get { if (CurrentClub.Length > 0) return CurrentClub; lock (Gate) return History.Clubs.GetValueOrDefault(GameVersion, ""); }
+        }
+
+        /// <summary>
+        /// A match from the final whistle: "added", "exists", or "foreign: …" when it isn't the club
+        /// you manage (FM27 runs other clubs' matches through the engine, and the recorder hears
+        /// their whistle — DataFixes.Foreign, the app's foreignMatchCheck). Names merged earlier
+        /// are applied first.
+        /// </summary>
+        public static string Record(StoredMatch m)
+        {
+            var current = CurrentClub;
+            // Neither side is the club you manage (checked on both, so a name FM spells two ways never rejects your own match).
+            if (current.Length > 0 && m.Club.Length > 0 && !ClubKey.Same(current, m.Club) && !ClubKey.Same(current, m.Opponent))
+                return $"foreign: neither {m.Club} nor {m.Opponent} is {current}";
+            lock (Gate)
+            {
+                var known = SaveFor(m.Club, m.Date, create: false);
+                if (known != null && DataFixes.Foreign(History, known.Key, m))
+                    return "foreign: hardly any of its players play for you";
+                var save = known ?? SaveFor(m.Club, m.Date, create: true);
+                m.SaveKey = save?.Key ?? "";
+                DataFixes.ApplyAliases(History, m);
+                if (!Store.Add(History, m)) return "exists";
+            }
+            Persist();
+            return "added";
+        }
+
+        /// <summary>A Tracker button (edit, delete, merge, Hall of Fame …) on the save FM is playing; saved when it changed something.</summary>
+        public static Core.Tracker.ActionResult RunAction(string club, string? today, string action, IDictionary<string, string> fields)
+        {
+            Core.Tracker.ActionResult r;
+            lock (Gate)
+            {
+                var save = SaveFor(club, today, create: false);
+                if (club.Length == 0) club = save?.Club ?? "";
+                fields = new Dictionary<string, string>(fields) { ["gameVersion"] = GameVersion };
+                if (today != null && !fields.ContainsKey("today")) fields["today"] = today;
+                r = Core.Tracker.TrackerActions.Run(History, save?.Key ?? "", club, action, fields);
+            }
+            if (r.Changed) Persist();
+            if ((action.StartsWith("save.new") || action.StartsWith("save.play")) && r.Changed && History.Clubs.TryGetValue(GameVersion, out var started)) CurrentClub = started;
+            Plugin.Log.LogInfo($"[tracker] {action}: {r.Message}");
+            return r;
+        }
+
+        /// <summary>The club you manage in FM's tree, else every club this FM version has saves for.</summary>
+        private static IEnumerable<string> Clubs(string club) =>
+            club.Length > 0 ? new[] { club } : History.Saves.Where(x => x.GameVersion == GameVersion).Select(x => x.Club).Where(c => c.Length > 0).Distinct();
+
+        private static List<StoredMatch> MatchesOf(SaveInfo? save, string club) =>
+            save != null ? History.Matches.Where(m => m.SaveKey == save.Key).ToList()
+                : History.Matches.Where(m => ClubKey.Same(m.Club, club)).ToList();
+
+        private static string Line(StoredMatch m) => $"{m.Club} {m.GoalsFor}-{m.GoalsAgainst} {m.Opponent}{(m.Date != null ? $" ({m.Date})" : "")}";
+
+        /// <summary>
+        /// A Full-Time Report (or its Advanced Stats tab) folded into its match — the one just
+        /// recorded, or an old one — fill-only; a match the history lacks is added when the
+        /// report's goals add up.
+        /// </summary>
+        public static ScreenResult ApplyReport(MatchReport report, string club, string? today)
+        {
+            StoredMatch? m;
+            string? side = null, ourClub = null;
+            int added;
+            bool created = false;
+            lock (Gate)
+            {
+                foreach (var c in Clubs(club))
+                {
+                    side = MatchMerge.OurSide(report, c);
+                    if (side != null) { ourClub = c; break; }
+                }
+                if (side == null || ourClub == null)
+                    return new ScreenResult { Log = $"a report of {report.HomeTeam ?? "?"} v {report.AwayTeam ?? "?"} — not your club's match, nothing stored" };
+                var save = SaveFor(ourClub, today, create: false);
+                m = MatchMerge.FindForReport(MatchesOf(save, ourClub), report, side);
+                if (m != null) { added = MatchMerge.ApplyReport(m, report, side); DataFixes.ApplyAliases(History, m); }
+                else
+                {
+                    m = MatchMerge.FromReport(report, side, ourClub);
+                    if (m == null)
+                        return new ScreenResult
+                        {
+                            Log = $"report of {report.HomeTeam} {report.HomeGoals}-{report.AwayGoals} {report.AwayTeam} ({report.Date ?? "no date"}): not in the history, and its goal list doesn't add up — not added",
+                            Toast = "Match not in the history",
+                            Detail = "Its report doesn't list every goal, so it wasn't added",
+                            Tone = "muted",
+                        };
+                    save ??= SaveFor(ourClub, today ?? report.Date, create: true);
+                    m.SaveKey = save?.Key ?? "";
+                    DataFixes.ApplyAliases(History, m);
+                    created = Store.Add(History, m);
+                    added = created ? 1 : 0;
+                }
+            }
+            if (added > 0) Persist();
+            if (created)
+                return new ScreenResult { Log = $"added from its report: {Line(m)}", Toast = "Match added from its report", Detail = Line(m) };
+            return added > 0
+                ? new ScreenResult { Log = $"report → {Line(m)}: {added} values added", Toast = "Match report saved", Detail = $"{Line(m)} · {added} new values" }
+                : new ScreenResult { Log = $"report → {Line(m)}: nothing new", Toast = "Already saved", Detail = Line(m), Tone = "muted" };
+        }
+
+        /// <summary>FM27's Player Stats screen folded into the match it belongs to (found by the ratings).</summary>
+        public static ScreenResult ApplyPlayerStats(PlayerStatsScreen screen, string club, string? today)
+        {
+            StoredMatch? m = null;
+            int added = 0;
+            lock (Gate)
+            {
+                foreach (var c in Clubs(club))
+                {
+                    var pool = MatchesOf(SaveFor(c, today, create: false), c);
+                    var id = PlayerStatsParser.PickMatch(screen, MatchMerge.StatsRows(pool));
+                    if (id == null) continue;
+                    m = pool.First(x => x.Id == id);
+                    added = MatchMerge.ApplyPlayerStats(m, screen);
+                    DataFixes.ApplyAliases(History, m);
+                    break;
+                }
+            }
+            if (m == null)
+                return new ScreenResult
+                {
+                    Log = $"Player Stats screen ({screen.Players.Count} players): no stored match has these ratings — record the match (or read its report) first",
+                    Toast = "Which match is this?",
+                    Detail = "No saved match has these ratings — open its Full-Time Report and press the key first",
+                    Tone = "muted",
+                };
+            if (added > 0) Persist();
+            return added > 0
+                ? new ScreenResult { Log = $"player stats → {Line(m)}: {added} values added", Toast = "Player stats saved", Detail = $"{Line(m)} · {added} new values" }
+                : new ScreenResult { Log = $"player stats → {Line(m)}: nothing new", Toast = "Already saved", Detail = Line(m), Tone = "muted" };
+        }
+
+        /// <summary>League tables / cup groups read on screen, into the save FM is playing.</summary>
+        public static List<StandingsResult> ApplyTables(List<LeagueTable> tables, string club, string? today)
+        {
+            var results = new List<StandingsResult>();
+            lock (Gate)
+            {
+                var save = SaveFor(club, today, create: club.Length > 0);
+                if (save == null) return new List<StandingsResult> { new() { Log = "tables: no save found (the club you manage isn't known yet)" } };
+                foreach (var t in tables) results.Add(Standings.ApplyTable(History, save.Key, club.Length > 0 ? club : save.Club, Store.SeasonOf(today), t, today));
+            }
+            if (results.Any(r => r.Status == "done")) Persist();
+            return results;
+        }
+
+        /// <summary>A knockout round read on screen, merged into its tree.</summary>
+        public static StandingsResult ApplyKnockout(KnockoutRound round, string club, string? today)
+        {
+            StandingsResult r;
+            lock (Gate)
+            {
+                var save = SaveFor(club, today, create: club.Length > 0);
+                if (save == null) return new StandingsResult { Log = "knockout: no save found (the club you manage isn't known yet)" };
+                r = Standings.ApplyKnockout(History, save.Key, club.Length > 0 ? club : save.Club, Store.SeasonOf(today), round);
+            }
+            if (r.Status == "done") Persist();
+            return r;
+        }
+
+        /// <summary>Squad → First Team (the club you manage only), as the save's current squad.</summary>
+        /// <summary>FM's schedule tile (on most screens): the save's next matches.</summary>
+        public static StandingsResult ApplySchedule(Schedule schedule, string club, string? today)
+        {
+            StandingsResult r;
+            lock (Gate)
+            {
+                var save = SaveFor(club, today ?? schedule.GameDate, create: club.Length > 0);
+                if (save == null) return new StandingsResult { Log = "schedule: no save found (the club you manage isn't known yet)" };
+                r = Fixtures.Apply(History, save.Key, schedule);
+            }
+            if (r.Status == "done") Persist();
+            return r;
+        }
+
+        public static StandingsResult ApplySquad(Squad squad, string club, string? today)
+        {
+            StandingsResult r;
+            lock (Gate)
+            {
+                var save = SaveFor(club, today, create: club.Length > 0);
+                if (save == null) return new StandingsResult { Log = "squad: no save found (the club you manage isn't known yet)" };
+                r = Squads.ApplySquad(History, save.Key, club.Length > 0 ? club : save.Club, squad, today);
+            }
+            if (r.Status == "done") Persist();
+            return r;
+        }
+
+        /// <summary>A season's Transfer History, each move kept once.</summary>
+        public static StandingsResult ApplyTransfers(TransferHistory screen, string club, string? today)
+        {
+            StandingsResult r;
+            lock (Gate)
+            {
+                var save = SaveFor(club, today, create: club.Length > 0);
+                if (save == null) return new StandingsResult { Log = "transfers: no save found (the club you manage isn't known yet)" };
+                r = Squads.ApplyTransfers(History, save.Key, screen, today);
+            }
+            if (r.Status == "done") Persist();
+            return r;
+        }
+
+        /// <summary>A page of the Tracker window for the save FM is playing (Core.Tracker.TrackerBuilder).</summary>
+        /// <summary>
+        /// The Tracker page of a save: <paramref name="saveKey"/> when one was picked, else the save
+        /// FM is playing (or this FM version's latest of the club). Every save is offered in the picker,
+        /// FM26 and FM27 alike — the playing one first, then the most recently played.
+        /// </summary>
+        /// <summary>Matches of the save being played (its latest season) that still miss data — the Tracker tab's badge.</summary>
+        public static int MissingCount(string club, string? today)
+        {
+            lock (Gate)
+            {
+                var playing = SaveFor(club, today ?? LastGameDay, create: false)
+                    ?? History.Saves.Where(x => !x.Closed && x.GameVersion == GameVersion && (club.Length == 0 || ClubKey.Same(x.Club, club)))
+                        .OrderByDescending(x => SaveResolver.LastDate(History, x.Key)).FirstOrDefault();
+                return Coverage.OpenCount(History, playing?.Key);
+            }
+        }
+
+        public static Core.Tracker.TrackerPage BuildTracker(string club, string? today, string? saveKey, string? season, string tab, string? open, string? view = null)
+        {
+            lock (Gate)
+            {
+                var playing = SaveFor(club, today, create: false)
+                    ?? History.Saves.Where(x => !x.Closed && x.GameVersion == GameVersion && (club.Length == 0 || ClubKey.Same(x.Club, club)))
+                        .OrderByDescending(x => SaveResolver.LastDate(History, x.Key)).FirstOrDefault();
+                var save = saveKey != null ? History.Saves.FirstOrDefault(x => x.Key == saveKey) ?? playing : playing;
+                var other = save != null && playing != null && save.Key != playing.Key;
+                var page = Core.Tracker.TrackerBuilder.Build(History, save?.Key ?? "", other || club.Length == 0 ? save?.Club ?? club : club,
+                    season, tab, open, other ? null : today ?? LastGameDay, view, Real);
+                page.SaveKey = save?.Key;
+                _shownSave = save?.Key;
+                // Players are shown as FM's squad list names them ("Omri Glazer"), not as a report does ("Glazer").
+                Core.Tracker.DisplayNames.Apply(page, History, save?.Key, open);
+                // …and with the flag of the nation his FM profile gave.
+                Core.Tracker.Flags.Apply(page, History, save?.Key);
+                page.Club = other || club.Length == 0 ? save?.Club ?? club : club;
+                var counts = History.Matches.GroupBy(m => m.SaveKey).ToDictionary(g => g.Key, g => g.Count());
+                foreach (var s in History.Saves
+                    .Where(x => counts.ContainsKey(x.Key) || x.Key == playing?.Key)
+                    .OrderByDescending(x => x.Key == playing?.Key)
+                    .ThenByDescending(x => SaveResolver.LastDate(History, x.Key) ?? DateTime.MinValue))
+                {
+                    var name = s.Name.Length > 0 ? s.Name : s.Club;
+                    var label = $"{name} · {(s.GameVersion.Length > 0 ? s.GameVersion : "FM")}{(s.Key == playing?.Key ? " · now" : s.Closed ? " · closed" : "")}";
+                    page.Saves.Add((s.Key, label));
+                }
+                return page;
+            }
+        }
+
+        /// <summary>
+        /// A player's FM profile screen → his details (FM's values win). Only the club's own players:
+        /// the profile names his club, else he must already be in this save's squad or matches.
+        /// </summary>
+        public static StandingsResult ApplyProfile(ScreenProfile p, string club, string? today)
+        {
+            List<string> changed;
+            lock (Gate)
+            {
+                // FM27's tree may not name the club you manage on this screen — never the profile's own
+                // club instead: that made every player opened in FM "ours".
+                if (club.Length == 0) club = CurrentClub.Length > 0 ? CurrentClub : History.Clubs.GetValueOrDefault(GameVersion, "");
+                var save = SaveFor(club, today, create: false);
+                if (save == null) return new StandingsResult { Log = $"profile of {p.Name}: no save yet" };
+                var ours = (p.Club != null && ClubKey.Same(p.Club, club.Length > 0 ? club : save.Club))
+                    || History.Squads.Any(s => s.SaveKey == save.Key && s.Players.Any(x => x.FmId == p.FmId))
+                    || History.Matches.Any(m => m.SaveKey == save.Key && m.Players.Any(x => x.FmId == p.FmId));
+                if (!ours) return new StandingsResult { Status = "skipped", Log = $"profile of {p.Name} ({p.Club ?? "?"}): not your player, not kept" };
+                changed = Profiles.ApplyScreen(History, p, today);
+            }
+            if (changed.Count == 0) return new StandingsResult { Status = "unchanged", Log = $"profile of {p.Name}: nothing new" };
+            Persist();
+            var r = new StandingsResult { Status = "done", Log = $"profile of {p.Name}: {string.Join(", ", changed)}" };
+            r.Toasts.Add(($"Saved: {p.Name}", string.Join(" · ", changed), "pos"));
+            return r;
+        }
+
+        /// <summary>The Medical Centre's injury lists, into the save FM is playing.</summary>
+        public static StandingsResult ApplyInjuries(List<ScreenInjury> injuries, string club, string? today)
+        {
+            StandingsResult r;
+            lock (Gate)
+            {
+                if (club.Length == 0) club = CurrentClub;
+                var save = SaveFor(club, today, create: false);
+                if (save == null) return new StandingsResult { Log = "injuries: no save yet" };
+                var ours = Injuries.Ours(History, save.Key, injuries);
+                if (ours.Count == 0) return new StandingsResult { Log = $"injuries: {injuries.Count} on screen, none of your players — not stored" };
+                r = Injuries.Apply(History, save.Key, ours, today);
+            }
+            if (r.Status == "done") Persist();
+            return r;
+        }
+
+        public static PanelPair BuildPanel(string club, string opponent, string? venue, string? gameDate)
+        {
+            // Before a new career's first match no save fits yet: this save's view is empty.
+            var save = SaveFor(club, gameDate, create: false);
+            lock (Gate) return PanelBuilder.Build(History, Real, save?.Key ?? "", club, opponent, venue, gameDate);
+        }
+    }
+}

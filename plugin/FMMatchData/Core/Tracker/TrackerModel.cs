@@ -1,0 +1,183 @@
+using System.Collections.Generic;
+
+namespace FMMatchData.Core.Tracker
+{
+    /// <summary>A KPI tile: a big number with a label ("Won 12").</summary>
+    public sealed class Tile
+    {
+        public string Label = "";
+        public string Value = "";
+        /// <summary>"pos" / "neg" / "muted" / "gold" or null.</summary>
+        public string? Tone;
+        public string? Sub;
+    }
+
+    /// <summary>A button that changes data — its Action runs through TrackerActions.Run.</summary>
+    public sealed class ActionButton
+    {
+        public string Label = "";
+        /// <summary>"merge:&lt;keep&gt;|&lt;merge&gt;", "notsame:a|b", "match.save:&lt;id&gt;", "match.delete:&lt;id&gt;", "match.restore:&lt;id&gt;", "hof.save:&lt;id|new&gt;", "hof.delete:&lt;id&gt;".</summary>
+        public string Action = "";
+        public string? Tone;
+    }
+
+    /// <summary>A text box of an edit form (Options = the only allowed values, shown as choices).</summary>
+    public sealed class Field
+    {
+        public string Key = "";
+        public string Label = "";
+        public string Value = "";
+        public List<string>? Options;
+    }
+
+    /// <summary>One line of a list: text on the left, a value on the right; Open = what a click opens.</summary>
+    public sealed class Line
+    {
+        public string Text = "";
+        public string? Sub;
+        public string? Value;
+        public string? Tone;
+        /// <summary>"match:&lt;id&gt;" / "player:&lt;name&gt;" / "club:&lt;name&gt;" — a click opens it; null = not clickable.</summary>
+        public string? Open;
+        /// <summary>A nation's name — its flag is drawn before the text.</summary>
+        public string? Flag;
+        /// <summary>Buttons at the end of the line (Same player / Different, Restore, Edit …).</summary>
+        public List<ActionButton> Actions = new();
+    }
+
+    public sealed class Column
+    {
+        public string Title = "";
+        /// <summary>Width in px; 0 = takes the rest of the row.</summary>
+        public float Width;
+        /// <summary>Right-aligned (numbers).</summary>
+        public bool Numeric;
+    }
+
+    /// <summary>One bar of a bar list: a label, its value as text, and how full (0–1).</summary>
+    public sealed class Bar
+    {
+        public string Label = "";
+        public string Value = "";
+        public double Fraction;
+        public string? Tone;
+        public string? Open;
+        /// <summary>A nation's name — its flag is drawn before the label.</summary>
+        public string? Flag;
+    }
+
+    /// <summary>
+    /// One country on the world map: its marker's place (0–1 of the map) and what a click opens.
+    /// With an Iso the country itself is painted — its picture laid over Box, Shade strong;
+    /// without one (a small state the outlines don't draw) it is a dot.
+    /// </summary>
+    public sealed class MapDot
+    {
+        public double X, Y, Shade;
+        public string? Iso;
+        public (double X, double Y, double W, double H) Box;
+        public string Label = "";
+        public string Value = "";
+        public string? Open;
+    }
+
+    public sealed class TableRowView
+    {
+        public List<string> Cells = new();
+        /// <summary>A tone per cell (null = default).</summary>
+        public List<string?> Tones = new();
+        public string? Open;
+        /// <summary>Highlighted (our club in a league table).</summary>
+        public bool Us;
+        /// <summary>The club the row is about (a league table's row) — its crest and colour are drawn beside it.</summary>
+        public string? Club;
+        /// <summary>A nation's name — its flag is drawn in the name column (a player's row).</summary>
+        public string? Flag;
+        /// <summary>A league table's zone for this place (LeagueZones.Tone) — drawn as a rail on the row's left edge.</summary>
+        public string? Zone;
+    }
+
+    /// <summary>
+    /// One block of a page. Kind: "tiles" (KPI tiles), "lines" (a titled list),
+    /// "table" (columns + rows), "form" (a W/D/L strip, Form = "WWDLW…"), "note" (a sentence),
+    /// "bars" (a list of horizontal bars), "edit" (a form: Fields + Actions, which send the fields).
+    /// </summary>
+    public sealed class Block
+    {
+        public string Kind = "lines";
+        public string Title = "";
+        /// <summary>A nation's name — its flag is drawn beside the title.</summary>
+        public string? Flag;
+        public List<Tile> Tiles = new();
+        public List<Line> Lines = new();
+        public List<Column> Columns = new();
+        public List<TableRowView> Rows = new();
+        public List<Bar> Bars = new();
+        /// <summary>
+        /// Kind "scoreline": one match as a scoreboard — Home's crest and name, Score, Away's name
+        /// and crest; Note = the line under it (competition · date · ground · crowd); Tone colours
+        /// the score (our result); Open = what a click opens.
+        /// </summary>
+        public string Home = "", Away = "", Score = "";
+        public string? Tone, Open;
+        /// <summary>Kind "map": the world map with a circle per country; Note = the line under it.</summary>
+        public List<MapDot> Dots = new();
+        public List<Field> Fields = new();
+        public List<ActionButton> Actions = new();
+        public string Form = "";
+        public string Note = "";
+
+        public static Block Lines_(string title, IEnumerable<Line> lines) => new() { Kind = "lines", Title = title, Lines = new List<Line>(lines) };
+        public static Block Note_(string title, string note) => new() { Kind = "note", Title = title, Note = note };
+        public static Block Bars_(string title, IEnumerable<Bar> bars) => new() { Kind = "bars", Title = title, Bars = new List<Bar>(bars) };
+    }
+
+    /// <summary>A whole page of the Tracker window: a tab of a season, or a match / player opened from one.</summary>
+    public sealed class TrackerPage
+    {
+        public string Title = "";
+        public string Subtitle = "";
+        /// <summary>Every save in the history (key, label), the one FM is playing first; and the one shown.</summary>
+        public List<(string Key, string Label)> Saves = new();
+        public string? SaveKey;
+        /// <summary>The save's club — its crest and colours head the window.</summary>
+        public string? Club;
+        /// <summary>The save's seasons, newest first ("2026/27").</summary>
+        public List<string> Seasons = new();
+        public string? Season;
+        /// <summary>"home", "matches", "squad", "stats", "records" — or "match" / "player" for an opened page.</summary>
+        public string Tab = "home";
+        /// <summary>Set on an opened page (a back button returns to Tab's list).</summary>
+        public bool Detail;
+        /// <summary>The tab's sections (sub-tabs) and the one shown.</summary>
+        public List<(string Id, string Label)> Views = new();
+        public string? View;
+        public List<Block> Blocks = new();
+    }
+
+    public static class Tabs
+    {
+        public static readonly (string Id, string Label)[] All =
+        {
+            ("home", "Home"), ("matches", "Matches"), ("squad", "Squad"), ("tables", "Tables"), ("stats", "Stats"), ("records", "Records"), ("allsaves", "All saves"), ("data", "Data"),
+        };
+
+        /// <summary>Each tab's sections — the app's screens kept in SCOPE.md, the first is the default.</summary>
+        public static readonly Dictionary<string, (string Id, string Label)[]> Views = new()
+        {
+            ["home"] = new[] { ("overview", "Dashboard"), ("review", "Season review"), ("achievements", "Achievements") },
+            ["matches"] = new[] { ("list", "All matches"), ("months", "By month") },
+            ["squad"] = new[] { ("players", "Players"), ("nations", "By nation"), ("transfers", "Transfers") },
+            ["tables"] = new[] { ("league", "League"), ("cups", "Cup groups"), ("europe", "Europe"), ("knockouts", "Knockouts") },
+            ["stats"] = new[]
+            {
+                ("analysis", "Match analysis"), ("style", "Playing style"), ("goals", "Players · Goals"), ("form", "Players · Form"),
+                ("league", "League analysis"), ("streaks", "Streaks & records"), ("projections", "Projections"),
+                ("partnerships", "Lineup & partnerships"), ("rivals", "Rivals"), ("stadiums", "Stadiums"),
+            },
+            ["records"] = new[] { ("records", "Records"), ("compare", "Compare seasons"), ("trends", "Per season"), ("career", "Career"), ("hof", "Hall of Fame") },
+            ["allsaves"] = new[] { ("universe", "Career"), ("players", "Players"), ("nations", "Nations") },
+            ["data"] = new[] { ("saves", "Saves"), ("missing", "Missing data"), ("activity", "Activity"), ("names", "Check names"), ("merge", "Merge players"), ("deleted", "Deleted matches"), ("aliases", "Remembered names") },
+        };
+    }
+}

@@ -16,7 +16,7 @@ namespace FMTrackerBridge
     {
         public const string Guid = "com.fmstats.trackerbridge";
         public const string Name = "FM Tracker Bridge";
-        public const string Version = "0.9.8";
+        public const string Version = "0.10.8";
     }
 
     /// <summary>
@@ -50,6 +50,11 @@ namespace FMTrackerBridge
         private ConfigEntry<bool> _sendOnKey = null!;
         private ConfigEntry<int> _keepAwakeMinutes = null!;
         private ConfigEntry<int> _probeSnapshots = null!;
+        private ConfigEntry<bool> _matchData = null!;
+        private ConfigEntry<int> _matchDataKey = null!;
+        private ConfigEntry<bool> _matchDataAutoOpen = null!;
+        private ConfigEntry<bool> _toasts = null!;
+        private ConfigEntry<int> _toastSeconds = null!;
 
         // Bump when discovery learns to collect something new, so installs
         // that already ran an older one run it again once.
@@ -112,6 +117,17 @@ namespace FMTrackerBridge
             _probeSnapshots = Config.Bind("Probe", "SnapshotsPerSession", 2,
                 "Full-time snapshots per game launch (each match = one).");
 
+            _matchData = Config.Bind("InGame", "MatchDataButton", true,
+                "A \"Match Data\" button on FM's Team Selection screen before a match: the app's forecast, head-to-head, their scorers against you, the table, and milestones within reach, in a panel over FM. Read-only.");
+            _matchDataKey = Config.Bind("InGame", "MatchDataKey", 0x77,
+                "Windows virtual-key code that opens / closes the Match Data panel on the Team Selection screen (0x77 = F8, 0 = off).");
+            _matchDataAutoOpen = Config.Bind("InGame", "MatchDataOpensItself", false,
+                "Open the Match Data panel by itself when the Team Selection screen of a new fixture comes up.");
+            _toasts = Config.Bind("InGame", "PopUps", true,
+                "Pop-ups inside FM when the app detects something worth a push — a milestone, a club record, a streak.");
+            _toastSeconds = Config.Bind("InGame", "PopUpSeconds", 8,
+                "How long each pop-up stays.");
+
             var dataDir = Directory.CreateDirectory(Path.Combine(Paths.BepInExRootPath, "FMTrackerBridge")).FullName;
 
             if (string.IsNullOrWhiteSpace(_token.Value))
@@ -136,6 +152,17 @@ namespace FMTrackerBridge
             ScreenCapture.AutoSend = _autoSend.Value && _recordMatches.Value && !string.IsNullOrWhiteSpace(_token.Value);
             ScreenCapture.SendOnKey = _sendOnKey.Value && !string.IsNullOrWhiteSpace(_token.Value);
             if (ScreenCapture.AutoSend || ScreenCapture.SendOnKey) ScreenCapture.Install(harmony);
+            GameToasts.Enabled = _toasts.Value;
+            GameToasts.Seconds = _toastSeconds.Value;
+            if (_matchData.Value || _toasts.Value)
+            {
+                // The panel's own UI frame also draws the pop-ups; with the button off only those run.
+                MatchPreview.Client = string.IsNullOrWhiteSpace(_token.Value) ? null : _client;
+                MatchPreview.SaveName = _save.Value;
+                MatchPreview.AutoOpen = _matchDataAutoOpen.Value;
+                MatchPreview.Enabled = _matchData.Value;
+                MatchPreview.Install(harmony, _matchData.Value ? _matchDataKey.Value : 0);
+            }
 
             Task.Run(CheckConnectionAsync);
             var newGame = GameInfo.Game != null && _discoveryGame.Value != GameInfo.Game;

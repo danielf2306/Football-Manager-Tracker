@@ -1,0 +1,295 @@
+{
+ "report": null,
+ "home": null,
+ "away": null,
+ "minutes": null,
+ "playerStats": null,
+ "playerStatsMinutes": null,
+ "tables": [],
+ "knockout": {
+  "kind": "knockout",
+  "competition": "UEFA Champions League",
+  "stage": "Round of 16",
+  "ties": [
+   {
+    "home": "Lille",
+    "away": "FC Bayern",
+    "homeScore": null,
+    "awayScore": null,
+    "aggregateHome": null,
+    "aggregateAway": null,
+    "decidedOnPenalties": false,
+    "winner": null
+   },
+   {
+    "home": "Barcelona",
+    "away": "Liverpool",
+    "homeScore": null,
+    "awayScore": null,
+    "aggregateHome": null,
+    "aggregateAway": null,
+    "decidedOnPenalties": false,
+    "winner": null
+   },
+   {
+    "home": "Man City",
+    "away": "Arsenal",
+    "homeScore": null,
+    "awayScore": null,
+    "aggregateHome": null,
+    "aggregateAway": null,
+    "decidedOnPenalties": false,
+    "winner": null
+   },
+   {
+    "home": "PSG",
+    "away": "Napoli",
+    "homeScore": null,
+    "awayScore": null,
+    "aggregateHome": null,
+    "aggregateAway": null,
+    "decidedOnPenalties": false,
+    "winner": null
+   },
+   {
+    "home": "FC Porto",
+    "away": "Man Utd",
+    "homeScore": null,
+    "awayScore": null,
+    "aggregateHome": null,
+    "aggregateAway": null,
+    "decidedOnPenalties": false,
+    "winner": null
+   },
+   {
+    "home": "Roma",
+    "away": "Maccabi Haifa",
+    "homeScore": null,
+    "awayScore": null,
+    "aggregateHome": null,
+    "aggregateAway": null,
+    "decidedOnPenalties": false,
+    "winner": null
+   },
+   {
+    "home": "Atlético",
+    "away": "Inter",
+    "homeScore": null,
+    "awayScore": null,
+    "aggregateHome": null,
+    "aggregateAway": null,
+    "decidedOnPenalties": false,
+    "winner": null
+   },
+   {
+    "home": "SL Benfica",
+    "away": "Atalanta",
+    "homeScore": null,
+    "awayScore": null,
+    "aggregateHome": null,
+    "aggregateAway": null,
+    "decidedOnPenalties": false,
+    "winner": null
+   }
+  ]
+ },
+ "knockoutRound": {
+  "competition": "Champions League",
+  "key": "r16",
+  "ties": [
+   {
+    "round_key": "r16",
+    "home_team": "Lille",
+    "away_team": "FC Bayern",
+    "agg_home": null,
+    "agg_away": null,
+    "winner_team": null
+   },
+   {
+    "round_key": "r16",
+    "home_team": "Barcelona",
+    "away_team": "Liverpool",
+    "agg_home": null,
+    "agg_away": null,
+    "winner_team": null
+   },
+   {
+    "round_key": "r16",
+    "home_team": "Man City",
+    "away_team": "Arsenal",
+    "agg_home": null,
+    "agg_away": null,
+    "winner_team": null
+   },
+   {
+    "round_key": "r16",
+    "home_team": "PSG",
+    "away_team": "Napoli",
+    "agg_home": null,
+    "agg_away": null,
+    "winner_team": null
+   },
+   {
+    "round_key": "r16",
+    "home_team": "FC Porto",
+    "away_team": "Man Utd",
+    "agg_home": null,
+    "agg_away": null,
+    "winner_team": null
+   },
+   {
+    "round_key": "r16",
+    "home_team": "Roma",
+    "away_team": "Maccabi Haifa",
+    "agg_home": null,
+    "agg_away": null,
+    "winner_team": null
+   },
+   {
+    "round_key": "r16",
+    "home_team": "Atlético",
+    "away_team": "Inter",
+    "agg_home": null,
+    "agg_away": null,
+    "winner_team": null
+   },
+   {
+    "round_key": "r16",
+    "home_team": "SL Benfica",
+    "away_team": "Atalanta",
+    "agg_home": null,
+    "agg_away": null,
+    "winner_team": null
+   }
+  ]
+ },
+ "bracket": {
+  "ok": true,
+  "competition": "Champions League",
+  "ties": [
+   {
+    "round_key": "r16",
+    "slot": 0,
+    "home_team": "Lille",
+    "away_team": "FC Bayern",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": null,
+    "agg_away": null,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": null
+   },
+   {
+    "round_key": "r16",
+    "slot": 1,
+    "home_team": "Barcelona",
+    "away_team": "Liverpool",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": null,
+    "agg_away": null,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": null
+   },
+   {
+    "round_key": "r16",
+    "slot": 2,
+    "home_team": "Man City",
+    "away_team": "Arsenal",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": null,
+    "agg_away": null,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": null
+   },
+   {
+    "round_key": "r16",
+    "slot": 3,
+    "home_team": "PSG",
+    "away_team": "Napoli",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": null,
+    "agg_away": null,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": null
+   },
+   {
+    "round_key": "r16",
+    "slot": 4,
+    "home_team": "FC Porto",
+    "away_team": "Man Utd",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": null,
+    "agg_away": null,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": null
+   },
+   {
+    "round_key": "r16",
+    "slot": 5,
+    "home_team": "Roma",
+    "away_team": "Maccabi Haifa",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": null,
+    "agg_away": null,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": null
+   },
+   {
+    "round_key": "r16",
+    "slot": 6,
+    "home_team": "Atlético",
+    "away_team": "Inter",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": null,
+    "agg_away": null,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": null
+   },
+   {
+    "round_key": "r16",
+    "slot": 7,
+    "home_team": "SL Benfica",
+    "away_team": "Atalanta",
+    "leg1_home_score": null,
+    "leg1_away_score": null,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": null,
+    "agg_away": null,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": null
+   }
+  ]
+ },
+ "squad": null,
+ "transfers": null,
+ "schedule": null
+}

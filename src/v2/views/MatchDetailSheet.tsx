@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { ClaudeTextBody, ClaudeProgress, ClaudeError } from '../components/ClaudeText';
 import { LINE, lineOf } from '../lib/squadPositions';
 import '../styles/home.css';
 import { usePreferences } from '../hooks/PreferencesProvider';
@@ -795,9 +796,9 @@ function MatchAnalysisPanel({ matchId }: { matchId: number }) {
         <div className="text-[12px]" style={{ color: 'var(--ink-3)' }}>Loading…</div>
       ) : analysis ? (
         <>
-          <AnalysisBody text={analysis} />
-          {generating && <AnalysisProgress label="Regenerating with Claude…" />}
-          {error && !generating && <AnalysisError message={error} />}
+          <ClaudeTextBody text={analysis} />
+          {generating && <ClaudeProgress label="Regenerating with Claude…" />}
+          {error && !generating && <ClaudeError message={error} />}
           <div className="mt-3 flex justify-end">
             <button
               type="button"
@@ -811,13 +812,13 @@ function MatchAnalysisPanel({ matchId }: { matchId: number }) {
           </div>
         </>
       ) : generating ? (
-        <AnalysisProgress label="Reading with Claude — this can take up to a minute" />
+        <ClaudeProgress label="Reading with Claude — this can take up to a minute" />
       ) : (
         <div className="flex flex-col gap-2 items-start">
           <div className="text-[12.5px]" style={{ color: 'var(--ink-2)' }}>
             Get a Claude-written breakdown: tactical read, match summary, and how to improve.
           </div>
-          {error && <AnalysisError message={error} />}
+          {error && <ClaudeError message={error} />}
           <button
             type="button"
             onClick={generate}
@@ -833,104 +834,6 @@ function MatchAnalysisPanel({ matchId }: { matchId: number }) {
           </button>
         </div>
       )}
-    </div>
-  );
-}
-
-/** Indeterminate shimmer bar — Claude returns all at once, so there's no
- *  real % to report, just "we're waiting for the model". */
-function AnalysisProgress({ label }: { label: string }) {
-  return (
-    <div className="mt-1 flex flex-col gap-2">
-      <div
-        style={{
-          height: 6,
-          borderRadius: 3,
-          background: 'var(--surface-2)',
-          overflow: 'hidden',
-          position: 'relative',
-        }}
-      >
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            background:
-              'linear-gradient(90deg, transparent 0%, var(--accent-strong, var(--accent)) 45%, var(--accent-strong, var(--accent)) 55%, transparent 100%)',
-            backgroundSize: '200% 100%',
-            animation: 'fmAnalysisShim 1.4s linear infinite',
-          }}
-        />
-      </div>
-      <div className="flex items-center gap-2 text-[11.5px]" style={{ color: 'var(--ink-2)' }}>
-        <span
-          aria-hidden
-          style={{
-            width: 8, height: 8, borderRadius: 4,
-            background: 'var(--accent-strong, var(--accent))',
-            animation: 'fmAnalysisPulse 1.2s ease-in-out infinite',
-          }}
-        />
-        {label}
-      </div>
-      <style>{`
-        @keyframes fmAnalysisShim { from { background-position: 200% 0 } to { background-position: -200% 0 } }
-        @keyframes fmAnalysisPulse { 0%, 100% { opacity: 0.4 } 50% { opacity: 1 } }
-      `}</style>
-    </div>
-  );
-}
-
-function AnalysisError({ message }: { message: string }) {
-  return (
-    <div
-      className="text-[12px] rounded-md px-3 py-2 mb-1"
-      style={{
-        background: 'color-mix(in srgb, var(--neg) 12%, var(--surface))',
-        border: '1px solid color-mix(in srgb, var(--neg) 40%, var(--line))',
-        color: 'var(--neg)',
-      }}
-    >
-      {message}
-    </div>
-  );
-}
-
-/** Localised eyebrow for the labels Claude returns in English. */
-const LABEL_HE: Record<string, string> = {
-  'tactical': 'טקטי',
-  'match summary': 'סיכום המשחק',
-  'how to improve': 'איך להשתפר',
-};
-
-/** Render the labelled paragraphs Claude returns (splits on the **Label** markers).
- *  Uses `dir="auto"` so Hebrew content flows RTL and English falls back to LTR. */
-function AnalysisBody({ text }: { text: string }) {
-  const paras = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
-  return (
-    <div className="flex flex-col gap-3">
-      {paras.map((p, i) => {
-        const m = p.match(/^\*\*([^*]+)\*\*\s*[—:-]?\s*(.*)$/s);
-        if (!m) {
-          return (
-            <p key={i} dir="auto" className="text-[13px] leading-[1.55]" style={{ color: 'var(--ink)' }}>{p}</p>
-          );
-        }
-        const [, rawLabel, body] = m;
-        const label = LABEL_HE[rawLabel.trim().toLowerCase()] ?? rawLabel;
-        return (
-          <div key={i}>
-            <div
-              dir="auto"
-              className="text-[10px] font-bold uppercase tracking-[0.14em] mb-1"
-              style={{ color: 'var(--accent-strong, var(--accent))' }}
-            >
-              {label}
-            </div>
-            <p dir="auto" className="text-[13px] leading-[1.55]" style={{ color: 'var(--ink)' }}>{body}</p>
-          </div>
-        );
-      })}
     </div>
   );
 }
@@ -1971,7 +1874,7 @@ function GoalEventRowEditor({
             min={0}
             max={130}
             inputMode="numeric"
-            value={event.minute || ''}
+            value={event.minute ?? ''}
             onChange={(e) =>
               onChange({ ...event, minute: Number(e.target.value) || 0 })
             }

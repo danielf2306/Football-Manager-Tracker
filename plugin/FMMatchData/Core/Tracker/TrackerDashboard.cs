@@ -1,0 +1,211 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using static FMMatchData.Core.Screens.Bindings;
+
+namespace FMMatchData.Core.Tracker
+{
+    /// <summary>
+    /// 0.17.0: the app's Dashboard as the Home tab's first section — the last match, the season at
+    /// a glance, the league around us, the runs going now, what's next, who is carrying the side —
+    /// and the squad by nation (Squad → By nation; the nation comes from each player's FM profile,
+    /// read by itself when it is opened).
+    /// </summary>
+    public static partial class TrackerBuilder
+    {
+        private static readonly (string Label, Func<StoredMatch, bool> Keep, string Tone)[] Runs =
+        {
+            ("Unbeaten", m => ResultOf(m) != "L", "pos"), ("Wins in a row", m => ResultOf(m) == "W", "pos"),
+            ("Scored in", m => m.GoalsFor > 0, "pos"), ("Clean sheets", m => m.GoalsAgainst == 0, "pos"),
+            ("Without a win", m => ResultOf(m) != "W", "neg"), ("Defeats in a row", m => ResultOf(m) == "L", "neg"),
+        };
+
+        private static void DashboardView(TrackerPage page, Ctx c)
+        {
+            var ms = c.Ms;
+            // ── the last match ──
+            var last = ms.LastOrDefault();
+            if (last != null)
+            {
+                var home = last.Venue != "away";
+                // A scoreboard: each club with its own crest, the score between them — as the app's card.
+                page.Blocks.Add(new Block
+                {
+                    Kind = "scoreline", Title = "Last match",
+                    Home = home ? c.Club : last.Opponent, Away = home ? last.Opponent : c.Club,
+                    Score = home ? $"{last.GoalsFor} – {last.GoalsAgainst}" : $"{last.GoalsAgainst} – {last.GoalsFor}",
+                    Tone = ToneOf(ResultOf(last)), Open = "match:" + last.Id,
+                    Note = string.Join(" · ", new[]
+                    {
+                        last.Competition, DayDate(last.Date), last.Stadium,
+                        last.Attendance is > 0 ? $"{last.Attendance.Value.ToString("N0", Inv)} fans" : null,
+                    }.Where(x => !string.IsNullOrEmpty(x))),
+                });
+                var lines = new List<Line>();
+                // No "match:" link here: a row that opens a match is drawn with the opponent's crest,
+                // and these are our scorers.
+                var scorers = GoalLine(last);
+                if (scorers.Length > 0) lines.Add(new Line { Text = scorers, Sub = "Scorers" });
+                var best = last.Potm != null ? (Name: last.Potm, Rating: last.PotmRating)
+                    : last.Players.Where(p => p.Rating is > 0).OrderByDescending(p => p.Rating).Select(p => (Name: p.Name, Rating: p.Rating)).FirstOrDefault();
+                if (!string.IsNullOrEmpty(best.Name))
+                    lines.Add(new Line { Text = best.Name!, Sub = last.Potm != null ? "Player of the match" : "Best of ours", Value = best.Rating is > 0 ? F1(best.Rating.Value) : null, Tone = "gold", Open = last.Players.Any(p => p.Name == best.Name) ? "player:" + best.Name : null });
+                if (lines.Count > 0) page.Blocks.Add(Block.Lines_("", lines));
+            }
+
+            // ── the season at a glance ──
+            int w = ms.Count(m => ResultOf(m) == "W"), d = ms.Count(m => ResultOf(m) == "D"), l = ms.Count(m => ResultOf(m) == "L");
+            var tiles = new Block { Kind = "tiles" };
+            tiles.Tiles.Add(new Tile { Label = "Played", Value = ms.Count.ToString(Inv) });
+            tiles.Tiles.Add(new Tile { Label = "Won", Value = w.ToString(Inv), Tone = "pos" });
+            tiles.Tiles.Add(new Tile { Label = "Drawn", Value = d.ToString(Inv), Tone = "muted" });
+            tiles.Tiles.Add(new Tile { Label = "Lost", Value = l.ToString(Inv), Tone = "neg" });
+            tiles.Tiles.Add(new Tile { Label = "Goals", Value = $"{ms.Sum(m => m.GoalsFor)}–{ms.Sum(m => m.GoalsAgainst)}" });
+            var table = LeagueTable(c.H, c.SaveKey, c.Season, c.Club);
+            var us = table?.Rows.FirstOrDefault(r => ClubKey.Same(r.Team, c.Club));
+            if (us != null) tiles.Tiles.Add(new Tile { Label = table!.Competition, Value = Standings.Ordinal(us.Position), Sub = $"{us.Points} pts", Tone = "gold" });
+            page.Blocks.Add(tiles);
+            if (ms.Count > 0) page.Blocks.Add(new Block { Kind = "form", Title = "Form", Form = string.Concat(ms.TakeLast(10).Select(ResultOf)) });
+
+            // ── per game ──
+            if (ms.Count > 0)
+            {
+                var per = new Block { Kind = "tiles", Title = "Per game" };
+                per.Tiles.Add(new Tile { Label = "Scored", Value = F2(ms.Average(m => (double)m.GoalsFor)) });
+                per.Tiles.Add(new Tile { Label = "Conceded", Value = F2(ms.Average(m => (double)m.GoalsAgainst)) });
+                per.Tiles.Add(new Tile { Label = "Clean sheets", Value = ms.Count(m => m.GoalsAgainst == 0).ToString(Inv), Sub = $"of {ms.Count}" });
+                double? Avg(string key)
+                {
+                    var with = ms.Where(m => m.TeamStats != null && m.TeamStats.Us.ContainsKey(key)).Select(m => m.TeamStats!.Us[key]).ToList();
+                    return with.Count > 0 ? with.Average() : null;
+                }
+                if (Avg("possession") is double poss) per.Tiles.Add(new Tile { Label = "Possession", Value = $"{Math.Round(poss)}%" });
+                if (Avg("xg") is double xg) per.Tiles.Add(new Tile { Label = "xG", Value = F2(xg) });
+                var ratings = ms.SelectMany(m => m.Players).Where(p => p.Rating is > 0).Select(p => p.Rating!.Value).ToList();
+                if (ratings.Count > 0) per.Tiles.Add(new Tile { Label = "Team rating", Value = F2(ratings.Average()), Tone = ratings.Average() >= 7 ? "gold" : null });
+                page.Blocks.Add(per);
+            }
+
+            // ── the league around us ──
+            if (table != null && us != null)
+            {
+                var rows = table.Rows.OrderBy(r => r.Position).ToList();
+                var at = rows.FindIndex(r => ReferenceEquals(r, us));
+                var from = Math.Max(0, Math.Min(at - 2, rows.Count - 5));
+                var around = new StoredTable { SaveKey = table.SaveKey, Season = table.Season, Competition = table.Competition, Played = table.Played, Rows = rows.Skip(from).Take(5).ToList(), Zones = table.Zones };
+                var block = TableBlock(around, c.Club);
+                block.Title = $"{table.Competition} — around us";
+                var notes = new List<string>();
+                var leader = rows[0];
+                if (!ReferenceEquals(leader, us)) notes.Add($"{Pts(leader.Points - us.Points)} behind {leader.Team}");
+                else if (rows.Count > 1) notes.Add($"{Pts(us.Points - rows[1].Points)} clear at the top");
+                var drop = rows.Where(r => LeagueZones.Label(table, r.Position) is { } z && LeagueZones.Tone(z) == "neg").OrderBy(r => r.Position).FirstOrDefault();
+                if (drop != null && us.Position < drop.Position) notes.Add($"{Pts(us.Points - drop.Points)} above the drop");
+                notes.Add($"after {table.Played} games");
+                block.Note = string.Join(" · ", notes);
+                page.Blocks.Add(block);
+            }
+
+            // ── runs going now ──
+            var dated = ms.Where(m => m.Date != null).ToList();
+            var going = Runs.Select(k => (k, n: Current(dated, k.Keep))).Where(x => x.n >= 2).ToList();
+            if (going.Count > 0)
+                page.Blocks.Add(new Block { Kind = "tiles", Title = "Going now", Tiles = going.Select(x => new Tile { Label = x.k.Label, Value = x.n.ToString(Inv), Tone = x.k.Tone }).ToList() });
+
+            // ── what's next ──
+            var next = c.H.Fixtures.Where(f => f.SaveKey == c.SaveKey && (c.Today == null || string.CompareOrdinal(f.Date, c.Today) >= 0))
+                .OrderBy(f => f.Date, StringComparer.Ordinal).Take(5).ToList();
+            if (next.Count > 0)
+                page.Blocks.Add(Block.Lines_("Next matches", next.Select(f =>
+                {
+                    var met = c.All.Where(m => ClubKey.Same(m.Opponent, f.Opponent)).ToList();
+                    return new Line
+                    {
+                        Text = $"{(f.Venue == "away" ? "at " : "vs ")}{f.Opponent}",
+                        Sub = string.Join(" · ", new[] { f.Competition, DayDate(f.Date) + (f.Kickoff != null ? ", " + f.Kickoff : "") }.Where(x => !string.IsNullOrEmpty(x))),
+                        Value = met.Count > 0 ? Record(met) : "first meeting",
+                        Tone = met.Count > 0 ? null : "muted",
+                        Open = "club:" + f.Opponent,
+                    };
+                })));
+
+            // ── who is carrying the side ──
+            var totals = Totals(ms);
+            var top = totals.Where(t => t.Goals > 0).OrderByDescending(t => t.Goals).ThenByDescending(t => t.Assists).Take(5).ToList();
+            if (top.Count > 0)
+                page.Blocks.Add(Block.Lines_("Top scorers", top.Select(t => new Line { Text = t.Name, Sub = $"{t.Assists} assists · {t.Apps} apps", Value = t.Goals.ToString(Inv), Open = "player:" + t.Name })));
+            var makers = totals.Where(t => t.Assists > 0).OrderByDescending(t => t.Assists).ThenByDescending(t => t.Goals).Take(5).ToList();
+            if (makers.Count > 0)
+                page.Blocks.Add(Block.Lines_("Most assists", makers.Select(t => new Line { Text = t.Name, Sub = $"{t.Goals} goals · {t.Apps} apps", Value = t.Assists.ToString(Inv), Open = "player:" + t.Name })));
+            var need = Math.Max(1, (int)Math.Ceiling(ms.Count / 3.0));
+            var rated = totals.Where(t => t.Avg != null && t.Rated >= need).OrderByDescending(t => t.Avg).Take(5).ToList();
+            if (rated.Count > 0)
+                page.Blocks.Add(Block.Lines_("Best average rating", rated.Select(t => new Line { Text = t.Name, Sub = $"{t.Rated} rated matches", Value = F2(t.Avg!.Value), Tone = t.Avg >= 7.2 ? "gold" : null, Open = "player:" + t.Name })));
+
+            if (InjuredBlock(c.H, c.SaveKey, c.Today) is { } injured) page.Blocks.Add(injured);
+            if (ms.Count > 1) page.Blocks.Add(Block.Lines_("Latest results", ms.AsEnumerable().Reverse().Skip(1).Take(5).Select(MatchLine)));
+        }
+
+
+        private static string Pts(int n) => n == 1 ? "1 pt" : $"{n} pts";
+
+        /// <summary>"Kani 12' 50' (pen), Lavi 88'" — from the goal list, else from the players' goal counts.</summary>
+        private static string GoalLine(StoredMatch m)
+        {
+            if (m.Goals is { Count: > 0 })
+                return string.Join(", ", m.Goals.Where(g => !g.Missed).GroupBy(g => g.OwnGoal ? g.Scorer + " (og)" : g.Scorer)
+                    .Select(g => g.Key + " " + string.Join(" ", g.OrderBy(x => x.Minute).Select(x => x.Minute > 0 ? $"{x.Minute}'{(x.Penalty ? " (pen)" : "")}" : (x.Penalty ? "(pen)" : "")).Where(x => x.Length > 0))).Select(s => s.Trim()));
+            return string.Join(", ", m.Players.Where(p => p.Goals > 0).OrderByDescending(p => p.Goals).Select(p => p.Goals > 1 ? $"{p.Name} ×{p.Goals}" : p.Name));
+        }
+
+        // ── Squad → By nation ──────────────────────────────────────────
+
+        private static void NationsView(TrackerPage page, Ctx c)
+        {
+            // Everyone who played for us in this save, plus the squad FM lists.
+            var people = Totals(c.All).ToDictionary(t => t.FmId != null ? "id:" + t.FmId : "n:" + NormName(t.Name), t => t);
+            var squad = c.H.Squads.FirstOrDefault(s => s.SaveKey == c.SaveKey);
+            if (squad != null)
+                foreach (var p in squad.Players)
+                {
+                    var known = people.ContainsKey("id:" + p.FmId) || people.Values.Any(t => NormName(t.Name) == NormName(p.Name));
+                    if (!known) people["id:" + p.FmId] = new PlayerTotals { Name = p.Name, FmId = p.FmId > 0 && p.FmId <= int.MaxValue ? (int)p.FmId : null };
+                }
+            if (people.Count == 0) { page.Blocks.Add(Block.Note_("By nation", "No players yet — open Squad in FM, or play a match.")); return; }
+
+            var rows = people.Values.Select(t => (t, profile: Profiles.View(c.H, c.SaveKey, t.Name, t.FmId))).ToList();
+            var groups = rows.Where(r => !string.IsNullOrWhiteSpace(r.profile.Nation)).GroupBy(r => r.profile.Nation!.Trim(), StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).ToList();
+            var unknown = rows.Where(r => string.IsNullOrWhiteSpace(r.profile.Nation)).ToList();
+
+            page.Blocks.Add(new Block
+            {
+                Kind = "tiles",
+                Tiles =
+                {
+                    new Tile { Label = "Players", Value = rows.Count.ToString(Inv) },
+                    new Tile { Label = "Nations", Value = groups.Count.ToString(Inv), Tone = "gold" },
+                    new Tile { Label = "Nation not read yet", Value = unknown.Count.ToString(Inv), Tone = unknown.Count > 0 ? "muted" : "pos" },
+                },
+            });
+            if (groups.Count > 0)
+                page.Blocks.Add(Block.Bars_("Players per nation", groups.Select(g => new Bar { Label = g.Key, Flag = g.Key, Value = g.Count().ToString(Inv), Fraction = g.Count() / (double)groups[0].Count() })));
+
+            Line Row((PlayerTotals t, PlayerProfile profile) r) => new Line
+            {
+                Text = r.t.Name,
+                Sub = string.Join(" · ", new[] { r.profile.Position, r.profile.Shirt is int s ? "#" + s : null, r.profile.SecondNation != null ? "also " + r.profile.SecondNation : null }.Where(x => !string.IsNullOrEmpty(x))),
+                Value = r.t.Apps > 0 ? $"{r.t.Apps} apps · {r.t.Goals} G · {r.t.Assists} A" : "not played",
+                Tone = r.t.Apps > 0 ? null : "muted",
+                Open = "player:" + r.t.Name,
+            };
+            foreach (var g in groups)
+                page.Blocks.Add(new Block { Title = $"{g.Key} · {g.Count()}", Flag = g.Key, Lines = g.OrderByDescending(r => r.t.Apps).ThenBy(r => r.t.Name, StringComparer.Ordinal).Select(Row).ToList() });
+            if (unknown.Count > 0)
+            {
+                page.Blocks.Add(Block.Lines_($"Nation not read yet · {unknown.Count}", unknown.OrderByDescending(r => r.t.Apps).ThenBy(r => r.t.Name, StringComparer.Ordinal).Select(Row)));
+                page.Blocks.Add(Block.Note_("", "A player's nation is read from his profile in FM: open it once and it is saved by itself. You can also type it on his page here."));
+            }
+        }
+    }
+}

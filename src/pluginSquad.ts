@@ -6,8 +6,8 @@
    Players are matched with pairPlayers (FM id → name → unique surname), so
    "Omri Glazer" on the squad screen finds the "Glazer" a match created.
    ────────────────────────────────────────────────────────────────────── */
-import { pairPlayers } from './pluginEnrich';
-import { formatScreenFee, type SquadPlayer, type ScreenTransfer } from './pluginScreens';
+import { pairPlayers, normPlayerName } from './pluginEnrich';
+import { shownScreenFee, type SquadPlayer, type ScreenTransfer } from './pluginScreens';
 
 export interface KnownPlayer {
   playerId: number;
@@ -21,6 +21,8 @@ export interface KnownPlayer {
 
 export interface SquadPlan {
   updates: Array<{ playerId: number; name: string; set: Record<string, string | number | null> }>;
+  /** Paired players whose row carries another FM id than the list names — kept as an alias. */
+  otherIds: Array<{ playerId: number; fmId: number }>;
   /** Not in the app yet — created with their FM id, so a later match with
    *  the shirt name lands on them (applyFmIdentity). */
   creates: SquadPlayer[];
@@ -32,7 +34,7 @@ export interface SquadPlan {
  *  positions by pitch, not preference); otherwise FM's first one wins. */
 export function planSquad(squad: SquadPlayer[], known: KnownPlayer[]): SquadPlan {
   const pairs = matchPlayers(squad, known);
-  const plan: SquadPlan = { updates: [], creates: [], shirtChanges: [] };
+  const plan: SquadPlan = { updates: [], creates: [], shirtChanges: [], otherIds: [] };
   squad.forEach((p, i) => {
     const id = pairs.get(i);
     const k = id != null ? known.find((x) => x.playerId === id) : undefined;
@@ -50,6 +52,7 @@ export function planSquad(squad: SquadPlayer[], known: KnownPlayer[]): SquadPlan
       if (primary !== k.position) set.position = primary;
       if (secondary !== (k.secondaryPositions || null)) set.secondary_positions = secondary;
     }
+    if (k.fmId != null && k.fmId !== p.fmId) plan.otherIds.push({ playerId: k.playerId, fmId: p.fmId });
     if (Object.keys(set).length > 0) plan.updates.push({ playerId: k.playerId, name: k.name, set });
   });
   return plan;
@@ -68,26 +71,82 @@ export function matchPlayers(incoming: Array<{ name: string; fullName: string | 
     const second = pairPlayers(rest.map(({ p }) => ({ name: p.fullName ?? p.name, fmId: p.fmId ?? null })), [...byFull, ...free]);
     second.forEach((playerId, j) => { if (![...pairs.values()].includes(playerId)) pairs.set(rest[j].i, playerId); });
   }
+  // Still unpaired: the SAME name or full name as exactly one of the save's
+  // players, whatever the FM ids say. pairPlayers never pairs two different
+  // ids, so a player whose row carries another id (players are global: an
+  // older save's, or FM naming him by two ids) got a second row — "Duda"
+  // beside "Ondrej Duda". Within one save, one full name is one person.
+  const taken = new Set(pairs.values());
+  incoming.forEach((p, i) => {
+    if (pairs.has(i)) return;
+    const names = new Set([p.name, p.fullName ?? ''].map(normPlayerName).filter(Boolean));
+    const same = known.filter((k) => !taken.has(k.playerId) && (names.has(normPlayerName(k.name)) || (!!k.fullName && names.has(normPlayerName(k.fullName)))));
+    const others = incoming.filter((q, j) => j !== i && !pairs.has(j) && [q.name, q.fullName ?? ''].map(normPlayerName).some((n) => n && names.has(n)));
+    if (same.length === 1 && others.length === 0) { pairs.set(i, same[0].playerId); taken.add(same[0].playerId); }
+  });
   return pairs;
 }
 
-export interface KnownTransfer { playerId: number; transferType: string; club: string | null; seasonId: number | null; seasonLabel: string | null }
+export interface KnownTransfer { playerId: number; transferType: string; club: string | null; seasonId: number | null; seasonLabel: string | null; id?: number; fee?: string | null; saveId?: number | null }
 
 const sameClub = (a: string | null, b: string | null) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
 
-/** A transfer already in the ledger (entered by hand or a previous read). */
-export function isKnownTransfer(t: ScreenTransfer, playerId: number, seasonId: number | null, seasonLabel: string | null, existing: KnownTransfer[]): boolean {
-  return existing.some((e) =>
+/** The ledger row of a transfer already there (entered by hand or a previous read). */
+export function findKnownTransfer(t: ScreenTransfer, playerId: number, seasonId: number | null, seasonLabel: string | null, existing: KnownTransfer[]): KnownTransfer | null {
+  return existing.find((e) =>
     e.playerId === playerId
     && e.transferType.toLowerCase() === t.type.toLowerCase()
     && (sameClub(e.club, t.club) || !e.club)
-    && ((seasonId != null && e.seasonId === seasonId) || (!!seasonLabel && e.seasonLabel === seasonLabel) || (e.seasonId == null && !e.seasonLabel)));
+    && ((seasonId != null && e.seasonId === seasonId) || (!!seasonLabel && e.seasonLabel === seasonLabel) || (e.seasonId == null && !e.seasonLabel))) ?? null;
+}
+
+export function isKnownTransfer(t: ScreenTransfer, playerId: number, seasonId: number | null, seasonLabel: string | null, existing: KnownTransfer[]): boolean {
+  return findKnownTransfer(t, playerId, seasonId, seasonLabel, existing) != null;
+}
+
+/** A stored fee that a new read replaces: the row is this save's own, was
+ *  read from FM (it has a fee — a hand-entered "free" stays), and FM now
+ *  shows another amount. */
+export function feeToRewrite(known: KnownTransfer, saveId: number | null, shown: string | null): string | null {
+  if (!shown || known.id == null || saveId == null || known.saveId !== saveId) return null;
+  if (!known.fee || !/^€[\d.]+[KM]?$/.test(known.fee) || known.fee === shown) return null;
+  return shown;
 }
 
 /** The player-card columns a transfer fills when they're still empty. */
-export function playerTransferFields(t: ScreenTransfer, seasonId: number | null): Record<string, string | number | null> {
-  const fee = formatScreenFee(t.fee);
+export function playerTransferFields(t: ScreenTransfer, seasonId: number | null, feeRate = 1): Record<string, string | number | null> {
+  // feeRate: FM27 binds fees in £ while showing € (FM_FEE_RATE); FM26's were read as shown.
+  const fee = shownScreenFee(t.fee, feeRate);
   return t.direction === 'in'
     ? { signed_from: t.club, transfer_type: t.type, transfer_fee: fee, signed_season_id: seasonId }
     : { left_to: t.club, departure_type: t.type, departure_fee: fee };
+}
+
+/**
+ * FM27's Transfer History names no club, so any club's list read like ours.
+ * A list with a move from / to OUR club is another club's (ours never names
+ * us); and once the save knows 11 players, a quarter of the list — one at
+ * least — must be among them. Squads.TransfersLookOurs in the plugin.
+ */
+export function transfersLookOurs(
+  rows: Array<{ club: string | null }>, paired: number, knownPlayers: number, isOurClub: (club: string) => boolean,
+): boolean {
+  if (rows.length === 0) return true;
+  if (rows.some((r) => r.club && isOurClub(r.club))) return false;
+  if (knownPlayers < 11) return true;
+  return paired >= 1 && paired * 4 >= rows.length;
+}
+
+/**
+ * FM27 binds "Team/IsHuman = True" on every squad list — it is the tactic's
+ * team, not the list's — so another club's squad looked like ours. The
+ * players decide instead: once 11+ FM ids are known to be the save's own
+ * (they played its matches), a list is ours only when a quarter of it (3 at
+ * least) is among them. Squads.LooksOurs in the plugin.
+ */
+export function squadLooksOurs(readIds: number[], trusted: Set<number>): boolean {
+  const ids = [...new Set(readIds.filter((i) => i > 0))];
+  if (trusted.size < 11 || ids.length === 0) return true;
+  const known = ids.filter((i) => trusted.has(i)).length;
+  return known >= 3 && known * 4 >= ids.length;
 }

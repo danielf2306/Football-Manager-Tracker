@@ -1,0 +1,525 @@
+using System.IO;
+using System.Collections.Generic;
+using System.Linq;
+using FMMatchData.Core;
+using FMMatchData.Core.Screens;
+using FMMatchData.Core.Tracker;
+using Xunit;
+
+/// <summary>The Tracker window's pages, built from a small history.</summary>
+public class TrackerTests
+{
+    private const string Save = "s1", Club = "Maccabi Haifa";
+
+    private static StoredPlayer P(string name, int? fmId, int g = 0, int a = 0, double? rating = 7.0, int? min = 90, bool started = true, int yellow = 0) =>
+        new() { Name = name, FmId = fmId, Goals = g, Assists = a, Rating = rating, Minutes = min, Started = started, Yellow = yellow, Red = 0 };
+
+    private static StoredMatch M(string id, string date, string opp, int gf, int ga, string venue = "home", string comp = "Ligat Ha'Al", params StoredPlayer[] players) => new()
+    {
+        Id = id, SaveKey = Save, Club = Club, Date = date, Opponent = opp, GoalsFor = gf, GoalsAgainst = ga, Venue = venue, Competition = comp,
+        Players = players.ToList(),
+    };
+
+    private static History Sample()
+    {
+        var h = new History { Saves = { new SaveInfo { Key = Save, Name = "Maccabi Rebuild", GameVersion = "FM27", Club = Club } } };
+        h.Matches.Add(M("m1", "2026-08-20", "Hapoel Haifa", 3, 0, "home", "Ligat Ha'Al", P("Kani", 1, g: 2, rating: 8.4), P("Lavi", 2, a: 2, rating: 7.6), P("Glazer", 3, rating: 7.0)));
+        h.Matches.Add(M("m2", "2026-08-27", "Beitar Jerusalem", 1, 1, "away", "Ligat Ha'Al", P("Kani", 1, g: 1, rating: 7.1), P("Lavi", 2, rating: 6.8), P("Glazer", 3, rating: 6.5, yellow: 1)));
+        h.Matches.Add(M("m3", "2026-09-03", "Celtic", 0, 2, "home", "Champions League", P("Kani", 1, rating: 6.2), P("Lavi", 2, rating: 6.4), P("Sub Guy", 4, rating: 6.0, min: 20, started: false)));
+        h.Matches.Add(M("m4", "2026-09-10", "Hapoel Haifa", 2, 1, "away", "Ligat Ha'Al", P("Kani", 1, g: 1, a: 1, rating: 7.8), P("Lavi", 2, g: 1, rating: 7.5)));
+        // Last season: a different season shows separately.
+        h.Matches.Add(M("old", "2026-03-01", "Hapoel Haifa", 5, 0, "home", "Ligat Ha'Al", P("Kani", 1, g: 3, rating: 9.0)));
+        h.Matches[0].Goals = new List<StoredGoal> { new() { Scorer = "Kani", Assist = "Lavi", Minute = 12 }, new() { Scorer = "Kani", Minute = 50, Penalty = true }, new() { Scorer = "Lavi", Minute = 88 } };
+        h.Matches[2].TheirGoals = new List<StoredTheirGoal> { new() { Scorer = "Høgh", Minute = 30, Penalty = true }, new() { Scorer = "Høgh", Minute = 60 } };
+        h.Matches[2].TheirScorers = new List<string> { "Høgh", "Høgh" };
+        h.Matches[0].TeamStats = new TeamStatLines { Us = { ["possession"] = 60, ["xg"] = 2.4 }, Them = { ["possession"] = 40, ["xg"] = 0.3 } };
+        h.Tables.Add(new StoredTable
+        {
+            SaveKey = Save, Season = "2026/27", Competition = "Ligat Ha'Al", Played = 3,
+            Rows = { new TableRowDto { Position = 1, Team = Club, Played = 3, Won = 2, Drawn = 1, Points = 7, GoalDifference = 4 }, new TableRowDto { Position = 2, Team = "Hapoel Be'er-Sheva", Played = 3, Points = 6 } },
+        });
+        h.Fixtures.Add(new StoredFixture { SaveKey = Save, Date = "2026-09-17", Opponent = "Hapoel Haifa", Venue = "home", Competition = "Ligat Ha'Al" });
+        h.Fixtures.Add(new StoredFixture { SaveKey = Save, Date = "2026-09-20", Opponent = "Ironi Tiberias", Venue = "away", Competition = "Ligat Ha'Al" });
+        h.Squads.Add(new StoredSquad { SaveKey = Save, Club = Club, Players = { new StoredSquadPlayer { FmId = 1, Name = "Kani", Shirt = 9 }, new StoredSquadPlayer { FmId = 99, Name = "Reserve Keeper", Shirt = 40, Positions = { "GK" } } } });
+        return h;
+    }
+
+    private static TrackerPage Page(string tab = "home", string? open = null, string? season = null, string? view = null) =>
+        TrackerBuilder.Build(Sample(), Save, Club, season, tab, open, "2026-09-12", view);
+
+    [Fact]
+    public void HomeShowsTheSeasonAtAGlance()
+    {
+        var p = Page();
+        Assert.Equal(Club, p.Title);
+        Assert.Equal("2026/27 · Maccabi Rebuild", p.Subtitle);
+        Assert.Equal(new[] { "2026/27", "2025/26" }, p.Seasons);
+        var tiles = p.Blocks.First(b => b.Kind == "tiles").Tiles;
+        Assert.Equal(new[] { "4", "2", "1", "1", "6–4" }, tiles.Take(5).Select(t => t.Value));
+        Assert.Equal(("Ligat Ha'Al", "1st", "7 pts"), (tiles[5].Label, tiles[5].Value, tiles[5].Sub));
+        Assert.Equal("WDLW", p.Blocks.First(b => b.Kind == "form").Form);
+        var next = p.Blocks.First(b => b.Title == "Next matches").Lines;
+        Assert.Equal("vs Hapoel Haifa", next[0].Text);
+        Assert.Equal("W3 D0 L0", next[0].Value);          // every save meeting, last season's too
+        Assert.Equal("first meeting", next[1].Value);
+        Assert.Equal("Kani", p.Blocks.First(b => b.Title == "Top scorers").Lines[0].Text);
+        Assert.Contains(p.Blocks, b => b.Kind == "table" && b.Rows.Any(r => r.Us));
+    }
+
+    [Fact]
+    public void TheDashboardLeadsWithTheLastMatchAndTheLeagueAroundUs()
+    {
+        var p = Page();
+        Assert.Equal("Dashboard", p.Views[0].Label);
+        var last = p.Blocks[0];
+        Assert.Equal("Last match", last.Title);
+        // A scoreboard — each club beside its own crest (we were away), coloured by our result.
+        Assert.Equal(("scoreline", "Hapoel Haifa", "1 – 2", Club, "pos", "match:m4"), (last.Kind, last.Home, last.Score, last.Away, last.Tone, last.Open));
+        Assert.Contains("Ligat Ha'Al", last.Note);
+        var after = p.Blocks[1].Lines;
+        Assert.Equal(("Kani, Lavi", (string?)null), (after[0].Text, after[0].Open));   // our scorers: no link that would draw the opponent's crest
+        Assert.Equal(("Kani", "7.8", "Best of ours"), (after[1].Text, after[1].Value, after[1].Sub));
+        var per = p.Blocks.First(b => b.Title == "Per game").Tiles;
+        Assert.Equal(new[] { "1.50", "1.00", "1" }, per.Take(3).Select(t => t.Value));
+        Assert.Equal("60%", per.First(t => t.Label == "Possession").Value);
+        var around = p.Blocks.First(b => b.Kind == "table");
+        Assert.Equal("Ligat Ha'Al — around us", around.Title);
+        Assert.Equal("1 pt clear at the top · after 3 games", around.Note);
+        Assert.True(around.Rows[0].Us);
+        Assert.DoesNotContain(p.Blocks, b => b.Title == "Going now");        // W D L W: no run of two yet
+        Assert.DoesNotContain(p.Blocks, b => b.Title == "Latest results" && b.Lines[0].Open == "match:m4");   // the last match isn't listed twice
+    }
+
+    [Fact]
+    public void TheSquadByNation()
+    {
+        var h = Sample();
+        h.Players.Add(new PlayerProfile { Name = "Kani", FmId = 1, Nation = "Brazil", Position = "ST" });
+        h.Players.Add(new PlayerProfile { Name = "Lavi", FmId = 2, Nation = "Israel" });
+        h.Players.Add(new PlayerProfile { Name = "Glazer", FmId = 3, Nation = "Israel", SecondNation = "Germany" });
+        var p = TrackerBuilder.Build(h, Save, Club, null, "squad", null, "2026-09-12", "nations");
+        var tiles = p.Blocks[0].Tiles;
+        Assert.Equal(new[] { "5", "2", "2" }, tiles.Select(t => t.Value));   // Kani, Lavi, Glazer, Sub Guy + the reserve keeper; two nations; two unread
+        Assert.Equal("Israel", p.Blocks.First(b => b.Kind == "bars").Bars[0].Label);
+        var israel = p.Blocks.First(b => b.Title == "Israel · 2");
+        Assert.Equal(new[] { "Lavi", "Glazer" }, israel.Lines.Select(l => l.Text));
+        Assert.Contains("also Germany", israel.Lines[1].Sub);
+        Assert.Equal("player:Lavi", israel.Lines[0].Open);
+        var unknown = p.Blocks.First(b => b.Title == "Nation not read yet · 2");
+        Assert.Contains(unknown.Lines, l => l.Text == "Reserve Keeper" && l.Value == "not played");
+    }
+
+    [Fact]
+    public void MissingDataNamesTheScreensToOpen()
+    {
+        var p = Page("data", view: "missing");
+        var tiles = p.Blocks[0].Tiles;
+        Assert.Equal(("Matches", "4"), (tiles[0].Label, tiles[0].Value));
+        Assert.Equal("0", tiles[1].Value);                                    // none has its advanced stats
+        var rows = p.Blocks.Last(b => b.Lines.Count > 0).Lines;
+        Assert.Equal(4, rows.Count);
+        Assert.Equal("match:m4", rows[0].Open);                               // newest first
+        Assert.Contains("missing team stats, advanced stats", rows[0].Sub);   // rated, with minutes: only the report's stats
+        Assert.Equal("Full-Time Report → View Stats (FM27) / Advanced Stats tab", rows[0].Value);
+        // m1 has possession + xG (the report), not the advanced ones.
+        Assert.Contains("missing advanced stats", rows[3].Sub);
+        Assert.DoesNotContain("team stats,", rows[3].Sub);
+    }
+
+    [Fact]
+    public void ActivityListsWhatWasSavedNewestFirst()
+    {
+        var h = Sample();
+        var t = new System.DateTime(2026, 11, 14, 10, 0, 0, System.DateTimeKind.Utc);
+        Activity.Add(h, Save, "Match recorded", "Maccabi Haifa 2-1 Hapoel Haifa", "pos", "whistle", "2026-09-10", t);
+        Activity.Add(h, Save, "Squad saved", "25 players", "pos", "auto", "2026-09-11", t.AddMinutes(1));
+        Activity.Add(h, Save, "Squad saved", "25 players", "pos", "auto", "2026-09-11", t.AddMinutes(2));   // read again: one entry
+        Activity.Add(h, "another", "Elsewhere", null, "pos", "key", "2026-09-11", t);
+        Assert.Equal(3, h.Activity.Count);
+        var p = TrackerBuilder.Build(h, Save, Club, null, "data", null, "2026-09-12", "activity");
+        Assert.Equal(2, p.Blocks.Count);                                      // one block per game day, this save only
+        Assert.Equal(("Squad saved", "by itself"), (p.Blocks[0].Lines[0].Text, p.Blocks[0].Lines[0].Value));
+        Assert.Equal(("Match recorded", "final whistle"), (p.Blocks[1].Lines[0].Text, p.Blocks[1].Lines[0].Value));
+    }
+
+    [Fact]
+    public void MatchesAreNewestFirstAndOpenTheMatch()
+    {
+        var p = Page("matches");
+        var rows = p.Blocks.Single().Rows;
+        Assert.Equal(4, rows.Count);
+        Assert.Equal(("Hapoel Haifa", "2-1", "pos", "match:m4"), (rows[0].Cells[2], rows[0].Cells[4], rows[0].Tones[4], rows[0].Open));
+        Assert.Equal("neg", rows[1].Tones[4]);
+    }
+
+    [Fact]
+    public void SquadAddsUpBySeasonAndListsWhoHasNotPlayed()
+    {
+        var p = Page("squad");
+        var t = p.Blocks.First(b => b.Kind == "table");
+        Assert.Equal(new[] { "Kani", "Lavi", "Glazer", "Sub Guy" }, t.Rows.Select(r => r.Cells[0]));
+        var kani = t.Rows[0].Cells;
+        Assert.Equal(("4", "360", "4", "1", "7.38"), (kani[1], kani[2], kani[3], kani[4], kani[5]));
+        Assert.Equal("1 (1)", t.Rows[3].Cells[1]);   // one appearance, off the bench
+        Assert.Equal("40. Reserve Keeper", p.Blocks.Single(b => b.Title == "Not played yet").Lines.Single().Text);
+    }
+
+    [Fact]
+    public void StatsSplitAndAverage()
+    {
+        var p = Page("stats");
+        var comps = p.Blocks.Single(b => b.Title == "By competition").Lines;
+        Assert.Equal(("Ligat Ha'Al", "3  ·  W2 D1 L0  ·  6–2"), (comps[0].Text, comps[0].Value));
+        var when = p.Blocks.Single(b => b.Title.StartsWith("When the goals come")).Lines;
+        Assert.Equal("1 – 0", when[0].Value);   // 12' ours
+        Assert.Equal("0 – 1", when[1].Value);   // 30' theirs
+        var perGame = Page("stats", view: "style").Blocks.Single(b => b.Title.StartsWith("Per game")).Lines;
+        Assert.Equal(("Possession", "60.0%  –  40.0%"), (perGame[0].Text, perGame[0].Value));
+    }
+
+    [Fact]
+    public void RecordsSpanTheWholeSave()
+    {
+        var p = Page("records");
+        var results = p.Blocks.Single(b => b.Title == "Results").Lines;
+        Assert.Equal(("Biggest win", "5-0", "match:old"), (results[0].Text, results[0].Value, results[0].Open));
+        var runs = p.Blocks.Single(b => b.Title == "Runs").Lines;
+        Assert.Equal("3", runs.Single(l => l.Text == "Unbeaten run").Value);   // 5-0, 3-0, 1-1
+        Assert.Equal("Kani", p.Blocks.Single(b => b.Title == "All-time top scorers").Lines[0].Text);
+        Assert.Equal("7", p.Blocks.Single(b => b.Title == "All-time top scorers").Lines[0].Value);
+        var seasons = p.Blocks.Single(b => b.Title == "Season by season").Rows;
+        Assert.Equal(new[] { "2026/27", "2025/26" }, seasons.Select(r => r.Cells[0]));
+        Assert.Equal("1st", seasons[0].Cells[6]);
+    }
+
+    [Fact]
+    public void AMatchOpensWithItsMomentsPlayersAndStats()
+    {
+        var p = Page(open: "match:m1");
+        Assert.True(p.Detail);
+        Assert.Equal("Maccabi Haifa 3-0 Hapoel Haifa", p.Title);
+        var moments = p.Blocks.Single(b => b.Title == "Key moments").Lines;
+        Assert.Equal(new[] { "12'  Kani", "50'  Kani (pen)", "88'  Lavi" }, moments.Select(l => l.Text));
+        Assert.Equal("assist: Lavi", moments[0].Sub);
+        Assert.Equal("8.40", p.Blocks.Single(b => b.Title == "Players").Rows[0].Cells[4]);
+        Assert.Contains(p.Blocks, b => b.Title.StartsWith("Match stats") && b.Lines.Any(l => l.Value == "2.40  –  0.30"));
+        // An away match reads home side first.
+        Assert.Equal("Beitar Jerusalem 1-1 Maccabi Haifa", Page(open: "match:m2").Title);
+    }
+
+    [Fact]
+    public void APlayerAndAClubOpen()
+    {
+        var kani = Page(open: "player:Kani");
+        Assert.Equal(new[] { "5", "7", "1" }, kani.Blocks[0].Tiles.Take(3).Select(t => t.Value));
+        Assert.Equal(new[] { "2026/27", "2025/26" }, kani.Blocks.Single(b => b.Title == "By season").Rows.Select(r => r.Cells[0]));
+        var celtic = Page(open: "club:Celtic");
+        Assert.Equal("1 meetings in this save", celtic.Subtitle);
+        Assert.Equal(("Høgh", "2"), (celtic.Blocks.Single(b => b.Title == "Their scorers against us").Lines[0].Text, celtic.Blocks.Single(b => b.Title == "Their scorers against us").Lines[0].Value));
+    }
+
+    [Fact]
+    public void AnotherSeasonAndAnEmptySave()
+    {
+        var last = Page("matches", season: "2025/26");
+        Assert.Single(last.Blocks.Single().Rows);
+        var empty = TrackerBuilder.Build(new History(), "none", "", null, "home", null, "2026-09-12");
+        Assert.Equal("No matches yet", empty.Blocks.Single().Title);
+    }
+
+    [Fact]
+    public void RowsStoredByNameJoinTheirFmId()
+    {
+        var ms = new[]
+        {
+            new StoredMatch { Players = { new StoredPlayer { Name = "Kani", FmId = 1, Goals = 1 } } },
+            new StoredMatch { Players = { new StoredPlayer { Name = "Kani", Goals = 2 } } },
+        };
+        var t = Assert.Single(TrackerBuilder.Totals(ms));
+        Assert.Equal((2, 3), (t.Apps, t.Goals));
+    }
+
+    /// <summary>A second save (FM26) where Kani — the same FM id — played too, plus a player of its own.</summary>
+    private static History TwoSaves()
+    {
+        var h = Sample();
+        h.Saves.Add(new SaveInfo { Key = "old-save", Name = "First go", GameVersion = "FM26", Club = Club });
+        var a = M("o1", "2025-09-01", "Hapoel Haifa", 4, 0, "home", "Ligat Ha'Al", P("Kani", 1, g: 2, rating: 8.0), P("Pierrot", 7, g: 2, rating: 8.2));
+        var b = M("o2", "2025-09-08", "Maccabi Tel-Aviv", 0, 1, "away", "Ligat Ha'Al", P("Kani", 1, rating: 6.0), P("Pierrot", 7, rating: 6.1));
+        a.SaveKey = b.SaveKey = "old-save";
+        h.Matches.Add(a); h.Matches.Add(b);
+        h.Players.Add(new PlayerProfile { Name = "Kani", FmId = 1, Nation = "Israel" });
+        h.Players.Add(new PlayerProfile { Name = "Pierrot", FmId = 7, Nation = "Haiti", SecondNation = "Israel" });
+        return h;
+    }
+
+    private static TrackerPage All(string view, string? open = null) =>
+        TrackerBuilder.Build(TwoSaves(), Save, Club, null, "allsaves", open, "2026-09-12", view);
+
+    [Fact]
+    public void CareerAddsUpEverySave()
+    {
+        var p = All("universe");
+        var tiles = p.Blocks.First(b => b.Kind == "tiles").Tiles;
+        Assert.Equal(new[] { "2", "3", "7", "4", "1", "2", "15–5" }, tiles.Select(t => t.Value));   // saves, seasons, matches, W, D, L, goals
+        var saves = p.Blocks.Single(b => b.Title == "Your saves").Lines;
+        Assert.Equal(new[] { "Maccabi Rebuild", "First go" }, saves.Select(l => l.Text));
+        var top = p.Blocks.Single(b => b.Title.StartsWith("Top scorers")).Lines[0];
+        Assert.Equal(("Kani", "9", "allplayer:Kani"), (top.Text, top.Value, top.Open));   // 7 in one save + 2 in the other
+        Assert.Contains("2 saves", top.Sub);
+        Assert.Equal("+5", p.Blocks.Single(b => b.Title == "Biggest wins").Lines[0].Value);
+    }
+
+    [Fact]
+    public void APlayerIsShownAcrossSaves()
+    {
+        var p = All("players", "allplayer:Kani");
+        Assert.Equal("Kani", p.Title);
+        Assert.Equal(new[] { "7", "9" }, p.Blocks.First(b => b.Kind == "tiles").Tiles.Take(2).Select(t => t.Value));
+        var each = p.Blocks.Single(b => b.Title == "In each save").Lines;
+        Assert.Equal(new[] { "Maccabi Rebuild", "First go" }, each.Select(l => l.Text));
+        Assert.StartsWith("2 apps · 2 G", each[1].Value);
+    }
+
+    [Fact]
+    public void SearchingOpensThePlayersFound()
+    {
+        var r = TrackerActions.Run(TwoSaves(), Save, Club, "career.search:", new Dictionary<string, string> { ["q"] = " pier " });
+        Assert.Equal("careerplayers:pier", r.Open);
+        Assert.False(r.Changed);
+        var found = All("players", r.Open).Blocks.Single(b => b.Kind == "lines").Lines;
+        Assert.Equal(new[] { "Pierrot" }, found.Select(l => l.Text));
+        Assert.Null(TrackerActions.Run(TwoSaves(), Save, Club, "career.search:", new Dictionary<string, string>()).Open);
+    }
+
+    [Fact]
+    public void NationsCountEachPlayerOnce()
+    {
+        var p = All("nations");
+        var tiles = p.Blocks.First(b => b.Kind == "tiles").Tiles;
+        // Kani, Lavi, Glazer, Sub Guy, Pierrot + the reserve keeper from the squad read; two have a country.
+        Assert.Equal(new[] { "6", "2", "4" }, tiles.Select(t => t.Value));
+        // The map: Israel once for Kani and once for Pierrot's second passport; Haiti once.
+        WorldMap.Load(File.ReadAllText(Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData", "Data", "worldmap.json")));
+        var dots = All("nations").Blocks.Single(b => b.Kind == "map").Dots;
+        Assert.Equal(new[] { ("Israel", "2", "nation:Israel"), ("Haiti", "1", "nation:Haiti") }, dots.Select(d => (d.Label, d.Value, d.Open!)));
+        Assert.Equal((0.42, "IL", 0.28, "HT"), (dots[0].Shade, dots[0].Iso, dots[1].Shade, dots[1].Iso));   // painted, stronger with 2
+        Assert.InRange(dots[0].X, dots[0].Box.X, dots[0].Box.X + dots[0].Box.W);   // the number sits inside the country's picture
+        Assert.InRange(dots[0].X, 0.58, 0.61);   // the eastern Mediterranean
+        Assert.True(dots[1].X < 0.35 && dots[1].Y > dots[0].Y - 0.1);   // the Caribbean, west of it
+        var israel = All("nations", "nation:Israel");
+        Assert.Equal("Kani", israel.Blocks.First(b => b.Kind == "lines").Lines.Single().Text);
+        Assert.Equal("Pierrot", israel.Blocks.Single(b => b.Title.StartsWith("Second passport")).Lines.Single().Text);
+    }
+
+    [Fact]
+    public void AgeIsCountedOnTheGameDateElseTheSavesLastMatch()
+    {
+        var h = Sample();
+        h.Players.Add(new PlayerProfile { Name = "Kani", FmId = 1, BirthDate = "2000-09-11", Nation = "England" });
+        string Born(string? today) => TrackerBuilder.Build(h, Save, Club, null, "squad", "player:Kani", today, null)
+            .Blocks.SelectMany(b => b.Lines).Single(l => l.Text == "Born").Value!;
+        Assert.Equal("11 Sep 2000 · age 26", Born("2026-09-12"));
+        Assert.Equal("11 Sep 2000 · age 25", Born(null));   // another save's page: its last match, 10 Sep 2026
+    }
+
+    [Fact]
+    public void APlayerOpenedByHisSquadNameGetsTheMatchesStoredUnderHisSurname()
+    {
+        var h = Sample();
+        // FM27's report names him "Glazer" (and those rows carry no FM id); the squad list "Omri Glazer".
+        foreach (var p in h.Matches.SelectMany(m => m.Players).Where(p => p.Name == "Glazer")) p.FmId = null;
+        h.Squads[0].Players.Add(new StoredSquadPlayer { FmId = 3, Name = "Omri Glazer", Shirt = 1 });
+        var page = TrackerBuilder.Build(h, Save, Club, null, "squad", "player:Omri Glazer", "2026-09-12", null);
+        Assert.Equal("2", page.Blocks.First(b => b.Kind == "tiles").Tiles[0].Value);   // m1 + m2
+        Assert.DoesNotContain(page.Blocks, b => b.Title == "No matches");
+        // …and the Squad tab doesn't list him again as someone who hasn't played.
+        var squadTab = TrackerBuilder.Build(h, Save, Club, null, "squad", null, "2026-09-12", null);
+        Assert.DoesNotContain(squadTab.Blocks.Where(x => x.Title == "Not played yet").SelectMany(x => x.Lines), l => l.Text == "Omri Glazer");
+        // Two squad players sharing the surname: the rows are nobody's by name alone.
+        h.Squads[0].Players.Add(new StoredSquadPlayer { FmId = 77, Name = "Dan Glazer", Shirt = 30 });
+        var unsure = TrackerBuilder.Build(h, Save, Club, null, "squad", "player:Omri Glazer", "2026-09-12", null);
+        Assert.Contains(unsure.Blocks, b => b.Title == "No matches");
+    }
+
+    [Fact]
+    public void APlayersPageShowsHowHeCame()
+    {
+        var h = Sample();
+        h.Squads[0].Players.Add(new StoredSquadPlayer { FmId = 2, Name = "Dor Lavi", Shirt = 8 });
+        // Transfer History names him as the squad does; his match rows say "Lavi".
+        h.Transfers.Add(new StoredTransfer { SaveKey = Save, Season = "2026/27", Direction = "in", Date = "2026-07-02", Name = "Dor Lavi", Club = "Hapoel Tel-Aviv", Fee = 429516, FeeText = "€500K", Type = "Bought" });
+        h.Transfers.Add(new StoredTransfer { SaveKey = Save, Season = "2026/27", Direction = "in", Date = "2026-07-05", Name = "Someone Else", Club = "Ashdod", Type = "Free" });
+        foreach (var open in new[] { "player:Lavi", "player:Dor Lavi" })
+        {
+            var page = TrackerBuilder.Build(h, Save, Club, null, "squad", open, "2026-09-12", null);
+            var signed = page.Blocks.Single(b => b.Title == "About him").Lines.Single(l => l.Text == "Signed from");
+            Assert.Equal("Hapoel Tel-Aviv · €500K · 2026/27", signed.Value);
+            var move = page.Blocks.Single(b => b.Title == "Transfers").Lines.Single();
+            Assert.Equal(("Bought — from Hapoel Tel-Aviv", "€500K", "club:Hapoel Tel-Aviv"), (move.Text, move.Value, move.Open));
+        }
+        // Nobody's moves leak onto another page.
+        Assert.DoesNotContain(TrackerBuilder.Build(h, Save, Club, null, "squad", "player:Kani", "2026-09-12", null).Blocks, b => b.Title == "Transfers");
+    }
+
+    [Fact]
+    public void APlayerLoanedStraightOutStillHasHisFace()
+    {
+        var h = Sample();
+        // Out on loan this season: FM's squad list still shows him, and that read is where his id comes from.
+        h.Transfers.Add(new StoredTransfer { SaveKey = Save, Season = "2026/27", Direction = "out", Date = "2026-08-01", Name = "Gilad Litman", Club = "Hapoel Acre", Loan = true, Type = "Loan Out" });
+        var squad = new Squad { Players = { new SquadPlayer { FmId = 555, Name = "Gilad Litman" }, new SquadPlayer { FmId = 1, Name = "Kani", ShirtNumber = 9 } } };
+        Squads.ApplySquad(h, Save, Club, squad, "2026-09-12");
+        Assert.DoesNotContain(h.Squads[0].Players, p => p.Name == "Gilad Litman");   // not in the squad…
+        Assert.Equal(555, FaceIds.Of(h, Save, "Gilad Litman"));                       // …but his face is found
+        Squads.ApplySquad(h, Save, Club, squad, "2026-09-13");
+        Assert.Single(h.Squads[0].Former, f => f.FmId == 555);                        // once
+        // A player known only from his FM profile is found too.
+        h.Players.Add(new PlayerProfile { Name = "Ondrej Duda", FmId = 777 });
+        Assert.Equal(777, FaceIds.Of(h, Save, "Ondrej Duda"));
+    }
+
+    [Fact]
+    public void TheTabCountsMatchesMissingData()
+    {
+        var h = Sample();
+        // This season's four matches: none has minutes for all… m1 alone has team stats.
+        Assert.Equal(4, Coverage.OpenCount(h, Save));
+        Assert.Equal(0, Coverage.OpenCount(h, "no-such-save"));
+        Assert.Equal(0, Coverage.OpenCount(h, null));
+    }
+
+    [Fact]
+    public void PlayerRowsGetTheirFlag()
+    {
+        WorldMap.Load(File.ReadAllText(Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData", "Data", "worldmap.json")));
+        var h = Sample();
+        h.Players.Add(new PlayerProfile { Name = "Kani", FmId = 1, Nation = "England" });
+        var page = TrackerBuilder.Build(h, Save, Club, null, "squad", null, "2026-09-12", null);
+        Flags.Apply(page, h, Save);
+        var rows = page.Blocks.SelectMany(b => b.Lines.Select(l => (l.Open, l.Flag)).Concat(b.Rows.Select(r => (r.Open, r.Flag))))
+            .Where(l => l.Open != null && l.Open.StartsWith("player:")).ToList();
+        Assert.All(rows, l => Assert.Equal(l.Open == "player:Kani" ? "England" : null, l.Flag));
+        Assert.Contains(rows, l => l.Flag == "England");
+        Assert.Equal("GB-ENG", WorldMap.FlagIso("England"));   // its own flag, though it sits on the UK on the map
+        Assert.Equal("GB", WorldMap.Iso("England"));
+        Assert.True(File.Exists(Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData", "Data", "flags", "GB-ENG.png")));
+        // A nation's own list is headed by the flag — its rows stay clean.
+        var byNation = TrackerBuilder.Build(h, Save, Club, null, "squad", null, "2026-09-12", "nations");
+        Flags.Apply(byNation, h, Save);
+        var england = byNation.Blocks.Single(b => b.Flag == "England" && b.Lines.Count > 0);
+        Assert.All(england.Lines, l => Assert.Null(l.Flag));
+    }
+
+    [Fact]
+    public void EveryTabHasItsSections()
+    {
+        foreach (var (tab, _) in Tabs.All)
+            foreach (var (view, _) in Tabs.Views[tab])
+            {
+                var p = Page(tab, view: view);
+                Assert.Equal(view, p.View);
+                Assert.NotEmpty(p.Blocks);
+            }
+        Assert.Equal("overview", Page("home", view: "nonsense").View);
+    }
+
+    [Fact]
+    public void MatchAnalysisReadsTheTimeline()
+    {
+        var p = Page("stats");
+        var tiles = p.Blocks.First(b => b.Kind == "tiles").Tiles;
+        Assert.Equal(("1.75", "50%"), (tiles[0].Value, tiles[1].Value));   // 7 pts from 4 games, 2 of 4 won
+        var scores = p.Blocks.Single(b => b.Title == "Most common scores").Bars;
+        Assert.Equal(4, scores.Count);
+        var first = p.Blocks.Single(b => b.Title.StartsWith("First goal")).Lines;
+        Assert.Equal("W1 D0 L0", first[0].Value);   // 3-0: every goal known, we scored first
+        Assert.Equal("W0 D0 L1", first[1].Value);   // 0-2 Celtic
+    }
+
+    [Fact]
+    public void PlayersGoalsAndForm()
+    {
+        var goals = Page("stats", view: "goals").Blocks.First(b => b.Kind == "table").Rows;
+        Assert.Equal(("Kani", "4", "1", "1", "5"), (goals[0].Cells[0], goals[0].Cells[1], goals[0].Cells[2], goals[0].Cells[3], goals[0].Cells[4]));
+        Assert.Equal("1.25", goals[0].Cells[6]);   // 5 G+A in 360 min
+        var form = Page("stats", view: "form").Blocks.Single().Rows;
+        Assert.Equal(new[] { "Kani", "Lavi" }, form.Select(r => r.Cells[0]));   // Glazer: rated in only 2 of the last 4
+        Assert.Equal("8.4  7.1  6.2  7.8", form[0].Cells[1]);
+    }
+
+    [Fact]
+    public void LeagueAndProjections()
+    {
+        var league = Page("stats", view: "league");
+        Assert.Equal("1st", league.Blocks[0].Tiles[0].Value);
+        Assert.Equal("+1", league.Blocks[0].Tiles[2].Value);   // 7 vs 6
+        // A 14-club league: 26 games; 7 pts from 3 games → 7 + 7/3 × 23 ≈ 61.
+        var h = Sample();
+        var t = h.Tables.Single();
+        for (var i = 3; i <= 14; i++) t.Rows.Add(new TableRowDto { Position = i, Team = "Club " + i, Played = 3, Points = 3 });
+        var proj = TrackerBuilder.Build(h, Save, Club, null, "stats", null, "2026-09-12", "projections");
+        Assert.Equal("1st", proj.Blocks[0].Tiles[0].Value);
+        Assert.Equal(("61", "over 26 games"), (proj.Blocks[0].Tiles[1].Value, proj.Blocks[0].Tiles[1].Sub));
+        Assert.True(proj.Blocks[1].Rows[0].Us);
+    }
+
+    [Fact]
+    public void StreaksPartnershipsRivals()
+    {
+        var streaks = Page("stats", view: "streaks");
+        Assert.Equal("1", streaks.Blocks.Single(b => b.Title == "Going now").Lines.Single(l => l.Text == "Wins").Value);
+        var pairs = Page("stats", view: "partnerships").Blocks.First(b => b.Kind == "bars").Bars;
+        Assert.Equal("Lavi → Kani", pairs.Single().Label);
+        var rivals = Page("stats", view: "rivals").Blocks.First().Rows;
+        Assert.Equal(("Hapoel Haifa", "2", "3 · W3 D0 L0"), (rivals[0].Cells[0], rivals[0].Cells[1], rivals[0].Cells[6]));
+    }
+
+    [Fact]
+    public void ByMonthTransfersReview()
+    {
+        var months = Page("matches", view: "months").Blocks.First().Rows;
+        Assert.Equal(new[] { "August 2026", "September 2026" }, months.Select(r => r.Cells[0]));
+        Assert.Equal(("W1 D1 L0", "Kani (3)"), (months[0].Cells[2], months[0].Cells[4]));
+
+        var h = Sample();
+        h.Transfers.Add(new StoredTransfer { SaveKey = Save, Season = "2026/27", Direction = "in", Name = "New Guy", Club = "Ajax", Fee = 2_500_000, Date = "2026-07-10" });
+        h.Transfers.Add(new StoredTransfer { SaveKey = Save, Season = "2026/27", Direction = "out", Name = "Old Guy", Club = "Gent", Fee = 1_000_000 });
+        var t = TrackerBuilder.Build(h, Save, Club, null, "squad", null, "2026-09-12", "transfers");
+        Assert.Equal(new[] { "1", "1", "2.5M", "1.0M", "−1.5M" }, t.Blocks[0].Tiles.Select(x => x.Value));
+        Assert.Equal("from Ajax · 10 Jul 26", t.Blocks.Single(b => b.Title == "In").Lines[0].Sub);
+
+        var review = Page("home", view: "review");
+        Assert.Equal("1st", review.Blocks[0].Tiles[2].Value);
+        Assert.Equal("League now", review.Blocks[0].Tiles[2].Label);   // the season isn't over
+        Assert.Contains(review.Blocks.Single(b => b.Title == "The season's players").Lines, l => l.Text == "Top scorer" && l.Value == "Kani · 4");
+    }
+
+    [Fact]
+    public void AchievementsCompareCareerAndOpenedPages()
+    {
+        var h = Sample();
+        h.Brackets.Add(new StoredBracket { SaveKey = Save, Season = "2025/26", Competition = "State Cup", Ties = { new BracketTie { RoundKey = "final", HomeTeam = Club, AwayTeam = "Bnei Sakhnin", WinnerTeam = Club } } });
+        var c = new Ctx { H = h, SaveKey = Save, Club = Club, All = TrackerBuilder.Chrono(h.Matches), Today = "2026-09-12" };
+        var ach = TrackerBuilder.Achievements(c);
+        Assert.Contains(ach, l => l.Text == "State Cup winners" && l.Sub == "2025/26");
+        Assert.Contains(ach, l => l.Text == "Top of the Ligat Ha'Al" && l.Sub!.Contains("so far"));
+        Assert.Contains(ach, l => l.Text == "Kani — 3 goals" && l.Value == "Hat-trick");
+        Assert.Contains(ach, l => l.Text == "5-0 vs Hapoel Haifa");
+
+        var compare = Page("records", view: "compare").Blocks.Single().Rows;
+        Assert.Equal(("2026/27", "1.75"), (compare[0].Cells[0], compare[0].Cells[2]));
+        var career = TrackerBuilder.Build(h, Save, Club, null, "records", null, "2026-09-12", "career");
+        Assert.Equal("1", career.Blocks[0].Tiles[3].Value);   // the cup; the league is only "so far"
+
+        h.Matches[0].OpponentManager = "R. Kozuch";
+        h.Matches[3].OpponentManager = "R. Kozuch";
+        h.Matches[0].Stadium = h.Matches[2].Stadium = "Sammy Ofer";
+        h.Matches[0].Attendance = 30000;
+        var manager = TrackerBuilder.Build(h, Save, Club, null, "stats", "manager:R. Kozuch", "2026-09-12");
+        Assert.Equal(new[] { "2", "0", "0" }, manager.Blocks[0].Tiles.Take(3).Select(x => x.Value));
+        var ground = TrackerBuilder.Build(h, Save, Club, null, "stats", "stadium:Sammy Ofer", "2026-09-12");
+        Assert.Equal("2 matches in this save", ground.Subtitle);
+        Assert.Equal("30,000", ground.Blocks.Single(b => b.Title == "Crowds").Lines[0].Value);
+    }
+}

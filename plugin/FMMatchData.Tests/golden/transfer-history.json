@@ -1,0 +1,201 @@
+{
+ "report": null,
+ "home": null,
+ "away": null,
+ "minutes": null,
+ "playerStats": null,
+ "playerStatsMinutes": null,
+ "tables": [],
+ "knockout": null,
+ "knockoutRound": null,
+ "bracket": null,
+ "squad": null,
+ "transfers": {
+  "kind": "transfers",
+  "season": "2026/27",
+  "year": 2026,
+  "transfers": [
+   {
+    "direction": "out",
+    "date": "2026-06-22",
+    "name": "Mark Golenkov",
+    "fullName": "Mark Golenkov",
+    "club": "Maccabi Herzliya",
+    "fee": null,
+    "loan": true,
+    "type": "Loan Out"
+   },
+   {
+    "direction": "out",
+    "date": "2026-06-28",
+    "name": "Eylon Baruch",
+    "fullName": "Eylon Baruch",
+    "club": "S.C. Ashdod",
+    "fee": null,
+    "loan": true,
+    "type": "Loan Out"
+   },
+   {
+    "direction": "out",
+    "date": "2026-06-30",
+    "name": "Lior Kasa",
+    "fullName": "Lior Kasa",
+    "club": "Ironi Tiberias",
+    "fee": null,
+    "loan": true,
+    "type": "Loan Out"
+   },
+   {
+    "direction": "in",
+    "date": "2026-07-01",
+    "name": "Calvin Ramsay",
+    "fullName": "Calvin Ramsay",
+    "club": "Liverpool",
+    "fee": 0,
+    "loan": false,
+    "type": "Free"
+   },
+   {
+    "direction": "in",
+    "date": "2026-07-01",
+    "name": "Antonino Gallo",
+    "fullName": "Antonino Gallo",
+    "club": "Lecce",
+    "fee": 0,
+    "loan": false,
+    "type": "Free"
+   },
+   {
+    "direction": "in",
+    "date": "2026-07-03",
+    "name": "Gilberto Mora",
+    "fullName": "Gilberto Rafael Mora Zambrano",
+    "club": "Tijuana",
+    "fee": 7919587,
+    "loan": false,
+    "type": "Bought"
+   },
+   {
+    "direction": "out",
+    "date": "2026-07-04",
+    "name": "Noam Alok",
+    "fullName": "Noam Alok",
+    "club": "Bnei Reineh",
+    "fee": null,
+    "loan": true,
+    "type": "Loan Out"
+   },
+   {
+    "direction": "out",
+    "date": "2026-07-05",
+    "name": "Liam Luski",
+    "fullName": "Liam Luski",
+    "club": "Hapoel Nof HaGalil",
+    "fee": null,
+    "loan": true,
+    "type": "Loan Out"
+   },
+   {
+    "direction": "in",
+    "date": "2026-07-06",
+    "name": "Niv Eliasi",
+    "fullName": "Niv Eliasi",
+    "club": "Hapoel Be'er-Sheva",
+    "fee": 216992,
+    "loan": false,
+    "type": "Bought"
+   },
+   {
+    "direction": "out",
+    "date": "2026-07-07",
+    "name": "Liam Karagula",
+    "fullName": "Liam Karagula",
+    "club": "S.C. Kfar Kasem",
+    "fee": null,
+    "loan": true,
+    "type": "Loan Out"
+   },
+   {
+    "direction": "out",
+    "date": "2026-07-09",
+    "name": "Ethane Azoulay",
+    "fullName": "Ethane Azoulay",
+    "club": "Rijeka",
+    "fee": null,
+    "loan": true,
+    "type": "Loan Out"
+   },
+   {
+    "direction": "out",
+    "date": "2026-07-10",
+    "name": "Trivante Stewart",
+    "fullName": "Trivante Vincent Stewart",
+    "club": "CFR Cluj",
+    "fee": null,
+    "loan": true,
+    "type": "Loan Out"
+   },
+   {
+    "direction": "out",
+    "date": "2026-07-11",
+    "name": "Jon Morcillo",
+    "fullName": "Jon Morcillo Conesa",
+    "club": "Athletic Club",
+    "fee": 2982742,
+    "loan": false,
+    "type": "Sold"
+   },
+   {
+    "direction": "in",
+    "date": "2026-07-14",
+    "name": "Karim Coulibaly",
+    "fullName": "Abdoul Karim Coulibaly",
+    "club": "Strasbourg",
+    "fee": 9492015,
+    "loan": false,
+    "type": "Bought"
+   },
+   {
+    "direction": "in",
+    "date": "2026-07-15",
+    "name": "Liel Abada",
+    "fullName": "Liel Abada",
+    "club": "Charlotte FC",
+    "fee": 5479411,
+    "loan": false,
+    "type": "Bought"
+   },
+   {
+    "direction": "in",
+    "date": "2026-07-24",
+    "name": "Camil Jebara",
+    "fullName": "Camil Abdelhakim Jebara",
+    "club": "Lillestrøm",
+    "fee": 1728414,
+    "loan": false,
+    "type": "Bought"
+   },
+   {
+    "direction": "in",
+    "date": "2026-08-20",
+    "name": "Rayan",
+    "fullName": "Rayan Vitor Simplício Rocha",
+    "club": "Bournemouth",
+    "fee": null,
+    "loan": true,
+    "type": "Loan"
+   },
+   {
+    "direction": "in",
+    "date": "2026-08-27",
+    "name": "Crysencio Summerville",
+    "fullName": "Crysencio Summerville",
+    "club": "Al-Hilal",
+    "fee": 4369499,
+    "loan": false,
+    "type": "Bought"
+   }
+  ]
+ },
+ "schedule": null
+}

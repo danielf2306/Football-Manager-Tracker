@@ -52,9 +52,20 @@ import {
 import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from './src/auth.ts';
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
-import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
-import { planSquad, matchPlayers, isKnownTransfer, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
+import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles } from './src/offlineExport.ts';
+import { COMPETITION_NAME_MAP } from './src/competitionNames.ts';
+import { knockoutScreenRound } from './src/knockoutScreen.ts';
+import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
+import { seasonPlayerFinances, transferBelongsToSave, duplicateTransferIds, type SaveScope } from './src/transferFinances.ts';
+import { planSquad, matchPlayers, squadLooksOurs, transfersLookOurs, findKnownTransfer, feeToRewrite, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
+import { HEBREW_PUNDIT_SYSTEM, seasonArticleContext, seasonArticleInstructions, type TableLine } from './src/aiWriting.ts';
+import { preMatchPanel, crossSavePanel, gameToasts, type GameToast } from './src/gamePanel.ts';
+import { buildCrossSaveHistory, type CrossSaveHistory } from './src/crossSaveHistory.ts';
+import { planRealH2hSeed, validateRealH2h, h2hKey, realWorldCard, REAL_H2H_FIELDS, type RealH2h, type RealH2hRow } from './src/realH2h.ts';
+import { REAL_H2H_SEED } from './src/realH2hSeed.ts';
+import { renderRealH2hPage, REAL_H2H_PAGE_SCRIPT, type EditorData, type EditorClub } from './src/realH2hPage.ts';
+import { predictMatch, nearMilestones, describeMilestone, type MatchPrediction, type NearMilestone } from './src/matchPrediction.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
 import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, applyNameAliases, resolvedPlayerName, sanitizeOppositionPlayers, PLUGIN_KINDS, learnCompetitionNames, nameCompetitionsFromIds, foreignMatchCheck, applySaveNames, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
@@ -284,76 +295,6 @@ function mapFmPosition(raw: string | null | undefined): string | null {
   return null;
 }
 
-// Competition name aliases — Hebrew → English (Israeli FM screenshots),
-// English sponsor names → canonical (e.g. "Carabao Cup" → "EFL Cup"),
-// and a few stylistic variants. Acts as the post-OCR safety net so the
-// DB always stores a canonical competition name regardless of how the
-// model phrased it. We DO NOT include `'Premier League': "Ligat Ha'Al"`
-// here — that was a legacy alias from when the app was Israel-only.
-const COMPETITION_NAME_MAP: Record<string, string> = {
-  // Hebrew (Israeli FM)
-  'ליגת העל': "Ligat Ha'Al",
-  'גביע המדינה': 'State Cup',
-  'גביע הטוטו': 'Toto Cup',
-  'ליגת האלופות': 'Champions League',
-  'מוקדמות ליגת האלופות': 'CL Qualifiers',
-  'אלוף האלופים': 'Super Cup',
-  // FM26's English-UI transliterations (what the in-game plugin sends) —
-  // the same targets the OCR prompt maps them to.
-  'Gvia HaMedina': 'State Cup',
-  'Gvia Ha-Medina': 'State Cup',
-  'Gvia Ha Medina': 'State Cup',
-  'Israel Cup': 'State Cup',
-  'Israeli State Cup': 'State Cup',
-  'Ligat HaAl': "Ligat Ha'Al",
-  'Ligat Ha-Al': "Ligat Ha'Al",
-  // FM27's (sponsored) name for the league.
-  'Ligat TOTO Winner': "Ligat Ha'Al",
-  'Gvia HaToto': 'Toto Cup',
-  // FM's name for the Ligat Ha'Al clubs' Toto Cup (knockout screens) and
-  // its groups screen's title.
-  'Gvia HaToto Al': 'Toto Cup',
-  'Toto Cup Al': 'Toto Cup',
-  'Aluf HaAlufim': 'Super Cup',
-  'Aluf Ha-Alufim': 'Super Cup',
-  // FM's UEFA names (plugin reports) → the app's; a summer match then
-  // becomes the qualifier variant (applySummerQualifierRule).
-  'UEFA Champions League': 'Champions League',
-  'UEFA Europa League': 'Europa League',
-  'UEFA Conference League': 'Conference League',
-  'UEFA Europa Conference League': 'Conference League',
-  // English cup sponsor aliases — every label below has historically been
-  // the EFL League Cup (the second-tier English knockout). The cup
-  // changes sponsor every few seasons and FM saves carry the era's name.
-  'League Cup': 'EFL Cup',
-  'Carabao Cup': 'EFL Cup',
-  'Carling Cup': 'EFL Cup',
-  'Capital One Cup': 'EFL Cup',
-  'Worthington Cup': 'EFL Cup',
-  // FA Cup naming variants
-  'The FA Cup': 'FA Cup',
-  'Emirates FA Cup': 'FA Cup',
-  // Community Shield naming variants
-  'FA Community Shield': 'Community Shield',
-  'Charity Shield': 'Community Shield',
-  // Other minor variants
-  'DFB Pokal': 'DFB-Pokal',
-  'German Super Cup': 'DFL-Supercup',
-  // UEFA Super Cup — the one-match final between CL and EL winners,
-  // played mid-August. Distinct from the Israeli 'Super Cup' / 'אלוף
-  // האלופים' (also played in August), so the client and the OCR need
-  // the UEFA-prefixed spelling. These aliases catch every spelling of
-  // the European trophy FM has ever shipped.
-  'European Super Cup': 'UEFA Super Cup',
-  'Super Cup Europe': 'UEFA Super Cup',
-  'UEFA SuperCup': 'UEFA Super Cup',
-  'Supercoppa UEFA': 'UEFA Super Cup',
-  'Supercopa de Europa': 'UEFA Super Cup',
-  'Supercoupe UEFA': 'UEFA Super Cup',
-  'UEFA-Superpokal': 'UEFA Super Cup',
-  'סופר קאפ אירופי': 'UEFA Super Cup',
-  'סופרקאפ אירופי': 'UEFA Super Cup',
-};
 const VENUE_NAME_MAP: Record<string, string> = {
   'בית': 'home',
   'משחק בית': 'home',
@@ -567,7 +508,17 @@ pluginRouter.use((req, res, next) => {
           .catch((err) => console.warn('[plugin] timing write failed:', err?.message));
       }
       console.log(`[plugin] ${req.path} ${describeTiming(timing)}`);
-      return json(body && typeof body === 'object' && !Array.isArray(body) ? { ...body, timing } : body);
+      // The milestones / records / streaks this request just pushed to the
+      // phone, for the plugin to pop up inside FM too (GameToasts.cs).
+      // A route can add its own (`gameToasts` on the body): an answer to a
+      // key press that changed nothing and so pushed nothing.
+      const own: GameToast[] = Array.isArray(body?.gameToasts) ? body.gameToasts : [];
+      const toasts = [...gameToasts(tally.fired), ...own];
+      if (body && typeof body === 'object' && !Array.isArray(body)) {
+        const { gameToasts: _own, ...rest } = body;
+        return json({ ...rest, timing, ...(toasts.length ? { toasts } : {}) });
+      }
+      return json(body);
     }) as typeof res.json;
     next();
   });
@@ -950,6 +901,7 @@ app.delete('/api/saves/:saveId', async (req, res) => {
           const matchIds = matchRows.map((m: any) => m.id);
           if (matchIds.length) {
             const mph = matchIds.map(() => '?').join(',');
+            await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM match_goals WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${mph})`, ...matchIds);
             await tx.run(`DELETE FROM matches WHERE id IN (${mph})`, ...matchIds);
@@ -965,6 +917,12 @@ app.delete('/api/saves/:saveId', async (req, res) => {
             await tx.run(`DELETE FROM league_table_entries WHERE snapshot_id IN (${snapIds.map(() => '?').join(',')})`, ...snapIds);
           }
           await tx.run(`DELETE FROM league_table_snapshots WHERE season_id IN (${ph})`, ...seasonIds);
+          const bracketRows = await tx.all(`SELECT id FROM knockout_brackets WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+          const bracketIds = bracketRows.map((b: any) => b.id);
+          if (bracketIds.length) {
+            await tx.run(`DELETE FROM knockout_ties WHERE bracket_id IN (${bracketIds.map(() => '?').join(',')})`, ...bracketIds);
+          }
+          await tx.run(`DELETE FROM knockout_brackets WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM player_transfers WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM upcoming_fixtures WHERE season_id IN (${ph})`, ...seasonIds);
           await tx.run(`DELETE FROM seasons WHERE id IN (${ph})`, ...seasonIds);
@@ -1301,7 +1259,9 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       : [];
     const seasonIds = (seasons as any[]).map((s: any) => s.id);
     let matches: any[] = [], matchPlayerStats: any[] = [], matchGoals: any[] = [],
-        seasonComps: any[] = [], seasonTrophies: any[] = [], players: any[] = [];
+        matchOppositionGoals: any[] = [],
+        seasonComps: any[] = [], seasonTrophies: any[] = [], players: any[] = [],
+        playerTransfers: any[] = [];
     if (seasonIds.length) {
       const ph = seasonIds.map(() => '?').join(',');
       matches = await db.all(`SELECT * FROM matches WHERE season_id IN (${ph})`, ...seasonIds) as any[];
@@ -1310,6 +1270,7 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
         const mph = matchIds.map(() => '?').join(',');
         matchPlayerStats = await db.all(`SELECT * FROM match_player_stats WHERE match_id IN (${mph})`, ...matchIds) as any[];
         matchGoals = await db.all(`SELECT * FROM match_goals WHERE match_id IN (${mph})`, ...matchIds) as any[];
+        matchOppositionGoals = await db.all(`SELECT * FROM match_opposition_goals WHERE match_id IN (${mph})`, ...matchIds) as any[];
         const playerIds = [...new Set(matchPlayerStats.map((s: any) => s.player_id))];
         if (playerIds.length) {
           players = await db.all(`SELECT * FROM players WHERE id IN (${playerIds.map(() => '?').join(',')})`, ...playerIds) as any[];
@@ -1317,6 +1278,7 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       }
       seasonComps = await db.all(`SELECT * FROM season_competitions WHERE season_id IN (${ph})`, ...seasonIds) as any[];
       seasonTrophies = await db.all(`SELECT * FROM season_trophies WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      playerTransfers = await db.all(`SELECT * FROM player_transfers WHERE season_id IN (${ph})`, ...seasonIds) as any[];
     }
     let leagueTableSnapshots: any[] = [], leagueTableEntries: any[] = [];
     if (seasonIds.length) {
@@ -1328,9 +1290,15 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
       }
     }
     let teamPlacements: any[] = [];
+    let knockoutBrackets: any[] = [], knockoutTies: any[] = [];
     if (seasonIds.length) {
       const ph = seasonIds.map(() => '?').join(',');
       teamPlacements = await db.all(`SELECT * FROM team_historical_placements WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      knockoutBrackets = await db.all(`SELECT * FROM knockout_brackets WHERE season_id IN (${ph})`, ...seasonIds) as any[];
+      if (knockoutBrackets.length) {
+        const bracketIds = knockoutBrackets.map((b: any) => b.id);
+        knockoutTies = await db.all(`SELECT * FROM knockout_ties WHERE bracket_id IN (${bracketIds.map(() => '?').join(',')})`, ...bracketIds) as any[];
+      }
     }
     const hofEntries = tenures.length > 0
       ? await db.all(
@@ -1338,14 +1306,28 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
           ...tenures.map((t: any) => t.team_name)
         ) as any[]
       : [];
+    let aiTexts: any[] = [];
+    if (seasonIds.length) {
+      const all = await db.all('SELECT * FROM ai_texts') as any[];
+      const idSet = new Set(seasonIds.map(String));
+      aiTexts = all.filter((r: any) => {
+        const k = String(r.ref_key);
+        const sid = k.includes(':') ? k.split(':')[0] : k;
+        return idSet.has(sid);
+      });
+    }
     const data = {
       version: 1, type: 'save', exported_at: new Date().toISOString(),
-      save: { name: save.name },
+      save: { name: save.name, game_version: save.game_version },
       tenures, seasons, players, matches, match_player_stats: matchPlayerStats,
-      match_goals: matchGoals, season_competitions: seasonComps,
+      match_goals: matchGoals, match_opposition_goals: matchOppositionGoals,
+      season_competitions: seasonComps,
       season_trophies: seasonTrophies, hall_of_fame: hofEntries,
       league_table_snapshots: leagueTableSnapshots, league_table_entries: leagueTableEntries,
       team_historical_placements: teamPlacements,
+      knockout_brackets: knockoutBrackets, knockout_ties: knockoutTies,
+      player_transfers: playerTransfers,
+      ai_texts: aiTexts,
     };
     const safeName = save.name.replace(/[^a-zA-Z0-9_\-. ]/g, '').replace(/\s+/g, '_');
     res.setHeader('Content-Disposition', `attachment; filename="fm_save_${safeName}_${new Date().toISOString().slice(0, 10)}.json"`);
@@ -1358,9 +1340,11 @@ app.get('/api/saves/:saveId/export', async (req, res) => {
 app.get('/api/saves/export-all', async (_req, res) => {
   try {
     const [saves, tenures, seasons, players, matches, matchPlayerStats, matchGoals,
+           matchOppositionGoals,
            seasonComps, seasonTrophies, seasonLeagueQuals, teamSeasonQuals,
            teamPlacements, hof, playerTransfers, leagueSnapshots, leagueEntries,
-           stadiums, knownClubs, preferences] = await Promise.all([
+           knockoutBrackets, knockoutTies,
+           stadiums, knownClubs, preferences, aiTexts] = await Promise.all([
       db.all('SELECT * FROM saves'),
       db.all('SELECT * FROM tenures'),
       db.all('SELECT * FROM seasons'),
@@ -1368,6 +1352,7 @@ app.get('/api/saves/export-all', async (_req, res) => {
       db.all('SELECT * FROM matches'),
       db.all('SELECT * FROM match_player_stats'),
       db.all('SELECT * FROM match_goals'),
+      db.all('SELECT * FROM match_opposition_goals'),
       db.all('SELECT * FROM season_competitions'),
       db.all('SELECT * FROM season_trophies'),
       db.all('SELECT * FROM season_league_qualifications'),
@@ -1377,9 +1362,12 @@ app.get('/api/saves/export-all', async (_req, res) => {
       db.all('SELECT * FROM player_transfers'),
       db.all('SELECT * FROM league_table_snapshots'),
       db.all('SELECT * FROM league_table_entries'),
+      db.all('SELECT * FROM knockout_brackets'),
+      db.all('SELECT * FROM knockout_ties'),
       db.all('SELECT * FROM stadiums'),
       db.all('SELECT * FROM known_clubs'),
       db.all('SELECT * FROM preferences'),
+      db.all('SELECT * FROM ai_texts'),
     ]);
     const data = {
       version: 1,
@@ -1392,6 +1380,7 @@ app.get('/api/saves/export-all', async (_req, res) => {
       matches,
       match_player_stats: matchPlayerStats,
       match_goals: matchGoals,
+      match_opposition_goals: matchOppositionGoals,
       season_competitions: seasonComps,
       season_trophies: seasonTrophies,
       season_league_qualifications: seasonLeagueQuals,
@@ -1401,9 +1390,12 @@ app.get('/api/saves/export-all', async (_req, res) => {
       player_transfers: playerTransfers,
       league_table_snapshots: leagueSnapshots,
       league_table_entries: leagueEntries,
+      knockout_brackets: knockoutBrackets,
+      knockout_ties: knockoutTies,
       stadiums,
       known_clubs: knownClubs,
       preferences,
+      ai_texts: aiTexts,
     };
     res.setHeader('Content-Disposition', `attachment; filename=fm_full_backup_${new Date().toISOString().slice(0, 10)}.json`);
     res.json(data);
@@ -1464,14 +1456,16 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
         shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls,
         crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork,
         final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation,
-        has_advanced_stats, stadium, fm_match_id, fm_team_stats)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        has_advanced_stats, stadium, fm_match_id, fm_team_stats,
+        weather, attendance, fm_potm, fm_potm_rating, fm_opposition_players, tactical_analysis)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         newSeasonId, m.created_at, m.opponent, m.competition,
         m.goals_for??0, m.goals_against??0, m.possession??0, m.xg??0, m.oppda??0, m.shot_conversion??0, m.match_date??null,
         m.shots_on_target??0, m.total_shots??0, m.penalties_won??0, m.penalties_scored??0, m.corners??0, m.fouls??0,
         m.crosses_completed??0, m.crosses_total??0, m.clear_cut_chances??0, m.pass_accuracy??0, m.woodwork??0,
         m.final_third_passes??0, m.offsides??0, m.own_goals??0, m.venue??'home', m.opponent_manager??null, m.opponent_formation??null,
-        m.has_advanced_stats ?? 1, m.stadium??null, m.fm_match_id ?? null, m.fm_team_stats ?? null);
+        m.has_advanced_stats ?? 1, m.stadium??null, m.fm_match_id ?? null, m.fm_team_stats ?? null,
+        m.weather ?? null, m.attendance ?? null, m.fm_potm ?? null, m.fm_potm_rating ?? null, m.fm_opposition_players ?? null, m.tactical_analysis ?? null);
       matchIdMap[m.id] = mRes.lastInsertRowid;
     }
 
@@ -1490,19 +1484,20 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
         if (!nMatchId || !nPlayerId) return null;
         return [nMatchId, nPlayerId, mps.goals||0, mps.assists||0, mps.rating||0, mps.yellow_cards||0, mps.red_cards||0, mps.position||null,
           mps.minutes_played ?? null, mps.started ?? null, mps.sub_on_minute ?? null, mps.sub_off_minute ?? null, mps.fm_stats ?? null,
-          mps.yellow_card_minute ?? null, mps.red_card_minute ?? null];
+          mps.yellow_card_minute ?? null, mps.red_card_minute ?? null, mps.event_stats ?? null];
       }).filter(Boolean) as any[][];
-    await batchInsert(mpsRows, 'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards, position, minutes_played, started, sub_on_minute, sub_off_minute, fm_stats, yellow_card_minute, red_card_minute)', 15);
+    await batchInsert(mpsRows, 'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards, position, minutes_played, started, sub_on_minute, sub_off_minute, fm_stats, yellow_card_minute, red_card_minute, event_stats)', 16);
 
     const mgRows = (data.match_goals || [])
       .map((g: any) => {
         const nMatchId = matchIdMap[g.match_id];
         if (!nMatchId) return null;
         return [nMatchId, g.player_id ? (playerIdMap[g.player_id] ?? null) : null,
-          g.minute||null, g.is_own_goal||0, g.is_penalty||0, g.og_player_name||null,
-          g.assist_player_id ? (playerIdMap[g.assist_player_id] ?? null) : null];
+          g.minute ?? null, g.is_own_goal||0, g.is_penalty||0, g.og_player_name||null,
+          g.assist_player_id ? (playerIdMap[g.assist_player_id] ?? null) : null,
+          g.goal_type ?? null, g.assist_type ?? null];
       }).filter(Boolean) as any[][];
-    await batchInsert(mgRows, 'INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id)', 7);
+    await batchInsert(mgRows, 'INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id, goal_type, assist_type)', 9);
 
     const scRows = (data.season_competitions || [])
       .map((c: any) => { const nId = seasonIdMap[c.season_id]; return nId ? [nId, c.competition] : null; })
@@ -1547,6 +1542,63 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
       .map((p: any) => { const nId = seasonIdMap[p.season_id]; return nId ? [nId, p.team_name, p.division||null, p.position||null, p.notes||null] : null; })
       .filter(Boolean) as any[][];
     await batchInsert(thpRows, 'INSERT INTO team_historical_placements (season_id, team_name, division, position, notes)', 5);
+
+    // Opposition scorers per match
+    const mogRows = (data.match_opposition_goals || [])
+      .map((g: any) => {
+        const nMatchId = matchIdMap[g.match_id];
+        if (!nMatchId) return null;
+        return [nMatchId, g.scorer_name || '', g.minute ?? null, g.is_penalty || 0];
+      }).filter(Boolean) as any[][];
+    await batchInsert(mogRows, 'INSERT INTO match_opposition_goals (match_id, scorer_name, minute, is_penalty)', 4);
+
+    // Knockout brackets and ties
+    const bracketIdMap: Record<number, number | bigint> = {};
+    for (const b of (data.knockout_brackets || [])) {
+      const nSeasonId = seasonIdMap[b.season_id];
+      if (!nSeasonId) continue;
+      const bRes = await tx.run(
+        'INSERT INTO knockout_brackets (season_id, competition, label, uploaded_at) VALUES (?,?,?,?)',
+        nSeasonId, b.competition || null, b.label || null, b.uploaded_at || new Date().toISOString());
+      bracketIdMap[b.id] = bRes.lastInsertRowid;
+    }
+    const ktRows = (data.knockout_ties || [])
+      .map((t: any) => {
+        const nBracketId = bracketIdMap[t.bracket_id];
+        if (!nBracketId) return null;
+        return [nBracketId, t.round_key || null, t.slot ?? 0, t.home_team || null, t.away_team || null,
+          t.leg1_home_score ?? null, t.leg1_away_score ?? null,
+          t.leg2_home_score ?? null, t.leg2_away_score ?? null,
+          t.agg_home ?? null, t.agg_away ?? null,
+          t.pens_home ?? null, t.pens_away ?? null,
+          t.winner_team || null];
+      }).filter(Boolean) as any[][];
+    await batchInsert(ktRows, 'INSERT INTO knockout_ties (bracket_id, round_key, slot, home_team, away_team, leg1_home_score, leg1_away_score, leg2_home_score, leg2_away_score, agg_home, agg_away, pens_home, pens_away, winner_team)', 14);
+
+    // Player transfers (per-save)
+    const ptRows = (data.player_transfers || [])
+      .map((t: any) => {
+        const nPlayerId = t.player_id ? (playerIdMap[t.player_id] ?? null) : null;
+        const nSeasonId = t.season_id ? (seasonIdMap[t.season_id] ?? null) : null;
+        if (!nPlayerId) return null;
+        return [nPlayerId, nSeasonId, t.season_label || null, t.transfer_type || null, t.club || null, t.fee || null, newSaveId];
+      }).filter(Boolean) as any[][];
+    await batchInsert(ptRows, 'INSERT INTO player_transfers (player_id, season_id, season_label, transfer_type, club, fee, save_id)', 7);
+
+    // AI-written texts (season columns) — remap season IDs in ref_key
+    for (const row of (data.ai_texts || [])) {
+      const k = String(row.ref_key);
+      const colonIdx = k.indexOf(':');
+      const oldSid = colonIdx >= 0 ? k.slice(0, colonIdx) : k;
+      const suffix = colonIdx >= 0 ? k.slice(colonIdx) : '';
+      const newSid = seasonIdMap[Number(oldSid)];
+      if (!newSid) continue;
+      const newKey = `${newSid}${suffix}`;
+      await tx.run(
+        'INSERT INTO ai_texts (kind, ref_key, body, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (kind, ref_key) DO UPDATE SET body = excluded.body, created_at = excluded.created_at',
+        row.kind, newKey, row.body, row.created_at ?? new Date().toISOString(),
+      );
+    }
   });
 
   return { saveId: newSaveId, seasons: Object.keys(seasonIdMap).length, matches: Object.keys(matchIdMap).length };
@@ -1561,13 +1613,18 @@ app.post('/api/saves/import', async (req, res) => {
       const allMatches = data.matches || [];
       const allMps = data.match_player_stats || [];
       const allMg = data.match_goals || [];
+      const allMog = data.match_opposition_goals || [];
       const allSc = data.season_competitions || [];
       const allSt = data.season_trophies || [];
       const allHof = data.hall_of_fame || [];
       const allSnapshots = data.league_table_snapshots || [];
       const allEntries = data.league_table_entries || [];
       const allPlacements = data.team_historical_placements || [];
+      const allBrackets = data.knockout_brackets || [];
+      const allTies = data.knockout_ties || [];
+      const allTransfers = data.player_transfers || [];
       const allPlayers = data.players || [];
+      const allAiTexts = data.ai_texts || [];
       let totalSeasons = 0, totalMatches = 0, lastSaveId: number | bigint = 0;
       for (const save of data.saves) {
         const tenures = allTenures.filter((t: any) => t.save_id === save.id);
@@ -1578,23 +1635,38 @@ app.post('/api/saves/import', async (req, res) => {
         const matchIds = new Set(matches.map((m: any) => m.id));
         const mps = allMps.filter((r: any) => matchIds.has(r.match_id));
         const mg = allMg.filter((r: any) => matchIds.has(r.match_id));
+        const mog = allMog.filter((r: any) => matchIds.has(r.match_id));
         const sc = allSc.filter((r: any) => seasonIds.has(r.season_id));
         const st = allSt.filter((r: any) => seasonIds.has(r.season_id));
         const snapshots = allSnapshots.filter((r: any) => seasonIds.has(r.season_id));
         const snapshotIds = new Set(snapshots.map((s: any) => s.id));
         const entries = allEntries.filter((r: any) => snapshotIds.has(r.snapshot_id));
         const placements = allPlacements.filter((r: any) => seasonIds.has(r.season_id));
+        const brackets = allBrackets.filter((r: any) => seasonIds.has(r.season_id));
+        const bracketIds = new Set(brackets.map((b: any) => b.id));
+        const ties = allTies.filter((r: any) => bracketIds.has(r.bracket_id));
+        const transfers = allTransfers.filter((r: any) => seasonIds.has(r.season_id));
         const teamNames = new Set(tenures.map((t: any) => t.team_name));
         const hof = allHof.filter((r: any) => teamNames.has(r.team_name));
         const playerIds = new Set(mps.map((r: any) => r.player_id));
         const players = allPlayers.filter((p: any) => playerIds.has(p.id));
+        const sidSet = new Set([...seasonIds].map(String));
+        const aiTexts = allAiTexts.filter((r: any) => {
+          const k = String(r.ref_key);
+          const sid = k.includes(':') ? k.split(':')[0] : k;
+          return sidSet.has(sid);
+        });
         const perSave = {
-          type: 'save' as const, save: { name: save.name },
+          type: 'save' as const, save: { name: save.name, game_version: save.game_version },
           tenures, seasons, players, matches,
           match_player_stats: mps, match_goals: mg,
+          match_opposition_goals: mog,
           season_competitions: sc, season_trophies: st,
           hall_of_fame: hof, league_table_snapshots: snapshots,
           league_table_entries: entries, team_historical_placements: placements,
+          knockout_brackets: brackets, knockout_ties: ties,
+          player_transfers: transfers,
+          ai_texts: aiTexts,
         };
         const inner = await importSingleSave(perSave);
         totalSeasons += inner.seasons; totalMatches += inner.matches; lastSaveId = inner.saveId;
@@ -5114,6 +5186,21 @@ async function retargetPlayerNameAcrossTables(
 ): Promise<void> {
   if (!fromName || !toName || fromName === toName) return;
   try {
+    // Dedupe first — drop source rows whose (team_name, category) pair the
+    // target already owns, so the UPDATE below can't create duplicates.
+    await tx.run(
+      `DELETE FROM hall_of_fame
+         WHERE player_name = ?
+           AND id IN (
+             SELECT src.id FROM hall_of_fame src
+             INNER JOIN hall_of_fame tgt
+               ON  tgt.player_name = ?
+               AND COALESCE(tgt.team_name, '') = COALESCE(src.team_name, '')
+               AND tgt.category = src.category
+             WHERE src.player_name = ?
+           )`,
+      fromName, toName, fromName,
+    );
     await tx.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', toName, fromName);
   } catch (err: any) {
     console.warn('[retargetPlayerName] hall_of_fame update failed', { fromName, toName, err: err?.message ?? err });
@@ -5189,6 +5276,7 @@ app.post('/api/admin/player-merge', async (req, res) => {
       const r2 = await tx.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', kId, dId).catch(() => ({ changes: 0 } as any));
       const r3 = await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', kId, dId).catch(() => ({ changes: 0 } as any));
       const r4 = await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', kId, dId).catch(() => ({ changes: 0 } as any));
+      await dropRepeatedTransfers(tx, kId).catch(() => 0);
       // Photos: keeper wins if both have one; otherwise move.
       const keeperHasPhoto = await tx.get('SELECT 1 AS x FROM player_photos WHERE player_id = ?', kId) as any;
       if (keeperHasPhoto) {
@@ -5249,6 +5337,8 @@ app.post('/api/admin/player-merge', async (req, res) => {
           }
         }
       } catch { /* HoF table may not exist on legacy DBs */ }
+      await tx.run('DELETE FROM player_fm_aliases WHERE player_id = ? AND fm_id IN (SELECT fm_id FROM player_fm_aliases WHERE player_id = ?)', dId, kId).catch(() => {});
+      await tx.run('UPDATE player_fm_aliases SET player_id = ? WHERE player_id = ?', kId, dId).catch(() => {});
       await tx.run('DELETE FROM players WHERE id = ?', dId);
       return {
         matchesMoved: (r1 as any).changes || 0,
@@ -5595,6 +5685,19 @@ async function rememberPlayerName(from: string, to: string): Promise<void> {
   await db.run('INSERT INTO player_name_resolutions (ocr_name, resolved_name) VALUES (?, ?)', from, to);
 }
 
+/** One move, one ledger row: drops the rows repeating another row's move
+ *  (same player, save, season, type, club) — what a merge of two player rows
+ *  leaves when each had the signing. With no player, the whole ledger. */
+async function dropRepeatedTransfers(q: { all: typeof db.all; run: typeof db.run }, playerId?: number): Promise<number> {
+  const cols = 'id, player_id, save_id, season_id, season_label, transfer_type, club, fee';
+  const rows = (playerId != null
+    ? await q.all(`SELECT ${cols} FROM player_transfers WHERE player_id = ?`, playerId)
+    : await q.all(`SELECT ${cols} FROM player_transfers`)) as any[];
+  const ids = duplicateTransferIds(rows);
+  if (ids.length) await q.run(`DELETE FROM player_transfers WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids);
+  return ids.length;
+}
+
 /** USER_NAME_ALIASES (src/nameAliases.ts): remember each name, and fold a
  *  row already stored under it into the player — once; later boots only
  *  read. Returns how many rows were folded. */
@@ -5614,8 +5717,25 @@ async function applyUserNameAliases(): Promise<number> {
   return plan.merge.length;
 }
 
+/** What the kept row takes from the folded one when it has none itself. */
+const MERGE_FILL_FIELDS = [
+  'full_name', 'nation', 'second_nation', 'birth_country', 'national_team_country', 'birth_date', 'position', 'secondary_positions', 'shirt_number',
+  'signed_from', 'transfer_type', 'transfer_fee', 'signed_season_id', 'left_to', 'departure_type', 'departure_fee',
+] as const;
+
 async function mergePlayerRows(source: { id: number }, target: { id: number }, sourcePlayerName: string, targetPlayerName: string): Promise<void> {
   await db.transaction(async (tx) => {
+    // His details follow him: the row that goes may be the one that held the
+    // birth date, the positions, the shirt and the FM id (a merge used to
+    // delete them with it).
+    const from = await tx.get('SELECT * FROM players WHERE id = ?', source.id) as any;
+    const into = await tx.get('SELECT * FROM players WHERE id = ?', target.id) as any;
+    if (from && into) {
+      const fill = fieldsToFill(into, from, MERGE_FILL_FIELDS.filter((f) => f in from && f in into));
+      const cols = Object.keys(fill); // from MERGE_FILL_FIELDS — safe to splice
+      if (cols.length > 0) await tx.run(`UPDATE players SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...cols.map((c) => fill[c]), target.id);
+    }
+    const fromFmId = from?.fm_id != null ? Number(from.fm_id) : null;
     // Handle match_player_stats — merge duplicates for same match
     const sourceStats = await tx.all('SELECT * FROM match_player_stats WHERE player_id = ?', source.id) as any[];
     for (const ss of sourceStats) {
@@ -5646,6 +5766,7 @@ async function mergePlayerRows(source: { id: number }, target: { id: number }, s
     await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', target.id, source.id);
     // Move player_transfers
     await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', target.id, source.id);
+    await dropRepeatedTransfers(tx, target.id);
     // Move player_photos: keep target's if it has one, otherwise move source's
     const targetHasPhoto = await tx.get('SELECT 1 AS x FROM player_photos WHERE player_id = ?', target.id).catch(() => undefined) as any;
     if (targetHasPhoto) {
@@ -5653,6 +5774,10 @@ async function mergePlayerRows(source: { id: number }, target: { id: number }, s
     } else {
       await tx.run('UPDATE player_photos SET player_id = ? WHERE player_id = ?', target.id, source.id).catch(() => undefined);
     }
+    // Move FM aliases so the plugin still finds this player by the
+    // deleted row's alternate FM ids.
+    await tx.run('DELETE FROM player_fm_aliases WHERE player_id = ? AND fm_id IN (SELECT fm_id FROM player_fm_aliases WHERE player_id = ?)', source.id, target.id).catch(() => {});
+    await tx.run('UPDATE player_fm_aliases SET player_id = ? WHERE player_id = ?', target.id, source.id).catch(() => {});
     // Retarget name-shaped references (hall_of_fame + name resolutions
     // + per-save display names). Dedupes save_full_names before the
     // UPDATE so a target already recorded in the same save doesn't
@@ -5660,6 +5785,14 @@ async function mergePlayerRows(source: { id: number }, target: { id: number }, s
     await retargetPlayerNameAcrossTables(tx, sourcePlayerName, targetPlayerName);
     // Delete source player
     await tx.run('DELETE FROM players WHERE id = ?', source.id);
+    // His FM id: the kept row's own when it has none, else an alias (the plugin looks both up).
+    if (fromFmId != null) {
+      if (into?.fm_id == null) await tx.run('UPDATE players SET fm_id = ? WHERE id = ?', fromFmId, target.id);
+      else if (Number(into.fm_id) !== fromFmId) {
+        await tx.run('DELETE FROM player_fm_aliases WHERE fm_id = ?', fromFmId).catch(() => {});
+        await tx.run('INSERT INTO player_fm_aliases (fm_id, player_id) VALUES (?, ?)', fromFmId, target.id).catch(() => {});
+      }
+    }
   });
 }
 
@@ -7954,6 +8087,7 @@ app.delete('/api/seasons/:id/stats', async (req, res) => {
       const matchIds = matchesToDelete.map(m => m.id);
       if (matchIds.length > 0) {
         const placeholders = matchIds.map(() => '?').join(',');
+        await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
@@ -7985,6 +8119,7 @@ app.delete('/api/seasons/:id', async (req, res) => {
       const matchIds = (await tx.all('SELECT id FROM matches WHERE season_id = ?', seasonId) as { id: number }[]).map(m => m.id);
       if (matchIds.length > 0) {
         const placeholders = matchIds.map(() => '?').join(',');
+        await tx.run(`DELETE FROM match_opposition_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_goals WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM match_player_stats WHERE match_id IN (${placeholders})`, ...matchIds);
         await tx.run(`DELETE FROM matches WHERE id IN (${placeholders})`, ...matchIds);
@@ -8000,6 +8135,12 @@ app.delete('/api/seasons/:id', async (req, res) => {
         await tx.run(`DELETE FROM league_table_entries WHERE snapshot_id IN (${sph})`, ...snapshots);
       }
       await tx.run('DELETE FROM league_table_snapshots WHERE season_id = ?', seasonId);
+      const brackets = (await tx.all('SELECT id FROM knockout_brackets WHERE season_id = ?', seasonId) as { id: number }[]).map(b => b.id);
+      if (brackets.length > 0) {
+        const bph = brackets.map(() => '?').join(',');
+        await tx.run(`DELETE FROM knockout_ties WHERE bracket_id IN (${bph})`, ...brackets);
+      }
+      await tx.run('DELETE FROM knockout_brackets WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM player_transfers WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM upcoming_fixtures WHERE season_id = ?', seasonId);
       await tx.run('DELETE FROM seasons WHERE id = ?', seasonId);
@@ -8107,7 +8248,7 @@ app.put('/api/matches/:id', async (req, res) => {
             }
           }
           await tx.run('INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            matchId, playerId, ge.minute || null, ge.is_own_goal ? 1 : 0, ge.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
+            matchId, playerId, ge.minute ?? null, ge.is_own_goal ? 1 : 0, ge.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
         }
       }
     });
@@ -8373,6 +8514,7 @@ app.post('/api/matches/bulk-delete', async (req, res) => {
     const deletedMatches = await db.all(`SELECT id, season_id, competition FROM matches WHERE id IN (${ph})`, ...matchIds) as any[];
     await db.transaction(async (tx) => {
       for (const id of matchIds) {
+        await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', id);
         await tx.run('DELETE FROM match_goals WHERE match_id = ?', id);
         await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', id);
         await tx.run('DELETE FROM matches WHERE id = ?', id);
@@ -8825,75 +8967,7 @@ app.post('/api/matches/:id/analysis', async (req, res) => {
     const response = await anthropic.messages.create({
       model: 'claude-sonnet-4-6',
       max_tokens: 900,
-      system:
-        `אתה כתב כדורגל ישראלי בסגנון של אורי קופר — עברית עיתונאית עשירה, ` +
-        `דעה חדה, ניסוחים ציוריים ובוטים כשצריך, קצב שנקרא כמו טור בעיתון ולא ` +
-        `כמו דוח יבש. אתה כותב במשפטים חיים, לפעמים קצרים לפעולה ולפעמים ` +
-        `ארוכים למחשבה, ואוהב לנעוץ פאנץ' בסוף פסקה שמפיל את השורה התחתונה.\n\n` +
-        `סגנון: קטלני על טעויות, נדיב על ביצועים מזהירים, בלי חנופה ובלי דחיפה ` +
-        `של קלישאות. גוף שלישי או "הקבוצה" — בלי לפנות אל הקורא בגוף שני. ` +
-        `שם המועדון או "הכתומים / האדומים / השחורים־לבנים" לפי הצבע. ` +
-        `להימנע מ"הכדור עגול", "הכדור לא מכיר בהיסטוריה", "יום מיוחד" וכל שאר ` +
-        `הקלישאות הישראליות השחוקות.\n\n` +
-        `אוצר מילים כדורגלני מדויק (חשוב מאוד — השתמש בדיוק במונחים הבאים):\n` +
-        // ── Play out of possession ──
-        `- pressing → לחץ (לא "לחיצה" ולא "פרסינג"). למשל: "לחץ גבוה", "לחץ ` +
-        `  מלפנים", "פירקו את הלחץ עם מסירה קדימה"\n` +
-        `- possession → החזקה בכדור (לא "אחזקה"). למשל: "משחק החזקה", "אחוזי ` +
-        `  החזקה", "שולטים בהחזקה"\n` +
-        `- counter-attack → התקפת מעבר / קונטרה\n` +
-        `- transition → התקפות מעבר\n` +
-        `- build-up → בניית התקפה\n` +
-        `- final third → השליש האחרון\n` +
-        `- half-space → half-space (נשאר לועזית, לא מתרגמים)\n` +
-        // ── On the ball ──
-        `- through ball → מסירת עומק\n` +
-        `- long ball → מסירה ארוכה\n` +
-        `- cross-field pass → מסירה חוצה מגרש\n` +
-        `- switch of play → שינוי כיוון משחק\n` +
-        `- crossing → קרוסים\n` +
-        `- shots on target → בעיטות למסגרת\n` +
-        `- chances / big chances → הזדמנויות / הזדמנויות של ממש\n` +
-        `- expected goals (xG) → xG (נשאר לועזית)\n` +
-        // ── Off the ball / defensive ──
-        `- tackle → תיקול\n` +
-        `- interception → יירוט\n` +
-        `- clearance → הרחקות של הכדור\n` +
-        `- man-marking → שמירה אישית\n` +
-        `- zonal marking → שמירה אזורית\n` +
-        `- defensive block / low block / high line → בלוק הגנתי / בלוק נמוך / קו הגנה גבוה\n` +
-        `- clean sheet → רשת נקייה\n` +
-        `- offside → נבדל\n` +
-        // ── Restarts ──
-        `- set piece → כדור נייח\n` +
-        `- corner → קרן\n` +
-        `- free kick → בעיטה חופשית\n` +
-        `- penalty → פנדל\n` +
-        `- throw-in → הוצאת חוץ\n` +
-        // ── Formation / roles ──
-        `- formation → מערך\n` +
-        `- goalkeeper → שוער\n` +
-        `- defender → בלם (מרכזי) או מגן (צדדי)\n` +
-        `- midfielder → קשר\n` +
-        `- attacker → חלוץ\n` +
-        `- wing / winger → אגף / כנף\n` +
-        `- playmaker → פליימייקר\n` +
-        `- target man → חלוץ מטרה\n` +
-        `- false nine → חלוץ מדומה\n` +
-        `- overlap / underlap → עקיפה / חדירה מתחת\n` +
-        `- overload → עומס באזור\n` +
-        `- numerical advantage / disadvantage → יתרון / חיסרון מספרי\n` +
-        // ── Match events ──
-        `- yellow card / red card → כרטיס צהוב / כרטיס אדום\n` +
-        `- substitute / substitution → חילוף / החלפה\n` +
-        `- injury time / stoppage time → תוספת זמן\n` +
-        `- half-time / full-time → מחצית / סיום המשחק\n` +
-        `- draw / stalemate → תיקו\n` +
-        `- hat-trick / brace → שלושער / צמד\n` +
-        `- man of the match → שחקן המשחק\n` +
-        // ── Season / structure ──
-        `- derby → דרבי\n` +
-        `- relegation / promotion → ירידת ליגה / עליית ליגה`,
+      system: HEBREW_PUNDIT_SYSTEM,
       messages: [{
         role: 'user',
         content: [{
@@ -8938,8 +9012,10 @@ app.delete('/api/matches/:id', async (req, res) => {
     if (!match) return res.status(404).json({ error: 'Match not found' });
     const playerStats = await db.all('SELECT * FROM match_player_stats WHERE match_id = ?', matchId) as any[];
     const goalEvents = await db.all('SELECT * FROM match_goals WHERE match_id = ?', matchId) as any[];
+    const oppositionGoals = await db.all('SELECT * FROM match_opposition_goals WHERE match_id = ?', matchId) as any[];
 
     await db.transaction(async (tx) => {
+      await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM match_goals WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', matchId);
       await tx.run('DELETE FROM matches WHERE id = ?', matchId);
@@ -8958,7 +9034,7 @@ app.delete('/api/matches/:id', async (req, res) => {
     } catch (err) {
       console.warn('[push] sweepResolvedFormationPushes failed after match delete', matchId, err);
     }
-    res.json({ success: true, deletedMatch: match, deletedPlayerStats: playerStats, deletedGoalEvents: goalEvents });
+    res.json({ success: true, deletedMatch: match, deletedPlayerStats: playerStats, deletedGoalEvents: goalEvents, deletedOppositionGoals: oppositionGoals });
   } catch (error) {
     console.error('Error deleting match:', error);
     res.status(500).json({ error: 'Failed to delete match' });
@@ -8968,11 +9044,12 @@ app.delete('/api/matches/:id', async (req, res) => {
 const ALLOWED_MATCH_COLS = new Set(['id','season_id','created_at','opponent','competition','goals_for','goals_against','possession','xg','oppda','shot_conversion','match_date','shots_on_target','total_shots','penalties_won','penalties_scored','corners','fouls','crosses_completed','crosses_total','clear_cut_chances','pass_accuracy','woodwork','final_third_passes','offsides','own_goals','venue','opponent_manager','opponent_formation','has_advanced_stats','stadium','fm_match_id','fm_team_stats','weather','attendance','fm_potm','fm_potm_rating','fm_opposition_players']);
 const ALLOWED_PS_COLS = new Set(['id','match_id','player_id','goals','assists','rating','yellow_cards','red_cards','position','minutes_played','sub_on_minute','sub_off_minute','started','fm_stats','yellow_card_minute','red_card_minute','event_stats']);
 const ALLOWED_GE_COLS = new Set(['id','match_id','player_id','minute','is_own_goal','is_penalty','og_player_name','assist_player_id','goal_type','assist_type']);
+const ALLOWED_OG_COLS = new Set(['id','match_id','scorer_name','minute','is_penalty']);
 
 // Restore a deleted match (for undo)
 app.post('/api/matches/restore', async (req, res) => {
   try {
-    const { match, playerStats, goalEvents } = req.body;
+    const { match, playerStats, goalEvents, oppositionGoals } = req.body;
     if (!match) return res.status(400).json({ error: 'match data is required' });
     await db.transaction(async (tx) => {
       let matchId = match.id;
@@ -9018,6 +9095,16 @@ app.post('/api/matches/restore', async (req, res) => {
         const gePlaceholders = geCols.map(() => '?').join(', ');
         for (const ge of goalEvents) {
           await tx.run(`INSERT INTO match_goals (${geCols.join(', ')}) VALUES (${gePlaceholders})`, ...geCols.map(c => c === 'match_id' ? restoredId : ge[c]));
+        }
+      }
+
+      if (oppositionGoals && oppositionGoals.length > 0) {
+        await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', restoredId);
+        const ogCols = Object.keys(oppositionGoals[0]).filter(c => ALLOWED_OG_COLS.has(c) && c !== 'id');
+        if (!ogCols.includes('match_id')) ogCols.push('match_id');
+        const ogPlaceholders = ogCols.map(() => '?').join(', ');
+        for (const og of oppositionGoals) {
+          await tx.run(`INSERT INTO match_opposition_goals (${ogCols.join(', ')}) VALUES (${ogPlaceholders})`, ...ogCols.map(c => c === 'match_id' ? restoredId : og[c]));
         }
       }
     });
@@ -10550,7 +10637,7 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
             await tx.run(`
               INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id)
               VALUES (?, ?, ?, ?, ?, ?, ?)
-            `, matchId, playerId, event.minute || null, event.is_own_goal ? 1 : 0, event.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
+            `, matchId, playerId, event.minute ?? null, event.is_own_goal ? 1 : 0, event.is_penalty ? 1 : 0, ogPlayerName, assistPlayerId);
 
             // Ensure scorer/assister has a match_player_stats row (in case they had rating=0)
             for (const pid of [playerId, assistPlayerId]) {
@@ -10577,7 +10664,7 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
             await tx.run(
               `INSERT INTO match_opposition_goals (match_id, scorer_name, minute, is_penalty)
                VALUES (?, ?, ?, ?)`,
-              matchId, name, ev.minute || null, ev.is_penalty ? 1 : 0,
+              matchId, name, ev.minute ?? null, ev.is_penalty ? 1 : 0,
             );
           }
         }
@@ -10949,7 +11036,29 @@ async function resolvePluginTarget(body: any, userAgent?: string | string[]): Pr
     'SELECT id, is_ended FROM seasons WHERE tenure_id = ? ORDER BY id DESC',
     save.current_tenure_id,
   ) as any[];
-  const season = pickActiveSeason(seasons);
+  let season = pickActiveSeason(seasons);
+  // A save just made in the app has a club but no season: the plugin's first
+  // call opens its first one (named like the app's own, "26/27 Season" — FM27
+  // starts in 2026), so nothing has to be created by hand before playing.
+  if (!season && seasons.length === 0 && save.current_tenure_id) {
+    const tenure = await db.get('SELECT team_name, team_color, team_color_2 FROM tenures WHERE id = ?', save.current_tenure_id) as any;
+    if (tenure?.team_name) {
+      const date = String(body?.gameDate ?? body?.match?.match_date ?? body?.matches?.[0]?.match_date ?? '');
+      const dm = date.match(/^(\d{4})-(\d{2})/);
+      const fm = String(save.game_version ?? '').match(/(\d{2})$/);
+      const start = dm ? (Number(dm[2]) >= 7 ? Number(dm[1]) : Number(dm[1]) - 1) : fm ? 2000 + Number(fm[1]) - 1 : new Date().getFullYear();
+      const name = `${String(start % 100).padStart(2, '0')}/${String((start + 1) % 100).padStart(2, '0')} Season`;
+      const league = await db.get(
+        'SELECT league_name FROM seasons WHERE team_name = ? AND league_name IS NOT NULL ORDER BY id DESC LIMIT 1', tenure.team_name,
+      ) as any;
+      const made = await db.run(
+        'INSERT INTO seasons (name, team_name, team_color, team_color_2, tenure_id, league_name) VALUES (?, ?, ?, ?, ?, ?)',
+        name, tenure.team_name, tenure.team_color ?? null, tenure.team_color_2 ?? null, save.current_tenure_id, league?.league_name ?? null,
+      );
+      console.log(`[plugin] opened the first season "${name}" of save "${save.name}"`);
+      season = { id: Number(made.lastInsertRowid), is_ended: 0 } as any;
+    }
+  }
   if (!season) return { error: `Save "${save.name}" has no season yet — create one in the app first` };
   return { saveId: save.id, seasonId: season.id };
 }
@@ -11236,6 +11345,42 @@ async function unifyManagerNames(): Promise<number> {
  *  them into the app's names — a summer UEFA match into its qualifier
  *  variant, as at ingest (applySummerQualifierRule) — with the season's
  *  competition list, trophies and upcoming fixtures. Idempotent. */
+/** Writes src/realH2hSeed.ts into real_h2h: one read, then only the rows
+ *  the seed adds or changed (planRealH2hSeed) — user edits are kept. */
+async function syncRealH2hSeed(): Promise<number> {
+  if (REAL_H2H_SEED.length === 0) return 0;
+  const rows = await db.all(`SELECT team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited FROM real_h2h`) as RealH2hRow[];
+  const plan = planRealH2hSeed(rows, REAL_H2H_SEED, clubKey);
+  for (const r of plan.inserts) {
+    await db.run(
+      `INSERT INTO real_h2h (team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}) VALUES (?, ?, ${REAL_H2H_FIELDS.map(() => '?').join(', ')})`,
+      r.team_name, r.opponent, ...REAL_H2H_FIELDS.map((f) => r[f]),
+    );
+  }
+  for (const r of plan.updates) {
+    const stored = rows.find((x) => h2hKey(clubKey, x.team_name) === h2hKey(clubKey, r.team_name) && h2hKey(clubKey, x.opponent) === h2hKey(clubKey, r.opponent))!;
+    await db.run(
+      `UPDATE real_h2h SET ${REAL_H2H_FIELDS.map((f) => `${f} = ?`).join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE team_name = ? AND opponent = ? AND is_user_edited = 0`,
+      ...REAL_H2H_FIELDS.map((f) => r[f]), stored.team_name, stored.opponent,
+    );
+  }
+  return plan.inserts.length + plan.updates.length;
+}
+
+/** The stored real-world record of one club against another (any spelling). */
+async function realH2hFor(ourTeam: string, opponent: string): Promise<(RealH2h & { is_user_edited: number }) | null> {
+  const rows = await db.all(`SELECT team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited FROM real_h2h`) as any[];
+  const k = (n: string) => h2hKey(clubKey, n);
+  const r = rows.find((x) => k(x.team_name) === k(ourTeam) && k(x.opponent) === k(opponent));
+  if (!r) return null;
+  const n = (v: unknown) => (v == null ? null : Number(v));
+  return {
+    ...r,
+    played: n(r.played), wins: n(r.wins), draws: n(r.draws), losses: n(r.losses), goals_for: n(r.goals_for), goals_against: n(r.goals_against),
+    is_user_edited: Number(r.is_user_edited) || 0,
+  };
+}
+
 async function relabelFmCompetitionNames(): Promise<number> {
   const aliases = Object.keys(COMPETITION_NAME_MAP).filter((k) => /^(Gvia|UEFA )/i.test(k) && COMPETITION_NAME_MAP[k] !== k);
   if (aliases.length === 0) return 0;
@@ -11318,7 +11463,14 @@ async function repairFmIdDuplicateRows(): Promise<number> {
             + (SELECT COUNT(*) FROM player_transfers WHERE player_id = ?) AS n`,
       d.id, d.id, d.id, d.id,
     ) as any;
-    if (Number(refs?.n) === 0) await db.run('DELETE FROM players WHERE id = ?', d.id);
+    if (Number(refs?.n) === 0) {
+      await db.run('DELETE FROM player_fm_aliases WHERE player_id = ?', d.id).catch(() => {});
+      await db.run('DELETE FROM player_photos WHERE player_id = ?', d.id).catch(() => {});
+      await db.run('DELETE FROM player_name_resolutions WHERE resolved_name = ?', d.name).catch(() => {});
+      await db.run('DELETE FROM player_save_full_names WHERE player_name = ?', d.name).catch(() => {});
+      await db.run('UPDATE hall_of_fame SET player_name = ? WHERE player_name = ?', m[1], d.name).catch(() => {});
+      await db.run('DELETE FROM players WHERE id = ?', d.id);
+    }
   }
   return merged;
 }
@@ -11446,7 +11598,7 @@ async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Rec
       if (!name) continue;
       await db.run(
         'INSERT INTO match_opposition_goals (match_id, scorer_name, minute, is_penalty) VALUES (?, ?, ?, ?)',
-        matchId, name, e.minute || null, e.is_penalty ? 1 : 0,
+        matchId, name, e.minute ?? null, e.is_penalty ? 1 : 0,
       );
       summary.oppositionGoalsAdded = (summary.oppositionGoalsAdded ?? 0) + 1;
     }
@@ -11746,11 +11898,16 @@ pluginRouter.post('/screens', async (req, res) => {
     const target = await resolvePluginTarget(req.body, req.headers['user-agent']);
     if ('error' in target) return res.status(409).json({ error: target.error });
     const lines = Array.isArray(req.body?.lines) ? req.body.lines.filter((l: unknown): l is string => typeof l === 'string') : [];
-    const screens = parseScreen(filterScreenLines(parseBindingLines(lines)));
-    if (screens.length === 0) return res.json({ status: 'ignored', reason: 'no known screen in these lines' });
+    const kept = filterScreenLines(parseBindingLines(lines));
+    const screens = parseScreen(kept);
+    // A player's profile: the one screen with his birth date and nation.
+    const { parsePlayerProfile } = await import('./src/pluginProfile.js');
+    const profile = parsePlayerProfile(kept);
+    if (screens.length === 0 && !profile) return res.json({ status: 'ignored', reason: 'no known screen in these lines' });
 
     const baseId = typeof req.body?.eventId === 'string' ? req.body.eventId.trim().slice(0, 180) : '';
     const results: any[] = [];
+    if (profile) results.push(await logScreenImport('player_profile', baseId ? `${baseId}:player_profile` : undefined, target, await importProfileScreen(target, profile)));
     for (const screen of screens) {
       // One screen can hold several tables (a cup's groups) — each its own event.
       const part = screen.kind === 'league_table' && screen.group ? `:${screen.group}` : '';
@@ -11763,7 +11920,13 @@ pluginRouter.post('/screens', async (req, res) => {
       else if (screen.kind === 'player_match_stats') results.push(await importPlayerStatsScreen(target, screen, eventId));
       else results.push(await importKnockoutScreen(target, screen, eventId));
     }
-    res.json({ status: 'done', screens: results });
+    // A profile read that changed nothing pushes nothing — say so in the game,
+    // or the key seems dead.
+    const quiet = results.find((r) => r?.kind === 'player_profile' && !(r.changes?.length > 0) && !r.created);
+    const ownToasts = quiet
+      ? [{ title: String(quiet.player), body: quiet.status === 'ignored' ? `Not saved — ${quiet.reason}.` : 'Profile read — the app already has all of it.', tone: 'muted' }]
+      : [];
+    res.json({ status: 'done', screens: results, ...(ownToasts.length ? { gameToasts: ownToasts } : {}) });
   } catch (err: any) {
     console.error('[plugin/screens]', err);
     res.status(500).json({ error: err.message });
@@ -11857,9 +12020,10 @@ async function importPlayerStatsScreen(target: PluginTarget, screen: PlayerMatch
 
 /** Squad / transfer reads that changed something go into the inbox too, so
  *  the app's plugin screen shows them (an unchanged re-read stays out). */
-async function logScreenImport(kind: 'squad' | 'transfers', eventId: string | undefined, target: PluginTarget, result: any) {
+async function logScreenImport(kind: 'squad' | 'transfers' | 'player_profile', eventId: string | undefined, target: PluginTarget, result: any) {
   const changed = kind === 'squad'
     ? (Number(result?.updated) || 0) + (result?.added?.length ?? 0) > 0
+    : kind === 'player_profile' ? (result?.changes?.length ?? 0) > 0 || !!result?.created
     : (result?.added?.length ?? 0) > 0;
   if (!changed) return result;
   try {
@@ -12183,8 +12347,8 @@ async function saveKnownPlayers(target: PluginTarget, saveId: number | null, fmI
        SELECT mps.player_id FROM match_player_stats mps JOIN matches m ON m.id = mps.match_id
        WHERE m.season_id = ? OR m.season_id IN (SELECT s.id FROM seasons s JOIN tenures t ON t.id = s.tenure_id WHERE t.save_id = ?)
        UNION SELECT pt.player_id FROM player_transfers pt WHERE pt.save_id = ?
-     )${fmIds.length ? ` OR p.fm_id IN (${ph})` : ''}`,
-    target.seasonId, saveId ?? -1, saveId ?? -1, ...fmIds,
+     )${fmIds.length ? ` OR p.fm_id IN (${ph}) OR p.id IN (SELECT a.player_id FROM player_fm_aliases a WHERE a.fm_id IN (${ph}))` : ''}`,
+    target.seasonId, saveId ?? -1, saveId ?? -1, ...fmIds, ...fmIds,
   ) as any[];
   return rows.map((r) => ({
     playerId: Number(r.id), name: r.name, fullName: r.full_name ?? null, fmId: r.fm_id != null ? Number(r.fm_id) : null,
@@ -12219,6 +12383,75 @@ async function findOrCreatePlayer(name: string, extra: { fmId?: number | null; f
   return { id: Number(r.lastInsertRowid), created: true };
 }
 
+/** FM names a player by an id his row doesn't carry (the row has another):
+ *  kept as an alias, so the plugin finds him by either. */
+async function rememberFmAlias(playerId: number, fmId: number | null | undefined) {
+  if (!fmId) return;
+  const row = await db.get('SELECT fm_id FROM players WHERE id = ?', playerId) as any;
+  if (row?.fm_id == null || Number(row.fm_id) === fmId) return;
+  const owner = await db.get('SELECT id FROM players WHERE fm_id = ?', fmId) as any;
+  if (owner) return; // another player's own id — never taken
+  const has = await db.get('SELECT player_id FROM player_fm_aliases WHERE fm_id = ?', fmId).catch(() => null) as any;
+  if (!has) await db.run('INSERT INTO player_fm_aliases (fm_id, player_id) VALUES (?, ?)', fmId, playerId).catch(() => {});
+}
+
+const PLAYER_PROFILE_COLUMNS = new Set(['fm_id', 'full_name', 'birth_date', 'nation', 'shirt_number', 'position', 'secondary_positions']);
+
+/** A player's profile screen → his card: birth date, nation, positions,
+ *  shirt number, FM id, full name (planProfile — FM's values win). Only our
+ *  own players: the profile names our club, or the save already knows him —
+ *  a player you're scouting is never added. */
+async function importProfileScreen(target: PluginTarget, profile: import('./src/pluginProfile.js').PlayerProfileScreen) {
+  const { planProfile } = await import('./src/pluginProfile.js');
+  const saveId = await saveIdOfSeason(target);
+  const season = await ourSeasonTeam(target.seasonId);
+  const ours = !!profile.club && !!season?.team_name && clubKey(profile.club) === clubKey(season.team_name);
+  const known = await saveKnownPlayers(target, saveId, [profile.fmId]);
+  const pair = matchPlayers([{ name: profile.name, fullName: profile.fullName, fmId: profile.fmId }], known).get(0);
+  let playerId = pair ?? null;
+  let created = false;
+  if (playerId == null) {
+    if (!ours) return { kind: 'player_profile', status: 'ignored', player: profile.name, reason: `${profile.name} isn't one of this save's players`, changes: [] };
+    const r = await findOrCreatePlayer(profile.name, { fmId: profile.fmId, fullName: profile.fullName });
+    if (!r) return { kind: 'player_profile', status: 'ignored', player: profile.name, reason: `another player is already called ${profile.name}`, changes: [] };
+    playerId = r.id;
+    created = r.created;
+  }
+  await rememberFmAlias(playerId, profile.fmId);
+  const row = await db.get('SELECT name, fm_id, full_name, birth_date, nation, position, secondary_positions, shirt_number FROM players WHERE id = ?', playerId) as any;
+  const plan = planProfile(profile, {
+    name: row.name, fmId: row.fm_id != null ? Number(row.fm_id) : null, fullName: row.full_name ?? null, birthDate: row.birth_date ?? null,
+    nation: row.nation ?? null, position: row.position ?? null, secondaryPositions: row.secondary_positions ?? null,
+    shirtNumber: row.shirt_number != null ? Number(row.shirt_number) : null,
+  });
+  const cols = Object.keys(plan.set).filter((c) => PLAYER_PROFILE_COLUMNS.has(c));
+  if (plan.set.fm_id != null) {
+    const owner = await db.get('SELECT id FROM players WHERE fm_id = ? AND id != ?', plan.set.fm_id, playerId) as any;
+    if (owner) cols.splice(cols.indexOf('fm_id'), 1);
+  }
+  if (cols.length > 0) {
+    await db.run(`UPDATE players SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...cols.map((c) => plan.set[c]), playerId);
+    if (cols.includes('shirt_number')) {
+      await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE player_name = ?', plan.set.shirt_number, row.name).catch(() => {});
+    }
+  }
+  try {
+    const { sendPush } = await import('./src/push.js');
+    if (cols.includes('birth_date')) {
+      // The "no birth date" alert that named him has nothing left to ask for.
+      const { sweepResolvedBirthDatePushes } = await import('./src/pushTriggers.js');
+      await sweepResolvedBirthDatePushes(db);
+    }
+    const { playerProfileMessage } = await import('./src/pluginPushes.js');
+    const msg = saveId ? playerProfileMessage({ saveId, name: row.name, changes: plan.changes }, season?.team_color ?? null) : null;
+    if (msg) await sendPush(db, msg);
+  } catch (err: any) { console.warn('[plugin] profile push failed:', err.message); }
+  // A new row beside a player of the save with the same surname may be one man twice — said on the plugin screen.
+  const surname = (n: string) => n.trim().split(/\s+/).pop()!.toLowerCase();
+  const similar = created ? known.filter((k) => k.playerId !== playerId && surname(k.name) === surname(row.name)).map((k) => k.name) : [];
+  return { kind: 'player_profile', status: 'done', player: row.name, created, changes: plan.changes, ...(similar.length ? { similar } : {}) };
+}
+
 const PLAYER_SQUAD_COLUMNS = new Set(['fm_id', 'full_name', 'shirt_number', 'position', 'secondary_positions']);
 
 /** Squad → First Team: shirt numbers, positions, FM ids and full names;
@@ -12251,7 +12484,11 @@ app.get('/api/saves/:id/squad-members', async (req, res) => {
       try { for (const id of String(JSON.parse(a.data_json ?? '{}').playerIds ?? '').split(',')) if (Number(id) > 0) ids.add(Number(id)); } catch { /* skip */ }
     }
     if (ids.size === 0) return res.json({ players: [], readAt: null });
-    const list = [...ids];
+    // FM's squad list keeps a loaned-out player: one who left without playing here isn't "not played yet".
+    const { awayWithoutPlaying } = await import('./src/pushTriggers.js');
+    const away = await awayWithoutPlaying(db, saveId, [...ids]).catch(() => new Set<number>());
+    const list = [...ids].filter((id) => !away.has(id));
+    if (list.length === 0) return res.json({ players: [], readAt: stored?.updated_at ?? null });
     const players = await db.all(
       `SELECT id, name, position, shirt_number, birth_date, fm_id, is_regen, retired FROM players WHERE id IN (${list.map(() => '?').join(',')}) ORDER BY name`,
       ...list,
@@ -12264,8 +12501,22 @@ app.get('/api/saves/:id/squad-members', async (req, res) => {
 
 async function importSquadScreen(target: PluginTarget, squad: Squad) {
   const saveId = await saveIdOfSeason(target);
+  // The list names its club (FM27): another club's is never ours, whoever is in it.
+  const ourClub = (await ourSeasonTeam(target.seasonId))?.team_name ?? null;
+  if (squad.team && ourClub && clubKey(squad.team) !== clubKey(ourClub)) {
+    return { kind: 'squad', status: 'skipped', reason: `${squad.team}'s squad, not ours`, players: squad.players.length };
+  }
+  // Another club's squad list (FM27 marks every list "human"): told by its players, never stored.
+  const played = await db.all(
+    `SELECT DISTINCT p.fm_id FROM players p JOIN match_player_stats mps ON mps.player_id = p.id JOIN matches m ON m.id = mps.match_id
+     WHERE p.fm_id IS NOT NULL AND m.season_id IN (SELECT s.id FROM seasons s JOIN tenures t ON t.id = s.tenure_id WHERE t.save_id = ?)`, saveId ?? -1,
+  ) as any[];
+  if (!squadLooksOurs(squad.players.map((p) => p.fmId), new Set(played.map((r) => Number(r.fm_id))))) {
+    return { kind: 'squad', status: 'skipped', reason: 'another club\'s squad', players: squad.players.length };
+  }
   const known = await saveKnownPlayers(target, saveId, squad.players.map((p) => p.fmId));
   const plan = planSquad(squad.players, known);
+  for (const o of plan.otherIds) await rememberFmAlias(o.playerId, o.fmId);
   for (const u of plan.updates) {
     const cols = Object.keys(u.set).filter((c) => PLAYER_SQUAD_COLUMNS.has(c));
     if (u.set.fm_id != null) {
@@ -12325,12 +12576,23 @@ async function importTransfersScreen(target: PluginTarget, history: TransferHist
   const seasonLabel = seasonName ?? history.season;
   const known = await saveKnownPlayers(target, saveId);
   const pairs = matchPlayers(history.transfers, known);
+  // FM27's Transfer History names no club: another club's list is never stored as ours.
+  const ourTeam = (await ourSeasonTeam(target.seasonId))?.team_name ?? null;
+  if (!transfersLookOurs(history.transfers, pairs.size, known.length, (c) => !!ourTeam && clubKey(c) === clubKey(ourTeam))) {
+    return { kind: 'transfers', status: 'skipped', reason: "another club's transfer list", read: history.transfers.length };
+  }
   const existing: KnownTransfer[] = (await db.all(
-    'SELECT player_id, transfer_type, club, season_id, season_label FROM player_transfers WHERE save_id = ? OR save_id IS NULL', saveId ?? -1,
-  ) as any[]).map((r) => ({ playerId: Number(r.player_id), transferType: r.transfer_type ?? '', club: r.club ?? null, seasonId: r.season_id != null ? Number(r.season_id) : null, seasonLabel: r.season_label ?? null }));
+    'SELECT id, player_id, transfer_type, club, season_id, season_label, fee, save_id FROM player_transfers WHERE save_id = ? OR save_id IS NULL', saveId ?? -1,
+  ) as any[]).map((r) => ({
+    playerId: Number(r.player_id), transferType: r.transfer_type ?? '', club: r.club ?? null, seasonId: r.season_id != null ? Number(r.season_id) : null, seasonLabel: r.season_label ?? null,
+    id: Number(r.id), fee: r.fee ?? null, saveId: r.save_id != null ? Number(r.save_id) : null,
+  }));
 
+  const saveRow = saveId ? await db.get('SELECT game_version FROM saves WHERE id = ?', saveId) as any : null;
+  const feeRate = gameVersionOf({ game_version: saveRow?.game_version ?? null }) === 'FM27' ? FM_FEE_RATE : 1;
   const inserted: Array<{ id: number; t: TransferHistory['transfers'][number] }> = [];
   const skipped: string[] = [];
+  const feesRewritten: string[] = [];
   for (const [i, t] of history.transfers.entries()) {
     let playerId = pairs.get(i) ?? null;
     if (playerId == null) {
@@ -12338,8 +12600,21 @@ async function importTransfersScreen(target: PluginTarget, history: TransferHist
       if (!r) { skipped.push(t.name); continue; }
       playerId = r.id;
     }
-    if (isKnownTransfer(t, playerId, seasonId, seasonLabel, existing)) continue;
-    const fee = formatScreenFee(t.fee);
+    // As FM shows it — FM27 holds £ and shows € — the number the in-game Tracker shows too.
+    const fee = shownScreenFee(t.fee, feeRate);
+    const knownRow = findKnownTransfer(t, playerId, seasonId, seasonLabel, existing);
+    if (knownRow) {
+      // A fee kept from an earlier read (another rate / rounding) is written again as FM shows it now.
+      const rewrite = feeToRewrite(knownRow, saveId, fee);
+      if (rewrite) {
+        const col = t.direction === 'in' ? 'transfer_fee' : 'departure_fee';
+        await db.run('UPDATE player_transfers SET fee = ? WHERE id = ?', rewrite, knownRow.id);
+        await db.run(`UPDATE players SET ${col} = ? WHERE id = ? AND ${col} = ?`, rewrite, playerId, knownRow.fee);
+        knownRow.fee = rewrite;
+        feesRewritten.push(t.name);
+      }
+      continue;
+    }
     const r = await db.run(
       'INSERT INTO player_transfers (player_id, season_id, season_label, transfer_type, club, fee, save_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
       playerId, seasonId, seasonLabel, t.type, t.club, fee, saveId,
@@ -12351,7 +12626,7 @@ async function importTransfersScreen(target: PluginTarget, history: TransferHist
         await db.run(db.isPg ? 'INSERT INTO known_clubs (name) VALUES (?) ON CONFLICT (name) DO NOTHING' : 'INSERT OR IGNORE INTO known_clubs (name) VALUES (?)', t.club);
       } catch {}
     }
-    for (const [col, val] of Object.entries(playerTransferFields(t, seasonId))) {
+    for (const [col, val] of Object.entries(playerTransferFields(t, seasonId, feeRate))) {
       if (val == null) continue;
       const empty = col === 'signed_season_id' ? `${col} IS NULL` : `(${col} IS NULL OR ${col} = '')`;
       await db.run(`UPDATE players SET ${col} = ? WHERE id = ? AND ${empty}`, val, playerId);
@@ -12375,45 +12650,31 @@ async function importTransfersScreen(target: PluginTarget, history: TransferHist
       }
     } catch (err: any) { console.warn('[plugin] transfer push failed:', err.message); }
   }
+  // A player who just went out on loan without playing here leaves the birth-date alert.
+  try {
+    const { sweepResolvedBirthDatePushes } = await import('./src/pushTriggers.js');
+    await sweepResolvedBirthDatePushes(db);
+  } catch (err: any) { console.warn('[plugin] birth-date sweep failed:', err.message); }
   return {
     kind: 'transfers', status: 'done', season: seasonLabel, seasonId, read: history.transfers.length,
     added: inserted.map((x) => ({ name: x.t.name, type: x.t.type, club: x.t.club, fee: x.t.fee })), ...(skipped.length ? { skipped } : {}),
+    ...(feesRewritten.length ? { feesRewritten } : {}),
   };
 }
 
 /** One knockout round (FM shows one stage at a time) merged into the
  *  competition's stored tree, then saved and diffed like a whole tree. */
 async function importKnockoutScreen(target: PluginTarget, round: KnockoutRound, eventId?: string) {
-  // A UEFA round, or a domestic cup's (FM's "Gvia HaMedina" → State Cup)
-  // from its 32-team round on — the bracket the app draws for cups.
-  const uefa = uefaCompetition(round.competition);
-  const cupName = uefa ? null : normalizeCompetition(String(round.competition ?? '').trim());
-  const competition = uefa ?? (isCupCompetition(cupName) ? cupName : null);
-  const key = uefa ? knockoutRoundKey(round.stage) : cupRoundKey(round.stage, round.ties.length);
-  if (!competition) return { kind: 'knockout', status: 'skipped', reason: `not a knockout competition the app tracks (${round.competition ?? '?'} / ${round.stage ?? '?'})` };
-  if (!key) {
-    return { kind: 'knockout', status: 'skipped', reason: uefa
-      ? `not a UEFA knockout round the app knows (${round.competition ?? '?'} / ${round.stage ?? '?'})`
-      : `${competition}: ${round.stage ?? 'this round'} (${round.ties.length} ties) is before the 32-team bracket` };
-  }
+  const screen = knockoutScreenRound(round, normalizeCompetition);
+  if ('skip' in screen) return { kind: 'knockout', status: 'skipped', reason: screen.skip };
+  const { competition, key } = screen;
   const stored = await db.all(
     `SELECT kt.* FROM knockout_ties kt JOIN knockout_brackets kb ON kb.id = kt.bracket_id
      WHERE kb.season_id = ? AND kb.competition = ? ORDER BY kt.round_key, kt.slot`,
     target.seasonId, competition,
   ) as any[];
-  // Home side = leg-1 host (the app's leg convention). The screen shows one
-  // leg's score, not which leg, so only the aggregate and winner are kept.
-  const ties = [
-    ...stored.filter((t) => t.round_key !== key),
-    ...round.ties.map((t) => ({
-      round_key: key, home_team: t.home, away_team: t.away,
-      // A cup tie is one match: its score is the tie's (FM shows an
-      // aggregate only for two-legged ties).
-      ...(uefa || t.aggregateHome != null ? {} : { leg1_home_score: t.homeScore, leg1_away_score: t.awayScore }),
-      agg_home: t.aggregateHome ?? (uefa ? null : t.homeScore), agg_away: t.aggregateAway ?? (uefa ? null : t.awayScore),
-      winner_team: t.winner === 'home' ? t.home : t.winner === 'away' ? t.away : null,
-    })),
-  ];
+  // This round replaces its stored copy; the other rounds stay.
+  const ties = [...stored.filter((t) => t.round_key !== key), ...screen.ties];
   const payload = { eventId, seasonId: target.seasonId, competition, stage: round.stage, ties };
   const rec = await recordPluginEvent('knockout_bracket', payload, target);
   if (rec.existing) return { kind: 'knockout', status: rec.existing.status, inboxId: rec.id, duplicateEvent: true };
@@ -12454,6 +12715,43 @@ pluginRouter.get('/inbox/:id', async (req, res) => {
 /** A marker that changes whenever the plugin brought something in (an
  *  inbox row, the schedule tile) — the open app polls it and refreshes
  *  what's on screen when it moves (usePluginLiveRefresh). */
+// The "Match Data" panel on FM's Team Selection screen (plugin 0.10,
+// MatchPreview.cs): the plugin names the next opponent and the venue, the
+// server answers with ready-to-draw rows (src/gamePanel.ts) for the save's
+// active season.
+async function pluginPreMatch(req: express.Request): Promise<{ status: number; body: any }> {
+  const src = req.query;
+  const opponent = typeof src.opponent === 'string' ? src.opponent.trim().slice(0, 120) : '';
+  if (!opponent) return { status: 400, body: { error: 'opponent required' } };
+  const venue = src.venue === 'home' || src.venue === 'away' || src.venue === 'neutral' ? String(src.venue) : null;
+  const target = await resolvePluginTarget({ save: typeof src.save === 'string' ? src.save : undefined }, req.headers['user-agent']);
+  if ('error' in target) return { status: 409, body: { error: target.error } };
+  const data = await preMatchData(target.seasonId, opponent, venue);
+  if (!data) return { status: 404, body: { error: 'Season not found' } };
+  return {
+    status: 200,
+    body: {
+      seasonId: target.seasonId,
+      panel: preMatchPanel({
+        opponent: data.opponent, ourTeam: data.ourTeam, venue, report: data.report, prediction: data.prediction,
+        milestones: data.milestones, realWorld: data.realWorld, allSavesRecord: data.allSaves.record,
+      }),
+      // The panel's "All saves" view: the same club against them in every save.
+      allSavesPanel: crossSavePanel({ ourTeam: data.ourTeam, opponent: data.opponent, history: data.allSaves, realWorld: data.realWorld }),
+    },
+  };
+}
+
+pluginRouter.get('/pre-match', async (req, res) => {
+  try {
+    const out = await pluginPreMatch(req);
+    res.status(out.status).json(out.body);
+  } catch (err: any) {
+    console.error('[plugin/pre-match]', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 pluginRouter.get('/activity/latest', async (_req, res) => {
   try {
     const inbox = await db.get('SELECT MAX(id) AS id, MAX(processed_at) AS at FROM plugin_inbox') as any;
@@ -13257,62 +13555,524 @@ app.get('/api/seasons/:id/upcoming-fixtures', async (req, res) => {
 // the season's club spell, their scorers against us, where they stand in
 // the latest league table, their managers / formations against us and our
 // best players against them (src/preMatchReport.ts).
+// The pre-match picture of one opponent for one season — the app's
+// PreMatchSheet and the in-game panel (/api/plugin/pre-match) both read it:
+// head-to-head (src/preMatchReport.ts), the forecast and the milestones
+// within reach (src/matchPrediction.ts).
+type PreMatchData = {
+  opponent: string;
+  ourTeam: string;
+  seasonName: string | null;
+  report: ReturnType<typeof buildPreMatchReport>;
+  prediction: MatchPrediction | null;
+  milestones: Array<NearMilestone & { text: string }>;
+  theirTable: TableLine | null;
+  ourTable: TableLine | null;
+  /** This club against this opponent in every save (src/crossSaveHistory.ts). */
+  allSaves: CrossSaveHistory;
+  /** The real-world all-time record, when one is stored (src/realH2h.ts). */
+  realWorld: (RealH2h & { is_user_edited: number }) | null;
+};
+
+/**
+ * One club against one opponent across every save the user managed that
+ * club in — FM26 and FM27 saves alike (tenures matched by clubKey).
+ */
+async function crossSaveHistoryFor(ourTeam: string, opponent: string): Promise<CrossSaveHistory> {
+  const tenures = (await db.all(
+    'SELECT t.id, t.save_id, t.team_name, sv.name AS save_name, sv.game_version FROM tenures t JOIN saves sv ON sv.id = t.save_id',
+  ) as any[]).filter((t) => clubKey(t.team_name) === clubKey(ourTeam));
+  const saves = [...new Map(tenures.map((t) => [Number(t.save_id), {
+    id: Number(t.save_id), name: String(t.save_name ?? `Save ${t.save_id}`), gameVersion: gameVersionOf({ game_version: t.game_version }),
+  }])).values()];
+  const tenureSave = new Map(tenures.map((t) => [Number(t.id), Number(t.save_id)]));
+  const ids = [...tenureSave.keys()];
+  const rows = ids.length ? await db.all(
+    `SELECT m.id, m.opponent, m.competition, m.venue, m.match_date, m.goals_for, m.goals_against, m.created_at,
+            s.name AS season_name, s.tenure_id
+     FROM matches m JOIN seasons s ON s.id = m.season_id
+     WHERE s.tenure_id IN (${ids.map(() => '?').join(', ')})`,
+    ...ids,
+  ) as any[] : [];
+  const meetings = rows
+    .filter((m) => clubKey(m.opponent) === clubKey(opponent))
+    .map((m) => ({
+      id: Number(m.id), saveId: tenureSave.get(Number(m.tenure_id))!, season_name: m.season_name ?? null,
+      competition: m.competition ?? null, venue: m.venue ?? null, match_date: m.match_date ?? null,
+      goals_for: Number(m.goals_for) || 0, goals_against: Number(m.goals_against) || 0,
+      created_at: m.created_at == null ? null : String(m.created_at instanceof Date ? m.created_at.toISOString() : m.created_at),
+    }));
+  const matchIds = meetings.map((m) => m.id);
+  const players = matchIds.length ? (await db.all(
+    `SELECT mps.match_id, p.name, mps.goals, mps.assists
+     FROM match_player_stats mps JOIN players p ON p.id = mps.player_id
+     WHERE mps.match_id IN (${matchIds.map(() => '?').join(', ')})`,
+    ...matchIds,
+  ) as any[]).map((r) => ({ match_id: Number(r.match_id), name: r.name, goals: Number(r.goals) || 0, assists: Number(r.assists) || 0 })) : [];
+  const inMeetings = new Set(matchIds);
+  const theirGoals = [];
+  for (const sid of new Set(meetings.map((m) => m.saveId))) {
+    theirGoals.push(...(await oppositionGoalsOfSave(sid)).filter((g) => inMeetings.has(g.matchId)));
+  }
+  return buildCrossSaveHistory({ saves, meetings, players, theirGoals, opponentKey: clubKey(opponent) });
+}
+
+async function readAiText(kind: string, refKey: string): Promise<{ body: string; created_at: string | null } | null> {
+  return (await db.get('SELECT body, created_at FROM ai_texts WHERE kind = ? AND ref_key = ?', kind, refKey) as any) ?? null;
+}
+
+async function writeAiText(kind: string, refKey: string, body: string): Promise<void> {
+  await db.run(
+    'INSERT INTO ai_texts (kind, ref_key, body) VALUES (?, ?, ?) ON CONFLICT (kind, ref_key) DO UPDATE SET body = excluded.body, created_at = CURRENT_TIMESTAMP',
+    kind, refKey, body,
+  );
+}
+
+async function preMatchData(seasonId: number, opponentIn: string, venueIn: string | null): Promise<PreMatchData | null> {
+  const season = await db.get(
+    'SELECT s.tenure_id, s.team_name, s.name, t.save_id, t.team_name AS tenure_team FROM seasons s LEFT JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?',
+    seasonId,
+  ) as any;
+  if (!season) return null;
+  const opponent = opponentIn.trim();
+  const key = canonOpp(opponent);
+  const venue = venueIn === 'home' || venueIn === 'away' || venueIn === 'neutral' ? venueIn : null;
+  const ourTeam = season.team_name || season.tenure_team || 'our club';
+
+  const all = await db.all(
+    `SELECT m.id, m.season_id, m.opponent, m.match_date, m.competition, m.venue, m.goals_for, m.goals_against,
+            m.opponent_manager, m.opponent_formation, s.name AS season_name
+     FROM matches m JOIN seasons s ON s.id = m.season_id
+     WHERE s.tenure_id = ?`,
+    season.tenure_id,
+  ) as any[];
+  const norm = all.map((m) => ({ ...m, id: Number(m.id), goals_for: Number(m.goals_for) || 0, goals_against: Number(m.goals_against) || 0 }));
+  const meetings = norm.filter((m) => clubKey(m.opponent) === clubKey(opponent));
+  const ids = meetings.map((m) => m.id);
+  const oldestFirst = (a: any, b: any) => (a.match_date ?? '').localeCompare(b.match_date ?? '') || a.id - b.id;
+  const ours = norm.filter((m) => Number(m.season_id) === seasonId).sort(oldestFirst);
+
+  const players = ids.length > 0 ? (await db.all(
+    `SELECT mps.match_id, p.name, mps.goals, mps.assists, mps.rating
+     FROM match_player_stats mps JOIN players p ON p.id = mps.player_id
+     WHERE mps.match_id IN (${ids.map(() => '?').join(', ')})`,
+    ...ids,
+  ) as any[]).map((r) => ({ ...r, match_id: Number(r.match_id), rating: r.rating == null ? null : Number(r.rating) })) : [];
+
+  const inMeetings = new Set(ids);
+  const theirGoals = season.save_id ? (await oppositionGoalsOfSave(Number(season.save_id))).filter((g) => inMeetings.has(g.matchId)) : [];
+
+  const snap = await db.get(
+    'SELECT id FROM league_table_snapshots WHERE season_id = ? AND competition IS NULL ORDER BY matches_played_at_upload DESC, id DESC LIMIT 1',
+    seasonId,
+  ) as any;
+  const entries = snap ? await db.all(
+    'SELECT team_name, position, points, matches_played, wins, draws, losses, goals_for, goals_against FROM league_table_entries WHERE snapshot_id = ?',
+    snap.id,
+  ) as any[] : [];
+  const line = (k: string | null): TableLine | null => {
+    const e = k ? entries.find((x) => clubKey(x.team_name) === clubKey(k)) : null;
+    return e ? {
+      position: Number(e.position), played: Number(e.matches_played) || 0, wins: Number(e.wins) || 0, draws: Number(e.draws) || 0,
+      losses: Number(e.losses) || 0, goalsFor: Number(e.goals_for) || 0, goalsAgainst: Number(e.goals_against) || 0, points: Number(e.points) || 0,
+    } : null;
+  };
+  const theirTable = line(key);
+  const ourTable = line(ourTeam ? canonOpp(ourTeam) : null);
+
+  const report = buildPreMatchReport({
+    meetings,
+    players,
+    theirScorers: scorersAgainst(theirGoals, clubKey(opponent)),
+    venue,
+    theirRow: theirTable ? { position: theirTable.position, points: theirTable.points, played: theirTable.played } : null,
+    ourRow: ourTable ? { position: ourTable.position, points: ourTable.points, played: ourTable.played } : null,
+  });
+
+  // No forecast from nothing: under 3 matches this season, no meeting and no table row of theirs
+  // leaves only the home / away baseline (an away trip to a lower-league side read "45% loss").
+  const prediction = ours.length < 3 && meetings.length === 0 && !theirTable ? null : predictMatch({
+    ours,
+    theirRow: theirTable,
+    leagueRows: entries.map((e) => ({ played: Number(e.matches_played) || 0, goalsFor: Number(e.goals_for) || 0, goalsAgainst: Number(e.goals_against) || 0 })),
+    meetings,
+    venue,
+  });
+
+  // Career totals with this save for everyone who has played this season.
+  let milestones: PreMatchData['milestones'] = [];
+  if (season.save_id) {
+    const totals = await db.all(
+      `SELECT p.name, COALESCE(SUM(mps.goals), 0) AS goals, COALESCE(SUM(mps.assists), 0) AS assists, COUNT(DISTINCT mps.match_id) AS apps
+       FROM match_player_stats mps
+       JOIN players p ON p.id = mps.player_id
+       JOIN matches m ON m.id = mps.match_id
+       JOIN seasons s ON s.id = m.season_id
+       JOIN tenures t ON t.id = s.tenure_id
+       WHERE t.save_id = ? AND mps.player_id IN (
+         SELECT mps2.player_id FROM match_player_stats mps2 JOIN matches m2 ON m2.id = mps2.match_id WHERE m2.season_id = ?
+       )
+       GROUP BY p.name`,
+      Number(season.save_id), seasonId,
+    ) as any[];
+    milestones = nearMilestones(totals.map((r) => ({ name: r.name, goals: Number(r.goals) || 0, assists: Number(r.assists) || 0, apps: Number(r.apps) || 0 })))
+      .map((m) => ({ ...m, text: describeMilestone(m) }));
+  }
+
+  return {
+    opponent,
+    ourTeam,
+    seasonName: season.name ?? null,
+    report,
+    prediction,
+    milestones,
+    theirTable,
+    ourTable,
+    allSaves: await crossSaveHistoryFor(ourTeam, opponent),
+    realWorld: await realH2hFor(ourTeam, opponent),
+  };
+}
+
+// The real-world head-to-head records (src/realH2h.ts). PUT stores the
+// user's own figures for one pair (marked edited, so the seed keeps off).
+// The editor page's behaviour, its own same-origin file (the production
+// CSP blocks inline scripts). Registered before the page route.
+// Everything the standalone in-game plugin (plugin/FMMatchData) needs to
+// start from what the app already has — saved once from the browser and
+// dropped into the plugin's data folder as import.json. Same shapes as the
+// plugin's Core/Store.cs (AppExport): saves, every match of the club you
+// managed in each — with everything it carries (src/offlineExport.ts:
+// ratings, minutes, cards, FM numbers, team stats, goals with minutes and
+// assisters, their goals and players) — and the real-world records (your
+// edits included). A match the plugin
+// recorded keeps its "fm-<FM match id>" id, so a re-import never doubles it.
+app.get('/api/offline-export', async (_req, res) => {
+  try {
+    const saves = await db.all(
+      `SELECT sv.id, sv.name, sv.game_version, t.team_name FROM saves sv LEFT JOIN tenures t ON t.id = sv.current_tenure_id ORDER BY sv.id`,
+    ) as any[];
+    const matches = await db.all(
+      `SELECT m.id, m.fm_match_id, m.opponent, m.competition, m.match_date, m.venue, m.goals_for, m.goals_against, m.created_at,
+              m.stadium, m.opponent_manager, m.attendance, m.weather, m.fm_potm, m.fm_potm_rating, m.fm_team_stats, m.fm_opposition_players,
+              s.name AS season_name, t.team_name, t.save_id
+       FROM matches m JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id
+       ORDER BY m.id`,
+    ) as any[];
+    const players = await db.all(
+      `SELECT mps.match_id, p.name, p.fm_id, mps.goals, mps.assists, mps.rating, mps.yellow_cards, mps.red_cards, mps.position,
+              mps.minutes_played, mps.started, mps.sub_on_minute, mps.sub_off_minute, mps.yellow_card_minute, mps.red_card_minute, mps.fm_stats
+       FROM match_player_stats mps JOIN players p ON p.id = mps.player_id ORDER BY mps.id`,
+    ) as any[];
+    const goals = await db.all(
+      `SELECT g.match_id, g.minute, g.is_own_goal, g.is_penalty, g.og_player_name, p.name AS scorer, a.name AS assist
+       FROM match_goals g LEFT JOIN players p ON p.id = g.player_id LEFT JOIN players a ON a.id = g.assist_player_id
+       ORDER BY g.match_id, g.minute, g.id`,
+    ) as any[];
+    const theirs = await db.all('SELECT match_id, scorer_name, minute, is_penalty FROM match_opposition_goals ORDER BY match_id, minute') as any[];
+    const group = <T,>(rows: any[], map: (r: any) => T) => {
+      const out = new Map<number, T[]>();
+      for (const r of rows) {
+        const k = Number(r.match_id);
+        if (!out.has(k)) out.set(k, []);
+        out.get(k)!.push(map(r));
+      }
+      return out;
+    };
+    const byMatch = group(players, exportPlayer);
+    const goalsByMatch = group(goals, exportGoal);
+    const theirByMatch = group(theirs, (g) => ({ scorer: String(g.scorer_name ?? ''), minute: Number(g.minute) || 0, penalty: Number(g.is_penalty) === 1 || g.is_penalty === true }));
+    const iso = (v: unknown) => (v == null ? undefined : v instanceof Date ? v.toISOString() : String(v));
+    const snapshots = await db.all(
+      `SELECT ls.id, ls.matches_played_at_upload, ls.label, ls.competition, ls.uploaded_at, s.name AS season_name, s.league_name, t.save_id
+       FROM league_table_snapshots ls JOIN seasons s ON s.id = ls.season_id JOIN tenures t ON t.id = s.tenure_id ORDER BY ls.id`,
+    ) as any[];
+    const entries = await db.all('SELECT * FROM league_table_entries ORDER BY snapshot_id, position') as any[];
+    const brackets = await db.all(
+      `SELECT kb.id, kb.season_id, kb.competition, s.name AS season_name, t.save_id
+       FROM knockout_brackets kb JOIN seasons s ON s.id = kb.season_id JOIN tenures t ON t.id = s.tenure_id ORDER BY kb.id`,
+    ) as any[];
+    const ties = await db.all('SELECT * FROM knockout_ties ORDER BY bracket_id, round_key, slot') as any[];
+    const body = {
+      exportedAt: new Date().toISOString(),
+      saves: saves.map((s) => ({ key: `app-${s.id}`, name: String(s.name ?? `Save ${s.id}`), gameVersion: gameVersionOf(s), club: s.team_name ?? '' })),
+      matches: matches.map((m) => ({
+        id: m.fm_match_id ? `fm-${m.fm_match_id}` : `app-${m.id}`,
+        saveKey: `app-${m.save_id}`,
+        club: m.team_name ?? '',
+        opponent: m.opponent,
+        competition: m.competition ?? undefined,
+        season: m.season_name ?? undefined,
+        date: m.match_date ? String(m.match_date).slice(0, 10) : undefined,
+        venue: m.venue === 'away' || m.venue === 'neutral' ? m.venue : 'home',
+        goalsFor: Number(m.goals_for) || 0,
+        goalsAgainst: Number(m.goals_against) || 0,
+        players: byMatch.get(Number(m.id)) ?? [],
+        theirScorers: (theirByMatch.get(Number(m.id)) ?? []).map((g) => g.scorer),
+        source: 'app',
+        recordedAt: iso(m.created_at),
+        ...exportMatchExtras(m),
+        goals: goalsByMatch.get(Number(m.id)),
+        theirGoals: theirByMatch.get(Number(m.id)),
+      })),
+      real: await db.all(`SELECT team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited FROM real_h2h ORDER BY team_name, opponent`),
+      tables: exportTables(snapshots, entries, isCupCompetition),
+      brackets: exportBrackets(brackets, ties),
+      hallOfFame: exportHallOfFame(await db.all('SELECT * FROM hall_of_fame ORDER BY team_name, sort_order, id') as any[]),
+      players: exportPlayerProfiles(await db.all(
+        'SELECT name, full_name, fm_id, birth_date, position, secondary_positions, shirt_number, nation, second_nation FROM players ORDER BY name',
+      ) as any[]),
+    };
+    res.setHeader('Content-Disposition', 'attachment; filename="import.json"');
+    res.json(body);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/real-h2h/editor.js', (_req, res) => {
+  res.type('application/javascript; charset=utf-8').setHeader('Cache-Control', 'no-store');
+  res.send(REAL_H2H_PAGE_SCRIPT);
+});
+
+/** Everything the editor page shows (src/realH2hPage.ts): per club you
+ *  manage, its records with the FM meetings across every save, and the
+ *  opponents met in FM that have no real record yet. */
+async function realH2hEditorData(): Promise<EditorData> {
+  const k = (name: string) => h2hKey(clubKey, name);
+  const n = (v: unknown) => (v == null ? null : Number(v));
+  const rows = (await db.all(`SELECT team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited, updated_at FROM real_h2h`) as any[])
+    .map((r) => ({
+      ...r, played: n(r.played), wins: n(r.wins), draws: n(r.draws), losses: n(r.losses),
+      goals_for: n(r.goals_for), goals_against: n(r.goals_against), is_user_edited: Number(r.is_user_edited) || 0,
+    }));
+  const tenures = await db.all('SELECT id, team_name FROM tenures WHERE team_name IS NOT NULL') as any[];
+  const matches = await db.all(
+    'SELECT m.opponent, m.competition, m.goals_for, m.goals_against, s.tenure_id FROM matches m JOIN seasons s ON s.id = m.season_id',
+  ) as any[];
+  const teamOfTenure = new Map(tenures.map((t) => [Number(t.id), String(t.team_name)]));
+  // club key → display name, FM tallies per opponent key
+  const clubs = new Map<string, { team: string; fm: Map<string, { opponent: string; played: number; wins: number; draws: number; losses: number; domestic: boolean }> }>();
+  // UEFA / European competitions — those opponents are listed apart from the domestic ones.
+  const european = (comp: unknown) => /champions league|europa|conference|uefa|ליגת האלופות|הליגה האירופית|קונפרנס/i.test(String(comp ?? ''));
+  const club = (team: string) => {
+    const key = k(team);
+    if (!clubs.has(key)) clubs.set(key, { team, fm: new Map() });
+    return clubs.get(key)!;
+  };
+  for (const t of tenures) club(String(t.team_name));
+  for (const r of rows) club(r.team_name);
+  for (const m of matches) {
+    const team = teamOfTenure.get(Number(m.tenure_id));
+    if (!team || !m.opponent) continue;
+    const c = club(team);
+    const ok = k(m.opponent);
+    const e = c.fm.get(ok) ?? { opponent: canonOpp(m.opponent), played: 0, wins: 0, draws: 0, losses: 0, domestic: false };
+    if (!european(m.competition)) e.domestic = true;
+    const gf = Number(m.goals_for) || 0, ga = Number(m.goals_against) || 0;
+    e.played++;
+    if (gf > ga) e.wins++; else if (gf < ga) e.losses++; else e.draws++;
+    c.fm.set(ok, e);
+  }
+  const seeded = new Set(REAL_H2H_SEED.map((r) => `${k(r.team_name)}|${k(r.opponent)}`));
+  const out: EditorClub[] = [];
+  for (const [ck, c] of clubs) {
+    const records = rows
+      .filter((r) => k(r.team_name) === ck)
+      .map((r) => {
+        const fm = c.fm.get(k(r.opponent)) ?? null;
+        const rec = fm ? { played: fm.played, wins: fm.wins, draws: fm.draws, losses: fm.losses, goalsFor: 0, goalsAgainst: 0 } : null;
+        // Goals aren't tallied here, so the combined total carries none.
+        const card = realWorldCard({ ...r, goals_for: r.goals_for, goals_against: r.goals_against }, rec);
+        if (card?.combined) card.combined.goals = null;
+        return { row: r, card, fm: fm && { played: fm.played, wins: fm.wins, draws: fm.draws, losses: fm.losses }, seeded: seeded.has(`${ck}|${k(r.opponent)}`) };
+      })
+      .sort((a, b) => (b.card?.played ?? 0) - (a.card?.played ?? 0) || a.row.opponent.localeCompare(b.row.opponent));
+    const have = new Set(records.map((r) => k(r.row.opponent)));
+    const missing = [...c.fm.entries()]
+      .filter(([ok]) => !have.has(ok) && ok !== ck)
+      .map(([, v]) => ({ opponent: v.opponent, played: v.played, european: !v.domestic }))
+      .sort((a, b) => b.played - a.played || a.opponent.localeCompare(b.opponent));
+    if (records.length || missing.length) out.push({ team: c.team, records, missing });
+  }
+  out.sort((a, b) => b.records.length - a.records.length || a.team.localeCompare(b.team));
+  const suggestions = [...new Set([
+    ...KNOWN_CLUBS_SEED.filter((c) => c.country === 'Israel').map((c) => c.name),
+    ...[...clubs.values()].flatMap((c) => [...c.fm.values()].map((v) => v.opponent)),
+  ])].sort((a, b) => a.localeCompare(b));
+  return { clubs: out, suggestions };
+}
+
+// Every real-world record: an editor page in a browser (src/realH2hPage.ts),
+// the raw rows to fetch; ?format=html / ?format=json forces either.
+app.get('/api/real-h2h', async (req, res) => {
+  try {
+    const forced = typeof req.query.format === 'string' ? req.query.format : null;
+    const wantsHtml = forced === 'html' || (forced !== 'json' && req.accepts(['json', 'html']) === 'html');
+    if (wantsHtml) return res.type('text/html; charset=utf-8').send(renderRealH2hPage(await realH2hEditorData()));
+    res.json({ rows: await db.all(`SELECT id, team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited, updated_at FROM real_h2h ORDER BY team_name, opponent`) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Back to the researched figure (src/realH2hSeed.ts) — or, for a pair the
+// research doesn't have, the row is deleted.
+app.post('/api/real-h2h/reset', async (req, res) => {
+  try {
+    const team = typeof req.body?.team_name === 'string' ? req.body.team_name.trim() : '';
+    const opponent = typeof req.body?.opponent === 'string' ? req.body.opponent.trim() : '';
+    if (!team || !opponent) return res.status(400).json({ error: 'team_name and opponent required' });
+    const existing = await realH2hFor(team, opponent);
+    if (!existing) return res.status(404).json({ error: 'No record for that pair' });
+    const k = (x: string) => h2hKey(clubKey, x);
+    const seed = REAL_H2H_SEED.find((r) => k(r.team_name) === k(team) && k(r.opponent) === k(opponent));
+    if (seed) {
+      await db.run(
+        `UPDATE real_h2h SET ${REAL_H2H_FIELDS.map((f) => `${f} = ?`).join(', ')}, is_user_edited = 0, updated_at = CURRENT_TIMESTAMP WHERE team_name = ? AND opponent = ?`,
+        ...REAL_H2H_FIELDS.map((f) => seed[f]), existing.team_name, existing.opponent,
+      );
+      return res.json({ reset: true, realWorld: await realH2hFor(team, opponent) });
+    }
+    await db.run('DELETE FROM real_h2h WHERE team_name = ? AND opponent = ?', existing.team_name, existing.opponent);
+    res.json({ deleted: true });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// One pair, for the club page: the real record and this club's FM
+// meetings with that opponent across every save (real + FM on the page).
+app.get('/api/real-h2h/for', async (req, res) => {
+  try {
+    const team = typeof req.query.team === 'string' ? req.query.team.trim().slice(0, 120) : '';
+    const opponent = typeof req.query.opponent === 'string' ? req.query.opponent.trim().slice(0, 120) : '';
+    if (!team || !opponent) return res.status(400).json({ error: 'team and opponent required' });
+    res.json({
+      realWorld: await realH2hFor(team, opponent),
+      allSavesRecord: (await crossSaveHistoryFor(team, opponent)).record,
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/real-h2h', async (req, res) => {
+  try {
+    // A field the caller leaves out keeps its stored value (the app's
+    // Edit form doesn't send the source link or note).
+    const body = { ...(req.body ?? {}) };
+    if (typeof body.team_name === 'string' && typeof body.opponent === 'string') {
+      const before = await realH2hFor(body.team_name, body.opponent);
+      if (before) for (const f of ['scope', 'as_of', 'source_url', 'source_note'] as const) if (!(f in body)) body[f] = before[f];
+    }
+    const v = validateRealH2h(body);
+    if ('error' in v) return res.status(400).json({ error: v.error });
+    const r = v.row;
+    const existing = await realH2hFor(r.team_name, r.opponent);
+    if (existing) {
+      await db.run(
+        `UPDATE real_h2h SET ${REAL_H2H_FIELDS.map((f) => `${f} = ?`).join(', ')}, is_user_edited = 1, updated_at = CURRENT_TIMESTAMP WHERE team_name = ? AND opponent = ?`,
+        ...REAL_H2H_FIELDS.map((f) => r[f]), existing.team_name, existing.opponent,
+      );
+    } else {
+      await db.run(
+        `INSERT INTO real_h2h (team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited) VALUES (?, ?, ${REAL_H2H_FIELDS.map(() => '?').join(', ')}, 1)`,
+        r.team_name, r.opponent, ...REAL_H2H_FIELDS.map((f) => r[f]),
+      );
+    }
+    res.json({ realWorld: await realH2hFor(r.team_name, r.opponent) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/seasons/:id/pre-match', async (req, res) => {
   try {
     const seasonId = Number(req.params.id);
     const opponent = typeof req.query.opponent === 'string' ? req.query.opponent.trim().slice(0, 120) : '';
     if (!opponent) return res.status(400).json({ error: 'opponent required' });
     const venue = typeof req.query.venue === 'string' ? req.query.venue : null;
+    const data = await preMatchData(seasonId, opponent, venue);
+    if (!data) return res.status(404).json({ error: 'Season not found' });
+    res.json(data);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// The season column — a Hebrew newspaper piece on the season so far.
+// GET reads the stored one (or null); POST writes it anew with Claude.
+app.get('/api/seasons/:id/article', async (req, res) => {
+  try {
+    const row = await readAiText('season_article', String(Number(req.params.id)));
+    res.json({ article: row?.body ?? null, createdAt: row?.created_at ?? null });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/seasons/:id/article', async (req, res) => {
+  try {
+    if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: 'The season column needs ANTHROPIC_API_KEY on the server.' });
+    const seasonId = Number(req.params.id);
     const season = await db.get(
-      'SELECT s.tenure_id, s.team_name, t.save_id FROM seasons s LEFT JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?',
+      'SELECT s.id, s.name, s.team_name, s.league_name, s.is_ended, t.team_name AS tenure_team FROM seasons s LEFT JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?',
       seasonId,
     ) as any;
     if (!season) return res.status(404).json({ error: 'Season not found' });
-    const key = canonOpp(opponent);
-
-    const all = await db.all(
-      `SELECT m.id, m.opponent, m.match_date, m.competition, m.venue, m.goals_for, m.goals_against,
-              m.opponent_manager, m.opponent_formation, s.name AS season_name
-       FROM matches m JOIN seasons s ON s.id = m.season_id
-       WHERE s.tenure_id = ?`,
-      season.tenure_id,
-    ) as any[];
-    const meetings = all
-      .filter((m) => clubKey(m.opponent) === clubKey(opponent))
-      .map((m) => ({ ...m, id: Number(m.id), goals_for: Number(m.goals_for) || 0, goals_against: Number(m.goals_against) || 0 }));
-    const ids = meetings.map((m) => m.id);
-
-    const players = ids.length > 0 ? (await db.all(
-      `SELECT mps.match_id, p.name, mps.goals, mps.assists, mps.rating
-       FROM match_player_stats mps JOIN players p ON p.id = mps.player_id
-       WHERE mps.match_id IN (${ids.map(() => '?').join(', ')})`,
-      ...ids,
-    ) as any[]).map((r) => ({ ...r, match_id: Number(r.match_id), rating: r.rating == null ? null : Number(r.rating) })) : [];
-
-    const inMeetings = new Set(ids);
-    const theirGoals = season.save_id ? (await oppositionGoalsOfSave(Number(season.save_id))).filter((g) => inMeetings.has(g.matchId)) : [];
-
+    const team = season.team_name || season.tenure_team || 'the club';
+    const matches = (await db.all(
+      'SELECT id, opponent, competition, venue, match_date, goals_for, goals_against FROM matches WHERE season_id = ?',
+      seasonId,
+    ) as any[])
+      .map((m) => ({ ...m, id: Number(m.id), goals_for: Number(m.goals_for) || 0, goals_against: Number(m.goals_against) || 0 }))
+      .sort((a, b) => (a.match_date ?? '').localeCompare(b.match_date ?? '') || a.id - b.id);
+    if (matches.length === 0) return res.status(400).json({ error: 'No matches in this season yet — nothing to write about.' });
+    const players = (await db.all(
+      `SELECT p.name, COUNT(DISTINCT mps.match_id) AS apps, COALESCE(SUM(mps.goals), 0) AS goals, COALESCE(SUM(mps.assists), 0) AS assists,
+              AVG(CASE WHEN mps.rating > 0 THEN mps.rating END) AS avg_rating
+       FROM match_player_stats mps JOIN players p ON p.id = mps.player_id JOIN matches m ON m.id = mps.match_id
+       WHERE m.season_id = ?
+       GROUP BY p.name`,
+      seasonId,
+    ) as any[]).map((r) => ({
+      name: r.name, apps: Number(r.apps) || 0, goals: Number(r.goals) || 0, assists: Number(r.assists) || 0,
+      avgRating: r.avg_rating == null ? null : Math.round(Number(r.avg_rating) * 100) / 100,
+    }));
     const snap = await db.get(
       'SELECT id FROM league_table_snapshots WHERE season_id = ? AND competition IS NULL ORDER BY matches_played_at_upload DESC, id DESC LIMIT 1',
       seasonId,
     ) as any;
-    const entries = snap ? await db.all('SELECT team_name, position, points, matches_played FROM league_table_entries WHERE snapshot_id = ?', snap.id) as any[] : [];
-    const row = (k: string | null) => {
-      const e = k ? entries.find((x) => clubKey(x.team_name) === clubKey(k)) : null;
-      return e ? { position: Number(e.position), points: Number(e.points), played: Number(e.matches_played) } : null;
-    };
+    const entries = snap ? await db.all(
+      'SELECT team_name, position, points, matches_played, wins, draws, losses, goals_for, goals_against FROM league_table_entries WHERE snapshot_id = ?',
+      snap.id,
+    ) as any[] : [];
+    const ours = entries.find((e) => clubKey(e.team_name) === clubKey(canonOpp(team)));
+    const table: TableLine | null = ours ? {
+      position: Number(ours.position), played: Number(ours.matches_played) || 0, wins: Number(ours.wins) || 0, draws: Number(ours.draws) || 0,
+      losses: Number(ours.losses) || 0, goalsFor: Number(ours.goals_for) || 0, goalsAgainst: Number(ours.goals_against) || 0, points: Number(ours.points) || 0,
+    } : null;
+    const trophies = (await db.all('SELECT competition, result FROM season_trophies WHERE season_id = ?', seasonId) as any[])
+      .map((t) => `${t.competition}${t.result ? ` — ${t.result}` : ''}`);
 
-    const report = buildPreMatchReport({
-      meetings,
-      players,
-      theirScorers: scorersAgainst(theirGoals, clubKey(opponent)),
-      venue,
-      theirRow: row(key),
-      ourRow: row(season.team_name ? canonOpp(season.team_name) : null),
+    const context = seasonArticleContext({
+      team, season: season.name ?? '', league: season.league_name ?? null, isEnded: !!Number(season.is_ended),
+      matches, table, players, trophies,
     });
-    res.json({ opponent, report });
+    const response = await anthropic.messages.create({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 2500,
+      system: HEBREW_PUNDIT_SYSTEM,
+      messages: [{ role: 'user', content: [{ type: 'text', text: `${seasonArticleInstructions(team, !!Number(season.is_ended))}\n\n${context}` }] }],
+    });
+    const text = ((response.content.find((b: any) => b.type === 'text') as any)?.text || '').trim();
+    if (!text) return res.status(500).json({ error: 'Empty response from Claude — try again.' });
+    await writeAiText('season_article', String(seasonId), text);
+    const row = await readAiText('season_article', String(seasonId));
+    res.json({ article: text, createdAt: row?.created_at ?? null });
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    console.error('season article:', err);
+    res.status(500).json({ error: err.message || 'Season column failed' });
   }
 });
 
@@ -16798,8 +17558,19 @@ app.post('/api/admin/merge-duplicate-rows', async (req, res) => {
         await tx.run('UPDATE match_goals SET player_id = ? WHERE player_id = ?', tgt.id, src.id);
         await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', tgt.id, src.id);
         await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', tgt.id, src.id);
-        // Also carry any per-save full-name overrides for the source row.
-        await tx.run('DELETE FROM player_save_full_names WHERE save_id IN (SELECT save_id FROM player_save_full_names WHERE player_name = ?) AND player_name = ?', src.name, src.name);
+        await dropRepeatedTransfers(tx, tgt.id);
+        // Photos: target wins if both have one; otherwise move.
+        const tgtHasPhoto = await tx.get('SELECT 1 AS x FROM player_photos WHERE player_id = ?', tgt.id).catch(() => undefined) as any;
+        if (tgtHasPhoto) {
+          await tx.run('DELETE FROM player_photos WHERE player_id = ?', src.id).catch(() => {});
+        } else {
+          await tx.run('UPDATE player_photos SET player_id = ? WHERE player_id = ?', tgt.id, src.id).catch(() => {});
+        }
+        // Move FM aliases so the plugin still finds this player by the old FM ids.
+        await tx.run('DELETE FROM player_fm_aliases WHERE player_id = ? AND fm_id IN (SELECT fm_id FROM player_fm_aliases WHERE player_id = ?)', src.id, tgt.id).catch(() => {});
+        await tx.run('UPDATE player_fm_aliases SET player_id = ? WHERE player_id = ?', tgt.id, src.id).catch(() => {});
+        // Retarget name-shaped references (hall_of_fame, name resolutions, save full names).
+        await retargetPlayerNameAcrossTables(tx, src.name, tgt.name);
         // Delete the source itself.
         await tx.run('DELETE FROM players WHERE id = ?', src.id);
       });
@@ -16809,110 +17580,6 @@ app.post('/api/admin/merge-duplicate-rows', async (req, res) => {
     }
   }
   res.json({ merged, failed });
-});
-
-// Apply the regens list end-to-end. Body:
-//   { rows: [{ full_name, fm_id, position? }, ...] }
-// For each row:
-//   1. Match existing (four tiers: full_name / exact / last-1 / last-2,
-//      diacritic-insensitive) → UPDATE is_regen=1  (marked)
-//   2. Not found + has fm_id → INSERT new row is_regen=1  (created)
-//   3. Ambiguous match → surface as unmatched (user picks manually)
-// This closes the loop for regens who never played and don't have a
-// tracker row at all.
-app.post('/api/admin/apply-regens', async (req, res) => {
-  const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
-  if (!rows) return res.status(400).json({ error: 'body must be { rows: [{full_name, fm_id, position?}, ...] }' });
-
-  const norm = (s: string): string =>
-    s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-
-  const players = (await db.all('SELECT id, name, full_name FROM players')) as Array<{ id: number; name: string; full_name: string | null }>;
-  const byExactName = new Map<string, number[]>();
-  const byExactFullName = new Map<string, number[]>();
-  const byLast1 = new Map<string, number[]>();
-  const byLast2 = new Map<string, number[]>();
-  const taken = new Set<string>();
-  const push = (m: Map<string, number[]>, k: string, id: number) => {
-    (m.get(k) ?? m.set(k, []).get(k)!).push(id);
-  };
-  for (const p of players) {
-    const clean = (p.name ?? '').trim();
-    if (clean) {
-      taken.add(clean.toLowerCase());
-      push(byExactName, norm(clean), p.id);
-      const tokens = clean.split(/\s+/);
-      push(byLast1, norm(tokens.slice(-1).join(' ')), p.id);
-      if (tokens.length >= 2) push(byLast2, norm(tokens.slice(-2).join(' ')), p.id);
-    }
-    const full = (p.full_name ?? '').trim();
-    if (full) push(byExactFullName, norm(full), p.id);
-  }
-
-  const marked: Array<{ full_name: string; player_id: number }> = [];
-  const created: Array<{ name: string; full_name: string; fm_id: number; player_id: number }> = [];
-  const unmatched: Array<{ full_name: string; reason: string }> = [];
-
-  for (const row of rows) {
-    const fullName = String(row?.full_name ?? '').trim();
-    if (!fullName) continue;
-    const fmId = Number(row?.fm_id);
-    const position = row?.position ? String(row.position).trim() || null : null;
-    const key = norm(fullName);
-    const tokens = fullName.split(/\s+/);
-    let hits = byExactFullName.get(key) ?? [];
-    if (hits.length === 0) hits = byExactName.get(key) ?? [];
-    if (hits.length === 0) hits = byLast1.get(norm(tokens.slice(-1).join(' '))) ?? [];
-    if (hits.length === 0 && tokens.length >= 2) hits = byLast2.get(norm(tokens.slice(-2).join(' '))) ?? [];
-
-    if (hits.length === 1) {
-      await db.run('UPDATE players SET is_regen = 1 WHERE id = ?', hits[0]);
-      marked.push({ full_name: fullName, player_id: hits[0] });
-      continue;
-    }
-    if (hits.length > 1) {
-      unmatched.push({ full_name: fullName, reason: `${hits.length} players share this name — mark manually` });
-      continue;
-    }
-    // No match — create a new regen row when we have an fm_id.
-    if (!Number.isInteger(fmId) || fmId <= 0) {
-      unmatched.push({ full_name: fullName, reason: 'no match and no fm_id — cannot create' });
-      continue;
-    }
-    const lastToken = fullName.split(/\s+/).slice(-1)[0];
-    let name = lastToken;
-    if (taken.has(name.toLowerCase())) {
-      if (taken.has(fullName.toLowerCase())) {
-        unmatched.push({ full_name: fullName, reason: `both "${lastToken}" and "${fullName}" already exist` });
-        continue;
-      }
-      name = fullName;
-    }
-    try {
-      let playerId: number;
-      if (db.isPg) {
-        const inserted = (await db.get(
-          `INSERT INTO players (name, full_name, fm_id, position, retired, is_regen)
-           VALUES (?, ?, ?, ?, 0, 1)
-           RETURNING id`,
-          name, fullName, fmId, position,
-        )) as { id: number };
-        playerId = inserted.id;
-      } else {
-        const inserted = (await db.run(
-          `INSERT INTO players (name, full_name, fm_id, position, retired, is_regen)
-           VALUES (?, ?, ?, ?, 0, 1)`,
-          name, fullName, fmId, position,
-        )) as any;
-        playerId = inserted.lastInsertRowid ?? inserted.lastID ?? 0;
-      }
-      taken.add(name.toLowerCase());
-      created.push({ name, full_name: fullName, fm_id: fmId, player_id: playerId });
-    } catch (e: any) {
-      unmatched.push({ full_name: fullName, reason: e?.message ?? String(e) });
-    }
-  }
-  res.json({ marked, created, unmatched });
 });
 
 // Apply the regens list end-to-end. Body:
@@ -18967,6 +19634,25 @@ app.get('/api/players-universe', async (_req, res) => {
   }
 });
 
+/** What decides whether one of a player's transfer rows belongs to a save
+ *  (transferBelongsToSave): the save's seasons, and whether the player also
+ *  lives in another save. */
+async function playerSaveScope(playerId: number, saveId: number): Promise<SaveScope> {
+  const seasons = await db.all(
+    'SELECT s.id FROM seasons s JOIN tenures t ON t.id = s.tenure_id WHERE t.save_id = ?', saveId,
+  ) as any[];
+  const other = await db.get(
+    `SELECT 1 AS x FROM match_player_stats mps
+       JOIN matches m ON m.id = mps.match_id JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id
+      WHERE mps.player_id = ? AND t.save_id != ?
+     UNION ALL
+     SELECT 1 AS x FROM player_transfers WHERE player_id = ? AND save_id IS NOT NULL AND save_id != ?
+     LIMIT 1`,
+    playerId, saveId, playerId, saveId,
+  ) as any;
+  return { saveId, seasonIds: new Set(seasons.map((s: any) => Number(s.id))), elsewhere: !!other };
+}
+
 app.get('/api/players/:name/seasons', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
@@ -19231,14 +19917,20 @@ app.get('/api/players/:name/seasons', async (req, res) => {
     }
 
     // Transfer ledger.
-    const transferRows = await db.all(
-      `SELECT pt.season_label, pt.transfer_type, pt.club, pt.fee, pt.save_id, sv.name AS save_name
+    // Inside a save: only that save's rows. A row written before saves were
+    // tracked (save_id NULL) is placed by its season, or — with no season
+    // either — shown only when the player lives in this save alone; it used
+    // to show in every save.
+    const allTransferRows = await db.all(
+      `SELECT pt.season_label, pt.season_id, pt.transfer_type, pt.club, pt.fee, pt.save_id, sv.name AS save_name
        FROM player_transfers pt
        LEFT JOIN saves sv ON sv.id = pt.save_id
-       WHERE pt.player_id = ?${saveId ? ' AND (pt.save_id = ? OR pt.save_id IS NULL)' : ''}
+       WHERE pt.player_id = ?
        ORDER BY pt.id ASC`,
-      ...(saveId ? [player.id, saveId] : [player.id])
+      player.id,
     ) as any[];
+    const transferScope = saveId ? await playerSaveScope(Number(player.id), saveId) : null;
+    const transferRows = transferScope ? allTransferRows.filter((t: any) => transferBelongsToSave(t, transferScope)) : allTransferRows;
     const transfers = transferRows.map((t: any) => ({
       season: t.season_label || null,
       type: t.transfer_type,
@@ -19770,6 +20462,7 @@ app.put('/api/players/:id', async (req, res) => {
         await tx.run('UPDATE match_goals SET assist_player_id = ? WHERE assist_player_id = ?', targetId, sourceId);
         // Move player_transfers
         await tx.run('UPDATE player_transfers SET player_id = ? WHERE player_id = ?', targetId, sourceId);
+        await dropRepeatedTransfers(tx, targetId);
         // Move player_photos: keep target's if it has one, otherwise move source's
         const tgtPhoto = await tx.get('SELECT 1 AS x FROM player_photos WHERE player_id = ?', targetId).catch(() => undefined) as any;
         if (tgtPhoto) {
@@ -19777,6 +20470,10 @@ app.put('/api/players/:id', async (req, res) => {
         } else {
           await tx.run('UPDATE player_photos SET player_id = ? WHERE player_id = ?', targetId, sourceId).catch(() => undefined);
         }
+        // Move FM aliases so the plugin still finds this player by the
+        // deleted row's alternate FM ids.
+        await tx.run('DELETE FROM player_fm_aliases WHERE player_id = ? AND fm_id IN (SELECT fm_id FROM player_fm_aliases WHERE player_id = ?)', sourceId, targetId).catch(() => {});
+        await tx.run('UPDATE player_fm_aliases SET player_id = ? WHERE player_id = ?', targetId, sourceId).catch(() => {});
 
         // The kept row takes over what only the folded one knew (FM id,
         // birth date, nation, …) — never overwriting a value it has.
@@ -19993,15 +20690,14 @@ app.get('/api/players/:id/transfers', async (req, res) => {
     // used the same `OR save_id IS NULL` rule; the two paths diverging was
     // why some players' transfers appeared in the profile but vanished here.
     const saveId = req.query.save_id ? Number(req.query.save_id) : null;
-    const rows = saveId
-      ? await db.all(
-          `SELECT pt.*, s.name as season_name FROM player_transfers pt LEFT JOIN seasons s ON pt.season_id = s.id WHERE pt.player_id = ? AND (pt.save_id = ? OR pt.save_id IS NULL) ORDER BY COALESCE(s.name, pt.season_label) ASC, pt.created_at ASC`,
-          Number(req.params.id), saveId
-        ) as any[]
-      : await db.all(
-          `SELECT pt.*, s.name as season_name FROM player_transfers pt LEFT JOIN seasons s ON pt.season_id = s.id WHERE pt.player_id = ? ORDER BY COALESCE(s.name, pt.season_label) ASC, pt.created_at ASC`,
-          Number(req.params.id)
-        ) as any[];
+    const allRows = await db.all(
+      `SELECT pt.*, s.name as season_name FROM player_transfers pt LEFT JOIN seasons s ON pt.season_id = s.id WHERE pt.player_id = ? ORDER BY COALESCE(s.name, pt.season_label) ASC, pt.created_at ASC`,
+      Number(req.params.id)
+    ) as any[];
+    // The same rule as the profile read: a save's own rows, a save-less row by
+    // its season, and one with neither only for a player of this save alone.
+    const scope = saveId ? await playerSaveScope(Number(req.params.id), saveId) : null;
+    const rows = scope ? allRows.filter((t: any) => transferBelongsToSave(t, scope)) : allRows;
     // Best-effort: for legacy rows saved without a season_id, resolve the label's
     // year token to an existing season so the row reads as the real season name.
     const allSeasons = rows.some((t: any) => !t.season_name && t.season_label)
@@ -21458,21 +22154,13 @@ app.get('/api/seasons/:id/transfers', async (req, res) => {
     const spent = arrivals.filter((t: any) => ['Bought', 'Loan'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
     const received = departures.filter((t: any) => ['Sold', 'Loan Out'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
 
-    // Per-player profit/loss (across ALL seasons, not just this one)
-    const allPlayerIds = [...new Set([...arrivals.map((a: any) => a.player_id), ...departures.map((d: any) => d.player_id)])];
-    const playerFinances: Record<number, { spent: number; received: number; net: number }> = {};
-    if (allPlayerIds.length > 0) {
-      const pPlaceholders = allPlayerIds.map(() => '?').join(',');
-      const allPlayerTransfers = await db.all(
-        `SELECT * FROM player_transfers WHERE player_id IN (${pPlaceholders})`, ...allPlayerIds
-      ) as any[];
-      for (const pid of allPlayerIds) {
-        const pt = allPlayerTransfers.filter((t: any) => t.player_id === pid);
-        const pSpent = pt.filter((t: any) => ['Bought', 'Loan'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
-        const pReceived = pt.filter((t: any) => ['Sold', 'Loan Out'].includes(t.transfer_type)).reduce((sum: number, t: any) => sum + parseFee(t.fee), 0);
-        if (pSpent > 0 || pReceived > 0) playerFinances[pid] = { spent: pSpent, received: pReceived, net: pReceived - pSpent };
-      }
-    }
+    // Per-player money of THIS season only: what was paid for him and what came
+    // in for him in the rows above. It used to add up every transfer row the
+    // player has — and players are global, so a fee from another save (a sale
+    // in a different career) showed up beside a loan in this one.
+    const playerFinances = seasonPlayerFinances([...arrivals, ...departures].map((t: any) => ({
+      playerId: Number(t.player_id), type: String(t.transfer_type ?? ''), fee: parseFee(t.fee),
+    })));
 
     res.json({
       arrivals, departures, seasonName: season.name,
@@ -21534,6 +22222,10 @@ app.delete('/api/players/cleanup', async (req, res) => {
     await db.transaction(async (tx) => {
       for (const p of orphans) {
         await tx.run('DELETE FROM player_transfers WHERE player_id = ?', p.id);
+        await tx.run('DELETE FROM player_fm_aliases WHERE player_id = ?', p.id).catch(() => {});
+        await tx.run('DELETE FROM player_photos WHERE player_id = ?', p.id).catch(() => {});
+        await tx.run('DELETE FROM player_name_resolutions WHERE resolved_name = ?', p.name).catch(() => {});
+        await tx.run('DELETE FROM player_save_full_names WHERE player_name = ?', p.name).catch(() => {});
         await tx.run('DELETE FROM players WHERE id = ?', p.id);
       }
     });
@@ -21561,6 +22253,10 @@ app.delete('/api/players/:id', async (req, res) => {
       try { await tx.run('UPDATE match_goals SET assist_player_id = NULL WHERE assist_player_id = ?', id); } catch { /* best-effort */ }
       await tx.run('DELETE FROM player_transfers WHERE player_id = ?', id);
       await tx.run('DELETE FROM hall_of_fame WHERE player_name = ?', player.name);
+      await tx.run('DELETE FROM player_fm_aliases WHERE player_id = ?', id).catch(() => {});
+      await tx.run('DELETE FROM player_photos WHERE player_id = ?', id).catch(() => {});
+      await tx.run('DELETE FROM player_name_resolutions WHERE resolved_name = ?', player.name).catch(() => {});
+      await tx.run('DELETE FROM player_save_full_names WHERE player_name = ?', player.name).catch(() => {});
       await tx.run('DELETE FROM players WHERE id = ?', id);
     });
     res.json({ success: true, deleted: player.name });
@@ -22365,7 +23061,7 @@ app.post('/api/migrate-to-pg', async (req, res) => {
         const newMatchId = idMap.matches[mg.match_id] || mg.match_id;
         const newPlayerId = mg.player_id ? (idMap.players[mg.player_id] || mg.player_id) : null;
         const newAssistId = mg.assist_player_id ? (idMap.players[mg.assist_player_id] || mg.assist_player_id) : null;
-        const params = [newMatchId, newPlayerId, mg.minute || null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null, newAssistId];
+        const params = [newMatchId, newPlayerId, mg.minute ?? null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null, newAssistId];
         const ph = params.map(() => `$${++paramIdx}`);
         placeholders.push(`(${ph.join(', ')})`);
         values.push(...params);
@@ -22509,10 +23205,25 @@ async function startServer() {
   }
 
   try {
+    // After the folds above: a merge can leave one signing on a player twice.
+    const dropped = await dropRepeatedTransfers(db);
+    if (dropped > 0) startupLog(`[startup] Dropped ${dropped} transfer row(s) repeating a move already in the ledger`);
+  } catch (err) {
+    console.warn('[startup] dropRepeatedTransfers failed:', (err as Error)?.message);
+  }
+
+  try {
     const relabelled = await relabelFmCompetitionNames();
     if (relabelled > 0) startupLog(`[startup] Relabelled ${relabelled} row(s) from FM's competition names to the app's`);
   } catch (err) {
     console.warn('[startup] relabelFmCompetitionNames failed:', (err as Error)?.message);
+  }
+
+  try {
+    const seeded = await syncRealH2hSeed();
+    if (seeded > 0) startupLog(`[startup] Real-world head-to-head: ${seeded} row(s) added / refreshed from the seed`);
+  } catch (err) {
+    console.warn('[startup] syncRealH2hSeed failed:', (err as Error)?.message);
   }
 
   // Fire-and-forget: bulk-import Wikipedia crests 15s after boot so it
