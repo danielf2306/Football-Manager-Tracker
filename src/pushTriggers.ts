@@ -1739,12 +1739,17 @@ export async function checkMissingBirthDateAndPush(db: Db, saveId: number, playe
     const union = [...new Set([...covered, ...missing.map((p) => Number(p.id))])];
     const awayToo = await awayWithoutPlaying(db, saveId, union);
     const all = union.filter((id) => !awayToo.has(id));
+    if (all.length === 0) {
+      for (const o of open) await db.run('UPDATE push_events SET resolved_at = CURRENT_TIMESTAMP WHERE id = ?', o.id);
+      return 0;
+    }
     const stillMissing = (await db.all(
       `SELECT id, name FROM players WHERE id IN (${all.map(() => '?').join(',')})
          AND (birth_date IS NULL OR TRIM(birth_date) = '') AND (is_regen IS NULL OR is_regen = 0) ORDER BY name`,
       ...all,
     )) as Array<{ id: number; name: string }>;
     for (const o of open) await db.run('UPDATE push_events SET resolved_at = CURRENT_TIMESTAMP WHERE id = ?', o.id);
+    if (stillMissing.length === 0) return 0;
     await sendPush(db, missingBirthDateMessage({ saveId, players: stillMissing.map((p) => ({ id: Number(p.id), name: p.name })), teamColor }));
     return stillMissing.length;
   } catch (err) {
