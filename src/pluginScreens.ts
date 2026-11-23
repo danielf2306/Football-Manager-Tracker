@@ -1552,6 +1552,40 @@ export function reportOppositionPlayers(report: MatchReport, side: 'home' | 'awa
 
 /** A whole match from a report alone — back-fills one the app has, or
  *  creates a missing one when the report's goals add up (reportGoals). */
+/**
+ * The shootout's score, ours first, from the Match Events tile's kicks
+ * (code 4 scored / 5 missed, in FM's order) — only when those kicks end the
+ * shootout by the rules: decided on the very last kick listed (five each,
+ * then sudden death). A tile that stops short (FM's list can be cut off —
+ * the Toto Cup fixture shows 10–10 after 11 rounds) or runs on past the end
+ * gives nothing rather than a wrong score.
+ */
+export function reportShootout(report: MatchReport, side: 'home' | 'away'): { pens_for: number; pens_against: number } | null {
+  if (!report.shootout) return null;
+  const kicks = report.events.filter((e) => (e.incident === EVENT_SHOOTOUT_SCORED || e.incident === EVENT_SHOOTOUT_MISSED) && (e.side === 'home' || e.side === 'away'));
+  if (kicks.length === 0) return null;
+  const taken = { home: 0, away: 0 };
+  const scored = { home: 0, away: 0 };
+  const decided = () => {
+    if (taken.home <= 5 && taken.away <= 5) {
+      if (scored.home > scored.away + (5 - taken.away)) return true;
+      if (scored.away > scored.home + (5 - taken.home)) return true;
+    }
+    return taken.home === taken.away && taken.home >= 5 && scored.home !== scored.away;
+  };
+  for (let i = 0; i < kicks.length; i++) {
+    const k = kicks[i];
+    const s = k.side as 'home' | 'away';
+    taken[s]++;
+    if (k.incident === EVENT_SHOOTOUT_SCORED) scored[s]++;
+    if (decided()) {
+      if (i !== kicks.length - 1) return null;
+      return side === 'home' ? { pens_for: scored.home, pens_against: scored.away } : { pens_for: scored.away, pens_against: scored.home };
+    }
+  }
+  return null;
+}
+
 export function reportToMatch(report: MatchReport, side: 'home' | 'away'): Record<string, unknown> {
   const us = side === 'home';
   const goals = reportGoals(report, side);
@@ -1562,6 +1596,7 @@ export function reportToMatch(report: MatchReport, side: 'home' | 'away'): Recor
     goals_for: (us ? report.homeGoals : report.awayGoals) ?? 0,
     goals_against: (us ? report.awayGoals : report.homeGoals) ?? 0,
     venue: side,
+    ...(reportShootout(report, side) ?? {}),
     ...reportMatchFields(report, side),
     fm_team_stats: reportTeamStats(report, side),
     fm_info: reportInfo(report),
@@ -1584,6 +1619,8 @@ export function mergeReportIntoMatch(match: Record<string, any>, report: MatchRe
     if (out[k] == null || out[k] === '' || out[k] === 0) out[k] = v;
   }
   if (!out.competition && report.competition) out.competition = report.competition;
+  const pens = reportShootout(report, side);
+  if (pens && out.pens_for == null && out.pens_against == null) Object.assign(out, pens);
   out.fm_team_stats = reportTeamStats(report, side);
   out.fm_info = { ...reportInfo(report), ...(match.fm_info ?? {}) };
   out.fm_opposition_players = reportOppositionPlayers(report, side);

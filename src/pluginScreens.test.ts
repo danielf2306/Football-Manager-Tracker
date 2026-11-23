@@ -20,6 +20,7 @@ import {
   filterScreenLines,
   knockoutRoundKey,
   reportToMatch,
+  reportShootout,
   mergeReportIntoMatch,
   reportMinutes,
   reportPlayers,
@@ -268,6 +269,37 @@ describe('a draw settled on penalties — "1 - 1 p" (Maccabi Haifa v Maccabi Tel
   });
   it('codes 4 / 5 stay unknown on a report without the "p"', () => {
     expect(unknownEventCodes({ ...r, shootout: false })).toEqual([4, 5]);
+  });
+  it('gives no shootout score from a tile that stops before the end (10–10 after 11 rounds)', () => {
+    expect(reportShootout(r, 'home')).toBeNull();
+    expect(reportToMatch(r, 'home').pens_for).toBeUndefined();
+  });
+  const kick = (side: 'home' | 'away', scored: boolean) => ({ minute: 120, side, incident: scored ? 4 : 5, player: null, assist: null });
+  const goals = r.events.filter((e) => e.incident === 0);
+  it('scores a shootout that ends on its last kick — ours first', () => {
+    // 5 each: home 4/5, away 3/5 → 4–3, decided on the 10th kick.
+    const kicks = [true, true, true, false, true].flatMap((h, i) => [kick('home', h), kick('away', [true, true, false, true, false][i])]);
+    const done = { ...r, events: [...goals, ...kicks] };
+    expect(reportShootout(done, 'home')).toEqual({ pens_for: 4, pens_against: 3 });
+    expect(reportShootout(done, 'away')).toEqual({ pens_for: 3, pens_against: 4 });
+    expect(reportToMatch(done, 'away')).toMatchObject({ pens_for: 3, pens_against: 4 });
+    // Decided early: home 3/3, away 0/3 → over after the 6th kick.
+    const early = [kick('home', true), kick('away', false), kick('home', true), kick('away', false), kick('home', true), kick('away', false)];
+    expect(reportShootout({ ...r, events: early }, 'home')).toEqual({ pens_for: 3, pens_against: 0 });
+    // Sudden death: 5–5, then 6th round home scores, away misses.
+    const sd = [...Array.from({ length: 5 }, () => [kick('home', true), kick('away', true)]).flat(), kick('home', true), kick('away', false)];
+    expect(reportShootout({ ...r, events: sd }, 'home')).toEqual({ pens_for: 6, pens_against: 5 });
+  });
+  it('gives nothing when kicks run on past the end, or without the "p"', () => {
+    const over = [kick('home', true), kick('away', false), kick('home', true), kick('away', false), kick('home', true), kick('away', false), kick('home', true)];
+    expect(reportShootout({ ...r, events: over }, 'home')).toBeNull();
+    expect(reportShootout({ ...r, shootout: false }, 'home')).toBeNull();
+  });
+  it('the report fills a recorded match its shootout, never over one it has', () => {
+    const kicks = [kick('home', true), kick('away', false), kick('home', true), kick('away', false), kick('home', true), kick('away', false)];
+    const done = { ...r, events: [...goals, ...kicks] };
+    expect(mergeReportIntoMatch({ goals_for: 1, goals_against: 1, players: [] }, done, 'home')).toMatchObject({ pens_for: 3, pens_against: 0 });
+    expect(mergeReportIntoMatch({ goals_for: 1, goals_against: 1, players: [], pens_for: 5, pens_against: 4 }, done, 'home')).toMatchObject({ pens_for: 5, pens_against: 4 });
   });
 });
 

@@ -37,7 +37,7 @@ namespace FMMatchData.Core.Tracker
                     Tone = ToneOf(ResultOf(last)), Open = "match:" + last.Id,
                     Note = string.Join(" · ", new[]
                     {
-                        last.Competition, DayDate(last.Date), last.Stadium,
+                        Decided.Label(last, homeFirst: true), last.Competition, DayDate(last.Date), last.Stadium,
                         last.Attendance is > 0 ? $"{last.Attendance.Value.ToString("N0", Inv)} fans" : null,
                     }.Where(x => !string.IsNullOrEmpty(x))),
                 });

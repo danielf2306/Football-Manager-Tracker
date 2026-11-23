@@ -271,6 +271,27 @@ deduped by `eventKey` and honour the per-category mute; tapping one routes by
 `data.playerName` (profile) or `data.matchId` (match sheet). Keep the message
 builders pure and tested (see `src/pluginPushes.test.ts`).
 
+### Extra time & penalties
+
+`matches.extra_time` (1 = extra time played) and `matches.pens_for` /
+`pens_against` (the shootout, ours first — both or neither; the score
+columns stay the score after play). Pure rules in `src/matchDecided.ts`
+(`decidedLabel` "AET" / "pens 4–3", `resultLine` "AFTER EXTRA TIME · WIN" /
+"WON 4–3 ON PENALTIES"). Extra time comes from the minutes — the whistle
+recorder plays a match of more than two periods as 120' (`MatchParser.cs`),
+so a player row over 90 minutes means extra time (`decidedFromPayload` →
+`saveMatchExtras`, fill-only; a boot statement marks older matches the same
+way); no Bridge change. Penalties come from the report's Match Events tile
+(`reportShootout`, `src/pluginScreens.ts`: kicks 4 / 5, scored only when
+they end the shootout by the rules on the last kick listed — FM's tile can
+stop short, the Toto Cup fixture shows 10–10), or the edit form ("After
+extra time", "Penalties — you / opponent"; `PUT /api/matches/:id` touches
+them only when sent). Shown on the match list row, the match sheet header
+and the Dashboard's Last Match. FM Match Data keeps the same
+(`StoredMatch.extraTime` / `pensFor` / `pensAgainst`, `Core/Decided` with
+the minutes fallback for matches stored before 0.24.0,
+`ReportParser.Shootout`, carried by `/api/offline-export`).
+
 ### Opposing manager names
 
 `matches.opponent_manager` is matched by exact string (the manager page,

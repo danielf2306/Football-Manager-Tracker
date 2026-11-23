@@ -3,6 +3,7 @@ import { sanitizePlayerStats, type PlayerStatLine } from './playerMatchStats';
 import crypto from 'crypto';
 import { gameVersionOf } from './gameVersion';
 import { decodeMatchEvents, type MatchEvent } from './matchEventStats';
+import { decidedFromPayload } from './matchDecided';
 
 /**
  * Pure helpers for the in-game data-collection plugin (FMTrackerBridge, a
@@ -233,6 +234,10 @@ export interface MatchInfo {
   attendance: number | null;
   potm: string | null;
   potmRating: number | null;
+  /** Settled beyond 90' (src/matchDecided.ts): extra time played, the shootout ours first. */
+  extraTime?: boolean | null;
+  pensFor?: number | null;
+  pensAgainst?: number | null;
 }
 
 export interface OppositionPlayer {
@@ -309,6 +314,7 @@ export function pluginMatchExtras(raw: unknown): PluginMatchExtras {
       attendance: attendance != null && attendance > 0 && attendance < 500_000 ? attendance : null,
       potm: toStr(info.potm, 80) ?? null,
       potmRating: potmRating != null && potmRating > 0 && potmRating <= 10 ? Math.round(potmRating * 100) / 100 : null,
+      ...decidedFromPayload(r),
     },
     oppositionPlayers: sanitizeOppositionPlayers(r.fm_opposition_players),
     matchEvents: decodeMatchEvents(r.match_events),

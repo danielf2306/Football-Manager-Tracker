@@ -68,6 +68,7 @@ import { renderRealH2hPage, REAL_H2H_PAGE_SCRIPT, type EditorData, type EditorCl
 import { predictMatch, nearMilestones, describeMilestone, type MatchPrediction, type NearMilestone } from './src/matchPrediction.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
 import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
+import { shootoutOf } from './src/matchDecided.ts';
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, applyNameAliases, resolvedPlayerName, sanitizeOppositionPlayers, PLUGIN_KINDS, learnCompetitionNames, nameCompetitionsFromIds, foreignMatchCheck, applySaveNames, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { goalDetails, playerEventStats, sanitizeEventStats } from './src/matchEventStats.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
@@ -8186,6 +8187,15 @@ app.put('/api/matches/:id', async (req, res) => {
         Number(pass_accuracy) || 0, Number(woodwork) || 0, Number(final_third_passes) || 0, Number(offsides) || 0,
         Number(own_goals) || 0, venue || 'home', opponent_manager || null, opponent_formation || null, stadium || null, hasAdv,
         matchId);
+      // How it was settled beyond 90' — only when the form sends it (an
+      // older client leaves it as it was). Half a shootout is no shootout.
+      if ('extra_time' in req.body) {
+        await tx.run('UPDATE matches SET extra_time = ? WHERE id = ?', req.body.extra_time ? 1 : 0, matchId);
+      }
+      if ('pens_for' in req.body || 'pens_against' in req.body) {
+        const pens = shootoutOf({ pens_for: req.body.pens_for, pens_against: req.body.pens_against });
+        await tx.run('UPDATE matches SET pens_for = ?, pens_against = ? WHERE id = ?', pens?.for ?? null, pens?.against ?? null, matchId);
+      }
 
       if (player_stats && Array.isArray(player_stats)) {
         for (const stat of player_stats) {
@@ -11675,20 +11685,25 @@ async function saveCardMinutes(matchId: number, playerId: number, x: { yellowCar
  */
 async function saveMatchExtras(matchId: number, extras: PluginMatchExtras): Promise<string[]> {
   const filled: string[] = [];
-  const m = await db.get('SELECT venue, weather, attendance, fm_potm, fm_potm_rating, fm_opposition_players FROM matches WHERE id = ?', matchId) as any;
+  const m = await db.get('SELECT venue, weather, attendance, fm_potm, fm_potm_rating, fm_opposition_players, extra_time, pens_for, pens_against FROM matches WHERE id = ?', matchId) as any;
   if (!m) return filled;
   const set: Record<string, unknown> = {};
   const { info } = extras;
   if (info.weather && !m.weather) set.weather = info.weather;
   if (info.attendance != null && m.attendance == null) set.attendance = info.attendance;
   if (info.potm && !m.fm_potm) { set.fm_potm = info.potm; set.fm_potm_rating = info.potmRating; }
+  // How it was settled beyond 90' (src/matchDecided.ts) — fill-only.
+  if (info.extraTime && m.extra_time == null) set.extra_time = 1;
+  if (info.pensFor != null && info.pensAgainst != null && m.pens_for == null && m.pens_against == null) {
+    set.pens_for = info.pensFor; set.pens_against = info.pensAgainst;
+  }
   // A fuller list wins (FM27's formation tile has their XI only).
   const storedOpp = sanitizeOppositionPlayers(m.fm_opposition_players);
   if (extras.oppositionPlayers.length > storedOpp.length) set.fm_opposition_players = JSON.stringify(extras.oppositionPlayers);
   const cols = Object.keys(set); // fixed names above — safe to splice
   if (cols.length > 0) {
     await db.run(`UPDATE matches SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...cols.map((c) => set[c]), matchId);
-    filled.push(...cols.filter((c) => c !== 'fm_potm_rating'));
+    filled.push(...cols.filter((c) => c !== 'fm_potm_rating' && c !== 'pens_against'));
   }
 
   const events = extras.matchEvents;
@@ -23186,6 +23201,19 @@ async function startServer() {
     if (repaired > 0) startupLog(`[startup] Merged ${repaired} duplicate plugin player row(s)`);
   } catch (err) {
     console.warn('[startup] repairFmIdDuplicateRows failed:', (err as Error)?.message);
+  }
+
+  // Matches recorded before matches.extra_time existed: a player row with
+  // more than 90 minutes means extra time (src/matchDecided.ts). One
+  // set-based statement; later boots change nothing.
+  try {
+    const r = await db.run(
+      `UPDATE matches SET extra_time = 1 WHERE extra_time IS NULL AND id IN (
+         SELECT match_id FROM match_player_stats WHERE minutes_played > 90 AND minutes_played <= 130)`,
+    );
+    if ((r as any)?.changes > 0) startupLog(`[startup] Marked ${(r as any).changes} match(es) as played to extra time`);
+  } catch (err) {
+    console.warn('[startup] extra-time back-fill failed:', (err as Error)?.message);
   }
 
   void startWakeLog().catch((err) => console.warn('[startup] wake log failed:', (err as Error)?.message));

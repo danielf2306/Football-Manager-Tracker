@@ -22,6 +22,7 @@ import { TeamComparisonCard } from '../components/TeamComparisonCard';
 import { PlayerAvatar } from '../components/PlayerAvatar';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 import { matchTimeline, type OppositionGoal } from '../lib/matchTimeline';
+import { resultLine } from '@/src/matchDecided';
 
 /* ──────────────────────────────────────────────────────────────────────────
    MatchDetailSheet — slides up (mobile) / in (desktop) when a match is
@@ -65,6 +66,10 @@ export type FullMatch = {
   competition: string;
   goals_for: number;
   goals_against: number;
+  /** How it was settled beyond 90' (src/matchDecided.ts). */
+  extra_time?: number | null;
+  pens_for?: number | null;
+  pens_against?: number | null;
   match_date: string | null;
   venue: 'home' | 'away' | 'neutral';
   possession?: number;
@@ -380,9 +385,10 @@ function MatchDetailBody({
               <HeroPos p={tablePositions?.[match.opponent.toLowerCase()]} />
             </div>
           </div>
-          <div className={'bc-result ' + (match.goals_for > match.goals_against ? 'bc-win' : match.goals_for < match.goals_against ? 'bc-loss' : 'bc-draw')}>
-            FULL TIME · {match.goals_for > match.goals_against ? 'WIN' : match.goals_for < match.goals_against ? 'LOSS' : 'DRAW'}
-          </div>
+          {(() => {
+            const r = resultLine(match);
+            return <div className={'bc-result ' + (r.tone === 'W' ? 'bc-win' : r.tone === 'L' ? 'bc-loss' : 'bc-draw')}>{r.text}</div>;
+          })()}
           <div className="text-[12.5px] font-semibold text-center" style={{ color: 'var(--ink-3)', padding: '10px 14px 12px' }}>
             {buildSubline(match, squad)}
             <StadiumLink name={matchStadiumName(match)} />
@@ -1331,6 +1337,10 @@ function EditMatchForm({
   const [venue, setVenue] = React.useState<'home' | 'away' | 'neutral'>(match.venue);
   const [goalsFor, setGoalsFor] = React.useState<string>(String(match.goals_for));
   const [goalsAgainst, setGoalsAgainst] = React.useState<string>(String(match.goals_against));
+  // How it was settled beyond 90' (src/matchDecided.ts).
+  const [extraTime, setExtraTime] = React.useState<boolean>(Number(match.extra_time) === 1);
+  const [pensFor, setPensFor] = React.useState<string>(match.pens_for != null ? String(match.pens_for) : '');
+  const [pensAgainst, setPensAgainst] = React.useState<string>(match.pens_against != null ? String(match.pens_against) : '');
 
   // Context fields — stadium + opponent manager / formation.
   const [stadium, setStadium] = React.useState(match.stadium ?? '');
@@ -1515,6 +1525,10 @@ function EditMatchForm({
         venue,
         goals_for: Number(goalsFor) || 0,
         goals_against: Number(goalsAgainst) || 0,
+        extra_time: extraTime ? 1 : 0,
+        // Both or neither — the server keeps half a shootout as none.
+        pens_for: pensFor.trim() !== '' && pensAgainst.trim() !== '' ? Number(pensFor) : null,
+        pens_against: pensFor.trim() !== '' && pensAgainst.trim() !== '' ? Number(pensAgainst) : null,
         stadium: stadium.trim() || null,
         opponent_manager: opponentManager.trim() || null,
         opponent_formation: opponentFormation.trim() || null,
@@ -1597,6 +1611,29 @@ function EditMatchForm({
           <ScoreStepper label="YOU" value={goalsFor} onChange={setGoalsFor} />
           <ScoreStepper label="OPPONENT" value={goalsAgainst} onChange={setGoalsAgainst} />
         </div>
+        <label className="flex items-center gap-2 mt-3 text-sm text-[color:var(--ink-2)] cursor-pointer">
+          <input type="checkbox" checked={extraTime} onChange={(e) => setExtraTime(e.target.checked)} style={{ accentColor: 'var(--accent)' }} />
+          After extra time
+        </label>
+        <div className="grid grid-cols-2 gap-3 mt-3">
+          <Field label="Penalties — you">
+            <input
+              type="number" min={0} max={30} inputMode="numeric" placeholder="—"
+              value={pensFor}
+              onChange={(e) => setPensFor(e.target.value)}
+              className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
+            />
+          </Field>
+          <Field label="Penalties — opponent">
+            <input
+              type="number" min={0} max={30} inputMode="numeric" placeholder="—"
+              value={pensAgainst}
+              onChange={(e) => setPensAgainst(e.target.value)}
+              className="w-full bg-[color:var(--surface-2)] border border-[color:var(--line)] rounded-md px-3 py-2 text-sm text-[color:var(--ink)] focus:outline-none focus:border-[color:var(--accent)]"
+            />
+          </Field>
+        </div>
+        <p className="text-[11px] text-[color:var(--ink-3)] mt-1.5">Leave the penalties empty unless the match was settled by a shootout. The score above stays the score after play.</p>
       </SecCard>
 
       {/* ─── Match details ───────────────────────────────────────── */}

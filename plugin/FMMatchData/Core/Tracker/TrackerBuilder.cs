@@ -47,7 +47,7 @@ namespace FMMatchData.Core.Tracker
         internal static Line MatchLine(StoredMatch m) => new()
         {
             Text = $"{m.Opponent} ({VenueLetter(m.Venue)})",
-            Sub = string.Join(" · ", new[] { m.Competition, ShortDate(m.Date) }.Where(x => !string.IsNullOrEmpty(x))),
+            Sub = string.Join(" · ", new[] { m.Competition, ShortDate(m.Date), Decided.Label(m) }.Where(x => !string.IsNullOrEmpty(x))),
             Value = $"{m.GoalsFor}-{m.GoalsAgainst}",
             Tone = ToneOf(ResultOf(m)),
             Open = "match:" + m.Id,
@@ -211,7 +211,7 @@ namespace FMMatchData.Core.Tracker
                 Columns =
                 {
                     new Column { Title = "Date", Width = 90 }, new Column { Title = "Competition", Width = 170 }, new Column { Title = "Opponent" },
-                    new Column { Title = "", Width = 30 }, new Column { Title = "Score", Width = 60, Numeric = true },
+                    new Column { Title = "", Width = 30 }, new Column { Title = "Score", Width = 110, Numeric = true },
                 },
             };
             foreach (var m in ms.AsEnumerable().Reverse())
@@ -219,7 +219,7 @@ namespace FMMatchData.Core.Tracker
                 var tone = ToneOf(ResultOf(m));
                 b.Rows.Add(new TableRowView
                 {
-                    Cells = { ShortDate(m.Date), m.Competition ?? "", m.Opponent, VenueLetter(m.Venue), $"{m.GoalsFor}-{m.GoalsAgainst}" },
+                    Cells = { ShortDate(m.Date), m.Competition ?? "", m.Opponent, VenueLetter(m.Venue), $"{m.GoalsFor}-{m.GoalsAgainst}{(Decided.Short(m) is { Length: > 0 } d ? " " + d : "")}" },
                     Tones = { null, "muted", null, "muted", tone },
                     Open = "match:" + m.Id,
                 });
@@ -406,7 +406,7 @@ namespace FMMatchData.Core.Tracker
         {
             page.Detail = true;
             page.Title = m.Venue == "away" ? $"{m.Opponent} {m.GoalsAgainst}-{m.GoalsFor} {m.Club}" : $"{m.Club} {m.GoalsFor}-{m.GoalsAgainst} {m.Opponent}";
-            page.Subtitle = string.Join(" · ", new[] { m.Competition, DayDate(m.Date), m.Stadium }.Where(x => !string.IsNullOrEmpty(x)));
+            page.Subtitle = string.Join(" · ", new[] { Decided.Label(m, homeFirst: true), m.Competition, DayDate(m.Date), m.Stadium }.Where(x => !string.IsNullOrEmpty(x)));
 
             var moments = new List<(int Minute, Line Line)>();
             foreach (var g in m.Goals ?? new List<StoredGoal>())

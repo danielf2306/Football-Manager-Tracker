@@ -73,6 +73,10 @@ export function exportMatchExtras(m: any): Record<string, unknown> {
     weather: s(m.weather),
     potm: s(m.fm_potm),
     potmRating: n(m.fm_potm_rating),
+    // How it was settled beyond 90' (src/matchDecided.ts).
+    extraTime: m.extra_time == null ? undefined : !!Number(m.extra_time),
+    pensFor: m.pens_for != null && m.pens_against != null ? n(m.pens_for) : undefined,
+    pensAgainst: m.pens_for != null && m.pens_against != null ? n(m.pens_against) : undefined,
     teamStats: us || them ? { us: us ?? {}, them: them ?? {} } : undefined,
     theirPlayers: Array.isArray(theirPlayers) && theirPlayers.length
       ? theirPlayers.map((p: any) => ({
