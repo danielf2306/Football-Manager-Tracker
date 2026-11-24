@@ -8695,8 +8695,11 @@ app.post('/api/seasons/:seasonId/import-csv', async (req, res) => {
         const venue = venueRaw === 'away' ? 'away' : venueRaw === 'neutral' ? 'neutral' : 'home';
         const csvHasAdvanced = (num(get('possession')) || num(get('xg')) || num(get('oppda')) || num(get('shot_conversion')) || num(get('total_shots')) || num(get('shots_on_target')) || num(get('corners')) || num(get('fouls')) || num(get('pass_accuracy'))) ? 1 : 0;
         const extraTime = str(get('extra_time'));
-        const pensFor = str(get('pens_for'));
-        const pensAgainst = str(get('pens_against'));
+        const pensForRaw = str(get('pens_for'));
+        const pensAgainstRaw = str(get('pens_against'));
+        const pens = pensForRaw != null && pensAgainstRaw != null
+          ? shootoutOf({ pens_for: Number(pensForRaw), pens_against: Number(pensAgainstRaw) })
+          : null;
         await tx.run(
           `INSERT INTO matches (season_id, created_at, opponent, competition, venue, stadium,
             goals_for, goals_against, possession, xg, oppda, shot_conversion,
@@ -8717,8 +8720,8 @@ app.post('/api/seasons/:seasonId/import-csv', async (req, res) => {
           str(get('match_date')), str(get('opponent_manager')), str(get('opponent_formation')),
           csvHasAdvanced,
           extraTime != null ? (Number(extraTime) || 0) : null,
-          pensFor != null ? (Number(pensFor) || 0) : null,
-          pensAgainst != null ? (Number(pensAgainst) || 0) : null,
+          pens?.for ?? null,
+          pens?.against ?? null,
         );
         inserted++;
       }
