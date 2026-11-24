@@ -8626,8 +8626,10 @@ app.get('/api/seasons/:seasonId/export.csv', async (req, res) => {
       'goals_for', 'goals_against', 'possession', 'xg', 'oppda', 'shot_conversion',
       'total_shots', 'shots_on_target', 'corners', 'fouls', 'offsides',
       'pass_accuracy', 'clear_cut_chances', 'woodwork', 'final_third_passes',
+      'crosses_completed', 'crosses_total',
       'penalties_won', 'penalties_scored', 'own_goals',
       'opponent_manager', 'opponent_formation',
+      'extra_time', 'pens_for', 'pens_against',
     ];
     const escape = (v: any): string => {
       if (v == null) return '';
@@ -8692,21 +8694,34 @@ app.post('/api/seasons/:seasonId/import-csv', async (req, res) => {
         const venueRaw = (get('venue') ?? '').trim().toLowerCase();
         const venue = venueRaw === 'away' ? 'away' : venueRaw === 'neutral' ? 'neutral' : 'home';
         const csvHasAdvanced = (num(get('possession')) || num(get('xg')) || num(get('oppda')) || num(get('shot_conversion')) || num(get('total_shots')) || num(get('shots_on_target')) || num(get('corners')) || num(get('fouls')) || num(get('pass_accuracy'))) ? 1 : 0;
+        const extraTime = str(get('extra_time'));
+        const pensForRaw = str(get('pens_for'));
+        const pensAgainstRaw = str(get('pens_against'));
+        const pens = pensForRaw != null && pensAgainstRaw != null
+          ? shootoutOf({ pens_for: Number(pensForRaw), pens_against: Number(pensAgainstRaw) })
+          : null;
         await tx.run(
           `INSERT INTO matches (season_id, created_at, opponent, competition, venue, stadium,
             goals_for, goals_against, possession, xg, oppda, shot_conversion,
             total_shots, shots_on_target, corners, fouls, offsides, pass_accuracy,
-            clear_cut_chances, woodwork, final_third_passes, penalties_won, penalties_scored,
-            own_goals, match_date, opponent_manager, opponent_formation, has_advanced_stats)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            clear_cut_chances, woodwork, final_third_passes,
+            crosses_completed, crosses_total,
+            penalties_won, penalties_scored,
+            own_goals, match_date, opponent_manager, opponent_formation, has_advanced_stats,
+            extra_time, pens_for, pens_against)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           seasonId, nowIso, opponent, competition || null, venue, normalizeStadium(str(get('stadium'))),
           num(get('goals_for')), num(get('goals_against')), num(get('possession')), num(get('xg')),
           num(get('oppda')), num(get('shot_conversion')), num(get('total_shots')), num(get('shots_on_target')),
           num(get('corners')), num(get('fouls')), num(get('offsides')), num(get('pass_accuracy')),
           num(get('clear_cut_chances')), num(get('woodwork')), num(get('final_third_passes')),
+          num(get('crosses_completed')), num(get('crosses_total')),
           num(get('penalties_won')), num(get('penalties_scored')), num(get('own_goals')),
           str(get('match_date')), str(get('opponent_manager')), str(get('opponent_formation')),
           csvHasAdvanced,
+          extraTime != null ? (Number(extraTime) || 0) : null,
+          pens?.for ?? null,
+          pens?.against ?? null,
         );
         inserted++;
       }
