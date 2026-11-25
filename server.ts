@@ -1458,15 +1458,17 @@ async function importSingleSave(data: any): Promise<{ saveId: number | bigint; s
         crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork,
         final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation,
         has_advanced_stats, stadium, fm_match_id, fm_team_stats,
-        weather, attendance, fm_potm, fm_potm_rating, fm_opposition_players, tactical_analysis)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        weather, attendance, fm_potm, fm_potm_rating, fm_opposition_players, tactical_analysis,
+        extra_time, pens_for, pens_against)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         newSeasonId, m.created_at, m.opponent, m.competition,
         m.goals_for??0, m.goals_against??0, m.possession??0, m.xg??0, m.oppda??0, m.shot_conversion??0, m.match_date??null,
         m.shots_on_target??0, m.total_shots??0, m.penalties_won??0, m.penalties_scored??0, m.corners??0, m.fouls??0,
         m.crosses_completed??0, m.crosses_total??0, m.clear_cut_chances??0, m.pass_accuracy??0, m.woodwork??0,
         m.final_third_passes??0, m.offsides??0, m.own_goals??0, m.venue??'home', m.opponent_manager??null, m.opponent_formation??null,
         m.has_advanced_stats ?? 1, m.stadium??null, m.fm_match_id ?? null, m.fm_team_stats ?? null,
-        m.weather ?? null, m.attendance ?? null, m.fm_potm ?? null, m.fm_potm_rating ?? null, m.fm_opposition_players ?? null, m.tactical_analysis ?? null);
+        m.weather ?? null, m.attendance ?? null, m.fm_potm ?? null, m.fm_potm_rating ?? null, m.fm_opposition_players ?? null, m.tactical_analysis ?? null,
+        m.extra_time ?? null, m.pens_for ?? null, m.pens_against ?? null);
       matchIdMap[m.id] = mRes.lastInsertRowid;
     }
 
@@ -9066,7 +9068,7 @@ app.delete('/api/matches/:id', async (req, res) => {
   }
 });
 
-const ALLOWED_MATCH_COLS = new Set(['id','season_id','created_at','opponent','competition','goals_for','goals_against','possession','xg','oppda','shot_conversion','match_date','shots_on_target','total_shots','penalties_won','penalties_scored','corners','fouls','crosses_completed','crosses_total','clear_cut_chances','pass_accuracy','woodwork','final_third_passes','offsides','own_goals','venue','opponent_manager','opponent_formation','has_advanced_stats','stadium','fm_match_id','fm_team_stats','weather','attendance','fm_potm','fm_potm_rating','fm_opposition_players']);
+const ALLOWED_MATCH_COLS = new Set(['id','season_id','created_at','opponent','competition','goals_for','goals_against','possession','xg','oppda','shot_conversion','match_date','shots_on_target','total_shots','penalties_won','penalties_scored','corners','fouls','crosses_completed','crosses_total','clear_cut_chances','pass_accuracy','woodwork','final_third_passes','offsides','own_goals','venue','opponent_manager','opponent_formation','has_advanced_stats','stadium','fm_match_id','fm_team_stats','weather','attendance','fm_potm','fm_potm_rating','fm_opposition_players','tactical_analysis','extra_time','pens_for','pens_against']);
 const ALLOWED_PS_COLS = new Set(['id','match_id','player_id','goals','assists','rating','yellow_cards','red_cards','position','minutes_played','sub_on_minute','sub_off_minute','started','fm_stats','yellow_card_minute','red_card_minute','event_stats']);
 const ALLOWED_GE_COLS = new Set(['id','match_id','player_id','minute','is_own_goal','is_penalty','og_player_name','assist_player_id','goal_type','assist_type']);
 const ALLOWED_OG_COLS = new Set(['id','match_id','scorer_name','minute','is_penalty']);
