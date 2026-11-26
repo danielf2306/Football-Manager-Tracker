@@ -13786,6 +13786,7 @@ app.get('/api/offline-export', async (_req, res) => {
     const matches = await db.all(
       `SELECT m.id, m.fm_match_id, m.opponent, m.competition, m.match_date, m.venue, m.goals_for, m.goals_against, m.created_at,
               m.stadium, m.opponent_manager, m.attendance, m.weather, m.fm_potm, m.fm_potm_rating, m.fm_team_stats, m.fm_opposition_players,
+              m.extra_time, m.pens_for, m.pens_against,
               s.name AS season_name, t.team_name, t.save_id
        FROM matches m JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id
        ORDER BY m.id`,
