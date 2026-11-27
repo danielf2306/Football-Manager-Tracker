@@ -63,7 +63,7 @@ namespace FMTrackerBridge
 
         private static Follow? _follow;
         private static readonly TimeSpan FollowFor = TimeSpan.FromMinutes(15);
-        // 0.10.9: FM Match Data's click-through reads every view of the report and every tab of the
+        // 0.10.10: FM Match Data's click-through reads every view of the report and every tab of the
         // Player Stats screen — each tab is one send, so 8 cut it short.
         private const int MaxFollowSends = 24, EnoughRated = 7, EnoughPlayerNumbers = 10;
         private static readonly TimeSpan RatingsWait = TimeSpan.FromSeconds(20);
@@ -76,7 +76,7 @@ namespace FMTrackerBridge
 
         /// <summary>
         /// What a report read holds that's worth sending: every row with a rating above 0, every team
-        /// stat, and (0.10.9) every player number — a Player Stats tab adds columns to rows already sent.
+        /// stat, and (0.10.10) every player number — a Player Stats tab adds columns to rows already sent.
         /// </summary>
         private static HashSet<string> Worth(List<string> lines)
         {
@@ -114,7 +114,7 @@ namespace FMTrackerBridge
         }
 
         /// <summary>
-        /// 0.10.9: INS on a report (or its Player Stats screen) follows it like a report read after the
+        /// 0.10.10: INS on a report (or its Player Stats screen) follows it like a report read after the
         /// whistle, so the views and tabs FM Match Data's click-through opens next reach the app too.
         /// </summary>
         private static void FollowFromKey(List<string> lines)
@@ -221,7 +221,7 @@ namespace FMTrackerBridge
                 if (NextCheck.TryGetValue(key, out var next) && now < next) return;
                 NextCheck[key] = now + CheckEvery;
                 var lines = Collect(bindings);
-                // The report itself (its score), or — 0.10.9 — its Player Stats screen, which binds no
+                // The report itself (its score), or — 0.10.10 — its Player Stats screen, which binds no
                 // score: the app finds that screen's match by the players and fills it, never overwrites.
                 var onReport = f.HomeGoals is int h && f.AwayGoals is int a && ScoreOnScreen(lines, h, a);
                 if (!onReport && !IsPlayerStatsScreen(lines)) return;
