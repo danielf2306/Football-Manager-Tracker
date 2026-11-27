@@ -1242,6 +1242,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   15 minutes (`ScreenCapture.FollowUp`): a read with a rated row or a
   block of team stats not sent yet (substitutes scrolled into view,
   "View Stats") is sent again as a plain screen, which back-fills.
+  0.10.10: the follow also sends each new tab of the Player Stats screen
+  (10+ new per-player `binding/<Key>` numbers — FM Match Data's
+  click-through opens them; that screen binds no score, so it is taken
+  while a follow runs and the app finds its match by the players), up to
+  24 sends; INS on a report or its Player Stats screen starts a follow too
+  (`FollowFromKey`), so an old match's click-through reaches the app.
 - **A player's profile screen** (Bridge 0.10.5, `src/pluginProfile.ts`):
   INS on a player's profile sends FM27's header
   (`…/PlayerReportHeaderRemapper…`, in `SCREEN_LINE_FILTER` and both C#

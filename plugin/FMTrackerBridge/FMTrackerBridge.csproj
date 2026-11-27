@@ -15,7 +15,7 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>FMTrackerBridge</AssemblyName>
     <RootNamespace>FMTrackerBridge</RootNamespace>
-    <Version>0.10.9</Version>
+    <Version>0.10.10</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
