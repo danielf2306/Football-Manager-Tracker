@@ -1408,6 +1408,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   match load, every config.xml record registering the worn
   `kit3d_<id>_<kind>` (Maccabi Haifa's away kit came out without its
   sponsor — likely a second registration).
+  0.12.21: a line-up shirt's overlay is brought up to date on every pass
+  (number, picture, colour). Since 0.8.6 an `if` slipped in before that
+  `else` in `MatchPainter.Overlay` and it ran only when FM's own shirt
+  image was missing, so a shirt FM reused for a substitute kept the old
+  player's number.
 - The DLL is built by `.github/workflows/build-plugin.yml` (artifact).
 
 ## Live URLs
