@@ -64,6 +64,22 @@ export interface LinkText { display: string; full: string | null; refIndex: numb
 
 const CLICK = Buffer.from('Click to view ');
 
+/**
+ * A report's result as FM shows it, home goals first: "2 - 1", "1 - 1 p" (a draw
+ * settled on penalties — the score is still 1-1) or a match decided in extra time,
+ * which carries its own mark after the score ("2 - 1 aet", "2 - 1 (a.e.t.)" …). The
+ * score is read whatever follows it: an extra-time mark used to leave a report with
+ * no score, matched to no match.
+ */
+export function parseReportResult(raw: string | undefined | null): { home: number; away: number; shootout: boolean } | null {
+  if (!raw) return null;
+  const text = decodeLinkText(raw).display.replace(/<[^>]*>/g, '').trim();
+  const m = text.match(/^(\d+)\s*[-\u2013]\s*(\d+)(?!\d)(.*)$/);
+  if (!m) return null;
+  const mark = m[3].replace(/[^a-z]/gi, '').toLowerCase();
+  return { home: Number(m[1]), away: Number(m[2]), shootout: mark === 'p' || mark === 'aetp' || mark.startsWith('pen') };
+}
+
 export function decodeLinkText(value: string): LinkText {
   // As FM serialises it: \u0001<blob>\u0002<display>\u0001.
   if (value.includes('\u0002')) {
@@ -565,8 +581,7 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
   // The biggest tile is the report's (an FM26 tile is the only one).
   const eventRows = [...eventTiles.values()].sort((a, b) => b.size - a.size)[0] ?? new Map<number, Record<string, string>>();
 
-  // "1 - 1 p": a draw settled on penalties — the score is still 1-1.
-  const result = (fx['Fixture/Result'] ?? '').match(/^(\d+)\s*-\s*(\d+)(?:\s+([a-z]+))?$/i);
+  const result = parseReportResult(fx['Fixture/Result']);
   const potmRaw = fx['Fixture/PlayerOfTheMatch/Name'];
   const potm = potmRaw ? decodeLinkText(potmRaw) : null;
   const team = (k: string) => (fx[k] ? decodeLinkText(fx[k]).display || null : null);
@@ -591,9 +606,9 @@ export function parseMatchReport(lines: BindingLine[]): MatchReport | null {
     date: decodeGameDate(fx['Fixture/FixtureDate']),
     homeTeam: team(`${homeIx}/Team/Name`) ?? (h27['HomeTeam/Team/Name'] ? decodeLinkText(h27['HomeTeam/Team/Name']).display || null : null),
     awayTeam: team(`${awayIx}/Team/Name`) ?? (h27['AwayTeam/Team/Name'] ? decodeLinkText(h27['AwayTeam/Team/Name']).display || null : null),
-    homeGoals: result ? Number(result[1]) : null,
-    awayGoals: result ? Number(result[2]) : null,
-    shootout: result?.[3]?.toLowerCase() === 'p',
+    homeGoals: result ? result.home : null,
+    awayGoals: result ? result.away : null,
+    shootout: result?.shootout ?? false,
     competition: fx['comp/Name'] ? decodeLinkText(fx['comp/Name']).display || null : null,
     stadium: fx['Fixture/Stadium/NameForComp'] || null,
     weather: fx['Fixture/Weather/WeatherWindDescriptionString'] || null,

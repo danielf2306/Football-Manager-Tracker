@@ -74,6 +74,8 @@ namespace FMMatchData.Core.Screens
         [JsonPropertyName("awayGoals")] public int? AwayGoals { get; set; }
         /// <summary>Settled on penalties ("1 - 1 p"); the kicks are in Events, never goals.</summary>
         [JsonPropertyName("shootout")] public bool Shootout { get; set; }
+        /// <summary>The result as FM bound it — for the log when no score could be read from it.</summary>
+        [JsonIgnore] public string? ResultText { get; set; }
         [JsonPropertyName("competition")] public string? Competition { get; set; }
         [JsonPropertyName("stadium")] public string? Stadium { get; set; }
         [JsonPropertyName("weather")] public string? Weather { get; set; }
@@ -152,7 +154,6 @@ namespace FMMatchData.Core.Screens
         private static readonly Regex RxName27 = new(@"^\d+/1/_remap0/InitialSurname$", O);
         private static readonly Regex RxDetailFmId = new(@"(^|/)3/Person/UniqueId$", O);
         private static readonly Regex RxDetailName = new(@"^\d+/binding/Name$", O);
-        private static readonly Regex RxResult = new(@"^(\d+)\s*-\s*(\d+)(?:\s+([a-z]+))?$", O | RegexOptions.IgnoreCase);
         private static readonly Regex RxBlock = new(@"^(\d+)/Team/Name$", O);
 
         private static void First(Dictionary<string, string> d, string k, string v) { if (!d.ContainsKey(k)) d[k] = v; }
@@ -388,7 +389,7 @@ namespace FMMatchData.Core.Screens
             var eventRows = eventTiles.Values.OrderByDescending(t => t.Count).FirstOrDefault() ?? new Dictionary<int, Dictionary<string, string>>();
 
             // "1 - 1 p": a draw settled on penalties — the score is still 1-1.
-            var result = RxResult.Match(fx.GetValueOrDefault("Fixture/Result") ?? "");
+            var result = Bindings.ParseResult(fx.GetValueOrDefault("Fixture/Result"));
             var potmRaw = fx.GetValueOrDefault("Fixture/PlayerOfTheMatch/Name");
             var potm = !string.IsNullOrEmpty(potmRaw) ? DecodeLink(potmRaw) : null;
             string? Display(string? v) => !string.IsNullOrEmpty(v) ? NullIfEmpty(DecodeLink(v).Display) : null;
@@ -408,9 +409,10 @@ namespace FMMatchData.Core.Screens
                 Date = DecodeGameDate(fx.GetValueOrDefault("Fixture/FixtureDate")),
                 HomeTeam = Display(fx.GetValueOrDefault($"{homeIx}/Team/Name")) ?? Display(h27.GetValueOrDefault("HomeTeam/Team/Name")),
                 AwayTeam = Display(fx.GetValueOrDefault($"{awayIx}/Team/Name")) ?? Display(h27.GetValueOrDefault("AwayTeam/Team/Name")),
-                HomeGoals = result.Success ? int.Parse(result.Groups[1].Value) : null,
-                AwayGoals = result.Success ? int.Parse(result.Groups[2].Value) : null,
-                Shootout = result.Success && result.Groups[3].Success && result.Groups[3].Value.ToLowerInvariant() == "p",
+                HomeGoals = result?.Home,
+                AwayGoals = result?.Away,
+                Shootout = result?.Shootout ?? false,
+                ResultText = fx.GetValueOrDefault("Fixture/Result"),
                 Competition = Display(fx.GetValueOrDefault("comp/Name")),
                 Stadium = NullIfEmpty(fx.GetValueOrDefault("Fixture/Stadium/NameForComp")),
                 Weather = NullIfEmpty(fx.GetValueOrDefault("Fixture/Weather/WeatherWindDescriptionString")),

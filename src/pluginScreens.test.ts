@@ -833,3 +833,19 @@ describe('report → match', () => {
     expect(m).toMatchObject({ possession: 61, total_shots: 36, xg: 4.05, stadium: 'Haifa International Stadium', competition: "Ligat Ha'Al" });
   });
 });
+
+describe('parseReportResult', () => {
+  it('reads the score whatever FM puts after it', async () => {
+    const { parseReportResult } = await import('./pluginScreens');
+    expect(parseReportResult('2 - 1')).toEqual({ home: 2, away: 1, shootout: false });
+    expect(parseReportResult('1 - 1 p')).toEqual({ home: 1, away: 1, shootout: true });
+    // A match decided in extra time used to give no score at all.
+    expect(parseReportResult('2 - 1 aet')).toEqual({ home: 2, away: 1, shootout: false });
+    expect(parseReportResult('2 - 1 (a.e.t.)')).toEqual({ home: 2, away: 1, shootout: false });
+    expect(parseReportResult('2-1 AET')).toEqual({ home: 2, away: 1, shootout: false });
+    expect(parseReportResult('0 – 0 pens')).toEqual({ home: 0, away: 0, shootout: true });
+    expect(parseReportResult('vs')).toBeNull();
+    expect(parseReportResult('')).toBeNull();
+    expect(parseReportResult(undefined)).toBeNull();
+  });
+});
