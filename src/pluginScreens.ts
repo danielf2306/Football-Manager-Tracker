@@ -67,17 +67,20 @@ const CLICK = Buffer.from('Click to view ');
 /**
  * A report's result as FM shows it, home goals first: "2 - 1", "1 - 1 p" (a draw
  * settled on penalties — the score is still 1-1) or a match decided in extra time,
- * which carries its own mark after the score ("2 - 1 aet", "2 - 1 (a.e.t.)" …). The
- * score is read whatever follows it: an extra-time mark used to leave a report with
- * no score, matched to no match.
+ * which FM27 marks BEFORE the score ("e 2 - 1", seen in the user's game) — any mark
+ * before or after it ("2 - 1 aet", "(a.e.t.)" …) is read past. A mark used to leave a
+ * report with no score, matched to no match.
  */
 export function parseReportResult(raw: string | undefined | null): { home: number; away: number; shootout: boolean } | null {
   if (!raw) return null;
   const text = decodeLinkText(raw).display.replace(/<[^>]*>/g, '').trim();
-  const m = text.match(/^(\d+)\s*[-\u2013]\s*(\d+)(?!\d)(.*)$/);
+  const m = text.match(/^(\D{0,12}?)\s*(\d+)\s*[-\u2013]\s*(\d+)(?!\d)(.*)$/);
   if (!m) return null;
-  const mark = m[3].replace(/[^a-z]/gi, '').toLowerCase();
-  return { home: Number(m[1]), away: Number(m[2]), shootout: mark === 'p' || mark === 'aetp' || mark.startsWith('pen') };
+  const shootoutMark = (mark: string | undefined) => {
+    const letters = (mark ?? '').replace(/[^a-z]/gi, '').toLowerCase();
+    return letters === 'p' || letters === 'aetp' || letters.startsWith('pen');
+  };
+  return { home: Number(m[2]), away: Number(m[3]), shootout: shootoutMark(m[1]) || shootoutMark(m[4]) };
 }
 
 export function decodeLinkText(value: string): LinkText {

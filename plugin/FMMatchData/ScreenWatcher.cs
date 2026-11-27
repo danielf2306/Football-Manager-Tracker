@@ -42,7 +42,7 @@ namespace FMMatchData
         private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(30);
         private static readonly TimeSpan CheckEvery = TimeSpan.FromSeconds(2);
         // FM26: …/MatchResult<n>/0/Fixture/Result; FM27: the report card's own ./<id>/Fixture/Result.
-        private static readonly Regex ReportResult = new(@"(/MatchResult\d+/0|^\./[0-9a-f]{32}[0-9A-F]+)/Fixture/Result = (\d+)\s*[-–]\s*(\d+)(?!\d)", RegexOptions.Compiled);
+        private static readonly Regex ReportResult = new(@"(/MatchResult\d+/0|^\./[0-9a-f]{32}[0-9A-F]+)/Fixture/Result = \D{0,12}?(\d+)\s*[-–]\s*(\d+)(?!\d)", RegexOptions.Compiled);
 
         private sealed class Pending
         {
