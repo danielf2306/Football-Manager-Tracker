@@ -547,7 +547,8 @@ namespace FMKitPicker
             var numberSource = Refl.Get(shirt, "m_shirtNumberText");
             var number = numberSource == null ? "" : UiTree.Text(numberSource) ?? "";
             var layer = Ui.Last(el) is { } last && Ui.Name(last) == OverlayName ? last : null;
-            if (layer == null)
+            var created = layer == null;
+            if (created)
             {
                 // 0.12.17: sized in percent of FM's shirt — a shirt not laid out yet (the team talk's)
                 // reads 0×0, and a layer that size showed only the number, off to the left.
@@ -585,12 +586,15 @@ namespace FMKitPicker
             // FM's own shirt under ours: hidden, so no part of it shows round the edges
             // (its number goes with it — ours is on the layer).
             if (Ui.Find(el, e => Ui.Name(e) == "fm-tactics-shirt-kit-image") is { } own) Ui.Opacity(own, 0f);
-            else
+            // 0.12.21: kept up to date on every pass. Since 0.8.6 this ran only when FM's own image was
+            // NOT found (an `if` slipped in before this `else`), so a shirt FM reused for a substitute
+            // kept the old player's number.
+            if (!created)
             {
                 // the picture can change (a keeper comes on in another kit, a texture was unloaded)
-                if (Ui.First(layer) is { } img && (Refl.Get(img, "image") is not { } current || !Ui.Alive(current) || !Equals(Refl.Get(current, "Pointer"), Refl.Get(tex, "Pointer"))))
+                if (Ui.First(layer!) is { } img && (Refl.Get(img, "image") is not { } current || !Ui.Alive(current) || !Equals(Refl.Get(current, "Pointer"), Refl.Get(tex, "Pointer"))))
                     Ui.Set(img, "image", tex);
-                if (Ui.Last(layer) is { } label)
+                if (Ui.Last(layer!) is { } label)
                 {
                     if (UiTree.Text(label) != number && number.Length > 0) Ui.Text(label, number);
                     Ui.Color(label, numberColour);
