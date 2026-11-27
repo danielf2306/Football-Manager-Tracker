@@ -521,6 +521,15 @@ describe("FM27's Player Stats screen (Ironi Kiryat Shmona 1-1 Maccabi Haifa, Tot
     expect(pickStatsMatch(st, ours.filter((r) => r.match_id === 8))).toBeNull();
   });
 
+  it('finds a match made from its report — surnames, no FM ids — by the screen\'s full names', () => {
+    const played = st.players.filter((p) => p.rating != null);
+    const fromReport = played.map((p) => ({
+      match_id: 21, name: appName(initialSurname(p.name) ?? p.name), fm_id: null, rating: p.rating, goals: p.goals, assists: p.assists,
+    }));
+    expect(fromReport.some((r) => r.name === 'Jehezkel')).toBe(true);
+    expect(pickStatsMatch(st, fromReport)).toBe(21);
+  });
+
   it('finds a match saved without ratings by who played and their goals / assists', () => {
     // The screen's rated players, stored at the whistle with rating 0.
     const played = st.players.filter((p) => p.rating != null);

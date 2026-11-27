@@ -251,8 +251,16 @@ namespace FMMatchData.Core
                 if (byId != null) return byId;
             }
             var keys = new HashSet<string>(new[] { NormName(name), NormName(AppName(name)), NormName(fullName) }.Where(k => k.Length > 0));
-            return players.FirstOrDefault(p => (p.FmId == null || fmId == null || p.FmId == fmId)
+            bool Free(StoredPlayer p) => p.FmId == null || fmId == null || p.FmId == fmId;
+            var hit = players.FirstOrDefault(p => Free(p)
                 && (keys.Contains(NormName(p.Name)) || keys.Contains(NormName(AppName(p.Name))) || (p.FullName != null && keys.Contains(NormName(p.FullName)))));
+            if (hit != null) return hit;
+            // FM27's Player Stats names him as the squad does ("Sagiv Jehezkel"); a match made from a
+            // report stores the report's surname ("Jehezkel") — taken only when one player has it.
+            var surname = NormName(AppName(InitialSurname(name) ?? ""));
+            if (surname.Length == 0 || surname == NormName(name)) return null;
+            var same = players.Where(p => Free(p) && NormName(AppName(p.Name)) == surname).Take(2).ToList();
+            return same.Count == 1 ? same[0] : null;
         }
 
         /// <summary>A stored match completed from another copy of it (an app import) — fill-only; how many values it added.</summary>
@@ -327,6 +335,17 @@ namespace FMMatchData.Core
                 s.Stats ??= new Dictionary<string, double>();
                 added += FillStats(s.Stats, p.Stats);
                 if (!(s.Rating > 0) && p.Rating != null) { s.Rating = p.Rating; added++; }
+                // A report row can count a scorer short (the user's Mordechai: 2 goals in the
+                // match's goal list, 1 on his row). When the screen agrees with the goal list,
+                // the row is put right — two sources against one.
+                if (m.Goals is { Count: > 0 } goals)
+                {
+                    bool His(string? who) => who != null && NormName(AppName(who)) == NormName(AppName(s.Name));
+                    var scored = goals.Count(g => !g.Missed && !g.OwnGoal && His(g.Scorer));
+                    var set = goals.Count(g => !g.Missed && His(g.Assist));
+                    if (s.Goals != p.Goals && scored == p.Goals) { s.Goals = p.Goals; added++; }
+                    if (s.Assists != p.Assists && set == p.Assists) { s.Assists = p.Assists; added++; }
+                }
                 if (s.Minutes == null && minutes.TryGetValue(p.FmId, out var mins) && mins.MinutesPlayed != null)
                 {
                     s.Minutes = mins.MinutesPlayed;
