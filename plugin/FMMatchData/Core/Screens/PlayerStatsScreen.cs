@@ -193,7 +193,9 @@ namespace FMMatchData.Core.Screens
                 int hits = 0, found = 0, unrated = 0, unratedAgree = 0;
                 foreach (var p in rated)
                 {
-                    var keys = new HashSet<string>(new[] { NormName(p.Name), NormName(AppName(p.Name)), NormName(p.FullName ?? "") }.Where(x => x.Length > 0));
+                    // The screen names a player as his squad does ("Sagiv Jehezkel"); a match made from a
+                    // report stores the report's surname ("Jehezkel") and no FM id — his surname counts too.
+                    var keys = new HashSet<string>(new[] { NormName(p.Name), NormName(AppName(p.Name)), NormName(p.FullName ?? ""), NormName(AppName(InitialSurname(p.Name) ?? "")) }.Where(x => x.Length > 0));
                     var r = list.FirstOrDefault(x => x.FmId != null && x.FmId == p.FmId) ?? list.FirstOrDefault(x => keys.Contains(NormName(x.Name)));
                     if (r == null) continue;
                     var ga = (r.Goals ?? 0) == p.Goals && (r.Assists ?? 0) == p.Assists;

@@ -411,7 +411,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   (3+ agreeing and most of those found; a tie is no answer) — or, for a
   match saved without ratings (sent at the whistle, every rating 0), by
   who played (7+ and 70% of the screen's players) with all goals +
-  assists agreeing; the screen then fills the missing ratings. FM27's
+  assists agreeing; the screen then fills the missing ratings. The screen
+  names a player as the squad does ("Sagiv Jehezkel") while a match made
+  from a report stores the surname ("Jehezkel") and no FM id, so the
+  surname (`appName(initialSurname(name))`) is a key too — FM Match Data
+  0.24.1 (`PickMatch`; `FindPlayer` takes it only when one player has
+  it), where such a match had never been found. There, a scorer the
+  report row counted short is put right when the screen agrees with the
+  match's goal list (`ApplyPlayerStats`). FM27's
   report rows have no substitutions, so a match's minutes come from this
   screen's Time column (`binding/MatchTime` + `IncidentType`: 1 on, 2 off,
   3 booked, 4 sent off, 6 on-and-off — when he came on is the departure

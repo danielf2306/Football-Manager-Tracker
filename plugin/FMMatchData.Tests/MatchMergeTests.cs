@@ -135,6 +135,56 @@ public class MatchMergeTests
     }
 
     [Fact]
+    public void Fm27PlayerStatsFindAMatchMadeFromItsReport()
+    {
+        // The user's Maccabi Haifa 2-0 Tseirey Kfar Kana: the match came from its report — report
+        // surnames ("Jehezkel"), ratings, no FM ids — while the screen names "Sagiv Jehezkel".
+        var st = PlayerStatsParser.Parse(ScreenGoldenTests.Fixture("fm27-player-stats-kiryat-shmona"))!;
+        var played = st.Players.Where(p => p.Rating != null).ToList();
+        var m = new StoredMatch
+        {
+            Id = "report",
+            Players = played.Select(p => new StoredPlayer
+            {
+                Name = Bindings.AppName(Bindings.InitialSurname(p.Name) ?? p.Name), Rating = p.Rating, Goals = p.Goals, Assists = p.Assists,
+            }).ToList(),
+        };
+        Assert.Contains(m.Players, p => p.Name == "Jehezkel");
+        Assert.Equal("report", PlayerStatsParser.PickMatch(st, MatchMerge.StatsRows(new[] { m })));
+        Assert.True(MatchMerge.ApplyPlayerStats(m, st) > 0);
+        Assert.Equal(42051391, m.Players.Single(p => p.Name == "Jehezkel").FmId);
+    }
+
+    [Fact]
+    public void AScorerCountedShortIsPutRightWhenTheScreenAgreesWithTheGoalList()
+    {
+        var st = PlayerStatsParser.Parse(ScreenGoldenTests.Fixture("fm27-player-stats-kiryat-shmona"))!;
+        var scorer = st.Players.First(p => p.Goals > 0);
+        var name = Bindings.AppName(Bindings.InitialSurname(scorer.Name) ?? scorer.Name);
+        var row = new StoredPlayer { Name = name, Rating = scorer.Rating, Goals = scorer.Goals - 1 };
+        var m = new StoredMatch
+        {
+            Id = "x", Players = new List<StoredPlayer> { row },
+            Goals = Enumerable.Range(0, scorer.Goals).Select(i => new StoredGoal { Scorer = name, Minute = 10 + i }).ToList(),
+        };
+        MatchMerge.ApplyPlayerStats(m, st);
+        Assert.Equal(scorer.Goals, row.Goals);
+        // The goal list says otherwise: the row is left as it was.
+        var other = new StoredPlayer { Name = name, Rating = scorer.Rating, Goals = scorer.Goals - 1 };
+        MatchMerge.ApplyPlayerStats(new StoredMatch { Id = "y", Players = new List<StoredPlayer> { other }, Goals = new List<StoredGoal>() }, st);
+        Assert.Equal(scorer.Goals - 1, other.Goals);
+    }
+
+    [Fact]
+    public void ASurnameSharedByTwoIsNeverGuessed()
+    {
+        var players = new List<StoredPlayer> { new() { Name = "Levi" }, new() { Name = "Levi" } };
+        Assert.Null(MatchMerge.FindPlayer(players, 1, "Yarin Levi", null));
+        players.RemoveAt(1);
+        Assert.Same(players[0], MatchMerge.FindPlayer(players, 1, "Yarin Levi", null));
+    }
+
+    [Fact]
     public void TheWhistleRecordingKeepsEverything()
     {
         var dto = new MatchDto

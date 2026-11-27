@@ -1219,7 +1219,9 @@ export function pickStatsMatch(screen: PlayerMatchStatsScreen, rows: StatsMatchR
     let unrated = 0;
     let unratedAgree = 0;
     for (const p of rated) {
-      const keys = new Set([normName(p.name), normName(appName(p.name)), normName(p.fullName ?? '')].filter(Boolean));
+      // The screen names a player as his squad does ("Sagiv Jehezkel"); a match made from a
+      // report stores the report's surname ("Jehezkel") and no FM id — his surname counts too.
+      const keys = new Set([normName(p.name), normName(appName(p.name)), normName(p.fullName ?? ''), normName(appName(initialSurname(p.name) ?? ''))].filter(Boolean));
       const r = list.find((x) => x.fm_id != null && x.fm_id === p.fmId) ?? list.find((x) => keys.has(normName(x.name)));
       if (!r) continue;
       const ga = Number(r.goals ?? 0) === p.goals && Number(r.assists ?? 0) === p.assists;

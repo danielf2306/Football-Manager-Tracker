@@ -68,5 +68,7 @@ Records, Projections, Lineup & Partnerships, Rivals, Stadiums).
 
 0.24.0: a match settled beyond 90' says so — "AET" / "pens 4–3" on its row, in the Matches table's score, on the match page and the Dashboard's last match (`Core/Decided`, the app's `src/matchDecided.ts`).
 
+0.24.1: an old match added from its report now takes FM27's Player Stats screen too — the screen's full names ("Sagiv Jehezkel") are matched to the report's surnames ("Jehezkel"); a scorer the report counted short (2 goals in the goal list, 1 on his row) is put right when the screen agrees.
+
 Not ported (user's decision, 0.19.0): the **season article** — it is Claude-written,
 and without the server there's no model to write it. It stays in the web app.
