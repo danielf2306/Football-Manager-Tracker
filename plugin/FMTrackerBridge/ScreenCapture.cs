@@ -54,19 +54,30 @@ namespace FMTrackerBridge
         /// </summary>
         private sealed class Follow
         {
-            public int HomeGoals, AwayGoals, Sends;
+            /// <summary>The followed report's score; null when the follow began on a Player Stats screen, which shows none.</summary>
+            public int? HomeGoals, AwayGoals;
+            public int Sends;
             public DateTime Until;
             public readonly HashSet<string> Sent = new();
         }
 
         private static Follow? _follow;
         private static readonly TimeSpan FollowFor = TimeSpan.FromMinutes(15);
-        private const int MaxFollowSends = 8, EnoughRated = 7;
+        // 0.10.10: FM Match Data's click-through reads every view of the report and every tab of the
+        // Player Stats screen — each tab is one send, so 8 cut it short.
+        private const int MaxFollowSends = 24, EnoughRated = 7, EnoughPlayerNumbers = 10;
         private static readonly TimeSpan RatingsWait = TimeSpan.FromSeconds(20);
         private static DateTime? _reportSeen;
         private static readonly Regex RatedRow = new(@"^(.*)/(?:row|binding)/TotalRating = ([0-9.]+)", RegexOptions.Compiled);
+        /// <summary>A player's number on a stats table (FM27's Player Stats screen, the report tile's player stats).</summary>
+        private static readonly Regex PlayerNumber = new(@"^(.*/Items/[0-9A-F]+/binding/[A-Za-z]+) = -?[0-9.]+$", RegexOptions.Compiled);
+        /// <summary>FM27's Player Stats screen: a row's person — the screen binds no score.</summary>
+        private static readonly Regex StatsScreenPerson = new(@"/Items/[0-9A-F]+/[0-9A-F]+/2/3/1/Person/UniqueId = ", RegexOptions.Compiled);
 
-        /// <summary>What a report read holds that's worth sending: every row with a rating above 0, every team stat.</summary>
+        /// <summary>
+        /// What a report read holds that's worth sending: every row with a rating above 0, every team
+        /// stat, and (0.10.10) every player number — a Player Stats tab adds columns to rows already sent.
+        /// </summary>
         private static HashSet<string> Worth(List<string> lines)
         {
             var found = new HashSet<string>();
@@ -78,10 +89,44 @@ namespace FMTrackerBridge
                     if (double.TryParse(m.Groups[2].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var r) && r > 0) found.Add("r:" + m.Groups[1].Value);
                     continue;
                 }
+                var pn = PlayerNumber.Match(l);
+                if (pn.Success) { found.Add("p:" + pn.Groups[1].Value); continue; }
                 var eq = l.IndexOf(" = ", StringComparison.Ordinal);
                 if (eq > 0 && l.IndexOf("Stats/", StringComparison.Ordinal) is var at && at >= 0 && at < eq) found.Add("s:" + l.Substring(0, eq));
             }
             return found;
+        }
+
+        /// <summary>A Player Stats screen (FM26's PlayerStatsExpanded, FM27's rated person rows): the app finds its match by the players.</summary>
+        private static bool IsPlayerStatsScreen(List<string> lines) =>
+            lines.Any(l => l.Contains("/PlayerStatsExpanded")) ||
+            (lines.Any(l => StatsScreenPerson.IsMatch(l)) && lines.Any(l => RatedRow.IsMatch(l)));
+
+        /// <summary>The score of a report on screen, if one is.</summary>
+        private static (int Home, int Away)? ReportScore(List<string> lines)
+        {
+            foreach (var l in lines)
+            {
+                var m = ReportResult.Match(l);
+                if (m.Success) return (int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value));
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// 0.10.10: INS on a report (or its Player Stats screen) follows it like a report read after the
+        /// whistle, so the views and tabs FM Match Data's click-through opens next reach the app too.
+        /// </summary>
+        private static void FollowFromKey(List<string> lines)
+        {
+            if (!AutoSend) return;
+            var score = ReportScore(lines);
+            if (score == null && !IsPlayerStatsScreen(lines)) return;
+            var f = _follow;
+            var same = f != null && (score == null || (f.HomeGoals == score.Value.Home && f.AwayGoals == score.Value.Away));
+            if (!same) f = _follow = new Follow { HomeGoals = score?.Home, AwayGoals = score?.Away };
+            f!.Until = DateTime.UtcNow + FollowFor;
+            foreach (var w in Worth(lines)) f.Sent.Add(w);
         }
 
         private static bool ScoreOnScreen(List<string> lines, int home, int away) => lines.Any(l =>
@@ -125,6 +170,7 @@ namespace FMTrackerBridge
                 var p = _pending;
                 if (p != null && IsReportFor(lines, p)) { match = p.Match; _pending = null; }
                 Send(lines, match, "key");
+                FollowFromKey(lines);
             }
             catch (Exception e) { Plugin.Log.LogError("Sending the screen failed (game unaffected): " + e); }
         }
@@ -175,13 +221,20 @@ namespace FMTrackerBridge
                 if (NextCheck.TryGetValue(key, out var next) && now < next) return;
                 NextCheck[key] = now + CheckEvery;
                 var lines = Collect(bindings);
-                if (!ScoreOnScreen(lines, f.HomeGoals, f.AwayGoals)) return;
+                // The report itself (its score), or — 0.10.10 — its Player Stats screen, which binds no
+                // score: the app finds that screen's match by the players and fills it, never overwrites.
+                var onReport = f.HomeGoals is int h && f.AwayGoals is int a && ScoreOnScreen(lines, h, a);
+                if (!onReport && !IsPlayerStatsScreen(lines)) return;
                 var fresh = Worth(lines).Where(w => !f.Sent.Contains(w)).ToList();
-                // A few new numbers at a time aren't worth a request: a new rated row, or a block of stats.
-                if (!fresh.Any(w => w.StartsWith("r:", StringComparison.Ordinal)) && fresh.Count < 6) return;
+                int rated = fresh.Count(w => w.StartsWith("r:", StringComparison.Ordinal)),
+                    stats = fresh.Count(w => w.StartsWith("s:", StringComparison.Ordinal)),
+                    numbers = fresh.Count(w => w.StartsWith("p:", StringComparison.Ordinal));
+                // A few new numbers at a time aren't worth a request: a new rated row, a block of team
+                // stats, or a new tab's player numbers.
+                if (rated == 0 && stats < 6 && numbers < EnoughPlayerNumbers) return;
                 foreach (var w in fresh) f.Sent.Add(w);
                 f.Sends++;
-                Plugin.Log.LogInfo($"The report shows more ({fresh.Count(w => w.StartsWith("r:", StringComparison.Ordinal))} more rated, {fresh.Count(w => w.StartsWith("s:", StringComparison.Ordinal))} more team stats) — sending it again");
+                Plugin.Log.LogInfo($"The report shows more ({rated} more rated, {stats} more team stats, {numbers} more player numbers) — sending it again");
                 Send(lines, null, "auto");
             }
             catch (Exception e)
