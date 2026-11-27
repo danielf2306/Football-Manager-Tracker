@@ -531,7 +531,8 @@ namespace FMMatchData
                     if (m == null)
                         return new ScreenResult
                         {
-                            Log = $"report of {report.HomeTeam} {report.HomeGoals}-{report.AwayGoals} {report.AwayTeam} ({report.Date ?? "no date"}): not in the history, and its goal list doesn't add up — not added",
+                            Log = $"report of {report.HomeTeam} {report.HomeGoals}-{report.AwayGoals} {report.AwayTeam} ({report.Date ?? "no date"}): not in the history, and its goal list doesn't add up — not added"
+                                + (report.HomeGoals == null && report.ResultText != null ? $" (FM's result \"{report.ResultText}\" gave no score)" : ""),
                             Toast = "Match not in the history",
                             Detail = "Its report doesn't list every goal, so it wasn't added",
                             Tone = "muted",

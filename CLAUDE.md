@@ -287,7 +287,11 @@ they end the shootout by the rules on the last kick listed — FM's tile can
 stop short, the Toto Cup fixture shows 10–10), or the edit form ("After
 extra time", "Penalties — you / opponent"; `PUT /api/matches/:id` touches
 them only when sent). Shown on the match list row, the match sheet header
-and the Dashboard's Last Match. FM Match Data keeps the same
+and the Dashboard's Last Match. A report's `Fixture/Result` is read by
+`parseReportResult` (`src/pluginScreens.ts`; C# `Bindings.ParseResult`, and
+the Bridge / FM Match Data `ReportResult` checks): the score whatever mark
+follows it — an extra-time mark used to leave the report with no score, matched
+to no match (Bridge 0.10.9 / FM Match Data 0.24.2). FM Match Data keeps the same
 (`StoredMatch.extraTime` / `pensFor` / `pensAgainst`, `Core/Decided` with
 the minutes fallback for matches stored before 0.24.0,
 `ReportParser.Shootout`, carried by `/api/offline-export`).
