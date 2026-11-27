@@ -22380,6 +22380,7 @@ app.post('/api/import', async (req, res) => {
   try {
     await db.transaction(async (tx) => {
       // Clear existing data in reverse dependency order
+      await tx.run('DELETE FROM match_opposition_goals');
       await tx.run('DELETE FROM match_goals');
       await tx.run('DELETE FROM match_player_stats');
       await tx.run('DELETE FROM matches');
@@ -22420,30 +22421,40 @@ app.post('/api/import', async (req, res) => {
           await tx.run(`INSERT INTO matches (id, season_id, created_at, opponent, competition, goals_for, goals_against,
             possession, xg, oppda, shot_conversion, match_date, shots_on_target, total_shots, penalties_won, penalties_scored,
             corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes,
-            offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats, stadium) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats, stadium,
+            fm_match_id, fm_team_stats, weather, attendance, fm_potm, fm_potm_rating, fm_opposition_players, tactical_analysis,
+            extra_time, pens_for, pens_against) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             m.id, m.season_id, m.created_at, m.opponent, normalizeCompetition(m.competition),
             m.goals_for || 0, m.goals_against || 0, m.possession || 0, m.xg || 0, m.oppda || 0, m.shot_conversion || 0,
             m.match_date || null, m.shots_on_target || 0, m.total_shots || 0, m.penalties_won || 0, m.penalties_scored || 0,
             m.corners || 0, m.fouls || 0, m.crosses_completed || 0, m.crosses_total || 0, m.clear_cut_chances || 0,
             m.pass_accuracy || 0, m.woodwork || 0, m.final_third_passes || 0, m.offsides || 0, m.own_goals || 0,
             normalizeVenue(m.venue || 'home'), m.opponent_manager || null, m.opponent_formation || null,
-            m.has_advanced_stats || 0, m.stadium || null);
+            m.has_advanced_stats || 0, m.stadium || null,
+            m.fm_match_id ?? null, m.fm_team_stats ?? null, m.weather ?? null, m.attendance ?? null,
+            m.fm_potm ?? null, m.fm_potm_rating ?? null, m.fm_opposition_players ?? null, m.tactical_analysis ?? null,
+            m.extra_time ?? null, m.pens_for ?? null, m.pens_against ?? null);
         }
       }
 
       // Insert match_player_stats
       if (data.match_player_stats?.length) {
         for (const mps of data.match_player_stats) {
-          await tx.run('INSERT INTO match_player_stats (id, match_id, player_id, goals, assists, rating, yellow_cards, red_cards, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            mps.id, mps.match_id, mps.player_id, mps.goals || 0, mps.assists || 0, mps.rating || 0, mps.yellow_cards || 0, mps.red_cards || 0, mps.position || null);
+          await tx.run(`INSERT INTO match_player_stats (id, match_id, player_id, goals, assists, rating, yellow_cards, red_cards, position,
+            minutes_played, started, sub_on_minute, sub_off_minute, fm_stats, yellow_card_minute, red_card_minute, event_stats)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            mps.id, mps.match_id, mps.player_id, mps.goals || 0, mps.assists || 0, mps.rating || 0, mps.yellow_cards || 0, mps.red_cards || 0, mps.position || null,
+            mps.minutes_played ?? null, mps.started ?? null, mps.sub_on_minute ?? null, mps.sub_off_minute ?? null,
+            mps.fm_stats ?? null, mps.yellow_card_minute ?? null, mps.red_card_minute ?? null, mps.event_stats ?? null);
         }
       }
 
       // Insert match_goals
       if (data.match_goals?.length) {
         for (const g of data.match_goals) {
-          await tx.run('INSERT INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            g.id, g.match_id, g.player_id, g.minute, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null, g.assist_player_id || null);
+          await tx.run('INSERT INTO match_goals (id, match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id, goal_type, assist_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            g.id, g.match_id, g.player_id, g.minute, g.is_own_goal || 0, g.is_penalty || 0, g.og_player_name || null, g.assist_player_id || null,
+            g.goal_type ?? null, g.assist_type ?? null);
         }
       }
 
@@ -22957,6 +22968,9 @@ app.post('/api/migrate-to-pg', async (req, res) => {
     let matchGoals: any[] = [];
     try { matchGoals = sqliteDb.prepare('SELECT * FROM match_goals').all() as any[]; } catch (e) {}
 
+    let matchOppositionGoals: any[] = [];
+    try { matchOppositionGoals = sqliteDb.prepare('SELECT * FROM match_opposition_goals').all() as any[]; } catch (e) {}
+
     let seasonComps: any[] = [];
     try { seasonComps = sqliteDb.prepare('SELECT * FROM season_competitions').all() as any[]; } catch (e) {}
 
@@ -22997,8 +23011,10 @@ app.post('/api/migrate-to-pg', async (req, res) => {
     // Migrate seasons (small count, one-by-one is fine)
     for (const s of seasons) {
       const result = await client.query(
-        'INSERT INTO seasons (name, created_at, team_name, team_color) VALUES ($1, $2, $3, $4) RETURNING id',
-        [s.name, s.created_at, s.team_name || null, s.team_color || null]
+        `INSERT INTO seasons (name, created_at, team_name, team_color, team_color_2, tenure_id, league_name, is_ended, league_position)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+        [s.name, s.created_at, s.team_name || null, s.team_color || null, s.team_color_2 || null,
+         s.tenure_id || null, s.league_name || null, s.is_ended || 0, s.league_position ?? null]
       );
       if (!result.rows[0]) throw new Error(`Failed to insert season ${s.name}`);
       idMap.seasons[s.id] = result.rows[0].id;
@@ -23011,8 +23027,16 @@ app.post('/api/migrate-to-pg', async (req, res) => {
         idMap.players[p.id] = seenPlayerNames.get(p.name)!;
       } else {
         const result = await client.query(
-          'INSERT INTO players (name, position) VALUES ($1, $2) RETURNING id',
-          [p.name, p.position || null]
+          `INSERT INTO players (name, position, retired, birth_date, secondary_positions, shirt_number, is_youth,
+            signed_from, transfer_type, transfer_fee, signed_season_id, left_to, departure_type, departure_fee, alerts_muted,
+            fm_id, full_name, nation, second_nation, is_regen, height, preferred_foot)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22) RETURNING id`,
+          [p.name, p.position || null, p.retired || 0, p.birth_date || null, p.secondary_positions || null,
+           p.shirt_number || null, p.is_youth || 0, p.signed_from || null, p.transfer_type || null,
+           p.transfer_fee || null, p.signed_season_id || null, p.left_to || null, p.departure_type || null,
+           p.departure_fee || null, p.alerts_muted || 0,
+           p.fm_id ?? null, p.full_name ?? null, p.nation ?? null, p.second_nation ?? null,
+           p.is_regen || 0, p.height ?? null, p.preferred_foot ?? null]
         );
         if (!result.rows[0]) throw new Error(`Failed to insert player ${p.name}`);
         const newId = result.rows[0].id;
@@ -23043,14 +23067,18 @@ app.post('/api/migrate-to-pg', async (req, res) => {
           m.woodwork || 0, m.final_third_passes || 0,
           m.offsides || 0, m.own_goals || 0,
           m.venue || 'home', m.opponent_manager || null, m.opponent_formation || null,
-          m.has_advanced_stats ?? 1
+          m.has_advanced_stats ?? 1, m.stadium ?? null,
+          m.fm_match_id ?? null, m.fm_team_stats ?? null,
+          m.weather ?? null, m.attendance ?? null, m.fm_potm ?? null, m.fm_potm_rating ?? null,
+          m.fm_opposition_players ?? null, m.tactical_analysis ?? null,
+          m.extra_time ?? null, m.pens_for ?? null, m.pens_against ?? null,
         ];
         const ph = params.map(() => `$${++paramIdx}`);
         placeholders.push(`(${ph.join(', ')})`);
         values.push(...params);
       }
       const result = await client.query(
-        `INSERT INTO matches (season_id, opponent, competition, goals_for, goals_against, possession, xg, oppda, shot_conversion, match_date, created_at, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats)
+        `INSERT INTO matches (season_id, opponent, competition, goals_for, goals_against, possession, xg, oppda, shot_conversion, match_date, created_at, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_manager, opponent_formation, has_advanced_stats, stadium, fm_match_id, fm_team_stats, weather, attendance, fm_potm, fm_potm_rating, fm_opposition_players, tactical_analysis, extra_time, pens_for, pens_against)
          VALUES ${placeholders.join(', ')} RETURNING id`,
         values
       );
@@ -23072,13 +23100,15 @@ app.post('/api/migrate-to-pg', async (req, res) => {
       for (const ps of batch) {
         const newMatchId = idMap.matches[ps.match_id] || ps.match_id;
         const newPlayerId = idMap.players[ps.player_id] || ps.player_id;
-        const params = [newMatchId, newPlayerId, ps.goals || 0, ps.assists || 0, ps.rating || 0, ps.yellow_cards || 0, ps.red_cards || 0];
+        const params = [newMatchId, newPlayerId, ps.goals || 0, ps.assists || 0, ps.rating || 0, ps.yellow_cards || 0, ps.red_cards || 0,
+          ps.position || null, ps.minutes_played ?? null, ps.started ?? null, ps.sub_on_minute ?? null, ps.sub_off_minute ?? null,
+          ps.fm_stats ?? null, ps.yellow_card_minute ?? null, ps.red_card_minute ?? null, ps.event_stats ?? null];
         const ph = params.map(() => `$${++paramIdx}`);
         placeholders.push(`(${ph.join(', ')})`);
         values.push(...params);
       }
       await client.query(
-        `INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES ${placeholders.join(', ')}`,
+        `INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards, position, minutes_played, started, sub_on_minute, sub_off_minute, fm_stats, yellow_card_minute, red_card_minute, event_stats) VALUES ${placeholders.join(', ')}`,
         values
       );
       if (i % 500 === 0 && i > 0) console.log(`[migrate-to-pg] Player stats: ${i}/${playerStats.length}`);
@@ -23094,15 +23124,37 @@ app.post('/api/migrate-to-pg', async (req, res) => {
         const newMatchId = idMap.matches[mg.match_id] || mg.match_id;
         const newPlayerId = mg.player_id ? (idMap.players[mg.player_id] || mg.player_id) : null;
         const newAssistId = mg.assist_player_id ? (idMap.players[mg.assist_player_id] || mg.assist_player_id) : null;
-        const params = [newMatchId, newPlayerId, mg.minute ?? null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null, newAssistId];
+        const params = [newMatchId, newPlayerId, mg.minute ?? null, mg.is_own_goal || 0, mg.is_penalty || 0, mg.og_player_name || null, newAssistId,
+          mg.goal_type ?? null, mg.assist_type ?? null];
         const ph = params.map(() => `$${++paramIdx}`);
         placeholders.push(`(${ph.join(', ')})`);
         values.push(...params);
       }
       await client.query(
-        `INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id) VALUES ${placeholders.join(', ')}`,
+        `INSERT INTO match_goals (match_id, player_id, minute, is_own_goal, is_penalty, og_player_name, assist_player_id, goal_type, assist_type) VALUES ${placeholders.join(', ')}`,
         values
       );
+    }
+
+    // Migrate match_opposition_goals in batches
+    for (let i = 0; i < matchOppositionGoals.length; i += BATCH_SIZE) {
+      const batch = matchOppositionGoals.slice(i, i + BATCH_SIZE);
+      const values: any[] = [];
+      const placeholders: string[] = [];
+      let paramIdx = 0;
+      for (const og of batch) {
+        const newMatchId = idMap.matches[og.match_id] || og.match_id;
+        const params = [newMatchId, og.scorer_name || '', og.minute ?? null, og.is_penalty || 0];
+        const ph = params.map(() => `$${++paramIdx}`);
+        placeholders.push(`(${ph.join(', ')})`);
+        values.push(...params);
+      }
+      if (values.length) {
+        await client.query(
+          `INSERT INTO match_opposition_goals (match_id, scorer_name, minute, is_penalty) VALUES ${placeholders.join(', ')}`,
+          values
+        );
+      }
     }
 
     // Migrate season_competitions in batches
