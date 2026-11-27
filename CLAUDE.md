@@ -291,7 +291,9 @@ and the Dashboard's Last Match. A report's `Fixture/Result` is read by
 `parseReportResult` (`src/pluginScreens.ts`; C# `Bindings.ParseResult`, and
 the Bridge / FM Match Data `ReportResult` checks): the score whatever mark
 follows it — an extra-time mark used to leave the report with no score, matched
-to no match (Bridge 0.10.9 / FM Match Data 0.24.2). FM Match Data keeps the same
+to no match (Bridge 0.10.9 / FM Match Data 0.24.2). FM27 puts that mark BEFORE
+the score — "e 2 - 1" in the user's game — so any short non-digit prefix is
+read past too (Bridge 0.10.11 / FM Match Data 0.24.3). FM Match Data keeps the same
 (`StoredMatch.extraTime` / `pensFor` / `pensAgainst`, `Core/Decided` with
 the minutes fallback for matches stored before 0.24.0,
 `ReportParser.Shootout`, carried by `/api/offline-export`).

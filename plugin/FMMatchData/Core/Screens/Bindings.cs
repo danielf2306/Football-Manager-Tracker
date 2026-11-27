@@ -67,14 +67,14 @@ namespace FMMatchData.Core.Screens
         private static readonly Regex B64Head = new(@"^[A-Za-z0-9+/]+={0,2}", RegexOptions.Compiled);
         private static readonly Regex ProfileTail = new(@"'s? profile$", RegexOptions.Compiled);
 
-        private static readonly Regex RxScore = new(@"^(\d+)\s*[-\u2013]\s*(\d+)(?!\d)(.*)$", RegexOptions.Compiled | RegexOptions.Singleline);
+        private static readonly Regex RxScore = new(@"^(\D{0,12}?)\s*(\d+)\s*[-\u2013]\s*(\d+)(?!\d)(.*)$", RegexOptions.Compiled | RegexOptions.Singleline);
         private static readonly Regex RxTag = new(@"<[^>]*>", RegexOptions.Compiled);
 
         /// <summary>
         /// A report's result as FM shows it, home goals first: "2 - 1", "1 - 1 p" (a draw settled
-        /// on penalties) or a match decided in extra time, with its own mark after the score
-        /// ("2 - 1 aet", "2 - 1 (a.e.t.)" …). The score is read whatever follows it — an extra-time
-        /// mark used to leave a report with no score. The C# side of parseReportResult.
+        /// on penalties) or a match decided in extra time, which FM27 marks BEFORE the score
+        /// ("e 2 - 1", seen in the user's game) — any mark before or after it is read past. A mark
+        /// used to leave a report with no score. The C# side of parseReportResult.
         /// </summary>
         public static (int Home, int Away, bool Shootout)? ParseResult(string? raw)
         {
@@ -82,8 +82,12 @@ namespace FMMatchData.Core.Screens
             var text = RxTag.Replace(DecodeLink(raw).Display, "").Trim();
             var m = RxScore.Match(text);
             if (!m.Success) return null;
-            var mark = new string(m.Groups[3].Value.Where(char.IsLetter).ToArray()).ToLowerInvariant();
-            return (int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), mark == "p" || mark == "aetp" || mark.StartsWith("pen"));
+            static bool ShootoutMark(string mark)
+            {
+                var letters = new string(mark.Where(char.IsLetter).ToArray()).ToLowerInvariant();
+                return letters == "p" || letters == "aetp" || letters.StartsWith("pen");
+            }
+            return (int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value), ShootoutMark(m.Groups[1].Value) || ShootoutMark(m.Groups[4].Value));
         }
 
         public static LinkText DecodeLink(string value)

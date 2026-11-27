@@ -844,6 +844,9 @@ describe('parseReportResult', () => {
     expect(parseReportResult('2 - 1 (a.e.t.)')).toEqual({ home: 2, away: 1, shootout: false });
     expect(parseReportResult('2-1 AET')).toEqual({ home: 2, away: 1, shootout: false });
     expect(parseReportResult('0 – 0 pens')).toEqual({ home: 0, away: 0, shootout: true });
+    // FM27 marks extra time before the score (the user's Hapoel Tel-Aviv report).
+    expect(parseReportResult('e 2 - 1')).toEqual({ home: 2, away: 1, shootout: false });
+    expect(parseReportResult('p 1 - 1')).toEqual({ home: 1, away: 1, shootout: true });
     expect(parseReportResult('vs')).toBeNull();
     expect(parseReportResult('')).toBeNull();
     expect(parseReportResult(undefined)).toBeNull();
