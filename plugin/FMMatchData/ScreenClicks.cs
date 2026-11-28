@@ -171,6 +171,9 @@ namespace FMMatchData
             //    "Key Statistics" dropdown of views. The tile is left on it (what the user wants to
             //    see, and the table is then read by itself on the next reports).
             var us = _club.Length > 0 ? _club : Data.KnownClub;
+            // 0.24.5: which tile is ours, by its short name — the title to click later must be ours.
+            string? ourAbbr = null;
+            var theirAbbrs = new List<string>();
             foreach (var tile in Texts(root).Select(t => t.Text).Where(t => TileLabel.IsMatch(t)).Distinct().Take(2).ToList())
             {
                 var shown = Texts(root);
@@ -195,17 +198,21 @@ namespace FMMatchData
                 Plugin.Log.LogInfo($"Clicks: \"{Plain(tile)}\" offers — {string.Join(", ", options.Select(o => Plain(o.Text)).Distinct())}");
                 var stats = options.FirstOrDefault(o => Plain(o.Text).EndsWith(" Stats", StringComparison.Ordinal) && !o.Text.Contains("Formation")
                     && us.Length > 0 && FMMatchData.Core.ClubKey.Same(Plain(o.Text).Substring(0, Plain(o.Text).Length - " Stats".Length), us));
+                var abbr = FMMatchData.Core.ReportTiles.Abbr(Plain(tile), " Formation (IP)");
+                if (abbr.Length == 0) abbr = FMMatchData.Core.ReportTiles.Abbr(Plain(tile), " Formation (OOP)");
                 if (stats.El == null)
                 {
+                    if (options.Any(o => Plain(o.Text).EndsWith(" Stats", StringComparison.Ordinal) && !o.Text.Contains("Formation"))) theirAbbrs.Add(abbr);
                     // The other club's tile (or no "… Stats" view): closed again, as it was.
                     Aim(anchor); GameUi.PointerDown(anchor); yield return 40; GameUi.PointerUp(anchor); yield return 200;
                     continue;
                 }
+                ourAbbr = abbr;
                 Aim(stats.El); GameUi.PointerDown(stats.El); yield return 40; GameUi.PointerUp(stats.El); yield return 500;
                 Read($"\"{stats.Text}\"");
                 yield return 500;
                 Read($"\"{stats.Text}\" (again)");   // FM fills the ratings a moment after the rows
-                var switched = Texts(root).Any(t => Plain(t.Text).EndsWith(" " + PlayerStatsTab, StringComparison.Ordinal));
+                var switched = Texts(root).Any(t => Plain(t.Text).Trim() == abbr + " " + PlayerStatsTab);
                 Plugin.Log.LogInfo(switched
                     ? $"Clicks: the tile now shows {Plain(stats.Text)} — left that way"
                     : $"Clicks: \"{Plain(stats.Text)}\" was clicked but the tile didn't change");
@@ -281,12 +288,25 @@ namespace FMMatchData
             // bare "Player Stats" text in every row of the table, and those came first. Only the
             // tile's title, "<club> Player Stats", is clicked; a bare "Player Stats" is tried (with
             // events alone, never the real mouse) only when there is no such title at all.
-            var titles = Texts(root).Where(t => Plain(t.Text).EndsWith(" " + PlayerStatsTab, StringComparison.Ordinal)).Take(1).ToList();
+            // 0.24.5 (the user's log, Hapoel Jerusalem away): the home tile, on the left, was still
+            // on the stats from an earlier match — "HJFC Player Stats" came first and was clicked,
+            // and the opponent's six tabs matched no stored match. Only OUR tile's title is clicked:
+            // the short name of the tile that offered "<our club> Stats", else (our tile already on
+            // the stats) the title that isn't the other club's — ReportTiles.PickOurs.
+            var allTitles = Texts(root).Where(t => Plain(t.Text).EndsWith(" " + PlayerStatsTab, StringComparison.Ordinal))
+                .GroupBy(t => Plain(t.Text).Trim()).Select(g => g.First()).ToList();
+            var abbrs = allTitles.Select(t => FMMatchData.Core.ReportTiles.Abbr(Plain(t.Text), " " + PlayerStatsTab)).ToList();
+            var ours = FMMatchData.Core.ReportTiles.PickOurs(abbrs, ourAbbr, theirAbbrs, us);
+            var titles = ours < 0 ? new List<(object El, string Text, IntPtr Ptr)>() : new List<(object El, string Text, IntPtr Ptr)> { allTitles[ours] };
+            foreach (var other in allTitles.Where((t, i) => i != ours))
+                Plugin.Log.LogInfo($"Clicks: \"{Plain(other.Text)}\" is not {(us.Length > 0 ? us : "our club")}'s tile — not clicked");
             // 0.23.10: a bare "Player Stats" is NEVER clicked. With the tile still on the formation
             // (its switch hadn't taken), the only such text was a link to the LEAGUE's player
             // stats — FM left the report altogether.
             var tableUp = false;
-            if (titles.Count == 0) Plugin.Log.LogInfo($"Clicks: the tile doesn't show \"… {PlayerStatsTab}\" (its switch to the stats didn't take) — the Player Stats screen isn't opened");
+            if (titles.Count == 0) Plugin.Log.LogInfo(allTitles.Count == 0
+                ? $"Clicks: the tile doesn't show \"… {PlayerStatsTab}\" (its switch to the stats didn't take) — the Player Stats screen isn't opened"
+                : $"Clicks: none of the \"… {PlayerStatsTab}\" titles can be told to be {(us.Length > 0 ? us : "our club")}'s — the Player Stats screen isn't opened");
             foreach (var title in titles)
             {
                 foreach (var how in new[] { "events", "mouse", "mouse-middle" })

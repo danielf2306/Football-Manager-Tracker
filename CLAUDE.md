@@ -918,6 +918,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   FM. By itself a run never starts under the Tracker (`TrackerWindow.
   IsOpen`; one in progress stops) nor for a report without a date.
   0.23.13: nor on INS while the Tracker is open (it only moved the mouse).
+  0.24.5 (Hapoel Jerusalem away, the user's log): a tile switched to the
+  stats stays so in the next match, so the HOME tile (left, the
+  opponent's) showed "HJFC Player Stats" first and was clicked — their
+  six tabs matched no stored match. Only our tile's title is clicked:
+  `Core/ReportTiles.PickOurs` (the short name of the tile that offered
+  "<our club> Stats", else not the other club's / our initials; can't
+  tell → no click).
   **Whose transfers** (0.23.14): FM27's Transfer History names no club,
   so every club's list opened in FM was stored as ours. A list with a
   move from / to OUR club is another club's, and once the save knows 11

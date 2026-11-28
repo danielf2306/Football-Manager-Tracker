@@ -72,6 +72,7 @@ Records, Projections, Lineup & Partnerships, Rivals, Stadiums).
 0.24.2: a report of a match decided in extra time is read again — FM writes a mark after the score ("2 - 1" + its extra-time mark), and the result was read only as "2 - 1" or "1 - 1 p", so such a report had no score, matched no match and filled nothing (`Bindings.ParseResult`, the app's `parseReportResult`).
 0.24.3: FM27 writes the extra-time mark BEFORE the score ("e 2 - 1", from the user's log), which 0.24.2 still missed — a prefix is read past now too.
 0.24.4: an FM27 update moved the player profile header one level (…/3/Person/… → …/4/Person/…), so profiles were no longer read — any one-digit level is read now (fixture fm27-player-profile-brazao).
+0.24.5: the report click-through clicked the OTHER club's "… Player Stats" title in an away match (the home tile, on the left, was still on the stats from an earlier match), so the opponent's tabs were read and matched no stored match. Only our tile's title is clicked now (`Core/ReportTiles.PickOurs`: the short name of the tile that offered "<our club> Stats", else the one that isn't the other club's / starts with our initials; none → no click).
 
 Not ported (user's decision, 0.19.0): the **season article** — it is Claude-written,
 and without the server there's no model to write it. It stays in the web app.
