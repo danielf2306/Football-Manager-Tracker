@@ -21,6 +21,16 @@ describe('parsePlayerProfile', () => {
     expect(p.birthDate).toMatch(/^1992-\d\d-\d\d$/);
   });
 
+  it('reads the header after an FM27 update moved it one level (3 → 4)', () => {
+    const p = parsePlayerProfile(dump('fm27-player-profile-brazao'))!;
+    expect(p).toMatchObject({
+      kind: 'player_profile', fmId: 83261936, name: 'Pedro Brazão', fullName: 'Pedro David Brazão Teixeira',
+      nation: 'Portugal', shirtNumber: 30, club: 'Maccabi Haifa',
+    });
+    expect(p.birthDate).toBe('2002-12-30');
+    expect(p.positions.length).toBeGreaterThan(0);
+  });
+
   it('rides beside the squad list FM keeps bound underneath, and no other screen is a profile', () => {
     // The dump was taken from Squad → a player: the squad's rows are still there.
     expect(parseScreen(dump('fm27-player-profile-dasa')).map((s) => s.kind)).toEqual(['squad']);

@@ -54,11 +54,13 @@ namespace FMMatchData.Core.Screens
     {
         /// <summary>The lines these parsers need, beyond Bindings.LineFilter (which must stay the app's).</summary>
         public const string ExtraFilterPattern =
-            @"(/PlayerReportHeaderRemapper[^/]*/(3/Person/(Name|DateOfBirth|Age|PositionCombinedStringLong|SquadNumber|FullContract/EndDateDescription|FullContract/Wage/DisplayValue|InternationalSeniorCapsAndGoalsString)|3/[0-9A-F]+/(Nation/Name|Team/Name|Person/TransferValueRange/TransferValueRangeString)|PictureTeamRemapper\d+/3/1/Person/UniqueId)$|/Person/Height$|/(Right|Left)FootednessString$|/Items/[0-9A-F]+/(.*/)?(InjuryDescription|injurytimemissed|InjuryDurationShort|InjuryReturnDays|InjurySeverity|binding/Name|primarytext|Person/UniqueId)$|/table\d+/(Items/[0-9A-F]+/(binding/(Date|Fee|IsOnLoan)|\w+/1/Club/ShortName)|Team/Club/DomesticDivision/SeasonTransferInfo/SeasonTransfers(In|Out)Players)$|/selectedyeartest/(DisplayValue|PropertyValue)$|/Team/(LeagueTableName|Name)$|/items0/[0-9A-F]+/row/(ShortName|LeagueTableColorGroupId)$)";
+            @"(/PlayerReportHeaderRemapper[^/]*/([0-9A-F]/Person/(Name|DateOfBirth|Age|PositionCombinedStringLong|SquadNumber|FullContract/EndDateDescription|FullContract/Wage/DisplayValue|InternationalSeniorCapsAndGoalsString)|[0-9A-F]/[0-9A-F]+/(Nation/Name|Team/Name|Person/TransferValueRange/TransferValueRangeString)|PictureTeamRemapper\d+/[0-9A-F]/1/Person/UniqueId)$|/Person/Height$|/(Right|Left)FootednessString$|/Items/[0-9A-F]+/(.*/)?(InjuryDescription|injurytimemissed|InjuryDurationShort|InjuryReturnDays|InjurySeverity|binding/Name|primarytext|Person/UniqueId)$|/table\d+/(Items/[0-9A-F]+/(binding/(Date|Fee|IsOnLoan)|\w+/1/Club/ShortName)|Team/Club/DomesticDivision/SeasonTransferInfo/SeasonTransfers(In|Out)Players)$|/selectedyeartest/(DisplayValue|PropertyValue)$|/Team/(LeagueTableName|Name)$|/items0/[0-9A-F]+/row/(ShortName|LeagueTableColorGroupId)$)";
 
         public static readonly Regex ExtraFilter = new(ExtraFilterPattern, RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
         private static readonly Regex Header = new(@"^(.*/PlayerReportHeaderRemapper[^/]*)/(.*)$", RegexOptions.Compiled);
+        /// <summary>The header's own level ("3/" before an FM27 update, "4/" after) and what follows it.</summary>
+        private static readonly Regex LevelRx = new(@"^[0-9A-F]/(.*)$", RegexOptions.Compiled);
 
         public static ScreenProfile? ParseProfile(List<BindingLine> lines)
         {
@@ -71,19 +73,23 @@ namespace FMMatchData.Core.Screens
                 root ??= m.Groups[1].Value;
                 if (m.Groups[1].Value != root) continue;
                 var rest = m.Groups[2].Value;
+                // The header's own level was 3 until an FM27 update made it 4 (fixture
+                // fm27-player-profile-brazao): "<L>/Person/Name" is read for any one-digit level.
+                var lv = LevelRx.Match(rest);
+                var own = lv.Success ? lv.Groups[1].Value : null;
                 string? key = rest switch
                 {
-                    _ when Regex.IsMatch(rest, @"^PictureTeamRemapper\d+/3/1/Person/UniqueId$") => "id",
-                    "3/Person/Name" => "name",
-                    "3/Person/DateOfBirth" => "dob",
-                    "3/Person/Age" => "age",
-                    "3/Person/PositionCombinedStringLong" => "positions",
-                    "3/Person/SquadNumber" => "shirt",
-                    "3/Person/FullContract/EndDateDescription" => "contract",
-                    "3/Person/FullContract/Wage/DisplayValue" => "wage",
-                    "3/Person/InternationalSeniorCapsAndGoalsString" => "caps",
-                    _ when Regex.IsMatch(rest, @"^3/[0-9A-F]+/Nation/Name$") => "nation",
-                    _ when Regex.IsMatch(rest, @"^3/[0-9A-F]+/Team/Name$") => "club",
+                    _ when Regex.IsMatch(rest, @"^PictureTeamRemapper\d+/[0-9A-F]/1/Person/UniqueId$") => "id",
+                    _ when own == "Person/Name" => "name",
+                    _ when own == "Person/DateOfBirth" => "dob",
+                    _ when own == "Person/Age" => "age",
+                    _ when own == "Person/PositionCombinedStringLong" => "positions",
+                    _ when own == "Person/SquadNumber" => "shirt",
+                    _ when own == "Person/FullContract/EndDateDescription" => "contract",
+                    _ when own == "Person/FullContract/Wage/DisplayValue" => "wage",
+                    _ when own == "Person/InternationalSeniorCapsAndGoalsString" => "caps",
+                    _ when Regex.IsMatch(rest, @"^[0-9A-F]/[0-9A-F]+/Nation/Name$") => "nation",
+                    _ when Regex.IsMatch(rest, @"^[0-9A-F]/[0-9A-F]+/Team/Name$") => "club",
                     _ when rest.EndsWith("TransferValueRange/TransferValueRangeString", StringComparison.Ordinal) => "value",
                     _ => null,
                 };
