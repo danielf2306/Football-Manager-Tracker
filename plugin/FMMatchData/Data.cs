@@ -72,6 +72,15 @@ namespace FMMatchData
                 repaired = true;
                 if (gone > 0) Plugin.Log.LogInfo($"Injuries: {gone} of other clubs' players taken out");
             }
+            if (!History.Repairs.Contains("report-twins"))
+            {
+                // Before 0.24.6 a report naming the opponent shorter than the whistle ("Ikhud
+                // Qalansawe" / "Sport Club Ikhud Qalansawe") made a second copy of the match.
+                var folded = MatchMerge.FoldReportTwins(History);
+                History.Repairs.Add("report-twins");
+                repaired = true;
+                if (folded > 0) Plugin.Log.LogInfo($"Matches: {folded} copies made from a report folded into the recorded match");
+            }
             if (repaired) { try { Store.Save(History, HistoryPath); } catch { } }
             LoadCompetitions();
             LoadClubColors();

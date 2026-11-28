@@ -67,7 +67,7 @@ import { REAL_H2H_SEED } from './src/realH2hSeed.ts';
 import { renderRealH2hPage, REAL_H2H_PAGE_SCRIPT, type EditorData, type EditorClub } from './src/realH2hPage.ts';
 import { predictMatch, nearMilestones, describeMilestone, type MatchPrediction, type NearMilestone } from './src/matchPrediction.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
-import { findExistingMatch, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
+import { findExistingMatch, reportTwinPlan, type TwinMatchRow, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
 import { shootoutOf } from './src/matchDecided.ts';
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, applyNameAliases, resolvedPlayerName, sanitizeOppositionPlayers, PLUGIN_KINDS, learnCompetitionNames, nameCompetitionsFromIds, foreignMatchCheck, applySaveNames, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { goalDetails, playerEventStats, sanitizeEventStats } from './src/matchEventStats.ts';
@@ -11500,6 +11500,53 @@ async function repairFmIdDuplicateRows(): Promise<number> {
     }
   }
   return merged;
+}
+
+/**
+ * Before the loose lookup in findExistingMatch, a report naming the opponent
+ * shorter than the whistle ("Ikhud Qalansawe" / "Sport Club Ikhud Qalansawe")
+ * made a second copy of the match — streak pushes counted it twice, and FM27's
+ * Player Stats screen matched both (a tie: "no match has these ratings"). Each
+ * copy (no FM id) is folded into the recorded match of the same save, day and
+ * score (pure reportTwinPlan): what the kept match lacks is filled — ratings,
+ * FM numbers, players it doesn't list, its goals / their goals when it has
+ * none, match-level FM facts — then the copy is deleted. One read when there's
+ * nothing to fold.
+ */
+async function foldReportTwinMatches(): Promise<number> {
+  const rows = await db.all(
+    `SELECT m.id, t.save_id, m.match_date, m.goals_for, m.goals_against, m.opponent, m.fm_match_id
+     FROM matches m JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id
+     WHERE m.match_date IS NOT NULL AND m.match_date IN (
+       SELECT m2.match_date FROM matches m2 WHERE m2.match_date IS NOT NULL AND m2.fm_match_id IS NOT NULL)`,
+  ) as TwinMatchRow[];
+  const plan = reportTwinPlan(rows);
+  for (const { keep, drop } of plan) {
+    await db.transaction(async (tx) => {
+      const dropRows = await tx.all('SELECT * FROM match_player_stats WHERE match_id = ?', drop) as any[];
+      for (const r of dropRows) {
+        const kept = await tx.get('SELECT id, rating, fm_stats FROM match_player_stats WHERE match_id = ? AND player_id = ?', keep, r.player_id) as any;
+        if (!kept) {
+          await tx.run('UPDATE match_player_stats SET match_id = ? WHERE id = ?', keep, r.id);
+          continue;
+        }
+        if (!(Number(kept.rating) > 0) && Number(r.rating) > 0) await tx.run('UPDATE match_player_stats SET rating = ? WHERE id = ?', r.rating, kept.id);
+        if (!kept.fm_stats && r.fm_stats) await tx.run('UPDATE match_player_stats SET fm_stats = ? WHERE id = ?', r.fm_stats, kept.id);
+      }
+      for (const table of ['match_goals', 'match_opposition_goals']) {
+        const has = await tx.get(`SELECT 1 AS x FROM ${table} WHERE match_id = ? LIMIT 1`, keep);
+        if (!has) await tx.run(`UPDATE ${table} SET match_id = ? WHERE match_id = ?`, keep, drop);
+      }
+      for (const col of ['fm_team_stats', 'opponent_manager', 'stadium', 'fm_potm', 'fm_potm_rating', 'weather']) {
+        await tx.run(`UPDATE matches SET ${col} = (SELECT d.${col} FROM matches d WHERE d.id = ?) WHERE id = ? AND ${col} IS NULL`, drop, keep);
+      }
+      await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', drop);
+      await tx.run('DELETE FROM match_goals WHERE match_id = ?', drop);
+      await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', drop);
+      await tx.run('DELETE FROM matches WHERE id = ?', drop);
+    });
+  }
+  return plan.length;
 }
 
 async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Record<string, any>, extras: PluginMatchExtras): Promise<EnrichSummary> {
@@ -23269,6 +23316,8 @@ async function startServer() {
   try {
     const repaired = await repairFmIdDuplicateRows();
     if (repaired > 0) startupLog(`[startup] Merged ${repaired} duplicate plugin player row(s)`);
+    const twins = await foldReportTwinMatches();
+    if (twins > 0) startupLog(`[startup] Folded ${twins} match copy(ies) a report made under a shorter opponent name`);
   } catch (err) {
     console.warn('[startup] repairFmIdDuplicateRows failed:', (err as Error)?.message);
   }

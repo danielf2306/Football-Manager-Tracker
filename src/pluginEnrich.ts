@@ -51,7 +51,58 @@ export function findExistingMatch(c: MatchCandidate, rows: ExistingMatchRow[]): 
   }
   const undated = sameResult.filter((r) => !r.match_date);
   if (undated.length === 1) return { id: undated[0].id, by: 'score_opponent_undated' };
+  // One club, two spellings: the whistle names FM's full name ("Sport Club Ikhud
+  // Qalansawe"), the report the short one ("Ikhud Qalansawe"). Same day, same
+  // score and one name inside the other is the same match — a club plays once a day.
+  if (c.date) {
+    const loose = rows.filter((r) => (!r.fm_match_id || !c.fmMatchId) && r.match_date === c.date
+      && Number(r.goals_for) === c.goalsFor && Number(r.goals_against) === c.goalsAgainst && sameClubLoosely(r.oppKey, c.oppKey));
+    if (loose.length === 1) return { id: loose[0].id, by: 'date_score_opponent' };
+  }
   return null;
+}
+
+/**
+ * "Ikhud Qalansawe" / "Sport Club Ikhud Qalansawe": every word of the shorter
+ * name is in the longer (two words at least, or one of 6+ letters). FM Match
+ * Data's MatchMerge.LooselySameClub.
+ */
+export function sameClubLoosely(a: string | null | undefined, b: string | null | undefined): boolean {
+  const words = (s: string | null | undefined) => (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/['’`]/g, '').split(/[^a-z0-9]+/).filter((w) => w && w !== 'fc' && w !== 'sc');
+  const x = words(a);
+  const y = words(b);
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  if (short.length === 0 || (short.length === 1 && short[0].length < 6)) return false;
+  return short.every((w) => long.includes(w));
+}
+
+export interface TwinMatchRow {
+  id: number;
+  save_id: number;
+  match_date: string | null;
+  goals_for: number;
+  goals_against: number;
+  opponent: string;
+  fm_match_id: string | null;
+}
+
+/**
+ * Copies of one match made before the loose lookup above: the plugin's match
+ * (with an FM id) and a second one a later report screen created under the
+ * opponent's shorter name (no FM id) — same save, day and score. Each copy is
+ * paired with the one recorded match it can be; anything ambiguous is left.
+ */
+export function reportTwinPlan(rows: TwinMatchRow[]): Array<{ keep: number; drop: number }> {
+  const out: Array<{ keep: number; drop: number }> = [];
+  for (const twin of rows) {
+    if (twin.fm_match_id || !twin.match_date) continue;
+    const keep = rows.filter((r) => r.id !== twin.id && r.fm_match_id && r.save_id === twin.save_id
+      && r.match_date === twin.match_date && Number(r.goals_for) === Number(twin.goals_for)
+      && Number(r.goals_against) === Number(twin.goals_against) && sameClubLoosely(r.opponent, twin.opponent));
+    if (keep.length === 1) out.push({ keep: keep[0].id, drop: twin.id });
+  }
+  return out;
 }
 
 /** "O. Glazer" / "Glazer" / "GLÁZER" → "glazer". */

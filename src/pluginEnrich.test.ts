@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { findExistingMatch, normPlayerName, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, type ExistingMatchRow } from './pluginEnrich';
+import { findExistingMatch, sameClubLoosely, reportTwinPlan, normPlayerName, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, type ExistingMatchRow } from './pluginEnrich';
 
 const row = (o: Partial<ExistingMatchRow>): ExistingMatchRow => ({
   id: 1, fm_match_id: null, match_date: '2027-02-13', goals_for: 8, goals_against: 0, oppKey: 'Maccabi Petach Tikva', ...o,
@@ -26,6 +26,31 @@ describe('findExistingMatch', () => {
   it('needs score and opponent to agree', () => {
     expect(findExistingMatch(cand, [row({ goals_for: 7 })])).toBeNull();
     expect(findExistingMatch(cand, [row({ oppKey: 'Hapoel Tel Aviv' })])).toBeNull();
+  });
+});
+
+describe('one club under two names (whistle "Sport Club Ikhud Qalansawe", report "Ikhud Qalansawe")', () => {
+  const recorded = row({ id: 4, fm_match_id: '999', match_date: '2027-01-20', goals_for: 2, goals_against: 0, oppKey: 'Sport Club Ikhud Qalansawe' });
+  const report = { fmMatchId: null, date: '2027-01-20', goalsFor: 2, goalsAgainst: 0, oppKey: 'Ikhud Qalansawe' };
+  it('one name inside the other is the same club', () => {
+    expect(sameClubLoosely('Sport Club Ikhud Qalansawe', 'Ikhud Qalansawe')).toBe(true);
+    expect(sameClubLoosely('Hapoel Tel Aviv', 'Maccabi Tel Aviv')).toBe(false);
+    expect(sameClubLoosely('Haifa', 'Maccabi Haifa')).toBe(false);
+  });
+  it('the report finds the recorded match on the same day and score', () => {
+    expect(findExistingMatch(report, [recorded])).toEqual({ id: 4, by: 'date_score_opponent' });
+    expect(findExistingMatch({ ...report, date: '2027-01-21' }, [recorded])).toBeNull();
+    expect(findExistingMatch({ ...report, goalsFor: 3 }, [recorded])).toBeNull();
+  });
+  it('a copy the report made is paired with the recorded match', () => {
+    const t = (o: Partial<Parameters<typeof reportTwinPlan>[0][number]>) => ({
+      id: 1, save_id: 1, match_date: '2027-01-20', goals_for: 2, goals_against: 0, opponent: 'Sport Club Ikhud Qalansawe', fm_match_id: '999', ...o,
+    });
+    expect(reportTwinPlan([t({}), t({ id: 2, opponent: 'Ikhud Qalansawe', fm_match_id: null })])).toEqual([{ keep: 1, drop: 2 }]);
+    // Another save, another score, or another club: left alone.
+    expect(reportTwinPlan([t({}), t({ id: 2, save_id: 2, opponent: 'Ikhud Qalansawe', fm_match_id: null })])).toEqual([]);
+    expect(reportTwinPlan([t({}), t({ id: 2, goals_for: 3, opponent: 'Ikhud Qalansawe', fm_match_id: null })])).toEqual([]);
+    expect(reportTwinPlan([t({}), t({ id: 2, opponent: 'Hapoel Haifa', fm_match_id: null })])).toEqual([]);
   });
 });
 
