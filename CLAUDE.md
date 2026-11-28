@@ -925,6 +925,17 @@ insensitive key) — so the card, team page and report all find the meetings.
   `Core/ReportTiles.PickOurs` (the short name of the tile that offered
   "<our club> Stats", else not the other club's / our initials; can't
   tell → no click).
+  0.24.6 (Ikhud Qalansawe away): the whistle names FM's full club name
+  ("Sport Club Ikhud Qalansawe"), the report the short one, so the report
+  made a SECOND copy of the match ("added from its report") and every
+  later screen filled it — the recorded match stayed "missing". A report
+  finds its match by day + score when one name is inside the other
+  (`MatchMerge.LooselySameClub`); old copies are folded in once
+  (`FoldReportTwins`, repair "report-twins"). The app had the same twin —
+  the streak pushes counted it, and Player Stats tied on both ("no match
+  has these ratings"): `findExistingMatch` takes the same loose step
+  (`sameClubLoosely`, `src/pluginEnrich.ts`) and `foldReportTwinMatches()`
+  in server.ts folds the copies (no FM id; pure `reportTwinPlan`) at boot.
   **Whose transfers** (0.23.14): FM27's Transfer History names no club,
   so every club's list opened in FM was stored as ours. A list with a
   move from / to OUR club is another club's, and once the save knows 11

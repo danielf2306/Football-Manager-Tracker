@@ -93,7 +93,52 @@ namespace FMMatchData.Core
                 if (dated != null) return dated;
             }
             var undated = same.Where(m => string.IsNullOrEmpty(m.Date)).ToList();
-            return undated.Count == 1 ? undated[0] : null;
+            if (undated.Count == 1) return undated[0];
+            // 0.24.6: one club, two spellings — the whistle names FM's full name ("Sport Club
+            // Ikhud Qalansawe"), the report the short one ("Ikhud Qalansawe"). Same day, same
+            // score and one name inside the other is the same match (a club plays once a day).
+            if (r.Date == null) return null;
+            var loose = matches.Where(m => m.GoalsFor == gf && m.GoalsAgainst == ga && m.Date != null
+                && m.Date.StartsWith(r.Date, StringComparison.Ordinal) && LooselySameClub(m.Opponent, opponent)).ToList();
+            return loose.Count == 1 ? loose[0] : null;
+        }
+
+        /// <summary>
+        /// "Ikhud Qalansawe" / "Sport Club Ikhud Qalansawe": every word of the shorter name is in
+        /// the longer (two words at least, or one of 6+ letters). The app's sameClubLoosely.
+        /// </summary>
+        public static bool LooselySameClub(string? a, string? b)
+        {
+            var x = ClubKey.Of(a).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var y = ClubKey.Of(b).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var (shortW, longW) = x.Length <= y.Length ? (x, y) : (y, x);
+            if (shortW.Length == 0 || (shortW.Length == 1 && shortW[0].Length < 6)) return false;
+            return shortW.All(w => longW.Contains(w));
+        }
+
+        /// <summary>
+        /// Before 0.24.6 a report naming the opponent shorter than the whistle did made a second
+        /// copy of the match ("added from its report"), and the screens after it filled that one.
+        /// Each such copy (source "report") is folded into the recorded match of the same save,
+        /// day and score whose opponent it names loosely, and taken out. How many were folded.
+        /// </summary>
+        public static int FoldReportTwins(History h)
+        {
+            var folded = 0;
+            foreach (var twin in h.Matches.Where(m => m.Source == "report" && m.Date != null).ToList())
+            {
+                var keep = h.Matches.Where(m => m != twin && m.Source != "report" && m.SaveKey == twin.SaveKey
+                    && m.Date != null && m.Date.StartsWith(twin.Date!.Substring(0, Math.Min(10, twin.Date!.Length)), StringComparison.Ordinal)
+                    && m.GoalsFor == twin.GoalsFor && m.GoalsAgainst == twin.GoalsAgainst
+                    && LooselySameClub(m.Opponent, twin.Opponent)).ToList();
+                if (keep.Count != 1) continue;
+                FillFrom(keep[0], twin);
+                foreach (var read in twin.Reads ?? new List<string>())
+                    if (!(keep[0].Reads ??= new List<string>()).Contains(read)) keep[0].Reads!.Add(read);
+                h.Matches.Remove(twin);
+                folded++;
+            }
+            return folded;
         }
 
         /// <summary>
