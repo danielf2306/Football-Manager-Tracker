@@ -71,6 +71,7 @@ Records, Projections, Lineup & Partnerships, Rivals, Stadiums).
 0.24.1: an old match added from its report now takes FM27's Player Stats screen too — the screen's full names ("Sagiv Jehezkel") are matched to the report's surnames ("Jehezkel"); a scorer the report counted short (2 goals in the goal list, 1 on his row) is put right when the screen agrees.
 0.24.2: a report of a match decided in extra time is read again — FM writes a mark after the score ("2 - 1" + its extra-time mark), and the result was read only as "2 - 1" or "1 - 1 p", so such a report had no score, matched no match and filled nothing (`Bindings.ParseResult`, the app's `parseReportResult`).
 0.24.3: FM27 writes the extra-time mark BEFORE the score ("e 2 - 1", from the user's log), which 0.24.2 still missed — a prefix is read past now too.
+0.24.4: an FM27 update moved the player profile header one level (…/3/Person/… → …/4/Person/…), so profiles were no longer read — any one-digit level is read now (fixture fm27-player-profile-brazao).
 
 Not ported (user's decision, 0.19.0): the **season article** — it is Claude-written,
 and without the server there's no model to write it. It stays in the web app.

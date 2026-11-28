@@ -1262,6 +1262,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   `player_profile` (`playerProfileMessage`), and a filled birth date clears
   the missing-birth-date alert. FM Match Data reads the same screen for
   itself (0.12.0), so one INS updates both.
+  An FM27 update (2026-11-28) moved the header's fields one level, from
+  `…/PlayerReportHeaderRemapper<x>/3/Person/…` to `…/4/Person/…` (and
+  `PictureTeamRemapper<n>/3/1` → `/4/1`): the filters (all three copies +
+  `ProfileParser.ExtraFilter`) and both parsers take any one-digit level
+  (fixture `fm27-player-profile-brazao`; Bridge 0.10.12 / FM Match Data 0.24.4).
 - **One man, one row** (`matchPlayers`, `src/pluginSquad.ts`):
   `pairPlayers` never pairs two different FM ids, so a profile / squad /
   transfer naming a player whose row carries another id (players are

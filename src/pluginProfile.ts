@@ -3,10 +3,11 @@
 
    FM27's profile header (fixture plugin/FMMatchData.Tests/fixtures/
    fm27-player-profile-dasa; the C# twin is Core/Screens/ProfileParser):
-     …/PlayerReportHeaderRemapper<x>/3/Person/{Name,DateOfBirth,
+     …/PlayerReportHeaderRemapper<x>/<L>/Person/{Name,DateOfBirth,
         PositionCombinedStringLong,SquadNumber}
-     …/3/<n>/Nation/Name · …/3/<n>/Team/Name
-     …/PictureTeamRemapper<n>/3/1/Person/UniqueId
+     …/<L>/<n>/Nation/Name · …/<L>/<n>/Team/Name
+     …/PictureTeamRemapper<n>/<L>/1/Person/UniqueId
+   <L> was 3, and 4 after an FM27 update (fixture fm27-player-profile-brazao).
    It is the one screen that carries a player's birth date and nation, so it
    fills the player's card: FM's values win, except the primary position the
    app already has when FM still lists it (as the squad read does).
@@ -61,13 +62,15 @@ export function parsePlayerProfile(lines: BindingLine[]): PlayerProfileScreen | 
     root ??= m[1];
     if (m[1] !== root) continue;
     const rest = m[2];
-    const key = /^PictureTeamRemapper\d+\/3\/1\/Person\/UniqueId$/.test(rest) ? 'id'
-      : rest === '3/Person/Name' ? 'name'
-      : rest === '3/Person/DateOfBirth' ? 'dob'
-      : rest === '3/Person/PositionCombinedStringLong' ? 'positions'
-      : rest === '3/Person/SquadNumber' ? 'shirt'
-      : /^3\/[0-9A-F]+\/Nation\/Name$/.test(rest) ? 'nation'
-      : /^3\/[0-9A-F]+\/Team\/Name$/.test(rest) ? 'club'
+    // The header's own level was 3 until an FM27 update made it 4 (fixture
+    // fm27-player-profile-brazao) — any one-digit level is read.
+    const key = /^PictureTeamRemapper\d+\/[0-9A-F]\/1\/Person\/UniqueId$/.test(rest) ? 'id'
+      : /^[0-9A-F]\/Person\/Name$/.test(rest) ? 'name'
+      : /^[0-9A-F]\/Person\/DateOfBirth$/.test(rest) ? 'dob'
+      : /^[0-9A-F]\/Person\/PositionCombinedStringLong$/.test(rest) ? 'positions'
+      : /^[0-9A-F]\/Person\/SquadNumber$/.test(rest) ? 'shirt'
+      : /^[0-9A-F]\/[0-9A-F]+\/Nation\/Name$/.test(rest) ? 'nation'
+      : /^[0-9A-F]\/[0-9A-F]+\/Team\/Name$/.test(rest) ? 'club'
       : null;
     if (key && !(key in f)) f[key] = l.value;
   }

@@ -38,6 +38,21 @@ public class ProfileInjuryTests
         Assert.Null(ProfileParser.ParseProfile(Dump("fm27-medical-centre")));
     }
 
+    [Fact]
+    public void TheHeaderAfterAnFmUpdateMovedItALevel()
+    {
+        // An FM27 update put the header's fields under ".../4/" instead of ".../3/".
+        var p = ProfileParser.ParseProfile(Dump("fm27-player-profile-brazao"))!;
+        Assert.Equal((83261936L, "Pedro Brazão", "Pedro David Brazão Teixeira"), (p.FmId, p.Name, p.FullName));
+        Assert.Equal(("Portugal", 23, 30, "Maccabi Haifa"), (p.Nation, p.Age, p.Shirt, p.Club));
+        Assert.Equal("2002-12-30", p.BirthDate);
+        Assert.Equal("Attacking Midfielder (Right, Left, Center)", p.PositionsText);
+        Assert.Equal(177, p.Height);
+        Assert.Equal(("31/5/2029", "€533K p/a", "€950K - €2.3M"), (p.ContractEnd, p.Wage, p.Value));
+        Assert.Equal(("Reasonable", "Very Strong"), (p.RightFoot, p.LeftFoot));
+        Assert.Equal("No Caps", p.Caps);
+    }
+
     [Theory]
     [InlineData("Defender/Wing-Back (Right)", new[] { "RB", "RWB" })]
     [InlineData("Defender (Right, Centre), Defensive Midfielder", new[] { "RB", "CB", "CDM" })]
