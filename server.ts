@@ -11537,7 +11537,7 @@ async function foldReportTwinMatches(): Promise<number> {
         const has = await tx.get(`SELECT 1 AS x FROM ${table} WHERE match_id = ? LIMIT 1`, keep);
         if (!has) await tx.run(`UPDATE ${table} SET match_id = ? WHERE match_id = ?`, keep, drop);
       }
-      for (const col of ['fm_team_stats', 'opponent_manager', 'stadium', 'fm_potm', 'fm_potm_rating', 'weather']) {
+      for (const col of ['fm_team_stats', 'opponent_manager', 'stadium', 'fm_potm', 'fm_potm_rating', 'weather', 'fm_opposition_players', 'extra_time', 'pens_for', 'pens_against']) {
         await tx.run(`UPDATE matches SET ${col} = (SELECT d.${col} FROM matches d WHERE d.id = ?) WHERE id = ? AND ${col} IS NULL`, drop, keep);
       }
       await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', drop);
@@ -23316,10 +23316,15 @@ async function startServer() {
   try {
     const repaired = await repairFmIdDuplicateRows();
     if (repaired > 0) startupLog(`[startup] Merged ${repaired} duplicate plugin player row(s)`);
+  } catch (err) {
+    console.warn('[startup] repairFmIdDuplicateRows failed:', (err as Error)?.message);
+  }
+
+  try {
     const twins = await foldReportTwinMatches();
     if (twins > 0) startupLog(`[startup] Folded ${twins} match copy(ies) a report made under a shorter opponent name`);
   } catch (err) {
-    console.warn('[startup] repairFmIdDuplicateRows failed:', (err as Error)?.message);
+    console.warn('[startup] foldReportTwinMatches failed:', (err as Error)?.message);
   }
 
   // Matches recorded before matches.extra_time existed: a player row with
