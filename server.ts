@@ -17268,27 +17268,32 @@ app.put('/api/players/:id/regen', async (req, res) => {
 //   { rows: [{ id, full_name, status: 'REAL' | 'REGEN' }, ...] }
 // Ids not found are surfaced in `not_found` so the user can hand-fix.
 app.post('/api/admin/update-players-from-sheet', async (req, res) => {
-  const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
-  if (!rows) return res.status(400).json({ error: 'body must be { rows: [{id, full_name, status}, ...] }' });
-  const updated: number[] = [];
-  const not_found: number[] = [];
-  for (const row of rows) {
-    const id = Number(row?.id);
-    if (!Number.isFinite(id) || id <= 0) continue;
-    const player = await db.get('SELECT id FROM players WHERE id = ?', id);
-    if (!player) { not_found.push(id); continue; }
-    const status = String(row?.status ?? '').trim().toUpperCase();
-    const isRegen = status === 'REGEN' ? 1 : 0;
-    const rawFullName = row?.full_name == null ? '' : String(row.full_name).trim();
-    const fullName = rawFullName === '' ? null : rawFullName.slice(0, 200);
-    await db.run(
-      'UPDATE players SET full_name = ?, is_regen = ? WHERE id = ?',
-      fullName, isRegen, id,
-    );
-    updated.push(id);
+  try {
+    const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
+    if (!rows) return res.status(400).json({ error: 'body must be { rows: [{id, full_name, status}, ...] }' });
+    const updated: number[] = [];
+    const not_found: number[] = [];
+    for (const row of rows) {
+      const id = Number(row?.id);
+      if (!Number.isFinite(id) || id <= 0) continue;
+      const player = await db.get('SELECT id FROM players WHERE id = ?', id);
+      if (!player) { not_found.push(id); continue; }
+      const status = String(row?.status ?? '').trim().toUpperCase();
+      const isRegen = status === 'REGEN' ? 1 : 0;
+      const rawFullName = row?.full_name == null ? '' : String(row.full_name).trim();
+      const fullName = rawFullName === '' ? null : rawFullName.slice(0, 200);
+      await db.run(
+        'UPDATE players SET full_name = ?, is_regen = ? WHERE id = ?',
+        fullName, isRegen, id,
+      );
+      updated.push(id);
+    }
+    await resolveBirthDatePushes();
+    res.json({ updated: updated.length, not_found });
+  } catch (err: any) {
+    console.error('update-players-from-sheet:', err);
+    res.status(500).json({ error: err.message });
   }
-  await resolveBirthDatePushes();
-  res.json({ updated: updated.length, not_found });
 });
 
 // FM Unique ID — the ID Football Manager assigns to each player in
@@ -17326,72 +17331,77 @@ app.put('/api/players/:id/fm-id', async (req, res) => {
 //      Gregorio" — the OCR occasionally captures a two-word surname)
 // Ties surface in `unmatched` so the user can hand-pick.
 app.post('/api/admin/import-fm-ids', async (req, res) => {
-  const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
-  if (!rows) return res.status(400).json({ error: 'body must be { rows: [{name, fm_id}, ...] }' });
+  try {
+    const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
+    if (!rows) return res.status(400).json({ error: 'body must be { rows: [{name, fm_id}, ...] }' });
 
-  // Strip diacritics + lowercase so mojibake and encoding mismatches
-  // ("Ãlvaro" vs "Álvaro", "Alajbegović" vs "Alajbegovic") still match.
-  const norm = (s: string): string =>
-    s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+    // Strip diacritics + lowercase so mojibake and encoding mismatches
+    // ("Ãlvaro" vs "Álvaro", "Alajbegović" vs "Alajbegovic") still match.
+    const norm = (s: string): string =>
+      s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
-  const players = (await db.all('SELECT id, name, full_name FROM players')) as Array<{ id: number; name: string; full_name: string | null }>;
-  const byExactName = new Map<string, number[]>();
-  const byExactFullName = new Map<string, number[]>();
-  const byLast1 = new Map<string, number[]>();
-  const byLast2 = new Map<string, number[]>();
-  const push = (m: Map<string, number[]>, k: string, id: number) => {
-    (m.get(k) ?? m.set(k, []).get(k)!).push(id);
-  };
-  for (const p of players) {
-    const clean = (p.name ?? '').trim();
-    if (clean) {
-      push(byExactName, norm(clean), p.id);
-      const tokens = clean.split(/\s+/);
-      push(byLast1, norm(tokens.slice(-1).join(' ')), p.id);
-      if (tokens.length >= 2) push(byLast2, norm(tokens.slice(-2).join(' ')), p.id);
+    const players = (await db.all('SELECT id, name, full_name FROM players')) as Array<{ id: number; name: string; full_name: string | null }>;
+    const byExactName = new Map<string, number[]>();
+    const byExactFullName = new Map<string, number[]>();
+    const byLast1 = new Map<string, number[]>();
+    const byLast2 = new Map<string, number[]>();
+    const push = (m: Map<string, number[]>, k: string, id: number) => {
+      (m.get(k) ?? m.set(k, []).get(k)!).push(id);
+    };
+    for (const p of players) {
+      const clean = (p.name ?? '').trim();
+      if (clean) {
+        push(byExactName, norm(clean), p.id);
+        const tokens = clean.split(/\s+/);
+        push(byLast1, norm(tokens.slice(-1).join(' ')), p.id);
+        if (tokens.length >= 2) push(byLast2, norm(tokens.slice(-2).join(' ')), p.id);
+      }
+      const full = (p.full_name ?? '').trim();
+      if (full) push(byExactFullName, norm(full), p.id);
     }
-    const full = (p.full_name ?? '').trim();
-    if (full) push(byExactFullName, norm(full), p.id);
+
+    const matched: Array<{ name: string; fm_id: number; player_id: number }> = [];
+    const unmatched: Array<{ name: string; fm_id: number; reason: string }> = [];
+
+    for (const row of rows) {
+      const name = String(row?.name ?? '').trim();
+      const fmId = Number(row?.fm_id);
+      if (!name || !Number.isInteger(fmId) || fmId <= 0) {
+        unmatched.push({ name, fm_id: fmId, reason: 'invalid row' });
+        continue;
+      }
+      const key = norm(name);
+      const tokens = name.split(/\s+/);
+      let hits = byExactFullName.get(key) ?? [];
+      let method = 'full name';
+      if (hits.length === 0) {
+        hits = byExactName.get(key) ?? [];
+        method = 'exact name';
+      }
+      if (hits.length === 0) {
+        hits = byLast1.get(norm(tokens.slice(-1).join(' '))) ?? [];
+        method = 'last name';
+      }
+      if (hits.length === 0 && tokens.length >= 2) {
+        hits = byLast2.get(norm(tokens.slice(-2).join(' '))) ?? [];
+        method = 'last two names';
+      }
+      if (hits.length === 0) {
+        unmatched.push({ name, fm_id: fmId, reason: 'no player matches by full name, exact name, or last name' });
+        continue;
+      }
+      if (hits.length > 1) {
+        unmatched.push({ name, fm_id: fmId, reason: `${hits.length} tracker players share this ${method} — set fm_id manually` });
+        continue;
+      }
+      await db.run('UPDATE players SET fm_id = ? WHERE id = ?', fmId, hits[0]);
+      matched.push({ name, fm_id: fmId, player_id: hits[0] });
+    }
+    res.json({ matched, unmatched });
+  } catch (err: any) {
+    console.error('import-fm-ids:', err);
+    res.status(500).json({ error: err.message });
   }
-
-  const matched: Array<{ name: string; fm_id: number; player_id: number }> = [];
-  const unmatched: Array<{ name: string; fm_id: number; reason: string }> = [];
-
-  for (const row of rows) {
-    const name = String(row?.name ?? '').trim();
-    const fmId = Number(row?.fm_id);
-    if (!name || !Number.isInteger(fmId) || fmId <= 0) {
-      unmatched.push({ name, fm_id: fmId, reason: 'invalid row' });
-      continue;
-    }
-    const key = norm(name);
-    const tokens = name.split(/\s+/);
-    let hits = byExactFullName.get(key) ?? [];
-    let method = 'full name';
-    if (hits.length === 0) {
-      hits = byExactName.get(key) ?? [];
-      method = 'exact name';
-    }
-    if (hits.length === 0) {
-      hits = byLast1.get(norm(tokens.slice(-1).join(' '))) ?? [];
-      method = 'last name';
-    }
-    if (hits.length === 0 && tokens.length >= 2) {
-      hits = byLast2.get(norm(tokens.slice(-2).join(' '))) ?? [];
-      method = 'last two names';
-    }
-    if (hits.length === 0) {
-      unmatched.push({ name, fm_id: fmId, reason: 'no player matches by full name, exact name, or last name' });
-      continue;
-    }
-    if (hits.length > 1) {
-      unmatched.push({ name, fm_id: fmId, reason: `${hits.length} tracker players share this ${method} — set fm_id manually` });
-      continue;
-    }
-    await db.run('UPDATE players SET fm_id = ? WHERE id = ?', fmId, hits[0]);
-    matched.push({ name, fm_id: fmId, player_id: hits[0] });
-  }
-  res.json({ matched, unmatched });
 });
 
 // Create players who exist in the current FM save but haven't played
@@ -17403,14 +17413,15 @@ app.post('/api/admin/import-fm-ids', async (req, res) => {
 // and position enriched instead of creating a duplicate row. Only rows
 // that don't match anything trigger an INSERT.
 app.post('/api/admin/create-missing-players', async (req, res) => {
-  const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
-  if (!rows) return res.status(400).json({ error: 'body must be { rows: [{full_name, fm_id, position?}, ...] }' });
+  try {
+    const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
+    if (!rows) return res.status(400).json({ error: 'body must be { rows: [{full_name, fm_id, position?}, ...] }' });
 
-  const norm = (s: string): string =>
-    s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+    const norm = (s: string): string =>
+      s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
-  const players = (await db.all('SELECT id, name, full_name, position, fm_id FROM players')) as Array<{ id: number; name: string; full_name: string | null; position: string | null; fm_id: number | null }>;
-  const byId = new Map(players.map((p) => [p.id, p] as const));
+    const players = (await db.all('SELECT id, name, full_name, position, fm_id FROM players')) as Array<{ id: number; name: string; full_name: string | null; position: string | null; fm_id: number | null }>;
+    const byId = new Map(players.map((p) => [p.id, p] as const));
   const byExactName = new Map<string, number[]>();
   const byExactFullName = new Map<string, number[]>();
   const byLast1 = new Map<string, number[]>();
@@ -17513,7 +17524,11 @@ app.post('/api/admin/create-missing-players', async (req, res) => {
       failed.push({ full_name: fullName, reason: e?.message ?? String(e) });
     }
   }
-  res.json({ created, enriched, skipped_existing, failed });
+    res.json({ created, enriched, skipped_existing, failed });
+  } catch (err: any) {
+    console.error('create-missing-players:', err);
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // One-off cleanup: merge duplicate rows created by an earlier version
@@ -17772,56 +17787,61 @@ app.post('/api/admin/apply-regens', async (req, res) => {
 // Tries the same four-tier resolution as import-fm-ids (full_name,
 // exact name, last token, last two tokens) to locate each row.
 app.post('/api/admin/bulk-mark-regen', async (req, res) => {
-  const names = Array.isArray(req.body?.names) ? req.body.names : null;
-  if (!names) return res.status(400).json({ error: 'body must be { names: [...] }' });
+  try {
+    const names = Array.isArray(req.body?.names) ? req.body.names : null;
+    if (!names) return res.status(400).json({ error: 'body must be { names: [...] }' });
 
-  const norm = (s: string): string =>
-    s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+    const norm = (s: string): string =>
+      s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
-  const players = (await db.all('SELECT id, name, full_name FROM players')) as Array<{ id: number; name: string; full_name: string | null }>;
-  const byExactName = new Map<string, number[]>();
-  const byExactFullName = new Map<string, number[]>();
-  const byLast1 = new Map<string, number[]>();
-  const byLast2 = new Map<string, number[]>();
-  const push = (m: Map<string, number[]>, k: string, id: number) => {
-    (m.get(k) ?? m.set(k, []).get(k)!).push(id);
-  };
-  for (const p of players) {
-    const clean = (p.name ?? '').trim();
-    if (clean) {
-      push(byExactName, norm(clean), p.id);
-      const tokens = clean.split(/\s+/);
-      push(byLast1, norm(tokens.slice(-1).join(' ')), p.id);
-      if (tokens.length >= 2) push(byLast2, norm(tokens.slice(-2).join(' ')), p.id);
+    const players = (await db.all('SELECT id, name, full_name FROM players')) as Array<{ id: number; name: string; full_name: string | null }>;
+    const byExactName = new Map<string, number[]>();
+    const byExactFullName = new Map<string, number[]>();
+    const byLast1 = new Map<string, number[]>();
+    const byLast2 = new Map<string, number[]>();
+    const push = (m: Map<string, number[]>, k: string, id: number) => {
+      (m.get(k) ?? m.set(k, []).get(k)!).push(id);
+    };
+    for (const p of players) {
+      const clean = (p.name ?? '').trim();
+      if (clean) {
+        push(byExactName, norm(clean), p.id);
+        const tokens = clean.split(/\s+/);
+        push(byLast1, norm(tokens.slice(-1).join(' ')), p.id);
+        if (tokens.length >= 2) push(byLast2, norm(tokens.slice(-2).join(' ')), p.id);
+      }
+      const full = (p.full_name ?? '').trim();
+      if (full) push(byExactFullName, norm(full), p.id);
     }
-    const full = (p.full_name ?? '').trim();
-    if (full) push(byExactFullName, norm(full), p.id);
+
+    const marked: Array<{ name: string; player_id: number }> = [];
+    const unmatched: Array<{ name: string; reason: string }> = [];
+
+    for (const rawName of names) {
+      const name = String(rawName ?? '').trim();
+      if (!name) continue;
+      const key = norm(name);
+      const tokens = name.split(/\s+/);
+      let hits = byExactFullName.get(key) ?? [];
+      if (hits.length === 0) hits = byExactName.get(key) ?? [];
+      if (hits.length === 0) hits = byLast1.get(norm(tokens.slice(-1).join(' '))) ?? [];
+      if (hits.length === 0 && tokens.length >= 2) hits = byLast2.get(norm(tokens.slice(-2).join(' '))) ?? [];
+      if (hits.length === 0) {
+        unmatched.push({ name, reason: 'no player matches' });
+        continue;
+      }
+      if (hits.length > 1) {
+        unmatched.push({ name, reason: `${hits.length} players share this name — mark manually` });
+        continue;
+      }
+      await db.run('UPDATE players SET is_regen = 1 WHERE id = ?', hits[0]);
+      marked.push({ name, player_id: hits[0] });
+    }
+    res.json({ marked, unmatched });
+  } catch (err: any) {
+    console.error('bulk-mark-regen:', err);
+    res.status(500).json({ error: err.message });
   }
-
-  const marked: Array<{ name: string; player_id: number }> = [];
-  const unmatched: Array<{ name: string; reason: string }> = [];
-
-  for (const rawName of names) {
-    const name = String(rawName ?? '').trim();
-    if (!name) continue;
-    const key = norm(name);
-    const tokens = name.split(/\s+/);
-    let hits = byExactFullName.get(key) ?? [];
-    if (hits.length === 0) hits = byExactName.get(key) ?? [];
-    if (hits.length === 0) hits = byLast1.get(norm(tokens.slice(-1).join(' '))) ?? [];
-    if (hits.length === 0 && tokens.length >= 2) hits = byLast2.get(norm(tokens.slice(-2).join(' '))) ?? [];
-    if (hits.length === 0) {
-      unmatched.push({ name, reason: 'no player matches' });
-      continue;
-    }
-    if (hits.length > 1) {
-      unmatched.push({ name, reason: `${hits.length} players share this name — mark manually` });
-      continue;
-    }
-    await db.run('UPDATE players SET is_regen = 1 WHERE id = ?', hits[0]);
-    marked.push({ name, player_id: hits[0] });
-  }
-  res.json({ marked, unmatched });
 });
 
 // Bulk-import players' real full names from an FM Squad HTML export.
@@ -17833,30 +17853,31 @@ app.post('/api/admin/bulk-mark-regen', async (req, res) => {
 // same last name) are surfaced in `unmatched` so the user can hand-
 // pick — we won't guess which "Levi" you meant.
 app.post('/api/admin/import-player-full-names', async (req, res) => {
-  const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
-  if (!rows) return res.status(400).json({ error: 'body must be { rows: [{full_name}, ...] }' });
+  try {
+    const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
+    if (!rows) return res.status(400).json({ error: 'body must be { rows: [{full_name}, ...] }' });
 
-  const players = (await db.all('SELECT id, name FROM players')) as Array<{ id: number; name: string }>;
-  const byLastName = new Map<string, number[]>();
-  const byExactName = new Map<string, number[]>();
-  for (const p of players) {
-    const clean = (p.name ?? '').trim();
-    if (!clean) continue;
-    const lastKey = clean.split(/\s+/).slice(-1)[0].toLowerCase();
-    (byLastName.get(lastKey) ?? byLastName.set(lastKey, []).get(lastKey)!).push(p.id);
-    (byExactName.get(clean.toLowerCase()) ?? byExactName.set(clean.toLowerCase(), []).get(clean.toLowerCase())!).push(p.id);
-  }
-
-  const matched: Array<{ full_name: string; player_id: number }> = [];
-  const unmatched: Array<{ full_name: string; reason: string }> = [];
-
-  for (const row of rows) {
-    const fullName = String(row?.full_name ?? '').trim();
-    if (!fullName) {
-      unmatched.push({ full_name: '', reason: 'empty full_name' });
-      continue;
+    const players = (await db.all('SELECT id, name FROM players')) as Array<{ id: number; name: string }>;
+    const byLastName = new Map<string, number[]>();
+    const byExactName = new Map<string, number[]>();
+    for (const p of players) {
+      const clean = (p.name ?? '').trim();
+      if (!clean) continue;
+      const lastKey = clean.split(/\s+/).slice(-1)[0].toLowerCase();
+      (byLastName.get(lastKey) ?? byLastName.set(lastKey, []).get(lastKey)!).push(p.id);
+      (byExactName.get(clean.toLowerCase()) ?? byExactName.set(clean.toLowerCase(), []).get(clean.toLowerCase())!).push(p.id);
     }
-    // Prefer an exact match on the tracker's stored name (handles the
+
+    const matched: Array<{ full_name: string; player_id: number }> = [];
+    const unmatched: Array<{ full_name: string; reason: string }> = [];
+
+    for (const row of rows) {
+      const fullName = String(row?.full_name ?? '').trim();
+      if (!fullName) {
+        unmatched.push({ full_name: '', reason: 'empty full_name' });
+        continue;
+      }
+      // Prefer an exact match on the tracker's stored name (handles the
     // case where OCR already had the full name), otherwise fall back
     // to matching on the last token.
     let hits = byExactName.get(fullName.toLowerCase()) ?? [];
@@ -17876,8 +17897,12 @@ app.post('/api/admin/import-player-full-names', async (req, res) => {
     }
     await db.run('UPDATE players SET full_name = ? WHERE id = ?', fullName, hits[0]);
     matched.push({ full_name: fullName, player_id: hits[0] });
+    }
+    res.json({ matched, unmatched });
+  } catch (err: any) {
+    console.error('import-player-full-names:', err);
+    res.status(500).json({ error: err.message });
   }
-  res.json({ matched, unmatched });
 });
 
 // Which FM Unique IDs still need a photo? Returned so a local
