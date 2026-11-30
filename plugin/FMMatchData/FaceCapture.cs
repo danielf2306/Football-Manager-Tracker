@@ -21,7 +21,7 @@ namespace FMMatchData
     /// </summary>
     internal static class FaceCapture
     {
-        internal static bool Enabled = true;
+        internal static bool Enabled;
         private const int MaxTries = 4;
         private static readonly Dictionary<long, int> Tries = new();
         private static readonly Regex IdInName = new(@"(?<!\d)(\d{4,10})(?!\d)", RegexOptions.Compiled);
@@ -35,6 +35,9 @@ namespace FMMatchData
         internal static void Capture(IEnumerable<long> ids, bool always = false)
         {
             if (!Enabled) return;
+            // Never while a match runs: Resources.FindObjectsOfTypeAll walks every texture FM
+            // holds (0.24.7 — and the whole copy is off unless switched on).
+            if (HeadToHead.MatchRunning) return;
             try
             {
                 var now = DateTime.UtcNow;

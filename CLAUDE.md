@@ -974,6 +974,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   `Documents\FM Match Data\faces\<id>.png` (`ImageIndex.CapturedFolder`,
   `ForgetFace`). The texture naming is inferred from other mods' logs, not
   seen: when nothing fits, the "person…" textures FM had loaded are logged.
+  0.24.7: OFF by default under a new key, `[Images] CopyGamePictures`
+  (`KeepGamePictures` is ignored) — it walks every texture FM holds, it
+  ran (and failed: "Instances of abstract classes cannot be created") the
+  moment FM autosaved right before the user's FM closed, and it had never
+  kept a picture. Never while a match runs.
   0.21.1: the Dashboard's last match is a `scoreline` block (each club
   beside its own crest, the score between them, competition · date ·
   ground · crowd under it) — a `Line` that opens "match:" is drawn with
