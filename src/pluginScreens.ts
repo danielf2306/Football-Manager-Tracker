@@ -999,7 +999,7 @@ export function parseTransferHistory(lines: BindingLine[]): TransferHistory | nu
     const table = fm26 ? m[2] : m[1];
     if (!fm26 && !fm27.has(table)) continue;
     const key = m[4].match(/^(binding\/(?:Date|Fee|IsOnLoan)|\d+\/binding\/Name|\w+\/BindingRemapper1\/Club\/ShortName|\w+\/1\/Club\/ShortName)$/)?.[1]
-      .replace(/^\d+\/binding\/Name$/, 'name').replace(/^.*\/Club\/ShortName$/, 'club');
+      ?.replace(/^\d+\/binding\/Name$/, 'name').replace(/^.*\/Club\/ShortName$/, 'club');
     if (!key) continue;
     const t = tables.get(table) ?? { no: Number(m[2]), rows: new Map<string, Record<string, string>>() };
     const r = t.rows.get(m[3]) ?? {};
