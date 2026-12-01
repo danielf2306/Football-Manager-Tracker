@@ -16,7 +16,7 @@ namespace FMTrackerBridge
     {
         public const string Guid = "com.fmstats.trackerbridge";
         public const string Name = "FM Tracker Bridge";
-        public const string Version = "0.10.13";
+        public const string Version = "0.11.0";
     }
 
     /// <summary>
@@ -48,6 +48,7 @@ namespace FMTrackerBridge
         private ConfigEntry<int> _probeDepth = null!;
         private ConfigEntry<bool> _autoSend = null!;
         private ConfigEntry<bool> _sendOnKey = null!;
+        private ConfigEntry<bool> _fromMatchData = null!;
         private ConfigEntry<int> _keepAwakeMinutes = null!;
         private ConfigEntry<int> _probeSnapshots = null!;
         private ConfigEntry<bool> _matchData = null!;
@@ -110,6 +111,8 @@ namespace FMTrackerBridge
                 "After each match, send it to the app — with ratings and team stats, taken from the Full-Time Report once it's open.");
             _sendOnKey = Config.Bind("Sender", "SendOnKey", true,
                 "The dump key also sends the screen to the app when it's a match report, a league table or a knockout round.");
+            _fromMatchData = Config.Bind("Sender", "SendWhatMatchDataReads", true,
+                "With FM Match Data installed: every screen it reads by itself and finds something new on (the next matches, a table, the squad, a profile, a match report and its Player Stats tabs) is sent to the app too — no INS needed.");
             _keepAwakeMinutes = Config.Bind("Sender", "KeepAwakeMinutes", 5,
                 "While the game runs, wake the web app this often (minutes) so a free Render instance isn't asleep when a match arrives. 0 = off.");
             _probeDepth = Config.Bind("Probe", "MaxDepth", 4,
@@ -151,7 +154,8 @@ namespace FMTrackerBridge
             if (_dumpHotkey.Value > 0) HotkeyDump.Install(harmony, Path.Combine(dataDir, "matches"), _dumpHotkey.Value);
             ScreenCapture.AutoSend = _autoSend.Value && _recordMatches.Value && !string.IsNullOrWhiteSpace(_token.Value);
             ScreenCapture.SendOnKey = _sendOnKey.Value && !string.IsNullOrWhiteSpace(_token.Value);
-            if (ScreenCapture.AutoSend || ScreenCapture.SendOnKey) ScreenCapture.Install(harmony);
+            ScreenCapture.FromMatchData = _fromMatchData.Value && !string.IsNullOrWhiteSpace(_token.Value);
+            if (ScreenCapture.AutoSend || ScreenCapture.SendOnKey || ScreenCapture.FromMatchData) ScreenCapture.Install(harmony);
             GameToasts.Enabled = _toasts.Value;
             GameToasts.Seconds = _toastSeconds.Value;
             if (_matchData.Value || _toasts.Value)

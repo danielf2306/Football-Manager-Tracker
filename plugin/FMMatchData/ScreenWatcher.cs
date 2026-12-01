@@ -246,9 +246,15 @@ namespace FMMatchData
 
         private static long TreeKey(object tree) => Refl.Get(tree, "Pointer") is IntPtr ptr ? ptr.ToInt64() : 0;
 
+        /// <summary>How many reads have stored something new (Show) — AppHandoff passes those screens on.</summary>
+        private static int _savedNew;
+
         private static bool Read(object tree, string trigger, List<string>? collected = null)
         {
             var waiting = false;
+            var savedBefore = _savedNew;
+            // The kinds of screen the app reads too (injuries and club pages are FM Match Data's own).
+            var kinds = new List<string>();
             var raw = collected ?? BindPath.Collect(tree, Keep);
             var lines = Bindings.Parse(raw);
             var clubRaw = BindPath.ValueAt(tree, "Human/Team/Name");
@@ -293,6 +299,7 @@ namespace FMMatchData
             else if (ReadMatch(lines, club ?? "", today) is { } match)
             {
                 found = true;
+                kinds.Add(match.Id);
                 if (ListSweep.Begin(TreeKey(tree), match.Id, trigger, club ?? "", today)) ListSweep.Offer(match.Result);
                 else Show(match.Result, trigger);
                 // With [Screens] ClickThroughReports: the report's other views, View Stats and the
@@ -307,6 +314,7 @@ namespace FMMatchData
                 // FM's own zones (title, relegation …) belong to the one league table on the screen.
                 if (tables.Count(t => !t.IsGroup) == 1) tables.First(t => !t.IsGroup).Zones = LeagueZones.Parse(lines);
                 found = true;
+                kinds.AddRange(tables.Select(t => $"table:{t.Competition}|{t.Group}"));
                 // Read by itself the first read can come before FM filled the table: stored once two reads agree.
                 var ready = trigger == "key" ? tables
                     : tables.Where(t => Schedule.Stable($"table:{t.Competition}|{t.Group}", System.Text.Json.JsonSerializer.Serialize(t.Rows))).ToList();
@@ -316,6 +324,7 @@ namespace FMMatchData
             if (TableParser.ParseKnockoutRound(lines) is { } round)
             {
                 found = true;
+                kinds.Add($"ko:{round.Competition}|{round.Stage}");
                 // A round's tie count decides which round it is — never stored from a half-filled list.
                 if (trigger == "key" || Schedule.Stable($"ko:{round.Competition}|{round.Stage}", System.Text.Json.JsonSerializer.Serialize(round.Ties)))
                     Show(Data.ApplyKnockout(round, club ?? "", today), trigger);
@@ -325,6 +334,7 @@ namespace FMMatchData
             // "saved" on the key unless it changed, and never "nothing to save" because of it.
             if (ScheduleParser.Parse(lines) is { } schedule)
             {
+                kinds.Add("schedule");
                 if (trigger == "key" || Schedule.Stable("schedule", System.Text.Json.JsonSerializer.Serialize(schedule.Fixtures)))
                 {
                     var r = Data.ApplySchedule(schedule, club ?? "", today);
@@ -338,6 +348,7 @@ namespace FMMatchData
             if (SquadParser.ParseSquad(lines) is { } squad)
             {
                 found = true;
+                kinds.Add("squad");
                 // The rows on screen show their faces: FM's own pictures are kept for players without a file.
                 FaceCapture.Capture(squad.Players.Select(p => p.FmId));
                 // FM binds only the rows on screen: the list is scrolled through once and stored whole.
@@ -349,6 +360,7 @@ namespace FMMatchData
             if (SquadParser.ParseTransferHistory(lines) is { } transfers)
             {
                 found = true;
+                kinds.Add($"transfers:{transfers.Season}");
                 if (ListSweep.Begin(TreeKey(tree), $"transfers|{transfers.Season}|{today}", trigger, club ?? "", today)) ListSweep.Offer(transfers);
                 else if (trigger == "key" || Schedule.Stable($"transfers:{transfers.Season}", System.Text.Json.JsonSerializer.Serialize(transfers.Transfers)))
                     Show(Data.ApplyTransfers(transfers, club ?? "", today), trigger);
@@ -359,6 +371,7 @@ namespace FMMatchData
             if (ProfileParser.ParseProfile(lines) is { } profile)
             {
                 found = true;
+                kinds.Add($"profile:{profile.FmId}");
                 // His profile is on screen, so FM has his picture loaded: kept if no file has one.
                 FaceCapture.Capture(new[] { profile.FmId }, always: true);
                 if (trigger == "key" || Schedule.Stable($"profile:{profile.FmId}", $"{profile.BirthDate}|{profile.Nation}|{profile.Shirt}|{profile.PositionsText}|{profile.Height}"))
@@ -373,6 +386,12 @@ namespace FMMatchData
                     Show(Data.ApplyInjuries(injuries, club ?? "", today), trigger);
                 else waiting = true;
             }
+            // 0.25.0: what was read by itself goes on to the app as well (FMTrackerBridge sends it) —
+            // when it stored something new, or is the first such screen this session. On the key
+            // FMTrackerBridge sends the screen itself; a list still filling (waiting) goes next read.
+            if (trigger != "key" && !waiting && !HeadToHead.MatchLive && kinds.Count > 0
+                && (_savedNew > savedBefore || AppHandoff.FirstSight(kinds)))
+                AppHandoff.Publish(raw, trigger);
             if (!found && trigger == "key")
             {
                 Plugin.Log.LogInfo($"Screens (key): nothing to store on this screen ({raw.Count} lines read) — open a match report, its Player Stats, a league table, a knockout round, the squad, the Transfer History, a player's profile or the Medical Centre");
@@ -385,6 +404,7 @@ namespace FMMatchData
         // it also says "already saved" / "not saved", so a press always gets an answer.
         internal static void Show(ScreenResult r, string trigger)
         {
+            if (r.Tone != "muted") _savedNew++;
             var quiet = trigger != "key" && r.Tone == "muted";
             if (!(quiet && trigger == "auto" && r.Toast == "Already saved")) Plugin.Log.LogInfo($"Screens ({trigger}): {r.Log}");
             if (r.Toast != null && !quiet) Toasts.Show(r.Toast, r.Detail, r.Tone);
@@ -393,6 +413,7 @@ namespace FMMatchData
 
         internal static void Show(StandingsResult r, string trigger)
         {
+            if (r.Status == "done") _savedNew++;
             if (trigger == "key" || r.Status == "done") Plugin.Log.LogInfo($"Screens ({trigger}): {r.Log}");
             if (r.Status == "unchanged") { if (trigger == "key") Toasts.Show("Already saved", r.Log, "muted"); return; }
             if (r.Status == "skipped") { if (trigger == "key") Toasts.Show("Not saved", r.Log, "muted"); return; }

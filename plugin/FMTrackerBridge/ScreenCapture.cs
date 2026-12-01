@@ -35,6 +35,13 @@ namespace FMTrackerBridge
 
         internal static bool AutoSend = true;
         internal static bool SendOnKey = true;
+        /// <summary>Send what FM Match Data reads by itself (0.11.0) — `[Sender] SendWhatMatchDataReads`.</summary>
+        internal static bool FromMatchData = true;
+
+        // FM Match Data hands the screens it read by itself here (FMMatchData/AppHandoff.cs —
+        // keep the name and the shape alike): [why, line, line …], lines cut to LineFilter.
+        private const string HandoffSlot = "FMPlugins.AppScreens.v1";
+        private static DateTime _nextHandoff;
 
         private sealed class Pending
         {
@@ -146,7 +153,7 @@ namespace FMTrackerBridge
                 return;
             }
             harmony.Patch(update, postfix: new HarmonyMethod(typeof(ScreenCapture).GetMethod(nameof(OnUpdate), BindingFlags.Static | BindingFlags.NonPublic)));
-            Plugin.Log.LogInfo($"Screen capture armed (auto-send after matches: {AutoSend}, send on key: {SendOnKey})");
+            Plugin.Log.LogInfo($"Screen capture armed (auto-send after matches: {AutoSend}, send on key: {SendOnKey}, what FM Match Data reads by itself: {FromMatchData})");
         }
 
         /// <summary>From the match recorder at the final whistle.</summary>
@@ -177,6 +184,7 @@ namespace FMTrackerBridge
 
         private static void OnUpdate(object __instance)
         {
+            TakeHandoffs();
             var p = _pending;
             if (p == null) { FollowUp(__instance); return; }
             try
@@ -206,6 +214,46 @@ namespace FMTrackerBridge
                 Plugin.Log.LogError("Watching for the match report failed (game unaffected): " + e);
                 Flush("error while reading the report");
             }
+        }
+
+        /// <summary>
+        /// 0.11.0: what FM Match Data read by itself and stored as new — a table, the next matches,
+        /// the squad as it scrolled, a profile, a report's views and its Player Stats tabs — is sent
+        /// to the app as if INS had been pressed, so the key is no longer needed. A waiting match
+        /// rides with its report; a report the follow already sent everything of is skipped.
+        /// </summary>
+        private static void TakeHandoffs()
+        {
+            if (!FromMatchData) return;
+            var now = DateTime.UtcNow;
+            if (now < _nextHandoff) return;
+            _nextHandoff = now.AddMilliseconds(250);
+            try
+            {
+                if (AppDomain.CurrentDomain.GetData(HandoffSlot) is not System.Collections.Concurrent.ConcurrentQueue<string[]> q) return;
+                while (q.TryDequeue(out var item))
+                {
+                    if (item == null || item.Length < 2) continue;
+                    var lines = item.Skip(1).ToList();
+                    MatchDto? match = null;
+                    var p = _pending;
+                    if (p != null && IsReportFor(lines, p))
+                    {
+                        match = p.Match; _pending = null; _reportSeen = null;
+                        _follow = new Follow { HomeGoals = p.HomeGoals, AwayGoals = p.AwayGoals, Until = now + FollowFor };
+                        foreach (var w in Worth(lines)) _follow.Sent.Add(w);
+                    }
+                    else if (_follow is { } f && ((f.HomeGoals is int h && f.AwayGoals is int a && ScoreOnScreen(lines, h, a)) || IsPlayerStatsScreen(lines)))
+                    {
+                        // The followed report: only what the follow hasn't sent yet is worth a request.
+                        var fresh = Worth(lines).Where(w => !f.Sent.Contains(w)).ToList();
+                        if (fresh.Count == 0) continue;
+                        foreach (var w in fresh) f.Sent.Add(w);
+                    }
+                    Send(lines, match, "fmd-" + item[0]);
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogError("Sending what FM Match Data read failed (game unaffected): " + e.Message); }
         }
 
         /// <summary>The report already sent is still on screen and shows something new: sent again.</summary>
