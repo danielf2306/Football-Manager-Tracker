@@ -124,7 +124,10 @@ namespace FMMatchData
 
         private static void Collect(object tree, Func<string, bool> keep)
         {
-            var lines = Bindings.Parse(BindPath.Collect(tree, keep));
+            var raw = BindPath.Collect(tree, keep);
+            var lines = Bindings.Parse(raw);
+            // Every step of the sweep goes to the app too (AppHandoff): FM binds only the rows on screen.
+            if (!HeadToHead.MatchLive) AppHandoff.Publish(raw, "scrolling");
             if (SquadParser.ParseSquad(lines) is { } squad) Offer(squad);
             if (SquadParser.ParseTransferHistory(lines) is { } transfers) Offer(transfers);
             if (ScreenWatcher.ReadMatch(lines, _club, _today) is { } match) Offer(match.Result);

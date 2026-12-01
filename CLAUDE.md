@@ -1312,6 +1312,21 @@ insensitive key) — so the card, team page and report all find the meetings.
   and both C# copies), and an FM27 save's fees are written as FM shows them
   (`shownScreenFee` × `FM_FEE_RATE` = the plugin's `Squads.FeeText`; FM26
   saves keep the amount as read). One INS on Transfer History updates both.
+- **No INS needed** (Bridge 0.11.0 / FM Match Data 0.25.0): what FM Match
+  Data reads BY ITSELF reaches the app. When a read by itself stored
+  something new (`Show` counts it), or is the first screen of its kind this
+  session (`AppHandoff.FirstSight`: report / Player Stats, each table,
+  knockout round, schedule, squad, transfers, profile — never while a list
+  waits for a second read, nor during the match), its lines cut to
+  `Bindings.LineFilter` (= `SCREEN_LINE_FILTER`, what INS sends) go into a
+  `ConcurrentQueue<string[]>` in AppDomain data `FMPlugins.AppScreens.v1`
+  (`FMMatchData/AppHandoff.cs`; each item `[why, line…]`, 20 kept, the
+  same lines once). So do every step of a list sweep (`ListSweep.Collect`)
+  and every click-through read that added values (`ScreenClicks.Read`).
+  `ScreenCapture.TakeHandoffs` (Bridge, every 250 ms on Bindings.Update)
+  sends each as a screen (trigger `fmd-<why>`): a waiting match rides with
+  its report, and a report the follow already sent all of is skipped.
+  `[Sender] SendWhatMatchDataReads` (default true). INS stays as before.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

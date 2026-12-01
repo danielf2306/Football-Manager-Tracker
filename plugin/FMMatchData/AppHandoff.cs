@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using FMMatchData.Core.Screens;
+
+namespace FMMatchData
+{
+    /// <summary>
+    /// What FM Match Data reads by itself reaches the web app too (0.25.0). FM Match Data reads every
+    /// screen on its own; FMTrackerBridge sends a screen to the app only after a match or on INS. So
+    /// whenever a read by itself stored something new — or showed a kind of screen for the first
+    /// time this session (so the app catches up) — its lines, cut down to the app's own filter
+    /// (Bindings.LineFilter = SCREEN_LINE_FILTER, exactly what INS would send), are handed to the
+    /// Bridge through AppDomain data, and the Bridge sends them as if INS had been pressed.
+    /// Nothing is sent from here: without the Bridge the queue just stays short.
+    /// The slot's name and shape are shared with FMTrackerBridge/ScreenCapture.cs (TakeHandoffs).
+    /// </summary>
+    internal static class AppHandoff
+    {
+        internal const string Slot = "FMPlugins.AppScreens.v1";
+        private const int MaxQueued = 20, Remember = 64;
+        private static readonly Queue<ulong> Recent = new();
+        private static readonly HashSet<ulong> RecentSet = new();
+        private static readonly HashSet<string> Seen = new();
+        private static bool _failedLogged;
+
+        /// <summary>True for the first read this session of any of these kinds of screen ("schedule", "squad" …).</summary>
+        internal static bool FirstSight(IEnumerable<string> kinds)
+        {
+            var any = false;
+            foreach (var k in kinds) any |= Seen.Add(k);
+            return any;
+        }
+
+        /// <summary>Hands the screen's lines to FMTrackerBridge for the app; the same lines are handed once.</summary>
+        internal static void Publish(IEnumerable<string> raw, string why)
+        {
+            try
+            {
+                var lines = raw.Where(l =>
+                {
+                    var eq = l.IndexOf(" = ", StringComparison.Ordinal);
+                    return eq > 0 && Bindings.LineFilter.IsMatch(l.Substring(0, eq));
+                }).ToList();
+                if (lines.Count == 0) return;
+                var h = Hash(lines);
+                if (!RecentSet.Add(h)) return;
+                Recent.Enqueue(h);
+                while (Recent.Count > Remember) RecentSet.Remove(Recent.Dequeue());
+                var q = Queue();
+                q.Enqueue(new[] { why }.Concat(lines).ToArray());
+                while (q.Count > MaxQueued && q.TryDequeue(out _)) { }
+            }
+            catch (Exception e)
+            {
+                if (!_failedLogged) { _failedLogged = true; Plugin.Log.LogWarning("Handing a screen to FMTrackerBridge failed (game unaffected): " + (e.InnerException ?? e).Message); }
+            }
+        }
+
+        private static ConcurrentQueue<string[]> Queue()
+        {
+            // typeof(AppDomain) is the one object both plugins can lock on.
+            lock (typeof(AppDomain))
+            {
+                if (AppDomain.CurrentDomain.GetData(Slot) is ConcurrentQueue<string[]> q) return q;
+                var made = new ConcurrentQueue<string[]>();
+                AppDomain.CurrentDomain.SetData(Slot, made);
+                return made;
+            }
+        }
+
+        // FNV-1a over the lines.
+        private static ulong Hash(List<string> lines)
+        {
+            var h = 14695981039346656037UL;
+            foreach (var l in lines)
+            {
+                foreach (var c in l) { h ^= c; h *= 1099511628211UL; }
+                h ^= '\n'; h *= 1099511628211UL;
+            }
+            return h;
+        }
+    }
+}

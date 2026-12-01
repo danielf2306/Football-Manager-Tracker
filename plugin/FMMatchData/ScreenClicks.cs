@@ -100,10 +100,13 @@ namespace FMMatchData
         private static bool Read(string what, bool statsOnly = false)
         {
             if (_treeNow == null) return false;
-            var lines = Bindings.Parse(BindPath.Collect(_treeNow, _keep));
+            var raw = BindPath.Collect(_treeNow, _keep);
+            var lines = Bindings.Parse(raw);
             // Waiting for the Player Stats tab: the report still on screen is not it — don't store it again.
             if (statsOnly && PlayerStatsParser.Parse(lines) == null) return false;
             if (ScreenWatcher.ReadMatch(lines, _club, _today) is not { } match) return false;
+            // What a click brought on goes to the app too (AppHandoff) — an old match's report included.
+            if (match.Result.Tone != "muted") AppHandoff.Publish(raw, "clicks");
             Plugin.Log.LogInfo($"Clicks: {what} → {match.Result.Log}");
             if (_result == null || (_result.Tone == "muted" && match.Result.Tone != "muted")) _result = match.Result;
             return match.Id.StartsWith("stats|", StringComparison.Ordinal);
