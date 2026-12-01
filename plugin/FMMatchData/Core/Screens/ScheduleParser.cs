@@ -37,7 +37,7 @@ namespace FMMatchData.Core.Screens
         private const RegexOptions O = RegexOptions.Compiled | RegexOptions.CultureInvariant;
         private static readonly Regex RxGameDate = new(@"(^|/)game/CurrentGameDa(te|y)$", O);
         private static readonly Regex RxFm26 = new(@"/FixtureSchedule\d+/.*?/items\d+/([0-9A-F]+)/(.*)$", O);
-        private static readonly Regex RxFm27 = new(@"/BindingVariables0/2/4/3/A/0/6/3/[0-9A-F]+/6/Items/([0-9A-F]+)/[0-9A-F]+/(_remap0/Fixture/FixtureDate|Team/Name|2/binding/MatchVenueShort|binding/HasResult|HasData1/binding/ResultLinkableNoSpaces|comp/ShortName)$", O);
+        private static readonly Regex RxFm27 = new(@"/BindingVariables0/2/4/3/[0-9A-F]/0/6/3/[0-9A-F]+/6/Items/([0-9A-F]+)/[0-9A-F]+/(_remap0/Fixture/FixtureDate|Team/Name|2/binding/MatchVenueShort|binding/HasResult|HasData1/binding/ResultLinkableNoSpaces|comp/ShortName)$", O);
 
         private static string Venue(string? v) => (v ?? "").ToUpperInvariant() switch { "A" => "away", "N" => "neutral", _ => "home" };
         private static string? NullIfEmpty(string? s) => string.IsNullOrEmpty(s) ? null : s;
