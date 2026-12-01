@@ -994,4 +994,7 @@ export const CLUB_ALIASES: Record<string, string> = {
   'B. Jerusalem': 'Beitar Jerusalem',
   'B. Yehuda': 'Bnei Yehuda',
   'M. Petah Tikva': 'Maccabi Petah Tikva',
+  'M. Petach Tikva': 'Maccabi Petah Tikva',
+  'Maccabi Ironi Petach Tikva': 'Maccabi Petah Tikva',
+  'Maccabi Ironi Petah Tikva': 'Maccabi Petah Tikva',
 };

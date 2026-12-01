@@ -7,7 +7,7 @@ const CANON = [
   'Nottingham Forest', 'West Ham', 'Brighton', 'Bournemouth', 'Leicester City',
   'Queens Park Rangers', 'West Bromwich Albion', 'Sheffield United', 'Sheffield Wednesday',
   'Maccabi Haifa', 'Maccabi Tel Aviv', 'Hapoel Beer Sheva', 'Beitar Jerusalem', 'FC Ashdod',
-  'Ironi Kiryat Shmona', 'Bnei Sakhnin', 'Atletico Madrid', 'Barcelona', 'Real Sociedad',
+  'Ironi Kiryat Shmona', 'Bnei Sakhnin', 'Atletico Madrid', 'Barcelona', 'Real Sociedad', 'Maccabi Petah Tikva',
 ];
 
 beforeAll(() => setCanonicalClubs(CANON));
@@ -73,5 +73,12 @@ describe('canonicalClubName — safety', () => {
       const once = canonicalClubName(raw);
       expect(canonicalClubName(once)).toBe(once);
     }
+  });
+});
+
+describe("FM27's full name for Maccabi Petah Tikva", () => {
+  it('reads as the club', () => {
+    expect(canonicalClubName('Maccabi Ironi Petach-Tikva')).toBe('Maccabi Petah Tikva');
+    expect(canonicalClubName('M. Petach Tikva')).toBe('Maccabi Petah Tikva');
   });
 });

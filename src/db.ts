@@ -2191,6 +2191,10 @@ const ISRAELI_TEAM_MIGRATIONS: [string, string][] = [
   ['בני יהודה', 'Bnei Yehuda'],
   ['עירוני טבריה', 'Ironi Tiberias'],
   ['סקציה נס ציונה', 'Sektzia Nes Tziona'],
+  // FM27's full club name at the final whistle (the report says "M. Petach Tikva").
+  ['Maccabi Ironi Petach-Tikva', 'Maccabi Petah Tikva'],
+  ['Maccabi Ironi Petach Tikva', 'Maccabi Petah Tikva'],
+  ['Maccabi Ironi Petah Tikva', 'Maccabi Petah Tikva'],
 ];
 
 // Collapse duplicate club spellings onto a single canonical (well-known) name.
@@ -3098,6 +3102,11 @@ async function runDataMigrations(db: Db): Promise<void> {
     // known_clubs.name is UNIQUE and the canonical club is already seeded, so
     // just drop the legacy/duplicate row.
     try { await db.run('DELETE FROM known_clubs WHERE name = ?', from); } catch (_) {}
+    // Alerts still open under the old name (a missing formation's "0-0 v …") read the new one.
+    try {
+      await db.run('UPDATE push_events SET title = REPLACE(title, ?, ?), body = REPLACE(body, ?, ?) WHERE resolved_at IS NULL AND (title LIKE ? OR body LIKE ?)',
+        from, to, from, to, `%${from}%`, `%${from}%`);
+    } catch (_) {}
   }
 }
 
