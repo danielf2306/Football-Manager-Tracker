@@ -1304,6 +1304,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   (`rememberFmAlias`; `saveKnownPlayers` looks aliases up too). A profile
   that still adds a player beside a same-surname one says so on the plugin
   screen (`similar`).
+- **One surname, two men** (`firstNamesAgree`, `src/pluginEnrich.ts`):
+  `pairPlayers`' unique-surname step put Dixon Mohamed's loan (Transfer
+  History) on Ali Mohamed, the save's only Mohamed. It now pairs only when
+  the first names can agree (a bare surname, a shared first name or its
+  initial; the row's full name counts). `repairMisattributedTransfers()`
+  (boot; pure `misattributedTransfers`, `src/pluginSquad.ts`) moves such
+  rows — found by the names logged in `plugin_inbox` — and the card fields
+  they filled to the player the read named.
 - **FM27's Transfer History in the app** (Bridge 0.10.6): until then only
   FM Match Data read it, so the app had no FM27 transfers — no signed-from
   on a player's card, and no way to know who was loaned out.

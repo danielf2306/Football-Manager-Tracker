@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { findExistingMatch, sameClubLoosely, reportTwinPlan, normPlayerName, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, type ExistingMatchRow } from './pluginEnrich';
+import { findExistingMatch, sameClubLoosely, reportTwinPlan, normPlayerName, pairPlayers, firstNamesAgree, pairSameNameLeftovers, fillPlan, describeEnrichment, type ExistingMatchRow } from './pluginEnrich';
 
 const row = (o: Partial<ExistingMatchRow>): ExistingMatchRow => ({
   id: 1, fm_match_id: null, match_date: '2027-02-13', goals_for: 8, goals_against: 0, oppKey: 'Maccabi Petach Tikva', ...o,
@@ -138,5 +138,23 @@ describe('describeEnrichment — team stats', () => {
     const base = { matchId: 1, foundBy: 'fm_match_id' as const, playersUpdated: 0, playersAdded: [], fmIdsLinked: 0, minutesAdded: 0, goalsAdded: 0, conflicts: [] };
     expect(describeEnrichment({ ...base, matchFieldsFilled: ['fm_team_stats'] })).toBe('match stats added');
     expect(describeEnrichment({ ...base, matchFieldsFilled: ['offsides', 'fm_team_stats'] })).toBe('match stats added · 1 stat filled');
+  });
+});
+
+describe('firstNamesAgree — one surname, two men', () => {
+  it('another first name is another man', () => {
+    expect(firstNamesAgree('Dixon Mohamed', 'Ali Mohamed')).toBe(false);
+    expect(firstNamesAgree('D. Mohamed', 'Ali Mohamed')).toBe(false);
+  });
+  it('an initial, a bare surname or a shared first name agree', () => {
+    expect(firstNamesAgree('D. Mohamed', 'Dixon Mohamed')).toBe(true);
+    expect(firstNamesAgree('Mohamed', 'Ali Mohamed')).toBe(true);
+    expect(firstNamesAgree('Abdoul Karim Coulibaly', 'Karim Coulibaly')).toBe(true);
+    expect(firstNamesAgree('Pedro Brazão', 'Brazão')).toBe(true);
+  });
+  it('pairPlayers no longer gives Dixon\'s move to the save\'s only Mohamed', () => {
+    expect(pairPlayers([{ name: 'Dixon Mohamed', fmId: null }], [{ playerId: 1, name: 'Ali Mohamed', fmId: 5 }]).size).toBe(0);
+    expect(pairPlayers([{ name: 'Dixon Mohamed', fmId: null }], [{ playerId: 1, name: 'Mohamed', fmId: 5, fullName: 'Ali Mohamed' }]).size).toBe(0);
+    expect(pairPlayers([{ name: 'Sagiv Jehezkel', fmId: null }], [{ playerId: 2, name: 'Jehezkel', fmId: 7 }]).get(0)).toBe(2);
   });
 });

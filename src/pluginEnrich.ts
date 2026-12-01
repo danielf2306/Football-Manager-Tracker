@@ -120,8 +120,23 @@ const lastToken = (s: string) => {
   return parts[parts.length - 1] ?? '';
 };
 
-export interface IncomingPlayer { name: string; fmId: number | null }
-export interface ExistingPlayerRow { playerId: number; name: string; fmId: number | null }
+export interface IncomingPlayer { name: string; fmId: number | null; fullName?: string | null }
+export interface ExistingPlayerRow { playerId: number; name: string; fmId: number | null; fullName?: string | null }
+
+/**
+ * Whether two names of one surname can be one man by their first names:
+ * either names no first name ("Mohamed"), or one of the first names agrees
+ * — in full, or as an initial ("D. Mohamed" / "Dixon Mohamed"). "Dixon
+ * Mohamed" and "Ali Mohamed" are two people: a Transfer History move of
+ * Dixon's was put on Ali by the unique-surname step.
+ */
+export function firstNamesAgree(a: string, b: string): boolean {
+  const firsts = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, -1);
+  const x = firsts(a), y = firsts(b);
+  if (x.length === 0 || y.length === 0) return true;
+  return x.some((u) => y.some((v) => u === v || ((u.length === 1 || v.length === 1) && u[0] === v[0])));
+}
 
 /**
  * Pairs each incoming player (by index) with a player row already on the
@@ -149,7 +164,8 @@ export function pairPlayers(incoming: IncomingPlayer[], rows: ExistingPlayerRow[
     const t = lastToken(p.name);
     if (t.length < 3) return;
     const cands = rows.filter((x) => !used.has(x.playerId) && lastToken(x.name) === t && (x.fmId == null || p.fmId == null || x.fmId === p.fmId));
-    if (cands.length === 1) take(i, cands[0].playerId);
+    // One namesake left — but another first name is another man.
+    if (cands.length === 1 && firstNamesAgree(p.fullName || p.name, cands[0].fullName || cands[0].name)) take(i, cands[0].playerId);
   });
   return out;
 }
