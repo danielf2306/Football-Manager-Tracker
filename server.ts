@@ -12700,6 +12700,49 @@ async function importSquadScreen(target: PluginTarget, squad: Squad) {
 /** Transfers → Transfer History: the season's arrivals and departures go
  *  into the transfer ledger (once each) and fill the player card's
  *  signed-from / left-to when they're empty. */
+/**
+ * Transfer pushes wait for the read to settle: FM Match Data sweeps a
+ * Transfer History list a step at a time and each step reaches the app as
+ * its own screen, so pushing per screen sent ten "transfers synced" in a
+ * row. Moves of one save + season are gathered until 30 s pass without a
+ * new one (3 min at most), then ≤3 get a push each, more ONE summary.
+ */
+const pendingTransferPushes = new Map<string, {
+  saveId: number | null; season: string | null; teamColor: string | null;
+  items: Array<{ id: number; name: string; direction: 'in' | 'out' }>;
+  timer: ReturnType<typeof setTimeout> | null; first: number;
+}>();
+
+function queueTransferPushes(saveId: number | null, season: string | null, teamColor: string | null, items: Array<{ id: number; name: string; direction: 'in' | 'out' }>) {
+  const key = `${saveId ?? 0}|${season ?? ''}`;
+  const batch = pendingTransferPushes.get(key) ?? { saveId, season, teamColor, items: [], timer: null, first: Date.now() };
+  batch.items.push(...items);
+  if (batch.timer) clearTimeout(batch.timer);
+  const wait = Math.max(0, Math.min(30_000, batch.first + 180_000 - Date.now()));
+  batch.timer = setTimeout(() => { void flushTransferPushes(key); }, wait);
+  pendingTransferPushes.set(key, batch);
+}
+
+async function flushTransferPushes(key: string) {
+  const batch = pendingTransferPushes.get(key);
+  pendingTransferPushes.delete(key);
+  if (!batch || batch.items.length === 0) return;
+  try {
+    if (batch.items.length <= 3) {
+      const { checkTransferAndPush } = await import('./src/pushTriggers.js');
+      for (const x of batch.items) await checkTransferAndPush(db, x.id);
+    } else if (batch.saveId) {
+      const { transfersSyncedMessage } = await import('./src/pluginPushes.js');
+      const { sendPush } = await import('./src/push.js');
+      await sendPush(db, transfersSyncedMessage({
+        saveId: batch.saveId, season: batch.season,
+        arrivals: batch.items.filter((x) => x.direction === 'in').map((x) => x.name),
+        departures: batch.items.filter((x) => x.direction === 'out').map((x) => x.name),
+      }, batch.teamColor));
+    }
+  } catch (err: any) { console.warn('[plugin] transfer push failed:', err.message); }
+}
+
 async function importTransfersScreen(target: PluginTarget, history: TransferHistory) {
   const saveId = await saveIdOfSeason(target);
   const seasonId = history.season ? await resolveSeasonIdFromLabel(history.season, saveId) : null;
@@ -12765,21 +12808,9 @@ async function importTransfersScreen(target: PluginTarget, history: TransferHist
   }
 
   if (inserted.length > 0) {
-    try {
-      if (inserted.length <= 3) {
-        const { checkTransferAndPush } = await import('./src/pushTriggers.js');
-        for (const x of inserted) await checkTransferAndPush(db, x.id);
-      } else if (saveId) {
-        const season = await ourSeasonTeam(target.seasonId);
-        const { transfersSyncedMessage } = await import('./src/pluginPushes.js');
-        const { sendPush } = await import('./src/push.js');
-        await sendPush(db, transfersSyncedMessage({
-          saveId, season: seasonLabel,
-          arrivals: inserted.filter((x) => x.t.direction === 'in').map((x) => x.t.name),
-          departures: inserted.filter((x) => x.t.direction === 'out').map((x) => x.t.name),
-        }, season?.team_color ?? null));
-      }
-    } catch (err: any) { console.warn('[plugin] transfer push failed:', err.message); }
+    const season = await ourSeasonTeam(target.seasonId).catch(() => null);
+    queueTransferPushes(saveId, seasonLabel, season?.team_color ?? null,
+      inserted.map((x) => ({ id: x.id, name: x.t.name, direction: x.t.direction === 'in' ? 'in' as const : 'out' as const })));
   }
   // A player who just went out on loan without playing here leaves the birth-date alert.
   try {

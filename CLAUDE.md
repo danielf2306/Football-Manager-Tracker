@@ -1312,6 +1312,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   (boot; pure `misattributedTransfers`, `src/pluginSquad.ts`) moves such
   rows — found by the names logged in `plugin_inbox` — and the card fields
   they filled to the player the read named.
+- **One transfer push per sweep** (`queueTransferPushes`, server.ts): FM
+  Match Data's sweep sends a Transfer History list a step at a time, each a
+  screen, and each step pushed its own "transfers synced". A save + season's
+  new moves now wait until 30 s pass without another (3 min at most): ≤3 a
+  push each, more ONE summary. FM27's full name at the whistle "Maccabi
+  Ironi Petach-Tikva" is Maccabi Petah Tikva (`ISRAELI_TEAM_MIGRATIONS`,
+  `CLUB_ALIASES`); the boot rename also rewrites open alerts naming the
+  old spelling (`push_events`).
 - **FM27's Transfer History in the app** (Bridge 0.10.6): until then only
   FM Match Data read it, so the app had no FM27 transfers — no signed-from
   on a player's card, and no way to know who was loaned out.
