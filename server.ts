@@ -57,7 +57,7 @@ import { COMPETITION_NAME_MAP } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
 import { seasonPlayerFinances, transferBelongsToSave, duplicateTransferIds, type SaveScope } from './src/transferFinances.ts';
-import { planSquad, matchPlayers, squadLooksOurs, transfersLookOurs, findKnownTransfer, feeToRewrite, playerTransferFields, type KnownPlayer, type KnownTransfer } from './src/pluginSquad.ts';
+import { planSquad, matchPlayers, squadLooksOurs, transfersLookOurs, findKnownTransfer, feeToRewrite, playerTransferFields, misattributedTransfers, type KnownPlayer, type KnownTransfer, type ReadTransfer, type StoredTransferRow } from './src/pluginSquad.ts';
 import { topScorersAgainst, scorersAgainst, goalsAgainstUs, scorerKey, type OppositionGoalRow } from './src/oppositionScorers.ts';
 import { HEBREW_PUNDIT_SYSTEM, seasonArticleContext, seasonArticleInstructions, type TableLine } from './src/aiWriting.ts';
 import { preMatchPanel, crossSavePanel, gameToasts, type GameToast } from './src/gamePanel.ts';
@@ -11513,6 +11513,58 @@ async function repairFmIdDuplicateRows(): Promise<number> {
  * none, match-level FM facts — then the copy is deleted. One read when there's
  * nothing to fold.
  */
+/** Transfer History moves stored on another man of the same surname
+ *  (misattributedTransfers, src/pluginSquad.ts) go to the player the read
+ *  named, with the player-card fields they filled. Two queries when there's
+ *  nothing to move. */
+async function repairMisattributedTransfers(): Promise<number> {
+  const inbox = await db.all("SELECT save_id, result FROM plugin_inbox WHERE kind = 'transfers' AND status = 'done' AND save_id IS NOT NULL AND result IS NOT NULL") as any[];
+  const reads: ReadTransfer[] = [];
+  for (const row of inbox) {
+    let res: any; try { res = JSON.parse(row.result); } catch { continue; }
+    for (const a of res?.added ?? []) {
+      if (a?.name && a?.type) reads.push({ saveId: Number(row.save_id), season: res.season ?? null, name: String(a.name), type: String(a.type), club: a.club ?? null });
+    }
+  }
+  if (reads.length === 0) return 0;
+  const saveIds = [...new Set(reads.map((r) => r.saveId))];
+  const rows = (await db.all(
+    `SELECT pt.id, pt.player_id, pt.transfer_type, pt.club, pt.season_label, pt.save_id, p.name, p.full_name
+     FROM player_transfers pt JOIN players p ON p.id = pt.player_id WHERE pt.save_id IN (${saveIds.map(() => '?').join(',')})`,
+    ...saveIds,
+  ) as any[]).map((r): StoredTransferRow => ({
+    id: Number(r.id), playerId: Number(r.player_id), playerName: r.name, playerFullName: r.full_name ?? null,
+    type: r.transfer_type ?? '', club: r.club ?? null, seasonLabel: r.season_label ?? null, saveId: Number(r.save_id),
+  }));
+  const plan = misattributedTransfers(reads, rows);
+  let moved = 0;
+  for (const m of plan) {
+    const row = rows.find((r) => r.id === m.transferId)!;
+    const to = await findOrCreatePlayer(m.toName, {});
+    if (!to || to.id === m.fromPlayerId) continue;
+    await db.run('UPDATE player_transfers SET player_id = ? WHERE id = ?', to.id, m.transferId);
+    // The card fields this move filled on the wrong man go with it (fill-only on the right one).
+    const p = await db.get('SELECT left_to, departure_type, departure_fee, signed_from, transfer_type, transfer_fee, signed_season_id FROM players WHERE id = ?', m.fromPlayerId) as any;
+    const sameText = (a: string | null, b: string | null) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+    const groups: Array<[string[], boolean]> = [
+      [['left_to', 'departure_type', 'departure_fee'], !!p && sameText(p.left_to, row.club) && sameText(p.departure_type, row.type)],
+      [['signed_from', 'transfer_type', 'transfer_fee', 'signed_season_id'], !!p && sameText(p.signed_from, row.club) && sameText(p.transfer_type, row.type)],
+    ];
+    for (const [cols, his] of groups) {
+      if (!his) continue;
+      for (const c of cols) {
+        if (p[c] == null || p[c] === '') continue;
+        const empty = c === 'signed_season_id' ? `${c} IS NULL` : `(${c} IS NULL OR ${c} = '')`;
+        await db.run(`UPDATE players SET ${c} = ? WHERE id = ? AND ${empty}`, p[c], to.id);
+      }
+      await db.run(`UPDATE players SET ${cols.map((c) => `${c} = NULL`).join(', ')} WHERE id = ?`, m.fromPlayerId);
+    }
+    console.log(`[startup] transfer #${m.transferId} (${row.type} ${row.club ?? ''}) moved from "${row.playerName}" to "${m.toName}"`);
+    moved++;
+  }
+  return moved;
+}
+
 async function foldReportTwinMatches(): Promise<number> {
   const rows = await db.all(
     `SELECT m.id, t.save_id, m.match_date, m.goals_for, m.goals_against, m.opponent, m.fm_match_id
@@ -23318,6 +23370,13 @@ async function startServer() {
     if (repaired > 0) startupLog(`[startup] Merged ${repaired} duplicate plugin player row(s)`);
   } catch (err) {
     console.warn('[startup] repairFmIdDuplicateRows failed:', (err as Error)?.message);
+  }
+
+  try {
+    const moved = await repairMisattributedTransfers();
+    if (moved > 0) startupLog(`[startup] Moved ${moved} transfer(s) stored on a namesake to the player Transfer History named`);
+  } catch (err) {
+    console.warn('[startup] repairMisattributedTransfers failed:', (err as Error)?.message);
   }
 
   try {

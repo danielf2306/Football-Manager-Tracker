@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planSquad, matchPlayers, isKnownTransfer, feeToRewrite, squadLooksOurs, transfersLookOurs, playerTransferFields, type KnownPlayer } from './pluginSquad';
+import { planSquad, matchPlayers, isKnownTransfer, feeToRewrite, squadLooksOurs, transfersLookOurs, playerTransferFields, misattributedTransfers, type KnownPlayer } from './pluginSquad';
 import type { SquadPlayer, ScreenTransfer } from './pluginScreens';
 
 const known = (o: Partial<KnownPlayer>): KnownPlayer => ({
@@ -120,5 +120,20 @@ describe('transfersLookOurs', () => {
   it('keeps ours, and any list while the save knows too few players to tell', () => {
     expect(transfersLookOurs(rows(16), 4, 30, ours)).toBe(true);
     expect(transfersLookOurs(rows(16), 0, 5, ours)).toBe(true);
+  });
+});
+
+describe('misattributedTransfers', () => {
+  const row = (id: number, playerId: number, playerName: string, extra: Partial<Parameters<typeof misattributedTransfers>[1][number]> = {}) =>
+    ({ id, playerId, playerName, playerFullName: null, type: 'Loan Out', club: 'Hapoel Afula', seasonLabel: '26/27 Season', saveId: 9, ...extra });
+  const read = { saveId: 9, season: '26/27 Season', name: 'Dixon Mohamed', type: 'Loan Out', club: 'Hapoel Afula' };
+  it("moves Dixon's loan off Ali", () => {
+    expect(misattributedTransfers([read], [row(40, 3, 'Ali Mohamed')])).toEqual([{ transferId: 40, fromPlayerId: 3, toName: 'Dixon Mohamed' }]);
+  });
+  it('leaves a row that is his, or a namesake that may be him', () => {
+    expect(misattributedTransfers([read], [row(40, 4, 'Dixon Mohamed')])).toEqual([]);
+    expect(misattributedTransfers([read], [row(40, 4, 'Mohamed')])).toEqual([]);
+    expect(misattributedTransfers([read], [row(40, 3, 'Ali Mohamed', { club: 'Bnei Yehuda' })])).toEqual([]);
+    expect(misattributedTransfers([read], [row(40, 3, 'Ali Mohamed', { saveId: 1 })])).toEqual([]);
   });
 });

@@ -6,7 +6,7 @@
    Players are matched with pairPlayers (FM id → name → unique surname), so
    "Omri Glazer" on the squad screen finds the "Glazer" a match created.
    ────────────────────────────────────────────────────────────────────── */
-import { pairPlayers, normPlayerName } from './pluginEnrich';
+import { pairPlayers, normPlayerName, firstNamesAgree } from './pluginEnrich';
 import { shownScreenFee, type SquadPlayer, type ScreenTransfer } from './pluginScreens';
 
 export interface KnownPlayer {
@@ -60,8 +60,8 @@ export function planSquad(squad: SquadPlayer[], known: KnownPlayer[]): SquadPlan
 
 /** FM id first, then the shown name, then the full name. */
 export function matchPlayers(incoming: Array<{ name: string; fullName: string | null; fmId?: number | null }>, known: KnownPlayer[]): Map<number, number> {
-  const rows = known.map((k) => ({ playerId: k.playerId, name: k.name, fmId: k.fmId }));
-  const pairs = pairPlayers(incoming.map((p) => ({ name: p.name, fmId: p.fmId ?? null })), rows);
+  const rows = known.map((k) => ({ playerId: k.playerId, name: k.name, fmId: k.fmId, fullName: k.fullName }));
+  const pairs = pairPlayers(incoming.map((p) => ({ name: p.name, fmId: p.fmId ?? null, fullName: p.fullName })), rows);
   const rest = incoming.map((p, i) => ({ p, i })).filter(({ i }) => !pairs.has(i));
   if (rest.length > 0) {
     const used = new Set(pairs.values());
@@ -149,4 +149,33 @@ export function squadLooksOurs(readIds: number[], trusted: Set<number>): boolean
   if (trusted.size < 11 || ids.length === 0) return true;
   const known = ids.filter((i) => trusted.has(i)).length;
   return known >= 3 && known * 4 >= ids.length;
+}
+
+export interface ReadTransfer { saveId: number; season: string | null; name: string; type: string; club: string | null }
+export interface StoredTransferRow { id: number; playerId: number; playerName: string; playerFullName: string | null; type: string; club: string | null; seasonLabel: string | null; saveId: number }
+
+/**
+ * Transfer History moves the unique-surname step put on ANOTHER man of the
+ * same surname (Dixon Mohamed's loan stored on Ali Mohamed) — found from the
+ * names the reads logged (plugin_inbox `added`): the save's one row of that
+ * move whose player has the surname but other first names, while no row of
+ * it is the named man's. Each is moved to the named player at boot.
+ */
+export function misattributedTransfers(reads: ReadTransfer[], rows: StoredTransferRow[]): Array<{ transferId: number; fromPlayerId: number; toName: string }> {
+  const surname = (n: string) => normPlayerName(n).split(' ').pop() ?? '';
+  const same = (a: string | null, b: string | null) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+  const out: Array<{ transferId: number; fromPlayerId: number; toName: string }> = [];
+  const taken = new Set<number>();
+  for (const r of reads) {
+    const key = rows.filter((x) => x.saveId === r.saveId && same(x.type, r.type) && same(x.club, r.club)
+      && (r.season == null || x.seasonLabel == null || x.seasonLabel === r.season));
+    const isHim = (x: StoredTransferRow) => [x.playerName, x.playerFullName ?? ''].some((n) => n && normPlayerName(n) === normPlayerName(r.name));
+    if (key.some(isHim)) continue;
+    const wrong = key.filter((x) => !taken.has(x.id) && surname(x.playerName) === surname(r.name)
+      && !firstNamesAgree(r.name, x.playerFullName || x.playerName));
+    if (wrong.length !== 1) continue;
+    taken.add(wrong[0].id);
+    out.push({ transferId: wrong[0].id, fromPlayerId: wrong[0].playerId, toName: r.name });
+  }
+  return out;
 }
