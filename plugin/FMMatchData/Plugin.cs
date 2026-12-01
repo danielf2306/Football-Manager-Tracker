@@ -13,7 +13,7 @@ namespace FMMatchData
     {
         public const string Guid = "com.fmstats.matchdata";
         public const string Name = "FM Match Data";
-        public const string Version = "0.25.0";
+        public const string Version = "0.26.0";
     }
 
     /// <summary>
@@ -91,6 +91,7 @@ namespace FMMatchData
             ScreenWatcher.Schedule = new FMMatchData.Core.AutoReadSchedule(TimeSpan.FromSeconds(Math.Max(5, autoEvery.Value)));
             Toasts.Enabled = toasts.Value;
             ScreenWatcher.Install(harmony, screenKey.Value);
+            AppHandoff.PublishImageLookup();
             TrackerWindow.ShowButton = trackerButton.Value;
             TrackerWindow.Install(harmony, trackerKey.Value);
             HeadToHead.AutoOpen = autoOpen.Value;

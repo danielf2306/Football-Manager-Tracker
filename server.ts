@@ -11936,6 +11936,68 @@ pluginRouter.get('/ping', async (req, res) => {
   }
 });
 
+/**
+ * Pictures straight from FM (Bridge 0.12.0 / FM Match Data 0.26.0): what
+ * the app still lacks — players with an FM id and no photo, clubs of the
+ * app's matches / tables / spells with no crest. The Bridge looks each up
+ * in FM's graphics folder (through FM Match Data's index) and POSTs the
+ * files to /images. Fill-only: a picture the app has is never replaced.
+ */
+pluginRouter.get('/image-targets', async (_req, res) => {
+  try {
+    const faces = await db.all(
+      `SELECT DISTINCT p.fm_id FROM players p LEFT JOIN player_photos pp ON pp.player_id = p.id
+       WHERE p.fm_id IS NOT NULL AND pp.player_id IS NULL`,
+    ) as any[];
+    const clubs = await db.all(
+      `SELECT DISTINCT x.name FROM (
+         SELECT opponent AS name FROM matches
+         UNION SELECT team_name AS name FROM league_table_entries
+         UNION SELECT team_name AS name FROM tenures
+       ) x
+       WHERE x.name IS NOT NULL AND x.name <> '' AND NOT EXISTS (SELECT 1 FROM team_logos tl WHERE tl.team_name = x.name)`,
+    ) as any[];
+    res.json({ faces: faces.map((r) => Number(r.fm_id)).filter((n) => n > 0), crests: clubs.map((r) => String(r.name)) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+pluginRouter.post('/images', async (req, res) => {
+  try {
+    const okImage = (u: unknown): u is string => typeof u === 'string'
+      && /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(u) && u.length <= 300 * 1024;
+    const faces = Array.isArray(req.body?.faces) ? req.body.faces : [];
+    const crests = Array.isArray(req.body?.crests) ? req.body.crests : [];
+    const out = { faces: 0, crests: 0, skipped: 0 };
+    for (const f of faces.slice(0, 200)) {
+      const fmId = Number(f?.fm_id);
+      if (!Number.isInteger(fmId) || fmId <= 0 || !okImage(f?.data_url)) { out.skipped++; continue; }
+      const players = await db.all(
+        `SELECT p.id FROM players p LEFT JOIN player_photos pp ON pp.player_id = p.id WHERE p.fm_id = ? AND pp.player_id IS NULL`, fmId,
+      ) as any[];
+      for (const p of players) {
+        await db.run(db.isPg
+          ? 'INSERT INTO player_photos (player_id, photo_data_url, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT (player_id) DO NOTHING'
+          : 'INSERT OR IGNORE INTO player_photos (player_id, photo_data_url) VALUES (?, ?)', Number(p.id), f.data_url);
+        out.faces++;
+      }
+    }
+    for (const c of crests.slice(0, 200)) {
+      const club = typeof c?.club === 'string' ? c.club.trim() : '';
+      if (!club || !okImage(c?.data_url)) { out.skipped++; continue; }
+      const r = await db.run(db.isPg
+        ? 'INSERT INTO team_logos (team_name, logo_data_url, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT (team_name) DO NOTHING'
+        : 'INSERT OR IGNORE INTO team_logos (team_name, logo_data_url, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)', club, c.data_url);
+      if (Number((r as any)?.changes ?? 1) > 0) out.crests++;
+    }
+    if (out.faces + out.crests > 0) console.log(`[plugin] /images: ${out.faces} face(s), ${out.crests} crest(s) from FM`);
+    res.json(out);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 pluginRouter.post('/matches', async (req, res) => {
   try {
     const target = await resolvePluginTarget(req.body, req.headers['user-agent']);

@@ -16,7 +16,7 @@ namespace FMTrackerBridge
     {
         public const string Guid = "com.fmstats.trackerbridge";
         public const string Name = "FM Tracker Bridge";
-        public const string Version = "0.11.0";
+        public const string Version = "0.12.0";
     }
 
     /// <summary>
@@ -49,6 +49,7 @@ namespace FMTrackerBridge
         private ConfigEntry<bool> _autoSend = null!;
         private ConfigEntry<bool> _sendOnKey = null!;
         private ConfigEntry<bool> _fromMatchData = null!;
+        private ConfigEntry<bool> _uploadPictures = null!;
         private ConfigEntry<int> _keepAwakeMinutes = null!;
         private ConfigEntry<int> _probeSnapshots = null!;
         private ConfigEntry<bool> _matchData = null!;
@@ -113,6 +114,8 @@ namespace FMTrackerBridge
                 "The dump key also sends the screen to the app when it's a match report, a league table or a knockout round.");
             _fromMatchData = Config.Bind("Sender", "SendWhatMatchDataReads", true,
                 "With FM Match Data installed: every screen it reads by itself and finds something new on (the next matches, a table, the squad, a profile, a match report and its Player Stats tabs) is sent to the app too — no INS needed.");
+            _uploadPictures = Config.Bind("Sender", "UploadPictures", true,
+                "Send the web app the player pictures and club crests it lacks, from FM's graphics folder (facepacks, logo packs, FaceDrop) — found through FM Match Data, so it needs FM Match Data too.");
             _keepAwakeMinutes = Config.Bind("Sender", "KeepAwakeMinutes", 5,
                 "While the game runs, wake the web app this often (minutes) so a free Render instance isn't asleep when a match arrives. 0 = off.");
             _probeDepth = Config.Bind("Probe", "MaxDepth", 4,
@@ -145,6 +148,7 @@ namespace FMTrackerBridge
             {
                 _client.Start();
                 if (_keepAwakeMinutes.Value > 0) _client.StartKeepAwake(TimeSpan.FromMinutes(_keepAwakeMinutes.Value));
+                if (_uploadPictures.Value) ImageUpload.Start(_client, Log, TimeSpan.FromMinutes(10));
             }
 
             var discoveryDir = Path.Combine(dataDir, "discovery");
