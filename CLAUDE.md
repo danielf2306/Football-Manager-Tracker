@@ -1290,6 +1290,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   `PictureTeamRemapper<n>/3/1` → `/4/1`): the filters (all three copies +
   `ProfileParser.ExtraFilter`) and both parsers take any one-digit level
   (fixture `fm27-player-profile-brazao`; Bridge 0.10.12 / FM Match Data 0.24.4).
+  The same update moved the schedule tile: `…/BindingVariables0/2/4/3/A/0/
+  6/3/…` → `…/4/3/B/0/6/3/…`, so neither tracker read the next matches any
+  more. The level is any hex digit now (`SCREEN_LINE_FILTER`, both C#
+  copies, `parseSchedule`, `ScheduleParser`; fixture
+  `fm27-schedule-tile-moved`; Bridge 0.10.13 / FM Match Data 0.24.8).
 - **One man, one row** (`matchPlayers`, `src/pluginSquad.ts`):
   `pairPlayers` never pairs two different FM ids, so a profile / squad /
   transfer naming a player whose row carries another id (players are

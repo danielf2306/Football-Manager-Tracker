@@ -725,6 +725,18 @@ describe('parseSchedule', () => {
     expect(s.fixtures[0]).toMatchObject({ date: '2026-07-22', opponent: 'Portimonense', competition: 'Friendly', played: true, result: '3 - 0' });
     expect(s.fixtures.find((f) => f.date === '2026-08-16')).toMatchObject({ opponent: 'Hapoel Tel-Aviv', venue: 'away', result: '0 - 1' });
   });
+  it('FM27 after its 2026-11-28 update: the tile moved one level (…/4/3/A/… → …/4/3/B/…)', () => {
+    const s = parseSchedule(fixture('fm27-schedule-tile-moved'))!;
+    expect(s.gameDate).toBe('2026-12-29');
+    expect(s.fixtures).toHaveLength(19);
+    const next = s.fixtures.filter((f) => !f.played);
+    expect(next.slice(0, 3).map((f) => [f.date, f.opponent, f.venue])).toEqual([
+      ['2027-01-04', "Hapoel Be'er-Sheva", 'home'],
+      ['2027-01-09', 'Hapoel Haifa', 'home'],
+      ['2027-01-13', 'Hapoel Jerusalem', 'away'],
+    ]);
+    expect(s.fixtures[0]).toMatchObject({ date: '2026-11-04', opponent: 'Tseirey Kfar Kana', played: true, result: '2 - 0' });
+  });
 });
 
 describe('parseSquad — Squad → First Team', () => {

@@ -1,0 +1,191 @@
+{
+ "report": null,
+ "home": null,
+ "away": null,
+ "minutes": null,
+ "playerStats": null,
+ "playerStatsMinutes": null,
+ "tables": [],
+ "knockout": null,
+ "knockoutRound": null,
+ "bracket": null,
+ "squad": null,
+ "transfers": null,
+ "schedule": {
+  "kind": "schedule",
+  "gameDate": "2026-12-29",
+  "fixtures": [
+   {
+    "date": "2026-11-04",
+    "opponent": "Tseirey Kfar Kana",
+    "venue": "home",
+    "competition": "Gvia HaMedina Winner",
+    "kickoff": null,
+    "played": true,
+    "result": "2 - 0"
+   },
+   {
+    "date": "2026-11-07",
+    "opponent": "Maccabi Netanya",
+    "venue": "away",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": true,
+    "result": "1 - 2"
+   },
+   {
+    "date": "2026-12-01",
+    "opponent": "Maccabi Tel-Aviv",
+    "venue": "neutral",
+    "competition": "Toto Cup Al",
+    "kickoff": null,
+    "played": true,
+    "result": "1 - 0"
+   },
+   {
+    "date": "2026-12-06",
+    "opponent": "Beitar Jerusalem",
+    "venue": "away",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": true,
+    "result": "1 - 4"
+   },
+   {
+    "date": "2026-12-09",
+    "opponent": "Hapoel Tel-Aviv",
+    "venue": "home",
+    "competition": "Gvia HaMedina Winner",
+    "kickoff": null,
+    "played": true,
+    "result": "e 2 - 1"
+   },
+   {
+    "date": "2026-12-12",
+    "opponent": "Ironi Tiberias",
+    "venue": "home",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": true,
+    "result": "4 - 2"
+   },
+   {
+    "date": "2026-12-20",
+    "opponent": "Maccabi Tel-Aviv",
+    "venue": "home",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": true,
+    "result": "2 - 1"
+   },
+   {
+    "date": "2026-12-29",
+    "opponent": "Kiryat-Shmona",
+    "venue": "away",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": true,
+    "result": "1 - 3"
+   },
+   {
+    "date": "2027-01-04",
+    "opponent": "Hapoel Be'er-Sheva",
+    "venue": "home",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-01-09",
+    "opponent": "Hapoel Haifa",
+    "venue": "home",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-01-13",
+    "opponent": "Hapoel Jerusalem",
+    "venue": "away",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-01-16",
+    "opponent": "Hapoel Petach-Tikva",
+    "venue": "away",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-01-20",
+    "opponent": "Ikhud Qalansawe",
+    "venue": "away",
+    "competition": "Gvia HaMedina Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-01-23",
+    "opponent": "Hapoel Ramat-Gan",
+    "venue": "home",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-01-30",
+    "opponent": "Maccabi Netanya",
+    "venue": "home",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-02-06",
+    "opponent": "Bnei Sakhnin",
+    "venue": "away",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-02-15",
+    "opponent": "Hapoel Tel-Aviv",
+    "venue": "home",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-02-20",
+    "opponent": "Ironi Tiberias",
+    "venue": "away",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-02-28",
+    "opponent": "Maccabi Petach-Tikva",
+    "venue": "away",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   }
+  ]
+ }
+}
