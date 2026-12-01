@@ -58,6 +58,35 @@ namespace FMMatchData
             }
         }
 
+        /// <summary>
+        /// FMTrackerBridge uploads the pictures the web app lacks (0.26.0): it asks the index of FM's
+        /// graphics folder through this lookup, kept in AppDomain data — ("face", "<FM id>") or
+        /// ("crest", "<club name>") → the picture's file, or null; ("ready", "") → "1" once the index is built.
+        /// </summary>
+        internal const string ImageSlot = "FMPlugins.ImageLookup.v1";
+
+        internal static void PublishImageLookup()
+        {
+            try { AppDomain.CurrentDomain.SetData(ImageSlot, new Func<string, string, string?>(LookupImage)); }
+            catch (Exception e) { Plugin.Log.LogWarning("Picture lookup for FMTrackerBridge not set: " + e.Message); }
+        }
+
+        private static string? LookupImage(string kind, string key)
+        {
+            try
+            {
+                var ix = Data.Images;
+                switch (kind)
+                {
+                    case "ready": return ix.Crests.Count + ix.CrestsByName.Count + ix.FaceFolders.Count + ix.MappedFaces.Count + ix.DroppedFaces.Count > 0 ? "1" : null;
+                    case "face": return long.TryParse(key, out var id) ? ix.Face(id) : null;
+                    case "crest": return Data.CrestFile(key);
+                }
+            }
+            catch { }
+            return null;
+        }
+
         private static ConcurrentQueue<string[]> Queue()
         {
             // typeof(AppDomain) is the one object both plugins can lock on.

@@ -208,6 +208,9 @@ namespace FMMatchData
             }) { IsBackground = true, Name = "FMMatchData pictures" }.Start();
         }
 
+        /// <summary>The crest file of a club by the name the web app keeps it under (its learnt / known FM id first), or null.</summary>
+        public static string? CrestFile(string club) => Images.Crest(club, IdOf(club));
+
         /// <summary>What a row of the Tracker shows beside its text: a club's crest and colour, or a player's face.</summary>
         public readonly struct RowVisual
         {

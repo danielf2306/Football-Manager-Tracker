@@ -1343,6 +1343,16 @@ insensitive key) — so the card, team page and report all find the meetings.
   sends each as a screen (trigger `fmd-<why>`): a waiting match rides with
   its report, and a report the follow already sent all of is skipped.
   `[Sender] SendWhatMatchDataReads` (default true). INS stays as before.
+- **Pictures straight from FM** (Bridge 0.12.0 / FM Match Data 0.26.0):
+  FM Match Data puts a lookup over its index of FM's graphics folder in
+  AppDomain data `FMPlugins.ImageLookup.v1` (`AppHandoff.PublishImageLookup`:
+  ("face", fmId) / ("crest", club name — learnt / known id first,
+  `Data.CrestFile`) → file; ("ready", "") once indexed). Every 10 minutes
+  the Bridge (`ImageUpload.cs`, `[Sender] UploadPictures`) asks
+  `GET /api/plugin/image-targets` (players with an FM id and no
+  `player_photos`, clubs of matches / tables / spells with no `team_logos`),
+  looks each up and POSTs the files (≤220 KB each) to
+  `/api/plugin/images` — fill-only. Replaces running upload_facepack.ps1.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

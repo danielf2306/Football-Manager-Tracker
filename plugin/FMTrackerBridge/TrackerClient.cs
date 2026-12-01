@@ -128,6 +128,13 @@ namespace FMTrackerBridge
             return AskAsync(() => _http.GetAsync(q, _stop.Token));
         }
 
+        /// <summary>GET a plugin route — (true, json) or (false, why).</summary>
+        public Task<(bool Ok, string Body)> GetAsync(string path) => AskAsync(() => _http.GetAsync(path, _stop.Token));
+
+        /// <summary>POST JSON to a plugin route right away (not through the outbox) — (true, json) or (false, why).</summary>
+        public Task<(bool Ok, string Body)> PostJsonAsync(string path, string json) =>
+            AskAsync(() => _http.PostAsync(path, new StringContent(json, Encoding.UTF8, "application/json"), _stop.Token));
+
         private async Task<(bool, string)> AskAsync(Func<Task<HttpResponseMessage>> send)
         {
             try
