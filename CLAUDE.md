@@ -1361,6 +1361,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   `player_photos`, clubs of matches / tables / spells with no `team_logos`),
   looks each up and POSTs the files (≤220 KB each) to
   `/api/plugin/images` — fill-only. Replaces running upload_facepack.ps1.
+  Each upload that stored something is a `plugin_inbox` row of kind
+  `images` (names of the players / clubs; "Pictures from FM" on the plugin
+  screen), and `GET /api/pictures/recent` (`src/picturesPage.ts`) shows
+  every picture / crest added in the last N days with its thumbnail.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,
@@ -1527,6 +1531,7 @@ database in the same region.
 | **Who keeps the server awake** | **https://fm-tracker.onrender.com/api/server/wakes** (`?format=json`) |
 | **Unify players across FM versions** | **https://fm-tracker.onrender.com/api/players/unify** (`?newer=FM27&older=FM26`, `?format=json`) |
 | **Real-world records editor** | **https://fm-tracker.onrender.com/api/real-h2h** (`?format=json`) |
+| **New pictures (faces + crests)** | **https://fm-tracker.onrender.com/api/pictures/recent** (`?days=7`, `?format=json`) |
 
 **Render free-plan hours.** The free instance sleeps after 15 minutes
 without a request, and the workspace gets 750 awake hours a month. Every

@@ -132,6 +132,18 @@ export function summarizeInboxItem(row: InboxRow): ActivityItem {
       if (row.status === 'done') detail = `${plural(Number(r.players) || 0, 'player')} · ${plural(Number(r.added) || 0, 'number')} added${[Number(r.ratings) > 0 ? plural(Number(r.ratings), 'rating') : '', Number(r.minutes) > 0 ? `minutes for ${Number(r.minutes)}` : ''].filter(Boolean).map((x) => ` (${x})`).join('')}`;
       break;
     }
+    case 'images': {
+      // Pictures FMTrackerBridge took from FM's graphics folder (POST /api/plugin/images).
+      const faces: string[] = Array.isArray(r.faces) ? r.faces : [];
+      const crests: string[] = Array.isArray(r.crests) ? r.crests : [];
+      const list = (xs: string[]) => (xs.length > 12 ? `${xs.slice(0, 12).join(', ')} +${xs.length - 12}` : xs.join(', '));
+      icon = '🖼️'; title = 'Pictures from FM';
+      if (row.status === 'done') detail = [
+        faces.length ? `${plural(faces.length, 'player picture')}: ${list(faces)}` : null,
+        crests.length ? `${plural(crests.length, 'crest')}: ${list(crests)}` : null,
+      ].filter(Boolean).join(' · ') || 'Nothing new';
+      break;
+    }
     case 'discovery':
       icon = '🧭'; title = 'Game map (discovery)'; detail = 'Stored for development';
       break;
