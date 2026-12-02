@@ -84,6 +84,7 @@ import { emptyWakeLog, mergeWakeLogs, pruneWakeLog, recordBoot, recordRequest, s
 import { renderWakePage } from './src/wakePage.ts';
 import { renderCoveragePage, type CoverageSave } from './src/coveragePage.ts';
 import { renderPicturesPage, type RecentPicture } from './src/picturesPage.ts';
+import { matchMotm } from './src/matchMotm.ts';
 import { sameTableContent, type StoredEntry } from './src/tableSnapshot.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
 import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
@@ -7952,14 +7953,8 @@ app.get('/api/seasons/:id/stats', async (req, res) => {
         assist_player_name: ge.assist_player_name || null,
       }));
     const opposition_goal_events = oppGoalsByMatch.get(match.id) ?? [];
-    // Man of the match — the best rating, only when the upload carried the
-    // whole XI's ratings (a basic upload rates its scorers a flat 7).
-    let motm: { name: string; rating: number } | null = null;
-    if (match.has_advanced_stats) {
-      for (const p of player_stats) {
-        if (p.rating > 0 && (!motm || p.rating > motm.rating)) motm = { name: p.name, rating: p.rating };
-      }
-    }
+    // FM's own Player of the Match when he's ours, else the best rating of a rated XI (src/matchMotm.ts).
+    const motm = matchMotm(match, player_stats);
     return wantLineups
       ? { ...match, scorers, motm, player_stats, goal_events, opposition_goal_events }
       : { ...match, scorers, motm, goal_events, opposition_goal_events };

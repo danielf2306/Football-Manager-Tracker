@@ -1328,6 +1328,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   tables; never our club). Known ones are also aliases (`ISRAELI_TEAM_
   MIGRATIONS`, `CLUB_ALIASES`, C# `ClubKey`). FM Match Data 0.26.1: a list
   FM hasn't laid out (NaN height, ~2^31 range) is no longer swept.
+- **The match card's ★** (`matchMotm`, `src/matchMotm.ts`, season stats
+  payload `matches[].motm`): FM's own Player of the Match (`fm_potm`) when
+  he is ours, else our best rating — when `has_advanced_stats` or 11+
+  players carry (differing) ratings. A match the plugin recorded at the
+  whistle is stored with `has_advanced_stats = 0` (no ratings yet) and
+  rated by the report later, so it had no star.
 - **FM27's Transfer History in the app** (Bridge 0.10.6): until then only
   FM Match Data read it, so the app had no FM27 transfers — no signed-from
   on a player's card, and no way to know who was loaned out.
