@@ -7,7 +7,9 @@ import { useLineup } from '../hooks/useLineup';
 import { avgOf } from '../lib/bestXI';
 import { BestXICard } from '../components/BestXIPitch';
 import { SwapCard } from '../components/BestXISwap';
-import { RosterGroups } from '../components/SquadRoster';
+import { RosterGroups, InjuryMark } from '../components/SquadRoster';
+import { injuryLookup, injurySubline, returnLabel, type Injury, type InjuriesPayload } from '../lib/injuries';
+import { playerDisplayName } from '../lib/playerDisplay';
 import { type Line, LINE, LINE_ORDER, lineOf } from '../lib/squadPositions';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -167,6 +169,11 @@ export const SquadList = React.memo(function SquadList({
     [sorted, role]
   );
 
+  // Who is out injured (FM's Medical Centre, read by the in-game plugins).
+  const { data: injuries } = useFetch<InjuriesPayload>(`/api/saves/${saveId}/injuries`);
+  const current = injuries?.current ?? [];
+  const injuryOf = React.useMemo(() => injuryLookup(current), [current]);
+
   const prefetchPlayer = React.useCallback(
     (p: SquadPlayer) => prefetchFetch(`/api/players/${encodeURIComponent(p.name)}/seasons?saveId=${saveId}`),
     [saveId]
@@ -176,9 +183,11 @@ export const SquadList = React.memo(function SquadList({
     // Before the first match the squad FM lists (the plugin's read) is all there is.
     return (
       <div className="max-w-6xl mx-auto fmx-gutter py-4 md:py-6">
+        <OutInjured injuries={current} onSelectPlayer={onSelectPlayer} />
         <NotPlayedYet
           saveId={saveId}
           players={players}
+          injuryOf={injuryOf}
           onSelectPlayer={onSelectPlayer}
           empty={
             <KpiTile>
@@ -230,8 +239,9 @@ export const SquadList = React.memo(function SquadList({
           )}
         </div>
 
-        {/* Right — line filter + sort, then the grouped roster. */}
+        {/* Right — who is out injured, line filter + sort, then the grouped roster. */}
         <div className="min-w-0 mt-3.5 md:mt-0">
+          <OutInjured injuries={current} onSelectPlayer={onSelectPlayer} />
           <div className="flex flex-col md:flex-row md:items-center gap-2.5">
             <div className="flex items-center gap-2 overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0 md:flex-1" style={{ scrollbarWidth: 'none' }}>
               {LINE_FILTERS.map((r) => (
@@ -266,9 +276,10 @@ export const SquadList = React.memo(function SquadList({
             shirtByName={shirtByName}
             onSelectPlayer={onSelectPlayer}
             onPrefetchPlayer={prefetchPlayer}
+            injuryOf={injuryOf}
           />
 
-          <NotPlayedYet saveId={saveId} players={players} onSelectPlayer={onSelectPlayer} />
+          <NotPlayedYet saveId={saveId} players={players} injuryOf={injuryOf} onSelectPlayer={onSelectPlayer} />
         </div>
       </div>
 
@@ -280,12 +291,47 @@ export const SquadList = React.memo(function SquadList({
   );
 });
 
+/** "Out injured" — the save's players out now, soonest back first (as FM
+ *  Match Data's Tracker Squad tab). Tapping one opens his card. */
+function OutInjured({ injuries, onSelectPlayer }: { injuries: Injury[]; onSelectPlayer?: (p: SquadPlayer) => void }) {
+  if (injuries.length === 0) return null;
+  return (
+    <div className="mb-4">
+      <span className="block text-[12px] font-bold uppercase tracking-[0.13em] mb-2" style={{ color: 'var(--ink-3)' }}>
+        Out injured · {injuries.length}
+      </span>
+      <div className="rounded-xl border border-[color:var(--line-soft)] overflow-hidden" style={{ background: 'var(--surface)' }}>
+        {injuries.map((i, n) => {
+          const name = i.playerName ?? i.name;
+          return (
+            <button
+              key={i.id}
+              type="button"
+              disabled={!onSelectPlayer || i.playerId == null}
+              onClick={() => i.playerId != null && onSelectPlayer?.({ id: i.playerId, name, position: null, goals: 0, assists: 0, matches_played: 0, avg_rating: null })}
+              className={'fmx-press relative w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-white/[0.02]' + (n ? ' border-t border-[color:var(--line-soft)]' : '')}
+            >
+              <i className="absolute left-0 top-0 bottom-0" style={{ width: 3, background: 'var(--neg)' }} />
+              <InjuryMark injury={i} />
+              <span className="flex-1 min-w-0">
+                <span className="block text-[13px] font-semibold truncate" style={{ color: 'var(--ink)' }}>{playerDisplayName(name)}</span>
+                <span className="block text-[10.5px] truncate" style={{ color: 'var(--ink-3)' }}>{injurySubline(i)}</span>
+              </span>
+              <span className="shrink-0 text-[11.5px] font-bold tabular-nums" style={{ color: 'var(--neg)' }}>{returnLabel(i)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 type SquadMember = { id: number; name: string; position: string | null; shirt_number: number | null; birth_date: string | null; is_regen?: number | null; retired?: number | null };
 
 /** Squad players FM lists who haven't played this season (a reserve
  *  keeper, a new signing) — from the plugin's last squad read. Tapping one
  *  opens his card, so a missing birth date can be added. */
-function NotPlayedYet({ saveId, players, onSelectPlayer, empty = null }: { saveId: number; players: SquadPlayer[]; onSelectPlayer?: (p: SquadPlayer) => void; empty?: React.ReactNode }) {
+function NotPlayedYet({ saveId, players, onSelectPlayer, injuryOf, empty = null }: { saveId: number; players: SquadPlayer[]; onSelectPlayer?: (p: SquadPlayer) => void; injuryOf?: (p: { id?: number | null }) => Injury | null; empty?: React.ReactNode }) {
   const { data } = useFetch<{ players: SquadMember[] }>(`/api/saves/${saveId}/squad-members`);
   const played = React.useMemo(() => new Set(players.map((p) => p.name)), [players]);
   const rest = (data?.players ?? []).filter((m) => !played.has(m.name) && !m.retired);
@@ -305,7 +351,10 @@ function NotPlayedYet({ saveId, players, onSelectPlayer, empty = null }: { saveI
           >
             <span className="w-7 text-center text-[12px] font-bold tabular-nums" style={{ color: 'var(--ink-3)' }}>{m.shirt_number ?? '–'}</span>
             <span className="flex-1 min-w-0">
-              <span className="block text-[13px] font-semibold truncate" style={{ color: 'var(--ink)' }}>{m.name}</span>
+              <span className="flex items-center gap-1.5 min-w-0">
+                <span className="block text-[13px] font-semibold truncate" style={{ color: 'var(--ink)' }}>{m.name}</span>
+                <InjuryMark injury={injuryOf?.(m)} />
+              </span>
               <span className="block text-[10.5px]" style={{ color: 'var(--ink-3)' }}>{m.position ?? 'Position unknown'}</span>
             </span>
             {!m.birth_date && !m.is_regen && (

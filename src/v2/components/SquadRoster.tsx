@@ -3,6 +3,7 @@ import { type Line, LINE, LINE_ORDER, lineOf } from '../lib/squadPositions';
 import { ShirtBadge, RatingChip, U21Badge } from './SquadBits';
 import type { SquadPlayer } from '../views/SquadList';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
+import { returnLabel, type Injury } from '../lib/injuries';
 import { countryToFlag } from '../lib/countryFlags';
 import { playerMissingFields } from '../lib/playerCompleteness';
 
@@ -60,16 +61,33 @@ function StatCol({ label, value, dim }: { label: string; value: number; dim?: bo
   );
 }
 
+/** The mark beside an injured player's name (FM's Medical Centre — src/v2/lib/injuries.ts). */
+export function InjuryMark({ injury }: { injury: Injury | null | undefined }) {
+  if (!injury) return null;
+  return (
+    <span
+      title={`Injured: ${injury.description} · ${returnLabel(injury)}`}
+      aria-label={`Injured: ${injury.description}`}
+      className="shrink-0 inline-flex items-center justify-center"
+      style={{ width: 16, height: 16, borderRadius: 4, background: 'var(--neg)', color: 'var(--surface)', fontSize: 12, fontWeight: 900, lineHeight: 1 }}
+    >
+      +
+    </span>
+  );
+}
+
 function CardA({
   p,
   line,
   shirt,
+  injury,
   onSelect,
   onPrefetch,
 }: {
   p: SquadPlayer;
   line: Line;
   shirt: number | null;
+  injury?: Injury | null;
   onSelect?: () => void;
   onPrefetch?: () => void;
   key?: React.Key;
@@ -111,6 +129,7 @@ function CardA({
             </span>
           ) : null}
           <span className="truncate" style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--ink)' }}>{playerDisplayName(p.name)}</span>
+          <InjuryMark injury={injury} />
           {p.is_youth ? <U21Badge /> : null}
           <MissingDataBadge p={p} shirt={shirt} />
         </div>
@@ -132,6 +151,7 @@ export function RosterGroups({
   shirtByName,
   onSelectPlayer,
   onPrefetchPlayer,
+  injuryOf,
 }: {
   /** Already sorted by the caller; grouping preserves order within each line. */
   players: SquadPlayer[];
@@ -139,6 +159,8 @@ export function RosterGroups({
   shirtByName: Record<string, number>;
   onSelectPlayer?: (p: SquadPlayer) => void;
   onPrefetchPlayer?: (p: SquadPlayer) => void;
+  /** A player's open injury — marks his name. */
+  injuryOf?: (p: SquadPlayer) => Injury | null;
 }) {
   usePlayerFullNameVersion();
   const lines: Line[] = lineFilter === 'All' ? LINE_ORDER : [lineFilter];
@@ -165,6 +187,7 @@ export function RosterGroups({
                   p={p}
                   line={L}
                   shirt={p.shirt_number ?? shirtByName[p.name] ?? null}
+                  injury={injuryOf?.(p) ?? null}
                   onSelect={onSelectPlayer ? () => onSelectPlayer(p) : undefined}
                   onPrefetch={onPrefetchPlayer ? () => onPrefetchPlayer(p) : undefined}
                 />

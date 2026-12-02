@@ -652,6 +652,27 @@ export const PG_SCHEMA = `
   -- How sure the research was ('high' / 'medium' / 'low'); NULL = the user's own figure.
   ALTER TABLE real_h2h ADD COLUMN IF NOT EXISTS confidence TEXT;
 
+  -- Who is out injured, from FM's Medical Centre (src/pluginInjuries.ts):
+  -- one open row per player + injury; recovered once he plays after it
+  -- began, or a week past FM's expected return.
+  CREATE TABLE IF NOT EXISTS player_injuries (
+    id SERIAL PRIMARY KEY,
+    save_id INTEGER NOT NULL,
+    fm_id BIGINT NOT NULL,
+    player_id INTEGER,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    since TEXT,
+    expected TEXT,
+    expected_return TEXT,
+    duration TEXT,
+    severity INTEGER,
+    last_seen TEXT,
+    recovered TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE INDEX IF NOT EXISTS idx_player_injuries_save ON player_injuries(save_id);
+
   CREATE TABLE IF NOT EXISTS ai_texts (
     id SERIAL PRIMARY KEY,
     kind TEXT NOT NULL,
@@ -1216,6 +1237,25 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE matches ADD COLUMN extra_time INTEGER', label: 'matches_extra_time' },
   { sql: 'ALTER TABLE matches ADD COLUMN pens_for INTEGER', label: 'matches_pens_for' },
   { sql: 'ALTER TABLE matches ADD COLUMN pens_against INTEGER', label: 'matches_pens_against' },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS player_injuries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      save_id INTEGER NOT NULL,
+      fm_id INTEGER NOT NULL,
+      player_id INTEGER,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL,
+      since TEXT,
+      expected TEXT,
+      expected_return TEXT,
+      duration TEXT,
+      severity INTEGER,
+      last_seen TEXT,
+      recovered TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'player_injuries',
+  },
 ];
 
 // Hall of Fame table creation (separate because it's a full CREATE TABLE, not ALTER)
@@ -2897,7 +2937,7 @@ export async function initPgDb(): Promise<Db> {
     'opposition_players', 'match_opposition_goals',
     'push_devices', 'save_rivals', 'push_events',
     'knockout_brackets', 'knockout_ties', 'plugin_inbox',
-    'upcoming_fixtures', 'real_h2h', 'ai_texts',
+    'upcoming_fixtures', 'real_h2h', 'ai_texts', 'player_injuries',
   ];
   for (const table of SERIAL_TABLES) {
     try {

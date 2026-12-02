@@ -82,3 +82,4 @@ Not ported (user's decision, 0.19.0): the **season article** — it is Claude-wr
 and without the server there's no model to write it. It stays in the web app.
 0.26.0: a picture lookup for FMTrackerBridge (`AppHandoff.PublishImageLookup`), which uploads the faces and crests the web app lacks.
 0.26.1: a list FM hasn't laid out yet (NaN height) is no longer swept; "Hapoel Hadera Givat Olga Shulem Schwarz" (FM27's whistle) keys as Hapoel Hadera.
+0.27.0: the Medical Centre's injured rows go to the app too (`AppHandoff.PublishInjuries`) — the app's Squad tab shows "Out injured" and marks injured players.

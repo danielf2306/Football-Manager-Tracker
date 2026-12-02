@@ -383,7 +383,11 @@ namespace FMMatchData
             {
                 found = true;
                 if (trigger == "key" || Schedule.Stable("injuries", string.Join("|", injuries.Select(i => $"{i.FmId}:{i.Description}:{i.ReturnDays}"))))
+                {
                     Show(Data.ApplyInjuries(injuries, club ?? "", today), trigger);
+                    // The app's Injuries screen (0.27.0): the rows go to FMTrackerBridge, INS included.
+                    if (!HeadToHead.MatchLive) AppHandoff.PublishInjuries(raw, trigger);
+                }
                 else waiting = true;
             }
             // 0.25.0: what was read by itself goes on to the app as well (FMTrackerBridge sends it) —
