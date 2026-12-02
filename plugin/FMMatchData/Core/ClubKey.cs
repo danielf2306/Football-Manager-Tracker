@@ -41,6 +41,7 @@ namespace FMMatchData.Core
             ["hapoel ironi kiryat shmona"] = "ironi kiryat shmona",
             ["hapoel kiryat shmona"] = "ironi kiryat shmona",
             ["maccabi ironi petah tikva"] = "maccabi petah tikva",
+            ["hapoel hadera givat olga shulem schwarz"] = "hapoel hadera",
             ["sport club ironi ashdod"] = "ashdod",
             ["ms ashdod"] = "ashdod",
         };

@@ -2195,6 +2195,7 @@ const ISRAELI_TEAM_MIGRATIONS: [string, string][] = [
   ['Maccabi Ironi Petach-Tikva', 'Maccabi Petah Tikva'],
   ['Maccabi Ironi Petach Tikva', 'Maccabi Petah Tikva'],
   ['Maccabi Ironi Petah Tikva', 'Maccabi Petah Tikva'],
+  ['Hapoel Hadera Givat Olga Shulem Schwarz', 'Hapoel Hadera'],
 ];
 
 // Collapse duplicate club spellings onto a single canonical (well-known) name.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { findExistingMatch, sameClubLoosely, reportTwinPlan, normPlayerName, pairPlayers, firstNamesAgree, pairSameNameLeftovers, fillPlan, describeEnrichment, type ExistingMatchRow } from './pluginEnrich';
+import { findExistingMatch, sameClubLoosely, shortOpponentName, reportTwinPlan, normPlayerName, pairPlayers, firstNamesAgree, pairSameNameLeftovers, fillPlan, describeEnrichment, type ExistingMatchRow } from './pluginEnrich';
 
 const row = (o: Partial<ExistingMatchRow>): ExistingMatchRow => ({
   id: 1, fm_match_id: null, match_date: '2027-02-13', goals_for: 8, goals_against: 0, oppKey: 'Maccabi Petach Tikva', ...o,
@@ -156,5 +156,17 @@ describe('firstNamesAgree — one surname, two men', () => {
     expect(pairPlayers([{ name: 'Dixon Mohamed', fmId: null }], [{ playerId: 1, name: 'Ali Mohamed', fmId: 5 }]).size).toBe(0);
     expect(pairPlayers([{ name: 'Dixon Mohamed', fmId: null }], [{ playerId: 1, name: 'Mohamed', fmId: 5, fullName: 'Ali Mohamed' }]).size).toBe(0);
     expect(pairPlayers([{ name: 'Sagiv Jehezkel', fmId: null }], [{ playerId: 2, name: 'Jehezkel', fmId: 7 }]).get(0)).toBe(2);
+  });
+});
+
+describe('shortOpponentName — FM27 names a club in full at the whistle', () => {
+  const known = ['Hapoel Hadera', 'Hapoel Tel-Aviv', 'Maccabi Netanya'];
+  it('takes the short name the save uses', () => {
+    expect(shortOpponentName('Hapoel Hadera Givat Olga Shulem Schwarz', known, 'Maccabi Haifa')).toBe('Hapoel Hadera');
+  });
+  it('leaves a name the save already uses, or one it can\'t place', () => {
+    expect(shortOpponentName('Hapoel Hadera', known)).toBe('Hapoel Hadera');
+    expect(shortOpponentName('Bnei Sakhnin', known)).toBe('Bnei Sakhnin');
+    expect(shortOpponentName('Hapoel Hadera Givat Olga', ['Hapoel Hadera', 'Hapoel Givat Olga'])).toBe('Hapoel Hadera Givat Olga');
   });
 });

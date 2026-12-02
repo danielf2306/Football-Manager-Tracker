@@ -1320,6 +1320,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   Ironi Petach-Tikva" is Maccabi Petah Tikva (`ISRAELI_TEAM_MIGRATIONS`,
   `CLUB_ALIASES`); the boot rename also rewrites open alerts naming the
   old spelling (`push_events`).
+- **Full club names at the whistle** (`shortOpponentName`,
+  `src/pluginEnrich.ts`): FM27's whistle names a club in full ("Hapoel
+  Hadera Givat Olga Shulem Schwarz"), every other screen by its short name.
+  `processPluginMatches` gives a recorded match the ONE shorter name the
+  save already uses that is `sameClubLoosely` (its matches, next fixtures,
+  tables; never our club). Known ones are also aliases (`ISRAELI_TEAM_
+  MIGRATIONS`, `CLUB_ALIASES`, C# `ClubKey`). FM Match Data 0.26.1: a list
+  FM hasn't laid out (NaN height, ~2^31 range) is no longer swept.
 - **FM27's Transfer History in the app** (Bridge 0.10.6): until then only
   FM Match Data read it, so the app had no FM27 transfers — no signed-from
   on a player's card, and no way to know who was loaned out.

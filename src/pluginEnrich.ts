@@ -77,6 +77,22 @@ export function sameClubLoosely(a: string | null | undefined, b: string | null |
   return short.every((w) => long.includes(w));
 }
 
+/**
+ * FM27's final whistle names a club by its FULL name ("Hapoel Hadera Givat
+ * Olga Shulem Schwarz"), every other screen by the short one ("Hapoel
+ * Hadera"). A recorded match's opponent becomes the ONE name the save
+ * already uses for that club (its matches, next fixtures, tables) that is
+ * shorter and loosely the same; with none, or two, it stays as sent.
+ */
+export function shortOpponentName(name: string, known: string[], ourClub?: string | null): string {
+  const n = (name ?? '').trim();
+  if (!n) return name;
+  const words = (s: string) => s.trim().split(/\s+/).length;
+  const cands = [...new Set(known.map((k) => (k ?? '').trim()).filter(Boolean))]
+    .filter((k) => k !== n && words(k) < words(n) && sameClubLoosely(k, n) && !(ourClub && sameClubLoosely(k, ourClub)));
+  return cands.length === 1 ? cands[0] : name;
+}
+
 export interface TwinMatchRow {
   id: number;
   save_id: number;

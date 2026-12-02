@@ -67,7 +67,7 @@ import { REAL_H2H_SEED } from './src/realH2hSeed.ts';
 import { renderRealH2hPage, REAL_H2H_PAGE_SCRIPT, type EditorData, type EditorClub } from './src/realH2hPage.ts';
 import { predictMatch, nearMilestones, describeMilestone, type MatchPrediction, type NearMilestone } from './src/matchPrediction.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
-import { findExistingMatch, reportTwinPlan, type TwinMatchRow, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
+import { findExistingMatch, reportTwinPlan, shortOpponentName, type TwinMatchRow, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
 import { shootoutOf } from './src/matchDecided.ts';
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, applyNameAliases, resolvedPlayerName, sanitizeOppositionPlayers, PLUGIN_KINDS, learnCompetitionNames, nameCompetitionsFromIds, foreignMatchCheck, applySaveNames, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { goalDetails, playerEventStats, sanitizeEventStats } from './src/matchEventStats.ts';
@@ -11147,6 +11147,25 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
         return { status: 422, body: { error, inboxId } };
       }
     }
+  }
+  // FM27's whistle gives the club's full name; the save keeps the short one.
+  if (rawMatches.length > 0) {
+    try {
+      const saveSeasons = `SELECT s.id FROM seasons s JOIN tenures t ON t.id = s.tenure_id WHERE t.save_id = (
+        SELECT t2.save_id FROM seasons s2 JOIN tenures t2 ON t2.id = s2.tenure_id WHERE s2.id = ?)`;
+      const names = (await db.all(
+        `SELECT opponent AS name FROM matches WHERE season_id IN (${saveSeasons})
+         UNION SELECT opponent AS name FROM upcoming_fixtures WHERE season_id IN (${saveSeasons})
+         UNION SELECT e.team_name AS name FROM league_table_entries e JOIN league_table_snapshots ls ON ls.id = e.snapshot_id WHERE ls.season_id IN (${saveSeasons})`,
+        seasonId, seasonId, seasonId,
+      ) as any[]).map((r) => String(r.name ?? ''));
+      const ours = (await ourSeasonTeam(seasonId))?.team_name ?? null;
+      for (const m of rawMatches) {
+        if (typeof m?.opponent !== 'string') continue;
+        const short = shortOpponentName(m.opponent, names, ours);
+        if (short !== m.opponent) { console.log(`[plugin] opponent "${m.opponent}" → "${short}" (the name this save uses)`); m.opponent = short; }
+      }
+    } catch (err: any) { console.warn('[plugin] opponent short name failed:', err.message); }
   }
   // A league match the plugin can't name: FM only says "DomesticLeague",
   // and the season already knows which league that is.
