@@ -85,6 +85,7 @@ import { renderWakePage } from './src/wakePage.ts';
 import { renderCoveragePage, type CoverageSave } from './src/coveragePage.ts';
 import { renderPicturesPage, type RecentPicture } from './src/picturesPage.ts';
 import { matchMotm } from './src/matchMotm.ts';
+import { parseScreenInjuries, screenGameDate, planInjuries, injuryRecovered, injuryMessages, type ScreenInjury, type StoredInjury } from './src/pluginInjuries.ts';
 import { sameTableContent, type StoredEntry } from './src/tableSnapshot.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
 import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
@@ -12073,8 +12074,8 @@ pluginRouter.post('/matches', async (req, res) => {
 pluginRouter.post('/events/:kind', async (req, res) => {
   try {
     const kind = req.params.kind as PluginKind;
-    if (!PLUGIN_KINDS.includes(kind) || kind === 'matches' || kind === 'images') {
-      return res.status(400).json({ error: `kind must be one of: ${PLUGIN_KINDS.filter((k) => k !== 'matches' && k !== 'images').join(', ')}` });
+    if (!PLUGIN_KINDS.includes(kind) || kind === 'matches' || kind === 'images' || kind === 'injuries') {
+      return res.status(400).json({ error: `kind must be one of: ${PLUGIN_KINDS.filter((k) => k !== 'matches' && k !== 'images' && k !== 'injuries').join(', ')}` });
     }
     // Discovery dumps aren't tied to a season, so a missing target is fine.
     const target = await resolvePluginTarget(req.body, req.headers['user-agent']);
@@ -12140,16 +12141,21 @@ pluginRouter.post('/screens', async (req, res) => {
     const target = await resolvePluginTarget(req.body, req.headers['user-agent']);
     if ('error' in target) return res.status(409).json({ error: target.error });
     const lines = Array.isArray(req.body?.lines) ? req.body.lines.filter((l: unknown): l is string => typeof l === 'string') : [];
-    const kept = filterScreenLines(parseBindingLines(lines));
+    const allLines = parseBindingLines(lines);
+    const kept = filterScreenLines(allLines);
     const screens = parseScreen(kept);
     // A player's profile: the one screen with his birth date and nation.
     const { parsePlayerProfile } = await import('./src/pluginProfile.js');
     const profile = parsePlayerProfile(kept);
-    if (screens.length === 0 && !profile) return res.json({ status: 'ignored', reason: 'no known screen in these lines' });
+    // The Medical Centre's injured rows (FM Match Data 0.27.0 hands them over; the
+    // app's line filter carries none) — read from the lines as sent.
+    const injuries = parseScreenInjuries(allLines);
+    if (screens.length === 0 && !profile && injuries.length === 0) return res.json({ status: 'ignored', reason: 'no known screen in these lines' });
 
     const baseId = typeof req.body?.eventId === 'string' ? req.body.eventId.trim().slice(0, 180) : '';
     const results: any[] = [];
     if (profile) results.push(await logScreenImport('player_profile', baseId ? `${baseId}:player_profile` : undefined, target, await importProfileScreen(target, profile)));
+    if (injuries.length > 0) results.push(await logScreenImport('injuries', baseId ? `${baseId}:injuries` : undefined, target, await importInjuriesScreen(target, injuries, screenGameDate(allLines))));
     for (const screen of screens) {
       // One screen can hold several tables (a cup's groups) — each its own event.
       const part = screen.kind === 'league_table' && screen.group ? `:${screen.group}` : '';
@@ -12262,10 +12268,11 @@ async function importPlayerStatsScreen(target: PluginTarget, screen: PlayerMatch
 
 /** Squad / transfer reads that changed something go into the inbox too, so
  *  the app's plugin screen shows them (an unchanged re-read stays out). */
-async function logScreenImport(kind: 'squad' | 'transfers' | 'player_profile', eventId: string | undefined, target: PluginTarget, result: any) {
+async function logScreenImport(kind: 'squad' | 'transfers' | 'player_profile' | 'injuries', eventId: string | undefined, target: PluginTarget, result: any) {
   const changed = kind === 'squad'
     ? (Number(result?.updated) || 0) + (result?.added?.length ?? 0) > 0
     : kind === 'player_profile' ? (result?.changes?.length ?? 0) > 0 || !!result?.created
+    : kind === 'injuries' ? (result?.added?.length ?? 0) + (Number(result?.updated) || 0) + (Number(result?.recovered) || 0) > 0
     : (result?.added?.length ?? 0) > 0;
   if (!changed) return result;
   try {
@@ -12853,6 +12860,129 @@ async function flushTransferPushes(key: string) {
     }
   } catch (err: any) { console.warn('[plugin] transfer push failed:', err.message); }
 }
+
+/** The FM ids of the save's own players — who played for it, its transfer ledger and its last squad read. */
+async function saveFmIds(target: PluginTarget, saveId: number | null): Promise<Set<number>> {
+  const ids = new Set<number>((await saveKnownPlayers(target, saveId)).map((k) => k.fmId).filter((n): n is number => n != null && n > 0));
+  if (saveId) {
+    const stored = await db.get('SELECT value FROM app_config WHERE key = ?', `${SQUAD_KEY_PREFIX}${saveId}`) as any;
+    let pids: number[] = [];
+    try { pids = (JSON.parse(stored?.value ?? '{}').playerIds ?? []).map(Number).filter((n: number) => n > 0); } catch { /* none */ }
+    if (pids.length) for (const r of await db.all(`SELECT fm_id FROM players WHERE fm_id IS NOT NULL AND id IN (${pids.map(() => '?').join(',')})`, ...pids) as any[]) ids.add(Number(r.fm_id));
+  }
+  return ids;
+}
+
+/** Closes the save's open injuries whose player has played since, or a week past the expected return. How many. */
+async function closeInjuries(saveId: number, today: string | null): Promise<number> {
+  const open = await db.all('SELECT * FROM player_injuries WHERE save_id = ? AND recovered IS NULL', saveId) as any[];
+  if (open.length === 0) return 0;
+  const fmIds = [...new Set(open.map((i) => Number(i.fm_id)))];
+  const played = await db.all(
+    `SELECT p.fm_id, m.match_date FROM match_player_stats mps
+       JOIN players p ON p.id = mps.player_id JOIN matches m ON m.id = mps.match_id
+       JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id
+      WHERE t.save_id = ? AND m.match_date IS NOT NULL AND (mps.minutes_played IS NULL OR mps.minutes_played > 0)
+        AND p.fm_id IN (${fmIds.map(() => '?').join(',')})`,
+    saveId, ...fmIds,
+  ) as any[];
+  let closed = 0;
+  for (const i of open) {
+    const dates = played.filter((r) => Number(r.fm_id) === Number(i.fm_id)).map((r) => String(r.match_date).slice(0, 10));
+    const back = injuryRecovered(storedInjury(i), dates, today);
+    if (back) { await db.run('UPDATE player_injuries SET recovered = ? WHERE id = ?', back, i.id); closed++; }
+  }
+  return closed;
+}
+
+const storedInjury = (r: any): StoredInjury => ({
+  id: Number(r.id), fmId: Number(r.fm_id), description: String(r.description), since: r.since ?? null, expected: r.expected ?? null,
+  expectedReturn: r.expected_return ?? null, duration: r.duration ?? null, severity: r.severity != null ? Number(r.severity) : null,
+});
+
+/** The game day to judge injuries by: the read's, else the save's latest match or injury read. */
+async function saveGameDay(saveId: number, read: string | null): Promise<string | null> {
+  if (read) return read;
+  const r = await db.get(
+    `SELECT MAX(d) AS d FROM (
+       SELECT MAX(m.match_date) AS d FROM matches m JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id WHERE t.save_id = ?
+       UNION ALL SELECT MAX(last_seen) AS d FROM player_injuries WHERE save_id = ?) x`,
+    saveId, saveId,
+  ) as any;
+  return r?.d ? String(r.d).slice(0, 10) : null;
+}
+
+/** FM's Medical Centre → player_injuries (src/pluginInjuries.ts; as FM Match Data's Core/Injuries). */
+async function importInjuriesScreen(target: PluginTarget, screen: ScreenInjury[], readDay: string | null) {
+  const saveId = await saveIdOfSeason(target);
+  if (!saveId) return { kind: 'injuries', status: 'skipped', reason: 'no save' };
+  // Only our players: another club's medical page or squad list carries injuries too.
+  const ours = await saveFmIds(target, saveId);
+  const list = ours.size >= 11 ? screen.filter((i) => ours.has(i.fmId)) : screen;
+  if (list.length === 0) return { kind: 'injuries', status: 'skipped', reason: "another club's players", read: screen.length };
+  const today = await saveGameDay(saveId, readDay);
+  const recovered = await closeInjuries(saveId, today);
+  const open = (await db.all('SELECT * FROM player_injuries WHERE save_id = ? AND recovered IS NULL', saveId) as any[]).map(storedInjury);
+  const plan = planInjuries(open, list, today);
+  const byFm = new Map<number, { id: number; name: string }>();
+  for (const r of await db.all(`SELECT id, name, fm_id FROM players WHERE fm_id IN (${list.map(() => '?').join(',')})`, ...list.map((i) => i.fmId)) as any[]) {
+    byFm.set(Number(r.fm_id), { id: Number(r.id), name: String(r.name) });
+  }
+  for (const a of plan.adds) {
+    await db.run(
+      `INSERT INTO player_injuries (save_id, fm_id, player_id, name, description, since, expected, expected_return, duration, severity, last_seen)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      saveId, a.fmId, byFm.get(a.fmId)?.id ?? null, a.name, a.description, a.since, a.expected, a.expectedReturn, a.duration, a.severity, today,
+    );
+  }
+  for (const u of plan.updates) {
+    await db.run('UPDATE player_injuries SET expected = ?, expected_return = ?, duration = ?, severity = ?, last_seen = ? WHERE id = ?',
+      u.expected, u.expectedReturn, u.duration, u.severity, today, u.id);
+  }
+  if (plan.adds.length > 0) {
+    try {
+      const season = await ourSeasonTeam(target.seasonId).catch(() => null);
+      const { sendPush } = await import('./src/push.js');
+      for (const m of injuryMessages(saveId, plan.adds.map((a) => ({ name: a.name, description: a.description, expected: a.expected, playerName: byFm.get(a.fmId)?.name ?? null })), season?.team_color ?? null)) {
+        await sendPush(db, m as any);
+      }
+    } catch (err: any) { console.warn('[plugin] injury push failed:', err.message); }
+  }
+  return {
+    kind: 'injuries', status: 'done', read: screen.length,
+    added: plan.adds.map((a) => ({ name: a.name, description: a.description, expected: a.expected })),
+    updated: plan.updates.length, recovered,
+  };
+}
+
+/** Who is out injured in a save now (the Squad tab's "Out injured"), and who came back lately. */
+app.get('/api/saves/:id/injuries', async (req, res) => {
+  try {
+    const saveId = Number(req.params.id);
+    if (!Number.isFinite(saveId)) return res.status(400).json({ error: 'invalid saveId' });
+    const today = await saveGameDay(saveId, null);
+    await closeInjuries(saveId, today);
+    const rows = await db.all(
+      `SELECT i.*, COALESCE(p.name, (SELECT p2.name FROM players p2 WHERE p2.fm_id = i.fm_id LIMIT 1)) AS player_name,
+              COALESCE(i.player_id, (SELECT p3.id FROM players p3 WHERE p3.fm_id = i.fm_id LIMIT 1)) AS player_ref
+       FROM player_injuries i LEFT JOIN players p ON p.id = i.player_id
+       WHERE i.save_id = ? ORDER BY i.id DESC LIMIT 200`, saveId,
+    ) as any[];
+    const shape = (r: any) => ({
+      id: Number(r.id), fmId: Number(r.fm_id), playerId: r.player_ref != null ? Number(r.player_ref) : null,
+      name: String(r.name), playerName: r.player_name ?? null, description: String(r.description),
+      since: r.since ?? null, expected: r.expected ?? null, expectedReturn: r.expected_return ?? null,
+      duration: r.duration ?? null, severity: r.severity != null ? Number(r.severity) : null, recovered: r.recovered ?? null,
+    });
+    const current = rows.filter((r) => !r.recovered).map(shape)
+      .sort((a, b) => (a.expectedReturn ?? '9999').localeCompare(b.expectedReturn ?? '9999'));
+    const recent = rows.filter((r) => r.recovered).map(shape)
+      .sort((a, b) => String(b.recovered).localeCompare(String(a.recovered))).slice(0, 8);
+    res.json({ today, current, recent });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 async function importTransfersScreen(target: PluginTarget, history: TransferHistory) {
   const saveId = await saveIdOfSeason(target);

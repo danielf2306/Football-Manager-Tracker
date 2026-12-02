@@ -38,24 +38,56 @@ namespace FMMatchData
         {
             try
             {
-                var lines = raw.Where(l =>
-                {
-                    var eq = l.IndexOf(" = ", StringComparison.Ordinal);
-                    return eq > 0 && Bindings.LineFilter.IsMatch(l.Substring(0, eq));
-                }).ToList();
-                if (lines.Count == 0) return;
-                var h = Hash(lines);
-                if (!RecentSet.Add(h)) return;
-                Recent.Enqueue(h);
-                while (Recent.Count > Remember) RecentSet.Remove(Recent.Dequeue());
-                var q = Queue();
-                q.Enqueue(new[] { why }.Concat(lines).ToArray());
-                while (q.Count > MaxQueued && q.TryDequeue(out _)) { }
+                Enqueue(raw.Where(l => PathOf(l) is { } p && Bindings.LineFilter.IsMatch(p)).ToList(), why);
             }
-            catch (Exception e)
+            catch (Exception e) { Failed(e); }
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex InjuryRow = new(@"^(.*?/Items/[0-9A-F]+)/", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        /// <summary>
+        /// The Medical Centre's injured rows for the app (0.27.0) — the app's line filter carries no
+        /// injury lines (they would widen it to every list's names), so only the rows with an
+        /// InjuryDescription go, with their names / FM ids, and the game date. Read by itself or on INS.
+        /// </summary>
+        internal static void PublishInjuries(IEnumerable<string> raw, string why)
+        {
+            try
             {
-                if (!_failedLogged) { _failedLogged = true; Plugin.Log.LogWarning("Handing a screen to FMTrackerBridge failed (game unaffected): " + (e.InnerException ?? e).Message); }
+                var list = raw.ToList();
+                var rows = new HashSet<string>();
+                foreach (var l in list)
+                    if (PathOf(l) is { } p && p.EndsWith("/InjuryDescription", StringComparison.Ordinal) && InjuryRow.Match(p) is { Success: true } m)
+                        rows.Add(m.Groups[1].Value);
+                if (rows.Count == 0) return;
+                Enqueue(list.Where(l => PathOf(l) is { } p && (
+                    p.EndsWith("game/CurrentGameDate", StringComparison.Ordinal) || p.EndsWith("game/CurrentGameDay", StringComparison.Ordinal)
+                    || (ProfileParser.ExtraFilter.IsMatch(p) && InjuryRow.Match(p) is { Success: true } m && rows.Contains(m.Groups[1].Value)))).ToList(), "injuries-" + why);
             }
+            catch (Exception e) { Failed(e); }
+        }
+
+        private static string? PathOf(string line)
+        {
+            var eq = line.IndexOf(" = ", StringComparison.Ordinal);
+            return eq > 0 ? line.Substring(0, eq) : null;
+        }
+
+        private static void Enqueue(List<string> lines, string why)
+        {
+            if (lines.Count == 0) return;
+            var h = Hash(lines);
+            if (!RecentSet.Add(h)) return;
+            Recent.Enqueue(h);
+            while (Recent.Count > Remember) RecentSet.Remove(Recent.Dequeue());
+            var q = Queue();
+            q.Enqueue(new[] { why }.Concat(lines).ToArray());
+            while (q.Count > MaxQueued && q.TryDequeue(out _)) { }
+        }
+
+        private static void Failed(Exception e)
+        {
+            if (!_failedLogged) { _failedLogged = true; Plugin.Log.LogWarning("Handing a screen to FMTrackerBridge failed (game unaffected): " + (e.InnerException ?? e).Message); }
         }
 
         /// <summary>

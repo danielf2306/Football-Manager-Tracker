@@ -111,6 +111,13 @@ export const PUSH_CATEGORIES = [
     severity: 'regular',
   },
   {
+    key: 'injury',
+    label: 'Injuries',
+    description: "A player of yours is out injured — read from FM's Medical Centre by the in-game plugin.",
+    defaultEnabled: true,
+    severity: 'regular',
+  },
+  {
     key: 'transfer',
     label: 'Transfers',
     description: 'A player joins or leaves the club — buy, sell, free, loan.',

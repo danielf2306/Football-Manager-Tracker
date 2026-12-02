@@ -132,6 +132,18 @@ export function summarizeInboxItem(row: InboxRow): ActivityItem {
       if (row.status === 'done') detail = `${plural(Number(r.players) || 0, 'player')} · ${plural(Number(r.added) || 0, 'number')} added${[Number(r.ratings) > 0 ? plural(Number(r.ratings), 'rating') : '', Number(r.minutes) > 0 ? `minutes for ${Number(r.minutes)}` : ''].filter(Boolean).map((x) => ` (${x})`).join('')}`;
       break;
     }
+    case 'injuries': {
+      icon = '🩹'; title = 'Injuries';
+      if (row.status === 'done') {
+        const added: Array<{ name: string; description: string }> = Array.isArray(r.added) ? r.added : [];
+        detail = [
+          added.length ? `${plural(added.length, 'new injury', 'new injuries')}: ${added.map((a) => `${a.name} (${a.description})`).join(', ')}` : null,
+          Number(r.updated) ? `${plural(Number(r.updated), 'estimate')} updated` : null,
+          Number(r.recovered) ? `${plural(Number(r.recovered), 'player')} back` : null,
+        ].filter(Boolean).join(' · ') || 'Up to date';
+      }
+      break;
+    }
     case 'images': {
       // Pictures FMTrackerBridge took from FM's graphics folder (POST /api/plugin/images).
       const faces: string[] = Array.isArray(r.faces) ? r.faces : [];

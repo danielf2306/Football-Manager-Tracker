@@ -1371,6 +1371,22 @@ insensitive key) — so the card, team page and report all find the meetings.
   `images` (names of the players / clubs; "Pictures from FM" on the plugin
   screen), and `GET /api/pictures/recent` (`src/picturesPage.ts`) shows
   every picture / crest added in the last N days with its thumbnail.
+- **Injuries in the app** (FM Match Data 0.27.0, `src/pluginInjuries.ts`):
+  the app's line filter carries no injury lines, so when FM Match Data reads
+  the Medical Centre (by itself or on INS) `AppHandoff.PublishInjuries`
+  hands FMTrackerBridge just the rows with an `InjuryDescription` (their
+  `ProfileParser.ExtraFilter` lines) + the game date. `/screens` parses
+  them from the UNFILTERED lines (`parseScreenInjuries`, the C#
+  `ParseInjuries`; fixture `fm27-medical-centre`) → `importInjuriesScreen`
+  → table `player_injuries` (only the save's players once 11+ FM ids are
+  known — `saveFmIds`; `planInjuries`: one open row per player +
+  description; `injuryRecovered`: he played a match after it began, or a
+  week past FM's expected return — `closeInjuries`). Push category
+  `injury` (`injuryMessages`), inbox kind `injuries`. `GET
+  /api/saves/:id/injuries` → `{ today, current, recent }`; the Squad tab
+  shows "Out injured" (`OutInjured`, SquadList.tsx) and a red mark beside
+  each injured player's name (`InjuryMark`, SquadRoster.tsx;
+  `src/v2/lib/injuries.ts`).
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,
