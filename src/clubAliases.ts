@@ -997,4 +997,5 @@ export const CLUB_ALIASES: Record<string, string> = {
   'M. Petach Tikva': 'Maccabi Petah Tikva',
   'Maccabi Ironi Petach Tikva': 'Maccabi Petah Tikva',
   'Maccabi Ironi Petah Tikva': 'Maccabi Petah Tikva',
+  'Hapoel Hadera Givat Olga Shulem Schwarz': 'Hapoel Hadera',
 };

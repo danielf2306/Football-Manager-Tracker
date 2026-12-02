@@ -166,6 +166,9 @@ namespace FMMatchData
                 var s = GameUi.As(el, "UnityEngine.UIElements.Scroller")!;
                 float low = Num(s, "lowValue"), high = Num(s, "highValue"), height = GameUi.Height(s);
                 if (Convert.ToInt32(Refl.Get(s, "direction") ?? 0) != 1) continue;   // SliderDirection.Vertical
+                // A list FM hasn't laid out yet reads a NaN height and a range of ~2^31 (the user's log:
+                // "2147484000 px in steps of NaN" — 19 s of steps that read nothing): skipped.
+                if (!float.IsFinite(height) || !float.IsFinite(low) || !float.IsFinite(high) || high - low > 1_000_000f) continue;
                 if (!(high - low > 20) || height < 60 || TrackerWindow.Owns(el) || HeadToHead.Owns(el)) continue;
                 var step = Math.Max(120f, height * 0.6f);
                 if ((high - low) / step > MaxSteps - 1) step = (high - low) / (MaxSteps - 1);
