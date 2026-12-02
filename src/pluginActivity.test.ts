@@ -100,3 +100,11 @@ describe('pluginOutdatedWarning', () => {
     expect(cs.match(/public const string Version = "([^"]+)"/)?.[1]).toBe(LATEST_PLUGIN_VERSION);
   });
 });
+
+describe('summarizeInboxItem · pictures from FM', () => {
+  it('names the players and clubs whose pictures came in', () => {
+    const item = summarizeInboxItem({ id: 9, kind: 'images', status: 'done', payload: {}, result: { faces: ['Glazer', 'Saba'], crests: ['Maccabi Netanya'] }, error: null, received_at: '2026-12-02' } as any);
+    expect(item.title).toBe('Pictures from FM');
+    expect(item.detail).toBe('2 player pictures: Glazer, Saba · 1 crest: Maccabi Netanya');
+  });
+});

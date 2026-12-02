@@ -83,6 +83,7 @@ import { managerKey, managerRenames, managerSpelling } from './src/managerNames.
 import { emptyWakeLog, mergeWakeLogs, pruneWakeLog, recordBoot, recordRequest, summarizeWakeLog, type WakeLog } from './src/wakeTracker.ts';
 import { renderWakePage } from './src/wakePage.ts';
 import { renderCoveragePage, type CoverageSave } from './src/coveragePage.ts';
+import { renderPicturesPage, type RecentPicture } from './src/picturesPage.ts';
 import { sameTableContent, type StoredEntry } from './src/tableSnapshot.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
 import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
@@ -7206,6 +7207,30 @@ app.get('/api/saves/:id/fm-coverage', async (req, res) => {
 // The same list as a report you open in a browser (JSON to fetch;
 // ?format= forces either): every save's active season, or ?season=all for
 // every season of the save's current club; ?saveId= for one save.
+/** The pictures and crests that came in lately — src/picturesPage.ts (HTML, or JSON with ?format=json). */
+app.get('/api/pictures/recent', async (req, res) => {
+  try {
+    const days = Math.min(365, Math.max(1, Number(req.query.days) || 7));
+    const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 19).replace('T', ' ');
+    const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v == null ? null : String(v));
+    const faces = (await db.all(
+      `SELECT pp.player_id, p.name, pp.updated_at FROM player_photos pp JOIN players p ON p.id = pp.player_id
+       WHERE pp.updated_at >= ? ORDER BY pp.updated_at DESC LIMIT 500`, since,
+    ) as any[]).map((r): RecentPicture => ({ kind: 'face', name: String(r.name), playerId: Number(r.player_id), at: iso(r.updated_at) }));
+    const crests = (await db.all(
+      'SELECT team_name, updated_at FROM team_logos WHERE updated_at >= ? ORDER BY updated_at DESC LIMIT 500', since,
+    ) as any[]).map((r): RecentPicture => ({ kind: 'crest', name: String(r.team_name), at: iso(r.updated_at) }));
+    const rows = [...faces, ...crests];
+    const forced = typeof req.query.format === 'string' ? req.query.format : null;
+    if (forced === 'html' || (forced !== 'json' && req.accepts(['json', 'html']) === 'html')) {
+      return res.type('text/html; charset=utf-8').send(renderPicturesPage(rows, days));
+    }
+    res.json({ days, faces, crests });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/matches/missing-data', async (req, res) => {
   try {
     const saveId = req.query.saveId ? Number(req.query.saveId) : null;
@@ -11989,17 +12014,20 @@ pluginRouter.post('/images', async (req, res) => {
     const faces = Array.isArray(req.body?.faces) ? req.body.faces : [];
     const crests = Array.isArray(req.body?.crests) ? req.body.crests : [];
     const out = { faces: 0, crests: 0, skipped: 0 };
+    const faceNames: string[] = [];
+    const crestNames: string[] = [];
     for (const f of faces.slice(0, 200)) {
       const fmId = Number(f?.fm_id);
       if (!Number.isInteger(fmId) || fmId <= 0 || !okImage(f?.data_url)) { out.skipped++; continue; }
       const players = await db.all(
-        `SELECT p.id FROM players p LEFT JOIN player_photos pp ON pp.player_id = p.id WHERE p.fm_id = ? AND pp.player_id IS NULL`, fmId,
+        `SELECT p.id, p.name FROM players p LEFT JOIN player_photos pp ON pp.player_id = p.id WHERE p.fm_id = ? AND pp.player_id IS NULL`, fmId,
       ) as any[];
       for (const p of players) {
         await db.run(db.isPg
           ? 'INSERT INTO player_photos (player_id, photo_data_url, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT (player_id) DO NOTHING'
           : 'INSERT OR IGNORE INTO player_photos (player_id, photo_data_url) VALUES (?, ?)', Number(p.id), f.data_url);
         out.faces++;
+        faceNames.push(String(p.name));
       }
     }
     for (const c of crests.slice(0, 200)) {
@@ -12008,9 +12036,16 @@ pluginRouter.post('/images', async (req, res) => {
       const r = await db.run(db.isPg
         ? 'INSERT INTO team_logos (team_name, logo_data_url, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT (team_name) DO NOTHING'
         : 'INSERT OR IGNORE INTO team_logos (team_name, logo_data_url, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)', club, c.data_url);
-      if (Number((r as any)?.changes ?? 1) > 0) out.crests++;
+      if (Number((r as any)?.changes ?? 1) > 0) { out.crests++; crestNames.push(club); }
     }
-    if (out.faces + out.crests > 0) console.log(`[plugin] /images: ${out.faces} face(s), ${out.crests} crest(s) from FM`);
+    if (out.faces + out.crests > 0) {
+      console.log(`[plugin] /images: ${out.faces} face(s), ${out.crests} crest(s) from FM`);
+      // On the plugin screen (Settings → In-game plugin): which pictures came in.
+      try {
+        const rec = await recordPluginEvent('images', {}, { saveId: null, seasonId: null });
+        await finishPluginEvent(rec.id, 'done', { faces: faceNames, crests: crestNames }, null);
+      } catch (err: any) { console.warn('[plugin] logging the pictures failed:', err.message); }
+    }
     res.json(out);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -12043,8 +12078,8 @@ pluginRouter.post('/matches', async (req, res) => {
 pluginRouter.post('/events/:kind', async (req, res) => {
   try {
     const kind = req.params.kind as PluginKind;
-    if (!PLUGIN_KINDS.includes(kind) || kind === 'matches') {
-      return res.status(400).json({ error: `kind must be one of: ${PLUGIN_KINDS.filter((k) => k !== 'matches').join(', ')}` });
+    if (!PLUGIN_KINDS.includes(kind) || kind === 'matches' || kind === 'images') {
+      return res.status(400).json({ error: `kind must be one of: ${PLUGIN_KINDS.filter((k) => k !== 'matches' && k !== 'images').join(', ')}` });
     }
     // Discovery dumps aren't tied to a season, so a missing target is fine.
     const target = await resolvePluginTarget(req.body, req.headers['user-agent']);
