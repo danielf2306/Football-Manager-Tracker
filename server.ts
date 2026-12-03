@@ -80,6 +80,7 @@ import { mergePlayerStats, sanitizePlayerStats, seasonPlayerStats, statTotals, t
 import { matchGaps, screensFor } from './src/matchCoverage.ts';
 import { seasonForDate } from './src/seasonForDate.ts';
 import { managerKey, managerRenames, managerSpelling } from './src/managerNames.ts';
+import { managerFillPlan, type ManagerFillRow } from './src/managerFill.ts';
 import { emptyWakeLog, mergeWakeLogs, pruneWakeLog, recordBoot, recordRequest, summarizeWakeLog, type WakeLog } from './src/wakeTracker.ts';
 import { renderWakePage } from './src/wakePage.ts';
 import { renderCoveragePage, type CoverageSave } from './src/coveragePage.ts';
@@ -8190,7 +8191,7 @@ app.put('/api/matches/:id', async (req, res) => {
     const { opponent, competition, match_date, goals_for, goals_against, possession, xg, oppda, shot_conversion, shots_on_target, total_shots, penalties_won, penalties_scored, corners, fouls, crosses_completed, crosses_total, clear_cut_chances, pass_accuracy, woodwork, final_third_passes, offsides, own_goals, venue, opponent_formation, player_stats, goal_events } = req.body;
     const stadium = normalizeStadium(req.body.stadium);
     const opponent_manager = await canonicalManager(req.body.opponent_manager);
-    const priorMatch = await db.get('SELECT season_id, competition FROM matches WHERE id = ?', matchId) as any;
+    const priorMatch = await db.get('SELECT season_id, competition, opponent_manager FROM matches WHERE id = ?', matchId) as any;
     if (!priorMatch) return res.status(404).json({ error: 'Match not found' });
     await db.transaction(async (tx) => {
       const hasAdv = [possession, xg, oppda, shot_conversion, total_shots, shots_on_target, corners, fouls, pass_accuracy].some(v => v != null && v !== '') ? 1 : 0;
@@ -8210,6 +8211,10 @@ app.put('/api/matches/:id', async (req, res) => {
         Number(pass_accuracy) || 0, Number(woodwork) || 0, Number(final_third_passes) || 0, Number(offsides) || 0,
         Number(own_goals) || 0, venue || 'home', opponent_manager || null, opponent_formation || null, stadium || null, hasAdv,
         matchId);
+      // A manager the user typed in is no longer one taken from the other meetings.
+      if ((opponent_manager || null) !== (priorMatch.opponent_manager || null)) {
+        await tx.run('UPDATE matches SET manager_inferred = 0 WHERE id = ? AND manager_inferred = 1', matchId);
+      }
       // How it was settled beyond 90' — only when the form sends it (an
       // older client leaves it as it was). Half a shootout is no shootout.
       if ('extra_time' in req.body) {
@@ -10947,6 +10952,7 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
 
     // Background: propagate opponent_manager and opponent_formation (fire-and-forget)
     (async () => {
+      await fillManagersFromMeetings(seasonId).catch((e) => console.warn('[upload] fillManagersFromMeetings failed:', e.message));
       for (const { matchId: insertedMatchId, data } of insertedMatchData) {
         if (data.opponent_manager || data.opponent_formation) {
           try {
@@ -11345,6 +11351,7 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
   }
   if (pending.length === 0) {
     const result = { matchesInserted: 0, enriched, duplicateMatches: [], milestones: [], ...(skipped.length ? { skipped } : {}) };
+    await fillManagersFromMeetings().catch((e) => console.warn('[plugin] fillManagersFromMeetings failed:', e.message));
     await finishPluginEvent(inboxId, 'done', result, null);
     return { status: 200, body: { status: 'done', inboxId, ...result } };
   }
@@ -11405,6 +11412,7 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
     milestones: out.body?.milestones ?? [],
     ...(skipped.length ? { skipped } : {}),
   };
+  await fillManagersFromMeetings().catch((e) => console.warn('[plugin] fillManagersFromMeetings failed:', e.message));
   await finishPluginEvent(inboxId, 'done', result, null);
   return { status: 200, body: { status: 'done', inboxId, ...result } };
 }
@@ -11440,6 +11448,26 @@ async function canonicalManager(name: unknown): Promise<string | null> {
  *  spelling is folded onto one. One read; writes only for real variants. */
 async function unifyManagerNames(): Promise<number> {
   return applyManagerRenames(managerRenames(await storedManagerNames()));
+}
+
+/** A match with no opposing manager (read from the save, recorded at the
+ *  whistle without its report) takes him from the season's other meetings
+ *  with that club (managerFillPlan, src/managerFill.ts), marked
+ *  manager_inferred so a report or an edit naming him replaces it. One
+ *  read; writes only the matches it changes. Boot and after each plugin
+ *  batch (every season — a report can land in an old one) / upload (its season). */
+async function fillManagersFromMeetings(seasonId?: number): Promise<number> {
+  const rows = await db.all(
+    `SELECT id, season_id, opponent, match_date, opponent_manager, manager_inferred FROM matches${seasonId ? ' WHERE season_id = ?' : ''}`,
+    ...(seasonId ? [seasonId] : []),
+  ) as ManagerFillRow[];
+  const plan = managerFillPlan(rows, (n) => clubKey(n));
+  for (const p of plan) {
+    await db.run(
+      `UPDATE matches SET opponent_manager = ?, manager_inferred = 1
+       WHERE id = ? AND (opponent_manager IS NULL OR opponent_manager = '' OR manager_inferred = 1)`, p.manager, p.id);
+  }
+  return plan.length;
 }
 
 /** FM's own competition names reached the app from the plugin before
@@ -11719,11 +11747,16 @@ async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Rec
   if (match.opponent_manager) match = { ...match, opponent_manager: await canonicalManager(match.opponent_manager) };
   const existing = await db.get('SELECT * FROM matches WHERE id = ?', matchId) as any;
   if (!existing) return summary;
+  // A manager taken from the other meetings (src/managerFill.ts) gives way
+  // to the one FM names for this match.
+  const guessedManager = Number(existing.manager_inferred) === 1 && !!match.opponent_manager;
+  if (guessedManager) existing.opponent_manager = null;
 
   // ── match row ──
   const mPlan = fillPlan(existing, match, ENRICHABLE_MATCH_FIELDS);
   summary.conflicts.push(...mPlan.conflicts);
   const mUpdates: Record<string, unknown> = { ...mPlan.updates };
+  if (guessedManager && 'opponent_manager' in mUpdates) mUpdates.manager_inferred = 0;
   if (extras.fmMatchId && !existing.fm_match_id) mUpdates.fm_match_id = extras.fmMatchId;
   const mCols = Object.keys(mUpdates); // from the fixed allowlist above — safe to splice
   if (mCols.length > 0) {
@@ -23751,6 +23784,8 @@ async function startServer() {
   try {
     const unified = await unifyManagerNames();
     if (unified > 0) startupLog(`[startup] Folded ${unified} match(es) onto one spelling of their opposing manager`);
+    const filled = await fillManagersFromMeetings();
+    if (filled > 0) startupLog(`[startup] Gave ${filled} match(es) their opposing manager from the season's other meetings with the club`);
   } catch (err) {
     console.warn('[startup] unifyManagerNames failed:', (err as Error)?.message);
   }

@@ -103,6 +103,8 @@ namespace FMMatchData.Core
         [JsonPropertyName("stadium")] public string? Stadium { get; set; }
         /// <summary>As FM shows him: initial + surname ("R. Kozuch").</summary>
         [JsonPropertyName("opponentManager")] public string? OpponentManager { get; set; }
+        /// <summary>True = taken from the season's other meetings with the club (ManagerFill), not named by FM.</summary>
+        [JsonPropertyName("managerInferred")] public bool? ManagerInferred { get; set; }
         [JsonPropertyName("attendance")] public int? Attendance { get; set; }
         [JsonPropertyName("weather")] public string? Weather { get; set; }
         [JsonPropertyName("potm")] public string? Potm { get; set; }

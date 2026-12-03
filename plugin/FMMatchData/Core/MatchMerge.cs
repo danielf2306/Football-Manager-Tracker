@@ -191,6 +191,8 @@ namespace FMMatchData.Core
             }
             Fill(() => m.Competition, v => m.Competition = v, Competitions.NormalizeOrNull(x.Competition, x.MatchDate ?? m.Date));
             Fill(() => m.Stadium, v => m.Stadium = v, x.Stadium);
+            // A manager taken from the other meetings gives way to the one this report names.
+            if (m.ManagerInferred == true && !string.IsNullOrEmpty(x.OpponentManager)) { m.OpponentManager = null; m.ManagerInferred = null; }
             Fill(() => m.OpponentManager, v => m.OpponentManager = v, x.OpponentManager);
             Fill(() => m.Weather, v => m.Weather = v, x.Info.Weather);
             Fill(() => m.Potm, v => m.Potm = v, x.Info.Potm);
@@ -318,6 +320,7 @@ namespace FMMatchData.Core
             m.Date = Pick(m.Date, from.Date);
             m.Season = Pick(m.Season, from.Season);
             m.Stadium = Pick(m.Stadium, from.Stadium);
+            if (m.ManagerInferred == true && !string.IsNullOrEmpty(from.OpponentManager) && from.ManagerInferred != true) { m.OpponentManager = null; m.ManagerInferred = null; }
             m.OpponentManager = Pick(m.OpponentManager, from.OpponentManager);
             m.Weather = Pick(m.Weather, from.Weather);
             m.Potm = Pick(m.Potm, from.Potm);

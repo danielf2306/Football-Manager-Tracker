@@ -467,7 +467,7 @@ namespace FMMatchData.Core.Tracker
 
             var info = new List<Line>();
             if (m.Potm != null) info.Add(new Line { Text = "Player of the match", Value = m.Potm + (m.PotmRating != null ? $" ({F2(m.PotmRating.Value)})" : ""), Tone = "gold" });
-            if (m.OpponentManager != null) info.Add(new Line { Text = "Their manager", Value = m.OpponentManager });
+            if (m.OpponentManager != null) info.Add(new Line { Text = "Their manager", Value = m.OpponentManager, Sub = m.ManagerInferred == true ? "from the other meetings this season" : null });
             if (m.Attendance != null) info.Add(new Line { Text = "Attendance", Value = m.Attendance.Value.ToString("N0", Inv) });
             if (m.Weather != null) info.Add(new Line { Text = "Weather", Value = m.Weather });
             if (info.Count > 0) page.Blocks.Add(Block.Lines_("Match facts", info));

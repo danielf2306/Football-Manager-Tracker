@@ -91,6 +91,8 @@ export type FullMatch = {
   offsides?: number;
   own_goals?: number;
   opponent_manager?: string | null;
+  /** 1 = the name came from the season's other meetings with the club (src/managerFill.ts). */
+  manager_inferred?: number | null;
   opponent_formation?: string | null;
   stadium?: string | null;
   goal_events?: GoalEvent[];
@@ -469,6 +471,9 @@ function MatchDetailBody({
                   </button>
                 ) : (
                   <div style={{ color: 'var(--ink)', fontWeight: 700, fontSize: 14 }}>{match.opponent_manager}</div>
+                )}
+                {Number(match.manager_inferred) === 1 && (
+                  <div style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 2 }}>From the other meetings this season</div>
                 )}
               </div>
             )}
