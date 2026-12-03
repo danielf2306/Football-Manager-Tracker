@@ -52,10 +52,12 @@ Console.WriteLine($"{blocks.Count} blocks in the save.");
 // What goes: the blocks the research needs (each up to 25 MB) and any other block under 2 MB;
 // the world database never. The output is split into zips of at most PartMb each, so every
 // part can be sent on its own (a block bigger than a part is cut into pieces .000, .001 …).
-var wanted = new HashSet<string> { "save_game_summary", "fix_man", "injury_manager", "player_stats", "match_stats_cfg", "humans" };
+// First round: the matches. player_stats (~30 MB in the user's save) waits for a second round (--stats).
+var wanted = new HashSet<string> { "save_game_summary", "fix_man", "injury_manager", "match_stats_cfg", "play_fixture_manager", "humans", "sim_stats" };
+if (args.Contains("--stats")) wanted = new HashSet<string> { "player_stats" };
 long partBytes = (long)(args.Select(a => a.StartsWith("--part=") && long.TryParse(a[7..], out var pm) ? pm : 0).FirstOrDefault(x => x > 0) is var pmb && pmb > 0 ? pmb : 9) << 20;
 bool Take((string Name, long Off, long Comp, long Decomp) b) =>
-    all || (b.Name != "game_db" && ((wanted.Contains(b.Name) && b.Comp <= 25L << 20) || b.Comp <= 2L << 20 || b.Comp <= limitMb << 20 && args.Any(a => a.StartsWith("--limit="))));
+    all || (b.Name != "game_db" && ((wanted.Contains(b.Name) && b.Comp <= 60L << 20) || (!args.Contains("--stats") && b.Comp <= 2L << 20) || b.Comp <= limitMb << 20 && args.Any(a => a.StartsWith("--limit="))));
 
 var baseName = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + " - slim");
 foreach (var old in Directory.GetFiles(Path.GetDirectoryName(path)!, Path.GetFileName(baseName) + "*.zip")) File.Delete(old);
