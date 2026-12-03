@@ -1,4 +1,4 @@
-// FmSaveSlim — copies the small blocks of a Football Manager save (.fm) into a zip
+// FmSaveSlim — copies the blocks the research needs of a Football Manager save (.fm) into a zip
 // that is small enough to send: every block except the world database (game_db)
 // and anything else over the size limit. The blocks are copied as they are in the
 // save (zstd frames) — nothing is changed, the save itself is only read.
@@ -49,37 +49,69 @@ for (int i = 0; i < dir.Length - 4;)
 }
 Console.WriteLine($"{blocks.Count} blocks in the save.");
 
-var outPath = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + " - slim.zip");
+// What goes: the blocks the research needs (each up to 25 MB) and any other block under 2 MB;
+// the world database never. The output is split into zips of at most PartMb each, so every
+// part can be sent on its own (a block bigger than a part is cut into pieces .000, .001 …).
+var wanted = new HashSet<string> { "save_game_summary", "fix_man", "injury_manager", "player_stats", "match_stats_cfg", "humans" };
+long partBytes = (long)(args.Select(a => a.StartsWith("--part=") && long.TryParse(a[7..], out var pm) ? pm : 0).FirstOrDefault(x => x > 0) is var pmb && pmb > 0 ? pmb : 9) << 20;
+bool Take((string Name, long Off, long Comp, long Decomp) b) =>
+    all || (b.Name != "game_db" && ((wanted.Contains(b.Name) && b.Comp <= 25L << 20) || b.Comp <= 2L << 20 || b.Comp <= limitMb << 20 && args.Any(a => a.StartsWith("--limit="))));
+
+var baseName = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + " - slim");
+foreach (var old in Directory.GetFiles(Path.GetDirectoryName(path)!, Path.GetFileName(baseName) + "*.zip")) File.Delete(old);
 var list = new StringBuilder("name\tcompressed\tdecompressed\toffset\tincluded\n");
-using (var zip = ZipFile.Open(outPath, ZipArchiveMode.Create))
+var parts = new List<string>();
+ZipArchive? zip = null;
+long inPart = 0;
+ZipArchive Part()
 {
-    foreach (var b in blocks.OrderBy(b => b.Off))
+    if (zip != null && inPart < partBytes) return zip;
+    zip?.Dispose();
+    var name = $"{baseName} {parts.Count + 1}.zip";
+    parts.Add(name);
+    inPart = 0;
+    return zip = ZipFile.Open(name, ZipArchiveMode.Create);
+}
+
+var header = new byte[HeaderLen];
+fs.Seek(0, SeekOrigin.Begin);
+fs.ReadExactly(header);
+using (var w = Part().CreateEntry("header.bin").Open()) w.Write(header);
+using (var w = Part().CreateEntry("directory.bin").Open()) w.Write(dir);
+inPart += dir.Length + HeaderLen;
+long total = 0;
+foreach (var b in blocks.OrderBy(b => b.Off))
+{
+    bool take = Take(b);
+    list.Append($"{b.Name}\t{b.Comp}\t{b.Decomp}\t{b.Off}\t{(take ? "yes" : "no")}\n");
+    Console.WriteLine($"  {(take ? "+" : "-")} {b.Name,-32} {b.Comp / 1024.0,10:0} KB (unpacked {b.Decomp / 1024.0:0} KB)");
+    if (!take) continue;
+    total += b.Comp;
+    fs.Seek(HeaderLen + b.Off, SeekOrigin.Begin);
+    var buf = new byte[1 << 20];
+    int piece = 0;
+    for (long left = b.Comp; left > 0; piece++)
     {
-        bool take = all || (b.Name != "game_db" && b.Comp <= limitMb << 20);
-        list.Append($"{b.Name}\t{b.Comp}\t{b.Decomp}\t{b.Off}\t{(take ? "yes" : "no")}\n");
-        Console.WriteLine($"  {(take ? "+" : "-")} {b.Name,-32} {b.Comp / 1024.0,10:0} KB (unpacked {b.Decomp / 1024.0:0} KB)");
-        if (!take) continue;
-        var entry = zip.CreateEntry(b.Name + ".zst", CompressionLevel.NoCompression);
-        using var w = entry.Open();
-        fs.Seek(HeaderLen + b.Off, SeekOrigin.Begin);
-        var buf = new byte[1 << 20];
-        for (long left = b.Comp; left > 0;)
+        if (partBytes - inPart < 64 << 10) inPart = partBytes;   // too little room left: next part
+        var archive = Part();
+        var room = partBytes - inPart;
+        var entryName = b.Comp <= room && piece == 0 ? b.Name + ".zst" : $"{b.Name}.zst.{piece:000}";
+        using var w = archive.CreateEntry(entryName, CompressionLevel.NoCompression).Open();
+        long chunk = Math.Min(left, room);
+        for (long c = chunk; c > 0;)
         {
-            int got = fs.Read(buf, 0, (int)Math.Min(buf.Length, left));
-            if (got <= 0) break;
+            int got = fs.Read(buf, 0, (int)Math.Min(buf.Length, c));
+            if (got <= 0) { left = 0; break; }
             w.Write(buf, 0, got);
-            left -= got;
+            c -= got; left -= got; inPart += got;
         }
     }
-    using (var w = new StreamWriter(zip.CreateEntry("blocks.txt").Open())) w.Write(list.ToString());
-    var header = new byte[HeaderLen];
-    fs.Seek(0, SeekOrigin.Begin);
-    fs.ReadExactly(header);
-    using (var w = zip.CreateEntry("header.bin").Open()) w.Write(header);
-    using (var w = zip.CreateEntry("directory.bin").Open()) w.Write(dir);
 }
+using (var w = new StreamWriter(Part().CreateEntry("blocks.txt").Open())) w.Write(list.ToString());
+zip?.Dispose();
 Console.WriteLine();
-Console.WriteLine($"Done: {outPath} ({new FileInfo(outPath).Length / 1048576.0:0.0} MB) — send this file.");
+Console.WriteLine($"Done: {parts.Count} file(s), {total / 1048576.0:0.0} MB of blocks — send each of them:");
+foreach (var p in parts) Console.WriteLine($"  {p} ({new FileInfo(p).Length / 1048576.0:0.0} MB)");
 Pause();
 
 static void Pause() { if (!Console.IsInputRedirected) { Console.WriteLine("Press Enter to close."); Console.ReadLine(); } }
