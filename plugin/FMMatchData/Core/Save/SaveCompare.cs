@@ -9,7 +9,7 @@ namespace FMMatchData.Core.Save
     /// <summary>How a match read from the save stands against the stored one.</summary>
     public sealed class SaveComparison
     {
-        /// <summary>"same", "new" (not stored), "differs", or "unsure" (the save's own numbers don't add up).</summary>
+        /// <summary>"same", "new" (not stored), "friendly" (not stored, and never kept), "differs", or "unsure" (the save's own numbers don't add up).</summary>
         public string Status = "same";
         public StoredMatch? Stored;
         public List<string> Differences = new();
@@ -23,12 +23,33 @@ namespace FMMatchData.Core.Save
             stored.FirstOrDefault(s => s.Date == m.Date && (ClubKey.Same(s.Opponent, m.Opponent) || MatchMerge.LooselySameClub(s.Opponent, m.Opponent)))
             ?? stored.FirstOrDefault(s => s.Date == m.Date);
 
+        /// <summary>
+        /// A club the history couldn't name ("club #35317") whose match IS stored — found by its day,
+        /// a club plays once a day — takes the stored opponent's name; each such row is returned so
+        /// it can be remembered (Data.LearnClubRow) and named in later reads and fills (0.29.3).
+        /// </summary>
+        public static List<(int Row, string Name)> NameFromStored(IEnumerable<SaveMatch> read, IEnumerable<StoredMatch> stored)
+        {
+            var learnt = new List<(int, string)>();
+            var byDay = stored.Where(s => s.Date != null && !string.IsNullOrEmpty(s.Opponent)).GroupBy(s => s.Date!).ToDictionary(g => g.Key, g => g.ToList());
+            foreach (var m in read)
+            {
+                if (!m.Opponent.StartsWith("club #", StringComparison.Ordinal) || m.OpponentRow <= 0) continue;
+                if (!byDay.TryGetValue(m.Date, out var day) || day.Count != 1) continue;
+                m.Opponent = day[0].Opponent;
+                learnt.Add((m.OpponentRow, m.Opponent));
+            }
+            return learnt;
+        }
+
         public static SaveComparison Compare(SaveMatch m, StoredMatch? s)
         {
             var c = new SaveComparison { Stored = s };
             if (m.Problems.Count > 0) { c.Status = "unsure"; c.Differences.AddRange(m.Problems); }
             if (s == null)
             {
+                // A friendly is never added (the app keeps none) — not "new to us" (0.29.3).
+                if (m.Friendly) { if (c.Status != "unsure") c.Status = "friendly"; return c; }
                 if (c.Status != "unsure") c.Status = "new";
                 c.WouldFill.Add("the whole match");
                 return c;
@@ -52,16 +73,18 @@ namespace FMMatchData.Core.Save
                     if (!ours.Any(g => Math.Abs(x.Minute - g.Minute) <= 1 && SameName(x.Scorer, g.Scorer))) c.Differences.Add($"goal {x.Minute}' {x.Scorer}: stored, not in the save");
             }
 
-            int minutesOff = 0, minutesNew = 0;
+            int minutesNew = 0;
+            var minutesOff = new List<string>();
             foreach (var p in m.Players.Where(p => p.FmId > 0))
             {
                 var sp = s.Players.FirstOrDefault(x => x.FmId == p.FmId) ?? s.Players.FirstOrDefault(x => x.FmId == null && SameName(x.Name, p.Name));
                 if (sp == null) { c.WouldFill.Add($"player {p.Name} ({p.Minutes}')"); continue; }
                 if (sp.Minutes == null) minutesNew++;
-                else if (Math.Abs(sp.Minutes.Value - p.Minutes) > 5) minutesOff++;
+                else if (Math.Abs(sp.Minutes.Value - p.Minutes) > 5) minutesOff.Add($"{p.Name} {sp.Minutes.Value}' stored, {p.Minutes}' in the save");
             }
             if (minutesNew > 0) c.WouldFill.Add($"minutes for {minutesNew} player(s)");
-            if (minutesOff > 0) c.Differences.Add($"minutes differ by more than 5 for {minutesOff} player(s)");
+            // Named, so the user can tell which source is right (0.29.3 — the count alone said nothing).
+            if (minutesOff.Count > 0) c.Differences.Add("minutes: " + string.Join("; ", minutesOff));
 
             if (m.Stats is { } st)
             {
