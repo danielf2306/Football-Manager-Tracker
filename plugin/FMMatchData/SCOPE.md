@@ -83,3 +83,4 @@ and without the server there's no model to write it. It stays in the web app.
 0.26.0: a picture lookup for FMTrackerBridge (`AppHandoff.PublishImageLookup`), which uploads the faces and crests the web app lacks.
 0.26.1: a list FM hasn't laid out yet (NaN height) is no longer swept; "Hapoel Hadera Givat Olga Shulem Schwarz" (FM27's whistle) keys as Hapoel Hadera.
 0.27.0: the Medical Centre's injured rows go to the app too (`AppHandoff.PublishInjuries`) — the app's Squad tab shows "Out injured" and marks injured players.
+0.28.0: reading the save file, phase A — Data → From the save reads the newest save (button) and shows each match of the season beside what the screens stored (same / new / differs) with what it would fill. Nothing written yet.

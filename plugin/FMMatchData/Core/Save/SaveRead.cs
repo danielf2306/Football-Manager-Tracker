@@ -1,0 +1,152 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+
+namespace FMMatchData.Core.Save
+{
+    /// <summary>A goal of the match as the save tells it, named.</summary>
+    public sealed class SaveMatchGoal
+    {
+        public bool Ours;
+        public string Scorer = "";
+        public int? ScorerFmId;
+        public string? Assist;
+        public int Minute;
+        public bool Penalty;
+    }
+
+    /// <summary>One of our players in the match as the save tells it.</summary>
+    public sealed class SaveMatchPlayer
+    {
+        public string Name = "";
+        public int FmId;
+        public int Shirt;
+        public bool Started;
+        public int Minutes;
+        public bool Red;
+    }
+
+    /// <summary>One match of the club, everything the save gave for it.</summary>
+    public sealed class SaveMatch
+    {
+        public string Date = "";
+        public string Opponent = "";
+        public int OpponentRow;
+        public string Venue = "home";
+        public int? GoalsFor, GoalsAgainst;
+        public bool ExtraTime;
+        public int? PensFor, PensAgainst;
+        public int? Attendance;
+        public string? Competition, Stadium;
+        public bool Friendly;
+        public List<SaveMatchGoal> Goals = new();
+        public List<SaveMatchPlayer> Players = new();
+        public SaveTeamStatLine? Stats;
+        /// <summary>What didn't add up (then nothing of it is trusted).</summary>
+        public List<string> Problems = new();
+    }
+
+    /// <summary>A read of the save: when, which file, the club's matches, and how long it took.</summary>
+    public sealed class SaveReadResult
+    {
+        public string File = "";
+        public DateTime FileTime;
+        public DateTime ReadAt;
+        public int ClubRow;
+        public List<SaveMatch> Matches = new();
+        public string? Error;
+        public long Millis;
+        public bool Ok => Error == null;
+    }
+
+    /// <summary>
+    /// Phase A of reading the save (FM Match Data 0.28.0): the club's matches of the season from
+    /// fix_man (score, goals), match_stats_cfg (line-up, minutes, names, ground) and game_db (team
+    /// numbers) — read only, compared with what the screens stored (SaveCompare). Nothing is written.
+    /// </summary>
+    public static class SaveReader
+    {
+        /// <summary>The latest read (Data → From the save) and the save it was read for.</summary>
+        public static volatile SaveReadResult? Last;
+        public static volatile string? LastSaveKey;
+
+        public static SaveReadResult Read(string path, int clubRow, string since, Func<int, string?> clubName, bool teamStats = true)
+        {
+            var r = new SaveReadResult { File = path, ClubRow = clubRow, ReadAt = DateTime.Now };
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                r.FileTime = File.GetLastWriteTime(path);
+                using var save = new SaveFile(path);
+                if (!save.Has("fix_man")) { r.Error = "no fix_man block — not an FM save, or a format this version doesn't know"; return r; }
+                var fixtures = SaveFixtures.Of(save.Read("fix_man"), clubRow).Where(f => string.CompareOrdinal(f.Date, since) >= 0 && f.Played).ToList();
+                var frames = save.Has("match_stats_cfg") ? SaveMatchFrames.Of(save.Read("match_stats_cfg"), clubRow) : new List<SaveMatchFrame>();
+                List<SaveTeamStatLine> stats = new();
+                if (teamStats && save.Has("game_db")) { using var s = save.Open("game_db"); stats = SaveTeamStats.Scan(s, clubRow, since); }
+                foreach (var f in fixtures)
+                {
+                    var frame = frames.FirstOrDefault(x => x.Date == f.Date && (x.HomeRow == f.HomeRow || x.AwayRow == f.AwayRow));
+                    r.Matches.Add(Build(f, frame, stats, clubRow, clubName));
+                }
+            }
+            catch (Exception e) { r.Error = (e.InnerException ?? e).Message; }
+            r.Millis = watch.ElapsedMilliseconds;
+            return r;
+        }
+
+        public static SaveMatch Build(SaveFixture f, SaveMatchFrame? frame, List<SaveTeamStatLine> stats, int clubRow, Func<int, string?> clubName)
+        {
+            bool home = f.HomeRow == clubRow;
+            int ourSide = home ? 0 : 1;
+            var m = new SaveMatch
+            {
+                Date = f.Date, Venue = home ? "home" : "away", OpponentRow = home ? f.AwayRow : f.HomeRow,
+                GoalsFor = home ? f.HomeGoals : f.AwayGoals, GoalsAgainst = home ? f.AwayGoals : f.HomeGoals,
+                ExtraTime = f.ExtraTime, PensFor = home ? f.HomePens : f.AwayPens, PensAgainst = home ? f.AwayPens : f.HomePens,
+                Attendance = f.Attendance, Competition = frame?.Competition, Stadium = frame?.Stadium, Friendly = frame?.Friendly ?? false,
+            };
+            m.Opponent = clubName(m.OpponentRow) ?? $"club #{m.OpponentRow}";
+            SavePerson? P(uint d) => frame != null && frame.People.TryGetValue(d, out var p) ? p : null;
+            foreach (var g in f.Goals.Where(g => g.Counts))
+            {
+                var s = P(g.Scorer);
+                m.Goals.Add(new SaveMatchGoal
+                {
+                    Ours = g.Side == ourSide, Scorer = s?.Name ?? $"#{g.Scorer}", ScorerFmId = s?.FmId,
+                    Assist = g.Assist is uint a ? P(a)?.Name ?? $"#{a}" : null, Minute = g.Minute, Penalty = g.Kind == 2,
+                });
+            }
+            int ours = m.Goals.Count(g => g.Ours), theirs = m.Goals.Count(g => !g.Ours);
+            if (m.GoalsFor != ours || m.GoalsAgainst != theirs) m.Problems.Add($"goals {ours}-{theirs} don't add up to the score {m.GoalsFor}-{m.GoalsAgainst}");
+            if (m.Goals.Any(g => g.Scorer.StartsWith("#", StringComparison.Ordinal) && g.Ours)) m.Problems.Add("a scorer of ours isn't named in the match");
+            if (frame != null)
+            {
+                var full = f.ExtraTime ? 120 : 90;
+                foreach (var e in frame.Lineup.Where(e => e.Side == ourSide && e.Played))
+                {
+                    var p = P(e.Dref);
+                    m.Players.Add(new SaveMatchPlayer { Name = p?.Name ?? $"#{e.Dref}", FmId = p?.FmId ?? 0, Shirt = e.Shirt, Started = e.Started, Minutes = e.Minutes(full), Red = e.Red != 0 });
+                }
+            }
+            m.Stats = stats.FirstOrDefault(s => s.Date == f.Date && s.OpponentRow == m.OpponentRow);
+            return m;
+        }
+
+        /// <summary>The newest save of this FM in its games folder (FM writes the one being played).</summary>
+        public static string? NewestSave(string gamesFolder)
+        {
+            if (!Directory.Exists(gamesFolder)) return null;
+            return Directory.GetFiles(gamesFolder, "*.fm").OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+        }
+
+        /// <summary>1 July of the season `date` falls in ("2027-04-03" → "2026-07-01").</summary>
+        public static string SeasonStart(string date)
+        {
+            var d = DateTime.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var y = d.Month >= 7 ? d.Year : d.Year - 1;
+            return $"{y:0000}-07-01";
+        }
+    }
+}

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -486,10 +487,87 @@ namespace FMMatchData
             return "added";
         }
 
+        // ── Reading the save (Core/Save, 0.28.0 — phase A: read and compare, nothing written) ──────
+
+        /// <summary>FM's games folder (Documents\Sports Interactive\Football Manager NN\games), or [Save] Folder.</summary>
+        public static string SavesFolder = "";
+        private static volatile bool _saveReading;
+        public static bool SaveReading => _saveReading;
+
+        /// <summary>The club's row in FM's database (learnt from its links), or null.</summary>
+        public static int? ClubRowOf(string club)
+        {
+            lock (Gate) return History.ClubRows.TryGetValue($"{GameVersion}|{ClubKey.Of(club)}", out var r) ? r : null;
+        }
+
+        /// <summary>The name a database row goes by in this history: a stored match's opponent, a table's or a fixture's club.</summary>
+        private static Func<int, string?> RowNames()
+        {
+            Dictionary<int, string> byRow;
+            lock (Gate)
+            {
+                var prefix = GameVersion + "|";
+                var keyToRow = History.ClubRows.Where(kv => kv.Key.StartsWith(prefix, StringComparison.Ordinal))
+                    .ToDictionary(kv => kv.Key.Substring(prefix.Length), kv => kv.Value);
+                var names = History.Matches.Select(m => m.Opponent)
+                    .Concat(History.Tables.SelectMany(t => t.Rows.Select(r => r.Team)))
+                    .Concat(History.Fixtures.Select(f => f.Opponent))
+                    .Where(n => !string.IsNullOrEmpty(n));
+                byRow = new Dictionary<int, string>();
+                foreach (var n in names)
+                    if (keyToRow.TryGetValue(ClubKey.Of(n), out var row) && !byRow.ContainsKey(row)) byRow[row] = n;
+            }
+            return row => byRow.TryGetValue(row, out var n) ? n : null;
+        }
+
+        /// <summary>The Tracker's "Read the save now": the newest save in FM's games folder, read in the background.</summary>
+        public static Core.Tracker.ActionResult ReadSaveNow(string club, string? today)
+        {
+            if (_saveReading) return new Core.Tracker.ActionResult { Message = "Already reading the save…", Tone = "muted" };
+            if (HeadToHead.MatchRunning) return new Core.Tracker.ActionResult { Message = "Not during a match — after it", Tone = "muted" };
+            SaveInfo? save;
+            lock (Gate) save = SaveFor(club, today, create: false);
+            if (club.Length == 0) club = save?.Club ?? CurrentClub;
+            var row = ClubRowOf(club);
+            if (row == null)
+                return new Core.Tracker.ActionResult { Message = $"{(club.Length > 0 ? club : "Your club")}'s place in FM's database isn't known yet — open the league table in FM once, then try again", Tone = "neg" };
+            var path = Core.Save.SaveReader.NewestSave(SavesFolder);
+            if (path == null) return new Core.Tracker.ActionResult { Message = $"No save found in {SavesFolder}", Tone = "neg" };
+            var since = Core.Save.SaveReader.SeasonStart(today ?? LastGameDay ?? DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            var names = RowNames();
+            _saveReading = true;
+            var file = Path.GetFileName(path);
+            new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    var r = Core.Save.SaveReader.Read(path, row.Value, since, names);
+                    Core.Save.SaveReader.Last = r;
+                    Core.Save.SaveReader.LastSaveKey = save?.Key;
+                    if (r.Ok)
+                    {
+                        Plugin.Log.LogInfo($"[save] {file}: {r.Matches.Count} matches of {club} since {since} read in {r.Millis} ms — {r.Matches.Count(m => m.Stats != null)} with team numbers, {r.Matches.Count(m => m.Players.Count > 0)} with line-ups");
+                        foreach (var m in r.Matches.Where(m => m.Problems.Count > 0))
+                            Plugin.Log.LogWarning($"[save]   {m.Date} vs {m.Opponent}: {string.Join("; ", m.Problems)}");
+                        Toasts.Show("The save is read", $"{r.Matches.Count} matches — Data → From the save", "pos");
+                    }
+                    else
+                    {
+                        Plugin.Log.LogWarning($"[save] {file} couldn't be read: {r.Error}");
+                        Toasts.Show("The save couldn't be read", r.Error ?? "", "neg");
+                    }
+                }
+                catch (Exception e) { Plugin.Log.LogWarning("[save] reading failed: " + e); }
+                finally { _saveReading = false; TrackerWindow.Redraw(); }
+            }) { IsBackground = true, Name = "FMMatchData save reader", Priority = System.Threading.ThreadPriority.BelowNormal }.Start();
+            return new Core.Tracker.ActionResult { Message = $"Reading {file} — about a minute", Tone = "muted" };
+        }
+
         /// <summary>A Tracker button (edit, delete, merge, Hall of Fame …) on the save FM is playing; saved when it changed something.</summary>
         public static Core.Tracker.ActionResult RunAction(string club, string? today, string action, IDictionary<string, string> fields)
         {
             Core.Tracker.ActionResult r;
+            if (action == "savefile.read") return ReadSaveNow(club, today);
             lock (Gate)
             {
                 var save = SaveFor(club, today, create: false);

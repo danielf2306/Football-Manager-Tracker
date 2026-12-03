@@ -358,6 +358,8 @@ namespace FMMatchData.Core.Tracker
             var arg = open.Substring(i + 1);
             switch (kind)
             {
+                case "savematch":
+                    return SaveMatchPage(page, ctx, arg);
                 case "match":
                     var m = all.FirstOrDefault(x => x.Id == arg);
                     if (m == null) return false;

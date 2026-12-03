@@ -61,6 +61,7 @@ namespace FMMatchData.Core.Tracker
         {
             switch (view)
             {
+                case "fromsave": FromSaveView(page, c); return;
                 case "missing": MissingView(page, c); return;
                 case "activity": ActivityView(page, c); return;
                 case "merge":
