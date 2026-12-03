@@ -233,6 +233,10 @@ namespace FMMatchData.Core.Save
                 ["opposition_goal_events"] = m.Goals.Where(g => !g.Ours && !g.Scorer.StartsWith("#", StringComparison.Ordinal)).OrderBy(g => g.Minute)
                     .Select(g => new Dictionary<string, object?> { ["scorer_name"] = g.Scorer, ["minute"] = g.Minute, ["is_penalty"] = g.Penalty }).ToList(),
             };
+            // FM's own id of a match recorded at the whistle ("fm-<id>"): the app
+            // finds its copy by it, whatever either side calls the opponent.
+            if (stored?.Id is { } sid && sid.StartsWith("fm-", StringComparison.Ordinal) && sid.Length > 3 && sid.Substring(3).All(char.IsDigit))
+                w["fm_match_id"] = sid.Substring(3);
             if (!string.IsNullOrWhiteSpace(m.Stadium)) w["stadium"] = m.Stadium;
             if (m.Attendance is > 0) w["attendance"] = m.Attendance;
             if (m.ExtraTime) w["extra_time"] = true;

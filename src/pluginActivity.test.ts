@@ -108,3 +108,18 @@ describe('summarizeInboxItem · pictures from FM', () => {
     expect(item.detail).toBe('2 player pictures: Glazer, Saba · 1 crest: Maccabi Netanya');
   });
 });
+
+describe('a batch of matches from the save file', () => {
+  it('names what it completed, added and left alone', () => {
+    const done = { matchId: 5, foundBy: 'fm_match_id', matchFieldsFilled: ['attendance'], playersUpdated: 0, playersAdded: [], fmIdsLinked: 0, minutesAdded: 0, goalsAdded: 0, conflicts: [] };
+    const quiet = { ...done, matchId: 6, matchFieldsFilled: [] };
+    const result = {
+      matchesInserted: 1, enriched: [done, quiet],
+      inserted: [{ matchId: 9, opponent: 'Hapoel Haifa', date: '2026-08-09', score: '3-1' }],
+      skipped: [{ opponent: 'Bnei Sakhnin', date: '2026-08-06', score: '1-3', reason: 'the app has 1-2 on 2026-08-06' }],
+    };
+    expect(summarizeInboxItem(row({ payload: { source: 'save', matches: [match] }, result })).detail).toBe(
+      'From the save file · 1 match completed · added vs Hapoel Haifa 3-1 (2026-08-09) · left alone vs Bnei Sakhnin (2026-08-06): the app has 1-2 on 2026-08-06',
+    );
+  });
+});

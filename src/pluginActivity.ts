@@ -62,9 +62,25 @@ function matchTitle(payload: any): string {
 
 function matchDetail(row: InboxRow): string {
   const r = row.result ?? {};
-  const how = row.payload?.source === 'screen' ? 'From a match report' : row.payload?.source === 'auto' ? 'After the match' : null;
+  const how = row.payload?.source === 'screen' ? 'From a match report' : row.payload?.source === 'auto' ? 'After the match'
+    : row.payload?.source === 'save' ? 'From the save file' : null;
   let what: string;
-  if (row.status === 'needs_resolution') {
+  if (row.status === 'done' && row.payload?.source === 'save') {
+    // A batch of the save's matches: what it completed, added and left alone.
+    const enriched: EnrichSummary[] = Array.isArray(r.enriched) ? r.enriched : [];
+    const completed = enriched.filter((e) => e.matchFieldsFilled.length + e.playersUpdated + e.playersAdded.length + e.fmIdsLinked
+      + e.minutesAdded + e.goalsAdded + (e.oppositionGoalsAdded ?? 0) + (e.assistsAdded ?? 0) > 0).length;
+    const added: any[] = Array.isArray(r.inserted) ? r.inserted : [];
+    const skipped: any[] = Array.isArray(r.skipped) ? r.skipped : [];
+    const parts = [`${plural(completed, 'match', 'matches')} completed`];
+    const inserted = Number(r.matchesInserted) || 0;
+    const addedText = added.length
+      ? added.map((m) => `vs ${m.opponent}${m.score ? ` ${m.score}` : ''} (${m.date ?? '?'})`).join(', ')
+      : plural(inserted, 'match', 'matches');
+    if (inserted > 0) parts.push(`added ${addedText}`);
+    if (skipped.length > 0) parts.push(`left alone ${skipped.map((m) => `vs ${m.opponent} (${m.date ?? '?'}): ${m.reason}`).join('; ')}`);
+    what = parts.join(' · ');
+  } else if (row.status === 'needs_resolution') {
     const n = Object.keys(r.ambiguousNames ?? {}).length;
     what = `Waiting — confirm ${plural(n, 'player name')} to save it`;
   } else if (row.status === 'done') {

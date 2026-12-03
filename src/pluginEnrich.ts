@@ -63,6 +63,52 @@ export function findExistingMatch(c: MatchCandidate, rows: ExistingMatchRow[]): 
 }
 
 /**
+ * Where a match FM Match Data read from the SAVE FILE goes when
+ * findExistingMatch found nothing: a club plays once a day, so another match
+ * of this save on that day is this one (another spelling of the opponent) —
+ * completed when its score agrees, left alone when it doesn't. Only a day
+ * the save has no match on is a new match; an undated one is never added.
+ */
+export type SaveMatchPlace = { kind: 'existing'; id: number } | { kind: 'skip'; reason: string } | { kind: 'new' };
+
+export function placeSaveMatch(c: MatchCandidate, rows: ExistingMatchRow[]): SaveMatchPlace {
+  if (!c.date) return { kind: 'skip', reason: 'no date' };
+  const sameDay = rows.filter((r) => r.match_date === c.date);
+  if (sameDay.length === 0) return { kind: 'new' };
+  const agree = sameDay.filter((r) => Number(r.goals_for) === c.goalsFor && Number(r.goals_against) === c.goalsAgainst
+    && !(r.fm_match_id && c.fmMatchId && r.fm_match_id !== c.fmMatchId));
+  if (sameDay.length === 1 && agree.length === 1) return { kind: 'existing', id: agree[0].id };
+  const s = sameDay[0];
+  return { kind: 'skip', reason: sameDay.length > 1
+    ? `the app has ${sameDay.length} matches on ${c.date}`
+    : `the app has ${s.goals_for}-${s.goals_against} on ${c.date}, the save ${c.goalsFor}-${c.goalsAgainst}` };
+}
+
+/**
+ * Copies a save-file read made (FM Match Data 0.29.0, before placeSaveMatch):
+ * a match with no FM id and no rating, created on or after `since`, on a day
+ * this save has exactly one other match with the same score — folded into
+ * that one. A copy whose day holds another score, or two others, is left.
+ */
+export interface SaveCopyRow extends TwinMatchRow { created_at: string | null; rated: number }
+
+export function saveCopyPlan(rows: SaveCopyRow[], since: string): Array<{ keep: number; drop: number }> {
+  const out: Array<{ keep: number; drop: number }> = [];
+  const dropped = new Set<number>();
+  for (const copy of [...rows].sort((a, b) => b.id - a.id)) {
+    if (copy.fm_match_id || !copy.match_date || Number(copy.rated) > 0) continue;
+    if (!copy.created_at || String(copy.created_at).slice(0, 10) < since) continue;
+    const sameDay = rows.filter((r) => r.id !== copy.id && !dropped.has(r.id) && r.save_id === copy.save_id && r.match_date === copy.match_date);
+    if (sameDay.length !== 1) continue;
+    const keep = sameDay[0];
+    if (Number(keep.goals_for) !== Number(copy.goals_for) || Number(keep.goals_against) !== Number(copy.goals_against)) continue;
+    out.push({ keep: keep.id, drop: copy.id });
+    dropped.add(copy.id);
+  }
+  return out;
+}
+
+/**
  * "Ikhud Qalansawe" / "Sport Club Ikhud Qalansawe": every word of the shorter
  * name is in the longer (two words at least, or one of 6+ letters). FM Match
  * Data's MatchMerge.LooselySameClub.

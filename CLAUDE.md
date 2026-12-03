@@ -1433,6 +1433,18 @@ insensitive key) — so the card, team page and report all find the meetings.
   per match. `history.saveSent` keeps each match's fingerprint so a match
   goes again only when the save says more; nothing is marked sent without
   a Bridge to take it. Activity logs it "from the save".
+  0.29.1 (the first run added 3 matches beside the app's own — the
+  opponent spelt otherwise): the wire carries `fm_match_id` from a
+  history match recorded at the whistle ("fm-<id>"), and the server places
+  a save match findExistingMatch misses by DAY (`placeSaveMatch`,
+  `src/pluginEnrich.ts` — a club plays once a day: one match that day
+  with the same score is completed, another score / two matches are left
+  alone and listed as `skipped`; only an empty day is a new match).
+  `foldSaveCopies()` (boot, pure `saveCopyPlan`) folds such copies — no
+  FM id, no rating, created since 2026-12-02, the one other match of that
+  day with the same score — through `foldMatchInto()` (shared with
+  `foldReportTwinMatches`; fill-only, minutes / subs included). The
+  plugin screen names a save batch's completed / added / left-alone matches.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

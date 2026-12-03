@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { findExistingMatch, sameClubLoosely, shortOpponentName, reportTwinPlan, normPlayerName, pairPlayers, firstNamesAgree, pairSameNameLeftovers, fillPlan, describeEnrichment, type ExistingMatchRow } from './pluginEnrich';
+import { findExistingMatch, placeSaveMatch, saveCopyPlan, sameClubLoosely, shortOpponentName, reportTwinPlan, normPlayerName, pairPlayers, firstNamesAgree, pairSameNameLeftovers, fillPlan, describeEnrichment, type ExistingMatchRow } from './pluginEnrich';
 
 const row = (o: Partial<ExistingMatchRow>): ExistingMatchRow => ({
   id: 1, fm_match_id: null, match_date: '2027-02-13', goals_for: 8, goals_against: 0, oppKey: 'Maccabi Petach Tikva', ...o,
@@ -168,5 +168,41 @@ describe('shortOpponentName — FM27 names a club in full at the whistle', () =>
     expect(shortOpponentName('Hapoel Hadera', known)).toBe('Hapoel Hadera');
     expect(shortOpponentName('Bnei Sakhnin', known)).toBe('Bnei Sakhnin');
     expect(shortOpponentName('Hapoel Hadera Givat Olga', ['Hapoel Hadera', 'Hapoel Givat Olga'])).toBe('Hapoel Hadera Givat Olga');
+  });
+});
+
+describe('a match read from the save file (FM Match Data 0.29.0)', () => {
+  const c = { fmMatchId: null, date: '2026-11-04', goalsFor: 2, goalsAgainst: 0, oppKey: 'Tseirey Kfar Kana' };
+  it('is the match the app has that day, whatever the opponent is called', () => {
+    expect(placeSaveMatch(c, [row({ id: 4, match_date: '2026-11-04', goals_for: 2, goals_against: 0, oppKey: 'Tzeirei Kafr Kanna' })])).toEqual({ kind: 'existing', id: 4 });
+  });
+  it('leaves a day with another score, or two matches, alone', () => {
+    expect(placeSaveMatch(c, [row({ id: 4, match_date: '2026-11-04', goals_for: 1, goals_against: 0 })]).kind).toBe('skip');
+    expect(placeSaveMatch(c, [row({ id: 4, match_date: '2026-11-04', goals_for: 2, goals_against: 0 }), row({ id: 5, match_date: '2026-11-04' })]).kind).toBe('skip');
+    expect(placeSaveMatch({ ...c, fmMatchId: '7' }, [row({ id: 4, match_date: '2026-11-04', goals_for: 2, goals_against: 0, fm_match_id: '8' })]).kind).toBe('skip');
+  });
+  it('is new only on a day the save has no match, and never undated', () => {
+    expect(placeSaveMatch(c, [row({ id: 4, match_date: '2026-11-07' })])).toEqual({ kind: 'new' });
+    expect(placeSaveMatch({ ...c, date: null }, []).kind).toBe('skip');
+  });
+});
+
+describe('saveCopyPlan', () => {
+  const r = (o: Partial<Parameters<typeof saveCopyPlan>[0][number]>) => ({
+    id: 1, save_id: 9, match_date: '2026-10-14', goals_for: 3, goals_against: 2, opponent: 'Hapoel Muawiyah',
+    fm_match_id: '147850219822848', created_at: '2026-11-23T05:10:00Z', rated: 14, ...o,
+  });
+  it('folds an unrated copy made since the save reading shipped into the one match of that day', () => {
+    const copy = r({ id: 50, fm_match_id: null, opponent: 'Muawiyah', created_at: '2026-12-03T18:00:00Z', rated: 0 });
+    expect(saveCopyPlan([r({}), copy], '2026-12-02')).toEqual([{ keep: 1, drop: 50 }]);
+  });
+  it('leaves older rows, rated rows, other scores, other saves and crowded days', () => {
+    const copy = { fm_match_id: null, created_at: '2026-12-03T18:00:00Z', rated: 0 };
+    expect(saveCopyPlan([r({}), r({ id: 50, ...copy, created_at: '2026-11-30 10:00:00' })], '2026-12-02')).toEqual([]);
+    expect(saveCopyPlan([r({}), r({ id: 50, ...copy, rated: 11 })], '2026-12-02')).toEqual([]);
+    expect(saveCopyPlan([r({}), r({ id: 50, ...copy, goals_for: 4 })], '2026-12-02')).toEqual([]);
+    expect(saveCopyPlan([r({}), r({ id: 50, ...copy, save_id: 1 })], '2026-12-02')).toEqual([]);
+    expect(saveCopyPlan([r({}), r({ id: 2 }), r({ id: 50, ...copy })], '2026-12-02')).toEqual([]);
+    expect(saveCopyPlan([r({ id: 50, ...copy })], '2026-12-02')).toEqual([]);
   });
 });
