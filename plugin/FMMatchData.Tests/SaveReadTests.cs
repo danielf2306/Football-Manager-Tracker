@@ -57,6 +57,36 @@ public class SaveReadTests
     }
 
     [Fact]
+    public void AFixtureNotPlayedYetNeverTakesAnotherFixturesScore()
+    {
+        Assert.All(Season().Where(f => string.CompareOrdinal(f.Date, "2027-04-11") >= 0), f => Assert.False(f.Played));
+
+        // A save written on match day, before kick-off (the user's 0.29.0 run): another fixture's
+        // played record (2-1, a goal at 27') sits a little before our unplayed head.
+        var bytes = new List<byte>();
+        void U32(uint v) => bytes.AddRange(System.BitConverter.GetBytes(v));
+        void Head(uint home, uint away, ushort doy, ushort year)
+        {
+            U32(home); bytes.AddRange(new byte[] { 0xFF, 1, 0 }); U32(away); bytes.AddRange(new byte[] { 0xFF, 1 });
+            bytes.AddRange(System.BitConverter.GetBytes(doy)); bytes.AddRange(System.BitConverter.GetBytes(year));
+        }
+        bytes.AddRange(new byte[] { 0x01, 0x1F, 0, 0, 0, 0, 2, 0xFF, 0xFF, 0xFF, 1, 0xFF, 0xFF, 0xFF });
+        U32(1449); U32(0); U32(0); U32(1);
+        U32(56522); U32(uint.MaxValue); U32(4000); bytes.AddRange(new byte[] { 1, 0, 27, 0 });
+        bytes.AddRange(new byte[SaveFixtures.RecordGap]);
+        Head(4000, 4001, 101, 2027);
+        bytes.AddRange(new byte[60]);
+        Head(Haifa, 891, 101, 2027);   // 11 April 2027, not played yet
+        bytes.AddRange(new byte[8]);
+
+        var ours = SaveFixtures.Of(bytes.ToArray(), Haifa).Single();
+        Assert.Equal("2027-04-11", ours.Date);
+        Assert.False(ours.Played);
+        Assert.Empty(ours.Goals);
+        Assert.Null(ours.Attendance);
+    }
+
+    [Fact]
     public void TheMatchFramesNameEveryoneAndHoldTheLineUps()
     {
         var frames = SaveMatchFrames.Of(Fixture("match_stats_cfg-netanya-hadera.zst"), Haifa);

@@ -45,6 +45,9 @@ namespace FMMatchData.Core.Save
     /// </summary>
     public static class SaveFixtures
     {
+        /// <summary>Bytes between the last goal row and the head (12 in every played fixture read).</summary>
+        public const int RecordGap = 12;
+
         public static string? Ymd(int dayWord, int year)
         {
             var doy = dayWord & 0x1FF;
@@ -81,12 +84,22 @@ namespace FMMatchData.Core.Save
             found[key] = f;
         }
 
-        /// <summary>The score and goals stored before the head (the last "01 1f" record within 1500 bytes).</summary>
+        /// <summary>
+        /// The score and goals stored before the head: the "01 1f" record whose goal rows end exactly
+        /// 12 bytes before it (every played fixture of the user's season does). A fixture not played
+        /// yet has no record of its own, and the nearest "01 1f" before it is ANOTHER fixture's — a
+        /// save written on match day, before kick-off, gave our 2-0 against Hapoel Tel Aviv someone
+        /// else's 2-1 (0.29.2).
+        /// </summary>
         private static void ReadRecord(byte[] b, int head, SaveFixture f)
         {
             int best = -1;
-            for (int i = Math.Max(0, head - 1500); i + 38 <= head; i++)
-                if (b[i] == 0x01 && b[i + 1] == 0x1F && ScoreLike(b, i + 6)) best = i;
+            for (int i = head - 38; i >= Math.Max(0, head - 1500); i--)
+            {
+                if (b[i] != 0x01 || b[i + 1] != 0x1F || !ScoreLike(b, i + 6)) continue;
+                var rows = BitConverter.ToUInt32(b, i + 26);
+                if (rows <= 40 && i + 30 + 16 * (long)rows == head - RecordGap) { best = i; break; }
+            }
             if (best < 0) return;
             int s = best + 6;
             int? V(int i) => b[i] == 0xFF ? null : b[i];
