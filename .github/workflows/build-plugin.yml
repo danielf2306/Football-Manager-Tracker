@@ -68,7 +68,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: FMMatchData
-          path: plugin/FMMatchData/bin/Release/net6.0/FMMatchData.dll
+          # ZstdSharp.dll (reading the save — Core/Save) goes beside FMMatchData.dll in BepInEx/plugins.
+          path: |
+            plugin/FMMatchData/bin/Release/net6.0/FMMatchData.dll
+            plugin/FMMatchData/bin/Release/net6.0/ZstdSharp.dll
           if-no-files-found: error
 
       # Not a plugin: a small Windows tool that copies the small blocks of an FM

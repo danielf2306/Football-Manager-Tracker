@@ -1,0 +1,107 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using FMMatchData.Core.Save;
+
+namespace FMMatchData.Core.Tracker
+{
+    /// <summary>
+    /// Data → From the save (0.28.0, phase A): the club's matches as the save file tells them, each
+    /// beside what the screens stored — the same, new to us, or different — and what the save would
+    /// fill in. Nothing is written; the "Read the save now" button reads the newest save again.
+    /// </summary>
+    public static partial class TrackerBuilder
+    {
+        private static readonly CultureInfo Ci = CultureInfo.InvariantCulture;
+
+        private static string StatusLabel(string s) => s switch { "same" => "✓ same", "new" => "new to us", "differs" => "differs", _ => "unsure" };
+        private static string? StatusTone(string s) => s switch { "same" => "pos", "new" => "gold", "differs" => "neg", _ => "muted" };
+
+        private static void FromSaveView(TrackerPage page, Ctx c)
+        {
+            var read = SaveReader.Last;
+            var button = new Line
+            {
+                Text = "Read your save",
+                Sub = "The newest save in FM's games folder — your matches of the season, read in the background (about a minute). Nothing is changed: this page only shows what the save holds beside what the screens stored.",
+                Actions = { Act(read == null ? "Read the save now" : "Read it again", "savefile.read", "pos") },
+            };
+            page.Blocks.Add(Block.Lines_("From the save", new[] { button }));
+            if (read == null) return;
+            if (!read.Ok) { page.Blocks.Add(Block.Note_("", "The save couldn't be read: " + read.Error)); return; }
+
+            var stored = c.All;
+            var rows = read.Matches.Select(m => (m, cmp: SaveCompare.Compare(m, SaveCompare.Find(stored, m)))).ToList();
+            var tiles = new Block { Kind = "tiles" };
+            tiles.Tiles.Add(new Tile { Label = "Matches", Value = rows.Count.ToString(Ci) });
+            foreach (var st in new[] { "same", "new", "differs", "unsure" })
+            {
+                var n = rows.Count(r => r.cmp.Status == st);
+                if (n > 0 || st == "same") tiles.Tiles.Add(new Tile { Label = StatusLabel(st), Value = n.ToString(Ci), Tone = StatusTone(st) });
+            }
+            page.Blocks.Add(tiles);
+            page.Blocks.Add(Block.Note_("", $"{System.IO.Path.GetFileName(read.File)} · saved {read.FileTime:dd MMM HH:mm} · read {read.ReadAt:HH:mm} in {read.Millis / 1000.0:0.0} s · "
+                + $"{rows.Count(r => r.m.Players.Count > 0)} with line-ups, {rows.Count(r => r.m.Stats != null)} with team numbers"));
+            page.Blocks.Add(Block.Lines_("Matches", rows.AsEnumerable().Reverse().Select(r =>
+            {
+                var m = r.m;
+                var gf = m.GoalsFor?.ToString(Ci) ?? "?"; var ga = m.GoalsAgainst?.ToString(Ci) ?? "?";
+                var sub = new List<string> { DayDate(m.Date) };
+                if (m.Competition != null) sub.Add(m.Competition);
+                if (r.cmp.Differences.Count > 0) sub.Add(r.cmp.Differences[0] + (r.cmp.Differences.Count > 1 ? $" (+{r.cmp.Differences.Count - 1})" : ""));
+                else if (r.cmp.WouldFill.Count > 0) sub.Add("would add: " + string.Join(", ", r.cmp.WouldFill.Take(2)) + (r.cmp.WouldFill.Count > 2 ? " …" : ""));
+                return new Line
+                {
+                    Text = $"{gf}-{ga} vs {m.Opponent} ({(m.Venue == "home" ? "H" : "A")})",
+                    Sub = string.Join(" · ", sub),
+                    Value = StatusLabel(r.cmp.Status),
+                    Tone = StatusTone(r.cmp.Status),
+                    Open = "savematch:" + m.Date + "|" + m.OpponentRow.ToString(Ci),
+                };
+            })));
+        }
+
+        private static bool SaveMatchPage(TrackerPage page, Ctx c, string arg)
+        {
+            var read = SaveReader.Last;
+            var parts = arg.Split('|');
+            var m = read?.Matches.FirstOrDefault(x => x.Date == parts[0] && (parts.Length < 2 || x.OpponentRow.ToString(Ci) == parts[1]));
+            if (m == null) return false;
+            var cmp = SaveCompare.Compare(m, SaveCompare.Find(c.All, m));
+            page.Detail = true;
+            page.Title = $"{m.GoalsFor}-{m.GoalsAgainst} vs {m.Opponent}";
+            page.Subtitle = string.Join(" · ", new[] { DayDate(m.Date), m.Venue == "home" ? "home" : "away", m.Competition, m.Stadium,
+                m.Attendance != null ? $"{m.Attendance:N0} crowd" : null, m.ExtraTime ? "after extra time" : null, "from the save — " + StatusLabel(cmp.Status) }.Where(x => !string.IsNullOrEmpty(x)));
+            if (cmp.Differences.Count > 0)
+                page.Blocks.Add(Block.Lines_("Not like the stored match", cmp.Differences.Select(d => new Line { Text = d, Tone = "neg" })));
+            if (cmp.WouldFill.Count > 0)
+                page.Blocks.Add(Block.Lines_("The save has, the stored match doesn't (phase B would add it)", cmp.WouldFill.Select(d => new Line { Text = d, Tone = "gold" })));
+            if (m.Goals.Count > 0)
+                page.Blocks.Add(Block.Lines_("Goals", m.Goals.Select(g => new Line
+                {
+                    Text = $"{g.Minute}'  {g.Scorer}{(g.Penalty ? " (pen)" : "")}",
+                    Sub = g.Assist != null ? "assist " + g.Assist : null,
+                    Value = g.Ours ? "us" : m.Opponent,
+                    Tone = g.Ours ? "pos" : "muted",
+                })));
+            if (m.Stats is { } s)
+            {
+                var b = new Block { Kind = "table", Title = "Team numbers (the save)", Columns = { new Column { Title = "" }, new Column { Title = "Us", Width = 110, Numeric = true }, new Column { Title = m.Opponent, Width = 160, Numeric = true } } };
+                b.Rows.Add(new TableRowView { Cells = { "Possession", s.Possession + "%", (100 - s.Possession) + "%" } });
+                b.Rows.Add(new TableRowView { Cells = { "Shots", s.Shots.ToString(Ci), s.TheirShots.ToString(Ci) } });
+                b.Rows.Add(new TableRowView { Cells = { "Passes", $"{s.PassesCompleted}/{s.PassesAttempted}", $"{s.TheirPassesCompleted}/{s.TheirPassesAttempted}" } });
+                page.Blocks.Add(b);
+            }
+            if (m.Players.Count > 0)
+            {
+                var t = new Block { Kind = "table", Title = "Our players (the save)", Columns = { new Column { Title = "#", Width = 40, Numeric = true }, new Column { Title = "Player" }, new Column { Title = "", Width = 60 }, new Column { Title = "Min", Width = 110, Numeric = true } } };
+                foreach (var p in m.Players.OrderByDescending(p => p.Started).ThenByDescending(p => p.Minutes))
+                    t.Rows.Add(new TableRowView { Cells = { p.Shirt > 0 ? p.Shirt.ToString(Ci) : "", p.Name, p.Started ? "" : "sub", p.Minutes.ToString(Ci) + (p.Red ? " (sent off)" : "") } });
+                page.Blocks.Add(t);
+            }
+            if (m.Problems.Count > 0) page.Blocks.Add(Block.Note_("Unsure", "The save's own numbers don't add up here, so phase B won't use this match: " + string.Join("; ", m.Problems)));
+            return true;
+        }
+    }
+}

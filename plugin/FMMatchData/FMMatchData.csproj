@@ -18,7 +18,7 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>FMMatchData</AssemblyName>
     <RootNamespace>FMMatchData</RootNamespace>
-    <Version>0.27.0</Version>
+    <Version>0.28.0</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -34,7 +34,15 @@
   <ItemGroup>
     <!-- Compile-only: the game already ships these at runtime. -->
     <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.*" IncludeAssets="compile" PrivateAssets="all" />
+    <!-- Reading the save (Core/Save): zstd. The SAME version The Director ships (0.8.8), so whichever
+         plugin loads it first, both get the one they were built against. ZstdSharp.dll goes beside
+         FMMatchData.dll (copied to the output below). -->
+    <PackageReference Include="ZstdSharp.Port" Version="0.8.8" GeneratePathProperty="true" />
   </ItemGroup>
+
+  <Target Name="CopyZstd" AfterTargets="Build">
+    <Copy SourceFiles="$(PkgZstdSharp_Port)/lib/net6.0/ZstdSharp.dll" DestinationFolder="$(OutDir)" />
+  </Target>
 
   <ItemGroup>
     <!-- Shared with FMTrackerBridge: reading and parsing a finished match. -->

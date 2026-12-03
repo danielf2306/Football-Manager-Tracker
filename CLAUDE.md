@@ -1387,6 +1387,30 @@ insensitive key) — so the card, team page and report all find the meetings.
   shows "Out injured" (`OutInjured`, SquadList.tsx) and a red mark beside
   each injured player's name (`InjuryMark`, SquadRoster.tsx;
   `src/v2/lib/injuries.ts`).
+- **Reading the save file** (FM Match Data 0.28.0, `Core/Save/`, phase A —
+  read and compare, nothing written). Learnt from The Director's save
+  reader (ImmersiveFM; its LICENCE allows use in other projects). A `.fm`
+  is a 26-byte header, zstd frames and a directory after "fmf."
+  (`SaveFile`; ZstdSharp 0.8.8 — the version The Director ships — goes
+  beside FMMatchData.dll). Clubs are database ROWS (Maccabi Haifa 893 =
+  `history.clubRows`). `SaveFixtures` (fix_man): every fixture; a record
+  ENDS with its head (home row ff k 00 away row ff k date) and before it
+  "01 1f", the score (ft / aet / pens per side), attendance and 16-byte
+  goal rows (scorer + assister drefs, ¼-s clock, side, kind 0 / 2 pen /
+  3 missed pen, minute + added). `SaveMatchFrames` (match_stats_cfg, one
+  zstd frame per match): clubs, kick-off, competition + ground, every
+  person (dref → FM id, first / last / common name) and the line-up
+  (shirt, side, start / final masks, on / off / red minutes).
+  `SaveTeamStats` (game_db, streamed): each club's matches with passes
+  (ours / theirs), shots, possession. Checked on the user's 2026/27
+  season: 85 of 86 goals to the minute, minutes 538 / 654 equal (half-time
+  subs read 45, the screen 42–49). Exact ratings and per-match Player
+  Stats are NOT in the save (only rounded recent ratings in player_stats).
+  `SaveCompare` vs the stored match; Tracker Data → From the save
+  (`TrackerSave.cs`, "Read the save now" = action `savefile.read`, run on a
+  background thread by `Data.ReadSaveNow`; `[Save] Folder`). Fixtures:
+  `plugin/FMMatchData.Tests/fixtures/save/`. `plugin/FmSaveSlim` is the
+  research tool (copy small blocks / `--find` numbers across the save).
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,
