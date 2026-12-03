@@ -1468,6 +1468,20 @@ insensitive key) — so the card, team page and report all find the meetings.
   save's; a club the history couldn't name ("club #35317") whose match of
   that day IS stored takes its name and the row is remembered
   (`SaveCompare.NameFromStored` → `Data.LearnClubRow`).
+  0.29.5 / Bridge 0.13.1 (the user checked Hapoel Petah Tikva and Ratnik:
+  the SAVE's minutes are right): a change made in a break
+  (`EventSubstitutionAtHalfTime`, or one before extra time) is logged on
+  the ended period's clock just before the next kick-off, so the recorder
+  stored 48' / 52' / 96'. `MatchMinutes.SubMinute` (pure, linked from
+  FMTrackerBridge, tested on the Tiberias recording) gives such a change
+  the next period's base (45 / 90 / 105): only changes and play-less
+  commentary up to that kick-off, within 2 minutes. Stored ones are put
+  right from the save — the one value a save match overwrites: a stored
+  on / off minute 1–15 past a break the save names takes the save's, the
+  minutes with it (`Core/BreakChanges`; the app's `breakChangeFix`,
+  `src/breakChanges.ts`, run by `enrichExistingMatch` for save matches —
+  keep alike). The wire's fingerprint is versioned ("2|"), so every save
+  match goes to the app once more.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

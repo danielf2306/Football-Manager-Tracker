@@ -80,6 +80,10 @@ namespace FMMatchData.Core.Save
                 var sp = s.Players.FirstOrDefault(x => x.FmId == p.FmId) ?? s.Players.FirstOrDefault(x => x.FmId == null && SameName(x.Name, p.Name));
                 if (sp == null) { c.WouldFill.Add($"player {p.Name} ({p.Minutes}')"); continue; }
                 if (sp.Minutes == null) minutesNew++;
+                else if (BreakChanges.PastBreak(sp.SubOn, p.SubOn) != null)
+                    c.WouldFill.Add($"{p.Name} came on at the break: {p.SubOn}' (stored {sp.SubOn}')");
+                else if (BreakChanges.PastBreak(sp.SubOff, p.SubOff) != null)
+                    c.WouldFill.Add($"{p.Name} went off at the break: {p.SubOff}' (stored {sp.SubOff}')");
                 else if (Math.Abs(sp.Minutes.Value - p.Minutes) > 5) minutesOff.Add($"{p.Name} {sp.Minutes.Value}' stored, {p.Minutes}' in the save");
             }
             if (minutesNew > 0) c.WouldFill.Add($"minutes for {minutesNew} player(s)");

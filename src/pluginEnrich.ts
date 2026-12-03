@@ -315,6 +315,8 @@ export interface EnrichSummary {
   oppositionGoalsAdded?: number;
   /** Assisters filled on goals the app already had without one. */
   assistsAdded?: number;
+  /** Substitutions made in a break moved back to the save's 45' / 90' (src/breakChanges.ts). */
+  breakChangesFixed?: number;
   conflicts: Array<FieldConflict & { player?: string }>;
 }
 
@@ -340,6 +342,7 @@ export function describeEnrichment(s: EnrichSummary): string {
     s.goalsAdded > 0 && `${s.goalsAdded} goal event${s.goalsAdded === 1 ? '' : 's'}`,
     (s.oppositionGoalsAdded ?? 0) > 0 && `${s.oppositionGoalsAdded} opposition goal${s.oppositionGoalsAdded === 1 ? '' : 's'}`,
     (s.assistsAdded ?? 0) > 0 && `${s.assistsAdded} assist${s.assistsAdded === 1 ? '' : 's'} filled`,
+    (s.breakChangesFixed ?? 0) > 0 && `${s.breakChangesFixed} change${s.breakChangesFixed === 1 ? '' : 's'} at the break put right`,
     s.conflicts.length > 0 && `${s.conflicts.length} difference${s.conflicts.length === 1 ? '' : 's'} left as they were`,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(' · ') : 'Already complete — nothing to add.';

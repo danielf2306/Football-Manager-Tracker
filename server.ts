@@ -80,6 +80,7 @@ import { mergePlayerStats, sanitizePlayerStats, seasonPlayerStats, statTotals, t
 import { matchGaps, screensFor } from './src/matchCoverage.ts';
 import { seasonForDate } from './src/seasonForDate.ts';
 import { managerKey, managerRenames, managerSpelling } from './src/managerNames.ts';
+import { breakChangeFix } from './src/breakChanges.ts';
 import { managerFillPlan, type ManagerFillRow } from './src/managerFill.ts';
 import { emptyWakeLog, mergeWakeLogs, pruneWakeLog, recordBoot, recordRequest, summarizeWakeLog, type WakeLog } from './src/wakeTracker.ts';
 import { renderWakePage } from './src/wakePage.ts';
@@ -11304,12 +11305,12 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
       oppKey: canonOpp(p.match.opponent as string),
     };
     const found = findExistingMatch(cand, existingRows);
-    if (found) { enriched.push(await enrichExistingMatch(found.id, found.by, p.match, p.extras)); continue; }
+    if (found) { enriched.push(await enrichExistingMatch(found.id, found.by, p.match, p.extras, fromSave)); continue; }
     if (fromSave) {
       // A club plays once a day: the save's match is the one the app has on
       // that day, under another spelling — never a second copy.
       const place = placeSaveMatch(cand, existingRows);
-      if (place.kind === 'existing') { enriched.push(await enrichExistingMatch(place.id, 'date_score_opponent', p.match, p.extras)); continue; }
+      if (place.kind === 'existing') { enriched.push(await enrichExistingMatch(place.id, 'date_score_opponent', p.match, p.extras, true)); continue; }
       if (place.kind === 'skip') {
         console.log(`[plugin] save match vs ${p.match.opponent} (${cand.date}) left alone: ${place.reason}`);
         skipped.push({ opponent: String(p.match.opponent ?? ''), date: cand.date, score: `${cand.goalsFor}-${cand.goalsAgainst}`, reason: place.reason });
@@ -11325,7 +11326,7 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
       const completed: Array<{ opponent: string | null }> = [];
       let color: string | null = null;
       for (const e of enriched) {
-        const added = e.matchFieldsFilled.length + e.playersUpdated + e.playersAdded.length + e.fmIdsLinked + e.minutesAdded + e.goalsAdded + (e.oppositionGoalsAdded ?? 0) + (e.assistsAdded ?? 0);
+        const added = e.matchFieldsFilled.length + e.playersUpdated + e.playersAdded.length + e.fmIdsLinked + e.minutesAdded + e.goalsAdded + (e.oppositionGoalsAdded ?? 0) + (e.assistsAdded ?? 0) + (e.breakChangesFixed ?? 0);
         if (added === 0) continue;
         const ctx = await loadPushMatchContext(db, e.matchId);
         completed.push({ opponent: ctx?.opponent ?? null });
@@ -11341,7 +11342,7 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
       const { sendPush } = await import('./src/push.js');
       for (const e of enriched) {
         // A resend that adds nothing (only the same old differences) stays quiet.
-        const added = e.matchFieldsFilled.length + e.playersUpdated + e.playersAdded.length + e.fmIdsLinked + e.minutesAdded + e.goalsAdded + (e.oppositionGoalsAdded ?? 0) + (e.assistsAdded ?? 0);
+        const added = e.matchFieldsFilled.length + e.playersUpdated + e.playersAdded.length + e.fmIdsLinked + e.minutesAdded + e.goalsAdded + (e.oppositionGoalsAdded ?? 0) + (e.assistsAdded ?? 0) + (e.breakChangesFixed ?? 0);
         if (added === 0) continue;
         const ctx = await loadPushMatchContext(db, e.matchId);
         if (ctx) await sendPush(db, matchEnrichedMessage(ctx, inboxId, describeEnrichment(e)));
@@ -11737,7 +11738,7 @@ async function foldMatchInto(keep: number, drop: number): Promise<void> {
     });
 }
 
-async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Record<string, any>, extras: PluginMatchExtras): Promise<EnrichSummary> {
+async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Record<string, any>, extras: PluginMatchExtras, fromSave = false): Promise<EnrichSummary> {
   const summary: EnrichSummary = {
     matchId, foundBy, matchFieldsFilled: [], playersUpdated: 0, playersAdded: [],
     fmIdsLinked: 0, minutesAdded: 0, goalsAdded: 0, conflicts: [],
@@ -11814,6 +11815,14 @@ async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Rec
       if (minutes.minutes_played != null && row.minutes_played == null) {
         Object.assign(set, minutes);
         summary.minutesAdded++;
+      } else if (fromSave) {
+        // A change made in a break, stored a few minutes late by the old
+        // whistle recorder — the save's 45' / 90' wins (src/breakChanges.ts).
+        const fix = breakChangeFix(row, minutes);
+        if (fix) {
+          Object.assign(set, fix);
+          summary.breakChangesFixed = (summary.breakChangesFixed ?? 0) + 1;
+        }
       }
       const cols = Object.keys(set);
       if (cols.length > 0) {
