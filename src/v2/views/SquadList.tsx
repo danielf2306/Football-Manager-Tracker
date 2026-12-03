@@ -326,7 +326,7 @@ function OutInjured({ injuries, onSelectPlayer }: { injuries: Injury[]; onSelect
   );
 }
 
-type SquadMember = { id: number; name: string; position: string | null; shirt_number: number | null; birth_date: string | null; is_regen?: number | null; retired?: number | null };
+type SquadMember = { id: number; name: string; position: string | null; shirt_number: number | null; birth_date: string | null; fm_id?: number | null; is_regen?: number | null; retired?: number | null };
 
 /** Squad players FM lists who haven't played this season (a reserve
  *  keeper, a new signing) — from the plugin's last squad read. Tapping one
