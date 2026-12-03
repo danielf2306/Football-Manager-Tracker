@@ -18,7 +18,7 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>FMMatchData</AssemblyName>
     <RootNamespace>FMMatchData</RootNamespace>
-    <Version>0.29.4</Version>
+    <Version>0.29.5</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -48,6 +48,7 @@
     <!-- Shared with FMTrackerBridge: reading and parsing a finished match. -->
     <Compile Include="../FMTrackerBridge/MatchReading.cs" Link="Shared/MatchReading.cs" />
     <Compile Include="../FMTrackerBridge/MatchParser.cs" Link="Shared/MatchParser.cs" />
+    <Compile Include="../FMTrackerBridge/MatchMinutes.cs" Link="Shared/MatchMinutes.cs" />
     <Compile Include="../FMTrackerBridge/Models.cs" Link="Shared/Models.cs" />
     <Compile Include="../FMTrackerBridge/Refl.cs" Link="Shared/Refl.cs" />
   </ItemGroup>

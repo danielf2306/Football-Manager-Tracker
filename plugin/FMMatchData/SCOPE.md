@@ -89,3 +89,4 @@ and without the server there's no model to write it. It stays in the web app.
 0.29.2: a fixture not played yet in the save (FM writes it on match day, before kick-off) is no longer given another fixture's score and goals — its record must end right before its head.
 0.29.3: a match naming no opposing manager takes him from the season's other meetings with the club (Core/ManagerFill = the app's src/managerFill.ts), marked as such; a report naming the man replaces it.
 0.29.4: From the save — friendlies read "friendly · not kept"; minute differences name the players (save vs stored, on / off in the match page); an unnamed club ("club #N") with a stored match that day takes its name and is remembered.
+0.29.5: a change made in a break reads 45' / 90' (the recorder logged it on the ended period's clock — 48', 96'); stored ones are put right from the save, in the history and the app (save matches are sent once more).

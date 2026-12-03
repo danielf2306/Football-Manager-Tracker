@@ -28,9 +28,7 @@ namespace FMTrackerBridge
     /// </summary>
     public static class MatchParser
     {
-        private const int SlicesPerMinute = 240;
-        private static readonly int[] PeriodBase = { 0, 45, 90, 105 };
-        private static readonly int[] PeriodLength = { 45, 45, 15, 15 };
+        private const int SlicesPerMinute = MatchMinutes.SlicesPerMinute;
 
         public sealed class Result
         {
@@ -59,14 +57,9 @@ namespace FMTrackerBridge
             if (m.Opponent == "") res.Notes.Add("opponent name not found in commentary");
 
             // ── minutes ────────────────────────────────────────────────
-            var periodStarts = PeriodStarts(events);
-            int Minute(int slice)
-            {
-                var p = 0;
-                while (p + 1 < periodStarts.Count && slice >= periodStarts[p + 1]) p++;
-                var b = p < PeriodBase.Length ? PeriodBase[p] : PeriodBase[^1];
-                return b + (slice - periodStarts[p]) / SlicesPerMinute + 1;
-            }
+            var clock = events.Select(e => new MatchMinutes.Ev(e.TimeSlice, e.Kind, e.PlayerIds.Length)).ToList();
+            var periodStarts = MatchMinutes.PeriodStarts(clock);
+            int Minute(int slice) => MatchMinutes.Minute(periodStarts, slice);
 
             // ── who played ─────────────────────────────────────────────
             var squad = r.Players.Where(p => p.Team == ours).OrderBy(p => p.Order).ToList();
@@ -89,11 +82,14 @@ namespace FMTrackerBridge
             var bench = new HashSet<int>(squad.Select(p => p.Id).Where(id => !starters.Contains(id)));
             var subOn = new Dictionary<int, int>();
             var subOff = new Dictionary<int, int>();
-            foreach (var e in events)
+            for (var i = 0; i < events.Count; i++)
             {
+                var e = events[i];
                 var minute = Minute(e.TimeSlice);
                 if (IsSubEvent(e.Kind))
                 {
+                    // A change made in a break takes the next period's base (45 / 90 / 105).
+                    minute = MatchMinutes.SubMinute(clock, periodStarts, i);
                     var offs = e.PlayerIds.Where(onPitch.Contains).ToList();
                     var ons = e.PlayerIds.Where(id => bench.Contains(id) && !subOn.ContainsKey(id)).ToList();
                     foreach (var id in offs) { onPitch.Remove(id); subOff[id] = minute; }
@@ -219,27 +215,6 @@ namespace FMTrackerBridge
             return dto;
         }
 
-        /// <summary>Slice where each period starts: 0, then every kick-off that
-        /// isn't the restart owed to a goal. The match clock skips the break,
-        /// so a 45+2 goal and the second-half kick-off can be a minute apart —
-        /// timing can't tell them apart, pairing can.</summary>
-        private static List<int> PeriodStarts(List<MatchReading.EventRec> events)
-        {
-            var starts = new List<int> { 0 };
-            var restartsOwed = 0;
-            foreach (var e in events)
-            {
-                if (e.Kind == "EventGoalScored") { restartsOwed++; continue; }
-                if (e.Kind != "EventKickOff") continue;
-                if (restartsOwed > 0) { restartsOwed--; continue; }
-                // Guard against a stray kick-off event mid-half.
-                var p = starts.Count - 1;
-                var minLength = (p < PeriodLength.Length ? PeriodLength[p] : 15) * SlicesPerMinute * 3 / 4;
-                if (e.TimeSlice - starts[p] >= minLength) starts.Add(e.TimeSlice);
-            }
-            return starts;
-        }
-
         private static bool Near(List<MatchReading.EventRec> events, int slice, Func<string, bool> kind) =>
             events.Any(x => Math.Abs(x.TimeSlice - slice) <= SlicesPerMinute / 2 && kind(x.Kind));
 
@@ -254,9 +229,7 @@ namespace FMTrackerBridge
         /// EventDoubleSubstitution, EventTripleSubstitution(AtHalfTime),
         /// EventReplacingInjuredPlayer, EventSubbedOffPlayerOnHattrick, …
         /// plus an injured player leaving with no replacement.</summary>
-        private static bool IsSubEvent(string kind) =>
-            kind.Contains("Substitution") || kind.Contains("Replacing") || kind.Contains("SubbedOff")
-            || kind == "EventPlayerInjuredForcedOff";
+        private static bool IsSubEvent(string kind) => MatchMinutes.IsSubEvent(kind);
 
         private static bool IsMissedPenalty(string kind) =>
             kind.StartsWith("EventMissedPenalty") || kind.StartsWith("EventSavedPenalty") || kind == "EventSavesPenalty"

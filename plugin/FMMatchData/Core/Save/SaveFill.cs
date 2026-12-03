@@ -114,7 +114,7 @@ namespace FMMatchData.Core.Save
             }
 
             // ── players: minutes and FM ids on the stored ones, the rest added ──
-            int minutes = 0, ids = 0, added = 0;
+            int minutes = 0, ids = 0, added = 0, breaks = 0;
             var noAttribution = s.Players.Sum(p => p.Goals + p.Assists) == 0;
             foreach (var p in m.Players.Where(p => p.FmId > 0))
             {
@@ -141,7 +141,11 @@ namespace FMMatchData.Core.Save
                     sp.SubOff ??= p.SubOff;
                     minutes++;
                 }
-                else sp.Started ??= p.Started;
+                else
+                {
+                    sp.Started ??= p.Started;
+                    if (BreakChanges.Fix(sp, p.SubOn, p.SubOff)) breaks++;
+                }
                 if (sp.Red == null) { sp.Red = p.Red ? 1 : 0; sp.RedMinute ??= p.RedMinute; }
                 if (noAttribution && ours.Count > 0)
                 {
@@ -151,6 +155,7 @@ namespace FMMatchData.Core.Save
             }
             if (added > 0) filled.Add(added == 1 ? "a player" : $"{added} players");
             if (minutes > 0) filled.Add($"minutes for {minutes}");
+            if (breaks > 0) filled.Add(breaks == 1 ? "a change made at the break" : $"{breaks} changes made at the break");
             if (ids > 0) filled.Add($"FM ids for {ids}");
 
             // ── team numbers, crowd, ground, how it was settled ──
@@ -255,10 +260,12 @@ namespace FMMatchData.Core.Save
             return w;
         }
 
-        /// <summary>A short fingerprint of what the save says of a match (sent again only when it changes).</summary>
+        /// <summary>A short fingerprint of what the save says of a match (sent again only when it changes).
+        /// Versioned: 0.29.5 sends every match once more, so the app puts its changes made at the
+        /// break right (src/breakChanges.ts).</summary>
         public static string Hash(Dictionary<string, object?> wire)
         {
-            var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(wire)));
+            var bytes = SHA256.HashData(Encoding.UTF8.GetBytes("2|" + JsonSerializer.Serialize(wire)));
             return Convert.ToHexString(bytes, 0, 10).ToLowerInvariant();
         }
 
