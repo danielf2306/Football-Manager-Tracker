@@ -1411,6 +1411,28 @@ insensitive key) — so the card, team page and report all find the meetings.
   background thread by `Data.ReadSaveNow`; `[Save] Folder`). Fixtures:
   `plugin/FMMatchData.Tests/fixtures/save/`. `plugin/FmSaveSlim` is the
   research tool (copy small blocks / `--find` numbers across the save).
+  First run in the user's game: 43 matches read in 0.8 s.
+  **Phase B — filling in** (FM Match Data 0.29.0 / Bridge 0.13.0): "Fill
+  in from the save" (action `savefile.fill`, `Data.FillFromSave`) runs the
+  pure `Core/Save/SaveFill` over the last read: FILL-ONLY like every screen
+  (goals only when none are stored, else a missing assister; minutes /
+  start / subs / FM ids on stored players, the rest of the line-up added;
+  their scorers; passes / shots / possession into `teamStats`; crowd,
+  ground, extra time, pens). A match whose score isn't the stored one, or
+  whose own numbers don't add up, is left alone; a missing competitive
+  match is added (`source: "save"`, id `save-<date>-<row>`) — never a
+  friendly (the app keeps none) nor an opponent not yet named ("club #N").
+  Players take the name the history gives their FM id (`KnownNames`).
+  The same match, as the save says it (`SaveFill.Wire`, MatchDto fields +
+  `fm_team_stats`), goes to the app: FMD puts batches of 10 in AppDomain
+  `FMPlugins.SaveMatches.v1` (a `ConcurrentQueue<string>` the Bridge makes
+  at load; `AppHandoff.PublishSaveMatches`), the Bridge sends each to
+  `/api/plugin/matches` (`MatchCapture.ReportSaveMatches`), and
+  `processPluginMatches` fills / adds as for any plugin match — with
+  `source: "save"` ONE push for the read (`saveFillMessage`) instead of one
+  per match. `history.saveSent` keeps each match's fingerprint so a match
+  goes again only when the save says more; nothing is marked sent without
+  a Bridge to take it. Activity logs it "from the save".
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

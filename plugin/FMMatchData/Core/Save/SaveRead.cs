@@ -13,6 +13,7 @@ namespace FMMatchData.Core.Save
         public string Scorer = "";
         public int? ScorerFmId;
         public string? Assist;
+        public int? AssistFmId;
         public int Minute;
         public bool Penalty;
     }
@@ -26,6 +27,8 @@ namespace FMMatchData.Core.Save
         public bool Started;
         public int Minutes;
         public bool Red;
+        /// <summary>When he came on / went off (null = started / finished); the red card's minute.</summary>
+        public int? SubOn, SubOff, RedMinute;
     }
 
     /// <summary>One match of the club, everything the save gave for it.</summary>
@@ -112,10 +115,11 @@ namespace FMMatchData.Core.Save
             foreach (var g in f.Goals.Where(g => g.Counts))
             {
                 var s = P(g.Scorer);
+                var a2 = g.Assist is uint ad ? P(ad) : null;
                 m.Goals.Add(new SaveMatchGoal
                 {
                     Ours = g.Side == ourSide, Scorer = s?.Name ?? $"#{g.Scorer}", ScorerFmId = s?.FmId,
-                    Assist = g.Assist is uint a ? P(a)?.Name ?? $"#{a}" : null, Minute = g.Minute, Penalty = g.Kind == 2,
+                    Assist = g.Assist is uint a ? a2?.Name ?? $"#{a}" : null, AssistFmId = a2?.FmId, Minute = g.Minute, Penalty = g.Kind == 2,
                 });
             }
             int ours = m.Goals.Count(g => g.Ours), theirs = m.Goals.Count(g => !g.Ours);
@@ -127,7 +131,8 @@ namespace FMMatchData.Core.Save
                 foreach (var e in frame.Lineup.Where(e => e.Side == ourSide && e.Played))
                 {
                     var p = P(e.Dref);
-                    m.Players.Add(new SaveMatchPlayer { Name = p?.Name ?? $"#{e.Dref}", FmId = p?.FmId ?? 0, Shirt = e.Shirt, Started = e.Started, Minutes = e.Minutes(full), Red = e.Red != 0 });
+                    m.Players.Add(new SaveMatchPlayer { Name = p?.Name ?? $"#{e.Dref}", FmId = p?.FmId ?? 0, Shirt = e.Shirt, Started = e.Started, Minutes = e.Minutes(full), Red = e.Red != 0,
+                        SubOn = e.Started || e.On == 0 ? null : e.On, SubOff = e.Red == 0 && e.Off != 0 ? e.Off : null, RedMinute = e.Red != 0 ? e.Red : null });
                 }
             }
             m.Stats = stats.FirstOrDefault(s => s.Date == f.Date && s.OpponentRow == m.OpponentRow);

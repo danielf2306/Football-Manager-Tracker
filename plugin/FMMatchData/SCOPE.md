@@ -84,3 +84,4 @@ and without the server there's no model to write it. It stays in the web app.
 0.26.1: a list FM hasn't laid out yet (NaN height) is no longer swept; "Hapoel Hadera Givat Olga Shulem Schwarz" (FM27's whistle) keys as Hapoel Hadera.
 0.27.0: the Medical Centre's injured rows go to the app too (`AppHandoff.PublishInjuries`) — the app's Squad tab shows "Out injured" and marks injured players.
 0.28.0: reading the save file, phase A — Data → From the save reads the newest save (button) and shows each match of the season beside what the screens stored (same / new / differs) with what it would fill. Nothing written yet.
+0.29.0: reading the save file, phase B — "Fill in from the save" writes what the history lacks (fill-only: goals, minutes, the rest of the line-up, team numbers, crowd; missing competitive matches added) and hands the same to the app through FMTrackerBridge 0.13.0 (one push per read). Still by button; reading by itself on each autosave comes next.

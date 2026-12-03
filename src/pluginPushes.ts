@@ -159,6 +159,26 @@ export function matchEnrichedMessage(c: PushMatchContext, inboxId: number, descr
   };
 }
 
+/** Matches FM Match Data completed from the save file (0.29.0) — one push for
+ *  the whole read instead of one per match; tapping opens the plugin screen. */
+export function saveFillMessage(inboxId: number, completed: Array<{ opponent: string | null }>, added: number, teamColor: string | null): PushMessage | null {
+  if (completed.length === 0 && added === 0) return null;
+  const parts = [
+    completed.length > 0 && `${completed.length} match${completed.length === 1 ? '' : 'es'} completed`,
+    added > 0 && `${added} added`,
+  ].filter(Boolean).join(' · ');
+  const names = completed.map((c) => c.opponent).filter((n): n is string => !!n);
+  const list = names.length > 0 ? ` — vs ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` +${names.length - 3}` : ''}` : '';
+  return {
+    eventKey: `plugin_save_fill:${inboxId}`,
+    category: 'plugin_match_recorded',
+    title: `📂 From the save: ${parts}`,
+    body: `Minutes, goals and team numbers read from your FM save${list}.`,
+    data: { inboxId: String(inboxId) },
+    teamColor: teamColor ?? undefined,
+  };
+}
+
 /** FM's Player Stats screen added numbers to a match (one push per INS
  *  that added something — each tab of the screen brings more columns). */
 export function playerStatsAddedMessage(c: PushMatchContext, inboxId: number, players: number, added: number, ratings = 0): PushMessage {

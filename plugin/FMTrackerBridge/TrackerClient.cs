@@ -62,6 +62,9 @@ namespace FMTrackerBridge
             Enqueue("plugin/matches", batch.EventId, JsonSerializer.Serialize(batch, Json));
         }
 
+        /// <summary>Queues a batch of matches already serialised (FM Match Data's matches from the save).</summary>
+        public void EnqueueMatchesJson(string eventId, string json) => Enqueue("plugin/matches", eventId, json);
+
         /// <summary>Queues a payload for /api/plugin/events/{kind} (league_table, squad, transfers, discovery, raw).</summary>
         public void EnqueueEvent(string kind, string eventId, object payload)
         {

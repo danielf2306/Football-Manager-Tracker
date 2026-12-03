@@ -6,6 +6,7 @@ import {
   fmEventMessage,
   needsAttentionMessage,
   matchEnrichedMessage,
+  saveFillMessage,
   playerStatsAddedMessage,
   knockoutChangeMessage,
   tableUpdateMessage,
@@ -221,5 +222,18 @@ describe('repeatOppositionScorerMessage', () => {
   });
   it('stays quiet on a first meeting, even after a brace', () => {
     expect(repeatOppositionScorerMessage(c, { name: 'Varga', earlier: 0, minutes: [12, 70], penalties: 0 })).toBeNull();
+  });
+});
+
+describe('saveFillMessage', () => {
+  it('sums up a read of the save in one push', () => {
+    const m = saveFillMessage(7, [{ opponent: 'Maccabi Netanya' }, { opponent: 'Hapoel Hadera' }, { opponent: 'Beitar Jerusalem' }, { opponent: 'Bnei Sakhnin' }], 1, '#00a650')!;
+    expect(m.title).toBe('📂 From the save: 4 matches completed · 1 added');
+    expect(m.body).toContain('vs Maccabi Netanya, Hapoel Hadera, Beitar Jerusalem +1');
+    expect(m.data).toEqual({ inboxId: '7' });
+    expect(m.eventKey).toBe('plugin_save_fill:7');
+  });
+  it('stays quiet when the read changed nothing', () => {
+    expect(saveFillMessage(7, [], 0, null)).toBeNull();
   });
 });

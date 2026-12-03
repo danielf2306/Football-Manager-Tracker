@@ -11296,7 +11296,27 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
     if (found) enriched.push(await enrichExistingMatch(found.id, found.by, p.match, p.extras));
     else pending.push(p);
   }
-  if (enriched.length > 0) {
+  // FM Match Data's matches from the save file (0.29.0) come a season at a
+  // time: one push for the read, not one per completed match.
+  const fromSave = payload?.source === 'save';
+  if (enriched.length > 0 && fromSave) {
+    try {
+      const { saveFillMessage, loadPushMatchContext } = await import('./src/pluginPushes.js');
+      const { sendPush } = await import('./src/push.js');
+      const completed: Array<{ opponent: string | null }> = [];
+      let color: string | null = null;
+      for (const e of enriched) {
+        const added = e.matchFieldsFilled.length + e.playersUpdated + e.playersAdded.length + e.fmIdsLinked + e.minutesAdded + e.goalsAdded + (e.oppositionGoalsAdded ?? 0) + (e.assistsAdded ?? 0);
+        if (added === 0) continue;
+        const ctx = await loadPushMatchContext(db, e.matchId);
+        completed.push({ opponent: ctx?.opponent ?? null });
+        color ??= ctx?.teamColor ?? null;
+        if ((e.oppositionGoalsAdded ?? 0) > 0) await checkRepeatOppositionScorersAndPush(e.matchId);
+      }
+      const msg = saveFillMessage(inboxId, completed, pending.length, color);
+      if (msg) await sendPush(db, msg);
+    } catch (err: any) { console.warn('[plugin] save fill push failed:', err.message); }
+  } else if (enriched.length > 0) {
     try {
       const { matchEnrichedMessage, loadPushMatchContext } = await import('./src/pluginPushes.js');
       const { sendPush } = await import('./src/push.js');

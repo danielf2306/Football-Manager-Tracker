@@ -163,3 +163,107 @@ public class TrackerSaveViewTests
         finally { SaveReader.Last = null; }
     }
 }
+
+/// <summary>Phase B (0.29.0): what the save holds is written into the history fill-only and handed to the app.</summary>
+public class SaveFillTests
+{
+    private const int Haifa = 893, Netanya = 895;
+
+    private static SaveMatch Netanya2_1()
+    {
+        var path = Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData.Tests", "fixtures", "save");
+        byte[] fix;
+        using (var gz = new GZipStream(File.OpenRead(Path.Combine(path, "fix_man-maccabi-haifa-2026-27.bin.gz")), CompressionMode.Decompress))
+        using (var ms = new MemoryStream()) { gz.CopyTo(ms); fix = ms.ToArray(); }
+        var f = SaveFixtures.Of(fix, Haifa).Single(x => x.Date == "2027-04-03");
+        var frame = SaveMatchFrames.Of(File.ReadAllBytes(Path.Combine(path, "match_stats_cfg-netanya-hadera.zst")), Haifa)[0];
+        using var s = new MemoryStream(File.ReadAllBytes(Path.Combine(path, "game_db-netanya-hadera.bin")));
+        return SaveReader.Build(f, frame, SaveTeamStats.Scan(s, Haifa), Haifa, row => row == Netanya ? "Maccabi Netanya" : null);
+    }
+
+    private static StoredMatch Stored() => new()
+    {
+        Id = "fm-1", SaveKey = "s1", Club = "Maccabi Haifa", Competition = "Ligat Ha'Al",
+        Date = "2027-04-03", Opponent = "Maccabi Netanya", Venue = "away", GoalsFor = 2, GoalsAgainst = 1,
+        Goals = new List<StoredGoal> { new() { Scorer = "Neta Lavi", Minute = 71 }, new() { Scorer = "Saba", Assist = "Brazão", Minute = 75 } },
+        Players = new List<StoredPlayer>
+        {
+            new() { Name = "Glazer", FmId = 42058059, Minutes = 90, Rating = 7.1 },
+            new() { Name = "Jebara" },   // from a report: no FM id, no minutes
+        },
+    };
+
+    [Fact]
+    public void AStoredMatchIsOnlyCompletedNeverChanged()
+    {
+        var m = Netanya2_1();
+        var s = Stored();
+        var filled = SaveFill.Apply(s, m, new Dictionary<int, string> { [42058059] = "Glazer" });
+
+        var jebara = s.Players.Single(p => p.Name == "Jebara");
+        Assert.Equal((2000130356, 45, false), (jebara.FmId, jebara.Minutes, jebara.Started));
+        Assert.Equal(16, s.Players.Count);                        // the rest of the line-up added
+        Assert.Equal(7.1, s.Players[0].Rating);                   // what was stored stays
+        Assert.Equal("Brazão", s.Goals![1].Assist);               // not the save's "Pedro Brazão"
+        Assert.Equal(2, s.Goals.Count);
+        Assert.Equal(589, s.TeamStats!.Us["passesAttempted"]);
+        Assert.Equal(42, s.TeamStats.Them["possession"]);
+        Assert.Equal(6965, s.Attendance);
+        Assert.Equal("Miriam Stadium (Netanya)", s.Stadium);
+        Assert.Contains("team numbers", filled);
+        Assert.Contains("save", s.Reads!);
+
+        // A second fill adds nothing.
+        Assert.Empty(SaveFill.Apply(s, m, new Dictionary<int, string>()));
+    }
+
+    [Fact]
+    public void AMatchWithAnotherScoreIsLeftAlone()
+    {
+        var s = Stored();
+        s.GoalsFor = 3;
+        Assert.Empty(SaveFill.Apply(s, Netanya2_1(), new Dictionary<int, string>()));
+        Assert.Equal(2, s.Players.Count);
+    }
+
+    [Fact]
+    public void AMissingMatchIsAddedUnderTheHistorysNames()
+    {
+        var m = Netanya2_1();
+        var made = SaveFill.NewMatch(m, "Maccabi Haifa", "s1", new Dictionary<int, string> { [42029692] = "Saba" })!;
+        Assert.Equal(("save-2027-04-03-895", "Ligat Ha'Al", "2026/27", "save"), (made.Id, made.Competition, made.Season, made.Source));
+        Assert.Equal(new[] { "Neta Lavi", "Saba" }, made.Goals!.Select(g => g.Scorer));
+        Assert.Equal(1, made.Players.Single(p => p.Name == "Saba").Goals);
+        Assert.Equal(16, made.Players.Count);
+
+        m.Friendly = true;
+        Assert.Null(SaveFill.NewMatch(m, "Maccabi Haifa", "s1", new Dictionary<int, string>()));
+        m.Friendly = false;
+        m.Opponent = "club #895";
+        Assert.Null(SaveFill.NewMatch(m, "Maccabi Haifa", "s1", new Dictionary<int, string>()));
+    }
+
+    [Fact]
+    public void TheAppGetsEachMatchOnceUntilTheSaveSaysMore()
+    {
+        var h = new History();
+        h.Matches.Add(Stored());
+        var read = new SaveReadResult();
+        read.Matches.Add(Netanya2_1());
+
+        var (results, forApp) = SaveFill.Run(h, "s1", "Maccabi Haifa", read);
+        Assert.Single(results);
+        Assert.False(results[0].Created);
+        var wire = Assert.Single(forApp).Wire;
+        Assert.Equal("Maccabi Netanya", wire["opponent"]);
+        Assert.Equal("Ligat Ha'Al", wire["competition"]);
+        var players = (List<Dictionary<string, object?>>)wire["players"]!;
+        Assert.Contains(players, p => (string?)p["name"] == "Glazer" && (int?)p["minutes_played"] == 90);
+        Assert.NotNull(wire["fm_team_stats"]);
+
+        SaveFill.MarkSent(h, forApp.Select(x => x.Key));
+        var again = SaveFill.Run(h, "s1", "Maccabi Haifa", read);
+        Assert.Empty(again.Results);
+        Assert.Empty(again.ForApp);
+    }
+}
