@@ -82,6 +82,9 @@ namespace FMMatchData
                 repaired = true;
                 if (folded > 0) Plugin.Log.LogInfo($"Matches: {folded} copies made from a report folded into the recorded match");
             }
+            // 0.29.3: a match naming no manager takes him from the season's other meetings with the club.
+            var managers = ManagerFill.Apply(History);
+            if (managers > 0) { repaired = true; Plugin.Log.LogInfo($"Matches: {managers} given their opposing manager from the season's other meetings with the club"); }
             if (repaired) { try { Store.Save(History, HistoryPath); } catch { } }
             LoadCompetitions();
             LoadClubColors();
@@ -582,6 +585,7 @@ namespace FMMatchData
                     return new Core.Tracker.ActionResult { Message = "The read is of another save — read it again", Tone = "neg" };
                 (results, forApp) = Core.Save.SaveFill.Run(History, save.Key, save.Club.Length > 0 ? save.Club : club, read);
                 foreach (var r in results) DataFixes.ApplyAliases(History, r.Match);
+                if (results.Count > 0) ManagerFill.Apply(History);
                 handed = AppHandoff.PublishSaveMatches(forApp);
                 if (handed) Core.Save.SaveFill.MarkSent(History, forApp.Select(x => x.Key));
             }

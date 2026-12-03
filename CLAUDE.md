@@ -1450,6 +1450,17 @@ insensitive key) — so the card, team page and report all find the meetings.
   wrote on match day before kick-off has no record for that fixture, and
   the nearest "01 1f" (another club's 2-1) made our unplayed 2-0 against
   Hapoel Tel Aviv look "played, unsure" (nothing was filled or sent).
+  0.29.3 / server: a match with no opposing manager (read from the save,
+  or recorded at the whistle without its report) takes him from the
+  season's other meetings with that club — the one just before and just
+  after: either alone, or both the same man; two different men leave it
+  empty (pure `managerFillPlan`, `src/managerFill.ts`; C#
+  `Core/ManagerFill`, keep alike). Marked `matches.manager_inferred` /
+  `StoredMatch.ManagerInferred`: never a source for another match, kept up
+  to date, and replaced by a report naming the man (`enrichExistingMatch`,
+  `MatchMerge`) or an edit. `fillManagersFromMeetings()` runs at boot and
+  after each plugin batch / upload; the match sheet and the Tracker mark
+  such a name "from the other meetings this season".
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

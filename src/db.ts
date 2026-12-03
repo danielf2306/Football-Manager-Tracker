@@ -1237,6 +1237,8 @@ const SQLITE_MIGRATIONS = [
   { sql: 'ALTER TABLE matches ADD COLUMN extra_time INTEGER', label: 'matches_extra_time' },
   { sql: 'ALTER TABLE matches ADD COLUMN pens_for INTEGER', label: 'matches_pens_for' },
   { sql: 'ALTER TABLE matches ADD COLUMN pens_against INTEGER', label: 'matches_pens_against' },
+  // 1 = opponent_manager came from the season's other meetings (src/managerFill.ts).
+  { sql: 'ALTER TABLE matches ADD COLUMN manager_inferred INTEGER', label: 'matches_manager_inferred' },
   {
     sql: `CREATE TABLE IF NOT EXISTS player_injuries (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2787,6 +2789,8 @@ export async function initPgDb(): Promise<Db> {
     'ALTER TABLE matches ADD COLUMN IF NOT EXISTS extra_time INTEGER',
     'ALTER TABLE matches ADD COLUMN IF NOT EXISTS pens_for INTEGER',
     'ALTER TABLE matches ADD COLUMN IF NOT EXISTS pens_against INTEGER',
+    // 1 = opponent_manager came from the season's other meetings (src/managerFill.ts).
+    'ALTER TABLE matches ADD COLUMN IF NOT EXISTS manager_inferred INTEGER',
   ]) {
     try { await db.run(stmt); } catch (e: any) {
       if (!e.message?.includes('already exists')) console.warn('[db] PG migration warning:', e.message);
