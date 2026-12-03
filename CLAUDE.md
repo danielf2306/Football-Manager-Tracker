@@ -1445,6 +1445,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   day with the same score — through `foldMatchInto()` (shared with
   `foldReportTwinMatches`; fill-only, minutes / subs included). The
   plugin screen names a save batch's completed / added / left-alone matches.
+  0.29.2: a fixture's record is only the "01 1f" one whose goal rows end
+  exactly `SaveFixtures.RecordGap` (12) bytes before its head — a save FM
+  wrote on match day before kick-off has no record for that fixture, and
+  the nearest "01 1f" (another club's 2-1) made our unplayed 2-0 against
+  Hapoel Tel Aviv look "played, unsure" (nothing was filled or sent).
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,
