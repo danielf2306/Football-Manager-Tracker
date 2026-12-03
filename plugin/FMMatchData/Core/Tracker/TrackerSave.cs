@@ -16,7 +16,7 @@ namespace FMMatchData.Core.Tracker
     {
         private static readonly CultureInfo Ci = CultureInfo.InvariantCulture;
 
-        private static string StatusLabel(string s) => s switch { "same" => "✓ same", "new" => "new to us", "differs" => "differs", _ => "unsure" };
+        private static string StatusLabel(string s) => s switch { "same" => "✓ same", "new" => "new to us", "friendly" => "friendly · not kept", "differs" => "differs", _ => "unsure" };
         private static string? StatusTone(string s) => s switch { "same" => "pos", "new" => "gold", "differs" => "neg", _ => "muted" };
 
         private static void FromSaveView(TrackerPage page, Ctx c)
@@ -47,7 +47,7 @@ namespace FMMatchData.Core.Tracker
             } }));
             var tiles = new Block { Kind = "tiles" };
             tiles.Tiles.Add(new Tile { Label = "Matches", Value = rows.Count.ToString(Ci) });
-            foreach (var st in new[] { "same", "new", "differs", "unsure" })
+            foreach (var st in new[] { "same", "new", "friendly", "differs", "unsure" })
             {
                 var n = rows.Count(r => r.cmp.Status == st);
                 if (n > 0 || st == "same") tiles.Tiles.Add(new Tile { Label = StatusLabel(st), Value = n.ToString(Ci), Tone = StatusTone(st) });
@@ -107,9 +107,15 @@ namespace FMMatchData.Core.Tracker
             }
             if (m.Players.Count > 0)
             {
-                var t = new Block { Kind = "table", Title = "Our players (the save)", Columns = { new Column { Title = "#", Width = 40, Numeric = true }, new Column { Title = "Player" }, new Column { Title = "", Width = 60 }, new Column { Title = "Min", Width = 110, Numeric = true } } };
+                var t = new Block { Kind = "table", Title = "Our players (the save)", Columns = { new Column { Title = "#", Width = 40, Numeric = true }, new Column { Title = "Player" }, new Column { Title = "", Width = 90 }, new Column { Title = "Min", Width = 110, Numeric = true }, new Column { Title = "Stored", Width = 80, Numeric = true } } };
+                var storedMatch = cmp.Stored;
                 foreach (var p in m.Players.OrderByDescending(p => p.Started).ThenByDescending(p => p.Minutes))
-                    t.Rows.Add(new TableRowView { Cells = { p.Shirt > 0 ? p.Shirt.ToString(Ci) : "", p.Name, p.Started ? "" : "sub", p.Minutes.ToString(Ci) + (p.Red ? " (sent off)" : "") } });
+                {
+                    // When he came on / went off, and the minutes the screens stored — so a "minutes" difference can be judged.
+                    var when = p.Started ? (p.SubOff != null ? $"off {p.SubOff}'" : "") : p.SubOn != null ? $"on {p.SubOn}'" : "sub";
+                    var sp = storedMatch?.Players.FirstOrDefault(x => x.FmId == p.FmId && p.FmId > 0) ?? storedMatch?.Players.FirstOrDefault(x => x.FmId == null && SaveCompare.SameName(x.Name, p.Name));
+                    t.Rows.Add(new TableRowView { Cells = { p.Shirt > 0 ? p.Shirt.ToString(Ci) : "", p.Name, when, p.Minutes.ToString(Ci) + (p.Red ? " (sent off)" : ""), sp?.Minutes?.ToString(Ci) ?? "" } });
+                }
                 page.Blocks.Add(t);
             }
             if (m.Problems.Count > 0) page.Blocks.Add(Block.Note_("Unsure", "The save's own numbers don't add up here, so nothing of this match is filled in: " + string.Join("; ", m.Problems)));

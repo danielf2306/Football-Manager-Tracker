@@ -155,6 +155,36 @@ public class SaveReadTests
         Assert.Contains(c.Differences, x => x.Contains("75' Dia Saba"));
 
         Assert.Equal("new", SaveCompare.Compare(m, null).Status);
+        // A friendly the history doesn't have is never added — not "new to us".
+        var friendly = SaveCompare.Compare(new SaveMatch { Date = m.Date, Opponent = "Hapoel Nof HaGalil", Friendly = true, GoalsFor = 2, GoalsAgainst = 0 }, null);
+        Assert.Equal("friendly", friendly.Status);
+        Assert.Empty(friendly.WouldFill);
+    }
+
+    [Fact]
+    public void MinutesThatDifferNameThePlayer()
+    {
+        var m = new SaveMatch { Date = "2027-01-16", Opponent = "Hapoel Petah Tikva", GoalsFor = 0, GoalsAgainst = 0,
+            Players = { new SaveMatchPlayer { Name = "Omri Glazer", FmId = 7, Minutes = 78, Started = true, SubOff = 78 } } };
+        var s = new StoredMatch { Date = "2027-01-16", Opponent = "Hapoel Petah Tikva", Players = { new StoredPlayer { Name = "Glazer", FmId = 7, Minutes = 90 } } };
+        var c = SaveCompare.Compare(m, s);
+        Assert.Equal("differs", c.Status);
+        Assert.Contains(c.Differences, d => d == "minutes: Omri Glazer 90' stored, 78' in the save");
+    }
+
+    [Fact]
+    public void AnUnnamedClubTakesTheNameOfItsStoredMatchOfTheDay()
+    {
+        var read = new List<SaveMatch>
+        {
+            new SaveMatch { Date = "2027-01-20", Opponent = "club #35317", OpponentRow = 35317 },
+            new SaveMatch { Date = "2026-07-22", Opponent = "club #17672", OpponentRow = 17672, Friendly = true },
+        };
+        var stored = new[] { new StoredMatch { Date = "2027-01-20", Opponent = "Maccabi Bnei Reineh" } };
+        var learnt = SaveCompare.NameFromStored(read, stored);
+        Assert.Equal(new[] { (35317, "Maccabi Bnei Reineh") }, learnt);
+        Assert.Equal("Maccabi Bnei Reineh", read[0].Opponent);
+        Assert.Equal("club #17672", read[1].Opponent);
     }
 
     [Theory]

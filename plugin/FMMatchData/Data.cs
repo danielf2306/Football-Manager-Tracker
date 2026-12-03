@@ -545,6 +545,18 @@ namespace FMMatchData
                 try
                 {
                     var r = Core.Save.SaveReader.Read(path, row.Value, since, names);
+                    if (r.Ok && save != null)
+                    {
+                        // "club #35317": a club the history couldn't name, whose match is stored that
+                        // day — it takes the stored name, remembered for later reads (0.29.3).
+                        List<StoredMatch> stored;
+                        lock (Gate) stored = History.Matches.Where(m => m.SaveKey == save.Key).ToList();
+                        foreach (var (clubRow, name) in Core.Save.SaveCompare.NameFromStored(r.Matches, stored))
+                        {
+                            LearnClubRow(name, clubRow);
+                            Plugin.Log.LogInfo($"[save] club row {clubRow} is {name} (its match of the day is stored)");
+                        }
+                    }
                     Core.Save.SaveReader.Last = r;
                     Core.Save.SaveReader.LastSaveKey = save?.Key;
                     if (r.Ok)

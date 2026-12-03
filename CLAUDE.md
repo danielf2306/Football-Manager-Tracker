@@ -1461,6 +1461,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   `MatchMerge`) or an edit. `fillManagersFromMeetings()` runs at boot and
   after each plugin batch / upload; the match sheet and the Tracker mark
   such a name "from the other meetings this season".
+  0.29.4 (the user's From the save page): a friendly the history lacks
+  reads "friendly · not kept", not "new to us"; a minutes difference names
+  each player ("minutes: X 90' stored, 78' in the save") and the save
+  match's player table shows on / off and the stored minutes beside the
+  save's; a club the history couldn't name ("club #35317") whose match of
+  that day IS stored takes its name and the row is remembered
+  (`SaveCompare.NameFromStored` → `Data.LearnClubRow`).
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,
