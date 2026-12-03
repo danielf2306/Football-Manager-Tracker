@@ -563,11 +563,48 @@ namespace FMMatchData
             return new Core.Tracker.ActionResult { Message = $"Reading {file} — about a minute", Tone = "muted" };
         }
 
+        /// <summary>
+        /// The Tracker's "Fill in from the save" (0.29.0, phase B): the last read's matches written into
+        /// the history fill-only (Core/Save/SaveFill) and handed to FMTrackerBridge for the app.
+        /// </summary>
+        public static Core.Tracker.ActionResult FillFromSave(string club, string? today)
+        {
+            var read = Core.Save.SaveReader.Last;
+            if (read == null || !read.Ok) return new Core.Tracker.ActionResult { Message = "Read the save first", Tone = "muted" };
+            if (HeadToHead.MatchRunning) return new Core.Tracker.ActionResult { Message = "Not during a match — after it", Tone = "muted" };
+            List<Core.Save.SaveFillResult> results;
+            List<(string Key, Dictionary<string, object?> Wire)> forApp;
+            bool handed;
+            lock (Gate)
+            {
+                var save = SaveFor(club, today, create: false);
+                if (save == null || save.Key != Core.Save.SaveReader.LastSaveKey)
+                    return new Core.Tracker.ActionResult { Message = "The read is of another save — read it again", Tone = "neg" };
+                (results, forApp) = Core.Save.SaveFill.Run(History, save.Key, save.Club.Length > 0 ? save.Club : club, read);
+                foreach (var r in results) DataFixes.ApplyAliases(History, r.Match);
+                handed = AppHandoff.PublishSaveMatches(forApp);
+                if (handed) Core.Save.SaveFill.MarkSent(History, forApp.Select(x => x.Key));
+            }
+            int created = results.Count(r => r.Created), filled = results.Count(r => !r.Created);
+            if (results.Count > 0 || (handed && forApp.Count > 0)) Persist();
+            foreach (var r in results)
+                Plugin.Log.LogInfo($"[save] {(r.Created ? "added" : "filled")} {Line(r.Match)}{(r.Created ? "" : ": " + string.Join(", ", r.Filled))}");
+            var app = forApp.Count == 0 ? "" : handed ? $"; {forApp.Count} sent to the app" : "; not sent to the app (FMTrackerBridge 0.13.0+ isn't here)";
+            Plugin.Log.LogInfo($"[save] filled from the save: {created} added, {filled} completed{app}");
+            if (results.Count == 0)
+                return new Core.Tracker.ActionResult { Message = "Nothing to fill — the history already has what the save holds" + app, Tone = "muted" };
+            var detail = string.Join(" · ", new[] { created > 0 ? $"{created} added" : null, filled > 0 ? $"{filled} completed" : null }.Where(x => x != null));
+            NoteActivity("Filled from the save", detail + app, "pos", "save");
+            Toasts.Show("Filled from the save", detail, "pos");
+            return new Core.Tracker.ActionResult { Message = $"Filled from the save: {detail}{app}", Tone = "pos", Changed = true };
+        }
+
         /// <summary>A Tracker button (edit, delete, merge, Hall of Fame …) on the save FM is playing; saved when it changed something.</summary>
         public static Core.Tracker.ActionResult RunAction(string club, string? today, string action, IDictionary<string, string> fields)
         {
             Core.Tracker.ActionResult r;
             if (action == "savefile.read") return ReadSaveNow(club, today);
+            if (action == "savefile.fill") return FillFromSave(club, today);
             lock (Gate)
             {
                 var save = SaveFor(club, today, create: false);

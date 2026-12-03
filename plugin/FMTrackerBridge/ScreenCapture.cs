@@ -41,6 +41,8 @@ namespace FMTrackerBridge
         // FM Match Data hands the screens it read by itself here (FMMatchData/AppHandoff.cs —
         // keep the name and the shape alike): [why, line, line …], lines cut to LineFilter.
         private const string HandoffSlot = "FMPlugins.AppScreens.v1";
+        /// <summary>0.13.0: matches FM Match Data read from the save file (FMMatchData/AppHandoff.cs PublishSaveMatches) — this plugin makes the queue.</summary>
+        private const string SaveSlot = "FMPlugins.SaveMatches.v1";
         private static DateTime _nextHandoff;
 
         private sealed class Pending
@@ -153,6 +155,10 @@ namespace FMTrackerBridge
                 return;
             }
             harmony.Patch(update, postfix: new HarmonyMethod(typeof(ScreenCapture).GetMethod(nameof(OnUpdate), BindingFlags.Static | BindingFlags.NonPublic)));
+            if (FromMatchData)
+                lock (typeof(AppDomain))
+                    if (AppDomain.CurrentDomain.GetData(SaveSlot) is not System.Collections.Concurrent.ConcurrentQueue<string>)
+                        AppDomain.CurrentDomain.SetData(SaveSlot, new System.Collections.Concurrent.ConcurrentQueue<string>());
             Plugin.Log.LogInfo($"Screen capture armed (auto-send after matches: {AutoSend}, send on key: {SendOnKey}, what FM Match Data reads by itself: {FromMatchData})");
         }
 
@@ -252,6 +258,8 @@ namespace FMTrackerBridge
                     }
                     Send(lines, match, "fmd-" + item[0]);
                 }
+                if (AppDomain.CurrentDomain.GetData(SaveSlot) is System.Collections.Concurrent.ConcurrentQueue<string> saved)
+                    while (saved.TryDequeue(out var json)) MatchCapture.ReportSaveMatches(json);
             }
             catch (Exception e) { Plugin.Log.LogError("Sending what FM Match Data read failed (game unaffected): " + e.Message); }
         }

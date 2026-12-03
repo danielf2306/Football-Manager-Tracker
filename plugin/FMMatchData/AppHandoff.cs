@@ -91,6 +91,34 @@ namespace FMMatchData
         }
 
         /// <summary>
+        /// Matches read from the save file for the app (0.29.0): FMTrackerBridge (0.13.0+) puts a
+        /// ConcurrentQueue&lt;string&gt; in this slot when it loads; each item is one batch for
+        /// /api/plugin/matches as JSON — {"eventId", "source": "save", "matches": [...]} — and the Bridge
+        /// adds the save's name and sends it. False when no Bridge took them (then they aren't marked sent).
+        /// </summary>
+        internal const string SaveSlot = "FMPlugins.SaveMatches.v1";
+
+        internal static bool PublishSaveMatches(IReadOnlyList<(string Key, Dictionary<string, object?> Wire)> matches)
+        {
+            if (matches.Count == 0) return true;
+            try
+            {
+                if (AppDomain.CurrentDomain.GetData(SaveSlot) is not ConcurrentQueue<string> q) return false;
+                for (var i = 0; i < matches.Count; i += 10)
+                {
+                    var part = matches.Skip(i).Take(10).ToList();
+                    var id = "save-" + Hash(part.Select(x => x.Key).ToList()).ToString("x16");
+                    q.Enqueue(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
+                    {
+                        ["eventId"] = id, ["source"] = "save", ["matches"] = part.Select(x => x.Wire).ToList(),
+                    }));
+                }
+                return true;
+            }
+            catch (Exception e) { Failed(e); return false; }
+        }
+
+        /// <summary>
         /// FMTrackerBridge uploads the pictures the web app lacks (0.26.0): it asks the index of FM's
         /// graphics folder through this lookup, kept in AppDomain data — ("face", "<FM id>") or
         /// ("crest", "<club name>") → the picture's file, or null; ("ready", "") → "1" once the index is built.

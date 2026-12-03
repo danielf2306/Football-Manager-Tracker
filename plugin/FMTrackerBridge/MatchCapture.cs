@@ -51,6 +51,27 @@ namespace FMTrackerBridge
             Plugin.Log.LogInfo($"Queued {match.MatchDate} vs {match.Opponent} {match.GoalsFor}-{match.GoalsAgainst} ({match.Players.Count} players)");
         }
 
+        /// <summary>
+        /// 0.13.0: a batch of matches FM Match Data read from the save file ({"eventId", "source": "save",
+        /// "matches": [...]}, FMMatchData/Core/Save/SaveFill.Wire) — sent to /api/plugin/matches as it is,
+        /// with this plugin's save name; the app adds the missing ones and fills the rest, fill-only.
+        /// </summary>
+        public static void ReportSaveMatches(string json)
+        {
+            if (Client == null) return;
+            try
+            {
+                var node = System.Text.Json.Nodes.JsonNode.Parse(json)?.AsObject();
+                if (node == null || node["eventId"]?.GetValue<string>() is not { Length: > 0 } eventId) return;
+                if (!string.IsNullOrWhiteSpace(SaveName)) node["save"] = SaveName;
+                node["capturedAt"] = DateTime.UtcNow.ToString("o");
+                var count = node["matches"]?.AsArray().Count ?? 0;
+                Client.EnqueueMatchesJson(eventId, node.ToJsonString());
+                Plugin.Log.LogInfo($"Queued {count} match(es) read from the save for the app");
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Matches from the save not sent: " + e.Message); }
+        }
+
         /// <summary>Queues a screen's binding lines for /api/plugin/screens —
         /// with the match recorded at the final whistle when the screen is
         /// its Full-Time Report (the server completes it with the ratings).</summary>

@@ -9,7 +9,8 @@ namespace FMMatchData.Core.Tracker
     /// <summary>
     /// Data → From the save (0.28.0, phase A): the club's matches as the save file tells them, each
     /// beside what the screens stored — the same, new to us, or different — and what the save would
-    /// fill in. Nothing is written; the "Read the save now" button reads the newest save again.
+    /// fill in. "Read the save now" reads the newest save again; 0.29.0 (phase B): "Fill in from the
+    /// save" writes what the history lacks, fill-only (SaveFill), and hands it to the app.
     /// </summary>
     public static partial class TrackerBuilder
     {
@@ -24,7 +25,7 @@ namespace FMMatchData.Core.Tracker
             var button = new Line
             {
                 Text = "Read your save",
-                Sub = "The newest save in FM's games folder — your matches of the season, read in the background (about a minute). Nothing is changed: this page only shows what the save holds beside what the screens stored.",
+                Sub = "The newest save in FM's games folder — your matches of the season, read in the background. Reading changes nothing: this page shows what the save holds beside what the screens stored.",
                 Actions = { Act(read == null ? "Read the save now" : "Read it again", "savefile.read", "pos") },
             };
             page.Blocks.Add(Block.Lines_("From the save", new[] { button }));
@@ -33,6 +34,17 @@ namespace FMMatchData.Core.Tracker
 
             var stored = c.All;
             var rows = read.Matches.Select(m => (m, cmp: SaveCompare.Compare(m, SaveCompare.Find(stored, m)))).ToList();
+            var fillable = rows.Count(r => SaveFill.Usable(r.m) && (r.cmp.Stored == null
+                ? !r.m.Friendly && !string.IsNullOrWhiteSpace(r.m.Competition)
+                : r.cmp.WouldFill.Count > 0 && r.cmp.Stored.GoalsFor == r.m.GoalsFor && r.cmp.Stored.GoalsAgainst == r.m.GoalsAgainst));
+            page.Blocks.Add(Block.Lines_("", new[] { new Line
+            {
+                Text = fillable > 0 ? $"Fill in from the save — {fillable} match{(fillable == 1 ? "" : "es")}" : "Nothing to fill in",
+                Sub = "Only what's missing is added — a stored value is never changed. A missing match is added (friendlies aren't), "
+                    + "and a match whose score or own numbers don't agree is left alone. The same goes to the web app through FMTrackerBridge.",
+                Tone = fillable > 0 ? "gold" : "muted",
+                Actions = { Act("Fill in from the save", "savefile.fill", fillable > 0 ? "pos" : "muted") },
+            } }));
             var tiles = new Block { Kind = "tiles" };
             tiles.Tiles.Add(new Tile { Label = "Matches", Value = rows.Count.ToString(Ci) });
             foreach (var st in new[] { "same", "new", "differs", "unsure" })
@@ -76,7 +88,7 @@ namespace FMMatchData.Core.Tracker
             if (cmp.Differences.Count > 0)
                 page.Blocks.Add(Block.Lines_("Not like the stored match", cmp.Differences.Select(d => new Line { Text = d, Tone = "neg" })));
             if (cmp.WouldFill.Count > 0)
-                page.Blocks.Add(Block.Lines_("The save has, the stored match doesn't (phase B would add it)", cmp.WouldFill.Select(d => new Line { Text = d, Tone = "gold" })));
+                page.Blocks.Add(Block.Lines_("The save has, the stored match doesn't (Fill in from the save adds it)", cmp.WouldFill.Select(d => new Line { Text = d, Tone = "gold" })));
             if (m.Goals.Count > 0)
                 page.Blocks.Add(Block.Lines_("Goals", m.Goals.Select(g => new Line
                 {
@@ -100,7 +112,7 @@ namespace FMMatchData.Core.Tracker
                     t.Rows.Add(new TableRowView { Cells = { p.Shirt > 0 ? p.Shirt.ToString(Ci) : "", p.Name, p.Started ? "" : "sub", p.Minutes.ToString(Ci) + (p.Red ? " (sent off)" : "") } });
                 page.Blocks.Add(t);
             }
-            if (m.Problems.Count > 0) page.Blocks.Add(Block.Note_("Unsure", "The save's own numbers don't add up here, so phase B won't use this match: " + string.Join("; ", m.Problems)));
+            if (m.Problems.Count > 0) page.Blocks.Add(Block.Note_("Unsure", "The save's own numbers don't add up here, so nothing of this match is filled in: " + string.Join("; ", m.Problems)));
             return true;
         }
     }
