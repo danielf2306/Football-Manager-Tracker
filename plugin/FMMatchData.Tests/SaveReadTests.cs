@@ -260,6 +260,8 @@ public class SaveFillTests
         var players = (List<Dictionary<string, object?>>)wire["players"]!;
         Assert.Contains(players, p => (string?)p["name"] == "Glazer" && (int?)p["minutes_played"] == 90);
         Assert.NotNull(wire["fm_team_stats"]);
+        // A match recorded at the whistle carries FM's id, so the app finds its copy by it.
+        Assert.Equal("1", wire["fm_match_id"]);
 
         SaveFill.MarkSent(h, forApp.Select(x => x.Key));
         var again = SaveFill.Run(h, "s1", "Maccabi Haifa", read);

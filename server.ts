@@ -67,7 +67,7 @@ import { REAL_H2H_SEED } from './src/realH2hSeed.ts';
 import { renderRealH2hPage, REAL_H2H_PAGE_SCRIPT, type EditorData, type EditorClub } from './src/realH2hPage.ts';
 import { predictMatch, nearMilestones, describeMilestone, type MatchPrediction, type NearMilestone } from './src/matchPrediction.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
-import { findExistingMatch, reportTwinPlan, shortOpponentName, type TwinMatchRow, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
+import { findExistingMatch, placeSaveMatch, saveCopyPlan, type SaveCopyRow, reportTwinPlan, shortOpponentName, type TwinMatchRow, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
 import { shootoutOf } from './src/matchDecided.ts';
 import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, applyNameAliases, resolvedPlayerName, sanitizeOppositionPlayers, PLUGIN_KINDS, learnCompetitionNames, nameCompetitionsFromIds, foreignMatchCheck, applySaveNames, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { goalDetails, playerEventStats, sanitizeEventStats } from './src/matchEventStats.ts';
@@ -11283,22 +11283,35 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
   // save, so back-filling last season's matches finds them too.
   const existingRows = await saveMatchRows(seasonId);
 
+  // FM Match Data's matches from the save file (0.29.0) come a season at a
+  // time: one push for the read, not one per completed match.
+  const fromSave = payload?.source === 'save';
   const pending: typeof all = [];
   const enriched: EnrichSummary[] = [];
+  const skipped: Array<{ opponent: string; date: string | null; score: string; reason: string }> = [];
   for (const p of all) {
-    const found = findExistingMatch({
+    const cand = {
       fmMatchId: p.extras.fmMatchId,
       date: (p.match.match_date as string) ?? null,
       goalsFor: Number(p.match.goals_for) || 0,
       goalsAgainst: Number(p.match.goals_against) || 0,
       oppKey: canonOpp(p.match.opponent as string),
-    }, existingRows);
-    if (found) enriched.push(await enrichExistingMatch(found.id, found.by, p.match, p.extras));
-    else pending.push(p);
+    };
+    const found = findExistingMatch(cand, existingRows);
+    if (found) { enriched.push(await enrichExistingMatch(found.id, found.by, p.match, p.extras)); continue; }
+    if (fromSave) {
+      // A club plays once a day: the save's match is the one the app has on
+      // that day, under another spelling — never a second copy.
+      const place = placeSaveMatch(cand, existingRows);
+      if (place.kind === 'existing') { enriched.push(await enrichExistingMatch(place.id, 'date_score_opponent', p.match, p.extras)); continue; }
+      if (place.kind === 'skip') {
+        console.log(`[plugin] save match vs ${p.match.opponent} (${cand.date}) left alone: ${place.reason}`);
+        skipped.push({ opponent: String(p.match.opponent ?? ''), date: cand.date, score: `${cand.goalsFor}-${cand.goalsAgainst}`, reason: place.reason });
+        continue;
+      }
+    }
+    pending.push(p);
   }
-  // FM Match Data's matches from the save file (0.29.0) come a season at a
-  // time: one push for the read, not one per completed match.
-  const fromSave = payload?.source === 'save';
   if (enriched.length > 0 && fromSave) {
     try {
       const { saveFillMessage, loadPushMatchContext } = await import('./src/pluginPushes.js');
@@ -11331,7 +11344,7 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
     } catch (err: any) { console.warn('[plugin] enrichment push failed:', err.message); }
   }
   if (pending.length === 0) {
-    const result = { matchesInserted: 0, enriched, duplicateMatches: [], milestones: [] };
+    const result = { matchesInserted: 0, enriched, duplicateMatches: [], milestones: [], ...(skipped.length ? { skipped } : {}) };
     await finishPluginEvent(inboxId, 'done', result, null);
     return { status: 200, body: { status: 'done', inboxId, ...result } };
   }
@@ -11385,9 +11398,12 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
 
   const result = {
     matchesInserted: out.body?.matchesInserted ?? 0,
+    // Which matches were added — the plugin screen names them.
+    inserted: inserted.map((m: any) => ({ matchId: Number(m.matchId), opponent: m.opponent ?? null, date: m.date ?? null, score: m.score ?? null })),
     enriched,
     duplicateMatches: out.body?.duplicateMatches ?? [],
     milestones: out.body?.milestones ?? [],
+    ...(skipped.length ? { skipped } : {}),
   };
   await finishPluginEvent(inboxId, 'done', result, null);
   return { status: 200, body: { status: 'done', inboxId, ...result } };
@@ -11633,17 +11649,51 @@ async function foldReportTwinMatches(): Promise<number> {
        SELECT m2.match_date FROM matches m2 WHERE m2.match_date IS NOT NULL AND m2.fm_match_id IS NOT NULL)`,
   ) as TwinMatchRow[];
   const plan = reportTwinPlan(rows);
+  for (const { keep, drop } of plan) await foldMatchInto(keep, drop);
+  return plan.length;
+}
+
+/**
+ * Copies a save-file read added beside the match the app had (FM Match Data
+ * 0.29.0, before placeSaveMatch): folded into it, fill-only. Pure plan in
+ * saveCopyPlan; created since the save reading shipped, so nothing older.
+ */
+async function foldSaveCopies(): Promise<number> {
+  const rows = await db.all(
+    `SELECT m.id, t.save_id, m.match_date, m.goals_for, m.goals_against, m.opponent, m.fm_match_id, m.created_at,
+            (SELECT COUNT(*) FROM match_player_stats x WHERE x.match_id = m.id AND x.rating > 0) AS rated
+     FROM matches m JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id
+     WHERE m.match_date IS NOT NULL AND m.match_date IN (
+       SELECT m2.match_date FROM matches m2 WHERE m2.fm_match_id IS NULL AND m2.created_at >= ?)`,
+    SAVE_READ_SHIPPED,
+  ) as SaveCopyRow[];
+  const at = (v: unknown) => (v == null ? null : v instanceof Date ? v.toISOString() : String(v));
+  const plan = saveCopyPlan(rows.map((r) => ({ ...r, created_at: at(r.created_at) })), SAVE_READ_SHIPPED);
   for (const { keep, drop } of plan) {
+    console.log(`[startup] save copy #${drop} folded into match #${keep}`);
+    await foldMatchInto(keep, drop);
+  }
+  return plan.length;
+}
+const SAVE_READ_SHIPPED = '2026-12-02';
+
+/** Moves what a copy of a match has and the kept one lacks onto the kept one, then deletes the copy. */
+async function foldMatchInto(keep: number, drop: number): Promise<void> {
     await db.transaction(async (tx) => {
       const dropRows = await tx.all('SELECT * FROM match_player_stats WHERE match_id = ?', drop) as any[];
       for (const r of dropRows) {
-        const kept = await tx.get('SELECT id, rating, fm_stats FROM match_player_stats WHERE match_id = ? AND player_id = ?', keep, r.player_id) as any;
+        const kept = await tx.get('SELECT * FROM match_player_stats WHERE match_id = ? AND player_id = ?', keep, r.player_id) as any;
         if (!kept) {
           await tx.run('UPDATE match_player_stats SET match_id = ? WHERE id = ?', keep, r.id);
           continue;
         }
         if (!(Number(kept.rating) > 0) && Number(r.rating) > 0) await tx.run('UPDATE match_player_stats SET rating = ? WHERE id = ?', r.rating, kept.id);
-        if (!kept.fm_stats && r.fm_stats) await tx.run('UPDATE match_player_stats SET fm_stats = ? WHERE id = ?', r.fm_stats, kept.id);
+        // Fill-only: what the copy knows and the kept row doesn't (a save
+        // copy carries minutes and substitutions).
+        for (const col of ['fm_stats', 'minutes_played', 'started', 'sub_on_minute', 'sub_off_minute', 'red_card_minute', 'yellow_card_minute']) {
+          if (!(col in r) || r[col] == null || kept[col] != null) continue;
+          await tx.run(`UPDATE match_player_stats SET ${col} = ? WHERE id = ?`, r[col], kept.id);
+        }
       }
       for (const table of ['match_goals', 'match_opposition_goals']) {
         const has = await tx.get(`SELECT 1 AS x FROM ${table} WHERE match_id = ? LIMIT 1`, keep);
@@ -11657,8 +11707,6 @@ async function foldReportTwinMatches(): Promise<number> {
       await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', drop);
       await tx.run('DELETE FROM matches WHERE id = ?', drop);
     });
-  }
-  return plan.length;
 }
 
 async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Record<string, any>, extras: PluginMatchExtras): Promise<EnrichSummary> {
@@ -23676,6 +23724,13 @@ async function startServer() {
     if (twins > 0) startupLog(`[startup] Folded ${twins} match copy(ies) a report made under a shorter opponent name`);
   } catch (err) {
     console.warn('[startup] foldReportTwinMatches failed:', (err as Error)?.message);
+  }
+
+  try {
+    const copies = await foldSaveCopies();
+    if (copies > 0) startupLog(`[startup] Folded ${copies} match copy(ies) a save-file read added beside the app's own`);
+  } catch (err) {
+    console.warn('[startup] foldSaveCopies failed:', (err as Error)?.message);
   }
 
   // Matches recorded before matches.extra_time existed: a player row with
