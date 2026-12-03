@@ -70,3 +70,15 @@ jobs:
           name: FMMatchData
           path: plugin/FMMatchData/bin/Release/net6.0/FMMatchData.dll
           if-no-files-found: error
+
+      # Not a plugin: a small Windows tool that copies the small blocks of an FM
+      # save (everything but the world database) into a zip that can be sent
+      # for research (plugin/FmSaveSlim). Self-contained — no .NET needed.
+      - name: Build FmSaveSlim
+        run: dotnet publish plugin/FmSaveSlim/FmSaveSlim.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PublishTrimmed=true -p:EnableCompressionInSingleFile=true -o plugin/FmSaveSlim/pub
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FmSaveSlim
+          path: plugin/FmSaveSlim/pub/FmSaveSlim.exe
+          if-no-files-found: error
