@@ -134,6 +134,25 @@ namespace FMTrackerBridge
         /// <summary>GET a plugin route — (true, json) or (false, why).</summary>
         public Task<(bool Ok, string Body)> GetAsync(string path) => AskAsync(() => _http.GetAsync(path, _stop.Token));
 
+        /// <summary>
+        /// GET with If-None-Match (the sync, 0.14.0): (200, body, new ETag), (304, "", the same ETag),
+        /// or (0 / the status, why, null) on failure.
+        /// </summary>
+        public async Task<(int Code, string Body, string? Etag)> GetEtagAsync(string path, string? etag)
+        {
+            try
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, path);
+                if (!string.IsNullOrEmpty(etag)) req.Headers.TryAddWithoutValidation("If-None-Match", etag);
+                using var res = await _http.SendAsync(req, _stop.Token).ConfigureAwait(false);
+                var tag = res.Headers.ETag?.ToString();
+                if ((int)res.StatusCode == 304) return (304, "", tag ?? etag);
+                var body = await res.Content.ReadAsStringAsync().ConfigureAwait(false);
+                return res.IsSuccessStatusCode ? (200, body, tag) : ((int)res.StatusCode, body.Length > 200 ? body.Substring(0, 200) : body, null);
+            }
+            catch (Exception e) { return (0, e.Message, null); }
+        }
+
         /// <summary>POST JSON to a plugin route right away (not through the outbox) — (true, json) or (false, why).</summary>
         public Task<(bool Ok, string Body)> PostJsonAsync(string path, string json) =>
             AskAsync(() => _http.PostAsync(path, new StringContent(json, Encoding.UTF8, "application/json"), _stop.Token));

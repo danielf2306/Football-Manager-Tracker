@@ -80,6 +80,8 @@ namespace FMMatchData.Core
     {
         /// <summary>"fm-&lt;FM match id&gt;" or "app-&lt;app match id&gt;" — the dedupe key.</summary>
         [JsonPropertyName("id")] public string Id { get; set; } = "";
+        /// <summary>The app's own id of this match (the export's matches.id) — the sync names it back.</summary>
+        [JsonPropertyName("appId")] public int? AppId { get; set; }
         [JsonPropertyName("saveKey")] public string SaveKey { get; set; } = "";
         [JsonPropertyName("club")] public string Club { get; set; } = "";
         [JsonPropertyName("opponent")] public string Opponent { get; set; } = "";
@@ -276,6 +278,8 @@ namespace FMMatchData.Core
         [JsonPropertyName("clubRows")] public Dictionary<string, int> ClubRows { get; set; } = new();
         /// <summary>From 0.12.0: injuries read from the Medical Centre.</summary>
         [JsonPropertyName("injuries")] public List<StoredInjury> Injuries { get; set; } = new();
+        /// <summary>The two-way sync with the app (0.30.0, Sync/AppSync.cs): its last report and what went to the app.</summary>
+        [JsonPropertyName("appSync")] public Sync.SyncState AppSync { get; set; } = new();
     }
 
     /// <summary>What the app's GET /api/offline-export hands out, once.</summary>

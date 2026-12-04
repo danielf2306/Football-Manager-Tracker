@@ -63,9 +63,10 @@ function matchTitle(payload: any): string {
 function matchDetail(row: InboxRow): string {
   const r = row.result ?? {};
   const how = row.payload?.source === 'screen' ? 'From a match report' : row.payload?.source === 'auto' ? 'After the match'
-    : row.payload?.source === 'save' ? 'From the save file' : null;
+    : row.payload?.source === 'save' ? 'From the save file'
+    : row.payload?.source === 'tracker' ? 'From the in-game Tracker (sync)' : null;
   let what: string;
-  if (row.status === 'done' && row.payload?.source === 'save') {
+  if (row.status === 'done' && (row.payload?.source === 'save' || row.payload?.source === 'tracker')) {
     // A batch of the save's matches: what it completed, added and left alone.
     const enriched: EnrichSummary[] = Array.isArray(r.enriched) ? r.enriched : [];
     const completed = enriched.filter((e) => e.matchFieldsFilled.length + e.playersUpdated + e.playersAdded.length + e.fmIdsLinked
@@ -225,7 +226,7 @@ export function gameMismatchWarning(pluginGame: string | null, save: { name: str
 
 /** The newest plugin build — kept equal to PluginInfo.Version in
  *  plugin/FMTrackerBridge/Plugin.cs (pluginActivity.test.ts checks). */
-export const LATEST_PLUGIN_VERSION = '0.13.1';
+export const LATEST_PLUGIN_VERSION = '0.14.0';
 
 /** -1 / 0 / 1 for dotted versions ("0.9.4" < "0.9.5" < "0.10.0"). */
 export function compareVersions(a: string, b: string): number {

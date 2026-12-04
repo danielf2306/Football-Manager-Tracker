@@ -119,6 +119,66 @@ namespace FMMatchData
         }
 
         /// <summary>
+        /// The two-way sync with the app (0.30.0): FMTrackerBridge (0.14.0+) fetches the app's history every
+        /// few minutes and enqueues it here (this plugin makes the queue at load — the Bridge fetches only
+        /// when it is there); AppSyncRunner compares it with the history.
+        /// </summary>
+        internal const string ExportSlot = "FMPlugins.AppExport.v1";
+
+        /// <summary>The Tracker's "Sync now": a new tick here makes the Bridge fetch at once.</summary>
+        internal const string SyncNowSlot = "FMPlugins.AppSyncNow.v1";
+
+        internal static ConcurrentQueue<string>? ExportQueue()
+        {
+            try
+            {
+                lock (typeof(AppDomain))
+                {
+                    if (AppDomain.CurrentDomain.GetData(ExportSlot) is ConcurrentQueue<string> q) return q;
+                    var made = new ConcurrentQueue<string>();
+                    AppDomain.CurrentDomain.SetData(ExportSlot, made);
+                    return made;
+                }
+            }
+            catch (Exception e) { Failed(e); return null; }
+        }
+
+        internal static void AskSyncNow()
+        {
+            try { AppDomain.CurrentDomain.SetData(SyncNowSlot, DateTime.UtcNow.Ticks); }
+            catch (Exception e) { Failed(e); }
+        }
+
+        /// <summary>True when a Bridge (0.13.0+, which makes the matches queue) is there to take what the app lacks.</summary>
+        internal static bool BridgeHere()
+        {
+            try { return AppDomain.CurrentDomain.GetData(SaveSlot) is ConcurrentQueue<string>; }
+            catch { return false; }
+        }
+
+        /// <summary>
+        /// What the sync found the app lacks (Core/Sync/AppSync): one match per batch,
+        /// {"eventId": "tracker-&lt;fingerprint&gt;", "source": "tracker", "appSaveId": N, "matches": [wire]} —
+        /// the Bridge sends it to /api/plugin/matches, which fills / adds it in that app save.
+        /// </summary>
+        internal static bool PublishTrackerMatches(IReadOnlyList<FMMatchData.Core.Sync.SyncSend> sends)
+        {
+            if (sends.Count == 0) return true;
+            try
+            {
+                if (AppDomain.CurrentDomain.GetData(SaveSlot) is not ConcurrentQueue<string> q) return false;
+                foreach (var x in sends)
+                    q.Enqueue(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
+                    {
+                        ["eventId"] = "tracker-" + x.Key, ["source"] = "tracker", ["appSaveId"] = x.AppSaveId,
+                        ["matches"] = new List<object> { x.Wire },
+                    }));
+                return true;
+            }
+            catch (Exception e) { Failed(e); return false; }
+        }
+
+        /// <summary>
         /// FMTrackerBridge uploads the pictures the web app lacks (0.26.0): it asks the index of FM's
         /// graphics folder through this lookup, kept in AppDomain data — ("face", "<FM id>") or
         /// ("crest", "<club name>") → the picture's file, or null; ("ready", "") → "1" once the index is built.

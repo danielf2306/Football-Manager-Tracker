@@ -19,6 +19,7 @@ if (dotenvResult.error) {
 import express from 'express';
 import compression from 'compression';
 import { fileURLToPath } from 'url';
+import { createHash } from 'node:crypto';
 import path from 'path';
 import fs from 'fs';
 import { initDb, initPgDb, normalizeClubName, KNOWN_CLUBS_SEED, type Db } from './src/db.ts';
@@ -11083,8 +11084,12 @@ async function resolvePluginTarget(body: any, userAgent?: string | string[]): Pr
     return { saveId: season.save_id ?? null, seasonId: season.id };
   }
   const saves = await db.all('SELECT id, name, is_archived, current_tenure_id, game_version FROM saves') as any[];
-  const save = resolvePluginSave(saves, body?.save, pluginGameFromUserAgent(String(userAgent ?? '')).game);
+  // FM Match Data's sync names the app's own save (its import.json key "app-N").
+  const save = body?.appSaveId != null
+    ? saves.find((s) => Number(s.id) === Number(body.appSaveId))
+    : resolvePluginSave(saves, body?.save, pluginGameFromUserAgent(String(userAgent ?? '')).game);
   if (!save) {
+    if (body?.appSaveId != null) return { error: `Save ${body.appSaveId} not found` };
     return { error: body?.save ? `Save "${body.save}" not found` : 'Several saves exist — set Save in the plugin config' };
   }
   const seasons = await db.all(
@@ -11293,10 +11298,19 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
   // FM Match Data's matches from the save file (0.29.0) come a season at a
   // time: one push for the read, not one per completed match.
   const fromSave = payload?.source === 'save';
+  // FM Match Data's two-way sync (0.30.0, Core/Sync/AppSync.cs): its stored
+  // matches, one per batch — placed like the save's, quiet like them.
+  const fromTracker = payload?.source === 'tracker';
   const pending: typeof all = [];
   const enriched: EnrichSummary[] = [];
   const skipped: Array<{ opponent: string; date: string | null; score: string; reason: string }> = [];
-  for (const p of all) {
+  for (const [i, p] of all.entries()) {
+    // The sync names the app's own copy it paired the match with.
+    const appMatchId = fromTracker ? Number(rawMatches[i]?.app_match_id) : NaN;
+    if (Number.isInteger(appMatchId) && appMatchId > 0 && existingRows.some((r) => Number(r.id) === appMatchId)) {
+      enriched.push(await enrichExistingMatch(appMatchId, 'app_match_id', p.match, p.extras, false));
+      continue;
+    }
     const cand = {
       fmMatchId: p.extras.fmMatchId,
       date: (p.match.match_date as string) ?? null,
@@ -11306,20 +11320,48 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
     };
     const found = findExistingMatch(cand, existingRows);
     if (found) { enriched.push(await enrichExistingMatch(found.id, found.by, p.match, p.extras, fromSave)); continue; }
-    if (fromSave) {
+    if (fromSave || fromTracker) {
       // A club plays once a day: the save's match is the one the app has on
       // that day, under another spelling — never a second copy.
       const place = placeSaveMatch(cand, existingRows);
-      if (place.kind === 'existing') { enriched.push(await enrichExistingMatch(place.id, 'date_score_opponent', p.match, p.extras, true)); continue; }
+      if (place.kind === 'existing') { enriched.push(await enrichExistingMatch(place.id, 'date_score_opponent', p.match, p.extras, fromSave)); continue; }
       if (place.kind === 'skip') {
-        console.log(`[plugin] save match vs ${p.match.opponent} (${cand.date}) left alone: ${place.reason}`);
+        console.log(`[plugin] ${fromTracker ? 'tracker' : 'save'} match vs ${p.match.opponent} (${cand.date}) left alone: ${place.reason}`);
         skipped.push({ opponent: String(p.match.opponent ?? ''), date: cand.date, score: `${cand.goalsFor}-${cand.goalsAgainst}`, reason: place.reason });
         continue;
       }
     }
     pending.push(p);
   }
-  if (enriched.length > 0 && fromSave) {
+  // A tracker match the app lacks goes to the season its date falls in.
+  if (fromTracker && pending.length > 0) {
+    const spans = await saveSeasonSpans(seasonId);
+    const pick = seasonForDate((pending[0].match.match_date as string) ?? null, spans, seasonId);
+    if (pick.seasonId == null) {
+      const m = pending[0].match;
+      skipped.push({ opponent: String(m.opponent ?? ''), date: (m.match_date as string) ?? null, score: `${m.goals_for}-${m.goals_against}`, reason: 'no season of this save covers its date' });
+      pending.length = 0;
+    } else seasonId = pick.seasonId;
+  }
+  const trackerCounted = (e: EnrichSummary) => e.matchFieldsFilled.length + e.playersUpdated + e.playersAdded.length + e.fmIdsLinked + e.minutesAdded + e.goalsAdded + (e.oppositionGoalsAdded ?? 0) + (e.assistsAdded ?? 0);
+  if (fromTracker) {
+    // One push per sync, not one per match: collected per save and sent once the batches stop.
+    const done = enriched.filter((e) => trackerCounted(e) > 0);
+    for (const e of done) if ((e.oppositionGoalsAdded ?? 0) > 0) await checkRepeatOppositionScorersAndPush(e.matchId).catch(() => {});
+    if (done.length > 0) {
+      try {
+        const { loadPushMatchContext } = await import('./src/pluginPushes.js');
+        const completed: Array<{ opponent: string | null }> = [];
+        let color: string | null = null;
+        for (const e of done) {
+          const ctx = await loadPushMatchContext(db, e.matchId);
+          completed.push({ opponent: ctx?.opponent ?? null });
+          color ??= ctx?.teamColor ?? null;
+        }
+        await queueTrackerSyncPush(seasonId, inboxId, completed, 0, color);
+      } catch (err: any) { console.warn('[plugin] tracker sync push failed:', err.message); }
+    }
+  } else if (enriched.length > 0 && fromSave) {
     try {
       const { saveFillMessage, loadPushMatchContext } = await import('./src/pluginPushes.js');
       const { sendPush } = await import('./src/push.js');
@@ -11396,10 +11438,15 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
   if (pending.length === 1 && inserted.length === 1) {
     const matchId = Number(inserted[0].matchId);
     await attachFmData(matchId, pending[0].extras, resolutions);
-    // After attachFmData: super-sub / FM-event pushes need the fm_id and
-    // sub columns it writes.
-    const { checkPluginMatchAndPush } = await import('./src/pluginPushes.js');
-    await checkPluginMatchAndPush(db, matchId, pending[0].extras.events);
+    if (fromTracker) {
+      // An old match the tracker had: told in the sync's one push, no match-day pushes.
+      await queueTrackerSyncPush(seasonId, inboxId, [], 1, null).catch((e) => console.warn('[plugin] tracker sync push failed:', e.message));
+    } else {
+      // After attachFmData: super-sub / FM-event pushes need the fm_id and
+      // sub columns it writes.
+      const { checkPluginMatchAndPush } = await import('./src/pluginPushes.js');
+      await checkPluginMatchAndPush(db, matchId, pending[0].extras.events);
+    }
   } else if (inserted.length > 0) {
     console.warn(`[plugin] ${pending.length} matches in one batch — FM ids / minutes not attached`);
   }
@@ -12081,6 +12128,27 @@ pluginRouter.get('/ping', async (req, res) => {
       target: target ? { id: target.id, name: target.name } : null,
       warning: joinWarnings(pluginOutdatedWarning(pluginVersionFromUserAgent(ua)), gameMismatchWarning(game, target)),
     });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/**
+ * The two-way sync (Bridge 0.14.0 / FM Match Data 0.30.0): the app's whole
+ * history in import.json's shape, fetched every few minutes. The ETag
+ * covers everything but `exportedAt`, so an unchanged app answers 304 and
+ * the plugin compares its last copy again (what the tracker has and the app
+ * lacks goes back through /matches with source "tracker").
+ */
+pluginRouter.get('/export', async (req, res) => {
+  try {
+    const body = await buildOfflineExport();
+    const { exportedAt: _at, ...content } = body;
+    const etag = `"${createHash('sha1').update(JSON.stringify(content)).digest('hex').slice(0, 27)}"`;
+    res.setHeader('ETag', etag);
+    res.setHeader('Cache-Control', 'no-cache');
+    if (String(req.headers['if-none-match'] ?? '') === etag) { res.status(304).end(); return; }
+    res.json(body);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -12969,6 +13037,37 @@ async function flushTransferPushes(key: string) {
       }, batch.teamColor));
     }
   } catch (err: any) { console.warn('[plugin] transfer push failed:', err.message); }
+}
+
+/** FM Match Data's sync sends a match per batch: what it completed / added is
+ *  collected per save and pushed once, 30 s after its last batch (3 min at most). */
+const pendingTrackerSyncPushes = new Map<number, {
+  inboxId: number; completed: Array<{ opponent: string | null }>; added: number; teamColor: string | null;
+  timer: ReturnType<typeof setTimeout> | null; first: number;
+}>();
+
+async function queueTrackerSyncPush(seasonId: number, inboxId: number, completed: Array<{ opponent: string | null }>, added: number, teamColor: string | null) {
+  const row = await db.get('SELECT t.save_id FROM seasons s JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?', seasonId) as any;
+  const key = Number(row?.save_id ?? 0);
+  const batch = pendingTrackerSyncPushes.get(key) ?? { inboxId, completed: [], added: 0, teamColor: null, timer: null, first: Date.now() };
+  batch.inboxId = inboxId;
+  batch.completed.push(...completed);
+  batch.added += added;
+  batch.teamColor ??= teamColor;
+  if (batch.timer) clearTimeout(batch.timer);
+  const wait = Math.max(0, Math.min(30_000, batch.first + 180_000 - Date.now()));
+  batch.timer = setTimeout(() => {
+    pendingTrackerSyncPushes.delete(key);
+    void (async () => {
+      try {
+        const { trackerSyncMessage } = await import('./src/pluginPushes.js');
+        const { sendPush } = await import('./src/push.js');
+        const msg = trackerSyncMessage(batch.inboxId, batch.completed, batch.added, batch.teamColor);
+        if (msg) await sendPush(db, msg);
+      } catch (err: any) { console.warn('[plugin] tracker sync push failed:', err.message); }
+    })();
+  }, wait);
+  pendingTrackerSyncPushes.set(key, batch);
 }
 
 /** The FM ids of the save's own players — who played for it, its transfer ledger and its last squad read. */
@@ -14259,83 +14358,91 @@ async function preMatchData(seasonId: number, opponentIn: string, venueIn: strin
 // assisters, their goals and players) — and the real-world records (your
 // edits included). A match the plugin
 // recorded keeps its "fm-<FM match id>" id, so a re-import never doubles it.
+/** The whole history in FM Match Data's import.json shape — the one-off
+ *  download (/api/offline-export) and the plugins' two-way sync
+ *  (/api/plugin/export → plugin/FMMatchData/Core/Sync/AppSync.cs). */
+async function buildOfflineExport() {
+  const saves = await db.all(
+    `SELECT sv.id, sv.name, sv.game_version, sv.is_archived, t.team_name FROM saves sv LEFT JOIN tenures t ON t.id = sv.current_tenure_id ORDER BY sv.id`,
+  ) as any[];
+  const matches = await db.all(
+    `SELECT m.id, m.fm_match_id, m.opponent, m.competition, m.match_date, m.venue, m.goals_for, m.goals_against, m.created_at,
+            m.stadium, m.opponent_manager, m.attendance, m.weather, m.fm_potm, m.fm_potm_rating, m.fm_team_stats, m.fm_opposition_players,
+            m.extra_time, m.pens_for, m.pens_against, m.manager_inferred,
+            s.name AS season_name, t.team_name, t.save_id
+     FROM matches m JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id
+     ORDER BY m.id`,
+  ) as any[];
+  const players = await db.all(
+    `SELECT mps.match_id, p.name, p.fm_id, mps.goals, mps.assists, mps.rating, mps.yellow_cards, mps.red_cards, mps.position,
+            mps.minutes_played, mps.started, mps.sub_on_minute, mps.sub_off_minute, mps.yellow_card_minute, mps.red_card_minute, mps.fm_stats
+     FROM match_player_stats mps JOIN players p ON p.id = mps.player_id ORDER BY mps.id`,
+  ) as any[];
+  const goals = await db.all(
+    `SELECT g.match_id, g.minute, g.is_own_goal, g.is_penalty, g.og_player_name, p.name AS scorer, a.name AS assist
+     FROM match_goals g LEFT JOIN players p ON p.id = g.player_id LEFT JOIN players a ON a.id = g.assist_player_id
+     ORDER BY g.match_id, g.minute, g.id`,
+  ) as any[];
+  const theirs = await db.all('SELECT match_id, scorer_name, minute, is_penalty FROM match_opposition_goals ORDER BY match_id, minute') as any[];
+  const group = <T,>(rows: any[], map: (r: any) => T) => {
+    const out = new Map<number, T[]>();
+    for (const r of rows) {
+      const k = Number(r.match_id);
+      if (!out.has(k)) out.set(k, []);
+      out.get(k)!.push(map(r));
+    }
+    return out;
+  };
+  const byMatch = group(players, exportPlayer);
+  const goalsByMatch = group(goals, exportGoal);
+  const theirByMatch = group(theirs, (g) => ({ scorer: String(g.scorer_name ?? ''), minute: Number(g.minute) || 0, penalty: Number(g.is_penalty) === 1 || g.is_penalty === true }));
+  const iso = (v: unknown) => (v == null ? undefined : v instanceof Date ? v.toISOString() : String(v));
+  const snapshots = await db.all(
+    `SELECT ls.id, ls.matches_played_at_upload, ls.label, ls.competition, ls.uploaded_at, s.name AS season_name, s.league_name, t.save_id
+     FROM league_table_snapshots ls JOIN seasons s ON s.id = ls.season_id JOIN tenures t ON t.id = s.tenure_id ORDER BY ls.id`,
+  ) as any[];
+  const entries = await db.all('SELECT * FROM league_table_entries ORDER BY snapshot_id, position') as any[];
+  const brackets = await db.all(
+    `SELECT kb.id, kb.season_id, kb.competition, s.name AS season_name, t.save_id
+     FROM knockout_brackets kb JOIN seasons s ON s.id = kb.season_id JOIN tenures t ON t.id = s.tenure_id ORDER BY kb.id`,
+  ) as any[];
+  const ties = await db.all('SELECT * FROM knockout_ties ORDER BY bracket_id, round_key, slot') as any[];
+  return {
+    exportedAt: new Date().toISOString(),
+    saves: saves.map((s) => ({ key: `app-${s.id}`, name: String(s.name ?? `Save ${s.id}`), gameVersion: gameVersionOf(s), club: s.team_name ?? '', closed: Number(s.is_archived) === 1 || s.is_archived === true || undefined })),
+    matches: matches.map((m) => ({
+      id: m.fm_match_id ? `fm-${m.fm_match_id}` : `app-${m.id}`,
+      appId: Number(m.id),
+      saveKey: `app-${m.save_id}`,
+      club: m.team_name ?? '',
+      opponent: m.opponent,
+      competition: m.competition ?? undefined,
+      season: m.season_name ?? undefined,
+      date: m.match_date ? String(m.match_date).slice(0, 10) : undefined,
+      venue: m.venue === 'away' || m.venue === 'neutral' ? m.venue : 'home',
+      goalsFor: Number(m.goals_for) || 0,
+      goalsAgainst: Number(m.goals_against) || 0,
+      players: byMatch.get(Number(m.id)) ?? [],
+      theirScorers: (theirByMatch.get(Number(m.id)) ?? []).map((g) => g.scorer),
+      source: 'app',
+      recordedAt: iso(m.created_at),
+      ...exportMatchExtras(m),
+      goals: goalsByMatch.get(Number(m.id)),
+      theirGoals: theirByMatch.get(Number(m.id)),
+    })),
+    real: await db.all(`SELECT team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited FROM real_h2h ORDER BY team_name, opponent`),
+    tables: exportTables(snapshots, entries, isCupCompetition),
+    brackets: exportBrackets(brackets, ties),
+    hallOfFame: exportHallOfFame(await db.all('SELECT * FROM hall_of_fame ORDER BY team_name, sort_order, id') as any[]),
+    players: exportPlayerProfiles(await db.all(
+      'SELECT name, full_name, fm_id, birth_date, position, secondary_positions, shirt_number, nation, second_nation FROM players ORDER BY name',
+    ) as any[]),
+  };
+}
+
 app.get('/api/offline-export', async (_req, res) => {
   try {
-    const saves = await db.all(
-      `SELECT sv.id, sv.name, sv.game_version, t.team_name FROM saves sv LEFT JOIN tenures t ON t.id = sv.current_tenure_id ORDER BY sv.id`,
-    ) as any[];
-    const matches = await db.all(
-      `SELECT m.id, m.fm_match_id, m.opponent, m.competition, m.match_date, m.venue, m.goals_for, m.goals_against, m.created_at,
-              m.stadium, m.opponent_manager, m.attendance, m.weather, m.fm_potm, m.fm_potm_rating, m.fm_team_stats, m.fm_opposition_players,
-              m.extra_time, m.pens_for, m.pens_against,
-              s.name AS season_name, t.team_name, t.save_id
-       FROM matches m JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id
-       ORDER BY m.id`,
-    ) as any[];
-    const players = await db.all(
-      `SELECT mps.match_id, p.name, p.fm_id, mps.goals, mps.assists, mps.rating, mps.yellow_cards, mps.red_cards, mps.position,
-              mps.minutes_played, mps.started, mps.sub_on_minute, mps.sub_off_minute, mps.yellow_card_minute, mps.red_card_minute, mps.fm_stats
-       FROM match_player_stats mps JOIN players p ON p.id = mps.player_id ORDER BY mps.id`,
-    ) as any[];
-    const goals = await db.all(
-      `SELECT g.match_id, g.minute, g.is_own_goal, g.is_penalty, g.og_player_name, p.name AS scorer, a.name AS assist
-       FROM match_goals g LEFT JOIN players p ON p.id = g.player_id LEFT JOIN players a ON a.id = g.assist_player_id
-       ORDER BY g.match_id, g.minute, g.id`,
-    ) as any[];
-    const theirs = await db.all('SELECT match_id, scorer_name, minute, is_penalty FROM match_opposition_goals ORDER BY match_id, minute') as any[];
-    const group = <T,>(rows: any[], map: (r: any) => T) => {
-      const out = new Map<number, T[]>();
-      for (const r of rows) {
-        const k = Number(r.match_id);
-        if (!out.has(k)) out.set(k, []);
-        out.get(k)!.push(map(r));
-      }
-      return out;
-    };
-    const byMatch = group(players, exportPlayer);
-    const goalsByMatch = group(goals, exportGoal);
-    const theirByMatch = group(theirs, (g) => ({ scorer: String(g.scorer_name ?? ''), minute: Number(g.minute) || 0, penalty: Number(g.is_penalty) === 1 || g.is_penalty === true }));
-    const iso = (v: unknown) => (v == null ? undefined : v instanceof Date ? v.toISOString() : String(v));
-    const snapshots = await db.all(
-      `SELECT ls.id, ls.matches_played_at_upload, ls.label, ls.competition, ls.uploaded_at, s.name AS season_name, s.league_name, t.save_id
-       FROM league_table_snapshots ls JOIN seasons s ON s.id = ls.season_id JOIN tenures t ON t.id = s.tenure_id ORDER BY ls.id`,
-    ) as any[];
-    const entries = await db.all('SELECT * FROM league_table_entries ORDER BY snapshot_id, position') as any[];
-    const brackets = await db.all(
-      `SELECT kb.id, kb.season_id, kb.competition, s.name AS season_name, t.save_id
-       FROM knockout_brackets kb JOIN seasons s ON s.id = kb.season_id JOIN tenures t ON t.id = s.tenure_id ORDER BY kb.id`,
-    ) as any[];
-    const ties = await db.all('SELECT * FROM knockout_ties ORDER BY bracket_id, round_key, slot') as any[];
-    const body = {
-      exportedAt: new Date().toISOString(),
-      saves: saves.map((s) => ({ key: `app-${s.id}`, name: String(s.name ?? `Save ${s.id}`), gameVersion: gameVersionOf(s), club: s.team_name ?? '' })),
-      matches: matches.map((m) => ({
-        id: m.fm_match_id ? `fm-${m.fm_match_id}` : `app-${m.id}`,
-        saveKey: `app-${m.save_id}`,
-        club: m.team_name ?? '',
-        opponent: m.opponent,
-        competition: m.competition ?? undefined,
-        season: m.season_name ?? undefined,
-        date: m.match_date ? String(m.match_date).slice(0, 10) : undefined,
-        venue: m.venue === 'away' || m.venue === 'neutral' ? m.venue : 'home',
-        goalsFor: Number(m.goals_for) || 0,
-        goalsAgainst: Number(m.goals_against) || 0,
-        players: byMatch.get(Number(m.id)) ?? [],
-        theirScorers: (theirByMatch.get(Number(m.id)) ?? []).map((g) => g.scorer),
-        source: 'app',
-        recordedAt: iso(m.created_at),
-        ...exportMatchExtras(m),
-        goals: goalsByMatch.get(Number(m.id)),
-        theirGoals: theirByMatch.get(Number(m.id)),
-      })),
-      real: await db.all(`SELECT team_name, opponent, ${REAL_H2H_FIELDS.join(', ')}, is_user_edited FROM real_h2h ORDER BY team_name, opponent`),
-      tables: exportTables(snapshots, entries, isCupCompetition),
-      brackets: exportBrackets(brackets, ties),
-      hallOfFame: exportHallOfFame(await db.all('SELECT * FROM hall_of_fame ORDER BY team_name, sort_order, id') as any[]),
-      players: exportPlayerProfiles(await db.all(
-        'SELECT name, full_name, fm_id, birth_date, position, secondary_positions, shirt_number, nation, second_nation FROM players ORDER BY name',
-      ) as any[]),
-    };
+    const body = await buildOfflineExport();
     res.setHeader('Content-Disposition', 'attachment; filename="import.json"');
     res.json(body);
   } catch (err: any) {

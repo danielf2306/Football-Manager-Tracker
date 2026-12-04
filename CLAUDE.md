@@ -1482,6 +1482,42 @@ insensitive key) — so the card, team page and report all find the meetings.
   `src/breakChanges.ts`, run by `enrichExistingMatch` for save matches —
   keep alike). The wire's fingerprint is versioned ("2|"), so every save
   match goes to the app once more.
+- **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
+  two stores were fed by separate reads, so the in-game Tracker held much the
+  app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)
+  the Bridge (`AppSyncFetch.cs`) fetches `GET /api/plugin/export` — the same
+  import.json body as `/api/offline-export` (`buildOfflineExport()` in
+  server.ts, now with `appId`, `managerInferred`, a save's `closed`), ETag
+  over all but `exportedAt`, so an unchanged app answers 304 and the last copy
+  is compared again — into AppDomain `FMPlugins.AppExport.v1` (a queue FMD
+  makes at load; FMD's "Sync now" ticks `FMPlugins.AppSyncNow.v1`). FMD's
+  `AppSyncRunner` (background thread, never during a match, `[Sync]
+  WithTheApp`) runs the pure `Core/Sync/AppSync`: matches pair by id, else by
+  FM version + day + score + club (`ClubKey.Same` / `LooselySameClub`), each
+  app match once, ambiguous → none; saves map by key, else by the pairs, else
+  the one open app save of that club + version. Into the history, fill-only:
+  `MatchMerge.FillFrom` on pairs, the app's unpaired matches (never one in
+  `history.deleted`, never a second on a stored day), profiles, tables, trees,
+  Hall of Fame. To the app: each match whose app copy lacks something
+  (`AppSync.Missing` — ratings, minutes, players, FM stats, goals, assists,
+  their scorers / ratings, team stats, manager unless inferred, ground, crowd,
+  POTM, weather, ET / pens) or that the app lacks entirely (its save mapped,
+  a competition named; never a friendly), as the stored record
+  (`AppSync.Wire`, MatchDto fields + extras, `app_match_id` / `fm_match_id`),
+  one per batch `{source: "tracker", appSaveId}` through
+  `FMPlugins.SaveMatches.v1`; fingerprints in `history.appSync.sent`, so a
+  match goes again only when it changes. A match that came FROM the app
+  (`source: "app"`) and is gone there was deleted there: never sent back,
+  listed under "Stays here". Server: `resolvePluginTarget` takes
+  `appSaveId`; `processPluginMatches` with `source === 'tracker'` enriches
+  `app_match_id` directly (`FoundBy` 'app_match_id'), else
+  findExistingMatch → `placeSaveMatch`, a new match goes to its date's season
+  (`seasonForDate`; none → skipped), no break-change fix, no match-day pushes —
+  ONE push per sync (`queueTrackerSyncPush`, 30 s quiet / 3 min, pure
+  `trackerSyncMessage`); the plugin screen labels it "From the in-game Tracker
+  (sync)". Tracker Data → Sync with the app (`TrackerSync.cs`) shows the last
+  report (`history.appSync.last`). Not synced yet: squads, transfers,
+  injuries, tracker edits / merges / deletes.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

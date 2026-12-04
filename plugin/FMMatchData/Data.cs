@@ -615,12 +615,70 @@ namespace FMMatchData
             return new Core.Tracker.ActionResult { Message = $"Filled from the save: {detail}{app}", Tone = "pos", Changed = true };
         }
 
+        /// <summary>
+        /// The two-way sync with the app (0.30.0): the app's history, as FMTrackerBridge fetched it, compared
+        /// with ours (Core/Sync/AppSync) — what the app has and we lack is kept (fill-only), what we have and
+        /// the app lacks is handed to the Bridge for /api/plugin/matches. Run by AppSyncRunner, off the game thread.
+        /// </summary>
+        public static void SyncWithApp(string json)
+        {
+            AppExport? export;
+            try { export = System.Text.Json.JsonSerializer.Deserialize<AppExport>(json, Store.Json); }
+            catch (Exception e) { Plugin.Log.LogWarning("[sync] the app's history couldn't be read: " + e.Message); return; }
+            if (export == null) return;
+            Core.Sync.AppSync.Result r;
+            bool handed = false, bridge;
+            lock (Gate)
+            {
+                r = Core.Sync.AppSync.Run(History, export, DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
+                if (r.Changed) ManagerFill.Apply(History);
+                bridge = AppHandoff.BridgeHere();
+                if (r.ToApp.Count > 0 && bridge)
+                {
+                    handed = AppHandoff.PublishTrackerMatches(r.ToApp);
+                    if (handed) Core.Sync.AppSync.MarkSent(History, r.ToApp.Select(x => x.Key));
+                }
+                r.Report.Bridge = bridge;
+                r.Report.Handed = handed ? r.ToApp.Count : 0;
+                History.AppSync.Last = r.Report;
+            }
+            if (r.Changed || handed) Persist();
+            var rep = r.Report;
+            var parts = new List<string>();
+            if (rep.FromApp.Count > 0) parts.Add($"{rep.FromApp.Count} match{(rep.FromApp.Count == 1 ? "" : "es")} from the app");
+            if (rep.ProfilesFromApp > 0) parts.Add($"{rep.ProfilesFromApp} player detail{(rep.ProfilesFromApp == 1 ? "" : "s")} from the app");
+            if (rep.TablesFromApp > 0) parts.Add($"{rep.TablesFromApp} table{(rep.TablesFromApp == 1 ? "" : "s")} from the app");
+            if (rep.Handed > 0) parts.Add($"{rep.Handed} sent to the app");
+            Plugin.Log.LogInfo($"[sync] {rep.Paired} paired of {rep.OurMatches} here / {rep.AppMatches} in the app"
+                + (parts.Count > 0 ? " — " + string.Join(" · ", parts) : " — nothing new")
+                + (r.ToApp.Count > 0 && !bridge ? $"; {r.ToApp.Count} for the app wait for FMTrackerBridge 0.14.0+" : ""));
+            foreach (var l in rep.FromApp) Plugin.Log.LogInfo($"[sync]   from the app: {l.Date} vs {l.Opponent} {l.Score} — {l.What}");
+            if (handed) foreach (var x in r.ToApp) Plugin.Log.LogInfo($"[sync]   to the app: {x.Wire.GetValueOrDefault("match_date")} vs {x.Wire.GetValueOrDefault("opponent")}");
+            if (parts.Count > 0)
+            {
+                var detail = string.Join(" · ", parts);
+                NoteActivity("Synced with the app", detail, "pos", "sync");
+                Toasts.Show("Synced with the app", detail, "pos");
+            }
+            TrackerWindow.Redraw();
+        }
+
+        /// <summary>Data → Sync with the app → "Sync now": the Bridge fetches at once.</summary>
+        public static Core.Tracker.ActionResult SyncNow()
+        {
+            if (!AppHandoff.BridgeHere()) return new Core.Tracker.ActionResult { Message = "FMTrackerBridge 0.14.0+ isn't here — it fetches the app's history", Tone = "neg" };
+            if (HeadToHead.MatchRunning) return new Core.Tracker.ActionResult { Message = "Not during a match — after it", Tone = "muted" };
+            AppHandoff.AskSyncNow();
+            return new Core.Tracker.ActionResult { Message = "Syncing with the app — a few seconds", Tone = "muted" };
+        }
+
         /// <summary>A Tracker button (edit, delete, merge, Hall of Fame …) on the save FM is playing; saved when it changed something.</summary>
         public static Core.Tracker.ActionResult RunAction(string club, string? today, string action, IDictionary<string, string> fields)
         {
             Core.Tracker.ActionResult r;
             if (action == "savefile.read") return ReadSaveNow(club, today);
             if (action == "savefile.fill") return FillFromSave(club, today);
+            if (action == "appsync.now") return SyncNow();
             lock (Gate)
             {
                 var save = SaveFor(club, today, create: false);
