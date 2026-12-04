@@ -183,17 +183,13 @@ export function saveFillMessage(inboxId: number, completed: Array<{ opponent: st
  *  collected over its batches; tapping opens the plugin screen. */
 export function trackerSyncMessage(inboxId: number, completed: Array<{ opponent: string | null }>, added: number, teamColor: string | null): PushMessage | null {
   if (completed.length === 0 && added === 0) return null;
-  const parts = [
-    completed.length > 0 && `${completed.length} match${completed.length === 1 ? '' : 'es'} completed`,
-    added > 0 && `${added} added`,
-  ].filter(Boolean).join(' · ');
-  const names = [...new Set(completed.map((c) => c.opponent).filter((n): n is string => !!n))];
-  const list = names.length > 0 ? ` — vs ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` +${names.length - 3}` : ''}` : '';
+  // Just that data came in and the two are in sync — the user's call; the
+  // details are on the plugin screen it opens.
   return {
     eventKey: `plugin_tracker_sync:${inboxId}`,
     category: 'plugin_match_recorded',
-    title: `🔄 From the tracker: ${parts}`,
-    body: `What the in-game Tracker had and the app didn't${list}.`,
+    title: '🔄 Synced with the in-game Tracker',
+    body: 'New data was uploaded to the app.',
     data: { inboxId: String(inboxId) },
     teamColor: teamColor ?? undefined,
   };

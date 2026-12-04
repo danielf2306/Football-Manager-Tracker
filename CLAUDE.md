@@ -1514,7 +1514,7 @@ insensitive key) — so the card, team page and report all find the meetings.
   findExistingMatch → `placeSaveMatch`, a new match goes to its date's season
   (`seasonForDate`; none → skipped), no break-change fix, no match-day pushes —
   ONE push per sync (`queueTrackerSyncPush`, 30 s quiet / 3 min, pure
-  `trackerSyncMessage`); the plugin screen labels it "From the in-game Tracker
+  `trackerSyncMessage` — only "Synced with the in-game Tracker · New data was uploaded", the user's wording choice); the plugin screen labels it "From the in-game Tracker
   (sync)". Tracker Data → Sync with the app (`TrackerSync.cs`) shows the last
   report (`history.appSync.last`). Not synced yet: squads, transfers,
   injuries, tracker edits / merges / deletes.

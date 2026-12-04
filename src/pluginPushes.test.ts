@@ -240,10 +240,10 @@ describe('saveFillMessage', () => {
 });
 
 describe('trackerSyncMessage', () => {
-  it('names the completed matches once and counts the added ones', () => {
-    const m = trackerSyncMessage(9, [{ opponent: 'Hapoel Haifa' }, { opponent: 'Hapoel Haifa' }, { opponent: 'Bnei Sakhnin' }], 2, '#00a650')!;
-    expect(m.title).toBe('🔄 From the tracker: 3 matches completed · 2 added');
-    expect(m.body).toContain('vs Hapoel Haifa, Bnei Sakhnin');
+  it('says only that data came in and the two are in sync', () => {
+    const m = trackerSyncMessage(9, [{ opponent: 'Hapoel Haifa' }, { opponent: 'Bnei Sakhnin' }], 2, '#00a650')!;
+    expect(m.title).toBe('🔄 Synced with the in-game Tracker');
+    expect(m.body).toBe('New data was uploaded to the app.');
     expect(m.eventKey).toBe('plugin_tracker_sync:9');
     expect(m.data).toEqual({ inboxId: '9' });
   });
