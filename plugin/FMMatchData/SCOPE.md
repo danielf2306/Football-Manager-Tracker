@@ -19,6 +19,8 @@ switched off.
 | 4 | **Port the calculations** (`src/*.ts` → `Core/*.cs`, each pinned by tests). | |
 | 5 | **Data fixes in FM** — a Data tab: names that may be one player (Same / Different), merging any two players, deleted matches (restore), remembered names; editing / deleting a match from its page; the Hall of Fame (Records → Hall of Fame, add / edit / delete); matches that aren't yours never recorded (`Core/DataFixes`, `TrackerData.cs`). | 🚧 0.9.0 — not yet tried in FM (text boxes are new) |
 | 6 | ~~Switch Render off~~ — dropped (2026-11-17): the web app stays beside the Tracker. | ✖ |
+| 7 | **Sync with the app** — two-way, every few minutes (0.30.0): matches, profiles, tables. Still to come: squads, transfers, injuries, Tracker edits / merges / deletes; reading + filling from the save by itself on each FM save. | 🚧 0.30.0 |
+| 8 | **Look like FM** (the user's request, 2026-12-04 — LAST, after the data work): the Tracker window styled as close to FM's own screens as possible — FM's fonts, colours, panel / tab / table / button look, row heights and spacing, header bars, crest and face sizes, hover / selected states; read FM's own UI Toolkit styles (USS classes, fonts, colours on its elements) rather than imitate them by eye. | ⏳ last |
 
 ## Scope — decided 2026-11-12
 
