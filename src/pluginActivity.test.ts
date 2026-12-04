@@ -122,4 +122,11 @@ describe('a batch of matches from the save file', () => {
       'From the save file · 1 match completed · added vs Hapoel Haifa 3-1 (2026-08-09) · left alone vs Bnei Sakhnin (2026-08-06): the app has 1-2 on 2026-08-06',
     );
   });
+
+  it('names a sync batch from the in-game Tracker', () => {
+    const done = { matchId: 5, foundBy: 'app_match_id', matchFieldsFilled: ['stadium'], playersUpdated: 2, playersAdded: [], fmIdsLinked: 0, minutesAdded: 0, goalsAdded: 0, conflicts: [] };
+    expect(summarizeInboxItem(row({ payload: { source: 'tracker', appSaveId: 3, matches: [match] }, result: { matchesInserted: 0, enriched: [done] } })).detail).toBe(
+      'From the in-game Tracker (sync) · 1 match completed',
+    );
+  });
 });

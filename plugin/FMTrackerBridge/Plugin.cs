@@ -16,7 +16,7 @@ namespace FMTrackerBridge
     {
         public const string Guid = "com.fmstats.trackerbridge";
         public const string Name = "FM Tracker Bridge";
-        public const string Version = "0.13.1";
+        public const string Version = "0.14.0";
     }
 
     /// <summary>
@@ -51,6 +51,7 @@ namespace FMTrackerBridge
         private ConfigEntry<bool> _fromMatchData = null!;
         private ConfigEntry<bool> _uploadPictures = null!;
         private ConfigEntry<int> _keepAwakeMinutes = null!;
+        private ConfigEntry<int> _syncMinutes = null!;
         private ConfigEntry<int> _probeSnapshots = null!;
         private ConfigEntry<bool> _matchData = null!;
         private ConfigEntry<int> _matchDataKey = null!;
@@ -118,6 +119,8 @@ namespace FMTrackerBridge
                 "Send the web app the player pictures and club crests it lacks, from FM's graphics folder (facepacks, logo packs, FaceDrop) — found through FM Match Data, so it needs FM Match Data too.");
             _keepAwakeMinutes = Config.Bind("Sender", "KeepAwakeMinutes", 5,
                 "While the game runs, wake the web app this often (minutes) so a free Render instance isn't asleep when a match arrives. 0 = off.");
+            _syncMinutes = Config.Bind("Sync", "Minutes", 5,
+                "With FM Match Data installed: every this many minutes the app's history is fetched and compared with the in-game Tracker's — each side gets what the other has and it lacks (fill-only; nothing is ever overwritten or deleted). 0 = off.");
             _probeDepth = Config.Bind("Probe", "MaxDepth", 4,
                 "How deep the full-time snapshot follows object references.");
             _probeSnapshots = Config.Bind("Probe", "SnapshotsPerSession", 2,
@@ -149,6 +152,7 @@ namespace FMTrackerBridge
                 _client.Start();
                 if (_keepAwakeMinutes.Value > 0) _client.StartKeepAwake(TimeSpan.FromMinutes(_keepAwakeMinutes.Value));
                 if (_uploadPictures.Value) ImageUpload.Start(_client, Log, TimeSpan.FromMinutes(10));
+                if (_syncMinutes.Value > 0) AppSyncFetch.Start(_client, Log, TimeSpan.FromMinutes(_syncMinutes.Value));
             }
 
             var discoveryDir = Path.Combine(dataDir, "discovery");

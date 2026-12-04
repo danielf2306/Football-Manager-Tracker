@@ -69,6 +69,8 @@ export function exportMatchExtras(m: any): Record<string, unknown> {
   return {
     stadium: s(m.stadium),
     opponentManager: s(m.opponent_manager),
+    // Taken from the season's other meetings (src/managerFill.ts) — never a source for another match.
+    managerInferred: Number(m.manager_inferred) === 1 || m.manager_inferred === true ? true : undefined,
     attendance: n(m.attendance),
     weather: s(m.weather),
     potm: s(m.fm_potm),

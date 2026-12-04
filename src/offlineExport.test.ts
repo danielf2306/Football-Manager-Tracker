@@ -38,6 +38,11 @@ describe('offline export (the in-game plugin\'s import.json)', () => {
     });
     expect(exportMatchExtras({}).teamStats).toBeUndefined();
   });
+
+  it('marks a manager taken from the other meetings, so the sync never copies him', () => {
+    expect(exportMatchExtras({ opponent_manager: 'R. Kozuch', manager_inferred: 1 }).managerInferred).toBe(true);
+    expect(exportMatchExtras({ opponent_manager: 'R. Kozuch', manager_inferred: 0 }).managerInferred).toBeUndefined();
+  });
 });
 
 describe('offline export of tables and knockout trees', () => {

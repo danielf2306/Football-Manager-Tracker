@@ -177,7 +177,7 @@ namespace FMMatchData.Core.Tracker
             },
             ["records"] = new[] { ("records", "Records"), ("compare", "Compare seasons"), ("trends", "Per season"), ("career", "Career"), ("hof", "Hall of Fame") },
             ["allsaves"] = new[] { ("universe", "Career"), ("players", "Players"), ("nations", "Nations") },
-            ["data"] = new[] { ("saves", "Saves"), ("fromsave", "From the save"), ("missing", "Missing data"), ("activity", "Activity"), ("names", "Check names"), ("merge", "Merge players"), ("deleted", "Deleted matches"), ("aliases", "Remembered names") },
+            ["data"] = new[] { ("saves", "Saves"), ("fromsave", "From the save"), ("syncapp", "Sync with the app"), ("missing", "Missing data"), ("activity", "Activity"), ("names", "Check names"), ("merge", "Merge players"), ("deleted", "Deleted matches"), ("aliases", "Remembered names") },
         };
     }
 }

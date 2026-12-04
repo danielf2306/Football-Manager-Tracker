@@ -53,6 +53,7 @@ namespace FMTrackerBridge
 
         /// <summary>
         /// 0.13.0: a batch of matches FM Match Data read from the save file ({"eventId", "source": "save",
+        /// or, 0.14.0, "source": "tracker" + "appSaveId" — what its sync found the app lacks,
         /// "matches": [...]}, FMMatchData/Core/Save/SaveFill.Wire) — sent to /api/plugin/matches as it is,
         /// with this plugin's save name; the app adds the missing ones and fills the rest, fill-only.
         /// </summary>
@@ -63,11 +64,13 @@ namespace FMTrackerBridge
             {
                 var node = System.Text.Json.Nodes.JsonNode.Parse(json)?.AsObject();
                 if (node == null || node["eventId"]?.GetValue<string>() is not { Length: > 0 } eventId) return;
-                if (!string.IsNullOrWhiteSpace(SaveName)) node["save"] = SaveName;
+                // 0.14.0: the sync names the app's own save (appSaveId) — this plugin's Save setting stays out of it.
+                if (!string.IsNullOrWhiteSpace(SaveName) && node["appSaveId"] == null) node["save"] = SaveName;
                 node["capturedAt"] = DateTime.UtcNow.ToString("o");
                 var count = node["matches"]?.AsArray().Count ?? 0;
+                var from = node["source"]?.GetValue<string>() == "tracker" ? "the Tracker (sync)" : "the save";
                 Client.EnqueueMatchesJson(eventId, node.ToJsonString());
-                Plugin.Log.LogInfo($"Queued {count} match(es) read from the save for the app");
+                Plugin.Log.LogInfo($"Queued {count} match(es) from {from} for the app");
             }
             catch (Exception e) { Plugin.Log.LogWarning("Matches from the save not sent: " + e.Message); }
         }

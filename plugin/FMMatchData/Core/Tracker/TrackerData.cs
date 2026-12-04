@@ -52,7 +52,7 @@ namespace FMMatchData.Core.Tracker
                 page.Blocks.Add(Block.Lines_(day[0].Day != null ? DayDate(day[0].Day) : "Before a date was known", day.Select(a => new Line
                 {
                     Text = a.Title, Sub = a.Detail,
-                    Value = a.How switch { "key" => "INS", "whistle" => "final whistle", "save" => "from the save", _ => "by itself" },
+                    Value = a.How switch { "key" => "INS", "whistle" => "final whistle", "save" => "from the save", "sync" => "synced with the app", _ => "by itself" },
                     Tone = a.Tone is "pos" or "neg" or "gold" ? a.Tone : "muted",
                 })));
         }
@@ -62,6 +62,7 @@ namespace FMMatchData.Core.Tracker
             switch (view)
             {
                 case "fromsave": FromSaveView(page, c); return;
+                case "syncapp": SyncView(page, c); return;
                 case "missing": MissingView(page, c); return;
                 case "activity": ActivityView(page, c); return;
                 case "merge":

@@ -7,6 +7,7 @@ import {
   needsAttentionMessage,
   matchEnrichedMessage,
   saveFillMessage,
+  trackerSyncMessage,
   playerStatsAddedMessage,
   knockoutChangeMessage,
   tableUpdateMessage,
@@ -235,5 +236,18 @@ describe('saveFillMessage', () => {
   });
   it('stays quiet when the read changed nothing', () => {
     expect(saveFillMessage(7, [], 0, null)).toBeNull();
+  });
+});
+
+describe('trackerSyncMessage', () => {
+  it('names the completed matches once and counts the added ones', () => {
+    const m = trackerSyncMessage(9, [{ opponent: 'Hapoel Haifa' }, { opponent: 'Hapoel Haifa' }, { opponent: 'Bnei Sakhnin' }], 2, '#00a650')!;
+    expect(m.title).toBe('🔄 From the tracker: 3 matches completed · 2 added');
+    expect(m.body).toContain('vs Hapoel Haifa, Bnei Sakhnin');
+    expect(m.eventKey).toBe('plugin_tracker_sync:9');
+    expect(m.data).toEqual({ inboxId: '9' });
+  });
+  it('stays quiet when nothing changed', () => {
+    expect(trackerSyncMessage(1, [], 0, null)).toBeNull();
   });
 });

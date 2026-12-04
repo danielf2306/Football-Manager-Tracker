@@ -26,7 +26,8 @@ export interface MatchCandidate {
   oppKey: string;
 }
 
-export type FoundBy = 'fm_match_id' | 'date_score_opponent' | 'score_opponent_undated';
+/** How a plugin match found the app's copy; 'app_match_id' = FM Match Data's sync named it (AppSync). */
+export type FoundBy = 'fm_match_id' | 'date_score_opponent' | 'score_opponent_undated' | 'app_match_id';
 
 /**
  * The app's copy of an incoming match, if any:
