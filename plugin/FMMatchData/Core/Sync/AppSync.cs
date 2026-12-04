@@ -306,12 +306,13 @@ namespace FMMatchData.Core.Sync
             int newPlayers = 0, ratings = 0, minutes = 0, stats = 0, subs = 0;
             foreach (var p in ours.Players)
             {
-                var a = MatchMerge.FindPlayer(app.Players, p.FmId, p.Name, p.FullName);
+                var a = MatchMerge.FindPlayer(app.Players, p.FmId, p.Name, p.FullName) ?? SameNameOnce(ours.Players, app.Players, p);
                 if (a == null) { newPlayers++; continue; }
                 if (p.Rating > 0 && !(a.Rating > 0)) ratings++;
                 if (p.Minutes != null && a.Minutes == null) minutes++;
                 if ((p.SubOn != null && a.SubOn == null) || (p.SubOff != null && a.SubOff == null)) subs++;
-                if (p.Stats != null && p.Stats.Keys.Any(k => a.Stats == null || !a.Stats.ContainsKey(k))) stats++;
+                if (p.Stats != null && (a.Stats?.Count ?? 0) < AppStatKeysMax
+                    && p.Stats.Any(kv => AppTakesStat(kv.Key, kv.Value) && (a.Stats == null || !a.Stats.ContainsKey(kv.Key)))) stats++;
             }
             if (newPlayers > 0) out_.Add(newPlayers == 1 ? "a player" : $"{newPlayers} players");
             if (ratings > 0) out_.Add($"ratings for {ratings}");
@@ -339,6 +340,29 @@ namespace FMMatchData.Core.Sync
             if (ours.PensFor != null && ours.PensAgainst != null && app.PensFor == null) out_.Add("penalties");
             return out_;
         }
+
+        /// <summary>
+        /// The app's own pairing of a player left over (pairSameNameLeftovers, src/pluginEnrich.ts): a
+        /// name found once on each side of the match is one man even when the FM ids differ — players are
+        /// global there, so its row can carry a namesake's id (0.30.2).
+        /// </summary>
+        private static StoredPlayer? SameNameOnce(List<StoredPlayer> ours, List<StoredPlayer> app, StoredPlayer p)
+        {
+            var key = NameKey(p.Name);
+            if (key.Length == 0 || ours.Count(x => NameKey(x.Name) == key) != 1) return null;
+            var hits = app.Where(x => NameKey(x.Name) == key).Take(2).ToList();
+            return hits.Count == 1 ? hits[0] : null;
+        }
+
+        private static string NameKey(string? name) => Bindings.NormName(Bindings.AppName(name ?? ""));
+
+        /// <summary>The app keeps at most this many FM numbers per player (MAX_KEYS, src/playerMatchStats.ts).</summary>
+        public const int AppStatKeysMax = 300;
+        private static readonly System.Text.RegularExpressions.Regex AppStatKey = new("^[A-Z][A-Za-z0-9]{1,48}$");
+
+        /// <summary>A number the app keeps (sanitizePlayerStats: KEY_RE, finite, |n| ≤ 1,000,000) — one it drops is never "missing".</summary>
+        public static bool AppTakesStat(string key, double value) =>
+            AppStatKey.IsMatch(key) && !double.IsNaN(value) && !double.IsInfinity(value) && Math.Abs(value) <= 1_000_000;
 
         // ── the record, as the app's /api/plugin/matches takes it ──────────────
 

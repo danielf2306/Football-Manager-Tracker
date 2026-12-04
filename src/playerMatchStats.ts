@@ -16,7 +16,9 @@
 export type PlayerStatLine = Record<string, number>;
 
 const KEY_RE = /^[A-Z][A-Za-z0-9]{1,48}$/;
-const MAX_KEYS = 80;
+// FM27's Player Stats screen has six tabs of numbers — a keeper or a full
+// match can carry well over 80. Keep in step with AppSync.AppStatKeysMax (C#).
+const MAX_KEYS = 300;
 
 /** FM property names with numeric values only; null when nothing is left. */
 export function sanitizePlayerStats(raw: unknown): PlayerStatLine | null {
