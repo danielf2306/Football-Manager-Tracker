@@ -1534,6 +1534,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   lacks again when the app's export has changed since (`AppSync.SendAgain`,
   `history.appSync.tries` = "tries|exportedAt", `MaxTries` 3; a 304 never
   resends; a fingerprint from 0.30.0 gets one more try).
+  0.30.2 (Ramat Gan still "a player, FM stats for 1", the server answering
+  "0 saved"): `AppSync.Missing` judges as the app does — a name found once on
+  each side is one man whatever the FM ids (`SameNameOnce` = the server's
+  `pairSameNameLeftovers`), and only numbers the app keeps count
+  (`AppTakesStat` = `sanitizePlayerStats`' KEY_RE / finite / ≤1e6). The app's
+  per-player cap rose from 80 to 300 keys (`MAX_KEYS`, = `AppStatKeysMax`):
+  six Player Stats tabs carry more than 80, so the rest was dropped forever.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

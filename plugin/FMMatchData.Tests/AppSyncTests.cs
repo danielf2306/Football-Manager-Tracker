@@ -124,6 +124,28 @@ public class AppSyncTests
     }
 
     [Fact]
+    public void ANameOnceOnEachSideIsOneManWhateverTheFmIds()
+    {
+        var ours = M("fm-558", "fm27-haifa", "2027-01-23", "Hapoel Ramat Gan", 1, 0);
+        ours.Players.Add(new StoredPlayer { Name = "Levi", FmId = 111, Rating = 7.1 });
+        var app = M("fm-558", "app-3", "2027-01-23", "Hapoel Ramat Gan", 1, 0, "app");
+        app.Players.Add(new StoredPlayer { Name = "Levi", FmId = 999, Rating = 7.1 });
+        Assert.DoesNotContain("a player", AppSync.Missing(app, ours));
+    }
+
+    [Fact]
+    public void NumbersTheAppDropsAreNeverMissing()
+    {
+        var ours = M("fm-559", "fm27-haifa", "2027-01-23", "Hapoel Ramat Gan", 1, 0);
+        ours.Players.Add(new StoredPlayer { Name = "Levi", FmId = 111, Stats = new() { ["Tackles"] = 2, ["bad key"] = 1, ["Huge"] = 5_000_000 } });
+        var app = M("fm-559", "app-3", "2027-01-23", "Hapoel Ramat Gan", 1, 0, "app");
+        app.Players.Add(new StoredPlayer { Name = "Levi", FmId = 111, Stats = new() { ["Tackles"] = 2 } });
+        Assert.Empty(AppSync.Missing(app, ours));
+        ours.Players[0].Stats!["Interceptions"] = 3;
+        Assert.Contains("FM stats for 1", AppSync.Missing(app, ours));
+    }
+
+    [Fact]
     public void AMatchTheAppLacksGoesWholeToItsSave()
     {
         var known = M("fm-1", "fm27-haifa", "2026-09-01", "Beitar Jerusalem", 3, 1);

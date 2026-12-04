@@ -8,6 +8,10 @@ describe('sanitizePlayerStats', () => {
     expect(sanitizePlayerStats('{"PassesCompleted":"54","DistanceRan":11.234,"bad key":3,"Flag":"True"}')).toEqual({ PassesCompleted: 54, DistanceRan: 11.23 });
     expect(sanitizePlayerStats({})).toBeNull();
   });
+  it('keeps all six Player Stats tabs of one player (well over 80 numbers)', () => {
+    const many = Object.fromEntries(Array.from({ length: 150 }, (_, i) => [`Stat${i}`, i]));
+    expect(Object.keys(sanitizePlayerStats(many)!)).toHaveLength(150);
+  });
 });
 
 describe('mergePlayerStats', () => {
