@@ -1526,6 +1526,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   pipeline's fallback stored it on the REAL date — Ironi Tiberias 4-2 on
   3 Dec beside the 12 Dec one): it finds the one match of that club + score
   (`findExistingMatch`), else is skipped "FM named no date".
+  A batch that threw half-way (that 500) stayed `received` in `plugin_inbox`,
+  so every retry was answered "received" and FM Match Data, having marked it
+  sent, never sent it again ("App lacks 1"). Now a throw marks the row
+  `failed`, a row still `received` 2+ minutes on is run again
+  (`stuckInboxRow`), and FM Match Data 0.30.1 sends a record the app still
+  lacks again when the app's export has changed since (`AppSync.SendAgain`,
+  `history.appSync.tries` = "tries|exportedAt", `MaxTries` 3; a 304 never
+  resends; a fingerprint from 0.30.0 gets one more try).
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

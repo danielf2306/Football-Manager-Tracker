@@ -79,11 +79,48 @@ public class AppSyncTests
         var app = M("fm-555", "app-3", "2026-10-01", "Hapoel Haifa", 1, 1, "app");
         var h = Ours(ours);
         var r = AppSync.Run(h, App(app), Now);
-        AppSync.MarkSent(h, r.ToApp.Select(x => x.Key));
+        AppSync.MarkSent(h, r.ToApp.Select(x => x.Key), Now);
         Assert.Empty(AppSync.Run(h, App(app), Now).ToApp);
 
         app.Stadium = "Sammy Ofer";
         Assert.Empty(AppSync.Run(h, App(app), Now).Report.MissingInApp);
+    }
+
+    [Fact]
+    public void ARecordTheAppStillLacksGoesAgainOnlyWhenTheAppChanged()
+    {
+        var ours = M("fm-556", "fm27-haifa", "2027-01-23", "Hapoel Ramat Gan", 1, 0);
+        ours.Stadium = "Sammy Ofer";
+        var app = M("fm-556", "app-3", "2027-01-23", "Hapoel Ramat Gan", 1, 0, "app");
+        var h = Ours(ours);
+        var e1 = App(app); e1.ExportedAt = "t1";
+        var r = AppSync.Run(h, e1, Now);
+        Assert.Single(r.ToApp);
+        AppSync.MarkSent(h, r.ToApp.Select(x => x.Key), "t1");
+        // the same export compared again (304): nothing
+        Assert.Empty(AppSync.Run(h, e1, Now).ToApp);
+        // the app's history moved on and it still lacks the ground (the send failed): once more, up to MaxTries
+        for (var i = 2; i <= AppSync.MaxTries; i++)
+        {
+            var e = App(app); e.ExportedAt = "t" + i;
+            var again = AppSync.Run(h, e, Now);
+            Assert.Single(again.ToApp);
+            AppSync.MarkSent(h, again.ToApp.Select(x => x.Key), e.ExportedAt);
+        }
+        var later = App(app); later.ExportedAt = "t9";
+        Assert.Empty(AppSync.Run(h, later, Now).ToApp);
+    }
+
+    [Fact]
+    public void ARecordSentBeforeTriesWereKeptGetsOneMoreTry()
+    {
+        var ours = M("fm-557", "fm27-haifa", "2027-01-23", "Hapoel Ramat Gan", 1, 0);
+        ours.Stadium = "Sammy Ofer";
+        var app = M("fm-557", "app-3", "2027-01-23", "Hapoel Ramat Gan", 1, 0, "app");
+        var h = Ours(ours);
+        var r = AppSync.Run(h, App(app), Now);
+        h.AppSync.Sent.Add(r.ToApp[0].Key); // as 0.30.0 kept it
+        Assert.Single(AppSync.Run(h, App(app), Now).ToApp);
     }
 
     [Fact]

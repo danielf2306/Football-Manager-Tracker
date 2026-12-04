@@ -47,6 +47,8 @@ namespace FMMatchData.Core.Sync
     public sealed class SyncState
     {
         [JsonPropertyName("sent")] public List<string> Sent { get; set; } = new();
+        /// <summary>fingerprint → "tries|exportedAt of the app copy it was sent against" (0.30.1).</summary>
+        [JsonPropertyName("tries")] public Dictionary<string, string> Tries { get; set; } = new();
         [JsonPropertyName("last")] public SyncReport? Last { get; set; }
     }
 
@@ -180,17 +182,48 @@ namespace FMMatchData.Core.Sync
                 var fp = Fingerprint(wire);
                 var line = LineOf(ours, string.Join(", ", missing));
                 rep.MissingInApp.Add(line);
-                if (sent.Contains(fp)) { line.What += " · sent before"; continue; }
+                if (sent.Contains(fp) && !SendAgain(h, fp, e.ExportedAt)) { line.What += " · sent before"; continue; }
                 res.ToApp.Add(new SyncSend { Key = fp, AppSaveId = appSave, Wire = wire });
             }
             return res;
         }
 
-        /// <summary>The fingerprints FMTrackerBridge took — never sent again unless the record changes.</summary>
-        public static void MarkSent(History h, IEnumerable<string> keys)
+        /// <summary>Tries of one record before it waits for the record itself to change.</summary>
+        public const int MaxTries = 3;
+
+        /// <summary>
+        /// A record sent before that the app still lacks goes again — when the app's history has changed
+        /// since that send (a send the app failed to take, e.g. a 500, left it the same) and fewer than
+        /// MaxTries were made. The same export compared again (a 304) never sends twice.
+        /// </summary>
+        public static bool SendAgain(History h, string fp, string? exportedAt)
         {
-            foreach (var k in keys) if (!h.AppSync.Sent.Contains(k)) h.AppSync.Sent.Add(k);
-            if (h.AppSync.Sent.Count > 2000) h.AppSync.Sent.RemoveRange(0, h.AppSync.Sent.Count - 2000);
+            if (!h.AppSync.Tries.TryGetValue(fp, out var t)) return true; // sent before 0.30.1: one more try
+            var bar = t.IndexOf('|');
+            var tries = bar > 0 && int.TryParse(t.Substring(0, bar), NumberStyles.None, Ci, out var n) ? n : 1;
+            var at = bar >= 0 ? t.Substring(bar + 1) : "";
+            return tries < MaxTries && !string.Equals(at, exportedAt ?? "", StringComparison.Ordinal);
+        }
+
+        /// <summary>The fingerprints FMTrackerBridge took — sent again only by SendAgain, or when the record changes.</summary>
+        public static void MarkSent(History h, IEnumerable<string> keys, string? exportedAt = null)
+        {
+            foreach (var k in keys)
+            {
+                if (!h.AppSync.Sent.Contains(k)) h.AppSync.Sent.Add(k);
+                var tries = 0;
+                if (h.AppSync.Tries.TryGetValue(k, out var t))
+                {
+                    var bar = t.IndexOf('|');
+                    if (bar > 0) int.TryParse(t.Substring(0, bar), NumberStyles.None, Ci, out tries);
+                }
+                h.AppSync.Tries[k] = (tries + 1).ToString(Ci) + "|" + (exportedAt ?? "");
+            }
+            if (h.AppSync.Sent.Count > 2000)
+            {
+                foreach (var old in h.AppSync.Sent.Take(h.AppSync.Sent.Count - 2000)) h.AppSync.Tries.Remove(old);
+                h.AppSync.Sent.RemoveRange(0, h.AppSync.Sent.Count - 2000);
+            }
         }
 
         /// <summary>"app-12" → 12; 0 for a key that isn't the app's.</summary>
