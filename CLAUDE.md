@@ -1518,6 +1518,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   (sync)". Tracker Data → Sync with the app (`TrackerSync.cs`) shows the last
   report (`history.appSync.last`). Not synced yet: squads, transfers,
   injuries, tracker edits / merges / deletes.
+  First run in the user's game: 717 of 718 paired. Two server fixes from it:
+  an unpaired incoming player whose row (by FM id, else name) is already on
+  the match is paired with it, never inserted again (`enrichExistingMatch` —
+  a duplicate `match_player_stats` key failed the whole batch with a 500);
+  and a plugin match FM named no date is never created (the upload
+  pipeline's fallback stored it on the REAL date — Ironi Tiberias 4-2 on
+  3 Dec beside the 12 Dec one): it finds the one match of that club + score
+  (`findExistingMatch`), else is skipped "FM named no date".
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,
