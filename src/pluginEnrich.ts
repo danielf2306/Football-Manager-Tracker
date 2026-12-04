@@ -52,6 +52,15 @@ export function findExistingMatch(c: MatchCandidate, rows: ExistingMatchRow[]): 
   }
   const undated = sameResult.filter((r) => !r.match_date);
   if (undated.length === 1) return { id: undated[0].id, by: 'score_opponent_undated' };
+  // A candidate FM gave no date (a report read without its fixture date) is
+  // the ONE match of the save against that club with that score — two such
+  // matches are no answer. It used to be stored as a new match on the real
+  // world's date (Ironi Tiberias 4-2 on 3 Dec beside the 12 Dec one).
+  if (!c.date) {
+    const any = rows.filter((r) => (!r.fm_match_id || !c.fmMatchId)
+      && Number(r.goals_for) === c.goalsFor && Number(r.goals_against) === c.goalsAgainst && (r.oppKey === c.oppKey || sameClubLoosely(r.oppKey, c.oppKey)));
+    if (any.length === 1) return { id: any[0].id, by: 'score_opponent_undated' };
+  }
   // One club, two spellings: the whistle names FM's full name ("Sport Club Ikhud
   // Qalansawe"), the report the short one ("Ikhud Qalansawe"). Same day, same
   // score and one name inside the other is the same match — a club plays once a day.

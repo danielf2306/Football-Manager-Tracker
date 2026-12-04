@@ -23,6 +23,15 @@ describe('findExistingMatch', () => {
   it('a candidate without an FM id (a report screen) finds the recorded match', () => {
     expect(findExistingMatch({ ...cand, fmMatchId: null }, [row({ id: 9, fm_match_id: '111' })])).toEqual({ id: 9, by: 'date_score_opponent' });
   });
+  it('a candidate with no date finds the one dated match with its club and score, never guesses between two', () => {
+    const undated = { fmMatchId: null, date: null, goalsFor: 4, goalsAgainst: 2, oppKey: 'Ironi Tiberias' };
+    expect(findExistingMatch(undated, [row({ id: 3, match_date: '2026-12-12', goals_for: 4, goals_against: 2, oppKey: 'Ironi Tiberias', fm_match_id: '9' })]))
+      .toEqual({ id: 3, by: 'score_opponent_undated' });
+    expect(findExistingMatch(undated, [
+      row({ id: 3, match_date: '2026-12-12', goals_for: 4, goals_against: 2, oppKey: 'Ironi Tiberias' }),
+      row({ id: 4, match_date: '2027-03-01', goals_for: 4, goals_against: 2, oppKey: 'Ironi Tiberias' }),
+    ])).toBeNull();
+  });
   it('needs score and opponent to agree', () => {
     expect(findExistingMatch(cand, [row({ goals_for: 7 })])).toBeNull();
     expect(findExistingMatch(cand, [row({ oppKey: 'Hapoel Tel Aviv' })])).toBeNull();

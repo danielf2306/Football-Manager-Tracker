@@ -11331,6 +11331,14 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
         continue;
       }
     }
+    // A new match FM named no date for would be stored on the real world's
+    // date (the upload pipeline's fallback) — a twin of the one the whistle
+    // or the save brings with its date. Left out.
+    if (!cand.date) {
+      console.log(`[plugin] match vs ${p.match.opponent} left alone: FM named no date`);
+      skipped.push({ opponent: String(p.match.opponent ?? ''), date: null, score: `${cand.goalsFor}-${cand.goalsAgainst}`, reason: 'FM named no date' });
+      continue;
+    }
     pending.push(p);
   }
   // A tracker match the app lacks goes to the season its date falls in.
@@ -11832,6 +11840,24 @@ async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Rec
     const row = rowKeys.find((r) => r.playerId === playerId);
     summary.conflicts.push({ field: 'fm_id', existing: row?.fmId ?? null, incoming: incomingKeys[i].fmId, player: row?.name });
   }
+  // An unpaired name whose player (by FM id, else by name) is already on
+  // this match is him under another spelling: pair it, never insert a
+  // second row — (match_id, player_id) is unique, the insert failed with a
+  // 500 and the whole batch was lost (the in-game Tracker's sync, 0.30.0).
+  const onMatch = new Set(rowKeys.map((r) => r.playerId));
+  const taken = new Set(pairs.values());
+  const skipIncoming = new Set<number>();
+  for (let i = 0; i < incomingKeys.length; i++) {
+    if (pairs.has(i)) continue;
+    const k = incomingKeys[i];
+    let hit = k.fmId != null ? await db.get('SELECT id FROM players WHERE fm_id = ?', k.fmId) as any : null;
+    if (!hit || !onMatch.has(Number(hit.id))) hit = await db.get('SELECT id FROM players WHERE name = ?', k.name) as any;
+    const id = hit ? Number(hit.id) : null;
+    if (id == null || !onMatch.has(id)) continue;
+    if (taken.has(id)) { skipIncoming.add(i); continue; }
+    pairs.set(i, id);
+    taken.add(id);
+  }
   const idByIncomingName = new Map<string, number>();
 
   const linkFmId = async (playerId: number, fmId: number | null) => {
@@ -11853,6 +11879,7 @@ async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Rec
       sub_on_minute: x?.subOnMinute ?? null,
       sub_off_minute: x?.subOffMinute ?? null,
     };
+    if (skipIncoming.has(i)) continue;
     const pairedId = pairs.get(i);
     if (pairedId != null) {
       const row = rows.find((r) => r.player_id === pairedId);
@@ -11898,6 +11925,8 @@ async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Rec
       const r = await db.run('INSERT INTO players (name) VALUES (?)', nameTaken ? `${inc.name} (${x?.fmId})` : inc.name);
       player = { id: Number(r.lastInsertRowid) };
     }
+    // Two incoming names for one player (added a line above): keep the first.
+    if ([...idByIncomingName.values()].includes(Number(player.id))) continue;
     await db.run(
       `INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards, minutes_played, started, sub_on_minute, sub_off_minute)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
