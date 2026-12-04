@@ -11136,6 +11136,15 @@ async function recordPluginEvent(kind: PluginKind, body: any, target: { saveId: 
   return { id: Number(r.lastInsertRowid) };
 }
 
+/** An inbox row still 'received' minutes after it came in never finished
+ *  (the batch threw before this was caught) — a retry runs it again. */
+function stuckInboxRow(row: any): boolean {
+  if (String(row?.status) !== 'received' || row?.processed_at) return false;
+  const at = row.received_at instanceof Date ? row.received_at.getTime()
+    : Date.parse(String(row.received_at ?? '').replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(row.received_at ?? '')) ? '' : 'Z'));
+  return Number.isFinite(at) && Date.now() - at > 2 * 60_000;
+}
+
 async function finishPluginEvent(id: number, status: string, result: unknown, error: string | null): Promise<void> {
   await db.run(
     'UPDATE plugin_inbox SET status = ?, result = ?, error = ?, processed_at = CURRENT_TIMESTAMP WHERE id = ?',
@@ -12262,12 +12271,21 @@ pluginRouter.post('/matches', async (req, res) => {
     // yet (no season, ambiguous save) — the plugin keeps it and retries.
     if ('error' in target) return res.status(409).json({ error: target.error });
     const rec = await recordPluginEvent('matches', req.body, target);
-    if (rec.existing && rec.existing.status !== 'failed') {
+    if (rec.existing && rec.existing.status !== 'failed' && !stuckInboxRow(rec.existing)) {
       // A resend of something already handled — answer with the stored
       // outcome instead of running the batch twice.
       return res.json({ status: rec.existing.status, inboxId: rec.id, duplicateEvent: true, ...(rec.existing.result ? JSON.parse(rec.existing.result) : {}) });
     }
-    const out = await processPluginMatches(rec.id, target.seasonId, req.body);
+    if (rec.existing) await db.run("UPDATE plugin_inbox SET payload = ?, status = 'received', error = NULL WHERE id = ?", JSON.stringify(req.body ?? {}), rec.id);
+    let out;
+    try {
+      out = await processPluginMatches(rec.id, target.seasonId, req.body);
+    } catch (err: any) {
+      // Left 'received', a batch that broke half-way was answered "received"
+      // on every retry and never run again — mark it failed so a retry runs it.
+      await finishPluginEvent(rec.id, 'failed', null, String(err?.message ?? err)).catch(() => {});
+      throw err;
+    }
     res.status(out.status).json(out.body);
   } catch (err: any) {
     console.error('[plugin/matches]', err);

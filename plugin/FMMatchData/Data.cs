@@ -636,7 +636,7 @@ namespace FMMatchData
                 if (r.ToApp.Count > 0 && bridge)
                 {
                     handed = AppHandoff.PublishTrackerMatches(r.ToApp);
-                    if (handed) Core.Sync.AppSync.MarkSent(History, r.ToApp.Select(x => x.Key));
+                    if (handed) Core.Sync.AppSync.MarkSent(History, r.ToApp.Select(x => x.Key), export.ExportedAt);
                 }
                 r.Report.Bridge = bridge;
                 r.Report.Handed = handed ? r.ToApp.Count : 0;
