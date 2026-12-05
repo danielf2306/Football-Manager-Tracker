@@ -1491,6 +1491,9 @@ insensitive key) — so the card, team page and report all find the meetings.
   during a match; waits for the game date and the club's database row.
   `[Save] ReadByItself` (default true); Data → From the save shows the
   last run (`SaveReader.AutoNote`).
+  0.31.1: the Tracker's text boxes are drawn dark with light text
+  (`GameUi.DarkTextField` — FM's theme made the box light grey and the
+  text white, so nothing typed could be read).
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)

@@ -307,6 +307,35 @@ namespace FMMatchData
             foreach (var s in new[] { "borderTopLeftRadius", "borderTopRightRadius", "borderBottomLeftRadius", "borderBottomRightRadius" }) Px(e, s, v);
         }
 
+        /// <summary>
+        /// A TextField drawn dark with light text, like the window around it: FM's (or Unity's default)
+        /// theme paints the box light grey and the text white, so typed text couldn't be seen (0.31.1).
+        /// The text sits in child elements that carry their own colour, so each one is set.
+        /// </summary>
+        public static void DarkTextField(object field, uint bg, uint ink, uint border)
+        {
+            try
+            {
+                Color(field, ink);
+                var parts = FindAll(field, _ => true, 200);
+                var boxes = parts.Where(e => HasClass(e, "unity-base-text-field__input") || HasClass(e, "unity-text-field__input")).ToList();
+                foreach (var e in parts) Color(e, ink);
+                foreach (var e in boxes.Count > 0 ? boxes : parts.Take(1).ToList()) { Bg(e, bg); Border(e, 1, border); }
+                if (boxes.Count > 0) foreach (var e in parts.Where(e => !boxes.Contains(e))) Bg(e, bg, 0);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[ui] text box colours: " + (e.InnerException ?? e).Message); }
+            try
+            {
+                var sel = Refl.Get(field, "textSelection");
+                if (sel != null)
+                {
+                    Set(sel, "cursorColor", UColor(ink, 1));
+                    Set(sel, "selectionColor", UColor(0x3D6FD9, 0.5f));
+                }
+            }
+            catch { }
+        }
+
         public static void Border(object e, float width, uint rgb)
         {
             var st = Style(e);
