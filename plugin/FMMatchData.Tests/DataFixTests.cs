@@ -146,4 +146,40 @@ public class DataFixTests
         TrackerActions.Run(h, Save, Club, "hof.delete:" + e.Id, new Dictionary<string, string>());
         Assert.Empty(h.HallOfFame);
     }
+
+    [Fact]
+    public void TheSameManTwiceInAMatchIsFolded()
+    {
+        var h = new History();
+        var saba = P("Saba", 42029692); saba.FullName = "Dia'a Saba"; saba.Rating = 6.9;
+        saba.Stats = new Dictionary<string, double> { ["PassAttempts"] = 41 };
+        var sabia = P("Sabia"); sabia.FullName = "Dia'a Saba"; sabia.Rating = 6.9;
+        var m = M("1", "2027-01-23", P("Glazer", 42058059), saba, sabia);
+        var other = M("2", "2027-01-30", P("Sabia"));
+        other.Goals = new List<StoredGoal> { new() { Scorer = "Sabia", Minute = 12 } };
+        h.Matches.AddRange(new[] { m, other });
+
+        Assert.Equal(new[] { ("Saba", "Sabia") }, DataFixes.ShadowRows(h));
+        Assert.Equal(1, DataFixes.FoldShadowRows(h));
+        Assert.Equal(new[] { "Glazer", "Saba" }, m.Players.Select(p => p.Name));
+        Assert.Equal(42029692, m.Players[1].FmId);
+        Assert.Equal(41, m.Players[1].Stats!["PassAttempts"]);
+        Assert.Equal("Saba", other.Players[0].Name);
+        Assert.Equal("Saba", other.Goals![0].Scorer);
+        Assert.Equal("Saba", DataFixes.Resolve(h, "Sabia"));
+        Assert.Empty(DataFixes.ShadowRows(h));
+    }
+
+    [Fact]
+    public void AnotherManWithHisOwnIdOrAnotherRatingIsLeftAlone()
+    {
+        var h = new History();
+        var a = P("Saba", 1); a.FullName = "Dia'a Saba";
+        var b = P("Sabia"); b.FullName = "Dia'a Saba"; b.Rating = 8.1;
+        var c = P("Levi"); c.FullName = "Yarin Levi";
+        var d = P("Y. Levi", 2); d.FullName = "Yarin Levi";
+        h.Matches.Add(M("1", "2027-01-23", a, b, c, d));
+        h.Matches.Add(M("2", "2027-01-30", P("Levi", 3)));
+        Assert.Empty(DataFixes.ShadowRows(h));
+    }
 }

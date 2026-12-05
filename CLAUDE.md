@@ -1563,6 +1563,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   (`src/pluginApi.ts`, after every rename and once more in
   `processPluginMatches`) keeps one row per name — the one with the FM id /
   numbers first, the rest filling what it lacks.
+  0.30.5: the Tracker folds such a twin itself at load (`DataFixes.
+  ShadowRows` / `FoldShadowRows`: in one match, a row with no FM id and no
+  numbers whose full name is another row's — that row having an FM id, the
+  same rating — is merged through `MergePlayers`, every save, alias kept;
+  never a name with an FM id of its own anywhere, nor a "not the same" pair).
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

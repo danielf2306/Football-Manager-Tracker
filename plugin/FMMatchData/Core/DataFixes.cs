@@ -212,6 +212,48 @@ namespace FMMatchData.Core
             return changed;
         }
 
+        /// <summary>
+        /// One man stored twice in one match: a row with his FM id and a row with no FM id and no
+        /// numbers carrying the same full name under another short name — the Hapoel Ramat Gan
+        /// match held "Saba" (FM id, 48 numbers) and "Sabia" ("Dia'a Saba", nothing else). Each
+        /// such pair, (name kept, name folded), once; never a name that carries an FM id of its
+        /// own anywhere, nor one the user marked "not the same".
+        /// </summary>
+        public static List<(string Keep, string Merge)> ShadowRows(History h)
+        {
+            var withId = new Dictionary<string, HashSet<int>>();
+            foreach (var p in h.Matches.SelectMany(m => m.Players).Where(p => p.FmId != null))
+            {
+                var k = NormName(p.Name);
+                if (!withId.TryGetValue(k, out var set)) withId[k] = set = new HashSet<int>();
+                set.Add(p.FmId!.Value);
+            }
+            var output = new List<(string, string)>();
+            var seen = new HashSet<string>();
+            foreach (var m in h.Matches)
+                foreach (var b in m.Players.Where(p => p.FmId == null && (p.Stats == null || p.Stats.Count == 0) && !string.IsNullOrWhiteSpace(p.FullName)))
+                {
+                    if (withId.ContainsKey(NormName(b.Name))) continue;
+                    var full = NormName(b.FullName!);
+                    var hits = m.Players.Where(a => !ReferenceEquals(a, b) && a.FmId != null && NormName(a.Name) != NormName(b.Name)
+                        && a.FullName != null && NormName(a.FullName) == full).ToList();
+                    if (hits.Count != 1) continue;
+                    var a = hits[0];
+                    if (b.Rating > 0 && a.Rating > 0 && Math.Abs(b.Rating.Value - a.Rating.Value) > 0.05) continue;
+                    if (IsNotSame(h, a.Name, b.Name)) continue;
+                    if (seen.Add(NormName(b.Name))) output.Add((a.Name, b.Name));
+                }
+            return output;
+        }
+
+        /// <summary>Every <see cref="ShadowRows"/> pair merged (<see cref="MergePlayers"/>); how many names were folded.</summary>
+        public static int FoldShadowRows(History h)
+        {
+            var pairs = ShadowRows(h);
+            foreach (var (keep, merge) in pairs) MergePlayers(h, keep, merge);
+            return pairs.Count;
+        }
+
         /// <summary>A match coming in: its names merged away earlier become the names kept.</summary>
         public static int ApplyAliases(History h, StoredMatch m)
         {
