@@ -297,6 +297,8 @@ namespace FMMatchData.Core
         [JsonPropertyName("players")] public List<PlayerProfile> Players { get; set; } = new();
         /// <summary>The Tracker's fixes the app applied (/api/plugin/export, 0.32.0).</summary>
         [JsonPropertyName("fixes")] public List<Sync.AppFixState> Fixes { get; set; } = new();
+        /// <summary>Each app save's squad as the plugin last listed it (0.32.0).</summary>
+        [JsonPropertyName("squads")] public List<Sync.AppSquad> Squads { get; set; } = new();
     }
 
     public static class Store

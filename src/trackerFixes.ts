@@ -218,3 +218,31 @@ export function trackerFixesSummary(outcomes: FixOutcome[]): string {
   if (parts.length === 0) return gone > 0 ? `Nothing to change (${gone} already settled)` : 'Nothing to change';
   return parts.join(' · ') + (gone > 0 ? ` · ${gone} already settled` : '');
 }
+
+/**
+ * The Tracker's squad of a save (FM Match Data 0.32.0, `history.squads`, its reads merged — FM
+ * binds only the rows on screen), in the shape of a squad screen read (`Squad`,
+ * src/pluginScreens.ts), so the app takes it through `importSquadScreen`. Rows with no FM id or
+ * name are dropped; null when none is left.
+ */
+export function normalizeTrackerSquad(raw: any): { kind: 'squad'; team?: string; players: Array<{ fmId: number; name: string; fullName: string | null; shirtNumber: number | null; positions: string[]; fmPositions: string | null }> } | null {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.players)) return null;
+  const seen = new Set<number>();
+  const players = [];
+  for (const p of raw.players.slice(0, 120)) {
+    const fmId = int(p?.fmId, 1, 2 ** 31);
+    const name = str(p?.name);
+    if (!fmId || !name || seen.has(fmId)) continue;
+    seen.add(fmId);
+    players.push({
+      fmId, name,
+      fullName: str(p.fullName) ?? null,
+      shirtNumber: int(p.shirtNumber ?? p.shirt, 1, 99) ?? null,
+      positions: Array.isArray(p.positions) ? p.positions.map((x: unknown) => str(x, 8)).filter((x: string | undefined): x is string => !!x).slice(0, 8) : [],
+      fmPositions: str(p.fmPositions, 80) ?? null,
+    });
+  }
+  if (players.length === 0) return null;
+  const team = str(raw.team);
+  return { kind: 'squad', ...(team ? { team } : {}), players };
+}

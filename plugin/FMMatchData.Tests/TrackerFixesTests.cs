@@ -181,4 +181,45 @@ public class TrackerFixesTests
         Assert.Contains("\"match\":{\"appId\":41", json);
         Assert.Contains("\"opponent\":\"Beitar\"", json);
     }
+
+    private static StoredSquad Squad(string save, params (long Id, string Name, int Shirt)[] ps) => new()
+    {
+        SaveKey = save, Club = "Maccabi Haifa",
+        Players = ps.Select(p => new StoredSquadPlayer { FmId = p.Id, Name = p.Name, Shirt = p.Shirt, Positions = new List<string> { "MC" } }).ToList(),
+    };
+
+    [Fact]
+    public void TheSquadGoesToTheAppWhenItChangesOnly()
+    {
+        var h = Ours();
+        h.Squads.Add(Squad("app-3", (7, "Omri Glazer", 1), (9, "Saba", 8)));
+        var r = AppSync.Run(h, App(), Now);
+        var send = Assert.Single(r.SquadsToApp);
+        Assert.Equal(3, send.AppSaveId);
+        Assert.Equal("Maccabi Haifa", send.Wire["team"]);
+        h.AppSync.SquadsSent[send.SaveKey] = send.Key;
+
+        Assert.Empty(AppSync.Run(h, App(), Now).SquadsToApp);
+        h.Squads[0].Players[1].Shirt = 10;
+        Assert.Single(AppSync.Run(h, App(), Now).SquadsToApp);
+    }
+
+    [Fact]
+    public void ASaveWithNoSquadHereTakesTheAppsAndDoesntSendItBack()
+    {
+        var h = Ours();
+        var e = App();
+        e.Squads.Add(new AppSquad { SaveKey = "app-3", Players = { new StoredSquadPlayer { FmId = 7, Name = "Omri Glazer", Shirt = 1 } } });
+        var r = AppSync.Run(h, e, Now);
+        Assert.Equal(1, r.Report.SquadsFromApp);
+        Assert.Equal("Omri Glazer", Assert.Single(Assert.Single(h.Squads).Players).Name);
+        Assert.Empty(r.SquadsToApp);
+        Assert.Empty(AppSync.Run(h, e, Now).SquadsToApp);
+
+        // A save that has its own squad keeps it.
+        var h2 = Ours();
+        h2.Squads.Add(Squad("app-3", (9, "Saba", 8)));
+        AppSync.Run(h2, e, Now);
+        Assert.Equal("Saba", Assert.Single(Assert.Single(h2.Squads).Players).Name);
+    }
 }

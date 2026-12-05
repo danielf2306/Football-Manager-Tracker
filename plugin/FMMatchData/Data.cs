@@ -660,6 +660,12 @@ namespace FMMatchData
                     if (fixesHanded) Core.Sync.TrackerFixes.MarkSent(History, r.FixesToApp.SelectMany(x => x.Fixes), export.ExportedAt);
                 }
                 r.Report.FixesHanded = fixesHanded ? r.FixesToApp.Sum(x => x.Fixes.Count) : 0;
+                if (r.SquadsToApp.Count > 0 && bridge && AppHandoff.PublishTrackerSquads(r.SquadsToApp))
+                {
+                    foreach (var x in r.SquadsToApp) History.AppSync.SquadsSent[x.SaveKey] = x.Key;
+                    r.Report.SquadsHanded = r.SquadsToApp.Count;
+                    fixesOut = true;
+                }
                 if (fixesHanded) fixesOut = true;
                 r.Report.Bridge = bridge;
                 r.Report.Handed = handed ? r.ToApp.Count : 0;
@@ -675,6 +681,8 @@ namespace FMMatchData
             if (rep.TablesFromApp > 0) parts.Add($"{rep.TablesFromApp} table{(rep.TablesFromApp == 1 ? "" : "s")} from the app");
             if (rep.Handed > 0) parts.Add($"{rep.Handed} sent to the app");
             if (rep.FixesHanded > 0) parts.Add($"{rep.FixesHanded} fix{(rep.FixesHanded == 1 ? "" : "es")} sent to the app");
+            if (rep.SquadsHanded > 0) parts.Add($"{rep.SquadsHanded} squad{(rep.SquadsHanded == 1 ? "" : "s")} sent to the app");
+            if (rep.SquadsFromApp > 0) parts.Add($"{rep.SquadsFromApp} squad{(rep.SquadsFromApp == 1 ? "" : "s")} from the app");
             if (rep.FixesConfirmed > 0) parts.Add($"{rep.FixesConfirmed} fix{(rep.FixesConfirmed == 1 ? "" : "es")} applied in the app");
             Plugin.Log.LogInfo($"[sync] {rep.Paired} paired of {rep.OurMatches} here / {rep.AppMatches} in the app"
                 + (parts.Count > 0 ? " — " + string.Join(" · ", parts) : " — nothing new")

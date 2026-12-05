@@ -48,6 +48,8 @@ namespace FMMatchData.Core.Tracker
             if (rep.ProfilesFromApp > 0) notes.Add($"{rep.ProfilesFromApp} player detail{(rep.ProfilesFromApp == 1 ? "" : "s")} from the app");
             if (rep.TablesFromApp > 0) notes.Add($"{rep.TablesFromApp} table{(rep.TablesFromApp == 1 ? "" : "s")} from the app");
             if (rep.Handed > 0) notes.Add($"{rep.Handed} sent to the app");
+            if (rep.SquadsHanded > 0) notes.Add($"{rep.SquadsHanded} squad{(rep.SquadsHanded == 1 ? "" : "s")} sent to the app");
+            if (rep.SquadsFromApp > 0) notes.Add($"{rep.SquadsFromApp} squad{(rep.SquadsFromApp == 1 ? "" : "s")} taken from the app");
             if (rep.FixesHanded > 0) notes.Add($"{rep.FixesHanded} fix{(rep.FixesHanded == 1 ? "" : "es")} sent to the app");
             if (rep.FixesConfirmed > 0) notes.Add($"{rep.FixesConfirmed} fix{(rep.FixesConfirmed == 1 ? "" : "es")} applied in the app");
             if (!rep.Bridge && (rep.MissingInApp.Count > 0 || c.H.AppFixes.Pending.Count > 0)) notes.Add("FMTrackerBridge 0.14.0+ isn't running — nothing could be sent");

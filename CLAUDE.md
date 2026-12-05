@@ -1612,6 +1612,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   later saves / deletes find it by `tracker_ref`). Deleted entries are
   never taken back (`HofGone`), and an app match still carrying a merged
   name is folded on arrival (`ApplyAliases`). "Not the same" isn't sent.
+  **Squads** (FM Match Data 0.33.0): each save's squad here (`history.
+  squads`, reads merged) goes when its fingerprint changes (`AppSync.
+  SquadWire`, `history.appSync.squadsSent`) as `{source: "tracker",
+  appSaveId, matches: [], squad}`; `/api/plugin/matches` runs it through
+  `normalizeTrackerSquad` → `importSquadScreen` (same checks and pushes as
+  a squad read; inbox kind `squad`, "Squad from the in-game Tracker"). The
+  export's `squads` (`exportSquads`, from `plugin_squad:<saveId>`) gives a
+  save with no squad in the Tracker the app's, never over its own.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

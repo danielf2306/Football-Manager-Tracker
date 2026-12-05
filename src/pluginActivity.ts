@@ -122,7 +122,7 @@ export function summarizeInboxItem(row: InboxRow): ActivityItem {
       break;
     }
     case 'squad': {
-      icon = '👕'; title = 'Squad';
+      icon = '👕'; title = r.source === 'tracker' ? 'Squad from the in-game Tracker' : 'Squad';
       if (row.status === 'done') {
         const parts = [
           r.added?.length ? `${plural(r.added.length, 'player')} added` : null,

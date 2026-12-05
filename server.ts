@@ -53,8 +53,8 @@ import {
 import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from './src/auth.ts';
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
-import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles } from './src/offlineExport.ts';
-import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
+import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles, exportSquads } from './src/offlineExport.ts';
+import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
 import { COMPETITION_NAME_MAP } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
@@ -12416,6 +12416,24 @@ pluginRouter.post('/matches', async (req, res) => {
     // 409, not 400: the payload is fine, the app just isn't set up for it
     // yet (no season, ambiguous save) — the plugin keeps it and retries.
     if ('error' in target) return res.status(409).json({ error: target.error });
+    // The in-game Tracker's squad of a save (its reads merged): taken as a squad screen read.
+    if (req.body?.source === 'tracker' && req.body?.squad && !(Array.isArray(req.body?.matches) && req.body.matches.length > 0)) {
+      const squad = normalizeTrackerSquad(req.body.squad);
+      if (!squad) return res.status(400).json({ error: 'squad has no players with an FM id' });
+      const rec = await recordPluginEvent('squad', req.body, target);
+      if (rec.existing && rec.existing.status === 'done') {
+        return res.json({ status: 'done', inboxId: rec.id, duplicateEvent: true, ...(rec.existing.result ? JSON.parse(rec.existing.result) : {}) });
+      }
+      try {
+        const out = await importSquadScreen(target, squad as any);
+        const status = out.status === 'done' ? 'done' : 'rejected';
+        await finishPluginEvent(rec.id, status, { ...out, source: 'tracker' }, status === 'done' ? null : String((out as any).reason ?? ''));
+        return res.json({ inboxId: rec.id, ...out, status });
+      } catch (err: any) {
+        await finishPluginEvent(rec.id, 'failed', null, String(err?.message ?? err)).catch(() => {});
+        throw err;
+      }
+    }
     // Fixes made in the in-game Tracker ride a batch of their own: applied once
     // each (tracker_fixes), so a resend just answers the stored outcomes.
     if (req.body?.source === 'tracker' && Array.isArray(req.body?.fixes) && !(Array.isArray(req.body?.matches) && req.body.matches.length > 0)) {
@@ -14650,6 +14668,15 @@ async function buildOfflineExport() {
     players: exportPlayerProfiles(await db.all(
       'SELECT name, full_name, fm_id, birth_date, position, secondary_positions, shirt_number, nation, second_nation FROM players ORDER BY name',
     ) as any[]),
+    squads: await (async () => {
+      const rows = await db.all("SELECT key, value FROM app_config WHERE key LIKE 'plugin_squad:%'").catch(() => []) as any[];
+      const stored = rows.map((r) => {
+        try { const v = JSON.parse(r.value ?? '{}'); return { saveId: Number(String(r.key).slice('plugin_squad:'.length)), at: v.at ?? null, playerIds: (v.playerIds ?? []).map(Number) }; } catch { return null; }
+      }).filter((x): x is { saveId: number; at: string | null; playerIds: number[] } => !!x && Number.isFinite(x.saveId) && x.playerIds.length > 0);
+      const ids = [...new Set(stored.flatMap((x) => x.playerIds))];
+      const players = ids.length ? await db.all(`SELECT id, name, full_name, fm_id, shirt_number, position, secondary_positions FROM players WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids) as any[] : [];
+      return exportSquads(stored, players);
+    })(),
     // The in-game Tracker's fixes the app has taken (src/trackerFixes.ts) — it drops them from its outbox.
     fixes: (await db.all('SELECT id, status, note, app_ref FROM tracker_fixes ORDER BY applied_at DESC LIMIT 2000').catch(() => []) as any[])
       .map((f) => ({ id: String(f.id), status: String(f.status), note: f.note ?? undefined, appRef: f.app_ref ?? undefined })),

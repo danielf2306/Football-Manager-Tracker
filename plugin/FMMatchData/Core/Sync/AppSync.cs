@@ -45,6 +45,26 @@ namespace FMMatchData.Core.Sync
         [JsonPropertyName("fixesConfirmed")] public int FixesConfirmed { get; set; }
         [JsonPropertyName("fixesHanded")] public int FixesHanded { get; set; }
         [JsonPropertyName("fixesWaiting")] public List<string> FixesWaiting { get; set; } = new();
+        /// <summary>Squads: taken from the app for saves with none here, and handed to the app (0.32.0).</summary>
+        [JsonPropertyName("squadsFromApp")] public int SquadsFromApp { get; set; }
+        [JsonPropertyName("squadsHanded")] public int SquadsHanded { get; set; }
+    }
+
+    /// <summary>An app save's squad (/api/plugin/export "squads", 0.32.0).</summary>
+    public sealed class AppSquad
+    {
+        [JsonPropertyName("saveKey")] public string SaveKey { get; set; } = "";
+        [JsonPropertyName("readAt")] public string? ReadAt { get; set; }
+        [JsonPropertyName("players")] public List<StoredSquadPlayer> Players { get; set; } = new();
+    }
+
+    /// <summary>One save's squad for the app: {"team", "players"} as a squad screen read.</summary>
+    public sealed class SquadSend
+    {
+        public int AppSaveId;
+        public string SaveKey = "";
+        public string Key = "";
+        public Dictionary<string, object?> Wire = new();
     }
 
     /// <summary>history.appSync: the last report and the fingerprints of what went to the app.</summary>
@@ -56,6 +76,8 @@ namespace FMMatchData.Core.Sync
         [JsonPropertyName("last")] public SyncReport? Last { get; set; }
         /// <summary>When "Sync now" was pressed and no sync has answered it yet (0.30.3) — the page shows "Syncing…".</summary>
         [JsonPropertyName("requestedAt")] public string? RequestedAt { get; set; }
+        /// <summary>saveKey → fingerprint of the squad the app last got from here (or gave us), 0.32.0.</summary>
+        [JsonPropertyName("squadsSent")] public Dictionary<string, string> SquadsSent { get; set; } = new();
     }
 
     /// <summary>One match for the app: /api/plugin/matches as FMTrackerBridge sends it.</summary>
@@ -87,6 +109,7 @@ namespace FMMatchData.Core.Sync
             public List<SyncSend> ToApp = new();
             /// <summary>Fixes for the app, by the app save each batch goes to.</summary>
             public List<(int AppSaveId, List<TrackerFix> Fixes)> FixesToApp = new();
+            public List<SquadSend> SquadsToApp = new();
             public bool Changed;
         }
 
@@ -170,6 +193,24 @@ namespace FMMatchData.Core.Sync
             }
             foreach (var f in e.HallOfFame)
                 if (!h.HallOfFame.Any(x => x.Id == f.Id) && !TrackerFixes.HofGone(h, f.Id)) { h.HallOfFame.Add(f); res.Changed = true; }
+            var squadsTaken = new HashSet<string>();
+            foreach (var sq in e.Squads)
+            {
+                var key = appToOurs.TryGetValue(sq.SaveKey, out var k) ? k : sq.SaveKey;
+                var save = h.Saves.FirstOrDefault(s => s.Key == key);
+                if (save == null || sq.Players.Count == 0 || h.Squads.Any(s => s.SaveKey == key)) continue;
+                var stored = new StoredSquad
+                {
+                    SaveKey = key, Club = save.Club, ReadAt = sq.ReadAt,
+                    Players = sq.Players.Where(p => p.FmId > 0 && p.Name.Length > 0).GroupBy(p => p.FmId).Select(g => g.First()).ToList(),
+                };
+                if (stored.Players.Count == 0) continue;
+                h.Squads.Add(stored);
+                squadsTaken.Add(key);
+                h.AppSync.SquadsSent[key] = Fingerprint(SquadWire(stored));
+                rep.SquadsFromApp++;
+                res.Changed = true;
+            }
 
             // ── to the app ──
             foreach (var ours in h.Matches)
@@ -199,6 +240,17 @@ namespace FMMatchData.Core.Sync
                 rep.MissingInApp.Add(line);
                 if (sent.Contains(fp) && !SendAgain(h, fp, e.ExportedAt)) { line.What += " · sent before"; continue; }
                 res.ToApp.Add(new SyncSend { Key = fp, AppSaveId = appSave, Wire = wire });
+            }
+
+            // ── squads ──
+            foreach (var sq in h.Squads)
+            {
+                if (sq.Players.Count == 0 || squadsTaken.Contains(sq.SaveKey)) continue;
+                if (!ourToApp.TryGetValue(sq.SaveKey, out var ak) || AppSaveId(ak) == 0) continue;
+                var wire = SquadWire(sq);
+                var fp = Fingerprint(wire);
+                if (h.AppSync.SquadsSent.TryGetValue(sq.SaveKey, out var was) && was == fp) continue;
+                res.SquadsToApp.Add(new SquadSend { AppSaveId = AppSaveId(ak), SaveKey = sq.SaveKey, Key = fp, Wire = wire });
             }
 
             // ── the Tracker's fixes ──
@@ -475,6 +527,17 @@ namespace FMMatchData.Core.Sync
                 }).ToList();
             return w;
         }
+
+        /// <summary>A stored squad as the app's importer takes a squad screen read (src/trackerFixes.ts normalizeTrackerSquad).</summary>
+        public static Dictionary<string, object?> SquadWire(StoredSquad s) => new()
+        {
+            ["team"] = s.Club.Length > 0 ? s.Club : null,
+            ["players"] = s.Players.OrderBy(p => p.FmId).Select(p => new Dictionary<string, object?>
+            {
+                ["fmId"] = p.FmId, ["name"] = p.Name, ["fullName"] = p.FullName, ["shirtNumber"] = p.Shirt,
+                ["positions"] = p.Positions, ["fmPositions"] = p.FmPositions,
+            }).ToList(),
+        };
 
         /// <summary>
         /// Part of every fingerprint: a new one (0.30.4 — the server answered resends of an unchanged
