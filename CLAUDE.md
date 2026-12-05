@@ -1568,6 +1568,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   numbers whose full name is another row's — that row having an FM id, the
   same rating — is merged through `MergePlayers`, every save, alias kept;
   never a name with an FM id of its own anywhere, nor a "not the same" pair).
+  0.30.6 / server (Tiago Morais, Ironi Tiberias 4-2: 45' stored, 32' in the
+  save): a player who left with NOBODY coming on (hurt, every change made)
+  kept the recorder's full half — it counts substitutions only. The save's
+  off minute and minutes win when the stored row has no off minute, no red,
+  the same on minute and more minutes (`BreakChanges.Fix(…, saveMinutes)`,
+  `breakChangeFix` with `save.minutes_played`). The save wire's fingerprint
+  is "3|", so every save match goes to the app once more.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,
