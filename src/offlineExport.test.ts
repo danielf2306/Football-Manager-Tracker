@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles } from './offlineExport';
+import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles, exportSquads } from './offlineExport';
 
 describe('offline export (the in-game plugin\'s import.json)', () => {
   it('carries a player\'s minutes, cards and FM numbers (Postgres or SQLite shapes)', () => {
@@ -98,5 +98,20 @@ describe('offline export of the Hall of Fame', () => {
       { name: 'Nobody' },
     ]);
     expect(out).toEqual([{ name: 'Glazer', fullName: 'Omri Glazer', fmId: 123, birthDate: '1996-03-11', position: 'GK', secondaryPositions: undefined, shirt: 1, nation: 'Israel', secondNation: undefined }]);
+  });
+});
+
+describe('exportSquads', () => {
+  it('turns each stored squad read into the plugin\'s squad shape, players with an FM id only', () => {
+    const out = exportSquads(
+      [{ saveId: 3, at: '2026-12-05T10:00:00Z', playerIds: [1, 2, 99] }, { saveId: 4, playerIds: [2] }],
+      [
+        { id: 1, name: 'Omri Glazer', full_name: 'Omri Glazer', fm_id: 7, shirt_number: 1, position: 'GK', secondary_positions: null },
+        { id: 2, name: 'No Id', fm_id: null },
+      ],
+    );
+    expect(out).toEqual([{ saveKey: 'app-3', readAt: '2026-12-05T10:00:00Z', players: [
+      { fmId: 7, name: 'Omri Glazer', fullName: 'Omri Glazer', shirt: 1, positions: ['GK'] },
+    ] }]);
   });
 });

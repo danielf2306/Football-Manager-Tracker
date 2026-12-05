@@ -203,6 +203,27 @@ namespace FMMatchData
         }
 
         /// <summary>
+        /// The Tracker's squads for the app (0.32.0): {"eventId": "squad-&lt;fingerprint&gt;", "source": "tracker",
+        /// "appSaveId": N, "matches": [], "squad": {team, players}} — the app takes it as a squad screen read.
+        /// </summary>
+        internal static bool PublishTrackerSquads(IReadOnlyList<FMMatchData.Core.Sync.SquadSend> sends)
+        {
+            if (sends.Count == 0) return true;
+            try
+            {
+                if (AppDomain.CurrentDomain.GetData(SaveSlot) is not ConcurrentQueue<string> q) return false;
+                foreach (var x in sends)
+                    q.Enqueue(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
+                    {
+                        ["eventId"] = "squad-" + x.Key, ["source"] = "tracker", ["appSaveId"] = x.AppSaveId,
+                        ["matches"] = new List<object>(), ["squad"] = x.Wire,
+                    }));
+                return true;
+            }
+            catch (Exception e) { Failed(e); return false; }
+        }
+
+        /// <summary>
         /// FMTrackerBridge uploads the pictures the web app lacks (0.26.0): it asks the index of FM's
         /// graphics folder through this lookup, kept in AppDomain data — ("face", "<FM id>") or
         /// ("crest", "<club name>") → the picture's file, or null; ("ready", "") → "1" once the index is built.

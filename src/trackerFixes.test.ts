@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary } from './trackerFixes';
+import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad } from './trackerFixes';
 
 describe('normalizeTrackerFix', () => {
   it('takes a merge of two different names', () => {
@@ -81,5 +81,21 @@ describe('trackerFixesSummary', () => {
       { id: 'd', kind: 'match.edit', status: 'gone', note: '' },
     ])).toBe('1 player merge · 2 matches deleted · 1 already settled');
     expect(trackerFixesSummary([])).toBe('Nothing to change');
+  });
+});
+
+describe('normalizeTrackerSquad', () => {
+  it('keeps rows with an FM id and a name, once each, as a squad screen read', () => {
+    const sq = normalizeTrackerSquad({ team: 'Maccabi Haifa', players: [
+      { fmId: 7, name: 'Omri Glazer', fullName: 'Omri Glazer', shirt: 1, positions: ['GK'], fmPositions: 'GK' },
+      { fmId: 7, name: 'Glazer again' },
+      { fmId: 0, name: 'No id' },
+      { fmId: 9, name: 'Saba', shirt: 120 },
+    ] });
+    expect(sq).toEqual({ kind: 'squad', team: 'Maccabi Haifa', players: [
+      { fmId: 7, name: 'Omri Glazer', fullName: 'Omri Glazer', shirtNumber: 1, positions: ['GK'], fmPositions: 'GK' },
+      { fmId: 9, name: 'Saba', fullName: null, shirtNumber: null, positions: [], fmPositions: null },
+    ] });
+    expect(normalizeTrackerSquad({ players: [{ name: 'x' }] })).toBeNull();
   });
 });

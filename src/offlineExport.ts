@@ -185,3 +185,22 @@ export function exportPlayerProfiles(rows: any[]): Record<string, unknown>[] {
       secondNation: s(r.second_nation),
     }));
 }
+
+/** Each save's squad as the plugin last listed it (app_config `plugin_squad:<saveId>` → player
+ *  rows), for the in-game Tracker's saves that have none of their own (FM Match Data 0.32.0). */
+export function exportSquads(stored: Array<{ saveId: number; at?: string | null; playerIds: number[] }>, players: any[]): Record<string, unknown>[] {
+  const byId = new Map(players.map((p) => [Number(p.id), p]));
+  return stored
+    .map((sq) => ({
+      saveKey: `app-${sq.saveId}`,
+      readAt: sq.at ?? undefined,
+      players: sq.playerIds.map((id) => byId.get(Number(id))).filter((p) => p && n(p.fm_id) && s(p.name)).map((p) => ({
+        fmId: n(p.fm_id),
+        name: String(p.name),
+        fullName: s(p.full_name),
+        shirt: n(p.shirt_number),
+        positions: [s(p.position), ...String(p.secondary_positions ?? '').split(',').map((x) => x.trim())].filter((x): x is string => !!x),
+      })),
+    }))
+    .filter((sq) => sq.players.length > 0);
+}
