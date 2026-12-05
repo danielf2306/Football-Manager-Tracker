@@ -1541,6 +1541,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   (`AppTakesStat` = `sanitizePlayerStats`' KEY_RE / finite / ≤1e6). The app's
   per-player cap rose from 80 to 300 keys (`MAX_KEYS`, = `AppStatKeysMax`):
   six Player Stats tabs carry more than 80, so the rest was dropped forever.
+  0.30.3 / Bridge 0.14.1 (the user: "Sync now" showed nothing, only the log
+  did): the press is kept (`history.appSync.requestedAt`) and the Sync page
+  reads "Syncing… (asked at …)" until a sync answers it, then "No answer yet"
+  after 90 s (`TrackerBuilder.SyncPending`); a Refresh button
+  (`appsync.refresh`) redraws the page, times show seconds, and an asked
+  sync that found nothing pops up "Nothing new — N paired, the app lacks M".
+  The Bridge's log line counts matches the app already had
+  ("1 already there (empty fields filled)") — "0 saved" counted new ones only.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

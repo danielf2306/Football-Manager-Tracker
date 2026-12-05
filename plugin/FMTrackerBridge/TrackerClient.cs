@@ -269,7 +269,14 @@ namespace FMTrackerBridge
                         + (x.TryGetProperty("reason", out var why) ? $" ({why.GetString()})" : "")));
                 if (r.TryGetProperty("reason", out var reason)) return $"{status} ({reason.GetString()})";
                 if (r.TryGetProperty("matchesInserted", out var n))
-                    return $"{status}, {n.GetInt32()} match(es) saved";
+                {
+                    // A match the app already had is completed, not saved anew (0.14.1).
+                    var done = r.TryGetProperty("enriched", out var en) && en.ValueKind == JsonValueKind.Array ? en.GetArrayLength() : 0;
+                    var left = r.TryGetProperty("skipped", out var sk) && sk.ValueKind == JsonValueKind.Array ? sk.GetArrayLength() : 0;
+                    return $"{status}, {n.GetInt32()} match(es) saved"
+                        + (done > 0 ? $", {done} already there (empty fields filled)" : "")
+                        + (left > 0 ? $", {left} left alone" : "");
+                }
                 return status ?? "ok";
             }
             catch { return body.Length > 200 ? body.Substring(0, 200) : body; }

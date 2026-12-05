@@ -627,7 +627,7 @@ namespace FMMatchData
             catch (Exception e) { Plugin.Log.LogWarning("[sync] the app's history couldn't be read: " + e.Message); return; }
             if (export == null) return;
             Core.Sync.AppSync.Result r;
-            bool handed = false, bridge;
+            bool handed = false, bridge, asked;
             lock (Gate)
             {
                 r = Core.Sync.AppSync.Run(History, export, DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
@@ -641,8 +641,10 @@ namespace FMMatchData
                 r.Report.Bridge = bridge;
                 r.Report.Handed = handed ? r.ToApp.Count : 0;
                 History.AppSync.Last = r.Report;
+                asked = History.AppSync.RequestedAt != null;
+                History.AppSync.RequestedAt = null;
             }
-            if (r.Changed || handed) Persist();
+            if (r.Changed || handed || asked) Persist();
             var rep = r.Report;
             var parts = new List<string>();
             if (rep.FromApp.Count > 0) parts.Add($"{rep.FromApp.Count} match{(rep.FromApp.Count == 1 ? "" : "es")} from the app");
@@ -660,6 +662,7 @@ namespace FMMatchData
                 NoteActivity("Synced with the app", detail, "pos", "sync");
                 Toasts.Show("Synced with the app", detail, "pos");
             }
+            else if (asked) Toasts.Show("Synced with the app", $"Nothing new — {rep.Paired} of {rep.OurMatches} paired, the app lacks {rep.MissingInApp.Count}", "muted");
             TrackerWindow.Redraw();
         }
 
@@ -668,8 +671,10 @@ namespace FMMatchData
         {
             if (!AppHandoff.BridgeHere()) return new Core.Tracker.ActionResult { Message = "FMTrackerBridge 0.14.0+ isn't here — it fetches the app's history", Tone = "neg" };
             if (HeadToHead.MatchRunning) return new Core.Tracker.ActionResult { Message = "Not during a match — after it", Tone = "muted" };
+            lock (Gate) History.AppSync.RequestedAt = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
             AppHandoff.AskSyncNow();
-            return new Core.Tracker.ActionResult { Message = "Syncing with the app — a few seconds", Tone = "muted" };
+            Plugin.Log.LogInfo("[sync] Sync now pressed — asking FMTrackerBridge for the app's history");
+            return new Core.Tracker.ActionResult { Message = "Syncing with the app — a few seconds", Tone = "muted", Changed = true };
         }
 
         /// <summary>A Tracker button (edit, delete, merge, Hall of Fame …) on the save FM is playing; saved when it changed something.</summary>
@@ -679,6 +684,7 @@ namespace FMMatchData
             if (action == "savefile.read") return ReadSaveNow(club, today);
             if (action == "savefile.fill") return FillFromSave(club, today);
             if (action == "appsync.now") return SyncNow();
+            if (action == "appsync.refresh") return new Core.Tracker.ActionResult { Message = "", Changed = true };
             lock (Gate)
             {
                 var save = SaveFor(club, today, create: false);

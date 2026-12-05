@@ -16,13 +16,24 @@ namespace FMMatchData.Core.Tracker
         private static void SyncView(TrackerPage page, Ctx c)
         {
             var rep = c.H.AppSync.Last;
+            var pending = SyncPending(c.H.AppSync, DateTime.UtcNow);
             page.Blocks.Add(Block.Lines_("Sync with the app", new[] { new Line
             {
-                Text = rep == null ? "Not synced yet" : "Last sync " + SyncWhen(rep.At),
-                Sub = "Every few minutes FMTrackerBridge fetches the web app's history and this compares it with the Tracker's: each side gets what the other has and it lacks. "
-                    + "Only what's missing is added — nothing is changed or deleted on either side.",
-                Tone = rep == null ? "muted" : "pos",
-                Actions = { Act("Sync now", "appsync.now", "pos") },
+                Text = pending switch
+                {
+                    "waiting" => "Syncing… (asked at " + SyncWhen(c.H.AppSync.RequestedAt!) + ")",
+                    "late" => "No answer yet (asked at " + SyncWhen(c.H.AppSync.RequestedAt!) + ")",
+                    _ => rep == null ? "Not synced yet" : "Last sync " + SyncWhen(rep.At),
+                },
+                Sub = pending switch
+                {
+                    "waiting" => "FMTrackerBridge is fetching the app's history — press Refresh in a few seconds.",
+                    "late" => "FMTrackerBridge hasn't brought the app's history — the app may be waking up (up to a minute), or the Bridge can't reach it: see its lines in the BepInEx log.",
+                    _ => "Every few minutes FMTrackerBridge fetches the web app's history and this compares it with the Tracker's: each side gets what the other has and it lacks. "
+                        + "Only what's missing is added — nothing is changed or deleted on either side.",
+                },
+                Tone = pending == "late" ? "gold" : pending != null || rep == null ? "muted" : "pos",
+                Actions = { Act("Sync now", "appsync.now", "pos"), Act("Refresh", "appsync.refresh", "muted") },
             } }));
             if (rep == null) return;
             var mine = (Func<SyncLine, bool>)(l => l.SaveKey == c.SaveKey || c.H.Matches.Any(m => m.Id == l.MatchId && m.SaveKey == c.SaveKey));
@@ -59,6 +70,18 @@ namespace FMMatchData.Core.Tracker
         }
 
         private static string SyncWhen(string at) =>
-            DateTime.TryParse(at, Ci, DateTimeStyles.RoundtripKind, out var t) ? t.ToLocalTime().ToString("dd MMM HH:mm", Ci) : at;
+            DateTime.TryParse(at, Ci, DateTimeStyles.RoundtripKind, out var t) ? t.ToLocalTime().ToString("dd MMM HH:mm:ss", Ci) : at;
+
+        /// <summary>
+        /// A "Sync now" no sync has answered yet: "waiting" for 90 s after the press, then "late"
+        /// (the Bridge couldn't fetch); null when nothing is asked or a sync ran since.
+        /// </summary>
+        public static string? SyncPending(SyncState s, DateTime nowUtc)
+        {
+            if (s.RequestedAt == null || !DateTime.TryParse(s.RequestedAt, Ci, DateTimeStyles.RoundtripKind, out var asked)) return null;
+            asked = asked.ToUniversalTime();
+            if (s.Last != null && DateTime.TryParse(s.Last.At, Ci, DateTimeStyles.RoundtripKind, out var last) && last.ToUniversalTime() >= asked) return null;
+            return nowUtc - asked < TimeSpan.FromSeconds(90) ? "waiting" : "late";
+        }
     }
 }
