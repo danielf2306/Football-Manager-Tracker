@@ -42,6 +42,10 @@ namespace FMMatchData
         private static readonly Dictionary<string, string> _views = new();
         /// <summary>The edit form's text boxes on the page shown (key → TextField), read when a button sends them.</summary>
         private static readonly Dictionary<string, object> _inputs = new();
+        /// <summary>A label of the form, drawn with FM's font — the text boxes take its font once laid out (0.33.1).</summary>
+        private static object? _fontLabel;
+        private static int _restyleFrames;
+        private static bool _textBoxLogged;
         /// <summary>A merge / delete waits for a second click (within a few seconds) before it runs.</summary>
         private static string? _armed;
         private static DateTime _armedUntil;
@@ -100,6 +104,7 @@ namespace FMMatchData
                 if (_overlay != null && !GameUi.Attached(_overlay)) { _overlay = null; _panel = null; }
                 // Redrawn on a click (tab, season, row, back) — never under the reader's scroll.
                 if (_overlay != null && _dirty) Build();
+                if (_overlay != null && _restyleFrames > 0 && _inputs.Count > 0) RestyleInputs();
             }
             catch (Exception e)
             {
@@ -677,6 +682,24 @@ namespace FMMatchData
             if (r.Changed) Go(() => { if (r.Back && _opened.Count > 0) _opened.RemoveAt(_opened.Count - 1); });
         }
 
+        /// <summary>
+        /// The text boxes again, a few frames after they were attached: a TextField builds its inner
+        /// text element as it joins the panel, and only a laid-out label has a font to copy (0.33.1).
+        /// The parts are logged once, so a box that still shows nothing can be read off the log.
+        /// </summary>
+        private static void RestyleInputs()
+        {
+            _restyleFrames--;
+            foreach (var input in _inputs.Values)
+                GameUi.DarkTextField(input, GameUi.Rgb(18, 22, 38), Tones.Ink, Panel, _fontLabel);
+            if (_restyleFrames == 0 && !_textBoxLogged)
+            {
+                _textBoxLogged = true;
+                var first = _inputs.Values.First();
+                Plugin.Log.LogInfo("[tracker] text box parts:" + GameUi.Describe(first) + (_fontLabel != null ? "\n label:" + GameUi.Describe(_fontLabel) : ""));
+            }
+        }
+
         /// <summary>An edit form: a label and a text box per field, then its buttons.</summary>
         private static void Edit(object body, Block b)
         {
@@ -692,7 +715,9 @@ namespace FMMatchData
                 GameUi.Px(row, "marginBottom", 6);
                 var label = GameUi.El();
                 GameUi.Px(label, "width", 220);
-                GameUi.Add(label, Text(f.Label + (f.Options != null ? $" ({string.Join(" / ", f.Options)})" : ""), 13, Tones.Muted));
+                var labelText = Text(f.Label + (f.Options != null ? $" ({string.Join(" / ", f.Options)})" : ""), 13, Tones.Muted);
+                _fontLabel = labelText;
+                GameUi.Add(label, labelText);
                 GameUi.Add(row, label);
                 object input;
                 try
@@ -711,6 +736,7 @@ namespace FMMatchData
                 GameUi.Grow(input, 1);
                 GameUi.Add(row, input);
                 _inputs[f.Key] = input;
+                _restyleFrames = 4;
                 GameUi.Add(form, row);
             }
             var buttons = GameUi.El();
