@@ -307,17 +307,58 @@ namespace FMMatchData
             foreach (var s in new[] { "borderTopLeftRadius", "borderTopRightRadius", "borderBottomLeftRadius", "borderBottomRightRadius" }) Px(e, s, v);
         }
 
+        /// <summary>Gives <paramref name="to"/> the font <paramref name="from"/> is drawn with (its resolved style).</summary>
+        public static void CopyFont(object from, object to)
+        {
+            try
+            {
+                var rs = Refl.Get(from, "resolvedStyle");
+                var st = Style(to);
+                var def = Refl.Get(rs, "unityFontDefinition");
+                if (def != null) try { Set(st, "unityFontDefinition", Activator.CreateInstance(T("UnityEngine.UIElements.StyleFontDefinition"), def)); } catch { }
+                var font = Refl.Get(rs, "unityFont");
+                if (font != null) try { Set(st, "unityFont", Activator.CreateInstance(T("UnityEngine.UIElements.StyleFont"), font)); } catch { }
+            }
+            catch { }
+        }
+
+        /// <summary>One line per part of an element: type, classes, resolved colour / size / font — for the log.</summary>
+        public static string Describe(object root)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var e in FindAll(root, _ => true, 60).Prepend(root))
+            {
+                string classes = "";
+                try { if (Refl.Get(e, "classList") is System.Collections.IEnumerable cl) classes = string.Join(".", cl.Cast<object>()); } catch { }
+                object? rs = null; try { rs = Refl.Get(e, "resolvedStyle"); } catch { }
+                string R(string p) { try { return Refl.Get(rs, p)?.ToString() ?? "-"; } catch { return "?"; } }
+                string text = ""; try { text = Refl.Get(e, "text") as string ?? ""; } catch { }
+                sb.Append($"\n  {e.GetType().Name} .{classes} color={R("color")} size={R("fontSize")} opacity={R("opacity")} font={R("unityFont")} def={R("unityFontDefinition")} text=\"{text}\"");
+            }
+            return sb.ToString();
+        }
+
         /// <summary>
         /// A TextField drawn dark with light text, like the window around it: FM's (or Unity's default)
         /// theme paints the box light grey and the text white, so typed text couldn't be seen (0.31.1).
         /// The text sits in child elements that carry their own colour, so each one is set.
         /// </summary>
-        public static void DarkTextField(object field, uint bg, uint ink, uint border)
+        public static void DarkTextField(object field, uint bg, uint ink, uint border, object? fontFrom = null, float fontSize = 13)
         {
             try
             {
                 Color(field, ink);
                 var parts = FindAll(field, _ => true, 200);
+                // 0.33.1: the box was dark but typed text still invisible — the text element inside a
+                // TextField carries none of FM's text classes, so it had no font (a Label gets FM's
+                // through "sitext label-md"). Each part gets those classes, a size and, when a drawn
+                // label is at hand, that label's resolved font.
+                foreach (var e in parts.Prepend(field))
+                {
+                    foreach (var c in new[] { "sitext", "label-md" }) Call(e, "AddToClassList", c);
+                    Px(e, "fontSize", fontSize);
+                    if (fontFrom != null) CopyFont(fontFrom, e);
+                }
                 var boxes = parts.Where(e => HasClass(e, "unity-base-text-field__input") || HasClass(e, "unity-text-field__input")).ToList();
                 foreach (var e in parts) Color(e, ink);
                 foreach (var e in boxes.Count > 0 ? boxes : parts.Take(1).ToList()) { Bg(e, bg); Border(e, 1, border); }

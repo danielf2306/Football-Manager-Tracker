@@ -1500,6 +1500,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   0.31.1: the Tracker's text boxes are drawn dark with light text
   (`GameUi.DarkTextField` — FM's theme made the box light grey and the
   text white, so nothing typed could be read).
+  0.33.1: the box was dark but typed text still didn't show — the text
+  element inside a TextField carries none of FM's text classes, so it had
+  no font. Every part now gets "sitext label-md", a size and the resolved
+  font of a drawn label of the form (`GameUi.CopyFont`), applied again a
+  few frames after the window draws (`TrackerWindow.RestyleInputs`); the
+  parts are logged once ("[tracker] text box parts:", `GameUi.Describe`).
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)
