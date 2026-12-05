@@ -233,6 +233,20 @@ public class AppSyncTests
         h.AppSync.Last = r.Report;
         var page = FMMatchData.Core.Tracker.TrackerBuilder.Build(h, "fm27-haifa", "Maccabi Haifa", null, "data", null, "2026-10-02", "syncapp");
         Assert.Contains(page.Blocks, b => b.Title.StartsWith("The app lacks · 1"));
-        Assert.Contains(page.Blocks.SelectMany(b => b.Lines), l => l.Actions.Any(a => a.Action == "appsync.now"));
+        Assert.Contains(page.Blocks.SelectMany(b => b.Lines), l => l.Actions.Any(a => a.Action == "appsync.now") && l.Actions.Any(a => a.Action == "appsync.refresh"));
+    }
+
+    [Fact]
+    public void SyncNowShowsSyncingUntilASyncAnswersIt()
+    {
+        var asked = new System.DateTime(2027, 1, 1, 10, 0, 0, System.DateTimeKind.Utc);
+        var s = new SyncState { RequestedAt = asked.ToString("o") };
+        Assert.Equal("waiting", FMMatchData.Core.Tracker.TrackerBuilder.SyncPending(s, asked.AddSeconds(10)));
+        Assert.Equal("late", FMMatchData.Core.Tracker.TrackerBuilder.SyncPending(s, asked.AddSeconds(120)));
+        s.Last = new SyncReport { At = asked.AddSeconds(-60).ToString("o") };
+        Assert.Equal("waiting", FMMatchData.Core.Tracker.TrackerBuilder.SyncPending(s, asked.AddSeconds(10)));
+        s.Last = new SyncReport { At = asked.AddSeconds(5).ToString("o") };
+        Assert.Null(FMMatchData.Core.Tracker.TrackerBuilder.SyncPending(s, asked.AddSeconds(10)));
+        Assert.Null(FMMatchData.Core.Tracker.TrackerBuilder.SyncPending(new SyncState(), asked));
     }
 }

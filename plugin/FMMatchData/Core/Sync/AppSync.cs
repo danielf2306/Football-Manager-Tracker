@@ -50,6 +50,8 @@ namespace FMMatchData.Core.Sync
         /// <summary>fingerprint → "tries|exportedAt of the app copy it was sent against" (0.30.1).</summary>
         [JsonPropertyName("tries")] public Dictionary<string, string> Tries { get; set; } = new();
         [JsonPropertyName("last")] public SyncReport? Last { get; set; }
+        /// <summary>When "Sync now" was pressed and no sync has answered it yet (0.30.3) — the page shows "Syncing…".</summary>
+        [JsonPropertyName("requestedAt")] public string? RequestedAt { get; set; }
     }
 
     /// <summary>One match for the app: /api/plugin/matches as FMTrackerBridge sends it.</summary>
