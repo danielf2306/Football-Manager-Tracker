@@ -263,8 +263,30 @@ export async function registerForPush(): Promise<void> {
     if (state !== 'granted') return;
 
     await plugin.register();
+    listening = true;
   } catch (err) {
     console.warn('[pushClient] registerForPush failed:', err);
+  }
+}
+
+let listening = false;
+
+/** Register the device again when the app comes back to the foreground.
+ *  The server can drop a device (a token FCM reports gone), and the app used
+ *  to register only once per launch — a WebView left open for days never
+ *  came back, so pushes reached no phone. Cheap: FCM hands back the cached
+ *  token and /api/push/register is an upsert. */
+export async function refreshPushRegistration(): Promise<void> {
+  if (!isNativeApp() || !listening) return;
+  const plugin = getCapacitor()?.Plugins?.PushNotifications;
+  if (!plugin) return;
+  try {
+    const current = await plugin.checkPermissions();
+    if (current.receive !== 'granted') return;
+    lastSentToken = null;
+    await plugin.register();
+  } catch (err) {
+    console.warn('[pushClient] refreshPushRegistration failed:', err);
   }
 }
 

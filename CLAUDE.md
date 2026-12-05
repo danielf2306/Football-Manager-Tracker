@@ -270,6 +270,12 @@ triggers live in `src/pushTriggers.ts` / `src/pluginPushes.ts`. Pushes are
 deduped by `eventKey` and honour the per-category mute; tapping one routes by
 `data.playerName` (profile) or `data.matchId` (match sheet). Keep the message
 builders pure and tested (see `src/pluginPushes.test.ts`).
+Only an FCM answer saying the TOKEN is gone drops a device
+(`isDeadTokenError`, `src/push.ts`) — `messaging/invalid-argument` is about
+the message, and treating it as a dead token deleted the user's only phone
+(every push after it was recorded with "no devices registered"). The app
+registers again whenever it comes back to the foreground
+(`refreshPushRegistration`, `src/v2/lib/pushClient.ts`).
 
 ### Extra time & penalties
 

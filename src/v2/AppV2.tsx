@@ -22,7 +22,7 @@ import { setAllPlayerPhotos } from './lib/playerPhotos';
 import { setAllTrophyOverrides } from './lib/trophyImages';
 import { setAllCompetitionLogos } from './lib/competitionLogos';
 import { setAllPlayerFullNames, setAllPlayerFullNamesForSave } from './lib/playerDisplay';
-import { registerForPush } from './lib/pushClient';
+import { registerForPush, refreshPushRegistration } from './lib/pushClient';
 import { maybeAutoBackup } from './lib/localBackup';
 import { PushCenterProvider } from './hooks/PushCenter';
 import { PushPopStack } from './components/PushPopStack';
@@ -325,6 +325,11 @@ export default function AppV2() {
   // Mobile-only: register with FCM for push notifications. No-ops on web.
   React.useEffect(() => {
     void registerForPush();
+    // Back in the foreground → register again, so a device the server
+    // dropped comes back without closing the app.
+    const onVisible = () => { if (document.visibilityState === 'visible') void refreshPushRegistration(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
 
   // Per-device offline backup. Checks on every app open whether this

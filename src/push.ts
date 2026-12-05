@@ -418,6 +418,16 @@ async function recordSent(db: Db, m: PushMessage): Promise<void> {
   ).catch(() => { /* unique constraint — someone else won the race, fine */ });
 }
 
+/** Only FCM answers that say the TOKEN is gone drop a device.
+ *  `messaging/invalid-argument` is about the message (a field FCM won't take),
+ *  not the phone — treating it as a dead token deleted the user's only device
+ *  on 2026-12-05, and every push after that was recorded with no phone to
+ *  reach ("no devices registered") until the app registered again. */
+export function isDeadTokenError(code: string): boolean {
+  return code === 'messaging/registration-token-not-registered'
+    || code === 'messaging/invalid-registration-token';
+}
+
 type FcmResult = { ok: boolean; reason?: string; invalidTokens: string[] };
 
 const PUSH_CHANNEL_ID = 'fm-stats-default';
@@ -599,13 +609,7 @@ async function fcmSend(tokens: string[], message: PushMessage): Promise<FcmResul
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const msg = (err as any)?.message ?? String(err);
         console.warn(`[push] FCM send [${i}] FAIL code=${code} msg=${msg}`);
-        if (
-          code === 'messaging/registration-token-not-registered' ||
-          code === 'messaging/invalid-registration-token' ||
-          code === 'messaging/invalid-argument'
-        ) {
-          invalidTokens.push(token);
-        }
+        if (isDeadTokenError(code)) invalidTokens.push(token);
       }
     }
     console.log(
