@@ -1482,6 +1482,15 @@ insensitive key) — so the card, team page and report all find the meetings.
   `src/breakChanges.ts`, run by `enrichExistingMatch` for save matches —
   keep alike). The wire's fingerprint is versioned ("2|"), so every save
   match goes to the app once more.
+- **Reading the save by itself** (FM Match Data 0.31.0): no buttons needed — it reads the save BY ITSELF each
+  time FM writes one (autosave or by hand): `SaveAutoWatcher.cs` looks at
+  the newest `.fm` every 5 s, and once its path + write time + size have
+  stood still 10 s (pure `Core/Save/AutoSaveSchedule`, each save once) runs
+  `Data.ReadSaveNow(…, auto: true)`, which fills at once (`FillFromSave`,
+  activity "by itself"; a pop-up only when something was filled). Never
+  during a match; waits for the game date and the club's database row.
+  `[Save] ReadByItself` (default true); Data → From the save shows the
+  last run (`SaveReader.AutoNote`).
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)

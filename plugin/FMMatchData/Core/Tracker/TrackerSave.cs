@@ -28,6 +28,10 @@ namespace FMMatchData.Core.Tracker
                 Sub = "The newest save in FM's games folder — your matches of the season, read in the background. Reading changes nothing: this page shows what the save holds beside what the screens stored.",
                 Actions = { Act(read == null ? "Read the save now" : "Read it again", "savefile.read", "pos") },
             };
+            if (SaveReader.Auto)
+                button.Sub = "Read by itself every time FM saves (autosave or by hand) and filled in — nothing to press. "
+                    + (SaveReader.AutoNote != null ? "Last: " + SaveReader.AutoNote : "No save written since FM started.")
+                    + " The button reads the newest save now.";
             page.Blocks.Add(Block.Lines_("From the save", new[] { button }));
             if (read == null) return;
             if (!read.Ok) { page.Blocks.Add(Block.Note_("", "The save couldn't be read: " + read.Error)); return; }
