@@ -699,6 +699,7 @@ namespace FMMatchData
                 {
                     input = GameUi.El("UnityEngine.UIElements.TextField");
                     GameUi.Set(input, "value", f.Value);
+                    GameUi.DarkTextField(input, GameUi.Rgb(18, 22, 38), Tones.Ink, Panel);
                 }
                 catch (Exception e)
                 {
