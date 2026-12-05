@@ -82,6 +82,14 @@ namespace FMMatchData
                 repaired = true;
                 if (folded > 0) Plugin.Log.LogInfo($"Matches: {folded} copies made from a report folded into the recorded match");
             }
+            // 0.30.5: one man stored twice in a match ("Saba" + "Sabia" with his full name) — folded.
+            var shadows = DataFixes.ShadowRows(History);
+            if (shadows.Count > 0)
+            {
+                DataFixes.FoldShadowRows(History);
+                repaired = true;
+                Plugin.Log.LogInfo($"Players: {string.Join(", ", shadows.Select(x => $"{x.Merge} → {x.Keep}"))} — the same man twice in a match, merged");
+            }
             // 0.29.3: a match naming no manager takes him from the season's other meetings with the club.
             var managers = ManagerFill.Apply(History);
             if (managers > 0) { repaired = true; Plugin.Log.LogInfo($"Matches: {managers} given their opposing manager from the season's other meetings with the club"); }
