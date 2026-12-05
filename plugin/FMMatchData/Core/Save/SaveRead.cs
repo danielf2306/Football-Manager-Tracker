@@ -74,6 +74,10 @@ namespace FMMatchData.Core.Save
         /// <summary>The latest read (Data → From the save) and the save it was read for.</summary>
         public static volatile SaveReadResult? Last;
         public static volatile string? LastSaveKey;
+        /// <summary>Saves are read and filled in by themselves after every FM save (0.31.0, [Save] ReadByItself).</summary>
+        public static volatile bool Auto;
+        /// <summary>What the last read by itself did ("12:04 — 2 completed"), or null.</summary>
+        public static volatile string? AutoNote;
 
         public static SaveReadResult Read(string path, int clubRow, string since, Func<int, string?> clubName, bool teamStats = true)
         {

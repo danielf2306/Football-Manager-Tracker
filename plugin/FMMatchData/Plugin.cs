@@ -13,7 +13,7 @@ namespace FMMatchData
     {
         public const string Guid = "com.fmstats.matchdata";
         public const string Name = "FM Match Data";
-        public const string Version = "0.30.6";
+        public const string Version = "0.31.0";
     }
 
     /// <summary>
@@ -70,6 +70,8 @@ namespace FMMatchData
                 "FM's graphics folder, where your logo packs and facepacks are (crests, competition logos and faces in the Tracker). Empty = Documents\\Sports Interactive\\Football Manager 27\\graphics.");
             var savesFolder = Config.Bind("Save", "Folder", "",
                 "FM's games folder, where your saves are (Data → From the save reads the newest one). Empty = Documents\\Sports Interactive\\Football Manager 27\\games.");
+            var saveAuto = Config.Bind("Save", "ReadByItself", true,
+                "Every time FM saves (autosave or by hand), read the new save in the background and fill in what the history lacks — the same as Data → From the save → \"Read the save now\" + \"Fill in from the save\". Fill-only, never during a match; the app gets what's new through FMTrackerBridge.");
             var syncApp = Config.Bind("Sync", "WithTheApp", true,
                 "With FMTrackerBridge 0.14.0+: every few minutes compare the history with the web app's — each side gets what the other has and it lacks (fill-only; nothing is overwritten or deleted). Data → Sync with the app shows what happened.");
             if (!enabled.Value) { Log.LogInfo($"{PluginInfo.Name} {PluginInfo.Version} disabled in config"); return; }
@@ -100,6 +102,8 @@ namespace FMMatchData
             ScreenWatcher.Install(harmony, screenKey.Value);
             AppHandoff.PublishImageLookup();
             if (syncApp.Value) AppSyncRunner.Start();
+            SaveAutoWatcher.Enabled = saveAuto.Value;
+            SaveAutoWatcher.Start();
             TrackerWindow.ShowButton = trackerButton.Value;
             TrackerWindow.Install(harmony, trackerKey.Value);
             HeadToHead.AutoOpen = autoOpen.Value;

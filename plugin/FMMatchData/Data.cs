@@ -532,7 +532,7 @@ namespace FMMatchData
         }
 
         /// <summary>The Tracker's "Read the save now": the newest save in FM's games folder, read in the background.</summary>
-        public static Core.Tracker.ActionResult ReadSaveNow(string club, string? today)
+        public static Core.Tracker.ActionResult ReadSaveNow(string club, string? today, bool auto = false)
         {
             if (_saveReading) return new Core.Tracker.ActionResult { Message = "Already reading the save…", Tone = "muted" };
             if (HeadToHead.MatchRunning) return new Core.Tracker.ActionResult { Message = "Not during a match — after it", Tone = "muted" };
@@ -572,12 +572,19 @@ namespace FMMatchData
                         Plugin.Log.LogInfo($"[save] {file}: {r.Matches.Count} matches of {club} since {since} read in {r.Millis} ms — {r.Matches.Count(m => m.Stats != null)} with team numbers, {r.Matches.Count(m => m.Players.Count > 0)} with line-ups");
                         foreach (var m in r.Matches.Where(m => m.Problems.Count > 0))
                             Plugin.Log.LogWarning($"[save]   {m.Date} vs {m.Opponent}: {string.Join("; ", m.Problems)}");
-                        Toasts.Show("The save is read", $"{r.Matches.Count} matches — Data → From the save", "pos");
+                        if (!auto) Toasts.Show("The save is read", $"{r.Matches.Count} matches — Data → From the save", "pos");
+                        else
+                        {
+                            // Read by itself (0.31.0): filled in at once, the same as the button.
+                            var f = FillFromSave(club, today, auto: true);
+                            Core.Save.SaveReader.AutoNote = $"{DateTime.Now:HH:mm} — {file}: {f.Message}";
+                        }
                     }
                     else
                     {
                         Plugin.Log.LogWarning($"[save] {file} couldn't be read: {r.Error}");
-                        Toasts.Show("The save couldn't be read", r.Error ?? "", "neg");
+                        if (!auto) Toasts.Show("The save couldn't be read", r.Error ?? "", "neg");
+                        else Core.Save.SaveReader.AutoNote = $"{DateTime.Now:HH:mm} — {file} couldn't be read: {r.Error}";
                     }
                 }
                 catch (Exception e) { Plugin.Log.LogWarning("[save] reading failed: " + e); }
@@ -590,7 +597,7 @@ namespace FMMatchData
         /// The Tracker's "Fill in from the save" (0.29.0, phase B): the last read's matches written into
         /// the history fill-only (Core/Save/SaveFill) and handed to FMTrackerBridge for the app.
         /// </summary>
-        public static Core.Tracker.ActionResult FillFromSave(string club, string? today)
+        public static Core.Tracker.ActionResult FillFromSave(string club, string? today, bool auto = false)
         {
             var read = Core.Save.SaveReader.Last;
             if (read == null || !read.Ok) return new Core.Tracker.ActionResult { Message = "Read the save first", Tone = "muted" };
@@ -618,7 +625,7 @@ namespace FMMatchData
             if (results.Count == 0)
                 return new Core.Tracker.ActionResult { Message = "Nothing to fill — the history already has what the save holds" + app, Tone = "muted" };
             var detail = string.Join(" · ", new[] { created > 0 ? $"{created} added" : null, filled > 0 ? $"{filled} completed" : null }.Where(x => x != null));
-            NoteActivity("Filled from the save", detail + app, "pos", "save");
+            NoteActivity(auto ? "Filled from the save by itself" : "Filled from the save", detail + app, "pos", auto ? "auto" : "save");
             Toasts.Show("Filled from the save", detail, "pos");
             return new Core.Tracker.ActionResult { Message = $"Filled from the save: {detail}{app}", Tone = "pos", Changed = true };
         }
