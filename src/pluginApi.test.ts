@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   pluginTokenFromHeaders,
+  mergeSameNamePlayers,
   isValidPluginToken,
   normalizePluginMatch,
   pickActiveSeason,
@@ -290,5 +291,40 @@ describe('applySaveNames — an FM27 report name the save knows in full', () => 
     const m = match([{ name: 'Ratner', fm_id: 123 }, { name: 'Marcel Ratnik' }]);
     applySaveNames(m, pluginMatchExtras(m), save);
     expect(m.players.map((p: any) => p.name)).toEqual(['Ratner', 'Marcel Ratnik']);
+  });
+});
+
+describe('mergeSameNamePlayers', () => {
+  it('keeps the copy with the FM id and numbers when a rename lands two on one name (Saba / "Sabia")', () => {
+    const raw = {
+      players: [
+        { name: 'Glazer', fm_id: 42058059, rating: 7.17, minutes_played: 90, fm_stats: { PassAttempts: 30 } },
+        { name: 'Saba', fm_id: 42029692, rating: 6.9, minutes_played: 70, started: true, fm_stats: { PassAttempts: 41, KeyPasses: 1 } },
+        { name: 'Sabia', fm_id: null, rating: 6.9, full_name: "Dia'a Saba" },
+      ],
+    };
+    const extras = pluginMatchExtras(raw);
+    const match: Record<string, unknown> = { players: raw.players.map((p) => ({ name: p.name, rating: p.rating, goals: 0 })) };
+    applySaveNames(match, extras, [{ name: 'Saba', full_name: "Dia'a Saba" }, { name: 'Glazer' }]);
+    const sabas = extras.players.filter((p) => p.name === 'Saba');
+    expect(sabas).toHaveLength(1);
+    expect(sabas[0].fmId).toBe(42029692);
+    expect(sabas[0].fmStats).toEqual({ PassAttempts: 41, KeyPasses: 1 });
+    expect(sabas[0].fullName).toBe("Dia'a Saba");
+    expect((match.players as any[]).filter((p) => p.name === 'Saba')).toHaveLength(1);
+    expect((match.players as any[]).map((p) => p.name)).toEqual(['Glazer', 'Saba']);
+  });
+
+  it('puts the richer copy first even when the empty one came first', () => {
+    const extras = pluginMatchExtras({ players: [
+      { name: 'Saba', rating: 6.9 },
+      { name: 'Saba', fm_id: 42029692, fm_stats: { PassAttempts: 41 } },
+    ] });
+    const match: Record<string, unknown> = { players: [{ name: 'Saba', rating: 6.9 }, { name: 'Saba', rating: 0 }] };
+    mergeSameNamePlayers(match, extras);
+    expect(extras.players).toHaveLength(1);
+    expect(extras.players[0].fmId).toBe(42029692);
+    expect(extras.players[0].fmStats).toEqual({ PassAttempts: 41 });
+    expect(match.players).toEqual([{ name: 'Saba', rating: 6.9 }]);
   });
 });

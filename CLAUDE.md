@@ -1556,6 +1556,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   `done` now runs again (fill-only); `AppSync.FingerprintVersion` ("tracker|2|")
   gives each record the app still lacks a new fingerprint, so it goes once more
   with fresh tries.
+  Server (the Ramat Gan record still "App lacks 1" after that): the Tracker
+  held Saba twice ("Saba" with his FM id and numbers, "Sabia" with only his
+  full name), `applySaveNames` renamed "Sabia" to "Saba", and the empty copy
+  replaced the real one in every name-keyed map. `mergeSameNamePlayers`
+  (`src/pluginApi.ts`, after every rename and once more in
+  `processPluginMatches`) keeps one row per name — the one with the FM id /
+  numbers first, the rest filling what it lacks.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

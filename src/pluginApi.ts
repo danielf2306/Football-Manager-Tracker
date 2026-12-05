@@ -433,7 +433,48 @@ function renamePlayers(match: Record<string, unknown>, extras: PluginMatchExtras
     const to = rename.get(p.name);
     if (to) { resolutions[to] = to; p.name = to; }
   }
+  mergeSameNamePlayers(match, extras);
   return resolutions;
+}
+
+/**
+ * A rename can land two rows on one name — the in-game Tracker sent Saba
+ * twice ("Saba" with his FM id and 48 numbers, "Sabia" with his full name
+ * and nothing else), and "Sabia" became "Saba". Everything downstream keys
+ * a player by name, so the empty copy replaced the real one and his numbers
+ * never reached the app. One row per name: the first keeps its values and
+ * takes what it lacks from the later copies (fill-only).
+ */
+export function mergeSameNamePlayers(match: Record<string, unknown>, extras: PluginMatchExtras): void {
+  const empty = (v: unknown) => v == null || v === '' || v === 0;
+  const fold = <T extends Record<string, any>>(list: T[]): T[] => {
+    const byName = new Map<string, T>();
+    const out: T[] = [];
+    for (const p of list) {
+      const first = byName.get(p.name);
+      if (!first) { byName.set(p.name, p); out.push(p); continue; }
+      for (const [k, v] of Object.entries(p)) {
+        if (empty(first[k]) && !empty(v)) (first as any)[k] = v;
+      }
+    }
+    return out;
+  };
+  // The richer copy first, so its values win where both carry one.
+  const richness = (p: Record<string, any>) => (p.fm_id ?? p.fmId ? 2 : 0) + (p.fm_stats ?? p.fmStats ? 1 : 0);
+  const sameNames = (list: Array<{ name: string }>) => new Set(list.map((p) => p.name)).size !== list.length;
+  if (Array.isArray(match.players) && sameNames(match.players as any[])) {
+    const list = match.players as any[];
+    const firstAt = new Map<string, number>();
+    list.forEach((p, i) => { if (!firstAt.has(p.name)) firstAt.set(p.name, i); });
+    match.players = fold(list.map((p, i) => ({ p, i, at: firstAt.get(p.name)! }))
+      .sort((a, b) => a.at - b.at || richness(b.p) - richness(a.p) || a.i - b.i).map((x) => x.p));
+  }
+  if (sameNames(extras.players)) {
+    const firstAt = new Map<string, number>();
+    extras.players.forEach((p, i) => { if (!firstAt.has(p.name)) firstAt.set(p.name, i); });
+    extras.players = fold(extras.players.map((p, i) => ({ p, i, at: firstAt.get(p.name)! }))
+      .sort((a, b) => a.at - b.at || richness(b.p) - richness(a.p) || a.i - b.i).map((x) => x.p));
+  }
 }
 
 

@@ -70,7 +70,7 @@ import { predictMatch, nearMilestones, describeMilestone, type MatchPrediction, 
 import { buildPreMatchReport } from './src/preMatchReport.ts';
 import { findExistingMatch, placeSaveMatch, saveCopyPlan, type SaveCopyRow, reportTwinPlan, shortOpponentName, type TwinMatchRow, pairPlayers, pairSameNameLeftovers, fillPlan, describeEnrichment, ENRICHABLE_MATCH_FIELDS, ENRICHABLE_PLAYER_FIELDS, type EnrichSummary, type FoundBy } from './src/pluginEnrich.ts';
 import { shootoutOf } from './src/matchDecided.ts';
-import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, applyNameAliases, resolvedPlayerName, sanitizeOppositionPlayers, PLUGIN_KINDS, learnCompetitionNames, nameCompetitionsFromIds, foreignMatchCheck, applySaveNames, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
+import { pluginTokenFromHeaders, isValidPluginToken, normalizePluginMatch, pickActiveSeason, resolvePluginSave, pluginMatchExtras, applyFmIdentity, applyNameAliases, resolvedPlayerName, sanitizeOppositionPlayers, PLUGIN_KINDS, learnCompetitionNames, nameCompetitionsFromIds, foreignMatchCheck, applySaveNames, mergeSameNamePlayers, type PluginKind, type PluginMatchExtras } from './src/pluginApi.ts';
 import { goalDetails, playerEventStats, sanitizeEventStats } from './src/matchEventStats.ts';
 import { createRateLimiter } from './src/rateLimit.ts';
 import { summarizeInboxItem, pluginVersionFromUserAgent, pluginGameFromUserAgent, gameMismatchWarning, pluginOutdatedWarning, joinWarnings } from './src/pluginActivity.ts';
@@ -11296,6 +11296,8 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
       : [];
     for (const p of all) Object.assign(fmResolutions, applySaveNames(p.match, p.extras, savePlayers, surnamePlayers));
   }
+  // One row per name, whatever renamed them (src/pluginApi.ts).
+  for (const p of all) mergeSameNamePlayers(p.match, p.extras);
   // The user's own answers win over the automatic ones.
   const resolutions = { ...fmResolutions, ...(payload.playerNameResolutions || {}) };
 
