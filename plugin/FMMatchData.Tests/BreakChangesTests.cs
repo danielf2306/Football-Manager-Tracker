@@ -33,4 +33,19 @@ public class BreakChangesTests
         Assert.Null(BreakChanges.PastBreak(66, 45));
         Assert.Equal(48, p.SubOn);
     }
+
+    [Fact]
+    public void APlayerWhoLeftWithNobodyComingOnTakesTheSavesMinute()
+    {
+        // Tiago Morais, Ironi Tiberias 4-2: on at 45', off hurt at 77' with every change made.
+        var p = new StoredPlayer { Name = "Morais", Minutes = 45, SubOn = 45, Red = 0 };
+        Assert.True(BreakChanges.Fix(p, 45, 77, 32));
+        Assert.Equal((77, 32), (p.SubOff!.Value, p.Minutes!.Value));
+
+        // Another on minute, a stored off minute, a red, or more minutes in the save: left alone.
+        Assert.False(BreakChanges.Fix(new StoredPlayer { Name = "A", Minutes = 20, SubOn = 70 }, 45, 77, 32));
+        Assert.False(BreakChanges.Fix(new StoredPlayer { Name = "B", Minutes = 30, SubOn = 45, SubOff = 75 }, 45, 77, 32));
+        Assert.False(BreakChanges.Fix(new StoredPlayer { Name = "C", Minutes = 45, SubOn = 45, Red = 1 }, 45, 77, 32));
+        Assert.False(BreakChanges.Fix(new StoredPlayer { Name = "D", Minutes = 20, SubOn = 45 }, 45, 77, 32));
+    }
 }

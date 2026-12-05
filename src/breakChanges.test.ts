@@ -23,4 +23,20 @@ describe('breakChangeFix', () => {
     expect(pastBreak(66, 45)).toBeNull(); // too far past the break
     expect(breakChangeFix({ minutes_played: 90, sub_on_minute: null, sub_off_minute: null }, { sub_on_minute: null, sub_off_minute: null })).toBeNull();
   });
+
+  it('gives a player who left with nobody coming on the save\'s off minute (Morais, Tiberias 4-2)', () => {
+    expect(breakChangeFix(
+      { minutes_played: 45, sub_on_minute: 45, sub_off_minute: null, red_cards: 0 },
+      { sub_on_minute: 45, sub_off_minute: 77, minutes_played: 32 },
+    )).toEqual({ sub_off_minute: 77, minutes_played: 32 });
+    // A starter too.
+    expect(breakChangeFix(
+      { minutes_played: 90, sub_on_minute: null, sub_off_minute: null },
+      { sub_on_minute: null, sub_off_minute: 80, minutes_played: 80 },
+    )).toEqual({ sub_off_minute: 80, minutes_played: 80 });
+    // A red, another on minute, or no save minutes: left alone.
+    expect(breakChangeFix({ minutes_played: 45, sub_on_minute: 45, sub_off_minute: null, red_cards: 1 }, { sub_on_minute: 45, sub_off_minute: 77, minutes_played: 32 })).toBeNull();
+    expect(breakChangeFix({ minutes_played: 20, sub_on_minute: 70, sub_off_minute: null }, { sub_on_minute: 45, sub_off_minute: 77, minutes_played: 32 })).toBeNull();
+    expect(breakChangeFix({ minutes_played: 45, sub_on_minute: 45, sub_off_minute: null }, { sub_on_minute: 45, sub_off_minute: 77 })).toBeNull();
+  });
 });

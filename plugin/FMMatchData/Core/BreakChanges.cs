@@ -25,8 +25,13 @@ namespace FMMatchData.Core
         }
 
         /// <summary>Moves the stored on / off minute back to the save's break;
-        /// true when anything changed.</summary>
-        public static bool Fix(StoredPlayer sp, int? saveOn, int? saveOff)
+        /// true when anything changed. With <paramref name="saveMinutes"/>, a
+        /// player the save sees leave with nobody coming on (hurt, all changes
+        /// made — Tiago Morais, Ironi Tiberias 4-2, off 77') gets that minute:
+        /// the recorder counts substitutions only, so it kept him to the end.
+        /// Only when the stored row has no off minute and no red, the same on
+        /// minute as the save, and more minutes than the save.</summary>
+        public static bool Fix(StoredPlayer sp, int? saveOn, int? saveOff, int? saveMinutes = null)
         {
             var changed = false;
             if (PastBreak(sp.SubOn, saveOn) is int on)
@@ -39,6 +44,13 @@ namespace FMMatchData.Core
             {
                 sp.SubOff = saveOff;
                 if (sp.Minutes is int m) sp.Minutes = Math.Max(0, m - off);
+                changed = true;
+            }
+            if (saveMinutes is int sm && saveOff is int so && sp.SubOff == null && !(sp.Red > 0)
+                && sp.SubOn == saveOn && sp.Minutes is int had && sm < had)
+            {
+                sp.SubOff = so;
+                sp.Minutes = sm;
                 changed = true;
             }
             return changed;

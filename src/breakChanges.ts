@@ -21,10 +21,19 @@ export interface MinutesRow {
   minutes_played: number | null;
   sub_on_minute: number | null;
   sub_off_minute: number | null;
+  red_cards?: number | null;
 }
 
-/** The corrected columns, or null when the stored row needs nothing. */
-export function breakChangeFix(stored: MinutesRow, save: { sub_on_minute: number | null; sub_off_minute: number | null }): Partial<MinutesRow> | null {
+/** The corrected columns, or null when the stored row needs nothing. With
+ *  the save's minutes, a player the save sees leave with nobody coming on
+ *  (hurt, all changes made — Tiago Morais, Ironi Tiberias 4-2, off 77') gets
+ *  that minute: the recorder counts substitutions only, so it kept him to
+ *  the end. Only when the stored row has no off minute and no red, the same
+ *  on minute as the save, and more minutes than the save. */
+export function breakChangeFix(
+  stored: MinutesRow,
+  save: { sub_on_minute: number | null; sub_off_minute: number | null; minutes_played?: number | null },
+): Partial<MinutesRow> | null {
   const fix: Partial<MinutesRow> = {};
   let minutes = stored.minutes_played;
   const on = pastBreak(stored.sub_on_minute, save.sub_on_minute);
@@ -37,7 +46,15 @@ export function breakChangeFix(stored: MinutesRow, save: { sub_on_minute: number
     fix.sub_off_minute = save.sub_off_minute;
     if (minutes != null) minutes = Math.max(0, minutes - off);
   }
-  if (on == null && off == null) return null;
+  const subOn = on != null ? save.sub_on_minute : stored.sub_on_minute;
+  const leftEarly = save.minutes_played != null && save.sub_off_minute != null && stored.sub_off_minute == null
+    && !(Number(stored.red_cards) > 0) && (subOn ?? null) === (save.sub_on_minute ?? null)
+    && minutes != null && save.minutes_played < minutes;
+  if (leftEarly) {
+    fix.sub_off_minute = save.sub_off_minute;
+    minutes = save.minutes_played!;
+  }
+  if (on == null && off == null && !leftEarly) return null;
   if (minutes != null) fix.minutes_played = minutes;
   return fix;
 }

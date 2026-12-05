@@ -144,7 +144,7 @@ namespace FMMatchData.Core.Save
                 else
                 {
                     sp.Started ??= p.Started;
-                    if (BreakChanges.Fix(sp, p.SubOn, p.SubOff)) breaks++;
+                    if (BreakChanges.Fix(sp, p.SubOn, p.SubOff, p.Minutes)) breaks++;
                 }
                 if (sp.Red == null) { sp.Red = p.Red ? 1 : 0; sp.RedMinute ??= p.RedMinute; }
                 if (noAttribution && ours.Count > 0)
@@ -155,7 +155,7 @@ namespace FMMatchData.Core.Save
             }
             if (added > 0) filled.Add(added == 1 ? "a player" : $"{added} players");
             if (minutes > 0) filled.Add($"minutes for {minutes}");
-            if (breaks > 0) filled.Add(breaks == 1 ? "a change made at the break" : $"{breaks} changes made at the break");
+            if (breaks > 0) filled.Add(breaks == 1 ? "a change of minutes from the save" : $"{breaks} changes of minutes from the save");
             if (ids > 0) filled.Add($"FM ids for {ids}");
 
             // ── team numbers, crowd, ground, how it was settled ──
@@ -265,7 +265,7 @@ namespace FMMatchData.Core.Save
         /// break right (src/breakChanges.ts).</summary>
         public static string Hash(Dictionary<string, object?> wire)
         {
-            var bytes = SHA256.HashData(Encoding.UTF8.GetBytes("2|" + JsonSerializer.Serialize(wire)));
+            var bytes = SHA256.HashData(Encoding.UTF8.GetBytes("3|" + JsonSerializer.Serialize(wire)));
             return Convert.ToHexString(bytes, 0, 10).ToLowerInvariant();
         }
 
