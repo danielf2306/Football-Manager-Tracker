@@ -1549,6 +1549,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   sync that found nothing pops up "Nothing new — N paired, the app lacks M".
   The Bridge's log line counts matches the app already had
   ("1 already there (empty fields filled)") — "0 saved" counted new ones only.
+  0.30.4 (the live inbox: every resend of Ramat Gan answered "done" in 3
+  queries): a resend keeps its `eventId` ("tracker-<fingerprint>"), and
+  `/matches` answered a done row from its stored outcome, so no server fix
+  ever reached a record sent before. A `source: "tracker"` batch whose row is
+  `done` now runs again (fill-only); `AppSync.FingerprintVersion` ("tracker|2|")
+  gives each record the app still lacks a new fingerprint, so it goes once more
+  with fresh tries.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

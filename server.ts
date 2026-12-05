@@ -12271,7 +12271,11 @@ pluginRouter.post('/matches', async (req, res) => {
     // yet (no season, ambiguous save) — the plugin keeps it and retries.
     if ('error' in target) return res.status(409).json({ error: target.error });
     const rec = await recordPluginEvent('matches', req.body, target);
-    if (rec.existing && rec.existing.status !== 'failed' && !stuckInboxRow(rec.existing)) {
+    // The in-game Tracker sends a record the app still lacks again under the
+    // SAME eventId; answering it from the stored outcome meant a fix deployed
+    // since never reached it. Its batches are fill-only, so a done one runs again.
+    const trackerAgain = req.body?.source === 'tracker' && rec.existing?.status === 'done';
+    if (rec.existing && rec.existing.status !== 'failed' && !stuckInboxRow(rec.existing) && !trackerAgain) {
       // A resend of something already handled — answer with the stored
       // outcome instead of running the batch twice.
       return res.json({ status: rec.existing.status, inboxId: rec.id, duplicateEvent: true, ...(rec.existing.result ? JSON.parse(rec.existing.result) : {}) });
