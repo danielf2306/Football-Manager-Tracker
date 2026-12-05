@@ -102,7 +102,7 @@ export function planInjuries(open: StoredInjury[], screen: ScreenInjury[], today
     const o = open.find((i) => i.fmId === s.fmId && i.description.toLowerCase() === s.description.toLowerCase());
     if (!o) { plan.adds.push({ ...s, since: today, expectedReturn: back }); continue; }
     const next = { expected: s.expected ?? o.expected, expectedReturn: back ?? o.expectedReturn, duration: s.duration ?? o.duration, severity: s.severity ?? o.severity };
-    if (next.expected !== o.expected || next.expectedReturn !== o.expectedReturn || next.duration !== o.duration) plan.updates.push({ id: o.id, ...next });
+    if (next.expected !== o.expected || next.expectedReturn !== o.expectedReturn || next.duration !== o.duration || next.severity !== o.severity) plan.updates.push({ id: o.id, ...next });
   }
   return plan;
 }
