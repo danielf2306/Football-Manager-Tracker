@@ -438,9 +438,16 @@ namespace FMMatchData.Core.Sync
             return w;
         }
 
+        /// <summary>
+        /// Part of every fingerprint: a new one (0.30.4 — the server answered resends of an unchanged
+        /// eventId from its stored outcome, so no fix reached them) sends each record the app still lacks
+        /// once more with fresh tries.
+        /// </summary>
+        public const string FingerprintVersion = "tracker|2|";
+
         public static string Fingerprint(Dictionary<string, object?> wire)
         {
-            var bytes = SHA256.HashData(Encoding.UTF8.GetBytes("tracker|" + JsonSerializer.Serialize(wire)));
+            var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(FingerprintVersion + JsonSerializer.Serialize(wire)));
             return Convert.ToHexString(bytes, 0, 10).ToLowerInvariant();
         }
 
