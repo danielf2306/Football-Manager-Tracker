@@ -41,6 +41,10 @@ namespace FMMatchData.Core.Sync
         [JsonPropertyName("notSent")] public List<SyncLine> NotSent { get; set; } = new();
         /// <summary>True when the matches for the app were handed to FMTrackerBridge.</summary>
         [JsonPropertyName("bridge")] public bool Bridge { get; set; }
+        /// <summary>Fixes made in the Tracker: confirmed by the app this sync, handed to FMTrackerBridge, still waiting (0.32.0).</summary>
+        [JsonPropertyName("fixesConfirmed")] public int FixesConfirmed { get; set; }
+        [JsonPropertyName("fixesHanded")] public int FixesHanded { get; set; }
+        [JsonPropertyName("fixesWaiting")] public List<string> FixesWaiting { get; set; } = new();
     }
 
     /// <summary>history.appSync: the last report and the fingerprints of what went to the app.</summary>
@@ -81,6 +85,8 @@ namespace FMMatchData.Core.Sync
         {
             public SyncReport Report = new();
             public List<SyncSend> ToApp = new();
+            /// <summary>Fixes for the app, by the app save each batch goes to.</summary>
+            public List<(int AppSaveId, List<TrackerFix> Fixes)> FixesToApp = new();
             public bool Changed;
         }
 
@@ -90,6 +96,11 @@ namespace FMMatchData.Core.Sync
             var rep = res.Report;
             rep.At = now;
             rep.ExportedAt = e.ExportedAt;
+            if (e.Fixes.Count > 0)
+            {
+                rep.FixesConfirmed = TrackerFixes.Acknowledge(h, e.Fixes);
+                if (rep.FixesConfirmed > 0) res.Changed = true;
+            }
             var sent = new HashSet<string>(h.AppSync.Sent);
             var appSaves = e.Saves.ToDictionary(s => s.Key, s => s);
             string Version(string saveKey, bool ours) =>
@@ -112,6 +123,7 @@ namespace FMMatchData.Core.Sync
             {
                 if (a.AppId != null && ours.AppId != a.AppId) { ours.AppId = a.AppId; res.Changed = true; }
                 var added = MatchMerge.FillFrom(ours, Clone(a));
+                if (added > 0) DataFixes.ApplyAliases(h, ours); // a name merged here, still old in the app
                 if (added > 0) { rep.FromApp.Add(LineOf(ours, $"completed ({added} value{(added == 1 ? "" : "s")})")); res.Changed = true; }
             }
             var addedNow = new HashSet<StoredMatch>();
@@ -125,6 +137,7 @@ namespace FMMatchData.Core.Sync
                     Store.EnsureSave(h, key, info.Name, info.GameVersion, info.Club);
                 var copy = Clone(a);
                 copy.SaveKey = key;
+                DataFixes.ApplyAliases(h, copy);
                 h.Matches.Add(copy);
                 addedNow.Add(copy);
                 rep.FromApp.Add(LineOf(copy, "added from the app"));
@@ -156,7 +169,7 @@ namespace FMMatchData.Core.Sync
                 res.Changed = true;
             }
             foreach (var f in e.HallOfFame)
-                if (!h.HallOfFame.Any(x => x.Id == f.Id)) { h.HallOfFame.Add(f); res.Changed = true; }
+                if (!h.HallOfFame.Any(x => x.Id == f.Id) && !TrackerFixes.HofGone(h, f.Id)) { h.HallOfFame.Add(f); res.Changed = true; }
 
             // ── to the app ──
             foreach (var ours in h.Matches)
@@ -173,7 +186,7 @@ namespace FMMatchData.Core.Sync
                 }
                 else
                 {
-                    if (ours.Source == "app") { rep.NotSent.Add(LineOf(ours, "came from the app and isn't there any more — deleted there?")); continue; }
+                    if (ours.Source == "app" && !h.AppFixes.Restored.Contains(ours.Id)) { rep.NotSent.Add(LineOf(ours, "came from the app and isn't there any more — deleted there?")); continue; }
                     if (!ourToApp.TryGetValue(ours.SaveKey, out var ak) || AppSaveId(ak) == 0) { rep.NotSent.Add(LineOf(ours, "its save isn't in the app")); continue; }
                     if (string.IsNullOrWhiteSpace(ours.Competition)) { rep.NotSent.Add(LineOf(ours, "no competition named yet — open its report in FM")); continue; }
                     missing = new List<string> { "the whole match" };
@@ -187,6 +200,31 @@ namespace FMMatchData.Core.Sync
                 if (sent.Contains(fp) && !SendAgain(h, fp, e.ExportedAt)) { line.What += " · sent before"; continue; }
                 res.ToApp.Add(new SyncSend { Key = fp, AppSaveId = appSave, Wire = wire });
             }
+
+            // ── the Tracker's fixes ──
+            var anySave = ourToApp.Values.Select(AppSaveId).FirstOrDefault(n => n > 0);
+            if (anySave == 0) anySave = e.Saves.Where(s => !s.Closed).Select(s => AppSaveId(s.Key)).FirstOrDefault(n => n > 0);
+            var batches = new Dictionary<int, List<TrackerFix>>();
+            foreach (var f in h.AppFixes.Pending)
+            {
+                var appSave = anySave;
+                if (f.Kind is "match.edit" or "match.delete")
+                {
+                    appSave = f.SaveKey != null && ourToApp.TryGetValue(f.SaveKey, out var ak) ? AppSaveId(ak) : 0;
+                    if (f.Match != null && f.Match.AppId == null)
+                    {
+                        var m = h.Matches.Concat(h.Deleted).FirstOrDefault(x => x.Id == f.MatchId);
+                        if (m?.AppId != null) { f.Match.AppId = m.AppId; res.Changed = true; }
+                    }
+                }
+                if (appSave == 0) { rep.FixesWaiting.Add(TrackerFixes.Describe(f) + " — its save isn't in the app"); continue; }
+                if (f.Tries >= TrackerFixes.MaxTries) { rep.FixesWaiting.Add(TrackerFixes.Describe(f) + $" — the app didn't take it ({f.Tries} tries)"); continue; }
+                if (!TrackerFixes.Due(f, e.ExportedAt)) { rep.FixesWaiting.Add(TrackerFixes.Describe(f) + " — sent, waiting for the app"); continue; }
+                if (!batches.TryGetValue(appSave, out var list)) batches[appSave] = list = new List<TrackerFix>();
+                list.Add(f);
+            }
+            foreach (var (save, list) in batches)
+                for (var i = 0; i < list.Count; i += 50) res.FixesToApp.Add((save, list.Skip(i).Take(50).ToList()));
             return res;
         }
 

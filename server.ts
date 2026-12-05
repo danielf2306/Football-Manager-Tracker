@@ -54,6 +54,7 @@ import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from '
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
 import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles } from './src/offlineExport.ts';
+import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
 import { COMPETITION_NAME_MAP } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
@@ -9058,6 +9059,31 @@ app.post('/api/matches/:id/analysis', async (req, res) => {
 });
 
 // Delete a specific match
+/** Deletes a match with its dependent rows (the app's delete, and a delete made in the in-game Tracker). */
+async function deleteMatchRows(match: { id: number; season_id?: number | null; competition?: string | null }): Promise<void> {
+  const matchId = Number(match.id);
+  await db.transaction(async (tx) => {
+    await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', matchId);
+    await tx.run('DELETE FROM match_goals WHERE match_id = ?', matchId);
+    await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', matchId);
+    await tx.run('DELETE FROM matches WHERE id = ?', matchId);
+  });
+  if (match?.season_id && match?.competition) {
+    await removeCompetitionIfOrphan(match.season_id, match.competition);
+  }
+  // A sticky missing_opponent_formation push pinned to this match stays
+  // in the bell forever otherwise — the user deleted the match so the
+  // "fix the formation" action is impossible, and the push should fall
+  // out of the feed with the match. sweepResolvedFormationPushes marks
+  // any such push resolved once the underlying match row is gone.
+  try {
+    const p = await import('./src/pushTriggers.js');
+    await p.sweepResolvedFormationPushes(db);
+  } catch (err) {
+    console.warn('[push] sweepResolvedFormationPushes failed after match delete', matchId, err);
+  }
+}
+
 app.delete('/api/matches/:id', async (req, res) => {
   const matchId = Number(req.params.id);
   if (!Number.isFinite(matchId)) return res.status(400).json({ error: 'invalid matchId' });
@@ -9069,26 +9095,7 @@ app.delete('/api/matches/:id', async (req, res) => {
     const goalEvents = await db.all('SELECT * FROM match_goals WHERE match_id = ?', matchId) as any[];
     const oppositionGoals = await db.all('SELECT * FROM match_opposition_goals WHERE match_id = ?', matchId) as any[];
 
-    await db.transaction(async (tx) => {
-      await tx.run('DELETE FROM match_opposition_goals WHERE match_id = ?', matchId);
-      await tx.run('DELETE FROM match_goals WHERE match_id = ?', matchId);
-      await tx.run('DELETE FROM match_player_stats WHERE match_id = ?', matchId);
-      await tx.run('DELETE FROM matches WHERE id = ?', matchId);
-    });
-    if (match?.season_id && match?.competition) {
-      await removeCompetitionIfOrphan(match.season_id, match.competition);
-    }
-    // A sticky missing_opponent_formation push pinned to this match stays
-    // in the bell forever otherwise — the user deleted the match so the
-    // "fix the formation" action is impossible, and the push should fall
-    // out of the feed with the match. sweepResolvedFormationPushes marks
-    // any such push resolved once the underlying match row is gone.
-    try {
-      const p = await import('./src/pushTriggers.js');
-      await p.sweepResolvedFormationPushes(db);
-    } catch (err) {
-      console.warn('[push] sweepResolvedFormationPushes failed after match delete', matchId, err);
-    }
+    await deleteMatchRows(match);
     res.json({ success: true, deletedMatch: match, deletedPlayerStats: playerStats, deletedGoalEvents: goalEvents, deletedOppositionGoals: oppositionGoals });
   } catch (error) {
     console.error('Error deleting match:', error);
@@ -12266,12 +12273,164 @@ pluginRouter.post('/images', async (req, res) => {
   }
 });
 
+// ── Fixes made in the in-game Tracker (src/trackerFixes.ts) ────────────────
+// FM Match Data's sync hands them over inside a /matches batch ({ source:
+// "tracker", appSaveId, fixes }). Each is applied once — tracker_fixes keeps
+// its outcome, /api/plugin/export hands it back, and the Tracker drops it.
+
+async function applyOneTrackerFix(saveId: number, fix: TrackerFix): Promise<FixOutcome> {
+  const out = (status: FixOutcome['status'], note: string, appRef?: string): FixOutcome => ({ id: fix.id, kind: fix.kind, status, note, ...(appRef ? { appRef } : {}) });
+  switch (fix.kind) {
+    case 'merge': {
+      const rows = await db.all('SELECT id, name FROM players') as Array<{ id: number; name: string }>;
+      const keep = findPlayerByName(rows, fix.keep!);
+      const merge = findPlayerByName(rows, fix.merge!);
+      if (merge && keep && merge.id !== keep.id) {
+        await mergePlayerRows(merge, keep, merge.name, keep.name);
+        await rememberPlayerName(merge.name, keep.name);
+        return out('done', `${merge.name} merged into ${keep.name}`);
+      }
+      if (merge && !keep) {
+        // The app knows him only by the name the Tracker folded away: that row takes the kept name.
+        await db.transaction(async (tx) => {
+          await tx.run('UPDATE players SET name = ? WHERE id = ?', fix.keep, merge.id);
+          await retargetPlayerNameAcrossTables(tx, merge.name, fix.keep!);
+        });
+        await rememberPlayerName(merge.name, fix.keep!);
+        return out('done', `${merge.name} renamed ${fix.keep}`);
+      }
+      await rememberPlayerName(fix.merge!, keep?.name ?? fix.keep!);
+      return out('done', `${fix.merge} remembered as ${keep?.name ?? fix.keep}`);
+    }
+    case 'match.edit':
+    case 'match.delete': {
+      const rows = await db.all(
+        `SELECT m.id, m.fm_match_id, m.match_date, m.opponent, m.goals_for, m.goals_against, m.season_id, m.competition
+           FROM matches m JOIN seasons s ON s.id = m.season_id JOIN tenures t ON t.id = s.tenure_id WHERE t.save_id = ?`,
+        saveId,
+      ) as any[];
+      const hit = findFixMatch(rows, fix.match!) as any;
+      const what = `${fix.match!.date ?? ''} vs ${fix.match!.opponent ?? '?'}`.trim();
+      if (!hit) return out('gone', `${what}: no such match in the app`);
+      if (fix.kind === 'match.delete') {
+        await deleteMatchRows(hit);
+        return out('done', `${what} deleted`);
+      }
+      const set = fix.set!;
+      const cols: string[] = []; const vals: unknown[] = [];
+      if (set.opponent) { cols.push('opponent'); vals.push(canonOpp(set.opponent) || set.opponent); }
+      if ('competition' in set && set.competition) { cols.push('competition'); vals.push(normalizeCompetition(set.competition)); }
+      if ('date' in set && set.date) { cols.push('match_date'); vals.push(set.date); }
+      if (set.venue) { cols.push('venue'); vals.push(set.venue); }
+      if ('stadium' in set) { cols.push('stadium'); vals.push(set.stadium ? normalizeStadium(set.stadium) || set.stadium : null); }
+      if (set.goalsFor != null) { cols.push('goals_for'); vals.push(set.goalsFor); }
+      if (set.goalsAgainst != null) { cols.push('goals_against'); vals.push(set.goalsAgainst); }
+      if (cols.length === 0) return out('gone', `${what}: nothing to change`);
+      await db.run(`UPDATE matches SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...vals, hit.id);
+      if (cols.includes('competition') && hit.competition) await removeCompetitionIfOrphan(hit.season_id, hit.competition);
+      return out('done', `${what} edited (${cols.join(', ')})`);
+    }
+    case 'hof.save': {
+      let id = fix.hofAppId ?? null;
+      if (!id && fix.trackerRef) {
+        // An entry made in the Tracker, saved again before it took the app's id.
+        const prior = await db.get("SELECT app_ref FROM tracker_fixes WHERE kind = 'hof.save' AND tracker_ref = ? AND app_ref IS NOT NULL ORDER BY applied_at DESC LIMIT 1", fix.trackerRef) as any;
+        const m = String(prior?.app_ref ?? '').match(/^app-hof-(\d+)$/);
+        if (m) id = Number(m[1]);
+      }
+      const existing = id ? await db.get('SELECT id FROM hall_of_fame WHERE id = ?', id) as any : null;
+      if (existing) {
+        await db.run('UPDATE hall_of_fame SET category = ?, player_name = ?, value = ?, detail = ?, shirt_number = ? WHERE id = ?',
+          fix.category, fix.player ?? null, fix.value ?? null, fix.detail ?? null, fix.shirt ?? null, existing.id);
+        return out('done', `Hall of Fame: ${fix.player ?? fix.value} saved`, `app-hof-${existing.id}`);
+      }
+      const maxOrder = await db.get('SELECT MAX(sort_order) AS max FROM hall_of_fame WHERE team_name = ? AND category = ?', fix.club, fix.category) as any;
+      const made = await db.run(
+        'INSERT INTO hall_of_fame (team_name, category, player_name, value, numeric_value, detail, shirt_number, is_from_fm, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        fix.club, fix.category, fix.player ?? null, fix.value ?? null, null, fix.detail ?? null, fix.shirt ?? null, 0, (Number(maxOrder?.max) || 0) + 1,
+      );
+      return out('done', `Hall of Fame: ${fix.player ?? fix.value} added`, `app-hof-${Number(made.lastInsertRowid)}`);
+    }
+    case 'hof.delete': {
+      let id = fix.hofAppId ?? null;
+      if (!id && fix.trackerRef) {
+        const prior = await db.get("SELECT app_ref FROM tracker_fixes WHERE kind = 'hof.save' AND tracker_ref = ? AND app_ref IS NOT NULL ORDER BY applied_at DESC LIMIT 1", fix.trackerRef) as any;
+        const m = String(prior?.app_ref ?? '').match(/^app-hof-(\d+)$/);
+        if (m) id = Number(m[1]);
+      }
+      if (!id) return out('gone', 'Hall of Fame entry never reached the app');
+      const r = await db.run('DELETE FROM hall_of_fame WHERE id = ?', id);
+      return Number((r as { changes?: number }).changes) > 0 ? out('done', 'Hall of Fame entry removed') : out('gone', 'Hall of Fame entry already gone');
+    }
+    case 'player.save': {
+      const byId = fix.fmId ? await db.get('SELECT id, name FROM players WHERE fm_id = ?', fix.fmId) as any : null;
+      const row = byId ?? findPlayerByName(await db.all('SELECT id, name FROM players') as any[], fix.name!);
+      if (!row) return out('gone', `${fix.name}: not in the app`);
+      const cols: string[] = []; const vals: unknown[] = [];
+      if (fix.birthDate) { cols.push('birth_date'); vals.push(fix.birthDate); }
+      if (fix.position) { cols.push('position'); vals.push(fix.position); }
+      if (fix.shirt != null) { cols.push('shirt_number'); vals.push(fix.shirt); }
+      if (fix.nation) { cols.push('nation'); vals.push(fix.nation); }
+      if (cols.length === 0) return out('gone', `${row.name}: nothing to change`);
+      await db.run(`UPDATE players SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...vals, row.id);
+      if (fix.shirt != null) await db.run('UPDATE hall_of_fame SET shirt_number = ? WHERE player_name = ?', fix.shirt, row.name).catch(() => {});
+      if (fix.birthDate) {
+        try {
+          const { sweepResolvedBirthDatePushes } = await import('./src/pushTriggers.js');
+          await sweepResolvedBirthDatePushes(db);
+        } catch (err) { console.warn('[push] sweepResolvedBirthDatePushes failed', err); }
+      }
+      return out('done', `${row.name}: ${cols.join(', ')}`);
+    }
+  }
+  return out('rejected', 'unknown fix');
+}
+
+/** Every fix of a batch, each once (a fix already applied answers its stored outcome). */
+async function applyTrackerFixes(saveId: number, raw: unknown[]): Promise<FixOutcome[]> {
+  const outcomes: FixOutcome[] = [];
+  for (const r of raw.slice(0, 200)) {
+    const fix = normalizeTrackerFix(r);
+    const rid = typeof (r as any)?.id === 'string' ? String((r as any).id).slice(0, 80) : '';
+    if (!fix) {
+      if (rid) {
+        outcomes.push({ id: rid, kind: (r as any)?.kind, status: 'rejected', note: 'not a fix the app can apply' });
+        await db.run('INSERT INTO tracker_fixes (id, kind, status, note) VALUES (?, ?, ?, ?)', rid, String((r as any)?.kind ?? '?').slice(0, 40), 'rejected', 'not a fix the app can apply').catch(() => {});
+      }
+      continue;
+    }
+    const prior = await db.get('SELECT * FROM tracker_fixes WHERE id = ?', fix.id) as any;
+    if (prior) { outcomes.push({ id: fix.id, kind: fix.kind, status: prior.status, note: prior.note ?? '', ...(prior.app_ref ? { appRef: prior.app_ref } : {}) }); continue; }
+    const o = await applyOneTrackerFix(saveId, fix);
+    await db.run('INSERT INTO tracker_fixes (id, kind, status, note, app_ref, tracker_ref) VALUES (?, ?, ?, ?, ?, ?)',
+      o.id, o.kind, o.status, o.note, o.appRef ?? null, fix.trackerRef ?? null);
+    console.log(`[plugin] tracker fix ${o.kind}: ${o.status} — ${o.note}`);
+    outcomes.push(o);
+  }
+  return outcomes;
+}
+
 pluginRouter.post('/matches', async (req, res) => {
   try {
     const target = await resolvePluginTarget(req.body, req.headers['user-agent']);
     // 409, not 400: the payload is fine, the app just isn't set up for it
     // yet (no season, ambiguous save) — the plugin keeps it and retries.
     if ('error' in target) return res.status(409).json({ error: target.error });
+    // Fixes made in the in-game Tracker ride a batch of their own: applied once
+    // each (tracker_fixes), so a resend just answers the stored outcomes.
+    if (req.body?.source === 'tracker' && Array.isArray(req.body?.fixes) && !(Array.isArray(req.body?.matches) && req.body.matches.length > 0)) {
+      const rec = await recordPluginEvent('tracker_fixes', req.body, target);
+      if (rec.existing) await db.run("UPDATE plugin_inbox SET payload = ?, status = 'received', error = NULL WHERE id = ?", JSON.stringify(req.body ?? {}), rec.id);
+      try {
+        const fixes = await applyTrackerFixes(target.saveId!, req.body.fixes);
+        const result = { fixes, summary: trackerFixesSummary(fixes) };
+        await finishPluginEvent(rec.id, 'done', result, null);
+        return res.json({ status: 'done', inboxId: rec.id, ...result });
+      } catch (err: any) {
+        await finishPluginEvent(rec.id, 'failed', null, String(err?.message ?? err)).catch(() => {});
+        throw err;
+      }
+    }
     const rec = await recordPluginEvent('matches', req.body, target);
     // The in-game Tracker sends a record the app still lacks again under the
     // SAME eventId; answering it from the stored outcome meant a fix deployed
@@ -12305,8 +12464,9 @@ pluginRouter.post('/matches', async (req, res) => {
 pluginRouter.post('/events/:kind', async (req, res) => {
   try {
     const kind = req.params.kind as PluginKind;
-    if (!PLUGIN_KINDS.includes(kind) || kind === 'matches' || kind === 'images' || kind === 'injuries') {
-      return res.status(400).json({ error: `kind must be one of: ${PLUGIN_KINDS.filter((k) => k !== 'matches' && k !== 'images' && k !== 'injuries').join(', ')}` });
+    const own: string[] = ['matches', 'images', 'injuries', 'tracker_fixes']; // kinds with a route of their own
+    if (!PLUGIN_KINDS.includes(kind) || own.includes(kind)) {
+      return res.status(400).json({ error: `kind must be one of: ${PLUGIN_KINDS.filter((k) => !own.includes(k)).join(', ')}` });
     }
     // Discovery dumps aren't tied to a season, so a missing target is fine.
     const target = await resolvePluginTarget(req.body, req.headers['user-agent']);
@@ -14490,6 +14650,9 @@ async function buildOfflineExport() {
     players: exportPlayerProfiles(await db.all(
       'SELECT name, full_name, fm_id, birth_date, position, secondary_positions, shirt_number, nation, second_nation FROM players ORDER BY name',
     ) as any[]),
+    // The in-game Tracker's fixes the app has taken (src/trackerFixes.ts) — it drops them from its outbox.
+    fixes: (await db.all('SELECT id, status, note, app_ref FROM tracker_fixes ORDER BY applied_at DESC LIMIT 2000').catch(() => []) as any[])
+      .map((f) => ({ id: String(f.id), status: String(f.status), note: f.note ?? undefined, appRef: f.app_ref ?? undefined })),
   };
 }
 

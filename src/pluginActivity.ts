@@ -173,6 +173,15 @@ export function summarizeInboxItem(row: InboxRow): ActivityItem {
       ].filter(Boolean).join(' · ') || 'Nothing new';
       break;
     }
+    case 'tracker_fixes': {
+      // Fixes made in FM Match Data's in-game Tracker (src/trackerFixes.ts).
+      icon = '🛠️'; title = 'Fixes from the in-game Tracker';
+      if (row.status === 'done') {
+        const notes: string[] = Array.isArray(r.fixes) ? r.fixes.filter((f: any) => f?.status === 'done').map((f: any) => String(f.note ?? '')).filter(Boolean) : [];
+        detail = String(r.summary ?? '') + (notes.length ? ` — ${notes.slice(0, 6).join('; ')}${notes.length > 6 ? ` +${notes.length - 6}` : ''}` : '');
+      }
+      break;
+    }
     case 'discovery':
       icon = '🧭'; title = 'Game map (discovery)'; detail = 'Stored for development';
       break;

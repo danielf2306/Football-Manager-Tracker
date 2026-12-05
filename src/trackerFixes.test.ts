@@ -1,0 +1,85 @@
+import { describe, it, expect } from 'vitest';
+import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary } from './trackerFixes';
+
+describe('normalizeTrackerFix', () => {
+  it('takes a merge of two different names', () => {
+    expect(normalizeTrackerFix({ id: 'fix-1', kind: 'merge', keep: 'Saba', merge: 'Sabia' })).toEqual({ id: 'fix-1', kind: 'merge', keep: 'Saba', merge: 'Sabia' });
+    expect(normalizeTrackerFix({ id: 'fix-1', kind: 'merge', keep: 'Saba', merge: 'Saba' })).toBeNull();
+  });
+
+  it('rejects unknown kinds and fixes with no id', () => {
+    expect(normalizeTrackerFix({ id: 'x', kind: 'notsame', a: 'A', b: 'B' })).toBeNull();
+    expect(normalizeTrackerFix({ kind: 'merge', keep: 'A', merge: 'B' })).toBeNull();
+  });
+
+  it('keeps only the edited fields of a match edit, checked', () => {
+    const f = normalizeTrackerFix({
+      id: 'fix-2', kind: 'match.edit',
+      match: { appId: 12, date: '2026-09-14', opponent: 'Beitar', goalsFor: 2, goalsAgainst: 1 },
+      set: { opponent: 'Beitar Jerusalem', venue: 'castle', goalsFor: '3', stadium: '', date: '14/09/2026' },
+    });
+    expect(f?.set).toEqual({ opponent: 'Beitar Jerusalem', goalsFor: 3, stadium: null });
+    expect(f?.match?.appId).toBe(12);
+  });
+
+  it('needs a way to find the match', () => {
+    expect(normalizeTrackerFix({ id: 'd', kind: 'match.delete', match: { opponent: 'Beitar' } })).toBeNull();
+    expect(normalizeTrackerFix({ id: 'd', kind: 'match.delete', match: { date: '2026-09-14', opponent: 'Beitar', goalsFor: 0, goalsAgainst: 0 } })).not.toBeNull();
+  });
+
+  it('needs a category and a name or value for the Hall of Fame', () => {
+    expect(normalizeTrackerFix({ id: 'h', kind: 'hof.save', club: 'Maccabi Haifa', category: 'Legend' })).toBeNull();
+    const f = normalizeTrackerFix({ id: 'h', kind: 'hof.save', club: 'Maccabi Haifa', category: 'Legend', player: 'Omri Glazer', shirt: 1, trackerRef: 'hof-abc' });
+    expect(f).toMatchObject({ player: 'Omri Glazer', shirt: 1, trackerRef: 'hof-abc', value: null });
+    expect(normalizeTrackerFix({ id: 'h2', kind: 'hof.delete' })).toBeNull();
+  });
+
+  it('takes a player\'s details, dropping a bad date', () => {
+    expect(normalizeTrackerFix({ id: 'p', kind: 'player.save', name: 'Glazer', fmId: 123, birthDate: 'soon', position: 'GK', shirt: 1 }))
+      .toMatchObject({ name: 'Glazer', fmId: 123, birthDate: null, position: 'GK', shirt: 1 });
+  });
+});
+
+describe('findFixMatch', () => {
+  const rows = [
+    { id: 1, fm_match_id: '555', match_date: '2026-09-14', opponent: 'Beitar Jerusalem', goals_for: 2, goals_against: 1 },
+    { id: 2, fm_match_id: null, match_date: '2026-09-21', opponent: 'Sport Club Ikhud Qalansawe', goals_for: 3, goals_against: 0 },
+    { id: 3, fm_match_id: null, match_date: '2026-09-28', opponent: 'Hapoel Haifa', goals_for: 1, goals_against: 1 },
+  ];
+
+  it('finds by app id, then FM id', () => {
+    expect(findFixMatch(rows, { appId: 3 })?.id).toBe(3);
+    expect(findFixMatch(rows, { appId: 99, fmMatchId: '555' })?.id).toBe(1);
+  });
+
+  it('finds by day, score and club — the club loosely', () => {
+    expect(findFixMatch(rows, { date: '2026-09-21', opponent: 'Ikhud Qalansawe', goalsFor: 3, goalsAgainst: 0 })?.id).toBe(2);
+    expect(findFixMatch(rows, { date: '2026-09-21', opponent: 'Ikhud Qalansawe', goalsFor: 2, goalsAgainst: 0 })).toBeNull();
+  });
+
+  it('never guesses between two', () => {
+    const twice = [...rows, { id: 4, match_date: '2026-09-28', opponent: 'Hapoel Haifa', goals_for: 1, goals_against: 1 }];
+    expect(findFixMatch(twice, { date: '2026-09-28', opponent: 'Hapoel Haifa', goalsFor: 1, goalsAgainst: 1 })).toBeNull();
+  });
+});
+
+describe('findPlayerByName', () => {
+  it('takes the exact name, else the one that differs only by accents', () => {
+    const rows = [{ id: 1, name: 'Pedro Brazão' }, { id: 2, name: 'Levi' }, { id: 3, name: 'levi' }];
+    expect(findPlayerByName(rows, 'Pedro Brazao')?.id).toBe(1);
+    expect(findPlayerByName(rows, 'levi')?.id).toBe(3);
+    expect(findPlayerByName(rows, 'LEVI')).toBeNull();
+  });
+});
+
+describe('trackerFixesSummary', () => {
+  it('counts what was done and what was already settled', () => {
+    expect(trackerFixesSummary([
+      { id: 'a', kind: 'merge', status: 'done', note: '' },
+      { id: 'b', kind: 'match.delete', status: 'done', note: '' },
+      { id: 'c', kind: 'match.delete', status: 'done', note: '' },
+      { id: 'd', kind: 'match.edit', status: 'gone', note: '' },
+    ])).toBe('1 player merge · 2 matches deleted · 1 already settled');
+    expect(trackerFixesSummary([])).toBe('Nothing to change');
+  });
+});

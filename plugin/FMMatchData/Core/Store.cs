@@ -280,6 +280,8 @@ namespace FMMatchData.Core
         [JsonPropertyName("injuries")] public List<StoredInjury> Injuries { get; set; } = new();
         /// <summary>The two-way sync with the app (0.30.0, Sync/AppSync.cs): its last report and what went to the app.</summary>
         [JsonPropertyName("appSync")] public Sync.SyncState AppSync { get; set; } = new();
+        /// <summary>Fixes made in the Tracker the app hasn't confirmed yet (0.32.0, Sync/TrackerFixes.cs).</summary>
+        [JsonPropertyName("appFixes")] public Sync.FixOutbox AppFixes { get; set; } = new();
     }
 
     /// <summary>What the app's GET /api/offline-export hands out, once.</summary>
@@ -293,6 +295,8 @@ namespace FMMatchData.Core
         [JsonPropertyName("brackets")] public List<StoredBracket> Brackets { get; set; } = new();
         [JsonPropertyName("hallOfFame")] public List<HofEntry> HallOfFame { get; set; } = new();
         [JsonPropertyName("players")] public List<PlayerProfile> Players { get; set; } = new();
+        /// <summary>The Tracker's fixes the app applied (/api/plugin/export, 0.32.0).</summary>
+        [JsonPropertyName("fixes")] public List<Sync.AppFixState> Fixes { get; set; } = new();
     }
 
     public static class Store

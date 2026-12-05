@@ -642,7 +642,7 @@ namespace FMMatchData
             catch (Exception e) { Plugin.Log.LogWarning("[sync] the app's history couldn't be read: " + e.Message); return; }
             if (export == null) return;
             Core.Sync.AppSync.Result r;
-            bool handed = false, bridge, asked;
+            bool handed = false, fixesOut = false, bridge, asked;
             lock (Gate)
             {
                 r = Core.Sync.AppSync.Run(History, export, DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
@@ -653,24 +653,35 @@ namespace FMMatchData
                     handed = AppHandoff.PublishTrackerMatches(r.ToApp);
                     if (handed) Core.Sync.AppSync.MarkSent(History, r.ToApp.Select(x => x.Key), export.ExportedAt);
                 }
+                var fixesHanded = false;
+                if (r.FixesToApp.Count > 0 && bridge)
+                {
+                    fixesHanded = AppHandoff.PublishTrackerFixes(r.FixesToApp);
+                    if (fixesHanded) Core.Sync.TrackerFixes.MarkSent(History, r.FixesToApp.SelectMany(x => x.Fixes), export.ExportedAt);
+                }
+                r.Report.FixesHanded = fixesHanded ? r.FixesToApp.Sum(x => x.Fixes.Count) : 0;
+                if (fixesHanded) fixesOut = true;
                 r.Report.Bridge = bridge;
                 r.Report.Handed = handed ? r.ToApp.Count : 0;
                 History.AppSync.Last = r.Report;
                 asked = History.AppSync.RequestedAt != null;
                 History.AppSync.RequestedAt = null;
             }
-            if (r.Changed || handed || asked) Persist();
+            if (r.Changed || handed || fixesOut || asked) Persist();
             var rep = r.Report;
             var parts = new List<string>();
             if (rep.FromApp.Count > 0) parts.Add($"{rep.FromApp.Count} match{(rep.FromApp.Count == 1 ? "" : "es")} from the app");
             if (rep.ProfilesFromApp > 0) parts.Add($"{rep.ProfilesFromApp} player detail{(rep.ProfilesFromApp == 1 ? "" : "s")} from the app");
             if (rep.TablesFromApp > 0) parts.Add($"{rep.TablesFromApp} table{(rep.TablesFromApp == 1 ? "" : "s")} from the app");
             if (rep.Handed > 0) parts.Add($"{rep.Handed} sent to the app");
+            if (rep.FixesHanded > 0) parts.Add($"{rep.FixesHanded} fix{(rep.FixesHanded == 1 ? "" : "es")} sent to the app");
+            if (rep.FixesConfirmed > 0) parts.Add($"{rep.FixesConfirmed} fix{(rep.FixesConfirmed == 1 ? "" : "es")} applied in the app");
             Plugin.Log.LogInfo($"[sync] {rep.Paired} paired of {rep.OurMatches} here / {rep.AppMatches} in the app"
                 + (parts.Count > 0 ? " — " + string.Join(" · ", parts) : " — nothing new")
                 + (r.ToApp.Count > 0 && !bridge ? $"; {r.ToApp.Count} for the app wait for FMTrackerBridge 0.14.0+" : ""));
             foreach (var l in rep.FromApp) Plugin.Log.LogInfo($"[sync]   from the app: {l.Date} vs {l.Opponent} {l.Score} — {l.What}");
             if (handed) foreach (var x in r.ToApp) Plugin.Log.LogInfo($"[sync]   to the app: {x.Wire.GetValueOrDefault("match_date")} vs {x.Wire.GetValueOrDefault("opponent")}");
+            if (rep.FixesHanded > 0) foreach (var f in r.FixesToApp.SelectMany(x => x.Fixes)) Plugin.Log.LogInfo($"[sync]   fix to the app: {Core.Sync.TrackerFixes.Describe(f)}");
             if (parts.Count > 0)
             {
                 var detail = string.Join(" · ", parts);
