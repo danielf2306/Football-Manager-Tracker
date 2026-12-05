@@ -87,6 +87,8 @@ import { managerFillPlan, type ManagerFillRow } from './src/managerFill.ts';
 import { emptyWakeLog, mergeWakeLogs, pruneWakeLog, recordBoot, recordRequest, summarizeWakeLog, type WakeLog } from './src/wakeTracker.ts';
 import { renderWakePage } from './src/wakePage.ts';
 import { renderCoveragePage, type CoverageSave } from './src/coveragePage.ts';
+import { goalCheckSeason } from './src/goalCheck.ts';
+import { renderGoalCheckPage, type GoalCheckSave } from './src/goalCheckPage.ts';
 import { renderPicturesPage, type RecentPicture } from './src/picturesPage.ts';
 import { matchMotm } from './src/matchMotm.ts';
 import { parseScreenInjuries, screenGameDate, planInjuries, injuryRecovered, injuryMessages, type ScreenInjury, type StoredInjury } from './src/pluginInjuries.ts';
@@ -7262,6 +7264,76 @@ app.get('/api/matches/missing-data', async (req, res) => {
         ...(saveId ? [saveId] : []),
       ) as any[]).map((r) => ({ id: Number(r.id), name: String(r.name) }));
       return res.type('text/html; charset=utf-8').send(renderCoveragePage(out, { allSeasons, saveOptions, selectedSaveId: saveId }));
+    }
+    res.json({ saves: out });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// The goal check (src/goalCheck.ts): each player's row vs the match's goal
+// list, per match and per player, and players who may be one man stored
+// twice — why a season's top-scorer counts may be short. Read-only. Same
+// shape as /api/matches/missing-data: every live save's active season,
+// ?season=all, ?saveId=, HTML in a browser / JSON to fetch.
+async function seasonGoalCheck(seasonId: number) {
+  const season = await db.get('SELECT id, name FROM seasons WHERE id = ?', seasonId) as any;
+  if (!season) return null;
+  const matches = (await db.all(
+    'SELECT id, match_date, opponent, competition, venue, goals_for, goals_against FROM matches WHERE season_id = ? ORDER BY match_date, id',
+    seasonId,
+  ) as any[]).map((m) => ({
+    id: Number(m.id), date: m.match_date ? String(m.match_date).slice(0, 10) : null, opponent: String(m.opponent ?? ''),
+    competition: String(m.competition ?? ''), venue: String(m.venue ?? ''), goalsFor: Number(m.goals_for) || 0, goalsAgainst: Number(m.goals_against) || 0,
+  }));
+  const rows = (await db.all(
+    `SELECT mps.match_id, mps.player_id, p.name, mps.goals, mps.assists FROM match_player_stats mps
+     JOIN matches m ON m.id = mps.match_id JOIN players p ON p.id = mps.player_id WHERE m.season_id = ?`,
+    seasonId,
+  ) as any[]).map((r) => ({ matchId: Number(r.match_id), playerId: Number(r.player_id), name: String(r.name), goals: Number(r.goals) || 0, assists: Number(r.assists) || 0 }));
+  const goals = (await db.all(
+    `SELECT mg.match_id, mg.player_id, mg.assist_player_id, mg.is_own_goal FROM match_goals mg
+     JOIN matches m ON m.id = mg.match_id WHERE m.season_id = ?`,
+    seasonId,
+  ) as any[]).map((g) => ({
+    matchId: Number(g.match_id), playerId: g.player_id != null ? Number(g.player_id) : null,
+    assistPlayerId: g.assist_player_id != null ? Number(g.assist_player_id) : null, isOwnGoal: Number(g.is_own_goal) === 1,
+  }));
+  const players = (await db.all(
+    `SELECT id, name, full_name, fm_id FROM players WHERE id IN (
+       SELECT mps.player_id FROM match_player_stats mps JOIN matches m ON m.id = mps.match_id WHERE m.season_id = ?
+       UNION SELECT mg.player_id FROM match_goals mg JOIN matches m ON m.id = mg.match_id WHERE m.season_id = ?
+       UNION SELECT mg.assist_player_id FROM match_goals mg JOIN matches m ON m.id = mg.match_id WHERE m.season_id = ?)`,
+    seasonId, seasonId, seasonId,
+  ) as any[]).map((p) => ({ id: Number(p.id), name: String(p.name), fullName: p.full_name ?? null, fmId: p.fm_id != null ? Number(p.fm_id) : null }));
+  return { season: { id: Number(season.id), name: String(season.name) }, report: goalCheckSeason(matches, rows, goals, players) };
+}
+
+app.get('/api/matches/goal-check', async (req, res) => {
+  try {
+    const saveId = req.query.saveId ? Number(req.query.saveId) : null;
+    const allSeasons = String(req.query.season ?? '') === 'all';
+    const saves = await db.all(
+      `SELECT sv.id, sv.name, t.team_name FROM saves sv LEFT JOIN tenures t ON t.id = sv.current_tenure_id
+       WHERE ${saveId ? 'sv.id = ?' : '(sv.is_archived IS NULL OR sv.is_archived = 0)'} ORDER BY sv.id`,
+      ...(saveId ? [saveId] : []),
+    ) as any[];
+    const out: GoalCheckSave[] = [];
+    for (const sv of saves) {
+      const { seasons, active } = await saveSeasons(Number(sv.id));
+      const pick = allSeasons ? seasons : active ? [active] : [];
+      const list = [];
+      for (const se of pick) { const one = await seasonGoalCheck(Number(se.id)); if (one) list.push(one); }
+      out.push({ saveId: Number(sv.id), saveName: sv.name, teamName: sv.team_name ?? null, seasons: list });
+    }
+    const forced = typeof req.query.format === 'string' ? req.query.format : null;
+    const wantsHtml = forced === 'html' || (forced !== 'json' && req.accepts(['json', 'html']) === 'html');
+    if (wantsHtml) {
+      const saveOptions = (await db.all(
+        `SELECT id, name FROM saves WHERE (is_archived IS NULL OR is_archived = 0)${saveId ? ' OR id = ?' : ''} ORDER BY id`,
+        ...(saveId ? [saveId] : []),
+      ) as any[]).map((r) => ({ id: Number(r.id), name: String(r.name) }));
+      return res.type('text/html; charset=utf-8').send(renderGoalCheckPage(out, { allSeasons, saveOptions, selectedSaveId: saveId }));
     }
     res.json({ saves: out });
   } catch (e: any) {

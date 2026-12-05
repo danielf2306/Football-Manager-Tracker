@@ -304,6 +304,20 @@ read past too (Bridge 0.10.11 / FM Match Data 0.24.3). FM Match Data keeps the s
 the minutes fallback for matches stored before 0.24.0,
 `ReportParser.Shootout`, carried by `/api/offline-export`).
 
+### Goal check
+
+Every season total (Home's "Top scorers" included) adds up
+`match_player_stats.goals` — each player's own row per match — while a
+match also keeps its goal list (`match_goals`). The two can disagree (a
+FM27 report row counting a scorer short), and one man can sit on two rows.
+`GET /api/matches/goal-check` (HTML / JSON, `?season=all`, `?saveId=`;
+pure `src/goalCheck.ts`, page `src/goalCheckPage.ts`, `seasonGoalCheck()`
+in server.ts) reports per player shown vs likely goals / assists (the goal
+list where it adds up to the score with their own goals, else the row),
+the matches whose rows and list disagree, and pairs that may be one player
+(same FM id or `namesCouldMatch`, never two who played in one match).
+Read-only — nothing is changed.
+
 ### Opposing manager names
 
 `matches.opponent_manager` is matched by exact string (the manager page,
@@ -1793,6 +1807,7 @@ database in the same region.
 | **Unify players across FM versions** | **https://fm-tracker.onrender.com/api/players/unify** (`?newer=FM27&older=FM26`, `?format=json`) |
 | **Real-world records editor** | **https://fm-tracker.onrender.com/api/real-h2h** (`?format=json`) |
 | **New pictures (faces + crests)** | **https://fm-tracker.onrender.com/api/pictures/recent** (`?days=7`, `?format=json`) |
+| **Goal check (top-scorer counts)** | **https://fm-tracker.onrender.com/api/matches/goal-check** (`?season=all`, `?saveId=`, `?format=json`) |
 
 **Render free-plan hours.** The free instance sleeps after 15 minutes
 without a request, and the workspace gets 750 awake hours a month. Every
