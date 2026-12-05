@@ -30,7 +30,7 @@ namespace FMMatchData.Core.Tracker
                     "waiting" => "FMTrackerBridge is fetching the app's history — press Refresh in a few seconds.",
                     "late" => "FMTrackerBridge hasn't brought the app's history — the app may be waking up (up to a minute), or the Bridge can't reach it: see its lines in the BepInEx log.",
                     _ => "Every few minutes FMTrackerBridge fetches the web app's history and this compares it with the Tracker's: each side gets what the other has and it lacks. "
-                        + "Only what's missing is added — nothing is changed or deleted on either side.",
+                        + "Only what's missing is added — except the fixes you make here (merges, match edits and deletes, Hall of Fame, players' details), which the app applies too.",
                 },
                 Tone = pending == "late" ? "gold" : pending != null || rep == null ? "muted" : "pos",
                 Actions = { Act("Sync now", "appsync.now", "pos"), Act("Refresh", "appsync.refresh", "muted") },
@@ -48,8 +48,20 @@ namespace FMMatchData.Core.Tracker
             if (rep.ProfilesFromApp > 0) notes.Add($"{rep.ProfilesFromApp} player detail{(rep.ProfilesFromApp == 1 ? "" : "s")} from the app");
             if (rep.TablesFromApp > 0) notes.Add($"{rep.TablesFromApp} table{(rep.TablesFromApp == 1 ? "" : "s")} from the app");
             if (rep.Handed > 0) notes.Add($"{rep.Handed} sent to the app");
-            if (!rep.Bridge && rep.MissingInApp.Count > 0) notes.Add("FMTrackerBridge 0.14.0+ isn't running — nothing could be sent");
+            if (rep.FixesHanded > 0) notes.Add($"{rep.FixesHanded} fix{(rep.FixesHanded == 1 ? "" : "es")} sent to the app");
+            if (rep.FixesConfirmed > 0) notes.Add($"{rep.FixesConfirmed} fix{(rep.FixesConfirmed == 1 ? "" : "es")} applied in the app");
+            if (!rep.Bridge && (rep.MissingInApp.Count > 0 || c.H.AppFixes.Pending.Count > 0)) notes.Add("FMTrackerBridge 0.14.0+ isn't running — nothing could be sent");
             page.Blocks.Add(Block.Note_("", notes.Count > 0 ? string.Join(" · ", notes) : "Nothing new either way."));
+
+            if (rep.FixesWaiting.Count > 0)
+                page.Blocks.Add(Block.Lines_($"Your fixes on the way · {rep.FixesWaiting.Count}", rep.FixesWaiting.Take(40).Select(w => new Line { Text = w, Tone = "gold" })));
+            if (c.H.AppFixes.Done.Count > 0)
+                page.Blocks.Add(Block.Lines_("Your fixes the app took", c.H.AppFixes.Done.Take(15).Select(d => new Line
+                {
+                    Text = d.Note.Length > 0 ? d.Note : d.Kind,
+                    Sub = (d.Status == "done" ? "applied" : d.Status == "gone" ? "nothing to change there" : "not applied") + (d.At != null ? " · " + SyncWhen(d.At) : ""),
+                    Tone = d.Status == "done" ? "pos" : "muted",
+                })));
 
             SyncLines(page, "The app lacks", rep.MissingInApp.Where(mine), "gold");
             SyncLines(page, "Taken from the app", rep.FromApp.Where(mine), "pos");

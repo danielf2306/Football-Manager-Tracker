@@ -289,6 +289,7 @@ namespace FMMatchData.Core.Tracker
                     var (keep, merge) = (Two()[0], Two()[1]);
                     if (keep.Length == 0 || merge.Length == 0 || keep == merge) return new ActionResult { Message = "Pick two different players.", Tone = "neg" };
                     var n = DataFixes.MergePlayers(h, keep, merge);
+                    Sync.TrackerFixes.Merged(h, keep, merge);
                     return new ActionResult { Message = $"{merge} is now {keep} ({n} rows) — remembered for later matches", Changed = true, Back = true };
                 }
                 case "notsame":
@@ -299,20 +300,27 @@ namespace FMMatchData.Core.Tracker
                 }
                 case "match.save":
                 {
+                    var edited = h.Matches.FirstOrDefault(x => x.Id == arg);
+                    var before = edited != null ? Sync.TrackerFixes.BeforeEdit(edited) : default;
                     var error = DataFixes.EditMatch(h, arg, fields);
+                    if (error == null && edited != null) Sync.TrackerFixes.Edited(h, edited, before);
                     return error != null ? new ActionResult { Message = error, Tone = "neg" } : new ActionResult { Message = "Match saved", Changed = true };
                 }
                 case "match.delete":
+                    if (h.Matches.FirstOrDefault(x => x.Id == arg) is { } doomed) Sync.TrackerFixes.Deleted(h, doomed);
                     return DataFixes.DeleteMatch(h, arg)
                         ? new ActionResult { Message = "Match deleted — Data → Deleted matches brings it back", Tone = "neg", Changed = true, Back = true }
                         : new ActionResult { Message = "That match is no longer there.", Tone = "neg" };
                 case "match.restore":
+                    if (h.Deleted.FirstOrDefault(x => x.Id == arg) is { } back) Sync.TrackerFixes.Restored(h, back);
                     return DataFixes.RestoreMatch(h, arg)
                         ? new ActionResult { Message = "Match restored", Changed = true }
                         : new ActionResult { Message = "That match is no longer in the bin.", Tone = "neg" };
                 case "hof.save":
                 {
                     var error = DataFixes.SaveHof(h, club, arg, fields);
+                    if (error == null && (arg == "new" ? h.HallOfFame.LastOrDefault() : h.HallOfFame.FirstOrDefault(x => x.Id == arg)) is { } entry)
+                        Sync.TrackerFixes.HofSaved(h, entry);
                     return error != null ? new ActionResult { Message = error, Tone = "neg" } : new ActionResult { Message = arg == "new" ? "Added to the Hall of Fame" : "Saved", Changed = true, Back = true };
                 }
                 case "player.save":
@@ -320,6 +328,7 @@ namespace FMMatchData.Core.Tracker
                     var (name, id) = (Two()[0], Two()[1]);
                     long? fmId = long.TryParse(id, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : null;
                     var error = Profiles.Save(h, name, fmId, fields);
+                    if (error == null && Profiles.Find(h, name, fmId) is { } profile) Sync.TrackerFixes.PlayerSaved(h, profile);
                     return error != null ? new ActionResult { Message = error, Tone = "neg" } : new ActionResult { Message = $"{name}'s details saved", Changed = true };
                 }
                 case "save.new":
@@ -378,6 +387,7 @@ namespace FMMatchData.Core.Tracker
                     return new ActionResult { Message = $"Renamed to \"{name}\"", Changed = true };
                 }
                 case "hof.delete":
+                    if (h.HallOfFame.FirstOrDefault(x => x.Id == arg) is { } gone) Sync.TrackerFixes.HofDeleted(h, gone);
                     return DataFixes.DeleteHof(h, arg)
                         ? new ActionResult { Message = "Removed from the Hall of Fame", Tone = "neg", Changed = true, Back = true }
                         : new ActionResult { Message = "That entry is no longer there.", Tone = "neg" };

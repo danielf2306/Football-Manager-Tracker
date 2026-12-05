@@ -1593,6 +1593,25 @@ insensitive key) — so the card, team page and report all find the meetings.
   the same on minute and more minutes (`BreakChanges.Fix(…, saveMinutes)`,
   `breakChangeFix` with `save.minutes_played`). The save wire's fingerprint
   is "3|", so every save match goes to the app once more.
+- **The Tracker's fixes reach the app** (FM Match Data 0.32.0, no Bridge
+  change): a merge, a match edit (only the fields that changed) / delete, a
+  Hall of Fame save / delete and a player's details are recorded by
+  `TrackerActions.Run` in `history.appFixes` (pure `Core/Sync/
+  TrackerFixes`: an unsent edit of the same thing folds into one fix, a
+  restore cancels an unsent delete or sends the match back whole —
+  `Restored`). `AppSync.Run` hands the due ones (`Due`: ≤5 tries, never
+  twice against one export) as `{source: "tracker", appSaveId, matches: [],
+  fixes}` through `FMPlugins.SaveMatches.v1`; `/api/plugin/matches` sends
+  such a batch to `applyTrackerFixes()` (server.ts; pure
+  `src/trackerFixes.ts`: `normalizeTrackerFix`, `findFixMatch` — app id,
+  FM id, else day + score + club loosely, never a guess), each fix once
+  (`tracker_fixes`; a resend answers the stored outcome; inbox kind
+  `tracker_fixes`). `/api/plugin/export`'s `fixes` lists them, and
+  `TrackerFixes.Acknowledge` drops them from the outbox — a Hall of Fame
+  entry made in the Tracker takes the app's id (`appRef` "app-hof-N";
+  later saves / deletes find it by `tracker_ref`). Deleted entries are
+  never taken back (`HofGone`), and an app match still carrying a merged
+  name is folded on arrival (`ApplyAliases`). "Not the same" isn't sent.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

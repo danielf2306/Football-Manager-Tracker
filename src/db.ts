@@ -673,6 +673,17 @@ export const PG_SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS idx_player_injuries_save ON player_injuries(save_id);
 
+  -- Fixes made in the in-game Tracker, applied once each (src/trackerFixes.ts).
+  CREATE TABLE IF NOT EXISTS tracker_fixes (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    status TEXT NOT NULL,
+    note TEXT,
+    app_ref TEXT,
+    tracker_ref TEXT,
+    applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
   CREATE TABLE IF NOT EXISTS ai_texts (
     id SERIAL PRIMARY KEY,
     kind TEXT NOT NULL,
@@ -1257,6 +1268,18 @@ const SQLITE_MIGRATIONS = [
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
     label: 'player_injuries',
+  },
+  {
+    sql: `CREATE TABLE IF NOT EXISTS tracker_fixes (
+      id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL,
+      status TEXT NOT NULL,
+      note TEXT,
+      app_ref TEXT,
+      tracker_ref TEXT,
+      applied_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    label: 'tracker_fixes',
   },
 ];
 
