@@ -317,6 +317,15 @@ list where it adds up to the score with their own goals, else the row),
 the matches whose rows and list disagree, and pairs that may be one player
 (same FM id or `namesCouldMatch`, never two who played in one match).
 Read-only — nothing is changed.
+**The counts follow the goal list** (`src/goalListFix.ts`,
+`syncGoalsFromGoalLists()` in server.ts): where a match's goal list is
+complete (its goals + their own goals = our score, every goal named), each
+player's `match_player_stats.goals` is set to his count in the list, his
+assists only RAISED to it (when the list names assisters), and a list
+scorer / assister with no row gets one. Runs at boot (writes only rows that
+change), after uploads, plugin batches and match edits — so in the edit
+form the goal list wins over a typed goal count. Lists that don't add up
+are left alone (the report still shows them).
 
 ### Opposing manager names
 

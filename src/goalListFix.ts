@@ -1,0 +1,76 @@
+/**
+ * Player goal counts follow the match goal list.
+ *
+ * Every season total adds up `match_player_stats.goals` (each player's own
+ * row per match), while the match also keeps its goal list (`match_goals`).
+ * A FM27 report row can count a scorer short while the goal list has him, so
+ * where the list is COMPLETE — its goals plus their own goals add up to our
+ * score and every goal of ours names a scorer — each player's row takes his
+ * count in the list:
+ *  - goals: set to the list's count (raised or lowered);
+ *  - assists: only when the list names assisters, and only RAISED to the
+ *    list's count (an assist the list doesn't carry may still be right);
+ *  - a list scorer / assister with no row in that match gets one.
+ * Matches whose list doesn't add up are left alone.
+ *
+ * Pure — run by `syncGoalsFromGoalLists()` in server.ts (boot, after uploads,
+ * plugin batches and match edits). The goal check report
+ * (src/goalCheck.ts) uses the same completeness rule.
+ */
+
+export interface GlMatch { id: number; goalsFor: number }
+export interface GlRow { matchId: number; playerId: number; goals: number; assists: number }
+export interface GlGoal { matchId: number; playerId: number | null; assistPlayerId: number | null; isOwnGoal: boolean }
+
+export interface GlChange {
+  matchId: number;
+  playerId: number;
+  goals: number;
+  assists: number;
+  /** No row yet — insert one. */
+  insert: boolean;
+}
+
+/** The goal list adds up to the score and names every scorer of ours. */
+export function goalListComplete(goalsFor: number, goals: GlGoal[]): boolean {
+  if (goals.length === 0) return false;
+  const own = goals.filter((g) => g.isOwnGoal).length;
+  const ours = goals.filter((g) => !g.isOwnGoal);
+  return ours.length + own === goalsFor && ours.every((g) => g.playerId != null);
+}
+
+export function goalListPlan(matches: GlMatch[], rows: GlRow[], goals: GlGoal[]): GlChange[] {
+  const rowsBy = new Map<number, GlRow[]>();
+  for (const r of rows) (rowsBy.get(r.matchId) ?? rowsBy.set(r.matchId, []).get(r.matchId)!).push(r);
+  const goalsBy = new Map<number, GlGoal[]>();
+  for (const g of goals) (goalsBy.get(g.matchId) ?? goalsBy.set(g.matchId, []).get(g.matchId)!).push(g);
+
+  const out: GlChange[] = [];
+  for (const m of matches) {
+    const mg = goalsBy.get(m.id) ?? [];
+    if (!goalListComplete(m.goalsFor, mg)) continue;
+    const ours = mg.filter((g) => !g.isOwnGoal);
+    const scored = new Map<number, number>();
+    const assisted = new Map<number, number>();
+    for (const g of ours) {
+      scored.set(g.playerId!, (scored.get(g.playerId!) ?? 0) + 1);
+      if (g.assistPlayerId != null) assisted.set(g.assistPlayerId, (assisted.get(g.assistPlayerId) ?? 0) + 1);
+    }
+    const assistsKnown = assisted.size > 0;
+    const mr = rowsBy.get(m.id) ?? [];
+    const byPlayer = new Map(mr.map((r) => [r.playerId, r]));
+    const ids = new Set<number>([...byPlayer.keys(), ...scored.keys(), ...assisted.keys()]);
+    for (const id of [...ids].sort((a, b) => a - b)) {
+      const row = byPlayer.get(id);
+      const rg = row?.goals || 0, ra = row?.assists || 0;
+      const goalsTo = scored.get(id) ?? 0;
+      const assistsTo = assistsKnown ? Math.max(ra, assisted.get(id) ?? 0) : ra;
+      if (!row) {
+        if (goalsTo > 0 || assistsTo > 0) out.push({ matchId: m.id, playerId: id, goals: goalsTo, assists: assistsTo, insert: true });
+      } else if (goalsTo !== rg || assistsTo !== ra) {
+        out.push({ matchId: m.id, playerId: id, goals: goalsTo, assists: assistsTo, insert: false });
+      }
+    }
+  }
+  return out;
+}
