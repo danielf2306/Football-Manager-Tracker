@@ -84,6 +84,7 @@ import { seasonForDate } from './src/seasonForDate.ts';
 import { managerKey, managerRenames, managerSpelling } from './src/managerNames.ts';
 import { breakChangeFix } from './src/breakChanges.ts';
 import { managerFillPlan, type ManagerFillRow } from './src/managerFill.ts';
+import { goalListPlan, type GlMatch, type GlRow, type GlGoal } from './src/goalListFix.ts';
 import { emptyWakeLog, mergeWakeLogs, pruneWakeLog, recordBoot, recordRequest, summarizeWakeLog, type WakeLog } from './src/wakeTracker.ts';
 import { renderWakePage } from './src/wakePage.ts';
 import { renderCoveragePage, type CoverageSave } from './src/coveragePage.ts';
@@ -8366,6 +8367,8 @@ app.put('/api/matches/:id', async (req, res) => {
       }
     });
 
+    // The goal list decides each player's goals where it adds up to the score.
+    await syncGoalsFromGoalLists({ matchId }).catch((e) => console.warn('[match edit] syncGoalsFromGoalLists failed:', e.message));
     // Fire hat-trick push if this edit added a 3rd goal to any player.
     // Dedupe by event_key means a re-save can't spam.
     try {
@@ -11034,6 +11037,7 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
     // Background: propagate opponent_manager and opponent_formation (fire-and-forget)
     (async () => {
       await fillManagersFromMeetings(seasonId).catch((e) => console.warn('[upload] fillManagersFromMeetings failed:', e.message));
+      await syncGoalsFromGoalLists({ seasonId }).catch((e) => console.warn('[upload] syncGoalsFromGoalLists failed:', e.message));
       for (const { matchId: insertedMatchId, data } of insertedMatchData) {
         if (data.opponent_manager || data.opponent_formation) {
           try {
@@ -11493,6 +11497,7 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
   if (pending.length === 0) {
     const result = { matchesInserted: 0, enriched, duplicateMatches: [], milestones: [], ...(skipped.length ? { skipped } : {}) };
     await fillManagersFromMeetings().catch((e) => console.warn('[plugin] fillManagersFromMeetings failed:', e.message));
+    await syncGoalsFromGoalLists().catch((e) => console.warn('[plugin] syncGoalsFromGoalLists failed:', e.message));
     await finishPluginEvent(inboxId, 'done', result, null);
     return { status: 200, body: { status: 'done', inboxId, ...result } };
   }
@@ -11559,6 +11564,7 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
     ...(skipped.length ? { skipped } : {}),
   };
   await fillManagersFromMeetings().catch((e) => console.warn('[plugin] fillManagersFromMeetings failed:', e.message));
+  await syncGoalsFromGoalLists().catch((e) => console.warn('[plugin] syncGoalsFromGoalLists failed:', e.message));
   await finishPluginEvent(inboxId, 'done', result, null);
   return { status: 200, body: { status: 'done', inboxId, ...result } };
 }
@@ -11612,6 +11618,34 @@ async function fillManagersFromMeetings(seasonId?: number): Promise<number> {
     await db.run(
       `UPDATE matches SET opponent_manager = ?, manager_inferred = 1
        WHERE id = ? AND (opponent_manager IS NULL OR opponent_manager = '' OR manager_inferred = 1)`, p.manager, p.id);
+  }
+  return plan.length;
+}
+
+/** Each player's goals in a match follow its goal list where the list adds
+ *  up to the score (goalListPlan, src/goalListFix.ts) — every season total
+ *  adds up match_player_stats.goals, and a report row can count a scorer
+ *  short. Assists only rise. Reads matches that keep a goal list; writes only
+ *  the rows that change. Boot, uploads, plugin batches, match edits. */
+async function syncGoalsFromGoalLists(where?: { seasonId?: number; matchId?: number }): Promise<number> {
+  const cond = where?.matchId ? ' AND m.id = ?' : where?.seasonId ? ' AND m.season_id = ?' : '';
+  const args = where?.matchId ? [where.matchId] : where?.seasonId ? [where.seasonId] : [];
+  const matches = (await db.all(
+    `SELECT m.id, m.goals_for FROM matches m WHERE m.goals_for > 0 AND EXISTS (SELECT 1 FROM match_goals g WHERE g.match_id = m.id)${cond}`, ...args,
+  ) as any[]).map((m): GlMatch => ({ id: Number(m.id), goalsFor: Number(m.goals_for) || 0 }));
+  if (matches.length === 0) return 0;
+  const sub = `SELECT m.id FROM matches m WHERE m.goals_for > 0${cond}`;
+  const rows = (await db.all(`SELECT match_id, player_id, goals, assists FROM match_player_stats WHERE match_id IN (${sub})`, ...args) as any[])
+    .map((r): GlRow => ({ matchId: Number(r.match_id), playerId: Number(r.player_id), goals: Number(r.goals) || 0, assists: Number(r.assists) || 0 }));
+  const goals = (await db.all(`SELECT match_id, player_id, assist_player_id, is_own_goal FROM match_goals WHERE match_id IN (${sub})`, ...args) as any[])
+    .map((g): GlGoal => ({ matchId: Number(g.match_id), playerId: g.player_id == null ? null : Number(g.player_id), assistPlayerId: g.assist_player_id == null ? null : Number(g.assist_player_id), isOwnGoal: !!Number(g.is_own_goal) }));
+  const plan = goalListPlan(matches, rows, goals);
+  for (const c of plan) {
+    if (c.insert) {
+      await db.run('INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES (?, ?, ?, ?, 0, 0, 0)', c.matchId, c.playerId, c.goals, c.assists);
+    } else {
+      await db.run('UPDATE match_player_stats SET goals = ?, assists = ? WHERE match_id = ? AND player_id = ?', c.goals, c.assists, c.matchId, c.playerId);
+    }
   }
   return plan.length;
 }
@@ -24226,6 +24260,13 @@ async function startServer() {
     if (folded > 0) startupLog(`[startup] Folded ${folded} player row(s) into the player their name always means`);
   } catch (err) {
     console.warn('[startup] applyUserNameAliases failed:', (err as Error)?.message);
+  }
+
+  try {
+    const synced = await syncGoalsFromGoalLists();
+    if (synced > 0) startupLog(`[startup] Put ${synced} player row(s) in line with their match's goal list`);
+  } catch (err) {
+    console.warn('[startup] syncGoalsFromGoalLists failed:', (err as Error)?.message);
   }
 
   try {
