@@ -11642,7 +11642,11 @@ async function syncGoalsFromGoalLists(where?: { seasonId?: number; matchId?: num
   const plan = goalListPlan(matches, rows, goals);
   for (const c of plan) {
     if (c.insert) {
-      await db.run('INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES (?, ?, ?, ?, 0, 0, 0)', c.matchId, c.playerId, c.goals, c.assists);
+      await db.run(
+        db.isPg
+          ? 'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES (?, ?, ?, ?, 0, 0, 0) ON CONFLICT (match_id, player_id) DO UPDATE SET goals = EXCLUDED.goals, assists = EXCLUDED.assists'
+          : 'INSERT INTO match_player_stats (match_id, player_id, goals, assists, rating, yellow_cards, red_cards) VALUES (?, ?, ?, ?, 0, 0, 0) ON CONFLICT(match_id, player_id) DO UPDATE SET goals = excluded.goals, assists = excluded.assists',
+        c.matchId, c.playerId, c.goals, c.assists);
     } else {
       await db.run('UPDATE match_player_stats SET goals = ?, assists = ? WHERE match_id = ? AND player_id = ?', c.goals, c.assists, c.matchId, c.playerId);
     }
