@@ -940,6 +940,8 @@ app.delete('/api/saves/:saveId', async (req, res) => {
         }
         await tx.run('DELETE FROM player_transfers WHERE save_id = ?', saveId);
         await tx.run('DELETE FROM player_save_full_names WHERE save_id = ?', saveId);
+        await tx.run('DELETE FROM player_injuries WHERE save_id = ?', saveId);
+        await tx.run('DELETE FROM save_rivals WHERE save_id = ?', saveId);
         // Null out current_tenure_id before deleting tenures (circular FK in PostgreSQL)
         await tx.run('UPDATE saves SET current_tenure_id = NULL WHERE id = ?', saveId);
         await tx.run(`DELETE FROM tenures WHERE id IN (${tenureIds.map(() => '?').join(',')})`, ...tenureIds);
@@ -12429,8 +12431,8 @@ async function applyOneTrackerFix(saveId: number, fix: TrackerFix): Promise<FixO
       const set = fix.set!;
       const cols: string[] = []; const vals: unknown[] = [];
       if (set.opponent) { cols.push('opponent'); vals.push(canonOpp(set.opponent) || set.opponent); }
-      if ('competition' in set && set.competition) { cols.push('competition'); vals.push(normalizeCompetition(set.competition)); }
-      if ('date' in set && set.date) { cols.push('match_date'); vals.push(set.date); }
+      if ('competition' in set) { cols.push('competition'); vals.push(set.competition ? normalizeCompetition(set.competition) : null); }
+      if ('date' in set) { cols.push('match_date'); vals.push(set.date ?? null); }
       if (set.venue) { cols.push('venue'); vals.push(set.venue); }
       if ('stadium' in set) { cols.push('stadium'); vals.push(set.stadium ? normalizeStadium(set.stadium) || set.stadium : null); }
       if (set.goalsFor != null) { cols.push('goals_for'); vals.push(set.goalsFor); }
