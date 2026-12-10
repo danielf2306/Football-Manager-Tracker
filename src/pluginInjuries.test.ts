@@ -26,6 +26,12 @@ describe('planInjuries / injuryRecovered', () => {
     expect(planInjuries([open], [read], '2027-04-04').updates).toEqual([{ id: 1, expected: '4 - 6 days', expectedReturn: '2027-04-09', duration: '3 days', severity: 1 }]);
     expect(planInjuries([], [read], '2027-04-04').adds[0]).toMatchObject({ since: '2027-04-04', expectedReturn: '2027-04-09' });
   });
+  it('a severity-only change triggers an update', () => {
+    const readSev = { ...read, severity: 3 };
+    const result = planInjuries([open], [readSev], '2027-04-04');
+    expect(result.updates).toHaveLength(1);
+    expect(result.updates[0].severity).toBe(3);
+  });
   it('over when he plays after it began, or a week past the return', () => {
     expect(injuryRecovered(open, ['2027-03-30', '2027-04-07'], '2027-04-07')).toBe('2027-04-07');
     expect(injuryRecovered(open, [], '2027-04-12')).toBeNull();
