@@ -430,6 +430,11 @@ export const PG_SCHEMA = `
     credit TEXT,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
+  -- Where the photo lives in Supabase Storage, when it has been uploaded
+  -- there (see src/stadiumImageStorage.ts). NULL means base-64 only.
+  ALTER TABLE stadium_images ADD COLUMN IF NOT EXISTS storage_path TEXT;
+  ALTER TABLE stadium_images ADD COLUMN IF NOT EXISTS mime_type TEXT;
+  ALTER TABLE stadium_images ADD COLUMN IF NOT EXISTS byte_size INTEGER;
 
   -- A user's ruling on a pair of stadium names the duplicate scan flagged.
   -- Only 'separate' rulings need storing: a merge rewrites the rows, so the
@@ -1145,6 +1150,9 @@ const SQLITE_MIGRATIONS = [
     )`,
     label: 'stadium_images',
   },
+  { sql: 'ALTER TABLE stadium_images ADD COLUMN storage_path TEXT', label: 'stadium_images_storage_path' },
+  { sql: 'ALTER TABLE stadium_images ADD COLUMN mime_type TEXT', label: 'stadium_images_mime_type' },
+  { sql: 'ALTER TABLE stadium_images ADD COLUMN byte_size INTEGER', label: 'stadium_images_byte_size' },
   {
     sql: `CREATE TABLE IF NOT EXISTS stadium_merge_decisions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,

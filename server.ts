@@ -99,6 +99,12 @@ import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
 import { importWikipediaCrests } from './src/crestImporter.ts';
 import { importTrophyPhotos, searchCommonsTrophies, storeCommonsTrophy, type CommonsCandidate } from './src/trophyPhotoImporter.ts';
 import { importWikipediaStadiumPhotos } from './src/stadiumPhotoImporter.ts';
+import {
+  createStadiumImageStore,
+  saveStadiumImage,
+  releaseStoragePathIfUnused,
+  resolveStadiumImageSource,
+} from './src/stadiumImageStorage.ts';
 import { securityHeaders } from './src/securityHeaders.ts';
 
 /** Canonical opponent name: existing curated/Hebrew map first, then the
@@ -226,6 +232,12 @@ import Anthropic from '@anthropic-ai/sdk';
 import { google, type drive_v3 } from 'googleapis';
 
 const app = express();
+// Stadium photos in Supabase Storage (src/stadiumImageStorage.ts). Off unless
+// SUPABASE_URL is set; uploads need SUPABASE_SERVICE_ROLE_KEY as well.
+const stadiumImageStore = createStadiumImageStore();
+if (stadiumImageStore.config) {
+  console.log(`[stadium-images] Storage bucket "${stadiumImageStore.config.bucket}" — uploads ${stadiumImageStore.canUpload ? 'on' : 'off (no service key)'}`);
+}
 // Render (and most platforms) sits behind a reverse proxy. Without this,
 // `req.ip` resolves to the proxy and every real user shares one bucket,
 // neutering per-IP rate limits.
@@ -17917,7 +17929,7 @@ app.get('/api/admin/import-crests', runCrestImport);
 // it can be kicked off from a phone browser URL bar.
 const runStadiumPhotoImport = async (_req: any, res: any) => {
   try {
-    const result = await importWikipediaStadiumPhotos(db, (msg) => console.log(msg));
+    const result = await importWikipediaStadiumPhotos(db, (msg) => console.log(msg), stadiumImageStore);
     res.json(result);
   } catch (e: any) {
     console.error('stadium photo import:', e);
@@ -22152,6 +22164,9 @@ async function mergeStadiumNames(from: string, into: string): Promise<number> {
   const affected = await db.get(
     'SELECT CAST(COUNT(*) AS INTEGER) AS c FROM matches WHERE stadium = ?', from) as any;
   const matchesMoved = Number(affected?.c) || 0;
+  // A photo the merge discards; its Storage object is removed after commit
+  // if nothing else uses it.
+  let droppedStoragePath: string | null = null;
 
   await db.transaction(async (tx) => {
     await tx.run('UPDATE matches SET stadium = ? WHERE stadium = ?', into, from);
@@ -22187,6 +22202,8 @@ async function mergeStadiumNames(from: string, into: string): Promise<number> {
     try {
       const dstImg = await tx.get('SELECT stadium_name FROM stadium_images WHERE stadium_name = ?', into) as any;
       if (dstImg) {
+        const loser = await tx.get('SELECT storage_path FROM stadium_images WHERE stadium_name = ?', from) as any;
+        if (loser?.storage_path) droppedStoragePath = loser.storage_path;
         await tx.run('DELETE FROM stadium_images WHERE stadium_name = ?', from);
       } else {
         await tx.run('UPDATE stadium_images SET stadium_name = ? WHERE stadium_name = ?', into, from);
@@ -22246,6 +22263,10 @@ async function mergeStadiumNames(from: string, into: string): Promise<number> {
     }
   });
 
+  if (droppedStoragePath) {
+    await releaseStoragePathIfUnused(db, stadiumImageStore, droppedStoragePath).catch((e: any) =>
+      console.warn('[stadiums/merge] storage cleanup skipped:', e?.message ?? e));
+  }
   await loadStadiumAliases();
   return matchesMoved;
 }
@@ -22776,25 +22797,7 @@ app.post('/api/admin/import-stadium-photos', async (req, res) => {
         }
 
         const credit = row?.credit ? String(row.credit).trim().slice(0, 300) || null : null;
-        if (db.isPg) {
-          await db.run(
-            `INSERT INTO stadium_images (stadium_name, image_data_url, credit, updated_at)
-             VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-             ON CONFLICT (stadium_name) DO UPDATE SET
-               image_data_url = EXCLUDED.image_data_url,
-               credit = EXCLUDED.credit,
-               updated_at = CURRENT_TIMESTAMP`,
-            stadium, dataUrl, credit);
-        } else {
-          await db.run(
-            `INSERT INTO stadium_images (stadium_name, image_data_url, credit, updated_at)
-             VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-             ON CONFLICT (stadium_name) DO UPDATE SET
-               image_data_url = excluded.image_data_url,
-               credit = excluded.credit,
-               updated_at = CURRENT_TIMESTAMP`,
-            stadium, dataUrl, credit);
-        }
+        await saveStadiumImage(db, stadiumImageStore, { stadiumName: stadium, dataUrl, credit, onExisting: 'replace' });
         existing.add(stadium);
         result.imported.push(stadium);
       } catch (e: any) {
@@ -22868,25 +22871,9 @@ app.post('/api/stadiums/images/import', async (req, res) => {
           const credit = buildCredit(item);
 
           if (!dryRun) {
-            if (db.isPg) {
-              await db.run(
-                `INSERT INTO stadium_images (stadium_name, image_data_url, credit, updated_at)
-                 VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-                 ON CONFLICT (stadium_name) DO UPDATE SET
-                   image_data_url = EXCLUDED.image_data_url,
-                   credit = EXCLUDED.credit,
-                   updated_at = CURRENT_TIMESTAMP`,
-                stadium, fetched.dataUrl, credit);
-            } else {
-              await db.run(
-                `INSERT INTO stadium_images (stadium_name, image_data_url, credit, updated_at)
-                 VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-                 ON CONFLICT (stadium_name) DO UPDATE SET
-                   image_data_url = excluded.image_data_url,
-                   credit = excluded.credit,
-                   updated_at = CURRENT_TIMESTAMP`,
-                stadium, fetched.dataUrl, credit);
-            }
+            await saveStadiumImage(db, stadiumImageStore, {
+              stadiumName: stadium, dataUrl: fetched.dataUrl, credit, onExisting: 'replace',
+            });
             existing.add(stadium);
           }
 
@@ -22949,25 +22936,7 @@ app.put('/api/stadiums/by-name/:name/image', async (req, res) => {
     if (dataUrl.length > STADIUM_IMAGE_MAX_BYTES) {
       return res.status(413).json({ error: 'image must be 600 KB or smaller (data URL length)' });
     }
-    if (db.isPg) {
-      await db.run(
-        `INSERT INTO stadium_images (stadium_name, image_data_url, credit, updated_at)
-         VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-         ON CONFLICT (stadium_name) DO UPDATE SET
-           image_data_url = EXCLUDED.image_data_url,
-           credit = EXCLUDED.credit,
-           updated_at = CURRENT_TIMESTAMP`,
-        stadiumName, dataUrl, credit);
-    } else {
-      await db.run(
-        `INSERT INTO stadium_images (stadium_name, image_data_url, credit, updated_at)
-         VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-         ON CONFLICT (stadium_name) DO UPDATE SET
-           image_data_url = excluded.image_data_url,
-           credit = excluded.credit,
-           updated_at = CURRENT_TIMESTAMP`,
-        stadiumName, dataUrl, credit);
-    }
+    await saveStadiumImage(db, stadiumImageStore, { stadiumName, dataUrl, credit, onExisting: 'replace' });
     const row = await db.get('SELECT updated_at FROM stadium_images WHERE stadium_name = ?', stadiumName) as any;
     res.json({ success: true, updatedAt: row?.updated_at ?? null });
   } catch (error: any) {
@@ -22979,7 +22948,9 @@ app.put('/api/stadiums/by-name/:name/image', async (req, res) => {
 app.delete('/api/stadiums/by-name/:name/image', async (req, res) => {
   try {
     const stadiumName = decodeURIComponent(req.params.name);
+    const prior = await db.get('SELECT storage_path FROM stadium_images WHERE stadium_name = ?', stadiumName) as any;
     await db.run('DELETE FROM stadium_images WHERE stadium_name = ?', stadiumName);
+    await releaseStoragePathIfUnused(db, stadiumImageStore, prior?.storage_path);
     res.json({ success: true });
   } catch (error: any) {
     console.error('stadium image clear:', error);
@@ -22992,22 +22963,129 @@ app.delete('/api/stadiums/by-name/:name/image', async (req, res) => {
 app.get('/api/stadiums/by-name/:name/image', async (req, res) => {
   try {
     const stadiumName = decodeURIComponent(req.params.name);
-    const row = await db.get('SELECT image_data_url, updated_at FROM stadium_images WHERE stadium_name = ?', stadiumName) as any;
-    if (!row?.image_data_url) return res.status(404).json({ error: 'No image for this stadium' });
-    const match = /^data:(image\/[a-z+]+);base64,(.*)$/i.exec(row.image_data_url);
-    if (!match) return res.status(500).json({ error: 'Stored image is malformed' });
-    const buf = Buffer.from(match[2], 'base64');
-    res.setHeader('Content-Type', match[1]);
-    res.setHeader('Content-Length', String(buf.length));
+    const row = await db.get(
+      'SELECT image_data_url, storage_path, updated_at FROM stadium_images WHERE stadium_name = ?',
+      stadiumName) as any;
+    const source = resolveStadiumImageSource(row, stadiumImageStore);
+    if (source.kind === 'missing') return res.status(404).json({ error: 'No image for this stadium' });
+    if (source.kind === 'malformed') return res.status(500).json({ error: 'Stored image is malformed' });
     // Immutable per version: callers append ?v=<updated_at>, so a new upload
-    // is a new URL and the old one can be cached hard.
+    // is a new URL and the old one can be cached hard. The same holds for the
+    // redirect, since a Storage object's name is the hash of its bytes.
     res.setHeader('Cache-Control', req.query.v ? 'private, max-age=31536000, immutable' : 'private, max-age=60');
-    res.end(buf);
+    if (source.kind === 'redirect') return res.redirect(302, source.url);
+    res.setHeader('Content-Type', source.mime);
+    res.setHeader('Content-Length', String(source.bytes.length));
+    res.end(source.bytes);
   } catch (error: any) {
     console.error('stadium image get:', error);
     res.status(500).json({ error: error.message });
   }
 });
+
+// ── Stadium photos → Supabase Storage, backfill ─────────────────────────
+// Phase 1 of moving the photos out of Postgres: copy each base-64 photo into
+// the bucket, check the CDN serves the same number of bytes, then record the
+// object on the row. image_data_url is left as it is, so nothing is lost and
+// unsetting SUPABASE_URL goes straight back to serving from the database.
+// Idempotent and resumable: each call works for up to ~45 s and reports
+// what is left. Both verbs, like the other admin imports, so it can be run
+// from a phone browser.
+const STADIUM_BACKFILL_BUDGET_MS = 45_000;
+
+app.get('/api/admin/stadium-images/storage-status', async (_req, res) => {
+  try {
+    const counts = await db.get(
+      `SELECT CAST(COUNT(*) AS INTEGER) AS total,
+              CAST(SUM(CASE WHEN storage_path IS NOT NULL THEN 1 ELSE 0 END) AS INTEGER) AS in_storage,
+              CAST(SUM(CASE WHEN image_data_url IS NOT NULL THEN 1 ELSE 0 END) AS INTEGER) AS with_base64
+         FROM stadium_images`) as any;
+    const total = Number(counts?.total) || 0;
+    const inStorage = Number(counts?.in_storage) || 0;
+    res.json({
+      bucket: stadiumImageStore.config?.bucket ?? null,
+      servingFromStorage: !!stadiumImageStore.config,
+      uploadsEnabled: stadiumImageStore.canUpload,
+      total,
+      inStorage,
+      pending: total - inStorage,
+      withBase64: Number(counts?.with_base64) || 0,
+    });
+  } catch (error: any) {
+    console.error('[stadium-images] status:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+const runStadiumImageBackfill = async (req: any, res: any) => {
+  try {
+    if (!stadiumImageStore.canUpload) {
+      return res.status(409).json({
+        error: 'Storage uploads are off — set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY first',
+      });
+    }
+    const dryRun = req.body?.dryRun === true || req.query?.dryRun === '1' || req.query?.dryRun === 'true';
+    const pendingRows = await db.all(
+      `SELECT stadium_name FROM stadium_images
+        WHERE storage_path IS NULL AND image_data_url IS NOT NULL
+        ORDER BY stadium_name`) as any[];
+    if (dryRun) {
+      return res.json({ dryRun: true, pending: pendingRows.length });
+    }
+
+    const started = Date.now();
+    const uploaded: Array<{ stadium: string; kb: number }> = [];
+    const failed: Array<{ stadium: string; reason: string }> = [];
+    let processed = 0;
+    for (const { stadium_name: stadium } of pendingRows) {
+      if (Date.now() - started > STADIUM_BACKFILL_BUDGET_MS) break;
+      processed++;
+      // One row at a time so the whole 100+ MB is never in memory at once.
+      const row = await db.get(
+        'SELECT image_data_url FROM stadium_images WHERE stadium_name = ? AND storage_path IS NULL',
+        stadium) as any;
+      if (!row?.image_data_url) continue;
+      try {
+        const meta = await stadiumImageStore.upload(row.image_data_url);
+        if (!meta) throw new Error('uploads are off');
+        const check = await stadiumImageStore.verify(meta);
+        if (!check.ok) {
+          await releaseStoragePathIfUnused(db, stadiumImageStore, meta.storage_path);
+          throw new Error(`not readable from the bucket: ${check.reason}`);
+        }
+        // Only if the photo hasn't changed since it was read. updated_at is
+        // left alone: the bytes are the same, so cached ?v= URLs stay valid.
+        const result = await db.run(
+          `UPDATE stadium_images SET storage_path = ?, mime_type = ?, byte_size = ?
+            WHERE stadium_name = ? AND storage_path IS NULL AND image_data_url = ?`,
+          meta.storage_path, meta.mime_type, meta.byte_size, stadium, row.image_data_url);
+        if (!result.changes) {
+          await releaseStoragePathIfUnused(db, stadiumImageStore, meta.storage_path);
+          throw new Error('photo changed while it was being copied; run again');
+        }
+        uploaded.push({ stadium, kb: Math.round(meta.byte_size / 1024) });
+      } catch (e: any) {
+        failed.push({ stadium, reason: e?.message ?? String(e) });
+      }
+    }
+
+    const left = await db.get(
+      'SELECT CAST(COUNT(*) AS INTEGER) AS c FROM stadium_images WHERE storage_path IS NULL AND image_data_url IS NOT NULL') as any;
+    res.json({
+      processed,
+      uploadedCount: uploaded.length,
+      failedCount: failed.length,
+      remaining: Number(left?.c) || 0,
+      uploaded,
+      failed,
+    });
+  } catch (error: any) {
+    console.error('[stadium-images] backfill:', error);
+    res.status(500).json({ error: error.message });
+  }
+};
+app.post('/api/admin/stadium-images/backfill-storage', runStadiumImageBackfill);
+app.get('/api/admin/stadium-images/backfill-storage', runStadiumImageBackfill);
 
 // Update a stadium's own details — city / country / capacity / home club.
 // Auto-creates the row so a ground that only ever appeared on a match can be
@@ -24307,7 +24385,7 @@ async function startServer() {
   // Same for ground photos, staggered behind the crests so the two passes
   // don't compete for the network on a cold boot. Also idempotent.
   setTimeout(() => {
-    void importWikipediaStadiumPhotos(db, startupLog).catch((err) =>
+    void importWikipediaStadiumPhotos(db, startupLog, stadiumImageStore).catch((err) =>
       console.error('[stadium-photos] fatal:', err),
     );
   }, 45_000);

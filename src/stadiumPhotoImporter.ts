@@ -11,7 +11,7 @@
         matters because there is no image library on the server.
      2. If the preferred wiki has no page, retry the other one.
      3. Fetch the resolved URL, verify content-type, base-64 encode, and
-        INSERT into stadium_images.
+        INSERT into stadium_images (uploading to Storage when it's on).
 
    Three deliberate differences from the crest importer:
 
@@ -30,6 +30,10 @@
 
 import type { Db } from './db-wrapper';
 import { WIKIPEDIA_STADIUMS, type StadiumArticle } from './wikipediaStadiums';
+import { createStadiumImageStore, saveStadiumImage, type StadiumImageStore } from './stadiumImageStorage';
+
+// Used when the caller passes no store: storage off, base-64 only.
+const NO_STORAGE = createStadiumImageStore({ env: {} });
 
 const USER_AGENT =
   'FMStatsTracker-StadiumPhotoImporter/1.0 (https://github.com/danielf2306/football-manager-tracker)';
@@ -152,6 +156,7 @@ async function allKnownStadiumNames(db: Db): Promise<Set<string>> {
 export async function importWikipediaStadiumPhotos(
   db: Db,
   log: (msg: string) => void = () => {},
+  store: StadiumImageStore = NO_STORAGE,
 ): Promise<StadiumPhotoImportResult> {
   const result: StadiumPhotoImportResult = {
     imported: [],
@@ -188,19 +193,9 @@ export async function importWikipediaStadiumPhotos(
         continue;
       }
       const credit = `Wikipedia · ${entry.article}`;
-      if (db.isPg) {
-        await db.run(
-          `INSERT INTO stadium_images (stadium_name, image_data_url, credit, updated_at)
-           VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-           ON CONFLICT (stadium_name) DO NOTHING`,
-          stadiumName, dataUrl, credit,
-        );
-      } else {
-        await db.run(
-          'INSERT OR IGNORE INTO stadium_images (stadium_name, image_data_url, credit) VALUES (?, ?, ?)',
-          stadiumName, dataUrl, credit,
-        );
-      }
+      // Existing photos are never replaced here; a row that appeared since
+      // the scan above is left alone too.
+      await saveStadiumImage(db, store, { stadiumName, dataUrl, credit, onExisting: 'keep' }, log);
       hasPhoto.add(stadiumName);
       result.imported.push(stadiumName);
       log(`[stadium-photos] ${stadiumName} → ${(dataUrl.length / 1024).toFixed(1)} KiB`);
