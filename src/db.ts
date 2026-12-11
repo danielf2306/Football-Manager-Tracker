@@ -1,5 +1,6 @@
 import { planStadiumResync, pairsToRun, type StadiumDbRow } from './dataMigrationPlan.ts';
 import { type Db, createSqliteDb, createPgDb } from './db-wrapper.ts';
+import { planRedundantIndexes, REDUNDANT_PG_INDEX_NAMES } from './redundantIndexes.ts';
 import fs from 'fs';
 
 export type { Db, DbClient, DbRunResult } from './db-wrapper.ts';
@@ -31,6 +32,7 @@ const INDEXES = `
   CREATE INDEX IF NOT EXISTS idx_seasons_tenure ON seasons(tenure_id);
   CREATE INDEX IF NOT EXISTS idx_player_transfers_player ON player_transfers(player_id);
   CREATE INDEX IF NOT EXISTS idx_player_transfers_save ON player_transfers(save_id);
+  CREATE INDEX IF NOT EXISTS idx_player_transfers_season ON player_transfers(season_id);
   CREATE INDEX IF NOT EXISTS idx_season_comps_season ON season_competitions(season_id);
   CREATE INDEX IF NOT EXISTS idx_league_snapshots_season ON league_table_snapshots(season_id);
   CREATE INDEX IF NOT EXISTS idx_league_entries_snapshot ON league_table_entries(snapshot_id);
@@ -2820,10 +2822,28 @@ export async function initPgDb(): Promise<Db> {
     }
   }
 
+  // Indexes that only duplicate a UNIQUE constraint (src/redundantIndexes.ts):
+  // one lookup, then skip creating them and drop any that exist.
+  let redundantIndexes = planRedundantIndexes([]);
+  try {
+    const rows = await db.all(
+      `SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND indexname IN (${REDUNDANT_PG_INDEX_NAMES.map(() => '?').join(', ')})`,
+      ...REDUNDANT_PG_INDEX_NAMES,
+    ) as { indexname: string }[];
+    redundantIndexes = planRedundantIndexes(rows.map(r => r.indexname));
+    for (const name of redundantIndexes.drop) {
+      await db.run(`DROP INDEX IF EXISTS ${name}`);
+      console.log(`[db] Dropped redundant index ${name}`);
+    }
+  } catch (e: any) {
+    console.warn('[db] redundant index cleanup warning:', e.message);
+  }
+
   // Apply hot-path indexes AFTER migrations so all referenced columns exist.
   // Execute each index individually so one failure (e.g. a duplicate-violating
   // unique index) doesn't abort the rest.
   for (const stmt of INDEXES.split(';').map(s => s.trim()).filter(Boolean)) {
+    if ([...redundantIndexes.skipCreate].some(name => stmt.includes(` ${name} `))) continue;
     try {
       await db.run(stmt);
     } catch (e: any) {
@@ -2929,7 +2949,9 @@ export async function initPgDb(): Promise<Db> {
   // Seed/update stadiums — always upsert so new stadiums are added on updates
   try {
     // Ensure unique constraint exists (may be missing on older PG databases)
-    try { await db.run('CREATE UNIQUE INDEX IF NOT EXISTS stadiums_name_city_idx ON stadiums (name, city)'); } catch (_) {}
+    if (!redundantIndexes.skipCreate.has('stadiums_name_city_idx')) {
+      try { await db.run('CREATE UNIQUE INDEX IF NOT EXISTS stadiums_name_city_idx ON stadiums (name, city)'); } catch (_) {}
+    }
     if (STADIUMS_SEED.length > 0) {
       const existing = await db.all('SELECT name, city FROM stadiums') as any[];
       const existingSet = new Set(existing.map((s: any) => `${s.name}|||${s.city}`));

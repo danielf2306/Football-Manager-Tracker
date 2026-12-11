@@ -40,7 +40,7 @@ describe('the headshot fallback is shared, not re-implemented', () => {
     // A useEffect in this file that touches setFailedSrc is the loop coming
     // back. The hook needs no effect at all: the src comparison is enough.
     const src = read(HOOK);
-    const effects = src.match(/React\.useEffect\([\s\S]*?\n\s*\}, \[[^\]]*\]\);/g) ?? [];
+    const effects: string[] = src.match(/React\.useEffect\([\s\S]*?\n\s*\}, \[[^\]]*\]\);/g) ?? [];
     expect(effects.filter((e) => e.includes('setFailedSrc'))).toEqual([]);
   });
 
