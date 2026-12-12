@@ -11,11 +11,12 @@
    bytes, and an object is deleted once no row of *its* table points at it.
    Two tables sharing a bucket could delete each other's files.
 
-   Phase 1 (this module): every crest keeps its base-64 copy, so every
-   reader that still wants the data URL keeps working. The GET route
-   redirects to the bucket when the row has an object. New uploads go to the
-   bucket as they are saved; existing ones are copied by backfillTeamLogos,
-   which the server runs in the background after boot.
+   Phase 1 kept every crest's base-64 copy. Phase 2: on Postgres the copy
+   is cleared once the crest is in the bucket (clearTeamLogoBase64, run at
+   boot after the background backfill), and new uploads that reach the
+   bucket store no base-64 at all. The GET route redirects to the bucket.
+   An upload that fails, or an SVG the bucket won't take, keeps its
+   base-64 copy. SQLite keeps it too, since its column is NOT NULL.
 
    Same switches as the stadium photos: SUPABASE_URL (or a Supabase
    DATABASE_URL) to serve from the bucket, SUPABASE_SERVICE_ROLE_KEY to
@@ -57,12 +58,18 @@ export async function releaseLogoPathIfUnused(
 }
 
 /** Write one crest: upload it when storage is on, then insert or replace
- *  the row. The base-64 copy is always kept in phase 1, and an upload that
- *  fails never loses the crest. */
+ *  the row. An upload that fails never loses the crest: it keeps its
+ *  base-64 copy. */
 export async function saveTeamLogo(
   db: DbClient,
   store: TeamLogoStore,
-  input: { teamName: string; dataUrl: string },
+  input: {
+    teamName: string;
+    dataUrl: string;
+    /** Keep the base-64 copy even when the upload worked. True for SQLite,
+     *  whose column is still NOT NULL; false on Postgres. Default true. */
+    keepBase64WhenStored?: boolean;
+  },
   log: (msg: string) => void = (msg) => console.warn(msg),
 ): Promise<{ storedInBucket: boolean }> {
   let meta: StoredImageMeta | null = null;
@@ -84,7 +91,7 @@ export async function saveTeamLogo(
        byte_size = excluded.byte_size,
        updated_at = CURRENT_TIMESTAMP`,
     input.teamName,
-    input.dataUrl,
+    meta && input.keepBase64WhenStored === false ? null : input.dataUrl,
     meta?.storage_path ?? null,
     meta?.mime_type ?? null,
     meta?.byte_size ?? null,
@@ -110,6 +117,18 @@ export function resolveTeamLogoSource(
 ): StadiumImageSource {
   if (!row) return { kind: 'missing' };
   return resolveStadiumImageSource({ image_data_url: row.logo_data_url, storage_path: row.storage_path }, store);
+}
+
+/** Phase 2: drop the base-64 copy of every crest already in the bucket.
+ *  Postgres only. Checks first, so a boot with nothing to clear is one
+ *  cheap read. Returns how many rows were cleared. */
+export async function clearTeamLogoBase64(db: DbClient): Promise<number> {
+  const pending = await db.get(
+    'SELECT 1 AS p FROM team_logos WHERE storage_path IS NOT NULL AND logo_data_url IS NOT NULL LIMIT 1');
+  if (!pending) return 0;
+  const result = await db.run(
+    'UPDATE team_logos SET logo_data_url = NULL WHERE storage_path IS NOT NULL AND logo_data_url IS NOT NULL');
+  return result?.changes ?? 0;
 }
 
 export interface LogoBackfillResult {
