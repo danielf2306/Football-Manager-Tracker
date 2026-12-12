@@ -195,7 +195,8 @@ export async function importWikipediaStadiumPhotos(
       const credit = `Wikipedia · ${entry.article}`;
       // Existing photos are never replaced here; a row that appeared since
       // the scan above is left alone too.
-      await saveStadiumImage(db, store, { stadiumName, dataUrl, credit, onExisting: 'keep' }, log);
+      await saveStadiumImage(
+        db, store, { stadiumName, dataUrl, credit, onExisting: 'keep', keepBase64WhenStored: !db.isPg }, log);
       hasPhoto.add(stadiumName);
       result.imported.push(stadiumName);
       log(`[stadium-photos] ${stadiumName} → ${(dataUrl.length / 1024).toFixed(1)} KiB`);

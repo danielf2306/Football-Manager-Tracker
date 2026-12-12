@@ -19,9 +19,14 @@
    With neither set (SQLite, Electron, local dev) nothing changes: photos
    stay as base-64 in the column, exactly as before.
 
-   Phase 1 (this file's first version) still writes image_data_url as well,
-   so the column remains a complete fallback until every row is verified in
-   the bucket. Clearing the column is a separate, later step.
+   When SUPABASE_URL is unset but DATABASE_URL points at a Supabase
+   database, the project URL is worked out from it, so a client that shares
+   the database (Electron) still finds the photos.
+
+   Phase 1 kept image_data_url as a full fallback. Phase 2: on Postgres the
+   base-64 copy is cleared once the photo is in the bucket (at boot, see
+   clearStoredBase64), and new uploads that reach the bucket store no
+   base-64 at all. An upload that fails still keeps its base-64 copy.
 
    Object names are content-addressed — `<sha256>.<ext>` — so re-uploading
    the same bytes is a no-op, a stadium merge only moves the row, and an
@@ -82,10 +87,33 @@ export interface StadiumImageStorageConfig {
   serviceKey: string | null;
 }
 
-/** Read the storage settings from the environment. Null when SUPABASE_URL
- *  is missing or isn't an https URL, which keeps the old behaviour. */
+/** The project URL of a Supabase database connection string, or null when
+ *  it isn't one. Handles the direct host (db.<ref>.supabase.co) and the
+ *  pooler (user postgres.<ref> on *.pooler.supabase.com). */
+export function supabaseUrlFromDatabaseUrl(databaseUrl: string | null | undefined): string | null {
+  if (!databaseUrl) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(databaseUrl.trim());
+  } catch {
+    return null;
+  }
+  if (!/^postgres(ql)?:$/.test(parsed.protocol)) return null;
+  const host = parsed.hostname.toLowerCase();
+  const direct = /^db\.([a-z0-9]{20})\.supabase\.co$/.exec(host);
+  if (direct) return `https://${direct[1]}.supabase.co`;
+  if (host.endsWith('.pooler.supabase.com')) {
+    const pooled = /^postgres\.([a-z0-9]{20})$/.exec(decodeURIComponent(parsed.username));
+    if (pooled) return `https://${pooled[1]}.supabase.co`;
+  }
+  return null;
+}
+
+/** Read the storage settings from the environment. Null when there is no
+ *  Supabase URL (set, or derived from DATABASE_URL) or it isn't https,
+ *  which keeps the old behaviour. */
 export function storageConfigFromEnv(env: Record<string, string | undefined>): StadiumImageStorageConfig | null {
-  const rawUrl = (env.SUPABASE_URL ?? '').trim();
+  const rawUrl = (env.SUPABASE_URL ?? '').trim() || supabaseUrlFromDatabaseUrl(env.DATABASE_URL) || '';
   if (!rawUrl) return null;
   let parsed: URL;
   try {
@@ -284,6 +312,9 @@ export interface SaveStadiumImageInput {
   credit: string | null;
   /** 'replace' overwrites an existing photo; 'keep' leaves it alone. */
   onExisting: 'replace' | 'keep';
+  /** Keep the base-64 copy even when the bucket upload worked. True for
+   *  SQLite, whose column is still NOT NULL; false on Postgres. */
+  keepBase64WhenStored?: boolean;
 }
 
 /** Write one stadium photo: upload it when storage is on, then insert or
@@ -322,7 +353,7 @@ export async function saveStadiumImage(
      VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
      ON CONFLICT (stadium_name) ${conflict}`,
     input.stadiumName,
-    input.dataUrl,
+    meta && input.keepBase64WhenStored === false ? null : input.dataUrl,
     input.credit,
     meta?.storage_path ?? null,
     meta?.mime_type ?? null,
@@ -361,4 +392,17 @@ export function resolveStadiumImageSource(
   const match = /^data:(image\/[a-z+]+);base64,(.*)$/is.exec(row.image_data_url);
   if (!match) return { kind: 'malformed' };
   return { kind: 'inline', mime: match[1], bytes: Buffer.from(match[2], 'base64') };
+}
+
+/** Phase 2: drop the base-64 copy of every photo that is already in the
+ *  bucket. Postgres only (the SQLite column is still NOT NULL). Checks
+ *  first, so a boot with nothing to clear is one cheap read. Returns how
+ *  many rows were cleared. */
+export async function clearStoredBase64(db: DbClient): Promise<number> {
+  const pending = await db.get(
+    'SELECT 1 AS p FROM stadium_images WHERE storage_path IS NOT NULL AND image_data_url IS NOT NULL LIMIT 1');
+  if (!pending) return 0;
+  const result = await db.run(
+    'UPDATE stadium_images SET image_data_url = NULL WHERE storage_path IS NOT NULL AND image_data_url IS NOT NULL');
+  return result?.changes ?? 0;
 }
