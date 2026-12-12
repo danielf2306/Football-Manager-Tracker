@@ -8,6 +8,8 @@ import {
   saveStadiumImage,
   storageConfigFromEnv,
   storageObjectPath,
+  supabaseUrlFromDatabaseUrl,
+  clearStoredBase64,
 } from './stadiumImageStorage';
 
 const JPEG = `data:image/jpeg;base64,${Buffer.from('fake-jpeg-bytes').toString('base64')}`;
@@ -50,6 +52,9 @@ function fakeDb(rows: Record<string, { image_data_url: string; storage_path: str
     runs,
     async all() { return []; },
     async get(sql: string, ...params: any[]) {
+      if (/storage_path IS NOT NULL AND image_data_url IS NOT NULL/.test(sql)) {
+        return Object.values(rows).some((r) => r.storage_path && r.image_data_url) ? { p: 1 } : undefined;
+      }
       if (/WHERE storage_path = \?/.test(sql)) {
         return Object.values(rows).some((r) => r.storage_path === params[0]) ? { used: 1 } : undefined;
       }
@@ -58,6 +63,13 @@ function fakeDb(rows: Record<string, { image_data_url: string; storage_path: str
     },
     async run(sql: string, ...params: any[]) {
       runs.push(sql);
+      if (/^UPDATE stadium_images SET image_data_url = NULL/.test(sql)) {
+        let changes = 0;
+        for (const r of Object.values(rows)) {
+          if (r.storage_path && r.image_data_url) { (r as any).image_data_url = null; changes++; }
+        }
+        return { changes, lastInsertRowid: 0 };
+      }
       const [name, dataUrl, , storagePath] = params;
       if (rows[name] && /DO NOTHING/.test(sql)) return { changes: 0, lastInsertRowid: 0 };
       rows[name] = { image_data_url: dataUrl, storage_path: storagePath };
@@ -88,6 +100,30 @@ describe('storageObjectPath', () => {
     expect(a).toMatch(/^[0-9a-f]{64}\.jpg$/);
     expect(storageObjectPath(Buffer.from('x'), 'jpg')).toBe(a);
     expect(storageObjectPath(Buffer.from('y'), 'jpg')).not.toBe(a);
+  });
+});
+
+describe('supabaseUrlFromDatabaseUrl', () => {
+  const ref = 'abcdefghijklmnopqrst';
+  it('reads the project from the direct host and from the pooler user', () => {
+    expect(supabaseUrlFromDatabaseUrl(`postgresql://postgres:pw@db.${ref}.supabase.co:5432/postgres`))
+      .toBe(`https://${ref}.supabase.co`);
+    expect(supabaseUrlFromDatabaseUrl(`postgres://postgres.${ref}:pw@aws-0-us-east-1.pooler.supabase.com:6543/postgres`))
+      .toBe(`https://${ref}.supabase.co`);
+  });
+
+  it('ignores databases that are not Supabase', () => {
+    expect(supabaseUrlFromDatabaseUrl('postgresql://u:p@ep-x.neon.tech/db')).toBeNull();
+    expect(supabaseUrlFromDatabaseUrl(`postgresql://someone:pw@x.pooler.supabase.com/db`)).toBeNull();
+    expect(supabaseUrlFromDatabaseUrl(undefined)).toBeNull();
+    expect(supabaseUrlFromDatabaseUrl('nonsense')).toBeNull();
+  });
+
+  it('is used when SUPABASE_URL is unset, so a shared-database client finds the bucket', () => {
+    const config = storageConfigFromEnv({ DATABASE_URL: `postgresql://postgres:pw@db.${ref}.supabase.co:5432/postgres` });
+    expect(config).toEqual({ url: `https://${ref}.supabase.co`, bucket: 'stadium-images', serviceKey: null });
+    expect(storageConfigFromEnv({ SUPABASE_URL: 'https://other.supabase.co', DATABASE_URL: `postgresql://postgres:pw@db.${ref}.supabase.co/postgres` })!.url)
+      .toBe('https://other.supabase.co');
   });
 });
 
@@ -178,6 +214,23 @@ describe('saveStadiumImage', () => {
     expect(db.rows.Anfield.storage_path).toMatch(/\.jpg$/);
   });
 
+  it('drops the base64 copy when asked and the upload worked', async () => {
+    const db = fakeDb();
+    const store = createStadiumImageStore({ env: ENV, fetch: fakeFetch().fn });
+    await saveStadiumImage(db, store,
+      { stadiumName: 'Anfield', dataUrl: JPEG, credit: null, onExisting: 'replace', keepBase64WhenStored: false });
+    expect(db.rows.Anfield.image_data_url).toBeNull();
+    expect(db.rows.Anfield.storage_path).toMatch(/\.jpg$/);
+  });
+
+  it('keeps the base64 copy when the upload fails, even when asked to drop it', async () => {
+    const db = fakeDb();
+    const store = createStadiumImageStore({ env: ENV, fetch: fakeFetch({ uploadStatus: 500 }).fn });
+    await saveStadiumImage(db, store,
+      { stadiumName: 'Anfield', dataUrl: JPEG, credit: null, onExisting: 'replace', keepBase64WhenStored: false }, () => {});
+    expect(db.rows.Anfield).toEqual({ image_data_url: JPEG, storage_path: null });
+  });
+
   it('still saves the photo when the upload fails', async () => {
     const db = fakeDb();
     const store = createStadiumImageStore({ env: ENV, fetch: fakeFetch({ uploadStatus: 500 }).fn });
@@ -209,6 +262,24 @@ describe('saveStadiumImage', () => {
       { stadiumName: 'Anfield', dataUrl: JPEG, credit: null, onExisting: 'keep' });
     expect(out.written).toBe(false);
     expect(db.rows.Anfield.image_data_url).toBe(PNG);
+  });
+});
+
+describe('clearStoredBase64', () => {
+  it('clears only rows already in the bucket', async () => {
+    const db = fakeDb({
+      Anfield: { image_data_url: JPEG, storage_path: 'a.jpg' },
+      Goodison: { image_data_url: PNG, storage_path: null },
+    });
+    expect(await clearStoredBase64(db)).toBe(1);
+    expect(db.rows.Anfield.image_data_url).toBeNull();
+    expect(db.rows.Goodison.image_data_url).toBe(PNG);
+  });
+
+  it('only reads when there is nothing to clear', async () => {
+    const db = fakeDb({ Anfield: { image_data_url: null as any, storage_path: 'a.jpg' } });
+    expect(await clearStoredBase64(db)).toBe(0);
+    expect(db.runs).toHaveLength(0);
   });
 });
 

@@ -435,6 +435,9 @@ export const PG_SCHEMA = `
   ALTER TABLE stadium_images ADD COLUMN IF NOT EXISTS storage_path TEXT;
   ALTER TABLE stadium_images ADD COLUMN IF NOT EXISTS mime_type TEXT;
   ALTER TABLE stadium_images ADD COLUMN IF NOT EXISTS byte_size INTEGER;
+  -- Once a photo is in the bucket its base-64 copy is cleared, so the
+  -- column must allow NULL. A no-op after the first boot.
+  ALTER TABLE stadium_images ALTER COLUMN image_data_url DROP NOT NULL;
 
   -- A user's ruling on a pair of stadium names the duplicate scan flagged.
   -- Only 'separate' rulings need storing: a merge rewrites the rows, so the

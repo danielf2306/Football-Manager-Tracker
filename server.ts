@@ -104,6 +104,7 @@ import {
   saveStadiumImage,
   releaseStoragePathIfUnused,
   resolveStadiumImageSource,
+  clearStoredBase64,
 } from './src/stadiumImageStorage.ts';
 import { securityHeaders } from './src/securityHeaders.ts';
 
@@ -22797,7 +22798,7 @@ app.post('/api/admin/import-stadium-photos', async (req, res) => {
         }
 
         const credit = row?.credit ? String(row.credit).trim().slice(0, 300) || null : null;
-        await saveStadiumImage(db, stadiumImageStore, { stadiumName: stadium, dataUrl, credit, onExisting: 'replace' });
+        await saveStadiumImage(db, stadiumImageStore, { stadiumName: stadium, dataUrl, credit, onExisting: 'replace', keepBase64WhenStored: !db.isPg });
         existing.add(stadium);
         result.imported.push(stadium);
       } catch (e: any) {
@@ -22873,6 +22874,7 @@ app.post('/api/stadiums/images/import', async (req, res) => {
           if (!dryRun) {
             await saveStadiumImage(db, stadiumImageStore, {
               stadiumName: stadium, dataUrl: fetched.dataUrl, credit, onExisting: 'replace',
+              keepBase64WhenStored: !db.isPg,
             });
             existing.add(stadium);
           }
@@ -22936,7 +22938,7 @@ app.put('/api/stadiums/by-name/:name/image', async (req, res) => {
     if (dataUrl.length > STADIUM_IMAGE_MAX_BYTES) {
       return res.status(413).json({ error: 'image must be 600 KB or smaller (data URL length)' });
     }
-    await saveStadiumImage(db, stadiumImageStore, { stadiumName, dataUrl, credit, onExisting: 'replace' });
+    await saveStadiumImage(db, stadiumImageStore, { stadiumName, dataUrl, credit, onExisting: 'replace', keepBase64WhenStored: !db.isPg });
     const row = await db.get('SELECT updated_at FROM stadium_images WHERE stadium_name = ?', stadiumName) as any;
     res.json({ success: true, updatedAt: row?.updated_at ?? null });
   } catch (error: any) {
@@ -22986,8 +22988,8 @@ app.get('/api/stadiums/by-name/:name/image', async (req, res) => {
 // ── Stadium photos → Supabase Storage, backfill ─────────────────────────
 // Phase 1 of moving the photos out of Postgres: copy each base-64 photo into
 // the bucket, check the CDN serves the same number of bytes, then record the
-// object on the row. image_data_url is left as it is, so nothing is lost and
-// unsetting SUPABASE_URL goes straight back to serving from the database.
+// object on the row. On Postgres the base-64 copy is then cleared at the next
+// boot (clearStoredBase64); until then it remains a fallback.
 // Idempotent and resumable: each call works for up to ~45 s and reports
 // what is left. Both verbs, like the other admin imports, so it can be run
 // from a phone browser.
@@ -24389,6 +24391,22 @@ async function startServer() {
       console.error('[stadium-photos] fatal:', err),
     );
   }, 45_000);
+
+  // Stadium photos already in the Storage bucket don't need their base-64
+  // copy in Postgres. Clear it, then VACUUM FULL so the space actually goes
+  // back (a plain VACUUM only marks it reusable). Off the boot path, and a
+  // single cheap read when there is nothing to clear.
+  if (db.isPg && stadiumImageStore.config) {
+    setTimeout(() => {
+      void (async () => {
+        const cleared = await clearStoredBase64(db);
+        if (cleared === 0) return;
+        startupLog(`[stadium-images] cleared base-64 copies of ${cleared} photos now in Storage`);
+        await db.exec('VACUUM FULL stadium_images');
+        startupLog('[stadium-images] stadium_images compacted');
+      })().catch((err) => console.error('[stadium-images] clearing base-64 copies failed:', err));
+    }, 30_000);
+  }
 
   // Trophy pictures for competitions the user has won (see
   // src/trophyPhotoImporter.ts). Only won competitions without a picture
