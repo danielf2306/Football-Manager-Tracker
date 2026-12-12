@@ -5837,6 +5837,7 @@ app.post('/api/player-merge', async (req, res) => {
     // The merged name is this player from now on — an upload or plugin
     // match spelling it that way lands on him (as the unify tool does).
     await rememberPlayerName(sourcePlayerName, targetPlayerName);
+    await syncGoalsFromGoalLists().catch((e) => console.warn('[player-merge] syncGoalsFromGoalLists failed:', e.message));
 
     res.json({ success: true });
   } catch (error: any) {
@@ -5949,6 +5950,7 @@ app.post('/api/players/unify', async (req, res) => {
     }
     if (merge.name !== keep.name) await rememberPlayerName(merge.name, keep.name);
     await resolveBirthDatePushes();
+    await syncGoalsFromGoalLists().catch((e) => console.warn('[unify] syncGoalsFromGoalLists failed:', e.message));
     res.json({ success: true, kept: keep.name, folded: merge.name, matchesMoved: Number(moved?.n ?? 0), filled: cols });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -12410,6 +12412,7 @@ async function applyOneTrackerFix(saveId: number, fix: TrackerFix): Promise<FixO
       if (merge && keep && merge.id !== keep.id) {
         await mergePlayerRows(merge, keep, merge.name, keep.name);
         await rememberPlayerName(merge.name, keep.name);
+        await syncGoalsFromGoalLists().catch((e) => console.warn('[tracker-fix] syncGoalsFromGoalLists failed:', e.message));
         return out('done', `${merge.name} merged into ${keep.name}`);
       }
       if (merge && !keep) {
