@@ -106,6 +106,13 @@ import {
   resolveStadiumImageSource,
   clearStoredBase64,
 } from './src/stadiumImageStorage.ts';
+import {
+  createTeamLogoStore,
+  saveTeamLogo,
+  deleteTeamLogo,
+  resolveTeamLogoSource,
+  backfillTeamLogos,
+} from './src/teamLogoStorage.ts';
 import { securityHeaders } from './src/securityHeaders.ts';
 
 /** Canonical opponent name: existing curated/Hebrew map first, then the
@@ -239,6 +246,8 @@ const stadiumImageStore = createStadiumImageStore();
 if (stadiumImageStore.config) {
   console.log(`[stadium-images] Storage bucket "${stadiumImageStore.config.bucket}" — uploads ${stadiumImageStore.canUpload ? 'on' : 'off (no service key)'}`);
 }
+// Team crests in their own bucket (src/teamLogoStorage.ts), same switches.
+const teamLogoStore = createTeamLogoStore();
 // Render (and most platforms) sits behind a reverse proxy. Without this,
 // `req.ip` resolves to the proxy and every real user shares one bucket,
 // neutering per-IP rate limits.
@@ -17119,8 +17128,19 @@ function sendStoredImage(res: any, dataUrl: string | undefined | null, versioned
 app.get('/api/teams/:teamName/logo', async (req, res) => {
   try {
     const teamName = decodeURIComponent(req.params.teamName);
-    const row = await db.get('SELECT logo_data_url FROM team_logos WHERE team_name = ?', teamName) as any;
-    sendStoredImage(res, row?.logo_data_url, req.query.v !== undefined);
+    const row = await db.get('SELECT logo_data_url, storage_path FROM team_logos WHERE team_name = ?', teamName) as any;
+    const source = resolveTeamLogoSource(row, teamLogoStore);
+    if (source.kind === 'missing') return res.status(404).json({ error: 'Not found' });
+    if (source.kind === 'malformed') return res.status(500).json({ error: 'Stored image is malformed' });
+    // Callers append ?v=<updated_at>, and an object's name is the hash of its
+    // bytes, so a versioned URL (and its redirect) can be cached hard.
+    res.setHeader('Cache-Control', req.query.v !== undefined
+      ? 'private, max-age=31536000, immutable'
+      : 'private, max-age=60');
+    if (source.kind === 'redirect') return res.redirect(302, source.url);
+    res.setHeader('Content-Type', source.mime);
+    res.setHeader('Content-Length', String(source.bytes.length));
+    res.end(source.bytes);
   } catch (e: any) {
     console.error('team logo get:', e);
     res.status(500).json({ error: e.message });
@@ -17321,25 +17341,9 @@ app.put('/api/teams/:teamName/logo', async (req, res) => {
     return res.status(413).json({ error: 'logo must be 300 KB or smaller (data URL length)' });
   }
   try {
-    if (db.isPg) {
-      await db.run(
-        `INSERT INTO team_logos (team_name, logo_data_url, updated_at)
-         VALUES (?, ?, CURRENT_TIMESTAMP)
-         ON CONFLICT (team_name) DO UPDATE SET
-           logo_data_url = EXCLUDED.logo_data_url,
-           updated_at = CURRENT_TIMESTAMP`,
-        teamName, dataUrl,
-      );
-    } else {
-      await db.run(
-        `INSERT INTO team_logos (team_name, logo_data_url, updated_at)
-         VALUES (?, ?, CURRENT_TIMESTAMP)
-         ON CONFLICT(team_name) DO UPDATE SET
-           logo_data_url = excluded.logo_data_url,
-           updated_at = CURRENT_TIMESTAMP`,
-        teamName, dataUrl,
-      );
-    }
+    // Uploads to the bucket when storage is on; always keeps the base-64
+    // copy too, so a Storage outage never loses a crest.
+    await saveTeamLogo(db, teamLogoStore, { teamName, dataUrl });
     res.json({ team_name: teamName });
   } catch (e: any) {
     console.error('team logo set:', e);
@@ -17351,7 +17355,7 @@ app.delete('/api/teams/:teamName/logo', async (req, res) => {
   const teamName = String(req.params.teamName || '').trim();
   if (!teamName) return res.status(400).json({ error: 'teamName required' });
   try {
-    await db.run('DELETE FROM team_logos WHERE team_name = ?', teamName);
+    await deleteTeamLogo(db, teamLogoStore, teamName);
     res.json({ ok: true });
   } catch (e: any) {
     console.error('team logo clear:', e);
@@ -19540,14 +19544,18 @@ app.post('/api/teams/:teamName/rename', async (req, res) => {
         }
       }
       const oldLogo = (await tx.get(
-        'SELECT logo_data_url FROM team_logos WHERE team_name = ?',
+        'SELECT logo_data_url, storage_path, mime_type, byte_size FROM team_logos WHERE team_name = ?',
         teamName,
-      )) as { logo_data_url: string } | undefined;
+      )) as { logo_data_url: string | null; storage_path: string | null; mime_type: string | null; byte_size: number | null } | undefined;
       if (oldLogo) {
         await tx.run('DELETE FROM team_logos WHERE team_name = ?', teamName);
         const targetExists = await tx.get('SELECT 1 FROM team_logos WHERE team_name = ?', newName);
         if (!targetExists) {
-          await tx.run('INSERT INTO team_logos (team_name, logo_data_url) VALUES (?, ?)', newName, oldLogo.logo_data_url);
+          // The Storage object moves with the row; its name is the hash of
+          // its bytes, so nothing needs re-uploading.
+          await tx.run(
+            'INSERT INTO team_logos (team_name, logo_data_url, storage_path, mime_type, byte_size) VALUES (?, ?, ?, ?, ?)',
+            newName, oldLogo.logo_data_url, oldLogo.storage_path, oldLogo.mime_type, oldLogo.byte_size);
         }
       }
       const oldDisplay = (await tx.get(
@@ -23089,6 +23097,57 @@ const runStadiumImageBackfill = async (req: any, res: any) => {
 app.post('/api/admin/stadium-images/backfill-storage', runStadiumImageBackfill);
 app.get('/api/admin/stadium-images/backfill-storage', runStadiumImageBackfill);
 
+// ── Team crests → Supabase Storage ──────────────────────────────────────
+// The server copies crests into the bucket by itself after boot (see the
+// startup timers). These two routes show where that stands and run another
+// pass by hand. Both verbs, so it works from a phone browser.
+app.get('/api/admin/team-logos/storage-status', async (_req, res) => {
+  try {
+    const counts = await db.get(
+      `SELECT CAST(COUNT(*) AS INTEGER) AS total,
+              CAST(SUM(CASE WHEN storage_path IS NOT NULL THEN 1 ELSE 0 END) AS INTEGER) AS in_storage,
+              CAST(SUM(CASE WHEN logo_data_url IS NOT NULL THEN 1 ELSE 0 END) AS INTEGER) AS with_base64
+         FROM team_logos`) as any;
+    const total = Number(counts?.total) || 0;
+    const inStorage = Number(counts?.in_storage) || 0;
+    res.json({
+      bucket: teamLogoStore.config?.bucket ?? null,
+      servingFromStorage: !!teamLogoStore.config,
+      uploadsEnabled: teamLogoStore.canUpload,
+      total,
+      inStorage,
+      pending: total - inStorage,
+      withBase64: Number(counts?.with_base64) || 0,
+    });
+  } catch (error: any) {
+    console.error('[team-logos] status:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+const runTeamLogoBackfill = async (_req: any, res: any) => {
+  try {
+    if (!teamLogoStore.canUpload) {
+      return res.status(409).json({
+        error: 'Storage uploads are off — set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY first',
+      });
+    }
+    const result = await backfillTeamLogos(db, teamLogoStore, { budgetMs: 45_000 });
+    res.json({
+      uploadedCount: result.uploaded.length,
+      failedCount: result.failed.length,
+      remaining: result.remaining,
+      uploaded: result.uploaded,
+      failed: result.failed,
+    });
+  } catch (error: any) {
+    console.error('[team-logos] backfill:', error);
+    res.status(500).json({ error: error.message });
+  }
+};
+app.post('/api/admin/team-logos/backfill-storage', runTeamLogoBackfill);
+app.get('/api/admin/team-logos/backfill-storage', runTeamLogoBackfill);
+
 // Update a stadium's own details — city / country / capacity / home club.
 // Auto-creates the row so a ground that only ever appeared on a match can be
 // filled in from the stadium sheet. Blank strings clear a field; an omitted
@@ -24406,6 +24465,27 @@ async function startServer() {
         startupLog('[stadium-images] stadium_images compacted');
       })().catch((err) => console.error('[stadium-images] clearing base-64 copies failed:', err));
     }, 30_000);
+  }
+
+  // Team crests still only in the database are copied into their bucket in
+  // the background. A single cheap read when they are all there already.
+  // A crest the bucket won't take is skipped for the rest of this process.
+  if (db.isPg && teamLogoStore.canUpload) {
+    setTimeout(() => {
+      void (async () => {
+        const skip = new Set<string>();
+        let copied = 0;
+        let failed = 0;
+        for (let pass = 0; pass < 20; pass++) {
+          const result = await backfillTeamLogos(db, teamLogoStore, { budgetMs: 45_000, skip });
+          copied += result.uploaded.length;
+          failed += result.failed.length;
+          for (const f of result.failed) console.warn(`[team-logos] ${f.team}: ${f.reason}`);
+          if (result.uploaded.length === 0) break;
+        }
+        if (copied || failed) startupLog(`[team-logos] copied ${copied} crests to Storage, ${failed} failed`);
+      })().catch((err) => console.error('[team-logos] copying crests to Storage failed:', err));
+    }, 45_000);
   }
 
   // Trophy pictures for competitions the user has won (see

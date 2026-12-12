@@ -112,7 +112,11 @@ export function supabaseUrlFromDatabaseUrl(databaseUrl: string | null | undefine
 /** Read the storage settings from the environment. Null when there is no
  *  Supabase URL (set, or derived from DATABASE_URL) or it isn't https,
  *  which keeps the old behaviour. */
-export function storageConfigFromEnv(env: Record<string, string | undefined>): StadiumImageStorageConfig | null {
+export function storageConfigFromEnv(
+  env: Record<string, string | undefined>,
+  bucketEnv = 'STADIUM_IMAGES_BUCKET',
+  defaultBucket = DEFAULT_STADIUM_IMAGES_BUCKET,
+): StadiumImageStorageConfig | null {
   const rawUrl = (env.SUPABASE_URL ?? '').trim() || supabaseUrlFromDatabaseUrl(env.DATABASE_URL) || '';
   if (!rawUrl) return null;
   let parsed: URL;
@@ -123,7 +127,7 @@ export function storageConfigFromEnv(env: Record<string, string | undefined>): S
   }
   if (parsed.protocol !== 'https:') return null;
   const url = `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`;
-  const bucket = (env.STADIUM_IMAGES_BUCKET ?? '').trim() || DEFAULT_STADIUM_IMAGES_BUCKET;
+  const bucket = (env[bucketEnv] ?? '').trim() || defaultBucket;
   if (!/^[a-z0-9][a-z0-9._-]{1,62}$/.test(bucket)) return null;
   const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim() || null;
   return { url, bucket, serviceKey };
@@ -168,10 +172,17 @@ export interface StoreOptions {
   env?: Record<string, string | undefined>;
   fetch?: FetchLike;
   log?: (msg: string) => void;
+  /** Env var that may override the bucket name. Default STADIUM_IMAGES_BUCKET. */
+  bucketEnv?: string;
+  /** Bucket used when that env var is unset. Default "stadium-images". */
+  defaultBucket?: string;
+  /** Prefix for log lines. Default "stadium-images". */
+  tag?: string;
 }
 
 export function createStadiumImageStore(options: StoreOptions = {}): StadiumImageStore {
-  const config = storageConfigFromEnv(options.env ?? process.env);
+  const config = storageConfigFromEnv(options.env ?? process.env, options.bucketEnv, options.defaultBucket);
+  const tag = options.tag ?? 'stadium-images';
   const doFetch: FetchLike = options.fetch ?? ((input, init) => fetch(input, init) as any);
   const log = options.log ?? ((msg: string) => console.log(msg));
   const canUpload = !!config?.serviceKey;
@@ -206,7 +217,7 @@ export function createStadiumImageStore(options: StoreOptions = {}): StadiumImag
         if (existing.ok) {
           const body = await existing.text();
           if (/"public"\s*:\s*false/.test(body)) {
-            log(`[stadium-images] bucket "${config!.bucket}" exists but is private; photos will not load until it is made public`);
+            log(`[${tag}] bucket "${config!.bucket}" exists but is private; photos will not load until it is made public`);
           }
           return;
         }
@@ -227,7 +238,7 @@ export function createStadiumImageStore(options: StoreOptions = {}): StadiumImag
           if (created.status === 409 || /duplicate|already exists/i.test(body)) return;
           throw new Error(`could not create bucket "${config!.bucket}" (HTTP ${created.status})`);
         }
-        log(`[stadium-images] created public bucket "${config!.bucket}"`);
+        log(`[${tag}] created public bucket "${config!.bucket}"`);
       })().catch((e) => {
         bucketReady = null;
         throw e;
@@ -272,9 +283,9 @@ export function createStadiumImageStore(options: StoreOptions = {}): StadiumImag
           `${config!.url}/storage/v1/object/${encodeURIComponent(config!.bucket)}/${encodeURIComponent(path)}`,
           { method: 'DELETE', headers: authHeaders() },
         );
-        if (!res.ok && res.status !== 404) log(`[stadium-images] could not delete ${path} (HTTP ${res.status})`);
+        if (!res.ok && res.status !== 404) log(`[${tag}] could not delete ${path} (HTTP ${res.status})`);
       } catch (e: any) {
-        log(`[stadium-images] could not delete ${path}: ${e?.message ?? e}`);
+        log(`[${tag}] could not delete ${path}: ${e?.message ?? e}`);
       }
     },
     async verify(meta: StoredImageMeta) {

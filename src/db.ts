@@ -366,6 +366,14 @@ export const PG_SCHEMA = `
     logo_data_url TEXT NOT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
+  -- Where the crest lives in Supabase Storage, when it has been uploaded
+  -- there (see src/teamLogoStorage.ts). NULL means base-64 only.
+  ALTER TABLE team_logos ADD COLUMN IF NOT EXISTS storage_path TEXT;
+  ALTER TABLE team_logos ADD COLUMN IF NOT EXISTS mime_type TEXT;
+  ALTER TABLE team_logos ADD COLUMN IF NOT EXISTS byte_size INTEGER;
+  -- A crest in the bucket will later drop its base-64 copy, so the column
+  -- must allow NULL. A no-op after the first boot.
+  ALTER TABLE team_logos ALTER COLUMN logo_data_url DROP NOT NULL;
 
   -- Per-competition trophy image override. Bundled defaults live in
   -- /public/trophies/<slug>.webp and take over when no row exists here.
@@ -1100,6 +1108,9 @@ const SQLITE_MIGRATIONS = [
     )`,
     label: 'team_logos',
   },
+  { sql: 'ALTER TABLE team_logos ADD COLUMN storage_path TEXT', label: 'team_logos_storage_path' },
+  { sql: 'ALTER TABLE team_logos ADD COLUMN mime_type TEXT', label: 'team_logos_mime_type' },
+  { sql: 'ALTER TABLE team_logos ADD COLUMN byte_size INTEGER', label: 'team_logos_byte_size' },
   {
     sql: `CREATE TABLE IF NOT EXISTS competition_trophies (
       competition TEXT PRIMARY KEY,
