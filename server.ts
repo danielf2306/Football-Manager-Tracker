@@ -15672,9 +15672,20 @@ app.post('/api/trophies', async (req, res) => {
  *  "before" by the season's year token ("22/23" < "23/24"). Shared by the
  *  season summary and the season review. */
 async function findPreviousPlayedSeason(season: any): Promise<any | null> {
-  const allTeamSeasons = await db.all(
-    'SELECT s.* FROM seasons s WHERE s.team_name = ? AND s.id != ?',
-    season.team_name, season.id) as any[];
+  // Same club AND same save — two saves with the same club must never be
+  // compared with each other. Legacy seasons with no tenure keep the old
+  // club-name-only lookup.
+  const tenure = season.tenure_id != null
+    ? await db.get('SELECT save_id FROM tenures WHERE id = ?', season.tenure_id) as any
+    : null;
+  const allTeamSeasons = (tenure
+    ? await db.all(
+        `SELECT s.* FROM seasons s JOIN tenures t ON t.id = s.tenure_id
+         WHERE s.team_name = ? AND s.id != ? AND t.save_id = ?`,
+        season.team_name, season.id, tenure.save_id)
+    : await db.all(
+        'SELECT s.* FROM seasons s WHERE s.team_name = ? AND s.id != ?',
+        season.team_name, season.id)) as any[];
   allTeamSeasons.sort(compareSeasonsDesc);
   const curYear = parseInt((seasonYearToken(season.name || '').match(/^\d+/) || ['0'])[0], 10);
   for (const s of allTeamSeasons) {
@@ -15699,9 +15710,12 @@ function toReviewMatches(rows: any[]): RvMatch[] {
   const num = (v: any) => (v != null && Number.isFinite(Number(v)) ? Number(v) : null);
   return [...rows]
     .sort((a, b) => {
-      const da = a.match_date ? String(a.match_date) : '';
-      const dbb = b.match_date ? String(b.match_date) : '';
-      if (da && dbb && da !== dbb) return da < dbb ? -1 : 1;
+      // Undated matches go last, like every other match list in the app.
+      // (Comparing only when BOTH have a date isn't a consistent order, so
+      // one undated match could scramble the whole season.)
+      const da = a.match_date ? String(a.match_date) : '9999-12-31';
+      const dbb = b.match_date ? String(b.match_date) : '9999-12-31';
+      if (da !== dbb) return da < dbb ? -1 : 1;
       return Number(a.id) - Number(b.id);
     })
     .map((m) => ({
@@ -15875,9 +15889,10 @@ app.get('/api/seasons/:id/review', async (req, res) => {
     if (snap) {
       table = (await db.all(
         'SELECT team_name, position FROM league_table_entries WHERE snapshot_id = ?', snap.id) as any[])
-        .map((r) => ({ team_name: String(r.team_name), position: Number(r.position) }));
+        .map((r) => ({ team_name: canonOpp(String(r.team_name)), position: Number(r.position) }));
       tableLabel = snap.label ?? null;
     }
+    const reviewTeam = season.team_name ?? season.tenure_team ?? null;
 
     const review = buildSeasonReview({
       matches,
@@ -15886,7 +15901,7 @@ app.get('/api/seasons/:id/review', async (req, res) => {
       apps,
       prevApps,
       table,
-      teamName: season.team_name ?? season.tenure_team ?? null,
+      teamName: reviewTeam ? canonOpp(reviewTeam) : null,
       leagueName: season.league_name ?? null,
       leagueCompetitions: [...LEAGUE_COMPETITIONS_LIST],
       prevMatches,

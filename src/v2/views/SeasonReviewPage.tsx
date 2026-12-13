@@ -154,7 +154,9 @@ export function SeasonReviewPage({
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [seasonId]);
 
-  const current = data?.current ?? null;
+  // /summary always returns an aggregate, even for a season with no matches —
+  // treat an empty one as "nothing yet" instead of a page of zeros.
+  const current = data?.current && data.current.totalMatches > 0 ? data.current : null;
   const previous = data?.previous ?? null;
   const trophies = data?.trophies ?? [];
   const leaders = data?.competitionLeaders ?? null;
