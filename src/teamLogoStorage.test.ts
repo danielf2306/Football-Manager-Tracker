@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 import {
   backfillTeamLogos,
+  clearTeamLogoBase64,
   createTeamLogoStore,
   deleteTeamLogo,
   resolveTeamLogoSource,
@@ -48,7 +49,7 @@ const row = (team: string) => raw.prepare('SELECT * FROM team_logos WHERE team_n
 beforeEach(() => {
   raw = new Database(':memory:');
   raw.exec(`CREATE TABLE team_logos (
-    team_name TEXT PRIMARY KEY, logo_data_url TEXT NOT NULL,
+    team_name TEXT PRIMARY KEY, logo_data_url TEXT,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     storage_path TEXT, mime_type TEXT, byte_size INTEGER)`);
 });
@@ -69,6 +70,19 @@ describe('saveTeamLogo', () => {
     expect(row('Hapoel')).toMatchObject({ logo_data_url: PNG, mime_type: 'image/png', byte_size: 15 });
     expect(row('Hapoel').storage_path).toMatch(/^[0-9a-f]{64}\.png$/);
     expect(calls.some((c) => c.method === 'POST' && c.url.includes('/object/team-logos/'))).toBe(true);
+  });
+
+  it('drops the base-64 copy when asked and the upload worked', async () => {
+    const store = createTeamLogoStore({ env: ENV, fetch: fakeFetch().fn });
+    await saveTeamLogo(db, store, { teamName: 'Hapoel', dataUrl: PNG, keepBase64WhenStored: false });
+    expect(row('Hapoel').logo_data_url).toBeNull();
+    expect(row('Hapoel').storage_path).toMatch(/\.png$/);
+  });
+
+  it('keeps the base-64 copy when the upload fails, even when asked to drop it', async () => {
+    const store = createTeamLogoStore({ env: ENV, fetch: fakeFetch({ uploadStatus: 500 }).fn });
+    await saveTeamLogo(db, store, { teamName: 'Hapoel', dataUrl: PNG, keepBase64WhenStored: false }, () => {});
+    expect(row('Hapoel')).toMatchObject({ logo_data_url: PNG, storage_path: null });
   });
 
   it('still saves the crest when the upload fails', async () => {
@@ -146,6 +160,17 @@ describe('backfillTeamLogos', () => {
   });
 });
 
+describe('clearTeamLogoBase64', () => {
+  it('clears only crests already in the bucket', async () => {
+    raw.exec(`INSERT INTO team_logos (team_name, logo_data_url, storage_path) VALUES
+      ('A', '${PNG}', 'a.png'), ('B', '${SVG}', NULL)`);
+    expect(await clearTeamLogoBase64(db)).toBe(1);
+    expect(row('A').logo_data_url).toBeNull();
+    expect(row('B').logo_data_url).toBe(SVG);
+    expect(await clearTeamLogoBase64(db)).toBe(0);
+  });
+});
+
 describe('resolveTeamLogoSource', () => {
   const on = createTeamLogoStore({ env: ENV });
   const off = createTeamLogoStore({ env: {} });
@@ -156,6 +181,9 @@ describe('resolveTeamLogoSource', () => {
   });
   it('serves the base-64 copy when storage is off', () => {
     expect(resolveTeamLogoSource({ logo_data_url: PNG, storage_path: 'h.png' }, off)).toMatchObject({ kind: 'inline', mime: 'image/png' });
+  });
+  it('is missing when the crest is only in the bucket and storage is off', () => {
+    expect(resolveTeamLogoSource({ logo_data_url: null, storage_path: 'h.png' }, off)).toEqual({ kind: 'missing' });
   });
   it('is missing with no row', () => {
     expect(resolveTeamLogoSource(undefined, on)).toEqual({ kind: 'missing' });

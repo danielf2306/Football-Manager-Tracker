@@ -113,6 +113,7 @@ import {
   releaseLogoPathIfUnused,
   resolveTeamLogoSource,
   backfillTeamLogos,
+  clearTeamLogoBase64,
 } from './src/teamLogoStorage.ts';
 import { securityHeaders } from './src/securityHeaders.ts';
 
@@ -17348,9 +17349,10 @@ app.put('/api/teams/:teamName/logo', async (req, res) => {
     return res.status(413).json({ error: 'logo must be 300 KB or smaller (data URL length)' });
   }
   try {
-    // Uploads to the bucket when storage is on; always keeps the base-64
-    // copy too, so a Storage outage never loses a crest.
-    await saveTeamLogo(db, teamLogoStore, { teamName, dataUrl });
+    // Uploads to the bucket when storage is on. On Postgres a crest that
+    // reached the bucket keeps no base-64 copy; one that didn't keeps it,
+    // so a Storage outage never loses a crest.
+    await saveTeamLogo(db, teamLogoStore, { teamName, dataUrl, keepBase64WhenStored: !db.isPg });
     res.json({ team_name: teamName });
   } catch (e: any) {
     console.error('team logo set:', e);
@@ -24498,6 +24500,13 @@ async function startServer() {
           if (result.uploaded.length === 0) break;
         }
         if (copied || failed) startupLog(`[team-logos] copied ${copied} crests to Storage, ${failed} failed`);
+        // Crests now in the bucket don't need their base-64 copy. Clear it,
+        // then VACUUM FULL so the space actually goes back.
+        const cleared = await clearTeamLogoBase64(db);
+        if (cleared === 0) return;
+        startupLog(`[team-logos] cleared base-64 copies of ${cleared} crests now in Storage`);
+        await db.exec('VACUUM FULL team_logos');
+        startupLog('[team-logos] team_logos compacted');
       })().catch((err) => console.error('[team-logos] copying crests to Storage failed:', err));
     }, 45_000);
   }
@@ -24640,10 +24649,15 @@ async function startServer() {
         let crestDataUrl = '';
         try {
           const row = await db.get(
-            'SELECT logo_data_url FROM team_logos WHERE team_name = ?',
+            'SELECT logo_data_url, storage_path FROM team_logos WHERE team_name = ?',
             teamName,
-          ) as { logo_data_url?: string } | undefined;
-          if (row?.logo_data_url && row.logo_data_url.startsWith('data:image/')) {
+          ) as { logo_data_url?: string | null; storage_path?: string | null } | undefined;
+          // A crest in the bucket is its public CDN URL; otherwise the
+          // base-64 copy, as before.
+          const bucketUrl = row?.storage_path ? teamLogoStore.publicUrl(row.storage_path) : null;
+          if (bucketUrl) {
+            crestDataUrl = bucketUrl;
+          } else if (row?.logo_data_url && row.logo_data_url.startsWith('data:image/')) {
             crestDataUrl = row.logo_data_url;
           }
         } catch { /* no crest available — colour-only splash */ }
