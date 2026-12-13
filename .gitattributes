@@ -1,0 +1,5 @@
+# Generated and golden files are compared byte for byte in tests
+# (e.g. src/worldMapPluginData.test.ts), so they must keep LF on every
+# machine, also on Windows with core.autocrlf=true.
+*.svg  text eol=lf
+*.json text eol=lf
