@@ -84,7 +84,7 @@ import { seasonForDate } from './src/seasonForDate.ts';
 import { managerKey, managerRenames, managerSpelling } from './src/managerNames.ts';
 import { breakChangeFix } from './src/breakChanges.ts';
 import { managerFillPlan, type ManagerFillRow } from './src/managerFill.ts';
-import { goalListPlan, type GlMatch, type GlRow, type GlGoal } from './src/goalListFix.ts';
+import { goalListPlan, withoutGonePlayers, parseKeptMatches, GOAL_SYNC_KEEP_KEY, type GlMatch, type GlRow, type GlGoal } from './src/goalListFix.ts';
 import { emptyWakeLog, mergeWakeLogs, pruneWakeLog, recordBoot, recordRequest, summarizeWakeLog, type WakeLog } from './src/wakeTracker.ts';
 import { renderWakePage } from './src/wakePage.ts';
 import { renderCoveragePage, type CoverageSave } from './src/coveragePage.ts';
@@ -11654,16 +11654,24 @@ async function fillManagersFromMeetings(seasonId?: number): Promise<number> {
 async function syncGoalsFromGoalLists(where?: { seasonId?: number; matchId?: number }): Promise<number> {
   const cond = where?.matchId ? ' AND m.id = ?' : where?.seasonId ? ' AND m.season_id = ?' : '';
   const args = where?.matchId ? [where.matchId] : where?.seasonId ? [where.seasonId] : [];
-  const matches = (await db.all(
+  const allMatches = (await db.all(
     `SELECT m.id, m.goals_for FROM matches m WHERE m.goals_for > 0 AND EXISTS (SELECT 1 FROM match_goals g WHERE g.match_id = m.id)${cond}`, ...args,
   ) as any[]).map((m): GlMatch => ({ id: Number(m.id), goalsFor: Number(m.goals_for) || 0 }));
+  const kept = parseKeptMatches(((await db.get('SELECT value FROM app_config WHERE key = ?', GOAL_SYNC_KEEP_KEY)) as any)?.value);
+  const matches = allMatches.filter((m) => !kept.has(m.id));
   if (matches.length === 0) return 0;
   const sub = `SELECT m.id FROM matches m WHERE m.goals_for > 0${cond}`;
   const rows = (await db.all(`SELECT match_id, player_id, goals, assists FROM match_player_stats WHERE match_id IN (${sub})`, ...args) as any[])
     .map((r): GlRow => ({ matchId: Number(r.match_id), playerId: Number(r.player_id), goals: Number(r.goals) || 0, assists: Number(r.assists) || 0 }));
   const goals = (await db.all(`SELECT match_id, player_id, assist_player_id, is_own_goal FROM match_goals WHERE match_id IN (${sub})`, ...args) as any[])
     .map((g): GlGoal => ({ matchId: Number(g.match_id), playerId: g.player_id == null ? null : Number(g.player_id), assistPlayerId: g.assist_player_id == null ? null : Number(g.assist_player_id), isOwnGoal: !!Number(g.is_own_goal) }));
-  const plan = goalListPlan(matches, rows, goals);
+  const named = [...new Set(goals.flatMap((g) => [g.playerId, g.assistPlayerId]).filter((x): x is number => x != null))];
+  const known = new Set<number>();
+  for (let i = 0; i < named.length; i += 500) {
+    const part = named.slice(i, i + 500);
+    for (const p of await db.all(`SELECT id FROM players WHERE id IN (${part.map(() => '?').join(',')})`, ...part) as any[]) known.add(Number(p.id));
+  }
+  const plan = goalListPlan(matches, rows, withoutGonePlayers(goals, known));
   for (const c of plan) {
     if (c.insert) {
       await db.run(

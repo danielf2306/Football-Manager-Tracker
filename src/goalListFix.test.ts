@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { goalListPlan, goalListComplete } from './goalListFix';
+import { goalListPlan, goalListComplete, withoutGonePlayers, parseKeptMatches } from './goalListFix';
 
 describe('goalListPlan', () => {
   it('raises a scorer his row counted short, and an assister', () => {
@@ -46,5 +46,31 @@ describe('goalListPlan', () => {
   it('needs every goal named', () => {
     expect(goalListComplete(1, [{ matchId: 1, playerId: null, assistPlayerId: null, isOwnGoal: false }])).toBe(false);
     expect(goalListComplete(0, [])).toBe(false);
+  });
+});
+
+describe('withoutGonePlayers', () => {
+  const known = new Set([10, 11]);
+  it('drops an assister whose player row is gone, keeping the goal', () => {
+    const goals = withoutGonePlayers([{ matchId: 1, playerId: 10, assistPlayerId: 1033, isOwnGoal: false }], known);
+    expect(goals).toEqual([{ matchId: 1, playerId: 10, assistPlayerId: null, isOwnGoal: false }]);
+    expect(goalListPlan([{ id: 1, goalsFor: 1 }], [{ matchId: 1, playerId: 10, goals: 1, assists: 0 }], goals)).toEqual([]);
+  });
+  it('a gone scorer leaves the list incomplete, so the match is skipped', () => {
+    const goals = withoutGonePlayers([
+      { matchId: 1, playerId: 331, assistPlayerId: 11, isOwnGoal: false },
+    ], known);
+    expect(goalListPlan([{ id: 1, goalsFor: 1 }], [], goals)).toEqual([]);
+  });
+});
+
+describe('parseKeptMatches', () => {
+  it('reads a JSON array of match ids', () => {
+    expect([...parseKeptMatches('[986, 942]')]).toEqual([986, 942]);
+  });
+  it('treats missing or unreadable values as none', () => {
+    expect(parseKeptMatches(null).size).toBe(0);
+    expect(parseKeptMatches('nope').size).toBe(0);
+    expect(parseKeptMatches('{"a":1}').size).toBe(0);
   });
 });
