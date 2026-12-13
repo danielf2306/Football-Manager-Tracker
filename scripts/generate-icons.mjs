@@ -13,7 +13,6 @@ if (!src || !fs.existsSync(src)) {
 }
 
 const outDir = path.resolve('public');
-const electronDir = path.resolve('electron');
 fs.mkdirSync(outDir, { recursive: true });
 
 async function run() {
@@ -33,15 +32,7 @@ async function run() {
   await img.clone().resize(180, 180).png().toFile(path.join(outDir, 'apple-touch-icon.png'));
   console.log('Created public/apple-touch-icon.png');
 
-  // Electron icon (256x256 PNG - electron-builder converts to ICO on Windows)
-  await img.clone().resize(256, 256).png().toFile(path.join(electronDir, 'icon.png'));
-  console.log('Created electron/icon.png');
-
-  // Also create a 512px version for Electron (higher quality)
-  await img.clone().resize(512, 512).png().toFile(path.join(electronDir, 'icon-512.png'));
-  console.log('Created electron/icon-512.png');
-
-  console.log('\nDone! Now run: npm run electron:build');
+  console.log('\nDone!');
 }
 
 run().catch(err => { console.error(err); process.exit(1); });
