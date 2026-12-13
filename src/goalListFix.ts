@@ -39,6 +39,20 @@ export function goalListComplete(goalsFor: number, goals: GlGoal[]): boolean {
   return ours.length + own === goalsFor && ours.every((g) => g.playerId != null);
 }
 
+/** A goal list can name a player id whose row is gone (a player deleted
+ *  before deletes cleared his goals). Such an id is no player: a scorer
+ *  that's gone leaves the list incomplete (the match is skipped), an
+ *  assister that's gone counts as no assister. Without this the sync wrote
+ *  a match_player_stats row for the gone id, the foreign key refused it and
+ *  every boot's sync stopped there. `knownPlayers` = ids in players. */
+export function withoutGonePlayers(goals: GlGoal[], knownPlayers: Set<number>): GlGoal[] {
+  return goals.map((g) => ({
+    ...g,
+    playerId: g.playerId != null && knownPlayers.has(g.playerId) ? g.playerId : null,
+    assistPlayerId: g.assistPlayerId != null && knownPlayers.has(g.assistPlayerId) ? g.assistPlayerId : null,
+  }));
+}
+
 export function goalListPlan(matches: GlMatch[], rows: GlRow[], goals: GlGoal[]): GlChange[] {
   const rowsBy = new Map<number, GlRow[]>();
   for (const r of rows) (rowsBy.get(r.matchId) ?? rowsBy.set(r.matchId, []).get(r.matchId)!).push(r);
