@@ -110,6 +110,7 @@ import {
   createTeamLogoStore,
   saveTeamLogo,
   deleteTeamLogo,
+  releaseLogoPathIfUnused,
   resolveTeamLogoSource,
   backfillTeamLogos,
 } from './src/teamLogoStorage.ts';
@@ -12386,10 +12387,16 @@ pluginRouter.post('/images', async (req, res) => {
     for (const c of crests.slice(0, 200)) {
       const club = typeof c?.club === 'string' ? c.club.trim() : '';
       if (!club || !okImage(c?.data_url)) { out.skipped++; continue; }
-      const r = await db.run(db.isPg
-        ? 'INSERT INTO team_logos (team_name, logo_data_url, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT (team_name) DO NOTHING'
-        : 'INSERT OR IGNORE INTO team_logos (team_name, logo_data_url, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)', club, c.data_url);
-      if (Number((r as any)?.changes ?? 1) > 0) { out.crests++; crestNames.push(club); }
+      const existing = await db.get('SELECT 1 FROM team_logos WHERE team_name = ?', club);
+      if (existing) continue;
+      try {
+        await saveTeamLogo(db, teamLogoStore, { teamName: club, dataUrl: c.data_url });
+        out.crests++;
+        crestNames.push(club);
+      } catch (e: any) {
+        console.warn(`[plugin] /images crest for "${club}":`, e?.message ?? e);
+        out.skipped++;
+      }
     }
     if (out.faces + out.crests > 0) {
       console.log(`[plugin] /images: ${out.faces} face(s), ${out.crests} crest(s) from FM`);
@@ -19491,6 +19498,7 @@ app.post('/api/teams/:teamName/rename', async (req, res) => {
   if (newName === teamName) return res.json({ team_name: newName, changed: 0 });
   try {
     let changed = 0;
+    let droppedLogoPath: string | null = null;
     await db.transaction(async (tx) => {
       const r1 = await tx.run('UPDATE matches SET opponent = ? WHERE opponent = ?', newName, teamName);
       changed += Number((r1 as { changes?: number }).changes ?? 0);
@@ -19556,6 +19564,8 @@ app.post('/api/teams/:teamName/rename', async (req, res) => {
           await tx.run(
             'INSERT INTO team_logos (team_name, logo_data_url, storage_path, mime_type, byte_size) VALUES (?, ?, ?, ?, ?)',
             newName, oldLogo.logo_data_url, oldLogo.storage_path, oldLogo.mime_type, oldLogo.byte_size);
+        } else if (oldLogo.storage_path) {
+          droppedLogoPath = oldLogo.storage_path;
         }
       }
       const oldDisplay = (await tx.get(
@@ -19587,6 +19597,10 @@ app.post('/api/teams/:teamName/rename', async (req, res) => {
       }
       await tx.run('UPDATE opposition_players SET team_name = ? WHERE team_name = ?', newName, teamName);
     });
+    if (droppedLogoPath) {
+      await releaseLogoPathIfUnused(db, teamLogoStore, droppedLogoPath).catch((e: any) =>
+        console.warn('[team-rename] logo storage cleanup skipped:', e?.message ?? e));
+    }
     res.json({ team_name: newName, from: teamName, changed });
   } catch (e: any) {
     console.error('team rename:', e);
