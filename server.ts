@@ -84,7 +84,7 @@ import { seasonForDate } from './src/seasonForDate.ts';
 import { managerKey, managerRenames, managerSpelling } from './src/managerNames.ts';
 import { breakChangeFix } from './src/breakChanges.ts';
 import { managerFillPlan, type ManagerFillRow } from './src/managerFill.ts';
-import { goalListPlan, withoutGonePlayers, type GlMatch, type GlRow, type GlGoal } from './src/goalListFix.ts';
+import { goalListPlan, withoutGonePlayers, parseKeptMatches, GOAL_SYNC_KEEP_KEY, type GlMatch, type GlRow, type GlGoal } from './src/goalListFix.ts';
 import { emptyWakeLog, mergeWakeLogs, pruneWakeLog, recordBoot, recordRequest, summarizeWakeLog, type WakeLog } from './src/wakeTracker.ts';
 import { renderWakePage } from './src/wakePage.ts';
 import { renderCoveragePage, type CoverageSave } from './src/coveragePage.ts';
@@ -11654,9 +11654,11 @@ async function fillManagersFromMeetings(seasonId?: number): Promise<number> {
 async function syncGoalsFromGoalLists(where?: { seasonId?: number; matchId?: number }): Promise<number> {
   const cond = where?.matchId ? ' AND m.id = ?' : where?.seasonId ? ' AND m.season_id = ?' : '';
   const args = where?.matchId ? [where.matchId] : where?.seasonId ? [where.seasonId] : [];
-  const matches = (await db.all(
+  const allMatches = (await db.all(
     `SELECT m.id, m.goals_for FROM matches m WHERE m.goals_for > 0 AND EXISTS (SELECT 1 FROM match_goals g WHERE g.match_id = m.id)${cond}`, ...args,
   ) as any[]).map((m): GlMatch => ({ id: Number(m.id), goalsFor: Number(m.goals_for) || 0 }));
+  const kept = parseKeptMatches(((await db.get('SELECT value FROM app_config WHERE key = ?', GOAL_SYNC_KEEP_KEY)) as any)?.value);
+  const matches = allMatches.filter((m) => !kept.has(m.id));
   if (matches.length === 0) return 0;
   const sub = `SELECT m.id FROM matches m WHERE m.goals_for > 0${cond}`;
   const rows = (await db.all(`SELECT match_id, player_id, goals, assists FROM match_player_stats WHERE match_id IN (${sub})`, ...args) as any[])

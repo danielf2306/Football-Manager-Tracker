@@ -53,6 +53,23 @@ export function withoutGonePlayers(goals: GlGoal[], knownPlayers: Set<number>): 
   }));
 }
 
+/** app_config key: a JSON array of match ids whose stored goal counts the
+ *  owner chose to keep as they are, whatever their goal list says (decided
+ *  2026-12-12: Shimshon 6-1, Maccabi Jaffa 2-0). The sync never touches
+ *  them. */
+export const GOAL_SYNC_KEEP_KEY = 'goal_sync_keep_matches';
+
+/** The kept match ids from that app_config value; anything unreadable is none. */
+export function parseKeptMatches(value: string | null | undefined): Set<number> {
+  if (!value) return new Set();
+  try {
+    const arr = JSON.parse(value);
+    return new Set(Array.isArray(arr) ? arr.map(Number).filter((n) => Number.isInteger(n) && n > 0) : []);
+  } catch {
+    return new Set();
+  }
+}
+
 export function goalListPlan(matches: GlMatch[], rows: GlRow[], goals: GlGoal[]): GlChange[] {
   const rowsBy = new Map<number, GlRow[]>();
   for (const r of rows) (rowsBy.get(r.matchId) ?? rowsBy.set(r.matchId, []).get(r.matchId)!).push(r);
