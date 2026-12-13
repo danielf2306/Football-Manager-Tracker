@@ -8,7 +8,7 @@ This file provides guidance for AI assistants working in this repository.
 
 ## Project Overview
 
-**FM Stats Tracker** is a full-stack Football Manager statistics tracking application. It uses Claude AI (Anthropic) to extract match and player stats from Football Manager screenshots via OCR, and stores them in SQLite (or PostgreSQL). The app provides season-level aggregations, player leaderboards, streaks, and visual analytics. It ships as a web app (Render) and an optional Electron desktop app.
+**FM Stats Tracker** is a full-stack Football Manager statistics tracking application. It uses Claude AI (Anthropic) to extract match and player stats from Football Manager screenshots via OCR, and stores them in SQLite (or PostgreSQL). The app provides season-level aggregations, player leaderboards, streaks, and visual analytics. It ships as a web app (Render); the in-game side runs as BepInEx plugins inside FM (`plugin/`).
 
 ## Tech Stack
 
@@ -23,7 +23,6 @@ This file provides guidance for AI assistants working in this repository.
 | Icons | Lucide React |
 | CSS Utilities | clsx, tailwind-merge |
 | Cloud sync | Google Drive (`googleapis`) — optional image picker |
-| Desktop | Electron — optional packaging |
 
 ## Repository Structure
 
@@ -53,6 +52,10 @@ Football-Manager-Tracker/
 │       └── styles/         # Scoped CSS kits: sheets.css (.bcast), saves.css, stats.css
 └── plugin/FMTrackerBridge/ # C# BepInEx 6 (IL2CPP) mod for FM26 — sends match data straight to /api/plugin/*
 ```
+
+> **Electron retired** (2026-12-13): the desktop app was unused — the DLLs run
+> inside FM — so `electron/`, its scripts and dependencies were removed from
+> `main`. The last code with it is on the **`archive/electron`** branch.
 
 > **V9 retired.** The former single-file frontend (`src/App.tsx`, ~21k lines) and
 > its version picker were removed once V10 reached feature + style parity. That
@@ -91,7 +94,6 @@ Football-Manager-Tracker/
 | `test` | `vitest run` | Run the unit test suite once |
 | `test:watch` | `vitest` | Run tests in watch mode |
 | `clean` | `rm -rf dist` | Remove build artifacts |
-| `electron:dev` / `electron:build` / `electron:pack` | — | Run / build / package the optional Electron desktop app |
 
 ### Tests
 
@@ -1849,7 +1851,7 @@ de-duplication** under Key Conventions for how it works.
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_OAUTH_REDIRECT_URI` | No | Google Drive OAuth for the image picker. Drive features are disabled if unset. |
 | `DISABLE_HMR` | No | Set to `true` to disable Vite HMR (cloud environments where file-watching causes flicker). |
 | `NODE_ENV` | No | `production` skips the Vite dev middleware. |
-| `APP_ROOT` / `ELECTRON_STARTUP_LOG` | No | Electron packaging internals (desktop build only). |
+| `APP_ROOT` / `ELECTRON_STARTUP_LOG` | No | Leftovers of the retired Electron build (`archive/electron`); unused on Render. |
 | `APP_PASSWORD` | No | When set, every `/api/*` call requires a signed session cookie from `POST /api/auth/login`. Leave unset for Electron / local dev. **Set this on Render to lock public traffic out.** |
 | `PLUGIN_TOKEN` | No | Bearer token the FM26 plugin sends to `/api/plugin/*`. Required on Render for the plugin to work (the endpoints refuse unauthenticated writes once `APP_PASSWORD` is set). |
 | `SESSION_SECRET` | No | Optional override for the cookie-signing secret. Without it the server derives a deterministic secret from `APP_PASSWORD` (sessions survive restarts; rotating the password invalidates them). |
