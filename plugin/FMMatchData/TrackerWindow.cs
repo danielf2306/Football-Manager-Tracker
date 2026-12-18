@@ -870,6 +870,30 @@ namespace FMMatchData
                                 GameUi.Add(chip, detail);
                             }
                             GameUi.Add(col, chip);
+                            // Who set his goals up — smaller, under his name.
+                            if (sc.Assists.Count > 0)
+                            {
+                                var assists = GameUi.El();
+                                GameUi.Row(assists); GameUi.Center(assists); GameUi.JustifyCenter(assists);
+                                GameUi.Enum(assists, "flexWrap", "Wrap", 1);
+                                GameUi.Px(assists, "marginTop", 2);
+                                GameUi.Add(assists, Text(sc.Assists.Count > 1 || sc.Assists[0].Detail != null ? "Assists" : "Assist", 11, Tones.Muted, false, "sitext label-sm content-no-wrap"));
+                                foreach (var a in sc.Assists)
+                                {
+                                    Opener(a.Open, out var openAssist);
+                                    var who = openAssist != null ? Clickable(openAssist) : GameUi.El();
+                                    GameUi.Row(who); GameUi.Center(who);
+                                    GameUi.Px(who, "marginLeft", 6);
+                                    if (a.Open != null && Data.Visual(a.Open).Face is { } assistFace)
+                                    {
+                                        var small = GameUi.Image(assistFace, 18);
+                                        if (small != null) { GameUi.Radius(small, 9); GameUi.Px(small, "marginRight", 4); GameUi.Add(who, small); }
+                                    }
+                                    GameUi.Add(who, Text(a.Detail != null ? a.Name + " " + a.Detail : a.Name, 11, Tones.Muted, false, "sitext label-sm content-no-wrap"));
+                                    GameUi.Add(assists, who);
+                                }
+                                GameUi.Add(col, assists);
+                            }
                         }
                         return col;
                     }

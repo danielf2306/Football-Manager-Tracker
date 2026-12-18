@@ -159,6 +159,16 @@ public class TrackerTests
         Assert.Equal(new[] { ("Their Back", "12' (og)", (string?)null), (ours, "30' 70' (pen)", "player:" + ours) },
             card.AwayScorers.Select(s => (s.Name, s.Detail!, s.Open)).ToArray());   // we were away: ours under the away club
 
+        // No assister named: none shown.
+        Assert.All(card.AwayScorers, x => Assert.Empty(x.Assists));
+        // Our assisters sit with the scorer, each once, in goal order; an own goal has none.
+        var second = m.Players[1].Name;
+        m.Goals[0].Assist = second; m.Goals[2].Assist = second; m.Goals[1].Assist = "Nobody";
+        card = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards[0];
+        Assert.Empty(card.AwayScorers[0].Assists);
+        Assert.Equal(new[] { (second, "×2", "player:" + second) }, card.AwayScorers[1].Assists.Select(x => (x.Name, x.Detail!, x.Open!)).ToArray());
+        m.Goals[0].Assist = null; m.Goals[2].Assist = null; m.Goals[1].Assist = null;
+
         // Theirs go under their own club, with minutes, and open nothing.
         m.TheirGoals = new List<StoredTheirGoal> { new() { Scorer = "Høgh", Minute = 55, Penalty = true }, new() { Scorer = "Azulay", Minute = 8 }, new() { Scorer = "Høgh", Minute = 90 } };
         card = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards[0];
@@ -167,6 +177,7 @@ public class TrackerTests
         m.TheirGoals = null; m.TheirScorers = new List<string> { "Høgh", "Høgh", "Azulay" };
         card = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards[0];
         Assert.Equal(new[] { ("Høgh", "×2"), ("Azulay", null) }, card.HomeScorers.Select(s => (s.Name, s.Detail)).ToArray());
+        Assert.All(card.HomeScorers, x => Assert.Empty(x.Assists));     // never for the other side
 
         // No goal list: the players' own counts, and no minute is made up.
         m.Goals = null; m.Players[0].Goals = 2;
