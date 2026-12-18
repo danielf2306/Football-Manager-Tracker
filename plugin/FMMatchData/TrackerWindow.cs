@@ -838,33 +838,46 @@ namespace FMMatchData
                 GameUi.Add(board, Side(c.Away));
                 GameUi.Add(card, board);
 
-                // Our scorers, each beside his picture; a click opens his page.
-                if (c.Scorers.Count > 0)
+                // Each side's scorers under its own club; ours with a picture, a click opening his page.
+                if (c.HomeScorers.Count > 0 || c.AwayScorers.Count > 0)
                 {
                     var scorers = GameUi.El();
-                    GameUi.Row(scorers); GameUi.Center(scorers); GameUi.JustifyCenter(scorers);
-                    GameUi.Enum(scorers, "flexWrap", "Wrap", 1);
+                    GameUi.Row(scorers);
                     GameUi.Px(scorers, "marginTop", 8);
-                    foreach (var sc in c.Scorers)
+                    object Column(List<CardScorer> list)
                     {
-                        Opener(sc.Open, out var open);
-                        var chip = open != null ? Clickable(open) : GameUi.El();
-                        GameUi.Row(chip); GameUi.Center(chip);
-                        GameUi.Px(chip, "marginLeft", 8); GameUi.Px(chip, "marginRight", 8); GameUi.Px(chip, "marginTop", 4);
-                        if (sc.Open != null && Data.Visual(sc.Open).Face is { } face)
+                        var col = GameUi.El();
+                        GameUi.Center(col);
+                        GameUi.Grow(col, 1); GameUi.Shrink(col, 1);
+                        GameUi.Px(col, "flexBasis", 0);
+                        foreach (var sc in list)
                         {
-                            var img = GameUi.Image(face, 28);
-                            if (img != null) { GameUi.Radius(img, 14); GameUi.Px(img, "marginRight", 6); GameUi.Add(chip, img); }
+                            Opener(sc.Open, out var open);
+                            var chip = open != null ? Clickable(open) : GameUi.El();
+                            GameUi.Row(chip); GameUi.Center(chip); GameUi.JustifyCenter(chip);
+                            GameUi.Enum(chip, "flexWrap", "Wrap", 1);
+                            GameUi.Px(chip, "marginTop", 4);
+                            if (sc.Open != null && Data.Visual(sc.Open).Face is { } face)
+                            {
+                                var img = GameUi.Image(face, 28);
+                                if (img != null) { GameUi.Radius(img, 14); GameUi.Px(img, "marginRight", 6); GameUi.Add(chip, img); }
+                            }
+                            GameUi.Add(chip, Text(sc.Name, 13, sc.Open != null ? Tones.Ink : Tones.Muted, true, "sitext label-md content-no-wrap"));
+                            if (sc.Detail != null)
+                            {
+                                var detail = Text(sc.Detail, 12, Tones.Muted, false, "sitext label-sm content-no-wrap");
+                                GameUi.Px(detail, "marginLeft", 5);
+                                GameUi.Add(chip, detail);
+                            }
+                            GameUi.Add(col, chip);
                         }
-                        GameUi.Add(chip, Text(sc.Name, 13, Tones.Ink, true, "sitext label-md content-no-wrap"));
-                        if (sc.Detail != null)
-                        {
-                            var detail = Text(sc.Detail, 12, Tones.Muted, false, "sitext label-sm content-no-wrap");
-                            GameUi.Px(detail, "marginLeft", 5);
-                            GameUi.Add(chip, detail);
-                        }
-                        GameUi.Add(scorers, chip);
+                        return col;
                     }
+                    GameUi.Add(scorers, Column(c.HomeScorers));
+                    var gap = GameUi.El();
+                    GameUi.Px(gap, "width", 28); GameUi.Shrink(gap, 0);
+                    GameUi.Add(scorers, gap);
+                    GameUi.Add(scorers, Column(c.AwayScorers));
                     GameUi.Add(card, scorers);
                 }
 

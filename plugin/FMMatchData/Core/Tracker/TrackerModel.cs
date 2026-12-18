@@ -86,8 +86,8 @@ namespace FMMatchData.Core.Tracker
     /// (no Score). Home / Away are in the match's own order. Empty = the plain message drawn
     /// instead when there is no such match — then nothing else is set and nothing is clickable.
     /// </summary>
-    /// <summary>One of our scorers on the last-match card: his name, his minutes ("23' 67' (pen)", or "×2"
-    /// when no minute is known) and the page a click opens — null for an own goal by one of theirs.</summary>
+    /// <summary>A scorer on the last-match card: his name, his minutes ("23' 67' (pen)", or "×2"
+    /// when no minute is known) and the page a click opens — null for one of theirs.</summary>
     public sealed class CardScorer
     {
         public string Name { get; set; } = "";
@@ -97,8 +97,10 @@ namespace FMMatchData.Core.Tracker
 
     public sealed class MatchCard
     {
-        /// <summary>Our scorers in the match, first goal first (the last-match card only).</summary>
-        public List<CardScorer> Scorers { get; } = new();
+        /// <summary>Each side's scorers, first goal first, under its own club (the last-match card only).
+        /// Ours open their pages; theirs — and an own goal, listed on the side it counted for — don't.</summary>
+        public List<CardScorer> HomeScorers { get; } = new();
+        public List<CardScorer> AwayScorers { get; } = new();
         public string Heading = "";
         public string? Empty;
         public string Home = "", Away = "";
