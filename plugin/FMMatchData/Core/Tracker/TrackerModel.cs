@@ -81,6 +81,33 @@ namespace FMMatchData.Core.Tracker
         public string? Open;
     }
 
+    /// <summary>
+    /// One card of the Dashboard's "matchcards" block: the last match (Score set) or the next one
+    /// (no Score). Home / Away are in the match's own order. Empty = the plain message drawn
+    /// instead when there is no such match — then nothing else is set and nothing is clickable.
+    /// </summary>
+    public sealed class MatchCard
+    {
+        public string Heading = "";
+        public string? Empty;
+        public string Home = "", Away = "";
+        /// <summary>"2 – 1", home first; null for a fixture.</summary>
+        public string? Score;
+        /// <summary>"Full time" — only on a match that was played.</summary>
+        public string? Status;
+        /// <summary>Our result in words ("Win" / "Draw" / "Defeat"), coloured by Tone.</summary>
+        public string? Result;
+        public string? Tone;
+        /// <summary>"AET", "pens 4–3" (home first, as the score) — null for a match settled in 90'.</summary>
+        public string? Decided;
+        /// <summary>A fixture's venue in words ("Home" / "Away"); null when it isn't known.</summary>
+        public string? Venue;
+        /// <summary>Date, kick-off, competition, ground — only what is known.</summary>
+        public List<string> Meta = new();
+        /// <summary>What the score and the button open; Button = the button's text (null = no button).</summary>
+        public string? Open, Button;
+    }
+
     public sealed class TableRowView
     {
         public List<string> Cells = new();
@@ -101,6 +128,9 @@ namespace FMMatchData.Core.Tracker
     /// One block of a page. Kind: "tiles" (KPI tiles), "lines" (a titled list),
     /// "table" (columns + rows), "form" (a W/D/L strip, Form = "WWDLW…"), "note" (a sentence),
     /// "bars" (a list of horizontal bars), "edit" (a form: Fields + Actions, which send the fields).
+    /// The Dashboard's own: "matchcards" (Cards, side by side), "snapshot" (Title = the competition,
+    /// Tiles = position / points, Form = the last results, newest last) and "link" (Note = the
+    /// text, Open = "view:&lt;tab&gt;/&lt;section&gt;" — a quiet link to another section).
     /// </summary>
     public sealed class Block
     {
@@ -113,6 +143,7 @@ namespace FMMatchData.Core.Tracker
         public List<Column> Columns = new();
         public List<TableRowView> Rows = new();
         public List<Bar> Bars = new();
+        public List<MatchCard> Cards = new();
         /// <summary>
         /// Kind "scoreline": one match as a scoreboard — Home's crest and name, Score, Away's name
         /// and crest; Note = the line under it (competition · date · ground · crowd); Tone colours

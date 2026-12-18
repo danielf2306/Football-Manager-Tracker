@@ -23,24 +23,34 @@ namespace FMMatchData.Core.Tracker
         private static void DashboardView(TrackerPage page, Ctx c)
         {
             var ms = c.Ms;
-            // ── the last match ──
+            // ── the last match and the next one, side by side ──
             var last = ms.LastOrDefault();
+            var next = c.H.Fixtures.Where(f => f.SaveKey == c.SaveKey && (c.Today == null || string.CompareOrdinal(f.Date, c.Today) >= 0))
+                .OrderBy(f => f.Date, StringComparer.Ordinal).Take(5).ToList();
+            var table = LeagueTable(c.H, c.SaveKey, c.Season, c.Club);
+            var us = table?.Rows.FirstOrDefault(r => ClubKey.Same(r.Team, c.Club));
+            page.Blocks.Add(new Block { Kind = "matchcards", Cards = { LastCard(last, c.Club), NextCard(next.FirstOrDefault(), c.Club) } });
+
+            // ── the league in one strip: place, points, the last five results ──
+            if (us != null || ms.Count > 0)
+            {
+                var snap = new Block { Kind = "snapshot", Title = us != null ? table!.Competition : "", Form = string.Concat(ms.TakeLast(5).Select(ResultOf)) };
+                if (us != null)
+                {
+                    snap.Tiles.Add(new Tile { Label = "Position", Value = Standings.Ordinal(us.Position) });
+                    snap.Tiles.Add(new Tile { Label = "Points", Value = us.Points.ToString(Inv) });
+                }
+                page.Blocks.Add(snap);
+            }
+
+            // ── matches of this season still missing data: Data → Missing data's own count ──
+            var inUse = ms.Any(Coverage.HasPlayerStats);
+            var open = ms.Count(m => Coverage.Of(m, inUse).Count > 0);
+            if (open > 0)
+                page.Blocks.Add(new Block { Kind = "link", Note = $"{open} {(open == 1 ? "match" : "matches")} missing data →", Open = "view:data/missing" });
+
             if (last != null)
             {
-                var home = last.Venue != "away";
-                // A scoreboard: each club with its own crest, the score between them — as the app's card.
-                page.Blocks.Add(new Block
-                {
-                    Kind = "scoreline", Title = "Last match",
-                    Home = home ? c.Club : last.Opponent, Away = home ? last.Opponent : c.Club,
-                    Score = home ? $"{last.GoalsFor} – {last.GoalsAgainst}" : $"{last.GoalsAgainst} – {last.GoalsFor}",
-                    Tone = ToneOf(ResultOf(last)), Open = "match:" + last.Id,
-                    Note = string.Join(" · ", new[]
-                    {
-                        Decided.Label(last, homeFirst: true), last.Competition, DayDate(last.Date), last.Stadium,
-                        last.Attendance is > 0 ? $"{last.Attendance.Value.ToString("N0", Inv)} fans" : null,
-                    }.Where(x => !string.IsNullOrEmpty(x))),
-                });
                 var lines = new List<Line>();
                 // No "match:" link here: a row that opens a match is drawn with the opponent's crest,
                 // and these are our scorers.
@@ -50,7 +60,7 @@ namespace FMMatchData.Core.Tracker
                     : last.Players.Where(p => p.Rating is > 0).OrderByDescending(p => p.Rating).Select(p => (Name: p.Name, Rating: p.Rating)).FirstOrDefault();
                 if (!string.IsNullOrEmpty(best.Name))
                     lines.Add(new Line { Text = best.Name!, Sub = last.Potm != null ? "Player of the match" : "Best of ours", Value = best.Rating is > 0 ? F1(best.Rating.Value) : null, Tone = "gold", Open = last.Players.Any(p => p.Name == best.Name) ? "player:" + best.Name : null });
-                if (lines.Count > 0) page.Blocks.Add(Block.Lines_("", lines));
+                if (lines.Count > 0) page.Blocks.Add(Block.Lines_("From the last match", lines));
             }
 
             // ── the season at a glance ──
@@ -61,8 +71,6 @@ namespace FMMatchData.Core.Tracker
             tiles.Tiles.Add(new Tile { Label = "Drawn", Value = d.ToString(Inv), Tone = "muted" });
             tiles.Tiles.Add(new Tile { Label = "Lost", Value = l.ToString(Inv), Tone = "neg" });
             tiles.Tiles.Add(new Tile { Label = "Goals", Value = $"{ms.Sum(m => m.GoalsFor)}–{ms.Sum(m => m.GoalsAgainst)}" });
-            var table = LeagueTable(c.H, c.SaveKey, c.Season, c.Club);
-            var us = table?.Rows.FirstOrDefault(r => ClubKey.Same(r.Team, c.Club));
             if (us != null) tiles.Tiles.Add(new Tile { Label = table!.Competition, Value = Standings.Ordinal(us.Position), Sub = $"{us.Points} pts", Tone = "gold" });
             page.Blocks.Add(tiles);
             if (ms.Count > 0) page.Blocks.Add(new Block { Kind = "form", Title = "Form", Form = string.Concat(ms.TakeLast(10).Select(ResultOf)) });
@@ -113,8 +121,6 @@ namespace FMMatchData.Core.Tracker
                 page.Blocks.Add(new Block { Kind = "tiles", Title = "Going now", Tiles = going.Select(x => new Tile { Label = x.k.Label, Value = x.n.ToString(Inv), Tone = x.k.Tone }).ToList() });
 
             // ── what's next ──
-            var next = c.H.Fixtures.Where(f => f.SaveKey == c.SaveKey && (c.Today == null || string.CompareOrdinal(f.Date, c.Today) >= 0))
-                .OrderBy(f => f.Date, StringComparer.Ordinal).Take(5).ToList();
             if (next.Count > 0)
                 page.Blocks.Add(Block.Lines_("Next matches", next.Select(f =>
                 {
@@ -146,6 +152,46 @@ namespace FMMatchData.Core.Tracker
             if (ms.Count > 1) page.Blocks.Add(Block.Lines_("Latest results", ms.AsEnumerable().Reverse().Skip(1).Take(5).Select(MatchLine)));
         }
 
+
+        /// <summary>The Dashboard's left card: the season's last match as a scoreboard, home first.</summary>
+        private static MatchCard LastCard(StoredMatch? m, string club)
+        {
+            if (m == null) return new MatchCard { Heading = "Last match", Empty = "No match played yet this season." };
+            var home = m.Venue != "away";
+            var result = ResultOf(m);
+            var card = new MatchCard
+            {
+                Heading = "Last match",
+                Home = home ? club : m.Opponent, Away = home ? m.Opponent : club,
+                Score = home ? $"{m.GoalsFor} – {m.GoalsAgainst}" : $"{m.GoalsAgainst} – {m.GoalsFor}",
+                Status = "Full time",
+                Result = result == "W" ? "Win" : result == "L" ? "Defeat" : "Draw",
+                Tone = ToneOf(result),
+                Decided = Decided.Label(m, homeFirst: true),
+                Open = "match:" + m.Id, Button = "Match report →",
+            };
+            card.Meta.AddRange(new[]
+            {
+                DayDate(m.Date), m.Competition, m.Stadium,
+                m.Attendance is > 0 ? $"{m.Attendance.Value.ToString("N0", Inv)} fans" : null,
+            }.Where(x => !string.IsNullOrEmpty(x) && x != "—")!);
+            return card;
+        }
+
+        /// <summary>The right card: the first upcoming fixture — nothing it doesn't name is made up.</summary>
+        private static MatchCard NextCard(StoredFixture? f, string club)
+        {
+            if (f == null) return new MatchCard { Heading = "Next match", Empty = "No upcoming fixture read yet." };
+            var away = f.Venue == "away";
+            var card = new MatchCard
+            {
+                Heading = "Next match",
+                Home = away ? f.Opponent : club, Away = away ? club : f.Opponent,
+                Venue = away ? "Away" : f.Venue == "home" ? "Home" : null,
+            };
+            card.Meta.AddRange(new[] { DayDate(f.Date), f.Kickoff, f.Competition }.Where(x => !string.IsNullOrEmpty(x) && x != "—")!);
+            return card;
+        }
 
         private static string Pts(int n) => n == 1 ? "1 pt" : $"{n} pts";
 

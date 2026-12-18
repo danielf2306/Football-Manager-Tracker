@@ -71,14 +71,30 @@ public class TrackerTests
     {
         var p = Page();
         Assert.Equal("Dashboard", p.Views[0].Label);
-        var last = p.Blocks[0];
-        Assert.Equal("Last match", last.Title);
-        // A scoreboard — each club beside its own crest (we were away), coloured by our result.
-        Assert.Equal(("scoreline", "Hapoel Haifa", "1 – 2", Club, "pos", "match:m4"), (last.Kind, last.Home, last.Score, last.Away, last.Tone, last.Open));
-        Assert.Contains("Ligat Ha'Al", last.Note);
-        var after = p.Blocks[1].Lines;
+        // Two cards side by side: the last match as a scoreboard, home first (we were away), and the next fixture.
+        Assert.Equal("matchcards", p.Blocks[0].Kind);
+        var last = p.Blocks[0].Cards[0];
+        Assert.Equal(("Last match", "Hapoel Haifa", "1 – 2", Club, "pos", "Win", "Full time"), (last.Heading, last.Home, last.Score, last.Away, last.Tone, last.Result, last.Status));
+        Assert.Equal(("match:m4", "Match report →"), (last.Open, last.Button));
+        Assert.Equal(new[] { "Thu 10 Sep", "Ligat Ha'Al" }, last.Meta);   // no ground or crowd stored: none shown
+        Assert.Null(last.Decided);
+        var next = p.Blocks[0].Cards[1];
+        Assert.Equal(("Next match", Club, "Hapoel Haifa", "Home"), (next.Heading, next.Home, next.Away, next.Venue));
+        Assert.Equal(new[] { "Thu 17 Sep", "Ligat Ha'Al" }, next.Meta);   // no kick-off stored: none made up
+        Assert.Null(next.Score); Assert.Null(next.Open); Assert.Null(next.Button); Assert.Null(next.Empty);
+        // The league strip: competition, place, points, the last five results (newest last).
+        var snap = p.Blocks[1];
+        Assert.Equal(("snapshot", "Ligat Ha'Al", "WDLW"), (snap.Kind, snap.Title, snap.Form));
+        Assert.Equal(new[] { ("Position", "1st"), ("Points", "7") }, snap.Tiles.Select(t => (t.Label, t.Value)));
+        // Data → Missing data's own count for this save and season, as a link to that section.
+        var link = p.Blocks[2];
+        Assert.Equal(("link", "4 matches missing data →", "view:data/missing"), (link.Kind, link.Note, link.Open));
+        var after = p.Blocks[3].Lines;
         Assert.Equal(("Kani, Lavi", (string?)null), (after[0].Text, after[0].Open));   // our scorers: no link that would draw the opponent's crest
         Assert.Equal(("Kani", "7.8", "Best of ours"), (after[1].Text, after[1].Value, after[1].Sub));
+        // Everything that was below is still there.
+        Assert.Equal("WDLW", p.Blocks.First(b => b.Kind == "form").Form);
+        Assert.Equal(2, p.Blocks.First(b => b.Title == "Next matches").Lines.Count);
         var per = p.Blocks.First(b => b.Title == "Per game").Tiles;
         Assert.Equal(new[] { "1.50", "1.00", "1" }, per.Take(3).Select(t => t.Value));
         Assert.Equal("60%", per.First(t => t.Label == "Possession").Value);
@@ -107,6 +123,68 @@ public class TrackerTests
         Assert.Equal("player:Lavi", israel.Lines[0].Open);
         var unknown = p.Blocks.First(b => b.Title == "Nation not read yet · 2");
         Assert.Contains(unknown.Lines, l => l.Text == "Reserve Keeper" && l.Value == "not played");
+    }
+
+    [Fact]
+    public void TheDashboardCardsKeepTheScoreHomeFirstAndSayHowItWasDecided()
+    {
+        var h = Sample();
+        var m = h.Matches.First(x => x.Id == "m4");                       // away, 2-1 to us
+        m.GoalsFor = 1; m.GoalsAgainst = 1; m.ExtraTime = true; m.PensFor = 4; m.PensAgainst = 3;
+        m.Stadium = "Sammy Ofer"; m.Attendance = 12345;
+        h.Fixtures[0].Kickoff = "20:30"; h.Fixtures[0].Venue = "away";
+        var cards = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards;
+        Assert.Equal(("Hapoel Haifa", "1 – 1", Club, "Draw", "muted"), (cards[0].Home, cards[0].Score, cards[0].Away, cards[0].Result, cards[0].Tone));
+        Assert.Equal("AET · pens 3–4", cards[0].Decided);                 // home first, like the score
+        Assert.Equal(new[] { "Thu 10 Sep", "Ligat Ha'Al", "Sammy Ofer", "12,345 fans" }, cards[0].Meta);
+        Assert.Equal(("Hapoel Haifa", Club, "Away"), (cards[1].Home, cards[1].Away, cards[1].Venue));
+        Assert.Equal(new[] { "Thu 17 Sep", "20:30", "Ligat Ha'Al" }, cards[1].Meta);
+    }
+
+    [Fact]
+    public void TheDashboardShowsOnlyWhatIsKnown()
+    {
+        // No fixture, no table: a plain message, and the strip keeps the form without a made-up place.
+        var h = Sample();
+        h.Fixtures.Clear(); h.Tables.Clear();
+        var p = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12");
+        var next = p.Blocks[0].Cards[1];
+        Assert.Equal(("No upcoming fixture read yet.", "", "", (string?)null, (string?)null), (next.Empty, next.Home, next.Away, next.Score, next.Open));
+        var snap = p.Blocks.First(b => b.Kind == "snapshot");
+        Assert.Equal(("", "WDLW"), (snap.Title, snap.Form));
+        Assert.Empty(snap.Tiles);
+
+        // A table and a fixture but no match yet: no fake score, nothing to click, no form, no missing-data link.
+        var fresh = Sample();
+        fresh.Matches.Clear();
+        p = TrackerBuilder.Build(fresh, Save, Club, null, "home", null, "2026-09-12");
+        var last = p.Blocks[0].Cards[0];
+        Assert.Equal(("No match played yet this season.", (string?)null, (string?)null, (string?)null, (string?)null), (last.Empty, last.Score, last.Status, last.Open, last.Button));
+        Assert.Equal("Hapoel Haifa", p.Blocks[0].Cards[1].Away);
+        Assert.DoesNotContain(p.Blocks, b => b.Kind == "link");
+        Assert.All(p.Blocks.Where(b => b.Kind == "snapshot"), b => Assert.Equal("", b.Form));
+
+        // More than five matches: the strip keeps the last five, the detailed form its ten.
+        var long_ = Sample();
+        for (var i = 0; i < 3; i++) long_.Matches.Add(M("x" + i, "2026-09-1" + (1 + i), "Bnei Sakhnin", i, 1));
+        p = TrackerBuilder.Build(long_, Save, Club, null, "home", null, "2026-09-14");
+        Assert.Equal("LWLDW", p.Blocks.First(b => b.Kind == "snapshot").Form);
+        Assert.Equal("WDLWLDW", p.Blocks.First(b => b.Kind == "form").Form);
+    }
+
+    [Fact]
+    public void TheMissingDataLinkCountsAsTheDataTabDoes()
+    {
+        // One match of the season: singular, and the same number Data → Missing data heads its list with.
+        var h = Sample();
+        h.Matches.RemoveAll(m => m.Id is "m1" or "m2" or "m3");
+        var home = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12");
+        Assert.Equal("1 match missing data →", home.Blocks.First(b => b.Kind == "link").Note);
+        var data = TrackerBuilder.Build(h, Save, Club, null, "data", null, "2026-09-12", "missing");
+        Assert.Contains(data.Blocks, b => b.Title == "1 matches to complete");
+        // Last season is counted for last season only.
+        var old = TrackerBuilder.Build(Sample(), Save, Club, "2025/26", "home", null, "2026-09-12");
+        Assert.Equal("1 match missing data →", old.Blocks.First(b => b.Kind == "link").Note);
     }
 
     [Fact]
