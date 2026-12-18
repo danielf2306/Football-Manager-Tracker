@@ -43,6 +43,13 @@ export function ClubCrest({
 
   const logo = getClubLogoOverride(name);
   const label = clubShortLabel(name);
+  // If the crest image fails to load (e.g. blocked or missing), fall back
+  // to the letter tile instead of a broken-image placeholder. Reset when
+  // the logo URL changes so a fixed crest gets another chance.
+  const [logoFailed, setLogoFailed] = React.useState(false);
+  React.useEffect(() => {
+    setLogoFailed(false);
+  }, [logo]);
 
   const cover: React.CSSProperties = {
     width: size,
@@ -56,7 +63,7 @@ export function ClubCrest({
     ...style,
   };
 
-  if (logo) {
+  if (logo && !logoFailed) {
     // objectFit: contain shows the whole crest without cropping (Wikipedia
     // crests bleed to the edges — cover was eating those edges). No scale
     // transform any more: the 1.1x we had was still clipping the tips of
@@ -72,6 +79,7 @@ export function ClubCrest({
             objectFit: 'contain',
           }}
           draggable={false}
+          onError={() => setLogoFailed(true)}
         />
       </span>
     );
