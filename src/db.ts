@@ -2646,9 +2646,12 @@ export async function initPgDb(): Promise<Db> {
     .replace(/[&?]channel_binding=[^&]*/, '')
     .replace(/[&?]sslmode=[^&]*/, '');
 
+  // `sslmode=disable` in the URL means a server with no TLS at all (a local
+  // or CI PostgreSQL); every other URL connects over TLS as before.
+  const noSsl = /[?&]sslmode=disable(&|$)/.test(process.env.DATABASE_URL!);
   const pool = new Pool({
     connectionString,
-    ssl: { rejectUnauthorized: false },
+    ssl: noSsl ? false : { rejectUnauthorized: false },
     connectionTimeoutMillis: 5000,
     query_timeout: 10000,
   });
