@@ -175,6 +175,7 @@ namespace FMMatchData.Core.Tracker
             (home ? card.HomeScorers : card.AwayScorers).AddRange(CardScorers(m));
             (home ? card.AwayScorers : card.HomeScorers).AddRange(TheirCardScorers(m));
             (home ? card.HomeBookings : card.AwayBookings).AddRange(CardBookings(m));
+            (home ? card.HomeSubs : card.AwaySubs).AddRange(CardSubs(m));
             (home ? card.AwayBookings : card.HomeBookings).AddRange(TheirCardBookings(m));
             return card;
         }
@@ -228,6 +229,20 @@ namespace FMMatchData.Core.Tracker
         private static IEnumerable<CardBooking> TheirCardBookings(StoredMatch m) =>
             (m.TheirPlayers ?? new List<StoredTheirPlayer>()).Where(p => p.Red && !string.IsNullOrEmpty(p.Name))
                 .Select(p => new CardBooking { Name = p.Name, Marks = "r" });
+
+        /// <summary>Our changes, minute by minute. Who replaced whom isn't stored, so the players who
+        /// came on and went off in one minute are listed together, never paired by guess.</summary>
+        private static IEnumerable<CardSub> CardSubs(StoredMatch m) =>
+            m.Players.Where(p => p.SubOn is > 0).Select(p => (Minute: p.SubOn!.Value, On: true, p.Name))
+                .Concat(m.Players.Where(p => p.SubOff is > 0).Select(p => (Minute: p.SubOff!.Value, On: false, p.Name)))
+                .GroupBy(x => x.Minute).OrderBy(g => g.Key)
+                .Select(g =>
+                {
+                    var sub = new CardSub { Minute = g.Key + "'" };
+                    sub.On.AddRange(g.Where(x => x.On).Select(x => x.Name));
+                    sub.Off.AddRange(g.Where(x => !x.On).Select(x => x.Name));
+                    return sub;
+                });
 
         /// <summary>Their scorers for the card: the goal list with minutes when there is one, else the
         /// names the match keeps (a name twice = two goals). Never a link — they aren't our players.</summary>
