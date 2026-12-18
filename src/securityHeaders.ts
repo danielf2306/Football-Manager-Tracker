@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction, RequestHandler } from 'express';
+import { storageConfigFromEnv } from './stadiumImageStorage.ts';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Minimal security headers — no helmet dependency.
@@ -9,7 +10,24 @@ import type { Request, Response, NextFunction, RequestHandler } from 'express';
    inline scripts + a hot-update style tag) keeps working locally.
    ────────────────────────────────────────────────────────────────────── */
 
-function buildCsp(isProd: boolean): string {
+/** Origin of the Supabase Storage project, when storage is configured.
+ *  Team crests and stadium photos that moved to Storage are served as a
+ *  302 redirect from this server to the bucket's public URL, and the CSP
+ *  is checked against the redirect target — without this origin in
+ *  img-src the browser blocks those images (broken-image placeholders),
+ *  while locally, with storage off, everything is served inline. */
+export function storageImgSrc(env: Record<string, string | undefined>): string | null {
+  const config = storageConfigFromEnv(env);
+  if (!config) return null;
+  try {
+    return new URL(config.url).origin;
+  } catch {
+    return null;
+  }
+}
+
+export function buildCsp(isProd: boolean, env: Record<string, string | undefined> = process.env): string {
+  const storageOrigin = storageImgSrc(env);
   const directives: Record<string, string> = {
     "default-src": "'self'",
     // Production assets are content-hashed external files. Dev needs inline
@@ -23,7 +41,7 @@ function buildCsp(isProd: boolean): string {
     // upload.wikimedia.org: the trophy picker shows Commons thumbnails
     // straight from Wikimedia, so browsing candidates costs no Render
     // bandwidth (the chosen one is then stored and served from 'self').
-    "img-src": "'self' data: blob: https://upload.wikimedia.org",
+    "img-src": `'self' data: blob: https://upload.wikimedia.org${storageOrigin ? ` ${storageOrigin}` : ''}`,
     "font-src": "'self' data:",
     "connect-src": isProd ? "'self'" : "'self' ws: wss:",
     "frame-ancestors": "'none'",
