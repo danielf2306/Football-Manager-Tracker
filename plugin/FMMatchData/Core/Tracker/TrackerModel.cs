@@ -128,6 +128,10 @@ namespace FMMatchData.Core.Tracker
         public List<CardBooking> AwayBookings { get; } = new();
         /// <summary>Our changes by minute, under our club (the other side's aren't stored): who came on
         /// and who went off at that minute — several names when more than one change was made then.</summary>
+        /// <summary>The match's star: FM's Player of the Match when the match keeps one (he may be theirs —
+        /// then no link), else our best-rated player. Detail = his rating; StarLabel says which.</summary>
+        public CardScorer? Star { get; set; }
+        public string? StarLabel { get; set; }
         public List<CardSub> HomeSubs { get; } = new();
         public List<CardSub> AwaySubs { get; } = new();
         public string Heading = "";

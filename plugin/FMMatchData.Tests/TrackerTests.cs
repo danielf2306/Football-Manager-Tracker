@@ -89,10 +89,11 @@ public class TrackerTests
         // Data → Missing data's own count for this save and season, as a link to that section.
         var link = p.Blocks[2];
         Assert.Equal(("link", "4 matches missing data →", "view:data/missing"), (link.Kind, link.Note, link.Open));
-        var after = p.Blocks[3].Lines;
         // Our scorers sit on the card, each opening his own page; the block below keeps the best player.
         Assert.Equal(new[] { ("Kani", "player:Kani"), ("Lavi", "player:Lavi") }, p.Blocks[0].Cards[0].AwayScorers.Select(x => (x.Name, x.Open!)).ToArray());
-        Assert.Equal(("Kani", "7.8", "Best of ours"), (after[0].Text, after[0].Value, after[0].Sub));
+        var star = p.Blocks[0].Cards[0];
+        Assert.Equal(("Kani", "7.8", "player:Kani", "Best of ours"), (star.Star!.Name, star.Star.Detail, star.Star.Open, star.StarLabel));
+        Assert.DoesNotContain(p.Blocks, b => b.Title == "From the last match");   // it lives on the card now
         // Everything that was below is still there.
         Assert.Equal("WDLW", p.Blocks.First(b => b.Kind == "form").Form);
         Assert.Equal(2, p.Blocks.First(b => b.Title == "Next matches").Lines.Count);
@@ -225,6 +226,22 @@ public class TrackerTests
         Assert.Empty(card.HomeSubs);                                        // the other side's changes aren't stored
         Assert.Equal(new[] { ("46'", "Sub Three", ""), ("60'", "Sub One", m.Players[0].Name), ("85'", "Sub Two", "Sub One") },
             card.AwaySubs.Select(x => (x.Minute, string.Join(",", x.On), string.Join(",", x.Off))).ToArray());
+    }
+
+    [Fact]
+    public void TheLastMatchCardNamesFmsPlayerOfTheMatchEvenWhenHeIsTheirs()
+    {
+        var h = Sample();
+        var m = h.Matches.First(x => x.Id == "m4");
+        m.Potm = "Høgh"; m.PotmRating = 9.1;
+        var card = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards[0];
+        Assert.Equal(("Høgh", "9.1", (string?)null, "Player of the match"), (card.Star!.Name, card.Star.Detail, card.Star.Open, card.StarLabel));
+
+        // Nobody rated and no POTM: no star, none made up.
+        m.Potm = null; m.PotmRating = null;
+        foreach (var pl in m.Players) pl.Rating = null;
+        card = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards[0];
+        Assert.Null(card.Star); Assert.Null(card.StarLabel);
     }
 
     [Fact]
