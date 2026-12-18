@@ -136,8 +136,8 @@ public class TrackerTests
         m.Stadium = "Sammy Ofer"; m.Attendance = 12345;
         h.Fixtures[0].Kickoff = "20:30"; h.Fixtures[0].Venue = "away";
         var cards = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards;
-        Assert.Equal(("Hapoel Haifa", "1 – 1", Club, "Draw", "muted"), (cards[0].Home, cards[0].Score, cards[0].Away, cards[0].Result, cards[0].Tone));
-        Assert.Equal("AET · pens 3–4", cards[0].Decided);                 // home first, like the score
+        Assert.Equal(("Hapoel Haifa", "1 – 1", Club, "Won on pens", "pos"), (cards[0].Home, cards[0].Score, cards[0].Away, cards[0].Result, cards[0].Tone));
+        Assert.Equal("AET · pens 3–4", cards[0].Decided);                 // home first, like the score — we, away, took it 4–3
         Assert.Equal(new[] { "Thu 10 Sep", "Ligat Ha'Al", "Sammy Ofer", "12,345 fans" }, cards[0].Meta);
         Assert.Equal(("Hapoel Haifa", Club, "Away"), (cards[1].Home, cards[1].Away, cards[1].Venue));
         Assert.Equal(new[] { "Thu 17 Sep", "20:30", "Ligat Ha'Al" }, cards[1].Meta);
@@ -282,6 +282,37 @@ public class TrackerTests
         f.Opponent = "Never Met FC";
         card = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards[1];
         Assert.Empty(card.Facts);
+    }
+
+    [Theory]
+    [InlineData("away", 4, 3, "Won on pens", "pos", "pens 3–4")]     // we were the away side: the label is ours, the score home first
+    [InlineData("home", 4, 3, "Won on pens", "pos", "pens 4–3")]
+    [InlineData("away", 2, 4, "Lost on pens", "neg", "pens 4–2")]
+    [InlineData("home", 2, 4, "Lost on pens", "neg", "pens 2–4")]
+    [InlineData("home", null, null, "Draw", "muted", null)]            // a plain draw
+    [InlineData("home", 4, null, "Draw", "muted", null)]               // one side of the shootout unknown
+    [InlineData("away", 3, 3, "Draw", "muted", "pens 3–3")]            // a tile that stopped short: no winner to name
+    public void ALevelScoreSettledOnPenaltiesSaysWhoWonFromOurSide(string venue, int? pensFor, int? pensAgainst, string label, string tone, string? decided)
+    {
+        var h = Sample();
+        var m = h.Matches.First(x => x.Id == "m4");
+        m.Venue = venue; m.GoalsFor = 1; m.GoalsAgainst = 1; m.ExtraTime = false; m.PensFor = pensFor; m.PensAgainst = pensAgainst;
+        var p = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12");
+        var card = p.Blocks[0].Cards[0];
+        Assert.Equal((label, tone, decided, "1 – 1"), (card.Result, card.Tone, card.Decided, card.Score));
+        // Wording only: the form strip and the season's tiles still count a draw.
+        Assert.EndsWith("D", p.Blocks.First(b => b.Kind == "snapshot").Form);
+        Assert.Equal("D", TrackerBuilder.ResultOf(m));
+    }
+
+    [Fact]
+    public void AShootoutNeverRewordsAMatchWonOrLostInPlay()
+    {
+        var h = Sample();
+        var m = h.Matches.First(x => x.Id == "m4");                       // 2-1 to us
+        m.PensFor = 1; m.PensAgainst = 5;                                 // stray shootout figures on a match that wasn't level
+        var card = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards[0];
+        Assert.Equal(("Win", "pos"), (card.Result, card.Tone));
     }
 
     [Fact]

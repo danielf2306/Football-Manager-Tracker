@@ -62,6 +62,8 @@ namespace FMMatchData
         private static bool _dash;
         /// <summary>The header's open list: "save" / "season", or null. Closed by any navigation.</summary>
         private static string? _picker;
+        /// <summary>The last-match card's "More details" (substitutions, team stats) is open.</summary>
+        private static bool _details;
         private static uint CardBg => _dash ? PlumCard : TileBg;
         private static uint Divider => _dash ? PlumLine : Line;
 
@@ -328,10 +330,10 @@ namespace FMMatchData
         private static void Close()
         {
             if (_overlay != null) GameUi.Detach(_overlay);
-            _overlay = null; _panel = null; _picker = null;
+            _overlay = null; _panel = null; _picker = null; _details = false;
         }
 
-        private static void Go(Action change) { _picker = null; change(); _dirty = true; }
+        private static void Go(Action change) { _picker = null; _details = false; change(); _dirty = true; }
 
         /// <summary>"view:&lt;tab&gt;/&lt;section&gt;" — a link to another section of the window.</summary>
         private static void GoView(string target)
@@ -950,6 +952,10 @@ namespace FMMatchData
                     GameUi.Add(card, bookings);
                 }
 
+                // Substitutions and team stats sit behind "More details" (closed by default, so the card
+                // stays short); they are built here and added under the star only while it is open.
+                var details = GameUi.El();
+
                 // Our changes under the bookings: the minute, who came on (green) and who went off (red).
                 if (c.HomeSubs.Count > 0 || c.AwaySubs.Count > 0)
                 {
@@ -993,7 +999,7 @@ namespace FMMatchData
                     GameUi.Px(spacer, "width", 28); GameUi.Shrink(spacer, 0);
                     GameUi.Add(subs, spacer);
                     GameUi.Add(subs, Changes(c.AwaySubs));
-                    GameUi.Add(card, subs);
+                    GameUi.Add(details, subs);
                 }
 
                 // Team stats, home value left and away value right of a thin split bar.
@@ -1039,7 +1045,7 @@ namespace FMMatchData
                         GameUi.Add(line, Value(st.Away, false));
                         GameUi.Add(stats, line);
                     }
-                    GameUi.Add(card, stats);
+                    GameUi.Add(details, stats);
                 }
 
                 // Facts under the board: label left, value right; a row with a link opens it.
@@ -1085,6 +1091,19 @@ namespace FMMatchData
                         GameUi.Add(line, rating);
                     }
                     GameUi.Add(card, line);
+                }
+
+                if (c.HomeSubs.Count > 0 || c.AwaySubs.Count > 0 || c.Stats.Count > 0)
+                {
+                    var toggle = Clickable(() => { _details = !_details; _dirty = true; });
+                    GameUi.Enum(toggle, "alignSelf", "Align", 2); // Center
+                    GameUi.Px(toggle, "marginTop", 10);
+                    GameUi.Pad(toggle, 4, 12);
+                    GameUi.Radius(toggle, 12);
+                    GameUi.Border(toggle, 1, PlumLine);
+                    GameUi.Add(toggle, Text(_details ? "Hide details" : "More details", 12, Tones.Muted, false, "sitext label-sm content-no-wrap"));
+                    GameUi.Add(card, toggle);
+                    if (_details) GameUi.Add(card, details);
                 }
 
                 // Footer, the same in both cards: a divider, what is known about the match, the action.

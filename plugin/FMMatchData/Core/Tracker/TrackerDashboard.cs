@@ -145,14 +145,18 @@ namespace FMMatchData.Core.Tracker
             if (m == null) return new MatchCard { Heading = "Last match", Empty = "No match played yet this season." };
             var home = m.Venue != "away";
             var result = ResultOf(m);
+            // A level score settled by a shootout with a winner: said from OUR side. The shootout is stored
+            // ours first (PensFor / PensAgainst), so this never depends on which side of the card we are on.
+            // Wording only — the match's result, the form and the table stay a draw.
+            var shootout = result == "D" && Decided.Pens(m) is { } pens && pens.For != pens.Against ? (pens.For > pens.Against ? "W" : "L") : null;
             var card = new MatchCard
             {
                 Heading = "Last match",
                 Home = home ? club : m.Opponent, Away = home ? m.Opponent : club,
                 Score = home ? $"{m.GoalsFor} – {m.GoalsAgainst}" : $"{m.GoalsAgainst} – {m.GoalsFor}",
                 Status = "Full time",
-                Result = result == "W" ? "Win" : result == "L" ? "Defeat" : "Draw",
-                Tone = ToneOf(result),
+                Result = shootout == "W" ? "Won on pens" : shootout == "L" ? "Lost on pens" : result == "W" ? "Win" : result == "L" ? "Defeat" : "Draw",
+                Tone = ToneOf(shootout ?? result),
                 Decided = Decided.Label(m, homeFirst: true),
                 Open = "match:" + m.Id, Button = "Match report →",
             };
