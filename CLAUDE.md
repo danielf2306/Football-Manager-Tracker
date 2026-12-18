@@ -110,7 +110,18 @@ integration suite, `src/saveBackup.test.ts`, that runs over HTTP on a real schem
 BACKUP_TEST_DATABASE_URL=postgres://…?sslmode=disable npm run test:backup`
 — it creates and drops its own databases there, never `DATABASE_URL`'s, and
 fails rather than fall back to SQLite. CI runs both. A full backup restores
-all or nothing (validated, then one transaction).
+all or nothing (validated, then one transaction). It carries every save, the
+rows that hang off none (a season with no spell — shown under the save whose
+current club it names, and exported with that save —, a move naming neither
+season nor save, players in no save, Hall of Fame rows of a club no save
+managed) and the app-wide records: preferences, stadiums, known clubs, and the
+names the user settled (`NAMED_TABLES`: team / stadium aliases, display and
+short names, home grounds, colours, opposition players, name resolutions …;
+real-world records, where the user's own figures beat research). A key the
+target already has stays as it is there. NOT in a backup: pictures (data URLs
+— past the 40 MB import cap; the plugin uploads FM's again) and the server's
+bookkeeping (`app_config`, `plugin_inbox`, `push_*`, `tracker_fixes`). A new
+table that holds user data needs a section here.
 
 ## Architecture
 

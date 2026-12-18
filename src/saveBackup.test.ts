@@ -128,6 +128,10 @@ async function seedSource(db: Db) {
   const reserve = await id(db, "INSERT INTO players (name, position) VALUES ('Reserve Keeper', 'GK')");
 
   const out: Record<string, number> = {};
+  out.injured = await id(db, "INSERT INTO players (name, position, fm_id) VALUES ('Injured Sub', 'CB', 9100)");
+  // In no save at all: a squad player who hasn't played, moved or been hurt.
+  const unused = await id(db, "INSERT INTO players (name, position, fm_id, birth_date) VALUES ('Unused Sub', 'CM', 9200, '2005-02-03')");
+  await db.run('INSERT INTO player_fm_aliases (fm_id, player_id) VALUES (9201, ?), (5513, ?)', unused, shared);
   const save = async (name: string, version: string, team: string, archived: number, league: string) => {
     const saveId = await id(db, 'INSERT INTO saves (name, game_version, is_archived) VALUES (?, ?, ?)', name, version, archived);
     const first = await id(db, 'INSERT INTO tenures (save_id, team_name, team_color) VALUES (?, ?, ?)', saveId, team, '#0a7a3b');
@@ -170,6 +174,11 @@ async function seedSource(db: Db) {
     // A move that names the save but no season, by a player who never played.
     await db.run("INSERT INTO player_transfers (player_id, season_id, transfer_type, club, save_id) VALUES (?, NULL, 'Loan Out', 'Hapoel Hadera', ?)", reserve, saveId);
     await db.run("INSERT INTO ai_texts (kind, ref_key, body) VALUES ('season_article', ?, ?)", `${season}:he`, `Column for ${name}`);
+    await db.run("INSERT INTO upcoming_fixtures (season_id, match_date, opponent, venue, competition, kickoff) VALUES (?, '2026-09-05', 'Beitar Jerusalem', 'away', ?, '20:30')", season, league);
+    await db.run("INSERT INTO save_rivals (save_id, club_name, team_name) VALUES (?, 'Hapoel Tel Aviv', ?)", saveId, team);
+    await db.run("INSERT INTO player_save_full_names (save_id, player_name, full_name) VALUES (?, 'Dia Saba', ?)", saveId, `Dia Saba of ${name}`);
+    // Injured without ever playing: he is in the backup only through this row.
+    await db.run("INSERT INTO player_injuries (save_id, fm_id, player_id, name, description, since, expected_return) VALUES (?, 9100, ?, 'Injured Sub', 'Pulled hamstring', '2026-08-20', '2026-09-20')", saveId, out.injured);
     return saveId;
   };
   await save('Haifa Career', 'FM27', 'Maccabi Haifa', 0, 'Ligat Ha\'Al');
@@ -182,6 +191,31 @@ async function seedSource(db: Db) {
   await db.run("INSERT INTO stadiums (name, city, country, capacity, team_name, rw_wins, rw_notes, is_user_edited) VALUES ('Backup Park', 'Backup City', 'Israel', 12345, 'Backup United', 7, 'Our own ground', 1)");
   await db.run("INSERT INTO known_clubs (name, league, country) VALUES ('Backup United', 'Premier League', 'England')");
   await db.run("INSERT INTO hall_of_fame (team_name, category, player_name, value, numeric_value) VALUES ('Backup United', 'top_scorer', 'Dia Saba', '31 goals', 31)");
+  // A club no save of the backup managed.
+  await db.run("INSERT INTO hall_of_fame (team_name, category, player_name, value, numeric_value) VALUES ('Nobody FC', 'top_scorer', 'Old Hero', '99 goals', 99)");
+
+  // A season with no spell: the app shows it under the save whose current
+  // club it names. It has a match, a scorer, a table rule and a next match.
+  const loose = await id(db, "INSERT INTO seasons (name, team_name, tenure_id, league_name) VALUES ('2019/20', 'Maccabi Haifa', NULL, 'Ligat Ha''Al')");
+  const lm = await id(db, "INSERT INTO matches (season_id, opponent, competition, goals_for, goals_against, match_date) VALUES (?, 'Bnei Yehuda', 'Ligat Ha''Al', 1, 0, '2019-09-01')", loose);
+  await db.run('INSERT INTO match_player_stats (match_id, player_id, goals, rating) VALUES (?, ?, 1, 7.7)', lm, winger);
+  await db.run("INSERT INTO season_league_qualifications (season_id, position, competition) VALUES (?, 1, 'Champions League')", loose);
+  await db.run("INSERT INTO player_transfers (player_id, season_id, transfer_type, club) VALUES (?, ?, 'Bought', 'Anderlecht')", winger, loose);
+  // A move that names neither a season nor a save.
+  await db.run("INSERT INTO player_transfers (player_id, transfer_type, club) VALUES (?, 'Free', 'Old Club')", keeper);
+
+  await db.run("INSERT INTO team_aliases (alias, canonical) VALUES ('Backup Utd', 'Backup United')");
+  await db.run("INSERT INTO stadium_aliases (alias, canonical) VALUES ('Backup Pk', 'Backup Park')");
+  await db.run("INSERT INTO stadium_merge_decisions (pair_key, name_a, name_b) VALUES ('backup park|other park', 'Backup Park', 'Other Park')");
+  await db.run("INSERT INTO team_display_names (team_name, display_name) VALUES ('Backup United', 'The Backups')");
+  await db.run("INSERT INTO team_short_names (team_name, short_name) VALUES ('Backup United', 'BKU')");
+  await db.run("INSERT INTO team_home_stadiums (team_name, stadium_name) VALUES ('Backup United', 'Backup Park')");
+  await db.run("INSERT INTO team_color_overrides (team_name, primary_hex, secondary_hex) VALUES ('Backup United', '#112233', NULL)");
+  await db.run("INSERT INTO team_alternate_stadiums (team_name, stadium_name, note) VALUES ('Backup United', 'Second Park', 'cup ties')");
+  await db.run("INSERT INTO opposition_players (team_name, player_name, position, note) VALUES ('Hapoel Tel Aviv', 'E. Zahavi', 'ST', 'always scores')");
+  await db.run("INSERT INTO competition_meta (competition, fm_id) VALUES ('Backup Cup', '424242')");
+  await db.run("INSERT INTO player_name_resolutions (ocr_name, resolved_name) VALUES ('D. Sabba', 'Dia Saba')");
+  await db.run("INSERT INTO real_h2h (team_name, opponent, played, wins, draws, losses, source_note, is_user_edited) VALUES ('Backup United', 'Rival FC', 10, 6, 2, 2, 'my own count', 1)");
 }
 
 /** Everything a backup restores, read through its links and with no ids — so
@@ -233,13 +267,44 @@ async function contents(db: Db) {
     stadiums: await q('SELECT name, city, country, capacity, team_name, is_active, rw_wins, rw_notes, is_user_edited FROM stadiums ORDER BY name, city'),
     knownClubs: await q('SELECT name, league, country FROM known_clubs ORDER BY name'),
     hallOfFame: await q('SELECT team_name, category, player_name, value, numeric_value FROM hall_of_fame ORDER BY 1, 2, 3'),
+    fixtures: await q(`SELECT s.name AS save, se.name AS season, x.match_date, x.opponent, x.venue, x.competition, x.kickoff FROM upcoming_fixtures x ${season} ORDER BY 1, 3`),
+    rivals: await q('SELECT s.name AS save, x.club_name, x.manager_name, x.team_name FROM save_rivals x JOIN saves s ON s.id = x.save_id ORDER BY 1, 2'),
+    shownNames: await q('SELECT s.name AS save, x.player_name, x.full_name FROM player_save_full_names x JOIN saves s ON s.id = x.save_id ORDER BY 1, 2'),
+    injuries: await q(`SELECT s.name AS save, p.name AS player, x.name, x.description, x.since, x.expected_return, x.recovered
+                       FROM player_injuries x JOIN saves s ON s.id = x.save_id LEFT JOIN players p ON p.id = x.player_id ORDER BY 1, 3`),
+    fmAliases: await q('SELECT x.fm_id, p.name AS player FROM player_fm_aliases x JOIN players p ON p.id = x.player_id ORDER BY 1'),
+    // Rows hanging off no save: seasons with no spell and what they hold.
+    looseSeasons: await q('SELECT name, team_name, league_name FROM seasons WHERE tenure_id IS NULL ORDER BY 1'),
+    looseMatches: await q(`SELECT se.name AS season, m.opponent, m.goals_for, m.goals_against, p.name AS player, x.goals, x.rating
+                           FROM matches m JOIN seasons se ON se.id = m.season_id AND se.tenure_id IS NULL
+                           LEFT JOIN match_player_stats x ON x.match_id = m.id LEFT JOIN players p ON p.id = x.player_id ORDER BY 1, 2, 5`),
+    looseQualifications: await q(`SELECT se.name AS season, x.position, x.competition FROM season_league_qualifications x
+                                  JOIN seasons se ON se.id = x.season_id AND se.tenure_id IS NULL ORDER BY 1, 2`),
+    looseTransfers: await q(`SELECT p.name AS player, se.name AS season, x.transfer_type, x.club FROM player_transfers x
+                             JOIN players p ON p.id = x.player_id LEFT JOIN seasons se ON se.id = x.season_id WHERE x.save_id IS NULL ORDER BY 1, 4`),
+    teamAliases: await q('SELECT alias, canonical FROM team_aliases ORDER BY 1'),
+    stadiumAliases: await q('SELECT alias, canonical FROM stadium_aliases ORDER BY 1'),
+    mergeDecisions: await q('SELECT pair_key, name_a, name_b FROM stadium_merge_decisions ORDER BY 1'),
+    displayNames: await q('SELECT team_name, display_name FROM team_display_names ORDER BY 1'),
+    shortNames: await q('SELECT team_name, short_name FROM team_short_names ORDER BY 1'),
+    homeStadiums: await q('SELECT team_name, stadium_name FROM team_home_stadiums ORDER BY 1'),
+    colours: await q('SELECT team_name, primary_hex, secondary_hex FROM team_color_overrides ORDER BY 1'),
+    otherGrounds: await q('SELECT team_name, stadium_name, note FROM team_alternate_stadiums ORDER BY 1, 2'),
+    theirPlayers: await q('SELECT team_name, player_name, position, note FROM opposition_players ORDER BY 1, 2'),
+    competitionMeta: await q('SELECT competition, fm_id FROM competition_meta ORDER BY 1'),
+    nameResolutions: await q('SELECT ocr_name, resolved_name FROM player_name_resolutions ORDER BY 1'),
+    realH2h: await q('SELECT team_name, opponent, played, wins, draws, losses, source_note, is_user_edited FROM real_h2h ORDER BY 1, 2'),
   };
 }
 
 const TABLES = ['saves', 'tenures', 'seasons', 'players', 'matches', 'match_player_stats', 'match_goals', 'match_opposition_goals',
   'season_competitions', 'season_trophies', 'season_league_qualifications', 'team_season_qualifications',
   'team_historical_placements', 'hall_of_fame', 'player_transfers', 'league_table_snapshots', 'league_table_entries',
-  'knockout_brackets', 'knockout_ties', 'stadiums', 'known_clubs', 'preferences', 'ai_texts'];
+  'knockout_brackets', 'knockout_ties', 'stadiums', 'known_clubs', 'preferences', 'ai_texts',
+  'upcoming_fixtures', 'save_rivals', 'player_save_full_names', 'player_injuries', 'player_fm_aliases',
+  'team_aliases', 'stadium_aliases', 'stadium_merge_decisions', 'team_display_names', 'team_short_names',
+  'team_home_stadiums', 'team_color_overrides', 'team_alternate_stadiums', 'opposition_players',
+  'competition_meta', 'player_name_resolutions', 'real_h2h'];
 /** Every row of every table a restore writes to, ids included. */
 async function everyRow(db: Db) {
   const out: Record<string, unknown[]> = {};
@@ -262,6 +327,10 @@ async function targetWithData(): Promise<Db> {
   await db.run("INSERT INTO season_league_qualifications (season_id, position, competition) VALUES (?, 1, 'Champions League')", season);
   await db.run("INSERT INTO preferences (key, value, updated_at) VALUES ('section-order', ?, '2026-01-01 00:00:00')", JSON.stringify(['table', 'form']));
   await db.run("INSERT INTO preferences (key, value) VALUES ('local-only-pref', 'stays')");
+  // Keys the backup also has: the target's stay — except a real-world record
+  // that is research here and the user's own figures in the backup.
+  await db.run("INSERT INTO team_short_names (team_name, short_name) VALUES ('Backup United', 'LOCAL')");
+  await db.run("INSERT INTO real_h2h (team_name, opponent, played, wins, draws, losses, source_note, is_user_edited) VALUES ('Backup United', 'Rival FC', 3, 1, 1, 1, 'research', 0)");
   return db;
 }
 
@@ -285,7 +354,7 @@ describe('full backup: export → import into a clean database', () => {
     const target = await freshDb();
     const base = await serve(() => target);
     const result = await post(base, payload);
-    expect(result).toEqual({ status: 200, body: { success: true, saveId: expect.anything(), saves: 2, seasons: 2, matches: 4 } });
+    expect(result).toEqual({ status: 200, body: { success: true, saveId: expect.anything(), saves: 2, seasons: 3, matches: 5 } });
     expect(await imports(base)).toBe(1);
 
     const [was, is] = [await contents(source), await contents(target)];
@@ -318,11 +387,39 @@ describe('full backup: export → import into a clean database', () => {
     ]);
     expect(is.transfers).toContainEqual(expect.objectContaining({ save: 'Second Career', player: 'Reserve Keeper', season: null, transfer_type: 'Loan Out' }));
 
+    // What a backup used to leave behind.
+    expect(is.looseSeasons).toEqual([{ name: '2019/20', team_name: 'Maccabi Haifa', league_name: "Ligat Ha'Al" }]);
+    expect(is.looseMatches).toEqual([{ season: '2019/20', opponent: 'Bnei Yehuda', goals_for: 1, goals_against: 0, player: 'Kenny Saief', goals: 1, rating: 7.7 }]);
+    expect(is.looseQualifications).toEqual([{ season: '2019/20', position: 1, competition: 'Champions League' }]);
+    expect(is.looseTransfers).toEqual([
+      { player: 'Kenny Saief', season: '2019/20', transfer_type: 'Bought', club: 'Anderlecht' },
+      { player: 'Omri Glazer', season: null, transfer_type: 'Free', club: 'Old Club' },
+    ]);
+    expect(is.players.find((p: any) => p.name === 'Unused Sub')).toMatchObject({ position: 'CM', birth_date: '2005-02-03' });
+    expect(is.fmAliases.map((a: any) => [Number(a.fm_id), a.player])).toEqual([[5513, 'Dia Saba'], [9201, 'Unused Sub']]);
+    expect(is.injuries).toHaveLength(2);
+    expect(is.injuries[0]).toMatchObject({ save: 'Haifa Career', player: 'Injured Sub', description: 'Pulled hamstring', expected_return: '2026-09-20' });
+    expect(is.fixtures).toHaveLength(2);
+    expect(is.fixtures[1]).toEqual({ save: 'Second Career', season: '2026/27', match_date: '2026-09-05', opponent: 'Beitar Jerusalem', venue: 'away', competition: 'Premier League', kickoff: '20:30' });
+    expect(is.rivals).toEqual([
+      { save: 'Haifa Career', club_name: 'Hapoel Tel Aviv', manager_name: null, team_name: 'Maccabi Haifa' },
+      { save: 'Second Career', club_name: 'Hapoel Tel Aviv', manager_name: null, team_name: 'Backup United' },
+    ]);
+    expect(is.shownNames).toContainEqual({ save: 'Second Career', player_name: 'Dia Saba', full_name: 'Dia Saba of Second Career' });
+    expect(is.hallOfFame).toContainEqual(expect.objectContaining({ team_name: 'Nobody FC', player_name: 'Old Hero' }));
+    expect(is.shortNames).toContainEqual({ team_name: 'Backup United', short_name: 'BKU' });
+    expect(is.teamAliases).toContainEqual({ alias: 'Backup Utd', canonical: 'Backup United' });
+    expect(is.otherGrounds).toContainEqual({ team_name: 'Backup United', stadium_name: 'Second Park', note: 'cup ties' });
+    expect(is.realH2h).toContainEqual(expect.objectContaining({ team_name: 'Backup United', opponent: 'Rival FC', played: 10, is_user_edited: 1 }));
+    for (const k of ['stadiumAliases', 'mergeDecisions', 'displayNames', 'homeStadiums', 'colours', 'theirPlayers', 'competitionMeta', 'nameResolutions'] as const) {
+      expect(is[k].length).toBeGreaterThan(0);
+    }
+
     // The links really were remapped: the target's ids aren't the source's.
     const sourceSeasonIds = (await source.all('SELECT DISTINCT season_id FROM season_league_qualifications')).map((r) => r.season_id);
     const targetSeasonIds = (await target.all('SELECT DISTINCT season_id FROM season_league_qualifications')).map((r) => r.season_id);
-    expect(targetSeasonIds).toHaveLength(2);
-    expect(sourceSeasonIds).toHaveLength(2);
+    expect(targetSeasonIds).toHaveLength(3);
+    expect(sourceSeasonIds).toHaveLength(3);
     expect(sourceSeasonIds.some((s) => targetSeasonIds.includes(s))).toBe(false);
   }, 120_000);
 });
@@ -353,13 +450,22 @@ describe('full backup: all or nothing', () => {
     expect(await imports(base)).toBe(0);
 
     db = target;
-    expect(await post(base, payload)).toMatchObject({ status: 200, body: { success: true, saves: 2, seasons: 2, matches: 4 } });
+    expect(await post(base, payload)).toMatchObject({ status: 200, body: { success: true, saves: 2, seasons: 3, matches: 5 } });
     const after = await contents(target);
     expect(after.saves.map((s: any) => s.name)).toEqual(['Already Here', 'Haifa Career', 'Second Career']);
     expect(after.seasons).toHaveLength(3);
     expect(after.matches).toHaveLength(5);
     expect(after.playerStats).toHaveLength(9);
     expect(after.goals).toHaveLength(6);
+    expect(after.looseSeasons).toHaveLength(1);
+    expect(after.looseMatches).toHaveLength(1);
+    expect(after.injuries).toHaveLength(2);
+    expect(after.rivals).toHaveLength(2);
+    expect(after.fmAliases).toHaveLength(2);
+    expect(after.otherGrounds).toHaveLength(1);
+    // The target's own short name stays; the user's own record beats research.
+    expect(after.shortNames).toEqual([{ team_name: 'Backup United', short_name: 'LOCAL' }]);
+    expect(after.realH2h.filter((r: any) => r.opponent === 'Rival FC')).toEqual([expect.objectContaining({ played: 10, wins: 6, source_note: 'my own count', is_user_edited: 1 })]);
     expect(after.leagueQualifications).toHaveLength(5);
     expect(after.teamQualifications).toHaveLength(4);
     expect(after.transfers).toHaveLength(4);
@@ -391,6 +497,9 @@ describe('full backup: all or nothing', () => {
       ['has no name', bad((p) => { p.saves[1].name = ''; })],
       ['has no position', bad((p) => { p.season_league_qualifications[0].position = null; })],
       ['appears twice', bad((p) => { p.saves[1].id = p.saves[0].id; })],
+      ['team_aliases[0] has no canonical', bad((p) => { p.team_aliases[0].canonical = ''; })],
+      ['names no club or manager', bad((p) => { p.save_rivals[0].club_name = null; })],
+      ['"player_injuries" is not a list', bad((p) => { p.player_injuries = 'none'; })],
     ];
     const base = await serve(() => target);
     for (const [message, p] of cases) {
@@ -407,7 +516,8 @@ describe('full backup: all or nothing', () => {
 describe('older files', () => {
   it('imports a full backup with no version and none of the later sections', async () => {
     for (const k of ['version', 'preferences', 'season_league_qualifications', 'team_season_qualifications', 'stadiums', 'known_clubs',
-      'match_opposition_goals', 'player_transfers', 'knockout_brackets', 'ai_texts']) expect(legacyBackup).not.toHaveProperty(k);
+      'match_opposition_goals', 'player_transfers', 'knockout_brackets', 'ai_texts', 'upcoming_fixtures', 'save_rivals',
+      'player_injuries', 'player_fm_aliases', 'team_aliases', 'real_h2h']) expect(legacyBackup).not.toHaveProperty(k);
     const target = await targetWithData();
     const before = await contents(target);
     expect(await post(await serve(() => target), legacyBackup)).toMatchObject({ status: 200, body: { saves: 1, seasons: 1, matches: 1 } });
@@ -418,7 +528,8 @@ describe('older files', () => {
       .toEqual([['Legacy Keeper', 0, 6.9], ['Legacy Striker', 2, 8.4]]);
     expect(after.goals.filter((g: any) => g.save === 'Legacy Career').map((g: any) => [g.scorer, g.minute, g.is_penalty])).toEqual([['Legacy Striker', 12, 0], ['Legacy Striker', 77, 1]]);
     // Sections the file doesn't have leave the target's own as they were.
-    for (const k of ['preferences', 'leagueQualifications', 'teamQualifications', 'stadiums', 'knownClubs'] as const) expect(after[k]).toEqual(before[k]);
+    for (const k of ['preferences', 'leagueQualifications', 'teamQualifications', 'stadiums', 'knownClubs', 'rivals', 'injuries',
+      'fmAliases', 'shortNames', 'realH2h', 'looseSeasons'] as const) expect(after[k]).toEqual(before[k]);
   }, 120_000);
 
   it('still imports a single-save file, renaming a save whose name is taken', async () => {
@@ -459,12 +570,31 @@ describe('one save: export → import', () => {
     expect(await post(await serve(() => target), file)).toMatchObject({ status: 200, body: { success: true, seasons: 1, matches: 2 } });
     const [was, is] = [await contents(source), await contents(target)];
     const mine = (rows: any[]) => rows.filter((r) => r.save === 'Second Career');
-    expect(is.saves.map((x: any) => x.name)).toEqual(['Second Career']);
-    // (Not `goals`: a save file carries only players with a row in a match,
-    // so an assister without one arrives as no assister — as it always has.)
-    for (const k of ['matches', 'playerStats', 'theirGoals', 'competitions', 'trophies', 'tables', 'knockouts'] as const) {
+    // The spell it was on comes with it (not simply its last one).
+    expect(is.saves.map((x: any) => [x.name, x.current_team])).toEqual([['Second Career', 'Backup United']]);
+    for (const k of ['matches', 'playerStats', 'goals', 'theirGoals', 'competitions', 'trophies', 'tables', 'knockouts',
+      'leagueQualifications', 'teamQualifications', 'transfers', 'fixtures', 'rivals', 'shownNames', 'injuries'] as const) {
       expect(is[k]).toEqual(mine(was[k]));
       expect(is[k].length).toBeGreaterThan(0);
     }
+    // An assister with no row of his own, and men who moved or were hurt without playing.
+    expect(is.goals[0]).toMatchObject({ scorer: 'Dia Saba', assister: 'Kenny Saief' });
+    expect(file.players.map((p: any) => p.name).sort()).toEqual(['Dia Saba', 'Injured Sub', 'Kenny Saief', 'Omri Glazer', 'Reserve Keeper']);
+    // App-wide records are not a save's to carry.
+    for (const k of ['preferences', 'stadiums', 'known_clubs', 'team_aliases', 'real_h2h']) expect(file).not.toHaveProperty(k);
+  }, 120_000);
+
+  it('takes a season with no spell along with the save whose club it names', async () => {
+    const base = await serve(() => source);
+    const saveId = (await source.get("SELECT id FROM saves WHERE name = 'Haifa Career'")).id;
+    const file = await (await fetch(`${base}/api/saves/${saveId}/export`)).json() as any;
+    expect(file.seasons.map((x: any) => x.name).sort()).toEqual(['2019/20', '2026/27']);
+    const other = await (await fetch(`${base}/api/saves/${(await source.get("SELECT id FROM saves WHERE name = 'Second Career'")).id}/export`)).json() as any;
+    expect(other.seasons.map((x: any) => x.name)).toEqual(['2026/27']);
+
+    const target = await freshDb();
+    expect(await post(await serve(() => target), file)).toMatchObject({ status: 200, body: { success: true, seasons: 2, matches: 3 } });
+    const [was, is] = [await contents(source), await contents(target)];
+    for (const k of ['looseSeasons', 'looseMatches', 'looseQualifications'] as const) expect(is[k]).toEqual(was[k]);
   }, 120_000);
 });
