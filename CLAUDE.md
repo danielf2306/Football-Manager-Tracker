@@ -1682,6 +1682,15 @@ insensitive key) — so the card, team page and report all find the meetings.
   `…/items<n>/<k>/Event/{EventType 1001 = match, MatchVenueShort,
   TeamOpponent/AbbreviatedName (tooltip = club), Competition/ShortName}`) is
   read by `parseSchedule` / `ScheduleParser` (no result, no kick-off).
+- **One competition, one spelling** (FM Match Data 0.33.5): a name that
+  differs from a known one only in case / accents / punctuation ("Ligat
+  ha'Al") is filed under the app's (`canonicalCompetition`,
+  `src/competitionNames.ts` — an alias, else the ONE known name with that
+  `competitionKey`; C# `Competitions.Key` over `competitions.json`'s
+  `known`). `normalizeCompetition` in server.ts uses it at every write and
+  `unifyCompetitionSpellings()` refiles stored rows at boot; the Tracker
+  re-normalises every match at load and each match the sync adds — its
+  Season review listed "Ligat ha'Al · 1 match" beside the league.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

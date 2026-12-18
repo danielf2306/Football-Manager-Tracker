@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { COMPETITION_NAME_MAP } from './competitionNames';
-import { CUP_COMPETITIONS } from './leagues';
+import { ALL_KNOWN_COMPETITIONS, CUP_COMPETITIONS, LEAGUE_FORMATS } from './leagues';
 import { EURO_SUMMER_QUALIFIER_MAP } from './competitionRules';
 
 // The in-game plugin (plugin/FMMatchData) files competitions the app's way
@@ -15,6 +15,7 @@ describe('the plugin\'s competitions.json', () => {
       names: COMPETITION_NAME_MAP,
       cups: [...CUP_COMPETITIONS].sort(),
       summerQualifiers: EURO_SUMMER_QUALIFIER_MAP,
+      known: [...new Set([...ALL_KNOWN_COMPETITIONS, ...Object.keys(LEAGUE_FORMATS)])].sort(),
     };
     if (process.env.UPDATE_GOLDEN === '1') writeFileSync(FILE, JSON.stringify(expected, null, 1) + '\n');
     expect(existsSync(FILE), 'UPDATE_GOLDEN=1 npx vitest run src/competitionNames.test.ts').toBe(true);

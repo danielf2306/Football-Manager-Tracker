@@ -21,6 +21,7 @@ namespace FMMatchData.Core
             [JsonPropertyName("names")] public Dictionary<string, string> Names { get; set; } = new();
             [JsonPropertyName("cups")] public List<string> Cups { get; set; } = new();
             [JsonPropertyName("summerQualifiers")] public Dictionary<string, string> SummerQualifiers { get; set; } = new();
+            [JsonPropertyName("known")] public List<string> Known { get; set; } = new();
         }
 
         private static File _data = new();
@@ -30,13 +31,41 @@ namespace FMMatchData.Core
         {
             _data = JsonSerializer.Deserialize<File>(json) ?? new File();
             _cups = new HashSet<string>(_data.Cups);
+            // Each key → the one app name it stands for (null when two share a key).
+            _byKey = new Dictionary<string, string?>();
+            void Add(string key, string target)
+            {
+                if (key.Length == 0) return;
+                if (_byKey.TryGetValue(key, out var had)) { if (had != target) _byKey[key] = null; }
+                else _byKey[key] = target;
+            }
+            foreach (var kv in _data.Names) { Add(Key(kv.Key), kv.Value); Add(Key(kv.Value), kv.Value); }
+            foreach (var k in _data.Known.Concat(_data.Cups)) Add(Key(k), k);
+        }
+
+        private static Dictionary<string, string?> _byKey = new();
+
+        /// <summary>competitionKey: case, accents and punctuation set aside ("Ligat ha'Al" = "Ligat Ha'Al").</summary>
+        public static string Key(string name)
+        {
+            var d = name.Normalize(System.Text.NormalizationForm.FormD);
+            var sb = new System.Text.StringBuilder(d.Length);
+            foreach (var ch in d)
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark) continue;
+                if (char.IsLetterOrDigit(ch)) sb.Append(char.ToLowerInvariant(ch));
+            }
+            return sb.ToString();
         }
 
         /// <summary>FM's (or a Hebrew) name → the app's; a European main stage between 15 Jun and 1 Sep → its qualifier.</summary>
         public static string Normalize(string name, string? date = null)
         {
             var t = name.Trim();
-            var mapped = _data.Names.TryGetValue(t, out var m) ? m : t;
+            // canonicalCompetition: an alias, else the one known name spelt the same but for
+            // case / punctuation ("Ligat ha'Al" → "Ligat Ha'Al").
+            var mapped = _data.Names.TryGetValue(t, out var m) ? m
+                : _byKey.TryGetValue(Key(t), out var k) && k != null ? k : t;
             return SummerQualifier(mapped, date);
         }
 
