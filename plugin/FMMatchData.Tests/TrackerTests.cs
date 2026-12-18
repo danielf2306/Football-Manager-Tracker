@@ -90,8 +90,9 @@ public class TrackerTests
         var link = p.Blocks[2];
         Assert.Equal(("link", "4 matches missing data →", "view:data/missing"), (link.Kind, link.Note, link.Open));
         var after = p.Blocks[3].Lines;
-        Assert.Equal(("Kani, Lavi", (string?)null), (after[0].Text, after[0].Open));   // our scorers: no link that would draw the opponent's crest
-        Assert.Equal(("Kani", "7.8", "Best of ours"), (after[1].Text, after[1].Value, after[1].Sub));
+        // Our scorers sit on the card, each opening his own page; the block below keeps the best player.
+        Assert.Equal(new[] { ("Kani", "player:Kani"), ("Lavi", "player:Lavi") }, p.Blocks[0].Cards[0].Scorers.Select(x => (x.Name, x.Open!)).ToArray());
+        Assert.Equal(("Kani", "7.8", "Best of ours"), (after[0].Text, after[0].Value, after[0].Sub));
         // Everything that was below is still there.
         Assert.Equal("WDLW", p.Blocks.First(b => b.Kind == "form").Form);
         Assert.Equal(2, p.Blocks.First(b => b.Title == "Next matches").Lines.Count);
@@ -139,6 +140,30 @@ public class TrackerTests
         Assert.Equal(new[] { "Thu 10 Sep", "Ligat Ha'Al", "Sammy Ofer", "12,345 fans" }, cards[0].Meta);
         Assert.Equal(("Hapoel Haifa", Club, "Away"), (cards[1].Home, cards[1].Away, cards[1].Venue));
         Assert.Equal(new[] { "Thu 17 Sep", "20:30", "Ligat Ha'Al" }, cards[1].Meta);
+    }
+
+    [Fact]
+    public void TheLastMatchCardNamesOurScorersFirstGoalFirst()
+    {
+        var h = Sample();
+        var m = h.Matches.First(x => x.Id == "m4");
+        var ours = m.Players[0].Name;
+        m.Goals = new List<StoredGoal>
+        {
+            new() { Scorer = ours, Minute = 70, Penalty = true },
+            new() { Scorer = "Their Back", Minute = 12, OwnGoal = true },
+            new() { Scorer = ours, Minute = 30 },
+            new() { Scorer = ours, Minute = 80, Missed = true },          // a missed penalty is no goal
+        };
+        var card = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards[0];
+        Assert.Equal(new[] { ("Their Back", "12' (og)", (string?)null), (ours, "30' 70' (pen)", "player:" + ours) },
+            card.Scorers.Select(s => (s.Name, s.Detail!, s.Open)).ToArray());
+
+        // No goal list: the players' own counts, and no minute is made up.
+        m.Goals = null; m.Players[0].Goals = 2;
+        card = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards[0];
+        var first = card.Scorers.First(s => s.Name == ours);
+        Assert.Equal(("×2", "player:" + ours), (first.Detail, first.Open));
     }
 
     [Fact]

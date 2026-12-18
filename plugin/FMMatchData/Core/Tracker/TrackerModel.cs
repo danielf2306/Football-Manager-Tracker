@@ -86,8 +86,19 @@ namespace FMMatchData.Core.Tracker
     /// (no Score). Home / Away are in the match's own order. Empty = the plain message drawn
     /// instead when there is no such match — then nothing else is set and nothing is clickable.
     /// </summary>
+    /// <summary>One of our scorers on the last-match card: his name, his minutes ("23' 67' (pen)", or "×2"
+    /// when no minute is known) and the page a click opens — null for an own goal by one of theirs.</summary>
+    public sealed class CardScorer
+    {
+        public string Name { get; set; } = "";
+        public string? Detail { get; set; }
+        public string? Open { get; set; }
+    }
+
     public sealed class MatchCard
     {
+        /// <summary>Our scorers in the match, first goal first (the last-match card only).</summary>
+        public List<CardScorer> Scorers { get; } = new();
         public string Heading = "";
         public string? Empty;
         public string Home = "", Away = "";

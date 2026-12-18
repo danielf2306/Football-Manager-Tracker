@@ -52,10 +52,7 @@ namespace FMMatchData.Core.Tracker
             if (last != null)
             {
                 var lines = new List<Line>();
-                // No "match:" link here: a row that opens a match is drawn with the opponent's crest,
-                // and these are our scorers.
-                var scorers = GoalLine(last);
-                if (scorers.Length > 0) lines.Add(new Line { Text = scorers, Sub = "Scorers" });
+                // Our scorers are on the last-match card, each beside his picture.
                 var best = last.Potm != null ? (Name: last.Potm, Rating: last.PotmRating)
                     : last.Players.Where(p => p.Rating is > 0).OrderByDescending(p => p.Rating).Select(p => (Name: p.Name, Rating: p.Rating)).FirstOrDefault();
                 if (!string.IsNullOrEmpty(best.Name))
@@ -175,7 +172,32 @@ namespace FMMatchData.Core.Tracker
                 DayDate(m.Date), m.Competition, m.Stadium,
                 m.Attendance is > 0 ? $"{m.Attendance.Value.ToString("N0", Inv)} fans" : null,
             }.Where(x => !string.IsNullOrEmpty(x) && x != "—")!);
+            card.Scorers.AddRange(CardScorers(m));
             return card;
+        }
+
+        /// <summary>Our scorers of a match for its card: the goal list when there is one (first goal
+        /// first, minutes beside the name), else the players' own goal counts.</summary>
+        private static IEnumerable<CardScorer> CardScorers(StoredMatch m)
+        {
+            string? Page(string name) => m.Players.Any(p => p.Name == name) ? "player:" + name : null;
+            if (m.Goals is { Count: > 0 })
+                return m.Goals.Where(g => !g.Missed && !string.IsNullOrEmpty(g.Scorer))
+                    .GroupBy(g => (g.Scorer, g.OwnGoal))
+                    .OrderBy(g => g.Min(x => x.Minute > 0 ? x.Minute : int.MaxValue))
+                    .Select(g =>
+                    {
+                        var minutes = string.Join(" ", g.OrderBy(x => x.Minute).Select(x => x.Minute > 0 ? $"{x.Minute}'{(x.Penalty ? " (pen)" : "")}" : (x.Penalty ? "(pen)" : "")).Where(x => x.Length > 0));
+                        var detail = minutes.Length > 0 ? minutes : g.Count() > 1 ? "×" + g.Count() : null;
+                        return new CardScorer
+                        {
+                            Name = g.Key.Scorer,
+                            Detail = g.Key.OwnGoal ? (detail == null ? "(og)" : detail + " (og)") : detail,
+                            Open = g.Key.OwnGoal ? null : Page(g.Key.Scorer),
+                        };
+                    });
+            return m.Players.Where(p => p.Goals > 0).OrderByDescending(p => p.Goals)
+                .Select(p => new CardScorer { Name = p.Name, Detail = p.Goals > 1 ? "×" + p.Goals : null, Open = "player:" + p.Name });
         }
 
         /// <summary>The right card: the first upcoming fixture — nothing it doesn't name is made up.</summary>
@@ -194,15 +216,6 @@ namespace FMMatchData.Core.Tracker
         }
 
         private static string Pts(int n) => n == 1 ? "1 pt" : $"{n} pts";
-
-        /// <summary>"Kani 12' 50' (pen), Lavi 88'" — from the goal list, else from the players' goal counts.</summary>
-        private static string GoalLine(StoredMatch m)
-        {
-            if (m.Goals is { Count: > 0 })
-                return string.Join(", ", m.Goals.Where(g => !g.Missed).GroupBy(g => g.OwnGoal ? g.Scorer + " (og)" : g.Scorer)
-                    .Select(g => g.Key + " " + string.Join(" ", g.OrderBy(x => x.Minute).Select(x => x.Minute > 0 ? $"{x.Minute}'{(x.Penalty ? " (pen)" : "")}" : (x.Penalty ? "(pen)" : "")).Where(x => x.Length > 0))).Select(s => s.Trim()));
-            return string.Join(", ", m.Players.Where(p => p.Goals > 0).OrderByDescending(p => p.Goals).Select(p => p.Goals > 1 ? $"{p.Name} ×{p.Goals}" : p.Name));
-        }
 
         // ── Squad → By nation ──────────────────────────────────────────
 
