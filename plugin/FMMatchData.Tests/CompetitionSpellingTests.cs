@@ -2,9 +2,9 @@ using FMMatchData.Core;
 using Xunit;
 
 /// <summary>canonicalCompetition (src/competitionNames.ts): a name spelt with another case is no new competition.</summary>
-public class CompetitionNameTests
+public class CompetitionSpellingTests
 {
-    public CompetitionNameTests() => ScreenGoldenTests.LoadCompetitions();
+    public CompetitionSpellingTests() => ScreenGoldenTests.LoadCompetitions();
 
     [Theory]
     [InlineData("Ligat ha'Al", "Ligat Ha'Al")]
