@@ -1213,5 +1213,28 @@
  "bracket": null,
  "squad": null,
  "transfers": null,
- "schedule": null
+ "schedule": {
+  "kind": "schedule",
+  "gameDate": "2027-05-19",
+  "fixtures": [
+   {
+    "date": "2027-05-19",
+    "opponent": "Hapoel Be'er-Sheva",
+    "venue": "neutral",
+    "competition": "Gvia HaMedina Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   },
+   {
+    "date": "2027-05-22",
+    "opponent": "Beitar Jerusalem",
+    "venue": "home",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   }
+  ]
+ }
 }

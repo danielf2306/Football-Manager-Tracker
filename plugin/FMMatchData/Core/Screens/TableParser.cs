@@ -63,7 +63,7 @@ namespace FMMatchData.Core.Screens
         private const RegexOptions O = RegexOptions.Compiled | RegexOptions.CultureInvariant;
         private static readonly Regex RxStage = new(@"/selectedstage/StageName$", O);
         private static readonly Regex RxComp26 = new(@"^(.*/Stages\d+/\d+/\d+)/comp/Name$", O);
-        private static readonly Regex RxComp27 = new(@"^(\./[0-9a-f]{32}[0-9A-F]+/\d+/\d+)/SpeakToVariables\d+/BindingVariables\d+/comp/Name$", O);
+        private static readonly Regex RxComp27 = new(@"^(\./[0-9a-f]{32}[0-9A-F]+/\d+/\d+)/SpeakToVariables\d+/BindingVariables\d+(?:/[0-9A-F]+){0,4}/comp/Name$", O);
         private static readonly Regex RxGroupName = new(@"^(.*/groups-list\d+/items0/\d+)(?:/\d+)?/row/StageName$", O);
         private static readonly Regex RxRow26 = new(@"^((.*/Stages\d+/\d+/\d+)/.*/(?:group-)?table\d+/Items)/([0-9A-F]+)/(.*)$", O);
         private static readonly Regex RxRow27 = new(@"^((\./[0-9a-f]{32}[0-9A-F]+/\d+/\d+)/.*/(?:group-)?table\d+/Items)/([0-9A-F]+)/(.*)$", O);
@@ -148,7 +148,7 @@ namespace FMMatchData.Core.Screens
         }
 
         private static readonly Regex RxStageComp = new(@"/Stages\d+/\d+/\d+/comp/Name$", O);
-        private static readonly Regex RxCardComp = new(@"^\./[0-9a-f]{32}[0-9A-F]+/\d+/\d+/SpeakToVariables\d+/BindingVariables\d+/comp/Name$", O);
+        private static readonly Regex RxCardComp = new(@"^\./[0-9a-f]{32}[0-9A-F]+/\d+/\d+/SpeakToVariables\d+/BindingVariables\d+(?:/[0-9A-F]+){0,4}/comp/Name$", O);
         private static readonly Regex RxTie26 = new(@"/Stages\d+/\d+/\d+/.*/StreamedObjectList\d+/items0/([0-9A-F]+)/(.*)$", O);
         private static readonly Regex RxTie27 = new(@"^(\./[0-9a-f]{32}[0-9A-F]+/\d+/\d+/SpeakToVariables\d+/.*)/items0/([0-9A-F]+)/(1/.*)$", O);
         private static readonly Regex RxSlot = new(@"^1/(\d+)/Team/Name$", O);

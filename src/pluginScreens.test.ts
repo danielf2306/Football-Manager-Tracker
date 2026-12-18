@@ -509,7 +509,34 @@ describe("FM 27.2.1's report (Maccabi Haifa 3-2 Hapoel Be'er-Sheva, State Cup, a
   });
 
   it('is kept by the line filter and read as a report', () => {
-    expect(parseScreen(lines.filter((l) => SCREEN_LINE_FILTER.test(l.path))).map((s) => s.kind)).toEqual(['match_report']);
+    // The home screen's calendar stays bound underneath: the schedule too.
+    expect(parseScreen(lines.filter((l) => SCREEN_LINE_FILTER.test(l.path))).map((s) => s.kind)).toEqual(['match_report', 'schedule']);
+  });
+});
+
+describe('FM 27.2.1 moved the competition and the schedule', () => {
+  it("names a table's competition from the card's new place", () => {
+    const t = parseLeagueTables(fixture('fm27-2721-table-ligat-haal'));
+    expect(t[0]).toMatchObject({ competition: "Ligat Ha'Al", stage: 'League Table' });
+    expect(t[0].rows[0]).toMatchObject({ team: 'Maccabi Haifa', played: 35, points: 82 });
+  });
+
+  it("names a cup round's competition from the card's new place", () => {
+    expect(parseKnockoutRound(fixture('fm27-2721-knockout-state-cup-semis'))).toMatchObject({ competition: 'Gvia HaMedina', stage: 'Semi Final' });
+  });
+
+  it("reads the Player Stats screen beside the report card bound under it", () => {
+    const kinds = parseScreen(fixture('fm27-2721-player-stats-beer-sheva').filter((l) => SCREEN_LINE_FILTER.test(l.path))).map((s) => s.kind);
+    expect(kinds).toContain('match_report');
+    expect(kinds).toContain('player_match_stats');
+  });
+
+  it("reads the home screen's week calendar as the schedule", () => {
+    const s = parseSchedule(fixture('fm27-2721-home-calendar').filter((l) => SCREEN_LINE_FILTER.test(l.path)))!;
+    expect(s.fixtures).toEqual([
+      { date: '2027-05-19', opponent: "Hapoel Be'er-Sheva", venue: 'neutral', competition: 'Gvia HaMedina Winner', kickoff: null, played: true, result: null },
+      { date: '2027-05-22', opponent: 'Beitar Jerusalem', venue: 'home', competition: 'Ligat TOTO Winner', kickoff: null, played: false, result: null },
+    ]);
   });
 });
 
