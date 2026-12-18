@@ -48,6 +48,12 @@ namespace FMMatchData.Core.Sync
         /// <summary>Squads: taken from the app for saves with none here, and handed to the app (0.32.0).</summary>
         [JsonPropertyName("squadsFromApp")] public int SquadsFromApp { get; set; }
         [JsonPropertyName("squadsHanded")] public int SquadsHanded { get; set; }
+        /// <summary>
+        /// This run only, never written to history.json: a Bridge was there and didn't take what it was
+        /// offered; and why history.json couldn't be written (null = it was, or there was nothing to write).
+        /// </summary>
+        [JsonIgnore] public bool HandoffFailed { get; set; }
+        [JsonIgnore] public string? LocalSaveError { get; set; }
     }
 
     /// <summary>An app save's squad (/api/plugin/export "squads", 0.32.0).</summary>
@@ -240,7 +246,7 @@ namespace FMMatchData.Core.Sync
                 var fp = Fingerprint(wire);
                 var line = LineOf(ours, string.Join(", ", missing));
                 rep.MissingInApp.Add(line);
-                if (sent.Contains(fp) && !SendAgain(h, fp, e.ExportedAt)) { line.What += " · sent before"; continue; }
+                if (sent.Contains(fp) && !SendAgain(h, fp, e.ExportedAt)) { line.What += " · handed to the Bridge before"; continue; }
                 res.ToApp.Add(new SyncSend { Key = fp, AppSaveId = appSave, Wire = wire });
             }
 
