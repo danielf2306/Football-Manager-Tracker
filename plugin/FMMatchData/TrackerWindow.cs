@@ -948,6 +948,52 @@ namespace FMMatchData
                     GameUi.Add(card, bookings);
                 }
 
+                // Our changes under the bookings: the minute, who came on (green) and who went off (red).
+                if (c.HomeSubs.Count > 0 || c.AwaySubs.Count > 0)
+                {
+                    var subs = GameUi.El();
+                    GameUi.Row(subs);
+                    GameUi.Px(subs, "marginTop", 8);
+                    object Changes(List<CardSub> list)
+                    {
+                        var col = GameUi.El();
+                        GameUi.Center(col);
+                        GameUi.Grow(col, 1); GameUi.Shrink(col, 1);
+                        GameUi.Px(col, "flexBasis", 0);
+                        foreach (var sub in list)
+                        {
+                            var line = GameUi.El();
+                            GameUi.Row(line); GameUi.Center(line); GameUi.JustifyCenter(line);
+                            GameUi.Enum(line, "flexWrap", "Wrap", 1);
+                            GameUi.Px(line, "marginTop", 3);
+                            GameUi.Add(line, Text(sub.Minute, 11, Tones.Muted, true, "sitext label-sm content-no-wrap"));
+                            void Part(List<string> names, uint colour, string word)
+                            {
+                                if (names.Count == 0) return;
+                                var dot = GameUi.El();
+                                GameUi.Px(dot, "width", 7); GameUi.Px(dot, "height", 7);
+                                GameUi.Radius(dot, 4);
+                                GameUi.Px(dot, "marginLeft", 7); GameUi.Px(dot, "marginRight", 4);
+                                GameUi.Shrink(dot, 0);
+                                GameUi.Bg(dot, colour);
+                                GameUi.Add(line, dot);
+                                // The word as well as the colour says which way he went.
+                                GameUi.Add(line, Text(word + " " + string.Join(", ", names), 11, Tones.Muted, false, "sitext label-sm content-no-wrap"));
+                            }
+                            Part(sub.On, Tones.Pos, "On");
+                            Part(sub.Off, Tones.Neg, "Off");
+                            GameUi.Add(col, line);
+                        }
+                        return col;
+                    }
+                    GameUi.Add(subs, Changes(c.HomeSubs));
+                    var spacer = GameUi.El();
+                    GameUi.Px(spacer, "width", 28); GameUi.Shrink(spacer, 0);
+                    GameUi.Add(subs, spacer);
+                    GameUi.Add(subs, Changes(c.AwaySubs));
+                    GameUi.Add(card, subs);
+                }
+
                 // Footer, the same in both cards: a divider, what is known about the match, the action.
                 var rule = GameUi.El();
                 GameUi.Px(rule, "height", 1);

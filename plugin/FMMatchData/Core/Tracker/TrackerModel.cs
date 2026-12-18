@@ -107,6 +107,14 @@ namespace FMMatchData.Core.Tracker
         public string? Open { get; set; }
     }
 
+    /// <summary>The changes of one minute on the last-match card.</summary>
+    public sealed class CardSub
+    {
+        public string Minute { get; set; } = "";
+        public List<string> On { get; } = new();
+        public List<string> Off { get; } = new();
+    }
+
     public sealed class MatchCard
     {
         /// <summary>Each side's scorers, first goal first, under its own club (the last-match card only).
@@ -118,6 +126,10 @@ namespace FMMatchData.Core.Tracker
         /// only reds are known.</summary>
         public List<CardBooking> HomeBookings { get; } = new();
         public List<CardBooking> AwayBookings { get; } = new();
+        /// <summary>Our changes by minute, under our club (the other side's aren't stored): who came on
+        /// and who went off at that minute — several names when more than one change was made then.</summary>
+        public List<CardSub> HomeSubs { get; } = new();
+        public List<CardSub> AwaySubs { get; } = new();
         public string Heading = "";
         public string? Empty;
         public string Home = "", Away = "";

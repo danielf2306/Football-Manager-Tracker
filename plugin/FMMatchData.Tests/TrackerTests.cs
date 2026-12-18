@@ -210,6 +210,24 @@ public class TrackerTests
     }
 
     [Fact]
+    public void TheLastMatchCardListsOurChangesByMinute()
+    {
+        var h = Sample();
+        var m = h.Matches.First(x => x.Id == "m4");                       // away: ours under the away club
+        var card = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards[0];
+        Assert.Empty(card.HomeSubs); Assert.Empty(card.AwaySubs);
+
+        m.Players[0].SubOff = 60;
+        m.Players.Add(new StoredPlayer { Name = "Sub One", SubOn = 60, SubOff = 85 });
+        m.Players.Add(new StoredPlayer { Name = "Sub Two", SubOn = 85 });
+        m.Players.Add(new StoredPlayer { Name = "Sub Three", SubOn = 46 });   // nobody stored as going off then
+        card = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards[0];
+        Assert.Empty(card.HomeSubs);                                        // the other side's changes aren't stored
+        Assert.Equal(new[] { ("46'", "Sub Three", ""), ("60'", "Sub One", m.Players[0].Name), ("85'", "Sub Two", "Sub One") },
+            card.AwaySubs.Select(x => (x.Minute, string.Join(",", x.On), string.Join(",", x.Off))).ToArray());
+    }
+
+    [Fact]
     public void TheDashboardShowsOnlyWhatIsKnown()
     {
         // No fixture, no table: a plain message, and the strip keeps the form without a made-up place.
