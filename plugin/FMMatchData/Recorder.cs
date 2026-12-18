@@ -45,7 +45,8 @@ namespace FMMatchData
                 var parsed = MatchParser.Parse(rec, date).Match;
                 var fixture = HeadToHead.LastFixture;
                 var competition = fixture.Competition.Length > 0 && ClubKey.Same(fixture.Opponent, parsed.Opponent) ? fixture.Competition
-                    : !string.IsNullOrEmpty(parsed.Competition) ? parsed.Competition : null;
+                    : !string.IsNullOrEmpty(parsed.Competition) ? parsed.Competition
+                    : Data.CompetitionOfFixture(date, parsed.Opponent);
 
                 var m = MatchMerge.FromWhistle(parsed, MatchParser.OurTeamName(rec) ?? HeadToHead.LastClub, competition, date);
                 if (m.Opponent.Length == 0) { Plugin.Log.LogWarning("Recorder: the opponent's name wasn't found in the commentary — match not stored"); return; }

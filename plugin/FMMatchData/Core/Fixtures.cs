@@ -76,6 +76,21 @@ namespace FMMatchData.Core
             return ($"Next up: {f.Opponent} ({where})", string.Join(" · ", new[] { f.Competition, when }.Where(x => !string.IsNullOrEmpty(x))), "pos");
         }
 
+        /// <summary>
+        /// 0.33.2: the competition of the stored fixture played on <paramref name="date"/> against
+        /// <paramref name="opponent"/> (any save; the whistle's full club name matches loosely) — FM
+        /// 27.2.1 binds no next opponent on Team Selection, so the recorder can't name it from there,
+        /// and a match with no competition is never sent to the app. Null when none, or two disagree.
+        /// </summary>
+        public static string? CompetitionOn(IEnumerable<StoredFixture> fixtures, string? date, string? opponent)
+        {
+            if (string.IsNullOrEmpty(date) || string.IsNullOrEmpty(opponent)) return null;
+            var comps = fixtures.Where(f => f.Date == date && !string.IsNullOrEmpty(f.Competition)
+                    && (ClubKey.Same(f.Opponent, opponent) || MatchMerge.LooselySameClub(f.Opponent, opponent)))
+                .Select(f => f.Competition!).Distinct().ToList();
+            return comps.Count == 1 ? comps[0] : null;
+        }
+
         /// <summary>The save's next match on or after the game date, if the schedule tile has been read.</summary>
         public static StoredFixture? Next(History h, string saveKey, string? today) =>
             h.Fixtures.Where(f => f.SaveKey == saveKey && (today == null || string.CompareOrdinal(f.Date, today) >= 0))

@@ -16,7 +16,7 @@ namespace FMTrackerBridge
     {
         public const string Guid = "com.fmstats.trackerbridge";
         public const string Name = "FM Tracker Bridge";
-        public const string Version = "0.14.1";
+        public const string Version = "0.14.2";
     }
 
     /// <summary>
@@ -163,7 +163,9 @@ namespace FMTrackerBridge
             ScreenCapture.AutoSend = _autoSend.Value && _recordMatches.Value && !string.IsNullOrWhiteSpace(_token.Value);
             ScreenCapture.SendOnKey = _sendOnKey.Value && !string.IsNullOrWhiteSpace(_token.Value);
             ScreenCapture.FromMatchData = _fromMatchData.Value && !string.IsNullOrWhiteSpace(_token.Value);
+            ScreenCapture.PendingFile = Path.Combine(dataDir, "pending-match.json");
             if (ScreenCapture.AutoSend || ScreenCapture.SendOnKey || ScreenCapture.FromMatchData) ScreenCapture.Install(harmony);
+            if (ScreenCapture.AutoSend) ScreenCapture.SendLeftOver();
             GameToasts.Enabled = _toasts.Value;
             GameToasts.Seconds = _toastSeconds.Value;
             if (_matchData.Value || _toasts.Value)

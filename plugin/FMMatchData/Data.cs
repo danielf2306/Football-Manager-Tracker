@@ -989,6 +989,20 @@ namespace FMMatchData
             return r;
         }
 
+        /// <summary>The competition of the stored fixture of that day against that club (Fixtures.CompetitionOn).</summary>
+        public static string? CompetitionOfFixture(string? date, string? opponent)
+        {
+            lock (Gate) return Fixtures.CompetitionOn(History.Fixtures, date, opponent);
+        }
+
+        /// <summary>0.33.2: the save's next fixture from the stored schedule — Team Selection names none since FM 27.2.1.</summary>
+        public static StoredFixture? NextFixture(string club, string? gameDate)
+        {
+            var save = SaveFor(club, gameDate, create: false);
+            if (save == null) return null;
+            lock (Gate) return Fixtures.Next(History, save.Key, gameDate ?? LastGameDay);
+        }
+
         public static PanelPair BuildPanel(string club, string opponent, string? venue, string? gameDate)
         {
             // Before a new career's first match no save fits yet: this save's view is empty.

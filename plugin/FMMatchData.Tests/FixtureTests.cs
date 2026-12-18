@@ -57,4 +57,20 @@ public class FixtureTests
         Assert.Equal("Kiryat-Shmona", Fixtures.Next(h, "s1", null)!.Opponent);
         Assert.Equal("Beitar Jerusalem", Fixtures.Next(h, "s2", null)!.Opponent);
     }
+
+    [Fact]
+    public void NamesAWhistleMatchsCompetitionFromTheStoredFixture()
+    {
+        var fx = new List<StoredFixture>
+        {
+            new() { SaveKey = "s1", Date = "2027-05-19", Opponent = "Hapoel Be'er-Sheva", Competition = "Ligat Ha'Al" },
+            new() { SaveKey = "s1", Date = "2027-05-22", Opponent = "Beitar Jerusalem", Competition = "Ligat Ha'Al" },
+            new() { SaveKey = "s1", Date = "2027-05-26", Opponent = "Ikhud Qalansawe", Competition = "State Cup" },
+        };
+        Assert.Equal("Ligat Ha'Al", Fixtures.CompetitionOn(fx, "2027-05-19", "Hapoel Be'er-Sheva"));
+        // The whistle's full club name matches loosely.
+        Assert.Equal("State Cup", Fixtures.CompetitionOn(fx, "2027-05-26", "Sport Club Ikhud Qalansawe"));
+        Assert.Null(Fixtures.CompetitionOn(fx, "2027-05-19", "Beitar Jerusalem"));
+        Assert.Null(Fixtures.CompetitionOn(fx, null, "Beitar Jerusalem"));
+    }
 }

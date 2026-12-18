@@ -13712,11 +13712,21 @@ pluginRouter.get('/inbox/:id', async (req, res) => {
 // active season.
 async function pluginPreMatch(req: express.Request): Promise<{ status: number; body: any }> {
   const src = req.query;
-  const opponent = typeof src.opponent === 'string' ? src.opponent.trim().slice(0, 120) : '';
-  if (!opponent) return { status: 400, body: { error: 'opponent required' } };
-  const venue = src.venue === 'home' || src.venue === 'away' || src.venue === 'neutral' ? String(src.venue) : null;
+  let opponent = typeof src.opponent === 'string' ? src.opponent.trim().slice(0, 120) : '';
+  let venue: string | null = src.venue === 'home' || src.venue === 'away' || src.venue === 'neutral' ? String(src.venue) : null;
   const target = await resolvePluginTarget({ save: typeof src.save === 'string' ? src.save : undefined }, req.headers['user-agent']);
   if ('error' in target) return { status: 409, body: { error: target.error } };
+  // FM 27.2.1 stopped binding the next opponent on Team Selection, so the
+  // panel can arrive without one: the season's next fixture (read from FM's
+  // schedule tile) stands in.
+  if (!opponent) {
+    const next = await db.get(
+      'SELECT opponent, venue FROM upcoming_fixtures WHERE season_id = ? ORDER BY match_date ASC, id ASC LIMIT 1', target.seasonId,
+    ) as { opponent: string; venue: string } | undefined;
+    if (!next?.opponent) return { status: 400, body: { error: "FM didn't name the next opponent and no next fixture is known yet — open your Schedule in FM once" } };
+    opponent = next.opponent;
+    if (!venue && (next.venue === 'home' || next.venue === 'away' || next.venue === 'neutral')) venue = next.venue;
+  }
   const data = await preMatchData(target.seasonId, opponent, venue);
   if (!data) return { status: 404, body: { error: 'Season not found' } };
   return {
