@@ -157,17 +157,66 @@ namespace FMTrackerBridge
                 name = BindPath.ValueAt(tree, path)?.Trim();
                 if (!string.IsNullOrEmpty(name)) break;
             }
+            // 0.14.2: FM 27.2.1 no longer binds them at the tree's root — look for them anywhere.
+            if (string.IsNullOrEmpty(name) || venue.Length == 0)
+            {
+                var (n, v) = SearchFixture(tree);
+                if (string.IsNullOrEmpty(name)) name = n;
+                if (venue.Length == 0) venue = v;
+            }
             if (string.IsNullOrEmpty(name)) name = FromTitleBar(venue);
-            if (string.IsNullOrEmpty(name)) return;
+            name = StripLink(name ?? "").Trim();
+            // Still none: ask anyway — the app answers with the save's next fixture (read from FM's schedule).
+            if (name.Length == 0 && !_noNameLogged)
+            {
+                _noNameLogged = true;
+                Plugin.Log.LogInfo("[match data] FM names no opponent on this Team Selection — the app's next fixture is used");
+            }
 
             var key = name + "|" + venue;
             if (key == _shownKey) return;
             _shownKey = key;
-            _opponent = name!;
+            _opponent = name;
             _venue = venue;
             _autoOpenedFor = false;
-            Plugin.Log.LogInfo($"[match data] Team Selection before {(venue == "away" ? "away at" : "a match against")} {name} — fetching the app's data");
+            Plugin.Log.LogInfo($"[match data] Team Selection before {(name.Length == 0 ? "the next fixture" : (venue == "away" ? "away at " : "a match against ") + name)} — fetching the app's data");
             Fetch();
+        }
+
+        private static bool _noNameLogged, _foundLogged;
+        private static DateTime _nextTreeSearch = DateTime.MinValue;
+
+        /// <summary>Any path in the tree naming the next opponent / venue (every 10 s at most).</summary>
+        private static (string? Name, string Venue) SearchFixture(object tree)
+        {
+            var now = DateTime.Now;
+            if (now < _nextTreeSearch) return (null, "");
+            _nextTreeSearch = now.AddSeconds(10);
+            try
+            {
+                var lines = BindingTreeDump.Collect(tree, p => p.EndsWith("NextMatchOpponent/Name", StringComparison.Ordinal)
+                    || p.EndsWith("NextMatchOpponent/LeagueTableName", StringComparison.Ordinal)
+                    || p.EndsWith("/NextMatchLocation", StringComparison.Ordinal));
+                string? name = null, path = null; var venue = "";
+                foreach (var l in lines)
+                {
+                    var i = l.IndexOf(" = ", StringComparison.Ordinal);
+                    if (i < 0) continue;
+                    var (p, v) = (l.Substring(0, i), l.Substring(i + 3).Trim());
+                    if (p.EndsWith("NextMatchLocation", StringComparison.Ordinal)) { if (venue.Length == 0) venue = v == "1" ? "home" : v == "2" ? "away" : ""; }
+                    else if (name == null && v.Length > 0) { name = v; path = p; }
+                }
+                if (name != null && !_foundLogged) { _foundLogged = true; Plugin.Log.LogInfo($"[match data] FM names the next opponent at {path}"); }
+                return (name, venue);
+            }
+            catch { return (null, ""); }
+        }
+
+        /// <summary>FM's linkable text ("AwAAACAx…==Hapoel Haifa") → the visible text.</summary>
+        private static string StripLink(string s)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(s, @"^[A-Za-z0-9+/]{16,}={0,2}(?=[^A-Za-z0-9+/=])(.*)$");
+            return m.Success ? m.Groups[1].Value : s;
         }
 
         /// <summary>FM's title bar reads "Home Club vs Away Club"; NextMatchLocation says which side is ours.</summary>
@@ -291,7 +340,7 @@ namespace FMTrackerBridge
             GameUi.Color(eyebrow, Tones.Accent);
             GameUi.Px(eyebrow, "fontSize", 11);
             GameUi.Add(titles, eyebrow);
-            var title = GameUi.Label(model?.Title ?? (_venue == "away" ? $"Away at {_opponent}" : $"vs {_opponent}"), "sitext thematic-lg global-text-primary");
+            var title = GameUi.Label(model?.Title ?? (_opponent.Length == 0 ? "Next match" : _venue == "away" ? $"Away at {_opponent}" : $"vs {_opponent}"), "sitext thematic-lg global-text-primary");
             GameUi.Px(title, "fontSize", 22);
             GameUi.Bold(title);
             GameUi.Add(titles, title);

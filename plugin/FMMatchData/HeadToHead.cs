@@ -169,9 +169,34 @@ namespace FMMatchData
                 name = BindPath.ValueAt(tree, path)?.Trim();
                 if (!string.IsNullOrEmpty(name)) break;
             }
+            // 0.33.2: FM 27.2.1 no longer binds them at the tree's root — look anywhere in the tree.
+            if (string.IsNullOrEmpty(name) || venue.Length == 0)
+            {
+                var (n, v) = SearchFixture(tree);
+                if (string.IsNullOrEmpty(name)) name = n;
+                if (venue.Length == 0) venue = v;
+            }
             var (ours, theirs) = FromTitleBar(venue);
             if (string.IsNullOrEmpty(name)) name = theirs;
-            if (string.IsNullOrEmpty(name)) return;
+            string? fixtureComp = null;
+            if (string.IsNullOrEmpty(name))
+            {
+                // Still none: the next fixture read from FM's schedule tile.
+                var dateNow = BindPath.ValueAt(tree, "game/CurrentGameDate") ?? BindPath.ValueAt(tree, "game/CurrentGameDay");
+                var dn = dateNow == null ? null : System.Text.RegularExpressions.Regex.Match(dateNow, @"Data1\s*=\s*(\d+)");
+                var today = dn != null && dn.Success ? MatchParser.DecodeGameDate(long.Parse(dn.Groups[1].Value)) : _gameDate;
+                var clubNow = BindPath.ValueAt(tree, "Human/Team/Name")?.Trim();
+                var next = Data.NextFixture(!string.IsNullOrEmpty(clubNow) ? StripLink(clubNow!) : _club, today);
+                if (next == null)
+                {
+                    if (!_noNameLogged) { _noNameLogged = true; Plugin.Log.LogInfo("[h2h] FM names no opponent on this Team Selection and no next fixture is stored yet — open your Schedule once"); }
+                    return;
+                }
+                if (!_noNameLogged) { _noNameLogged = true; Plugin.Log.LogInfo($"[h2h] FM names no opponent on this Team Selection — using the next fixture from the schedule ({next.Opponent}, {next.Date})"); }
+                name = next.Opponent;
+                if (venue.Length == 0) venue = next.Venue;
+                fixtureComp = next.Competition;
+            }
             var club = BindPath.ValueAt(tree, "Human/Team/Name")?.Trim();
             if (string.IsNullOrEmpty(club)) club = ours;
             if (!string.IsNullOrEmpty(club)) _club = StripLink(club!);
@@ -182,6 +207,7 @@ namespace FMMatchData
             var comp = BindPath.ValueAt(tree, "Human/Team/NextMatchCompetition/Name")
                 ?? BindPath.ValueAt(tree, "game/GameCurrentManager/Team/NextMatchCompetition/Name");
             if (!string.IsNullOrEmpty(comp)) _competition = StripLink(comp!);
+            else if (!string.IsNullOrEmpty(fixtureComp)) _competition = fixtureComp!;
             var date = BindPath.ValueAt(tree, "game/CurrentGameDate") ?? BindPath.ValueAt(tree, "game/CurrentGameDay");
             var dm = date == null ? null : System.Text.RegularExpressions.Regex.Match(date, @"Data1\s*=\s*(\d+)");
             if (dm != null && dm.Success) _gameDate = MatchParser.DecodeGameDate(long.Parse(dm.Groups[1].Value));
@@ -195,6 +221,35 @@ namespace FMMatchData
             _autoOpenedFor = false;
             Plugin.Log.LogInfo($"[h2h] Team Selection: {(_club.Length > 0 ? _club : "your club")} {(venue == "away" ? "away at" : "vs")} {name}{(_competition.Length > 0 ? $" ({_competition})" : "")}");
             Fetch();
+        }
+
+        private static bool _noNameLogged, _foundLogged;
+        private static DateTime _nextTreeSearch = DateTime.MinValue;
+
+        /// <summary>Any path in the tree naming the next opponent / venue (every 10 s at most).</summary>
+        private static (string? Name, string Venue) SearchFixture(object tree)
+        {
+            var now = DateTime.Now;
+            if (now < _nextTreeSearch) return (null, "");
+            _nextTreeSearch = now.AddSeconds(10);
+            try
+            {
+                var lines = BindPath.Collect(tree, p => p.EndsWith("NextMatchOpponent/Name", StringComparison.Ordinal)
+                    || p.EndsWith("NextMatchOpponent/LeagueTableName", StringComparison.Ordinal)
+                    || p.EndsWith("/NextMatchLocation", StringComparison.Ordinal));
+                string? name = null, path = null; var venue = "";
+                foreach (var l in lines)
+                {
+                    var i = l.IndexOf(" = ", StringComparison.Ordinal);
+                    if (i < 0) continue;
+                    var (p, v) = (l.Substring(0, i), l.Substring(i + 3).Trim());
+                    if (p.EndsWith("NextMatchLocation", StringComparison.Ordinal)) { if (venue.Length == 0) venue = v == "1" ? "home" : v == "2" ? "away" : ""; }
+                    else if (name == null && v.Length > 0) { name = v; path = p; }
+                }
+                if (name != null && !_foundLogged) { _foundLogged = true; Plugin.Log.LogInfo($"[h2h] FM names the next opponent at {path}"); }
+                return (name, venue);
+            }
+            catch { return (null, ""); }
         }
 
         /// <summary>FM's title bar reads "Home Club vs Away Club"; NextMatchLocation says which side is ours.</summary>

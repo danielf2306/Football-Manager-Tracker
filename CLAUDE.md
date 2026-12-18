@@ -1651,6 +1651,19 @@ insensitive key) — so the card, team page and report all find the meetings.
   a squad read; inbox kind `squad`, "Squad from the in-game Tracker"). The
   export's `squads` (`exportSquads`, from `plugin_squad:<saveId>`) gives a
   save with no squad in the Tracker the app's, never over its own.
+- **FM 27.2.1** (Bridge 0.14.2 / FM Match Data 0.33.2): Team Selection no
+  longer binds `Human/Team/NextMatchOpponent/*` at the tree's root, so both
+  pre-match panels had no opponent and `/api/plugin/pre-match` answered 400.
+  Both now search the whole tree for it (every 10 s at most, the path logged
+  once), FM Match Data then takes the stored next fixture
+  (`Data.NextFixture`), and the server answers a request without an opponent
+  with the season's next `upcoming_fixtures` row. The whistle recorder named
+  the competition from that screen too, and AppSync never sends a match
+  without one: it now falls back to that day's stored fixture
+  (`Fixtures.CompetitionOn`). The Bridge keeps the match waiting for its
+  report in `BepInEx/FMTrackerBridge/pending-match.json` and sends it at the
+  next start (`ScreenCapture.SendLeftOver`) — closing FM before the report
+  used to lose it.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

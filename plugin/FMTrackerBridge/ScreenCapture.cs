@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -169,6 +170,7 @@ namespace FMTrackerBridge
             Flush("the next match started before its report was opened");
             _follow = null; _reportSeen = null;
             _pending = new Pending { Match = match, HomeGoals = homeGoals, AwayGoals = awayGoals, Since = DateTime.UtcNow };
+            KeepPending(match);
             Plugin.Log.LogInfo("Match waiting for its Full-Time Report (ratings + team stats) before it is sent");
         }
 
@@ -181,7 +183,7 @@ namespace FMTrackerBridge
                 var lines = Collect(bindings);
                 MatchDto? match = null;
                 var p = _pending;
-                if (p != null && IsReportFor(lines, p)) { match = p.Match; _pending = null; }
+                if (p != null && IsReportFor(lines, p)) { match = p.Match; _pending = null; ForgetPending(); }
                 Send(lines, match, "key");
                 FollowFromKey(lines);
             }
@@ -209,7 +211,7 @@ namespace FMTrackerBridge
                 var rated = worth.Count(w => w.StartsWith("r:", StringComparison.Ordinal));
                 _reportSeen ??= now;
                 if (rated < EnoughRated && now - _reportSeen.Value < RatingsWait) return;
-                _pending = null; _reportSeen = null;
+                _pending = null; ForgetPending(); _reportSeen = null;
                 _follow = new Follow { HomeGoals = p.HomeGoals, AwayGoals = p.AwayGoals, Until = now + FollowFor };
                 foreach (var w in worth) _follow.Sent.Add(w);
                 Plugin.Log.LogInfo($"Report read with {rated} rated player(s) — watching it for more (ratings, substitutes, View Stats)");
@@ -245,7 +247,7 @@ namespace FMTrackerBridge
                     var p = _pending;
                     if (p != null && IsReportFor(lines, p))
                     {
-                        match = p.Match; _pending = null; _reportSeen = null;
+                        match = p.Match; _pending = null; ForgetPending(); _reportSeen = null;
                         _follow = new Follow { HomeGoals = p.HomeGoals, AwayGoals = p.AwayGoals, Until = now + FollowFor };
                         foreach (var w in Worth(lines)) _follow.Sent.Add(w);
                     }
@@ -326,9 +328,44 @@ namespace FMTrackerBridge
         {
             var p = _pending;
             if (p == null) return;
-            _pending = null;
+            _pending = null; ForgetPending();
             Plugin.Log.LogWarning($"Sending the match without ratings: {why}");
             MatchCapture.Report(p.Match);
+        }
+
+        /// <summary>0.14.2: the match waiting for its report is kept on disk — FM closed a minute
+        /// after the whistle used to lose it (it lived only in memory). The next start sends it.</summary>
+        internal static string PendingFile = "";
+
+        private static void KeepPending(MatchDto match)
+        {
+            if (PendingFile.Length == 0) return;
+            try { File.WriteAllText(PendingFile, System.Text.Json.JsonSerializer.Serialize(match, TrackerClient.Json)); }
+            catch (Exception e) { Plugin.Log.LogWarning("Couldn't keep the waiting match on disk: " + e.Message); }
+        }
+
+        private static void ForgetPending()
+        {
+            if (PendingFile.Length == 0) return;
+            try { if (File.Exists(PendingFile)) File.Delete(PendingFile); } catch { }
+        }
+
+        /// <summary>At load: a match recorded before FM last closed, its report never read — sent now (no ratings;
+        /// opening its report later fills them).</summary>
+        internal static void SendLeftOver()
+        {
+            if (PendingFile.Length == 0 || !File.Exists(PendingFile)) return;
+            try
+            {
+                var match = System.Text.Json.JsonSerializer.Deserialize<MatchDto>(File.ReadAllText(PendingFile), TrackerClient.Json);
+                if (match != null)
+                {
+                    Plugin.Log.LogInfo($"Sending the match recorded before FM closed: {match.MatchDate} vs {match.Opponent} {match.GoalsFor}-{match.GoalsAgainst}");
+                    MatchCapture.Report(match);
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("The match left from last time couldn't be read: " + e.Message); }
+            ForgetPending();
         }
 
         private static IntPtr Pointer(object o)
