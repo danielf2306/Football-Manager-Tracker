@@ -30,12 +30,20 @@ namespace FMMatchData
 
         private static string HistoryPath => Path.Combine(Folder, "history.json");
         private static readonly object Gate = new();
+        /// <summary>history.json's writer: snapshots taken under Gate, written outside it, never an older over a newer.</summary>
+        private static Core.Sync.HistoryFile? _file;
+        /// <summary>The sync with the app (Core/Sync/SyncCoordinator) over this history, its lock and file, and the Bridge's outbox.</summary>
+        private static Core.Sync.SyncCoordinator Coordinator => _sync ??= new Core.Sync.SyncCoordinator(
+            new Core.Sync.LocalHistory(() => History, Gate, _file ??= new Core.Sync.HistoryFile(HistoryPath)), new AppHandoff.Outbox());
+        private static Core.Sync.SyncCoordinator? _sync;
 
         public static void Load(string folder, string saveOverride, string gameVersion)
         {
             GameVersion = gameVersion;
             SaveOverride = saveOverride.Trim();
             Folder = Directory.CreateDirectory(folder).FullName;
+            _file = new Core.Sync.HistoryFile(HistoryPath);
+            _sync = null;
             Core.Images.ImageIndex.CapturedFolder = Path.Combine(Folder, "faces");
             try { History = Store.Load(HistoryPath); }
             catch (Exception e)
@@ -344,11 +352,14 @@ namespace FMMatchData
 
         public static void Persist()
         {
-            lock (Gate)
-            {
-                try { Store.Save(History, HistoryPath); }
-                catch (Exception e) { Plugin.Log.LogError("history.json couldn't be written: " + e.Message); }
-            }
+            // Serialized under the lock, written outside it (unless the caller holds it) — through the
+            // one HistoryFile, so this and the sync's write can't put an older history over a newer.
+            var file = _file ??= new Core.Sync.HistoryFile(HistoryPath);
+            Core.Sync.HistorySnapshot snapshot;
+            try { lock (Gate) snapshot = file.Capture(History); }
+            catch (Exception e) { Plugin.Log.LogError("history.json couldn't be written: " + e.Message); return; }
+            try { file.Write(snapshot); }
+            catch (Exception e) { Plugin.Log.LogError("history.json couldn't be written: " + e.Message); }
         }
 
         /// <summary>A match recorded at the final whistle, filed under its save; false when already stored.</summary>
@@ -620,7 +631,7 @@ namespace FMMatchData
             if (results.Count > 0 || (handed && forApp.Count > 0)) Persist();
             foreach (var r in results)
                 Plugin.Log.LogInfo($"[save] {(r.Created ? "added" : "filled")} {Line(r.Match)}{(r.Created ? "" : ": " + string.Join(", ", r.Filled))}");
-            var app = forApp.Count == 0 ? "" : handed ? $"; {forApp.Count} sent to the app" : "; not sent to the app (FMTrackerBridge 0.13.0+ isn't here)";
+            var app = forApp.Count == 0 ? "" : handed ? $"; {forApp.Count} handed to FMTrackerBridge for the app" : "; nothing handed over for the app (FMTrackerBridge 0.13.0+ isn't here)";
             Plugin.Log.LogInfo($"[save] filled from the save: {created} added, {filled} completed{app}");
             if (results.Count == 0)
                 return new Core.Tracker.ActionResult { Message = "Nothing to fill — the history already has what the save holds" + app, Tone = "muted" };
@@ -637,66 +648,23 @@ namespace FMMatchData
         /// </summary>
         public static void SyncWithApp(string json)
         {
-            AppExport? export;
-            try { export = System.Text.Json.JsonSerializer.Deserialize<AppExport>(json, Store.Json); }
-            catch (Exception e) { Plugin.Log.LogWarning("[sync] the app's history couldn't be read: " + e.Message); return; }
-            if (export == null) return;
-            Core.Sync.AppSync.Result r;
-            bool handed = false, fixesOut = false, bridge, asked;
-            lock (Gate)
+            var o = Coordinator.Sync(json);
+            if (!o.Read)
             {
-                r = Core.Sync.AppSync.Run(History, export, DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
-                if (r.Changed) ManagerFill.Apply(History);
-                bridge = AppHandoff.BridgeHere();
-                if (r.ToApp.Count > 0 && bridge)
-                {
-                    handed = AppHandoff.PublishTrackerMatches(r.ToApp);
-                    if (handed) Core.Sync.AppSync.MarkSent(History, r.ToApp.Select(x => x.Key), export.ExportedAt);
-                }
-                var fixesHanded = false;
-                if (r.FixesToApp.Count > 0 && bridge)
-                {
-                    fixesHanded = AppHandoff.PublishTrackerFixes(r.FixesToApp);
-                    if (fixesHanded) Core.Sync.TrackerFixes.MarkSent(History, r.FixesToApp.SelectMany(x => x.Fixes), export.ExportedAt);
-                }
-                r.Report.FixesHanded = fixesHanded ? r.FixesToApp.Sum(x => x.Fixes.Count) : 0;
-                if (r.SquadsToApp.Count > 0 && bridge && AppHandoff.PublishTrackerSquads(r.SquadsToApp))
-                {
-                    foreach (var x in r.SquadsToApp) History.AppSync.SquadsSent[x.SaveKey] = x.Key;
-                    r.Report.SquadsHanded = r.SquadsToApp.Count;
-                    fixesOut = true;
-                }
-                if (fixesHanded) fixesOut = true;
-                r.Report.Bridge = bridge;
-                r.Report.Handed = handed ? r.ToApp.Count : 0;
-                History.AppSync.Last = r.Report;
-                asked = History.AppSync.RequestedAt != null;
-                History.AppSync.RequestedAt = null;
+                if (o.ReadError != null) Plugin.Log.LogWarning("[sync] the app's history couldn't be read: " + o.ReadError);
+                return;
             }
-            if (r.Changed || handed || fixesOut || asked) Persist();
-            var rep = r.Report;
-            var parts = new List<string>();
-            if (rep.FromApp.Count > 0) parts.Add($"{rep.FromApp.Count} match{(rep.FromApp.Count == 1 ? "" : "es")} from the app");
-            if (rep.ProfilesFromApp > 0) parts.Add($"{rep.ProfilesFromApp} player detail{(rep.ProfilesFromApp == 1 ? "" : "s")} from the app");
-            if (rep.TablesFromApp > 0) parts.Add($"{rep.TablesFromApp} table{(rep.TablesFromApp == 1 ? "" : "s")} from the app");
-            if (rep.Handed > 0) parts.Add($"{rep.Handed} sent to the app");
-            if (rep.FixesHanded > 0) parts.Add($"{rep.FixesHanded} fix{(rep.FixesHanded == 1 ? "" : "es")} sent to the app");
-            if (rep.SquadsHanded > 0) parts.Add($"{rep.SquadsHanded} squad{(rep.SquadsHanded == 1 ? "" : "s")} sent to the app");
-            if (rep.SquadsFromApp > 0) parts.Add($"{rep.SquadsFromApp} squad{(rep.SquadsFromApp == 1 ? "" : "s")} from the app");
-            if (rep.FixesConfirmed > 0) parts.Add($"{rep.FixesConfirmed} fix{(rep.FixesConfirmed == 1 ? "" : "es")} applied in the app");
-            Plugin.Log.LogInfo($"[sync] {rep.Paired} paired of {rep.OurMatches} here / {rep.AppMatches} in the app"
-                + (parts.Count > 0 ? " — " + string.Join(" · ", parts) : " — nothing new")
-                + (r.ToApp.Count > 0 && !bridge ? $"; {r.ToApp.Count} for the app wait for FMTrackerBridge 0.14.0+" : ""));
+            var rep = o.Report;
+            Plugin.Log.LogInfo("[sync] " + Core.Sync.SyncText.LogLine(o));
             foreach (var l in rep.FromApp) Plugin.Log.LogInfo($"[sync]   from the app: {l.Date} vs {l.Opponent} {l.Score} — {l.What}");
-            if (handed) foreach (var x in r.ToApp) Plugin.Log.LogInfo($"[sync]   to the app: {x.Wire.GetValueOrDefault("match_date")} vs {x.Wire.GetValueOrDefault("opponent")}");
-            if (rep.FixesHanded > 0) foreach (var f in r.FixesToApp.SelectMany(x => x.Fixes)) Plugin.Log.LogInfo($"[sync]   fix to the app: {Core.Sync.TrackerFixes.Describe(f)}");
+            if (o.Matches.Handed) foreach (var l in o.Matches.Lines) Plugin.Log.LogInfo("[sync]   handed to FMTrackerBridge: " + l);
+            if (o.Fixes.Handed) foreach (var l in o.Fixes.Lines) Plugin.Log.LogInfo("[sync]   fix handed to FMTrackerBridge: " + l);
+            if (o.Local == Core.Sync.LocalSave.Failed)
+                Plugin.Log.LogError("[sync] history.json couldn't be written — what this sync changed is only in memory until a later write works: " + o.SaveError);
+            var parts = Core.Sync.SyncText.Parts(o);
             if (parts.Count > 0)
-            {
-                var detail = string.Join(" · ", parts);
-                NoteActivity("Synced with the app", detail, "pos", "sync");
-                Toasts.Show("Synced with the app", detail, "pos");
-            }
-            else if (asked) Toasts.Show("Synced with the app", $"Nothing new — {rep.Paired} of {rep.OurMatches} paired, the app lacks {rep.MissingInApp.Count}", "muted");
+                NoteActivity("Synced with the app", string.Join(" · ", parts) + (o.Local == Core.Sync.LocalSave.Failed ? " — not saved on this PC" : ""), o.Local == Core.Sync.LocalSave.Failed ? "neg" : "pos", "sync");
+            if (Core.Sync.SyncText.Toast(o) is { } t) Toasts.Show(t.Title, t.Detail, t.Tone);
             TrackerWindow.Redraw();
         }
 
@@ -895,52 +863,26 @@ namespace FMMatchData
             return r;
         }
 
-        /// <summary>A page of the Tracker window for the save FM is playing (Core.Tracker.TrackerBuilder).</summary>
-        /// <summary>
-        /// The Tracker page of a save: <paramref name="saveKey"/> when one was picked, else the save
-        /// FM is playing (or this FM version's latest of the club). Every save is offered in the picker,
-        /// FM26 and FM27 alike — the playing one first, then the most recently played.
-        /// </summary>
         /// <summary>Matches of the save being played (its latest season) that still miss data — the Tracker tab's badge.</summary>
         public static int MissingCount(string club, string? today)
         {
-            lock (Gate)
-            {
-                var playing = SaveFor(club, today ?? LastGameDay, create: false)
-                    ?? History.Saves.Where(x => !x.Closed && x.GameVersion == GameVersion && (club.Length == 0 || ClubKey.Same(x.Club, club)))
-                        .OrderByDescending(x => SaveResolver.LastDate(History, x.Key)).FirstOrDefault();
-                return Coverage.OpenCount(History, playing?.Key);
-            }
+            lock (Gate) return Core.Tracker.TrackerScope.MissingCount(History, SaveFor(club, today ?? LastGameDay, create: false)?.Key, GameVersion, club);
         }
 
+        /// <summary>
+        /// The window's page. The host says where the game is (the save it resolved to, the club, the
+        /// dates); which save the page is about and what it holds is Core.Tracker.TrackerScope's.
+        /// </summary>
         public static Core.Tracker.TrackerPage BuildTracker(string club, string? today, string? saveKey, string? season, string tab, string? open, string? view = null)
         {
             lock (Gate)
             {
-                var playing = SaveFor(club, today, create: false)
-                    ?? History.Saves.Where(x => !x.Closed && x.GameVersion == GameVersion && (club.Length == 0 || ClubKey.Same(x.Club, club)))
-                        .OrderByDescending(x => SaveResolver.LastDate(History, x.Key)).FirstOrDefault();
-                var save = saveKey != null ? History.Saves.FirstOrDefault(x => x.Key == saveKey) ?? playing : playing;
-                var other = save != null && playing != null && save.Key != playing.Key;
-                var page = Core.Tracker.TrackerBuilder.Build(History, save?.Key ?? "", other || club.Length == 0 ? save?.Club ?? club : club,
-                    season, tab, open, other ? null : today ?? LastGameDay, view, Real);
-                page.SaveKey = save?.Key;
-                _shownSave = save?.Key;
-                // Players are shown as FM's squad list names them ("Omri Glazer"), not as a report does ("Glazer").
-                Core.Tracker.DisplayNames.Apply(page, History, save?.Key, open);
-                // …and with the flag of the nation his FM profile gave.
-                Core.Tracker.Flags.Apply(page, History, save?.Key);
-                page.Club = other || club.Length == 0 ? save?.Club ?? club : club;
-                var counts = History.Matches.GroupBy(m => m.SaveKey).ToDictionary(g => g.Key, g => g.Count());
-                foreach (var s in History.Saves
-                    .Where(x => counts.ContainsKey(x.Key) || x.Key == playing?.Key)
-                    .OrderByDescending(x => x.Key == playing?.Key)
-                    .ThenByDescending(x => SaveResolver.LastDate(History, x.Key) ?? DateTime.MinValue))
+                var page = Core.Tracker.TrackerScope.Page(History, new Core.Tracker.TrackerQuery
                 {
-                    var name = s.Name.Length > 0 ? s.Name : s.Club;
-                    var label = $"{name} · {(s.GameVersion.Length > 0 ? s.GameVersion : "FM")}{(s.Key == playing?.Key ? " · now" : s.Closed ? " · closed" : "")}";
-                    page.Saves.Add((s.Key, label));
-                }
+                    GameVersion = GameVersion, Club = club, PlayingKey = SaveFor(club, today, create: false)?.Key,
+                    Today = today, LastGameDay = LastGameDay, SaveKey = saveKey, Season = season, Tab = tab, Open = open, View = view,
+                }, Real);
+                _shownSave = page.SaveKey;
                 return page;
             }
         }

@@ -317,11 +317,17 @@ namespace FMMatchData.Core
         }
 
         /// <summary>Written to a temp file and moved over, so a crash never leaves half a file.</summary>
-        public static void Save(History h, string path)
+        public static void Save(History h, string path) => Write(path, Serialize(h));
+
+        /// <summary>The history as history.json holds it.</summary>
+        public static string Serialize(History h) => JsonSerializer.Serialize(h, Json);
+
+        /// <summary>The file's write itself (temp file, then moved over) — Save's second half, for a text serialized earlier.</summary>
+        public static void Write(string path, string json)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var tmp = path + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(h, Json));
+            File.WriteAllText(tmp, json);
             if (File.Exists(path)) File.Replace(tmp, path, null);
             else File.Move(tmp, path);
         }
