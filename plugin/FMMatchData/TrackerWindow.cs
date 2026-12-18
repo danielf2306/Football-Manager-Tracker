@@ -994,6 +994,32 @@ namespace FMMatchData
                     GameUi.Add(card, subs);
                 }
 
+                // The match's star, centred under everything else: label, picture, name, rating.
+                if (c.Star is { } star)
+                {
+                    Opener(star.Open, out var openStar);
+                    var line = openStar != null ? Clickable(openStar) : GameUi.El();
+                    GameUi.Row(line); GameUi.Center(line); GameUi.JustifyCenter(line);
+                    GameUi.Enum(line, "flexWrap", "Wrap", 1);
+                    GameUi.Px(line, "marginTop", 12);
+                    var label = Text((c.StarLabel ?? "").ToUpperInvariant(), 10, Tones.Gold, true, "sitext label-sm content-no-wrap");
+                    GameUi.Px(label, "marginRight", 8);
+                    GameUi.Add(line, label);
+                    if (star.Open != null && Data.Visual(star.Open).Face is { } starFace)
+                    {
+                        var img = GameUi.Image(starFace, 28);
+                        if (img != null) { GameUi.Radius(img, 14); GameUi.Px(img, "marginRight", 6); GameUi.Add(line, img); }
+                    }
+                    GameUi.Add(line, Text(star.Name, 13, Tones.Ink, true, "sitext label-md content-no-wrap"));
+                    if (star.Detail != null)
+                    {
+                        var rating = Text(star.Detail, 13, Tones.Gold, true, "sitext label-md content-no-wrap");
+                        GameUi.Px(rating, "marginLeft", 8);
+                        GameUi.Add(line, rating);
+                    }
+                    GameUi.Add(card, line);
+                }
+
                 // Footer, the same in both cards: a divider, what is known about the match, the action.
                 var rule = GameUi.El();
                 GameUi.Px(rule, "height", 1);

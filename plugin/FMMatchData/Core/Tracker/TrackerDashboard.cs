@@ -49,17 +49,6 @@ namespace FMMatchData.Core.Tracker
             if (open > 0)
                 page.Blocks.Add(new Block { Kind = "link", Note = $"{open} {(open == 1 ? "match" : "matches")} missing data →", Open = "view:data/missing" });
 
-            if (last != null)
-            {
-                var lines = new List<Line>();
-                // Our scorers are on the last-match card, each beside his picture.
-                var best = last.Potm != null ? (Name: last.Potm, Rating: last.PotmRating)
-                    : last.Players.Where(p => p.Rating is > 0).OrderByDescending(p => p.Rating).Select(p => (Name: p.Name, Rating: p.Rating)).FirstOrDefault();
-                if (!string.IsNullOrEmpty(best.Name))
-                    lines.Add(new Line { Text = best.Name!, Sub = last.Potm != null ? "Player of the match" : "Best of ours", Value = best.Rating is > 0 ? F1(best.Rating.Value) : null, Tone = "gold", Open = last.Players.Any(p => p.Name == best.Name) ? "player:" + best.Name : null });
-                if (lines.Count > 0) page.Blocks.Add(Block.Lines_("From the last match", lines));
-            }
-
             // ── the season at a glance ──
             int w = ms.Count(m => ResultOf(m) == "W"), d = ms.Count(m => ResultOf(m) == "D"), l = ms.Count(m => ResultOf(m) == "L");
             var tiles = new Block { Kind = "tiles" };
@@ -176,6 +165,14 @@ namespace FMMatchData.Core.Tracker
             (home ? card.AwayScorers : card.HomeScorers).AddRange(TheirCardScorers(m));
             (home ? card.HomeBookings : card.AwayBookings).AddRange(CardBookings(m));
             (home ? card.HomeSubs : card.AwaySubs).AddRange(CardSubs(m));
+            // FM's own Player of the Match when the match keeps one, else the best rating among ours.
+            var best = m.Potm != null ? (Name: m.Potm, Rating: m.PotmRating)
+                : m.Players.Where(p => p.Rating is > 0).OrderByDescending(p => p.Rating).Select(p => (Name: p.Name, Rating: p.Rating)).FirstOrDefault();
+            if (!string.IsNullOrEmpty(best.Name))
+            {
+                card.Star = new CardScorer { Name = best.Name!, Detail = best.Rating is > 0 ? F1(best.Rating.Value) : null, Open = m.Players.Any(p => p.Name == best.Name) ? "player:" + best.Name : null };
+                card.StarLabel = m.Potm != null ? "Player of the match" : "Best of ours";
+            }
             (home ? card.AwayBookings : card.HomeBookings).AddRange(TheirCardBookings(m));
             return card;
         }
