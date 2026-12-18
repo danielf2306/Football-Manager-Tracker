@@ -172,7 +172,8 @@ namespace FMMatchData.Core.Tracker
                 DayDate(m.Date), m.Competition, m.Stadium,
                 m.Attendance is > 0 ? $"{m.Attendance.Value.ToString("N0", Inv)} fans" : null,
             }.Where(x => !string.IsNullOrEmpty(x) && x != "—")!);
-            card.Scorers.AddRange(CardScorers(m));
+            (home ? card.HomeScorers : card.AwayScorers).AddRange(CardScorers(m));
+            (home ? card.AwayScorers : card.HomeScorers).AddRange(TheirCardScorers(m));
             return card;
         }
 
@@ -198,6 +199,23 @@ namespace FMMatchData.Core.Tracker
                     });
             return m.Players.Where(p => p.Goals > 0).OrderByDescending(p => p.Goals)
                 .Select(p => new CardScorer { Name = p.Name, Detail = p.Goals > 1 ? "×" + p.Goals : null, Open = "player:" + p.Name });
+        }
+
+        /// <summary>Their scorers for the card: the goal list with minutes when there is one, else the
+        /// names the match keeps (a name twice = two goals). Never a link — they aren't our players.</summary>
+        private static IEnumerable<CardScorer> TheirCardScorers(StoredMatch m)
+        {
+            if (m.TheirGoals is { Count: > 0 })
+                return m.TheirGoals.Where(g => !string.IsNullOrEmpty(g.Scorer))
+                    .GroupBy(g => g.Scorer)
+                    .OrderBy(g => g.Min(x => x.Minute > 0 ? x.Minute : int.MaxValue))
+                    .Select(g =>
+                    {
+                        var minutes = string.Join(" ", g.OrderBy(x => x.Minute).Select(x => x.Minute > 0 ? $"{x.Minute}'{(x.Penalty ? " (pen)" : "")}" : (x.Penalty ? "(pen)" : "")).Where(x => x.Length > 0));
+                        return new CardScorer { Name = g.Key, Detail = minutes.Length > 0 ? minutes : g.Count() > 1 ? "×" + g.Count() : null };
+                    });
+            return m.TheirScorers.Where(n => !string.IsNullOrEmpty(n)).GroupBy(n => n)
+                .Select(g => new CardScorer { Name = g.Key, Detail = g.Count() > 1 ? "×" + g.Count() : null });
         }
 
         /// <summary>The right card: the first upcoming fixture — nothing it doesn't name is made up.</summary>
