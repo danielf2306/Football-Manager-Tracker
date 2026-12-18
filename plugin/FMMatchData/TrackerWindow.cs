@@ -838,6 +838,36 @@ namespace FMMatchData
                 GameUi.Add(board, Side(c.Away));
                 GameUi.Add(card, board);
 
+                // Our scorers, each beside his picture; a click opens his page.
+                if (c.Scorers.Count > 0)
+                {
+                    var scorers = GameUi.El();
+                    GameUi.Row(scorers); GameUi.Center(scorers); GameUi.JustifyCenter(scorers);
+                    GameUi.Enum(scorers, "flexWrap", "Wrap", 1);
+                    GameUi.Px(scorers, "marginTop", 8);
+                    foreach (var sc in c.Scorers)
+                    {
+                        Opener(sc.Open, out var open);
+                        var chip = open != null ? Clickable(open) : GameUi.El();
+                        GameUi.Row(chip); GameUi.Center(chip);
+                        GameUi.Px(chip, "marginLeft", 8); GameUi.Px(chip, "marginRight", 8); GameUi.Px(chip, "marginTop", 4);
+                        if (sc.Open != null && Data.Visual(sc.Open).Face is { } face)
+                        {
+                            var img = GameUi.Image(face, 28);
+                            if (img != null) { GameUi.Radius(img, 14); GameUi.Px(img, "marginRight", 6); GameUi.Add(chip, img); }
+                        }
+                        GameUi.Add(chip, Text(sc.Name, 13, Tones.Ink, true, "sitext label-md content-no-wrap"));
+                        if (sc.Detail != null)
+                        {
+                            var detail = Text(sc.Detail, 12, Tones.Muted, false, "sitext label-sm content-no-wrap");
+                            GameUi.Px(detail, "marginLeft", 5);
+                            GameUi.Add(chip, detail);
+                        }
+                        GameUi.Add(scorers, chip);
+                    }
+                    GameUi.Add(card, scorers);
+                }
+
                 // Footer, the same in both cards: a divider, what is known about the match, the action.
                 var rule = GameUi.El();
                 GameUi.Px(rule, "height", 1);
