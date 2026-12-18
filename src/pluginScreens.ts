@@ -32,7 +32,7 @@ import { sanitizeTeamStats, type MatchTeamStats } from './matchTeamStats';
 
 /** Keep in sync with Plugin's ScreenCapture.LineFilter (C#). */
 export const SCREEN_LINE_FILTER =
-  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDa(te|y)$|FixtureSchedule\d+\/|\/BindingVariables0\/2\/4\/3\/[0-9A-F]\/0\/6\/3\/[0-9A-F]+\/6\/Items\/[0-9A-F]+\/[0-9A-F]+\/(_remap0\/Fixture\/FixtureDate|Team\/Name|2\/binding\/MatchVenueShort|binding\/HasResult|HasData1\/binding\/ResultLinkableNoSpaces|comp\/ShortName)$|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$|\/PlayerStatsExpanded\d+\/.*\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/binding\/Name|\d+\/3\/Person\/UniqueId)$|\/TileVariables\d+\/IsFixture\d+\/items\d+\/[0-9A-F]+\/(ReportTeamSetter\d+\/)?row\/(TimeString|IncidentType|TeamSelectionIndex|Player\/InitialSurname|Player2\/InitialSurname)$|^\.\/[0-9a-f]{32}[0-9A-F]+\/([0-9A-F]+\/SpeakToVariables\d+\/BindingVariables\d+\/[0-9A-F]+\/)?Fixture\/(Result|FixtureDate)$|\/Fixture\/(PlayerOfTheMatch\/Name|PlayerOfTheMatchRating|Stadium\/NameForComp|Weather\/WeatherWindDescriptionString)$|\/(Home|Away)Team\d+\/(Team\/Name|Fixture\/(Home|Away)TeamManager\/Name)$|\/0\/comp\/Name$|\/(home|away)Stats\/|\/ishometeam$|\/shotmapreference\/Shots[A-Za-z]+$|\/_remap\d+\/(Home|Away)ShotMap$|\/tactic-positions\d+\/[0-9A-F]+\/(Position\/MatchRating|2\/Position\/(Player\/ShirtName|SquadNumber|ScoredInMatch|RedCardedInMatch|MatchWasSubbedOn))$|\/reportteamremapper[0-9A-F]+\/StreamedTable[0-9A-F]+\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/1\/_remap0\/InitialSurname)$|\/Items\/[0-9A-F]+\/(binding\/[A-Z][A-Za-z]+|[0-9A-F]+\/binding\/Name|[0-9A-F]+\/2\/3\/1\/Person\/UniqueId|[0-9A-F]+\/Player\/SquadNumber)$|\/group-table\d+\/Items\/[0-9A-F]+\/([0-9A-F]+\/)+(row\/LeagueGames(Won|Drawn|Lost)|Team\/LeagueTableName)$|^\.\/[0-9a-f]{32}[0-9A-F]+\/\d+\/\d+\/SpeakToVariables\d+\/BindingVariables\d+\/comp\/Name$|\/items0\/[0-9A-F]+\/1\/([0-9A-F]+\/(Team\/Name|_remap0\/(Home|Away)Team)|row\/(HomeScore|AwayScore|AggregateHomeScore|AggregateAwayScore|ScoreType|HomeResultType|AwayResultType)|is(Home|Away)TeamGreyedOut)$|\/PlayerReportHeaderRemapper[^\/]*\/([0-9A-F]\/Person\/(Name|DateOfBirth|PositionCombinedStringLong|SquadNumber)|[0-9A-F]\/[0-9A-F]+\/(Nation\/Name|Team\/Name)|PictureTeamRemapper\d+\/[0-9A-F]\/1\/Person\/UniqueId)$|\/table\d+\/Team\/Club\/DomesticDivision\/SeasonTransferInfo\/SeasonTransfers(In|Out)Players$|\/frame-\d+\/Team\/Name$)/;
+  /(\/MatchResult\d+\/0\/|AllPlayerStats|\/tactic-positions\d+\/[0-9A-F]+\/2\/5\/(Person\/UniqueId|PlayerIndex)$|(Home|Away)(Team)?Stats\/|\/table\d+\/Items\/|\/Stages\d+\/|StageName$|PanelTitle$|IsPanelActive$|game\/CurrentGameDa(te|y)$|FixtureSchedule\d+\/|\/BindingVariables0\/2\/4\/3\/[0-9A-F]\/0\/6\/3\/[0-9A-F]+\/6\/Items\/[0-9A-F]+\/[0-9A-F]+\/(_remap0\/Fixture\/FixtureDate|Team\/Name|2\/binding\/MatchVenueShort|binding\/HasResult|HasData1\/binding\/ResultLinkableNoSpaces|comp\/ShortName)$|\/playertable\d+\/Items\/[0-9A-F]+\/(.*\/)?(binding\/Name|SquadNumberBlankIfInvalid|PositionCombinedString|Person\/UniqueId|Team\/IsHuman)$|selectedyeartest\/(PropertyValue|DisplayValue)$|\/PlayerStatsExpanded\d+\/.*\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/binding\/Name|\d+\/3\/Person\/UniqueId)$|\/TileVariables\d+\/IsFixture\d+\/items\d+\/[0-9A-F]+\/(ReportTeamSetter\d+\/)?row\/(TimeString|IncidentType|TeamSelectionIndex|Player\/InitialSurname|Player2\/InitialSurname)$|^\.\/[0-9a-f]{32}[0-9A-F]+\/([0-9A-F]+\/SpeakToVariables\d+\/BindingVariables\d+\/[0-9A-F]+\/)?Fixture\/(Result|FixtureDate)$|\/Fixture\/(PlayerOfTheMatch\/Name|PlayerOfTheMatchRating|Stadium\/NameForComp|Weather\/WeatherWindDescriptionString)$|\/(Home|Away)Team\d+\/(Team\/Name|Fixture\/(Home|Away)TeamManager\/Name)$|\/0\/comp\/Name$|\/(home|away)Stats\/|\/ishometeam$|\/shotmapreference\/Shots[A-Za-z]+$|\/_remap\d+\/(Home|Away)ShotMap$|\/tactic-positions\d+\/[0-9A-F]+\/(Position\/MatchRating|2\/Position\/(Player\/ShirtName|SquadNumber|ScoredInMatch|RedCardedInMatch|MatchWasSubbedOn))$|\/reportteamremapper[0-9A-F]+\/StreamedTable[0-9A-F]+\/Items\/[0-9A-F]+\/(binding\/[A-Za-z]+|\d+\/1\/_remap0\/InitialSurname)$|\/Items\/[0-9A-F]+\/(binding\/[A-Z][A-Za-z]+|[0-9A-F]+\/binding\/Name|[0-9A-F]+\/2\/3\/1\/Person\/UniqueId|[0-9A-F]+\/Player\/SquadNumber)$|\/group-table\d+\/Items\/[0-9A-F]+\/([0-9A-F]+\/)+(row\/LeagueGames(Won|Drawn|Lost)|Team\/LeagueTableName)$|^\.\/[0-9a-f]{32}[0-9A-F]+\/\d+\/\d+\/SpeakToVariables\d+\/BindingVariables\d+(?:\/[0-9A-F]+){0,4}\/comp\/Name$|\/items0\/[0-9A-F]+\/1\/([0-9A-F]+\/(Team\/Name|_remap0\/(Home|Away)Team)|row\/(HomeScore|AwayScore|AggregateHomeScore|AggregateAwayScore|ScoreType|HomeResultType|AwayResultType)|is(Home|Away)TeamGreyedOut)$|\/PlayerReportHeaderRemapper[^\/]*\/([0-9A-F]\/Person\/(Name|DateOfBirth|PositionCombinedStringLong|SquadNumber)|[0-9A-F]\/[0-9A-F]+\/(Nation\/Name|Team\/Name)|PictureTeamRemapper\d+\/[0-9A-F]\/1\/Person\/UniqueId)$|\/table\d+\/Team\/Club\/DomesticDivision\/SeasonTransferInfo\/SeasonTransfers(In|Out)Players$|\/frame-\d+\/Team\/Name$|\/(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day[0-9A-F]+\/(EventsList\d+\/(day\/Date|items\d+\/[0-9A-F]+\/Event\/(EventType|MatchVenueShort|TeamOpponent\/AbbreviatedName|Competition\/ShortName))|day\/HasDayPassed)$)/;
 
 export interface BindingLine { path: string; value: string }
 
@@ -660,7 +660,7 @@ export function parseLeagueTables(lines: BindingLine[]): LeagueTable[] {
     // beside it; FM27 drops that level — the screen card (./<id>/6/1) holds
     // the table and names the competition on its BindingVariables.
     let m = path.match(/^(.*\/Stages\d+\/\d+\/\d+)\/comp\/Name$/)
-      ?? path.match(/^(\.\/[0-9a-f]{32}[0-9A-F]+\/\d+\/\d+)\/SpeakToVariables\d+\/BindingVariables\d+\/comp\/Name$/);
+      ?? path.match(/^(\.\/[0-9a-f]{32}[0-9A-F]+\/\d+\/\d+)\/SpeakToVariables\d+\/BindingVariables\d+(?:\/[0-9A-F]+){0,4}\/comp\/Name$/);
     if (m) { comps.set(m[1], decodeLinkText(value).display); continue; }
     // A group-stage screen: one group-table per groups-list item, named by
     // the item's StageName ("Group A") — at items0/<n>/<n> on FM26, one
@@ -724,7 +724,7 @@ export interface KnockoutTie {
 export interface KnockoutRound { kind: 'knockout'; competition: string | null; stage: string | null; ties: KnockoutTie[] }
 
 /** FM27's screen card names its competition on its BindingVariables. */
-const CARD_COMP_RE = /^\.\/[0-9a-f]{32}[0-9A-F]+\/\d+\/\d+\/SpeakToVariables\d+\/BindingVariables\d+\/comp\/Name$/;
+const CARD_COMP_RE = /^\.\/[0-9a-f]{32}[0-9A-F]+\/\d+\/\d+\/SpeakToVariables\d+\/BindingVariables\d+(?:\/[0-9A-F]+){0,4}\/comp\/Name$/;
 
 export function parseKnockoutRound(lines: BindingLine[]): KnockoutRound | null {
   const ties = new Map<string, Record<string, string>>();
@@ -800,6 +800,14 @@ export interface Schedule { kind: 'schedule'; gameDate: string | null; fixtures:
 
 /** The club's fixture list as FM's schedule tile holds it — the last few
  *  results and the next few matches. Present on most screens. */
+const CAL_DAY = String.raw`^(.*\/(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day[0-9A-F]+)\/`;
+const CAL_DAY_RE = new RegExp(CAL_DAY + String.raw`(EventsList\d+\/day\/Date|day\/HasDayPassed)$`);
+const CAL_EVENT_RE = new RegExp(CAL_DAY + String.raw`EventsList\d+\/items\d+\/([0-9A-F]+)\/Event\/(EventType|MatchVenueShort|TeamOpponent\/AbbreviatedName|Competition\/ShortName)$`);
+const venueOf = (v: string | undefined): ScheduleFixture['venue'] => {
+  const u = (v ?? '').toUpperCase();
+  return u === 'A' ? 'away' : u === 'N' ? 'neutral' : 'home';
+};
+
 export function parseSchedule(lines: BindingLine[]): Schedule | null {
   const items = new Map<string, Record<string, string>>();
   let gameDate: string | null = null;
@@ -840,6 +848,46 @@ export function parseSchedule(lines: BindingLine[]): Schedule | null {
       kickoff: null,
       played,
       result: played && res ? decodeLinkText(res).display || null : null,
+    });
+  }
+  // FM 27.2.1: the home screen drops that tile for a week calendar — one
+  // column per day (its date, whether it has passed) with the day's events;
+  // a match is EventType 1001 (no result, no kick-off).
+  const calDays = new Map<string, Record<string, string>>();
+  const calEvents = new Map<string, Record<string, string>>();
+  for (const { path, value } of lines) {
+    let m = path.match(CAL_DAY_RE);
+    if (m) {
+      const d = calDays.get(m[1]) ?? {};
+      const key = m[2].startsWith('EventsList') ? 'date' : 'passed';
+      if (!(key in d)) d[key] = value;
+      calDays.set(m[1], d);
+      continue;
+    }
+    m = path.match(CAL_EVENT_RE);
+    if (!m) continue;
+    const k = `${m[1]}|${m[2]}`;
+    const e = calEvents.get(k) ?? {};
+    if (!(m[3] in e)) e[m[3]] = value;
+    calEvents.set(k, e);
+  }
+  for (const [k, e] of calEvents) {
+    if (e.EventType !== '1001') continue;
+    const day = calDays.get(k.slice(0, k.lastIndexOf('|'))) ?? {};
+    const date = decodeGameDate(day.date);
+    const team = e['TeamOpponent/AbbreviatedName'] ? decodeLinkText(e['TeamOpponent/AbbreviatedName']) : null;
+    // The calendar shows FM's abbreviation ("FCBJ"); its tooltip names the club.
+    const opp = team ? team.full || team.display : '';
+    if (!date || !opp) continue;
+    const comp = e['Competition/ShortName'] ? decodeLinkText(e['Competition/ShortName']) : null;
+    fixtures.push({
+      date,
+      opponent: opp,
+      venue: venueOf(e.MatchVenueShort),
+      competition: comp ? (comp.full || (comp.display === 'FR' ? 'Friendly' : comp.display) || null) : null,
+      kickoff: null,
+      played: bool(day.passed),
+      result: null,
     });
   }
   for (const it of items.values()) {
@@ -1285,7 +1333,9 @@ export function parseScreen(lines: BindingLine[]): ParsedScreen[] {
   const transfers = parseTransferHistory(lines);
   if (transfers) out.push(transfers);
   // FM26's stats screen rides with its report (applyPlayerStatsScreen).
-  if (!report) {
+  // FM27's is its own screen — and since 27.2.1 the report's card (score and
+  // all) stays bound under it, so it is read beside the report.
+  if (!report || !report.players.some((p) => Object.keys(p.stats).length > 0)) {
     const stats = parsePlayerMatchStats(lines);
     if (stats) out.push(stats);
   }

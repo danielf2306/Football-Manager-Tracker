@@ -238,10 +238,27 @@ namespace FMMatchData
         internal static (ScreenResult Result, string Id)? ReadMatch(List<BindingLine> lines, string club, string? today)
         {
             var report = ReportParser.Parse(lines);
-            if (report != null && (report.Players.Count > 0 || report.HomeGoals != null))
-                return (Data.ApplyReport(report, club, today), $"report|{report.HomeTeam}|{report.AwayTeam}|{report.Date}|{report.HomeGoals}-{report.AwayGoals}");
-            if (PlayerStatsParser.Parse(lines) is { } stats)
-                return (Data.ApplyPlayerStats(stats, club, today), $"stats|{today}|{string.Join(",", stats.Players.Take(4).Select(p => p.Name))}");
+            var hasReport = report != null && (report.Players.Count > 0 || report.HomeGoals != null);
+            // FM 27.2.1 keeps the report's card (score and all) bound under its Player Stats
+            // screen: that screen is read beside the report, not lost to it (the app's parseScreen).
+            var stats = !hasReport || !report!.Players.Any(p => p.Stats.Count > 0) ? PlayerStatsParser.Parse(lines) : null;
+            var statsId = stats == null ? "" : $"stats|{today}|{string.Join(",", stats.Players.Take(4).Select(p => p.Name))}";
+            if (hasReport)
+            {
+                var r = Data.ApplyReport(report!, club, today);
+                var id = $"report|{report!.HomeTeam}|{report.AwayTeam}|{report.Date}|{report.HomeGoals}-{report.AwayGoals}";
+                if (stats == null) return (r, id);
+                var s = Data.ApplyPlayerStats(stats, club, today);
+                return (new ScreenResult
+                {
+                    Log = r.Log + "; " + s.Log,
+                    Toast = s.Toast ?? r.Toast,
+                    Detail = s.Toast != null ? s.Detail : r.Detail,
+                    Tone = s.Toast != null ? s.Tone : r.Tone,
+                }, id + "|" + statsId);
+            }
+            if (stats != null)
+                return (Data.ApplyPlayerStats(stats, club, today), statsId);
             return null;
         }
 

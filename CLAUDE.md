@@ -1671,6 +1671,17 @@ insensitive key) — so the card, team page and report all find the meetings.
   taken: `SCREEN_LINE_FILTER` + both C# copies, `parseMatchReport` /
   `MatchReport.RxCardFixture`, and the whistle watchers' `ReportResult`
   (fixture `fm27-report-state-cup-beer-sheva`: both formation tiles rated).
+  Bridge 0.14.4 / FM Match Data 0.33.4 (the user's INS dumps, fixtures
+  `fm27-2721-*`): a table / cup round card names its competition one level
+  deeper, `…/SpeakToVariables5/BindingVariables5/4/<n>/0/6/comp/Name` (the
+  card-comp regexes take up to four levels between); the Player Stats screen
+  now has the report card bound under it, so `parseScreen` / `ReadMatch` read
+  it BESIDE the report (when the report's rows carry no stats) instead of
+  dropping it; and the home screen's schedule tile is gone — the week
+  calendar (`<Day><n>/EventsList<n>/day/Date`, `<Day><n>/day/HasDayPassed`,
+  `…/items<n>/<k>/Event/{EventType 1001 = match, MatchVenueShort,
+  TeamOpponent/AbbreviatedName (tooltip = club), Competition/ShortName}`) is
+  read by `parseSchedule` / `ScheduleParser` (no result, no kick-off).
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

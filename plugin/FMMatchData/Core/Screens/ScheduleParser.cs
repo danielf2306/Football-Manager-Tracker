@@ -39,6 +39,12 @@ namespace FMMatchData.Core.Screens
         private static readonly Regex RxFm26 = new(@"/FixtureSchedule\d+/.*?/items\d+/([0-9A-F]+)/(.*)$", O);
         private static readonly Regex RxFm27 = new(@"/BindingVariables0/2/4/3/[0-9A-F]/0/6/3/[0-9A-F]+/6/Items/([0-9A-F]+)/[0-9A-F]+/(_remap0/Fixture/FixtureDate|Team/Name|2/binding/MatchVenueShort|binding/HasResult|HasData1/binding/ResultLinkableNoSpaces|comp/ShortName)$", O);
 
+        // FM 27.2.1: the home screen's week calendar — one column per day (its date, whether it has
+        // passed) with the day's events; a match is EventType 1001 (no result, no kick-off).
+        private const string CalDay = @"^(.*/(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day[0-9A-F]+)/";
+        private static readonly Regex RxCalDay = new(CalDay + @"(EventsList\d+/day/Date|day/HasDayPassed)$", O);
+        private static readonly Regex RxCalEvent = new(CalDay + @"EventsList\d+/items\d+/([0-9A-F]+)/Event/(EventType|MatchVenueShort|TeamOpponent/AbbreviatedName|Competition/ShortName)$", O);
+
         private static string Venue(string? v) => (v ?? "").ToUpperInvariant() switch { "A" => "away", "N" => "neutral", _ => "home" };
         private static string? NullIfEmpty(string? s) => string.IsNullOrEmpty(s) ? null : s;
 
@@ -82,6 +88,47 @@ namespace FMMatchData.Core.Screens
                     Competition = comp == null ? null : (NullIfEmpty(comp.Full) ?? (comp.Display == "FR" ? "Friendly" : NullIfEmpty(comp.Display))),
                     Played = played,
                     Result = played && !string.IsNullOrEmpty(res) ? NullIfEmpty(DecodeLink(res).Display) : null,
+                });
+            }
+            var calDays = new Dictionary<string, Dictionary<string, string>>();
+            var calEvents = new Dictionary<string, Dictionary<string, string>>();
+            var calOrder = new List<string>();
+            foreach (var l in lines)
+            {
+                var m = RxCalDay.Match(l.Path);
+                if (m.Success)
+                {
+                    if (!calDays.TryGetValue(m.Groups[1].Value, out var d)) calDays[m.Groups[1].Value] = d = new();
+                    var key = m.Groups[2].Value.StartsWith("EventsList", StringComparison.Ordinal) ? "date" : "passed";
+                    if (!d.ContainsKey(key)) d[key] = l.Value;
+                    continue;
+                }
+                m = RxCalEvent.Match(l.Path);
+                if (!m.Success) continue;
+                var k = m.Groups[1].Value + "|" + m.Groups[2].Value;
+                if (!calEvents.TryGetValue(k, out var e)) { calEvents[k] = e = new(); calOrder.Add(k); }
+                if (!e.ContainsKey(m.Groups[3].Value)) e[m.Groups[3].Value] = l.Value;
+            }
+            foreach (var k in calOrder)
+            {
+                var e = calEvents[k];
+                if (e.GetValueOrDefault("EventType") != "1001") continue;
+                var day = calDays.GetValueOrDefault(k.Substring(0, k.LastIndexOf('|'))) ?? new Dictionary<string, string>();
+                var date = DecodeGameDate(day.GetValueOrDefault("date"));
+                var teamRaw = e.GetValueOrDefault("TeamOpponent/AbbreviatedName");
+                var team = !string.IsNullOrEmpty(teamRaw) ? DecodeLink(teamRaw) : null;
+                // The calendar shows FM's abbreviation ("FCBJ"); its tooltip names the club.
+                var opp = team == null ? "" : (NullIfEmpty(team.Full) ?? team.Display);
+                if (date == null || opp.Length == 0) continue;
+                var compRaw = e.GetValueOrDefault("Competition/ShortName");
+                var comp = !string.IsNullOrEmpty(compRaw) ? DecodeLink(compRaw) : null;
+                fixtures.Add(new ScheduleFixture
+                {
+                    Date = date,
+                    Opponent = opp,
+                    Venue = Venue(e.GetValueOrDefault("MatchVenueShort")),
+                    Competition = comp == null ? null : (NullIfEmpty(comp.Full) ?? (comp.Display == "FR" ? "Friendly" : NullIfEmpty(comp.Display))),
+                    Played = Bool(day.GetValueOrDefault("passed")),
                 });
             }
             foreach (var it in items.Values)

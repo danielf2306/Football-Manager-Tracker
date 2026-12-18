@@ -1,0 +1,124 @@
+{
+ "report": null,
+ "home": null,
+ "away": null,
+ "minutes": null,
+ "playerStats": null,
+ "playerStatsMinutes": null,
+ "tables": [],
+ "knockout": {
+  "kind": "knockout",
+  "competition": "Gvia HaMedina",
+  "stage": "Semi Final",
+  "ties": [
+   {
+    "home": "Hapoel Jerusalem",
+    "away": "Hapoel Be'er-Sheva",
+    "homeScore": 0,
+    "awayScore": 4,
+    "aggregateHome": null,
+    "aggregateAway": null,
+    "decidedOnPenalties": false,
+    "winner": "away"
+   },
+   {
+    "home": "Hapoel Hadera",
+    "away": "Maccabi Haifa",
+    "homeScore": 0,
+    "awayScore": 4,
+    "aggregateHome": null,
+    "aggregateAway": null,
+    "decidedOnPenalties": false,
+    "winner": "away"
+   }
+  ]
+ },
+ "knockoutRound": {
+  "competition": "State Cup",
+  "key": "sf",
+  "ties": [
+   {
+    "round_key": "sf",
+    "home_team": "Hapoel Jerusalem",
+    "away_team": "Hapoel Be'er-Sheva",
+    "leg1_home_score": 0,
+    "leg1_away_score": 4,
+    "agg_home": 0,
+    "agg_away": 4,
+    "winner_team": "Hapoel Be'er-Sheva"
+   },
+   {
+    "round_key": "sf",
+    "home_team": "Hapoel Hadera",
+    "away_team": "Maccabi Haifa",
+    "leg1_home_score": 0,
+    "leg1_away_score": 4,
+    "agg_home": 0,
+    "agg_away": 4,
+    "winner_team": "Maccabi Haifa"
+   }
+  ]
+ },
+ "bracket": {
+  "ok": true,
+  "competition": "State Cup",
+  "ties": [
+   {
+    "round_key": "sf",
+    "slot": 0,
+    "home_team": "Hapoel Jerusalem",
+    "away_team": "Hapoel Be'er-Sheva",
+    "leg1_home_score": 0,
+    "leg1_away_score": 4,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": 0,
+    "agg_away": 4,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": "Hapoel Be'er-Sheva"
+   },
+   {
+    "round_key": "sf",
+    "slot": 1,
+    "home_team": "Hapoel Hadera",
+    "away_team": "Maccabi Haifa",
+    "leg1_home_score": 0,
+    "leg1_away_score": 4,
+    "leg2_home_score": null,
+    "leg2_away_score": null,
+    "agg_home": 0,
+    "agg_away": 4,
+    "pens_home": null,
+    "pens_away": null,
+    "winner_team": "Maccabi Haifa"
+   }
+  ]
+ },
+ "squad": null,
+ "transfers": null,
+ "schedule": {
+  "kind": "schedule",
+  "gameDate": "2027-05-22",
+  "fixtures": [
+   {
+    "date": "2027-05-19",
+    "opponent": "Hapoel Be'er-Sheva",
+    "venue": "neutral",
+    "competition": "Gvia HaMedina Winner",
+    "kickoff": null,
+    "played": true,
+    "result": null
+   },
+   {
+    "date": "2027-05-22",
+    "opponent": "Beitar Jerusalem",
+    "venue": "home",
+    "competition": "Ligat TOTO Winner",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   }
+  ]
+ }
+}
