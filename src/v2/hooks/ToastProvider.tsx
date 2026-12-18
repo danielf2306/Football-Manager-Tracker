@@ -161,6 +161,11 @@ function ToastItem({
   key?: React.Key;
 }) {
   const tone = TONE_STYLES[toast.tone];
+  // A toast with a list starts folded on a phone, where it would sit over
+  // the cards under it; on a wider screen it opens in the corner.
+  const [open, setOpen] = React.useState(
+    () => typeof window !== 'undefined' && !!window.matchMedia?.('(min-width: 768px)').matches,
+  );
   return (
     <div
       role="status"
@@ -182,12 +187,24 @@ function ToastItem({
       {toast.items?.length ? (
         <div className="text-sm text-[color:var(--ink)] flex-1 min-w-0">
           <p className="font-semibold">{toast.message}</p>
-          <ul className="mt-1.5 max-h-[40vh] overflow-y-auto list-disc pl-4 space-y-0.5 text-[13px] text-[color:var(--ink-2)] break-words">
-            {toast.items.map((item, i) => (
-              <li key={i}>{item}</li>
-            ))}
-          </ul>
-          {toast.footer && <p className="mt-1.5 text-[13px]">{toast.footer}</p>}
+          {open && (
+            <>
+              <ul className="mt-1.5 max-h-[40vh] overflow-y-auto list-disc pl-4 space-y-0.5 text-[13px] text-[color:var(--ink-2)] break-words">
+                {toast.items.map((item, i) => (
+                  <li key={i}>{item}</li>
+                ))}
+              </ul>
+              {toast.footer && <p className="mt-1.5 text-[13px]">{toast.footer}</p>}
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            className="mt-1.5 text-[11px] uppercase tracking-widest font-semibold team-text hover:underline"
+          >
+            {open ? 'Hide details' : `Show details (${toast.items.length})`}
+          </button>
         </div>
       ) : (
         <p className="text-sm text-[color:var(--ink)] flex-1 min-w-0">{toast.message}</p>
