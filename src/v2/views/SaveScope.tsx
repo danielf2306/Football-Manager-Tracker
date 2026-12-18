@@ -48,6 +48,7 @@ import { HeaderTools } from '../components/HeaderTools';
 import { usePreferences } from '../hooks/PreferencesProvider';
 import { matchdayOf } from './Dashboard';
 import { competitionAccent } from '../lib/competitionColor';
+import { csvErrorList } from '../lib/csvErrorList';
 import '../styles/home.css';
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -1289,9 +1290,13 @@ export function SaveScope({
             });
             const j = await res.json().catch(() => ({}));
             if (!res.ok) {
-              // Rejected rows (row number, score field, reason) are in the
-              // message; it stays up until dismissed so it can be read.
-              showToast({ tone: 'error', message: j.error || `HTTP ${res.status}`, durationMs: Array.isArray(j.errors) ? 0 : undefined });
+              // Rejected rows (row number, score field, reason) are listed
+              // one per line; the toast stays up until dismissed.
+              if (Array.isArray(j.errors) && j.errors.length) {
+                showToast({ tone: 'error', ...csvErrorList(j.errors), durationMs: 0 });
+              } else {
+                showToast({ tone: 'error', message: j.error || `HTTP ${res.status}` });
+              }
               return;
             }
             refetchStats();

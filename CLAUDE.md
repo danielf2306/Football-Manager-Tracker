@@ -1633,6 +1633,25 @@ insensitive key) — so the card, team page and report all find the meetings.
   the same on minute and more minutes (`BreakChanges.Fix(…, saveMinutes)`,
   `breakChangeFix` with `save.minutes_played`). The save wire's fingerprint
   is "3|", so every save match goes to the app once more.
+- **The sync's coordinator** (`Core/Sync/SyncCoordinator`, no version bump —
+  same DLL, same wire): `Data.SyncWithApp` only presents its `SyncOutcome`.
+  `Data` still owns the history and its lock (`LocalHistory` =
+  `ILocalHistory` over `Gate`); the coordinator merges under it
+  (`AppSync.Run`), then hands to the Bridge (`IBridgeOutbox` =
+  `AppHandoff.Outbox`, batches made by `TrackerEnvelopes`) and writes
+  history.json OUTSIDE it. What keeps that safe: one sync at a time; what
+  goes out is marked sent in the locked step that picked it and unmarked if
+  the Bridge didn't take it; every write (`Data.Persist` too) goes through
+  the one `HistoryFile` — snapshots numbered under the lock, an older one
+  never written over a newer. The outcome keeps apart `LocalSave` (saved /
+  failed / not needed), `BridgeHandoff` per kind (handed / no Bridge /
+  failed) and the fixes the app's export confirms; `SyncText` words them —
+  "handed to FMTrackerBridge", never "sent to the app" (the queue is in
+  memory and answers nothing). `SyncReport.HandoffFailed` /
+  `LocalSaveError` are `[JsonIgnore]` (this run only). The window's save
+  scoping (picked save → the one played → the latest open one; the picker)
+  is `Core/Tracker/TrackerScope`, `Data.BuildTracker` only says where the
+  game is. Tests: `SyncCoordinatorTests`, `TrackerScopeTests`.
 - **The Tracker's fixes reach the app** (FM Match Data 0.32.0, no Bridge
   change): a merge, a match edit (only the fields that changed) / delete, a
   Hall of Fame save / delete and a player's details are recorded by

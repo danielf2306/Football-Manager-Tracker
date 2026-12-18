@@ -157,70 +157,27 @@ namespace FMMatchData
         }
 
         /// <summary>
-        /// What the sync found the app lacks (Core/Sync/AppSync): one match per batch,
-        /// {"eventId": "tracker-&lt;fingerprint&gt;", "source": "tracker", "appSaveId": N, "matches": [wire]} —
-        /// the Bridge sends it to /api/plugin/matches, which fills / adds it in that app save.
+        /// The sync's batches for the app (Core/Sync/TrackerEnvelopes: matches the app lacks, the Tracker's
+        /// fixes, squads), enqueued for the Bridge (0.13.0+ / 0.14.0+), which sends each to
+        /// /api/plugin/matches. Handed = the Bridge's queue (in memory) has them — nothing more is known here.
         /// </summary>
-        internal static bool PublishTrackerMatches(IReadOnlyList<FMMatchData.Core.Sync.SyncSend> sends)
+        internal static FMMatchData.Core.Sync.BridgeHandoff HandTrackerBatches(IReadOnlyList<string> batches)
         {
-            if (sends.Count == 0) return true;
+            if (batches.Count == 0) return FMMatchData.Core.Sync.BridgeHandoff.Nothing;
             try
             {
-                if (AppDomain.CurrentDomain.GetData(SaveSlot) is not ConcurrentQueue<string> q) return false;
-                foreach (var x in sends)
-                    q.Enqueue(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
-                    {
-                        ["eventId"] = "tracker-" + x.Key, ["source"] = "tracker", ["appSaveId"] = x.AppSaveId,
-                        ["matches"] = new List<object> { x.Wire },
-                    }));
-                return true;
+                if (AppDomain.CurrentDomain.GetData(SaveSlot) is not ConcurrentQueue<string> q) return FMMatchData.Core.Sync.BridgeHandoff.NoBridge;
+                foreach (var b in batches) q.Enqueue(b);
+                return FMMatchData.Core.Sync.BridgeHandoff.Handed;
             }
-            catch (Exception e) { Failed(e); return false; }
+            catch (Exception e) { Failed(e); return FMMatchData.Core.Sync.BridgeHandoff.Failed; }
         }
 
-        /// <summary>
-        /// The Tracker's fixes for the app (0.32.0, Core/Sync/TrackerFixes): one batch per app save,
-        /// {"eventId": "fixes-&lt;hash&gt;", "source": "tracker", "appSaveId": N, "matches": [], "fixes": [...]} —
-        /// the Bridge (0.14.0+) sends it to /api/plugin/matches like any Tracker batch, and the app
-        /// applies each fix once (src/trackerFixes.ts). False when no Bridge took them.
-        /// </summary>
-        internal static bool PublishTrackerFixes(IReadOnlyList<(int AppSaveId, List<FMMatchData.Core.Sync.TrackerFix> Fixes)> batches)
+        /// <summary>The Bridge's outbox as Core/Sync/SyncCoordinator uses it.</summary>
+        internal sealed class Outbox : FMMatchData.Core.Sync.IBridgeOutbox
         {
-            if (batches.Count == 0) return true;
-            try
-            {
-                if (AppDomain.CurrentDomain.GetData(SaveSlot) is not ConcurrentQueue<string> q) return false;
-                foreach (var (save, fixes) in batches)
-                    q.Enqueue(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
-                    {
-                        ["eventId"] = "fixes-" + Hash(fixes.Select(f => f.Id + "|" + f.Tries).ToList()).ToString("x16"),
-                        ["source"] = "tracker", ["appSaveId"] = save,
-                        ["matches"] = new List<object>(), ["fixes"] = fixes,
-                    }, FMMatchData.Core.Store.Json));
-                return true;
-            }
-            catch (Exception e) { Failed(e); return false; }
-        }
-
-        /// <summary>
-        /// The Tracker's squads for the app (0.32.0): {"eventId": "squad-&lt;fingerprint&gt;", "source": "tracker",
-        /// "appSaveId": N, "matches": [], "squad": {team, players}} — the app takes it as a squad screen read.
-        /// </summary>
-        internal static bool PublishTrackerSquads(IReadOnlyList<FMMatchData.Core.Sync.SquadSend> sends)
-        {
-            if (sends.Count == 0) return true;
-            try
-            {
-                if (AppDomain.CurrentDomain.GetData(SaveSlot) is not ConcurrentQueue<string> q) return false;
-                foreach (var x in sends)
-                    q.Enqueue(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object>
-                    {
-                        ["eventId"] = "squad-" + x.Key, ["source"] = "tracker", ["appSaveId"] = x.AppSaveId,
-                        ["matches"] = new List<object>(), ["squad"] = x.Wire,
-                    }));
-                return true;
-            }
-            catch (Exception e) { Failed(e); return false; }
+            public bool Here => BridgeHere();
+            public FMMatchData.Core.Sync.BridgeHandoff Hand(IReadOnlyList<string> batches) => HandTrackerBatches(batches);
         }
 
         /// <summary>
