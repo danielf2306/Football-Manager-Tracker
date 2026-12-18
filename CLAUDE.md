@@ -103,6 +103,15 @@ logic helpers — e.g. `src/clubNames.test.ts`, `src/v2/lib/bestXI.test.ts`,
 adding tests for new pure functions in `src/v2/lib/`; `npm run lint` still
 covers type-checking.
 
+Save backups (`src/saveBackup.ts`: a save's export, the full backup, the
+import of either, and their three routes as `saveBackupRouter`) have an
+integration suite, `src/saveBackup.test.ts`, that runs over HTTP on a real schema:
+`npm run test:backup` (SQLite), or `BACKUP_TEST_DB=postgres
+BACKUP_TEST_DATABASE_URL=postgres://…?sslmode=disable npm run test:backup`
+— it creates and drops its own databases there, never `DATABASE_URL`'s, and
+fails rather than fall back to SQLite. CI runs both. A full backup restores
+all or nothing (validated, then one transaction).
+
 ## Architecture
 
 ### Backend (`server.ts`)

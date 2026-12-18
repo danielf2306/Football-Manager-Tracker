@@ -1288,7 +1288,12 @@ export function SaveScope({
               body: JSON.stringify({ csv }),
             });
             const j = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
+            if (!res.ok) {
+              // Rejected rows (row number, score field, reason) are in the
+              // message; it stays up until dismissed so it can be read.
+              showToast({ tone: 'error', message: j.error || `HTTP ${res.status}`, durationMs: Array.isArray(j.errors) ? 0 : undefined });
+              return;
+            }
             refetchStats();
             const n = j.inserted ?? 0;
             showToast({
