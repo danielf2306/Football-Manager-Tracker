@@ -29,7 +29,7 @@ namespace FMMatchData.Core.Tracker
                 .OrderBy(f => f.Date, StringComparer.Ordinal).Take(5).ToList();
             var table = LeagueTable(c.H, c.SaveKey, c.Season, c.Club);
             var us = table?.Rows.FirstOrDefault(r => ClubKey.Same(r.Team, c.Club));
-            page.Blocks.Add(new Block { Kind = "matchcards", Cards = { LastCard(last, c.Club), NextCard(next.FirstOrDefault(), c.Club) } });
+            page.Blocks.Add(new Block { Kind = "matchcards", Cards = { LastCard(last, c.Club), NextCard(next.FirstOrDefault(), c.Club, c.All, table) } });
 
             // ── the league in one strip: place, points, the last five results ──
             if (us != null || ms.Count > 0)
@@ -160,11 +160,14 @@ namespace FMMatchData.Core.Tracker
             {
                 DayDate(m.Date), m.Competition, m.Stadium,
                 m.Attendance is > 0 ? $"{m.Attendance.Value.ToString("N0", Inv)} fans" : null,
+                string.IsNullOrEmpty(m.OpponentManager) ? null : "their manager " + m.OpponentManager,
+                m.Weather,
             }.Where(x => !string.IsNullOrEmpty(x) && x != "—")!);
             (home ? card.HomeScorers : card.AwayScorers).AddRange(CardScorers(m));
             (home ? card.AwayScorers : card.HomeScorers).AddRange(TheirCardScorers(m));
             (home ? card.HomeBookings : card.AwayBookings).AddRange(CardBookings(m));
             (home ? card.HomeSubs : card.AwaySubs).AddRange(CardSubs(m));
+            card.Stats.AddRange(CardStats(m, home));
             // FM's own Player of the Match when the match keeps one, else the best rating among ours.
             var best = m.Potm != null ? (Name: m.Potm, Rating: m.PotmRating)
                 : m.Players.Where(p => p.Rating is > 0).OrderByDescending(p => p.Rating).Select(p => (Name: p.Name, Rating: p.Rating)).FirstOrDefault();
@@ -241,6 +244,33 @@ namespace FMMatchData.Core.Tracker
                     return sub;
                 });
 
+        /// <summary>The headline team stats for the card, home side first. A value a side doesn't have is
+        /// "—", never 0, and a stat neither side has is left out.</summary>
+        private static IEnumerable<CardStat> CardStats(StoredMatch m, bool home)
+        {
+            if (m.TeamStats == null) yield break;
+            var keys = new[]
+            {
+                ("possession", "Possession", "%"), ("xg", "xG", ""), ("shots", "Shots", ""), ("shotsOnTarget", "On target", ""),
+                ("passAccuracy", "Pass accuracy", "%"), ("corners", "Corners", ""),
+            };
+            foreach (var (key, label, unit) in keys)
+            {
+                var hasUs = m.TeamStats.Us.TryGetValue(key, out var us);
+                var hasThem = m.TeamStats.Them.TryGetValue(key, out var them);
+                if (!hasUs && !hasThem) continue;
+                string V(bool has, double v) => !has ? "—" : (key == "xg" ? F2(v) : (v % 1 == 0 ? v.ToString("0", Inv) : F1(v))) + unit;
+                var (h, a) = home ? (us, them) : (them, us);
+                yield return new CardStat
+                {
+                    Label = label,
+                    Home = home ? V(hasUs, us) : V(hasThem, them),
+                    Away = home ? V(hasThem, them) : V(hasUs, us),
+                    HomeShare = hasUs && hasThem && h + a > 0 ? h / (h + a) : null,
+                };
+            }
+        }
+
         /// <summary>Their scorers for the card: the goal list with minutes when there is one, else the
         /// names the match keeps (a name twice = two goals). Never a link — they aren't our players.</summary>
         private static IEnumerable<CardScorer> TheirCardScorers(StoredMatch m)
@@ -259,7 +289,7 @@ namespace FMMatchData.Core.Tracker
         }
 
         /// <summary>The right card: the first upcoming fixture — nothing it doesn't name is made up.</summary>
-        private static MatchCard NextCard(StoredFixture? f, string club)
+        private static MatchCard NextCard(StoredFixture? f, string club, List<StoredMatch> all, StoredTable? table)
         {
             if (f == null) return new MatchCard { Heading = "Next match", Empty = "No upcoming fixture read yet." };
             var away = f.Venue == "away";
@@ -270,6 +300,25 @@ namespace FMMatchData.Core.Tracker
                 Venue = away ? "Away" : f.Venue == "home" ? "Home" : null,
             };
             card.Meta.AddRange(new[] { DayDate(f.Date), f.Kickoff, f.Competition }.Where(x => !string.IsNullOrEmpty(x) && x != "—")!);
+
+            // What this save already knows about them — each row only when there is something to say.
+            var met = all.Where(m => ClubKey.Same(m.Opponent, f.Opponent) || MatchMerge.LooselySameClub(m.Opponent, f.Opponent)).ToList();
+            if (met.Count > 0)
+            {
+                int w = met.Count(m => ResultOf(m) == "W"), d = met.Count(m => ResultOf(m) == "D"), l = met.Count(m => ResultOf(m) == "L");
+                card.Facts.Add(new Line { Text = "This save against them", Value = $"{w}W {d}D {l}L · {met.Sum(m => m.GoalsFor)}–{met.Sum(m => m.GoalsAgainst)}" });
+                var prev = met[^1];
+                var r = ResultOf(prev);
+                card.Facts.Add(new Line
+                {
+                    Text = "Last meeting",
+                    Value = $"{(r == "W" ? "Won" : r == "L" ? "Lost" : "Drew")} {prev.GoalsFor}–{prev.GoalsAgainst} {(prev.Venue == "away" ? "away" : "at home")}",
+                    Sub = DayDate(prev.Date) is { Length: > 0 } day && day != "—" ? day : null,
+                    Tone = ToneOf(r), Open = "match:" + prev.Id,
+                });
+            }
+            if (table?.Rows.FirstOrDefault(row => ClubKey.Same(row.Team, f.Opponent)) is { } them)
+                card.Facts.Add(new Line { Text = "Their league place", Value = $"{Standings.Ordinal(them.Position)} · {Pts(them.Points)}" });
             return card;
         }
 

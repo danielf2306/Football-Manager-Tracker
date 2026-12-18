@@ -245,6 +245,46 @@ public class TrackerTests
     }
 
     [Fact]
+    public void TheLastMatchCardComparesTheTeamsHomeFirst()
+    {
+        var h = Sample();
+        var m = h.Matches.First(x => x.Id == "m4");                       // away: they are the home side
+        m.TeamStats = null;
+        var card = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards[0];
+        Assert.Empty(card.Stats);
+
+        m.TeamStats = new TeamStatLines();
+        m.TeamStats.Us["possession"] = 60; m.TeamStats.Them["possession"] = 40;
+        m.TeamStats.Us["xg"] = 1.456;                                       // theirs not kept: a dash, no bar, no zero
+        m.TeamStats.Us["shots"] = 0; m.TeamStats.Them["shots"] = 0;         // both zero: shown, no bar to split
+        m.OpponentManager = "R. Kozuch"; m.Weather = "Rain";
+        card = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards[0];
+        Assert.Equal(new[] { ("Possession", "40%", "60%", (double?)0.4), ("xG", "—", "1.46", null), ("Shots", "0", "0", null) },
+            card.Stats.Select(x => (x.Label, x.Home, x.Away, x.HomeShare)).ToArray());
+        Assert.Contains("their manager R. Kozuch", card.Meta);
+        Assert.Contains("Rain", card.Meta);
+    }
+
+    [Fact]
+    public void TheNextMatchCardSaysWhatThisSaveKnowsOfTheOpponent()
+    {
+        var h = Sample();
+        var f = h.Fixtures.Where(x => x.SaveKey == Save).OrderBy(x => x.Date).First(x => string.CompareOrdinal(x.Date, "2026-09-12") >= 0);
+        var met = h.Matches.Where(m => m.SaveKey == Save && m.Opponent == f.Opponent).OrderBy(m => m.Date).ToList();
+        var card = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards[1];
+        if (met.Count > 0)
+        {
+            var record = card.Facts.First(x => x.Text == "This save against them");
+            Assert.StartsWith($"{met.Count(m => m.GoalsFor > m.GoalsAgainst)}W ", record.Value);
+            Assert.Equal("match:" + met[^1].Id, card.Facts.First(x => x.Text == "Last meeting").Open);
+        }
+        // An opponent this save never met and no table names: nothing made up.
+        f.Opponent = "Never Met FC";
+        card = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards[1];
+        Assert.Empty(card.Facts);
+    }
+
+    [Fact]
     public void TheDashboardShowsOnlyWhatIsKnown()
     {
         // No fixture, no table: a plain message, and the strip keeps the form without a made-up place.
