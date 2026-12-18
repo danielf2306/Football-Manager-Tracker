@@ -98,12 +98,26 @@ namespace FMMatchData.Core.Tracker
         public List<CardScorer> Assists { get; } = new();
     }
 
+    /// <summary>A booked or sent-off player on the last-match card.</summary>
+    public sealed class CardBooking
+    {
+        public string Name { get; set; } = "";
+        public string Marks { get; set; } = "";
+        public string? Detail { get; set; }
+        public string? Open { get; set; }
+    }
+
     public sealed class MatchCard
     {
         /// <summary>Each side's scorers, first goal first, under its own club (the last-match card only).
         /// Ours open their pages; theirs — and an own goal, listed on the side it counted for — don't.</summary>
         public List<CardScorer> HomeScorers { get; } = new();
         public List<CardScorer> AwayScorers { get; } = new();
+        /// <summary>Each side's bookings under its scorers: Name, Detail = the minute when known, Open for
+        /// one of ours, and Marks — "y" yellow, "yy" two yellows, "r" red, "yr" / "yyr" both. Of theirs
+        /// only reds are known.</summary>
+        public List<CardBooking> HomeBookings { get; } = new();
+        public List<CardBooking> AwayBookings { get; } = new();
         public string Heading = "";
         public string? Empty;
         public string Home = "", Away = "";

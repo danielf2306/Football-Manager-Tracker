@@ -905,6 +905,49 @@ namespace FMMatchData
                     GameUi.Add(card, scorers);
                 }
 
+                // Bookings under the scorers, each side under its own club: a small card, the name, the minute.
+                if (c.HomeBookings.Count > 0 || c.AwayBookings.Count > 0)
+                {
+                    var bookings = GameUi.El();
+                    GameUi.Row(bookings);
+                    GameUi.Px(bookings, "marginTop", 8);
+                    object Booked(List<CardBooking> list)
+                    {
+                        var col = GameUi.El();
+                        GameUi.Center(col);
+                        GameUi.Grow(col, 1); GameUi.Shrink(col, 1);
+                        GameUi.Px(col, "flexBasis", 0);
+                        foreach (var bk in list)
+                        {
+                            Opener(bk.Open, out var open);
+                            var line = open != null ? Clickable(open) : GameUi.El();
+                            GameUi.Row(line); GameUi.Center(line); GameUi.JustifyCenter(line);
+                            GameUi.Px(line, "marginTop", 3);
+                            foreach (var mark in bk.Marks)
+                            {
+                                var slip = GameUi.El();
+                                GameUi.Px(slip, "width", 8); GameUi.Px(slip, "height", 11);
+                                GameUi.Radius(slip, 2);
+                                GameUi.Px(slip, "marginRight", 3);
+                                GameUi.Shrink(slip, 0);
+                                GameUi.Bg(slip, mark == 'r' ? Tones.Neg : Tones.Gold);
+                                GameUi.Add(line, slip);
+                            }
+                            var name = Text(bk.Detail != null ? bk.Name + " " + bk.Detail : bk.Name, 11, Tones.Muted, false, "sitext label-sm content-no-wrap");
+                            GameUi.Px(name, "marginLeft", 3);
+                            GameUi.Add(line, name);
+                            GameUi.Add(col, line);
+                        }
+                        return col;
+                    }
+                    GameUi.Add(bookings, Booked(c.HomeBookings));
+                    var between = GameUi.El();
+                    GameUi.Px(between, "width", 28); GameUi.Shrink(between, 0);
+                    GameUi.Add(bookings, between);
+                    GameUi.Add(bookings, Booked(c.AwayBookings));
+                    GameUi.Add(card, bookings);
+                }
+
                 // Footer, the same in both cards: a divider, what is known about the match, the action.
                 var rule = GameUi.El();
                 GameUi.Px(rule, "height", 1);

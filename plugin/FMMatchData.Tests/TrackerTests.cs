@@ -187,6 +187,29 @@ public class TrackerTests
     }
 
     [Fact]
+    public void TheLastMatchCardShowsBookingsRedsFirst()
+    {
+        var h = Sample();
+        var m = h.Matches.First(x => x.Id == "m4");                       // away
+        var card = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards[0];
+        Assert.Empty(card.HomeBookings); Assert.Empty(card.AwayBookings);  // nothing stored, nothing shown
+
+        m.Players[0].Yellow = 1; m.Players[0].YellowMinute = 40;
+        m.Players[1].Yellow = 2; m.Players[1].Red = 1; m.Players[1].RedMinute = 77;
+        m.TheirPlayers = new List<StoredTheirPlayer> { new() { Name = "Høgh", Red = true }, new() { Name = "Azulay" } };
+        card = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards[0];
+        Assert.Equal(new[] { (m.Players[1].Name, "yyr", "77'", "player:" + m.Players[1].Name), (m.Players[0].Name, "y", "40'", "player:" + m.Players[0].Name) },
+            card.AwayBookings.Select(b => (b.Name, b.Marks, b.Detail!, b.Open!)).ToArray());
+        // Theirs under their club: reds only, no minute, no link.
+        Assert.Equal(new[] { ("Høgh", "r", (string?)null, (string?)null) }, card.HomeBookings.Select(b => (b.Name, b.Marks, b.Detail, b.Open)).ToArray());
+
+        // A yellow with no minute stored: none made up.
+        m.Players[0].YellowMinute = null;
+        card = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12").Blocks[0].Cards[0];
+        Assert.Null(card.AwayBookings.First(b => b.Marks == "y").Detail);
+    }
+
+    [Fact]
     public void TheDashboardShowsOnlyWhatIsKnown()
     {
         // No fixture, no table: a plain message, and the strip keeps the form without a made-up place.
