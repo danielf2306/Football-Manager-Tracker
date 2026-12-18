@@ -174,6 +174,8 @@ namespace FMMatchData.Core.Tracker
             }.Where(x => !string.IsNullOrEmpty(x) && x != "—")!);
             (home ? card.HomeScorers : card.AwayScorers).AddRange(CardScorers(m));
             (home ? card.AwayScorers : card.HomeScorers).AddRange(TheirCardScorers(m));
+            (home ? card.HomeBookings : card.AwayBookings).AddRange(CardBookings(m));
+            (home ? card.AwayBookings : card.HomeBookings).AddRange(TheirCardBookings(m));
             return card;
         }
 
@@ -204,6 +206,28 @@ namespace FMMatchData.Core.Tracker
             return m.Players.Where(p => p.Goals > 0).OrderByDescending(p => p.Goals)
                 .Select(p => new CardScorer { Name = p.Name, Detail = p.Goals > 1 ? "×" + p.Goals : null, Open = "player:" + p.Name });
         }
+
+        /// <summary>Our booked and sent-off players: reds first, then by minute where one is known.</summary>
+        private static IEnumerable<CardBooking> CardBookings(StoredMatch m) =>
+            m.Players.Where(p => p.Yellow is > 0 || p.Red is > 0)
+                .OrderByDescending(p => p.Red is > 0)
+                .ThenBy(p => (p.Red is > 0 ? p.RedMinute : p.YellowMinute) ?? int.MaxValue)
+                .Select(p =>
+                {
+                    var minute = p.Red is > 0 ? p.RedMinute ?? (p.Yellow is > 0 ? null : p.YellowMinute) : p.YellowMinute;
+                    return new CardBooking
+                    {
+                        Name = p.Name,
+                        Marks = new string('y', Math.Min(p.Yellow ?? 0, 2)) + (p.Red is > 0 ? "r" : ""),
+                        Detail = minute is > 0 ? minute + "'" : null,
+                        Open = "player:" + p.Name,
+                    };
+                });
+
+        /// <summary>Their sent-off players — a report keeps no yellows for the other side.</summary>
+        private static IEnumerable<CardBooking> TheirCardBookings(StoredMatch m) =>
+            (m.TheirPlayers ?? new List<StoredTheirPlayer>()).Where(p => p.Red && !string.IsNullOrEmpty(p.Name))
+                .Select(p => new CardBooking { Name = p.Name, Marks = "r" });
 
         /// <summary>Their scorers for the card: the goal list with minutes when there is one, else the
         /// names the match keeps (a name twice = two goals). Never a link — they aren't our players.</summary>
