@@ -19,6 +19,10 @@ export type ToastTone = 'success' | 'error' | 'warning' | 'info';
 export type ToastInput = {
   tone?: ToastTone;
   message: string;
+  /** Optional lines listed under the message (e.g. the rows a file was
+   *  turned down for), and a closing line under them. */
+  items?: string[];
+  footer?: string;
   /** Auto-dismiss after this many ms. Default 4000. Pass 0 to disable. */
   durationMs?: number;
   /** Optional inline action button (e.g. "Undo"). */
@@ -56,6 +60,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         id,
         tone: input.tone ?? 'info',
         message: input.message,
+        items: input.items,
+        footer: input.footer,
         durationMs: input.durationMs ?? 4000,
         action: input.action,
       };
@@ -173,7 +179,19 @@ function ToastItem({
       >
         {tone.icon}
       </span>
-      <p className="text-sm text-[color:var(--ink)] flex-1 min-w-0">{toast.message}</p>
+      {toast.items?.length ? (
+        <div className="text-sm text-[color:var(--ink)] flex-1 min-w-0">
+          <p className="font-semibold">{toast.message}</p>
+          <ul className="mt-1.5 max-h-[40vh] overflow-y-auto list-disc pl-4 space-y-0.5 text-[13px] text-[color:var(--ink-2)] break-words">
+            {toast.items.map((item, i) => (
+              <li key={i}>{item}</li>
+            ))}
+          </ul>
+          {toast.footer && <p className="mt-1.5 text-[13px]">{toast.footer}</p>}
+        </div>
+      ) : (
+        <p className="text-sm text-[color:var(--ink)] flex-1 min-w-0">{toast.message}</p>
+      )}
       {toast.action && (
         <button
           type="button"
