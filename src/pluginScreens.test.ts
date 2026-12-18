@@ -486,6 +486,33 @@ describe('FM27 — the report laid out anew (Maccabi Haifa 2-2 Ironi Tiberias, T
   });
 });
 
+describe("FM 27.2.1's report (Maccabi Haifa 3-2 Hapoel Be'er-Sheva, State Cup, after extra time)", () => {
+  // 27.2.1 moved the card's fixture under its variables:
+  // ./<card>/2/SpeakToVariables7/BindingVariables5/8/Fixture/Result.
+  const lines = fixture('fm27-report-state-cup-beer-sheva');
+  const r = parseMatchReport(lines)!;
+
+  it('reads the score, date and header', () => {
+    expect(r).toMatchObject({
+      date: '2027-05-19', homeTeam: 'Maccabi Haifa', awayTeam: "Hapoel Be'er-Sheva", homeGoals: 3, awayGoals: 2,
+      competition: 'Gvia HaMedina', stadium: 'Ramat-Gan', homeManager: 'D. Fisher', awayManager: 'R. Prosinečki',
+    });
+    expect(r.playerOfTheMatch).toMatchObject({ name: 'Pedro Brazão' });
+    expect(r.home).toMatchObject({ possession: 55, shots: 21, shotsOnTarget: 12 });
+  });
+
+  it('reads both formation tiles and the five goals', () => {
+    expect(r.players.filter((p) => p.side === 'home')).toHaveLength(11);
+    expect(r.players.filter((p) => p.side === 'away')).toHaveLength(11);
+    expect(r.players.find((p) => p.name === 'Pedro Brazão')?.rating).toBe(8.06);
+    expect(r.events.map((e) => [e.minute, e.side, e.incident])).toEqual([[41, 'home', 2], [67, 'away', 0], [78, 'away', 0], [90, 'home', 0], [96, 'home', 0]]);
+  });
+
+  it('is kept by the line filter and read as a report', () => {
+    expect(parseScreen(lines.filter((l) => SCREEN_LINE_FILTER.test(l.path))).map((s) => s.kind)).toEqual(['match_report']);
+  });
+});
+
 describe("FM27's Player Stats screen (Ironi Kiryat Shmona 1-1 Maccabi Haifa, Toto Cup)", () => {
   // The last of six tab presses — each tab loads more columns.
   const st = parsePlayerMatchStats(fixture('fm27-player-stats-kiryat-shmona'))!;

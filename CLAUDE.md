@@ -1664,6 +1664,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   report in `BepInEx/FMTrackerBridge/pending-match.json` and sends it at the
   next start (`ScreenCapture.SendLeftOver`) — closing FM before the report
   used to lose it.
+  Bridge 0.14.3 / FM Match Data 0.33.3: 27.2.1 also moved the report card's
+  score and date one level down, `./<card>/2/SpeakToVariables7/
+  BindingVariables5/8/Fixture/{Result,FixtureDate}` (was `./<card>/Fixture/…`),
+  so no report was read — not by INS, not after the whistle. Both forms are
+  taken: `SCREEN_LINE_FILTER` + both C# copies, `parseMatchReport` /
+  `MatchReport.RxCardFixture`, and the whistle watchers' `ReportResult`
+  (fixture `fm27-report-state-cup-beer-sheva`: both formation tiles rated).
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

@@ -139,7 +139,7 @@ namespace FMMatchData.Core.Screens
         private static readonly Regex RxMatchResult = new(@"/MatchResult\d+/0/(.*)$", O);
         private static readonly Regex RxEventRow = new(@"^(.*/TileVariables\d+/IsFixture\d+/items\d+)/([0-9A-F]+)/(?:ReportTeamSetter\d+/)?row/(.+)$", O);
         private static readonly Regex RxTeamStat = new(@"/(Home|Away|home|away)(?:Team)?Stats/([A-Za-z]+)$", O);
-        private static readonly Regex RxCardFixture = new(@"^\./[0-9a-f]{32}[0-9A-F]+/(Fixture/(?:Result|FixtureDate))$", O);
+        private static readonly Regex RxCardFixture = new(@"^\./[0-9a-f]{32}[0-9A-F]+/(?:[0-9A-F]+/SpeakToVariables\d+/BindingVariables\d+/[0-9A-F]+/)?(Fixture/(?:Result|FixtureDate))$", O);
         private static readonly Regex RxHeader27 = new(@"^(.*)/(Fixture/(?:PlayerOfTheMatch/Name|PlayerOfTheMatchRating|Stadium/NameForComp|Weather/WeatherWindDescriptionString)|(?:Home|Away)Team\d+/(?:Team/Name|Fixture/(?:Home|Away)TeamManager/Name)|comp/Name)$", O);
         private static readonly Regex RxHeaderTeamNo = new(@"^(Home|Away)Team\d+/", O);
         private static readonly Regex RxTable27 = new(@"^(.*/reportteamremapper[0-9A-F]+/StreamedTable[0-9A-F]+)/Items/([0-9A-F]+)/(.+)$", O);
