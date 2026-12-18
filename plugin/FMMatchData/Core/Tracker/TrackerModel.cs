@@ -93,6 +93,9 @@ namespace FMMatchData.Core.Tracker
         public string Name { get; set; } = "";
         public string? Detail { get; set; }
         public string? Open { get; set; }
+        /// <summary>Who set up his goals, in goal order, each once ("×2" in Detail for two) — ours only,
+        /// and only from a goal list that names the assister.</summary>
+        public List<CardScorer> Assists { get; } = new();
     }
 
     public sealed class MatchCard

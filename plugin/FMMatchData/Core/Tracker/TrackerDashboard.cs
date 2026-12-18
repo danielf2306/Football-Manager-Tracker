@@ -190,12 +190,16 @@ namespace FMMatchData.Core.Tracker
                     {
                         var minutes = string.Join(" ", g.OrderBy(x => x.Minute).Select(x => x.Minute > 0 ? $"{x.Minute}'{(x.Penalty ? " (pen)" : "")}" : (x.Penalty ? "(pen)" : "")).Where(x => x.Length > 0));
                         var detail = minutes.Length > 0 ? minutes : g.Count() > 1 ? "×" + g.Count() : null;
-                        return new CardScorer
+                        var scorer = new CardScorer
                         {
                             Name = g.Key.Scorer,
                             Detail = g.Key.OwnGoal ? (detail == null ? "(og)" : detail + " (og)") : detail,
                             Open = g.Key.OwnGoal ? null : Page(g.Key.Scorer),
                         };
+                        if (!g.Key.OwnGoal)
+                            scorer.Assists.AddRange(g.OrderBy(x => x.Minute).Where(x => !string.IsNullOrEmpty(x.Assist)).GroupBy(x => x.Assist!)
+                                .Select(x => new CardScorer { Name = x.Key, Detail = x.Count() > 1 ? "×" + x.Count() : null, Open = Page(x.Key) }));
+                        return scorer;
                     });
             return m.Players.Where(p => p.Goals > 0).OrderByDescending(p => p.Goals)
                 .Select(p => new CardScorer { Name = p.Name, Detail = p.Goals > 1 ? "×" + p.Goals : null, Open = "player:" + p.Name });
