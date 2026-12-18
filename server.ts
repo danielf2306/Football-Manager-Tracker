@@ -55,7 +55,7 @@ import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
 import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles, exportSquads } from './src/offlineExport.ts';
 import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
-import { COMPETITION_NAME_MAP } from './src/competitionNames.ts';
+import { COMPETITION_NAME_MAP, canonicalCompetition } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
 import { seasonPlayerFinances, transferBelongsToSave, duplicateTransferIds, type SaveScope } from './src/transferFinances.ts';
@@ -338,8 +338,11 @@ const VENUE_NAME_MAP: Record<string, string> = {
   'ניטרלי': 'neutral',
 };
 const LEAGUE_COMPETITIONS = new Set(Object.keys(LEAGUE_FORMATS));
+/** Every competition name the app knows — leagues, cups, the alias targets. */
+const KNOWN_COMPETITIONS = [...new Set([...ALL_KNOWN_COMPETITIONS, ...Object.keys(LEAGUE_FORMATS)])];
 function normalizeCompetition(name: string): string {
-  return COMPETITION_NAME_MAP[name] || name;
+  // "Ligat ha'Al" → "Ligat Ha'Al": a case / punctuation variant is no new competition.
+  return COMPETITION_NAME_MAP[name] || (name ? canonicalCompetition(name, KNOWN_COMPETITIONS) : name);
 }
 function normalizeVenue(venue: string): string {
   return VENUE_NAME_MAP[venue] || venue;
@@ -11763,6 +11766,37 @@ async function relabelFmCompetitionNames(): Promise<number> {
       `DELETE FROM season_trophies WHERE competition = ?
          AND season_id IN (SELECT season_id FROM season_trophies WHERE competition = ?)`, alias, main)).changes;
     changed += (await db.run('UPDATE season_trophies SET competition = ? WHERE competition = ?', main, alias)).changes;
+  }
+  return changed;
+}
+
+/** A competition stored under another case / punctuation of a known name
+ *  ("Ligat ha'Al") is filed under the app's ("Ligat Ha'Al"): the season
+ *  review listed it as a competition of its own. Reads the distinct names
+ *  first and writes only the ones that change. */
+async function unifyCompetitionSpellings(): Promise<number> {
+  const rows = await db.all(`SELECT DISTINCT competition FROM matches WHERE competition IS NOT NULL
+    UNION SELECT DISTINCT competition FROM upcoming_fixtures WHERE competition IS NOT NULL
+    UNION SELECT DISTINCT competition FROM season_competitions
+    UNION SELECT DISTINCT competition FROM season_trophies
+    UNION SELECT DISTINCT competition FROM league_table_snapshots WHERE competition IS NOT NULL`) as any[];
+  let changed = 0;
+  for (const r of rows) {
+    const from = String(r.competition);
+    const to = normalizeCompetition(from);
+    if (!to || to === from || COMPETITION_NAME_MAP[from]) continue; // FM aliases: relabelFmCompetitionNames
+    changed += (await db.run('UPDATE matches SET competition = ? WHERE competition = ?', to, from)).changes;
+    changed += (await db.run('UPDATE upcoming_fixtures SET competition = ? WHERE competition = ?', to, from)).changes;
+    changed += (await db.run('UPDATE league_table_snapshots SET competition = ? WHERE competition = ?', to, from)).changes;
+    const listed = await db.all('SELECT season_id FROM season_competitions WHERE competition = ?', from) as any[];
+    for (const l of listed) {
+      await db.run('INSERT OR IGNORE INTO season_competitions (season_id, competition) VALUES (?, ?)', l.season_id, to);
+      changed += (await db.run('DELETE FROM season_competitions WHERE season_id = ? AND competition = ?', l.season_id, from)).changes;
+    }
+    changed += (await db.run(
+      `DELETE FROM season_trophies WHERE competition = ?
+         AND season_id IN (SELECT season_id FROM season_trophies WHERE competition = ?)`, from, to)).changes;
+    changed += (await db.run('UPDATE season_trophies SET competition = ? WHERE competition = ?', to, from)).changes;
   }
   return changed;
 }
@@ -24472,6 +24506,8 @@ async function startServer() {
   try {
     const relabelled = await relabelFmCompetitionNames();
     if (relabelled > 0) startupLog(`[startup] Relabelled ${relabelled} row(s) from FM's competition names to the app's`);
+    const respelt = await unifyCompetitionSpellings();
+    if (respelt > 0) startupLog(`[startup] Filed ${respelt} row(s) spelt another way under the app's competition names`);
   } catch (err) {
     console.warn('[startup] relabelFmCompetitionNames failed:', (err as Error)?.message);
   }

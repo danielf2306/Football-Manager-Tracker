@@ -76,3 +76,27 @@ export const COMPETITION_NAME_MAP: Record<string, string> = {
   'סופר קאפ אירופי': 'UEFA Super Cup',
   'סופרקאפ אירופי': 'UEFA Super Cup',
 };
+
+/** A competition name with case, accents and punctuation set aside —
+ *  "Ligat ha'Al", "LIGAT HA'AL" and "Ligat Ha Al" share one key. */
+export function competitionKey(name: string): string {
+  return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+/** The app's name for a competition: an exact alias first, else the one
+ *  known name (an alias's target, or one of `known`) whose key is the
+ *  same — so a name spelt with another case ("Ligat ha'Al") is filed
+ *  under the app's ("Ligat Ha'Al") instead of becoming a second
+ *  competition. Anything else is returned as given. */
+export function canonicalCompetition(name: string, known: Iterable<string> = []): string {
+  const t = name.trim();
+  if (COMPETITION_NAME_MAP[t]) return COMPETITION_NAME_MAP[t];
+  const key = competitionKey(t);
+  if (!key) return t;
+  const hits = new Set<string>();
+  for (const [alias, target] of Object.entries(COMPETITION_NAME_MAP)) {
+    if (competitionKey(alias) === key || competitionKey(target) === key) hits.add(target);
+  }
+  for (const k of known) if (competitionKey(k) === key) hits.add(k);
+  return hits.size === 1 ? [...hits][0] : t;
+}

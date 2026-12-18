@@ -160,6 +160,8 @@ namespace FMMatchData.Core.Sync
                     Store.EnsureSave(h, key, info.Name, info.GameVersion, info.Club);
                 var copy = Clone(a);
                 copy.SaveKey = key;
+                // The app may hold a name spelt another way ("Ligat ha'Al") — filed as ours.
+                if (copy.Competition != null) copy.Competition = Competitions.Normalize(copy.Competition, copy.Date);
                 DataFixes.ApplyAliases(h, copy);
                 h.Matches.Add(copy);
                 addedNow.Add(copy);
