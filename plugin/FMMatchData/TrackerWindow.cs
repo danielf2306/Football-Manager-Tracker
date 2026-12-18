@@ -747,6 +747,8 @@ namespace FMMatchData
                 GameUi.Px(card, "flexBasis", 400);
                 GameUi.Px(card, "minWidth", 260);
                 GameUi.Px(card, "marginRight", 12); GameUi.Px(card, "marginTop", 10);
+                // Each card as tall as its own content: the last match's can be long, the next one's is short.
+                GameUi.Enum(card, "alignSelf", "Align", 1); // FlexStart
                 GameUi.Pad(card, 14, 16);
                 GameUi.Radius(card, 12);
                 GameUi.Bg(card, PlumCard);
@@ -992,6 +994,71 @@ namespace FMMatchData
                     GameUi.Add(subs, spacer);
                     GameUi.Add(subs, Changes(c.AwaySubs));
                     GameUi.Add(card, subs);
+                }
+
+                // Team stats, home value left and away value right of a thin split bar.
+                if (c.Stats.Count > 0)
+                {
+                    var stats = GameUi.El();
+                    GameUi.Px(stats, "marginTop", 12);
+                    foreach (var st in c.Stats)
+                    {
+                        var line = GameUi.El();
+                        GameUi.Row(line); GameUi.Center(line);
+                        GameUi.Px(line, "marginTop", 4);
+                        object Value(string v, bool right)
+                        {
+                            var t = Text(v, 12, Tones.Ink, true, "sitext label-sm content-no-wrap");
+                            GameUi.Px(t, "width", 48); GameUi.Shrink(t, 0);
+                            GameUi.Enum(t, "unityTextAlign", "UnityEngine.TextAnchor", right ? 5 : 3); // MiddleRight / MiddleLeft
+                            return t;
+                        }
+                        GameUi.Add(line, Value(st.Home, true));
+                        var mid = GameUi.El();
+                        GameUi.Grow(mid, 1); GameUi.Shrink(mid, 1);
+                        GameUi.Px(mid, "marginLeft", 10); GameUi.Px(mid, "marginRight", 10);
+                        var label = Text(st.Label, 11, Tones.Muted, false, "sitext label-sm content-no-wrap");
+                        GameUi.Enum(label, "alignSelf", "Align", 2); // Center
+                        GameUi.Add(mid, label);
+                        if (st.HomeShare is double share)
+                        {
+                            var bar = GameUi.El();
+                            GameUi.Row(bar);
+                            GameUi.Px(bar, "height", 3); GameUi.Px(bar, "marginTop", 2);
+                            GameUi.Radius(bar, 2);
+                            GameUi.Enum(bar, "overflow", "Overflow", 1); // Hidden
+                            var left = GameUi.El(); var right = GameUi.El();
+                            // Two shades, no club colours: the numbers beside the bar say whose is whose.
+                            GameUi.Grow(left, (float)Math.Max(share, 0.02)); GameUi.Bg(left, Tones.Ink, 0.75f);
+                            GameUi.Px(left, "marginRight", 2);
+                            GameUi.Grow(right, (float)Math.Max(1 - share, 0.02)); GameUi.Bg(right, PlumLine);
+                            GameUi.Add(bar, left); GameUi.Add(bar, right);
+                            GameUi.Add(mid, bar);
+                        }
+                        GameUi.Add(line, mid);
+                        GameUi.Add(line, Value(st.Away, false));
+                        GameUi.Add(stats, line);
+                    }
+                    GameUi.Add(card, stats);
+                }
+
+                // Facts under the board: label left, value right; a row with a link opens it.
+                if (c.Facts.Count > 0)
+                {
+                    var facts = GameUi.El();
+                    GameUi.Px(facts, "marginTop", 12);
+                    foreach (var fact in c.Facts)
+                    {
+                        Opener(fact.Open, out var openFact);
+                        var line = openFact != null ? Clickable(openFact) : GameUi.El();
+                        GameUi.Row(line); GameUi.Center(line); GameUi.SpaceBetween(line);
+                        GameUi.Enum(line, "flexWrap", "Wrap", 1);
+                        GameUi.Px(line, "marginTop", 5);
+                        GameUi.Add(line, Text(fact.Sub != null ? fact.Text + " · " + fact.Sub : fact.Text, 12, Tones.Muted, false, "sitext label-sm content-no-wrap"));
+                        GameUi.Add(line, Text(fact.Value ?? "", 13, fact.Tone != null ? Tones.Of(fact.Tone) : Tones.Ink, true, "sitext label-md content-no-wrap"));
+                        GameUi.Add(facts, line);
+                    }
+                    GameUi.Add(card, facts);
                 }
 
                 // The match's star, centred under everything else: label, picture, name, rating.

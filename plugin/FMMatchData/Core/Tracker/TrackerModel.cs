@@ -115,6 +115,16 @@ namespace FMMatchData.Core.Tracker
         public List<string> Off { get; } = new();
     }
 
+    /// <summary>One team stat on the last-match card: each side's value as text ("—" when unknown) and,
+    /// when both are known and not both zero, the home side's share of the two (0–1) for the bar.</summary>
+    public sealed class CardStat
+    {
+        public string Label { get; set; } = "";
+        public string Home { get; set; } = "—";
+        public string Away { get; set; } = "—";
+        public double? HomeShare { get; set; }
+    }
+
     public sealed class MatchCard
     {
         /// <summary>Each side's scorers, first goal first, under its own club (the last-match card only).
@@ -132,6 +142,11 @@ namespace FMMatchData.Core.Tracker
         /// then no link), else our best-rated player. Detail = his rating; StarLabel says which.</summary>
         public CardScorer? Star { get; set; }
         public string? StarLabel { get; set; }
+        /// <summary>Both teams' numbers, home first, only those the match keeps for at least one side.</summary>
+        public List<CardStat> Stats { get; } = new();
+        /// <summary>Label / value rows under the board (the next-match card: this save's record against
+        /// the opponent, the last meeting, their league place). Open makes a row a link.</summary>
+        public List<Line> Facts { get; } = new();
         public List<CardSub> HomeSubs { get; } = new();
         public List<CardSub> AwaySubs { get; } = new();
         public string Heading = "";
