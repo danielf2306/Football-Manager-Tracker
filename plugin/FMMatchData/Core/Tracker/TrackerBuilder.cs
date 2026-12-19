@@ -204,27 +204,39 @@ namespace FMMatchData.Core.Tracker
         private static void MatchesTab(TrackerPage page, List<StoredMatch> ms)
         {
             if (ms.Count == 0) { page.Blocks.Add(Block.Note_("Matches", "No matches this season yet.")); return; }
+            int N(string r) => ms.Count(m => ResultOf(m) == r);
             var b = new Block
             {
-                Kind = "table",
-                Title = $"{ms.Count} matches · {Record(ms)}",
-                Columns =
-                {
-                    new Column { Title = "Date", Width = 90 }, new Column { Title = "Competition", Width = 170 }, new Column { Title = "Opponent" },
-                    new Column { Title = "", Width = 30 }, new Column { Title = "Score", Width = 110, Numeric = true },
-                },
+                Kind = "matchlist",
+                Title = "All matches",
+                // The season's record, said to be the season's: the list's filters never change it.
+                Note = $"Season{(page.Season != null ? " " + page.Season : "")}: {ms.Count} played · {N("W")} won · {N("D")} drawn · {N("L")} lost",
             };
-            foreach (var m in ms.AsEnumerable().Reverse())
-            {
-                var tone = ToneOf(ResultOf(m));
-                b.Rows.Add(new TableRowView
-                {
-                    Cells = { ShortDate(m.Date), m.Competition ?? "", m.Opponent, VenueLetter(m.Venue), $"{m.GoalsFor}-{m.GoalsAgainst}{(Decided.Short(m) is { Length: > 0 } d ? " " + d : "")}" },
-                    Tones = { null, "muted", null, "muted", tone },
-                    Open = "match:" + m.Id,
-                });
-            }
+            foreach (var m in ms.AsEnumerable().Reverse()) b.Matches.Add(MatchRowOf(m));
             page.Blocks.Add(b);
+        }
+
+        internal static MatchRow MatchRowOf(StoredMatch m)
+        {
+            var result = ResultOf(m);
+            // How it was settled, apart from W / D / L. The shootout is stored ours first, like the score here.
+            var notes = new List<string>();
+            if (Decided.ExtraTime(m)) notes.Add("AET");
+            if (Decided.Pens(m) is { } p)
+                notes.Add(result == "D" && p.For != p.Against ? $"{(p.For > p.Against ? "Won" : "Lost")} on pens {p.For}–{p.Against}" : $"pens {p.For}–{p.Against}");
+            return new MatchRow
+            {
+                Id = m.Id,
+                Date = m.Date != null && DateTime.TryParseExact(m.Date.Length >= 10 ? m.Date.Substring(0, 10) : m.Date, "yyyy-MM-dd", Inv, DateTimeStyles.None, out var d) ? d.ToString("d MMM", Inv) : "—",
+                Opponent = m.Opponent ?? "",
+                Competition = m.Competition ?? "",
+                Venue = m.Venue is "home" or "away" ? m.Venue : "neutral",
+                VenueLetter = VenueLetter(m.Venue),
+                Score = $"{m.GoalsFor}–{m.GoalsAgainst}",
+                Result = result,
+                Note = string.Join(" · ", notes),
+                Open = "match:" + m.Id,
+            };
         }
 
         // ── Squad ───────────────────────────────────────────────────────

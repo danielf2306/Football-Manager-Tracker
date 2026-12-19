@@ -64,6 +64,10 @@ namespace FMMatchData
         private static string? _picker;
         /// <summary>The last-match card's "More details" (substitutions, team stats) is open.</summary>
         private static bool _details;
+        /// <summary>Matches → All matches: the competition / venue shown (null = all). Kept while the window is open.</summary>
+        private static string? _listCompetition, _listVenue;
+        /// <summary>The All matches list is on screen: it and its chrome are drawn in Home's plum.</summary>
+        private static bool _matchList;
         private static uint CardBg => _dash ? PlumCard : TileBg;
         private static uint Divider => _dash ? PlumLine : Line;
 
@@ -330,7 +334,7 @@ namespace FMMatchData
         private static void Close()
         {
             if (_overlay != null) GameUi.Detach(_overlay);
-            _overlay = null; _panel = null; _picker = null; _details = false;
+            _overlay = null; _panel = null; _picker = null; _details = false; _listCompetition = null; _listVenue = null;
         }
 
         private static void Go(Action change) { _picker = null; _details = false; change(); _dirty = true; }
@@ -386,7 +390,8 @@ namespace FMMatchData
             }
             _season = page.Season;
 
-            _dash = !page.Detail && page.Tab == "home" && page.View == Tabs.Views["home"][0].Id;
+            _matchList = !page.Detail && page.Blocks.Any(b => b.Kind == "matchlist");
+            _dash = _matchList || (!page.Detail && page.Tab == "home" && page.View == Tabs.Views["home"][0].Id);
             if (page.Detail) _picker = null;
 
             // Header: the club's crest and name (or what the page opened), the Save and Season selectors, Back / Close.
@@ -517,7 +522,9 @@ namespace FMMatchData
                 GameUi.Row(views);
                 GameUi.Enum(views, "flexWrap", "Wrap", 1); // Wrap
                 GameUi.Pad(views, 6, 18);
-                GameUi.BorderBottom(views, 1, Panel);
+                GameUi.Shrink(views, 0);
+                if (_matchList) GameUi.Bg(views, Plum);
+                GameUi.BorderBottom(views, 1, _matchList ? PlumLine : Panel);
                 foreach (var (id, label) in page.Views)
                 {
                     var active = id == page.View;
@@ -527,8 +534,8 @@ namespace FMMatchData
                     GameUi.Px(chip, "marginRight", 6);
                     GameUi.Px(chip, "marginTop", 2);
                     GameUi.Px(chip, "marginBottom", 2);
-                    GameUi.Border(chip, 1, active ? Tones.Accent : Panel);
-                    if (active) GameUi.Bg(chip, Tones.Accent, 0.18f);
+                    GameUi.Border(chip, 1, _matchList ? (active ? PlumAccent : PlumLine) : active ? Tones.Accent : Panel);
+                    if (active) GameUi.Bg(chip, _matchList ? PlumAccent : Tones.Accent, _matchList ? 0.22f : 0.18f);
                     GameUi.Add(chip, Text(label, 12, active ? Tones.Ink : Tones.Muted, active, "sitext label-sm content-no-wrap"));
                     GameUi.Add(views, chip);
                 }
@@ -600,6 +607,7 @@ namespace FMMatchData
                 case "matchcards": MatchCards(body, b); break;
                 case "snapshot": Snapshot(body, b); break;
                 case "link": LinkBlock(body, b); break;
+                case "matchlist": MatchListBlock(body, b); break;
                 case "edit": Edit(body, b); break;
                 case "note":
                     Heading(body, b.Title, b.Title.Length > 0 ? b.Flag : null);
@@ -1176,6 +1184,264 @@ namespace FMMatchData
                 Item("Form", chips);
             }
             GameUi.Add(body, strip);
+        }
+
+        // ── Matches → All matches ────────────────────────────────────────
+
+        /// <summary>A filter's button: what is shown now and a click that opens its options under the row.</summary>
+        private static object FilterButton(string label, string key, bool set)
+        {
+            var isOpen = _picker == key;
+            var box = Clickable(() => Go(() => _picker = isOpen ? null : key));
+            GameUi.Row(box); GameUi.Center(box);
+            GameUi.Pad(box, 5, 12);
+            GameUi.Radius(box, 8);
+            GameUi.Px(box, "marginLeft", 8);
+            GameUi.Px(box, "marginTop", 2); GameUi.Px(box, "marginBottom", 2);
+            GameUi.Px(box, "maxWidth", 260);
+            GameUi.Shrink(box, 1);
+            GameUi.Enum(box, "overflow", "Overflow", 1);
+            GameUi.Bg(box, PlumCard);
+            GameUi.Border(box, 1, isOpen || set ? PlumAccent : PlumLine);
+            GameUi.Add(box, Text(label, 12, Tones.Ink, true, "sitext label-sm content-no-wrap"));
+            var hint = Text(isOpen ? "Hide" : "Change", 11, isOpen ? PlumAccent : Tones.Muted, false, "sitext label-sm content-no-wrap");
+            GameUi.Px(hint, "marginLeft", 10);
+            GameUi.Shrink(hint, 0);
+            GameUi.Add(box, hint);
+            return box;
+        }
+
+        /// <summary>
+        /// The season's matches as one compact plum table: date, opponent (crest, else its colour dot),
+        /// competition, venue, the score in its own column and a W / D / L chip with how a level match
+        /// was settled beside it. Competition and venue sit in a wrapping group, so when it's narrow
+        /// they drop under the opponent while the score, the result and the row's arrow keep their place.
+        /// </summary>
+        private static void MatchListBlock(object body, Block b)
+        {
+            var competition = _listCompetition; var venue = _listVenue;
+            var rows = MatchList.Apply(b.Matches, ref competition, ref venue);
+            _listCompetition = competition; _listVenue = venue;
+            var filtered = competition != null || venue != null;
+
+            // Heading: the list's name and the season's record on the left, the filters on the right (wrapping under when narrow).
+            var top = GameUi.El();
+            GameUi.Row(top); GameUi.SpaceBetween(top);
+            GameUi.Enum(top, "alignItems", "Align", 3); // FlexEnd
+            GameUi.Enum(top, "flexWrap", "Wrap", 1);
+            GameUi.Px(top, "marginTop", 4);
+            var titles = GameUi.El();
+            GameUi.Shrink(titles, 1);
+            GameUi.Px(titles, "marginBottom", 4);
+            GameUi.Add(titles, Text(b.Title, 20, Tones.Ink, true, "sitext thematic-lg content-no-wrap"));
+            var summary = Text(b.Note, 12, Tones.Muted, false, "sitext label-sm");
+            GameUi.Wrap(summary);
+            GameUi.Add(titles, summary);
+            GameUi.Add(top, titles);
+            var filters = GameUi.El();
+            GameUi.Row(filters); GameUi.Center(filters);
+            GameUi.Enum(filters, "flexWrap", "Wrap", 1);
+            GameUi.Enum(filters, "justifyContent", "Justify", 2); // FlexEnd
+            GameUi.Shrink(filters, 1);
+            void Clear() => Go(() => { _listCompetition = null; _listVenue = null; });
+            if (filtered)
+            {
+                var clear = Clickable(Clear);
+                GameUi.Pad(clear, 5, 8);
+                GameUi.Add(clear, Text("Clear filters", 12, PlumAccent, true, "sitext label-sm content-no-wrap"));
+                GameUi.Add(filters, clear);
+            }
+            GameUi.Add(filters, FilterButton(competition != null ? MatchList.CompetitionLabel(competition) : "All competitions", "listCompetition", competition != null));
+            GameUi.Add(filters, FilterButton(venue != null ? MatchList.VenueLabel(venue) : "All venues", "listVenue", venue != null));
+            GameUi.Add(top, filters);
+            GameUi.Add(body, top);
+
+            // The open filter's options, in the page's flow (nothing is covered).
+            if (_picker is "listCompetition" or "listVenue")
+            {
+                var isCompetition = _picker == "listCompetition";
+                var options = GameUi.El();
+                GameUi.Row(options); GameUi.Center(options);
+                GameUi.Enum(options, "flexWrap", "Wrap", 1);
+                GameUi.Px(options, "marginTop", 8);
+                GameUi.Pad(options, 8, 10);
+                GameUi.Radius(options, 10);
+                GameUi.Bg(options, PlumCard);
+                GameUi.Border(options, 1, PlumLine);
+                void Option(string label, bool current, Action pick)
+                {
+                    var chip = Clickable(() => Go(pick));
+                    GameUi.Pad(chip, 4, 10);
+                    GameUi.Radius(chip, 10);
+                    GameUi.Px(chip, "marginRight", 6); GameUi.Px(chip, "marginTop", 2); GameUi.Px(chip, "marginBottom", 2);
+                    GameUi.Border(chip, 1, current ? PlumAccent : PlumLine);
+                    if (current) GameUi.Bg(chip, PlumAccent, 0.22f);
+                    GameUi.Add(chip, Text(label, 12, current ? Tones.Ink : Tones.Muted, current, "sitext label-sm content-no-wrap"));
+                    GameUi.Add(options, chip);
+                }
+                if (isCompetition)
+                {
+                    Option("All competitions", competition == null, () => _listCompetition = null);
+                    foreach (var c in MatchList.Competitions(b.Matches)) Option(MatchList.CompetitionLabel(c), c == competition, () => _listCompetition = c);
+                }
+                else
+                {
+                    Option("All venues", venue == null, () => _listVenue = null);
+                    foreach (var v in MatchList.Venues(b.Matches)) Option(MatchList.VenueLabel(v), v == venue, () => _listVenue = v);
+                }
+                GameUi.Add(body, options);
+            }
+
+            if (filtered)
+            {
+                var shown = string.Join(" · ", new[] { competition != null ? MatchList.CompetitionLabel(competition) : null, venue != null ? MatchList.VenueLabel(venue) : null }.Where(x => x != null));
+                var showing = Text($"Showing {rows.Count} of {b.Matches.Count} · {shown}", 12, Tones.Ink, false, "sitext label-sm");
+                GameUi.Wrap(showing);
+                GameUi.Px(showing, "marginTop", 8);
+                GameUi.Add(body, showing);
+            }
+
+            var card = GameUi.El();
+            GameUi.Px(card, "marginTop", 10);
+            GameUi.Radius(card, 12);
+            GameUi.Bg(card, PlumCard);
+            GameUi.Border(card, 1, PlumLine);
+            GameUi.Enum(card, "overflow", "Overflow", 1);
+
+            if (rows.Count == 0)
+            {
+                // Filters that leave nothing — not the same as a season without matches.
+                var none = GameUi.El();
+                GameUi.Center(none);
+                GameUi.Pad(none, 22, 16);
+                var msg = Text("No matches fit these filters.", 14, Tones.Ink, true);
+                GameUi.Wrap(msg);
+                GameUi.Add(none, msg);
+                var why = Text($"The season has {b.Matches.Count} {(b.Matches.Count == 1 ? "match" : "matches")}.", 12, Tones.Muted, false, "sitext label-sm");
+                GameUi.Px(why, "marginTop", 2);
+                GameUi.Add(none, why);
+                var clear = Clickable(Clear);
+                GameUi.Px(clear, "marginTop", 12);
+                GameUi.Pad(clear, 6, 14);
+                GameUi.Radius(clear, 8);
+                GameUi.Border(clear, 1, PlumAccent);
+                GameUi.Add(clear, Text("Clear filters", 12, Tones.Ink, true, "sitext label-sm content-no-wrap"));
+                GameUi.Add(none, clear);
+                GameUi.Add(card, none);
+                GameUi.Add(body, card);
+                return;
+            }
+
+            // One row's skeleton, shared by the header so the columns line up.
+            const float DateW = 58, ScoreW = 50, ResultW = 138, ArrowW = 16;
+            object Fixed(float width, object? child, bool right = false)
+            {
+                var cell = GameUi.El();
+                GameUi.Row(cell); GameUi.Center(cell);
+                GameUi.Px(cell, "width", width);
+                GameUi.Shrink(cell, 0);
+                if (right) GameUi.Enum(cell, "justifyContent", "Justify", 2); // FlexEnd
+                if (child != null) GameUi.Add(cell, child);
+                return cell;
+            }
+            object Line_(object row, object date, object opponent, object competitionEl, object venueEl, object score, object result, object arrow)
+            {
+                GameUi.Row(row); GameUi.Center(row);
+                GameUi.Add(row, Fixed(DateW, date));
+                var mid = GameUi.El();
+                GameUi.Row(mid); GameUi.Center(mid);
+                GameUi.Enum(mid, "flexWrap", "Wrap", 1);
+                GameUi.Grow(mid, 1); GameUi.Shrink(mid, 1);
+                GameUi.Px(mid, "flexBasis", 210);
+                void Part(object child, float basis, float grow)
+                {
+                    var part = GameUi.El();
+                    GameUi.Row(part); GameUi.Center(part);
+                    GameUi.Px(part, "flexBasis", basis);
+                    GameUi.Grow(part, grow); GameUi.Shrink(part, 1);
+                    GameUi.Px(part, "marginRight", 10);
+                    GameUi.Add(part, child);
+                    GameUi.Add(mid, part);
+                }
+                Part(opponent, 190, 3);
+                Part(competitionEl, 130, 2);
+                Part(venueEl, 34, 0);
+                GameUi.Add(row, mid);
+                var scoreCell = Fixed(ScoreW, score, true);
+                GameUi.Px(scoreCell, "marginRight", 14);
+                GameUi.Add(row, scoreCell);
+                // The result gives way together with the names when it's narrow (its note wraps); the chip always fits.
+                var resultCell = Fixed(ResultW, result);
+                GameUi.Shrink(resultCell, 1);
+                GameUi.Px(resultCell, "minWidth", 60);
+                GameUi.Add(row, resultCell);
+                GameUi.Add(row, Fixed(ArrowW, arrow, true));
+                return row;
+            }
+            object Head(string t) => Text(t.ToUpperInvariant(), 10, Tones.Muted, true, "sitext label-sm content-no-wrap");
+
+            var header = GameUi.El();
+            GameUi.Pad(header, 8, 14);
+            GameUi.BorderBottom(header, 1, PlumLine);
+            Line_(header, Head("Date"), Head("Opponent"), Head("Competition"), Head("Venue"), Head("Score"), Head("Result"), GameUi.El());
+            GameUi.Add(card, header);
+
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var r = rows[i];
+                Opener(r.Open, out var click);
+                var row = click != null ? Clickable(click) : GameUi.El();
+                GameUi.Pad(row, 7, 14);
+                if (i < rows.Count - 1) GameUi.BorderBottom(row, 1, PlumLine);
+
+                var opponent = GameUi.El();
+                GameUi.Row(opponent); GameUi.Center(opponent);
+                GameUi.Shrink(opponent, 1);
+                var visual = Data.Visual(r.Open);
+                if ((Badge(visual, 22) ?? Dot(visual.Color)) is { } badge)
+                {
+                    GameUi.Px(badge, "marginRight", 8);
+                    GameUi.Shrink(badge, 0);
+                    GameUi.Add(opponent, badge);
+                }
+                // A long club name wraps inside its own column; the score never moves.
+                var name = Text(r.Opponent.Length > 0 ? r.Opponent : "Unknown opponent", 14, r.Opponent.Length > 0 ? Tones.Ink : Tones.Muted, true, "sitext label-md");
+                GameUi.Wrap(name);
+                GameUi.Shrink(name, 1);
+                GameUi.Add(opponent, name);
+
+                var comp = Text(r.Competition.Length > 0 ? r.Competition : "—", 12, Tones.Muted, false, "sitext label-sm");
+                GameUi.Wrap(comp);
+                GameUi.Shrink(comp, 1);
+
+                var result = GameUi.El();
+                GameUi.Row(result); GameUi.Center(result);
+                GameUi.Shrink(result, 1);
+                GameUi.Add(result, WdlChip(r.Result.Length > 0 ? r.Result[0] : 'D', 22));
+                if (r.Note.Length > 0)
+                {
+                    var note = Text(r.Note, 11, Tones.Muted, false, "sitext label-sm");
+                    GameUi.Wrap(note);
+                    GameUi.Shrink(note, 1);
+                    GameUi.Px(note, "marginLeft", 2);
+                    GameUi.Add(result, note);
+                }
+
+                Line_(row,
+                    Text(r.Date, 12, Tones.Muted, false, "sitext label-sm content-no-wrap"),
+                    opponent, comp,
+                    Text(r.VenueLetter, 12, Tones.Muted, true, "sitext label-sm content-no-wrap"),
+                    Text(r.Score, 15, Tones.Ink, true, "sitext label-md content-no-wrap"),
+                    result,
+                    Text("›", 16, click != null ? PlumAccent : Tones.Muted, true, "sitext label-md content-no-wrap"));
+                GameUi.Add(card, row);
+            }
+            GameUi.Add(body, card);
+
+            var legend = Text("Score: your club first. H home · A away · N neutral. A row opens its match report.", 11, Tones.Muted, false, "sitext label-sm");
+            GameUi.Wrap(legend);
+            GameUi.Px(legend, "marginTop", 8);
+            GameUi.Add(body, legend);
         }
 
         /// <summary>A quiet link under the strip (Note → Open).</summary>

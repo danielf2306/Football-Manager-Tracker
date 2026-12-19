@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using System.Collections.Generic;
 
 namespace FMMatchData.Core.Tracker
@@ -193,6 +195,59 @@ namespace FMMatchData.Core.Tracker
     /// Tiles = position / points, Form = the last results, newest last) and "link" (Note = the
     /// text, Open = "view:&lt;tab&gt;/&lt;section&gt;" — a quiet link to another section).
     /// </summary>
+    /// <summary>
+    /// One match of the Matches → All matches list, as fields (never text to parse back): the list's
+    /// filters work on Competition and Venue, the score is ours first, and how a level match was
+    /// settled (Note) stays apart from Result — the W / D / L the season's record counts.
+    /// </summary>
+    public sealed class MatchRow
+    {
+        public string Id = "", Date = "", Opponent = "", Competition = "";
+        /// <summary>"home", "away" or "neutral" — the stored venue (anything else is neutral, as VenueLetter reads it).</summary>
+        public string Venue = "neutral";
+        public string VenueLetter = "N";
+        /// <summary>Tracked club first: "2–1".</summary>
+        public string Score = "";
+        /// <summary>"W", "D" or "L" from the goals alone.</summary>
+        public string Result = "D";
+        /// <summary>"AET", "Won on pens 4–3", "AET · Lost on pens 3–5", "pens 3–3" (no winner known) — or empty.</summary>
+        public string Note = "";
+        public string Open = "";
+    }
+
+    /// <summary>The All matches filters: pure, over the rows the page already carries (one save, one season).</summary>
+    public static class MatchList
+    {
+        public static readonly (string Id, string Label)[] VenueNames = { ("home", "Home"), ("away", "Away"), ("neutral", "Neutral") };
+
+        /// <summary>The competitions these rows name, by name; a match naming none is offered as "No competition".</summary>
+        public static List<string> Competitions(IEnumerable<MatchRow> rows) =>
+            rows.Select(r => r.Competition).Distinct().OrderBy(c => c.Length == 0).ThenBy(c => c, StringComparer.OrdinalIgnoreCase).ToList();
+
+        /// <summary>The venues these rows have, home / away / neutral order.</summary>
+        public static List<string> Venues(IEnumerable<MatchRow> rows)
+        {
+            var have = new HashSet<string>(rows.Select(r => r.Venue));
+            return VenueNames.Select(v => v.Id).Where(have.Contains).ToList();
+        }
+
+        public static string CompetitionLabel(string c) => c.Length == 0 ? "No competition" : c;
+        public static string VenueLabel(string v) => VenueNames.FirstOrDefault(x => x.Id == v).Label ?? v;
+
+        /// <summary>
+        /// The rows a filter leaves, in their order. null = all. A filter naming something these rows
+        /// don't have (left over from another season or save) counts as all and is cleared.
+        /// </summary>
+        public static List<MatchRow> Apply(IReadOnlyList<MatchRow> rows, ref string? competition, ref string? venue)
+        {
+            var c = competition; var v = venue;
+            if (c != null && !rows.Any(r => r.Competition == c)) c = null;
+            if (v != null && !rows.Any(r => r.Venue == v)) v = null;
+            competition = c; venue = v;
+            return rows.Where(r => (c == null || r.Competition == c) && (v == null || r.Venue == v)).ToList();
+        }
+    }
+
     public sealed class Block
     {
         public string Kind = "lines";
@@ -205,6 +260,8 @@ namespace FMMatchData.Core.Tracker
         public List<TableRowView> Rows = new();
         public List<Bar> Bars = new();
         public List<MatchCard> Cards = new();
+        /// <summary>Kind "matchlist": the season's matches, newest first; Note = the season's record (the whole season, whatever is filtered).</summary>
+        public List<MatchRow> Matches = new();
         /// <summary>
         /// Kind "scoreline": one match as a scoreboard — Home's crest and name, Score, Away's name
         /// and crest; Note = the line under it (competition · date · ground · crowd); Tone colours

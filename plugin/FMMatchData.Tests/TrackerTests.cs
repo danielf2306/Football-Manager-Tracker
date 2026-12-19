@@ -397,11 +397,67 @@ public class TrackerTests
     [Fact]
     public void MatchesAreNewestFirstAndOpenTheMatch()
     {
-        var p = Page("matches");
-        var rows = p.Blocks.Single().Rows;
-        Assert.Equal(4, rows.Count);
-        Assert.Equal(("Hapoel Haifa", "2-1", "pos", "match:m4"), (rows[0].Cells[2], rows[0].Cells[4], rows[0].Tones[4], rows[0].Open));
-        Assert.Equal("neg", rows[1].Tones[4]);
+        var b = Page("matches").Blocks.Single();
+        Assert.Equal("matchlist", b.Kind);
+        Assert.Equal(new[] { "m4", "m3", "m2", "m1" }, b.Matches.Select(r => r.Id));
+        var r = b.Matches[0];                                              // away: the score is still ours first
+        Assert.Equal(("10 Sep", "Hapoel Haifa", "Ligat Ha'Al", "away", "A", "2–1", "W", "", "match:m4"),
+            (r.Date, r.Opponent, r.Competition, r.Venue, r.VenueLetter, r.Score, r.Result, r.Note, r.Open));
+        Assert.Equal(("0–2", "L"), (b.Matches[1].Score, b.Matches[1].Result));
+        Assert.Equal("Season 2026/27: 4 played · 2 won · 1 drawn · 1 lost", b.Note);
+    }
+
+    [Theory]
+    [InlineData(false, 4, 3, "Won on pens 4–3")]
+    [InlineData(true, 2, 4, "AET · Lost on pens 2–4")]
+    [InlineData(true, null, null, "AET")]
+    [InlineData(false, 3, 3, "pens 3–3")]                                 // no winner known: said as stored, never as a result
+    [InlineData(false, 4, null, "")]                                      // half a shootout is no shootout
+    public void AMatchRowSaysHowItWasSettledApartFromTheResult(bool extraTime, int? pensFor, int? pensAgainst, string note)
+    {
+        var h = Sample();
+        var m = h.Matches.First(x => x.Id == "m4");
+        m.GoalsFor = 1; m.GoalsAgainst = 1; m.ExtraTime = extraTime; m.PensFor = pensFor; m.PensAgainst = pensAgainst;
+        var b = TrackerBuilder.Build(h, Save, Club, null, "matches", null, "2026-09-12").Blocks.Single();
+        Assert.Equal(("1–1", "D", note), (b.Matches[0].Score, b.Matches[0].Result, b.Matches[0].Note));
+        Assert.Equal("Season 2026/27: 4 played · 1 won · 2 drawn · 1 lost", b.Note);   // the record counts a draw
+    }
+
+    [Fact]
+    public void AMatchRowCopesWithMissingData()
+    {
+        var h = Sample();
+        var m = h.Matches.First(x => x.Id == "m4");
+        m.Competition = null; m.Venue = ""; m.Date = "2026-09-10T20:30";
+        var r = TrackerBuilder.Build(h, Save, Club, null, "matches", null, "2026-09-12").Blocks.Single().Matches[0];
+        Assert.Equal(("10 Sep", "", "neutral", "N"), (r.Date, r.Competition, r.Venue, r.VenueLetter));
+    }
+
+    [Fact]
+    public void TheMatchListFiltersByCompetitionAndVenueOverItsOwnRows()
+    {
+        var rows = Page("matches").Blocks.Single().Matches;
+        Assert.Equal(new[] { "Champions League", "Ligat Ha'Al" }, MatchList.Competitions(rows));
+        Assert.Equal(new[] { "home", "away" }, MatchList.Venues(rows));
+        string? c = null, v = null;
+        Assert.Equal(4, MatchList.Apply(rows, ref c, ref v).Count);
+        c = "Ligat Ha'Al"; v = "away";
+        Assert.Equal(new[] { "m4", "m2" }, MatchList.Apply(rows, ref c, ref v).Select(r => r.Id));   // order kept
+        c = "Champions League"; v = "away";                                // each exists, together they leave nothing
+        Assert.Empty(MatchList.Apply(rows, ref c, ref v));
+        Assert.Equal(("Champions League", "away"), (c, v));
+        c = "State Cup"; v = "neutral";                                    // left over from another season: counts as all, and is cleared
+        Assert.Equal(4, MatchList.Apply(rows, ref c, ref v).Count);
+        Assert.Null(c); Assert.Null(v);
+    }
+
+    [Fact]
+    public void ASeasonWithoutMatchesSaysSoInsteadOfAnEmptyList()
+    {
+        var h = Sample();
+        h.Matches.RemoveAll(m => m.Id != "old");
+        var p = TrackerBuilder.Build(h, Save, Club, "2026/27", "matches", null, "2026-09-12");
+        Assert.Equal(("note", "No matches this season yet."), (p.Blocks.Single().Kind, p.Blocks.Single().Note));
     }
 
     [Fact]
@@ -474,7 +530,7 @@ public class TrackerTests
     public void AnotherSeasonAndAnEmptySave()
     {
         var last = Page("matches", season: "2025/26");
-        Assert.Single(last.Blocks.Single().Rows);
+        Assert.Single(last.Blocks.Single().Matches);
         var empty = TrackerBuilder.Build(new History(), "none", "", null, "home", null, "2026-09-12");
         Assert.Equal("No matches yet", empty.Blocks.Single().Title);
     }
