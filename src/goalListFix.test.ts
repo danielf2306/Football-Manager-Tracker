@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { goalListPlan, goalListComplete, withoutGonePlayers, parseKeptMatches } from './goalListFix';
+import { goalListPlan, goalListComplete, withoutGonePlayers, parseKeptMatches, incomingGoalsFitScore } from './goalListFix';
 
 describe('goalListPlan', () => {
   it('raises a scorer his row counted short, and an assister', () => {
@@ -72,5 +72,23 @@ describe('parseKeptMatches', () => {
     expect(parseKeptMatches(null).size).toBe(0);
     expect(parseKeptMatches('nope').size).toBe(0);
     expect(parseKeptMatches('{"a":1}').size).toBe(0);
+  });
+});
+
+describe('incomingGoalsFitScore', () => {
+  it('refuses a scorer for a match we did not score in (own goal sent as a goal)', () => {
+    expect(incomingGoalsFitScore(0, [{ is_penalty_missed: false }])).toBe(false);
+  });
+  it('takes a list that matches or falls short of the score', () => {
+    expect(incomingGoalsFitScore(2, [{}, {}])).toBe(true);
+    expect(incomingGoalsFitScore(3, [{}])).toBe(true);
+    expect(incomingGoalsFitScore(0, [])).toBe(true);
+  });
+  it('leaves missed penalties out of the count', () => {
+    expect(incomingGoalsFitScore(1, [{}, { is_penalty_missed: true }])).toBe(true);
+  });
+  it('refuses when the score is unknown', () => {
+    expect(incomingGoalsFitScore(null, [{}])).toBe(false);
+    expect(incomingGoalsFitScore(undefined, [{}])).toBe(false);
   });
 });
