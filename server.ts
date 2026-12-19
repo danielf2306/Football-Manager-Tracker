@@ -85,7 +85,7 @@ import { seasonForDate } from './src/seasonForDate.ts';
 import { managerKey, managerRenames, managerSpelling } from './src/managerNames.ts';
 import { breakChangeFix } from './src/breakChanges.ts';
 import { managerFillPlan, type ManagerFillRow } from './src/managerFill.ts';
-import { goalListPlan, withoutGonePlayers, parseKeptMatches, GOAL_SYNC_KEEP_KEY, type GlMatch, type GlRow, type GlGoal } from './src/goalListFix.ts';
+import { goalListPlan, withoutGonePlayers, incomingGoalsFitScore, parseKeptMatches, GOAL_SYNC_KEEP_KEY, type GlMatch, type GlRow, type GlGoal } from './src/goalListFix.ts';
 import { emptyWakeLog, mergeWakeLogs, pruneWakeLog, recordBoot, recordRequest, summarizeWakeLog, type WakeLog } from './src/wakeTracker.ts';
 import { renderWakePage } from './src/wakePage.ts';
 import { renderCoveragePage, type CoverageSave } from './src/coveragePage.ts';
@@ -11624,7 +11624,13 @@ async function enrichExistingMatch(matchId: number, foundBy: FoundBy, match: Rec
   // ── goals: only when the app has none recorded for this match ──
   const goalCount = await db.get('SELECT COUNT(*) AS n FROM match_goals WHERE match_id = ?', matchId) as any;
   const events: any[] = Array.isArray(match.goal_events) ? match.goal_events : [];
-  if (Number(goalCount?.n) === 0 && events.length > 0) {
+  // Never more goals than our score: a list that outnumbers it is wrong
+  // (an own goal of ours sent as a goal) and is reported, not stored.
+  const goalsFor = existing.goals_for ?? match.goals_for;
+  const eventsFit = incomingGoalsFitScore(goalsFor, events);
+  if (Number(goalCount?.n) === 0 && events.length > 0 && !eventsFit) {
+    summary.conflicts.push({ field: 'goal_events', existing: goalsFor ?? null, incoming: events.filter((e) => !e?.is_penalty_missed).length });
+  } else if (Number(goalCount?.n) === 0 && events.length > 0) {
     for (const e of events) {
       if (e.is_penalty_missed) continue;
       const scorerId = e.is_own_goal ? null : idByIncomingName.get(e.player_name) ?? null;
