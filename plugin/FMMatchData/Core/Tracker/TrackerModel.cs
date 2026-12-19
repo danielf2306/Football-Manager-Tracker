@@ -259,6 +259,14 @@ namespace FMMatchData.Core.Tracker
         public List<Column> Columns = new();
         public List<TableRowView> Rows = new();
         public List<Bar> Bars = new();
+        /// <summary>
+        /// The match report's section a block belongs to — "overview", "players", "advanced", "facts",
+        /// "edit" — or null for a block that is always drawn. Only the report page sets it.
+        /// Report-only kinds, each carrying one MatchCard in Cards: "reporthead" (Home, Away, Score home
+        /// first, Decided, Meta), "teamstats" (Home / Away names over Stats, home first) and
+        /// "reportstrip" (Star + StarLabel, Meta = the facts beside it).
+        /// </summary>
+        public string? Group;
         public List<MatchCard> Cards = new();
         /// <summary>Kind "matchlist": the season's matches, newest first; Note = the season's record (the whole season, whatever is filtered).</summary>
         public List<MatchRow> Matches = new();

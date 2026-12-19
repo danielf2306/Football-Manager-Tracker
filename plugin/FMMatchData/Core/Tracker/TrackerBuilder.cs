@@ -422,6 +422,26 @@ namespace FMMatchData.Core.Tracker
             page.Title = m.Venue == "away" ? $"{m.Opponent} {m.GoalsAgainst}-{m.GoalsFor} {m.Club}" : $"{m.Club} {m.GoalsFor}-{m.GoalsAgainst} {m.Opponent}";
             page.Subtitle = string.Join(" · ", new[] { Decided.Label(m, homeFirst: true), m.Competition, DayDate(m.Date), m.Stadium }.Where(x => !string.IsNullOrEmpty(x)));
 
+            // The report's own score header: home side first by the stored venue (a neutral ground: ours first,
+            // as everywhere else), the shootout said by club name so it reads the same from either side.
+            var home = m.Venue != "away";
+            var settled = new List<string>();
+            if (Decided.ExtraTime(m)) settled.Add("AET");
+            if (Decided.Pens(m) is { } pens)
+                settled.Add(m.GoalsFor == m.GoalsAgainst && pens.For != pens.Against
+                    ? $"{(pens.For > pens.Against ? m.Club : m.Opponent)} won {Math.Max(pens.For, pens.Against)}–{Math.Min(pens.For, pens.Against)} on penalties"
+                    : $"penalties {(home ? pens.For : pens.Against)}–{(home ? pens.Against : pens.For)}");
+            var head = new MatchCard
+            {
+                Home = home ? m.Club : m.Opponent, Away = home ? m.Opponent : m.Club,
+                Score = home ? $"{m.GoalsFor} – {m.GoalsAgainst}" : $"{m.GoalsAgainst} – {m.GoalsFor}",
+                Decided = settled.Count > 0 ? string.Join(" · ", settled) : null,
+                Open = "match:" + m.Id,
+            };
+            foreach (var x in new[] { m.Competition, DayDate(m.Date), m.Stadium }) if (!string.IsNullOrEmpty(x) && x != "—") head.Meta.Add(x!);
+            page.Blocks.Add(new Block { Kind = "reporthead", Cards = { head } });
+            var first = page.Blocks.Count;
+
             var moments = new List<(int Minute, Line Line)>();
             foreach (var g in m.Goals ?? new List<StoredGoal>())
                 moments.Add((g.Minute, new Line
@@ -465,16 +485,14 @@ namespace FMMatchData.Core.Tracker
                 page.Blocks.AddRange(PlayerStatCatalog.MatchBlocks(m));
             }
 
-            if (m.TeamStats != null && m.TeamStats.Us.Count > 0)
+            // Both teams' numbers, each under its own club, home side first like the score. A number FM
+            // didn't give is "—", never 0.
+            var stats = CardStats(m, home, all: true).ToList();
+            if (stats.Count > 0)
             {
-                var keys = new[]
-                {
-                    ("possession", "Possession", "%"), ("xg", "xG", ""), ("shots", "Shots", ""), ("shotsOnTarget", "On target", ""), ("clearCutChances", "Clear-cut chances", ""),
-                    ("passAccuracy", "Pass accuracy", "%"), ("corners", "Corners", ""), ("fouls", "Fouls", ""), ("offsides", "Offsides", ""), ("distance", "Distance (km)", ""),
-                };
-                string V(Dictionary<string, double> d, string k, string unit) => d.TryGetValue(k, out var v) ? (k == "xg" ? F2(v) : (v % 1 == 0 ? v.ToString("0", Inv) : F1(v))) + unit : "—";
-                page.Blocks.Add(Block.Lines_($"Match stats · {m.Club} – {m.Opponent}", keys.Where(k => m.TeamStats.Us.ContainsKey(k.Item1) || m.TeamStats.Them.ContainsKey(k.Item1))
-                    .Select(k => new Line { Text = k.Item2, Value = $"{V(m.TeamStats.Us, k.Item1, k.Item3)}  –  {V(m.TeamStats.Them, k.Item1, k.Item3)}" })));
+                var card = new MatchCard { Home = head.Home, Away = head.Away };
+                card.Stats.AddRange(stats);
+                page.Blocks.Add(new Block { Kind = "teamstats", Title = "Match stats", Cards = { card } });
             }
 
             var info = new List<Line>();
@@ -483,6 +501,21 @@ namespace FMMatchData.Core.Tracker
             if (m.Attendance != null) info.Add(new Line { Text = "Attendance", Value = m.Attendance.Value.ToString("N0", Inv) });
             if (m.Weather != null) info.Add(new Line { Text = "Weather", Value = m.Weather });
             if (info.Count > 0) page.Blocks.Add(Block.Lines_("Match facts", info));
+
+            // The report's sections. Overview: the moments and the team stats, then a strip with the
+            // player of the match and the crowd / their manager; every fact stays whole under Match facts.
+            foreach (var b in page.Blocks.Skip(first))
+                b.Group = b.Kind == "table" ? (b.Title == "Players" ? "players" : "advanced") : b.Title == "Match facts" ? "facts" : "overview";
+            var strip = new MatchCard();
+            if (m.Potm != null)
+            {
+                strip.Star = new CardScorer { Name = m.Potm, Detail = m.PotmRating != null ? F2(m.PotmRating.Value) : null, Open = m.Players.Any(p => p.Name == m.Potm) ? "player:" + m.Potm : null };
+                strip.StarLabel = "Player of the match";
+            }
+            if (m.Attendance != null) strip.Meta.Add(m.Attendance.Value.ToString("N0", Inv) + " attendance");
+            if (m.OpponentManager != null) strip.Meta.Add("Opposing manager " + m.OpponentManager + (m.ManagerInferred == true ? " (from the other meetings this season)" : ""));
+            if (strip.Star != null || strip.Meta.Count > 0)
+                page.Blocks.Insert(page.Blocks.FindLastIndex(b => b.Group == "overview") + 1, new Block { Kind = "reportstrip", Group = "overview", Cards = { strip } });
         }
 
         /// <summary>

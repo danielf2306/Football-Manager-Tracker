@@ -510,9 +510,78 @@ public class TrackerTests
         Assert.Equal(new[] { "12'  Kani", "50'  Kani (pen)", "88'  Lavi" }, moments.Select(l => l.Text));
         Assert.Equal("assist: Lavi", moments[0].Sub);
         Assert.Equal("8.40", p.Blocks.Single(b => b.Title == "Players").Rows[0].Cells[4]);
-        Assert.Contains(p.Blocks, b => b.Title.StartsWith("Match stats") && b.Lines.Any(l => l.Value == "2.40  –  0.30"));
+        var stats = p.Blocks.Single(b => b.Kind == "teamstats").Cards[0];
+        Assert.Equal((Club, "Hapoel Haifa"), (stats.Home, stats.Away));
+        Assert.Contains(stats.Stats, x => (x.Label, x.Home, x.Away) == ("xG", "2.40", "0.30"));
         // An away match reads home side first.
         Assert.Equal("Beitar Jerusalem 1-1 Maccabi Haifa", Page(open: "match:m2").Title);
+    }
+
+    [Fact]
+    public void TheReportHeaderIsHomeFirstByTheStoredVenue()
+    {
+        var h = Sample();
+        var m = h.Matches.First(x => x.Id == "m2");                       // away, 1-1
+        m.Stadium = "Teddy"; m.TeamStats = new TeamStatLines { Us = { ["possession"] = 55, ["shots"] = 9 }, Them = { ["possession"] = 45 } };
+        var p = TrackerBuilder.Build(h, Save, Club, null, "matches", "match:m2", "2026-09-12");
+        var head = p.Blocks[0];
+        Assert.Equal("reporthead", head.Kind);
+        Assert.Equal(("Beitar Jerusalem", "1 – 1", Club, (string?)null), (head.Cards[0].Home, head.Cards[0].Score, head.Cards[0].Away, head.Cards[0].Decided));
+        Assert.Equal(new[] { "Ligat Ha'Al", "Thu 27 Aug", "Teddy" }, head.Cards[0].Meta);
+        // The stats follow the same sides: ours are on the right when we played away; a number FM didn't give is a dash.
+        var stats = p.Blocks.Single(b => b.Kind == "teamstats").Cards[0];
+        Assert.Equal(("Beitar Jerusalem", Club), (stats.Home, stats.Away));
+        Assert.Equal(new[] { ("Possession", "45%", "55%"), ("Shots", "—", "9") }, stats.Stats.Select(x => (x.Label, x.Home, x.Away)));
+        Assert.Null(stats.Stats[1].HomeShare);
+    }
+
+    [Theory]
+    [InlineData("away", true, 4, 3, "AET · Maccabi Haifa won 4–3 on penalties")]
+    [InlineData("home", false, 2, 4, "Beitar Jerusalem won 4–2 on penalties")]
+    [InlineData("away", false, 3, 3, "penalties 3–3")]                    // no winner known: the kicks as stored, nobody named
+    [InlineData("away", false, 5, null, null)]
+    [InlineData("home", true, null, null, "AET")]
+    public void TheReportHeaderSaysHowALevelMatchWasSettledByClubName(string venue, bool extraTime, int? pensFor, int? pensAgainst, string? decided)
+    {
+        var h = Sample();
+        var m = h.Matches.First(x => x.Id == "m2");
+        m.Venue = venue; m.ExtraTime = extraTime; m.PensFor = pensFor; m.PensAgainst = pensAgainst;
+        var head = TrackerBuilder.Build(h, Save, Club, null, "matches", "match:m2", "2026-09-12").Blocks[0].Cards[0];
+        Assert.Equal(("1 – 1", decided), (head.Score, head.Decided));
+    }
+
+    [Fact]
+    public void TheReportKeepsEveryBlockInASection()
+    {
+        var h = Sample();
+        var m = h.Matches.First(x => x.Id == "m1");
+        m.Potm = "Kani"; m.PotmRating = 8.4; m.Attendance = 12345; m.OpponentManager = "R. Kozuch"; m.ManagerInferred = true; m.Weather = "Dry";
+        var p = TrackerBuilder.Build(h, Save, Club, null, "matches", "match:m1", "2026-09-12");
+        Assert.Null(p.Blocks[0].Group);                                   // the header is always there
+        Assert.All(p.Blocks.Skip(1), b => Assert.NotNull(b.Group));
+        Assert.Equal(new[] { "overview", "players", "facts", "edit" }, p.Blocks.Skip(1).Select(b => b.Group!).Distinct().OrderBy(g => System.Array.IndexOf(new[] { "overview", "players", "advanced", "facts", "edit" }, g)));
+        Assert.Equal(new[] { "lines", "teamstats", "reportstrip" }, p.Blocks.Where(b => b.Group == "overview").Select(b => b.Kind));
+        var strip = p.Blocks.Single(b => b.Kind == "reportstrip").Cards[0];
+        Assert.Equal(("Player of the match", "Kani", "8.40", "player:Kani"), (strip.StarLabel, strip.Star!.Name, strip.Star.Detail, strip.Star.Open));
+        Assert.Equal(new[] { "12,345 attendance", "Opposing manager R. Kozuch (from the other meetings this season)" }, strip.Meta);
+        // Every fact, the inferred label included, is still whole under Match facts; the players still open.
+        var facts = p.Blocks.Single(b => b.Group == "facts").Lines;
+        Assert.Equal(new[] { "Player of the match", "Their manager", "Attendance", "Weather" }, facts.Select(l => l.Text));
+        Assert.Equal("from the other meetings this season", facts[1].Sub);
+        Assert.All(p.Blocks.Single(b => b.Group == "players").Rows, r => Assert.StartsWith("player:", r.Open));
+        var edit = p.Blocks.Single(b => b.Group == "edit");
+        Assert.Equal(new[] { "match.save:m1", "match.delete:m1" }, edit.Actions.Select(a => a.Action));
+    }
+
+    [Fact]
+    public void ASparseReportHasNoEmptySections()
+    {
+        var h = Sample();
+        var m = h.Matches.First(x => x.Id == "m4");
+        m.Players.Clear(); m.Competition = null; m.Stadium = null;
+        var p = TrackerBuilder.Build(h, Save, Club, null, "matches", "match:m4", "2026-09-12");
+        Assert.Equal(new[] { "reporthead", "edit" }, p.Blocks.Select(b => b.Kind));
+        Assert.Equal(new[] { "Thu 10 Sep" }, p.Blocks[0].Cards[0].Meta);
     }
 
     [Fact]
