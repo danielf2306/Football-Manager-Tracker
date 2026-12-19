@@ -39,6 +39,21 @@ export function goalListComplete(goalsFor: number, goals: GlGoal[]): boolean {
   return ours.length + own === goalsFor && ours.every((g) => g.playerId != null);
 }
 
+/** Whether a goal list sent for a match already in the app can be taken:
+ *  its goals (ours plus their own goals, missed penalties left out) must not
+ *  outnumber our score. FM's match events can list an own goal by one of our
+ *  players as an ordinary goal of his (Cagliari 0-1, Feyenoord 0-1); taking
+ *  such a list gave a 0-goal match a scorer, and since the app only fills a
+ *  list when it has none, a goal deleted by hand came back on the next sync. */
+export function incomingGoalsFitScore(
+  goalsFor: number | null | undefined,
+  events: Array<{ is_penalty_missed?: unknown }>,
+): boolean {
+  const score = Number(goalsFor);
+  if (!Number.isFinite(score) || score < 0) return false;
+  return events.filter((e) => !e?.is_penalty_missed).length <= score;
+}
+
 /** A goal list can name a player id whose row is gone (a player deleted
  *  before deletes cleared his goals). Such an id is no player: a scorer
  *  that's gone leaves the list incomplete (the match is skipped), an
