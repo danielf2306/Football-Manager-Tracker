@@ -68,6 +68,19 @@ namespace FMMatchData
         private static string? _listCompetition, _listVenue;
         /// <summary>The All matches list is on screen: it and its chrome are drawn in Home's plum.</summary>
         private static bool _matchList;
+        /// <summary>
+        /// Back to the same place in All matches (in memory only). _origin: the list a report was opened
+        /// from, while that report (or a page opened on top of it) is shown. _restore: the same, once
+        /// Back has returned to the list — applied after the list is laid out, then dropped.
+        /// _returned: the row to mark on that one drawing.
+        /// </summary>
+        private static ListOrigin? _origin, _restore;
+        private static string? _returned;
+        private static int _restoreFrames;
+        /// <summary>The page's ScrollView, the list's rows by match id, and the scope the page was built for.</summary>
+        private static object? _scroll;
+        private static readonly Dictionary<string, object> _listRows = new();
+        private static string? _shownSave, _shownView;
         /// <summary>A match report's section shown ("overview", "players", …), by the report's route — kept so Back from a player returns to it.</summary>
         private static readonly Dictionary<string, string> _sections = new();
         private static uint CardBg => _dash ? PlumCard : TileBg;
@@ -121,6 +134,7 @@ namespace FMMatchData
                 if (_overlay != null && !GameUi.Attached(_overlay)) { _overlay = null; _panel = null; }
                 // Redrawn on a click (tab, season, row, back) — never under the reader's scroll.
                 if (_overlay != null && _dirty) Build();
+                if (_overlay != null && _restore != null) RestoreList();
                 if (_overlay != null && _restyleFrames > 0 && _inputs.Count > 0) RestyleInputs();
             }
             catch (Exception e)
@@ -336,10 +350,48 @@ namespace FMMatchData
         private static void Close()
         {
             if (_overlay != null) GameUi.Detach(_overlay);
-            _overlay = null; _panel = null; _picker = null; _details = false; _listCompetition = null; _listVenue = null; _sections.Clear();
+            _overlay = null; _panel = null; _picker = null; _details = false; _origin = null; _restore = null; _returned = null; _scroll = null; _listRows.Clear(); _listCompetition = null; _listVenue = null; _sections.Clear();
         }
 
-        private static void Go(Action change) { _picker = null; _details = false; change(); _dirty = true; }
+        private static void Go(Action change) { _picker = null; _details = false; _restore = null; _returned = null; change(); _dirty = true; }
+
+        /// <summary>
+        /// Back: the opened page comes off the stack. When that returns to the All matches list a report
+        /// was opened from, the list is asked to show the same place again (see RestoreList).
+        /// </summary>
+        private static void Pop()
+        {
+            if (_opened.Count == 0) return;
+            _opened.RemoveAt(_opened.Count - 1);
+            if (_opened.Count > 0 || _origin == null) return;
+            _restore = _origin; _returned = _origin.MatchId; _restoreFrames = 60;
+            _origin = null;
+        }
+
+        /// <summary>
+        /// After Back, once the rebuilt list has a layout: scroll so the opened row stands where it did
+        /// (the row gone or filtered out: the old scroll, clamped). Gives up after a second without a layout.
+        /// </summary>
+        private static void RestoreList()
+        {
+            var o = _restore;
+            if (o == null) return;
+            if (_scroll == null) { _restore = null; return; }
+            float viewport = GameUi.Height(_scroll), content = GameUi.ScrollContentHeight(_scroll);
+            if (!(viewport > 0) || !(content > 0))
+            {
+                if (--_restoreFrames <= 0) _restore = null;
+                return;
+            }
+            float? rowInView = null;
+            if (_listRows.TryGetValue(o.MatchId, out var row))
+            {
+                var y = GameUi.Top(row) - GameUi.Top(_scroll);
+                if (!float.IsNaN(y)) rowInView = y;
+            }
+            GameUi.SetScrollY(_scroll, ListReturn.Target(o, GameUi.ScrollY(_scroll), rowInView, content - viewport));
+            _restore = null;
+        }
 
         /// <summary>"view:&lt;tab&gt;/&lt;section&gt;" — a link to another section of the window.</summary>
         private static void GoView(string target)
@@ -391,6 +443,10 @@ namespace FMMatchData
                 page = new TrackerPage { Title = "FM Match Data", Blocks = { Block.Note_("Something went wrong", e.Message) } };
             }
             _season = page.Season;
+            _shownSave = page.SaveKey; _shownView = page.View;
+            _listRows.Clear(); _scroll = null;
+            // An origin lives only while its report (or a page on top of it) is open.
+            if (_opened.Count == 0) _origin = null;
 
             _matchList = !page.Detail && page.Blocks.Any(b => b.Kind == "matchlist");
             var report = page.Blocks.Any(b => b.Kind == "reporthead");
@@ -439,7 +495,8 @@ namespace FMMatchData
             GameUi.Shrink(buttons, 0);
             if (_opened.Count > 0)
             {
-                var back = GameUi.FmButton("Back", () => Go(() => _opened.RemoveAt(_opened.Count - 1)), out _);
+                // Says where Back leads when that is the list this report was opened from.
+                var back = GameUi.FmButton(_origin != null && _opened.Count == 1 ? "Back to All matches" : "Back", () => Go(Pop), out _);
                 GameUi.Px(back, "marginRight", 8);
                 GameUi.Add(buttons, back);
             }
@@ -555,11 +612,14 @@ namespace FMMatchData
                 GameUi.Px(scroll, "borderBottomLeftRadius", 13); GameUi.Px(scroll, "borderBottomRightRadius", 13);
             }
             GameUi.Add(_panel, scroll);
+            _scroll = scroll;
             var body = GameUi.El();
             GameUi.Pad(body, 12, 22);
             GameUi.Add(scroll, body);
             if (report && open != null) Report(body, page, open);
             else foreach (var b in page.Blocks) DrawBlock(body, b);
+            // A return meant for another list (or a page without one) is dropped, never applied elsewhere.
+            if (_restore != null && !_matchList) { _restore = null; _returned = null; }
         }
 
         /// <summary>A nation's flag (Data/flags/&lt;ISO&gt;.png, built in), or null when it has none.</summary>
@@ -1431,6 +1491,9 @@ namespace FMMatchData
             var rows = MatchList.Apply(b.Matches, ref competition, ref venue);
             _listCompetition = competition; _listVenue = venue;
             var filtered = competition != null || venue != null;
+            // Coming back from a report: only to the list it was opened from (same save, season, section, filters).
+            if (_restore != null && !ListReturn.Applies(_restore, _shownSave, _season, _tab, _shownView, competition, venue)) { _restore = null; _returned = null; }
+            if (_returned != null && !rows.Any(r => r.Id == _returned)) _returned = null;
 
             // Heading: the list's name and the season's record on the left, the filters on the right (wrapping under when narrow).
             var top = GameUi.El();
@@ -1597,10 +1660,26 @@ namespace FMMatchData
             for (var i = 0; i < rows.Count; i++)
             {
                 var r = rows[i];
-                Opener(r.Open, out var click);
-                var row = click != null ? Clickable(click) : GameUi.El();
+                object? rowEl = null;
+                // Opening a report from here remembers the list: its scope and filters, this row and where it stands.
+                Action click = () =>
+                {
+                    var origin = new ListOrigin
+                    {
+                        SaveKey = _shownSave, Season = _season, Tab = _tab, View = _shownView, Competition = competition, Venue = venue, MatchId = r.Id,
+                        Scroll = _scroll != null ? GameUi.ScrollY(_scroll) : 0,
+                    };
+                    var top = _scroll != null && rowEl != null ? GameUi.Top(rowEl) - GameUi.Top(_scroll) : float.NaN;
+                    origin.Offset = top; // NaN when the layout can't be read: Back then falls back to the scroll
+                    Go(() => { _opened.Add(r.Open); _origin = origin; });
+                };
+                var row = Clickable(click);
+                rowEl = row;
+                _listRows[r.Id] = row;
                 GameUi.Pad(row, 7, 14);
                 if (i < rows.Count - 1) GameUi.BorderBottom(row, 1, PlumLine);
+                // The row just come back from: marked on this drawing only.
+                if (r.Id == _returned) { GameUi.Bg(row, PlumAccent, 0.14f); GameUi.BorderLeft(row, 3, PlumAccent); }
 
                 var opponent = GameUi.El();
                 GameUi.Row(opponent); GameUi.Center(opponent);
@@ -1641,7 +1720,7 @@ namespace FMMatchData
                     Text(r.VenueLetter, 12, Tones.Muted, true, "sitext label-sm content-no-wrap"),
                     Text(r.Score, 15, Tones.Ink, true, "sitext label-md content-no-wrap"),
                     result,
-                    Text("›", 16, click != null ? PlumAccent : Tones.Muted, true, "sitext label-md content-no-wrap"));
+                    Text("›", 16, PlumAccent, true, "sitext label-md content-no-wrap"));
                 GameUi.Add(card, row);
             }
             GameUi.Add(body, card);
@@ -1785,7 +1864,7 @@ namespace FMMatchData
             if (r.Message.Length > 0) Toasts.Show(r.Message, "", r.Tone);
             if (r.Open != null) { var page = r.Open; Go(() => { if (_opened.Count > 0 && _opened[^1].StartsWith("careerplayers:")) _opened.RemoveAt(_opened.Count - 1); _opened.Add(page); }); }
             if (r.Changed && (action.StartsWith("save.new") || action.StartsWith("save.play"))) { _saveKey = null; _season = null; } // show the new save
-            if (r.Changed) Go(() => { if (r.Back && _opened.Count > 0) _opened.RemoveAt(_opened.Count - 1); });
+            if (r.Changed) Go(() => { if (r.Back) Pop(); });
         }
 
         /// <summary>

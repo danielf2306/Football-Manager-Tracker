@@ -401,6 +401,30 @@ namespace FMMatchData
             Set(st, "borderBottomColor", StyleColor(rgb, 1));
         }
 
+        /// <summary>How far a ScrollView is scrolled down, in pixels (0 when unknown).</summary>
+        public static float ScrollY(object scroll)
+        {
+            try { return Convert.ToSingle(Refl.Get(Refl.Get(scroll, "scrollOffset"), "y") ?? 0f); } catch { return 0f; }
+        }
+
+        /// <summary>Scrolls a ScrollView to y pixels from its top; false when it couldn't be set.</summary>
+        public static bool SetScrollY(object scroll, float y)
+        {
+            try
+            {
+                var p = scroll.GetType().GetProperty("scrollOffset")!;
+                p.SetValue(scroll, Activator.CreateInstance(p.PropertyType, 0f, y));
+                return true;
+            }
+            catch { return false; }
+        }
+
+        /// <summary>The height of everything inside a ScrollView (0 before the first layout).</summary>
+        public static float ScrollContentHeight(object scroll)
+        {
+            try { return Refl.Get(scroll, "contentContainer") is { } c ? Height(c) : 0f; } catch { return 0f; }
+        }
+
         /// <summary>The element's laid-out height in pixels (0 before the first layout).</summary>
         public static float Height(object e)
         {
