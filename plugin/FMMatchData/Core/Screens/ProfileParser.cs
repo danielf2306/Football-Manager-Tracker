@@ -44,6 +44,8 @@ namespace FMMatchData.Core.Screens
         public string? Expected;
         public int? ReturnDays;
         public int? Severity;
+        /// <summary>FM marks the time missed "(Current Injury)" — a past injury's row doesn't.</summary>
+        public bool Marked;
     }
 
     /// <summary>
@@ -192,6 +194,7 @@ namespace FMMatchData.Core.Screens
                     Expected = NonEmpty(V(p => p.EndsWith("/InjuryDurationShort", StringComparison.Ordinal))),
                     ReturnDays = Int(V(p => p.EndsWith("/InjuryReturnDays", StringComparison.Ordinal))),
                     Severity = Int(V(p => p.EndsWith("/InjurySeverity", StringComparison.Ordinal) && !p.Contains("_remap"))),
+                    Marked = duration != null && duration.IndexOf("(Current Injury)", StringComparison.OrdinalIgnoreCase) >= 0,
                 });
             }
             return output;

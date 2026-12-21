@@ -1438,6 +1438,18 @@ insensitive key) — so the card, team page and report all find the meetings.
   shows "Out injured" (`OutInjured`, SquadList.tsx) and a red mark beside
   each injured player's name (`InjuryMark`, SquadRoster.tsx;
   `src/v2/lib/injuries.ts`).
+  **Who is out NOW** (FM Match Data 0.34.9): FM's injury HISTORY lists carry
+  the same rows with no estimate, and one read stored ~50 past injuries as
+  players out for good. `currentInjuries` (C# `Injuries.CurrentRows`) keeps a
+  row FM gives an expected return for or marks "(Current Injury)"; one with
+  neither only when it names no time missed and the read holds one injury
+  per player. An injury also ends when the player has a newer one
+  (`supersededInjuries`), a few days past a short estimate (grace = the
+  estimate's length when last seen, 2–7 days), or — no estimate — 14 days
+  after a list last showed it (`INJURY_STALE_DAYS` / `StaleDays`). Stored
+  rows with no estimate are taken out once (`dropPastInjuryRows()` at boot,
+  `app_config` `injuries_history_repair`; C# repair "injuries-history").
+  Keep the two rule sets alike.
 - **Reading the save file** (FM Match Data 0.28.0, `Core/Save/`, phase A —
   read and compare, nothing written). Learnt from The Director's save
   reader (ImmersiveFM; its LICENCE allows use in other projects). A `.fm`

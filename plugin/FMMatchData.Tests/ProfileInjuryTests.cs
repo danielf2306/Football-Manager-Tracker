@@ -150,4 +150,52 @@ public class ProfileInjuryTests
         Assert.Equal("2026-12-01", h.Injuries.First(i => i.FmId == 42083315).Recovered);
         Assert.Empty(Injuries.Current(h, "s1", "2027-12-31"));
     }
+
+    private static ScreenInjury Row(long id, string what, string? duration = null, string? expected = null, int? days = null, bool marked = false) =>
+        new() { FmId = id, Name = "P" + id, Description = what, Duration = duration, Expected = expected, ReturnDays = days, Marked = marked };
+
+    [Fact]
+    public void AnInjuryHistoryIsNotWhoIsOutNow()
+    {
+        Assert.Equal(4, Injuries.CurrentRows(ProfileParser.ParseInjuries(Dump("fm27-medical-centre"))).Count);
+        // One player with several injuries at once: a history — only rows FM gives an estimate for stay.
+        var read = new List<ScreenInjury> { Row(1, "Flu"), Row(1, "A tight calf"), Row(2, "A cold"), Row(3, "A groin strain", expected: "2 - 3 weeks", days: 16) };
+        Assert.Equal(new long[] { 3 }, Injuries.CurrentRows(read).Select(i => i.FmId));
+        // A time missed FM doesn't mark current is an injury that is over.
+        Assert.Empty(Injuries.CurrentRows(new() { Row(1, "A sports hernia", duration: "5 weeks") }));
+        Assert.Single(Injuries.CurrentRows(new() { Row(1, "A sports hernia", duration: "5 weeks", marked: true) }));
+        Assert.Equal(2, Injuries.CurrentRows(new() { Row(1, "A thigh strain"), Row(2, "Flu") }).Count);
+    }
+
+    [Fact]
+    public void AnInjuryEndsWithItsEstimateANewerOneOrSilence()
+    {
+        var h = new History();
+        // A short estimate is over soon after it, not a week later.
+        Injuries.Apply(h, "s1", new() { Row(1, "A tight groin", expected: "1 - 2 days", days: 1) }, "2027-07-02");
+        Assert.Single(Injuries.Current(h, "s1", "2027-07-05"));
+        Assert.Empty(Injuries.Current(h, "s1", "2027-07-06"));
+        Assert.Equal("2027-07-03", h.Injuries[0].Recovered);
+        // No estimate: over once two weeks pass without it on a list.
+        Injuries.Apply(h, "s1", new() { Row(2, "A thigh strain") }, "2027-07-10");
+        Injuries.Apply(h, "s1", new() { Row(2, "A thigh strain") }, "2027-07-12");
+        Assert.Single(Injuries.Current(h, "s1", "2027-07-26"));
+        Assert.Empty(Injuries.Current(h, "s1", "2027-07-27"));
+        // A player's newer injury ends his older one.
+        Injuries.Apply(h, "s1", new() { Row(3, "A torn ACL", expected: "6 - 8 months", days: 200) }, "2027-08-01");
+        Injuries.Apply(h, "s1", new() { Row(3, "Flu", expected: "3 days", days: 3) }, "2027-08-10");
+        var open = Injuries.Current(h, "s1", "2027-08-10");
+        Assert.Equal("Flu", Assert.Single(open).Description);
+        Assert.Equal("2027-08-10", h.Injuries.First(i => i.Description == "A torn ACL").Recovered);
+    }
+
+    [Fact]
+    public void StoredHistoryRowsAreTakenOutOnce()
+    {
+        var h = new History();
+        h.Injuries.Add(new StoredInjury { SaveKey = "s1", FmId = 1, Description = "Flu" });
+        h.Injuries.Add(new StoredInjury { SaveKey = "s1", FmId = 2, Description = "A torn ACL", Expected = "6 - 8 months", ExpectedReturn = "2028-01-01" });
+        Assert.Equal(1, Injuries.DropPast(h));
+        Assert.Equal(2, Assert.Single(h.Injuries).FmId);
+    }
 }

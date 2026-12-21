@@ -10,7 +10,9 @@ namespace FMMatchData.Core
     /// Injuries read from the Medical Centre (history.injuries). FM's lists show who is out
     /// now — not always everyone (the overview's "Nearing return" lists a few) — so an injury
     /// is never closed because a list left the player out: it's over once its expected return
-    /// date has passed, or once he plays a recorded match after it began.
+    /// date has passed, once he plays a recorded match after it began, once he has another
+    /// injury, or — FM having given no estimate — two weeks after a list last showed it.
+    /// The app's twin is src/pluginInjuries.ts — keep the rules alike.
     /// </summary>
     public static class Injuries
     {
@@ -40,6 +42,25 @@ namespace FMMatchData.Core
         /// </summary>
         public static List<ScreenInjury> Ours(History h, string saveKey, List<ScreenInjury> screen) =>
             OurIds(h, saveKey) is { } ids ? screen.Where(i => ids.Contains(i.FmId)).ToList() : screen;
+
+        /// <summary>
+        /// The rows that say a player is out NOW (the app's currentInjuries). FM lists past injuries
+        /// too — a player's or the squad's injury history — with a description like any other but
+        /// no estimate, and each was stored as somebody out for good. A row counts when FM gives
+        /// its expected return or marks it "(Current Injury)"; one with neither only when it names
+        /// no time missed and the read holds one injury per player (a player has one at a time).
+        /// </summary>
+        public static List<ScreenInjury> CurrentRows(List<ScreenInjury> screen)
+        {
+            var history = screen.GroupBy(s => s.FmId).Any(g => g.Select(s => s.Description.ToLowerInvariant()).Distinct().Count() > 1);
+            return screen.Where(s => s.ReturnDays != null || s.Expected != null || s.Marked || (!history && s.Duration == null)).ToList();
+        }
+
+        /// <summary>One-off repair: injuries FM gave no estimate for — read from an injury history. How many went.</summary>
+        public static int DropPast(History h) => h.Injuries.RemoveAll(i => i.Expected == null && i.ExpectedReturn == null);
+
+        /// <summary>Days an injury with no estimate stays open after it was last seen on a list.</summary>
+        public const int StaleDays = 14;
 
         /// <summary>One-off repair: stored injuries of players the save doesn't know. How many went.</summary>
         public static int DropForeign(History h)
@@ -80,6 +101,7 @@ namespace FMMatchData.Core
                 open.LastSeen = today ?? open.LastSeen;
                 if (before != (open.Expected, open.ExpectedReturn, open.Duration)) updated++;
             }
+            if (added.Count > 0) Close(h, saveKey, today);
             if (added.Count == 0 && updated == 0)
             {
                 r.Status = "unchanged";
@@ -95,19 +117,37 @@ namespace FMMatchData.Core
             return r;
         }
 
-        /// <summary>Closes the save's injuries whose expected return has passed, or whose player has played since.</summary>
+        /// <summary>
+        /// Closes the save's injuries that are over: he has played since; FM's expected return is
+        /// well past (as many days as the estimate was long when last seen, 2 at least, a week at
+        /// most); with no estimate, two weeks without it on a list; or he has a newer injury.
+        /// </summary>
         public static int Close(History h, string saveKey, string? today)
         {
             var now = Date(today);
             var closed = 0;
-            foreach (var i in h.Injuries.Where(i => i.SaveKey == saveKey && i.Recovered == null))
+            var open = h.Injuries.Where(i => i.SaveKey == saveKey && i.Recovered == null).ToList();
+            // One injury at a time: a player's newest open one stays, the others ended when it began.
+            foreach (var g in open.GroupBy(i => i.FmId).Where(g => g.Count() > 1))
+            {
+                var newest = g.Select((i, n) => (i, n)).OrderBy(x => x.i.Since ?? "", StringComparer.Ordinal).ThenBy(x => x.n).Last().i;
+                foreach (var i in g.Where(i => !ReferenceEquals(i, newest))) { i.Recovered = newest.Since ?? i.Since ?? today; closed++; }
+            }
+            foreach (var i in open.Where(i => i.Recovered == null))
             {
                 var back = Date(i.ExpectedReturn);
                 var played = h.Matches.Where(m => m.SaveKey == saveKey && string.CompareOrdinal(m.Date ?? "", i.Since ?? "9999") > 0)
                     .Where(m => m.Players.Any(p => p.FmId == i.FmId && (p.Minutes ?? 1) > 0))
                     .Select(m => m.Date).OrderBy(d => d, StringComparer.Ordinal).FirstOrDefault();
-                if (played != null) { i.Recovered = played; closed++; }
-                else if (back != null && now != null && now.Value > back.Value.AddDays(7)) { i.Recovered = Ymd(back.Value); closed++; }
+                if (played != null) { i.Recovered = played; closed++; continue; }
+                if (now == null) continue;
+                var seen = Date(i.LastSeen) ?? Date(i.Since);
+                if (back != null)
+                {
+                    var grace = Math.Min(7, Math.Max(2, seen != null ? (int)(back.Value - seen.Value).TotalDays : 7));
+                    if (now.Value > back.Value.AddDays(grace)) { i.Recovered = Ymd(back.Value); closed++; }
+                }
+                else if (seen != null && now.Value > seen.Value.AddDays(StaleDays)) { i.Recovered = Ymd(seen.Value); closed++; }
             }
             return closed;
         }

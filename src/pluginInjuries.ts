@@ -23,6 +23,8 @@ export interface ScreenInjury {
   expected: string | null;
   returnDays: number | null;
   severity: number | null;
+  /** FM marks the time missed "(Current Injury)" — a past injury's row doesn't. */
+  marked?: boolean;
 }
 
 const ROW = /^(.*?\/Items\/[0-9A-F]+)\/(.*)$/;
@@ -57,9 +59,29 @@ export function parseScreenInjuries(lines: BindingLine[]): ScreenInjury[] {
       expected: nonEmpty(v((p) => p.endsWith('/InjuryDurationShort'))),
       returnDays: int(v((p) => p.endsWith('/InjuryReturnDays'))),
       severity: int(v((p) => p.endsWith('/InjurySeverity') && !p.includes('_remap'))),
+      marked: duration != null && /\(Current Injury\)/i.test(duration),
     });
   }
   return out;
+}
+
+/**
+ * The rows that say a player is out NOW. FM lists past injuries too (a player's
+ * or the squad's injury history): those rows carry a description like any
+ * other, but no estimate. A row counts when FM gives its expected return, or
+ * marks it "(Current Injury)"; one with neither only when it names no time
+ * missed and the read holds one injury per player — a player has one at a time,
+ * so a read giving somebody two is a history, and a time missed without the
+ * mark is an injury that is over.
+ */
+export function currentInjuries(screen: ScreenInjury[]): ScreenInjury[] {
+  const perPlayer = new Map<number, Set<string>>();
+  for (const s of screen) {
+    if (!perPlayer.has(s.fmId)) perPlayer.set(s.fmId, new Set());
+    perPlayer.get(s.fmId)!.add(s.description.toLowerCase());
+  }
+  const history = [...perPlayer.values()].some((d) => d.size > 1);
+  return screen.filter((s) => s.returnDays != null || s.expected != null || s.marked === true || (!history && s.duration == null));
 }
 
 /** The game date the lines carry (game/CurrentGameDate — FM27 CurrentGameDay), or null. */
@@ -83,6 +105,7 @@ export interface StoredInjury {
   expectedReturn: string | null;
   duration: string | null;
   severity: number | null;
+  lastSeen?: string | null;
 }
 
 export interface InjuryPlan {
@@ -107,16 +130,42 @@ export function planInjuries(open: StoredInjury[], screen: ScreenInjury[], today
   return plan;
 }
 
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+
+/** Days an injury with no estimate stays open after it was last seen on a list. */
+export const INJURY_STALE_DAYS = 14;
+
 /**
  * When each open injury ended, or nothing: the first match he played after it
- * began, else (a week past FM's expected return) that return date.
+ * began; else FM's expected return once it is well past (as many days as the
+ * estimate was long when last seen, 2 at least, a week at most); else, with no
+ * estimate, the day it was last seen once two weeks have gone by without it.
  * `played` = the dates of the save's matches each FM id played in.
  */
 export function injuryRecovered(i: StoredInjury, played: string[], today: string | null): string | null {
   const after = played.filter((d) => d > (i.since ?? '9999')).sort()[0];
   if (after) return after;
-  if (i.expectedReturn && today && today > addDays(i.expectedReturn, 7)) return i.expectedReturn;
-  return null;
+  if (!today) return null;
+  if (i.expectedReturn) {
+    const from = i.lastSeen ?? i.since;
+    const grace = Math.min(7, Math.max(2, from ? daysBetween(from, i.expectedReturn) : 7));
+    return today > addDays(i.expectedReturn, grace) ? i.expectedReturn : null;
+  }
+  const seen = i.lastSeen ?? i.since;
+  return seen && today > addDays(seen, INJURY_STALE_DAYS) ? seen : null;
+}
+
+/**
+ * A player has one injury at a time: of one player's open injuries only the
+ * newest stays, the others ended the day it began. Injury id → that day.
+ */
+export function supersededInjuries(open: StoredInjury[]): Map<number, string | null> {
+  const out = new Map<number, string | null>();
+  const newest = new Map<number, StoredInjury>();
+  const later = (a: StoredInjury, b: StoredInjury) => (a.since ?? '') > (b.since ?? '') || ((a.since ?? '') === (b.since ?? '') && a.id > b.id);
+  for (const i of open) { const n = newest.get(i.fmId); if (!n || later(i, n)) newest.set(i.fmId, i); }
+  for (const i of open) { const n = newest.get(i.fmId)!; if (n.id !== i.id) out.set(i.id, n.since ?? i.since); }
+  return out;
 }
 
 /** The push for newly injured players: one each for ≤3, else one summary. */
