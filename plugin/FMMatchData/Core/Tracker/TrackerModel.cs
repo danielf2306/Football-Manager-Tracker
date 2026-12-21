@@ -267,6 +267,14 @@ namespace FMMatchData.Core.Tracker
         /// "reportstrip" (Star + StarLabel, Meta = the facts beside it).
         /// </summary>
         public string? Group;
+        /// <summary>
+        /// Squad → Players only: where the block sits on the roster page — "roster" (the season's
+        /// players used: a table, or a note when nobody has a recorded appearance), "injured" (Out
+        /// injured — the current save's Medical Centre reads; a note when none is open) and "idle"
+        /// (Not played yet — the latest squad read). Source = the small label saying where it comes from.
+        /// </summary>
+        public string? Slot;
+        public string? Source;
         public List<MatchCard> Cards = new();
         /// <summary>Kind "matchlist": the season's matches, newest first; Note = the season's record (the whole season, whatever is filtered).</summary>
         public List<MatchRow> Matches = new();

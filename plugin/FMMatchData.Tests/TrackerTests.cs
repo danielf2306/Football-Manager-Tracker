@@ -473,6 +473,21 @@ public class TrackerTests
     }
 
     [Fact]
+    public void TheRosterPageSaysWhereEachPartComesFrom()
+    {
+        var p = Page("squad");
+        Assert.Equal("table", p.Blocks.Single(b => b.Slot == "roster").Kind);
+        Assert.Contains("recorded matches", p.Blocks.Single(b => b.Slot == "roster").Source);
+        Assert.StartsWith("Latest squad read", p.Blocks.Single(b => b.Slot == "idle").Source);
+        // No injury on record is said as that — never as everyone being fit.
+        var injured = p.Blocks.Single(b => b.Slot == "injured");
+        Assert.Equal(("note", "Medical Centre · current save"), (injured.Kind, injured.Source));
+        Assert.DoesNotContain("fit", injured.Note);
+        // The other Squad views carry no roster slots.
+        Assert.DoesNotContain(Page("squad", view: "nations").Blocks, b => b.Slot != null);
+    }
+
+    [Fact]
     public void StatsSplitAndAverage()
     {
         var p = Page("stats");

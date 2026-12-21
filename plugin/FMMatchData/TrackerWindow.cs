@@ -68,6 +68,8 @@ namespace FMMatchData
         private static string? _listCompetition, _listVenue;
         /// <summary>The All matches list is on screen: it and its chrome are drawn in Home's plum.</summary>
         private static bool _matchList;
+        /// <summary>Squad → Players: the roster page (plum, like Home and the match list).</summary>
+        private static bool _roster;
         /// <summary>
         /// Back to the same place in All matches (in memory only). _origin: the list a report was opened
         /// from, while that report (or a page opened on top of it) is shown. _restore: the same, once
@@ -450,7 +452,8 @@ namespace FMMatchData
 
             _matchList = !page.Detail && page.Blocks.Any(b => b.Kind == "matchlist");
             var report = page.Blocks.Any(b => b.Kind == "reporthead");
-            _dash = _matchList || report || (!page.Detail && page.Tab == "home" && page.View == Tabs.Views["home"][0].Id);
+            _roster = !page.Detail && page.Blocks.Any(b => b.Slot == "roster");
+            _dash = _matchList || report || _roster || (!page.Detail && page.Tab == "home" && page.View == Tabs.Views["home"][0].Id);
             if (page.Detail) _picker = null;
 
             // Header: the club's crest and name (or what the page opened), the Save and Season selectors, Back / Close.
@@ -584,8 +587,8 @@ namespace FMMatchData
                 GameUi.Enum(views, "flexWrap", "Wrap", 1); // Wrap
                 GameUi.Pad(views, 6, 18);
                 GameUi.Shrink(views, 0);
-                if (_matchList) GameUi.Bg(views, Plum);
-                GameUi.BorderBottom(views, 1, _matchList ? PlumLine : Panel);
+                if ((_matchList || _roster)) GameUi.Bg(views, Plum);
+                GameUi.BorderBottom(views, 1, (_matchList || _roster) ? PlumLine : Panel);
                 foreach (var (id, label) in page.Views)
                 {
                     var active = id == page.View;
@@ -595,8 +598,8 @@ namespace FMMatchData
                     GameUi.Px(chip, "marginRight", 6);
                     GameUi.Px(chip, "marginTop", 2);
                     GameUi.Px(chip, "marginBottom", 2);
-                    GameUi.Border(chip, 1, _matchList ? (active ? PlumAccent : PlumLine) : active ? Tones.Accent : Panel);
-                    if (active) GameUi.Bg(chip, _matchList ? PlumAccent : Tones.Accent, _matchList ? 0.22f : 0.18f);
+                    GameUi.Border(chip, 1, (_matchList || _roster) ? (active ? PlumAccent : PlumLine) : active ? Tones.Accent : Panel);
+                    if (active) GameUi.Bg(chip, (_matchList || _roster) ? PlumAccent : Tones.Accent, (_matchList || _roster) ? 0.22f : 0.18f);
                     GameUi.Add(chip, Text(label, 12, active ? Tones.Ink : Tones.Muted, active, "sitext label-sm content-no-wrap"));
                     GameUi.Add(views, chip);
                 }
@@ -617,6 +620,7 @@ namespace FMMatchData
             GameUi.Pad(body, 12, 22);
             GameUi.Add(scroll, body);
             if (report && open != null) Report(body, page, open);
+            else if (_roster) Roster(body, page);
             else foreach (var b in page.Blocks) DrawBlock(body, b);
             // A return meant for another list (or a page without one) is dropped, never applied elsewhere.
             if (_restore != null && !_matchList) { _restore = null; _returned = null; }
@@ -1485,6 +1489,250 @@ namespace FMMatchData
         /// was settled beside it. Competition and venue sit in a wrapping group, so when it's narrow
         /// they drop under the opponent while the score, the result and the row's arrow keep their place.
         /// </summary>
+        // ── Squad → Players: the season's table beside who is out and who hasn't played ──
+
+        private static string Initials(string name)
+        {
+            var words = name.Split(new[] { ' ', '.', '-' }, StringSplitOptions.RemoveEmptyEntries).Where(w => char.IsLetter(w[0])).ToArray();
+            if (words.Length == 0) return "?";
+            var s = words.Length == 1 ? words[0].Substring(0, Math.Min(2, words[0].Length)) : $"{words[0][0]}{words[words.Length - 1][0]}";
+            return s.ToUpperInvariant();
+        }
+
+        /// <summary>A player's picture when the PC has one, else his initials in a ring.</summary>
+        private static object Avatar(string? open, string name, float size)
+        {
+            var v = Data.Visual(open);
+            if (v.Face != null && GameUi.Image(v.Face, size) is { } face) { GameUi.Shrink(face, 0); return face; }
+            var ring = GameUi.El();
+            GameUi.Row(ring); GameUi.Center(ring);
+            GameUi.Enum(ring, "justifyContent", "Justify", 1); // Center
+            GameUi.Px(ring, "width", size); GameUi.Px(ring, "height", size);
+            GameUi.Radius(ring, size / 2);
+            GameUi.Bg(ring, PlumAccent, 0.14f);
+            GameUi.Border(ring, 1, PlumLine);
+            GameUi.Shrink(ring, 0);
+            GameUi.Add(ring, Text(Initials(name), size * 0.36f, Tones.Muted, true, "sitext label-sm content-no-wrap"));
+            return ring;
+        }
+
+        /// <summary>A roster card's head: its name on the left, where its rows come from on the right (wrapping under).</summary>
+        private static object CardHead(string title, string? source)
+        {
+            var head = GameUi.El();
+            GameUi.Row(head); GameUi.Center(head); GameUi.SpaceBetween(head);
+            GameUi.Enum(head, "flexWrap", "Wrap", 1);
+            GameUi.Pad(head, 10, 14);
+            GameUi.BorderBottom(head, 1, PlumLine);
+            var name = Text(title, 16, Tones.Ink, true, "sitext thematic-md content-no-wrap");
+            GameUi.Px(name, "marginRight", 12);
+            GameUi.Add(head, name);
+            if (!string.IsNullOrEmpty(source))
+            {
+                var from = Text(source!, 11, Tones.Muted, false, "sitext label-sm");
+                GameUi.Wrap(from);
+                GameUi.Shrink(from, 1);
+                GameUi.Add(head, from);
+            }
+            return head;
+        }
+
+        private static object Chevron() => Text("›", 16, PlumAccent, true, "sitext label-md content-no-wrap");
+
+        private static void Roster(object body, TrackerPage page)
+        {
+            var roster = page.Blocks.First(b => b.Slot == "roster");
+            var injured = page.Blocks.FirstOrDefault(b => b.Slot == "injured");
+            var idle = page.Blocks.FirstOrDefault(b => b.Slot == "idle");
+
+            // The page's name; which season the table is of, said once on the right.
+            var top = GameUi.El();
+            GameUi.Row(top); GameUi.SpaceBetween(top);
+            GameUi.Enum(top, "alignItems", "Align", 3); // FlexEnd
+            GameUi.Enum(top, "flexWrap", "Wrap", 1);
+            GameUi.Px(top, "marginTop", 4);
+            var titles = GameUi.El();
+            GameUi.Shrink(titles, 1);
+            GameUi.Px(titles, "marginBottom", 4);
+            GameUi.Add(titles, Text("SQUAD / SEASON", 10, Tones.Muted, true, "sitext label-sm content-no-wrap"));
+            GameUi.Add(titles, Text("Squad", 20, Tones.Ink, true, "sitext thematic-lg content-no-wrap"));
+            var lede = Text("Players used in the season's recorded matches. Injuries are the save's, as FM's Medical Centre last showed them.", 12, Tones.Muted, false, "sitext label-sm");
+            GameUi.Wrap(lede);
+            GameUi.Add(titles, lede);
+            GameUi.Add(top, titles);
+            var scope = GameUi.El();
+            GameUi.Pad(scope, 4, 10);
+            GameUi.Radius(scope, 8);
+            GameUi.Border(scope, 1, PlumLine);
+            GameUi.Bg(scope, PlumCard);
+            GameUi.Px(scope, "marginBottom", 4);
+            GameUi.Shrink(scope, 0);
+            GameUi.Add(scope, Text(page.Season != null ? "Season " + page.Season : "Selected season", 11, Tones.Ink, false, "sitext label-sm content-no-wrap"));
+            GameUi.Add(top, scope);
+            GameUi.Add(body, top);
+
+            // Wide: the table with the availability cards to its right. Narrow: the cards wrap ABOVE the
+            // table (wrap-reverse — the cross axis is flipped, so FlexEnd is the top of a shared line).
+            const float Gap = 14;
+            var cols = GameUi.El();
+            GameUi.Row(cols);
+            GameUi.Enum(cols, "flexWrap", "Wrap", 2);
+            GameUi.Enum(cols, "alignItems", "Align", 3);
+            GameUi.Px(cols, "marginRight", -Gap);
+
+            var main = PlumCardEl();
+            GameUi.Px(main, "flexBasis", 500);
+            GameUi.Grow(main, 3); GameUi.Shrink(main, 1);
+            GameUi.Px(main, "minWidth", 0);
+            GameUi.Px(main, "marginRight", Gap); GameUi.Px(main, "marginTop", 10);
+            GameUi.Enum(main, "overflow", "Overflow", 1);
+            if (roster.Kind == "table") RosterTable(main, roster);
+            else
+            {
+                // Nobody has a recorded appearance: say so; the squad cards beside it stay.
+                GameUi.Add(main, CardHead("Players used", page.Season != null ? "Season " + page.Season : null));
+                var none = Text(roster.Note, 13, Tones.Muted);
+                GameUi.Wrap(none);
+                GameUi.Pad(none, 18, 14);
+                GameUi.Add(main, none);
+            }
+            GameUi.Add(cols, main);
+
+            var rail = GameUi.El();
+            GameUi.Px(rail, "flexBasis", 290);
+            GameUi.Grow(rail, 1); GameUi.Shrink(rail, 1);
+            GameUi.Px(rail, "minWidth", 0);
+            GameUi.Px(rail, "marginRight", Gap);
+            if (injured != null) GameUi.Add(rail, RailCard(injured, true));
+            if (idle != null) GameUi.Add(rail, RailCard(idle, false));
+            if (injured != null || idle != null) GameUi.Add(cols, rail);
+            GameUi.Add(body, cols);
+        }
+
+        /// <summary>The season's players: name (picture or initials) that gives way, numbers that keep their width.</summary>
+        private static void RosterTable(object card, Block b)
+        {
+            GameUi.Add(card, CardHead("Players used", $"{b.Rows.Count} shown · {b.Source}"));
+            const float ArrowW = 18, NameMin = 150;
+            object Line_(object row, Func<int, object> cell, object arrow)
+            {
+                GameUi.Row(row); GameUi.Center(row);
+                for (var i = 0; i < b.Columns.Count; i++)
+                {
+                    var c = b.Columns[i];
+                    var el = GameUi.El();
+                    GameUi.Row(el); GameUi.Center(el);
+                    if (c.Width > 0) { GameUi.Px(el, "width", c.Width); GameUi.Shrink(el, 0); GameUi.Enum(el, "justifyContent", "Justify", 2); }
+                    // The name takes what is left but never less than a readable width: past that the
+                    // last columns run off the card's edge (clipped) rather than squeeze the name away.
+                    else { GameUi.Grow(el, 1); GameUi.Shrink(el, 1); GameUi.Px(el, "flexBasis", NameMin); GameUi.Px(el, "minWidth", NameMin); GameUi.Px(el, "marginRight", 8); }
+                    GameUi.Add(el, cell(i));
+                    GameUi.Add(row, el);
+                }
+                var a = GameUi.El();
+                GameUi.Row(a); GameUi.Center(a);
+                GameUi.Enum(a, "justifyContent", "Justify", 2);
+                GameUi.Px(a, "width", ArrowW); GameUi.Shrink(a, 0);
+                GameUi.Add(a, arrow);
+                GameUi.Add(row, a);
+                return row;
+            }
+            var header = GameUi.El();
+            GameUi.Pad(header, 8, 14);
+            GameUi.BorderBottom(header, 1, PlumLine);
+            Line_(header, i => Text(b.Columns[i].Title.ToUpperInvariant(), 10, Tones.Muted, true, "sitext label-sm content-no-wrap"), GameUi.El());
+            GameUi.Add(card, header);
+            for (var n = 0; n < b.Rows.Count; n++)
+            {
+                var r = b.Rows[n];
+                Opener(r.Open, out var click);
+                var row = click != null ? Clickable(click) : GameUi.El();
+                GameUi.Pad(row, 7, 14);
+                if (n < b.Rows.Count - 1) GameUi.BorderBottom(row, 1, PlumLine);
+                Line_(row, i =>
+                {
+                    var text = i < r.Cells.Count ? r.Cells[i] : "";
+                    var tone = i < r.Tones.Count ? r.Tones[i] : null;
+                    if (b.Columns[i].Width > 0)
+                        return Text(text, 13, tone != null ? Tones.Of(tone) : Tones.Ink, tone is "pos" or "gold", "sitext label-md content-no-wrap");
+                    var who = GameUi.El();
+                    GameUi.Row(who); GameUi.Center(who);
+                    GameUi.Shrink(who, 1);
+                    var avatar = Avatar(r.Open, text, 24);
+                    GameUi.Px(avatar, "marginRight", 10);
+                    GameUi.Add(who, avatar);
+                    if (FlagEl(r.Flag, 12) is { } flag) GameUi.Add(who, flag);
+                    var name = Text(text, 14, Tones.Ink, true, "sitext label-md");
+                    GameUi.Wrap(name);
+                    GameUi.Shrink(name, 1);
+                    GameUi.Add(who, name);
+                    return who;
+                }, click != null ? Chevron() : GameUi.El());
+                GameUi.Add(card, row);
+            }
+        }
+
+        /// <summary>Out injured / Not played yet: a card of its own, labelled with where its rows come from.</summary>
+        private static object RailCard(Block b, bool injury)
+        {
+            var card = PlumCardEl();
+            GameUi.Px(card, "marginTop", 10);
+            GameUi.Enum(card, "overflow", "Overflow", 1);
+            GameUi.Add(card, CardHead(b.Title, b.Source));
+            if (b.Kind == "note")
+            {
+                var none = Text(b.Note, 12, Tones.Muted, false, "sitext label-sm");
+                GameUi.Wrap(none);
+                GameUi.Pad(none, 12, 14);
+                GameUi.Add(card, none);
+                return card;
+            }
+            for (var n = 0; n < b.Lines.Count; n++)
+            {
+                var l = b.Lines[n];
+                Opener(l.Open, out var click);
+                var row = click != null ? Clickable(click) : GameUi.El();
+                GameUi.Row(row); GameUi.Center(row);
+                GameUi.Pad(row, 8, 14);
+                if (n < b.Lines.Count - 1) GameUi.BorderBottom(row, 1, PlumLine);
+                var left = GameUi.El();
+                GameUi.Grow(left, 1); GameUi.Shrink(left, 1);
+                GameUi.Px(left, "flexBasis", 0);
+                var name = Text(l.Text, 13, Tones.Ink, true, "sitext label-md");
+                GameUi.Wrap(name);
+                GameUi.Add(left, name);
+                // An injury's line is what it is; a squad player's, his positions.
+                var under = injury ? l.Sub : l.Value;
+                if (!string.IsNullOrEmpty(under))
+                {
+                    var sub = Text(under!, 12, Tones.Muted, false, "sitext label-sm");
+                    GameUi.Wrap(sub);
+                    GameUi.Add(left, sub);
+                }
+                GameUi.Add(row, left);
+                if (injury && !string.IsNullOrEmpty(l.Value))
+                {
+                    var chip = GameUi.El();
+                    GameUi.Pad(chip, 3, 8);
+                    GameUi.Radius(chip, 6);
+                    GameUi.Border(chip, 1, Tones.Of("gold"));
+                    GameUi.Bg(chip, Tones.Of("gold"), 0.12f);
+                    GameUi.Px(chip, "marginLeft", 10);
+                    GameUi.Shrink(chip, 0);
+                    GameUi.Add(chip, Text(l.Value!, 11, Tones.Of("gold"), true, "sitext label-sm content-no-wrap"));
+                    GameUi.Add(row, chip);
+                }
+                if (click != null)
+                {
+                    var arrow = Chevron();
+                    GameUi.Px(arrow, "marginLeft", 10);
+                    GameUi.Add(row, arrow);
+                }
+                GameUi.Add(card, row);
+            }
+            return card;
+        }
+
         private static void MatchListBlock(object body, Block b)
         {
             var competition = _listCompetition; var venue = _listVenue;
