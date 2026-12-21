@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { gunzipSync } from 'zlib';
 import { parseBindingLines } from './pluginScreens';
-import { parseScreenInjuries, planInjuries, injuryRecovered, type StoredInjury } from './pluginInjuries';
+import { parseScreenInjuries, planInjuries, injuryRecovered, currentInjuries, supersededInjuries, type StoredInjury, type ScreenInjury } from './pluginInjuries';
 
 const dump = (name: string) => parseBindingLines(gunzipSync(readFileSync(`plugin/FMMatchData.Tests/fixtures/${name}.txt.gz`)).toString('utf8'));
 
@@ -36,6 +36,44 @@ describe('planInjuries / injuryRecovered', () => {
     expect(injuryRecovered(open, ['2027-03-30', '2027-04-07'], '2027-04-07')).toBe('2027-04-07');
     expect(injuryRecovered(open, [], '2027-04-12')).toBeNull();
     expect(injuryRecovered(open, [], '2027-04-16')).toBe('2027-04-08');
+  });
+  it('a short estimate is over soon after it, not a week later', () => {
+    const short: StoredInjury = { ...open, since: '2027-07-02', lastSeen: '2027-07-02', expected: '1 - 2 days', expectedReturn: '2027-07-03' };
+    expect(injuryRecovered(short, [], '2027-07-05')).toBeNull();
+    expect(injuryRecovered(short, [], '2027-07-06')).toBe('2027-07-03');
+  });
+  it('with no estimate it is over once two weeks pass without it on a list', () => {
+    const bare: StoredInjury = { ...open, expected: null, expectedReturn: null, since: '2027-05-01', lastSeen: '2027-05-10' };
+    expect(injuryRecovered(bare, [], '2027-05-24')).toBeNull();
+    expect(injuryRecovered(bare, [], '2027-05-25')).toBe('2027-05-10');
+    expect(injuryRecovered(bare, [], null)).toBeNull();
+  });
+  it("a player's newer injury ends his older one", () => {
+    const older: StoredInjury = { ...open, id: 1, since: '2027-04-01' };
+    const newer: StoredInjury = { ...open, id: 2, description: 'Flu', since: '2027-04-20' };
+    const other: StoredInjury = { ...open, id: 3, fmId: 8 };
+    expect([...supersededInjuries([older, newer, other])]).toEqual([[1, '2027-04-20']]);
+  });
+});
+
+describe('currentInjuries — who is out now, not an injury history', () => {
+  const row = (fmId: number, description: string, extra: Partial<ScreenInjury> = {}): ScreenInjury =>
+    ({ fmId, name: `P${fmId}`, fullName: null, description, duration: null, expected: null, returnDays: null, severity: null, ...extra });
+  it('keeps every row of the Medical Centre', () => {
+    const list = parseScreenInjuries(dump('fm27-medical-centre'));
+    expect(currentInjuries(list)).toHaveLength(4);
+    expect(list.every((i) => i.marked)).toBe(true);
+  });
+  it('a read giving one player several injuries is a history: only rows with an estimate stay', () => {
+    const read = [row(1, 'Flu'), row(1, 'A tight calf'), row(2, 'A cold'), row(3, 'A groin strain', { expected: '2 - 3 weeks', returnDays: 16 })];
+    expect(currentInjuries(read).map((i) => i.fmId)).toEqual([3]);
+  });
+  it('a time missed that FM does not mark current is an injury that is over', () => {
+    expect(currentInjuries([row(1, 'A sports hernia', { duration: '5 weeks' })])).toEqual([]);
+    expect(currentInjuries([row(1, 'A sports hernia', { duration: '5 weeks', marked: true })])).toHaveLength(1);
+  });
+  it('a bare row is kept when nothing says it is a history', () => {
+    expect(currentInjuries([row(1, 'A thigh strain'), row(2, 'Flu')])).toHaveLength(2);
   });
 });
 

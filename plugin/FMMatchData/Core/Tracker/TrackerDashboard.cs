@@ -250,14 +250,20 @@ namespace FMMatchData.Core.Tracker
 
         /// <summary>The headline team stats for the card, home side first. A value a side doesn't have is
         /// "—", never 0, and a stat neither side has is left out.</summary>
-        private static IEnumerable<CardStat> CardStats(StoredMatch m, bool home)
+        private static IEnumerable<CardStat> CardStats(StoredMatch m, bool home, bool all = false)
         {
             if (m.TeamStats == null) yield break;
-            var keys = new[]
-            {
-                ("possession", "Possession", "%"), ("xg", "xG", ""), ("shots", "Shots", ""), ("shotsOnTarget", "On target", ""),
-                ("passAccuracy", "Pass accuracy", "%"), ("corners", "Corners", ""),
-            };
+            var keys = all
+                ? new[]
+                {
+                    ("possession", "Possession", "%"), ("xg", "xG", ""), ("shots", "Shots", ""), ("shotsOnTarget", "On target", ""), ("clearCutChances", "Clear-cut chances", ""),
+                    ("passAccuracy", "Pass accuracy", "%"), ("corners", "Corners", ""), ("fouls", "Fouls", ""), ("offsides", "Offsides", ""), ("distance", "Distance (km)", ""),
+                }
+                : new[]
+                {
+                    ("possession", "Possession", "%"), ("xg", "xG", ""), ("shots", "Shots", ""), ("shotsOnTarget", "On target", ""),
+                    ("passAccuracy", "Pass accuracy", "%"), ("corners", "Corners", ""),
+                };
             foreach (var (key, label, unit) in keys)
             {
                 var hasUs = m.TeamStats.Us.TryGetValue(key, out var us);

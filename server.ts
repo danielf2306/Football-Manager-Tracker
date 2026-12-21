@@ -93,7 +93,7 @@ import { goalCheckSeason } from './src/goalCheck.ts';
 import { renderGoalCheckPage, type GoalCheckSave } from './src/goalCheckPage.ts';
 import { renderPicturesPage, type RecentPicture } from './src/picturesPage.ts';
 import { matchMotm } from './src/matchMotm.ts';
-import { parseScreenInjuries, screenGameDate, planInjuries, injuryRecovered, injuryMessages, type ScreenInjury, type StoredInjury } from './src/pluginInjuries.ts';
+import { parseScreenInjuries, screenGameDate, planInjuries, injuryRecovered, injuryMessages, currentInjuries, supersededInjuries, type ScreenInjury, type StoredInjury } from './src/pluginInjuries.ts';
 import { sameTableContent, type StoredEntry } from './src/tableSnapshot.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
 import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
@@ -12986,7 +12986,14 @@ async function closeInjuries(saveId: number, today: string | null): Promise<numb
     saveId, ...fmIds,
   ) as any[];
   let closed = 0;
+  const stored = open.map(storedInjury);
+  const superseded = supersededInjuries(stored);
   for (const i of open) {
+    if (superseded.has(Number(i.id))) {
+      await db.run('UPDATE player_injuries SET recovered = ? WHERE id = ?', superseded.get(Number(i.id)) ?? today ?? i.since, i.id);
+      closed++;
+      continue;
+    }
     const dates = played.filter((r) => Number(r.fm_id) === Number(i.fm_id)).map((r) => String(r.match_date).slice(0, 10));
     const back = injuryRecovered(storedInjury(i), dates, today);
     if (back) { await db.run('UPDATE player_injuries SET recovered = ? WHERE id = ?', back, i.id); closed++; }
@@ -12997,7 +13004,23 @@ async function closeInjuries(saveId: number, today: string | null): Promise<numb
 const storedInjury = (r: any): StoredInjury => ({
   id: Number(r.id), fmId: Number(r.fm_id), description: String(r.description), since: r.since ?? null, expected: r.expected ?? null,
   expectedReturn: r.expected_return ?? null, duration: r.duration ?? null, severity: r.severity != null ? Number(r.severity) : null,
+  lastSeen: r.last_seen ?? null,
 });
+
+/**
+ * One-off: injuries stored from FM's injury HISTORY lists (every past injury of a
+ * player, no estimate) sat in "Out injured" for good. Rows FM gave no estimate
+ * for are taken out once; who is really out comes back with the next read.
+ */
+async function dropPastInjuryRows(): Promise<number> {
+  const KEY = 'injuries_history_repair';
+  if (await db.get('SELECT 1 AS x FROM app_config WHERE key = ?', KEY)) return 0;
+  const r = await db.get('SELECT COUNT(*) AS n FROM player_injuries WHERE expected IS NULL AND expected_return IS NULL') as any;
+  const n = Number(r?.n) || 0;
+  if (n > 0) await db.run('DELETE FROM player_injuries WHERE expected IS NULL AND expected_return IS NULL');
+  await db.run('INSERT INTO app_config (key, value) VALUES (?, ?)', KEY, new Date().toISOString());
+  return n;
+}
 
 /** The game day to judge injuries by: the read's, else the save's latest match or injury read. */
 async function saveGameDay(saveId: number, read: string | null): Promise<string | null> {
@@ -13017,9 +13040,15 @@ async function importInjuriesScreen(target: PluginTarget, screen: ScreenInjury[]
   if (!saveId) return { kind: 'injuries', status: 'skipped', reason: 'no save' };
   // Only our players: another club's medical page or squad list carries injuries too.
   const ours = await saveFmIds(target, saveId);
-  const list = ours.size >= 11 ? screen.filter((i) => ours.has(i.fmId)) : screen;
-  if (list.length === 0) return { kind: 'injuries', status: 'skipped', reason: "another club's players", read: screen.length };
+  const mine = ours.size >= 11 ? screen.filter((i) => ours.has(i.fmId)) : screen;
+  if (mine.length === 0) return { kind: 'injuries', status: 'skipped', reason: "another club's players", read: screen.length };
+  // Only who is out now: FM's injury histories carry the same rows, with no estimate.
+  const list = currentInjuries(mine);
   const today = await saveGameDay(saveId, readDay);
+  if (list.length === 0) {
+    const recovered = await closeInjuries(saveId, today);
+    return { kind: 'injuries', status: 'skipped', reason: 'past injuries, nobody out now', read: screen.length, recovered };
+  }
   const recovered = await closeInjuries(saveId, today);
   const open = (await db.all('SELECT * FROM player_injuries WHERE save_id = ? AND recovered IS NULL', saveId) as any[]).map(storedInjury);
   const plan = planInjuries(open, list, today);
@@ -13038,6 +13067,11 @@ async function importInjuriesScreen(target: PluginTarget, screen: ScreenInjury[]
     await db.run('UPDATE player_injuries SET expected = ?, expected_return = ?, duration = ?, severity = ?, last_seen = ? WHERE id = ?',
       u.expected, u.expectedReturn, u.duration, u.severity, today, u.id);
   }
+  // Still on the list today, even when nothing about it changed — an injury FM gives no estimate for ends by not being seen.
+  const seenIds = open.filter((o) => list.some((s) => s.fmId === o.fmId && s.description.toLowerCase() === o.description.toLowerCase())).map((o) => o.id);
+  if (today && seenIds.length) await db.run(`UPDATE player_injuries SET last_seen = ? WHERE id IN (${seenIds.map(() => '?').join(',')})`, today, ...seenIds);
+  // A player's new injury ends his older one.
+  if (plan.adds.length > 0) await closeInjuries(saveId, today);
   if (plan.adds.length > 0) {
     try {
       const season = await ourSeasonTeam(target.seasonId).catch(() => null);
@@ -23925,6 +23959,13 @@ async function startServer() {
     if (twins > 0) startupLog(`[startup] Folded ${twins} match copy(ies) a report made under a shorter opponent name`);
   } catch (err) {
     console.warn('[startup] foldReportTwinMatches failed:', (err as Error)?.message);
+  }
+
+  try {
+    const past = await dropPastInjuryRows();
+    if (past > 0) startupLog(`[startup] Took out ${past} injury row(s) read from an injury history`);
+  } catch (err) {
+    console.warn('[startup] dropPastInjuryRows failed:', (err as Error)?.message);
   }
 
   try {

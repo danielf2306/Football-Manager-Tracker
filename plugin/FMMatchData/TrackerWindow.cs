@@ -64,6 +64,25 @@ namespace FMMatchData
         private static string? _picker;
         /// <summary>The last-match card's "More details" (substitutions, team stats) is open.</summary>
         private static bool _details;
+        /// <summary>Matches → All matches: the competition / venue shown (null = all). Kept while the window is open.</summary>
+        private static string? _listCompetition, _listVenue;
+        /// <summary>The All matches list is on screen: it and its chrome are drawn in Home's plum.</summary>
+        private static bool _matchList;
+        /// <summary>
+        /// Back to the same place in All matches (in memory only). _origin: the list a report was opened
+        /// from, while that report (or a page opened on top of it) is shown. _restore: the same, once
+        /// Back has returned to the list — applied after the list is laid out, then dropped.
+        /// _returned: the row to mark on that one drawing.
+        /// </summary>
+        private static ListOrigin? _origin, _restore;
+        private static string? _returned;
+        private static int _restoreFrames;
+        /// <summary>The page's ScrollView, the list's rows by match id, and the scope the page was built for.</summary>
+        private static object? _scroll;
+        private static readonly Dictionary<string, object> _listRows = new();
+        private static string? _shownSave, _shownView;
+        /// <summary>A match report's section shown ("overview", "players", …), by the report's route — kept so Back from a player returns to it.</summary>
+        private static readonly Dictionary<string, string> _sections = new();
         private static uint CardBg => _dash ? PlumCard : TileBg;
         private static uint Divider => _dash ? PlumLine : Line;
 
@@ -115,6 +134,7 @@ namespace FMMatchData
                 if (_overlay != null && !GameUi.Attached(_overlay)) { _overlay = null; _panel = null; }
                 // Redrawn on a click (tab, season, row, back) — never under the reader's scroll.
                 if (_overlay != null && _dirty) Build();
+                if (_overlay != null && _restore != null) RestoreList();
                 if (_overlay != null && _restyleFrames > 0 && _inputs.Count > 0) RestyleInputs();
             }
             catch (Exception e)
@@ -330,10 +350,48 @@ namespace FMMatchData
         private static void Close()
         {
             if (_overlay != null) GameUi.Detach(_overlay);
-            _overlay = null; _panel = null; _picker = null; _details = false;
+            _overlay = null; _panel = null; _picker = null; _details = false; _origin = null; _restore = null; _returned = null; _scroll = null; _listRows.Clear(); _listCompetition = null; _listVenue = null; _sections.Clear();
         }
 
-        private static void Go(Action change) { _picker = null; _details = false; change(); _dirty = true; }
+        private static void Go(Action change) { _picker = null; _details = false; _restore = null; _returned = null; change(); _dirty = true; }
+
+        /// <summary>
+        /// Back: the opened page comes off the stack. When that returns to the All matches list a report
+        /// was opened from, the list is asked to show the same place again (see RestoreList).
+        /// </summary>
+        private static void Pop()
+        {
+            if (_opened.Count == 0) return;
+            _opened.RemoveAt(_opened.Count - 1);
+            if (_opened.Count > 0 || _origin == null) return;
+            _restore = _origin; _returned = _origin.MatchId; _restoreFrames = 60;
+            _origin = null;
+        }
+
+        /// <summary>
+        /// After Back, once the rebuilt list has a layout: scroll so the opened row stands where it did
+        /// (the row gone or filtered out: the old scroll, clamped). Gives up after a second without a layout.
+        /// </summary>
+        private static void RestoreList()
+        {
+            var o = _restore;
+            if (o == null) return;
+            if (_scroll == null) { _restore = null; return; }
+            float viewport = GameUi.Height(_scroll), content = GameUi.ScrollContentHeight(_scroll);
+            if (!(viewport > 0) || !(content > 0))
+            {
+                if (--_restoreFrames <= 0) _restore = null;
+                return;
+            }
+            float? rowInView = null;
+            if (_listRows.TryGetValue(o.MatchId, out var row))
+            {
+                var y = GameUi.Top(row) - GameUi.Top(_scroll);
+                if (!float.IsNaN(y)) rowInView = y;
+            }
+            GameUi.SetScrollY(_scroll, ListReturn.Target(o, GameUi.ScrollY(_scroll), rowInView, content - viewport));
+            _restore = null;
+        }
 
         /// <summary>"view:&lt;tab&gt;/&lt;section&gt;" — a link to another section of the window.</summary>
         private static void GoView(string target)
@@ -385,8 +443,14 @@ namespace FMMatchData
                 page = new TrackerPage { Title = "FM Match Data", Blocks = { Block.Note_("Something went wrong", e.Message) } };
             }
             _season = page.Season;
+            _shownSave = page.SaveKey; _shownView = page.View;
+            _listRows.Clear(); _scroll = null;
+            // An origin lives only while its report (or a page on top of it) is open.
+            if (_opened.Count == 0) _origin = null;
 
-            _dash = !page.Detail && page.Tab == "home" && page.View == Tabs.Views["home"][0].Id;
+            _matchList = !page.Detail && page.Blocks.Any(b => b.Kind == "matchlist");
+            var report = page.Blocks.Any(b => b.Kind == "reporthead");
+            _dash = _matchList || report || (!page.Detail && page.Tab == "home" && page.View == Tabs.Views["home"][0].Id);
             if (page.Detail) _picker = null;
 
             // Header: the club's crest and name (or what the page opened), the Save and Season selectors, Back / Close.
@@ -399,7 +463,8 @@ namespace FMMatchData
             // The save's club colours: a band under the header, and its crest (or what the page opened: a club's crest, a player's face).
             if (page.Club != null) GameUi.BorderBottom(head, 3, GameUi.Hex(ClubColors.Of(page.Club)));
             else GameUi.BorderBottom(head, 1, PlumLine);
-            var headVisual = open != null ? Data.Visual(open) : default;
+            // A match report carries its own score header, so the window's header stays the club's.
+            var headVisual = open != null && !report ? Data.Visual(open) : default;
             if (!headVisual.Any && page.Club != null) headVisual = Data.Visual(null, page.Club);
             var lead = GameUi.El();
             GameUi.Row(lead); GameUi.Center(lead);
@@ -409,10 +474,10 @@ namespace FMMatchData
             var titles = GameUi.El();
             GameUi.Shrink(titles, 1);
             // A long club name wraps instead of pushing Back / Close out of the window.
-            var title = Text(page.Title, 22, Tones.Ink, true, "sitext thematic-lg");
+            var title = Text(report && page.Club != null ? page.Club : page.Title, 22, Tones.Ink, true, "sitext thematic-lg");
             GameUi.Wrap(title);
             GameUi.Add(titles, title);
-            GameUi.Add(titles, Text(page.Detail && page.Subtitle.Length > 0 ? page.Subtitle : "FMMatchData Tracker", 12, Tones.Muted));
+            GameUi.Add(titles, Text(page.Detail && !report && page.Subtitle.Length > 0 ? page.Subtitle : "FMMatchData Tracker", 12, Tones.Muted));
             GameUi.Add(lead, titles);
             GameUi.Add(head, lead);
 
@@ -430,7 +495,8 @@ namespace FMMatchData
             GameUi.Shrink(buttons, 0);
             if (_opened.Count > 0)
             {
-                var back = GameUi.FmButton("Back", () => Go(() => _opened.RemoveAt(_opened.Count - 1)), out _);
+                // Says where Back leads when that is the list this report was opened from.
+                var back = GameUi.FmButton(_origin != null && _opened.Count == 1 ? "Back to All matches" : "Back", () => Go(Pop), out _);
                 GameUi.Px(back, "marginRight", 8);
                 GameUi.Add(buttons, back);
             }
@@ -517,7 +583,9 @@ namespace FMMatchData
                 GameUi.Row(views);
                 GameUi.Enum(views, "flexWrap", "Wrap", 1); // Wrap
                 GameUi.Pad(views, 6, 18);
-                GameUi.BorderBottom(views, 1, Panel);
+                GameUi.Shrink(views, 0);
+                if (_matchList) GameUi.Bg(views, Plum);
+                GameUi.BorderBottom(views, 1, _matchList ? PlumLine : Panel);
                 foreach (var (id, label) in page.Views)
                 {
                     var active = id == page.View;
@@ -527,8 +595,8 @@ namespace FMMatchData
                     GameUi.Px(chip, "marginRight", 6);
                     GameUi.Px(chip, "marginTop", 2);
                     GameUi.Px(chip, "marginBottom", 2);
-                    GameUi.Border(chip, 1, active ? Tones.Accent : Panel);
-                    if (active) GameUi.Bg(chip, Tones.Accent, 0.18f);
+                    GameUi.Border(chip, 1, _matchList ? (active ? PlumAccent : PlumLine) : active ? Tones.Accent : Panel);
+                    if (active) GameUi.Bg(chip, _matchList ? PlumAccent : Tones.Accent, _matchList ? 0.22f : 0.18f);
                     GameUi.Add(chip, Text(label, 12, active ? Tones.Ink : Tones.Muted, active, "sitext label-sm content-no-wrap"));
                     GameUi.Add(views, chip);
                 }
@@ -544,10 +612,14 @@ namespace FMMatchData
                 GameUi.Px(scroll, "borderBottomLeftRadius", 13); GameUi.Px(scroll, "borderBottomRightRadius", 13);
             }
             GameUi.Add(_panel, scroll);
+            _scroll = scroll;
             var body = GameUi.El();
             GameUi.Pad(body, 12, 22);
             GameUi.Add(scroll, body);
-            foreach (var b in page.Blocks) DrawBlock(body, b);
+            if (report && open != null) Report(body, page, open);
+            else foreach (var b in page.Blocks) DrawBlock(body, b);
+            // A return meant for another list (or a page without one) is dropped, never applied elsewhere.
+            if (_restore != null && !_matchList) { _restore = null; _returned = null; }
         }
 
         /// <summary>A nation's flag (Data/flags/&lt;ISO&gt;.png, built in), or null when it has none.</summary>
@@ -600,6 +672,7 @@ namespace FMMatchData
                 case "matchcards": MatchCards(body, b); break;
                 case "snapshot": Snapshot(body, b); break;
                 case "link": LinkBlock(body, b); break;
+                case "matchlist": MatchListBlock(body, b); break;
                 case "edit": Edit(body, b); break;
                 case "note":
                     Heading(body, b.Title, b.Title.Length > 0 ? b.Flag : null);
@@ -1007,44 +1080,7 @@ namespace FMMatchData
                 {
                     var stats = GameUi.El();
                     GameUi.Px(stats, "marginTop", 12);
-                    foreach (var st in c.Stats)
-                    {
-                        var line = GameUi.El();
-                        GameUi.Row(line); GameUi.Center(line);
-                        GameUi.Px(line, "marginTop", 4);
-                        object Value(string v, bool right)
-                        {
-                            var t = Text(v, 12, Tones.Ink, true, "sitext label-sm content-no-wrap");
-                            GameUi.Px(t, "width", 48); GameUi.Shrink(t, 0);
-                            GameUi.Enum(t, "unityTextAlign", "UnityEngine.TextAnchor", right ? 5 : 3); // MiddleRight / MiddleLeft
-                            return t;
-                        }
-                        GameUi.Add(line, Value(st.Home, true));
-                        var mid = GameUi.El();
-                        GameUi.Grow(mid, 1); GameUi.Shrink(mid, 1);
-                        GameUi.Px(mid, "marginLeft", 10); GameUi.Px(mid, "marginRight", 10);
-                        var label = Text(st.Label, 11, Tones.Muted, false, "sitext label-sm content-no-wrap");
-                        GameUi.Enum(label, "alignSelf", "Align", 2); // Center
-                        GameUi.Add(mid, label);
-                        if (st.HomeShare is double share)
-                        {
-                            var bar = GameUi.El();
-                            GameUi.Row(bar);
-                            GameUi.Px(bar, "height", 3); GameUi.Px(bar, "marginTop", 2);
-                            GameUi.Radius(bar, 2);
-                            GameUi.Enum(bar, "overflow", "Overflow", 1); // Hidden
-                            var left = GameUi.El(); var right = GameUi.El();
-                            // Two shades, no club colours: the numbers beside the bar say whose is whose.
-                            GameUi.Grow(left, (float)Math.Max(share, 0.02)); GameUi.Bg(left, Tones.Ink, 0.75f);
-                            GameUi.Px(left, "marginRight", 2);
-                            GameUi.Grow(right, (float)Math.Max(1 - share, 0.02)); GameUi.Bg(right, PlumLine);
-                            GameUi.Add(bar, left); GameUi.Add(bar, right);
-                            GameUi.Add(mid, bar);
-                        }
-                        GameUi.Add(line, mid);
-                        GameUi.Add(line, Value(st.Away, false));
-                        GameUi.Add(stats, line);
-                    }
+                    foreach (var st in c.Stats) GameUi.Add(stats, StatLine(st));
                     GameUi.Add(details, stats);
                 }
 
@@ -1176,6 +1212,523 @@ namespace FMMatchData
                 Item("Form", chips);
             }
             GameUi.Add(body, strip);
+        }
+
+        /// <summary>One team stat: the home value, the label over a thin split bar, the away value.</summary>
+        private static object StatLine(CardStat st)
+        {
+            var line = GameUi.El();
+            GameUi.Row(line); GameUi.Center(line);
+            GameUi.Px(line, "marginTop", 4);
+            object Value(string v, bool right)
+            {
+                var t = Text(v, 12, Tones.Ink, true, "sitext label-sm content-no-wrap");
+                GameUi.Px(t, "width", 48); GameUi.Shrink(t, 0);
+                GameUi.Enum(t, "unityTextAlign", "UnityEngine.TextAnchor", right ? 5 : 3); // MiddleRight / MiddleLeft
+                return t;
+            }
+            GameUi.Add(line, Value(st.Home, true));
+            var mid = GameUi.El();
+            GameUi.Grow(mid, 1); GameUi.Shrink(mid, 1);
+            GameUi.Px(mid, "marginLeft", 10); GameUi.Px(mid, "marginRight", 10);
+            var label = Text(st.Label, 11, Tones.Muted, false, "sitext label-sm content-no-wrap");
+            GameUi.Enum(label, "alignSelf", "Align", 2); // Center
+            GameUi.Add(mid, label);
+            if (st.HomeShare is double share)
+            {
+                var bar = GameUi.El();
+                GameUi.Row(bar);
+                GameUi.Px(bar, "height", 3); GameUi.Px(bar, "marginTop", 2);
+                GameUi.Radius(bar, 2);
+                GameUi.Enum(bar, "overflow", "Overflow", 1); // Hidden
+                var left = GameUi.El(); var right = GameUi.El();
+                // Two shades, no club colours: the numbers beside the bar say whose is whose.
+                GameUi.Grow(left, (float)Math.Max(share, 0.02)); GameUi.Bg(left, Tones.Ink, 0.75f);
+                GameUi.Px(left, "marginRight", 2);
+                GameUi.Grow(right, (float)Math.Max(1 - share, 0.02)); GameUi.Bg(right, PlumLine);
+                GameUi.Add(bar, left); GameUi.Add(bar, right);
+                GameUi.Add(mid, bar);
+            }
+            GameUi.Add(line, mid);
+            GameUi.Add(line, Value(st.Away, false));
+            return line;
+        }
+
+        // ── The match report ─────────────────────────────────────────────
+
+        private static readonly (string Id, string Label)[] ReportSections =
+        {
+            ("overview", "Overview"), ("players", "Players"), ("advanced", "Advanced stats"), ("facts", "Match facts"),
+        };
+
+        private static object PlumCardEl()
+        {
+            var card = GameUi.El();
+            GameUi.Radius(card, 12);
+            GameUi.Bg(card, PlumCard);
+            GameUi.Border(card, 1, PlumLine);
+            return card;
+        }
+
+        /// <summary>A club of the report's header: its crest (else its colour dot) over its name, which wraps.</summary>
+        private static object ReportClub(string club)
+        {
+            var col = GameUi.El();
+            GameUi.Center(col);
+            GameUi.Grow(col, 1); GameUi.Shrink(col, 1);
+            GameUi.Px(col, "flexBasis", 0);
+            var visual = club.Length > 0 ? Data.Visual(null, club) : default;
+            if ((Badge(visual, 48) ?? Dot(visual.Color)) is { } badge) { GameUi.Px(badge, "marginBottom", 6); GameUi.Add(col, badge); }
+            var name = Text(club.Length > 0 ? club : "Unknown club", 16, Tones.Ink, true, "sitext label-md");
+            GameUi.Wrap(name);
+            GameUi.Enum(name, "unityTextAlign", "UnityEngine.TextAnchor", 4); // MiddleCenter
+            GameUi.Add(col, name);
+            return col;
+        }
+
+        /// <summary>
+        /// A match report: its score header, then one section at a time — Overview (key moments and
+        /// the team stats side by side, stacking when narrow, and the player of the match strip),
+        /// Players, Advanced stats, Match facts — and the edit form behind a quieter button.
+        /// </summary>
+        private static void Report(object body, TrackerPage page, string open)
+        {
+            var head = page.Blocks.First(b => b.Kind == "reporthead").Cards[0];
+            var board = PlumCardEl();
+            GameUi.Pad(board, 12, 16);
+            GameUi.Px(board, "marginTop", 4);
+            if (head.Meta.Count > 0)
+            {
+                var meta = Text(string.Join(" · ", head.Meta).ToUpperInvariant(), 10, Tones.Muted, true, "sitext label-sm");
+                GameUi.Wrap(meta);
+                GameUi.Enum(meta, "unityTextAlign", "UnityEngine.TextAnchor", 4);
+                GameUi.Enum(meta, "alignSelf", "Align", 2);
+                GameUi.Px(meta, "marginBottom", 8);
+                GameUi.Add(board, meta);
+            }
+            var line = GameUi.El();
+            GameUi.Row(line); GameUi.Center(line);
+            GameUi.Add(line, ReportClub(head.Home));
+            var middle = GameUi.El();
+            GameUi.Center(middle);
+            GameUi.Shrink(middle, 0);
+            GameUi.Px(middle, "marginLeft", 12); GameUi.Px(middle, "marginRight", 12);
+            GameUi.Px(middle, "maxWidth", 240);
+            GameUi.Add(middle, Text(head.Score, 36, Tones.Ink, true, "sitext thematic-lg content-no-wrap"));
+            if (!string.IsNullOrEmpty(head.Decided))
+            {
+                var decided = Text(head.Decided!, 11, Tones.Muted, false, "sitext label-sm");
+                GameUi.Wrap(decided);
+                GameUi.Enum(decided, "unityTextAlign", "UnityEngine.TextAnchor", 4);
+                GameUi.Add(middle, decided);
+            }
+            GameUi.Add(line, middle);
+            GameUi.Add(line, ReportClub(head.Away));
+            GameUi.Add(board, line);
+            GameUi.Add(body, board);
+
+            // The sections that have something, and the one shown (a section that went away falls back to the first).
+            var groups = page.Blocks.Where(b => b.Group != null).Select(b => b.Group!).Distinct().ToList();
+            var sections = ReportSections.Where(x => groups.Contains(x.Id)).ToList();
+            var canEdit = groups.Contains("edit");
+            var current = _sections.GetValueOrDefault(open) ?? "";
+            if (!(current == "edit" && canEdit) && !sections.Any(x => x.Id == current)) current = sections.Count > 0 ? sections[0].Id : "";
+
+            var bar = GameUi.El();
+            GameUi.Row(bar); GameUi.Center(bar); GameUi.SpaceBetween(bar);
+            GameUi.Enum(bar, "flexWrap", "Wrap", 1);
+            GameUi.Px(bar, "marginTop", 10);
+            var chips = GameUi.El();
+            GameUi.Row(chips); GameUi.Center(chips);
+            GameUi.Enum(chips, "flexWrap", "Wrap", 1);
+            object Chip(string label, bool active, bool quiet, Action pick)
+            {
+                var chip = Clickable(() => Go(pick));
+                GameUi.Pad(chip, 5, 12);
+                GameUi.Radius(chip, 8);
+                GameUi.Px(chip, "marginRight", 6); GameUi.Px(chip, "marginTop", 2); GameUi.Px(chip, "marginBottom", 2);
+                GameUi.Border(chip, 1, active ? PlumAccent : PlumLine);
+                if (active) GameUi.Bg(chip, PlumAccent, 0.22f); else if (!quiet) GameUi.Bg(chip, PlumCard);
+                GameUi.Add(chip, Text(label, 12, active ? Tones.Ink : Tones.Muted, active, "sitext label-sm content-no-wrap"));
+                return chip;
+            }
+            foreach (var (id, label) in sections) GameUi.Add(chips, Chip(label, id == current, false, () => _sections[open] = id));
+            GameUi.Add(bar, chips);
+            if (canEdit)
+            {
+                var back = sections.Count > 0 ? sections[0].Id : "";
+                var edit = Chip(current == "edit" ? "Close edit" : "Edit match…", current == "edit", true, () => _sections[open] = current == "edit" ? back : "edit");
+                GameUi.Px(edit, "marginRight", 0);
+                GameUi.Add(bar, edit);
+            }
+            GameUi.Add(body, bar);
+
+            var shown = page.Blocks.Where(b => b.Group == current).ToList();
+            if (current != "overview") { foreach (var b in shown) DrawBlock(body, b); return; }
+
+            // Overview: the moments and the team stats as two cards in a wrapping row.
+            var pair = GameUi.El();
+            GameUi.Row(pair);
+            GameUi.Enum(pair, "flexWrap", "Wrap", 1);
+            GameUi.Enum(pair, "alignItems", "Align", 1); // FlexStart
+            GameUi.Px(pair, "marginLeft", -5); GameUi.Px(pair, "marginRight", -5);
+            var cards = 0;
+            foreach (var b in shown.Where(b => b.Kind != "reportstrip"))
+            {
+                var card = PlumCardEl();
+                GameUi.Px(card, "flexBasis", 380);
+                GameUi.Grow(card, 1); GameUi.Shrink(card, 1);
+                GameUi.Px(card, "marginLeft", 5); GameUi.Px(card, "marginRight", 5); GameUi.Px(card, "marginTop", 10);
+                GameUi.Pad(card, 12, 16);
+                GameUi.Add(card, Text(b.Title, 16, Tones.Ink, true, "sitext thematic-lg content-no-wrap"));
+                if (b.Kind == "teamstats")
+                {
+                    var c = b.Cards[0];
+                    // Whose numbers are whose: each club's name over its own column, home side first like the score.
+                    var names = GameUi.El();
+                    GameUi.Row(names); GameUi.SpaceBetween(names);
+                    GameUi.Px(names, "marginTop", 6); GameUi.Px(names, "marginBottom", 2);
+                    object Name(string club, bool right)
+                    {
+                        var t = Text(club, 12, Tones.Muted, true, "sitext label-sm");
+                        GameUi.Wrap(t);
+                        GameUi.Shrink(t, 1);
+                        GameUi.Px(t, "maxWidth", 180);
+                        if (right) GameUi.Enum(t, "unityTextAlign", "UnityEngine.TextAnchor", 5);
+                        return t;
+                    }
+                    GameUi.Add(names, Name(c.Home, false));
+                    GameUi.Add(names, Name(c.Away, true));
+                    GameUi.Add(card, names);
+                    foreach (var st in c.Stats) GameUi.Add(card, StatLine(st));
+                }
+                else
+                {
+                    var title = b.Title; b.Title = "";
+                    try { DrawBlock(card, b); } finally { b.Title = title; }
+                }
+                GameUi.Add(pair, card);
+                cards++;
+            }
+            if (cards > 0) GameUi.Add(body, pair);
+
+            foreach (var b in shown.Where(b => b.Kind == "reportstrip"))
+            {
+                var c = b.Cards[0];
+                var strip = PlumCardEl();
+                GameUi.Row(strip); GameUi.Center(strip); GameUi.SpaceBetween(strip);
+                GameUi.Enum(strip, "flexWrap", "Wrap", 1);
+                GameUi.Px(strip, "marginTop", 10);
+                GameUi.Pad(strip, 8, 16);
+                if (c.Star is { } star)
+                {
+                    Opener(star.Open, out var openStar);
+                    var who = openStar != null ? Clickable(openStar) : GameUi.El();
+                    GameUi.Row(who); GameUi.Center(who);
+                    GameUi.Px(who, "marginRight", 16); GameUi.Px(who, "marginTop", 2); GameUi.Px(who, "marginBottom", 2);
+                    var label = Text((c.StarLabel ?? "").ToUpperInvariant(), 10, Tones.Gold, true, "sitext label-sm content-no-wrap");
+                    GameUi.Px(label, "marginRight", 8);
+                    GameUi.Add(who, label);
+                    if (star.Open != null && Data.Visual(star.Open).Face is { } face && GameUi.Image(face, 26) is { } img)
+                    {
+                        GameUi.Radius(img, 13); GameUi.Px(img, "marginRight", 6);
+                        GameUi.Add(who, img);
+                    }
+                    GameUi.Add(who, Text(star.Name, 13, Tones.Ink, true, "sitext label-md content-no-wrap"));
+                    if (star.Detail != null)
+                    {
+                        var rating = Text(star.Detail, 13, Tones.Gold, true, "sitext label-md content-no-wrap");
+                        GameUi.Px(rating, "marginLeft", 8);
+                        GameUi.Add(who, rating);
+                    }
+                    GameUi.Add(strip, who);
+                }
+                if (c.Meta.Count > 0)
+                {
+                    var facts = Text(string.Join(" · ", c.Meta), 12, Tones.Muted, false, "sitext label-sm");
+                    GameUi.Wrap(facts);
+                    GameUi.Shrink(facts, 1);
+                    GameUi.Add(strip, facts);
+                }
+                GameUi.Add(body, strip);
+            }
+        }
+
+        // ── Matches → All matches ────────────────────────────────────────
+
+        /// <summary>A filter's button: what is shown now and a click that opens its options under the row.</summary>
+        private static object FilterButton(string label, string key, bool set)
+        {
+            var isOpen = _picker == key;
+            var box = Clickable(() => Go(() => _picker = isOpen ? null : key));
+            GameUi.Row(box); GameUi.Center(box);
+            GameUi.Pad(box, 5, 12);
+            GameUi.Radius(box, 8);
+            GameUi.Px(box, "marginLeft", 8);
+            GameUi.Px(box, "marginTop", 2); GameUi.Px(box, "marginBottom", 2);
+            GameUi.Px(box, "maxWidth", 260);
+            GameUi.Shrink(box, 1);
+            GameUi.Enum(box, "overflow", "Overflow", 1);
+            GameUi.Bg(box, PlumCard);
+            GameUi.Border(box, 1, isOpen || set ? PlumAccent : PlumLine);
+            GameUi.Add(box, Text(label, 12, Tones.Ink, true, "sitext label-sm content-no-wrap"));
+            var hint = Text(isOpen ? "Hide" : "Change", 11, isOpen ? PlumAccent : Tones.Muted, false, "sitext label-sm content-no-wrap");
+            GameUi.Px(hint, "marginLeft", 10);
+            GameUi.Shrink(hint, 0);
+            GameUi.Add(box, hint);
+            return box;
+        }
+
+        /// <summary>
+        /// The season's matches as one compact plum table: date, opponent (crest, else its colour dot),
+        /// competition, venue, the score in its own column and a W / D / L chip with how a level match
+        /// was settled beside it. Competition and venue sit in a wrapping group, so when it's narrow
+        /// they drop under the opponent while the score, the result and the row's arrow keep their place.
+        /// </summary>
+        private static void MatchListBlock(object body, Block b)
+        {
+            var competition = _listCompetition; var venue = _listVenue;
+            var rows = MatchList.Apply(b.Matches, ref competition, ref venue);
+            _listCompetition = competition; _listVenue = venue;
+            var filtered = competition != null || venue != null;
+            // Coming back from a report: only to the list it was opened from (same save, season, section, filters).
+            if (_restore != null && !ListReturn.Applies(_restore, _shownSave, _season, _tab, _shownView, competition, venue)) { _restore = null; _returned = null; }
+            if (_returned != null && !rows.Any(r => r.Id == _returned)) _returned = null;
+
+            // Heading: the list's name and the season's record on the left, the filters on the right (wrapping under when narrow).
+            var top = GameUi.El();
+            GameUi.Row(top); GameUi.SpaceBetween(top);
+            GameUi.Enum(top, "alignItems", "Align", 3); // FlexEnd
+            GameUi.Enum(top, "flexWrap", "Wrap", 1);
+            GameUi.Px(top, "marginTop", 4);
+            var titles = GameUi.El();
+            GameUi.Shrink(titles, 1);
+            GameUi.Px(titles, "marginBottom", 4);
+            GameUi.Add(titles, Text(b.Title, 20, Tones.Ink, true, "sitext thematic-lg content-no-wrap"));
+            var summary = Text(b.Note, 12, Tones.Muted, false, "sitext label-sm");
+            GameUi.Wrap(summary);
+            GameUi.Add(titles, summary);
+            GameUi.Add(top, titles);
+            var filters = GameUi.El();
+            GameUi.Row(filters); GameUi.Center(filters);
+            GameUi.Enum(filters, "flexWrap", "Wrap", 1);
+            GameUi.Enum(filters, "justifyContent", "Justify", 2); // FlexEnd
+            GameUi.Shrink(filters, 1);
+            void Clear() => Go(() => { _listCompetition = null; _listVenue = null; });
+            if (filtered)
+            {
+                var clear = Clickable(Clear);
+                GameUi.Pad(clear, 5, 8);
+                GameUi.Add(clear, Text("Clear filters", 12, PlumAccent, true, "sitext label-sm content-no-wrap"));
+                GameUi.Add(filters, clear);
+            }
+            GameUi.Add(filters, FilterButton(competition != null ? MatchList.CompetitionLabel(competition) : "All competitions", "listCompetition", competition != null));
+            GameUi.Add(filters, FilterButton(venue != null ? MatchList.VenueLabel(venue) : "All venues", "listVenue", venue != null));
+            GameUi.Add(top, filters);
+            GameUi.Add(body, top);
+
+            // The open filter's options, in the page's flow (nothing is covered).
+            if (_picker is "listCompetition" or "listVenue")
+            {
+                var isCompetition = _picker == "listCompetition";
+                var options = GameUi.El();
+                GameUi.Row(options); GameUi.Center(options);
+                GameUi.Enum(options, "flexWrap", "Wrap", 1);
+                GameUi.Px(options, "marginTop", 8);
+                GameUi.Pad(options, 8, 10);
+                GameUi.Radius(options, 10);
+                GameUi.Bg(options, PlumCard);
+                GameUi.Border(options, 1, PlumLine);
+                void Option(string label, bool current, Action pick)
+                {
+                    var chip = Clickable(() => Go(pick));
+                    GameUi.Pad(chip, 4, 10);
+                    GameUi.Radius(chip, 10);
+                    GameUi.Px(chip, "marginRight", 6); GameUi.Px(chip, "marginTop", 2); GameUi.Px(chip, "marginBottom", 2);
+                    GameUi.Border(chip, 1, current ? PlumAccent : PlumLine);
+                    if (current) GameUi.Bg(chip, PlumAccent, 0.22f);
+                    GameUi.Add(chip, Text(label, 12, current ? Tones.Ink : Tones.Muted, current, "sitext label-sm content-no-wrap"));
+                    GameUi.Add(options, chip);
+                }
+                if (isCompetition)
+                {
+                    Option("All competitions", competition == null, () => _listCompetition = null);
+                    foreach (var c in MatchList.Competitions(b.Matches)) Option(MatchList.CompetitionLabel(c), c == competition, () => _listCompetition = c);
+                }
+                else
+                {
+                    Option("All venues", venue == null, () => _listVenue = null);
+                    foreach (var v in MatchList.Venues(b.Matches)) Option(MatchList.VenueLabel(v), v == venue, () => _listVenue = v);
+                }
+                GameUi.Add(body, options);
+            }
+
+            if (filtered)
+            {
+                var shown = string.Join(" · ", new[] { competition != null ? MatchList.CompetitionLabel(competition) : null, venue != null ? MatchList.VenueLabel(venue) : null }.Where(x => x != null));
+                var showing = Text($"Showing {rows.Count} of {b.Matches.Count} · {shown}", 12, Tones.Ink, false, "sitext label-sm");
+                GameUi.Wrap(showing);
+                GameUi.Px(showing, "marginTop", 8);
+                GameUi.Add(body, showing);
+            }
+
+            var card = GameUi.El();
+            GameUi.Px(card, "marginTop", 10);
+            GameUi.Radius(card, 12);
+            GameUi.Bg(card, PlumCard);
+            GameUi.Border(card, 1, PlumLine);
+            GameUi.Enum(card, "overflow", "Overflow", 1);
+
+            if (rows.Count == 0)
+            {
+                // Filters that leave nothing — not the same as a season without matches.
+                var none = GameUi.El();
+                GameUi.Center(none);
+                GameUi.Pad(none, 22, 16);
+                var msg = Text("No matches fit these filters.", 14, Tones.Ink, true);
+                GameUi.Wrap(msg);
+                GameUi.Add(none, msg);
+                var why = Text($"The season has {b.Matches.Count} {(b.Matches.Count == 1 ? "match" : "matches")}.", 12, Tones.Muted, false, "sitext label-sm");
+                GameUi.Px(why, "marginTop", 2);
+                GameUi.Add(none, why);
+                var clear = Clickable(Clear);
+                GameUi.Px(clear, "marginTop", 12);
+                GameUi.Pad(clear, 6, 14);
+                GameUi.Radius(clear, 8);
+                GameUi.Border(clear, 1, PlumAccent);
+                GameUi.Add(clear, Text("Clear filters", 12, Tones.Ink, true, "sitext label-sm content-no-wrap"));
+                GameUi.Add(none, clear);
+                GameUi.Add(card, none);
+                GameUi.Add(body, card);
+                return;
+            }
+
+            // One row's skeleton, shared by the header so the columns line up.
+            const float DateW = 58, ScoreW = 50, ResultW = 138, ArrowW = 16;
+            object Fixed(float width, object? child, bool right = false)
+            {
+                var cell = GameUi.El();
+                GameUi.Row(cell); GameUi.Center(cell);
+                GameUi.Px(cell, "width", width);
+                GameUi.Shrink(cell, 0);
+                if (right) GameUi.Enum(cell, "justifyContent", "Justify", 2); // FlexEnd
+                if (child != null) GameUi.Add(cell, child);
+                return cell;
+            }
+            object Line_(object row, object date, object opponent, object competitionEl, object venueEl, object score, object result, object arrow)
+            {
+                GameUi.Row(row); GameUi.Center(row);
+                GameUi.Add(row, Fixed(DateW, date));
+                var mid = GameUi.El();
+                GameUi.Row(mid); GameUi.Center(mid);
+                GameUi.Enum(mid, "flexWrap", "Wrap", 1);
+                GameUi.Grow(mid, 1); GameUi.Shrink(mid, 1);
+                GameUi.Px(mid, "flexBasis", 210);
+                void Part(object child, float basis, float grow)
+                {
+                    var part = GameUi.El();
+                    GameUi.Row(part); GameUi.Center(part);
+                    GameUi.Px(part, "flexBasis", basis);
+                    GameUi.Grow(part, grow); GameUi.Shrink(part, 1);
+                    GameUi.Px(part, "marginRight", 10);
+                    GameUi.Add(part, child);
+                    GameUi.Add(mid, part);
+                }
+                Part(opponent, 190, 3);
+                Part(competitionEl, 130, 2);
+                Part(venueEl, 34, 0);
+                GameUi.Add(row, mid);
+                var scoreCell = Fixed(ScoreW, score, true);
+                GameUi.Px(scoreCell, "marginRight", 14);
+                GameUi.Add(row, scoreCell);
+                // The result gives way together with the names when it's narrow (its note wraps); the chip always fits.
+                var resultCell = Fixed(ResultW, result);
+                GameUi.Shrink(resultCell, 1);
+                GameUi.Px(resultCell, "minWidth", 60);
+                GameUi.Add(row, resultCell);
+                GameUi.Add(row, Fixed(ArrowW, arrow, true));
+                return row;
+            }
+            object Head(string t) => Text(t.ToUpperInvariant(), 10, Tones.Muted, true, "sitext label-sm content-no-wrap");
+
+            var header = GameUi.El();
+            GameUi.Pad(header, 8, 14);
+            GameUi.BorderBottom(header, 1, PlumLine);
+            Line_(header, Head("Date"), Head("Opponent"), Head("Competition"), Head("Venue"), Head("Score"), Head("Result"), GameUi.El());
+            GameUi.Add(card, header);
+
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var r = rows[i];
+                object? rowEl = null;
+                // Opening a report from here remembers the list: its scope and filters, this row and where it stands.
+                Action click = () =>
+                {
+                    var origin = new ListOrigin
+                    {
+                        SaveKey = _shownSave, Season = _season, Tab = _tab, View = _shownView, Competition = competition, Venue = venue, MatchId = r.Id,
+                        Scroll = _scroll != null ? GameUi.ScrollY(_scroll) : 0,
+                    };
+                    var top = _scroll != null && rowEl != null ? GameUi.Top(rowEl) - GameUi.Top(_scroll) : float.NaN;
+                    origin.Offset = top; // NaN when the layout can't be read: Back then falls back to the scroll
+                    Go(() => { _opened.Add(r.Open); _origin = origin; });
+                };
+                var row = Clickable(click);
+                rowEl = row;
+                _listRows[r.Id] = row;
+                GameUi.Pad(row, 7, 14);
+                if (i < rows.Count - 1) GameUi.BorderBottom(row, 1, PlumLine);
+                // The row just come back from: marked on this drawing only.
+                if (r.Id == _returned) { GameUi.Bg(row, PlumAccent, 0.14f); GameUi.BorderLeft(row, 3, PlumAccent); }
+
+                var opponent = GameUi.El();
+                GameUi.Row(opponent); GameUi.Center(opponent);
+                GameUi.Shrink(opponent, 1);
+                var visual = Data.Visual(r.Open);
+                if ((Badge(visual, 22) ?? Dot(visual.Color)) is { } badge)
+                {
+                    GameUi.Px(badge, "marginRight", 8);
+                    GameUi.Shrink(badge, 0);
+                    GameUi.Add(opponent, badge);
+                }
+                // A long club name wraps inside its own column; the score never moves.
+                var name = Text(r.Opponent.Length > 0 ? r.Opponent : "Unknown opponent", 14, r.Opponent.Length > 0 ? Tones.Ink : Tones.Muted, true, "sitext label-md");
+                GameUi.Wrap(name);
+                GameUi.Shrink(name, 1);
+                GameUi.Add(opponent, name);
+
+                var comp = Text(r.Competition.Length > 0 ? r.Competition : "—", 12, Tones.Muted, false, "sitext label-sm");
+                GameUi.Wrap(comp);
+                GameUi.Shrink(comp, 1);
+
+                var result = GameUi.El();
+                GameUi.Row(result); GameUi.Center(result);
+                GameUi.Shrink(result, 1);
+                GameUi.Add(result, WdlChip(r.Result.Length > 0 ? r.Result[0] : 'D', 22));
+                if (r.Note.Length > 0)
+                {
+                    var note = Text(r.Note, 11, Tones.Muted, false, "sitext label-sm");
+                    GameUi.Wrap(note);
+                    GameUi.Shrink(note, 1);
+                    GameUi.Px(note, "marginLeft", 2);
+                    GameUi.Add(result, note);
+                }
+
+                Line_(row,
+                    Text(r.Date, 12, Tones.Muted, false, "sitext label-sm content-no-wrap"),
+                    opponent, comp,
+                    Text(r.VenueLetter, 12, Tones.Muted, true, "sitext label-sm content-no-wrap"),
+                    Text(r.Score, 15, Tones.Ink, true, "sitext label-md content-no-wrap"),
+                    result,
+                    Text("›", 16, PlumAccent, true, "sitext label-md content-no-wrap"));
+                GameUi.Add(card, row);
+            }
+            GameUi.Add(body, card);
+
+            var legend = Text("Score: your club first. H home · A away · N neutral. A row opens its match report.", 11, Tones.Muted, false, "sitext label-sm");
+            GameUi.Wrap(legend);
+            GameUi.Px(legend, "marginTop", 8);
+            GameUi.Add(body, legend);
         }
 
         /// <summary>A quiet link under the strip (Note → Open).</summary>
@@ -1311,7 +1864,7 @@ namespace FMMatchData
             if (r.Message.Length > 0) Toasts.Show(r.Message, "", r.Tone);
             if (r.Open != null) { var page = r.Open; Go(() => { if (_opened.Count > 0 && _opened[^1].StartsWith("careerplayers:")) _opened.RemoveAt(_opened.Count - 1); _opened.Add(page); }); }
             if (r.Changed && (action.StartsWith("save.new") || action.StartsWith("save.play"))) { _saveKey = null; _season = null; } // show the new save
-            if (r.Changed) Go(() => { if (r.Back && _opened.Count > 0) _opened.RemoveAt(_opened.Count - 1); });
+            if (r.Changed) Go(() => { if (r.Back) Pop(); });
         }
 
         /// <summary>
@@ -1339,7 +1892,8 @@ namespace FMMatchData
             var form = GameUi.El();
             GameUi.Pad(form, 10, 14);
             GameUi.Radius(form, 10);
-            GameUi.Bg(form, TileBg);
+            GameUi.Bg(form, CardBg);
+            if (_dash) GameUi.Border(form, 1, PlumLine);
             foreach (var f in b.Fields)
             {
                 var row = GameUi.El();

@@ -36,7 +36,7 @@ public class TrackerScopeTests
 
     /// <summary>Every text a page shows, to look for a club in.</summary>
     private static string Text(TrackerPage p) => string.Join("\n", p.Blocks.SelectMany(b =>
-        new[] { b.Title }.Concat(b.Lines.Select(l => l.Text + " " + l.Sub)).Concat(b.Rows.SelectMany(r => r.Cells))));
+        new[] { b.Title }.Concat(b.Lines.Select(l => l.Text + " " + l.Sub)).Concat(b.Rows.SelectMany(r => r.Cells)).Concat(b.Matches.Select(r => r.Opponent))));
 
     [Fact]
     public void ThePageIsOfTheSaveBeingPlayedAndThePickerListsEverySaveWithMatches()

@@ -199,6 +199,7 @@ namespace FMMatchData.Core.Tracker
             page.Blocks.Add(new Block
             {
                 Kind = "edit",
+                Group = "edit",
                 Title = "Edit this match",
                 Fields =
                 {

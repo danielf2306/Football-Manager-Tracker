@@ -81,6 +81,14 @@ namespace FMMatchData
                 repaired = true;
                 if (gone > 0) Plugin.Log.LogInfo($"Injuries: {gone} of other clubs' players taken out");
             }
+            if (!History.Repairs.Contains("injuries-history"))
+            {
+                // Before 0.34.9 FM's injury HISTORY lists were stored as players out now, for good.
+                var gone = Injuries.DropPast(History);
+                History.Repairs.Add("injuries-history");
+                repaired = true;
+                if (gone > 0) Plugin.Log.LogInfo($"Injuries: {gone} read from an injury history taken out");
+            }
             if (!History.Repairs.Contains("report-twins"))
             {
                 // Before 0.24.6 a report naming the opponent shorter than the whistle ("Ikhud
@@ -925,7 +933,14 @@ namespace FMMatchData
                 if (save == null) return new StandingsResult { Log = "injuries: no save yet" };
                 var ours = Injuries.Ours(History, save.Key, injuries);
                 if (ours.Count == 0) return new StandingsResult { Log = $"injuries: {injuries.Count} on screen, none of your players — not stored" };
-                r = Injuries.Apply(History, save.Key, ours, today);
+                // Only who is out now — FM's injury histories carry the same rows (0.34.9).
+                var current = Injuries.CurrentRows(ours);
+                if (current.Count == 0)
+                {
+                    var back = Injuries.Close(History, save.Key, today);
+                    r = new StandingsResult { Log = $"injuries: {ours.Count} on screen, past injuries — not stored", Status = back > 0 ? "done" : "" };
+                }
+                else r = Injuries.Apply(History, save.Key, current, today);
             }
             if (r.Status == "done") Persist();
             return r;
