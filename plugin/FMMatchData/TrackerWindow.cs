@@ -70,6 +70,8 @@ namespace FMMatchData
         private static bool _matchList;
         /// <summary>Squad → Players: the roster page (plum, like Home and the match list).</summary>
         private static bool _roster;
+        /// <summary>The window's width as it was opened — what a layout that must drop something on a narrow window goes by.</summary>
+        private static float _panelWidth = 1040;
         /// <summary>A player's page ("player:…"): its own layout, in the same plum.</summary>
         private static bool _profile;
         /// <summary>
@@ -339,7 +341,8 @@ namespace FMMatchData
             // As wide as FM's window allows, up to 1040.
             float w;
             try { w = Convert.ToSingle(Refl.Get(Refl.Get(root, "layout"), "width") ?? 0f); } catch { w = 0; }
-            GameUi.Px(_panel, "width", w > 400 ? Math.Min(1040, w - 40) : 1040);
+            _panelWidth = w > 400 ? Math.Min(1040, w - 40) : 1040;
+            GameUi.Px(_panel, "width", _panelWidth);
             var h = GameUi.Height(root);
             GameUi.Px(_panel, "height", h > 300 ? Math.Min(940, h - 80) : 820);
             GameUi.Radius(_panel, 14);
@@ -1669,11 +1672,18 @@ namespace FMMatchData
         {
             GameUi.Add(card, CardHead("Players used", $"{b.Rows.Count} shown · {b.Source}"));
             const float ArrowW = 18, NameMin = 150;
+            // A window too narrow for every column: Min goes first (the name keeps its width). The card is
+            // the body's full width when the cards have wrapped above it, else its share beside them.
+            var inner = _panelWidth - 44;
+            var cardW = inner + 14 >= 500 + 290 + 28 ? 500 + (inner + 14 - 818) * 0.75f : inner;
+            var needed = NameMin + 8 + b.Columns.Sum(c => c.Width) + ArrowW + 30;
+            var dropped = needed > cardW ? b.Columns.FindIndex(c => c.Title == "Min") : -1;
             object Line_(object row, Func<int, object> cell, object arrow)
             {
                 GameUi.Row(row); GameUi.Center(row);
                 for (var i = 0; i < b.Columns.Count; i++)
                 {
+                    if (i == dropped) continue;
                     var c = b.Columns[i];
                     var el = GameUi.El();
                     GameUi.Row(el); GameUi.Center(el);
