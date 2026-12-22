@@ -600,6 +600,24 @@ public class TrackerTests
     }
 
     [Fact]
+    public void APlayersPageSaysWhatEachPartIs()
+    {
+        // The window lays the page out by these: his numbers are the whole save's, each part is named.
+        var kani = Page(open: "player:Kani");
+        var tiles = kani.Blocks.Single(b => b.Slot == "performance");
+        Assert.Equal(("tiles", "Whole save · recorded matches"), (tiles.Kind, tiles.Source));
+        Assert.Equal("By season", kani.Blocks.Single(b => b.Slot == "seasons").Title);
+        Assert.Equal("Last matches", kani.Blocks.Single(b => b.Slot == "last").Title);
+        Assert.Equal("edit", kani.Blocks.Single(b => b.Slot == "edit").Kind);
+        Assert.DoesNotContain(kani.Blocks, b => b.Slot == null);
+        // Nobody by that name played: an honest note, no numbers, the form still there.
+        var none = Page(open: "player:Nobody Atall");
+        Assert.Equal("He hasn't played a recorded match in this save yet.", none.Blocks.Single(b => b.Slot == "nomatches").Note);
+        Assert.DoesNotContain(none.Blocks, b => b.Kind == "tiles" || b.Slot == "seasons" || b.Slot == "last");
+        Assert.Contains(none.Blocks, b => b.Slot == "edit");
+    }
+
+    [Fact]
     public void APlayerAndAClubOpen()
     {
         var kani = Page(open: "player:Kani");

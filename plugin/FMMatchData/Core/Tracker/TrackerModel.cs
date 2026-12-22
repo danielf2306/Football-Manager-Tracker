@@ -272,6 +272,8 @@ namespace FMMatchData.Core.Tracker
         /// players used: a table, or a note when nobody has a recorded appearance), "injured" (Out
         /// injured — the current save's Medical Centre reads; a note when none is open) and "idle"
         /// (Not played yet — the latest squad read). Source = the small label saying where it comes from.
+        /// A player's page ("player:"): "performance" (his tiles — the whole save), "nomatches",
+        /// "about", "seasons", "last", "stats" (FM's Player Stats numbers), "transfers", "injuries", "edit".
         /// </summary>
         public string? Slot;
         public string? Source;

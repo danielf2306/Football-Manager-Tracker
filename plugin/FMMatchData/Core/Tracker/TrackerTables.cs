@@ -243,14 +243,23 @@ namespace FMMatchData.Core.Tracker
             if (signed != null)
                 facts.Add(new Line { Text = signed.Loan ? "On loan from" : "Signed from", Value = string.Join(" · ", new[] { signed.Club ?? "?", MoveFee(signed), signed.Season }.Where(x => !string.IsNullOrEmpty(x))) });
             if (moves.Count > 0)
-                page.Blocks.Add(Block.Lines_("Transfers", moves.AsEnumerable().Reverse().Select(t => new Line
+            {
+                var transfers = Block.Lines_("Transfers", moves.AsEnumerable().Reverse().Select(t => new Line
                 {
                     Text = $"{t.Type} — {(t.Direction == "in" ? "from" : "to")} {t.Club ?? "?"}",
                     Sub = string.Join(" · ", new[] { t.Season, ShortDate(t.Date) }.Where(x => !string.IsNullOrEmpty(x))),
                     Value = MoveFee(t), Tone = t.Direction == "in" ? "pos" : "muted",
                     Open = t.Club != null ? "club:" + t.Club : null,
-                })));
-            if (facts.Count > 0) page.Blocks.Insert(Math.Min(page.Blocks.Count, page.Blocks.FindIndex(b => b.Kind == "tiles") + 1), Block.Lines_("About him", facts));
+                }));
+                transfers.Slot = "transfers"; transfers.Source = "Transfer History";
+                page.Blocks.Add(transfers);
+            }
+            if (facts.Count > 0)
+            {
+                var about = Block.Lines_("About him", facts);
+                about.Slot = "about";
+                page.Blocks.Insert(Math.Min(page.Blocks.Count, page.Blocks.FindIndex(b => b.Kind == "tiles") + 1), about);
+            }
             if (age != null && page.Subtitle.IndexOf("age", StringComparison.Ordinal) < 0)
                 page.Subtitle = string.Join(" · ", new[] { page.Subtitle, $"age {age}", v.Position }.Where(x => !string.IsNullOrEmpty(x)));
 
@@ -261,19 +270,22 @@ namespace FMMatchData.Core.Tracker
             if (hurt.Count > 0)
             {
                 Injuries.Close(c.H, c.SaveKey, c.Today);
-                page.Blocks.Add(Block.Lines_("Injuries", hurt.Select(i => new Line
+                var injuries = Block.Lines_("Injuries", hurt.Select(i => new Line
                 {
                     Text = i.Description,
                     Sub = string.Join(" · ", new[] { i.Since != null ? "from " + DayDate(i.Since) : null, i.Duration }.Where(x => x != null)),
                     Value = i.Recovered != null ? "back " + DayDate(i.Recovered) : i.Expected != null ? "out " + i.Expected : "out",
                     Tone = i.Recovered != null ? "muted" : "neg",
-                })));
+                }));
+                injuries.Slot = "injuries"; injuries.Source = "Medical Centre";
+                page.Blocks.Add(injuries);
             }
 
             page.Blocks.Add(new Block
             {
                 Kind = "edit",
                 Title = "Edit his details",
+                Slot = "edit",
                 Fields =
                 {
                     new Field { Key = "birthDate", Label = "Born (YYYY-MM-DD)", Value = v.BirthDate ?? "" },
