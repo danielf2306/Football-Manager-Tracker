@@ -100,3 +100,9 @@ export function canonicalCompetition(name: string, known: Iterable<string> = [])
   for (const k of known) if (competitionKey(k) === key) hits.add(k);
   return hits.size === 1 ? [...hits][0] : t;
 }
+
+/** A friendly ("Friendly", "Club Friendly", FM's competition type "Friendly")
+ *  — the app keeps only competitive matches. */
+export function isFriendlyCompetition(name: unknown): boolean {
+  return typeof name === 'string' && /friendl/i.test(name);
+}

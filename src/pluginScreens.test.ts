@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { gunzipSync } from 'zlib';
 import { join } from 'path';
+import { isFriendlyCompetition } from './competitionNames';
 import {
   parseBindingLines,
   parseScreen,
@@ -916,5 +917,16 @@ describe('parseReportResult', () => {
     expect(parseReportResult('vs')).toBeNull();
     expect(parseReportResult('')).toBeNull();
     expect(parseReportResult(undefined)).toBeNull();
+  });
+});
+
+describe("a friendly's report (Bnei Reineh 1-3 Maccabi Haifa, FM 27.2.1)", () => {
+  it('is read as a friendly, so it is left out', () => {
+    const r = parseMatchReport(fixture('fm27-2721-report-friendly-reineh').filter((l) => SCREEN_LINE_FILTER.test(l.path)));
+    expect(r?.competition).toBe('Friendly');
+    expect([r?.homeGoals, r?.awayGoals]).toEqual([1, 3]);
+    expect(isFriendlyCompetition(r?.competition)).toBe(true);
+    expect(isFriendlyCompetition("Ligat Ha'Al")).toBe(false);
+    expect(isFriendlyCompetition(undefined)).toBe(false);
   });
 });

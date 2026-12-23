@@ -243,6 +243,9 @@ namespace FMMatchData
             // screen: that screen is read beside the report, not lost to it (the app's parseScreen).
             var stats = !hasReport || !report!.Players.Any(p => p.Stats.Count > 0) ? PlayerStatsParser.Parse(lines) : null;
             var statsId = stats == null ? "" : $"stats|{today}|{string.Join(",", stats.Players.Take(4).Select(p => p.Name))}";
+            // 0.34.10: a friendly's report (and its Player Stats) is left alone — nothing stored.
+            if (hasReport && Core.Competitions.IsFriendly(report!.Competition))
+                return (new ScreenResult { Log = $"a friendly ({report.HomeTeam} {report.HomeGoals}-{report.AwayGoals} {report.AwayTeam}) — friendlies are left out", Toast = "A friendly — not kept", Detail = "Only competitive matches are recorded", Tone = "muted" }, "friendly|" + report.Date);
             if (hasReport)
             {
                 var r = Data.ApplyReport(report!, club, today);
@@ -261,6 +264,8 @@ namespace FMMatchData
                 return (Data.ApplyPlayerStats(stats, club, today), statsId);
             return null;
         }
+
+        private static string? _friendlyLogged, _notUpLogged;
 
         private static long TreeKey(object tree) => Refl.Get(tree, "Pointer") is IntPtr ptr ? ptr.ToInt64() : 0;
 
@@ -303,6 +308,7 @@ namespace FMMatchData
             var found = false;
             // A match report or its Player Stats: stored at once (fill-only), then its lists are
             // scrolled through so the rows FM hadn't loaded — the substitutes — are added too.
+            (ScreenResult Result, string Id)? matchRead = null;
             if (HeadToHead.MatchLive)
             {
                 // Half-time shows a report with half a match's numbers, and what is stored is never
@@ -314,15 +320,30 @@ namespace FMMatchData
                     if (trigger == "key") Toasts.Show("The match is still being played", "Its report is read after the final whistle", "muted");
                 }
             }
-            else if (ReadMatch(lines, club ?? "", today) is { } match)
+            else if ((matchRead = ReadMatch(lines, club ?? "", today)) != null && matchRead.Value.Id.StartsWith("friendly|", StringComparison.Ordinal))
+            {
+                found = true;
+                var friendly = matchRead.Value;
+                if (trigger == "key") Show(friendly.Result, trigger);
+                else if (_friendlyLogged != friendly.Id) { _friendlyLogged = friendly.Id; Plugin.Log.LogInfo("Screens: " + friendly.Result.Log); }
+            }
+            else if (matchRead is { } match)
             {
                 found = true;
                 kinds.Add(match.Id);
-                if (ListSweep.Begin(TreeKey(tree), match.Id, trigger, club ?? "", today)) ListSweep.Offer(match.Result);
+                // 0.34.10: after the whistle FM's team talk shows the score before the report itself is
+                // up. What it shows is stored (fill-only), but the scroll and the clicks wait for the
+                // report's own screen — they used to be spent (once per report) on the team talk, so
+                // the report had to be opened a second time.
+                var reportUp = trigger == "key" || !match.Id.StartsWith("report|", StringComparison.Ordinal) || ScreenClicks.ReportOnScreen();
+                // (and the tree is read again even if its lines don't change when the report opens)
+                if (!reportUp) Schedule.Forget(TreeKey(tree));
+                if (!reportUp && _notUpLogged != match.Id) { _notUpLogged = match.Id; Plugin.Log.LogInfo("Screens: the match's score is on screen but not its report yet — the report is scrolled and clicked through once it opens"); }
+                if (reportUp && ListSweep.Begin(TreeKey(tree), match.Id, trigger, club ?? "", today)) ListSweep.Offer(match.Result);
                 else Show(match.Result, trigger);
                 // With [Screens] ClickThroughReports: the report's other views, View Stats and the
                 // Player Stats tab are clicked through, after the lists were read.
-                if (match.Id.StartsWith("report|", StringComparison.Ordinal)) ScreenClicks.Request(TreeKey(tree), match.Id, trigger, club ?? "", today);
+                if (reportUp && match.Id.StartsWith("report|", StringComparison.Ordinal)) ScreenClicks.Request(TreeKey(tree), match.Id, trigger, club ?? "", today);
             }
             // The report screen carries no table; on any other screen a table and a knockout round
             // are read too (the server's parseScreen does the same).
