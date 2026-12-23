@@ -41,6 +41,9 @@ namespace FMMatchData
         private static volatile string? _error;
         /// <summary>The fixture Team Selection showed last — the recorder names the match's competition from it.</summary>
         internal static (string Opponent, string Competition) LastFixture => (_opponent, _competition);
+        /// <summary>Team Selection's match is a friendly (FM's `NextMatchCompetition/IsFriendly`).</summary>
+        internal static bool NextIsFriendly => _friendly;
+        private static volatile bool _friendly;
         /// <summary>The club you manage, as Team Selection last showed it.</summary>
         internal static string LastClub => _club;
         /// <summary>A match is being played (its 3D started and FM hasn't shown another screen yet).</summary>
@@ -145,6 +148,7 @@ namespace FMMatchData
                     return true;
                 }
                 _onScreen = true;
+                _friendly = BindPath.ValueAt(tree, "game/GameCurrentManagerClubTeam/NextMatchCompetition/IsFriendly") == "True";
                 if ((now - _lastRead).TotalSeconds < 3) return true;
                 _lastRead = now;
                 ReadFixture(tree);

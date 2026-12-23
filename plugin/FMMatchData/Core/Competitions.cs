@@ -69,6 +69,10 @@ namespace FMMatchData.Core
             return SummerQualifier(mapped, date);
         }
 
+        /// <summary>A friendly ("Friendly", "Club Friendly", FM's competition type "Friendly") — the app keeps none.</summary>
+        public static bool IsFriendly(string? name) =>
+            name != null && name.IndexOf("friendl", StringComparison.OrdinalIgnoreCase) >= 0;
+
         public static string? NormalizeOrNull(string? name, string? date = null) =>
             string.IsNullOrWhiteSpace(name) ? null : Normalize(name!, date);
 

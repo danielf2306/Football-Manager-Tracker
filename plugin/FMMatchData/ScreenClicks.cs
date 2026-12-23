@@ -586,6 +586,21 @@ namespace FMMatchData
             return string.Join(", ", names);
         }
 
+        /// <summary>
+        /// 0.34.10: is the match report itself on screen — its side tiles, "View Stats", or the Player
+        /// Stats screen's tabs? FM's post-match team talk shows the score too, and a read there used
+        /// to spend the report's one scroll and click-through before the report was even open.
+        /// </summary>
+        internal static bool ReportOnScreen()
+        {
+            try
+            {
+                return Texts(null!).Select(t => Plain(t.Text).Trim()).Any(t =>
+                    TileLabel.IsMatch(t) || t == StatsButton || t.EndsWith(" " + PlayerStatsTab, StringComparison.Ordinal) || t == StatsTabs[StatsTabs.Length - 1]);
+            }
+            catch { return true; }   // can't tell: read it as before
+        }
+
         private static readonly string[] StatsTabs = { "Passing", "Attacking", "Defending", "Goalkeeping", "Set Pieces" };
 
         /// <summary>Every text drawn by FM right now — in any UI document: a dropdown's list can open in its own.</summary>

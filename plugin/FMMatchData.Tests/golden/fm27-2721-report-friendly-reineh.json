@@ -1,0 +1,380 @@
+{
+ "report": {
+  "kind": "match_report",
+  "date": "2027-07-24",
+  "homeTeam": "Bnei Reineh",
+  "awayTeam": "Maccabi Haifa",
+  "homeGoals": 1,
+  "awayGoals": 3,
+  "shootout": false,
+  "competition": "Friendly",
+  "stadium": "Green Stadium",
+  "weather": "Breezy",
+  "playerOfTheMatch": {
+   "name": "Yair Mordechai",
+   "fullName": "Yair Mordechai",
+   "rating": 10
+  },
+  "homeManager": "M. Balbul",
+  "awayManager": "D. Fisher",
+  "home": {
+   "crossesCompleted": 2,
+   "passesCompleted": 299,
+   "averageRating": 6.71000003814697,
+   "distance": 113,
+   "redCards": 0,
+   "yellowCards": 2,
+   "fouls": 7,
+   "crossAccuracy": 20,
+   "passAccuracy": 80,
+   "progressivePasses": 16,
+   "corners": 2,
+   "clearCutChances": 1,
+   "oppda": 20.5,
+   "xg": 0.594910740852356,
+   "shotsOnTarget": 5,
+   "shots": 5,
+   "possession": 37,
+   "shotsBlocked": 0,
+   "shotsOffTarget": 0,
+   "shotsSaved": 4
+  },
+  "away": {
+   "averageRating": 7.17000007629395,
+   "distance": 122,
+   "redCards": 0,
+   "yellowCards": 4,
+   "fouls": 11,
+   "crossAccuracy": 26,
+   "crossesCompleted": 10,
+   "passAccuracy": 88,
+   "passesCompleted": 501,
+   "progressivePasses": 62,
+   "corners": 19,
+   "clearCutChances": 5,
+   "oppda": 10.5806455612183,
+   "xg": 5.17864894866943,
+   "shotsOnTarget": 18,
+   "shots": 41,
+   "possession": 63,
+   "shotsBlocked": 13,
+   "shotsOffTarget": 10,
+   "shotsSaved": 15
+  },
+  "events": [
+   {
+    "minute": 14,
+    "side": "home",
+    "incident": 0,
+    "player": {
+     "display": "L. Luski",
+     "full": "Liam Luski",
+     "refIndex": 218518
+    },
+    "assist": {
+     "display": "N. Bazia",
+     "full": "Nowaf Bazia",
+     "refIndex": 98572
+    }
+   },
+   {
+    "minute": 51,
+    "side": "away",
+    "incident": 0,
+    "player": {
+     "display": "Y. Mordechai",
+     "full": "Yair Mordechai",
+     "refIndex": 148268
+    },
+    "assist": {
+     "display": "Y. Levi",
+     "full": "Yarin Levi",
+     "refIndex": 148049
+    }
+   },
+   {
+    "minute": 69,
+    "side": "away",
+    "incident": 0,
+    "player": {
+     "display": "Y. Mordechai",
+     "full": "Yair Mordechai",
+     "refIndex": 148268
+    },
+    "assist": {
+     "display": "O. Gandelman",
+     "full": "Omri Gandelman",
+     "refIndex": 57869
+    }
+   },
+   {
+    "minute": 89,
+    "side": "away",
+    "incident": 0,
+    "player": {
+     "display": "C. Jebara",
+     "full": "Camil Abdelhakim Jebara",
+     "refIndex": 126560
+    },
+    "assist": {
+     "display": "C. Don",
+     "full": "Cédric Franck Emmanuel Don",
+     "refIndex": 20888
+    }
+   }
+  ],
+  "players": []
+ },
+ "home": {
+  "opponent": "Maccabi Haifa",
+  "competition": "Friendly",
+  "match_date": "2027-07-24",
+  "goals_for": 1,
+  "goals_against": 3,
+  "venue": "home",
+  "stadium": "Green Stadium",
+  "opponent_manager": "D. Fisher",
+  "fm_team_stats": {
+   "us": {
+    "possession": 37,
+    "xg": 0.59,
+    "shots": 5,
+    "shotsOnTarget": 5,
+    "shotsOffTarget": 0,
+    "shotsSaved": 4,
+    "clearCutChances": 1,
+    "shotsBlocked": 0,
+    "passesCompleted": 299,
+    "passAccuracy": 80,
+    "progressivePasses": 16,
+    "crossesCompleted": 2,
+    "crossAccuracy": 20,
+    "corners": 2,
+    "fouls": 7,
+    "yellowCards": 2,
+    "redCards": 0,
+    "oppda": 20.5,
+    "distance": 113,
+    "averageRating": 6.71
+   },
+   "them": {
+    "possession": 63,
+    "xg": 5.18,
+    "shots": 41,
+    "shotsOnTarget": 18,
+    "shotsOffTarget": 10,
+    "shotsSaved": 15,
+    "clearCutChances": 5,
+    "shotsBlocked": 13,
+    "passesCompleted": 501,
+    "passAccuracy": 88,
+    "progressivePasses": 62,
+    "crossesCompleted": 10,
+    "crossAccuracy": 26,
+    "corners": 19,
+    "fouls": 11,
+    "yellowCards": 4,
+    "redCards": 0,
+    "oppda": 10.58,
+    "distance": 122,
+    "averageRating": 7.17
+   }
+  },
+  "fm_info": {
+   "weather": "Breezy",
+   "potm": "Yair Mordechai",
+   "potm_rating": 10
+  },
+  "fm_opposition_players": [],
+  "players": [
+   {
+    "name": "Luski",
+    "goals": 1,
+    "assists": 0
+   },
+   {
+    "name": "Bazia",
+    "goals": 0,
+    "assists": 1
+   }
+  ],
+  "goal_events": [
+   {
+    "player_name": "Luski",
+    "assist_player_name": "Bazia",
+    "minute": 14,
+    "is_own_goal": false,
+    "is_penalty": false
+   }
+  ],
+  "opposition_goal_events": [
+   {
+    "scorer_name": "Mordechai",
+    "minute": 51,
+    "is_penalty": false
+   },
+   {
+    "scorer_name": "Mordechai",
+    "minute": 69,
+    "is_penalty": false
+   },
+   {
+    "scorer_name": "Jebara",
+    "minute": 89,
+    "is_penalty": false
+   }
+  ]
+ },
+ "away": {
+  "opponent": "Bnei Reineh",
+  "competition": "Friendly",
+  "match_date": "2027-07-24",
+  "goals_for": 3,
+  "goals_against": 1,
+  "venue": "away",
+  "stadium": "Green Stadium",
+  "opponent_manager": "M. Balbul",
+  "fm_team_stats": {
+   "us": {
+    "possession": 63,
+    "xg": 5.18,
+    "shots": 41,
+    "shotsOnTarget": 18,
+    "shotsOffTarget": 10,
+    "shotsSaved": 15,
+    "clearCutChances": 5,
+    "shotsBlocked": 13,
+    "passesCompleted": 501,
+    "passAccuracy": 88,
+    "progressivePasses": 62,
+    "crossesCompleted": 10,
+    "crossAccuracy": 26,
+    "corners": 19,
+    "fouls": 11,
+    "yellowCards": 4,
+    "redCards": 0,
+    "oppda": 10.58,
+    "distance": 122,
+    "averageRating": 7.17
+   },
+   "them": {
+    "possession": 37,
+    "xg": 0.59,
+    "shots": 5,
+    "shotsOnTarget": 5,
+    "shotsOffTarget": 0,
+    "shotsSaved": 4,
+    "clearCutChances": 1,
+    "shotsBlocked": 0,
+    "passesCompleted": 299,
+    "passAccuracy": 80,
+    "progressivePasses": 16,
+    "crossesCompleted": 2,
+    "crossAccuracy": 20,
+    "corners": 2,
+    "fouls": 7,
+    "yellowCards": 2,
+    "redCards": 0,
+    "oppda": 20.5,
+    "distance": 113,
+    "averageRating": 6.71
+   }
+  },
+  "fm_info": {
+   "weather": "Breezy",
+   "potm": "Yair Mordechai",
+   "potm_rating": 10
+  },
+  "fm_opposition_players": [],
+  "players": [
+   {
+    "name": "Mordechai",
+    "goals": 2,
+    "assists": 0
+   },
+   {
+    "name": "Levi",
+    "goals": 0,
+    "assists": 1
+   },
+   {
+    "name": "Gandelman",
+    "goals": 0,
+    "assists": 1
+   },
+   {
+    "name": "Jebara",
+    "goals": 1,
+    "assists": 0
+   },
+   {
+    "name": "Don",
+    "goals": 0,
+    "assists": 1
+   }
+  ],
+  "goal_events": [
+   {
+    "player_name": "Mordechai",
+    "assist_player_name": "Levi",
+    "minute": 51,
+    "is_own_goal": false,
+    "is_penalty": false
+   },
+   {
+    "player_name": "Mordechai",
+    "assist_player_name": "Gandelman",
+    "minute": 69,
+    "is_own_goal": false,
+    "is_penalty": false
+   },
+   {
+    "player_name": "Jebara",
+    "assist_player_name": "Don",
+    "minute": 89,
+    "is_own_goal": false,
+    "is_penalty": false
+   }
+  ],
+  "opposition_goal_events": [
+   {
+    "scorer_name": "Luski",
+    "minute": 14,
+    "is_penalty": false
+   }
+  ]
+ },
+ "minutes": [],
+ "playerStats": null,
+ "playerStatsMinutes": null,
+ "tables": [],
+ "knockout": null,
+ "knockoutRound": null,
+ "bracket": null,
+ "squad": null,
+ "transfers": null,
+ "schedule": {
+  "kind": "schedule",
+  "gameDate": "2027-07-24",
+  "fixtures": [
+   {
+    "date": "2027-07-20",
+    "opponent": "Riga FC",
+    "venue": "away",
+    "competition": "UEFA Champions League",
+    "kickoff": null,
+    "played": true,
+    "result": null
+   },
+   {
+    "date": "2027-07-24",
+    "opponent": "Maccabi Bnei Reineh",
+    "venue": "away",
+    "competition": "Friendly",
+    "kickoff": null,
+    "played": false,
+    "result": null
+   }
+  ]
+ }
+}

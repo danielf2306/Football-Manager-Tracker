@@ -1742,6 +1742,19 @@ insensitive key) — so the card, team page and report all find the meetings.
   `unifyCompetitionSpellings()` refiles stored rows at boot; the Tracker
   re-normalises every match at load and each match the sync adds — its
   Season review listed "Ligat ha'Al · 1 match" beside the league.
+- **Friendlies are left out** (FM Match Data 0.34.10): the app keeps only
+  competitive matches. FM Match Data records no friendly at the whistle
+  (Team Selection's `game/GameCurrentManagerClubTeam/NextMatchCompetition/
+  IsFriendly`, the competition or its type — `Competitions.IsFriendly`) and
+  never stores, scrolls or clicks through a friendly's report (fixture
+  `fm27-2721-report-friendly-reineh`: `comp/Name` = "Friendly"); the server
+  drops them too (`isFriendlyCompetition`, `src/competitionNames.ts`, in
+  `processPluginMatches` and `importReportScreen`). After the whistle the
+  report's scroll and click-through wait for the report's OWN screen
+  (`ScreenClicks.ReportOnScreen`: a side tile, "View Stats", the Player
+  Stats tabs) — the post-match team talk shows the score first, and a read
+  there spent the once-per-report sweep / clicks, so the report had to be
+  opened twice.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

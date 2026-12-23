@@ -55,7 +55,7 @@ import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
 import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles, exportSquads } from './src/offlineExport.ts';
 import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
-import { COMPETITION_NAME_MAP, canonicalCompetition } from './src/competitionNames.ts';
+import { COMPETITION_NAME_MAP, canonicalCompetition, isFriendlyCompetition } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
 import { seasonPlayerFinances, transferBelongsToSave, duplicateTransferIds, type SaveScope } from './src/transferFinances.ts';
@@ -10811,6 +10811,17 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
       m.competition = season.league_name;
     }
   }
+  // Friendlies are left out entirely — the app keeps only competitive matches.
+  const friendlies = rawMatches.filter((m) => isFriendlyCompetition(m?.competition) || isFriendlyCompetition(m?.competition_type));
+  if (friendlies.length > 0) {
+    for (const m of friendlies) console.log(`[plugin] a friendly (${m?.goals_for}-${m?.goals_against} vs ${m?.opponent}) — left out`);
+    rawMatches = rawMatches.filter((m) => !friendlies.includes(m));
+    if (rawMatches.length === 0) {
+      const error = 'a friendly — friendlies are left out';
+      await finishPluginEvent(inboxId, 'rejected', null, error);
+      return { status: 422, body: { error, inboxId } };
+    }
+  }
   const normalized = rawMatches.map(normalizePluginMatch);
   const bad = normalized.find((n: any) => !n.ok);
   if (normalized.length === 0 || bad) {
@@ -12233,7 +12244,11 @@ pluginRouter.post('/screens', async (req, res) => {
       else if (screen.kind === 'schedule') results.push(await importScheduleScreen(target, screen));
       else if (screen.kind === 'squad') results.push(await logScreenImport('squad', eventId, target, await importSquadScreen(target, screen)));
       else if (screen.kind === 'transfers') results.push(await logScreenImport('transfers', eventId, target, await importTransfersScreen(target, screen)));
-      else if (screen.kind === 'player_match_stats') results.push(await importPlayerStatsScreen(target, screen, eventId));
+      else if (screen.kind === 'player_match_stats') {
+        // A friendly's Player Stats (its report card is bound under it): left out too.
+        if (screens.some((s) => s.kind === 'match_report' && isFriendlyCompetition((s as MatchReport).competition))) results.push({ kind: 'player_match_stats', status: 'skipped', reason: 'a friendly — friendlies are left out' });
+        else results.push(await importPlayerStatsScreen(target, screen, eventId));
+      }
       else results.push(await importKnockoutScreen(target, screen, eventId));
     }
     // A profile read that changed nothing pushes nothing — say so in the game,
@@ -12401,6 +12416,8 @@ async function ourSeasonTeam(seasonId: number) {
 const RERUNNABLE_STATUSES = new Set(['failed', 'needs_resolution', 'dismissed', 'rejected']);
 
 async function importReportScreen(target: PluginTarget, report: MatchReport, body: any, eventId?: string) {
+  // Friendlies are left out entirely — the app keeps only competitive matches.
+  if (isFriendlyCompetition(report.competition)) return { kind: 'match_report', status: 'skipped', reason: 'a friendly — friendlies are left out' };
   const recorded = body?.match && typeof body.match === 'object' ? body.match : null;
   // The season the match goes to: the active one for the match just
   // recorded; for a report pressed on an old match, the season its date
