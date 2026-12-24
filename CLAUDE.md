@@ -1761,6 +1761,16 @@ insensitive key) — so the card, team page and report all find the meetings.
   crest, uploaded to the app). `ClubIdLearning.NextOpponent` skips fixtures
   the save has a match on; `ForgetSlippedIds` (repair "slipped-club-ids")
   forgets an id whose next club never got one.
+- **The Tracker's roster and player page** (FM Match Data 0.34.12, drawing
+  only): Squad → Players is a roster table with "Out injured" / "Not played
+  yet" cards (`Block.Slot` "roster" / "injured" / "idle", `Block.Source`
+  = where the rows come from; Min is dropped when the window is too narrow
+  for every column), and the `player:` page has its own layout
+  (`TrackerWindow.Profile`, slots "performance" — the whole save's numbers —
+  "seasons", "last", "about", "stats", "transfers", "injuries", "edit").
+  A player opened from the roster remembers it like the Matches list
+  (`ListOrigin`, `RosterRow`): Back — also after a report opened from his
+  page — shows the same row. Checked offline only, not inside FM.
 - **Moving matches between seasons** (`POST /api/matches/move { matchIds,
   seasonId }`, same save only; the competitions follow): Matches tab →
   Select → Move, for matches that landed in the old season before the new
