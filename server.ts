@@ -6714,6 +6714,22 @@ app.post('/api/seasons', async (req, res) => {
       name, team_name || null, team_color || null, tenureId || null, league_name || null
     );
     const created = await db.get('SELECT * FROM seasons WHERE id = ?', result.lastInsertRowid) as any;
+    // Moves read before the season existed (FM's Transfer History names its
+    // season, "2027/28") were kept with no season — they join it now.
+    if (created && tenureId) {
+      try {
+        const token = seasonYearToken(String(name)).toLowerCase();
+        const save = await db.get('SELECT save_id FROM tenures WHERE id = ?', tenureId) as any;
+        if (token && save?.save_id != null) {
+          const loose = await db.all('SELECT id, season_label FROM player_transfers WHERE season_id IS NULL AND save_id = ? AND season_label IS NOT NULL', save.save_id) as any[];
+          const ids = loose.filter((t) => seasonYearToken(String(t.season_label)).toLowerCase() === token).map((t) => Number(t.id));
+          if (ids.length > 0) {
+            await db.run(`UPDATE player_transfers SET season_id = ? WHERE id IN (${ids.map(() => '?').join(',')})`, created.id, ...ids);
+            console.log(`[seasons] ${ids.length} transfer(s) labelled ${name} joined the new season ${created.id}`);
+          }
+        }
+      } catch (e: any) { console.warn('[seasons] linking transfers failed:', e.message); }
+    }
     res.json(created || { id: result.lastInsertRowid, name, team_name: team_name || null, team_color: team_color || null, tenure_id: tenureId || null, league_name: league_name || null });
   } catch (error: any) {
     console.error('Error creating season in DB:', error);
