@@ -1764,7 +1764,10 @@ insensitive key) — so the card, team page and report all find the meetings.
 - **Moving matches between seasons** (`POST /api/matches/move { matchIds,
   seasonId }`, same save only; the competitions follow): Matches tab →
   Select → Move, for matches that landed in the old season before the new
-  one was opened.
+  one was opened. Player season stats follow their matches. Transfer
+  History moves read before their season existed are kept with no season
+  and their FM label ("2027/28"); `POST /api/seasons` links the save's
+  ones to the new season by `seasonYearToken`.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,
