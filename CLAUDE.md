@@ -1755,6 +1755,16 @@ insensitive key) — so the card, team page and report all find the meetings.
   Stats tabs) — the post-match team talk shows the score first, and a read
   there spent the once-per-report sweep / clicks, so the report had to be
   opened twice.
+- **A club played today keeps its own crest** (FM Match Data 0.34.11): after
+  the whistle FM's next opponent is the NEXT club while today's fixture
+  still reads as upcoming, so Riga FC was paired with Bnei Reineh's id (and
+  crest, uploaded to the app). `ClubIdLearning.NextOpponent` skips fixtures
+  the save has a match on; `ForgetSlippedIds` (repair "slipped-club-ids")
+  forgets an id whose next club never got one.
+- **Moving matches between seasons** (`POST /api/matches/move { matchIds,
+  seasonId }`, same save only; the competitions follow): Matches tab →
+  Select → Move, for matches that landed in the old season before the new
+  one was opened.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,

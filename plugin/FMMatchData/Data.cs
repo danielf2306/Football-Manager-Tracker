@@ -89,6 +89,14 @@ namespace FMMatchData
                 repaired = true;
                 if (gone > 0) Plugin.Log.LogInfo($"Injuries: {gone} read from an injury history taken out");
             }
+            if (!History.Repairs.Contains("slipped-club-ids"))
+            {
+                // Before 0.34.11 a club played today could take the next opponent's id (and crest).
+                var dropped = ClubIdLearning.ForgetSlippedIds(History);
+                History.Repairs.Add("slipped-club-ids");
+                repaired = true;
+                if (dropped.Count > 0) Plugin.Log.LogInfo($"Crests: ids forgotten for {string.Join(", ", dropped)} (taken from the club played next)");
+            }
             if (!History.Repairs.Contains("report-twins"))
             {
                 // Before 0.24.6 a report naming the opponent shorter than the whistle ("Ikhud
