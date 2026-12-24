@@ -913,6 +913,8 @@ export function SaveScope({
             onAddManually={() => setAddMatchOpen(true)}
             seasonId={activeSeasonId}
             onMatchesChanged={refetchAfterMatchChange}
+            moveTargets={(seasons ?? []).filter((s) => s.id !== activeSeasonId).map((s) => ({ id: s.id, name: s.name }))}
+            onMatchesMoved={refetchSeasons}
           />
         )}
         {!reviewOpen && !competitionOpen && tab === 'squad' && (

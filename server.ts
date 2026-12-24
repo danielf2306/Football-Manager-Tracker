@@ -8241,6 +8241,44 @@ app.post('/api/matches/bulk-delete', async (req, res) => {
   }
 });
 
+// Move matches to another season of the same save — for matches that landed
+// in the old season because the new one wasn't opened yet. Only matches_id-keyed
+// rows hang off a match, so moving it is one column; the competitions follow.
+app.post('/api/matches/move', async (req, res) => {
+  try {
+    const targetId = Number(req.body?.seasonId);
+    const ids = Array.isArray(req.body?.matchIds) ? [...new Set(req.body.matchIds.map(Number).filter((n: number) => Number.isInteger(n) && n > 0))] as number[] : [];
+    if (!Number.isInteger(targetId) || ids.length === 0) return res.status(400).json({ error: 'seasonId and a non-empty matchIds are required' });
+    const saveOf = async (seasonId: number) => {
+      const r = await db.get('SELECT t.save_id, s.team_name FROM seasons s LEFT JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?', seasonId) as any;
+      return r ? `${r.save_id ?? 'team:' + (r.team_name ?? '')}` : null;
+    };
+    const target = await saveOf(targetId);
+    if (!target) return res.status(404).json({ error: 'Season not found' });
+    const rows = await db.all(`SELECT id, season_id, competition FROM matches WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids) as any[];
+    if (rows.length !== ids.length) return res.status(404).json({ error: 'Some matches were not found' });
+    for (const sid of new Set(rows.map((r) => Number(r.season_id)))) {
+      if (await saveOf(sid) !== target) return res.status(400).json({ error: 'Matches can only move to a season of the same save' });
+    }
+    const moving = rows.filter((r) => Number(r.season_id) !== targetId);
+    await db.transaction(async (tx) => {
+      for (const r of moving) await tx.run('UPDATE matches SET season_id = ? WHERE id = ?', targetId, r.id);
+    });
+    for (const comp of new Set(moving.map((r) => String(r.competition ?? '')).filter(Boolean))) {
+      const existing = await db.get('SELECT id FROM season_competitions WHERE season_id = ? AND competition = ?', targetId, comp);
+      if (!existing) await db.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', targetId, comp).catch(() => {});
+    }
+    const pairs = new Map<string, { sid: number; comp: string }>();
+    for (const r of moving) pairs.set(`${r.season_id}\0${r.competition}`, { sid: Number(r.season_id), comp: String(r.competition ?? '') });
+    for (const { sid, comp } of pairs.values()) await removeCompetitionIfOrphan(sid, comp);
+    console.log(`[matches] moved ${moving.length} match(es) to season ${targetId}`);
+    res.json({ success: true, moved: moving.length });
+  } catch (error: any) {
+    console.error('Error moving matches:', error);
+    res.status(500).json({ error: 'Failed to move matches' });
+  }
+});
+
 // Manually create a match without going through OCR. Used by V10's
 // AddMatchSheet for the case where the user wants to enter a match by
 // hand (e.g. correcting a missed game, recording a historical fixture).

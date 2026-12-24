@@ -50,6 +50,11 @@ export type MatchesListProps = {
   /** Called after matches are bulk-deleted (or a delete is undone) so the
    *  parent can refetch the season payload. */
   onMatchesChanged?: () => void;
+  /** The save's other seasons — offered by "Move" in select mode, for matches
+   *  that landed in the old season before the new one was opened. */
+  moveTargets?: { id: number; name: string }[];
+  /** Called after matches moved season (the seasons' payloads changed). */
+  onMatchesMoved?: () => void;
 };
 
 type Result = 'W' | 'D' | 'L';
@@ -68,6 +73,8 @@ export function MatchesList({
   onAddManually,
   seasonId,
   onMatchesChanged,
+  moveTargets,
+  onMatchesMoved,
 }: MatchesListProps) {
   const [filter, setFilter] = React.useState<string>('All');
   const { showToast } = useToast();
@@ -120,6 +127,36 @@ export function MatchesList({
       exitSelect();
     }
   }, [selected, onMatchesChanged, showToast, exitSelect]);
+
+  // Move the selected matches to another season of this save.
+  const [moveOpen, setMoveOpen] = React.useState(false);
+  const [moveTo, setMoveTo] = React.useState<number | null>(null);
+  const [moving, setMoving] = React.useState(false);
+  const targets = moveTargets ?? [];
+  const runMove = React.useCallback(async () => {
+    const ids = Array.from(selected);
+    const target = targets.find((t) => t.id === moveTo);
+    if (ids.length === 0 || !target) return;
+    setMoving(true);
+    try {
+      const res = await fetch('/api/matches/move', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ matchIds: ids, seasonId: target.id }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+      onMatchesChanged?.();
+      onMatchesMoved?.();
+      showToast({ tone: 'success', message: `Moved ${ids.length} match${ids.length === 1 ? '' : 'es'} to ${target.name}` });
+    } catch (e: any) {
+      showToast({ tone: 'error', message: e.message || 'Move failed' });
+    } finally {
+      setMoving(false);
+      setMoveOpen(false);
+      exitSelect();
+    }
+  }, [selected, targets, moveTo, onMatchesChanged, onMatchesMoved, showToast, exitSelect]);
 
   // Per-competition counts. Broadcast orders the chips by how many matches
   // each holds (the league first); legacy keeps the alphabetical order.
@@ -201,6 +238,17 @@ export function MatchesList({
             >
               Cancel
             </button>
+            {targets.length > 0 && (
+              <button
+                type="button"
+                onClick={() => { setMoveTo(targets[0].id); setMoveOpen(true); }}
+                disabled={selected.size === 0 || moving}
+                className="text-[13px] font-bold px-3.5 py-1.5 rounded-lg border disabled:opacity-50"
+                style={{ color: 'var(--ink)', borderColor: 'var(--line)', background: 'var(--surface-2)' }}
+              >
+                {moving ? 'Moving…' : 'Move'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setConfirmOpen(true)}
@@ -224,6 +272,29 @@ export function MatchesList({
         description="The selected matches and their player stats are permanently removed. This cannot be undone."
         confirmLabel={deleting ? 'Deleting…' : 'Delete'}
       />
+      <ConfirmDialog
+        open={moveOpen}
+        onClose={() => setMoveOpen(false)}
+        onConfirm={runMove}
+        tone="neutral"
+        icon="↪"
+        title={`Move ${selected.size} match${selected.size === 1 ? '' : 'es'} to…`}
+        description="The matches, with their players and goals, move to the season you pick (same save)."
+        confirmLabel={moving ? 'Moving…' : 'Move'}
+      >
+        <div className="flex flex-col gap-1.5 my-3">
+          {targets.map((t) => (
+            <label
+              key={t.id}
+              className="flex items-center gap-2.5 px-3 py-2 rounded-lg border cursor-pointer text-sm font-semibold"
+              style={{ borderColor: moveTo === t.id ? 'var(--accent)' : 'var(--line)', color: 'var(--ink)', background: moveTo === t.id ? 'var(--surface-2)' : 'transparent' }}
+            >
+              <input type="radio" name="move-season" checked={moveTo === t.id} onChange={() => setMoveTo(t.id)} />
+              {t.name}
+            </label>
+          ))}
+        </div>
+      </ConfirmDialog>
       {/* On a phone the competition chips get a full-width row of their own
           (CSV / Select drop below, right-aligned); side by side they were
           squeezed into a sliver. Desktop keeps one row. */}
