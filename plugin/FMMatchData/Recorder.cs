@@ -48,6 +48,13 @@ namespace FMMatchData
                     : !string.IsNullOrEmpty(parsed.Competition) ? parsed.Competition
                     : Data.CompetitionOfFixture(date, parsed.Opponent);
 
+                // 0.34.10: a friendly is left out entirely (the app keeps none) — not stored, its report
+                // not waited for, read, scrolled or clicked through.
+                if (Core.Competitions.IsFriendly(competition) || Core.Competitions.IsFriendly(rec.CompetitionType) || HeadToHead.NextIsFriendly)
+                {
+                    Plugin.Log.LogInfo($"A friendly ({parsed.Opponent} {rec.HomeGoals}-{rec.AwayGoals}) — not recorded; friendlies are left out");
+                    return;
+                }
                 var m = MatchMerge.FromWhistle(parsed, MatchParser.OurTeamName(rec) ?? HeadToHead.LastClub, competition, date);
                 if (m.Opponent.Length == 0) { Plugin.Log.LogWarning("Recorder: the opponent's name wasn't found in the commentary — match not stored"); return; }
                 var result = Data.Record(m);

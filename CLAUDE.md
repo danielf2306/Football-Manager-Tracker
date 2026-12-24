@@ -1742,6 +1742,32 @@ insensitive key) — so the card, team page and report all find the meetings.
   `unifyCompetitionSpellings()` refiles stored rows at boot; the Tracker
   re-normalises every match at load and each match the sync adds — its
   Season review listed "Ligat ha'Al · 1 match" beside the league.
+- **Friendlies are left out** (FM Match Data 0.34.10): the app keeps only
+  competitive matches. FM Match Data records no friendly at the whistle
+  (Team Selection's `game/GameCurrentManagerClubTeam/NextMatchCompetition/
+  IsFriendly`, the competition or its type — `Competitions.IsFriendly`) and
+  never stores, scrolls or clicks through a friendly's report (fixture
+  `fm27-2721-report-friendly-reineh`: `comp/Name` = "Friendly"); the server
+  drops them too (`isFriendlyCompetition`, `src/competitionNames.ts`, in
+  `processPluginMatches` and `importReportScreen`). After the whistle the
+  report's scroll and click-through wait for the report's OWN screen
+  (`ScreenClicks.ReportOnScreen`: a side tile, "View Stats", the Player
+  Stats tabs) — the post-match team talk shows the score first, and a read
+  there spent the once-per-report sweep / clicks, so the report had to be
+  opened twice.
+- **A club played today keeps its own crest** (FM Match Data 0.34.11): after
+  the whistle FM's next opponent is the NEXT club while today's fixture
+  still reads as upcoming, so Riga FC was paired with Bnei Reineh's id (and
+  crest, uploaded to the app). `ClubIdLearning.NextOpponent` skips fixtures
+  the save has a match on; `ForgetSlippedIds` (repair "slipped-club-ids")
+  forgets an id whose next club never got one.
+- **Moving matches between seasons** (`POST /api/matches/move { matchIds,
+  seasonId }`, same save only; the competitions follow): Matches tab →
+  Select → Move, for matches that landed in the old season before the new
+  one was opened. Player season stats follow their matches. Transfer
+  History moves read before their season existed are kept with no season
+  and their FM label ("2027/28"); `POST /api/seasons` links the save's
+  ones to the new season by `seasonYearToken`.
 - **One INS, both plugins** (Bridge 0.10.8 / FM Match Data 0.22.4): each
   polls the key with `GetAsyncKeyState`, and a remote-desktop tap shows
   only as "pressed since the last call" — a bit the first caller clears,
@@ -1909,6 +1935,7 @@ database in the same region.
 | **Unify players across FM versions** | **https://fm-tracker.onrender.com/api/players/unify** (`?newer=FM27&older=FM26`, `?format=json`) |
 | **Real-world records editor** | **https://fm-tracker.onrender.com/api/real-h2h** (`?format=json`) |
 | **New pictures (faces + crests)** | **https://fm-tracker.onrender.com/api/pictures/recent** (`?days=7`, `?format=json`) |
+| **Club crests (upload / replace)** | **https://fm-tracker.onrender.com/api/team-logos/manage** (`?format=json`; page `src/teamLogosPage.ts`, saves through `PUT /api/teams/:team/logo`) |
 | **Goal check (top-scorer counts)** | **https://fm-tracker.onrender.com/api/matches/goal-check** (`?season=all`, `?saveId=`, `?format=json`) |
 
 **Render free-plan hours.** The free instance sleeps after 15 minutes

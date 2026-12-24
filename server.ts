@@ -55,7 +55,7 @@ import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
 import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles, exportSquads } from './src/offlineExport.ts';
 import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
-import { COMPETITION_NAME_MAP, canonicalCompetition } from './src/competitionNames.ts';
+import { COMPETITION_NAME_MAP, canonicalCompetition, isFriendlyCompetition } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
 import { seasonPlayerFinances, transferBelongsToSave, duplicateTransferIds, type SaveScope } from './src/transferFinances.ts';
@@ -66,6 +66,7 @@ import { preMatchPanel, crossSavePanel, gameToasts, type GameToast } from './src
 import { buildCrossSaveHistory, type CrossSaveHistory } from './src/crossSaveHistory.ts';
 import { planRealH2hSeed, validateRealH2h, h2hKey, realWorldCard, REAL_H2H_FIELDS, type RealH2h, type RealH2hRow } from './src/realH2h.ts';
 import { REAL_H2H_SEED } from './src/realH2hSeed.ts';
+import { renderTeamLogosPage, TEAM_LOGOS_PAGE_SCRIPT, type LogoClub } from './src/teamLogosPage.ts';
 import { renderRealH2hPage, REAL_H2H_PAGE_SCRIPT, type EditorData, type EditorClub } from './src/realH2hPage.ts';
 import { predictMatch, nearMilestones, describeMilestone, type MatchPrediction, type NearMilestone } from './src/matchPrediction.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
@@ -6714,6 +6715,22 @@ app.post('/api/seasons', async (req, res) => {
       name, team_name || null, team_color || null, tenureId || null, league_name || null
     );
     const created = await db.get('SELECT * FROM seasons WHERE id = ?', result.lastInsertRowid) as any;
+    // Moves read before the season existed (FM's Transfer History names its
+    // season, "2027/28") were kept with no season — they join it now.
+    if (created && tenureId) {
+      try {
+        const token = seasonYearToken(String(name)).toLowerCase();
+        const save = await db.get('SELECT save_id FROM tenures WHERE id = ?', tenureId) as any;
+        if (token && save?.save_id != null) {
+          const loose = await db.all('SELECT id, season_label FROM player_transfers WHERE season_id IS NULL AND save_id = ? AND season_label IS NOT NULL', save.save_id) as any[];
+          const ids = loose.filter((t) => seasonYearToken(String(t.season_label)).toLowerCase() === token).map((t) => Number(t.id));
+          if (ids.length > 0) {
+            await db.run(`UPDATE player_transfers SET season_id = ? WHERE id IN (${ids.map(() => '?').join(',')})`, created.id, ...ids);
+            console.log(`[seasons] ${ids.length} transfer(s) labelled ${name} joined the new season ${created.id}`);
+          }
+        }
+      } catch (e: any) { console.warn('[seasons] linking transfers failed:', e.message); }
+    }
     res.json(created || { id: result.lastInsertRowid, name, team_name: team_name || null, team_color: team_color || null, tenure_id: tenureId || null, league_name: league_name || null });
   } catch (error: any) {
     console.error('Error creating season in DB:', error);
@@ -8238,6 +8255,44 @@ app.post('/api/matches/bulk-delete', async (req, res) => {
   } catch (error: any) {
     console.error('Error bulk deleting matches:', error);
     res.status(500).json({ error: 'Failed to delete matches' });
+  }
+});
+
+// Move matches to another season of the same save — for matches that landed
+// in the old season because the new one wasn't opened yet. Only matches_id-keyed
+// rows hang off a match, so moving it is one column; the competitions follow.
+app.post('/api/matches/move', async (req, res) => {
+  try {
+    const targetId = Number(req.body?.seasonId);
+    const ids = Array.isArray(req.body?.matchIds) ? [...new Set(req.body.matchIds.map(Number).filter((n: number) => Number.isInteger(n) && n > 0))] as number[] : [];
+    if (!Number.isInteger(targetId) || ids.length === 0) return res.status(400).json({ error: 'seasonId and a non-empty matchIds are required' });
+    const saveOf = async (seasonId: number) => {
+      const r = await db.get('SELECT t.save_id, s.team_name FROM seasons s LEFT JOIN tenures t ON t.id = s.tenure_id WHERE s.id = ?', seasonId) as any;
+      return r ? `${r.save_id ?? 'team:' + (r.team_name ?? '')}` : null;
+    };
+    const target = await saveOf(targetId);
+    if (!target) return res.status(404).json({ error: 'Season not found' });
+    const rows = await db.all(`SELECT id, season_id, competition FROM matches WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids) as any[];
+    if (rows.length !== ids.length) return res.status(404).json({ error: 'Some matches were not found' });
+    for (const sid of new Set(rows.map((r) => Number(r.season_id)))) {
+      if (await saveOf(sid) !== target) return res.status(400).json({ error: 'Matches can only move to a season of the same save' });
+    }
+    const moving = rows.filter((r) => Number(r.season_id) !== targetId);
+    await db.transaction(async (tx) => {
+      for (const r of moving) await tx.run('UPDATE matches SET season_id = ? WHERE id = ?', targetId, r.id);
+    });
+    for (const comp of new Set(moving.map((r) => String(r.competition ?? '')).filter(Boolean))) {
+      const existing = await db.get('SELECT id FROM season_competitions WHERE season_id = ? AND competition = ?', targetId, comp);
+      if (!existing) await db.run('INSERT INTO season_competitions (season_id, competition) VALUES (?, ?)', targetId, comp).catch(() => {});
+    }
+    const pairs = new Map<string, { sid: number; comp: string }>();
+    for (const r of moving) pairs.set(`${r.season_id}\0${r.competition}`, { sid: Number(r.season_id), comp: String(r.competition ?? '') });
+    for (const { sid, comp } of pairs.values()) await removeCompetitionIfOrphan(sid, comp);
+    console.log(`[matches] moved ${moving.length} match(es) to season ${targetId}`);
+    res.json({ success: true, moved: moving.length });
+  } catch (error: any) {
+    console.error('Error moving matches:', error);
+    res.status(500).json({ error: 'Failed to move matches' });
   }
 });
 
@@ -10811,6 +10866,17 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
       m.competition = season.league_name;
     }
   }
+  // Friendlies are left out entirely — the app keeps only competitive matches.
+  const friendlies = rawMatches.filter((m) => isFriendlyCompetition(m?.competition) || isFriendlyCompetition(m?.competition_type));
+  if (friendlies.length > 0) {
+    for (const m of friendlies) console.log(`[plugin] a friendly (${m?.goals_for}-${m?.goals_against} vs ${m?.opponent}) — left out`);
+    rawMatches = rawMatches.filter((m) => !friendlies.includes(m));
+    if (rawMatches.length === 0) {
+      const error = 'a friendly — friendlies are left out';
+      await finishPluginEvent(inboxId, 'rejected', null, error);
+      return { status: 422, body: { error, inboxId } };
+    }
+  }
   const normalized = rawMatches.map(normalizePluginMatch);
   const bad = normalized.find((n: any) => !n.ok);
   if (normalized.length === 0 || bad) {
@@ -12233,7 +12299,11 @@ pluginRouter.post('/screens', async (req, res) => {
       else if (screen.kind === 'schedule') results.push(await importScheduleScreen(target, screen));
       else if (screen.kind === 'squad') results.push(await logScreenImport('squad', eventId, target, await importSquadScreen(target, screen)));
       else if (screen.kind === 'transfers') results.push(await logScreenImport('transfers', eventId, target, await importTransfersScreen(target, screen)));
-      else if (screen.kind === 'player_match_stats') results.push(await importPlayerStatsScreen(target, screen, eventId));
+      else if (screen.kind === 'player_match_stats') {
+        // A friendly's Player Stats (its report card is bound under it): left out too.
+        if (screens.some((s) => s.kind === 'match_report' && isFriendlyCompetition((s as MatchReport).competition))) results.push({ kind: 'player_match_stats', status: 'skipped', reason: 'a friendly — friendlies are left out' });
+        else results.push(await importPlayerStatsScreen(target, screen, eventId));
+      }
       else results.push(await importKnockoutScreen(target, screen, eventId));
     }
     // A profile read that changed nothing pushes nothing — say so in the game,
@@ -12401,6 +12471,8 @@ async function ourSeasonTeam(seasonId: number) {
 const RERUNNABLE_STATUSES = new Set(['failed', 'needs_resolution', 'dismissed', 'rejected']);
 
 async function importReportScreen(target: PluginTarget, report: MatchReport, body: any, eventId?: string) {
+  // Friendlies are left out entirely — the app keeps only competitive matches.
+  if (isFriendlyCompetition(report.competition)) return { kind: 'match_report', status: 'skipped', reason: 'a friendly — friendlies are left out' };
   const recorded = body?.match && typeof body.match === 'object' ? body.match : null;
   // The season the match goes to: the active one for the match just
   // recorded; for a report pressed on an old match, the season its date
@@ -16909,6 +16981,34 @@ app.get('/api/team-logos', async (_req, res) => {
     res.json({ overrides: rows });
   } catch (e: any) {
     console.error('team-logos list:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// A page to put a crest on any club (src/teamLogosPage.ts) — HTML in a
+// browser, the club list to fetch; ?format=html / ?format=json forces either.
+app.get('/api/team-logos/manage.js', (_req, res) => {
+  res.type('application/javascript; charset=utf-8').setHeader('Cache-Control', 'no-store');
+  res.send(TEAM_LOGOS_PAGE_SCRIPT);
+});
+app.get('/api/team-logos/manage', async (req, res) => {
+  try {
+    const rows = await db.all(
+      `SELECT x.name AS team, SUM(x.n) AS matches FROM (
+         SELECT opponent AS name, COUNT(*) AS n FROM matches GROUP BY opponent
+         UNION ALL SELECT team_name AS name, 0 AS n FROM league_table_entries GROUP BY team_name
+         UNION ALL SELECT team_name AS name, 0 AS n FROM tenures GROUP BY team_name
+         UNION ALL SELECT team_name AS name, 0 AS n FROM team_logos
+       ) x WHERE x.name IS NOT NULL AND x.name <> '' GROUP BY x.name`,
+    ) as any[];
+    const logos = new Map((await db.all('SELECT team_name, updated_at FROM team_logos') as any[]).map((r) => [String(r.team_name), r.updated_at ? String(r.updated_at) : 'set']));
+    const clubs: LogoClub[] = rows.map((r) => ({ team: String(r.team), matches: Number(r.matches) || 0, updatedAt: logos.get(String(r.team)) ?? null }));
+    const forced = typeof req.query.format === 'string' ? req.query.format : null;
+    const wantsHtml = forced === 'html' || (forced !== 'json' && req.accepts(['json', 'html']) === 'html');
+    if (wantsHtml) return res.type('text/html; charset=utf-8').setHeader('Cache-Control', 'no-store').send(renderTeamLogosPage(clubs));
+    res.json({ clubs });
+  } catch (e: any) {
+    console.error('team-logos manage:', e);
     res.status(500).json({ error: e.message });
   }
 });

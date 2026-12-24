@@ -16,3 +16,15 @@ public class CompetitionSpellingTests
     [InlineData("Friendly", "Friendly")]
     public void Normalize(string given, string expected) => Assert.Equal(expected, Competitions.Normalize(given));
 }
+
+/// <summary>0.34.10: friendlies are left out — isFriendlyCompetition (src/competitionNames.ts).</summary>
+public class FriendlyTests
+{
+    [Theory]
+    [InlineData("Friendly", true)]
+    [InlineData("Club Friendly", true)]
+    [InlineData("Ligat Ha'Al", false)]
+    [InlineData("MajorEuro", false)]
+    [InlineData(null, false)]
+    public void IsFriendly(string? name, bool expected) => Assert.Equal(expected, FMMatchData.Core.Competitions.IsFriendly(name));
+}
