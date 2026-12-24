@@ -66,6 +66,7 @@ import { preMatchPanel, crossSavePanel, gameToasts, type GameToast } from './src
 import { buildCrossSaveHistory, type CrossSaveHistory } from './src/crossSaveHistory.ts';
 import { planRealH2hSeed, validateRealH2h, h2hKey, realWorldCard, REAL_H2H_FIELDS, type RealH2h, type RealH2hRow } from './src/realH2h.ts';
 import { REAL_H2H_SEED } from './src/realH2hSeed.ts';
+import { renderTeamLogosPage, TEAM_LOGOS_PAGE_SCRIPT, type LogoClub } from './src/teamLogosPage.ts';
 import { renderRealH2hPage, REAL_H2H_PAGE_SCRIPT, type EditorData, type EditorClub } from './src/realH2hPage.ts';
 import { predictMatch, nearMilestones, describeMilestone, type MatchPrediction, type NearMilestone } from './src/matchPrediction.ts';
 import { buildPreMatchReport } from './src/preMatchReport.ts';
@@ -16980,6 +16981,34 @@ app.get('/api/team-logos', async (_req, res) => {
     res.json({ overrides: rows });
   } catch (e: any) {
     console.error('team-logos list:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// A page to put a crest on any club (src/teamLogosPage.ts) — HTML in a
+// browser, the club list to fetch; ?format=html / ?format=json forces either.
+app.get('/api/team-logos/manage.js', (_req, res) => {
+  res.type('application/javascript; charset=utf-8').setHeader('Cache-Control', 'no-store');
+  res.send(TEAM_LOGOS_PAGE_SCRIPT);
+});
+app.get('/api/team-logos/manage', async (req, res) => {
+  try {
+    const rows = await db.all(
+      `SELECT x.name AS team, SUM(x.n) AS matches FROM (
+         SELECT opponent AS name, COUNT(*) AS n FROM matches GROUP BY opponent
+         UNION ALL SELECT team_name AS name, 0 AS n FROM league_table_entries GROUP BY team_name
+         UNION ALL SELECT team_name AS name, 0 AS n FROM tenures GROUP BY team_name
+         UNION ALL SELECT team_name AS name, 0 AS n FROM team_logos
+       ) x WHERE x.name IS NOT NULL AND x.name <> '' GROUP BY x.name`,
+    ) as any[];
+    const logos = new Map((await db.all('SELECT team_name, updated_at FROM team_logos') as any[]).map((r) => [String(r.team_name), r.updated_at ? String(r.updated_at) : 'set']));
+    const clubs: LogoClub[] = rows.map((r) => ({ team: String(r.team), matches: Number(r.matches) || 0, updatedAt: logos.get(String(r.team)) ?? null }));
+    const forced = typeof req.query.format === 'string' ? req.query.format : null;
+    const wantsHtml = forced === 'html' || (forced !== 'json' && req.accepts(['json', 'html']) === 'html');
+    if (wantsHtml) return res.type('text/html; charset=utf-8').setHeader('Cache-Control', 'no-store').send(renderTeamLogosPage(clubs));
+    res.json({ clubs });
+  } catch (e: any) {
+    console.error('team-logos manage:', e);
     res.status(500).json({ error: e.message });
   }
 });
