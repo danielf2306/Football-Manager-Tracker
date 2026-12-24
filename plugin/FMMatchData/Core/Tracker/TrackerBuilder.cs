@@ -143,7 +143,15 @@ namespace FMMatchData.Core.Tracker
                 case ("squad", "transfers"): TransfersView(page, ctx); break;
                 case ("squad", "nations"): NationsView(page, ctx); break;
                 case ("squad", _):
-                    if (InjuredBlock(h, saveKey, today) is { } injured) page.Blocks.Add(injured);
+                    // Two scopes on one page: injuries are the save's (now), the table the selected season's.
+                    var injured = InjuredBlock(h, saveKey, today)
+                        // No open injury on record says nothing about fitness: only that no list read shows one.
+                        ?? Block.Note_("Out injured", h.Injuries.Any(i => i.SaveKey == saveKey)
+                            ? "No open injury on record. This list only knows what FM's Medical Centre showed when it was last read."
+                            : "No injury information yet — it comes from FM's Medical Centre once that screen has been read.");
+                    injured.Slot = "injured";
+                    injured.Source = "Medical Centre · current save";
+                    page.Blocks.Add(injured);
                     SquadTab(page, h, saveKey, inSeason);
                     break;
                 case ("tables", _): TablesView(page, ctx, page.View!); break;
@@ -250,6 +258,8 @@ namespace FMMatchData.Core.Tracker
                 {
                     Kind = "table",
                     Title = $"{totals.Count} players used",
+                    Slot = "roster",
+                    Source = $"{(page.Season != null ? "Season " + page.Season : "Selected season")} · recorded matches · most appearances first",
                     Columns =
                     {
                         new Column { Title = "Player" }, new Column { Title = "Apps (sub)", Width = 85, Numeric = true }, new Column { Title = "Min", Width = 60, Numeric = true },
@@ -277,12 +287,24 @@ namespace FMMatchData.Core.Tracker
                     && !RowNamesOf(h, saveKey, p.Name).Overlaps(playedNames))
                     .OrderBy(p => p.Shirt ?? 999).ToList();
                 if (idle.Count > 0)
-                    page.Blocks.Add(Block.Lines_("Not played yet", idle.Select(p => new Line
+                {
+                    var notPlayed = Block.Lines_("Not played yet", idle.Select(p => new Line
                     {
                         Text = (p.Shirt != null ? $"{p.Shirt}. " : "") + p.Name, Value = string.Join(", ", p.Positions), Tone = "muted", Open = "player:" + p.Name,
-                    })));
+                    }));
+                    notPlayed.Slot = "idle";
+                    notPlayed.Source = $"Latest squad read · no recorded appearance{(page.Season != null ? " in " + page.Season : "")}";
+                    page.Blocks.Add(notPlayed);
+                }
             }
-            if (totals.Count == 0 && squad == null) page.Blocks.Add(Block.Note_("Squad", "No players this season yet — they come in with the first match, or open Squad → First Team in FM."));
+            if (totals.Count == 0)
+            {
+                var none = Block.Note_("Squad", squad == null
+                    ? "No players this season yet — they come in with the first match, or open Squad → First Team in FM."
+                    : $"No recorded appearances{(page.Season != null ? " in " + page.Season : " this season")} yet — players are listed here once a match of the season is recorded.");
+                none.Slot = "roster";
+                page.Blocks.Add(none);
+            }
         }
 
         // ── Records (the whole save) ────────────────────────────────────
@@ -554,10 +576,16 @@ namespace FMMatchData.Core.Tracker
             page.Title = name;
             var full = games.SelectMany(m => m.Players).Where(Mine).Select(p => p.FullName).FirstOrDefault(f => f != null);
             page.Subtitle = full != null && full != name ? full : "";
-            if (games.Count == 0) { page.Blocks.Add(Block.Note_("No matches", "He hasn't played a recorded match in this save yet.")); return; }
+            if (games.Count == 0)
+            {
+                var none = Block.Note_("No matches", "He hasn't played a recorded match in this save yet.");
+                none.Slot = "nomatches";
+                page.Blocks.Add(none);
+                return;
+            }
 
             var t = Totals(games.Select(m => new StoredMatch { Players = m.Players.Where(Mine).ToList() })).First();
-            var tiles = new Block { Kind = "tiles" };
+            var tiles = new Block { Kind = "tiles", Slot = "performance", Source = "Whole save · recorded matches" };
             tiles.Tiles.Add(new Tile { Label = "Apps", Value = t.Apps.ToString(Inv), Sub = t.Starts > 0 ? $"{t.Starts} starts" : null });
             tiles.Tiles.Add(new Tile { Label = "Goals", Value = t.Goals.ToString(Inv), Tone = "pos" });
             tiles.Tiles.Add(new Tile { Label = "Assists", Value = t.Assists.ToString(Inv), Tone = "pos" });
@@ -569,6 +597,7 @@ namespace FMMatchData.Core.Tracker
             {
                 Kind = "table",
                 Title = "By season",
+                Slot = "seasons",
                 Columns =
                 {
                     new Column { Title = "Season" }, new Column { Title = "Apps", Width = 55, Numeric = true }, new Column { Title = "G", Width = 45, Numeric = true },
@@ -582,7 +611,7 @@ namespace FMMatchData.Core.Tracker
             }
             page.Blocks.Add(bySeason);
 
-            page.Blocks.Add(Block.Lines_("Last matches", games.AsEnumerable().Reverse().Take(10).Select(m =>
+            var last = Block.Lines_("Last matches", games.AsEnumerable().Reverse().Take(10).Select(m =>
             {
                 var p = m.Players.First(Mine);
                 var line = MatchLine(m);
@@ -592,8 +621,12 @@ namespace FMMatchData.Core.Tracker
                 if (p.Rating > 0) bits.Add(F2(p.Rating!.Value));
                 line.Sub = string.Join(" · ", new[] { line.Sub, string.Join("  ", bits) }.Where(x => !string.IsNullOrEmpty(x)));
                 return line;
-            })));
-            page.Blocks.AddRange(PlayerStatCatalog.TotalsBlocks(games.Select(m => m.Players.First(Mine))));
+            }));
+            last.Slot = "last";
+            page.Blocks.Add(last);
+            var detailed = PlayerStatCatalog.TotalsBlocks(games.Select(m => m.Players.First(Mine)));
+            foreach (var d in detailed) { d.Slot = "stats"; d.Source = "FM's Player Stats screen"; }
+            page.Blocks.AddRange(detailed);
         }
 
         private static void ClubPage(TrackerPage page, List<StoredMatch> all, string club)

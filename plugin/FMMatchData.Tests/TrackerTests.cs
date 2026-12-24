@@ -473,6 +473,21 @@ public class TrackerTests
     }
 
     [Fact]
+    public void TheRosterPageSaysWhereEachPartComesFrom()
+    {
+        var p = Page("squad");
+        Assert.Equal("table", p.Blocks.Single(b => b.Slot == "roster").Kind);
+        Assert.Contains("recorded matches", p.Blocks.Single(b => b.Slot == "roster").Source);
+        Assert.StartsWith("Latest squad read", p.Blocks.Single(b => b.Slot == "idle").Source);
+        // No injury on record is said as that — never as everyone being fit.
+        var injured = p.Blocks.Single(b => b.Slot == "injured");
+        Assert.Equal(("note", "Medical Centre · current save"), (injured.Kind, injured.Source));
+        Assert.DoesNotContain("fit", injured.Note);
+        // The other Squad views carry no roster slots.
+        Assert.DoesNotContain(Page("squad", view: "nations").Blocks, b => b.Slot != null);
+    }
+
+    [Fact]
     public void StatsSplitAndAverage()
     {
         var p = Page("stats");
@@ -582,6 +597,24 @@ public class TrackerTests
         var p = TrackerBuilder.Build(h, Save, Club, null, "matches", "match:m4", "2026-09-12");
         Assert.Equal(new[] { "reporthead", "edit" }, p.Blocks.Select(b => b.Kind));
         Assert.Equal(new[] { "Thu 10 Sep" }, p.Blocks[0].Cards[0].Meta);
+    }
+
+    [Fact]
+    public void APlayersPageSaysWhatEachPartIs()
+    {
+        // The window lays the page out by these: his numbers are the whole save's, each part is named.
+        var kani = Page(open: "player:Kani");
+        var tiles = kani.Blocks.Single(b => b.Slot == "performance");
+        Assert.Equal(("tiles", "Whole save · recorded matches"), (tiles.Kind, tiles.Source));
+        Assert.Equal("By season", kani.Blocks.Single(b => b.Slot == "seasons").Title);
+        Assert.Equal("Last matches", kani.Blocks.Single(b => b.Slot == "last").Title);
+        Assert.Equal("edit", kani.Blocks.Single(b => b.Slot == "edit").Kind);
+        Assert.DoesNotContain(kani.Blocks, b => b.Slot == null);
+        // Nobody by that name played: an honest note, no numbers, the form still there.
+        var none = Page(open: "player:Nobody Atall");
+        Assert.Equal("He hasn't played a recorded match in this save yet.", none.Blocks.Single(b => b.Slot == "nomatches").Note);
+        Assert.DoesNotContain(none.Blocks, b => b.Kind == "tiles" || b.Slot == "seasons" || b.Slot == "last");
+        Assert.Contains(none.Blocks, b => b.Slot == "edit");
     }
 
     [Fact]
