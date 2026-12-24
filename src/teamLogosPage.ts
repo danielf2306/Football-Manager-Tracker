@@ -40,9 +40,9 @@ export function renderTeamLogosPage(clubs: LogoClub[]): string {
     <li class="row${c.updatedAt ? '' : ' none'}" data-team="${esc(c.team)}" data-key="${esc(c.team.toLowerCase())}">
       <div class="crest">${c.updatedAt ? `<img src="${esc(logoUrl(c.team, c.updatedAt))}" alt="">` : '<span>?</span>'}</div>
       <div class="name"><b>${esc(c.team)}</b><small>${c.matches > 0 ? `${c.matches} match${c.matches === 1 ? '' : 'es'}` : 'no matches'}${c.updatedAt ? '' : ' · no crest'}</small></div>
-      <label class="btn">Choose image<input type="file" accept="image/*" hidden></label>
+      <div class="acts"><label class="btn">Choose image<input type="file" accept="image/*" hidden></label>
       <button class="btn del" type="button"${c.updatedAt ? '' : ' hidden'}>Remove</button>
-      <span class="msg"></span>
+      <span class="msg"></span></div>
     </li>`).join('');
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -55,11 +55,13 @@ main{max-width:860px;margin:0 auto;padding:20px 14px 60px}h1{font-size:20px;marg
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 input[type=search],input[type=text]{flex:1;min-width:180px;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit}
 ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:11px;background:var(--surface);border:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 10px;border-radius:11px;background:var(--surface);border:1px solid var(--line)}
 .row.none{border-color:color-mix(in srgb,var(--gold) 45%,var(--line))}.row.drop{outline:2px dashed var(--accent)}
 .crest{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:9px;background:var(--surface-2)}
 .crest img{max-width:40px;max-height:40px}.crest span{color:var(--ink-3);font-weight:700}
-.name{flex:1;min-width:0}.name b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.name small{color:var(--ink-3)}
+.name{flex:1 1 200px;min-width:0}.name b{display:block;overflow-wrap:anywhere}
+.acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media (max-width:640px){.name{flex-basis:calc(100% - 60px)}.acts{width:100%;padding-left:54px}}.name small{color:var(--ink-3)}
 .btn{cursor:pointer;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:inherit;font-weight:600;white-space:nowrap}
 .btn.del{color:var(--neg)}.msg{font-size:12px;color:var(--ink-3);min-width:60px}.msg.ok{color:var(--pos)}.msg.err{color:var(--neg)}
 .hint{color:var(--ink-3);font-size:12px;margin-top:14px}
@@ -145,7 +147,7 @@ export const TEAM_LOGOS_PAGE_SCRIPT = String.raw`(function () {
     var li = document.createElement('li');
     li.className = 'row none'; li.setAttribute('data-team', team); li.setAttribute('data-key', team.toLowerCase());
     li.innerHTML = '<div class="crest"><span>?</span></div><div class="name"><b></b><small>new · no crest</small></div>'
-      + '<label class="btn">Choose image<input type="file" accept="image/*" hidden></label><button class="btn del" type="button" hidden>Remove</button><span class="msg"></span>';
+      + '<div class="acts"><label class="btn">Choose image<input type="file" accept="image/*" hidden></label><button class="btn del" type="button" hidden>Remove</button><span class="msg"></span></div>';
     li.querySelector('b').textContent = team;
     list.insertBefore(li, list.firstChild); wire(li); selected = li; input.value = '';
   });
