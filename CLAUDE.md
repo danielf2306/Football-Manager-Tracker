@@ -1935,6 +1935,7 @@ database in the same region.
 | **Unify players across FM versions** | **https://fm-tracker.onrender.com/api/players/unify** (`?newer=FM27&older=FM26`, `?format=json`) |
 | **Real-world records editor** | **https://fm-tracker.onrender.com/api/real-h2h** (`?format=json`) |
 | **New pictures (faces + crests)** | **https://fm-tracker.onrender.com/api/pictures/recent** (`?days=7`, `?format=json`) |
+| **Club crests (upload / replace)** | **https://fm-tracker.onrender.com/api/team-logos/manage** (`?format=json`; page `src/teamLogosPage.ts`, saves through `PUT /api/teams/:team/logo`) |
 | **Goal check (top-scorer counts)** | **https://fm-tracker.onrender.com/api/matches/goal-check** (`?season=all`, `?saveId=`, `?format=json`) |
 
 **Render free-plan hours.** The free instance sleeps after 15 minutes
