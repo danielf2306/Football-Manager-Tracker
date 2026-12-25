@@ -28,3 +28,15 @@ public class FriendlyTests
     [InlineData(null, false)]
     public void IsFriendly(string? name, bool expected) => Assert.Equal(expected, FMMatchData.Core.Competitions.IsFriendly(name));
 }
+
+public class PlainNameTests
+{
+    [Fact]
+    public void ALinkedClubNameShowsOnlyTheName()
+    {
+        Assert.Equal("Maccabi Haifa", FMMatchData.Core.Screens.Bindings.PlainName("\u0001BAAAACAXMTEBIGMGMDEXHAAAAGRPDUFBULSAZMVYZHODABHM=\u0002Maccabi Haifa\u0001"));
+        Assert.Equal("Maccabi Haifa", FMMatchData.Core.Screens.Bindings.PlainName("\u0001BAAAACAXMTEBIGMGMDEXHAAAAGRPDUFBULSAZMVYZHODABHM=\u0001Maccabi Haifa\u0001"));
+        Assert.Equal("Celtic", FMMatchData.Core.Screens.Bindings.PlainName("Celtic"));
+        Assert.Equal("", FMMatchData.Core.Screens.Bindings.PlainName(null));
+    }
+}

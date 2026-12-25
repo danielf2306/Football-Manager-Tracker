@@ -1771,6 +1771,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   A player opened from the roster remembers it like the Matches list
   (`ListOrigin`, `RosterRow`): Back — also after a report opened from his
   page — shows the same row. Checked offline only, not inside FM.
+- **Linked club names in the panels** (FM Match Data 0.34.13 / Bridge 0.14.5):
+  FM binds `Human/Team/Name` as `\u0001<blob>\u0002<name>\u0001`, and the
+  head-to-head panel's title showed the whole blob ("¤BAAAA…=¤MACCABI HAIFA¤
+  VS CELTIC") — `StripLink` only knew a blob with no control marks. The name
+  is the last part between the marks (`Bindings.PlainName`, the Bridge's
+  `MatchPreview.StripLink`).
 - **Moving matches between seasons** (`POST /api/matches/move { matchIds,
   seasonId }`, same save only; the competitions follow): Matches tab →
   Select → Move, for matches that landed in the old season before the new

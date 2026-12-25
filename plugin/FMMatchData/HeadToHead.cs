@@ -271,8 +271,7 @@ namespace FMMatchData
         /// <summary>FM's linkable text ("AwAAACAx…==Hapoel Haifa") → the visible text.</summary>
         internal static string StripLink(string s)
         {
-            var m = System.Text.RegularExpressions.Regex.Match(s, @"^[A-Za-z0-9+/]{16,}={0,2}(?=[^A-Za-z0-9+/=])(.*)$");
-            return (m.Success ? m.Groups[1].Value : s).Trim();
+            return FMMatchData.Core.Screens.Bindings.PlainName(s);
         }
 
         /// <summary>Builds both views from the local history — cheap, so on every open too.</summary>

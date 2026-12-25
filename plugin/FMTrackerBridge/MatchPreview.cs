@@ -215,6 +215,12 @@ namespace FMTrackerBridge
         /// <summary>FM's linkable text ("AwAAACAx…==Hapoel Haifa") → the visible text.</summary>
         private static string StripLink(string s)
         {
+            // FM 27.2 wraps the name as \u0001<blob>\u0002<name>\u0001 — the name is the last part.
+            if (s.IndexOf('\u0001') >= 0 || s.IndexOf('\u0002') >= 0)
+            {
+                var parts = s.Split('\u0001', '\u0002');
+                for (var i = parts.Length - 1; i >= 0; i--) if (parts[i].Trim().Length > 0) { s = parts[i].Trim(); break; }
+            }
             var m = System.Text.RegularExpressions.Regex.Match(s, @"^[A-Za-z0-9+/]{16,}={0,2}(?=[^A-Za-z0-9+/=])(.*)$");
             return m.Success ? m.Groups[1].Value : s;
         }

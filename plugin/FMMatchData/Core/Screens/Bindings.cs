@@ -90,6 +90,23 @@ namespace FMMatchData.Core.Screens
             return (int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value), ShootoutMark(m.Groups[1].Value) || ShootoutMark(m.Groups[4].Value));
         }
 
+        /// <summary>A club / competition name as FM shows it, whatever link FM wrapped it in:
+        /// "\u0001&lt;blob&gt;\u0002Maccabi Haifa\u0001", "&lt;blob&gt;Maccabi Haifa" or plain text.
+        /// FM 27.2 binds Human/Team/Name in the first form, and the head-to-head panel's title
+        /// showed the whole blob.</summary>
+        public static string PlainName(string? value)
+        {
+            if (string.IsNullOrEmpty(value)) return "";
+            if (value.IndexOf('\u0001') >= 0 || value.IndexOf('\u0002') >= 0)
+            {
+                var parts = value.Split('\u0001', '\u0002').Select(p => p.Trim()).Where(p => p.Length > 0).ToList();
+                return parts.Count == 0 ? "" : DecodeLink(parts[^1]).Display.Trim();
+            }
+            var shown = DecodeLink(value).Display;
+            var m = Regex.Match(shown, @"^[A-Za-z0-9+/]{16,}={0,2}(?=[^A-Za-z0-9+/=])(.*)$");
+            return (m.Success ? m.Groups[1].Value : shown).Trim();
+        }
+
         public static LinkText DecodeLink(string value)
         {
             // As FM serialises it: \u0001<blob>\u0002<display>\u0001.
