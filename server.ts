@@ -7976,6 +7976,7 @@ app.put('/api/matches/:id', async (req, res) => {
 
     // The goal list decides each player's goals where it adds up to the score.
     await syncGoalsFromGoalLists({ matchId }).catch((e) => console.warn('[match edit] syncGoalsFromGoalLists failed:', e.message));
+    await fillShotConversions({ matchId }).catch((e) => console.warn('[match edit] fillShotConversions failed:', e.message));
     // Fire hat-trick push if this edit added a 3rd goal to any player.
     // Dedupe by event_key means a re-save can't spam.
     try {
@@ -10591,6 +10592,7 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
     (async () => {
       await fillManagersFromMeetings(seasonId).catch((e) => console.warn('[upload] fillManagersFromMeetings failed:', e.message));
       await syncGoalsFromGoalLists({ seasonId }).catch((e) => console.warn('[upload] syncGoalsFromGoalLists failed:', e.message));
+      await fillShotConversions({ seasonId }).catch((e) => console.warn('[upload] fillShotConversions failed:', e.message));
       for (const { matchId: insertedMatchId, data } of insertedMatchData) {
         if (data.opponent_manager || data.opponent_formation) {
           try {
@@ -11062,6 +11064,7 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
     const result = { matchesInserted: 0, enriched, duplicateMatches: [], milestones: [], ...(skipped.length ? { skipped } : {}) };
     await fillManagersFromMeetings().catch((e) => console.warn('[plugin] fillManagersFromMeetings failed:', e.message));
     await syncGoalsFromGoalLists().catch((e) => console.warn('[plugin] syncGoalsFromGoalLists failed:', e.message));
+    await fillShotConversions().catch((e) => console.warn('[plugin] fillShotConversions failed:', e.message));
     await finishPluginEvent(inboxId, 'done', result, null);
     return { status: 200, body: { status: 'done', inboxId, ...result } };
   }
@@ -11129,6 +11132,7 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
   };
   await fillManagersFromMeetings().catch((e) => console.warn('[plugin] fillManagersFromMeetings failed:', e.message));
   await syncGoalsFromGoalLists().catch((e) => console.warn('[plugin] syncGoalsFromGoalLists failed:', e.message));
+  await fillShotConversions().catch((e) => console.warn('[plugin] fillShotConversions failed:', e.message));
   await finishPluginEvent(inboxId, 'done', result, null);
   return { status: 200, body: { status: 'done', inboxId, ...result } };
 }
@@ -11184,6 +11188,21 @@ async function fillManagersFromMeetings(seasonId?: number): Promise<number> {
        WHERE id = ? AND (opponent_manager IS NULL OR opponent_manager = '' OR manager_inferred = 1)`, p.manager, p.id);
   }
   return plan.length;
+}
+
+/** A match's shot conversion is goals ÷ shots. Only the screenshot upload
+ *  worked it out; a match whose shots arrived later (a report, the save, the
+ *  in-game Tracker, an edit) kept 0 — "0%" beside a 3-0 win. One set-based
+ *  statement fills every 0 where both are known. Boot, uploads, plugin
+ *  batches, match edits. */
+async function fillShotConversions(where?: { seasonId?: number; matchId?: number }): Promise<number> {
+  const cond = where?.matchId ? ' AND id = ?' : where?.seasonId ? ' AND season_id = ?' : '';
+  const args = where?.matchId ? [where.matchId] : where?.seasonId ? [where.seasonId] : [];
+  const r = await db.run(
+    `UPDATE matches SET shot_conversion = ROUND(goals_for * 1000.0 / total_shots) / 10.0
+      WHERE total_shots > 0 AND goals_for > 0 AND goals_for <= total_shots AND COALESCE(shot_conversion, 0) = 0${cond}`, ...args,
+  );
+  return Number(r?.changes) || 0;
 }
 
 /** Each player's goals in a match follow its goal list where the list adds
@@ -24111,6 +24130,13 @@ async function startServer() {
     if (synced > 0) startupLog(`[startup] Put ${synced} player row(s) in line with their match's goal list`);
   } catch (err) {
     console.warn('[startup] syncGoalsFromGoalLists failed:', (err as Error)?.message);
+  }
+
+  try {
+    const conv = await fillShotConversions();
+    if (conv > 0) startupLog(`[startup] Filled the shot conversion of ${conv} match(es) from goals ÷ shots`);
+  } catch (err) {
+    console.warn('[startup] fillShotConversions failed:', (err as Error)?.message);
   }
 
   try {
