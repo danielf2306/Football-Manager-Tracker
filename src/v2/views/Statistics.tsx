@@ -35,7 +35,7 @@ import {
 import { ClubCrest } from '../components/ClubCrest';
 import {
   seasonVerdict,
-  withEurope,
+  seasonHero,
   headlineMetrics,
   summaryStandouts,
   recordOf,
@@ -873,8 +873,9 @@ function SeasonSummaryTop({
         winPct: tableRow.matches_played > 0 ? Math.round((tableRow.wins / tableRow.matches_played) * 100) : 0,
       }
     : fromMatches;
-  // The league + the UEFA competition we're in (no qualifiers, cups or friendlies).
-  const verdict = leagueName ? { ...league, ...withEurope(league, matches) } : league;
+  // Every competitive match in the record; the league's and Europe's points apart.
+  const hero = seasonHero(league, matches);
+  const verdict = { ...league, ...hero };
   const deduction = Number(tableRow?.points_deduction ?? 0);
   const reason = tableRow?.deduction_reason ?? null;
   const deductionTitle =
@@ -896,7 +897,10 @@ function SeasonSummaryTop({
         label="Season so far"
         pills={
           <>
-            <Pill tone="w" title={deductionTitle}>{verdict.pts} PTS{deduction !== 0 ? '*' : ''}</Pill>
+            <Pill tone="w" title={deductionTitle ?? 'League points'}>{hero.leaguePts} PTS{deduction !== 0 ? '*' : ''}</Pill>
+            {hero.euroPts != null && (
+              <Pill tone="accent" title="European points — 2 a win, 1 a draw">{hero.euroPts} {hero.euroLabel} PTS</Pill>
+            )}
             <Pill tone={verdict.gd >= 0 ? 'gold' : 'l'}>{verdict.gd >= 0 ? '+' : ''}{verdict.gd} GD</Pill>
             <Pill tone="accent">{verdict.ppg.toFixed(2)} PPG</Pill>
           </>

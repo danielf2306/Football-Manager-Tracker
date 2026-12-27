@@ -140,18 +140,40 @@ export function isUefaProper(name: string | null | undefined): boolean {
     || k.includes('ליגת האלופות') || k.includes('הליגה האירופית') || k.includes('קונפרנס');
 }
 
-/** The Summary hero's record: the league (its own table row when there is one)
- *  plus the UEFA competition we play in — qualifiers, cups and friendlies stay
- *  out. Points count 3 / 1 / 0 for the European matches. */
-export function withEurope(league: Record, matches: SMatch[]): Record {
-  const eu = recordOf(matches.filter((m) => isUefaProper(m.competition)));
-  if (eu.p === 0) return league;
-  const p = league.p + eu.p, w = league.w + eu.w, d = league.d + eu.d, l = league.l + eu.l;
-  const gf = league.gf + eu.gf, ga = league.ga + eu.ga, pts = league.pts + eu.pts;
+/** Short label of a UEFA competition proper ("UEL"), null for anything else. */
+export function uefaShort(name: string | null | undefined): string | null {
+  if (!isUefaProper(name)) return null;
+  const k = String(name).toLowerCase();
+  if (k.includes('champions') || k.includes('האלופות')) return 'UCL';
+  if (k.includes('europa') || k.includes('האירופית')) return 'UEL';
+  return 'UECL';
+}
+
+export type SeasonHero = Record & {
+  /** The league's points (its table row when there is one), 3 / 1 / 0. */
+  leaguePts: number;
+  /** The UEFA competition proper's points, UEFA's way: 2 a win, 1 a draw
+   *  (qualifiers don't count); null when we played none of it. */
+  euroPts: number | null;
+  euroLabel: string | null;
+};
+
+/** The Summary hero: the record (W-D-L, goals, win %) over EVERY competitive
+ *  match of the season — friendlies out — with the points kept apart: the
+ *  league's (3 / 1 / 0, from its table row when given) and the European
+ *  competition's (2 / 1 / 0). PPG stays the league's. */
+export function seasonHero(league: Record, matches: SMatch[]): SeasonHero {
+  const all = recordOf(matches.filter((m) => !/friendl/i.test(String(m.competition ?? ''))));
+  const eu = matches.filter((m) => isUefaProper(m.competition));
+  const euRec = recordOf(eu);
+  const labels = [...new Set(eu.map((m) => uefaShort(m.competition)).filter((x): x is string => !!x))];
   return {
-    p, w, d, l, gf, ga, gd: gf - ga, pts,
-    ppg: p ? +(pts / p).toFixed(2) : 0,
-    winPct: p ? Math.round((w / p) * 100) : 0,
+    ...all,
+    pts: league.pts,
+    ppg: league.ppg,
+    leaguePts: league.pts,
+    euroPts: eu.length ? euRec.w * 2 + euRec.d : null,
+    euroLabel: eu.length ? labels.join('/') : null,
   };
 }
 
