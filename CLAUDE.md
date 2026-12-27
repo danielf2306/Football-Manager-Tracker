@@ -1787,11 +1787,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   side's shot conversion (goals ÷ shots, `TrackerBuilder.ShotConversion`);
   the app fills `matches.shot_conversion` the same way wherever it is 0
   (`fillShotConversions()` — boot, uploads, plugin batches, edits).
-- **Stats → Summary's "Season so far"** (`withEurope`, `src/v2/lib/statsSections.ts`):
-  the league (its table row when there is one) plus the UEFA competition
-  proper we play in (`isUefaProper` — league phase / knockouts, never
-  qualifiers; English or Hebrew), 3 / 1 / 0 points. Cups, Super Cup and
-  friendlies stay out.
+- **Stats → Summary's "Season so far"** (`seasonHero`, `src/v2/lib/statsSections.ts`,
+  the user's rule): the record (W-D-L, GD, win %) over EVERY competitive
+  match of the season (friendlies out); the points apart — the league's
+  (3 / 1 / 0, from its table row when there is one; PPG is the league's)
+  and the UEFA competition proper's, UEFA's way (2 a win, 1 a draw;
+  `isUefaProper` — never qualifiers), as a second pill ("2 UEL PTS").
 - **Moving matches between seasons** (`POST /api/matches/move { matchIds,
   seasonId }`, same save only; the competitions follow): Matches tab →
   Select → Move, for matches that landed in the old season before the new

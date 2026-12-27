@@ -3,7 +3,7 @@ import {
   resultOf,
   normalizeMatches,
   recordOf,
-  withEurope,
+  seasonHero,
   isUefaProper,
   chronological,
   formOf,
@@ -155,17 +155,20 @@ describe('summaryStandouts', () => {
   });
 });
 
-describe('withEurope', () => {
+describe('seasonHero', () => {
   const m = (competition: string, gf: number, ga: number) => ({ competition, goals_for: gf, goals_against: ga });
-  it('adds the UEFA competition proper to the league record, not qualifiers or cups', () => {
-    const league = recordOf([m("Ligat Ha'Al", 2, 0), m("Ligat Ha'Al", 1, 0), m("Ligat Ha'Al", 3, 1)]);
-    const out = withEurope(league, [m('Europa League', 4, 0), m('EL Qualifiers', 1, 1), m('CL Qualifiers', 0, 1), m('Toto Cup', 0, 0), m('Super Cup', 2, 0)]);
-    expect([out.w, out.d, out.l, out.pts, out.gd, out.winPct]).toEqual([4, 0, 0, 12, 9, 100]);
+  it('records every competitive match and keeps league / European points apart', () => {
+    const lg = [m("Ligat Ha'Al", 2, 0), m("Ligat Ha'Al", 1, 0), m("Ligat Ha'Al", 3, 1)];
+    const rest = [m('Europa League', 4, 0), m('EL Qualifiers', 1, 1), m('CL Qualifiers', 0, 1), m('Toto Cup', 0, 0), m('Super Cup', 2, 0), m('Friendly', 3, 0)];
+    const out = seasonHero(recordOf(lg), [...lg, ...rest]);
+    expect([out.w, out.d, out.l]).toEqual([5, 2, 1]);
+    expect([out.leaguePts, out.euroPts, out.euroLabel, out.pts]).toEqual([9, 2, 'UEL', 9]);
   });
-  it('knows the Hebrew names and leaves a league-only season alone', () => {
+  it('knows the Hebrew names; no European matches → no European points', () => {
     expect(isUefaProper('ליגת האלופות')).toBe(true);
     expect(isUefaProper('מוקדמות ליגת האלופות')).toBe(false);
-    const league = recordOf([m('ליגת העל', 1, 0)]);
-    expect(withEurope(league, [m('גביע המדינה', 2, 0)])).toBe(league);
+    const lg = [m('ליגת העל', 1, 0)];
+    const out = seasonHero(recordOf(lg), [...lg, m('גביע המדינה', 1, 1)]);
+    expect([out.w, out.d, out.euroPts, out.leaguePts]).toEqual([1, 1, null, 3]);
   });
 });
