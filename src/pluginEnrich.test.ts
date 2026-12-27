@@ -215,3 +215,26 @@ describe('saveCopyPlan', () => {
     expect(saveCopyPlan([r({ id: 50, ...copy })], '2026-12-02')).toEqual([]);
   });
 });
+
+describe('a one-word short name on the same day and score ("Riga" / "Riga FC")', () => {
+  const recorded = row({ id: 1150, fm_match_id: '3835671531520', match_date: '2027-07-27', goals_for: 0, goals_against: 0, oppKey: 'Riga FC' });
+  const report = { fmMatchId: null, date: '2027-07-27', goalsFor: 0, goalsAgainst: 0, oppKey: 'Riga' };
+  it('is the same club only on the same day and score', () => {
+    expect(sameClubLoosely('Riga', 'Riga FC')).toBe(false);
+    expect(sameClubLoosely('Riga', 'Riga FC', { sameDayAndScore: true })).toBe(true);
+    expect(sameClubLoosely('Riga', 'Rigas Futbola Skola', { sameDayAndScore: true })).toBe(false);
+    expect(sameClubLoosely('Hapoel Tel Aviv', 'Maccabi Tel Aviv', { sameDayAndScore: true })).toBe(false);
+  });
+  it('the report finds the recorded match instead of adding a second one', () => {
+    expect(findExistingMatch(report, [recorded])).toEqual({ id: 1150, by: 'date_score_opponent' });
+    expect(findExistingMatch({ ...report, date: '2027-07-28' }, [recorded])).toBeNull();
+    expect(findExistingMatch({ ...report, goalsFor: 1 }, [recorded])).toBeNull();
+  });
+  it('a copy the report already made is folded into the recorded match', () => {
+    const t = (o: Partial<Parameters<typeof reportTwinPlan>[0][number]>) => ({
+      id: 1150, save_id: 9, match_date: '2027-07-27', goals_for: 0, goals_against: 0, opponent: 'Riga FC', fm_match_id: '3835671531520', ...o,
+    });
+    expect(reportTwinPlan([t({}), t({ id: 1151, opponent: 'Riga', fm_match_id: null })])).toEqual([{ keep: 1150, drop: 1151 }]);
+    expect(reportTwinPlan([t({}), t({ id: 1151, opponent: 'Riga', fm_match_id: null, goals_for: 1 })])).toEqual([]);
+  });
+});

@@ -669,7 +669,11 @@ interface StaleSaveRow {
 
 const STALE_THRESHOLD_DAYS = 14;
 
-/** Nudge saves that haven't logged a match in a while. Meant to be run
+/** Nudge saves that haven't logged a match in a while — real days since
+ *  a match was last added (created_at), not the in-game date, which runs
+ *  years ahead. It used COALESCE(match_date, created_at): text against a
+ *  timestamp, which Postgres refuses, so the daily run failed every time.
+ *  The cast keeps last_match a string on both databases. Meant to be run
  *  by a scheduled job — see the push-stale-tick workflow. Fires at most
  *  one push per (save, last-match-date) pair, so daily cron re-runs
  *  don't re-fire, but a fresh silence period after a new upload will.
@@ -681,7 +685,7 @@ export async function checkStaleDataAndPush(db: Db): Promise<{ checked: number; 
     const rows = (await db.all(
       `SELECT s.id AS save_id, s.name AS save_name,
               t.team_name, t.team_color,
-              MAX(COALESCE(m.match_date, m.created_at)) AS last_match
+              MAX(CAST(m.created_at AS TEXT)) AS last_match
        FROM saves s
        LEFT JOIN tenures t ON t.id = s.current_tenure_id
        LEFT JOIN tenures t2 ON t2.save_id = s.id

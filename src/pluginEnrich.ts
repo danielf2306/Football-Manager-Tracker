@@ -66,7 +66,8 @@ export function findExistingMatch(c: MatchCandidate, rows: ExistingMatchRow[]): 
   // score and one name inside the other is the same match — a club plays once a day.
   if (c.date) {
     const loose = rows.filter((r) => (!r.fm_match_id || !c.fmMatchId) && r.match_date === c.date
-      && Number(r.goals_for) === c.goalsFor && Number(r.goals_against) === c.goalsAgainst && sameClubLoosely(r.oppKey, c.oppKey));
+      && Number(r.goals_for) === c.goalsFor && Number(r.goals_against) === c.goalsAgainst
+      && sameClubLoosely(r.oppKey, c.oppKey, { sameDayAndScore: true }));
     if (loose.length === 1) return { id: loose[0].id, by: 'date_score_opponent' };
   }
   return null;
@@ -123,13 +124,21 @@ export function saveCopyPlan(rows: SaveCopyRow[], since: string): Array<{ keep: 
  * name is in the longer (two words at least, or one of 6+ letters). FM Match
  * Data's MatchMerge.LooselySameClub.
  */
-export function sameClubLoosely(a: string | null | undefined, b: string | null | undefined): boolean {
+export function sameClubLoosely(
+  a: string | null | undefined,
+  b: string | null | undefined,
+  opts: { sameDayAndScore?: boolean } = {},
+): boolean {
   const words = (s: string | null | undefined) => (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/['’`]/g, '').split(/[^a-z0-9]+/).filter((w) => w && w !== 'fc' && w !== 'sc');
   const x = words(a);
   const y = words(b);
   const [short, long] = x.length <= y.length ? [x, y] : [y, x];
-  if (short.length === 0 || (short.length === 1 && short[0].length < 6)) return false;
+  // A lone short word ("Haifa") is too weak on its own: it is in several
+  // clubs' names. On the same day with the same score, in one save, it is
+  // enough ("Riga" / "Riga FC"): a club plays once a day.
+  const minLone = opts.sameDayAndScore ? 3 : 6;
+  if (short.length === 0 || (short.length === 1 && short[0].length < minLone)) return false;
   return short.every((w) => long.includes(w));
 }
 
@@ -171,7 +180,8 @@ export function reportTwinPlan(rows: TwinMatchRow[]): Array<{ keep: number; drop
     if (twin.fm_match_id || !twin.match_date) continue;
     const keep = rows.filter((r) => r.id !== twin.id && r.fm_match_id && r.save_id === twin.save_id
       && r.match_date === twin.match_date && Number(r.goals_for) === Number(twin.goals_for)
-      && Number(r.goals_against) === Number(twin.goals_against) && sameClubLoosely(r.opponent, twin.opponent));
+      && Number(r.goals_against) === Number(twin.goals_against)
+      && sameClubLoosely(r.opponent, twin.opponent, { sameDayAndScore: true }));
     if (keep.length === 1) out.push({ keep: keep[0].id, drop: twin.id });
   }
   return out;
