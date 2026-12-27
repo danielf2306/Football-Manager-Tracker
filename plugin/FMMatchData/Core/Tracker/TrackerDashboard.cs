@@ -50,15 +50,26 @@ namespace FMMatchData.Core.Tracker
                 page.Blocks.Add(new Block { Kind = "link", Note = $"{open} {(open == 1 ? "match" : "matches")} missing data →", Open = "view:data/missing" });
 
             // ── the season at a glance ──
-            int w = ms.Count(m => ResultOf(m) == "W"), d = ms.Count(m => ResultOf(m) == "D"), l = ms.Count(m => ResultOf(m) == "L");
+            // every competitive match of the season — friendlies out, as the app's "Season so far"
+            var played = ms.Where(m => !Competitions.IsFriendly(m.Competition)).ToList();
+            int w = played.Count(m => ResultOf(m) == "W"), d = played.Count(m => ResultOf(m) == "D"), l = played.Count(m => ResultOf(m) == "L");
             var tiles = new Block { Kind = "tiles" };
-            tiles.Tiles.Add(new Tile { Label = "Played", Value = ms.Count.ToString(Inv) });
+            tiles.Tiles.Add(new Tile { Label = "Played", Value = played.Count.ToString(Inv) });
             tiles.Tiles.Add(new Tile { Label = "Won", Value = w.ToString(Inv), Tone = "pos" });
             tiles.Tiles.Add(new Tile { Label = "Drawn", Value = d.ToString(Inv), Tone = "muted" });
             tiles.Tiles.Add(new Tile { Label = "Lost", Value = l.ToString(Inv), Tone = "neg" });
-            tiles.Tiles.Add(new Tile { Label = "Goals", Value = $"{ms.Sum(m => m.GoalsFor)}–{ms.Sum(m => m.GoalsAgainst)}" });
+            tiles.Tiles.Add(new Tile { Label = "Goals", Value = $"{played.Sum(m => m.GoalsFor)}–{played.Sum(m => m.GoalsAgainst)}" });
             if (us != null) tiles.Tiles.Add(new Tile { Label = table!.Competition, Value = Standings.Ordinal(us.Position), Sub = $"{us.Points} pts", Tone = "gold" });
             page.Blocks.Add(tiles);
+            // 0.34.15 — the app's "Season so far" points: the league's (3 / 1 / 0) and Europe's apart.
+            var pts = SeasonPoints(played, table?.Competition, us?.Points);
+            if (pts.League != null || pts.Euro != null)
+            {
+                var points = new Block { Kind = "tiles", Title = "Points" };
+                if (pts.League != null) points.Tiles.Add(new Tile { Label = pts.LeagueName ?? "League", Value = pts.League.Value.ToString(Inv), Sub = "3 a win, 1 a draw", Tone = "gold" });
+                if (pts.Euro != null) points.Tiles.Add(new Tile { Label = pts.EuroName ?? "Europe", Value = pts.Euro.Value.ToString(Inv), Sub = "2 a win, 1 a draw (UEFA)", Tone = "pos" });
+                page.Blocks.Add(points);
+            }
             if (ms.Count > 0) page.Blocks.Add(new Block { Kind = "form", Title = "Form", Form = string.Concat(ms.TakeLast(10).Select(ResultOf)) });
 
             // ── per game ──
@@ -287,6 +298,30 @@ namespace FMMatchData.Core.Tracker
                         Away = (home ? ct : cu) ?? "—",
                     };
             }
+        }
+
+        /// <summary>The season's points as the app's "Season so far" counts them (seasonHero): the
+        /// league's — its table row when there is one, else 3 / 1 / 0 over its matches — and the UEFA
+        /// competition proper's, UEFA's way (2 a win, 1 a draw; qualifiers out). The league is the
+        /// table's competition, else the one most played that is no cup, UEFA round or friendly.</summary>
+        public static (int? League, string? LeagueName, int? Euro, string? EuroName) SeasonPoints(IReadOnlyList<StoredMatch> ms, string? leagueName, int? tablePoints)
+        {
+            static string R(StoredMatch m) => m.GoalsFor > m.GoalsAgainst ? "W" : m.GoalsFor == m.GoalsAgainst ? "D" : "L";
+            var name = leagueName ?? ms
+                .Where(m => !string.IsNullOrEmpty(m.Competition) && Competitions.Uefa(m.Competition) == null && !Competitions.IsCup(m.Competition)
+                    && !Competitions.IsFriendly(m.Competition) && m.Competition!.IndexOf("qualif", StringComparison.OrdinalIgnoreCase) < 0
+                    && m.Competition.IndexOf("super cup", StringComparison.OrdinalIgnoreCase) < 0)
+                .GroupBy(m => m.Competition!).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
+            int? league = tablePoints;
+            if (league == null && name != null)
+            {
+                var lm = ms.Where(m => m.Competition == name).ToList();
+                if (lm.Count > 0) league = lm.Sum(m => R(m) == "W" ? 3 : R(m) == "D" ? 1 : 0);
+            }
+            var eu = ms.Where(m => Competitions.Uefa(m.Competition) != null).ToList();
+            int? euro = eu.Count > 0 ? eu.Sum(m => R(m) == "W" ? 2 : R(m) == "D" ? 1 : 0) : null;
+            var euroName = eu.Count > 0 ? string.Join(" / ", eu.Select(m => Competitions.Uefa(m.Competition)!).Distinct()) : null;
+            return (league, league != null ? name : null, euro, euroName);
         }
 
         /// <summary>Each side's goals ÷ shots as "14.3%" — null where its shots aren't known (or are 0).</summary>

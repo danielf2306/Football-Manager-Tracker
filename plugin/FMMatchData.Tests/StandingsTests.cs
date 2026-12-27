@@ -189,3 +189,24 @@ public class ShotConversionTests
         Assert.Equal(("14.3%", (string?)null), FMMatchData.Core.Tracker.TrackerBuilder.ShotConversion(m));
     }
 }
+
+/// <summary>0.34.15: the Dashboard's points — league 3/1/0, Europe 2/1 (qualifiers out).</summary>
+public class SeasonPointsTests
+{
+    public SeasonPointsTests() => ScreenGoldenTests.LoadCompetitions();
+
+    private static StoredMatch M(string comp, int gf, int ga) => new() { Competition = comp, GoalsFor = gf, GoalsAgainst = ga };
+
+    [Fact]
+    public void LeagueAndEuropeArePointedApart()
+    {
+        var ms = new List<StoredMatch>
+        {
+            M("Ligat Ha'Al", 2, 0), M("Ligat Ha'Al", 1, 0), M("Ligat Ha'Al", 3, 1),
+            M("Europa League", 4, 0), M("EL Qualifiers", 1, 1), M("CL Qualifiers", 0, 1), M("Toto Cup", 0, 0), M("Super Cup", 2, 0),
+        };
+        var p = FMMatchData.Core.Tracker.TrackerBuilder.SeasonPoints(ms, null, null);
+        Assert.Equal((9, "Ligat Ha'Al", 2, "Europa League"), (p.League, p.LeagueName, p.Euro, p.EuroName));
+        Assert.Equal(10, FMMatchData.Core.Tracker.TrackerBuilder.SeasonPoints(ms, "Ligat Ha'Al", 10).League);
+    }
+}

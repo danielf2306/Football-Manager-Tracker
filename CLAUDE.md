@@ -1793,6 +1793,9 @@ insensitive key) — so the card, team page and report all find the meetings.
   (3 / 1 / 0, from its table row when there is one; PPG is the league's)
   and the UEFA competition proper's, UEFA's way (2 a win, 1 a draw;
   `isUefaProper` — never qualifiers), as a second pill ("2 UEL PTS").
+  The Tracker's Dashboard does the same (FM Match Data 0.34.15): Played /
+  W / D / L / Goals over every competitive match, and a "Points" row —
+  the league's and Europe's apart (`TrackerBuilder.SeasonPoints`).
 - **Moving matches between seasons** (`POST /api/matches/move { matchIds,
   seasonId }`, same save only; the competitions follow): Matches tab →
   Select → Move, for matches that landed in the old season before the new
