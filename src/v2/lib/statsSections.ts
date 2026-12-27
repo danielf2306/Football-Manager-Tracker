@@ -149,22 +149,32 @@ export function uefaShort(name: string | null | undefined): string | null {
   return 'UECL';
 }
 
+/** A UEFA competition proper's LEAGUE PHASE match: the phase runs September
+ *  to January, the knockouts (play-offs on) from February. Undated → counted. */
+export function isUefaLeaguePhase(m: SMatch): boolean {
+  if (!isUefaProper(m.competition)) return false;
+  const t = m.match_date ? Date.parse(m.match_date) : NaN;
+  if (Number.isNaN(t)) return true;
+  const month = new Date(t).getUTCMonth() + 1;
+  return month >= 7 || month === 1;
+}
+
 export type SeasonHero = Record & {
   /** The league's points (its table row when there is one), 3 / 1 / 0. */
   leaguePts: number;
-  /** The UEFA competition proper's points, UEFA's way: 2 a win, 1 a draw
-   *  (qualifiers don't count); null when we played none of it. */
+  /** The UEFA league phase's points, 3 / 1 / 0 — knockouts and qualifiers
+   *  don't count; null when we played no league-phase match. */
   euroPts: number | null;
   euroLabel: string | null;
 };
 
 /** The Summary hero: the record (W-D-L, goals, win %) over EVERY competitive
  *  match of the season — friendlies out — with the points kept apart: the
- *  league's (3 / 1 / 0, from its table row when given) and the European
- *  competition's (2 / 1 / 0). PPG stays the league's. */
+ *  league's (3 / 1 / 0, from its table row when given) and the UEFA league
+ *  phase's (3 / 1 / 0). PPG stays the league's. */
 export function seasonHero(league: Record, matches: SMatch[]): SeasonHero {
   const all = recordOf(matches.filter((m) => !/friendl/i.test(String(m.competition ?? ''))));
-  const eu = matches.filter((m) => isUefaProper(m.competition));
+  const eu = matches.filter(isUefaLeaguePhase);
   const euRec = recordOf(eu);
   const labels = [...new Set(eu.map((m) => uefaShort(m.competition)).filter((x): x is string => !!x))];
   return {
@@ -172,7 +182,7 @@ export function seasonHero(league: Record, matches: SMatch[]): SeasonHero {
     pts: league.pts,
     ppg: league.ppg,
     leaguePts: league.pts,
-    euroPts: eu.length ? euRec.w * 2 + euRec.d : null,
+    euroPts: eu.length ? euRec.w * 3 + euRec.d : null,
     euroLabel: eu.length ? labels.join('/') : null,
   };
 }

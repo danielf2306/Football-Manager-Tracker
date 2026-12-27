@@ -899,7 +899,7 @@ function SeasonSummaryTop({
           <>
             <Pill tone="w" title={deductionTitle ?? 'League points'}>{hero.leaguePts} PTS{deduction !== 0 ? '*' : ''}</Pill>
             {hero.euroPts != null && (
-              <Pill tone="accent" title="European points — 2 a win, 1 a draw">{hero.euroPts} {hero.euroLabel} PTS</Pill>
+              <Pill tone="accent" title="European league phase points — 3 a win, 1 a draw">{hero.euroPts} {hero.euroLabel} PTS</Pill>
             )}
             <Pill tone={verdict.gd >= 0 ? 'gold' : 'l'}>{verdict.gd >= 0 ? '+' : ''}{verdict.gd} GD</Pill>
             <Pill tone="accent">{verdict.ppg.toFixed(2)} PPG</Pill>
