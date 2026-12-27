@@ -131,6 +131,30 @@ export function seasonVerdict(matches: SMatch[], pos?: number | null): Verdict {
   return { ...recordOf(matches), form: formOf(matches, 5), pos: pos ?? null };
 }
 
+/** A UEFA competition proper — Champions / Europa / Conference League, its
+ *  league phase and knockouts — never its qualifiers (English or Hebrew). */
+export function isUefaProper(name: string | null | undefined): boolean {
+  const k = String(name ?? '').toLowerCase();
+  if (!k || k.includes('qualif') || k.includes('מוקדמות')) return false;
+  return k.includes('champions league') || k.includes('europa league') || k.includes('conference league')
+    || k.includes('ליגת האלופות') || k.includes('הליגה האירופית') || k.includes('קונפרנס');
+}
+
+/** The Summary hero's record: the league (its own table row when there is one)
+ *  plus the UEFA competition we play in — qualifiers, cups and friendlies stay
+ *  out. Points count 3 / 1 / 0 for the European matches. */
+export function withEurope(league: Record, matches: SMatch[]): Record {
+  const eu = recordOf(matches.filter((m) => isUefaProper(m.competition)));
+  if (eu.p === 0) return league;
+  const p = league.p + eu.p, w = league.w + eu.w, d = league.d + eu.d, l = league.l + eu.l;
+  const gf = league.gf + eu.gf, ga = league.ga + eu.ga, pts = league.pts + eu.pts;
+  return {
+    p, w, d, l, gf, ga, gd: gf - ga, pts,
+    ppg: p ? +(pts / p).toFixed(2) : 0,
+    winPct: p ? Math.round((w / p) * 100) : 0,
+  };
+}
+
 /* ── headline metrics (4-up) ──────────────────────────────────────────── */
 
 export type HeadlineMetric = { key: string; label: string; value: string; accent: boolean };

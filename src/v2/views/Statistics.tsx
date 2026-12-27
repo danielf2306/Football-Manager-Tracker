@@ -35,6 +35,7 @@ import {
 import { ClubCrest } from '../components/ClubCrest';
 import {
   seasonVerdict,
+  withEurope,
   headlineMetrics,
   summaryStandouts,
   recordOf,
@@ -857,9 +858,10 @@ function SeasonSummaryTop({
   // Prefer the freshest league-table row when we have one — it already
   // accounts for any point deduction (e.g. financial penalty).
   const tableRow = pickUserLeagueRow(leagueSnapshots ?? null, teamName ?? null);
-  const verdict = tableRow
+  const league = tableRow
     ? {
         ...fromMatches,
+        p: tableRow.matches_played,
         w: tableRow.wins,
         d: tableRow.draws,
         l: tableRow.losses,
@@ -871,6 +873,8 @@ function SeasonSummaryTop({
         winPct: tableRow.matches_played > 0 ? Math.round((tableRow.wins / tableRow.matches_played) * 100) : 0,
       }
     : fromMatches;
+  // The league + the UEFA competition we're in (no qualifiers, cups or friendlies).
+  const verdict = leagueName ? { ...league, ...withEurope(league, matches) } : league;
   const deduction = Number(tableRow?.points_deduction ?? 0);
   const reason = tableRow?.deduction_reason ?? null;
   const deductionTitle =
