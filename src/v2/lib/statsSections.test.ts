@@ -3,6 +3,8 @@ import {
   resultOf,
   normalizeMatches,
   recordOf,
+  withEurope,
+  isUefaProper,
   chronological,
   formOf,
   seasonVerdict,
@@ -150,5 +152,20 @@ describe('summaryStandouts', () => {
   it('drops the scorer tile when nobody has scored', () => {
     const out = summaryStandouts([M(0, 0)], []);
     expect(out.find((s) => s.to === 'playersCat')).toBeUndefined();
+  });
+});
+
+describe('withEurope', () => {
+  const m = (competition: string, gf: number, ga: number) => ({ competition, goals_for: gf, goals_against: ga });
+  it('adds the UEFA competition proper to the league record, not qualifiers or cups', () => {
+    const league = recordOf([m("Ligat Ha'Al", 2, 0), m("Ligat Ha'Al", 1, 0), m("Ligat Ha'Al", 3, 1)]);
+    const out = withEurope(league, [m('Europa League', 4, 0), m('EL Qualifiers', 1, 1), m('CL Qualifiers', 0, 1), m('Toto Cup', 0, 0), m('Super Cup', 2, 0)]);
+    expect([out.w, out.d, out.l, out.pts, out.gd, out.winPct]).toEqual([4, 0, 0, 12, 9, 100]);
+  });
+  it('knows the Hebrew names and leaves a league-only season alone', () => {
+    expect(isUefaProper('ליגת האלופות')).toBe(true);
+    expect(isUefaProper('מוקדמות ליגת האלופות')).toBe(false);
+    const league = recordOf([m('ליגת העל', 1, 0)]);
+    expect(withEurope(league, [m('גביע המדינה', 2, 0)])).toBe(league);
   });
 });
