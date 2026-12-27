@@ -27,6 +27,53 @@ namespace FMMatchData.Core.Tracker
                 .OrderBy(t => t.Competition, StringComparer.Ordinal).ThenBy(t => t.Group ?? "", StringComparer.Ordinal)
                 .ToList();
 
+        private static bool WithUs(StoredTable t, Ctx c) => t.Rows.Any(r => ClubKey.Same(r.Team, c.Club));
+        private static bool IsLeague(StoredTable t) => t.Group == null && Competitions.Uefa(t.Competition) == null;
+        private static bool IsPhase(StoredTable t) => t.Group == null && Competitions.Uefa(t.Competition) != null;
+        private static string TableName(StoredTable t) => t.Competition + (t.Group != null ? " · " + t.Group : "");
+
+        /// <summary>When a table was read, on this PC's clock ("12 Nov 14:22"); null when it wasn't kept.</summary>
+        internal static string? ReadTime(string? readAt, bool time = true) =>
+            readAt != null && DateTime.TryParse(readAt, Inv, System.Globalization.DateTimeStyles.RoundtripKind, out var d)
+                ? (d.Kind == DateTimeKind.Utc ? d.ToLocalTime() : d).ToString(time ? "d MMM HH:mm" : "d MMM", Inv) : null;
+
+        /// <summary>How much of a table was read: its own games played and when ("after 9 games · read 12 Nov 14:22").</summary>
+        private static string Covers(StoredTable t, bool time = true) =>
+            $"after {t.Played} game{(t.Played == 1 ? "" : "s")}" + (ReadTime(t.ReadAt, time) is { } at ? " · read " + at : "");
+
+        /// <summary>The Tables tab's card for one table: TableBlock as it is, its name and what it covers apart.</summary>
+        private static Block TableCard(StoredTable t, Ctx c)
+        {
+            var b = TableBlock(t, c.Club);
+            b.Slot = "tablecard"; b.Title = TableName(t); b.Source = Covers(t);
+            return b;
+        }
+
+        /// <summary>The FM screen that fills a table of this kind.</summary>
+        private static string ScreenFor(StoredTable t) =>
+            t.Group != null ? $"open {t.Competition}'s group stage in FM" : IsPhase(t) ? "open its table in FM" : "open the league table in FM";
+
+        /// <summary>
+        /// Tables the save holds from another season with none this season — the only competitions
+        /// known to be missing (nothing is read or guessed for it). One per competition (and group).
+        /// </summary>
+        private static List<StoredTable> NotReadThisSeason(Ctx c, Func<StoredTable, bool> keep)
+        {
+            var read = c.H.Tables.Where(t => t.SaveKey == c.SaveKey && t.Season == c.Season).Select(t => (t.Competition, t.Group)).ToHashSet();
+            return c.H.Tables.Where(t => t.SaveKey == c.SaveKey && t.Season != c.Season && keep(t) && !read.Contains((t.Competition, t.Group)))
+                .GroupBy(t => (t.Competition, t.Group)).Select(g => g.First())
+                .OrderBy(t => t.Competition, StringComparer.Ordinal).ThenBy(t => t.Group ?? "", StringComparer.Ordinal).ToList();
+        }
+
+        /// <summary>No table of this kind this season: a card per competition known to be missing, else one saying which screen to open.</summary>
+        private static void MissingCards(TrackerPage page, Ctx c, Func<StoredTable, bool> keep, string title, string sentence)
+        {
+            var known = NotReadThisSeason(c, keep);
+            if (known.Count == 0) { page.Blocks.Add(new Block { Kind = "note", Slot = "tablemissing", Title = title, Note = sentence }); return; }
+            foreach (var t in known)
+                page.Blocks.Add(new Block { Kind = "note", Slot = "tablemissing", Title = TableName(t), Note = $"No table read this season yet — {ScreenFor(t)}." });
+        }
+
         private static void TablesView(TrackerPage page, Ctx c, string view)
         {
             switch (view)
@@ -34,16 +81,16 @@ namespace FMMatchData.Core.Tracker
                 case "cups":
                 {
                     var groups = LatestTables(c, t => t.Group != null);
-                    if (groups.Count == 0) { page.Blocks.Add(Block.Note_("Cup groups", "No cup group read this season yet — open the Toto Cup's group stage in FM.")); return; }
+                    if (groups.Count == 0) { MissingCards(page, c, t => t.Group != null, "Cup groups", "No cup group read this season yet — open the Toto Cup's group stage in FM."); return; }
                     // Our group first.
-                    foreach (var t in groups.OrderByDescending(t => t.Rows.Any(r => ClubKey.Same(r.Team, c.Club)))) page.Blocks.Add(TableBlock(t, c.Club));
+                    foreach (var t in groups.OrderByDescending(t => WithUs(t, c))) page.Blocks.Add(TableCard(t, c));
                     return;
                 }
                 case "europe":
                 {
-                    var phases = LatestTables(c, t => t.Group == null && Competitions.Uefa(t.Competition) != null);
-                    if (phases.Count == 0) { page.Blocks.Add(Block.Note_("Europe", "No UEFA league phase read this season — open its table in FM.")); return; }
-                    foreach (var t in phases) page.Blocks.Add(TableBlock(t, c.Club));
+                    var phases = LatestTables(c, IsPhase);
+                    if (phases.Count == 0) { MissingCards(page, c, IsPhase, "Europe", "No UEFA league phase read this season — open its table in FM."); return; }
+                    foreach (var t in phases) page.Blocks.Add(TableCard(t, c));
                     return;
                 }
                 case "knockouts":
@@ -51,14 +98,31 @@ namespace FMMatchData.Core.Tracker
                     return;
                 default:
                 {
-                    var leagues = LatestTables(c, t => t.Group == null && Competitions.Uefa(t.Competition) == null);
-                    if (leagues.Count == 0) { page.Blocks.Add(Block.Note_("League", "No league table read this season yet — open the league table in FM.")); return; }
+                    var leagues = LatestTables(c, IsLeague);
+                    if (leagues.Count == 0) MissingCards(page, c, IsLeague, "League", "No league table read this season yet — open the league table in FM.");
                     // Ours first, then any other league table FM showed.
-                    foreach (var t in leagues.OrderByDescending(t => t.Rows.Any(r => ClubKey.Same(r.Team, c.Club)))) page.Blocks.Add(TableBlock(t, c.Club));
-                    LeaguePath(page, c, leagues.FirstOrDefault(t => t.Rows.Any(r => ClubKey.Same(r.Team, c.Club))));
+                    foreach (var t in leagues.OrderByDescending(t => WithUs(t, c))) page.Blocks.Add(TableCard(t, c));
+                    LeaguePath(page, c, leagues.FirstOrDefault(t => WithUs(t, c)));
+                    ReadList(page, c);
                     return;
                 }
             }
+        }
+
+        /// <summary>
+        /// "What was read this season": each table the save holds for the season (its latest read, with
+        /// the games it covers and the day it was read), then the ones known to be missing — said to be
+        /// missing, never shown as zero.
+        /// </summary>
+        private static void ReadList(TrackerPage page, Ctx c)
+        {
+            var read = LatestTables(c, _ => true);
+            var missing = NotReadThisSeason(c, _ => true);
+            if (read.Count == 0 && missing.Count == 0) return;
+            var lines = read.OrderByDescending(IsLeague).ThenByDescending(t => WithUs(t, c)).Select(t => new Line { Text = TableName(t), Sub = (ReadTime(t.ReadAt, false) is { } at ? $"read {at} · " : "") + $"after {t.Played} game{(t.Played == 1 ? "" : "s")}", Value = "table" })
+                .Concat(missing.Select(t => new Line { Text = TableName(t), Sub = "not read this season — " + ScreenFor(t), Value = "—", Tone = "muted" }));
+            var all = read.Count + missing.Count;
+            page.Blocks.Add(new Block { Kind = "lines", Slot = "readlist", Title = "What was read this season", Source = $"{all} competition{(all == 1 ? "" : "s")}", Lines = lines.ToList() });
         }
 
         /// <summary>Our place each time the table was read this season.</summary>
@@ -70,13 +134,15 @@ namespace FMMatchData.Core.Tracker
                 .Where(x => x.Row != null).GroupBy(x => x.Played).Select(g => g.First()).OrderBy(x => x.Played).ToList();
             if (reads.Count < 2) return;
             var size = Math.Max(1, league.Rows.Count);
-            page.Blocks.Add(Block.Bars_("Our place through the season", reads.Select(x => new Bar
+            var path = Block.Bars_("Our place through the season", reads.Select(x => new Bar
             {
                 Label = $"After {x.Played} games",
                 Value = $"{Standings.Ordinal(x.Row!.Position)} · {x.Row.Points} pts",
                 Fraction = (size - x.Row.Position + 1) / (double)size,
                 Tone = x.Row.Position == 1 ? "gold" : null,
-            })));
+            }));
+            path.Slot = "path"; path.Source = $"{reads.Count} reads";
+            page.Blocks.Add(path);
         }
 
         /// <summary>

@@ -274,6 +274,10 @@ namespace FMMatchData.Core.Tracker
         /// (Not played yet — the latest squad read). Source = the small label saying where it comes from.
         /// A player's page ("player:"): "performance" (his tiles — the whole save), "nomatches",
         /// "about", "seasons", "last", "stats" (FM's Player Stats numbers), "transfers", "injuries", "edit".
+        /// Tables → League / Cup groups / Europe: "tablecard" (a table; Title = the competition and group,
+        /// Source = what it covers — "after 9 games · read 12 Nov 14:22"), "path" (our place at each read;
+        /// Source = how many reads), "tablemissing" (a note: no table of that competition this season, and
+        /// the FM screen to open) and "readlist" (what was read this season, and what is known to be missing).
         /// </summary>
         public string? Slot;
         public string? Source;

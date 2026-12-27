@@ -59,7 +59,8 @@ public class TrackerTablesTests
     {
         var p = Page("tables");
         var table = p.Blocks.First(b => b.Kind == "table");
-        Assert.Contains("after 5 games", table.Title);
+        Assert.Equal("Ligat Ha'Al", table.Title);
+        Assert.Equal("after 5 games", table.Source);
         Assert.True(table.Rows[0].Us);
         var path = p.Blocks.Single(b => b.Kind == "bars").Bars;
         Assert.Equal(new[] { "3rd · 4 pts", "1st · 13 pts" }, path.Select(b => b.Value));
@@ -68,11 +69,45 @@ public class TrackerTablesTests
     [Fact]
     public void CupGroupsAndEurope()
     {
-        Assert.Equal("Toto Cup · Group B — after 2 games", Page("tables", view: "cups").Blocks.Single().Title);
+        var group = Page("tables", view: "cups").Blocks.Single();
+        Assert.Equal(("Toto Cup · Group B", "after 2 games", "tablecard"), (group.Title, group.Source, group.Slot));
         Assert.StartsWith("Champions League", Page("tables", view: "europe").Blocks.Single().Title);
         var empty = new History { Saves = Sample().Saves };
         empty.Matches.Add(M("a", Save, "2026-08-20", "Hapoel Haifa", 2, 0));
         Assert.Equal("note", Page("tables", view: "europe", h: empty).Blocks.Single().Kind);
+    }
+
+    [Fact]
+    public void ATableCardSaysWhatItCoversAndTheLeagueViewWhatWasRead()
+    {
+        var h = Sample();
+        h.Tables.Single(t => t.Competition == "Ligat Ha'Al" && t.Played == 5).ReadAt = "2026-11-12T14:22:00";
+        // Last season's tables: the only way a competition is known to be missing this season.
+        h.Tables.Add(new StoredTable { SaveKey = Save, Season = "2025/26", Competition = "Toto Cup", Group = "Group C", Played = 3 });
+        h.Tables.Add(new StoredTable { SaveKey = Save, Season = "2025/26", Competition = "Ligat Ha'Al", Played = 30 });
+        var p = TrackerBuilder.Build(h, Save, Club, "2026/27", "tables", null, "2026-10-01", null, Real);
+        var table = p.Blocks.Single(b => b.Slot == "tablecard");
+        Assert.Equal("after 5 games · read 12 Nov 14:22", table.Source);
+        // The columns stay TableBlock's.
+        Assert.Equal(new[] { "#", "Club", "P", "W", "D", "L", "GD", "Pts" }, table.Columns.Select(c => c.Title));
+        var path = p.Blocks.Single(b => b.Slot == "path");
+        Assert.Equal(("Our place through the season", "2 reads", "gold"), (path.Title, path.Source, path.Bars[1].Tone));
+        var read = p.Blocks.Single(b => b.Slot == "readlist");
+        Assert.Equal("4 competitions", read.Source);
+        Assert.Equal(new[] { "Ligat Ha'Al", "Champions League", "Toto Cup · Group B", "Toto Cup · Group C" }, read.Lines.Select(l => l.Text));
+        Assert.Equal("read 12 Nov · after 5 games", read.Lines[0].Sub);
+        Assert.Equal(("—", "not read this season — open Toto Cup's group stage in FM"), (read.Lines[3].Value, read.Lines[3].Sub));
+
+        // Nothing read of a kind: a card naming the competition when the save knows it, never an empty table.
+        var none = new History { Saves = Sample().Saves };
+        none.Tables.Add(new StoredTable { SaveKey = Save, Season = "2025/26", Competition = "Ligat Ha'Al", Played = 30 });
+        var league = TrackerBuilder.Build(none, Save, Club, "2026/27", "tables", null, "2026-10-01", null, Real);
+        var missing = league.Blocks.Single(b => b.Slot == "tablemissing");
+        Assert.Equal(("note", "Ligat Ha'Al"), (missing.Kind, missing.Title));
+        Assert.Contains("open the league table in FM", missing.Note);
+        Assert.DoesNotContain(league.Blocks, b => b.Kind == "table");
+        var cups = TrackerBuilder.Build(none, Save, Club, "2026/27", "tables", null, "2026-10-01", "cups", Real).Blocks.Single();
+        Assert.Equal(("Cup groups", "tablemissing"), (cups.Title, cups.Slot));
     }
 
     [Fact]
