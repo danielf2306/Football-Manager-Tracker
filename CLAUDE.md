@@ -1003,8 +1003,8 @@ insensitive key) — so the card, team page and report all find the meetings.
   list row with an `InjuryDescription`) — now only players the save knows
   (`Injuries.Ours`, 11+ known ids; `DropForeign` repairs once) — and the
   schedule — one listing OUR club as the opponent is another club's
-  (`Fixtures.Apply`). The user's call (0.23.16): tables (UEFA league
-  phase, cup groups) are stored whoever plays in them; a knockout tree
+  (`Fixtures.Apply`). The user's call (0.23.16): cup groups are stored
+  whoever plays in them (a UEFA league phase only with us in it, 0.34.14); a knockout tree
   only for a competition the club plays in — in the round, the stored
   tree, the cup's groups or a match of the season (`Standings.
   ApplyKnockout`).
@@ -1777,6 +1777,16 @@ insensitive key) — so the card, team page and report all find the meetings.
   VS CELTIC") — `StripLink` only knew a blob with no control marks. The name
   is the last part between the marks (`Bindings.PlainName`, the Bridge's
   `MatchPreview.StripLink`).
+- **UEFA tables only when we're in them** (FM Match Data 0.34.14): FM's
+  Champions League league phase was stored after a qualifier exit (0.23.16
+  kept "tables whoever plays in them"). A UEFA league-phase table without
+  our club is now skipped like our own league's — `importTableScreen`
+  (server.ts), `Standings.ApplyTable`; stored ones are taken out once
+  (repair "uefa-foreign", `Standings.DropForeignUefa`). Cup groups (Toto
+  Cup) are still kept whole. The Tracker's match page also shows each
+  side's shot conversion (goals ÷ shots, `TrackerBuilder.ShotConversion`);
+  the app fills `matches.shot_conversion` the same way wherever it is 0
+  (`fillShotConversions()` — boot, uploads, plugin batches, edits).
 - **Moving matches between seasons** (`POST /api/matches/move { matchIds,
   seasonId }`, same save only; the competitions follow): Matches tab →
   Select → Move, for matches that landed in the old season before the new

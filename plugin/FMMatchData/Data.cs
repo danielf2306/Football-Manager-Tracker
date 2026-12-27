@@ -97,6 +97,14 @@ namespace FMMatchData
                 repaired = true;
                 if (dropped.Count > 0) Plugin.Log.LogInfo($"Crests: ids forgotten for {string.Join(", ", dropped)} (taken from the club played next)");
             }
+            if (!History.Repairs.Contains("uefa-foreign"))
+            {
+                // Before 0.34.14 a UEFA league phase was stored even when we weren't in it.
+                var gone = Standings.DropForeignUefa(History);
+                History.Repairs.Add("uefa-foreign");
+                repaired = true;
+                if (gone > 0) Plugin.Log.LogInfo($"Tables: {gone} UEFA table(s) of a competition you're not in taken out");
+            }
             if (!History.Repairs.Contains("report-twins"))
             {
                 // Before 0.24.6 a report naming the opponent shorter than the whistle ("Ikhud

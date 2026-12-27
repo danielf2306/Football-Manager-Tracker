@@ -64,6 +64,27 @@ public class StandingsTests
     }
 
     [Fact]
+    public void AUefaLeaguePhaseWithoutUsIsNotKept()
+    {
+        var h = new History();
+        var r = Standings.ApplyTable(h, Save, "Hapoel Ironi Kiryat Shmona", Season, Tables("table-ucl-league-phase").Single(), "2027-01-30");
+        Assert.NotEqual("done", r.Status);
+        Assert.Empty(h.Tables);
+    }
+
+    [Fact]
+    public void StoredUefaTablesWithoutUsAreTakenOut()
+    {
+        var h = new History();
+        h.Saves.Add(new SaveInfo { Key = Save, Club = "Maccabi Haifa" });
+        Standings.ApplyTable(h, Save, "Maccabi Haifa", Season, Tables("table-ucl-league-phase").Single(), "2027-01-30");
+        h.Tables.Add(new StoredTable { SaveKey = "local-2", Season = Season, Competition = "Champions League", Played = 8, Rows = h.Tables[0].Rows });
+        h.Saves.Add(new SaveInfo { Key = "local-2", Club = "Hapoel Ironi Kiryat Shmona" });
+        Assert.Equal(1, Standings.DropForeignUefa(h));
+        Assert.Equal(Save, Assert.Single(h.Tables).SaveKey);
+    }
+
+    [Fact]
     public void TotoCupGroupsAreOneTableEach()
     {
         var h = new History();
@@ -152,5 +173,19 @@ public class CompetitionNameTests
         Assert.True(Competitions.IsCup("State Cup"));
         Assert.True(Competitions.IsCup("Toto Cup"));
         Assert.False(Competitions.IsCup("Ligat Ha'Al"));
+    }
+}
+
+/// <summary>0.34.14: the match page's shot conversion.</summary>
+public class ShotConversionTests
+{
+    [Fact]
+    public void ConversionIsGoalsOverShotsForEachSide()
+    {
+        var m = new StoredMatch { GoalsFor = 3, GoalsAgainst = 0, TeamStats = new TeamStatLines() };
+        m.TeamStats.Us["shots"] = 21; m.TeamStats.Them["shots"] = 6;
+        Assert.Equal(("14.3%", "0.0%"), FMMatchData.Core.Tracker.TrackerBuilder.ShotConversion(m));
+        m.TeamStats.Them.Remove("shots");
+        Assert.Equal(("14.3%", (string?)null), FMMatchData.Core.Tracker.TrackerBuilder.ShotConversion(m));
     }
 }

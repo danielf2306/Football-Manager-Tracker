@@ -12639,9 +12639,10 @@ async function importTableScreen(target: PluginTarget, table: LeagueTable, event
   const played = ourRow?.played ?? Math.max(...table.rows.map((r) => r.played));
 
   // Our own league's table without our club is an incomplete read — never
-  // saved (it would replace the good one on the home screen).
-  if (!tag && us && !ourRow) {
-    return { kind: 'league_table', status: 'skipped', reason: `${season?.team_name ?? 'our team'} isn't in this table — not saved` };
+  // saved (it would replace the good one on the home screen). A UEFA league
+  // phase without us is one we're not in (out in the qualifiers), never ours.
+  if (us && !ourRow) {
+    return { kind: 'league_table', status: 'skipped', reason: `${season?.team_name ?? 'our team'} isn't in this ${tag ? `${tag} table` : 'table'} — not saved` };
   }
 
   // Already saved for this point of the season: the same table is
