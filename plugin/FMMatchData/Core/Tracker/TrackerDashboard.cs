@@ -67,7 +67,7 @@ namespace FMMatchData.Core.Tracker
             {
                 var points = new Block { Kind = "tiles", Title = "Points" };
                 if (pts.League != null) points.Tiles.Add(new Tile { Label = pts.LeagueName ?? "League", Value = pts.League.Value.ToString(Inv), Sub = "3 a win, 1 a draw", Tone = "gold" });
-                if (pts.Euro != null) points.Tiles.Add(new Tile { Label = pts.EuroName ?? "Europe", Value = pts.Euro.Value.ToString(Inv), Sub = "2 a win, 1 a draw (UEFA)", Tone = "pos" });
+                if (pts.Euro != null) points.Tiles.Add(new Tile { Label = pts.EuroName ?? "Europe", Value = pts.Euro.Value.ToString(Inv), Sub = "league phase · 3 a win", Tone = "pos" });
                 page.Blocks.Add(points);
             }
             if (ms.Count > 0) page.Blocks.Add(new Block { Kind = "form", Title = "Form", Form = string.Concat(ms.TakeLast(10).Select(ResultOf)) });
@@ -302,7 +302,7 @@ namespace FMMatchData.Core.Tracker
 
         /// <summary>The season's points as the app's "Season so far" counts them (seasonHero): the
         /// league's — its table row when there is one, else 3 / 1 / 0 over its matches — and the UEFA
-        /// competition proper's, UEFA's way (2 a win, 1 a draw; qualifiers out). The league is the
+        /// competition's league phase (3 / 1 / 0; September – January — knockouts and qualifiers out). The league is the
         /// table's competition, else the one most played that is no cup, UEFA round or friendly.</summary>
         public static (int? League, string? LeagueName, int? Euro, string? EuroName) SeasonPoints(IReadOnlyList<StoredMatch> ms, string? leagueName, int? tablePoints)
         {
@@ -318,11 +318,15 @@ namespace FMMatchData.Core.Tracker
                 var lm = ms.Where(m => m.Competition == name).ToList();
                 if (lm.Count > 0) league = lm.Sum(m => R(m) == "W" ? 3 : R(m) == "D" ? 1 : 0);
             }
-            var eu = ms.Where(m => Competitions.Uefa(m.Competition) != null).ToList();
-            int? euro = eu.Count > 0 ? eu.Sum(m => R(m) == "W" ? 2 : R(m) == "D" ? 1 : 0) : null;
+            // the UEFA LEAGUE PHASE only (September – January; knockouts from February), 3 / 1 / 0
+            var eu = ms.Where(m => Competitions.Uefa(m.Competition) != null && LeaguePhase(m.Date)).ToList();
+            int? euro = eu.Count > 0 ? eu.Sum(m => R(m) == "W" ? 3 : R(m) == "D" ? 1 : 0) : null;
             var euroName = eu.Count > 0 ? string.Join(" / ", eu.Select(m => Competitions.Uefa(m.Competition)!).Distinct()) : null;
             return (league, league != null ? name : null, euro, euroName);
         }
+
+        private static bool LeaguePhase(string? date) =>
+            date == null || date.Length < 7 || !int.TryParse(date.Substring(5, 2), out var mo) || mo >= 7 || mo == 1;
 
         /// <summary>Each side's goals ÷ shots as "14.3%" — null where its shots aren't known (or are 0).</summary>
         public static (string? Us, string? Them) ShotConversion(StoredMatch m)

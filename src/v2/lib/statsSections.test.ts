@@ -156,13 +156,14 @@ describe('summaryStandouts', () => {
 });
 
 describe('seasonHero', () => {
-  const m = (competition: string, gf: number, ga: number) => ({ competition, goals_for: gf, goals_against: ga });
+  const m = (competition: string, gf: number, ga: number, match_date: string | null = null) => ({ competition, goals_for: gf, goals_against: ga, match_date });
   it('records every competitive match and keeps league / European points apart', () => {
     const lg = [m("Ligat Ha'Al", 2, 0), m("Ligat Ha'Al", 1, 0), m("Ligat Ha'Al", 3, 1)];
-    const rest = [m('Europa League', 4, 0), m('EL Qualifiers', 1, 1), m('CL Qualifiers', 0, 1), m('Toto Cup', 0, 0), m('Super Cup', 2, 0), m('Friendly', 3, 0)];
+    const rest = [m('Europa League', 4, 0, '2027-09-23'), m('Europa League', 1, 1, '2027-10-07'), m('Europa League', 2, 0, '2028-02-15'), m('EL Qualifiers', 1, 1), m('CL Qualifiers', 0, 1), m('Toto Cup', 0, 0), m('Super Cup', 2, 0), m('Friendly', 3, 0)];
     const out = seasonHero(recordOf(lg), [...lg, ...rest]);
-    expect([out.w, out.d, out.l]).toEqual([5, 2, 1]);
-    expect([out.leaguePts, out.euroPts, out.euroLabel, out.pts]).toEqual([9, 2, 'UEL', 9]);
+    expect([out.w, out.d, out.l]).toEqual([6, 3, 1]);
+    // league phase only: the February knockout tie doesn't count — 3 + 1
+    expect([out.leaguePts, out.euroPts, out.euroLabel, out.pts]).toEqual([9, 4, 'UEL', 9]);
   });
   it('knows the Hebrew names; no European matches → no European points', () => {
     expect(isUefaProper('ליגת האלופות')).toBe(true);

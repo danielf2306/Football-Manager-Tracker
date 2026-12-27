@@ -190,12 +190,12 @@ public class ShotConversionTests
     }
 }
 
-/// <summary>0.34.15: the Dashboard's points — league 3/1/0, Europe 2/1 (qualifiers out).</summary>
+/// <summary>0.34.15: the Dashboard's points — league 3/1/0, Europe's league phase 3/1 (knockouts, qualifiers out).</summary>
 public class SeasonPointsTests
 {
     public SeasonPointsTests() => ScreenGoldenTests.LoadCompetitions();
 
-    private static StoredMatch M(string comp, int gf, int ga) => new() { Competition = comp, GoalsFor = gf, GoalsAgainst = ga };
+    private static StoredMatch M(string comp, int gf, int ga, string? date = null) => new() { Competition = comp, GoalsFor = gf, GoalsAgainst = ga, Date = date };
 
     [Fact]
     public void LeagueAndEuropeArePointedApart()
@@ -203,10 +203,10 @@ public class SeasonPointsTests
         var ms = new List<StoredMatch>
         {
             M("Ligat Ha'Al", 2, 0), M("Ligat Ha'Al", 1, 0), M("Ligat Ha'Al", 3, 1),
-            M("Europa League", 4, 0), M("EL Qualifiers", 1, 1), M("CL Qualifiers", 0, 1), M("Toto Cup", 0, 0), M("Super Cup", 2, 0),
+            M("Europa League", 4, 0, "2027-09-23"), M("Europa League", 1, 1, "2027-10-07"), M("Europa League", 2, 0, "2028-02-15"), M("EL Qualifiers", 1, 1), M("CL Qualifiers", 0, 1), M("Toto Cup", 0, 0), M("Super Cup", 2, 0),
         };
         var p = FMMatchData.Core.Tracker.TrackerBuilder.SeasonPoints(ms, null, null);
-        Assert.Equal((9, "Ligat Ha'Al", 2, "Europa League"), (p.League, p.LeagueName, p.Euro, p.EuroName));
+        Assert.Equal((9, "Ligat Ha'Al", 4, "Europa League"), (p.League, p.LeagueName, p.Euro, p.EuroName));
         Assert.Equal(10, FMMatchData.Core.Tracker.TrackerBuilder.SeasonPoints(ms, "Ligat Ha'Al", 10).League);
     }
 }
