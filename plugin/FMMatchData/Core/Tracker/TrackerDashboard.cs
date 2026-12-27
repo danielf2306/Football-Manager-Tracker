@@ -278,7 +278,24 @@ namespace FMMatchData.Core.Tracker
                     Away = home ? V(hasThem, them) : V(hasUs, us),
                     HomeShare = hasUs && hasThem && h + a > 0 ? h / (h + a) : null,
                 };
+                // 0.34.14: the match page's shot conversion (goals ÷ shots), worked out — FM shows none.
+                if (all && key == "shotsOnTarget" && ShotConversion(m) is var (cu, ct) && (cu != null || ct != null))
+                    yield return new CardStat
+                    {
+                        Label = "Conversion",
+                        Home = (home ? cu : ct) ?? "—",
+                        Away = (home ? ct : cu) ?? "—",
+                    };
             }
+        }
+
+        /// <summary>Each side's goals ÷ shots as "14.3%" — null where its shots aren't known (or are 0).</summary>
+        public static (string? Us, string? Them) ShotConversion(StoredMatch m)
+        {
+            if (m.TeamStats == null) return (null, null);
+            static string? Pct(int goals, Dictionary<string, double> side) =>
+                side.TryGetValue("shots", out var shots) && shots > 0 && goals <= shots ? F1(goals * 100.0 / shots) + "%" : null;
+            return (Pct(m.GoalsFor, m.TeamStats.Us), Pct(m.GoalsAgainst, m.TeamStats.Them));
         }
 
         /// <summary>Their scorers for the card: the goal list with minutes when there is one, else the

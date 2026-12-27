@@ -86,8 +86,9 @@ namespace FMMatchData.Core
             var uefa = Competitions.Uefa(t.Competition);
             var competition = uefa ?? Competitions.Normalize((t.Competition ?? "").Trim());
             if (competition.Length == 0) return new StandingsResult { Log = "a table with no competition name — not saved" };
-            // Our own league's table without our club is an incomplete read; another league's isn't ours.
-            if (uefa == null && ourRow == null)
+            // Our own league's table without our club is an incomplete read; another league's isn't
+            // ours; a UEFA league phase without us is one we're not in (out in the qualifiers) — 0.34.14.
+            if (ourRow == null)
                 return new StandingsResult { Log = $"{competition}: {(club.Length > 0 ? club : "your club")} isn't in this table — not saved" };
             var at = ourRow?.Played ?? t.Rows.Max(r => r.Played);
             var mine = h.Tables.Where(x => x.SaveKey == saveKey && x.Season == season && x.Competition == competition && x.Group == null).ToList();
@@ -114,6 +115,22 @@ namespace FMMatchData.Core
             if (ourRow != null) done.Toasts.Add(TableToast(competition, ourRow, previous));
             else done.Toasts.Add(($"{competition} table saved", $"After {at} games", "pos"));
             return done;
+        }
+
+        /// <summary>0.34.14 repair: UEFA league-phase tables stored without the save's club (before,
+        /// one was kept whoever played in it — the Champions League after a qualifier exit).
+        /// The save's clubs are its own club + the clubs of its matches that season.</summary>
+        public static int DropForeignUefa(History h)
+        {
+            var gone = h.Tables.Where(t => t.Group == null && Competitions.Uefa(t.Competition) != null && !t.Rows.Any(r =>
+            {
+                var clubs = h.Matches.Where(m => m.SaveKey == t.SaveKey && m.Season == t.Season).Select(m => m.Club)
+                    .Concat(h.Saves.Where(x => x.Key == t.SaveKey).Select(x => x.Club))
+                    .Where(c => !string.IsNullOrWhiteSpace(c));
+                return clubs.Any(c => ClubKey.Same(r.Team, c));
+            })).ToList();
+            foreach (var t in gone) h.Tables.Remove(t);
+            return gone.Count;
         }
 
         public static StandingsResult ApplyKnockout(History h, string saveKey, string club, string? season, KnockoutRound round)
