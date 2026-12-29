@@ -71,6 +71,17 @@ namespace FMMatchData.Core.Tracker
     }
 
     /// <summary>
+    /// One two-sided number of a "split" block: ours and theirs as text ("—" when unknown) and, when both
+    /// are known and not both zero, our share of the two (0–1) for the bar.
+    /// </summary>
+    public sealed class SplitBar
+    {
+        public string Label = "";
+        public string Us = "—", Them = "—";
+        public double? Share;
+    }
+
+    /// <summary>
     /// One country on the world map: its marker's place (0–1 of the map) and what a click opens.
     /// With an Iso the country itself is painted — its picture laid over Box, Shade strong;
     /// without one (a small state the outlines don't draw) it is a dot.
@@ -192,7 +203,7 @@ namespace FMMatchData.Core.Tracker
     /// <summary>
     /// One block of a page. Kind: "tiles" (KPI tiles), "lines" (a titled list),
     /// "table" (columns + rows), "form" (a W/D/L strip, Form = "WWDLW…"), "note" (a sentence),
-    /// "bars" (a list of horizontal bars), "edit" (a form: Fields + Actions, which send the fields).
+    /// "bars" (a list of horizontal bars), "split" (us – them bars), "edit" (a form: Fields + Actions, which send the fields).
     /// The Dashboard's own: "matchcards" (Cards, side by side), "snapshot" (Title = the competition,
     /// Tiles = position / points, Form = the last results, newest last) and "link" (Note = the
     /// text, Open = "view:&lt;tab&gt;/&lt;section&gt;" — a quiet link to another section).
@@ -261,6 +272,8 @@ namespace FMMatchData.Core.Tracker
         public List<Column> Columns = new();
         public List<TableRowView> Rows = new();
         public List<Bar> Bars = new();
+        /// <summary>Kind "split": us – them numbers, each drawn as a bar in two shades between its two values.</summary>
+        public List<SplitBar> Splits = new();
         /// <summary>
         /// The match report's section a block belongs to — "overview", "players", "advanced", "facts",
         /// "edit" — or null for a block that is always drawn. Only the report page sets it.
@@ -283,6 +296,8 @@ namespace FMMatchData.Core.Tracker
         /// Tables → Knockouts: "tree" (a competition: Note = our cup run or empty, Source = "4 rounds read ·
         /// 1 to play"), followed by its "treeround" blocks (one per round, drawn inside its card), and
         /// "treelist" (every tree of the season: the rounds read, and the competitions with none).
+        /// Stats → Match analysis / Playing style: "keytiles" (the season's figures in one row), then cards —
+        /// "statmain" and "statside" (beside it on a wide window); Source = the matches behind the card, Note = its caption.
         /// </summary>
         public string? Slot;
         public string? Source;

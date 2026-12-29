@@ -76,6 +76,8 @@ namespace FMMatchData
         private static bool _profile;
         /// <summary>The Tables tab (League / Cup groups / Europe / Knockouts): cards on the same plum.</summary>
         private static bool _tables;
+        /// <summary>Stats → Match analysis / Playing style: cards on the same plum (the tab's other sections keep their look).</summary>
+        private static bool _stats;
         /// <summary>
         /// Back to the same place in All matches (in memory only). _origin: the list a report was opened
         /// from, while that report (or a page opened on top of it) is shown. _restore: the same, once
@@ -462,7 +464,8 @@ namespace FMMatchData
             _roster = !page.Detail && page.Blocks.Any(b => b.Slot == "roster");
             _profile = page.Detail && !report && open != null && open.StartsWith("player:", StringComparison.Ordinal);
             _tables = !page.Detail && page.Tab == "tables";
-            _dash = _matchList || report || _roster || _profile || _tables || (!page.Detail && page.Tab == "home" && page.View == Tabs.Views["home"][0].Id);
+            _stats = !page.Detail && page.Tab == "stats" && page.View is "analysis" or "style";
+            _dash = _matchList || report || _roster || _profile || _tables || _stats || (!page.Detail && page.Tab == "home" && page.View == Tabs.Views["home"][0].Id);
             if (page.Detail) _picker = null;
 
             // Header: the club's crest and name (or what the page opened), the Save and Season selectors, Back / Close.
@@ -611,8 +614,8 @@ namespace FMMatchData
                 GameUi.Enum(views, "flexWrap", "Wrap", 1); // Wrap
                 GameUi.Pad(views, 6, 18);
                 GameUi.Shrink(views, 0);
-                if ((_matchList || _roster || _tables)) GameUi.Bg(views, Plum);
-                GameUi.BorderBottom(views, 1, (_matchList || _roster || _tables) ? PlumLine : Panel);
+                if ((_matchList || _roster || _tables || _stats)) GameUi.Bg(views, Plum);
+                GameUi.BorderBottom(views, 1, (_matchList || _roster || _tables || _stats) ? PlumLine : Panel);
                 foreach (var (id, label) in page.Views)
                 {
                     var active = id == page.View;
@@ -622,8 +625,8 @@ namespace FMMatchData
                     GameUi.Px(chip, "marginRight", 6);
                     GameUi.Px(chip, "marginTop", 2);
                     GameUi.Px(chip, "marginBottom", 2);
-                    GameUi.Border(chip, 1, (_matchList || _roster || _tables) ? (active ? PlumAccent : PlumLine) : active ? Tones.Accent : Panel);
-                    if (active) GameUi.Bg(chip, (_matchList || _roster || _tables) ? PlumAccent : Tones.Accent, (_matchList || _roster || _tables) ? 0.22f : 0.18f);
+                    GameUi.Border(chip, 1, (_matchList || _roster || _tables || _stats) ? (active ? PlumAccent : PlumLine) : active ? Tones.Accent : Panel);
+                    if (active) GameUi.Bg(chip, (_matchList || _roster || _tables || _stats) ? PlumAccent : Tones.Accent, (_matchList || _roster || _tables || _stats) ? 0.22f : 0.18f);
                     GameUi.Add(chip, Text(label, 12, active ? Tones.Ink : Tones.Muted, active, "sitext label-sm content-no-wrap"));
                     GameUi.Add(views, chip);
                 }
@@ -647,6 +650,7 @@ namespace FMMatchData
             else if (_roster) Roster(body, page);
             else if (_profile) Profile(body, page);
             else if (_tables) TablesPage(body, page);
+            else if (_stats) StatsPage(body, page);
             else foreach (var b in page.Blocks) DrawBlock(body, b);
             // A return meant for another list (or a page without one) is dropped, never applied elsewhere.
             if (_restore != null && !_matchList && !_roster) { _restore = null; _returned = null; }
@@ -1543,15 +1547,16 @@ namespace FMMatchData
         }
 
         /// <summary>A roster card's head: its name on the left, where its rows come from on the right (wrapping under).</summary>
-        private static object CardHead(string title, string? source)
+        private static object CardHead(string title, string? source, bool wrap = false)
         {
             var head = GameUi.El();
             GameUi.Row(head); GameUi.Center(head); GameUi.SpaceBetween(head);
             GameUi.Enum(head, "flexWrap", "Wrap", 1);
             GameUi.Pad(head, 10, 14);
             GameUi.BorderBottom(head, 1, PlumLine);
-            var name = Text(title, 16, Tones.Ink, true, "sitext thematic-md content-no-wrap");
+            var name = Text(title, 16, Tones.Ink, true, wrap ? "sitext thematic-md" : "sitext thematic-md content-no-wrap");
             GameUi.Px(name, "marginRight", 12);
+            if (wrap) { GameUi.Wrap(name); GameUi.Shrink(name, 1); }
             GameUi.Add(head, name);
             if (!string.IsNullOrEmpty(source))
             {
@@ -1834,12 +1839,12 @@ namespace FMMatchData
         /// A card of lines. Facts: a label and its value (About him). Otherwise: a line's text over its
         /// sub, its value on the right in its tone, an arrow when it opens something.
         /// </summary>
-        private static object LinesCard(Block b, string title, string? source, bool facts)
+        private static object LinesCard(Block b, string title, string? source, bool facts, bool wrapTitle = false)
         {
             var card = PlumCardEl();
             GameUi.Px(card, "marginTop", 10);
             GameUi.Enum(card, "overflow", "Overflow", 1);
-            GameUi.Add(card, CardHead(title, source));
+            GameUi.Add(card, CardHead(title, source, wrapTitle));
             for (var n = 0; n < b.Lines.Count; n++)
             {
                 var l = b.Lines[n];
@@ -2173,7 +2178,7 @@ namespace FMMatchData
         {
             var card = PlumCardEl();
             GameUi.Px(card, "marginTop", 10);
-            GameUi.Add(card, CardHead(b.Title, "not read"));
+            GameUi.Add(card, CardHead(b.Title, b.Source ?? "not read", true));
             var note = Text(b.Note, 13, Tones.Muted);
             GameUi.Wrap(note);
             GameUi.Pad(note, 16, 14);
@@ -2181,12 +2186,15 @@ namespace FMMatchData
             return card;
         }
 
-        /// <summary>Our place at each read of the league table: one line per read, gold while first.</summary>
-        private static object PathCard(Block b)
+        /// <summary>
+        /// A card of bars: a label, how full, the value (our place at each read of the league table — gold
+        /// while first —, the goals by band, the common scores). A bar with no tone takes <paramref name="fill"/>.
+        /// </summary>
+        private static object BarsCard(Block b, uint fill)
         {
             var card = PlumCardEl();
             GameUi.Px(card, "marginTop", 10);
-            GameUi.Add(card, CardHead(b.Title, b.Source));
+            GameUi.Add(card, CardHead(b.Title, b.Source, true));
             var list = GameUi.El();
             GameUi.Pad(list, 8, 14);
             foreach (var bar in b.Bars)
@@ -2207,11 +2215,11 @@ namespace FMMatchData
                 var fraction = (float)Math.Max(0, Math.Min(1, bar.Fraction));
                 if (fraction > 0)
                 {
-                    var fill = GameUi.El();
-                    GameUi.Grow(fill, fraction);
-                    GameUi.Radius(fill, 4);
-                    GameUi.Bg(fill, bar.Tone != null ? Tones.Of(bar.Tone) : Tones.Accent, 0.85f);
-                    GameUi.Add(track, fill);
+                    var full = GameUi.El();
+                    GameUi.Grow(full, fraction);
+                    GameUi.Radius(full, 4);
+                    GameUi.Bg(full, bar.Tone != null ? Tones.Of(bar.Tone) : fill, 0.85f);
+                    GameUi.Add(track, full);
                 }
                 if (fraction < 1)
                 {
@@ -2222,12 +2230,27 @@ namespace FMMatchData
                 GameUi.Add(row, track);
                 var value = Text(bar.Value, 13, bar.Tone != null ? Tones.Of(bar.Tone) : Tones.Ink, true, "sitext label-md content-no-wrap");
                 GameUi.Px(value, "marginLeft", 12);
+                // Short values share a width, so the bars end on one line.
+                GameUi.Px(value, "minWidth", 48);
+                GameUi.Enum(value, "unityTextAlign", "UnityEngine.TextAnchor", 5); // MiddleRight
                 GameUi.Shrink(value, 0);
                 GameUi.Add(row, value);
                 GameUi.Add(list, row);
             }
             GameUi.Add(card, list);
+            Caption(card, b.Note);
             return card;
+        }
+
+        /// <summary>A card's own caption under its rows — nothing when it has none.</summary>
+        private static void Caption(object card, string note)
+        {
+            if (note.Length == 0) return;
+            var text = Text(note, 11, Tones.Muted, false, "sitext label-sm");
+            GameUi.Wrap(text);
+            GameUi.Px(text, "marginLeft", 14); GameUi.Px(text, "marginRight", 14);
+            GameUi.Px(text, "marginTop", 2); GameUi.Px(text, "marginBottom", 12);
+            GameUi.Add(card, text);
         }
 
         /// <summary>A knockout competition: our cup run on the opening line, then a block per round, as the builder ordered them.</summary>
@@ -2310,7 +2333,7 @@ namespace FMMatchData
             {
                 "tablecard" => TableCard(b),
                 "tablemissing" => MissingCard(b),
-                "path" => PathCard(b),
+                "path" => BarsCard(b, Tones.Accent),
                 "readlist" or "treelist" => LinesCard(b, b.Title, b.Source, false),
                 // A tree's rounds are the blocks that follow it, up to the next one that isn't a round.
                 "tree" => TreeCard(b, page.Blocks.Skip(page.Blocks.IndexOf(b) + 1).TakeWhile(x => x.Slot == "treeround")),
@@ -2318,47 +2341,171 @@ namespace FMMatchData
             };
             var side = page.Blocks.Where(b => b.Slot is "path" or "readlist" or "treelist").ToList();
             var main = page.Blocks.Where(b => b.Slot is "tablecard" or "tablemissing" or "tree").ToList();
+            Columns(body, main.Select(b => Card(b)!), side.Select(b => Card(b)!));
+            // Anything else the builder put on the page is drawn as it always was.
+            foreach (var b in page.Blocks.Where(b => b.Slot is not ("tablecard" or "tablemissing" or "path" or "readlist" or "tree" or "treeround" or "treelist"))) DrawBlock(body, b);
+        }
+
+        /// <summary>
+        /// A page's cards. With side cards: the main ones on the left and the side ones beside them — below
+        /// them once the window is too narrow for both. Without: two side by side where there is room.
+        /// </summary>
+        private static void Columns(object body, IEnumerable<object> main, IEnumerable<object> side)
+        {
             const float Gap = 14;
             var cols = GameUi.El();
             GameUi.Row(cols);
             GameUi.Enum(cols, "flexWrap", "Wrap", 1);
             GameUi.Enum(cols, "alignItems", "Align", 1); // FlexStart
             GameUi.Px(cols, "marginRight", -Gap);
-            if (side.Count > 0)
+            void Cell(object el, float basis, float grow)
             {
-                // League: the tables, with our path and what was read beside them; Knockouts: the trees, with
-                // the list of them — below them once the window is too narrow for both (the main cards first).
-                var left = GameUi.El();
-                GameUi.Px(left, "flexBasis", 520);
-                GameUi.Grow(left, 3); GameUi.Shrink(left, 1);
-                GameUi.Px(left, "minWidth", 0);
-                GameUi.Px(left, "marginRight", Gap);
-                foreach (var b in main) GameUi.Add(left, Card(b)!);
-                if (main.Count > 0) GameUi.Add(cols, left);
-                var rail = GameUi.El();
-                GameUi.Px(rail, "flexBasis", 290);
-                GameUi.Grow(rail, 1); GameUi.Shrink(rail, 1);
-                GameUi.Px(rail, "minWidth", 0);
-                GameUi.Px(rail, "marginRight", Gap);
-                foreach (var b in side) GameUi.Add(rail, Card(b)!);
-                GameUi.Add(cols, rail);
+                GameUi.Px(el, "flexBasis", basis);
+                GameUi.Grow(el, grow); GameUi.Shrink(el, 1);
+                GameUi.Px(el, "minWidth", 0);
+                GameUi.Px(el, "marginRight", Gap);
+                GameUi.Add(cols, el);
             }
-            else
+            object Column(List<object> cards)
             {
-                // Cup groups / Europe: a card per table, two side by side where the window has room.
-                foreach (var b in main)
-                {
-                    var card = Card(b)!;
-                    GameUi.Px(card, "flexBasis", 440);
-                    GameUi.Grow(card, 1); GameUi.Shrink(card, 1);
-                    GameUi.Px(card, "minWidth", 0);
-                    GameUi.Px(card, "marginRight", Gap);
-                    GameUi.Add(cols, card);
-                }
+                var col = GameUi.El();
+                foreach (var card in cards) GameUi.Add(col, card);
+                return col;
             }
+            var left = main.ToList(); var right = side.ToList();
+            if (right.Count > 0)
+            {
+                if (left.Count > 0) Cell(Column(left), 520, 3);
+                Cell(Column(right), 290, 1);
+            }
+            // In a column of its own: a wrapping row can drop the top margin of what sits right in it.
+            else foreach (var card in left) Cell(Column(new List<object> { card }), 440, 1);
             GameUi.Add(body, cols);
-            // Anything else the builder put on the page is drawn as it always was.
-            foreach (var b in page.Blocks.Where(b => b.Slot is not ("tablecard" or "tablemissing" or "path" or "readlist" or "tree" or "treeround" or "treelist"))) DrawBlock(body, b);
+        }
+
+        // ── Stats: Match analysis / Playing style ───────────────────────
+
+        /// <summary>Is the window too narrow for a page's two columns? (Tiles go two to a row, split bars under their label.)</summary>
+        private static bool Narrow => _panelWidth < 820;
+
+        /// <summary>The page's figures in one row of cards — two to a row on a narrow window.</summary>
+        private static void TileStrip(object body, Block b)
+        {
+            const float Gap = 10;
+            var strip = GameUi.El();
+            GameUi.Row(strip);
+            GameUi.Enum(strip, "flexWrap", "Wrap", 1);
+            GameUi.Px(strip, "marginRight", -Gap);
+            foreach (var t in b.Tiles)
+            {
+                var tile = PlumCardEl();
+                GameUi.Pad(tile, 10, 14);
+                // Narrow: a little under half the page, so two fit and a third never does.
+                GameUi.Px(tile, "flexBasis", Narrow ? (_panelWidth - 44) / 2 - 30 : 150);
+                GameUi.Grow(tile, 1); GameUi.Shrink(tile, 1);
+                GameUi.Px(tile, "minWidth", 0);
+                GameUi.Px(tile, "marginRight", Gap); GameUi.Px(tile, "marginTop", Gap);
+                GameUi.Add(tile, Text(t.Value, 22, t.Tone != null ? Tones.Of(t.Tone) : Tones.Ink, true, "sitext thematic-lg content-no-wrap"));
+                GameUi.Add(tile, Text(t.Label.ToUpperInvariant(), 10, Tones.Muted, true, "sitext label-sm content-no-wrap"));
+                if (!string.IsNullOrEmpty(t.Sub))
+                {
+                    var sub = Text(t.Sub!, 11, Tones.Muted, false, "sitext label-sm");
+                    GameUi.Wrap(sub);
+                    GameUi.Add(tile, sub);
+                }
+                GameUi.Add(strip, tile);
+            }
+            GameUi.Add(body, strip);
+        }
+
+        /// <summary>Us – them numbers as bars in two shades, both values printed either side; two columns of them on a wide window.</summary>
+        private static object SplitCard(Block b)
+        {
+            var card = PlumCardEl();
+            GameUi.Px(card, "marginTop", 10);
+            GameUi.Enum(card, "overflow", "Overflow", 1);
+            GameUi.Add(card, CardHead(b.Title, b.Source, true));
+            var body = GameUi.El();
+            GameUi.Row(body);
+            GameUi.Pad(body, 8, 14);
+            var count = _panelWidth >= 980 ? 2 : 1; // two only where each bar still has room to read
+            for (var c = 0; c < count; c++)
+            {
+                var col = GameUi.El();
+                GameUi.Px(col, "flexBasis", 0); GameUi.Px(col, "minWidth", 0);
+                GameUi.Grow(col, 1); GameUi.Shrink(col, 1);
+                if (c > 0) GameUi.Px(col, "marginLeft", 24);
+                for (var i = c; i < b.Splits.Count; i += count) GameUi.Add(col, SplitRow(b.Splits[i]));
+                GameUi.Add(body, col);
+            }
+            GameUi.Add(card, body);
+            Caption(card, b.Note);
+            return card;
+        }
+
+        /// <summary>One us – them number. With no share to draw (theirs unknown, or both zero) the track stays empty.</summary>
+        private static object SplitRow(SplitBar x)
+        {
+            var label = Text(x.Label, 13, Tones.Ink, false, "sitext label-md");
+            GameUi.Wrap(label);
+            var line = GameUi.El();
+            GameUi.Row(line); GameUi.Center(line);
+            object Value(string v, uint colour, bool right)
+            {
+                var t = Text(v, 13, colour, true, "sitext label-md content-no-wrap");
+                GameUi.Px(t, "width", 52); GameUi.Shrink(t, 0);
+                GameUi.Enum(t, "unityTextAlign", "UnityEngine.TextAnchor", right ? 5 : 3); // MiddleRight / MiddleLeft
+                return t;
+            }
+            var track = GameUi.El();
+            GameUi.Row(track);
+            GameUi.Px(track, "flexBasis", 40); GameUi.Px(track, "minWidth", 0);
+            GameUi.Grow(track, 1); GameUi.Shrink(track, 1);
+            GameUi.Px(track, "height", 8);
+            GameUi.Px(track, "marginLeft", 8); GameUi.Px(track, "marginRight", 8);
+            GameUi.Radius(track, 4);
+            GameUi.Bg(track, Plum);
+            GameUi.Enum(track, "overflow", "Overflow", 1);
+            if (x.Share is double share)
+            {
+                var us = GameUi.El(); var them = GameUi.El();
+                GameUi.Grow(us, (float)Math.Max(share, 0.02)); GameUi.Bg(us, PlumAccent, 0.85f);
+                GameUi.Grow(them, (float)Math.Max(1 - share, 0.02)); GameUi.Bg(them, Tones.Muted, 0.45f);
+                GameUi.Add(track, us); GameUi.Add(track, them);
+            }
+            var row = GameUi.El();
+            GameUi.Px(row, "marginTop", 5); GameUi.Px(row, "marginBottom", 5);
+            if (!Narrow)
+            {
+                // The label beside its bar.
+                GameUi.Px(label, "width", 104); GameUi.Shrink(label, 0);
+                GameUi.Add(line, label);
+            }
+            else GameUi.Add(row, label);
+            GameUi.Add(line, Value(x.Us, Tones.Ink, !Narrow));
+            GameUi.Add(line, track);
+            GameUi.Add(line, Value(x.Them, Tones.Muted, Narrow));
+            GameUi.Add(row, line);
+            return row;
+        }
+
+        private static void StatsPage(object body, TrackerPage page)
+        {
+            PageHead(body, "STATS / SEASON", "Stats",
+                page.View == "style"
+                    ? "How we play against how they play, from FM's team stats in each match's report. Every card says how many matches it is built from."
+                    : "The season's recorded matches: the record, when the goals come and where the points were won. Every card says how many matches it is built from.",
+                page.Season != null ? "Season " + page.Season : "Selected season");
+            object Card(Block b) => b.Kind switch
+            {
+                "note" => MissingCard(b),
+                "bars" => BarsCard(b, PlumAccent),
+                "split" => SplitCard(b),
+                _ => LinesCard(b, b.Title, b.Source, false, true),
+            };
+            foreach (var b in page.Blocks.Where(b => b.Slot == "keytiles")) TileStrip(body, b);
+            Columns(body, page.Blocks.Where(b => b.Slot == "statmain").Select(Card), page.Blocks.Where(b => b.Slot == "statside").Select(Card));
+            foreach (var b in page.Blocks.Where(b => b.Slot is not ("keytiles" or "statmain" or "statside"))) DrawBlock(body, b);
         }
 
         private static void MatchListBlock(object body, Block b)

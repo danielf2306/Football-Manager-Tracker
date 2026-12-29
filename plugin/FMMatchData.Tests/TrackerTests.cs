@@ -493,11 +493,45 @@ public class TrackerTests
         var p = Page("stats");
         var comps = p.Blocks.Single(b => b.Title == "By competition").Lines;
         Assert.Equal(("Ligat Ha'Al", "3  ·  W2 D1 L0  ·  6–2"), (comps[0].Text, comps[0].Value));
-        var when = p.Blocks.Single(b => b.Title.StartsWith("When the goals come")).Lines;
+        var when = p.Blocks.Single(b => b.Title.StartsWith("When the goals come")).Bars;
         Assert.Equal("1 – 0", when[0].Value);   // 12' ours
         Assert.Equal("0 – 1", when[1].Value);   // 30' theirs
-        var perGame = Page("stats", view: "style").Blocks.Single(b => b.Title.StartsWith("Per game")).Lines;
-        Assert.Equal(("Possession", "60.0%  –  40.0%"), (perGame[0].Text, perGame[0].Value));
+        // Every band stays, also the ones with no goals.
+        Assert.Equal(7, when.Count);
+        Assert.Equal(("0 – 0", 0.0), (when[2].Value, when[2].Fraction));
+        var perGame = Page("stats", view: "style").Blocks.Single(b => b.Title.StartsWith("Per game"));
+        Assert.Equal(("split", "Per game, us – them (1 match with FM stats)", "1 of 4 matches has FM's team stats"), (perGame.Kind, perGame.Title, perGame.Source));
+        Assert.Equal(("Possession", "60.0%", "40.0%", (double?)0.6), (perGame.Splits[0].Label, perGame.Splits[0].Us, perGame.Splits[0].Them, perGame.Splits[0].Share));
+        Assert.Contains("3 matches without team stats are left out", perGame.Note);
+    }
+
+    [Fact]
+    public void BothStatsViewsOpenWithTheSeasonsFigures()
+    {
+        foreach (var view in new[] { "analysis", "style" })
+        {
+            var tiles = Page("stats", view: view).Blocks.Single(b => b.Slot == "keytiles").Tiles;
+            Assert.Equal(new[] { ("Record", "W2 D1 L1"), ("Goals", "6–4"), ("xG", "2.4"), ("Possession", "60.0%"), ("Clean sheets", "1") }, tiles.Select(t => (t.Label, t.Value)));
+            Assert.Equal(new[] { "from 1 match", "from 1 match", "of 4" }, tiles.Skip(2).Select(t => t.Sub!));
+        }
+        // Every card says which matches it is built from — in its head or its title.
+        Assert.All(Page("stats").Blocks.Where(b => b.Slot is "statmain" or "statside"), b => Assert.Contains("match", b.Title + b.Source));
+
+        // No team stats: the figures they give are unknown, never 0, and the note stands where the bars would.
+        var h = Sample();
+        foreach (var m in h.Matches) { m.TeamStats = null; m.Goals = null; m.TheirGoals = null; }
+        var style = TrackerBuilder.Build(h, Save, Club, null, "stats", null, "2026-09-12", "style").Blocks;
+        Assert.Equal(new[] { ("—", "not read yet"), ("—", "not read yet") }, style[0].Tiles.Skip(2).Take(2).Select(t => (t.Value, t.Sub!)));
+        Assert.Equal(("note", "Playing style", "0 of 4 matches"), (style[1].Kind, style[1].Title, style[1].Source));
+        Assert.Contains("No match this season has FM's team stats yet", style[1].Note);
+        Assert.Equal(2, style.Count);
+        var goals = TrackerBuilder.Build(h, Save, Club, null, "stats", null, "2026-09-12").Blocks.Single(b => b.Title.StartsWith("When the goals come"));
+        Assert.Equal("note", goals.Kind);
+
+        // A number only one side has: a dash and no share. Both zero: shown, nothing to split.
+        h.Matches[0].TeamStats = new TeamStatLines { Us = { ["xg"] = 1.5, ["offsides"] = 0 }, Them = { ["offsides"] = 0 } };
+        var one = TrackerBuilder.Build(h, Save, Club, null, "stats", null, "2026-09-12", "style").Blocks.Single(b => b.Kind == "split").Splits;
+        Assert.Equal(new[] { ("xG", "1.50", "—", (double?)null), ("Offsides", "0.0", "0.0", null) }, one.Select(x => (x.Label, x.Us, x.Them, x.Share)));
     }
 
     [Fact]
@@ -839,7 +873,7 @@ public class TrackerTests
     {
         var p = Page("stats");
         var tiles = p.Blocks.First(b => b.Kind == "tiles").Tiles;
-        Assert.Equal(("1.75", "50%"), (tiles[0].Value, tiles[1].Value));   // 7 pts from 4 games, 2 of 4 won
+        Assert.Equal("4 matches · 1.75 points per game · 50% won", tiles[0].Sub);   // 7 pts from 4 games, 2 of 4 won
         var scores = p.Blocks.Single(b => b.Title == "Most common scores").Bars;
         Assert.Equal(4, scores.Count);
         var first = p.Blocks.Single(b => b.Title.StartsWith("First goal")).Lines;

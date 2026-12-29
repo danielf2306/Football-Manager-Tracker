@@ -39,7 +39,13 @@ namespace FMMatchData.Core.Tracker
 
         private static void StatsView(TrackerPage page, Ctx c, string view)
         {
-            if (c.Ms.Count == 0 && view != "league" && view != "projections") { page.Blocks.Add(Block.Note_("Stats", "No matches this season yet.")); return; }
+            if (c.Ms.Count == 0 && view != "league" && view != "projections")
+            {
+                var none = Block.Note_("Stats", "No matches this season yet.");
+                if (view is "analysis" or "style") { none.Slot = "statmain"; none.Source = "0 matches"; }
+                page.Blocks.Add(none);
+                return;
+            }
             switch (view)
             {
                 case "style": StyleSection(page, c); break;
@@ -57,47 +63,93 @@ namespace FMMatchData.Core.Tracker
 
         // ── Match analysis ─────────────────────────────────────────────
 
+        private static string Matches(int n) => $"{n} match{(n == 1 ? "" : "es")}";
+
+        /// <summary>The season's matches with FM's team stats, and those of them that carry a number (both sides' when asked).</summary>
+        private static List<StoredMatch> WithTeamStats(Ctx c) => c.Ms.Where(m => m.TeamStats != null && m.TeamStats.Us.Count > 0).ToList();
+        private static List<StoredMatch> Carrying(IEnumerable<StoredMatch> ms, string key, bool both = false) =>
+            ms.Where(m => m.TeamStats!.Us.ContainsKey(key) && (!both || m.TeamStats.Them.ContainsKey(key))).ToList();
+
+        /// <summary>A Match analysis / Playing style card: where it sits, the matches behind it and its caption.</summary>
+        private static void StatCard(TrackerPage page, Block b, bool main, string? source, string note = "")
+        {
+            b.Slot = main ? "statmain" : "statside"; b.Source = source; b.Note = note;
+            page.Blocks.Add(b);
+        }
+
+        /// <summary>
+        /// The season's figures both views open with. xG and possession come from the matches with FM's team
+        /// stats only — with none, they are "—", never 0.
+        /// </summary>
+        private static void KeyTiles(TrackerPage page, Ctx c)
+        {
+            var ms = c.Ms;
+            var n = ms.Count;
+            int gf = ms.Sum(m => m.GoalsFor), ga = ms.Sum(m => m.GoalsAgainst);
+            var stats = WithTeamStats(c);
+            var xg = Carrying(stats, "xg", both: true);
+            var poss = Carrying(stats, "possession");
+            string From(List<StoredMatch> l) => l.Count > 0 ? "from " + Matches(l.Count) : "not read yet";
+            page.Blocks.Add(new Block
+            {
+                Kind = "tiles",
+                Slot = "keytiles",
+                Tiles =
+                {
+                    new Tile { Label = "Record", Value = Record(ms), Sub = $"{Matches(n)} · {F2(ms.Sum(Points) / (double)n)} points per game · {Pct(ms.Count(m => ResultOf(m) == "W"), n)} won" },
+                    new Tile { Label = "Goals", Value = $"{gf}–{ga}", Sub = $"per game: {F2(gf / (double)n)} scored, {F2(ga / (double)n)} conceded" },
+                    new Tile { Label = "xG", Value = xg.Count > 0 ? F1(xg.Sum(m => m.TeamStats!.Us["xg"])) : "—", Sub = From(xg) },
+                    new Tile { Label = "Possession", Value = poss.Count > 0 ? F1(poss.Average(m => m.TeamStats!.Us["possession"])) + "%" : "—", Sub = From(poss) },
+                    new Tile { Label = "Clean sheets", Value = ms.Count(m => m.GoalsAgainst == 0).ToString(Inv), Sub = $"of {n}", Tone = "pos" },
+                },
+            });
+        }
+
         private static void AnalysisSection(TrackerPage page, Ctx c)
         {
             var ms = c.Ms;
             var n = ms.Count;
-            page.Blocks.Add(new Block
+            KeyTiles(page, c);
+
+            // The timeline: when the goals come, who scored first, comebacks.
+            var ours = ms.SelectMany(m => m.Goals ?? new List<StoredGoal>()).Where(g => !g.Missed).ToList();
+            var theirs = ms.SelectMany(m => m.TheirGoals ?? new List<StoredTheirGoal>()).ToList();
+            if (ours.Count + theirs.Count > 0)
             {
-                Kind = "tiles",
-                Tiles =
-                {
-                    new Tile { Label = "Points per game", Value = F2(ms.Sum(Points) / (double)n) },
-                    new Tile { Label = "Won", Value = Pct(ms.Count(m => ResultOf(m) == "W"), n), Tone = "pos" },
-                    new Tile { Label = "Scored per game", Value = F2(ms.Sum(m => m.GoalsFor) / (double)n) },
-                    new Tile { Label = "Conceded per game", Value = F2(ms.Sum(m => m.GoalsAgainst) / (double)n) },
-                    new Tile { Label = "Clean sheets", Value = ms.Count(m => m.GoalsAgainst == 0).ToString(Inv), Tone = "pos" },
-                },
-            });
+                var bands = new[] { (1, 15, "1–15'"), (16, 30, "16–30'"), (31, 45, "31–45'"), (46, 60, "46–60'"), (61, 75, "61–75'"), (76, 90, "76–90'"), (91, 200, "90+ / ET") };
+                int Band(int minute) => Array.FindIndex(bands, b => minute >= b.Item1 && minute <= b.Item2);
+                var us = bands.Select((_, i) => ours.Count(g => Band(Math.Max(1, g.Minute)) == i)).ToList();
+                var them = bands.Select((_, i) => theirs.Count(g => Band(Math.Max(1, g.Minute)) == i)).ToList();
+                var most = Math.Max(1, us.Max());
+                var all = ms.Count(FullTimeline);
+                StatCard(page, Block.Bars_("When the goals come (for – against)", bands.Select((b, i) => new Bar { Label = b.Item3, Value = $"{us[i]} – {them[i]}", Fraction = us[i] / (double)most })),
+                    true, all == n ? $"{Matches(n)} · every goal known" : $"every goal known in {all} of {Matches(n)}", "A bar's length is our goals in that band; the numbers read us – them.");
+            }
+            else
+                StatCard(page, Block.Note_("When the goals come (for – against)", ""), true, Matches(n), ms.Sum(m => m.GoalsFor + m.GoalsAgainst) == 0
+                    ? "No goals in this season's matches yet." : "No goal is listed with its minute yet — they come from the recording at the whistle or each match's Full-Time Report.");
             string Rec(IEnumerable<StoredMatch> x)
             {
                 var l = x.ToList();
                 return $"{l.Count}  ·  {Record(l)}  ·  {l.Sum(m => m.GoalsFor)}–{l.Sum(m => m.GoalsAgainst)}";
             }
-            page.Blocks.Add(Block.Lines_("By competition", ms.GroupBy(m => m.Competition ?? "Other").OrderByDescending(g => g.Count())
-                .Select(g => new Line { Text = g.Key, Value = Rec(g) })));
-            page.Blocks.Add(Block.Lines_("Home and away", new[] { ("home", "Home"), ("away", "Away"), ("neutral", "Neutral") }
-                .Where(v => ms.Any(m => m.Venue == v.Item1)).Select(v => new Line { Text = v.Item2, Value = Rec(ms.Where(m => m.Venue == v.Item1)) })));
+            StatCard(page, Block.Lines_("Home and away", new[] { ("home", "Home"), ("away", "Away"), ("neutral", "Neutral") }
+                .Where(v => ms.Any(m => m.Venue == v.Item1)).Select(v => new Line { Text = v.Item2, Value = Rec(ms.Where(m => m.Venue == v.Item1)) })), false, Matches(n));
 
             var lines = ms.GroupBy(m => $"{m.GoalsFor}-{m.GoalsAgainst}").OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Take(6).ToList();
-            page.Blocks.Add(Block.Bars_("Most common scores", lines.Select(g => new Bar
+            StatCard(page, Block.Bars_("Most common scores", lines.Select(g => new Bar
             {
                 Label = g.Key, Value = g.Count().ToString(Inv), Fraction = g.Count() / (double)lines[0].Count(), Tone = ToneOf(ResultOf(g.First())),
-            })));
+            })), false, Matches(n));
 
-            page.Blocks.Add(Block.Lines_("Goals", new[]
+            StatCard(page, Block.Lines_("Goals", new[]
             {
                 new Line { Text = "Failed to score", Value = ms.Count(m => m.GoalsFor == 0).ToString(Inv), Tone = "neg" },
                 new Line { Text = "Both teams scored", Value = ms.Count(m => m.GoalsFor > 0 && m.GoalsAgainst > 0).ToString(Inv) },
                 new Line { Text = "3+ goals scored", Value = ms.Count(m => m.GoalsFor >= 3).ToString(Inv), Tone = "pos" },
                 new Line { Text = "Over 2.5 goals", Value = ms.Count(m => m.GoalsFor + m.GoalsAgainst >= 3).ToString(Inv) },
-            }));
+            }), false, Matches(n));
 
-            // The timeline: who scored first, comebacks.
             var known = ms.Where(m => FullTimeline(m) && m.GoalsFor + m.GoalsAgainst > 0).ToList();
             if (known.Count > 0)
             {
@@ -110,25 +162,15 @@ namespace FMMatchData.Core.Tracker
                     return false;
                 }
                 var comebacks = known.Where(m => ResultOf(m) != "L" && WasBehind(m)).ToList();
-                page.Blocks.Add(Block.Lines_($"First goal ({known.Count} matches with every goal known)", new[]
+                StatCard(page, Block.Lines_($"First goal ({Matches(known.Count)} with every goal known)", new[]
                 {
-                    new Line { Text = "Scored first", Sub = $"{first.Count} matches", Value = Record(first), Tone = "pos" },
-                    new Line { Text = "Conceded first", Sub = $"{behind.Count} matches", Value = Record(behind), Tone = "neg" },
+                    new Line { Text = "Scored first", Sub = Matches(first.Count), Value = Record(first), Tone = "pos" },
+                    new Line { Text = "Conceded first", Sub = Matches(behind.Count), Value = Record(behind), Tone = "neg" },
                     new Line { Text = "Points won from behind", Sub = string.Join(", ", comebacks.Select(m => $"{m.Opponent} {m.GoalsFor}-{m.GoalsAgainst}").Take(4)), Value = comebacks.Sum(Points).ToString(Inv), Tone = "gold" },
-                }));
+                }), true, null);
             }
-
-            var ours = ms.SelectMany(m => m.Goals ?? new List<StoredGoal>()).Where(g => !g.Missed).ToList();
-            var theirs = ms.SelectMany(m => m.TheirGoals ?? new List<StoredTheirGoal>()).ToList();
-            if (ours.Count + theirs.Count > 0)
-            {
-                var bands = new[] { (1, 15, "1–15'"), (16, 30, "16–30'"), (31, 45, "31–45'"), (46, 60, "46–60'"), (61, 75, "61–75'"), (76, 90, "76–90'"), (91, 200, "90+ / ET") };
-                int Band(int minute) => Array.FindIndex(bands, b => minute >= b.Item1 && minute <= b.Item2);
-                page.Blocks.Add(Block.Lines_("When the goals come (for – against)", bands.Select((b, i) => new Line
-                {
-                    Text = b.Item3, Value = $"{ours.Count(g => Band(Math.Max(1, g.Minute)) == i)} – {theirs.Count(g => Band(Math.Max(1, g.Minute)) == i)}",
-                })));
-            }
+            StatCard(page, Block.Lines_("By competition", ms.GroupBy(m => m.Competition ?? "Other").OrderByDescending(g => g.Count())
+                .Select(g => new Line { Text = g.Key, Value = Rec(g) })), true, Matches(n));
         }
 
         // ── Playing style ──────────────────────────────────────────────
@@ -143,46 +185,55 @@ namespace FMMatchData.Core.Tracker
 
         private static void StyleSection(TrackerPage page, Ctx c)
         {
-            var withStats = c.Ms.Where(m => m.TeamStats != null && m.TeamStats.Us.Count > 0).ToList();
-            if (withStats.Count == 0) { page.Blocks.Add(Block.Note_("Playing style", "No match this season has FM's team stats yet — they come from each match's Full-Time Report.")); return; }
-            var lines = new List<Line>();
+            KeyTiles(page, c);
+            var withStats = WithTeamStats(c);
+            var n = c.Ms.Count;
+            if (withStats.Count == 0)
+            {
+                StatCard(page, Block.Note_("Playing style", ""), true, $"0 of {Matches(n)}", "No match this season has FM's team stats yet — they come from each match's Full-Time Report.");
+                return;
+            }
+            var split = new Block { Kind = "split", Title = $"Per game, us – them ({Matches(withStats.Count)} with FM stats)" };
             foreach (var (key, label, unit) in TeamKeys)
             {
-                var us = withStats.Where(m => m.TeamStats!.Us.ContainsKey(key)).Select(m => m.TeamStats!.Us[key]).ToList();
+                var us = Carrying(withStats, key).Select(m => m.TeamStats!.Us[key]).ToList();
                 var them = withStats.Where(m => m.TeamStats!.Them.ContainsKey(key)).Select(m => m.TeamStats!.Them[key]).ToList();
                 if (us.Count == 0) continue;
                 string Avg(List<double> v) => v.Count == 0 ? "—" : (key is "xg" or "oppda" ? F2(v.Average()) : F1(v.Average())) + unit;
-                lines.Add(new Line { Text = label, Value = $"{Avg(us)}  –  {Avg(them)}" });
+                var both = them.Count > 0 ? us.Average() + them.Average() : 0;
+                split.Splits.Add(new SplitBar { Label = label, Us = Avg(us), Them = Avg(them), Share = both > 0 ? us.Average() / both : null });
             }
-            page.Blocks.Add(Block.Lines_($"Per game, us – them ({withStats.Count} matches with FM stats)", lines));
+            var without = n - withStats.Count;
+            StatCard(page, split, true, $"{withStats.Count} of {Matches(n)} {(withStats.Count == 1 ? "has" : "have")} FM's team stats",
+                without > 0 ? $"{Matches(without)} without team stats {(without == 1 ? "is" : "are")} left out of these averages, not counted as zero." : "");
 
-            var poss = withStats.Where(m => m.TeamStats!.Us.ContainsKey("possession")).ToList();
+            var poss = Carrying(withStats, "possession");
             if (poss.Count > 0)
-                page.Blocks.Add(Block.Lines_("Possession and results", new[]
+                StatCard(page, Block.Lines_("Possession and results", new[]
                 {
                     new Line { Text = "More of the ball (over 50%)", Value = Record(poss.Where(m => m.TeamStats!.Us["possession"] > 50)) },
                     new Line { Text = "Less of the ball", Value = Record(poss.Where(m => m.TeamStats!.Us["possession"] <= 50)) },
-                }));
+                }), false, Matches(poss.Count));
 
-            var xg = withStats.Where(m => m.TeamStats!.Us.ContainsKey("xg") && m.TeamStats.Them.ContainsKey("xg")).ToList();
+            var xg = Carrying(withStats, "xg", both: true);
             if (xg.Count > 0)
             {
                 double gf = xg.Sum(m => m.GoalsFor), ga = xg.Sum(m => m.GoalsAgainst), xf = xg.Sum(m => m.TeamStats!.Us["xg"]), xa = xg.Sum(m => m.TeamStats!.Them["xg"]);
                 string Diff(double d) => (d >= 0 ? "+" : "") + F1(d);
-                page.Blocks.Add(Block.Lines_($"Goals against expected ({xg.Count} matches)", new[]
+                StatCard(page, Block.Lines_($"Goals against expected ({Matches(xg.Count)})", new[]
                 {
                     new Line { Text = "Scored", Sub = $"from {F1(xf)} xG", Value = $"{gf:0} ({Diff(gf - xf)})", Tone = gf >= xf ? "pos" : "neg" },
                     new Line { Text = "Conceded", Sub = $"from {F1(xa)} xG against", Value = $"{ga:0} ({Diff(ga - xa)})", Tone = ga <= xa ? "pos" : "neg" },
-                }));
+                }), false, null);
             }
-            var shots = withStats.Where(m => m.TeamStats!.Us.ContainsKey("shots")).ToList();
+            var shots = Carrying(withStats, "shots");
             var totalShots = shots.Sum(m => m.TeamStats!.Us["shots"]);
             if (totalShots > 0)
-                page.Blocks.Add(Block.Lines_("Finishing", new[]
+                StatCard(page, Block.Lines_("Finishing", new[]
                 {
                     new Line { Text = "Shots per goal", Value = shots.Sum(m => m.GoalsFor) > 0 ? F1(totalShots / shots.Sum(m => m.GoalsFor)) : "—" },
                     new Line { Text = "Conversion", Value = Pct(shots.Sum(m => m.GoalsFor), (int)totalShots) },
-                }));
+                }), false, Matches(shots.Count));
         }
 
         // ── Players · Goals ────────────────────────────────────────────

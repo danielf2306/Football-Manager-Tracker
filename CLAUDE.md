@@ -1786,6 +1786,16 @@ insensitive key) — so the card, team page and report all find the meetings.
   only. Not read there = a cup / UEFA competition our club plays in this
   season (match, fixture, table) or a domestic cup of another season
   (`TreesNotRead`). Checked offline only.
+- **The Tracker's Stats cards** (drawing only, not released): Stats →
+  Match analysis / Playing style draw `TrackerWindow.StatsPage` (the tab's
+  other sections keep their look): the season's figures in one row
+  (`KeyTiles`, slot "keytiles" — xG / possession only from matches with
+  FM's team stats, "—" with none), then cards in slots "statmain" /
+  "statside", each saying the matches behind it (`Block.Source`, caption
+  `Block.Note`). "When the goals come" is bars, every band kept; the
+  per-game averages are a `split` block (`SplitBar`: us, them, our share —
+  null when theirs is unknown or both are zero). `Columns` is the shared
+  two-column layout of the Tables and Stats cards. Checked offline only.
 - **Linked club names in the panels** (FM Match Data 0.34.13 / Bridge 0.14.5):
   FM binds `Human/Team/Name` as `\u0001<blob>\u0002<name>\u0001`, and the
   head-to-head panel's title showed the whole blob ("¤BAAAA…=¤MACCABI HAIFA¤
