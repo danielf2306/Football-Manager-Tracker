@@ -836,7 +836,8 @@ namespace FMMatchData
                 res = Standings.ApplyTable(History, save.Key, club.Length > 0 ? club : save.Club, season,
                     new LeagueTable { Competition = t.Competition, Rows = t.Rows }, today);
             }
-            Note($"{t.Games} games, {t.Rows.Count} clubs → {res.Log}");
+            var toApp = res.Status is "done" or "unchanged" ? AppHandoff.PublishSaveTable(t.Competition, today, t.Rows) : false;
+            Note($"{t.Games} games, {t.Rows.Count} clubs → {res.Log}{(toApp ? " · handed to FMTrackerBridge for the app" : "")}");
             if (res.Status == "done")
             {
                 Persist();

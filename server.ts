@@ -54,7 +54,7 @@ import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from '
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
 import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles, exportSquads } from './src/offlineExport.ts';
-import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
+import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
 import { COMPETITION_NAME_MAP, canonicalCompetition, isFriendlyCompetition } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
@@ -12177,6 +12177,20 @@ pluginRouter.post('/matches', async (req, res) => {
         await finishPluginEvent(rec.id, 'failed', null, String(err?.message ?? err)).catch(() => {});
         throw err;
       }
+    }
+    // FM Match Data 0.35.0: our league's table worked out from the save — taken as a table
+    // screen read, into the season its game date falls in.
+    if (req.body?.table && !(Array.isArray(req.body?.matches) && req.body.matches.length > 0)) {
+      const got = normalizeSaveTable(req.body.table);
+      if (!got) return res.status(400).json({ error: 'table has too few rows' });
+      let seasonId = target.seasonId;
+      if (got.date) {
+        const pick = seasonForDate(got.date, await saveSeasonSpans(target.seasonId), target.seasonId);
+        if (pick.seasonId == null) return res.json({ kind: 'league_table', status: 'skipped', reason: `no season for ${got.date}` });
+        seasonId = pick.seasonId;
+      }
+      const out = await importTableScreen({ ...target, seasonId }, got.table as any, String(req.body.eventId ?? ''));
+      return res.json({ ...out, source: 'save' });
     }
     // Fixes made in the in-game Tracker ride a batch of their own: applied once
     // each (tracker_fixes), so a resend just answers the stored outcomes.
