@@ -59,6 +59,8 @@ namespace FMMatchData.Core.Save
         public DateTime ReadAt;
         public int ClubRow;
         public List<SaveMatch> Matches = new();
+        /// <summary>Our league's table worked out from the save (0.35.0), or null.</summary>
+        public SaveLeagueTable? League;
         public string? Error;
         public long Millis;
         public bool Ok => Error == null;
@@ -78,6 +80,8 @@ namespace FMMatchData.Core.Save
         public static volatile bool Auto;
         /// <summary>What the last read by itself did ("12:04 — 2 completed"), or null.</summary>
         public static volatile string? AutoNote;
+        /// <summary>What the last league table from the save came to (0.35.0), or null.</summary>
+        public static volatile string? LeagueNote;
 
         public static SaveReadResult Read(string path, int clubRow, string since, Func<int, string?> clubName, bool teamStats = true)
         {
@@ -88,8 +92,11 @@ namespace FMMatchData.Core.Save
                 r.FileTime = File.GetLastWriteTime(path);
                 using var save = new SaveFile(path);
                 if (!save.Has("fix_man")) { r.Error = "no fix_man block — not an FM save, or a format this version doesn't know"; return r; }
-                var fixtures = SaveFixtures.Of(save.Read("fix_man"), clubRow).Where(f => string.CompareOrdinal(f.Date, since) >= 0 && f.Played).ToList();
-                var frames = save.Has("match_stats_cfg") ? SaveMatchFrames.Of(save.Read("match_stats_cfg"), clubRow) : new List<SaveMatchFrame>();
+                var fixMan = save.Read("fix_man");
+                var fixtures = SaveFixtures.Of(fixMan, clubRow).Where(f => string.CompareOrdinal(f.Date, since) >= 0 && f.Played).ToList();
+                var cfg = save.Has("match_stats_cfg") ? save.Read("match_stats_cfg") : null;
+                var frames = cfg != null ? SaveMatchFrames.Of(cfg, clubRow) : new List<SaveMatchFrame>();
+                if (cfg != null) r.League = LeagueOf(cfg, fixMan, clubRow, since, clubName);
                 List<SaveTeamStatLine> stats = new();
                 if (teamStats && save.Has("game_db")) { using var s = save.Open("game_db"); stats = SaveTeamStats.Scan(s, clubRow, since); }
                 foreach (var f in fixtures)
@@ -101,6 +108,21 @@ namespace FMMatchData.Core.Save
             catch (Exception e) { r.Error = (e.InnerException ?? e).Message; }
             r.Millis = watch.ElapsedMilliseconds;
             return r;
+        }
+
+        /// <summary>Our league's table from every frame of it (0.35.0); a failure is a Problem, never a throw.</summary>
+        public static SaveLeagueTable? LeagueOf(byte[] cfg, byte[] fixMan, int clubRow, string since, Func<int, string?> clubName)
+        {
+            try
+            {
+                var heads = SaveLeague.Heads(cfg);
+                var league = SaveLeague.OurLeague(heads, clubRow, since);
+                if (league == null) return new SaveLeagueTable { Problem = "no league match of ours in the save's match frames" };
+                var wanted = new HashSet<(int, int, string)>(heads.Where(h => h.Competition == league && !h.Friendly && string.CompareOrdinal(h.Date, since) >= 0)
+                    .Select(h => (h.HomeRow, h.AwayRow, h.Date)));
+                return SaveLeague.Build(heads, SaveFixtures.Index(fixMan, wanted), league, since, clubName);
+            }
+            catch (Exception e) { return new SaveLeagueTable { Problem = "couldn't be worked out: " + (e.InnerException ?? e).Message }; }
         }
 
         public static SaveMatch Build(SaveFixture f, SaveMatchFrame? frame, List<SaveTeamStatLine> stats, int clubRow, Func<int, string?> clubName)

@@ -329,3 +329,62 @@ public class SaveFillTests
         Assert.Empty(again.ForApp);
     }
 }
+
+/// <summary>0.35.0: the league table worked out from the save's match frames + fix_man scores.</summary>
+public class SaveLeagueTests
+{
+    private const int Haifa = 893, Netanya = 895, Hadera = 17730;
+
+    public SaveLeagueTests() => ScreenGoldenTests.LoadCompetitions();
+
+    private static byte[] Bytes(string name)
+    {
+        var path = Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData.Tests", "fixtures", "save", name);
+        if (!name.EndsWith(".gz")) return File.ReadAllBytes(path);
+        using var gz = new GZipStream(File.OpenRead(path), CompressionMode.Decompress);
+        using var ms = new MemoryStream();
+        gz.CopyTo(ms);
+        return ms.ToArray();
+    }
+
+    private static string? Name(int row) => row switch { Haifa => "Maccabi Haifa", Netanya => "Maccabi Netanya", Hadera => "Hapoel Hadera", _ => null };
+
+    [Fact]
+    public void TheLeagueGamesOfTheFramesMakeTheTable()
+    {
+        var heads = SaveLeague.Heads(Bytes("match_stats_cfg-netanya-hadera.zst"));
+        Assert.Contains(heads, h => h.HomeRow == Netanya && h.AwayRow == Haifa && h.Date == "2027-04-03" && h.Competition == "Ligat Ha'Al");
+        Assert.Equal("Ligat Ha'Al", SaveLeague.OurLeague(heads, Haifa, "2026-07-01"));
+
+        var t = SaveReader.LeagueOf(Bytes("match_stats_cfg-netanya-hadera.zst"), Bytes("fix_man-maccabi-haifa-2026-27.bin.gz"), Haifa, "2026-07-01", Name)!;
+        Assert.Null(t.Problem);
+        Assert.Equal(1, t.Games);
+        var us = t.Rows[0];
+        Assert.Equal(("Maccabi Haifa", 1, 1, 1, 0, 0, 2, 1, 3), (us.Team, us.Position, us.Played, us.Won, us.Drawn, us.Lost, us.GoalsFor, us.GoalsAgainst, us.Points));
+        Assert.Equal(("Maccabi Netanya", 2, 0), (t.Rows[1].Team, t.Rows[1].Position, t.Rows[1].Points));
+    }
+
+    [Fact]
+    public void AClubWithNoNameOrAWrongOwnRowIsNotTrusted()
+    {
+        var t = SaveReader.LeagueOf(Bytes("match_stats_cfg-netanya-hadera.zst"), Bytes("fix_man-maccabi-haifa-2026-27.bin.gz"), Haifa, "2026-07-01",
+            row => row == Haifa ? "Maccabi Haifa" : null)!;
+        Assert.Equal(new[] { Netanya }, t.Unnamed);
+
+        var named = SaveReader.LeagueOf(Bytes("match_stats_cfg-netanya-hadera.zst"), Bytes("fix_man-maccabi-haifa-2026-27.bin.gz"), Haifa, "2026-07-01", Name)!;
+        var stored = new List<StoredMatch> { new() { Competition = "Ligat Ha'Al", GoalsFor = 2, GoalsAgainst = 1 } };
+        Assert.Null(SaveLeague.Check(named, "Maccabi Haifa", stored));
+        stored.Add(new StoredMatch { Competition = "Ligat Ha'Al", GoalsFor = 1, GoalsAgainst = 1 });
+        Assert.NotNull(SaveLeague.Check(named, "Maccabi Haifa", stored));
+    }
+
+    [Fact]
+    public void OnlyLeaguesLookLikeALeague()
+    {
+        Assert.True(SaveLeague.LooksLeague("Ligat Ha'Al"));
+        Assert.False(SaveLeague.LooksLeague("Toto Cup"));
+        Assert.False(SaveLeague.LooksLeague("UEFA Europa League"));
+        Assert.False(SaveLeague.LooksLeague("Friendly"));
+        Assert.False(SaveLeague.LooksLeague("Super Cup"));
+    }
+}

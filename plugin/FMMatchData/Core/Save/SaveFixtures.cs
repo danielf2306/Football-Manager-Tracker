@@ -74,6 +74,26 @@ namespace FMMatchData.Core.Save
             return list;
         }
 
+        /// <summary>The fixtures asked for (home row, away row, day), anywhere in fix_man — any club's
+        /// (0.35.0, the league table from the save). One pass over the block.</summary>
+        public static Dictionary<(int, int, string), SaveFixture> Index(byte[] b, ICollection<(int, int, string)> wanted)
+        {
+            var found = new Dictionary<(int, int, string), SaveFixture>();
+            if (wanted.Count == 0) return found;
+            for (int at = 0; at + 17 <= b.Length; at++)
+            {
+                if (b[at + 4] != 0xFF || b[at + 6] != 0 || b[at + 11] != 0xFF) continue;
+                var date = Ymd(BitConverter.ToUInt16(b, at + 13), BitConverter.ToUInt16(b, at + 15));
+                if (date == null) continue;
+                var key = ((int)BitConverter.ToUInt32(b, at), (int)BitConverter.ToUInt32(b, at + 7), date);
+                if (!wanted.Contains(key) || (found.TryGetValue(key, out var had) && had.Played)) continue;
+                var f = new SaveFixture { HomeRow = key.Item1, AwayRow = key.Item2, Date = date };
+                ReadRecord(b, at, f);
+                found[key] = f;
+            }
+            return found;
+        }
+
         private static void Add(byte[] b, int head, int key, SortedDictionary<int, SaveFixture> found)
         {
             if (found.ContainsKey(key) || head + 17 > b.Length) return;
