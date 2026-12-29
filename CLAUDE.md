@@ -1787,8 +1787,7 @@ insensitive key) — so the card, team page and report all find the meetings.
   season (match, fixture, table) or a domestic cup of another season
   (`TreesNotRead`). Checked offline only.
 - **The Tracker's Stats cards** (drawing only, not released): Stats →
-  Match analysis / Playing style draw `TrackerWindow.StatsPage` (the tab's
-  other sections keep their look): the season's figures in one row
+  every section draws `TrackerWindow.StatsPage`. Match analysis / Playing style: the season's figures in one row
   (`KeyTiles`, slot "keytiles" — xG / possession only from matches with
   FM's team stats, "—" with none), then cards in slots "statmain" /
   "statside", each saying the matches behind it (`Block.Source`, caption
@@ -1808,6 +1807,12 @@ insensitive key) — so the card, team page and report all find the meetings.
   its colour dot. A row naming someone other than what it opens carries them as
   `Named` (`Bar.Players` — a partnership's two, `Line.Clubs` — a tie's home and
   away, `Line.SubClubs`), drawn by `NamedRow`; `Flags.Apply` covers bars.
+  League analysis / Projections read FM's league table only and say so
+  (`FromTable` in each card's head); "Around us" = two places either way with
+  each club's points against ours, "Games left" = Projections' double
+  round-robin (`SeasonGames`). Slot "statwide" = a card across the page (the
+  league, projection and stadium tables, hat-tricks). A table card too narrow
+  for its numbers closes their columns up before the name gives way.
   Checked offline only.
 - **Linked club names in the panels** (FM Match Data 0.34.13 / Bridge 0.14.5):
   FM binds `Human/Team/Name` as `\u0001<blob>\u0002<name>\u0001`, and the

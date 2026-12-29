@@ -29,7 +29,11 @@ namespace FMMatchData.Core.Tracker
             foreach (var b in page.Blocks)
             {
                 if (b.Flag != null) continue;
-                foreach (var l in b.Lines) l.Flag ??= NationOf(l.Open);
+                foreach (var l in b.Lines)
+                {
+                    l.Flag ??= NationOf(l.Open);
+                    if (l.Player != null) l.Player.Flag ??= NationOf("player:" + l.Player.Name);
+                }
                 foreach (var r in b.Rows) r.Flag ??= NationOf(r.Open);
                 foreach (var bar in b.Bars)
                 {

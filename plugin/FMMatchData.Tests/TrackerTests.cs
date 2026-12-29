@@ -950,6 +950,26 @@ public class TrackerTests
         Assert.Equal("1st", proj.Blocks[0].Tiles[0].Value);
         Assert.Equal(("61", "over 26 games"), (proj.Blocks[0].Tiles[1].Value, proj.Blocks[0].Tiles[1].Sub));
         Assert.True(proj.Blocks[1].Rows[0].Us);
+        Assert.Contains("play-off splits aren't modelled", proj.Blocks[1].Title);
+
+        // Everything read from the table says so; the clubs around us carry their gap and their crest, ours is marked.
+        Assert.All(league.Blocks.Where(b => b.Slot != "keytiles"), b => Assert.StartsWith("league table", b.Source));
+        var around = league.Blocks.Single(b => b.Title == "Around us").Lines;
+        Assert.Equal(("1st · our row", "7 pts", true), (around[0].Sub, around[0].Value, around[0].Us));
+        Assert.Equal(("2nd · below us", "−1 pt", "pos"), (around[1].Sub, around[1].Value, around[1].Tone));
+        Assert.All(around, l => Assert.Equal(l.Text, l.Clubs!.Single().Name));
+        // Read once: no one-bar path, a note saying what is missing.
+        Assert.Equal("note", league.Blocks.Single(b => b.Title == "Our position through the season").Kind);
+        // All 26 games played: the table is final, nothing is projected.
+        foreach (var r in t.Rows) r.Played = 26;
+        t.Played = 26;
+        var over = TrackerBuilder.Build(h, Save, Club, null, "stats", null, "2026-09-12", "projections");
+        Assert.Equal(new[] { "note", "table" }, over.Blocks.Select(b => b.Kind));
+        Assert.Contains("season is over", over.Blocks[0].Note);
+        // No table: a note, never zeros.
+        h.Tables.Clear();
+        foreach (var view in new[] { "league", "projections" })
+            Assert.Equal(("note", "not read"), TrackerBuilder.Build(h, Save, Club, null, "stats", null, "2026-09-12", view).Blocks.Select(b => (b.Kind, b.Source)).Single());
     }
 
     [Fact]
@@ -961,6 +981,13 @@ public class TrackerTests
         Assert.Equal("Lavi → Kani", pairs.Single().Label);
         var rivals = Page("stats", view: "rivals").Blocks.First().Rows;
         Assert.Equal(("Hapoel Haifa", "2", "3 · W3 D0 L0"), (rivals[0].Cells[0], rivals[0].Cells[1], rivals[0].Cells[6]));
+        // A hat-trick opens its match, and still names the scorer and the club for their pictures.
+        foreach (var hat in streaks.Blocks.Where(b => b.Title == "Hat-tricks").SelectMany(b => b.Lines))
+        {
+            Assert.StartsWith("match:", hat.Open);
+            Assert.Equal(hat.Text, hat.Player!.Name);
+            Assert.Contains(hat.SubClubs!.Single().Name, hat.Sub);
+        }
     }
 
     [Fact]

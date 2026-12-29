@@ -42,7 +42,7 @@ namespace FMMatchData.Core.Tracker
             if (c.Ms.Count == 0 && view != "league" && view != "projections")
             {
                 var none = Block.Note_("Stats", "No matches this season yet.");
-                if (view is "analysis" or "style" or "goals" or "form" or "partnerships") { none.Slot = "statmain"; none.Source = "0 matches"; }
+                none.Slot = "statmain"; none.Source = "0 matches";
                 page.Blocks.Add(none);
                 return;
             }
@@ -79,6 +79,16 @@ namespace FMMatchData.Core.Tracker
             if (note.Length > 0) b.Note = note;
             page.Blocks.Add(b);
         }
+
+        /// <summary>A card across the page: a table that wants every column readable.</summary>
+        private static void WideCard(TrackerPage page, Block b, string? source, string note = "")
+        {
+            StatCard(page, b, true, source, note);
+            b.Slot = "statwide";
+        }
+
+        /// <summary>Marks a card as read from FM's league table, not from our matches.</summary>
+        private static string FromTable(StoredTable t) => "league table · " + Covers(t);
 
         /// <summary>
         /// The season's figures both views open with. xG and possession come from the matches with FM's team
@@ -324,35 +334,61 @@ namespace FMMatchData.Core.Tracker
             c.H.Tables.Where(t => t.SaveKey == c.SaveKey && t.Season == c.Season && t.Group == null && Competitions.Uefa(t.Competition) == null
                 && t.Rows.Any(r => ClubKey.Same(r.Team, c.Club))).OrderBy(t => t.Played).ToList();
 
+        /// <summary>A regular double round-robin's games for the clubs in the table (play-off splits aren't modelled).</summary>
+        private static int SeasonGames(StoredTable t) => (t.Rows.Count - 1) * 2;
+
+        /// <summary>The league table itself, as the Tables tab shows it, across the page.</summary>
+        private static Block WideTable(StoredTable t, Ctx c)
+        {
+            var b = TableCard(t, c);
+            b.Slot = "statwide"; b.Source = FromTable(t);
+            return b;
+        }
+
         private static void LeagueSection(TrackerPage page, Ctx c)
         {
             var tables = SeasonTables(c);
-            if (tables.Count == 0) { page.Blocks.Add(Block.Note_("League analysis", "No league table read this season yet — open your league's table in FM.")); return; }
+            if (tables.Count == 0) { StatCard(page, Block.Note_("League analysis", "No league table read this season yet — open your league's table in FM."), true, "not read"); return; }
             var last = tables[^1];
             var us = last.Rows.First(r => ClubKey.Same(r.Team, c.Club));
             var leader = last.Rows.OrderBy(r => r.Position).First();
-            var above = last.Rows.FirstOrDefault(r => r.Position == us.Position - 1);
             var below = last.Rows.FirstOrDefault(r => r.Position == us.Position + 1);
-            var tiles = new Block { Kind = "tiles" };
-            tiles.Tiles.Add(new Tile { Label = "Position", Value = Standings.Ordinal(us.Position), Tone = "gold", Sub = $"after {us.Played} games" });
-            tiles.Tiles.Add(new Tile { Label = "Points", Value = us.Points.ToString(Inv), Sub = us.Played > 0 ? $"{F2(us.Points / (double)us.Played)} per game" : null });
-            tiles.Tiles.Add(new Tile { Label = us.Position == 1 ? "Lead over 2nd" : "Behind the leader", Value = us.Position == 1 ? (below != null ? $"+{us.Points - below.Points}" : "—") : $"{leader.Points - us.Points}", Tone = us.Position == 1 ? "pos" : "neg" });
-            tiles.Tiles.Add(new Tile { Label = "Goal difference", Value = (us.GoalDifference > 0 ? "+" : "") + us.GoalDifference });
+            var games = SeasonGames(last);
+            var tiles = new Block { Kind = "tiles", Slot = "keytiles" };
+            tiles.Tiles.Add(new Tile { Label = "Position", Value = Standings.Ordinal(us.Position), Tone = "gold", Sub = $"{us.Points} pts" });
+            tiles.Tiles.Add(new Tile { Label = "Points per game", Value = us.Played > 0 ? F2(us.Points / (double)us.Played) : "—", Sub = $"{us.Played} played" });
+            tiles.Tiles.Add(new Tile { Label = us.Position == 1 ? "Lead over 2nd" : "Behind the leader", Value = us.Position == 1 ? (below != null ? $"+{us.Points - below.Points}" : "—") : $"{leader.Points - us.Points}", Tone = us.Position == 1 ? "pos" : "neg", Sub = us.Position == 1 ? below?.Team : leader.Team });
+            tiles.Tiles.Add(new Tile { Label = "Games left", Value = Math.Max(0, games - us.Played).ToString(Inv), Sub = $"of {games} in a double round-robin" });
+            tiles.Tiles.Add(new Tile
+            {
+                Label = "Goal difference", Value = (us.GoalDifference > 0 ? "+" : "") + us.GoalDifference, Tone = us.GoalDifference > 0 ? "pos" : us.GoalDifference < 0 ? "neg" : null,
+                Sub = us.GoalsFor + us.GoalsAgainst > 0 ? $"{us.GoalsFor}–{us.GoalsAgainst}" : null,
+            });
             page.Blocks.Add(tiles);
-            var gaps = new List<Line>();
-            if (above != null) gaps.Add(new Line { Text = $"To {above.Team} ({Standings.Ordinal(above.Position)})", Value = $"{above.Points - us.Points} pts", Tone = "neg", Open = "club:" + above.Team });
-            if (below != null) gaps.Add(new Line { Text = $"Over {below.Team} ({Standings.Ordinal(below.Position)})", Value = $"{us.Points - below.Points} pts", Tone = "pos", Open = "club:" + below.Team });
-            if (gaps.Count > 0) page.Blocks.Add(Block.Lines_("Around us", gaps));
+            // Two places either way, each with its gap to us; our own row between them.
+            StatCard(page, Block.Lines_("Around us", last.Rows.Where(r => Math.Abs(r.Position - us.Position) <= 2).OrderBy(r => r.Position).Select(r =>
+            {
+                var gap = r.Points - us.Points;
+                return new Line
+                {
+                    Text = r.Team, Clubs = new List<Named> { new() { Name = r.Team, Text = r.Team } }, Us = r == us,
+                    Sub = Standings.Ordinal(r.Position) + (r == us ? " · our row" : r.Position < us.Position ? " · above us" : " · below us"),
+                    Value = r == us ? $"{us.Points} pts" : gap == 0 ? "level" : $"{(gap > 0 ? "+" : "−")}{Math.Abs(gap)} pt{(Math.Abs(gap) == 1 ? "" : "s")}",
+                    Tone = r == us || gap == 0 ? null : gap > 0 ? "neg" : "pos",
+                    Open = r == us ? null : "club:" + r.Team,
+                };
+            })), true, FromTable(last), "The number beside a club is its points against ours.");
             if (tables.Count > 1)
             {
                 var n = last.Rows.Count;
-                page.Blocks.Add(Block.Bars_("Our position through the season", tables.Select(t =>
+                StatCard(page, Block.Bars_("Our position through the season", tables.Select(t =>
                 {
                     var r = t.Rows.First(x => ClubKey.Same(x.Team, c.Club));
                     return new Bar { Label = $"After {t.Played}", Value = $"{Standings.Ordinal(r.Position)} · {r.Points} pts", Fraction = (n - r.Position + 1) / (double)n, Tone = r.Position == 1 ? "gold" : null };
-                })));
+                })), false, $"league table · {tables.Count} reads");
             }
-            page.Blocks.Add(TableBlock(last, c.Club));
+            else StatCard(page, Block.Note_("Our position through the season", "The league table was read once so far. The path shows from its second read — open the table in FM again later in the season."), false, "league table · 1 read");
+            page.Blocks.Add(WideTable(last, c));
         }
 
         // ── Streaks & records (the season) ─────────────────────────────
@@ -368,18 +404,27 @@ namespace FMMatchData.Core.Tracker
         private static void StreaksSection(TrackerPage page, Ctx c)
         {
             var ms = c.Ms.Where(m => m.Date != null).ToList();
+            if (ms.Count == 0) StatCard(page, Block.Note_("Streaks", "No match this season has its date, so its runs aren't known."), true, Matches(c.Ms.Count));
             var kinds = new (string Label, Func<StoredMatch, bool> Keep, string Tone)[]
             {
                 ("Wins", m => ResultOf(m) == "W", "pos"), ("Unbeaten", m => ResultOf(m) != "L", "pos"), ("Clean sheets", m => m.GoalsAgainst == 0, "pos"),
                 ("Scoring", m => m.GoalsFor > 0, "pos"), ("Without a win", m => ResultOf(m) != "W", "neg"), ("Defeats", m => ResultOf(m) == "L", "neg"),
             };
-            page.Blocks.Add(Block.Lines_("Going now", kinds.Select(k => (k, n: Current(ms, k.Keep))).Where(x => x.n > 0)
-                .Select(x => new Line { Text = x.k.Label, Value = x.n.ToString(Inv), Tone = x.k.Tone })));
-            page.Blocks.Add(Block.Lines_("Longest this season", kinds.Select(k => (k, r: Longest(ms, k.Keep))).Where(x => x.r.Length > 0)
-                .Select(x => new Line { Text = x.k.Label, Sub = $"{ShortDate(x.r.From)} – {ShortDate(x.r.To)}", Value = x.r.Length.ToString(Inv), Tone = x.k.Tone })));
+            if (ms.Count > 0) StatCard(page, Block.Lines_("Going now", kinds.Select(k => (k, n: Current(ms, k.Keep))).Where(x => x.n > 0)
+                .Select(x => new Line { Text = x.k.Label, Value = x.n.ToString(Inv), Tone = x.k.Tone })), true, ms[^1].Date is { } day ? "matches in a row, up to " + ShortDate(day) : null);
+            if (ms.Count > 0) StatCard(page, Block.Lines_("Longest this season", kinds.Select(k => (k, r: Longest(ms, k.Keep))).Where(x => x.r.Length > 0)
+                .Select(x => new Line { Text = x.k.Label, Sub = $"{ShortDate(x.r.From)} – {ShortDate(x.r.To)}", Value = x.r.Length.ToString(Inv), Tone = x.k.Tone })), true, Matches(ms.Count));
             var hat = c.Ms.SelectMany(m => m.Players.Where(p => p.Goals >= 3).Select(p => (m, p))).ToList();
             if (hat.Count > 0)
-                page.Blocks.Add(Block.Lines_("Hat-tricks", hat.Select(x => new Line { Text = x.p.Name, Sub = $"vs {x.m.Opponent} · {ShortDate(x.m.Date)}", Value = $"{x.p.Goals} goals", Tone = "gold", Open = "match:" + x.m.Id })));
+                WideCard(page, Block.Lines_("Hat-tricks", hat.Select(x =>
+                {
+                    var against = $"vs {x.m.Opponent} · {ShortDate(x.m.Date)}";
+                    return new Line
+                    {
+                        Text = x.p.Name, Player = new Named { Name = x.p.Name, Text = x.p.Name }, Sub = against, SubClubs = new List<Named> { new() { Name = x.m.Opponent, Text = against } },
+                        Value = $"{x.p.Goals} goals", Tone = "gold", Open = "match:" + x.m.Id,
+                    };
+                })), Matches(c.Ms.Count));
         }
 
         // ── Projections ────────────────────────────────────────────────
@@ -387,10 +432,10 @@ namespace FMMatchData.Core.Tracker
         private static void ProjectionsSection(TrackerPage page, Ctx c)
         {
             var tables = SeasonTables(c);
-            if (tables.Count == 0) { page.Blocks.Add(Block.Note_("Projections", "Projections need a league table — open your league's table in FM.")); return; }
+            if (tables.Count == 0) { StatCard(page, Block.Note_("Projections", "Projections need a league table — open your league's table in FM."), true, "not read"); return; }
             var t = tables[^1];
-            var games = (t.Rows.Count - 1) * 2;
-            if (t.Played >= games) { page.Blocks.Add(Block.Note_("Projections", "The league season is over — the table is final.")); page.Blocks.Add(TableBlock(t, c.Club)); return; }
+            var games = SeasonGames(t);
+            if (t.Played >= games) { StatCard(page, Block.Note_("Projections", "The league season is over — the table is final."), true, FromTable(t)); page.Blocks.Add(WideTable(t, c)); return; }
             var proj = t.Rows.Select(r => (r, pts: r.Played > 0 ? r.Points + r.Points / (double)r.Played * (games - r.Played) : r.Points))
                 .OrderByDescending(x => x.pts).ThenByDescending(x => x.r.GoalDifference).ToList();
             var us = proj.FindIndex(x => ClubKey.Same(x.r.Team, c.Club));
@@ -398,9 +443,10 @@ namespace FMMatchData.Core.Tracker
                 page.Blocks.Add(new Block
                 {
                     Kind = "tiles",
+                    Slot = "keytiles",
                     Tiles =
                     {
-                        new Tile { Label = "Projected finish", Value = Standings.Ordinal(us + 1), Tone = "gold" },
+                        new Tile { Label = "Projected finish", Value = Standings.Ordinal(us + 1), Tone = "gold", Sub = $"now {Standings.Ordinal(proj[us].r.Position)}" },
                         new Tile { Label = "Projected points", Value = Math.Round(proj[us].pts).ToString(Inv), Sub = $"over {games} games" },
                     },
                 });
@@ -424,7 +470,7 @@ namespace FMMatchData.Core.Tracker
                     Club = r.Team,
                 });
             }
-            page.Blocks.Add(b);
+            WideCard(page, b, FromTable(t), "Each club's own points per game, repeated to the end — a pace, not a forecast.");
         }
 
         // ── Lineup & partnerships ──────────────────────────────────────
@@ -476,14 +522,15 @@ namespace FMMatchData.Core.Tracker
                     Open = "club:" + l[0].Opponent,
                 });
             }
-            page.Blocks.Add(b);
+            StatCard(page, b, true, $"{b.Rows.Count} club{(b.Rows.Count == 1 ? "" : "s")} · {Matches(c.Ms.Count)}", "The last column counts the meetings in every save, not only this season's.");
             var managers = c.All.Where(m => !string.IsNullOrEmpty(m.OpponentManager)).GroupBy(m => NormName(m.OpponentManager)).Where(g => g.Count() >= 2)
                 .OrderByDescending(g => g.Count()).Take(10).ToList();
             if (managers.Count > 0)
-                page.Blocks.Add(Block.Lines_("Managers faced most (whole save)", managers.Select(g => new Line
+                StatCard(page, Block.Lines_("Managers faced most (whole save)", managers.Select(g => new Line
                 {
-                    Text = g.First().OpponentManager!, Sub = string.Join(", ", g.Select(m => m.Opponent).Distinct().Take(3)), Value = $"{g.Count()} · {Record(g)}", Open = "manager:" + g.First().OpponentManager,
-                })));
+                    Text = g.First().OpponentManager!, Sub = string.Join(", ", g.Select(m => m.Opponent).Distinct().Take(3)),
+                    SubClubs = g.Select(m => m.Opponent).Distinct().Take(3).Select(x => new Named { Name = x, Text = x }).ToList(), Value = $"{g.Count()} · {Record(g)}", Open = "manager:" + g.First().OpponentManager,
+                })), false, "met twice or more");
         }
 
         // ── Stadiums ───────────────────────────────────────────────────
@@ -491,7 +538,7 @@ namespace FMMatchData.Core.Tracker
         private static void StadiumsSection(TrackerPage page, Ctx c)
         {
             var at = c.Ms.Where(m => !string.IsNullOrEmpty(m.Stadium)).ToList();
-            if (at.Count == 0) { page.Blocks.Add(Block.Note_("Stadiums", "No stadium known yet — it comes from each match's Full-Time Report.")); return; }
+            if (at.Count == 0) { StatCard(page, Block.Note_("Stadiums", "No stadium known yet — it comes from each match's Full-Time Report."), true, $"0 of {Matches(c.Ms.Count)}"); return; }
             var b = new Block
             {
                 Kind = "table",
@@ -511,7 +558,8 @@ namespace FMMatchData.Core.Tracker
                     Open = "stadium:" + g.Key,
                 });
             }
-            page.Blocks.Add(b);
+            var unknown = c.Ms.Count - at.Count;
+            WideCard(page, b, $"{b.Rows.Count} ground{(b.Rows.Count == 1 ? "" : "s")}", unknown == 0 ? "" : $"{Matches(unknown)} with no stadium known yet — it comes from each match's Full-Time Report.");
         }
     }
 }

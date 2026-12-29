@@ -56,7 +56,9 @@ namespace FMMatchData.Core.Tracker
         public string? Flag;
         /// <summary>Ours among others' (our tie of a knockout round) — drawn with an accent rail on its left.</summary>
         public bool Us;
-        /// <summary>The clubs Text names (a tie's home and away) — each drawn beside its crest.</summary>
+        /// <summary>The player Text names on a line that opens something else (a hat-trick's match) — his picture and flag stand before it.</summary>
+        public Named? Player;
+        /// <summary>The clubs Text names (a tie's home and away, the club of a line) — each drawn beside its crest.</summary>
         public List<Named>? Clubs;
         /// <summary>The clubs Sub lists — each drawn beside its crest.</summary>
         public List<Named>? SubClubs;
@@ -315,8 +317,8 @@ namespace FMMatchData.Core.Tracker
         /// Tables → Knockouts: "tree" (a competition: Note = our cup run or empty, Source = "4 rounds read ·
         /// 1 to play"), followed by its "treeround" blocks (one per round, drawn inside its card), and
         /// "treelist" (every tree of the season: the rounds read, and the competitions with none).
-        /// Stats → Match analysis / Playing style: "keytiles" (the season's figures in one row), then cards —
-        /// "statmain" and "statside" (beside it on a wide window); Source = the matches behind the card, Note = its caption.
+        /// Stats: "keytiles" (the season's figures in one row), then cards — "statmain" and "statside" (beside
+        /// it on a wide window) and "statwide" (under them, the page's full width); Source = the matches behind the card, Note = its caption.
         /// </summary>
         public string? Slot;
         public string? Source;

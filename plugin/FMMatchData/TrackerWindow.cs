@@ -464,7 +464,7 @@ namespace FMMatchData
             _roster = !page.Detail && page.Blocks.Any(b => b.Slot == "roster");
             _profile = page.Detail && !report && open != null && open.StartsWith("player:", StringComparison.Ordinal);
             _tables = !page.Detail && page.Tab == "tables";
-            _stats = !page.Detail && page.Tab == "stats" && page.View is "analysis" or "style" or "goals" or "form" or "partnerships";
+            _stats = !page.Detail && page.Tab == "stats";
             _dash = _matchList || report || _roster || _profile || _tables || _stats || (!page.Detail && page.Tab == "home" && page.View == Tabs.Views["home"][0].Id);
             if (page.Detail) _picker = null;
 
@@ -1559,6 +1559,15 @@ namespace FMMatchData
             return mark;
         }
 
+        /// <summary>What stands before a club's name in the cards: its crest, else a dot of its colour.</summary>
+        private static object? ClubMark(string club, float size)
+        {
+            var visual = Data.Visual(null, club);
+            var mark = Badge(visual, size) ?? Dot(visual.Color);
+            if (mark != null) GameUi.Shrink(mark, 0);
+            return mark;
+        }
+
         /// <summary>
         /// Names in one line, each beside its own picture (players: with the flag; clubs: the crest, else the
         /// club's colour) — a name keeps its picture when the line wraps. between: the word between two of them.
@@ -1585,8 +1594,7 @@ namespace FMMatchData
                 if (players) GameUi.Add(one, PlayerMark("player:" + who.Name, who.Name, who.Flag, size));
                 else
                 {
-                    var visual = Data.Visual(null, who.Name);
-                    if ((Badge(visual, size) ?? Dot(visual.Color)) is { } crest) { GameUi.Px(crest, "marginRight", 6); GameUi.Shrink(crest, 0); GameUi.Add(one, crest); }
+                    if (ClubMark(who.Name, size) is { } crest) { GameUi.Px(crest, "marginRight", 6); GameUi.Add(one, crest); }
                 }
                 var name = Text(who.Text, font, colour, bold, "sitext label-md");
                 GameUi.Wrap(name);
@@ -1904,6 +1912,7 @@ namespace FMMatchData
                 GameUi.Row(row); GameUi.Center(row);
                 GameUi.Pad(row, 8, 14);
                 if (n < b.Lines.Count - 1) GameUi.BorderBottom(row, 1, PlumLine);
+                if (l.Us) { GameUi.Bg(row, PlumUs); GameUi.BorderLeft(row, 3, PlumAccent); GameUi.Px(row, "paddingLeft", 11); }
                 var tone = l.Tone != null ? Tones.Of(l.Tone) : Tones.Ink;
                 if (facts)
                 {
@@ -1927,6 +1936,8 @@ namespace FMMatchData
                 else
                 {
                     if (faces) GameUi.Add(row, PlayerMark(l.Open, l.Text, l.Flag, 24));
+                    else if (l.Player != null) GameUi.Add(row, PlayerMark("player:" + l.Player.Name, l.Player.Text, l.Player.Flag, 24));
+                    else if (l.Clubs?.Count == 1 && ClubMark(l.Clubs[0].Name, 24) is { } crest) { GameUi.Px(crest, "marginRight", 10); GameUi.Add(row, crest); }
                     var left = GameUi.El();
                     GameUi.Grow(left, 1); GameUi.Shrink(left, 1);
                     GameUi.Px(left, "flexBasis", 0);
@@ -1957,6 +1968,14 @@ namespace FMMatchData
                     GameUi.Add(row, arrow);
                 }
                 GameUi.Add(card, row);
+            }
+            // The Stats cards' own caption.
+            if (b.Slot?.StartsWith("stat", StringComparison.Ordinal) == true && b.Note.Length > 0)
+            {
+                var gap = GameUi.El();
+                GameUi.Px(gap, "height", 6);
+                GameUi.Add(card, gap);
+                Caption(card, b.Note);
             }
             return card;
         }
@@ -2221,7 +2240,7 @@ namespace FMMatchData
             var card = PlumCardEl();
             GameUi.Px(card, "marginTop", 10);
             GameUi.Enum(card, "overflow", "Overflow", 1);
-            GameUi.Add(card, CardHead(b.Title, b.Source));
+            GameUi.Add(card, CardHead(b.Title, b.Source, width > 0));
             TableRows(card, b, true, width);
             return card;
         }
@@ -2306,7 +2325,7 @@ namespace FMMatchData
                 var value = Text(bar.Value, 13, bar.Tone != null ? Tones.Of(bar.Tone) : Tones.Ink, true, "sitext label-md content-no-wrap");
                 GameUi.Px(value, "marginLeft", 12);
                 // Short values share a width, so the bars end on one line.
-                GameUi.Px(value, "minWidth", names ? 58 : 48);
+                GameUi.Px(value, "minWidth", Math.Max(names ? 58 : 48, b.Bars.Max(x => x.Value.Length) * 6.6f));
                 GameUi.Enum(value, "unityTextAlign", "UnityEngine.TextAnchor", 5); // MiddleRight
                 GameUi.Shrink(value, 0);
                 GameUi.Add(row, value);
@@ -2573,6 +2592,11 @@ namespace FMMatchData
                     "goals" => "Who scores and who sets up, from the season's recorded matches. Minutes come only from the matches that recorded them.",
                     "form" => "Who is in form: the ratings of the last five matches against the season's average. Ratings come only from the matches that recorded them.",
                     "partnerships" => "Who starts, who plays the most and who sets up whom. Starts and minutes come only from the matches that recorded them.",
+                    "league" => "Where we stand and who is around us. Everything here is read from FM's league table, not counted from our matches.",
+                    "streaks" => "The runs of the season: the ones still going, the longest, and the hat-tricks, from the season's recorded matches.",
+                    "projections" => "Where every club ends at its current pace. It is built from FM's league table alone, and says what it doesn't model.",
+                    "rivals" => "Every club and manager we met. The season's numbers come from its recorded matches; a wider scope is named where it is used.",
+                    "stadiums" => "Our record at each ground, from the matches whose stadium is known.",
                     _ => "The season's recorded matches: the record, when the goals come and where the points were won. Every card says how many matches it is built from.",
                 },
                 page.Season != null ? "Season " + page.Season : "Selected season");
@@ -2590,7 +2614,9 @@ namespace FMMatchData
             };
             foreach (var b in page.Blocks.Where(b => b.Slot == "keytiles")) TileStrip(body, b);
             Columns(body, page.Blocks.Where(b => b.Slot == "statmain").Select(Card), page.Blocks.Where(b => b.Slot == "statside").Select(Card));
-            foreach (var b in page.Blocks.Where(b => b.Slot is not ("keytiles" or "statmain" or "statside"))) DrawBlock(body, b);
+            width = inner;
+            foreach (var b in page.Blocks.Where(b => b.Slot == "statwide")) GameUi.Add(body, Card(b));
+            foreach (var b in page.Blocks.Where(b => b.Slot is not ("keytiles" or "statmain" or "statside" or "statwide"))) DrawBlock(body, b);
         }
 
         private static void MatchListBlock(object body, Block b)
@@ -3300,12 +3326,17 @@ namespace FMMatchData
                 cols = cols.Select((c, i) => i == chips ? new Column { Title = c.Title, Width = ChipsNarrow }
                     : tight && c.Width > 0 ? new Column { Title = c.Title, Width = Math.Min(c.Width, 52), Numeric = c.Numeric } : c).ToList();
             }
+            else if (width > 0 && room + (dropped >= 0 ? cols[dropped].Width : 0) < 0)
+                // The numbers all stay: their columns close up, the name takes what they leave.
+                cols = cols.Select(c => c.Width <= 0 ? c : new Column { Title = c.Title, Numeric = c.Numeric, Width = c.Width >= 100 ? c.Width - 38 : c.Width is >= 60 and < 80 ? 52 : c.Width is >= 40 and < 50 ? 30 : c.Width }).ToList();
             // A window so narrow that the picture would push the name itself off: the name alone.
-            var marks = width <= 0 || width - 30 - Gap - cols.Where((_, i) => i != dropped).Sum(c => c.Width) >= 120;
+            var marks = width <= 0 || width - 30 - Gap - cols.Where((_, i) => i != dropped).Sum(c => c.Width) >= 130;
             object Shown(object cell, Column c)
             {
                 // The name keeps off the chips beside it.
                 if (chips >= 0 && c.Width <= 0) GameUi.Px(cell, "marginRight", Gap);
+                // A column that closed up needs no gap of its own (Cell gives one to a narrow "#").
+                if (c.Width > 0 && c.Width < 40 && !b.Columns.Contains(c)) GameUi.Px(cell, "marginRight", 0);
                 return cell;
             }
             var header = GameUi.El();
@@ -3316,6 +3347,16 @@ namespace FMMatchData
             {
                 if (i == dropped) continue;
                 var c = cols[i];
+                // A long number header over a column that closed up takes two lines.
+                if (c.Width < b.Columns[i].Width && c.Title.Contains(' ') && c.Title.Length > 8)
+                {
+                    var label = Text(c.Title, 13, Tones.Muted, true, "sitext label-md");
+                    GameUi.Wrap(label);
+                    GameUi.Px(label, "width", c.Width); GameUi.Shrink(label, 0);
+                    GameUi.Enum(label, "unityTextAlign", "UnityEngine.TextAnchor", 5); // MiddleRight
+                    GameUi.Add(header, label);
+                    continue;
+                }
                 GameUi.Add(header, Shown(Cell(c.Title, c, Tones.Muted, true, null, card && c.Width <= 0), c));
             }
             GameUi.Add(body, header);
