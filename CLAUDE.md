@@ -1583,6 +1583,11 @@ insensitive key) — so the card, team page and report all find the meetings.
   (`normalizeSaveTable`, src/trackerFixes.ts → `importTableScreen`, the season
   of the table's game date by `seasonForDate`; same "our row" check, dedupe and
   `league_table_update` push).
+  Next — squad, transfers and injuries from the save: not built yet, the
+  place in the save is unknown. `FmSaveSlim --people` (the artifact's
+  `people-research.bat`) searches every block, game_db included, for known
+  players' FM ids (u32) and zips ±2 KB around each place + the small blocks
+  whole (`injury_manager` …) as "<save> - people.zip" for the research.
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)

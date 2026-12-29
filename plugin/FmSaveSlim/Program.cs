@@ -149,6 +149,100 @@ if (args.Any(a => a == "--find" || a.StartsWith("--find=")))
     return;
 }
 
+// --people: where a save keeps the squad, transfers and injuries (FM Match Data's next step). Every
+// block (the world database too) is searched for known players' FM ids as 4-byte numbers; each place
+// (±2 KB, at most 12 per player per block) goes into "<save> - people.zip" with people.txt listing
+// them, plus the small blocks whole (injury_manager, humans …). Default ids: the user's Maccabi Haifa
+// 2027/28 squad, sold / loaned players and the injured ones; --people=id,id,… for others.
+if (args.Any(a => a == "--people" || a.StartsWith("--people=")))
+{
+    var arg = args.First(a => a == "--people" || a.StartsWith("--people="));
+    uint[] ids = arg.Contains('=') ? arg[9..].Split(',').Select(uint.Parse).ToArray() : new uint[]
+    {
+        42058059, 2000248062, 83261936, 42058467, 2000130356, 42082430, 19338024, 2000339863, 48038601, 42052885,
+        42094193, 2000109819, 2000158496, 29164969, 16337125, 2000051881, 53181718, 2000410646, 2000414314, 62248917,
+        2000365946, 42029692, 42051397, 2000515602, 2000188095, 42074305, 2000231529,
+        42103931, 2000520154, 19249709, 2000015129, 2000512640, 2000360197, 2000308968, 2000347640, 2000574623, 2000332868,
+    };
+    var probes = ids.Select(BitConverter.GetBytes).ToArray();
+    var outPath = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + " - people.zip");
+    if (File.Exists(outPath)) File.Delete(outPath);
+    var report = new StringBuilder("block\toffset\tfm_id\n");
+    var perId = new Dictionary<(string, uint), int>();
+    int found = 0;
+    using (var zipP = ZipFile.Open(outPath, ZipArchiveMode.Create))
+    {
+        using (var w = zipP.CreateEntry("directory.bin").Open()) w.Write(dir);
+        foreach (var b in blocks.OrderBy(b => b.Off))
+        {
+            Console.Write($"  {b.Name,-32} {b.Decomp / 1048576.0,8:0.0} MB ... ");
+            int hits = 0;
+            try
+            {
+                if (b.Name != "game_db" && b.Comp <= 2L << 20)
+                {
+                    fs.Seek(HeaderLen + b.Off, SeekOrigin.Begin);
+                    var whole = new byte[b.Comp];
+                    fs.ReadExactly(whole);
+                    using var w = zipP.CreateEntry(b.Name + ".zst", CompressionLevel.NoCompression).Open();
+                    w.Write(whole);
+                }
+                fs.Seek(HeaderLen + b.Off, SeekOrigin.Begin);
+                using var raw = new BoundedStream(fs, b.Comp);
+                using var z = new DecompressionStream(raw);
+                const int Chunk = 8 << 20, Keep = 4 << 10;
+                var buf = new byte[Chunk + Keep];
+                int have = 0;
+                long baseOff = 0;
+                while (true)
+                {
+                    bool last = false;
+                    while (have < Chunk + Keep)
+                    {
+                        int got = z.Read(buf, have, Chunk + Keep - have);
+                        if (got <= 0) { last = true; break; }
+                        have += got;
+                    }
+                    if (have == 0) break;
+                    int scanEnd = last ? have : have - Keep;
+                    for (int k = 0; k < probes.Length; k++)
+                    {
+                        var span = buf.AsSpan(0, have);
+                        for (int from = 0; from < scanEnd;)
+                        {
+                            int i = span[from..scanEnd].IndexOf(probes[k]);
+                            if (i < 0) break;
+                            i += from;
+                            from = i + 1;
+                            var key = (b.Name, ids[k]);
+                            perId.TryGetValue(key, out var n);
+                            perId[key] = n + 1;
+                            long at = baseOff + i;
+                            report.Append($"{b.Name}\t{at}\t{ids[k]}\n");
+                            if (n >= 12) continue;
+                            hits++; found++;
+                            int s0 = Math.Max(0, i - 2048), s1 = Math.Min(have, i + 2048);
+                            using var w = zipP.CreateEntry($"hits/{b.Name}@{at - (i - s0)}-{ids[k]}.bin").Open();
+                            w.Write(buf, s0, s1 - s0);
+                        }
+                    }
+                    if (last) break;
+                    Buffer.BlockCopy(buf, have - Keep, buf, 0, Keep);
+                    baseOff += have - Keep;
+                    have = Keep;
+                }
+                Console.WriteLine(hits > 0 ? $"{hits} place(s)" : "-");
+            }
+            catch (Exception e) { Console.WriteLine("couldn't read: " + e.Message); }
+        }
+        using (var w = new StreamWriter(zipP.CreateEntry("people.txt").Open())) w.Write(report.ToString());
+    }
+    Console.WriteLine();
+    Console.WriteLine($"Found {found} place(s) — send {outPath} ({new FileInfo(outPath).Length / 1048576.0:0.0} MB)");
+    Pause();
+    return;
+}
+
 // What goes: the blocks the research needs (each up to 25 MB) and any other block under 2 MB;
 // the world database never. The output is split into zips of at most PartMb each, so every
 // part can be sent on its own (a block bigger than a part is cut into pieces .000, .001 …).
