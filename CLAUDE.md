@@ -1563,6 +1563,20 @@ insensitive key) — so the card, team page and report all find the meetings.
   font of a drawn label of the form (`GameUi.CopyFont`), applied again a
   few frames after the window draws (`TrackerWindow.RestyleInputs`); the
   parts are logged once ("[tracker] text box parts:", `GameUi.Describe`).
+- **The league table from the save** (FM Match Data 0.35.0, `Core/Save/SaveLeague`):
+  every read of the save (by itself on each FM save, or the button) also works
+  out our league's table with no screen open — match_stats_cfg holds a frame for
+  every match FM set up (both clubs' rows, the day, the competition FM names:
+  `SaveMatchFrames.Brief` / `SaveLeague.Heads`), fix_man every fixture's score
+  (`SaveFixtures.Index`, any club's). Our league = the league-like competition
+  most of our frames name (`OurLeague`, `LooksLeague`); its games of the season
+  joined to their scores → `Standings.ApplyTable`, as a table read on screen.
+  Stored only when every club is named (`history.clubRows` — a club FM never
+  showed in a table stays "club #N") and our own row equals our stored league
+  record (`SaveLeague.Check`); else logged "[save] league table from the save: …"
+  and shown on Data → From the save. Unverified on a full save: whether
+  match_stats_cfg keeps every match of the season. Tracker only — the app
+  still gets tables from screens.
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)

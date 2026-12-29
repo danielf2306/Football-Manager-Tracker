@@ -35,6 +35,10 @@ namespace FMMatchData.Core.Tracker
             page.Blocks.Add(Block.Lines_("From the save", new[] { button }));
             if (read == null) return;
             if (!read.Ok) { page.Blocks.Add(Block.Note_("", "The save couldn't be read: " + read.Error)); return; }
+            // 0.35.0 — the league table worked out from the save, no screen needed.
+            if (SaveReader.LeagueNote != null || read.League != null)
+                page.Blocks.Add(Block.Note_("League table from the save", SaveReader.LeagueNote
+                    ?? (read.League!.Problem ?? $"{read.League.Competition}: {read.League.Games} games, {read.League.Rows.Count} clubs")));
 
             var stored = c.All;
             var rows = read.Matches.Select(m => (m, cmp: SaveCompare.Compare(m, SaveCompare.Find(stored, m)))).ToList();

@@ -109,7 +109,8 @@ namespace FMMatchData.Core.Save
             return list;
         }
 
-        public static SaveMatchFrame Parse(byte[] f, List<int> clubs)
+        /// <summary>Clubs, day, friendly, competition and ground only — no people, no line-up.</summary>
+        public static SaveMatchFrame Brief(byte[] f, List<int> clubs)
         {
             var m = new SaveMatchFrame { HomeRow = clubs[0], AwayRow = clubs[1] };
             try { m.Date = new DateTime(1, 1, 1).AddMinutes(BitConverter.ToUInt32(f, 11)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); } catch (Exception) { }
@@ -122,6 +123,12 @@ namespace FMMatchData.Core.Save
             }
             if (strings.Count > 1) m.Competition = strings[1];
             if (strings.Count > 2) m.Stadium = strings[2];
+            return m;
+        }
+
+        public static SaveMatchFrame Parse(byte[] f, List<int> clubs)
+        {
+            var m = Brief(f, clubs);
 
             for (int i = 0; i + 15 <= f.Length; i++)
             {

@@ -602,6 +602,7 @@ namespace FMMatchData
                     }
                     Core.Save.SaveReader.Last = r;
                     Core.Save.SaveReader.LastSaveKey = save?.Key;
+                    if (r.Ok && save != null) ApplySaveLeague(r.League, save, club, today);
                     if (r.Ok)
                     {
                         Plugin.Log.LogInfo($"[save] {file}: {r.Matches.Count} matches of {club} since {since} read in {r.Millis} ms — {r.Matches.Count(m => m.Stats != null)} with team numbers, {r.Matches.Count(m => m.Players.Count > 0)} with line-ups");
@@ -815,6 +816,39 @@ namespace FMMatchData
             return added > 0
                 ? new ScreenResult { Log = $"player stats → {Line(m)}: {added} values added", Toast = "Player stats saved", Detail = $"{Line(m)} · {added} new values" }
                 : new ScreenResult { Log = $"player stats → {Line(m)}: nothing new", Toast = "Already saved", Detail = Line(m), Tone = "muted" };
+        }
+
+        /// <summary>Our league's table worked out from the save (0.35.0), stored like a table read on
+        /// screen — only when every club is named and our own row equals our stored league record.</summary>
+        private static void ApplySaveLeague(Core.Save.SaveLeagueTable? t, SaveInfo save, string club, string? today)
+        {
+            if (t == null) return;
+            if (t.Problem != null && t.Rows.Count == 0) { Note(t.Problem); return; }
+            if (t.Unnamed.Count > 0) { Note($"{t.Unnamed.Count} club(s) not named yet (rows {string.Join(", ", t.Unnamed.Take(6))}) — open the {t.Competition} table in FM once"); return; }
+            var season = Store.SeasonOf(today);
+            var app = Competitions.Normalize(t.Competition);
+            StandingsResult res;
+            lock (Gate)
+            {
+                var ours = History.Matches.Where(m => m.SaveKey == save.Key && Store.SeasonOf(m.Date) == season && Competitions.Normalize(m.Competition ?? "") == app).ToList();
+                var wrong = Core.Save.SaveLeague.Check(t, club.Length > 0 ? club : save.Club, ours);
+                if (wrong != null) { Note($"not stored — {wrong}"); return; }
+                res = Standings.ApplyTable(History, save.Key, club.Length > 0 ? club : save.Club, season,
+                    new LeagueTable { Competition = t.Competition, Rows = t.Rows }, today);
+            }
+            Note($"{t.Games} games, {t.Rows.Count} clubs → {res.Log}");
+            if (res.Status == "done")
+            {
+                Persist();
+                foreach (var (title, body, tone) in res.Toasts) Toasts.Show(title, body + " · from the save", tone);
+                NoteActivity($"{t.Competition} table from the save", $"{t.Games} games · {t.Rows.Count} clubs", "pos", "save");
+            }
+
+            void Note(string what)
+            {
+                Plugin.Log.LogInfo($"[save] league table from the save: {what}");
+                Core.Save.SaveReader.LeagueNote = $"{DateTime.Now:HH:mm} — {what}";
+            }
         }
 
         /// <summary>League tables / cup groups read on screen, into the save FM is playing.</summary>
