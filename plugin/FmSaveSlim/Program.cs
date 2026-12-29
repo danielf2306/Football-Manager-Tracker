@@ -169,7 +169,7 @@ if (args.Any(a => a == "--people" || a.StartsWith("--people=")))
     if (File.Exists(outPath)) File.Delete(outPath);
     var report = new StringBuilder("block\toffset\tfm_id\n");
     var perId = new Dictionary<(string, uint), int>();
-    int total = 0;
+    int found = 0;
     using (var zipP = ZipFile.Open(outPath, ZipArchiveMode.Create))
     {
         using (var w = zipP.CreateEntry("directory.bin").Open()) w.Write(dir);
@@ -220,7 +220,7 @@ if (args.Any(a => a == "--people" || a.StartsWith("--people=")))
                             long at = baseOff + i;
                             report.Append($"{b.Name}\t{at}\t{ids[k]}\n");
                             if (n >= 12) continue;
-                            hits++; total++;
+                            hits++; found++;
                             int s0 = Math.Max(0, i - 2048), s1 = Math.Min(have, i + 2048);
                             using var w = zipP.CreateEntry($"hits/{b.Name}@{at - (i - s0)}-{ids[k]}.bin").Open();
                             w.Write(buf, s0, s1 - s0);
@@ -238,7 +238,7 @@ if (args.Any(a => a == "--people" || a.StartsWith("--people=")))
         using (var w = new StreamWriter(zipP.CreateEntry("people.txt").Open())) w.Write(report.ToString());
     }
     Console.WriteLine();
-    Console.WriteLine($"Found {total} place(s) — send {outPath} ({new FileInfo(outPath).Length / 1048576.0:0.0} MB)");
+    Console.WriteLine($"Found {found} place(s) — send {outPath} ({new FileInfo(outPath).Length / 1048576.0:0.0} MB)");
     Pause();
     return;
 }
