@@ -74,7 +74,7 @@ namespace FMMatchData
         private static float _panelWidth = 1040;
         /// <summary>A player's page ("player:…"): its own layout, in the same plum.</summary>
         private static bool _profile;
-        /// <summary>Tables → League / Cup groups / Europe: cards on the same plum (Knockouts keeps its look).</summary>
+        /// <summary>The Tables tab (League / Cup groups / Europe / Knockouts): cards on the same plum.</summary>
         private static bool _tables;
         /// <summary>
         /// Back to the same place in All matches (in memory only). _origin: the list a report was opened
@@ -461,7 +461,7 @@ namespace FMMatchData
             var report = page.Blocks.Any(b => b.Kind == "reporthead");
             _roster = !page.Detail && page.Blocks.Any(b => b.Slot == "roster");
             _profile = page.Detail && !report && open != null && open.StartsWith("player:", StringComparison.Ordinal);
-            _tables = !page.Detail && page.Tab == "tables" && page.View != "knockouts";
+            _tables = !page.Detail && page.Tab == "tables";
             _dash = _matchList || report || _roster || _profile || _tables || (!page.Detail && page.Tab == "home" && page.View == Tabs.Views["home"][0].Id);
             if (page.Detail) _picker = null;
 
@@ -2123,7 +2123,7 @@ namespace FMMatchData
             if (edit != null) DrawBlock(body, edit);
         }
 
-        // ── Tables → League / Cup groups / Europe ───────────────────────
+        // ── Tables: League / Cup groups / Europe / Knockouts ────────────
 
         /// <summary>
         /// A tab's page head: a small eyebrow, the tab's name, one line saying where the numbers come
@@ -2230,10 +2230,80 @@ namespace FMMatchData
             return card;
         }
 
+        /// <summary>A knockout competition: our cup run on the opening line, then a block per round, as the builder ordered them.</summary>
+        private static object TreeCard(Block tree, IEnumerable<Block> rounds)
+        {
+            var card = PlumCardEl();
+            GameUi.Px(card, "marginTop", 10);
+            GameUi.Enum(card, "overflow", "Overflow", 1);
+            GameUi.Add(card, CardHead(tree.Title, tree.Source));
+            if (tree.Note.Length > 0)
+            {
+                var run = Text(tree.Note, 14, Tones.Ink, true);
+                GameUi.Wrap(run);
+                GameUi.Px(run, "marginTop", 10);
+                GameUi.Px(run, "marginLeft", 14); GameUi.Px(run, "marginRight", 14);
+                GameUi.Add(card, run);
+            }
+            foreach (var round in rounds)
+            {
+                var name = Text(round.Title, 12, Tones.Muted, true, "sitext label-sm");
+                GameUi.Wrap(name);
+                GameUi.Px(name, "marginTop", 14); GameUi.Px(name, "marginBottom", 4);
+                GameUi.Px(name, "marginLeft", 14); GameUi.Px(name, "marginRight", 14);
+                GameUi.Add(card, name);
+                for (var n = 0; n < round.Lines.Count; n++) GameUi.Add(card, TieRow(round.Lines[n], n < round.Lines.Count - 1));
+            }
+            return card;
+        }
+
+        /// <summary>
+        /// One tie: both clubs over the legs and who went through, the score on the right. The names wrap;
+        /// the score (aggregate, penalties) keeps its full width whatever the window's. Ours has the accent rail.
+        /// </summary>
+        private static object TieRow(Line l, bool divider)
+        {
+            Opener(l.Open, out var click);
+            var row = click != null ? Clickable(click) : GameUi.El();
+            GameUi.Row(row); GameUi.Center(row);
+            GameUi.Pad(row, 8, 14);
+            if (divider) GameUi.BorderBottom(row, 1, PlumLine);
+            // The rail takes its width from the padding, so every tie's names start on one line.
+            if (l.Us) { GameUi.BorderLeft(row, 3, PlumAccent); GameUi.Px(row, "paddingLeft", 11); }
+            if (Badge(Data.Visual(l.Open), 24) is { } badge) { GameUi.Px(badge, "marginRight", 10); GameUi.Shrink(badge, 0); GameUi.Add(row, badge); }
+            var left = GameUi.El();
+            GameUi.Grow(left, 1); GameUi.Shrink(left, 1);
+            GameUi.Px(left, "flexBasis", 0); GameUi.Px(left, "minWidth", 0);
+            var clubs = Text(l.Text, 13, Tones.Ink, l.Us, "sitext label-md");
+            GameUi.Wrap(clubs);
+            GameUi.Add(left, clubs);
+            if (!string.IsNullOrEmpty(l.Sub))
+            {
+                var sub = Text(l.Sub!, 12, Tones.Muted, false, "sitext label-sm");
+                GameUi.Wrap(sub);
+                GameUi.Add(left, sub);
+            }
+            GameUi.Add(row, left);
+            var score = Text(l.Value ?? "", 14, l.Tone != null ? Tones.Of(l.Tone) : Tones.Ink, true, "sitext label-md content-no-wrap");
+            GameUi.Px(score, "marginLeft", 12);
+            GameUi.Shrink(score, 0);
+            GameUi.Add(row, score);
+            if (click != null)
+            {
+                var arrow = Chevron();
+                GameUi.Px(arrow, "marginLeft", 10);
+                GameUi.Shrink(arrow, 0);
+                GameUi.Add(row, arrow);
+            }
+            return row;
+        }
+
         private static void TablesPage(object body, TrackerPage page)
         {
             PageHead(body, "TABLES / SEASON", "Tables",
-                "Each competition as FM last showed it, read from its own screen. Zones keep FM's colours; every card says how much of the season it covers.",
+                page.View == "knockouts"
+                    ? "Every cup and European knockout tree of the season, round by round, as FM last showed each round."
+                    : "Each competition as FM last showed it, read from its own screen. Zones keep FM's colours; every card says how much of the season it covers.",
                 page.Season != null ? "Season " + page.Season : "Selected season");
 
             object? Card(Block b) => b.Slot switch
@@ -2241,11 +2311,13 @@ namespace FMMatchData
                 "tablecard" => TableCard(b),
                 "tablemissing" => MissingCard(b),
                 "path" => PathCard(b),
-                "readlist" => LinesCard(b, b.Title, b.Source, false),
+                "readlist" or "treelist" => LinesCard(b, b.Title, b.Source, false),
+                // A tree's rounds are the blocks that follow it, up to the next one that isn't a round.
+                "tree" => TreeCard(b, page.Blocks.Skip(page.Blocks.IndexOf(b) + 1).TakeWhile(x => x.Slot == "treeround")),
                 _ => null,
             };
-            var side = page.Blocks.Where(b => b.Slot is "path" or "readlist").ToList();
-            var main = page.Blocks.Where(b => b.Slot is "tablecard" or "tablemissing").ToList();
+            var side = page.Blocks.Where(b => b.Slot is "path" or "readlist" or "treelist").ToList();
+            var main = page.Blocks.Where(b => b.Slot is "tablecard" or "tablemissing" or "tree").ToList();
             const float Gap = 14;
             var cols = GameUi.El();
             GameUi.Row(cols);
@@ -2254,8 +2326,8 @@ namespace FMMatchData
             GameUi.Px(cols, "marginRight", -Gap);
             if (side.Count > 0)
             {
-                // League: the tables, with our path and what was read beside them — below them once the
-                // window is too narrow for both (the table card first).
+                // League: the tables, with our path and what was read beside them; Knockouts: the trees, with
+                // the list of them — below them once the window is too narrow for both (the main cards first).
                 var left = GameUi.El();
                 GameUi.Px(left, "flexBasis", 520);
                 GameUi.Grow(left, 3); GameUi.Shrink(left, 1);
@@ -2286,7 +2358,7 @@ namespace FMMatchData
             }
             GameUi.Add(body, cols);
             // Anything else the builder put on the page is drawn as it always was.
-            foreach (var b in page.Blocks.Where(b => b.Slot is not ("tablecard" or "tablemissing" or "path" or "readlist"))) DrawBlock(body, b);
+            foreach (var b in page.Blocks.Where(b => b.Slot is not ("tablecard" or "tablemissing" or "path" or "readlist" or "tree" or "treeround" or "treelist"))) DrawBlock(body, b);
         }
 
         private static void MatchListBlock(object body, Block b)

@@ -43,6 +43,8 @@ namespace FMMatchData.Core.Tracker
         public string? Open;
         /// <summary>A nation's name — its flag is drawn before the text.</summary>
         public string? Flag;
+        /// <summary>Ours among others' (our tie of a knockout round) — drawn with an accent rail on its left.</summary>
+        public bool Us;
         /// <summary>Buttons at the end of the line (Same player / Different, Restore, Edit …).</summary>
         public List<ActionButton> Actions = new();
     }
@@ -278,6 +280,9 @@ namespace FMMatchData.Core.Tracker
         /// Source = what it covers — "after 9 games · read 12 Nov 14:22"), "path" (our place at each read;
         /// Source = how many reads), "tablemissing" (a note: no table of that competition this season, and
         /// the FM screen to open) and "readlist" (what was read this season, and what is known to be missing).
+        /// Tables → Knockouts: "tree" (a competition: Note = our cup run or empty, Source = "4 rounds read ·
+        /// 1 to play"), followed by its "treeround" blocks (one per round, drawn inside its card), and
+        /// "treelist" (every tree of the season: the rounds read, and the competitions with none).
         /// </summary>
         public string? Slot;
         public string? Source;

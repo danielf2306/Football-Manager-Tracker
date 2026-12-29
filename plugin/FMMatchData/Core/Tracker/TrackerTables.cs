@@ -146,24 +146,67 @@ namespace FMMatchData.Core.Tracker
         }
 
         /// <summary>
-        /// Every knockout tree of the season, round by round. A tie: both sides and the score
+        /// Every knockout tree of the season: a card per competition ("tree" — our cup run and how much
+        /// was read), its rounds under it ("treeround", latest first). A tie: both sides and the score
         /// (aggregate over two legs, penalties) — ours highlighted, through / out.
         /// </summary>
         private static void KnockoutsView(TrackerPage page, Ctx c)
         {
             var trees = c.H.Brackets.Where(b => b.SaveKey == c.SaveKey && b.Season == c.Season && b.Ties.Count > 0)
                 .OrderByDescending(b => b.Ties.Any(t => Ours(t, c.Club))).ThenBy(b => b.Competition, StringComparer.Ordinal).ToList();
-            if (trees.Count == 0) { page.Blocks.Add(Block.Note_("Knockouts", "No cup round read this season yet — open a cup's or Europe's knockout round in FM.")); return; }
+            if (trees.Count == 0) page.Blocks.Add(new Block { Kind = "note", Slot = "tablemissing", Title = "Knockouts", Note = "No cup round read this season yet — open a cup's or Europe's knockout round in FM." });
             foreach (var b in trees)
             {
-                var run = CupRun(b, c.Club);
-                if (run != null) page.Blocks.Add(Block.Note_(b.Competition, run));
+                page.Blocks.Add(new Block { Kind = "note", Slot = "tree", Title = b.Competition, Note = CupRun(b, c.Club) ?? "", Source = TreeCovers(b) });
                 foreach (var round in b.Ties.GroupBy(t => t.RoundKey).OrderByDescending(g => Array.IndexOf(Brackets.Rounds, g.Key)))
                 {
                     var title = $"{b.Competition} · {RoundNames.GetValueOrDefault(round.Key, round.Key)}";
-                    page.Blocks.Add(Block.Lines_(title, round.OrderByDescending(t => Ours(t, c.Club)).ThenBy(t => t.Slot ?? 99).Select(t => TieLine(t, c.Club))));
+                    var block = Block.Lines_(title, round.OrderByDescending(t => Ours(t, c.Club)).ThenBy(t => t.Slot ?? 99).Select(t => TieLine(t, c.Club)));
+                    block.Slot = "treeround";
+                    page.Blocks.Add(block);
                 }
             }
+            TreeList(page, c, trees);
+        }
+
+        /// <summary>How much of a tree was read, counted from its stored ties ("4 rounds read · 1 to play").</summary>
+        private static string TreeCovers(StoredBracket b)
+        {
+            var rounds = b.Ties.Select(t => t.RoundKey).Distinct().Count();
+            var toPlay = b.Ties.Count(t => t.WinnerTeam == null);
+            return $"{rounds} round{(rounds == 1 ? "" : "s")} read" + (toPlay > 0 ? $" · {toPlay} to play" : "");
+        }
+
+        /// <summary>
+        /// Knockout competitions with no round read this season, as far as the save can tell: one our club
+        /// plays in this season (a match, a fixture, a table with us in it), or a domestic cup read in
+        /// another season — we enter it every year. Europe from another season isn't missing: a tree is
+        /// only ever kept for a competition we play in (Standings.ApplyKnockout).
+        /// </summary>
+        private static List<string> TreesNotRead(Ctx c, List<StoredBracket> read)
+        {
+            var ours = c.Ms.Select(m => m.Competition)
+                .Concat(c.H.Fixtures.Where(f => f.SaveKey == c.SaveKey && Store.SeasonOf(f.Date) == c.Season).Select(f => f.Competition))
+                .Concat(c.H.Tables.Where(t => t.SaveKey == c.SaveKey && t.Season == c.Season && WithUs(t, c)).Select(t => (string?)t.Competition))
+                .Concat(c.H.Brackets.Where(b => b.SaveKey == c.SaveKey && (b.Season == c.Season || Competitions.IsCup(b.Competition))).Select(b => (string?)b.Competition))
+                .Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => Competitions.Normalize(x!.Trim()));
+            return ours.Select(x => Competitions.Uefa(x) ?? (Competitions.IsCup(x) ? x : null)).Where(x => x != null).Select(x => x!)
+                .Distinct().Where(x => read.All(b => b.Competition != x)).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        }
+
+        /// <summary>"Every knockout tree this season": the rounds read of each competition, then the ones not read and the FM screen that fills them — words only, nothing to click.</summary>
+        private static void TreeList(TrackerPage page, Ctx c, List<StoredBracket> read)
+        {
+            var missing = TreesNotRead(c, read);
+            var all = read.Count + missing.Count;
+            if (all == 0) return;
+            var lines = read.Select(b =>
+                {
+                    var rounds = b.Ties.Select(t => t.RoundKey).Distinct().OrderBy(k => Array.IndexOf(Brackets.Rounds, k)).Select(k => RoundNames.GetValueOrDefault(k, k)).ToList();
+                    return new Line { Text = b.Competition, Sub = string.Join(" · ", rounds), Value = $"{rounds.Count} round{(rounds.Count == 1 ? "" : "s")}" };
+                })
+                .Concat(missing.Select(x => new Line { Text = x, Sub = $"no round read yet — open the {x}'s knockout round in FM", Value = "—", Tone = "muted" }));
+            page.Blocks.Add(new Block { Kind = "lines", Slot = "treelist", Title = "Every knockout tree this season", Source = $"{all} competition{(all == 1 ? "" : "s")}", Lines = lines.ToList() });
         }
 
         private static bool Ours(BracketTie t, string club) => ClubKey.Same(t.HomeTeam, club) || (t.AwayTeam != null && ClubKey.Same(t.AwayTeam, club));
@@ -190,6 +233,7 @@ namespace FMMatchData.Core.Tracker
                 Value = score ?? "—",
                 Tone = !ours ? null : t.WinnerTeam == null ? "gold" : ClubKey.Same(t.WinnerTeam, club) ? "pos" : "neg",
                 Open = ours && opponent != null ? "club:" + opponent : null,
+                Us = ours,
             };
         }
 

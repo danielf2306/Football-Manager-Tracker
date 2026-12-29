@@ -1771,15 +1771,21 @@ insensitive key) — so the card, team page and report all find the meetings.
   A player opened from the roster remembers it like the Matches list
   (`ListOrigin`, `RosterRow`): Back — also after a report opened from his
   page — shows the same row. Checked offline only, not inside FM.
-- **The Tracker's Tables cards** (drawing only, not released): Tables →
-  League / Cup groups / Europe draw `TrackerWindow.TablesPage` — a page
+- **The Tracker's Tables cards** (drawing only, not released): every view
+  of the Tables tab draws `TrackerWindow.TablesPage` — a page
   head (`PageHead`, to be reused by later tabs), each table a card
   (`Block.Slot` "tablecard": Title = competition · group, Source = "after
   9 games · read 12 Nov 14:22"; `TableBlock` itself unchanged, drawn by the
   shared `TableRows`), "path" (our place per read), "tablemissing" (no
   table: the competition and the FM screen to open) and "readlist" (what
   was read this season; missing = a table the save holds from another
-  season only). Knockouts is untouched. Checked offline only.
+  season only). Knockouts: a card per competition ("tree": our cup run,
+  "4 rounds read · 1 to play" counted from its ties) with its rounds inside
+  ("treeround", latest first; `TieLine`'s words unchanged, `Line.Us` = the
+  accent rail on our tie), and "treelist" — every tree of the season, words
+  only. Not read there = a cup / UEFA competition our club plays in this
+  season (match, fixture, table) or a domestic cup of another season
+  (`TreesNotRead`). Checked offline only.
 - **Linked club names in the panels** (FM Match Data 0.34.13 / Bridge 0.14.5):
   FM binds `Human/Team/Name` as `\u0001<blob>\u0002<name>\u0001`, and the
   head-to-head panel's title showed the whole blob ("¤BAAAA…=¤MACCABI HAIFA¤

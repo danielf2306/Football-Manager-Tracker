@@ -122,6 +122,63 @@ public class TrackerTablesTests
     }
 
     [Fact]
+    public void AKnockoutCardSaysWhatWasReadAndKeepsEachTiesOwnWords()
+    {
+        ScreenGoldenTests.LoadCompetitions(); // which names are domestic cups: the app's list
+        var h = Sample();
+        h.Brackets.Add(new StoredBracket
+        {
+            SaveKey = Save, Season = "2026/27", Competition = "Conference League",
+            Ties =
+            {
+                // Two legs with an aggregate; two legs settled on penalties; one still to play; a single leg.
+                new BracketTie { RoundKey = "r16", Slot = 1, HomeTeam = "Rapid Wien", AwayTeam = "Celje", Leg1HomeScore = 2, Leg1AwayScore = 0, Leg2HomeScore = 1, Leg2AwayScore = 1, AggHome = 3, AggAway = 1, WinnerTeam = "Rapid Wien" },
+                new BracketTie { RoundKey = "r16", Slot = 2, HomeTeam = Club, AwayTeam = "AEK Athens", Leg1HomeScore = 2, Leg1AwayScore = 2, Leg2HomeScore = 1, Leg2AwayScore = 1, AggHome = 3, AggAway = 3, PensHome = 3, PensAway = 4, WinnerTeam = "AEK Athens" },
+                new BracketTie { RoundKey = "qf", Slot = 1, HomeTeam = "Rapid Wien", AwayTeam = "AEK Athens" },
+            },
+        });
+        // The Toto Cup is known from its group table with us in it, the Champions League from its league phase.
+        var p = Page("tables", view: "knockouts", h: h);
+        var trees = p.Blocks.Where(b => b.Slot == "tree").ToList();
+        Assert.Equal(new[] { ("Conference League", "Out in the Round of 16", "2 rounds read · 1 to play"), ("State Cup", "Quarter-finals (to play)", "2 rounds read · 1 to play") },
+            trees.Select(b => (b.Title, b.Note, b.Source!)));
+        Assert.Equal(new[] { "Conference League · Quarter-finals", "Conference League · Round of 16", "State Cup · Quarter-finals", "State Cup · Round of 16" },
+            p.Blocks.Where(b => b.Slot == "treeround").Select(b => b.Title));
+
+        var r16 = p.Blocks.Single(b => b.Title == "Conference League · Round of 16").Lines;
+        Assert.Equal(("Maccabi Haifa  v  AEK Athens", "legs 2-2, 1-1 · AEK Athens through", "3–3 (3–4 p)", "neg", "club:AEK Athens", true), (r16[0].Text, r16[0].Sub, r16[0].Value, r16[0].Tone, r16[0].Open, r16[0].Us));
+        Assert.Equal(("legs 2-0, 1-1 · Rapid Wien through", "3–1", null, null, false), (r16[1].Sub, r16[1].Value, r16[1].Tone, r16[1].Open, r16[1].Us));
+        var others = p.Blocks.Single(b => b.Title == "Conference League · Quarter-finals").Lines.Single();
+        Assert.Equal(("to play", "—", null, false), (others.Sub, others.Value, others.Tone, others.Us));
+
+        var list = p.Blocks.Single(b => b.Slot == "treelist");
+        Assert.Equal(("Every knockout tree this season", "4 competitions"), (list.Title, list.Source));
+        Assert.Equal(new[] { "Conference League", "State Cup", "Champions League", "Toto Cup" }, list.Lines.Select(l => l.Text));
+        Assert.Equal(("Round of 16 · Quarter-finals", "2 rounds"), (list.Lines[1].Sub, list.Lines[1].Value));
+        Assert.Equal(("no round read yet — open the Toto Cup's knockout round in FM", "—"), (list.Lines[3].Sub, list.Lines[3].Value));
+        // Words only.
+        Assert.All(list.Lines, l => Assert.Null(l.Open));
+    }
+
+    [Fact]
+    public void ASeasonWithNoKnockoutsNamesOnlyWhatOurClubCouldRead()
+    {
+        ScreenGoldenTests.LoadCompetitions(); // which names are domestic cups: the app's list
+        var h = new History { Saves = Sample().Saves };
+        h.Matches.Add(M("a", Save, "2026-08-20", "Hapoel Haifa", 2, 0));
+        var bare = Page("tables", view: "knockouts", h: h).Blocks.Single();
+        Assert.Equal(("note", "tablemissing", "Knockouts"), (bare.Kind, bare.Slot, bare.Title));
+        Assert.Contains("No cup round read this season yet", bare.Note);
+
+        // Last season's trees: the domestic cup comes round again, Europe only when we are in it.
+        foreach (var name in new[] { "State Cup", "Europa League" })
+            h.Brackets.Add(new StoredBracket { SaveKey = Save, Season = "2025/26", Competition = name, Ties = { new BracketTie { RoundKey = "sf", HomeTeam = Club, AwayTeam = "Hapoel Haifa" } } });
+        var p = Page("tables", view: "knockouts", h: h);
+        Assert.DoesNotContain(p.Blocks, b => b.Slot is "tree" or "treeround");
+        Assert.Equal(new[] { "State Cup" }, p.Blocks.Single(b => b.Slot == "treelist").Lines.Select(l => l.Text));
+    }
+
+    [Fact]
     public void ClubPageHasTheRealWorldAndEverySave()
     {
         var p = Page(open: "club:Hapoel Haifa");
