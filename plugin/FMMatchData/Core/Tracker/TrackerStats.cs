@@ -405,15 +405,10 @@ namespace FMMatchData.Core.Tracker
         {
             var ms = c.Ms.Where(m => m.Date != null).ToList();
             if (ms.Count == 0) StatCard(page, Block.Note_("Streaks", "No match this season has its date, so its runs aren't known."), true, Matches(c.Ms.Count));
-            var kinds = new (string Label, Func<StoredMatch, bool> Keep, string Tone)[]
-            {
-                ("Wins", m => ResultOf(m) == "W", "pos"), ("Unbeaten", m => ResultOf(m) != "L", "pos"), ("Clean sheets", m => m.GoalsAgainst == 0, "pos"),
-                ("Scoring", m => m.GoalsFor > 0, "pos"), ("Without a win", m => ResultOf(m) != "W", "neg"), ("Defeats", m => ResultOf(m) == "L", "neg"),
-            };
-            if (ms.Count > 0) StatCard(page, Block.Lines_("Going now", kinds.Select(k => (k, n: Current(ms, k.Keep))).Where(x => x.n > 0)
-                .Select(x => new Line { Text = x.k.Label, Value = x.n.ToString(Inv), Tone = x.k.Tone })), true, ms[^1].Date is { } day ? "matches in a row, up to " + ShortDate(day) : null);
-            if (ms.Count > 0) StatCard(page, Block.Lines_("Longest this season", kinds.Select(k => (k, r: Longest(ms, k.Keep))).Where(x => x.r.Length > 0)
-                .Select(x => new Line { Text = x.k.Label, Sub = $"{ShortDate(x.r.From)} – {ShortDate(x.r.To)}", Value = x.r.Length.ToString(Inv), Tone = x.k.Tone })), true, Matches(ms.Count));
+            if (ms.Count > 0) StatCard(page, Block.Lines_("Going now", RunKinds.Select(k => (k, n: Current(ms, k.Keep))).Where(x => x.n > 0)
+                .Select(x => new Line { Text = x.k.Label, Value = x.n.ToString(Inv), Tone = x.k.Tone, Open = $"run:season/{x.k.Id}/now" })), true, ms[^1].Date is { } day ? "matches in a row, up to " + ShortDate(day) : null);
+            if (ms.Count > 0) StatCard(page, Block.Lines_("Longest this season", RunKinds.Select(k => (k, r: Longest(ms, k.Keep))).Where(x => x.r.Length > 0)
+                .Select(x => new Line { Text = x.k.Label, Sub = $"{ShortDate(x.r.From)} – {ShortDate(x.r.To)}", Value = x.r.Length.ToString(Inv), Tone = x.k.Tone, Open = $"run:season/{x.k.Id}/longest" })), true, Matches(ms.Count));
             var hat = c.Ms.SelectMany(m => m.Players.Where(p => p.Goals >= 3).Select(p => (m, p))).ToList();
             if (hat.Count > 0)
                 WideCard(page, Block.Lines_("Hat-tricks", hat.Select(x =>

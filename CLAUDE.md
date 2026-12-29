@@ -1813,6 +1813,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   round-robin (`SeasonGames`). Slot "statwide" = a card across the page (the
   league, projection and stadium tables, hat-tricks). A table card too narrow
   for its numbers closes their columns up before the name gives way.
+  A run's row (Streaks & records, both cards) opens the matches it counts —
+  `run:season/<kind>/<longest|now>` → `RunPage`, a "runlist" block drawn by
+  the All matches rows (`MatchRows`), oldest first; Back from a report opened
+  there shows the same row (`_runOrigin`).
   Checked offline only.
 - **Linked club names in the panels** (FM Match Data 0.34.13 / Bridge 0.14.5):
   FM binds `Human/Team/Name` as `\u0001<blob>\u0002<name>\u0001`, and the

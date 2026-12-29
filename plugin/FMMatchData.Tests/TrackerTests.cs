@@ -1,4 +1,5 @@
 using System.IO;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using FMMatchData.Core;
@@ -988,6 +989,50 @@ public class TrackerTests
             Assert.Equal(hat.Text, hat.Player!.Name);
             Assert.Contains(hat.SubClubs!.Single().Name, hat.Sub);
         }
+    }
+
+    /// <summary>Every run row opens exactly the matches its number counts, oldest first — also a run of one, a long one, and with undated matches about.</summary>
+    [Fact]
+    public void ARunOpensItsMatches()
+    {
+        var rnd = new Random(11);
+        for (var n = 1; n <= 40; n += 3)
+        {
+            var h = new History { Saves = { new SaveInfo { Key = Save, Name = "Haifa", Club = Club, GameVersion = "FM27" } } };
+            for (var i = 0; i < n; i++)
+                h.Matches.Add(new StoredMatch
+                {
+                    Id = "r" + i, SaveKey = Save, Club = Club, Opponent = "Club " + i % 7, Venue = i % 2 == 0 ? "home" : "away", Competition = "Ligat Ha'Al",
+                    // The last batch is one unbroken unbeaten run.
+                    GoalsFor = n == 40 ? 2 : rnd.Next(0, 4), GoalsAgainst = n == 40 ? 1 : rnd.Next(0, 3),
+                    Date = i % 9 == 8 ? null : new DateTime(2026, 7, 10).AddDays(i * 5).ToString("yyyy-MM-dd"),
+                });
+            TrackerPage At(string? open) => TrackerBuilder.Build(h, Save, Club, "2026/27", "stats", open, "2027-06-01", "streaks");
+            var rows = At(null).Blocks.Where(b => b.Title is "Going now" or "Longest this season").SelectMany(b => b.Lines.Select(l => (b.Title, Line: l))).ToList();
+            Assert.NotEmpty(rows);
+            foreach (var (card, l) in rows)
+            {
+                var page = At(l.Open);
+                Assert.True(page.Detail);
+                var run = Assert.Single(page.Blocks);
+                Assert.Equal(("runlist", l.Text, card), (run.Kind, run.Title, run.Source));
+                Assert.Equal(l.Value, run.Matches.Count.ToString());
+                var ms = run.Matches.Select(r => h.Matches.Single(m => "match:" + m.Id == r.Open)).ToList();
+                // In a row: no dated match is skipped between the first and the last, and each keeps the run going.
+                var dated = h.Matches.Where(m => m.Date != null).OrderBy(m => m.Date).ToList();
+                Assert.Equal(dated.Skip(dated.IndexOf(ms[0])).Take(ms.Count), ms);
+                Assert.All(ms, m => Assert.True(l.Text switch
+                {
+                    "Wins" => m.GoalsFor > m.GoalsAgainst, "Unbeaten" => m.GoalsFor >= m.GoalsAgainst, "Clean sheets" => m.GoalsAgainst == 0,
+                    "Scoring" => m.GoalsFor > 0, "Without a win" => m.GoalsFor <= m.GoalsAgainst, _ => m.GoalsFor < m.GoalsAgainst,
+                }));
+                if (card == "Going now") Assert.Equal(dated[^1], ms[^1]);
+                else Assert.Equal(l.Sub, $"{TrackerBuilder.ShortDate(ms[0].Date)} – {TrackerBuilder.ShortDate(ms[^1].Date)}");
+            }
+        }
+        // A run that isn't there (any more): the section itself, not an empty page.
+        Assert.False(Page("stats", open: "run:season/defeats/now", view: "streaks").Detail);
+        Assert.False(Page("stats", open: "run:season/nonsense/longest", view: "streaks").Detail);
     }
 
     [Fact]

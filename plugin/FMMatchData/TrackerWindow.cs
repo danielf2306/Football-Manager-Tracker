@@ -85,6 +85,8 @@ namespace FMMatchData
         /// _returned: the row to mark on that one drawing.
         /// </summary>
         private static ListOrigin? _origin, _restore;
+        /// <summary>The same for a run's list (View = the run's route): it is itself an opened page, so it lies deeper in the stack.</summary>
+        private static ListOrigin? _runOrigin;
         private static string? _returned;
         private static int _restoreFrames;
         /// <summary>The page's ScrollView, the list's rows by match id, and the scope the page was built for.</summary>
@@ -361,7 +363,7 @@ namespace FMMatchData
         private static void Close()
         {
             if (_overlay != null) GameUi.Detach(_overlay);
-            _overlay = null; _panel = null; _picker = null; _details = false; _origin = null; _restore = null; _returned = null; _scroll = null; _listRows.Clear(); _listCompetition = null; _listVenue = null; _sections.Clear();
+            _overlay = null; _panel = null; _picker = null; _details = false; _origin = null; _runOrigin = null; _restore = null; _returned = null; _scroll = null; _listRows.Clear(); _listCompetition = null; _listVenue = null; _sections.Clear();
         }
 
         private static void Go(Action change) { _picker = null; _details = false; _restore = null; _returned = null; change(); _dirty = true; }
@@ -374,6 +376,12 @@ namespace FMMatchData
         {
             if (_opened.Count == 0) return;
             _opened.RemoveAt(_opened.Count - 1);
+            if (_runOrigin != null && _opened.Count > 0 && _opened[^1] == _runOrigin.View)
+            {
+                _restore = _runOrigin; _returned = _runOrigin.MatchId; _restoreFrames = 60;
+                _runOrigin = null;
+                return;
+            }
             if (_opened.Count > 0 || _origin == null) return;
             _restore = _origin; _returned = _origin.MatchId; _restoreFrames = 60;
             _origin = null;
@@ -458,6 +466,7 @@ namespace FMMatchData
             _listRows.Clear(); _scroll = null;
             // An origin lives only while its report (or a page on top of it) is open.
             if (_opened.Count == 0) _origin = null;
+            if (_runOrigin != null && !_opened.Contains(_runOrigin.View!)) _runOrigin = null;
 
             _matchList = !page.Detail && page.Blocks.Any(b => b.Kind == "matchlist");
             var report = page.Blocks.Any(b => b.Kind == "reporthead");
@@ -465,7 +474,8 @@ namespace FMMatchData
             _profile = page.Detail && !report && open != null && open.StartsWith("player:", StringComparison.Ordinal);
             _tables = !page.Detail && page.Tab == "tables";
             _stats = !page.Detail && page.Tab == "stats";
-            _dash = _matchList || report || _roster || _profile || _tables || _stats || (!page.Detail && page.Tab == "home" && page.View == Tabs.Views["home"][0].Id);
+            var run = page.Blocks.FirstOrDefault(b => b.Kind == "runlist");
+            _dash = _matchList || report || run != null || _roster || _profile || _tables || _stats || (!page.Detail && page.Tab == "home" && page.View == Tabs.Views["home"][0].Id);
             if (page.Detail) _picker = null;
 
             // Header: the club's crest and name (or what the page opened), the Save and Season selectors, Back / Close.
@@ -526,7 +536,8 @@ namespace FMMatchData
             if (_opened.Count > 0)
             {
                 // Says where Back leads when that is the list this report was opened from.
-                var back = GameUi.FmButton(_origin != null && _opened.Count == 1 ? (_origin.Tab == "squad" ? "Back to Squad" : "Back to All matches") : "Back", () => Go(Pop), out _);
+                var back = GameUi.FmButton(_origin != null && _opened.Count == 1 ? (_origin.Tab == "squad" ? "Back to Squad" : "Back to All matches")
+                    : run != null && _opened.Count == 1 ? "Back to Streaks" : _runOrigin != null && _opened.Count > 1 && _opened[^2] == _runOrigin.View ? "Back to the run" : "Back", () => Go(Pop), out _);
                 GameUi.Px(back, "marginRight", 8);
                 GameUi.Add(buttons, back);
             }
@@ -647,13 +658,14 @@ namespace FMMatchData
             GameUi.Pad(body, 12, 22);
             GameUi.Add(scroll, body);
             if (report && open != null) Report(body, page, open);
+            else if (run != null && open != null) RunListPage(body, page, run, open);
             else if (_roster) Roster(body, page);
             else if (_profile) Profile(body, page);
             else if (_tables) TablesPage(body, page);
             else if (_stats) StatsPage(body, page);
             else foreach (var b in page.Blocks) DrawBlock(body, b);
             // A return meant for another list (or a page without one) is dropped, never applied elsewhere.
-            if (_restore != null && !_matchList && !_roster) { _restore = null; _returned = null; }
+            if (_restore != null && !_matchList && !_roster && run == null) { _restore = null; _returned = null; }
         }
 
         /// <summary>A nation's flag (Data/flags/&lt;ISO&gt;.png, built in), or null when it has none.</summary>
@@ -2706,13 +2718,6 @@ namespace FMMatchData
                 GameUi.Add(body, showing);
             }
 
-            var card = GameUi.El();
-            GameUi.Px(card, "marginTop", 10);
-            GameUi.Radius(card, 12);
-            GameUi.Bg(card, PlumCard);
-            GameUi.Border(card, 1, PlumLine);
-            GameUi.Enum(card, "overflow", "Overflow", 1);
-
             if (rows.Count == 0)
             {
                 // Filters that leave nothing — not the same as a season without matches.
@@ -2732,13 +2737,39 @@ namespace FMMatchData
                 GameUi.Border(clear, 1, PlumAccent);
                 GameUi.Add(clear, Text("Clear filters", 12, Tones.Ink, true, "sitext label-sm content-no-wrap"));
                 GameUi.Add(none, clear);
+                var card = MatchRowsCard();
                 GameUi.Add(card, none);
                 GameUi.Add(body, card);
                 return;
             }
+            // Opening a report from here remembers the list: its scope and filters, this row and where it stands.
+            MatchRows(body, rows, r => new ListOrigin
+            {
+                SaveKey = _shownSave, Season = _season, Tab = _tab, View = _shownView, Competition = competition, Venue = venue, MatchId = r.Id,
+            }, o => _origin = o);
+        }
 
+        private static object MatchRowsCard()
+        {
+            var card = GameUi.El();
+            GameUi.Px(card, "marginTop", 10);
+            GameUi.Radius(card, 12);
+            GameUi.Bg(card, PlumCard);
+            GameUi.Border(card, 1, PlumLine);
+            GameUi.Enum(card, "overflow", "Overflow", 1);
+            return card;
+        }
+
+        /// <summary>
+        /// Matches as a card of rows — date, opponent beside its crest, competition, venue, score, result —, each
+        /// opening its report. The click notes where the row stood (origin → keep), so Back shows the same place.
+        /// </summary>
+        private static void MatchRows(object body, List<MatchRow> rows, Func<MatchRow, ListOrigin> originOf, Action<ListOrigin> keep)
+        {
+            var card = MatchRowsCard();
             // One row's skeleton, shared by the header so the columns line up.
-            const float DateW = 58, ScoreW = 50, ResultW = 138, ArrowW = 16;
+            const float ScoreW = 50, ResultW = 138, ArrowW = 16;
+            var dateW = rows.Any(r => r.Date.Length > 6) ? 76 : 58; // "28 Sep 26" needs more than "28 Sep"
             object Fixed(float width, object? child, bool right = false)
             {
                 var cell = GameUi.El();
@@ -2752,7 +2783,7 @@ namespace FMMatchData
             object Line_(object row, object date, object opponent, object competitionEl, object venueEl, object score, object result, object arrow)
             {
                 GameUi.Row(row); GameUi.Center(row);
-                GameUi.Add(row, Fixed(DateW, date));
+                GameUi.Add(row, Fixed(dateW, date));
                 var mid = GameUi.El();
                 GameUi.Row(mid); GameUi.Center(mid);
                 GameUi.Enum(mid, "flexWrap", "Wrap", 1);
@@ -2795,17 +2826,13 @@ namespace FMMatchData
             {
                 var r = rows[i];
                 object? rowEl = null;
-                // Opening a report from here remembers the list: its scope and filters, this row and where it stands.
                 Action click = () =>
                 {
-                    var origin = new ListOrigin
-                    {
-                        SaveKey = _shownSave, Season = _season, Tab = _tab, View = _shownView, Competition = competition, Venue = venue, MatchId = r.Id,
-                        Scroll = _scroll != null ? GameUi.ScrollY(_scroll) : 0,
-                    };
+                    var origin = originOf(r);
+                    origin.Scroll = _scroll != null ? GameUi.ScrollY(_scroll) : 0;
                     var top = _scroll != null && rowEl != null ? GameUi.Top(rowEl) - GameUi.Top(_scroll) : float.NaN;
                     origin.Offset = top; // NaN when the layout can't be read: Back then falls back to the scroll
-                    Go(() => { _opened.Add(r.Open); _origin = origin; });
+                    Go(() => { _opened.Add(r.Open); keep(origin); });
                 };
                 var row = Clickable(click);
                 rowEl = row;
@@ -2863,6 +2890,14 @@ namespace FMMatchData
             GameUi.Wrap(legend);
             GameUi.Px(legend, "marginTop", 8);
             GameUi.Add(body, legend);
+        }
+
+        /// <summary>One run opened from its row in Stats → Streaks: which run it is, then its matches, oldest first.</summary>
+        private static void RunListPage(object body, TrackerPage page, Block b, string open)
+        {
+            PageHead(body, "STATS / STREAKS & RECORDS", b.Title, b.Note, page.Season != null ? "Season " + page.Season : "Selected season");
+            if (_returned != null && b.Matches.All(r => r.Id != _returned)) _returned = null;
+            MatchRows(body, b.Matches, r => new ListOrigin { SaveKey = _shownSave, Season = _season, Tab = _tab, View = open, MatchId = r.Id }, o => _runOrigin = o);
         }
 
         /// <summary>A quiet link under the strip (Note → Open).</summary>

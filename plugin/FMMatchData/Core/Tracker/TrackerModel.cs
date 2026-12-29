@@ -323,7 +323,10 @@ namespace FMMatchData.Core.Tracker
         public string? Slot;
         public string? Source;
         public List<MatchCard> Cards = new();
-        /// <summary>Kind "matchlist": the season's matches, newest first; Note = the season's record (the whole season, whatever is filtered).</summary>
+        /// <summary>
+        /// Kind "matchlist": the season's matches, newest first; Note = the season's record (the whole season, whatever is filtered).
+        /// Kind "runlist": the matches of one run, oldest first; Note = which run it is and how long.
+        /// </summary>
         public List<MatchRow> Matches = new();
         /// <summary>
         /// Kind "scoreline": one match as a scoreboard — Home's crest and name, Score, Away's name

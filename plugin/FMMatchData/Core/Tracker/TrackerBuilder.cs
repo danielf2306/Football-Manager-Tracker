@@ -309,19 +309,62 @@ namespace FMMatchData.Core.Tracker
 
         // ── Records (the whole save) ────────────────────────────────────
 
-        public sealed class Run { public int Length; public string? From, To; }
+        public sealed class Run
+        {
+            public int Length; public string? From, To;
+            /// <summary>Where its last match stands in the list it was found in.</summary>
+            public int End = -1;
+        }
 
         /// <summary>The longest run of matches (oldest first) that pass <paramref name="keep"/>.</summary>
         public static Run Longest(IList<StoredMatch> chrono, Func<StoredMatch, bool> keep)
         {
             var best = new Run();
-            int len = 0; string? from = null;
+            int len = 0, i = -1; string? from = null;
             foreach (var m in chrono)
             {
-                if (keep(m)) { if (len++ == 0) from = m.Date; if (len > best.Length) best = new Run { Length = len, From = from, To = m.Date }; }
+                i++;
+                if (keep(m)) { if (len++ == 0) from = m.Date; if (len > best.Length) best = new Run { Length = len, From = from, To = m.Date, End = i }; }
                 else len = 0;
             }
             return best;
+        }
+
+        /// <summary>The kinds of run the Tracker counts: the id its page is opened by, its name on a card, and which matches keep it going.</summary>
+        internal static readonly (string Id, string Label, Func<StoredMatch, bool> Keep, string Tone)[] RunKinds =
+        {
+            ("wins", "Wins", m => ResultOf(m) == "W", "pos"), ("unbeaten", "Unbeaten", m => ResultOf(m) != "L", "pos"), ("cleansheets", "Clean sheets", m => m.GoalsAgainst == 0, "pos"),
+            ("scoring", "Scoring", m => m.GoalsFor > 0, "pos"), ("winless", "Without a win", m => ResultOf(m) != "W", "neg"), ("defeats", "Defeats", m => ResultOf(m) == "L", "neg"),
+        };
+
+        /// <summary>
+        /// A run opened from its row ("run:season/wins/longest", "…/now"): exactly the matches the row
+        /// counted, oldest first, each opening its report. False when there is no such run any more.
+        /// </summary>
+        private static bool RunPage(TrackerPage page, Ctx c, string arg)
+        {
+            var parts = arg.Split('/');
+            if (parts.Length != 3 || parts[0] != "season" || parts[2] is not ("longest" or "now")) return false;
+            var kind = RunKinds.FirstOrDefault(k => k.Id == parts[1]);
+            if (kind.Id == null) return false;
+            var ms = c.Ms.Where(m => m.Date != null).ToList();
+            var now = parts[2] == "now";
+            List<StoredMatch> run;
+            if (now) run = ms.Skip(ms.Count - Current(ms, kind.Keep)).ToList();
+            else { var r = Longest(ms, kind.Keep); run = ms.Skip(r.End - r.Length + 1).Take(r.Length).ToList(); }
+            if (run.Count == 0) return false;
+            page.Detail = true;
+            var many = run.Count == 1 ? "1 match" : $"{run.Count} matches in a row";
+            var b = new Block
+            {
+                Kind = "runlist",
+                Title = kind.Label,
+                Source = now ? "Going now" : "Longest this season",
+                Note = $"{(now ? "Going now" : "The longest this season")}: {many}, {ShortDate(run[0].Date)}{(run.Count > 1 ? " – " + ShortDate(run[^1].Date) : "")}. Oldest first.",
+            };
+            foreach (var m in run) { var row = MatchRowOf(m); row.Date = ShortDate(m.Date); b.Matches.Add(row); }
+            page.Blocks.Add(b);
+            return true;
         }
 
         private static void RecordsTab(TrackerPage page, History h, string saveKey, List<StoredMatch> all)
@@ -400,6 +443,8 @@ namespace FMMatchData.Core.Tracker
                     MatchPage(page, m);
                     MatchEdit(page, m);
                     return true;
+                case "run":
+                    return RunPage(page, ctx, arg);
                 case "player":
                     PlayerPage(page, all, arg, ctx);
                     PlayerProfileBlocks(page, ctx, arg);
