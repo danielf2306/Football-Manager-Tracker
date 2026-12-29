@@ -167,8 +167,7 @@ if (args.Any(a => a == "--people" || a.StartsWith("--people=")))
     var probes = ids.Select(BitConverter.GetBytes).ToArray();
     var outPath = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + " - people.zip");
     if (File.Exists(outPath)) File.Delete(outPath);
-    var report = new StringBuilder("block	offset	fm_id
-");
+    var report = new StringBuilder("block\toffset\tfm_id\n");
     var perId = new Dictionary<(string, uint), int>();
     int total = 0;
     using (var zipP = ZipFile.Open(outPath, ZipArchiveMode.Create))
