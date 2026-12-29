@@ -1546,6 +1546,57 @@ namespace FMMatchData
             return ring;
         }
 
+        /// <summary>What stands before a player's name in the cards: his picture (his initials when the PC has none), then his flag when his nation is known.</summary>
+        private static object PlayerMark(string? open, string name, string? nation, float size)
+        {
+            var mark = GameUi.El();
+            GameUi.Row(mark); GameUi.Center(mark);
+            GameUi.Shrink(mark, 0);
+            var face = Avatar(open, name, size);
+            GameUi.Px(face, "marginRight", 8);
+            GameUi.Add(mark, face);
+            if (FlagEl(nation, 12) is { } flag) GameUi.Add(mark, flag);
+            return mark;
+        }
+
+        /// <summary>
+        /// Names in one line, each beside its own picture (players: with the flag; clubs: the crest, else the
+        /// club's colour) — a name keeps its picture when the line wraps. between: the word between two of them.
+        /// </summary>
+        private static object NamedRow(List<Named> names, bool players, float size, float font, uint colour, bool bold, string? between = null)
+        {
+            var row = GameUi.El();
+            GameUi.Row(row); GameUi.Center(row);
+            GameUi.Enum(row, "flexWrap", "Wrap", 1);
+            for (var n = 0; n < names.Count; n++)
+            {
+                var who = names[n];
+                if (n > 0 && between != null)
+                {
+                    var word = Text(between, font, Tones.Muted, false, "sitext label-md content-no-wrap");
+                    GameUi.Px(word, "marginRight", 8);
+                    GameUi.Add(row, word);
+                }
+                var one = GameUi.El();
+                GameUi.Row(one); GameUi.Center(one);
+                GameUi.Shrink(one, 1);
+                GameUi.Px(one, "minWidth", 0); GameUi.Px(one, "marginRight", 8);
+                GameUi.Px(one, "marginTop", 1); GameUi.Px(one, "marginBottom", 1);
+                if (players) GameUi.Add(one, PlayerMark("player:" + who.Name, who.Name, who.Flag, size));
+                else
+                {
+                    var visual = Data.Visual(null, who.Name);
+                    if ((Badge(visual, size) ?? Dot(visual.Color)) is { } crest) { GameUi.Px(crest, "marginRight", 6); GameUi.Shrink(crest, 0); GameUi.Add(one, crest); }
+                }
+                var name = Text(who.Text, font, colour, bold, "sitext label-md");
+                GameUi.Wrap(name);
+                GameUi.Shrink(name, 1);
+                GameUi.Add(one, name);
+                GameUi.Add(row, one);
+            }
+            return row;
+        }
+
         /// <summary>A roster card's head: its name on the left, where its rows come from on the right (wrapping under).</summary>
         private static object CardHead(string title, string? source, bool wrap = false)
         {
@@ -1875,18 +1926,15 @@ namespace FMMatchData
                 }
                 else
                 {
-                    if (faces)
-                    {
-                        if (Badge(Data.Visual(l.Open), 24) is { } face) { GameUi.Px(face, "marginRight", 10); GameUi.Shrink(face, 0); GameUi.Add(row, face); }
-                        if (FlagEl(l.Flag, 12) is { } nation) GameUi.Add(row, nation);
-                    }
+                    if (faces) GameUi.Add(row, PlayerMark(l.Open, l.Text, l.Flag, 24));
                     var left = GameUi.El();
                     GameUi.Grow(left, 1); GameUi.Shrink(left, 1);
                     GameUi.Px(left, "flexBasis", 0);
                     var name = Text(l.Text, 13, Tones.Ink, true, "sitext label-md");
                     GameUi.Wrap(name);
                     GameUi.Add(left, name);
-                    if (!string.IsNullOrEmpty(l.Sub))
+                    if (l.SubClubs?.Count > 0) GameUi.Add(left, NamedRow(l.SubClubs, false, 14, 12, Tones.Muted, false));
+                    else if (!string.IsNullOrEmpty(l.Sub))
                     {
                         var sub = Text(l.Sub!, 12, Tones.Muted, false, "sitext label-sm");
                         GameUi.Wrap(sub);
@@ -2194,7 +2242,7 @@ namespace FMMatchData
         /// <summary>
         /// A card of bars: a label, how full, the value (our place at each read of the league table — gold
         /// while first —, the goals by band, the common scores). A bar with no tone takes <paramref name="fill"/>.
-        /// names: the labels are players — they wrap in the room they have, and a row opens its player.
+        /// names: the labels are players — beside his picture and flag each wraps in the room it has, and a row opens its player.
         /// </summary>
         private static object BarsCard(Block b, uint fill, bool names = false)
         {
@@ -2209,14 +2257,28 @@ namespace FMMatchData
                 var row = click != null ? Clickable(click) : GameUi.El();
                 GameUi.Row(row); GameUi.Center(row);
                 GameUi.Px(row, "marginTop", 3); GameUi.Px(row, "marginBottom", 3);
-                var label = Text(bar.Label, 13, Tones.Ink, false, names ? "sitext label-md" : "sitext label-md content-no-wrap");
+                object label;
                 if (names)
                 {
-                    GameUi.Wrap(label);
-                    GameUi.Grow(label, 1.6f); GameUi.Shrink(label, 1);
+                    if (bar.Players?.Count > 0) label = NamedRow(bar.Players, true, 20, 13, Tones.Ink, false);
+                    else
+                    {
+                        label = GameUi.El();
+                        GameUi.Row(label); GameUi.Center(label);
+                        GameUi.Add(label, PlayerMark(bar.Open, bar.Label, bar.Flag, 20));
+                        var name = Text(bar.Label, 13, Tones.Ink, false, "sitext label-md");
+                        GameUi.Wrap(name);
+                        GameUi.Shrink(name, 1);
+                        GameUi.Add(label, name);
+                    }
+                    GameUi.Grow(label, 2.4f); GameUi.Shrink(label, 1);
                     GameUi.Px(label, "flexBasis", 0); GameUi.Px(label, "minWidth", 0); GameUi.Px(label, "marginRight", 10);
                 }
-                else { GameUi.Px(label, "width", 112); GameUi.Shrink(label, 0); }
+                else
+                {
+                    label = Text(bar.Label, 13, Tones.Ink, false, "sitext label-md content-no-wrap");
+                    GameUi.Px(label, "width", 112); GameUi.Shrink(label, 0);
+                }
                 GameUi.Add(row, label);
                 var track = GameUi.El();
                 GameUi.Row(track);
@@ -2294,7 +2356,7 @@ namespace FMMatchData
         }
 
         /// <summary>
-        /// One tie: both clubs over the legs and who went through, the score on the right. The names wrap;
+        /// One tie: both clubs, each beside its crest, over the legs and who went through, the score on the right. The names wrap;
         /// the score (aggregate, penalties) keeps its full width whatever the window's. Ours has the accent rail.
         /// </summary>
         private static object TieRow(Line l, bool divider)
@@ -2306,13 +2368,13 @@ namespace FMMatchData
             if (divider) GameUi.BorderBottom(row, 1, PlumLine);
             // The rail takes its width from the padding, so every tie's names start on one line.
             if (l.Us) { GameUi.BorderLeft(row, 3, PlumAccent); GameUi.Px(row, "paddingLeft", 11); }
-            if (Badge(Data.Visual(l.Open), 24) is { } badge) { GameUi.Px(badge, "marginRight", 10); GameUi.Shrink(badge, 0); GameUi.Add(row, badge); }
             var left = GameUi.El();
             GameUi.Grow(left, 1); GameUi.Shrink(left, 1);
             GameUi.Px(left, "flexBasis", 0); GameUi.Px(left, "minWidth", 0);
-            var clubs = Text(l.Text, 13, Tones.Ink, l.Us, "sitext label-md");
-            GameUi.Wrap(clubs);
-            GameUi.Add(left, clubs);
+            var clubs = new List<Named>(l.Clubs ?? new List<Named>());
+            // A side not drawn yet.
+            if (clubs.Count == 1) clubs.Add(new Named { Text = "?" });
+            GameUi.Add(left, NamedRow(clubs, false, 20, 13, Tones.Ink, l.Us, "v"));
             if (!string.IsNullOrEmpty(l.Sub))
             {
                 var sub = Text(l.Sub!, 12, Tones.Muted, false, "sitext label-sm");
@@ -2347,7 +2409,7 @@ namespace FMMatchData
                 "tablecard" => TableCard(b),
                 "tablemissing" => MissingCard(b),
                 "path" => BarsCard(b, Tones.Accent),
-                "readlist" or "treelist" => LinesCard(b, b.Title, b.Source, false),
+                "readlist" or "treelist" => LinesCard(b, b.Title, b.Source, false, true),
                 // A tree's rounds are the blocks that follow it, up to the next one that isn't a round.
                 "tree" => TreeCard(b, page.Blocks.Skip(page.Blocks.IndexOf(b) + 1).TakeWhile(x => x.Slot == "treeround")),
                 _ => null,
@@ -3222,7 +3284,10 @@ namespace FMMatchData
         /// </summary>
         private static void TableRows(object body, Block b, bool card, float width = 0)
         {
-            const float NameMin = 150, Gap = 8, ChipsNarrow = 120;
+            var people = card && b.Rows.Any(r => r.Open?.StartsWith("player:", StringComparison.Ordinal) == true);
+            // A player's picture and flag stand before his name.
+            float NameMin = people ? 200 : 150;
+            const float Gap = 8, ChipsNarrow = 120;
             var chips = card && b.Rows.Any(r => r.Ratings != null) ? b.Columns.FindIndex(c => c.Title == "Ratings") : -1;
             var room = width - 30 - NameMin - (chips >= 0 ? Gap : 0) - b.Columns.Sum(c => c.Width);
             var dropped = -1;
@@ -3235,6 +3300,8 @@ namespace FMMatchData
                 cols = cols.Select((c, i) => i == chips ? new Column { Title = c.Title, Width = ChipsNarrow }
                     : tight && c.Width > 0 ? new Column { Title = c.Title, Width = Math.Min(c.Width, 52), Numeric = c.Numeric } : c).ToList();
             }
+            // A window so narrow that the picture would push the name itself off: the name alone.
+            var marks = width <= 0 || width - 30 - Gap - cols.Where((_, i) => i != dropped).Sum(c => c.Width) >= 120;
             object Shown(object cell, Column c)
             {
                 // The name keeps off the chips beside it.
@@ -3274,8 +3341,8 @@ namespace FMMatchData
                     if (i == dropped) continue;
                     if (i == chips && r.Ratings != null) { GameUi.Add(row, RatingChips(r.Ratings, cols[i].Width)); continue; }
                     var tone = i < r.Tones.Count ? r.Tones[i] : null;
-                    var badge = i == nameCol ? Badge(visual, visual.Face != null ? 24 : 20) ?? Dot(visual.Color) : null;
-                    if (i == nameCol && FlagEl(r.Flag, 12) is { } flag)
+                    var badge = i != nameCol ? null : !marks ? null : people ? Avatar(r.Open, r.Cells[i], 24) : Badge(visual, visual.Face != null ? 24 : 20) ?? Dot(visual.Color);
+                    if (i == nameCol && marks && FlagEl(r.Flag, 12) is { } flag)
                     {
                         // Face, then flag, then the name.
                         var both = GameUi.El();

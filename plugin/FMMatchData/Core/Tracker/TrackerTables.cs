@@ -234,6 +234,7 @@ namespace FMMatchData.Core.Tracker
                 Tone = !ours ? null : t.WinnerTeam == null ? "gold" : ClubKey.Same(t.WinnerTeam, club) ? "pos" : "neg",
                 Open = ours && opponent != null ? "club:" + opponent : null,
                 Us = ours,
+                Clubs = new[] { t.HomeTeam, t.AwayTeam }.Where(x => !string.IsNullOrEmpty(x)).Select(x => new Named { Name = x!, Text = x! }).ToList(),
             };
         }
 

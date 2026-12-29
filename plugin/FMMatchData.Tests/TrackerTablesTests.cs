@@ -119,6 +119,8 @@ public class TrackerTablesTests
         Assert.Equal("gold", blocks[1].Lines[0].Tone);
         var r16 = blocks[2].Lines.Single();
         Assert.Equal(("3–1", "pos", "club:Hapoel Haifa"), (r16.Value, r16.Tone, r16.Open));
+        // Every tie names its clubs in the order it reads, so each gets its own crest — ours and theirs.
+        Assert.All(blocks.Where(b => b.Slot == "treeround").SelectMany(b => b.Lines), l => Assert.Equal(l.Text, string.Join("  v  ", l.Clubs!.Select(x => x.Name))));
     }
 
     [Fact]

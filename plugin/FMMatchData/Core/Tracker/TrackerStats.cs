@@ -169,7 +169,7 @@ namespace FMMatchData.Core.Tracker
                 {
                     new Line { Text = "Scored first", Sub = Matches(first.Count), Value = Record(first), Tone = "pos" },
                     new Line { Text = "Conceded first", Sub = Matches(behind.Count), Value = Record(behind), Tone = "neg" },
-                    new Line { Text = "Points won from behind", Sub = string.Join(", ", comebacks.Select(m => $"{m.Opponent} {m.GoalsFor}-{m.GoalsAgainst}").Take(4)), Value = comebacks.Sum(Points).ToString(Inv), Tone = "gold" },
+                    new Line { Text = "Points won from behind", Sub = string.Join(", ", comebacks.Select(m => $"{m.Opponent} {m.GoalsFor}-{m.GoalsAgainst}").Take(4)), SubClubs = comebacks.Take(4).Select(m => new Named { Name = m.Opponent, Text = $"{m.Opponent} {m.GoalsFor}-{m.GoalsAgainst}" }).ToList(), Value = comebacks.Sum(Points).ToString(Inv), Tone = "gold" },
                 }), true, null);
             }
             StatCard(page, Block.Lines_("By competition", ms.GroupBy(m => m.Competition ?? "Other").OrderByDescending(g => g.Count())
@@ -437,6 +437,7 @@ namespace FMMatchData.Core.Tracker
                 StatCard(page, Block.Bars_("Goal partnerships", pairs.Select(p => new Bar
                 {
                     Label = $"{p.Item1} → {p.Item2}", Value = p.n.ToString(Inv), Fraction = p.n / (double)pairs[0].n,
+                    Players = new List<Named> { new() { Name = p.Item1, Text = p.Item1 + " →" }, new() { Name = p.Item2, Text = p.Item2 } },
                 })), false, "assist → goal");
             var totals = Totals(c.Ms);
             var starters = totals.Where(t => t.Starts > 0).OrderByDescending(t => t.Starts).ThenByDescending(t => t.Minutes).Take(11).ToList();

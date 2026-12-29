@@ -33,6 +33,17 @@ namespace FMMatchData.Core.Tracker
     }
 
     /// <summary>One line of a list: text on the left, a value on the right; Open = what a click opens.</summary>
+    /// <summary>A player or club named inside a row that isn't his own: the picture (and a player's flag) goes beside this name.</summary>
+    public sealed class Named
+    {
+        /// <summary>The name his picture is looked up by (a player's stored name, a club's name).</summary>
+        public string Name = "";
+        /// <summary>What the row shows for him ("Hapoel Haifa 2-1").</summary>
+        public string Text = "";
+        /// <summary>A player's nation — its flag is drawn before the name.</summary>
+        public string? Flag;
+    }
+
     public sealed class Line
     {
         public string Text = "";
@@ -45,6 +56,10 @@ namespace FMMatchData.Core.Tracker
         public string? Flag;
         /// <summary>Ours among others' (our tie of a knockout round) — drawn with an accent rail on its left.</summary>
         public bool Us;
+        /// <summary>The clubs Text names (a tie's home and away) — each drawn beside its crest.</summary>
+        public List<Named>? Clubs;
+        /// <summary>The clubs Sub lists — each drawn beside its crest.</summary>
+        public List<Named>? SubClubs;
         /// <summary>Buttons at the end of the line (Same player / Different, Restore, Edit …).</summary>
         public List<ActionButton> Actions = new();
     }
@@ -68,6 +83,8 @@ namespace FMMatchData.Core.Tracker
         public string? Open;
         /// <summary>A nation's name — its flag is drawn before the label.</summary>
         public string? Flag;
+        /// <summary>The players Label names (assister, scorer) — each drawn beside his picture and flag.</summary>
+        public List<Named>? Players;
     }
 
     /// <summary>

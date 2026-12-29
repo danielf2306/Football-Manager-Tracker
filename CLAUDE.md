@@ -1801,7 +1801,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   when narrow (`TableRows` `width`, the roster's rule), `TableRowView.Ratings`
   draws as chips with the number printed (`RatingChips` — green from 7.5, dull
   under 6.7, two lines when narrow), and the bars of players wrap long names
-  and open the player (`BarsCard` `names`). Checked offline only.
+  and open the player (`BarsCard` `names`). **Every name beside its picture**
+  (the user's rule, for later stages too): a player's name in a card stands
+  after his picture and flag (`PlayerMark` — his initials when the PC has no
+  picture, no flag until his nation is known), a club's after its crest, else
+  its colour dot. A row naming someone other than what it opens carries them as
+  `Named` (`Bar.Players` — a partnership's two, `Line.Clubs` — a tie's home and
+  away, `Line.SubClubs`), drawn by `NamedRow`; `Flags.Apply` covers bars.
+  Checked offline only.
 - **Linked club names in the panels** (FM Match Data 0.34.13 / Bridge 0.14.5):
   FM binds `Human/Team/Name` as `\u0001<blob>\u0002<name>\u0001`, and the
   head-to-head panel's title showed the whole blob ("¤BAAAA…=¤MACCABI HAIFA¤

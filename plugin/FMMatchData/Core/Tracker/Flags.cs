@@ -8,7 +8,7 @@ namespace FMMatchData.Core.Tracker
     /// Gives a page's player rows their flag: every line that opens a player ("player:" in the save
     /// on screen, "allplayer:" across saves) (or table row) and has none yet gets his nation — which the window
     /// draws as a flag picture (Data/flags/&lt;ISO&gt;.png) before his name. A block already headed by
-    /// a flag (a nation's own list) keeps its rows clean.
+    /// a flag (a nation's own list) keeps its rows clean. Bars of players and the players a bar names get theirs too.
     /// </summary>
     public static class Flags
     {
@@ -31,6 +31,11 @@ namespace FMMatchData.Core.Tracker
                 if (b.Flag != null) continue;
                 foreach (var l in b.Lines) l.Flag ??= NationOf(l.Open);
                 foreach (var r in b.Rows) r.Flag ??= NationOf(r.Open);
+                foreach (var bar in b.Bars)
+                {
+                    bar.Flag ??= NationOf(bar.Open);
+                    if (bar.Players != null) foreach (var p in bar.Players) p.Flag ??= NationOf("player:" + p.Name);
+                }
             }
         }
     }

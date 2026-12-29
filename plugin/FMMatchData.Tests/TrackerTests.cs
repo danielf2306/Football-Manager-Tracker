@@ -848,6 +848,16 @@ public class TrackerTests
         Assert.Equal("GB-ENG", WorldMap.FlagIso("England"));   // its own flag, though it sits on the UK on the map
         Assert.Equal("GB", WorldMap.Iso("England"));
         Assert.True(File.Exists(Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData", "Data", "flags", "GB-ENG.png")));
+        // The bars of players too, and both players of a partnership — each looked up by his own name.
+        var goals = TrackerBuilder.Build(h, Save, Club, null, "stats", null, "2026-09-12", "goals");
+        Flags.Apply(goals, h, Save);
+        Assert.Equal("England", goals.Blocks[1].Bars.Single(b => b.Open == "player:Kani").Flag);
+        var lineup = TrackerBuilder.Build(h, Save, Club, null, "stats", null, "2026-09-12", "partnerships");
+        Flags.Apply(lineup, h, Save);
+        var pairs = lineup.Blocks.Single(b => b.Title == "Goal partnerships").Bars;
+        Assert.All(pairs, b => Assert.Equal(b.Label, string.Join(" ", b.Players!.Select(p => p.Text))));
+        Assert.All(pairs.SelectMany(b => b.Players!), p => Assert.Equal(p.Name == "Kani" ? "England" : null, p.Flag));
+        Assert.Contains(pairs.SelectMany(b => b.Players!), p => p.Flag == "England");
         // A nation's own list is headed by the flag — its rows stay clean.
         var byNation = TrackerBuilder.Build(h, Save, Club, null, "squad", null, "2026-09-12", "nations");
         Flags.Apply(byNation, h, Save);
