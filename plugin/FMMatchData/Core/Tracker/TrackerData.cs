@@ -220,16 +220,21 @@ namespace FMMatchData.Core.Tracker
         private static void HofView(TrackerPage page, Ctx c)
         {
             var entries = c.H.HallOfFame.Where(e => ClubKey.Same(e.Club, c.Club)).ToList();
-            page.Blocks.Add(Block.Lines_("", new[] { new Line { Text = "Add an entry", Sub = "a legend, a trophy, a club record …", Value = "+", Tone = "pos", Open = "hof:new" } }));
-            if (entries.Count == 0) { page.Blocks.Add(Block.Note_($"{c.Club} Hall of Fame", "Empty — the app's Hall of Fame comes across with import.json, or add entries here.")); return; }
+            var add = Block.Lines_("", new[] { new Line { Text = "Add an entry", Sub = "a legend, a trophy, a club record …", Value = "+", Tone = "pos", Open = "hof:new" } });
+            add.Slot = "recordadd";
+            page.Blocks.Add(add);
+            // The club's own, kept across its saves — so no card here says "whole save".
+            if (entries.Count == 0) { RecordCard(page, Block.Note_($"{c.Club} Hall of Fame", "Empty — the app's Hall of Fame comes across with import.json, or add entries here."), "recordwide", "no entries"); return; }
             foreach (var g in entries.GroupBy(e => e.Category).OrderBy(g => g.Min(e => e.Sort)))
-                page.Blocks.Add(Block.Lines_(g.Key, g.OrderBy(e => e.Sort).Select(e => new Line
+                RecordCard(page, Block.Lines_(g.Key, g.OrderBy(e => e.Sort).Select(e => new Line
                 {
+                    Player = e.Player != null ? new Named { Name = e.Player, Text = e.Player } : null,
                     Text = (e.Shirt != null ? $"#{e.Shirt}  " : "") + (e.Player ?? e.Value ?? ""),
                     Sub = string.Join(" · ", new[] { e.Player != null ? e.Value : null, e.Detail }.Where(x => !string.IsNullOrEmpty(x))),
                     Open = "hof:" + e.Id,
                     Actions = { Act("Delete", "hof.delete:" + e.Id, "neg") },
-                })));
+                })), "recordcard", g.Count() == 1 ? "1 entry" : $"{g.Count()} entries",
+                    g.Any(e => e.Shirt != null) ? "A shirt number here is the entry's own: a later squad read never changes it." : "");
         }
 
         private static void HofPage(TrackerPage page, Ctx c, string id)

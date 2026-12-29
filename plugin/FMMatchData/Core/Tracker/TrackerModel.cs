@@ -219,6 +219,8 @@ namespace FMMatchData.Core.Tracker
         public string? Zone;
         /// <summary>The match ratings behind the row (Players · Form), oldest first — drawn as chips in the "Ratings" column instead of its text.</summary>
         public List<double>? Ratings;
+        /// <summary>The player the row's last cell names (a season's top scorer) — drawn beside his picture and flag.</summary>
+        public Named? Player;
     }
 
     /// <summary>
@@ -319,6 +321,8 @@ namespace FMMatchData.Core.Tracker
         /// "treelist" (every tree of the season: the rounds read, and the competitions with none).
         /// Stats: "keytiles" (the season's figures in one row), then cards — "statmain" and "statside" (beside
         /// it on a wide window) and "statwide" (under them, the page's full width); Source = the matches behind the card, Note = its caption.
+        /// Records: "recordtiles" (Career's figures), "recordadd" (the Hall of Fame's Add line), then cards — "recordmain" and
+        /// "recordside" beside it, "recordlist" (three to a row), "recordcard" (two to a row) and "recordwide" (the page's width).
         /// </summary>
         public string? Slot;
         public string? Source;
@@ -360,6 +364,8 @@ namespace FMMatchData.Core.Tracker
         /// <summary>The save's seasons, newest first ("2026/27").</summary>
         public List<string> Seasons = new();
         public string? Season;
+        /// <summary>What the page's numbers cover when that isn't the selected season ("Whole save · 3 seasons") — the scope pill's text.</summary>
+        public string? Scope;
         /// <summary>"home", "matches", "squad", "stats", "records" — or "match" / "player" for an opened page.</summary>
         public string Tab = "home";
         /// <summary>Set on an opened page (a back button returns to Tab's list).</summary>

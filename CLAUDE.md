@@ -1818,6 +1818,18 @@ insensitive key) — so the card, team page and report all find the meetings.
   the All matches rows (`MatchRows`), oldest first; Back from a report opened
   there shows the same row (`_runOrigin`).
   Checked offline only.
+- **The Tracker's Records cards** (drawing only, not released): the Records
+  tab draws `TrackerWindow.RecordsPage`; its numbers are the whole save's, so
+  the pill says `TrackerPage.Scope` ("Whole save · 3 seasons"), not the
+  selected season — except the Hall of Fame, which is the CLUB's across every
+  save. Slots: recordtiles, recordadd, recordmain / recordside, recordlist
+  (three to a row), recordcard (two), recordwide. The season still being
+  played reads "2026/27 · so far" (`SeasonLabel`, from the game date — a save
+  other than the one being played has none, and its caption says so). What the
+  save can't say yet is named in a note or a caption, never an empty row or a
+  zero. A run opens its matches (`run:save/<kind>/longest`). Season against
+  season is `SeasonGridCard`: its numbers never give way — narrow, the season
+  and the top scorer share a line over them. Checked offline only.
 - **Linked club names in the panels** (FM Match Data 0.34.13 / Bridge 0.14.5):
   FM binds `Human/Team/Name` as `\u0001<blob>\u0002<name>\u0001`, and the
   head-to-head panel's title showed the whole blob ("¤BAAAA…=¤MACCABI HAIFA¤

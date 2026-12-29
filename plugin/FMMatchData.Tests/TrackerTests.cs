@@ -546,8 +546,67 @@ public class TrackerTests
         Assert.Equal("Kani", p.Blocks.Single(b => b.Title == "All-time top scorers").Lines[0].Text);
         Assert.Equal("7", p.Blocks.Single(b => b.Title == "All-time top scorers").Lines[0].Value);
         var seasons = p.Blocks.Single(b => b.Title == "Season by season").Rows;
-        Assert.Equal(new[] { "2026/27", "2025/26" }, seasons.Select(r => r.Cells[0]));
+        // The season still being played says so, and is marked; a finished one isn't.
+        Assert.Equal(new[] { "2026/27 · so far", "2025/26" }, seasons.Select(r => r.Cells[0]));
+        Assert.Equal(new[] { true, false }, seasons.Select(r => r.Us));
         Assert.Equal("1st", seasons[0].Cells[6]);
+        Assert.Equal("Whole save · 2 seasons", p.Scope);
+        Assert.All(p.Blocks, b => Assert.StartsWith("whole save", b.Source));
+        // Each result names its opponent for the crest; each run opens exactly its matches, over the seasons.
+        Assert.All(results, l => { Assert.StartsWith("match:", l.Open); Assert.Contains(l.SubClubs!.Single().Name, l.Sub); });
+        foreach (var l in runs)
+        {
+            var run = Page("records", open: l.Open).Blocks.Single();
+            Assert.Equal(("runlist", l.Value), (run.Kind, run.Matches.Count.ToString()));
+            Assert.Equal(l.Sub, $"{run.Matches[0].Date} – {run.Matches[^1].Date}");
+        }
+    }
+
+    /// <summary>What the save can't say yet is named with its reason: never an empty row or a made-up zero.</summary>
+    [Fact]
+    public void RecordsNameWhatIsMissing()
+    {
+        TrackerPage At(History h, string? today, string view) => TrackerBuilder.Build(h, Save, Club, null, "records", null, today, view);
+        var h = new History { Saves = { new SaveInfo { Key = Save, Name = "Haifa", Club = Club, GameVersion = "FM27" } } };
+        // Before the first match: one note; the Hall of Fame still opens.
+        foreach (var view in new[] { "records", "compare", "trends", "career" })
+        {
+            var empty = At(h, "2026-09-12", view);
+            Assert.Equal("note", empty.Blocks.Single().Kind);
+            Assert.Equal("Whole save · no matches yet", empty.Scope);
+        }
+        Assert.Equal(new[] { "recordadd", "recordwide" }, At(h, "2026-09-12", "hof").Blocks.Select(b => b.Slot));
+        Assert.Equal("The club · every save", At(h, "2026-09-12", "hof").Scope);
+
+        // One goalless draw: no win, no defeat, no goal, no players, no table.
+        h.Matches.Add(new StoredMatch { Id = "a", SaveKey = Save, Club = Club, Opponent = "Hapoel Haifa", Venue = "home", Date = "2026-08-20" });
+        var p = At(h, "2026-09-12", "records");
+        var results = p.Blocks.Single(b => b.Title == "Results");
+        Assert.Equal("note", results.Kind);
+        Assert.Contains("no biggest win", results.Note);
+        var runs = p.Blocks.Single(b => b.Title == "Runs");
+        Assert.Equal(new[] { "Unbeaten run", "Clean sheets in a row", "Games without a win" }, runs.Lines.Select(l => l.Text));
+        Assert.Contains("a win, a match we scored in", runs.Note);
+        Assert.All(p.Blocks.Where(b => b.Slot == "recordlist"), b => Assert.Equal("note", b.Kind));
+        Assert.Contains("A dash under League", p.Blocks.Single(b => b.Title == "Season by season").Note);
+        Assert.DoesNotContain(p.Blocks.SelectMany(b => b.Lines), l => l.Value is "0" or "0-0");
+        Assert.Contains("nothing to compare", At(h, "2026-09-12", "compare").Blocks.Single().Note);
+        var career = At(h, "2026-09-12", "career");
+        Assert.Equal(("—", "no table or cup read yet"), (career.Blocks[0].Tiles[3].Value, career.Blocks[0].Tiles[3].Sub));
+        Assert.Equal("note", career.Blocks.Single(b => b.Title == "Trophies").Kind);
+        // The numbers that need FM's stats say so; the ones from the score are there.
+        var trends = At(h, "2026-09-12", "trends").Blocks;
+        Assert.Equal(new[] { "Average possession", "xG per game", "Average player rating" }, trends.Where(b => b.Kind == "note").Select(b => b.Title));
+        // A second, finished season with ratings only: the first is named as not shown.
+        h.Matches.Add(new StoredMatch { Id = "b", SaveKey = Save, Club = Club, Opponent = "Celje", Venue = "away", GoalsFor = 1, Date = "2025-10-20", Players = { new StoredPlayer { Name = "Kani", Rating = 7.5, Goals = 1 } } });
+        trends = At(h, "2026-09-12", "trends").Blocks;
+        Assert.StartsWith("Not shown: 2026/27", trends.Single(b => b.Title == "Average player rating").Note);
+        Assert.Equal(new[] { "2025/26", "2026/27 · so far" }, trends[0].Bars.Select(x => x.Label));
+        var compare = At(h, "2026-09-12", "compare").Blocks.Single();
+        Assert.Equal((null, "Kani", "Kani (1)"), (compare.Rows[0].Player, compare.Rows[1].Player!.Name, compare.Rows[1].Cells[8]));
+        // A save other than the one being played has no game date: nothing is marked, the caption says why.
+        Assert.DoesNotContain(At(h, null, "compare").Blocks.Single().Rows, r => r.Us);
+        Assert.Contains("may have been left unfinished", At(h, null, "compare").Blocks.Single().Note);
     }
 
     [Fact]
@@ -1068,7 +1127,7 @@ public class TrackerTests
         Assert.Contains(ach, l => l.Text == "5-0 vs Hapoel Haifa");
 
         var compare = Page("records", view: "compare").Blocks.Single().Rows;
-        Assert.Equal(("2026/27", "1.75"), (compare[0].Cells[0], compare[0].Cells[2]));
+        Assert.Equal(("2026/27 · so far", "1.75"), (compare[0].Cells[0], compare[0].Cells[2]));
         var career = TrackerBuilder.Build(h, Save, Club, null, "records", null, "2026-09-12", "career");
         Assert.Equal("1", career.Blocks[0].Tiles[3].Value);   // the cup; the league is only "so far"
 

@@ -120,6 +120,12 @@ namespace FMMatchData.Core.Tracker
             };
             page.Views = Tabs.Views[page.Tab].ToList();
             page.View = page.Views.Any(v => v.Id == view) ? view : page.Views[0].Id;
+            if (page.Tab == "records")
+            {
+                var played = all.Select(SeasonOf).Where(x => x != null).Distinct().Count();
+                // The Hall of Fame is the club's, whichever save is shown.
+                page.Scope = page.View == "hof" && open == null ? "The club · every save" : "Whole save · " + (played == 0 ? "no matches yet" : played == 1 ? "1 season" : $"{played} seasons");
+            }
             // The Data tab and the Hall of Fame work before the first match too.
             // Before the first match the save can already hold what FM's screens gave: the squad, injuries,
             // tables, the next matches — those tabs show it; only the match-based ones wait for a match.
@@ -162,7 +168,7 @@ namespace FMMatchData.Core.Tracker
                 case ("records", "hof"): HofView(page, ctx); break;
                 case ("data", _): DataView(page, ctx, page.View!); break;
                 case ("allsaves", _): AllSavesView(page, ctx, page.View!); break;
-                case ("records", _): RecordsTab(page, h, saveKey, all); break;
+                case ("records", _): RecordsTab(page, ctx); break;
                 case ("home", "review"): ReviewView(page, ctx); break;
                 case ("home", "achievements"): AchievementsView(page, ctx); break;
                 default: DashboardView(page, ctx); break;
@@ -338,16 +344,18 @@ namespace FMMatchData.Core.Tracker
         };
 
         /// <summary>
-        /// A run opened from its row ("run:season/wins/longest", "…/now"): exactly the matches the row
+        /// A run opened from its row ("run:season/wins/longest", "…/now", "run:save/wins/longest"): exactly the matches the row
         /// counted, oldest first, each opening its report. False when there is no such run any more.
         /// </summary>
         private static bool RunPage(TrackerPage page, Ctx c, string arg)
         {
             var parts = arg.Split('/');
-            if (parts.Length != 3 || parts[0] != "season" || parts[2] is not ("longest" or "now")) return false;
+            if (parts.Length != 3 || parts[0] is not ("season" or "save") || parts[2] is not ("longest" or "now")) return false;
             var kind = RunKinds.FirstOrDefault(k => k.Id == parts[1]);
             if (kind.Id == null) return false;
-            var ms = c.Ms.Where(m => m.Date != null).ToList();
+            // The selected season's runs (Stats → Streaks), or the whole save's (Records).
+            var whole = parts[0] == "save";
+            var ms = (whole ? c.All : c.Ms).Where(m => m.Date != null).ToList();
             var now = parts[2] == "now";
             List<StoredMatch> run;
             if (now) run = ms.Skip(ms.Count - Current(ms, kind.Keep)).ToList();
@@ -359,44 +367,74 @@ namespace FMMatchData.Core.Tracker
             {
                 Kind = "runlist",
                 Title = kind.Label,
-                Source = now ? "Going now" : "Longest this season",
-                Note = $"{(now ? "Going now" : "The longest this season")}: {many}, {ShortDate(run[0].Date)}{(run.Count > 1 ? " – " + ShortDate(run[^1].Date) : "")}. Oldest first.",
+                Source = now ? "Going now" : whole ? "Longest in the save" : "Longest this season",
+                Note = $"{(now ? "Going now" : whole ? "The longest in the save" : "The longest this season")}: {many}, {ShortDate(run[0].Date)}{(run.Count > 1 ? " – " + ShortDate(run[^1].Date) : "")}. Oldest first.",
             };
             foreach (var m in run) { var row = MatchRowOf(m); row.Date = ShortDate(m.Date); b.Matches.Add(row); }
             page.Blocks.Add(b);
             return true;
         }
 
-        private static void RecordsTab(TrackerPage page, History h, string saveKey, List<StoredMatch> all)
+        /// <summary>A card of the Records tab: where it stands (Slot), what its numbers cover, its caption.</summary>
+        private static void RecordCard(TrackerPage page, Block b, string slot, string source, string note = "")
         {
-            var lines = new List<Line>();
-            var bigWin = all.Where(m => m.GoalsFor > m.GoalsAgainst).OrderByDescending(m => m.GoalsFor - m.GoalsAgainst).ThenByDescending(m => m.GoalsFor).FirstOrDefault();
-            if (bigWin != null) lines.Add(new Line { Text = "Biggest win", Sub = $"{bigWin.Opponent} ({VenueLetter(bigWin.Venue)}) · {ShortDate(bigWin.Date)}", Value = $"{bigWin.GoalsFor}-{bigWin.GoalsAgainst}", Tone = "pos", Open = "match:" + bigWin.Id });
-            var bigLoss = all.Where(m => m.GoalsFor < m.GoalsAgainst).OrderByDescending(m => m.GoalsAgainst - m.GoalsFor).ThenByDescending(m => m.GoalsAgainst).FirstOrDefault();
-            if (bigLoss != null) lines.Add(new Line { Text = "Heaviest defeat", Sub = $"{bigLoss.Opponent} ({VenueLetter(bigLoss.Venue)}) · {ShortDate(bigLoss.Date)}", Value = $"{bigLoss.GoalsFor}-{bigLoss.GoalsAgainst}", Tone = "neg", Open = "match:" + bigLoss.Id });
-            var most = all.OrderByDescending(m => m.GoalsFor + m.GoalsAgainst).FirstOrDefault();
-            if (most != null) lines.Add(new Line { Text = "Most goals in a match", Sub = $"{most.Opponent} · {ShortDate(most.Date)}", Value = $"{most.GoalsFor}-{most.GoalsAgainst}", Open = "match:" + most.Id });
-            if (lines.Count > 0) page.Blocks.Add(Block.Lines_("Results", lines));
+            b.Slot = slot; b.Source = source;
+            // A note card keeps its own sentence.
+            if (note.Length > 0) b.Note = note;
+            page.Blocks.Add(b);
+        }
 
-            string Span(Run r) => r.Length == 0 ? "" : $"{ShortDate(r.From)} – {ShortDate(r.To)}";
+        /// <summary>A season as the save-wide tables name it: the one still being played is never read as a finished one.</summary>
+        private static string SeasonLabel(Ctx c, string season) => season + (InProgress(c, season) ? " · so far" : "");
+        private static bool InProgress(Ctx c, string? season) => season != null && season == Store.SeasonOf(c.Today);
+
+        /// <summary>The caption saying which season isn't over — or, in a save other than the one being played (no game date), that its last may not be.</summary>
+        private static string StillPlaying(Ctx c, IEnumerable<string> seasons) =>
+            seasons.FirstOrDefault(s => InProgress(c, s)) is { } now ? $"{now} is still being played: its numbers are so far."
+            : c.Today == null ? "This isn't the save being played, so its last season may have been left unfinished." : "";
+
+        private static string Sentences(params string[] parts) => string.Join(" ", parts.Where(x => x.Length > 0));
+
+        private static void RecordsTab(TrackerPage page, Ctx c)
+        {
+            var all = c.All;
+            var lines = new List<Line>();
+            var none = new List<string>();
+            void Result(string title, StoredMatch? m, string? tone, bool venue, string missing)
+            {
+                // Not there yet: named in the caption with its reason, never an empty row.
+                if (m == null) { none.Add(missing); return; }
+                var from = $"{m.Opponent}{(venue ? $" ({VenueLetter(m.Venue)})" : "")} · {ShortDate(m.Date)}";
+                lines.Add(new Line { Text = title, Sub = from, SubClubs = new List<Named> { new() { Name = m.Opponent, Text = from } }, Value = $"{m.GoalsFor}-{m.GoalsAgainst}", Tone = tone, Open = "match:" + m.Id });
+            }
+            Result("Biggest win", all.Where(m => m.GoalsFor > m.GoalsAgainst).OrderByDescending(m => m.GoalsFor - m.GoalsAgainst).ThenByDescending(m => m.GoalsFor).FirstOrDefault(), "pos", true, "No match won yet, so there is no biggest win.");
+            Result("Heaviest defeat", all.Where(m => m.GoalsFor < m.GoalsAgainst).OrderByDescending(m => m.GoalsAgainst - m.GoalsFor).ThenByDescending(m => m.GoalsAgainst).FirstOrDefault(), "neg", true, "No match lost yet, so there is no heaviest defeat.");
+            Result("Most goals in a match", all.Where(m => m.GoalsFor + m.GoalsAgainst > 0).OrderByDescending(m => m.GoalsFor + m.GoalsAgainst).FirstOrDefault(), null, false, "No match with a goal yet.");
+            if (lines.Count > 0) RecordCard(page, Block.Lines_("Results", lines), "recordmain", "whole save", Sentences(string.Join(" ", none), "Each record opens its match."));
+            else RecordCard(page, Block.Note_("Results", string.Join(" ", none)), "recordmain", "whole save");
+
+            string Span(Run r) => $"{ShortDate(r.From)} – {ShortDate(r.To)}";
             var dated = all.Where(m => m.Date != null).ToList();
             var runs = new[]
-            {
-                ("Wins in a row", Longest(dated, m => ResultOf(m) == "W"), "pos"),
-                ("Unbeaten run", Longest(dated, m => ResultOf(m) != "L"), "pos"),
-                ("Clean sheets in a row", Longest(dated, m => m.GoalsAgainst == 0), "pos"),
-                ("Scoring in a row", Longest(dated, m => m.GoalsFor > 0), "pos"),
-                ("Games without a win", Longest(dated, m => ResultOf(m) != "W"), "neg"),
-            };
-            page.Blocks.Add(Block.Lines_("Runs", runs.Where(r => r.Item2.Length > 0).Select(r => new Line { Text = r.Item1, Sub = Span(r.Item2), Value = r.Item2.Length.ToString(Inv), Tone = r.Item3 })));
+                {
+                    ("wins", "Wins in a row", "a win"), ("unbeaten", "Unbeaten run", "a match without defeat"), ("cleansheets", "Clean sheets in a row", "a clean sheet"),
+                    ("scoring", "Scoring in a row", "a match we scored in"), ("winless", "Games without a win", "a match we didn't win"),
+                }.Select(x => { var kind = RunKinds.First(k => k.Id == x.Item1); return (Id: x.Item1, Label: x.Item2, Of: x.Item3, Run: Longest(dated, kind.Keep), kind.Tone); }).ToList();
+            var missing = runs.Where(r => r.Run.Length == 0).Select(r => r.Of).ToList();
+            if (dated.Count == 0) RecordCard(page, Block.Note_("Runs", "No match in this save has its date, so its runs aren't known."), "recordside", "whole save");
+            else RecordCard(page, Block.Lines_("Runs", runs.Where(r => r.Run.Length > 0).Select(r => new Line { Text = r.Label, Sub = Span(r.Run), Value = r.Run.Length.ToString(Inv), Tone = r.Tone, Open = $"run:save/{r.Id}/longest" })), "recordside", "whole save · dated matches",
+                Sentences(missing.Count > 0 ? $"Not here yet: {string.Join(", ", missing)}." : "", "A run opens the matches it counts."));
 
             var totals = Totals(all);
-            Block Top(string title, Func<PlayerTotals, int> by, string unit) => Block.Lines_(title,
-                totals.Where(t => by(t) > 0).OrderByDescending(by).ThenBy(t => t.Name, StringComparer.Ordinal).Take(8)
-                    .Select(t => new Line { Text = t.Name, Value = by(t).ToString(Inv), Sub = unit.Length > 0 ? $"{t.Apps} apps" : null, Open = "player:" + t.Name }));
-            if (totals.Any(t => t.Goals > 0)) page.Blocks.Add(Top("All-time top scorers", t => t.Goals, "apps"));
-            if (totals.Any(t => t.Assists > 0)) page.Blocks.Add(Top("Most assists", t => t.Assists, "apps"));
-            page.Blocks.Add(Top("Most appearances", t => t.Apps, ""));
+            void Top(string title, Func<PlayerTotals, int> by, bool apps, string why)
+            {
+                var best = totals.Where(t => by(t) > 0).OrderByDescending(by).ThenBy(t => t.Name, StringComparer.Ordinal).Take(8).ToList();
+                RecordCard(page, best.Count == 0 ? Block.Note_(title, totals.Count == 0 ? "No match in this save has its players yet. They come with the match report." : why)
+                    : Block.Lines_(title, best.Select(t => new Line { Text = t.Name, Value = by(t).ToString(Inv), Sub = apps ? $"{t.Apps} apps" : null, Open = "player:" + t.Name })), "recordlist", "whole save");
+            }
+            Top("All-time top scorers", t => t.Goals, true, "No player has a goal recorded in this save yet.");
+            Top("Most assists", t => t.Assists, true, "No player has an assist recorded in this save yet.");
+            Top("Most appearances", t => t.Apps, false, "No player has an appearance recorded in this save yet.");
 
             var seasons = new Block
             {
@@ -409,20 +447,29 @@ namespace FMMatchData.Core.Tracker
                     new Column { Title = "Goals", Width = 70, Numeric = true }, new Column { Title = "League", Width = 90, Numeric = true },
                 },
             };
-            foreach (var g in all.GroupBy(SeasonOf).Where(g => g.Key != null).OrderByDescending(g => g.Key, StringComparer.Ordinal))
+            var bySeason = BySeason(c);
+            foreach (var (season, l) in bySeason.AsEnumerable().Reverse())
             {
-                var l = g.ToList();
-                var club = l.Last().Club;
-                var t = LeagueTable(h, saveKey, g.Key, club);
-                var pos = t?.Rows.FirstOrDefault(r => ClubKey.Same(r.Team, club))?.Position;
+                var pos = LeaguePlace(c, season, l);
                 seasons.Rows.Add(new TableRowView
                 {
-                    Cells = { g.Key!, l.Count.ToString(Inv), l.Count(m => ResultOf(m) == "W").ToString(Inv), l.Count(m => ResultOf(m) == "D").ToString(Inv), l.Count(m => ResultOf(m) == "L").ToString(Inv), $"{l.Sum(m => m.GoalsFor)}–{l.Sum(m => m.GoalsAgainst)}", pos != null ? Standings.Ordinal(pos.Value) : "—" },
+                    Cells = { SeasonLabel(c, season), l.Count.ToString(Inv), l.Count(m => ResultOf(m) == "W").ToString(Inv), l.Count(m => ResultOf(m) == "D").ToString(Inv), l.Count(m => ResultOf(m) == "L").ToString(Inv), $"{l.Sum(m => m.GoalsFor)}–{l.Sum(m => m.GoalsAgainst)}", pos != null ? Standings.Ordinal(pos.Value) : "—" },
                     Tones = { null, null, "pos", "muted", "neg", null, pos == 1 ? "gold" : null },
+                    Us = InProgress(c, season),
                 });
             }
-            page.Blocks.Add(seasons);
+            if (bySeason.Count == 0) RecordCard(page, Block.Note_("Season by season", "No match in this save has its date, so its season isn't known."), "recordwide", "whole save");
+            else RecordCard(page, seasons, "recordwide", "whole save", Sentences(StillPlaying(c, bySeason.Select(x => x.Season)), NoPlace(seasons, 6)));
         }
+
+        /// <summary>Our place in the season's league table as FM last showed it, or null when it wasn't read.</summary>
+        private static int? LeaguePlace(Ctx c, string season, List<StoredMatch> ms)
+        {
+            var club = ms[^1].Club;
+            return LeagueTable(c.H, c.SaveKey, season, club)?.Rows.FirstOrDefault(r => ClubKey.Same(r.Team, club))?.Position;
+        }
+
+        private static string NoPlace(Block table, int col) => table.Rows.Any(r => r.Cells[col] == "—") ? "A dash under League: that season's league table wasn't read in FM." : "";
 
         // ── opened pages ────────────────────────────────────────────────
 

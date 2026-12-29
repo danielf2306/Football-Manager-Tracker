@@ -34,7 +34,11 @@ namespace FMMatchData.Core.Tracker
                     l.Flag ??= NationOf(l.Open);
                     if (l.Player != null) l.Player.Flag ??= NationOf("player:" + l.Player.Name);
                 }
-                foreach (var r in b.Rows) r.Flag ??= NationOf(r.Open);
+                foreach (var r in b.Rows)
+                {
+                    r.Flag ??= NationOf(r.Open);
+                    if (r.Player != null) r.Player.Flag ??= NationOf("player:" + r.Player.Name);
+                }
                 foreach (var bar in b.Bars)
                 {
                     bar.Flag ??= NationOf(bar.Open);
