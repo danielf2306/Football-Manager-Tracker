@@ -56,7 +56,7 @@ namespace FMMatchData
 
         private static readonly uint Line = GameUi.Rgb(44, 52, 72), Panel = GameUi.Rgb(60, 70, 96), UsRow = GameUi.Rgb(40, 58, 96), TileBg = GameUi.Rgb(34, 40, 66);
         // The window's chrome and the Dashboard: near-black plum, slightly lighter cards, one accent.
-        private static readonly uint Plum = GameUi.Rgb(20, 13, 26), PlumCard = GameUi.Rgb(38, 26, 48), PlumLine = GameUi.Rgb(70, 52, 84),
+        private static readonly uint Plum = GameUi.Rgb(20, 13, 26), PlumCard = GameUi.Rgb(38, 26, 48), ChipMid = GameUi.Rgb(184, 192, 212), ChipLow = GameUi.Rgb(146, 131, 158), PlumLine = GameUi.Rgb(70, 52, 84),
             PlumUs = GameUi.Rgb(60, 40, 76), PlumAccent = GameUi.Rgb(204, 128, 216);
         /// <summary>The page being drawn is Home → Dashboard: its blocks take the plum look (other pages keep theirs).</summary>
         private static bool _dash;
@@ -464,7 +464,7 @@ namespace FMMatchData
             _roster = !page.Detail && page.Blocks.Any(b => b.Slot == "roster");
             _profile = page.Detail && !report && open != null && open.StartsWith("player:", StringComparison.Ordinal);
             _tables = !page.Detail && page.Tab == "tables";
-            _stats = !page.Detail && page.Tab == "stats" && page.View is "analysis" or "style";
+            _stats = !page.Detail && page.Tab == "stats" && page.View is "analysis" or "style" or "goals" or "form" or "partnerships";
             _dash = _matchList || report || _roster || _profile || _tables || _stats || (!page.Detail && page.Tab == "home" && page.View == Tabs.Views["home"][0].Id);
             if (page.Detail) _picker = null;
 
@@ -1839,7 +1839,7 @@ namespace FMMatchData
         /// A card of lines. Facts: a label and its value (About him). Otherwise: a line's text over its
         /// sub, its value on the right in its tone, an arrow when it opens something.
         /// </summary>
-        private static object LinesCard(Block b, string title, string? source, bool facts, bool wrapTitle = false)
+        private static object LinesCard(Block b, string title, string? source, bool facts, bool wrapTitle = false, bool faces = false)
         {
             var card = PlumCardEl();
             GameUi.Px(card, "marginTop", 10);
@@ -1875,6 +1875,11 @@ namespace FMMatchData
                 }
                 else
                 {
+                    if (faces)
+                    {
+                        if (Badge(Data.Visual(l.Open), 24) is { } face) { GameUi.Px(face, "marginRight", 10); GameUi.Shrink(face, 0); GameUi.Add(row, face); }
+                        if (FlagEl(l.Flag, 12) is { } nation) GameUi.Add(row, nation);
+                    }
                     var left = GameUi.El();
                     GameUi.Grow(left, 1); GameUi.Shrink(left, 1);
                     GameUi.Px(left, "flexBasis", 0);
@@ -2163,13 +2168,13 @@ namespace FMMatchData
         }
 
         /// <summary>A table as a card: the competition and what was read of it, then the table as it is everywhere.</summary>
-        private static object TableCard(Block b)
+        private static object TableCard(Block b, float width = 0)
         {
             var card = PlumCardEl();
             GameUi.Px(card, "marginTop", 10);
             GameUi.Enum(card, "overflow", "Overflow", 1);
             GameUi.Add(card, CardHead(b.Title, b.Source));
-            TableRows(card, b, true);
+            TableRows(card, b, true, width);
             return card;
         }
 
@@ -2189,8 +2194,9 @@ namespace FMMatchData
         /// <summary>
         /// A card of bars: a label, how full, the value (our place at each read of the league table — gold
         /// while first —, the goals by band, the common scores). A bar with no tone takes <paramref name="fill"/>.
+        /// names: the labels are players — they wrap in the room they have, and a row opens its player.
         /// </summary>
-        private static object BarsCard(Block b, uint fill)
+        private static object BarsCard(Block b, uint fill, bool names = false)
         {
             var card = PlumCardEl();
             GameUi.Px(card, "marginTop", 10);
@@ -2199,16 +2205,23 @@ namespace FMMatchData
             GameUi.Pad(list, 8, 14);
             foreach (var bar in b.Bars)
             {
-                var row = GameUi.El();
+                Opener(names ? bar.Open : null, out var click);
+                var row = click != null ? Clickable(click) : GameUi.El();
                 GameUi.Row(row); GameUi.Center(row);
                 GameUi.Px(row, "marginTop", 3); GameUi.Px(row, "marginBottom", 3);
-                var label = Text(bar.Label, 13, Tones.Ink, false, "sitext label-md content-no-wrap");
-                GameUi.Px(label, "width", 112); GameUi.Shrink(label, 0);
+                var label = Text(bar.Label, 13, Tones.Ink, false, names ? "sitext label-md" : "sitext label-md content-no-wrap");
+                if (names)
+                {
+                    GameUi.Wrap(label);
+                    GameUi.Grow(label, 1.6f); GameUi.Shrink(label, 1);
+                    GameUi.Px(label, "flexBasis", 0); GameUi.Px(label, "minWidth", 0); GameUi.Px(label, "marginRight", 10);
+                }
+                else { GameUi.Px(label, "width", 112); GameUi.Shrink(label, 0); }
                 GameUi.Add(row, label);
                 var track = GameUi.El();
                 GameUi.Row(track);
                 GameUi.Grow(track, 1); GameUi.Shrink(track, 1);
-                GameUi.Px(track, "flexBasis", 40);
+                GameUi.Px(track, "flexBasis", names ? 0 : 40);
                 GameUi.Px(track, "height", 8);
                 GameUi.Radius(track, 4);
                 GameUi.Bg(track, Plum);
@@ -2231,7 +2244,7 @@ namespace FMMatchData
                 var value = Text(bar.Value, 13, bar.Tone != null ? Tones.Of(bar.Tone) : Tones.Ink, true, "sitext label-md content-no-wrap");
                 GameUi.Px(value, "marginLeft", 12);
                 // Short values share a width, so the bars end on one line.
-                GameUi.Px(value, "minWidth", 48);
+                GameUi.Px(value, "minWidth", names ? 58 : 48);
                 GameUi.Enum(value, "unityTextAlign", "UnityEngine.TextAnchor", 5); // MiddleRight
                 GameUi.Shrink(value, 0);
                 GameUi.Add(row, value);
@@ -2492,16 +2505,26 @@ namespace FMMatchData
         private static void StatsPage(object body, TrackerPage page)
         {
             PageHead(body, "STATS / SEASON", "Stats",
-                page.View == "style"
-                    ? "How we play against how they play, from FM's team stats in each match's report. Every card says how many matches it is built from."
-                    : "The season's recorded matches: the record, when the goals come and where the points were won. Every card says how many matches it is built from.",
+                page.View switch
+                {
+                    "style" => "How we play against how they play, from FM's team stats in each match's report. Every card says how many matches it is built from.",
+                    "goals" => "Who scores and who sets up, from the season's recorded matches. Minutes come only from the matches that recorded them.",
+                    "form" => "Who is in form: the ratings of the last five matches against the season's average. Ratings come only from the matches that recorded them.",
+                    "partnerships" => "Who starts, who plays the most and who sets up whom. Starts and minutes come only from the matches that recorded them.",
+                    _ => "The season's recorded matches: the record, when the goals come and where the points were won. Every card says how many matches it is built from.",
+                },
                 page.Season != null ? "Season " + page.Season : "Selected season");
+            var players = page.View is "goals" or "form" or "partnerships";
+            // A table's own width: the main column's share where Columns has room for both, else the page's.
+            var inner = _panelWidth - 44;
+            var width = page.Blocks.Any(b => b.Slot == "statside") && inner + 14 >= 838 ? 520 + (inner + 14 - 838) * 0.75f : inner;
             object Card(Block b) => b.Kind switch
             {
                 "note" => MissingCard(b),
-                "bars" => BarsCard(b, PlumAccent),
+                "bars" => BarsCard(b, PlumAccent, players),
                 "split" => SplitCard(b),
-                _ => LinesCard(b, b.Title, b.Source, false, true),
+                "table" => TableCard(b, width),
+                _ => LinesCard(b, b.Title, b.Source, false, true, players),
             };
             foreach (var b in page.Blocks.Where(b => b.Slot == "keytiles")) TileStrip(body, b);
             Columns(body, page.Blocks.Where(b => b.Slot == "statmain").Select(Card), page.Blocks.Where(b => b.Slot == "statside").Select(Card));
@@ -3157,6 +3180,34 @@ namespace FMMatchData
             return cell;
         }
 
+        /// <summary>
+        /// Match ratings as chips, the number printed in each (the colour only repeats it): green from 7.5 —
+        /// where a match page marks a rating —, light in the middle, dull under 6.7. They wrap in a narrow column.
+        /// </summary>
+        private static object RatingChips(List<double> ratings, float width)
+        {
+            var cell = GameUi.El();
+            GameUi.Row(cell); GameUi.Center(cell);
+            GameUi.Enum(cell, "flexWrap", "Wrap", 1);
+            GameUi.Px(cell, "width", width); GameUi.Shrink(cell, 0);
+            foreach (var r in ratings)
+            {
+                var chip = GameUi.El();
+                GameUi.Px(chip, "width", 34); GameUi.Shrink(chip, 0);
+                GameUi.Px(chip, "marginRight", 4); GameUi.Px(chip, "marginTop", 2); GameUi.Px(chip, "marginBottom", 2);
+                GameUi.Pad(chip, 2, 0);
+                GameUi.Radius(chip, 5);
+                GameUi.Center(chip); GameUi.JustifyCenter(chip);
+                // By the number printed, so two chips that read the same look the same.
+                var shown = TrackerBuilder.F1(r);
+                var value = double.Parse(shown, System.Globalization.CultureInfo.InvariantCulture);
+                GameUi.Bg(chip, value >= 7.5 ? Tones.Pos : value >= 6.7 ? ChipMid : ChipLow);
+                GameUi.Add(chip, Text(shown, 12, Plum, true, "sitext label-sm content-no-wrap"));
+                GameUi.Add(cell, chip);
+            }
+            return cell;
+        }
+
         private static void Table(object body, Block b)
         {
             Heading(body, b.Title);
@@ -3165,15 +3216,41 @@ namespace FMMatchData
 
         /// <summary>
         /// A table's header, rows and legend. card: drawn inside a Tables card — the card's own lines
-        /// and padding, and the name column wraps (the numeric columns keep their widths).
+        /// and padding, and the name column wraps (the numeric columns keep their widths). width: that card's
+        /// width, when known — too narrow for every column, Min goes first (as in the roster), then the
+        /// ratings' chips take two lines.
         /// </summary>
-        private static void TableRows(object body, Block b, bool card)
+        private static void TableRows(object body, Block b, bool card, float width = 0)
         {
+            const float NameMin = 150, Gap = 8, ChipsNarrow = 120;
+            var chips = card && b.Rows.Any(r => r.Ratings != null) ? b.Columns.FindIndex(c => c.Title == "Ratings") : -1;
+            var room = width - 30 - NameMin - (chips >= 0 ? Gap : 0) - b.Columns.Sum(c => c.Width);
+            var dropped = -1;
+            if (width > 0 && room < 0) dropped = b.Columns.FindIndex(c => c.Title == "Min");
+            var cols = b.Columns;
+            if (width > 0 && room < 0 && chips >= 0)
+            {
+                // The chips on two lines; still short of the name's width, the numbers beside them close up.
+                var tight = room + cols[chips].Width - ChipsNarrow < -40;
+                cols = cols.Select((c, i) => i == chips ? new Column { Title = c.Title, Width = ChipsNarrow }
+                    : tight && c.Width > 0 ? new Column { Title = c.Title, Width = Math.Min(c.Width, 52), Numeric = c.Numeric } : c).ToList();
+            }
+            object Shown(object cell, Column c)
+            {
+                // The name keeps off the chips beside it.
+                if (chips >= 0 && c.Width <= 0) GameUi.Px(cell, "marginRight", Gap);
+                return cell;
+            }
             var header = GameUi.El();
             GameUi.Row(header);
             GameUi.Pad(header, card ? 6 : 4, card ? 14 : 6);
             GameUi.BorderBottom(header, 1, card ? PlumLine : Panel);
-            foreach (var c in b.Columns) GameUi.Add(header, Cell(c.Title, c, Tones.Muted, true, null, card && c.Width <= 0));
+            for (var i = 0; i < cols.Count; i++)
+            {
+                if (i == dropped) continue;
+                var c = cols[i];
+                GameUi.Add(header, Shown(Cell(c.Title, c, Tones.Muted, true, null, card && c.Width <= 0), c));
+            }
             GameUi.Add(body, header);
             foreach (var r in b.Rows)
             {
@@ -3192,8 +3269,10 @@ namespace FMMatchData
                 // column (not the date before it), else in the first text column.
                 var nameCol = b.Columns.FindIndex(c => c.Title is "Opponent" or "Club" or "Team");
                 if (nameCol < 0) nameCol = b.Columns.FindIndex(c => !c.Numeric);
-                for (var i = 0; i < b.Columns.Count; i++)
+                for (var i = 0; i < cols.Count; i++)
                 {
+                    if (i == dropped) continue;
+                    if (i == chips && r.Ratings != null) { GameUi.Add(row, RatingChips(r.Ratings, cols[i].Width)); continue; }
                     var tone = i < r.Tones.Count ? r.Tones[i] : null;
                     var badge = i == nameCol ? Badge(visual, visual.Face != null ? 24 : 20) ?? Dot(visual.Color) : null;
                     if (i == nameCol && FlagEl(r.Flag, 12) is { } flag)
@@ -3207,7 +3286,7 @@ namespace FMMatchData
                         GameUi.Add(both, flag);
                         badge = both;
                     }
-                    GameUi.Add(row, Cell(i < r.Cells.Count ? r.Cells[i] : "", b.Columns[i], tone != null ? Tones.Of(tone) : Tones.Ink, r.Us || (tone is "pos" or "neg" or "gold" && b.Columns[i].Numeric), badge, card && b.Columns[i].Width <= 0));
+                    GameUi.Add(row, Shown(Cell(i < r.Cells.Count ? r.Cells[i] : "", cols[i], tone != null ? Tones.Of(tone) : Tones.Ink, r.Us || (tone is "pos" or "neg" or "gold" && cols[i].Numeric), badge, card && cols[i].Width <= 0), cols[i]));
                 }
                 GameUi.Add(body, row);
             }

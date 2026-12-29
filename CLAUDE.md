@@ -1795,7 +1795,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   `Block.Note`). "When the goals come" is bars, every band kept; the
   per-game averages are a `split` block (`SplitBar`: us, them, our share —
   null when theirs is unknown or both are zero). `Columns` is the shared
-  two-column layout of the Tables and Stats cards. Checked offline only.
+  two-column layout of the Tables and Stats cards. Players ·
+  Goals / Form and Lineup & partnerships use the same page and slots, with
+  their columns, sorts and rules as they were: a table card sheds Min first
+  when narrow (`TableRows` `width`, the roster's rule), `TableRowView.Ratings`
+  draws as chips with the number printed (`RatingChips` — green from 7.5, dull
+  under 6.7, two lines when narrow), and the bars of players wrap long names
+  and open the player (`BarsCard` `names`). Checked offline only.
 - **Linked club names in the panels** (FM Match Data 0.34.13 / Bridge 0.14.5):
   FM binds `Human/Team/Name` as `\u0001<blob>\u0002<name>\u0001`, and the
   head-to-head panel's title showed the whole blob ("¤BAAAA…=¤MACCABI HAIFA¤

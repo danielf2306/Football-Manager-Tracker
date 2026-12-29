@@ -890,6 +890,40 @@ public class TrackerTests
         var form = Page("stats", view: "form").Blocks.Single().Rows;
         Assert.Equal(new[] { "Kani", "Lavi" }, form.Select(r => r.Cells[0]));   // Glazer: rated in only 2 of the last 4
         Assert.Equal("8.4  7.1  6.2  7.8", form[0].Cells[1]);
+        // The chips are the very ratings of that text, oldest first.
+        Assert.All(form, r => Assert.Equal(r.Cells[1], string.Join("  ", r.Ratings!.Select(TrackerBuilder.F1))));
+        Assert.All(goals, r => Assert.Null(r.Ratings));
+    }
+
+    /// <summary>Players · Goals / Form / Lineup are cards: the table (or the XI) beside the bars, each saying what it is built from.</summary>
+    [Fact]
+    public void PlayerSectionsAreCards()
+    {
+        var goals = Page("stats", view: "goals").Blocks;
+        Assert.Equal(new[] { "statmain", "statside" }, goals.Select(b => b.Slot));
+        Assert.Equal(new[] { "Player", "G", "Pen", "A", "G+A", "Min", "per 90" }, goals[0].Columns.Select(c => c.Title));
+        Assert.EndsWith("4 matches", goals[0].Source);
+        var scorers = goals[0].Rows.Count(r => r.Cells[1] != "0");
+        Assert.StartsWith(scorers.ToString(), goals[1].Source);
+        Assert.Equal(scorers, goals[1].Bars.Count);
+        Assert.StartsWith("4 · ", goals[1].Bars[0].Value);
+        Assert.All(goals[0].Rows, r => Assert.StartsWith("player:", r.Open));
+        Assert.All(goals[1].Bars, b => Assert.StartsWith("player:", b.Open));
+
+        var lineup = Page("stats", view: "partnerships").Blocks;
+        Assert.Equal(new[] { "Goal partnerships", "Most used XI", "Minutes played" }, lineup.Select(b => b.Title));
+        Assert.Equal("statmain", lineup[1].Slot);
+        Assert.Equal("starts of 4 matches", lineup[1].Source);
+
+        // Nobody scored, nobody rated: a note that says so, never a row of zeros.
+        var h = new History { Saves = { new SaveInfo { Key = Save, Name = "Sample", GameVersion = "FM27", Club = Club } } };
+        h.Matches.Add(new StoredMatch { Id = "x", SaveKey = Save, Club = Club, Date = "2026-08-01", Opponent = "Celtic", Competition = "Ligat Ha'Al", Players = { new StoredPlayer { Name = "Kani", FmId = 9, Rating = 7.1 } } });
+        foreach (var view in new[] { "goals", "form", "partnerships" })
+        {
+            var note = TrackerBuilder.Build(h, Save, Club, null, "stats", null, "2026-09-12", view).Blocks.Single();
+            Assert.Equal(("note", "statmain", "1 match"), (note.Kind, note.Slot, note.Source));
+            Assert.NotEqual("", note.Note);
+        }
     }
 
     [Fact]

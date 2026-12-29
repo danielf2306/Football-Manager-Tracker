@@ -42,7 +42,7 @@ namespace FMMatchData.Core.Tracker
             if (c.Ms.Count == 0 && view != "league" && view != "projections")
             {
                 var none = Block.Note_("Stats", "No matches this season yet.");
-                if (view is "analysis" or "style") { none.Slot = "statmain"; none.Source = "0 matches"; }
+                if (view is "analysis" or "style" or "goals" or "form" or "partnerships") { none.Slot = "statmain"; none.Source = "0 matches"; }
                 page.Blocks.Add(none);
                 return;
             }
@@ -64,16 +64,19 @@ namespace FMMatchData.Core.Tracker
         // ── Match analysis ─────────────────────────────────────────────
 
         private static string Matches(int n) => $"{n} match{(n == 1 ? "" : "es")}";
+        private static string Goals(int n) => $"{n} goal{(n == 1 ? "" : "s")}";
 
         /// <summary>The season's matches with FM's team stats, and those of them that carry a number (both sides' when asked).</summary>
         private static List<StoredMatch> WithTeamStats(Ctx c) => c.Ms.Where(m => m.TeamStats != null && m.TeamStats.Us.Count > 0).ToList();
         private static List<StoredMatch> Carrying(IEnumerable<StoredMatch> ms, string key, bool both = false) =>
             ms.Where(m => m.TeamStats!.Us.ContainsKey(key) && (!both || m.TeamStats.Them.ContainsKey(key))).ToList();
 
-        /// <summary>A Match analysis / Playing style card: where it sits, the matches behind it and its caption.</summary>
+        /// <summary>A card of the Stats pages: where it sits, the matches behind it and its caption.</summary>
         private static void StatCard(TrackerPage page, Block b, bool main, string? source, string note = "")
         {
-            b.Slot = main ? "statmain" : "statside"; b.Source = source; b.Note = note;
+            b.Slot = main ? "statmain" : "statside"; b.Source = source;
+            // A note card keeps its own sentence.
+            if (note.Length > 0) b.Note = note;
             page.Blocks.Add(b);
         }
 
@@ -241,7 +244,7 @@ namespace FMMatchData.Core.Tracker
         private static void GoalsSection(TrackerPage page, Ctx c)
         {
             var totals = Totals(c.Ms).Where(t => t.Goals + t.Assists > 0).OrderByDescending(t => t.Goals).ThenByDescending(t => t.Assists).ToList();
-            if (totals.Count == 0) { page.Blocks.Add(Block.Note_("Players · Goals", "Nobody has scored or set one up yet.")); return; }
+            if (totals.Count == 0) { StatCard(page, Block.Note_("Players · Goals", "Nobody has scored or set one up yet."), true, Matches(c.Ms.Count)); return; }
             var pens = c.Ms.SelectMany(m => m.Goals ?? new List<StoredGoal>()).Where(g => g.Penalty && !g.Missed && !g.OwnGoal)
                 .GroupBy(g => NormName(g.Scorer)).ToDictionary(g => g.Key, g => g.Count());
             var b = new Block
@@ -266,13 +269,15 @@ namespace FMMatchData.Core.Tracker
                     Tones = { null, "pos", "muted", null, "gold", "muted", null },
                     Open = "player:" + t.Name,
                 });
-            page.Blocks.Add(b);
             var goals = c.Ms.Sum(m => m.GoalsFor);
-            if (goals > 0)
-                page.Blocks.Add(Block.Bars_($"Share of our {goals} goals", totals.Where(t => t.Goals > 0).Take(8).Select(t => new Bar
-                {
-                    Label = t.Name, Value = Pct(t.Goals, goals), Fraction = t.Goals / (double)goals, Tone = "pos", Open = "player:" + t.Name,
-                })));
+            StatCard(page, b, true, $"{Goals(goals)} · {Matches(c.Ms.Count)}", "A penalty counts in G and shows again in Pen. Per 90 is goals plus assists, from 270 minutes on.");
+            var scorers = totals.Where(t => t.Goals > 0).ToList();
+            if (goals == 0 || scorers.Count == 0) return;
+            var shown = scorers.Take(8).ToList();
+            StatCard(page, Block.Bars_($"Share of our {Goals(goals)}", shown.Select(t => new Bar
+            {
+                Label = t.Name, Value = $"{t.Goals} · {Pct(t.Goals, goals)}", Fraction = t.Goals / (double)goals, Open = "player:" + t.Name,
+            })), false, shown.Count < scorers.Count ? $"{shown.Count} of {scorers.Count} scorers" : $"{scorers.Count} scorer{(scorers.Count == 1 ? "" : "s")}");
         }
 
         // ── Players · Form ─────────────────────────────────────────────
@@ -288,7 +293,7 @@ namespace FMMatchData.Core.Tracker
                 var ratings = last5.Select(m => m.Players.FirstOrDefault(Mine)?.Rating).Where(r => r > 0).Select(r => r!.Value).ToList();
                 if (ratings.Count >= 3) rows.Add((t, ratings.Average(), ratings));
             }
-            if (rows.Count == 0) { page.Blocks.Add(Block.Note_("Players · Form", "Form needs ratings in at least three of the last five matches.")); return; }
+            if (rows.Count == 0) { StatCard(page, Block.Note_("Players · Form", "Form needs ratings in at least three of the last five matches."), true, Matches(c.Ms.Count)); return; }
             var b = new Block
             {
                 Kind = "table",
@@ -307,9 +312,10 @@ namespace FMMatchData.Core.Tracker
                     Cells = { t.Name, string.Join("  ", ratings.Select(F1)), F2(recent), F2(t.Avg.Value), (diff >= 0 ? "+" : "") + F2(diff) },
                     Tones = { null, "muted", recent >= 7.2 ? "gold" : null, null, diff >= 0.15 ? "pos" : diff <= -0.15 ? "neg" : "muted" },
                     Open = "player:" + t.Name,
+                    Ratings = ratings,
                 });
             }
-            page.Blocks.Add(b);
+            StatCard(page, b, true, "rated in 3 or more of the last 5", "Ratings run from the oldest match to the latest. A player rated in fewer than three of the last five is not ranked here.");
         }
 
         // ── League analysis ────────────────────────────────────────────
@@ -428,19 +434,19 @@ namespace FMMatchData.Core.Tracker
             var pairs = c.Ms.SelectMany(m => m.Goals ?? new List<StoredGoal>()).Where(g => g.Assist != null && !g.OwnGoal && !g.Missed)
                 .GroupBy(g => (g.Assist!, g.Scorer)).Select(g => (g.Key.Item1, g.Key.Item2, n: g.Count())).OrderByDescending(x => x.n).Take(10).ToList();
             if (pairs.Count > 0)
-                page.Blocks.Add(Block.Bars_("Goal partnerships (assist → goal)", pairs.Select(p => new Bar
+                StatCard(page, Block.Bars_("Goal partnerships", pairs.Select(p => new Bar
                 {
-                    Label = $"{p.Item1} → {p.Item2}", Value = p.n.ToString(Inv), Fraction = p.n / (double)pairs[0].n, Tone = "pos",
-                })));
+                    Label = $"{p.Item1} → {p.Item2}", Value = p.n.ToString(Inv), Fraction = p.n / (double)pairs[0].n,
+                })), false, "assist → goal");
             var totals = Totals(c.Ms);
             var starters = totals.Where(t => t.Starts > 0).OrderByDescending(t => t.Starts).ThenByDescending(t => t.Minutes).Take(11).ToList();
             if (starters.Count > 0)
-                page.Blocks.Add(Block.Lines_("Most used XI (starts)", starters.Select(t => new Line { Text = t.Name, Sub = t.Minutes > 0 ? $"{t.Minutes} min" : null, Value = $"{t.Starts} of {c.Ms.Count}", Open = "player:" + t.Name })));
+                StatCard(page, Block.Lines_("Most used XI", starters.Select(t => new Line { Text = t.Name, Sub = t.Minutes > 0 ? $"{t.Minutes} min" : null, Value = $"{t.Starts} of {c.Ms.Count}", Open = "player:" + t.Name })), true, $"starts of {Matches(c.Ms.Count)}");
             var minutes = totals.Where(t => t.Minutes > 0).OrderByDescending(t => t.Minutes).Take(10).ToList();
             var possible = c.Ms.Count * 90;
             if (minutes.Count > 0)
-                page.Blocks.Add(Block.Bars_("Minutes played", minutes.Select(t => new Bar { Label = t.Name, Value = t.Minutes.ToString(Inv), Fraction = Math.Min(1, t.Minutes / (double)possible), Open = "player:" + t.Name })));
-            if (pairs.Count == 0 && starters.Count == 0) page.Blocks.Add(Block.Note_("Lineup & partnerships", "Needs goals with assisters, or matches recorded at the whistle (who started)."));
+                StatCard(page, Block.Bars_("Minutes played", minutes.Select(t => new Bar { Label = t.Name, Value = t.Minutes.ToString(Inv), Fraction = Math.Min(1, t.Minutes / (double)possible), Open = "player:" + t.Name })), false, $"full bar = {possible} min");
+            if (pairs.Count == 0 && starters.Count == 0) StatCard(page, Block.Note_("Lineup & partnerships", "Needs goals with assisters, or matches recorded at the whistle (who started)."), true, Matches(c.Ms.Count));
         }
 
         // ── Rivals ─────────────────────────────────────────────────────

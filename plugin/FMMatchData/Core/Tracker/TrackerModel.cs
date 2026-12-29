@@ -198,6 +198,8 @@ namespace FMMatchData.Core.Tracker
         public string? Flag;
         /// <summary>A league table's zone for this place (LeagueZones.Tone) — drawn as a rail on the row's left edge.</summary>
         public string? Zone;
+        /// <summary>The match ratings behind the row (Players · Form), oldest first — drawn as chips in the "Ratings" column instead of its text.</summary>
+        public List<double>? Ratings;
     }
 
     /// <summary>
