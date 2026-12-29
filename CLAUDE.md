@@ -1575,8 +1575,14 @@ insensitive key) — so the card, team page and report all find the meetings.
   showed in a table stays "club #N") and our own row equals our stored league
   record (`SaveLeague.Check`); else logged "[save] league table from the save: …"
   and shown on Data → From the save. Unverified on a full save: whether
-  match_stats_cfg keeps every match of the season. Tracker only — the app
-  still gets tables from screens.
+  match_stats_cfg keeps every match of the season. 0.35.1: a table stored (or
+  unchanged) goes to the app too — `AppHandoff.PublishSaveTable` puts
+  `{source: "save", matches: [], table}` on `FMPlugins.SaveMatches.v1` (eventId =
+  the table's content), the Bridge sends it to `/api/plugin/matches` as it is
+  (no Bridge change), and the server takes it as a table screen read
+  (`normalizeSaveTable`, src/trackerFixes.ts → `importTableScreen`, the season
+  of the table's game date by `seasonForDate`; same "our row" check, dedupe and
+  `league_table_update` push).
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)

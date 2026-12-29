@@ -246,3 +246,33 @@ export function normalizeTrackerSquad(raw: any): { kind: 'squad'; team?: string;
   const team = str(raw.team);
   return { kind: 'squad', ...(team ? { team } : {}), players };
 }
+
+/**
+ * Our league's table worked out from the save by FM Match Data (0.35.0, `SaveLeague`), in the
+ * shape of a table screen read (`LeagueTable`, src/pluginScreens.ts), so the app takes it through
+ * `importTableScreen`. Rows missing a club or a number are dropped; null under 4 rows.
+ */
+export function normalizeSaveTable(raw: any): { table: { kind: 'league_table'; competition: string | null; stage: null; rows: Array<{ position: number; team: string; played: number; won: number | null; drawn: number | null; lost: number | null; goalsFor: number; goalsAgainst: number; goalDifference: number; points: number }> }; date: string | null } | null {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.rows)) return null;
+  const rows = [];
+  const seen = new Set<string>();
+  for (const r of raw.rows.slice(0, 40)) {
+    const team = str(r?.team);
+    const position = int(r?.position, 1, 40);
+    const played = int(r?.played, 0, 100);
+    const goalsFor = int(r?.goalsFor, 0, 500);
+    const goalsAgainst = int(r?.goalsAgainst, 0, 500);
+    const points = int(r?.points, -100, 400);
+    if (!team || position == null || played == null || goalsFor == null || goalsAgainst == null || points == null) continue;
+    if (/^club #\d+$/i.test(team) || seen.has(team.toLowerCase())) continue;
+    seen.add(team.toLowerCase());
+    rows.push({
+      position, team, played,
+      won: int(r.won, 0, 100) ?? null, drawn: int(r.drawn, 0, 100) ?? null, lost: int(r.lost, 0, 100) ?? null,
+      goalsFor, goalsAgainst, goalDifference: goalsFor - goalsAgainst, points,
+    });
+  }
+  if (rows.length < 4) return null;
+  const date = typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : null;
+  return { table: { kind: 'league_table', competition: str(raw.competition) ?? null, stage: null, rows }, date };
+}

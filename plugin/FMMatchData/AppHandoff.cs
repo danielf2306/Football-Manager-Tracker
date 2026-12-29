@@ -119,6 +119,32 @@ namespace FMMatchData
         }
 
         /// <summary>
+        /// Our league's table worked out from the save (0.35.0) → the app, through the same queue as
+        /// the save's matches: `{source: "save", matches: [], table}` (server: normalizeSaveTable →
+        /// importTableScreen). The eventId is the table's content, so the same table goes once.
+        /// </summary>
+        internal static bool PublishSaveTable(string competition, string? date, IReadOnlyList<Core.Screens.TableRowDto> rows)
+        {
+            try
+            {
+                if (AppDomain.CurrentDomain.GetData(SaveSlot) is not ConcurrentQueue<string> q) return false;
+                var wireRows = rows.Select(r => new Dictionary<string, object?>
+                {
+                    ["position"] = r.Position, ["team"] = r.Team, ["played"] = r.Played, ["won"] = r.Won, ["drawn"] = r.Drawn,
+                    ["lost"] = r.Lost, ["goalsFor"] = r.GoalsFor, ["goalsAgainst"] = r.GoalsAgainst, ["points"] = r.Points,
+                }).ToList();
+                var id = "save-table-" + Hash(rows.Select(r => $"{r.Position}|{r.Team}|{r.Played}|{r.GoalsFor}|{r.GoalsAgainst}|{r.Points}").Prepend(competition).ToList()).ToString("x16");
+                q.Enqueue(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+                {
+                    ["eventId"] = id, ["source"] = "save", ["matches"] = new List<object>(),
+                    ["table"] = new Dictionary<string, object?> { ["competition"] = competition, ["date"] = date, ["rows"] = wireRows },
+                }));
+                return true;
+            }
+            catch (Exception e) { Failed(e); return false; }
+        }
+
+        /// <summary>
         /// The two-way sync with the app (0.30.0): FMTrackerBridge (0.14.0+) fetches the app's history every
         /// few minutes and enqueues it here (this plugin makes the queue at load — the Bridge fetches only
         /// when it is there); AppSyncRunner compares it with the history.
