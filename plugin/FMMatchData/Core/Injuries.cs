@@ -81,6 +81,10 @@ namespace FMMatchData.Core
             {
                 var open = h.Injuries.FirstOrDefault(i => i.SaveKey == saveKey && i.FmId == s.FmId && i.Recovered == null
                     && string.Equals(i.Description, s.Description, StringComparison.OrdinalIgnoreCase));
+                // An injury the save found (0.36.0) is this one: the screen gives it its name.
+                var fromSave = open == null ? h.Injuries.FirstOrDefault(i => i.SaveKey == saveKey && i.FmId == s.FmId && i.Recovered == null
+                    && Save.SaveInjuries.IsPlaceholder(i.Description)) : null;
+                if (fromSave != null) { fromSave.Description = s.Description; open = fromSave; updated++; }
                 var expectedReturn = s.ReturnDays is int days && Date(today) is DateTime t ? Ymd(t.AddDays(days)) : null;
                 if (open == null)
                 {
@@ -150,6 +154,68 @@ namespace FMMatchData.Core
                 else if (seen != null && now.Value > seen.Value.AddDays(StaleDays)) { i.Recovered = Ymd(seen.Value); closed++; }
             }
             return closed;
+        }
+
+        /// <summary>
+        /// Who the save says is out (0.36.0; the app's planSaveInjuries — keep alike). A player with an
+        /// open injury keeps it (its expected return filled when it had none, seen today); anyone else
+        /// gets one under a placeholder ("Injured in training") from the day the log says he was hurt,
+        /// back by the save's first date. A player the save names (`known`) who isn't on its list is fit:
+        /// his open injury ends today.
+        /// </summary>
+        public static StandingsResult ApplySave(History h, string saveKey, List<Save.SaveInjury> save, ICollection<int> known, string? today)
+        {
+            var r = new StandingsResult();
+            // No Close first: an injury with no estimate would end as stale before the save says he's still out.
+            var added = new List<StoredInjury>();
+            int updated = 0, recovered = 0;
+            foreach (var s in save)
+            {
+                var open = h.Injuries.Where(i => i.SaveKey == saveKey && i.FmId == s.FmId && i.Recovered == null)
+                    .OrderBy(i => i.Since ?? "", StringComparer.Ordinal).LastOrDefault();
+                // The save says he is still out: an injury of that day closed by time is open again.
+                if (open == null && s.Since != null)
+                {
+                    open = h.Injuries.LastOrDefault(i => i.SaveKey == saveKey && i.FmId == s.FmId && i.Since == s.Since && i.Recovered != null);
+                    if (open != null) { open.Recovered = null; updated++; }
+                }
+                if (open != null)
+                {
+                    var before = (open.ExpectedReturn, open.Severity, open.LastSeen);
+                    if (open.ExpectedReturn == null || Save.SaveInjuries.IsPlaceholder(open.Description)) open.ExpectedReturn = s.BackFrom;
+                    open.Severity ??= s.Severity;
+                    open.LastSeen = today ?? open.LastSeen;
+                    if (before.ExpectedReturn != open.ExpectedReturn || before.Severity != open.Severity) updated++;
+                    continue;
+                }
+                var i = new StoredInjury
+                {
+                    SaveKey = saveKey, FmId = s.FmId, Name = s.Name, Description = Save.SaveInjuries.Placeholder(s.InMatch),
+                    Since = s.Since ?? today, ExpectedReturn = s.BackFrom, Severity = s.Severity, LastSeen = today,
+                };
+                h.Injuries.Add(i);
+                added.Add(i);
+            }
+            var out_ = new HashSet<long>(save.Select(s => (long)s.FmId));
+            foreach (var i in h.Injuries.Where(i => i.SaveKey == saveKey && i.Recovered == null && known.Contains((int)i.FmId) && !out_.Contains(i.FmId)))
+            {
+                i.Recovered = today ?? i.LastSeen ?? i.Since;
+                recovered++;
+            }
+            recovered += Close(h, saveKey, today);
+            if (added.Count + updated + recovered == 0)
+            {
+                r.Status = "unchanged";
+                r.Log = $"injuries: {save.Count} out in the save, nothing new";
+                return r;
+            }
+            r.Status = "done";
+            r.Log = $"injuries: {added.Count} new, {updated} updated, {recovered} fit again" + (added.Count > 0 ? " — " + string.Join(", ", added.Select(a => a.Name)) : "");
+            if (added.Count <= 3)
+                foreach (var a in added) r.Toasts.Add(($"Injured: {a.Name}", a.Description + (a.ExpectedReturn != null ? $" · back about {a.ExpectedReturn}" : ""), "neg"));
+            else
+                r.Toasts.Add(("Injuries found in the save", $"{added.Count} players out: {string.Join(", ", added.Take(3).Select(a => a.Name))} +{added.Count - 3}.", "neg"));
+            return r;
         }
 
         /// <summary>The save's players out now.</summary>

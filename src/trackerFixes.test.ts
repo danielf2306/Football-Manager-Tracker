@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad } from './trackerFixes';
+import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable } from './trackerFixes';
 
 describe('normalizeTrackerFix', () => {
   it('takes a merge of two different names', () => {
@@ -97,5 +97,20 @@ describe('normalizeTrackerSquad', () => {
       { fmId: 9, name: 'Saba', fullName: null, shirtNumber: null, positions: [], fmPositions: null },
     ] });
     expect(normalizeTrackerSquad({ players: [{ name: 'x' }] })).toBeNull();
+  });
+});
+
+describe('normalizeSaveTable', () => {
+  const row = (position: number, team: string, points: number) => ({ position, team, played: 10, won: 3, drawn: 1, lost: 6, goalsFor: 12, goalsAgainst: 9, points });
+  it('takes a table worked out from the save, dropping unnamed clubs', () => {
+    const got = normalizeSaveTable({ competition: "Ligat Ha'Al", date: '2027-12-28', rows: [row(1, 'Maccabi Haifa', 25), row(2, 'Hapoel Beer Sheva', 22), row(3, 'Beitar Jerusalem', 20), row(4, 'club #35317', 18), row(5, 'Maccabi Netanya', 12)] })!;
+    expect(got.date).toBe('2027-12-28');
+    expect(got.table.competition).toBe("Ligat Ha'Al");
+    expect(got.table.rows.map((r) => r.team)).toEqual(['Maccabi Haifa', 'Hapoel Beer Sheva', 'Beitar Jerusalem', 'Maccabi Netanya']);
+    expect(got.table.rows[0].goalDifference).toBe(3);
+  });
+  it('refuses a table with too few rows', () => {
+    expect(normalizeSaveTable({ rows: [row(1, 'A', 3)] })).toBeNull();
+    expect(normalizeSaveTable(null)).toBeNull();
   });
 });

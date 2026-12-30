@@ -35,6 +35,24 @@ namespace FMMatchData.Core.Tracker
             page.Blocks.Add(Block.Lines_("From the save", new[] { button }));
             if (read == null) return;
             if (!read.Ok) { page.Blocks.Add(Block.Note_("", "The save couldn't be read: " + read.Error)); return; }
+            // 0.35.0 — the league table worked out from the save, no screen needed.
+            if (SaveReader.LeagueNote != null || read.League != null)
+                page.Blocks.Add(Block.Note_("League table from the save", SaveReader.LeagueNote
+                    ?? (read.League!.Problem ?? $"{read.League.Competition}: {read.League.Games} games, {read.League.Rows.Count} clubs")));
+
+            // 0.37.0 — the squad list in the save beside the Tracker's (read only).
+            if (read.Squad != null)
+            {
+                var sq = c.H.Squads.FirstOrDefault(q => q.SaveKey == c.SaveKey);
+                var (added, missing) = SaveSquad.Compare(read.Squad, sq);
+                string NameOf(int id) => c.H.Players.FirstOrDefault(p => p.FmId == id)?.Name
+                    ?? c.All.SelectMany(m => m.Players).FirstOrDefault(p => p.FmId == id)?.Name
+                    ?? c.H.Squads.SelectMany(q => q.Former).FirstOrDefault(p => p.FmId == id)?.Name ?? $"FM id {id}";
+                var lines = new List<Line> { new Line { Text = $"{read.Squad.Players.Count} players in the save's squad", Sub = $"{read.Squad.Known} of them played this season · {read.Squad.Players.Count(p => p.FmId == 0)} without an FM id · nothing is changed yet", Tone = "muted" } };
+                lines.AddRange(added.Select(id => new Line { Text = NameOf(id), Sub = "in the save's squad, not in the Tracker's", Tone = "gold" }));
+                lines.AddRange(missing.Select(p => new Line { Text = p.Name, Sub = "in the Tracker's squad, not in the save's", Tone = "neg" }));
+                page.Blocks.Add(Block.Lines_("Squad in the save", lines));
+            }
 
             var stored = c.All;
             var rows = read.Matches.Select(m => (m, cmp: SaveCompare.Compare(m, SaveCompare.Find(stored, m)))).ToList();

@@ -329,3 +329,177 @@ public class SaveFillTests
         Assert.Empty(again.ForApp);
     }
 }
+
+/// <summary>0.35.0: the league table worked out from the save's match frames + fix_man scores.</summary>
+public class SaveLeagueTests
+{
+    private const int Haifa = 893, Netanya = 895, Hadera = 17730;
+
+    public SaveLeagueTests() => ScreenGoldenTests.LoadCompetitions();
+
+    private static byte[] Bytes(string name)
+    {
+        var path = Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData.Tests", "fixtures", "save", name);
+        if (!name.EndsWith(".gz")) return File.ReadAllBytes(path);
+        using var gz = new GZipStream(File.OpenRead(path), CompressionMode.Decompress);
+        using var ms = new MemoryStream();
+        gz.CopyTo(ms);
+        return ms.ToArray();
+    }
+
+    private static string? Name(int row) => row switch { Haifa => "Maccabi Haifa", Netanya => "Maccabi Netanya", Hadera => "Hapoel Hadera", _ => null };
+
+    [Fact]
+    public void TheLeagueGamesOfTheFramesMakeTheTable()
+    {
+        var heads = SaveLeague.Heads(Bytes("match_stats_cfg-netanya-hadera.zst"));
+        Assert.Contains(heads, h => h.HomeRow == Netanya && h.AwayRow == Haifa && h.Date == "2027-04-03" && h.Competition == "Ligat Ha'Al");
+        Assert.Equal("Ligat Ha'Al", SaveLeague.OurLeague(heads, Haifa, "2026-07-01"));
+
+        var t = SaveReader.LeagueOf(Bytes("match_stats_cfg-netanya-hadera.zst"), Bytes("fix_man-maccabi-haifa-2026-27.bin.gz"), Haifa, "2026-07-01", Name)!;
+        Assert.Null(t.Problem);
+        Assert.Equal(1, t.Games);
+        var us = t.Rows[0];
+        Assert.Equal(("Maccabi Haifa", 1, 1, 1, 0, 0, 2, 1, 3), (us.Team, us.Position, us.Played, us.Won, us.Drawn, us.Lost, us.GoalsFor, us.GoalsAgainst, us.Points));
+        Assert.Equal(("Maccabi Netanya", 2, 0), (t.Rows[1].Team, t.Rows[1].Position, t.Rows[1].Points));
+    }
+
+    [Fact]
+    public void AClubWithNoNameOrAWrongOwnRowIsNotTrusted()
+    {
+        var t = SaveReader.LeagueOf(Bytes("match_stats_cfg-netanya-hadera.zst"), Bytes("fix_man-maccabi-haifa-2026-27.bin.gz"), Haifa, "2026-07-01",
+            row => row == Haifa ? "Maccabi Haifa" : null)!;
+        Assert.Equal(new[] { Netanya }, t.Unnamed);
+
+        var named = SaveReader.LeagueOf(Bytes("match_stats_cfg-netanya-hadera.zst"), Bytes("fix_man-maccabi-haifa-2026-27.bin.gz"), Haifa, "2026-07-01", Name)!;
+        var stored = new List<StoredMatch> { new() { Competition = "Ligat Ha'Al", GoalsFor = 2, GoalsAgainst = 1 } };
+        Assert.Null(SaveLeague.Check(named, "Maccabi Haifa", stored));
+        stored.Add(new StoredMatch { Competition = "Ligat Ha'Al", GoalsFor = 1, GoalsAgainst = 1 });
+        Assert.NotNull(SaveLeague.Check(named, "Maccabi Haifa", stored));
+    }
+
+    [Fact]
+    public void OnlyLeaguesLookLikeALeague()
+    {
+        Assert.True(SaveLeague.LooksLeague("Ligat Ha'Al"));
+        Assert.False(SaveLeague.LooksLeague("Toto Cup"));
+        Assert.False(SaveLeague.LooksLeague("UEFA Europa League"));
+        Assert.False(SaveLeague.LooksLeague("Friendly"));
+        Assert.False(SaveLeague.LooksLeague("Super Cup"));
+    }
+}
+
+/// <summary>0.36.0: who is out injured, from injury_manager (real records of the user's 2027/28 save, 12 Sep 2027).</summary>
+public class SaveInjuryTests
+{
+    private const int Haifa = 893;
+    private const uint Glazer = 57497, Toklomati = 137613;
+
+    private static byte[] Block() => File.ReadAllBytes(Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData.Tests", "fixtures", "save", "injury_manager-glazer-toklomati.bin"));
+
+    private static readonly Dictionary<uint, (int, string)> Ours = new()
+    {
+        [Glazer] = (42058059, "Omri Glazer"), [Toklomati] = (2000188095, "Idan Toklomati"), [57366] = (42029692, "Saba"),
+    };
+
+    [Fact]
+    public void TheListAndTheLogRead()
+    {
+        var now = SaveInjuries.Current(Block());
+        Assert.Equal(3, now.Count);
+        var g = now.Single(n => n.Dref == Glazer);
+        Assert.Equal(("2027-09-18", "2027-10-04"), (g.BackFrom, g.BackBy));
+        var log = SaveInjuries.Log(Block());
+        Assert.Equal(11, log.Count);
+        var t = log.Last(e => e.Dref == Toklomati);
+        Assert.Equal(("2027-09-05", Haifa, true, 3), (t.Date, t.ClubRow, t.InMatch, t.Severity)); // v Bnei Yehuda, Major
+        Assert.Equal(("2027-08-12", false, 3), log.Where(e => e.Dref == Glazer).Select(e => (e.Date, e.InMatch, e.Severity)).Last()); // training
+    }
+
+    [Fact]
+    public void OnlyOurPlayersCount()
+    {
+        var ours = SaveInjuries.Ours(SaveInjuries.Current(Block()), SaveInjuries.Log(Block()), Ours, Haifa, "2027-09-12");
+        Assert.Equal(new[] { "Idan Toklomati", "Omri Glazer" }, ours.Select(o => o.Name).OrderBy(x => x));
+        var tok = ours.Single(o => o.FmId == 2000188095);
+        Assert.Equal(("2027-09-05", "2027-09-22", true, (int?)3), (tok.Since, tok.BackFrom, tok.InMatch, tok.Severity));
+        // His last injury at another club: not ours any more.
+        Assert.Empty(SaveInjuries.Ours(SaveInjuries.Current(Block()), SaveInjuries.Log(Block()), Ours, 886, "2027-09-12"));
+    }
+
+    [Fact]
+    public void TheHistoryTakesThemAndAScreenNamesThem()
+    {
+        var h = new History();
+        h.Injuries.Add(new StoredInjury { SaveKey = "s", FmId = 42058059, Name = "Glazer", Description = "Shin splints", Since = "2027-08-17", ExpectedReturn = null });
+        h.Injuries.Add(new StoredInjury { SaveKey = "s", FmId = 42029692, Name = "Saba", Description = "A twisted ankle", Since = "2027-09-01" });
+        var save = SaveInjuries.Ours(SaveInjuries.Current(Block()), SaveInjuries.Log(Block()), Ours, Haifa, "2027-09-12");
+        var known = new HashSet<int>(Ours.Values.Select(v => v.Item1));
+        var r = Injuries.ApplySave(h, "s", save, known, "2027-09-12");
+        Assert.Equal("done", r.Status);
+        var glazer = h.Injuries.Single(i => i.FmId == 42058059);
+        Assert.Equal(("Shin splints", "2027-08-17", "2027-09-18"), (glazer.Description, glazer.Since, glazer.ExpectedReturn)); // kept, return filled
+        var tok = h.Injuries.Single(i => i.FmId == 2000188095);
+        Assert.Equal((SaveInjuries.InMatchText, "2027-09-05", "2027-09-22"), (tok.Description, tok.Since, tok.ExpectedReturn));
+        Assert.Equal("2027-09-12", h.Injuries.Single(i => i.FmId == 42029692).Recovered); // Saba isn't on the save's list: fit
+        Assert.Equal("unchanged", Injuries.ApplySave(h, "s", save, known, "2027-09-12").Status);
+
+        // The Medical Centre then names Toklomati's injury: the same one, not a second.
+        Injuries.Apply(h, "s", new List<FMMatchData.Core.Screens.ScreenInjury> { new() { FmId = 2000188095, Name = "Toklomati", Description = "Moderately sprained ankle ligaments", Expected = "12 days - 4 weeks" } }, "2027-09-13");
+        var named = h.Injuries.Where(i => i.FmId == 2000188095).ToList();
+        Assert.Single(named);
+        Assert.Equal(("Moderately sprained ankle ligaments", "2027-09-05", null), (named[0].Description, named[0].Since, named[0].Recovered));
+    }
+}
+
+/// <summary>0.37.0: the squad list in game_db (the real list of the user's 2027/28 save, set in filler).</summary>
+public class SaveSquadTests
+{
+    private static readonly uint[] List = { 21397, 36343, 57452, 57497, 65410, 94883, 148049, 148268, 166671, 175675, 177748, 57512, 137613, 57869, 112770, 57366, 126560, 57684, 123065, 151546, 218525, 57783, 70385, 48900, 57457, 174708, 31181, 131886 };
+
+    private static Dictionary<uint, int> Ours() => new()
+    {
+        [57497] = 42058059, [57366] = 42029692, [57512] = 42058467, [94883] = 83261936, [126560] = 2000130356, [151546] = 2000248062,
+        [137613] = 2000188095, [36343] = 19338024, [57452] = 42051397, [65410] = 48038601, [57869] = 42094193, [112770] = 2000051881,
+        [57684] = 42074305, [123065] = 2000109819, [57783] = 42082430, [70385] = 53181718, [48900] = 29164969, [31181] = 16337125, [177748] = 2000360197,
+    };
+
+    private static void U32(List<byte> b, uint v) => b.AddRange(System.BitConverter.GetBytes(v));
+
+    [Fact]
+    public void TheListWithMostOfOurPlayersIsTheSquadAndPersonRecordsNameTheRest()
+    {
+        var b = new List<byte>();
+        b.AddRange(new byte[5000]);
+        // A decoy: a short list with a few of ours (a match day squad of another season, say).
+        U32(b, 5); foreach (var d in new uint[] { 57497, 57366, 57512, 1, 2 }) U32(b, d);
+        b.AddRange(new byte[3000]);
+        b.AddRange(new byte[] { 0x14, 0x00, 0x04, 0x00, 0x00, 0x39 });
+        U32(b, (uint)List.Length); foreach (var d in List) U32(b, d);
+        b.AddRange(new byte[4000]);
+        // The person record of a squad player who hasn't played: "00 02 40 18 04 00 00 00 dref fmid fmid".
+        b.AddRange(new byte[] { 0x00, 0x02, 0x40, 0x18, 0x04, 0x00, 0x00, 0x00 }); U32(b, 218525); U32(b, 2000999001); U32(b, 2000999001);
+        b.AddRange(new byte[2000]);
+        var sq = SaveSquad.Scan(new MemoryStream(b.ToArray()), Ours())!;
+        Assert.Equal(28, sq.Players.Count);
+        Assert.Equal(19, sq.Known);
+        Assert.Equal(2000999001, sq.Players.Single(p => p.Dref == 218525).FmId);
+        Assert.Equal(42058059, sq.Players.Single(p => p.Dref == 57497).FmId);
+        Assert.Equal(8, sq.Players.Count(p => p.FmId == 0));
+
+        var stored = new StoredSquad { Players = { new StoredSquadPlayer { FmId = 42058059, Name = "Glazer" }, new StoredSquadPlayer { FmId = 62248917, Name = "Ratnik" } } };
+        var (added, missing) = SaveSquad.Compare(sq, stored);
+        Assert.Equal(new[] { "Ratnik" }, missing.Select(p => p.Name)); // sold — not in the save's squad
+        Assert.Contains(2000999001, added);
+        Assert.DoesNotContain(42058059, added);
+    }
+
+    [Fact]
+    public void NoListWithoutEnoughOfOurPlayers()
+    {
+        var b = new List<byte>(new byte[100]);
+        U32(b, 6); foreach (var d in new uint[] { 57497, 57366, 57512, 94883, 7, 8 }) U32(b, d);
+        b.AddRange(new byte[100]);
+        Assert.Null(SaveSquad.Scan(new MemoryStream(b.ToArray()), Ours()));
+    }
+}

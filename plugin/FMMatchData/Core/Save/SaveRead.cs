@@ -59,6 +59,14 @@ namespace FMMatchData.Core.Save
         public DateTime ReadAt;
         public int ClubRow;
         public List<SaveMatch> Matches = new();
+        /// <summary>Our league's table worked out from the save (0.35.0), or null.</summary>
+        public SaveLeagueTable? League;
+        /// <summary>Our players out injured now (0.36.0), or null when the save has no readable injury list.</summary>
+        public List<SaveInjury>? Injuries;
+        /// <summary>The FM ids of the club's people the save could name — one of them not in Injuries is fit.</summary>
+        public HashSet<int> InjuryKnown = new();
+        /// <summary>The club's squad list in game_db (0.37.0), or null when it wasn't found.</summary>
+        public SaveSquadList? Squad;
         public string? Error;
         public long Millis;
         public bool Ok => Error == null;
@@ -78,8 +86,10 @@ namespace FMMatchData.Core.Save
         public static volatile bool Auto;
         /// <summary>What the last read by itself did ("12:04 — 2 completed"), or null.</summary>
         public static volatile string? AutoNote;
+        /// <summary>What the last league table from the save came to (0.35.0), or null.</summary>
+        public static volatile string? LeagueNote;
 
-        public static SaveReadResult Read(string path, int clubRow, string since, Func<int, string?> clubName, bool teamStats = true)
+        public static SaveReadResult Read(string path, int clubRow, string since, Func<int, string?> clubName, bool teamStats = true, string? today = null)
         {
             var r = new SaveReadResult { File = path, ClubRow = clubRow, ReadAt = DateTime.Now };
             var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -88,10 +98,15 @@ namespace FMMatchData.Core.Save
                 r.FileTime = File.GetLastWriteTime(path);
                 using var save = new SaveFile(path);
                 if (!save.Has("fix_man")) { r.Error = "no fix_man block — not an FM save, or a format this version doesn't know"; return r; }
-                var fixtures = SaveFixtures.Of(save.Read("fix_man"), clubRow).Where(f => string.CompareOrdinal(f.Date, since) >= 0 && f.Played).ToList();
-                var frames = save.Has("match_stats_cfg") ? SaveMatchFrames.Of(save.Read("match_stats_cfg"), clubRow) : new List<SaveMatchFrame>();
+                var fixMan = save.Read("fix_man");
+                var fixtures = SaveFixtures.Of(fixMan, clubRow).Where(f => string.CompareOrdinal(f.Date, since) >= 0 && f.Played).ToList();
+                var cfg = save.Has("match_stats_cfg") ? save.Read("match_stats_cfg") : null;
+                var frames = cfg != null ? SaveMatchFrames.Of(cfg, clubRow) : new List<SaveMatchFrame>();
+                if (cfg != null) r.League = LeagueOf(cfg, fixMan, clubRow, since, clubName);
+                if (save.Has("injury_manager")) InjuriesOf(r, save.Read("injury_manager"), frames, clubRow, today);
                 List<SaveTeamStatLine> stats = new();
                 if (teamStats && save.Has("game_db")) { using var s = save.Open("game_db"); stats = SaveTeamStats.Scan(s, clubRow, since); }
+                if (teamStats && save.Has("game_db")) r.Squad = SquadOf(save, frames, clubRow);
                 foreach (var f in fixtures)
                 {
                     var frame = frames.FirstOrDefault(x => x.Date == f.Date && (x.HomeRow == f.HomeRow || x.AwayRow == f.AwayRow));
@@ -101,6 +116,62 @@ namespace FMMatchData.Core.Save
             catch (Exception e) { r.Error = (e.InnerException ?? e).Message; }
             r.Millis = watch.ElapsedMilliseconds;
             return r;
+        }
+
+        /// <summary>Our league's table from every frame of it (0.35.0); a failure is a Problem, never a throw.</summary>
+        public static SaveLeagueTable? LeagueOf(byte[] cfg, byte[] fixMan, int clubRow, string since, Func<int, string?> clubName)
+        {
+            try
+            {
+                var heads = SaveLeague.Heads(cfg);
+                var league = SaveLeague.OurLeague(heads, clubRow, since);
+                if (league == null) return new SaveLeagueTable { Problem = "no league match of ours in the save's match frames" };
+                var wanted = new HashSet<(int, int, string)>(heads.Where(h => h.Competition == league && !h.Friendly && string.CompareOrdinal(h.Date, since) >= 0)
+                    .Select(h => (h.HomeRow, h.AwayRow, h.Date)));
+                return SaveLeague.Build(heads, SaveFixtures.Index(fixMan, wanted), league, since, clubName);
+            }
+            catch (Exception e) { return new SaveLeagueTable { Problem = "couldn't be worked out: " + (e.InnerException ?? e).Message }; }
+        }
+
+        /// <summary>The squad list (0.37.0): our players of the season's frames, most appearances first, find it.</summary>
+        public static SaveSquadList? SquadOf(SaveFile save, List<SaveMatchFrame> frames, int clubRow)
+        {
+            try
+            {
+                var count = new Dictionary<uint, (int FmId, int N)>();
+                foreach (var f in frames)
+                {
+                    var side = f.HomeRow == clubRow ? 0 : 1;
+                    foreach (var e in f.Lineup.Where(e => e.Side == side && e.Played))
+                        if (f.People.TryGetValue(e.Dref, out var p) && p.FmId > 0)
+                            count[e.Dref] = (p.FmId, (count.TryGetValue(e.Dref, out var c) ? c.N : 0) + 1);
+                }
+                var ours = new Dictionary<uint, int>();
+                foreach (var kv in count.OrderByDescending(kv => kv.Value.N)) ours[kv.Key] = kv.Value.FmId;
+                using var s = save.Open("game_db");
+                return SaveSquad.Scan(s, ours);
+            }
+            catch { return null; }
+        }
+
+        /// <summary>Who of ours is out injured (0.36.0); a failure leaves Injuries null, never throws.</summary>
+        public static void InjuriesOf(SaveReadResult r, byte[] block, List<SaveMatchFrame> frames, int clubRow, string? today)
+        {
+            try
+            {
+                var now = SaveInjuries.Current(block);
+                if (now.Count == 0) return;
+                var ours = new Dictionary<uint, (int FmId, string Name)>();
+                foreach (var f in frames)
+                {
+                    var side = f.HomeRow == clubRow ? 0 : 1;
+                    foreach (var e in f.Lineup.Where(e => e.Side == side))
+                        if (f.People.TryGetValue(e.Dref, out var p) && p.FmId > 0) ours[e.Dref] = (p.FmId, p.Name);
+                }
+                r.InjuryKnown = new HashSet<int>(ours.Values.Select(v => v.FmId));
+                r.Injuries = SaveInjuries.Ours(now, SaveInjuries.Log(block), ours, clubRow, today);
+            }
+            catch { r.Injuries = null; }
         }
 
         public static SaveMatch Build(SaveFixture f, SaveMatchFrame? frame, List<SaveTeamStatLine> stats, int clubRow, Func<int, string?> clubName)

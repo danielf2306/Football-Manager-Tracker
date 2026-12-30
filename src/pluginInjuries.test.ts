@@ -87,3 +87,35 @@ describe('injuryMessages', () => {
     expect(many[0].body).toBe('A, B, C +1.');
   });
 });
+
+import { normalizeSaveInjuries, planSaveInjuries, SAVE_INJURY_IN_MATCH } from './pluginInjuries';
+describe('injuries from the save (FM Match Data 0.36.0, as the C# Injuries.ApplySave)', () => {
+  const wire = {
+    date: '2027-09-12', known: [42058059, 2000188095, 42029692],
+    rows: [
+      { fm_id: 42058059, name: 'Omri Glazer', since: '2027-08-12', back_from: '2027-09-18', back_by: '2027-10-04', in_match: false, severity: 3 },
+      { fm_id: 2000188095, name: 'Idan Toklomati', since: '2027-09-05', back_from: '2027-09-22', back_by: '2027-10-04', in_match: true, severity: 3 },
+      { fm_id: 0, name: 'Bad', back_from: '2027-09-22' },
+    ],
+  };
+  const open = (o: Partial<StoredInjury>): StoredInjury => ({ id: 1, fmId: 0, description: '', since: null, expected: null, expectedReturn: null, duration: null, severity: null, ...o });
+
+  it('keeps a screen-named injury, adds the rest under a placeholder, closes who the save names fit', () => {
+    const got = normalizeSaveInjuries(wire)!;
+    expect(got.rows.map((r) => r.fmId)).toEqual([42058059, 2000188095]);
+    const plan = planSaveInjuries([
+      open({ id: 1, fmId: 42058059, description: 'Shin splints', since: '2027-08-17' }),
+      open({ id: 2, fmId: 42029692, description: 'A twisted ankle', since: '2027-09-01' }),
+    ], got.rows, got.known);
+    expect(plan.updates).toEqual([{ id: 1, expectedReturn: '2027-09-18', severity: 3 }]);
+    expect(plan.adds.map((a) => [a.fmId, a.description, a.since, a.backFrom])).toEqual([[2000188095, SAVE_INJURY_IN_MATCH, '2027-09-05', '2027-09-22']]);
+    expect(plan.recovered).toEqual([2]);
+  });
+
+  it('a screen then names the placeholder injury instead of opening a second', () => {
+    const p = planInjuries([open({ id: 5, fmId: 2000188095, description: SAVE_INJURY_IN_MATCH, since: '2027-09-05', expectedReturn: '2027-09-22' })],
+      [{ fmId: 2000188095, name: 'Toklomati', fullName: null, description: 'Moderately sprained ankle ligaments', duration: null, expected: '12 days - 4 weeks', returnDays: 10, severity: 3 }], '2027-09-13');
+    expect(p.adds).toEqual([]);
+    expect(p.updates[0]).toMatchObject({ id: 5, description: 'Moderately sprained ankle ligaments', expectedReturn: '2027-09-23' });
+  });
+});

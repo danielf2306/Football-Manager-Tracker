@@ -587,7 +587,7 @@ namespace FMMatchData
             {
                 try
                 {
-                    var r = Core.Save.SaveReader.Read(path, row.Value, since, names);
+                    var r = Core.Save.SaveReader.Read(path, row.Value, since, names, today: today);
                     if (r.Ok && save != null)
                     {
                         // "club #35317": a club the history couldn't name, whose match is stored that
@@ -602,6 +602,9 @@ namespace FMMatchData
                     }
                     Core.Save.SaveReader.Last = r;
                     Core.Save.SaveReader.LastSaveKey = save?.Key;
+                    if (r.Ok && save != null) ApplySaveLeague(r.League, save, club, today);
+                    if (r.Ok && save != null) ApplySaveInjuries(r, save, today);
+                    if (r.Ok && save != null) NoteSaveSquad(r, save);
                     if (r.Ok)
                     {
                         Plugin.Log.LogInfo($"[save] {file}: {r.Matches.Count} matches of {club} since {since} read in {r.Millis} ms — {r.Matches.Count(m => m.Stats != null)} with team numbers, {r.Matches.Count(m => m.Players.Count > 0)} with line-ups");
@@ -815,6 +818,79 @@ namespace FMMatchData
             return added > 0
                 ? new ScreenResult { Log = $"player stats → {Line(m)}: {added} values added", Toast = "Player stats saved", Detail = $"{Line(m)} · {added} new values" }
                 : new ScreenResult { Log = $"player stats → {Line(m)}: nothing new", Toast = "Already saved", Detail = Line(m), Tone = "muted" };
+        }
+
+        /// <summary>Our league's table worked out from the save (0.35.0), stored like a table read on
+        /// screen — only when every club is named and our own row equals our stored league record.</summary>
+        private static void ApplySaveLeague(Core.Save.SaveLeagueTable? t, SaveInfo save, string club, string? today)
+        {
+            if (t == null) return;
+            if (t.Problem != null && t.Rows.Count == 0) { Note(t.Problem); return; }
+            if (t.Unnamed.Count > 0) { Note($"{t.Unnamed.Count} club(s) not named yet (rows {string.Join(", ", t.Unnamed.Take(6))}) — open the {t.Competition} table in FM once"); return; }
+            var season = Store.SeasonOf(today);
+            var app = Competitions.Normalize(t.Competition);
+            StandingsResult res;
+            lock (Gate)
+            {
+                var ours = History.Matches.Where(m => m.SaveKey == save.Key && Store.SeasonOf(m.Date) == season && Competitions.Normalize(m.Competition ?? "") == app).ToList();
+                var wrong = Core.Save.SaveLeague.Check(t, club.Length > 0 ? club : save.Club, ours);
+                if (wrong != null) { Note($"not stored — {wrong}"); return; }
+                res = Standings.ApplyTable(History, save.Key, club.Length > 0 ? club : save.Club, season,
+                    new LeagueTable { Competition = t.Competition, Rows = t.Rows }, today);
+            }
+            var toApp = res.Status is "done" or "unchanged" ? AppHandoff.PublishSaveTable(t.Competition, today, t.Rows) : false;
+            Note($"{t.Games} games, {t.Rows.Count} clubs → {res.Log}{(toApp ? " · handed to FMTrackerBridge for the app" : "")}");
+            if (res.Status == "done")
+            {
+                Persist();
+                foreach (var (title, body, tone) in res.Toasts) Toasts.Show(title, body + " · from the save", tone);
+                NoteActivity($"{t.Competition} table from the save", $"{t.Games} games · {t.Rows.Count} clubs", "pos", "save");
+            }
+
+            void Note(string what)
+            {
+                Plugin.Log.LogInfo($"[save] league table from the save: {what}");
+                Core.Save.SaveReader.LeagueNote = $"{DateTime.Now:HH:mm} — {what}";
+            }
+        }
+
+        /// <summary>
+        /// Who is out injured, from the save (0.36.0): new injuries stored under a placeholder until the
+        /// Medical Centre names them, players the save names fit closed — then handed to the app.
+        /// </summary>
+        private static void ApplySaveInjuries(Core.Save.SaveReadResult r, SaveInfo save, string? today)
+        {
+            if (r.Injuries == null) { Plugin.Log.LogInfo("[save] injuries from the save: no injury list read"); return; }
+            StandingsResult res;
+            lock (Gate) res = Injuries.ApplySave(History, save.Key, r.Injuries, r.InjuryKnown, today);
+            var toApp = AppHandoff.PublishSaveInjuries(today, r.Injuries, r.InjuryKnown);
+            Plugin.Log.LogInfo($"[save] injuries from the save: {r.Injuries.Count} of ours out ({string.Join(", ", r.Injuries.Select(i => $"{i.Name} since {i.Since ?? "?"}, back {i.BackFrom}"))}) → {res.Log}{(toApp ? " · handed to FMTrackerBridge for the app" : "")}");
+            if (res.Status != "done") return;
+            Persist();
+            foreach (var (title, body, tone) in res.Toasts) Toasts.Show(title, body + " · from the save", tone);
+            NoteActivity("Injuries from the save", res.Log, "neg", "save");
+        }
+
+        /// <summary>
+        /// The squad in the save (0.37.0, phase A): compared with the Tracker's in the log, and the bytes
+        /// around the club's record written to "save research\club-record.bin" for the transfers research.
+        /// </summary>
+        private static void NoteSaveSquad(Core.Save.SaveReadResult r, SaveInfo save)
+        {
+            if (r.Squad == null) { Plugin.Log.LogInfo("[save] squad from the save: no squad list found"); return; }
+            StoredSquad? stored;
+            lock (Gate) stored = History.Squads.FirstOrDefault(q => q.SaveKey == save.Key);
+            var (added, missing) = Core.Save.SaveSquad.Compare(r.Squad, stored);
+            Plugin.Log.LogInfo($"[save] squad from the save: {r.Squad.Players.Count} players ({r.Squad.Known} played this season, {r.Squad.Players.Count(p => p.FmId == 0)} without an FM id) at game_db {r.Squad.Offset} — "
+                + $"{added.Count} not in the Tracker's squad ({string.Join(", ", added.Take(12))}), {missing.Count} of the Tracker's not in the save's ({string.Join(", ", missing.Take(12).Select(p => p.Name))})");
+            try
+            {
+                if (r.Squad.Around == null) return;
+                var dir = Path.Combine(Folder, "save research");
+                Directory.CreateDirectory(dir);
+                File.WriteAllBytes(Path.Combine(dir, "club-record.bin"), r.Squad.Around);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[save] couldn't write club-record.bin: " + e.Message); }
         }
 
         /// <summary>League tables / cup groups read on screen, into the save FM is playing.</summary>

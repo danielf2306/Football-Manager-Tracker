@@ -1563,6 +1563,72 @@ insensitive key) — so the card, team page and report all find the meetings.
   font of a drawn label of the form (`GameUi.CopyFont`), applied again a
   few frames after the window draws (`TrackerWindow.RestyleInputs`); the
   parts are logged once ("[tracker] text box parts:", `GameUi.Describe`).
+- **The league table from the save** (FM Match Data 0.35.0, `Core/Save/SaveLeague`):
+  every read of the save (by itself on each FM save, or the button) also works
+  out our league's table with no screen open — match_stats_cfg holds a frame for
+  every match FM set up (both clubs' rows, the day, the competition FM names:
+  `SaveMatchFrames.Brief` / `SaveLeague.Heads`), fix_man every fixture's score
+  (`SaveFixtures.Index`, any club's). Our league = the league-like competition
+  most of our frames name (`OurLeague`, `LooksLeague`); its games of the season
+  joined to their scores → `Standings.ApplyTable`, as a table read on screen.
+  Stored only when every club is named (`history.clubRows` — a club FM never
+  showed in a table stays "club #N") and our own row equals our stored league
+  record (`SaveLeague.Check`); else logged "[save] league table from the save: …"
+  and shown on Data → From the save. Unverified on a full save: whether
+  match_stats_cfg keeps every match of the season. 0.35.1: a table stored (or
+  unchanged) goes to the app too — `AppHandoff.PublishSaveTable` puts
+  `{source: "save", matches: [], table}` on `FMPlugins.SaveMatches.v1` (eventId =
+  the table's content), the Bridge sends it to `/api/plugin/matches` as it is
+  (no Bridge change), and the server takes it as a table screen read
+  (`normalizeSaveTable`, src/trackerFixes.ts → `importTableScreen`, the season
+  of the table's game date by `seasonForDate`; same "our row" check, dedupe and
+  `league_table_update` push).
+  **Injuries from the save** (FM Match Data 0.36.0, `Core/Save/SaveInjuries`):
+  `injury_manager` starts "03 01 'tad.'", the count of players out NOW (every
+  club's) as a u32 at 12, then 14-byte records — 01, two dates (u16 day word +
+  u16 year; the word's low 9 bits the day of the year, the rest the time slot),
+  the person's dref, a flag — back in training / fit (`BackFrom` / `BackBy`).
+  Further on, the injury log: 15-byte records 01, date, dref, club row, in a
+  match (0 / 1), severity (0–3) — the longest run of them (`Log`). Learnt on
+  the user's 2027/28 save against the Medical Centre (Glazer, Toklomati;
+  fixture `fixtures/save/injury_manager-glazer-toklomati.bin`). The injury's
+  NAME isn't in the save. Each read (`SaveReader.InjuriesOf`) keeps the
+  players of our side of the season's match frames (dref → FM id) whose
+  latest log entry was at our club → `Injuries.ApplySave`: an open injury
+  keeps its screen name (its expected return filled); a new one is "Injured in
+  a match" / "Injured in training" (`SaveInjuries.Placeholder`) from the log's
+  day, back by `BackFrom`; one closed by time with that day opens again; a
+  player the save names who isn't on its list is fit today. A Medical Centre
+  read then RENAMES the placeholder (`Injuries.Apply`, `planInjuries`) instead
+  of opening a second. To the app: `AppHandoff.PublishSaveInjuries` puts
+  `{source: "save", matches: [], injuries: {date, rows, known}}` on
+  `FMPlugins.SaveMatches.v1` (no Bridge change); `/api/plugin/matches` →
+  `normalizeSaveInjuries` / `planSaveInjuries` (`src/pluginInjuries.ts`, keep
+  alike with ApplySave) → `importSaveInjuries()` in server.ts (inbox kind
+  `injuries`, the `injury` push). 0.36.1: the stale / past-return closing
+  runs AFTER the save's list is applied (both sides) — run first, it ended a
+  screen-named injury with no estimate and the save then opened a second.
+  **The squad in the save** (FM Match Data 0.37.0, `Core/Save/SaveSquad`,
+  phase A — read and compared, nothing written): the club's record in game_db
+  carries its first-team squad as a u32 count + that many person drefs (the
+  user's 2027/28 save: 28, 19 of them in the season's match frames). No marker:
+  it is FOUND as the list with the most of our match-frame players (8+, a third
+  of the list; anchored on the four who played most). A person record starts
+  "00 02 40 xx 04 00 00 00 <dref> <FM id> <FM id>" — the FM id of a squad
+  player who hasn't played (`PersonAt`). Data → From the save lists who is in
+  the save's squad and not the Tracker's, and the other way round
+  (`SaveSquad.Compare`, by FM id); the log says the same; the 32 KB around the
+  list are written to `Documents\FM Match Data\save research\club-record.bin`.
+  Right after the list sit records of transfers with fees — 05 / 06, the
+  player's FM id twice, the other club's row, a kind byte, the fee in £
+  (Løvik / Molde £5,168,214 = €6M; Zasano's sale to Maccabi Petah Tikva = row
+  707) — but big moves (Querfeld, Scherrer, Duda's sale) aren't there, so they
+  may be moves with payments still owed: not read yet.
+  Next — write the squad (and transfers) from the save once club-record.bin
+  shows the transfer list's whole shape. `FmSaveSlim --people` (the artifact's
+  `people-research.bat`) searches every block, game_db included, for known
+  players' FM ids (u32) and zips ±2 KB around each place + the small blocks
+  whole (`injury_manager` …) as "<save> - people.zip" for the research.
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)
