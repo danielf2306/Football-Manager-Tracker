@@ -13224,7 +13224,7 @@ async function importSaveInjuries(target: PluginTarget, got: { date: string | nu
   const ours = await saveFmIds(target, saveId);
   const rows = ours.size >= 11 ? got.rows.filter((r) => ours.has(r.fmId)) : got.rows;
   const today = await saveGameDay(saveId, got.date);
-  await closeInjuries(saveId, today);
+  // Closed AFTER the save's list is applied: an injury with no estimate would end as stale first.
   const open = (await db.all('SELECT * FROM player_injuries WHERE save_id = ? AND recovered IS NULL', saveId) as any[]).map(storedInjury);
   const closed = rows.length ? (await db.all(`SELECT * FROM player_injuries WHERE save_id = ? AND recovered IS NOT NULL AND fm_id IN (${rows.map(() => '?').join(',')})`, saveId, ...rows.map((r) => r.fmId)) as any[]).map(storedInjury) : [];
   const plan = planSaveInjuries(open, rows, got.known, closed);
@@ -13250,6 +13250,7 @@ async function importSaveInjuries(target: PluginTarget, got: { date: string | nu
   if (plan.recovered.length) {
     await db.run(`UPDATE player_injuries SET recovered = ? WHERE id IN (${plan.recovered.map(() => '?').join(',')})`, today, ...plan.recovered);
   }
+  await closeInjuries(saveId, today);
   if (plan.adds.length > 0) {
     try {
       const season = await ourSeasonTeam(target.seasonId).catch(() => null);
