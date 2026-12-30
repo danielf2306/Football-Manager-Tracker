@@ -2437,7 +2437,7 @@ namespace FMMatchData
             PageHead(body, "TABLES / SEASON", "Tables",
                 page.View == "knockouts"
                     ? "Every cup and European knockout tree of the season, round by round, as FM last showed each round."
-                    : "Each competition as FM last showed it, read from its own screen. Zones keep FM's colours; every card says how much of the season it covers.",
+                    : "The latest table of each competition, as FM's screen showed it or as its save gives it. Zones keep FM's colours; every card says how much of the season it covers.",
                 page.Season != null ? "Season " + page.Season : "Selected season");
 
             object? Card(Block b) => b.Slot switch
@@ -2609,7 +2609,7 @@ namespace FMMatchData
                     "goals" => "Who scores and who sets up, from the season's recorded matches. Minutes come only from the matches that recorded them.",
                     "form" => "Who is in form: the ratings of the last five matches against the season's average. Ratings come only from the matches that recorded them.",
                     "partnerships" => "Who starts, who plays the most and who sets up whom. Starts and minutes come only from the matches that recorded them.",
-                    "league" => "Where we stand and who is around us. Everything here is read from FM's league table, not counted from our matches.",
+                    "league" => "Where we stand and who is around us. Everything here comes from the league table, FM's screen or its save, not from our own matches.",
                     "streaks" => "The runs of the season: the ones still going, the longest, and the hat-tricks, from the season's recorded matches.",
                     "projections" => "Where every club ends at its current pace. It is built from FM's league table alone, and says what it doesn't model.",
                     "rivals" => "Every club and manager we met. The season's numbers come from its recorded matches; a wider scope is named where it is used.",
