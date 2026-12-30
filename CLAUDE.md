@@ -1605,7 +1605,9 @@ insensitive key) — so the card, team page and report all find the meetings.
   `FMPlugins.SaveMatches.v1` (no Bridge change); `/api/plugin/matches` →
   `normalizeSaveInjuries` / `planSaveInjuries` (`src/pluginInjuries.ts`, keep
   alike with ApplySave) → `importSaveInjuries()` in server.ts (inbox kind
-  `injuries`, the `injury` push).
+  `injuries`, the `injury` push). 0.36.1: the stale / past-return closing
+  runs AFTER the save's list is applied (both sides) — run first, it ended a
+  screen-named injury with no estimate and the save then opened a second.
   Next — squad and transfers from the save: not built yet, the place in the
   save is unknown. `FmSaveSlim --people` (the artifact's
   `people-research.bat`) searches every block, game_db included, for known
