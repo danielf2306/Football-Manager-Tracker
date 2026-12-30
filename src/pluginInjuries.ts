@@ -110,8 +110,14 @@ export interface StoredInjury {
 
 export interface InjuryPlan {
   adds: Array<ScreenInjury & { since: string | null; expectedReturn: string | null }>;
-  updates: Array<{ id: number; expected: string | null; expectedReturn: string | null; duration: string | null; severity: number | null }>;
+  /** `description` only when a screen names an injury the save found (it had a placeholder). */
+  updates: Array<{ id: number; expected: string | null; expectedReturn: string | null; duration: string | null; severity: number | null; description?: string }>;
 }
+
+/** What an injury found in the save is called until a screen names it (C# SaveInjuries.Placeholder). */
+export const SAVE_INJURY_IN_MATCH = 'Injured in a match';
+export const SAVE_INJURY_IN_TRAINING = 'Injured in training';
+export const isSaveInjuryPlaceholder = (d: string | null | undefined) => d === SAVE_INJURY_IN_MATCH || d === SAVE_INJURY_IN_TRAINING;
 
 /** What a read changes: a new injury per player + description not open yet; the open one's estimate otherwise. */
 export function planInjuries(open: StoredInjury[], screen: ScreenInjury[], today: string | null): InjuryPlan {
@@ -122,9 +128,13 @@ export function planInjuries(open: StoredInjury[], screen: ScreenInjury[], today
     if (seen.has(key)) continue;
     seen.add(key);
     const back = s.returnDays != null && today ? addDays(today, s.returnDays) : null;
-    const o = open.find((i) => i.fmId === s.fmId && i.description.toLowerCase() === s.description.toLowerCase());
+    const same = open.find((i) => i.fmId === s.fmId && i.description.toLowerCase() === s.description.toLowerCase());
+    // An injury the save found (FM Match Data 0.36.0) is this one: the screen gives it its name.
+    const fromSave = same ? null : open.find((i) => i.fmId === s.fmId && isSaveInjuryPlaceholder(i.description));
+    const o = same ?? fromSave;
     if (!o) { plan.adds.push({ ...s, since: today, expectedReturn: back }); continue; }
     const next = { expected: s.expected ?? o.expected, expectedReturn: back ?? o.expectedReturn, duration: s.duration ?? o.duration, severity: s.severity ?? o.severity };
+    if (fromSave) { plan.updates.push({ id: o.id, ...next, description: s.description }); continue; }
     if (next.expected !== o.expected || next.expectedReturn !== o.expectedReturn || next.duration !== o.duration || next.severity !== o.severity) plan.updates.push({ id: o.id, ...next });
   }
   return plan;
@@ -179,4 +189,73 @@ export function injuryMessages(saveId: number, added: Array<{ name: string; desc
   const names = added.map((a) => a.name);
   return [msg(`injuries:${saveId}:${names.slice().sort().join('|')}`, `🩹 ${added.length} players out injured`,
     `${names.slice(0, 3).join(', ')} +${names.length - 3}.`, { saveId: String(saveId) })];
+}
+
+/** One of our players out injured, as FM Match Data read him from the save (0.36.0). */
+export interface SaveInjuryRow {
+  fmId: number;
+  name: string;
+  /** The day he was hurt (the save's injury log), or null. */
+  since: string | null;
+  /** The save's first date: back in training. */
+  backFrom: string;
+  inMatch: boolean;
+  severity: number | null;
+}
+
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+
+/** `{date, rows, known}` from the plugin, checked; null when it holds nothing usable. */
+export function normalizeSaveInjuries(raw: any): { date: string | null; rows: SaveInjuryRow[]; known: number[] } | null {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.rows) || !Array.isArray(raw.known)) return null;
+  const date = typeof raw.date === 'string' && YMD.test(raw.date) ? raw.date : null;
+  const rows: SaveInjuryRow[] = [];
+  for (const r of raw.rows.slice(0, 60)) {
+    const fmId = Number(r?.fm_id);
+    const name = typeof r?.name === 'string' ? r.name.trim().slice(0, 80) : '';
+    const backFrom = typeof r?.back_from === 'string' && YMD.test(r.back_from) ? r.back_from : null;
+    if (!(fmId > 0) || !Number.isSafeInteger(fmId) || !name || !backFrom || rows.some((x) => x.fmId === fmId)) continue;
+    const sev = Number(r?.severity);
+    rows.push({
+      fmId, name, backFrom,
+      since: typeof r?.since === 'string' && YMD.test(r.since) ? r.since : null,
+      inMatch: r?.in_match === true,
+      severity: r?.severity != null && Number.isInteger(sev) && sev >= 0 && sev <= 9 ? sev : null,
+    });
+  }
+  const known = raw.known.map(Number).filter((n: number) => n > 0 && Number.isSafeInteger(n)).slice(0, 400);
+  return { date, rows, known };
+}
+
+export interface SaveInjuryPlan {
+  adds: Array<SaveInjuryRow & { description: string }>;
+  updates: Array<{ id: number; expectedReturn: string | null; severity: number | null; reopen?: boolean }>;
+  /** Open injuries of players the save names (`known`) who aren't on its list: fit. */
+  recovered: number[];
+}
+
+/**
+ * Who the save says is out (the C# Injuries.ApplySave — keep alike). A player with
+ * an open injury keeps it (its expected return filled when it had none, or taken
+ * from the save while it is still a placeholder); anyone else gets one under a
+ * placeholder from the day the log says he was hurt. A player the save names who
+ * isn't on its list is fit.
+ */
+export function planSaveInjuries(open: StoredInjury[], rows: SaveInjuryRow[], known: number[], closed: StoredInjury[] = []): SaveInjuryPlan {
+  const plan: SaveInjuryPlan = { adds: [], updates: [], recovered: [] };
+  for (const r of rows) {
+    const mine = open.filter((i) => i.fmId === r.fmId).sort((a, b) => (a.since ?? '').localeCompare(b.since ?? ''));
+    const o = mine[mine.length - 1];
+    // The save says he is still out: an injury of that day closed by time is open again.
+    const again = !o && r.since ? closed.filter((i) => i.fmId === r.fmId && i.since === r.since).pop() : undefined;
+    if (again) { plan.updates.push({ id: again.id, expectedReturn: isSaveInjuryPlaceholder(again.description) || !again.expectedReturn ? r.backFrom : again.expectedReturn, severity: again.severity ?? r.severity, reopen: true }); continue; }
+    if (!o) { plan.adds.push({ ...r, description: r.inMatch ? SAVE_INJURY_IN_MATCH : SAVE_INJURY_IN_TRAINING }); continue; }
+    const expectedReturn = o.expectedReturn == null || isSaveInjuryPlaceholder(o.description) ? r.backFrom : o.expectedReturn;
+    const severity = o.severity ?? r.severity;
+    if (expectedReturn !== o.expectedReturn || severity !== o.severity) plan.updates.push({ id: o.id, expectedReturn, severity });
+  }
+  const out = new Set(rows.map((r) => r.fmId));
+  const knownSet = new Set(known);
+  for (const i of open) if (knownSet.has(i.fmId) && !out.has(i.fmId)) plan.recovered.push(i.id);
+  return plan;
 }
