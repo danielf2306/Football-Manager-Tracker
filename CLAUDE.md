@@ -1608,8 +1608,24 @@ insensitive key) — so the card, team page and report all find the meetings.
   `injuries`, the `injury` push). 0.36.1: the stale / past-return closing
   runs AFTER the save's list is applied (both sides) — run first, it ended a
   screen-named injury with no estimate and the save then opened a second.
-  Next — squad and transfers from the save: not built yet, the place in the
-  save is unknown. `FmSaveSlim --people` (the artifact's
+  **The squad in the save** (FM Match Data 0.37.0, `Core/Save/SaveSquad`,
+  phase A — read and compared, nothing written): the club's record in game_db
+  carries its first-team squad as a u32 count + that many person drefs (the
+  user's 2027/28 save: 28, 19 of them in the season's match frames). No marker:
+  it is FOUND as the list with the most of our match-frame players (8+, a third
+  of the list; anchored on the four who played most). A person record starts
+  "00 02 40 xx 04 00 00 00 <dref> <FM id> <FM id>" — the FM id of a squad
+  player who hasn't played (`PersonAt`). Data → From the save lists who is in
+  the save's squad and not the Tracker's, and the other way round
+  (`SaveSquad.Compare`, by FM id); the log says the same; the 32 KB around the
+  list are written to `Documents\FM Match Data\save research\club-record.bin`.
+  Right after the list sit records of transfers with fees — 05 / 06, the
+  player's FM id twice, the other club's row, a kind byte, the fee in £
+  (Løvik / Molde £5,168,214 = €6M; Zasano's sale to Maccabi Petah Tikva = row
+  707) — but big moves (Querfeld, Scherrer, Duda's sale) aren't there, so they
+  may be moves with payments still owed: not read yet.
+  Next — write the squad (and transfers) from the save once club-record.bin
+  shows the transfer list's whole shape. `FmSaveSlim --people` (the artifact's
   `people-research.bat`) searches every block, game_db included, for known
   players' FM ids (u32) and zips ±2 KB around each place + the small blocks
   whole (`injury_manager` …) as "<save> - people.zip" for the research.

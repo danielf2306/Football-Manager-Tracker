@@ -451,3 +451,55 @@ public class SaveInjuryTests
         Assert.Equal(("Moderately sprained ankle ligaments", "2027-09-05", null), (named[0].Description, named[0].Since, named[0].Recovered));
     }
 }
+
+/// <summary>0.37.0: the squad list in game_db (the real list of the user's 2027/28 save, set in filler).</summary>
+public class SaveSquadTests
+{
+    private static readonly uint[] List = { 21397, 36343, 57452, 57497, 65410, 94883, 148049, 148268, 166671, 175675, 177748, 57512, 137613, 57869, 112770, 57366, 126560, 57684, 123065, 151546, 218525, 57783, 70385, 48900, 57457, 174708, 31181, 131886 };
+
+    private static Dictionary<uint, int> Ours() => new()
+    {
+        [57497] = 42058059, [57366] = 42029692, [57512] = 42058467, [94883] = 83261936, [126560] = 2000130356, [151546] = 2000248062,
+        [137613] = 2000188095, [36343] = 19338024, [57452] = 42051397, [65410] = 48038601, [57869] = 42094193, [112770] = 2000051881,
+        [57684] = 42074305, [123065] = 2000109819, [57783] = 42082430, [70385] = 53181718, [48900] = 29164969, [31181] = 16337125, [177748] = 2000360197,
+    };
+
+    private static void U32(List<byte> b, uint v) => b.AddRange(System.BitConverter.GetBytes(v));
+
+    [Fact]
+    public void TheListWithMostOfOurPlayersIsTheSquadAndPersonRecordsNameTheRest()
+    {
+        var b = new List<byte>();
+        b.AddRange(new byte[5000]);
+        // A decoy: a short list with a few of ours (a match day squad of another season, say).
+        U32(b, 5); foreach (var d in new uint[] { 57497, 57366, 57512, 1, 2 }) U32(b, d);
+        b.AddRange(new byte[3000]);
+        b.AddRange(new byte[] { 0x14, 0x00, 0x04, 0x00, 0x00, 0x39 });
+        U32(b, (uint)List.Length); foreach (var d in List) U32(b, d);
+        b.AddRange(new byte[4000]);
+        // The person record of a squad player who hasn't played: "00 02 40 18 04 00 00 00 dref fmid fmid".
+        b.AddRange(new byte[] { 0x00, 0x02, 0x40, 0x18, 0x04, 0x00, 0x00, 0x00 }); U32(b, 218525); U32(b, 2000999001); U32(b, 2000999001);
+        b.AddRange(new byte[2000]);
+        var sq = SaveSquad.Scan(new MemoryStream(b.ToArray()), Ours())!;
+        Assert.Equal(28, sq.Players.Count);
+        Assert.Equal(19, sq.Known);
+        Assert.Equal(2000999001, sq.Players.Single(p => p.Dref == 218525).FmId);
+        Assert.Equal(42058059, sq.Players.Single(p => p.Dref == 57497).FmId);
+        Assert.Equal(8, sq.Players.Count(p => p.FmId == 0));
+
+        var stored = new StoredSquad { Players = { new StoredSquadPlayer { FmId = 42058059, Name = "Glazer" }, new StoredSquadPlayer { FmId = 62248917, Name = "Ratnik" } } };
+        var (added, missing) = SaveSquad.Compare(sq, stored);
+        Assert.Equal(new[] { "Ratnik" }, missing.Select(p => p.Name)); // sold — not in the save's squad
+        Assert.Contains(2000999001, added);
+        Assert.DoesNotContain(42058059, added);
+    }
+
+    [Fact]
+    public void NoListWithoutEnoughOfOurPlayers()
+    {
+        var b = new List<byte>(new byte[100]);
+        U32(b, 6); foreach (var d in new uint[] { 57497, 57366, 57512, 94883, 7, 8 }) U32(b, d);
+        b.AddRange(new byte[100]);
+        Assert.Null(SaveSquad.Scan(new MemoryStream(b.ToArray()), Ours()));
+    }
+}

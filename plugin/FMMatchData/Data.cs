@@ -604,6 +604,7 @@ namespace FMMatchData
                     Core.Save.SaveReader.LastSaveKey = save?.Key;
                     if (r.Ok && save != null) ApplySaveLeague(r.League, save, club, today);
                     if (r.Ok && save != null) ApplySaveInjuries(r, save, today);
+                    if (r.Ok && save != null) NoteSaveSquad(r, save);
                     if (r.Ok)
                     {
                         Plugin.Log.LogInfo($"[save] {file}: {r.Matches.Count} matches of {club} since {since} read in {r.Millis} ms — {r.Matches.Count(m => m.Stats != null)} with team numbers, {r.Matches.Count(m => m.Players.Count > 0)} with line-ups");
@@ -868,6 +869,28 @@ namespace FMMatchData
             Persist();
             foreach (var (title, body, tone) in res.Toasts) Toasts.Show(title, body + " · from the save", tone);
             NoteActivity("Injuries from the save", res.Log, "neg", "save");
+        }
+
+        /// <summary>
+        /// The squad in the save (0.37.0, phase A): compared with the Tracker's in the log, and the bytes
+        /// around the club's record written to "save research\club-record.bin" for the transfers research.
+        /// </summary>
+        private static void NoteSaveSquad(Core.Save.SaveReadResult r, SaveInfo save)
+        {
+            if (r.Squad == null) { Plugin.Log.LogInfo("[save] squad from the save: no squad list found"); return; }
+            StoredSquad? stored;
+            lock (Gate) stored = History.Squads.FirstOrDefault(q => q.SaveKey == save.Key);
+            var (added, missing) = Core.Save.SaveSquad.Compare(r.Squad, stored);
+            Plugin.Log.LogInfo($"[save] squad from the save: {r.Squad.Players.Count} players ({r.Squad.Known} played this season, {r.Squad.Players.Count(p => p.FmId == 0)} without an FM id) at game_db {r.Squad.Offset} — "
+                + $"{added.Count} not in the Tracker's squad ({string.Join(", ", added.Take(12))}), {missing.Count} of the Tracker's not in the save's ({string.Join(", ", missing.Take(12).Select(p => p.Name))})");
+            try
+            {
+                if (r.Squad.Around == null) return;
+                var dir = Path.Combine(Folder, "save research");
+                Directory.CreateDirectory(dir);
+                File.WriteAllBytes(Path.Combine(dir, "club-record.bin"), r.Squad.Around);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[save] couldn't write club-record.bin: " + e.Message); }
         }
 
         /// <summary>League tables / cup groups read on screen, into the save FM is playing.</summary>

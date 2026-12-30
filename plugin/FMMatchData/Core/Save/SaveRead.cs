@@ -65,6 +65,8 @@ namespace FMMatchData.Core.Save
         public List<SaveInjury>? Injuries;
         /// <summary>The FM ids of the club's people the save could name — one of them not in Injuries is fit.</summary>
         public HashSet<int> InjuryKnown = new();
+        /// <summary>The club's squad list in game_db (0.37.0), or null when it wasn't found.</summary>
+        public SaveSquadList? Squad;
         public string? Error;
         public long Millis;
         public bool Ok => Error == null;
@@ -104,6 +106,7 @@ namespace FMMatchData.Core.Save
                 if (save.Has("injury_manager")) InjuriesOf(r, save.Read("injury_manager"), frames, clubRow, today);
                 List<SaveTeamStatLine> stats = new();
                 if (teamStats && save.Has("game_db")) { using var s = save.Open("game_db"); stats = SaveTeamStats.Scan(s, clubRow, since); }
+                if (teamStats && save.Has("game_db")) r.Squad = SquadOf(save, frames, clubRow);
                 foreach (var f in fixtures)
                 {
                     var frame = frames.FirstOrDefault(x => x.Date == f.Date && (x.HomeRow == f.HomeRow || x.AwayRow == f.AwayRow));
@@ -128,6 +131,27 @@ namespace FMMatchData.Core.Save
                 return SaveLeague.Build(heads, SaveFixtures.Index(fixMan, wanted), league, since, clubName);
             }
             catch (Exception e) { return new SaveLeagueTable { Problem = "couldn't be worked out: " + (e.InnerException ?? e).Message }; }
+        }
+
+        /// <summary>The squad list (0.37.0): our players of the season's frames, most appearances first, find it.</summary>
+        public static SaveSquadList? SquadOf(SaveFile save, List<SaveMatchFrame> frames, int clubRow)
+        {
+            try
+            {
+                var count = new Dictionary<uint, (int FmId, int N)>();
+                foreach (var f in frames)
+                {
+                    var side = f.HomeRow == clubRow ? 0 : 1;
+                    foreach (var e in f.Lineup.Where(e => e.Side == side && e.Played))
+                        if (f.People.TryGetValue(e.Dref, out var p) && p.FmId > 0)
+                            count[e.Dref] = (p.FmId, (count.TryGetValue(e.Dref, out var c) ? c.N : 0) + 1);
+                }
+                var ours = new Dictionary<uint, int>();
+                foreach (var kv in count.OrderByDescending(kv => kv.Value.N)) ours[kv.Key] = kv.Value.FmId;
+                using var s = save.Open("game_db");
+                return SaveSquad.Scan(s, ours);
+            }
+            catch { return null; }
         }
 
         /// <summary>Who of ours is out injured (0.36.0); a failure leaves Injuries null, never throws.</summary>
