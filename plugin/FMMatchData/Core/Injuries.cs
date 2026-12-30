@@ -166,7 +166,7 @@ namespace FMMatchData.Core
         public static StandingsResult ApplySave(History h, string saveKey, List<Save.SaveInjury> save, ICollection<int> known, string? today)
         {
             var r = new StandingsResult();
-            Close(h, saveKey, today);
+            // No Close first: an injury with no estimate would end as stale before the save says he's still out.
             var added = new List<StoredInjury>();
             int updated = 0, recovered = 0;
             foreach (var s in save)
@@ -202,6 +202,7 @@ namespace FMMatchData.Core
                 i.Recovered = today ?? i.LastSeen ?? i.Since;
                 recovered++;
             }
+            recovered += Close(h, saveKey, today);
             if (added.Count + updated + recovered == 0)
             {
                 r.Status = "unchanged";
