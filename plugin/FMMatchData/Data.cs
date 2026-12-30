@@ -604,7 +604,7 @@ namespace FMMatchData
                     Core.Save.SaveReader.LastSaveKey = save?.Key;
                     if (r.Ok && save != null) ApplySaveLeague(r.League, save, club, today);
                     if (r.Ok && save != null) ApplySaveInjuries(r, save, today);
-                    if (r.Ok && save != null) NoteSaveSquad(r, save);
+                    if (r.Ok && save != null) NoteSaveSquad(r, save, today);
                     if (r.Ok)
                     {
                         Plugin.Log.LogInfo($"[save] {file}: {r.Matches.Count} matches of {club} since {since} read in {r.Millis} ms — {r.Matches.Count(m => m.Stats != null)} with team numbers, {r.Matches.Count(m => m.Players.Count > 0)} with line-ups");
@@ -875,7 +875,7 @@ namespace FMMatchData
         /// The squad in the save (0.37.0, phase A): compared with the Tracker's in the log, and the bytes
         /// around the club's record written to "save research\club-record.bin" for the transfers research.
         /// </summary>
-        private static void NoteSaveSquad(Core.Save.SaveReadResult r, SaveInfo save)
+        private static void NoteSaveSquad(Core.Save.SaveReadResult r, SaveInfo save, string? today)
         {
             if (r.Squad == null) { Plugin.Log.LogInfo("[save] squad from the save: no squad list found"); return; }
             StoredSquad? stored;
@@ -884,6 +884,19 @@ namespace FMMatchData
             Plugin.Log.LogInfo($"[save] squad from the save: {r.Squad.Players.Count} players ({r.Squad.Known} played this season, {r.Squad.Players.Count(p => p.FmId == 0)} without an FM id) at game_db {r.Squad.Offset} — "
                 + $"{added.Count} not in the Tracker's squad ({string.Join(", ", added.Take(12))}), {missing.Count} of the Tracker's not in the save's ({string.Join(", ", missing.Take(12).Select(p => p.Name))})");
             Plugin.Log.LogInfo("[save] squad lists in game_db (offset × players, ours): " + string.Join(", ", r.Squad.Candidates.Select(c => $"{c.Offset} × {c.Count} ({c.Known})")));
+            // 0.37.2: fill-only — the save's players missing from the Tracker's squad are added (the
+            // app gets the squad with the next sync); nobody is taken out (loanees in aren't in the list).
+            var lineupNames = new Dictionary<int, string>();
+            foreach (var m in r.Matches) foreach (var p in m.Players) if (p.FmId > 0 && p.Name.Length > 0) lineupNames[p.FmId] = p.Name;
+            StandingsResult fill;
+            lock (Gate) fill = Core.Save.SaveSquad.Fill(History, save.Key, save.Club, r.Squad, lineupNames, today);
+            Plugin.Log.LogInfo("[save] squad from the save → " + fill.Log);
+            if (fill.Status == "done")
+            {
+                Persist();
+                foreach (var (title, body, tone) in fill.Toasts) Toasts.Show(title, body + " · from the save", tone);
+                NoteActivity("Squad from the save", fill.Log, "pos", "save");
+            }
             try
             {
                 if (r.Squad.Around == null) return;

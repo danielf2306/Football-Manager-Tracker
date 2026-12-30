@@ -511,8 +511,32 @@ public class SaveSquadTests
         b.AddRange(new byte[2000]);
         var sq = SaveSquad.Scan(new MemoryStream(b.ToArray()), ours)!;
         Assert.Equal(28, sq.Players.Count);
-        Assert.Contains(sq.Players, p => p.Dref == 175675); // a loanee in: in the squad, not under contract
+        Assert.Contains(sq.Players, p => p.Dref == 175675); // in the first team, not on the contract list
         Assert.Single(sq.Candidates); // 100 players is past MaxCount: never a candidate
+    }
+
+    [Fact]
+    public void TheSavesSquadOnlyAddsNamedPlayersAndNeverTakesOneOut()
+    {
+        var h = new History();
+        h.Matches.Add(new StoredMatch { SaveKey = "s", Date = "2027-08-01", Players = { new StoredPlayer { Name = "Glazer", FmId = 42058059 } } });
+        h.Players.Add(new PlayerProfile { Name = "Mordechai", FmId = 2000232394, Shirt = 41 });
+        h.Squads.Add(new StoredSquad
+        {
+            SaveKey = "s", Club = "Maccabi Haifa",
+            Players = { new StoredSquadPlayer { FmId = 2000365946, Name = "Raul Kumar" } }, // on loan here: not in the save's list
+        });
+        var list = new SaveSquadList { Players = { (57497u, 42058059), (1u, 2000232394), (2u, 2000308968), (3u, 2000999999), (4u, 0) } };
+        var lineups = new Dictionary<int, string> { [2000308968] = "Amir" };
+
+        var r = SaveSquad.Fill(h, "s", "Maccabi Haifa", list, lineups, "2027-09-13");
+        Assert.Equal("done", r.Status);
+        var sq = h.Squads.Single();
+        Assert.Equal(new[] { "Raul Kumar", "Glazer", "Mordechai", "Amir" }, sq.Players.Select(p => p.Name));
+        Assert.Equal(41, sq.Players.Single(p => p.Name == "Mordechai").Shirt);
+        Assert.Contains("1 with no name yet", r.Log); // 2000999999: no name anywhere — not added
+
+        Assert.Equal("unchanged", SaveSquad.Fill(h, "s", "Maccabi Haifa", list, lineups, "2027-09-14").Status);
     }
 
     [Fact]
