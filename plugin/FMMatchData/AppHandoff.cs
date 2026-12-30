@@ -144,6 +144,29 @@ namespace FMMatchData
             catch (Exception e) { Failed(e); return false; }
         }
 
+        /// <summary>Our players out injured, from the save (0.36.0): {source: "save", injuries: {date, rows, known}} for the app.</summary>
+        internal static bool PublishSaveInjuries(string? date, IReadOnlyList<Core.Save.SaveInjury> rows, IReadOnlyCollection<int> known)
+        {
+            try
+            {
+                if (AppDomain.CurrentDomain.GetData(SaveSlot) is not ConcurrentQueue<string> q) return false;
+                var wire = rows.Select(i => new Dictionary<string, object?>
+                {
+                    ["fm_id"] = i.FmId, ["name"] = i.Name, ["since"] = i.Since, ["back_from"] = i.BackFrom, ["back_by"] = i.BackBy,
+                    ["in_match"] = i.InMatch, ["severity"] = i.Severity,
+                }).ToList();
+                var id = "save-injuries-" + Hash(rows.Select(i => $"{i.FmId}|{i.Since}|{i.BackFrom}|{i.BackBy}").OrderBy(x => x, StringComparer.Ordinal)
+                    .Prepend(date ?? "").Append(known.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList()).ToString("x16");
+                q.Enqueue(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+                {
+                    ["eventId"] = id, ["source"] = "save", ["matches"] = new List<object>(),
+                    ["injuries"] = new Dictionary<string, object?> { ["date"] = date, ["rows"] = wire, ["known"] = known.OrderBy(x => x).ToList() },
+                }));
+                return true;
+            }
+            catch (Exception e) { Failed(e); return false; }
+        }
+
         /// <summary>
         /// The two-way sync with the app (0.30.0): FMTrackerBridge (0.14.0+) fetches the app's history every
         /// few minutes and enqueues it here (this plugin makes the queue at load — the Bridge fetches only

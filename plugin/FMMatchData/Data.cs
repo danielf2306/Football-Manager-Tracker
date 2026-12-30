@@ -587,7 +587,7 @@ namespace FMMatchData
             {
                 try
                 {
-                    var r = Core.Save.SaveReader.Read(path, row.Value, since, names);
+                    var r = Core.Save.SaveReader.Read(path, row.Value, since, names, today: today);
                     if (r.Ok && save != null)
                     {
                         // "club #35317": a club the history couldn't name, whose match is stored that
@@ -603,6 +603,7 @@ namespace FMMatchData
                     Core.Save.SaveReader.Last = r;
                     Core.Save.SaveReader.LastSaveKey = save?.Key;
                     if (r.Ok && save != null) ApplySaveLeague(r.League, save, club, today);
+                    if (r.Ok && save != null) ApplySaveInjuries(r, save, today);
                     if (r.Ok)
                     {
                         Plugin.Log.LogInfo($"[save] {file}: {r.Matches.Count} matches of {club} since {since} read in {r.Millis} ms — {r.Matches.Count(m => m.Stats != null)} with team numbers, {r.Matches.Count(m => m.Players.Count > 0)} with line-ups");
@@ -850,6 +851,23 @@ namespace FMMatchData
                 Plugin.Log.LogInfo($"[save] league table from the save: {what}");
                 Core.Save.SaveReader.LeagueNote = $"{DateTime.Now:HH:mm} — {what}";
             }
+        }
+
+        /// <summary>
+        /// Who is out injured, from the save (0.36.0): new injuries stored under a placeholder until the
+        /// Medical Centre names them, players the save names fit closed — then handed to the app.
+        /// </summary>
+        private static void ApplySaveInjuries(Core.Save.SaveReadResult r, SaveInfo save, string? today)
+        {
+            if (r.Injuries == null) { Plugin.Log.LogInfo("[save] injuries from the save: no injury list read"); return; }
+            StandingsResult res;
+            lock (Gate) res = Injuries.ApplySave(History, save.Key, r.Injuries, r.InjuryKnown, today);
+            var toApp = AppHandoff.PublishSaveInjuries(today, r.Injuries, r.InjuryKnown);
+            Plugin.Log.LogInfo($"[save] injuries from the save: {r.Injuries.Count} of ours out ({string.Join(", ", r.Injuries.Select(i => $"{i.Name} since {i.Since ?? "?"}, back {i.BackFrom}"))}) → {res.Log}{(toApp ? " · handed to FMTrackerBridge for the app" : "")}");
+            if (res.Status != "done") return;
+            Persist();
+            foreach (var (title, body, tone) in res.Toasts) Toasts.Show(title, body + " · from the save", tone);
+            NoteActivity("Injuries from the save", res.Log, "neg", "save");
         }
 
         /// <summary>League tables / cup groups read on screen, into the save FM is playing.</summary>

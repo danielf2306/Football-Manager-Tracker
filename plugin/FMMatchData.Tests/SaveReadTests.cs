@@ -388,3 +388,66 @@ public class SaveLeagueTests
         Assert.False(SaveLeague.LooksLeague("Super Cup"));
     }
 }
+
+/// <summary>0.36.0: who is out injured, from injury_manager (real records of the user's 2027/28 save, 12 Sep 2027).</summary>
+public class SaveInjuryTests
+{
+    private const int Haifa = 893;
+    private const uint Glazer = 57497, Toklomati = 137613;
+
+    private static byte[] Block() => File.ReadAllBytes(Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData.Tests", "fixtures", "save", "injury_manager-glazer-toklomati.bin"));
+
+    private static readonly Dictionary<uint, (int, string)> Ours = new()
+    {
+        [Glazer] = (42058059, "Omri Glazer"), [Toklomati] = (2000188095, "Idan Toklomati"), [57366] = (42029692, "Saba"),
+    };
+
+    [Fact]
+    public void TheListAndTheLogRead()
+    {
+        var now = SaveInjuries.Current(Block());
+        Assert.Equal(3, now.Count);
+        var g = now.Single(n => n.Dref == Glazer);
+        Assert.Equal(("2027-09-18", "2027-10-04"), (g.BackFrom, g.BackBy));
+        var log = SaveInjuries.Log(Block());
+        Assert.Equal(11, log.Count);
+        var t = log.Last(e => e.Dref == Toklomati);
+        Assert.Equal(("2027-09-05", Haifa, true, 3), (t.Date, t.ClubRow, t.InMatch, t.Severity)); // v Bnei Yehuda, Major
+        Assert.Equal(("2027-08-12", false, 3), log.Where(e => e.Dref == Glazer).Select(e => (e.Date, e.InMatch, e.Severity)).Last()); // training
+    }
+
+    [Fact]
+    public void OnlyOurPlayersCount()
+    {
+        var ours = SaveInjuries.Ours(SaveInjuries.Current(Block()), SaveInjuries.Log(Block()), Ours, Haifa, "2027-09-12");
+        Assert.Equal(new[] { "Idan Toklomati", "Omri Glazer" }, ours.Select(o => o.Name).OrderBy(x => x));
+        var tok = ours.Single(o => o.FmId == 2000188095);
+        Assert.Equal(("2027-09-05", "2027-09-22", true, (int?)3), (tok.Since, tok.BackFrom, tok.InMatch, tok.Severity));
+        // His last injury at another club: not ours any more.
+        Assert.Empty(SaveInjuries.Ours(SaveInjuries.Current(Block()), SaveInjuries.Log(Block()), Ours, 886, "2027-09-12"));
+    }
+
+    [Fact]
+    public void TheHistoryTakesThemAndAScreenNamesThem()
+    {
+        var h = new History();
+        h.Injuries.Add(new StoredInjury { SaveKey = "s", FmId = 42058059, Name = "Glazer", Description = "Shin splints", Since = "2027-08-17", ExpectedReturn = null });
+        h.Injuries.Add(new StoredInjury { SaveKey = "s", FmId = 42029692, Name = "Saba", Description = "A twisted ankle", Since = "2027-09-01" });
+        var save = SaveInjuries.Ours(SaveInjuries.Current(Block()), SaveInjuries.Log(Block()), Ours, Haifa, "2027-09-12");
+        var known = new HashSet<int>(Ours.Values.Select(v => v.Item1));
+        var r = Injuries.ApplySave(h, "s", save, known, "2027-09-12");
+        Assert.Equal("done", r.Status);
+        var glazer = h.Injuries.Single(i => i.FmId == 42058059);
+        Assert.Equal(("Shin splints", "2027-08-17", "2027-09-18"), (glazer.Description, glazer.Since, glazer.ExpectedReturn)); // kept, return filled
+        var tok = h.Injuries.Single(i => i.FmId == 2000188095);
+        Assert.Equal((SaveInjuries.InMatchText, "2027-09-05", "2027-09-22"), (tok.Description, tok.Since, tok.ExpectedReturn));
+        Assert.Equal("2027-09-12", h.Injuries.Single(i => i.FmId == 42029692).Recovered); // Saba isn't on the save's list: fit
+        Assert.Equal("unchanged", Injuries.ApplySave(h, "s", save, known, "2027-09-12").Status);
+
+        // The Medical Centre then names Toklomati's injury: the same one, not a second.
+        Injuries.Apply(h, "s", new List<FMMatchData.Core.Screens.ScreenInjury> { new() { FmId = 2000188095, Name = "Toklomati", Description = "Moderately sprained ankle ligaments", Expected = "12 days - 4 weeks" } }, "2027-09-13");
+        var named = h.Injuries.Where(i => i.FmId == 2000188095).ToList();
+        Assert.Single(named);
+        Assert.Equal(("Moderately sprained ankle ligaments", "2027-09-05", null), (named[0].Description, named[0].Since, named[0].Recovered));
+    }
+}

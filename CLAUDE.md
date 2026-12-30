@@ -1583,8 +1583,31 @@ insensitive key) — so the card, team page and report all find the meetings.
   (`normalizeSaveTable`, src/trackerFixes.ts → `importTableScreen`, the season
   of the table's game date by `seasonForDate`; same "our row" check, dedupe and
   `league_table_update` push).
-  Next — squad, transfers and injuries from the save: not built yet, the
-  place in the save is unknown. `FmSaveSlim --people` (the artifact's
+  **Injuries from the save** (FM Match Data 0.36.0, `Core/Save/SaveInjuries`):
+  `injury_manager` starts "03 01 'tad.'", the count of players out NOW (every
+  club's) as a u32 at 12, then 14-byte records — 01, two dates (u16 day word +
+  u16 year; the word's low 9 bits the day of the year, the rest the time slot),
+  the person's dref, a flag — back in training / fit (`BackFrom` / `BackBy`).
+  Further on, the injury log: 15-byte records 01, date, dref, club row, in a
+  match (0 / 1), severity (0–3) — the longest run of them (`Log`). Learnt on
+  the user's 2027/28 save against the Medical Centre (Glazer, Toklomati;
+  fixture `fixtures/save/injury_manager-glazer-toklomati.bin`). The injury's
+  NAME isn't in the save. Each read (`SaveReader.InjuriesOf`) keeps the
+  players of our side of the season's match frames (dref → FM id) whose
+  latest log entry was at our club → `Injuries.ApplySave`: an open injury
+  keeps its screen name (its expected return filled); a new one is "Injured in
+  a match" / "Injured in training" (`SaveInjuries.Placeholder`) from the log's
+  day, back by `BackFrom`; one closed by time with that day opens again; a
+  player the save names who isn't on its list is fit today. A Medical Centre
+  read then RENAMES the placeholder (`Injuries.Apply`, `planInjuries`) instead
+  of opening a second. To the app: `AppHandoff.PublishSaveInjuries` puts
+  `{source: "save", matches: [], injuries: {date, rows, known}}` on
+  `FMPlugins.SaveMatches.v1` (no Bridge change); `/api/plugin/matches` →
+  `normalizeSaveInjuries` / `planSaveInjuries` (`src/pluginInjuries.ts`, keep
+  alike with ApplySave) → `importSaveInjuries()` in server.ts (inbox kind
+  `injuries`, the `injury` push).
+  Next — squad and transfers from the save: not built yet, the place in the
+  save is unknown. `FmSaveSlim --people` (the artifact's
   `people-research.bat`) searches every block, game_db included, for known
   players' FM ids (u32) and zips ±2 KB around each place + the small blocks
   whole (`injury_manager` …) as "<save> - people.zip" for the research.
