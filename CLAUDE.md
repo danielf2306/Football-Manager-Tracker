@@ -1618,7 +1618,15 @@ insensitive key) — so the card, team page and report all find the meetings.
   player who hasn't played (`PersonAt`). Data → From the save lists who is in
   the save's squad and not the Tracker's, and the other way round
   (`SaveSquad.Compare`, by FM id); the log says the same; the 32 KB around the
-  list are written to `Documents\FM Match Data\save research\club-record.bin`.
+  list are written to `Documents\FM Match Data\save research\club-record.bin`
+  (0.37.1: 8 KB before, 56 KB after).
+  0.37.1 (the user's club-record.bin): game_db also keeps a list of EVERY
+  player under contract (100 — youth teams in, loanees in out), which holds
+  more of our players and was taken. A squad list has at most 60
+  (`MaxCount`); most of ours wins, a smaller list on a tie; the log lists
+  every qualifying list ("[save] squad lists in game_db"). Beside the
+  contract list sit per-competition player rows: "01 00 01 <u32 n>" then n
+  43-byte records "01 <u16> 00 00 <dref> 0f 00 00 00 …" — not read.
   Right after the list sit records of transfers with fees — 05 / 06, the
   player's FM id twice, the other club's row, a kind byte, the fee in £
   (Løvik / Molde £5,168,214 = €6M; Zasano's sale to Maccabi Petah Tikva = row

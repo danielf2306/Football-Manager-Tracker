@@ -494,6 +494,27 @@ public class SaveSquadTests
         Assert.DoesNotContain(42058059, added);
     }
 
+    // The list of every player under contract (the user's club-record.bin: 100 players, youth teams
+    // included, loanees in left out) holds more of ours than the first team's — it's never the squad.
+    private static readonly uint[] Contracted = { 106287, 299277, 300504, 300501, 300503, 300502, 299480, 21397, 298974, 45889, 299069, 299278, 299280, 299276, 299094, 57497, 57452, 148049, 94883, 36343, 57256, 54777, 218526, 57302, 20888, 57269, 218525, 299374, 207122, 223297, 299410, 299093, 299297, 35005, 106556, 35340, 299161, 137613, 148268, 77504, 299102, 299423, 57869, 57512, 57451, 89311, 77787, 112770, 48476, 106800, 299458, 299279, 299206, 65410, 299459, 126560, 299491, 54437, 72572, 58024, 177748, 57684, 123065, 95640, 327934, 57366, 299412, 166671, 299411, 299343, 57970, 103166, 299218, 299272, 299468, 299118, 299141, 178383, 189969, 300545, 234572, 299092, 299578, 299632, 301026, 301162, 301025, 301488, 151546, 301169, 300295, 300294, 300293, 300296, 300297, 57783, 301127, 300394, 300400, 31181 };
+
+    [Fact]
+    public void TheClubsWholeContractListIsNotTheSquad()
+    {
+        var ours = Ours();
+        int fake = 2001000000;
+        foreach (var d in Contracted.Where(d => !List.Contains(d)).Take(20)) ours[d] = fake++;
+        var b = new List<byte>(new byte[2000]);
+        U32(b, (uint)Contracted.Length); foreach (var d in Contracted) U32(b, d);
+        b.AddRange(new byte[3000]);
+        U32(b, (uint)List.Length); foreach (var d in List) U32(b, d);
+        b.AddRange(new byte[2000]);
+        var sq = SaveSquad.Scan(new MemoryStream(b.ToArray()), ours)!;
+        Assert.Equal(28, sq.Players.Count);
+        Assert.Contains(sq.Players, p => p.Dref == 175675); // a loanee in: in the squad, not under contract
+        Assert.Single(sq.Candidates); // 100 players is past MaxCount: never a candidate
+    }
+
     [Fact]
     public void NoListWithoutEnoughOfOurPlayers()
     {
