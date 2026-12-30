@@ -138,6 +138,56 @@ namespace FMMatchData.Core.Save
             return a > 0 && a == BitConverter.ToInt32(b, i + 16) ? (dref, a) : null;
         }
 
+        /// <summary>
+        /// Fills the Tracker's squad from the save's list (0.37.2, the user's call), FILL-ONLY: a
+        /// player in the save's list who isn't in the stored squad is added — never one taken out,
+        /// because the list leaves the loanees in out (the user's Kumar / Scherrer / Viher) and the
+        /// screens may know players it doesn't. Only players with an FM id and a name the history
+        /// already gives that id (his matches, his profile, the former players, the save's line-ups);
+        /// never one who is away (a loan out / sale of the running season — Squads.Away).
+        /// </summary>
+        public static StandingsResult Fill(History h, string saveKey, string club, SaveSquadList list,
+            IReadOnlyDictionary<int, string> lineupNames, string? today)
+        {
+            var r = new StandingsResult { Status = "unchanged" };
+            var stored = h.Squads.FirstOrDefault(q => q.SaveKey == saveKey);
+            var have = new HashSet<long>((stored?.Players ?? new()).Select(p => p.FmId));
+            var known = SaveFill.KnownNames(h.Matches.Where(m => m.SaveKey == saveKey));
+            var added = new List<string>();
+            int unnamed = 0, away = 0;
+            foreach (var (_, fmId) in list.Players)
+            {
+                if (fmId <= 0 || have.Contains(fmId)) continue;
+                var profile = h.Players.FirstOrDefault(p => p.FmId == fmId);
+                var former = stored?.Former.FirstOrDefault(f => f.FmId == fmId);
+                var name = known.TryGetValue(fmId, out var n) ? n
+                    : former?.Name is { Length: > 0 } fn ? fn
+                    : profile?.Name is { Length: > 0 } pn ? pn
+                    : lineupNames.TryGetValue(fmId, out var ln) ? ln : null;
+                if (string.IsNullOrWhiteSpace(name)) { unnamed++; continue; }
+                var full = profile?.FullName ?? former?.FullName;
+                if (Squads.Away(h, saveKey, name, full, today)) { away++; continue; }
+                if (stored == null)
+                {
+                    stored = new StoredSquad { SaveKey = saveKey, Club = club, Started = today };
+                    h.Squads.Add(stored);
+                }
+                stored.Former.RemoveAll(f => f.FmId == fmId);
+                stored.Players.Add(new StoredSquadPlayer { FmId = fmId, Name = name!, FullName = full, Shirt = profile?.Shirt ?? former?.Shirt, Since = today });
+                have.Add(fmId);
+                added.Add(name!);
+            }
+            var skipped = (unnamed > 0 ? $", {unnamed} with no name yet" : "") + (away > 0 ? $", {away} away on loan / sold" : "");
+            if (added.Count == 0) { r.Log = $"squad: nothing to add{skipped}"; return r; }
+            stored!.Date = today;
+            stored.ReadAt = DateTime.UtcNow.ToString("o");
+            r.Status = "done";
+            r.Log = $"squad: {added.Count} added ({string.Join(", ", added)}){skipped}";
+            r.Toasts.Add((added.Count == 1 ? $"{added[0]} added to the squad" : $"{added.Count} players added to the squad",
+                added.Count <= 3 ? string.Join(", ", added) : string.Join(", ", added.Take(3)) + $" and {added.Count - 3} more", "pos"));
+            return r;
+        }
+
         /// <summary>The save's squad beside the Tracker's: (in the save, not stored) and (stored, not in the save), by FM id.</summary>
         public static (List<int> New, List<StoredSquadPlayer> Missing) Compare(SaveSquadList save, StoredSquad? stored)
         {

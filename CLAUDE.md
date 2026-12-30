@@ -1632,8 +1632,18 @@ insensitive key) — so the card, team page and report all find the meetings.
   (Løvik / Molde £5,168,214 = €6M; Zasano's sale to Maccabi Petah Tikva = row
   707) — but big moves (Querfeld, Scherrer, Duda's sale) aren't there, so they
   may be moves with payments still owed: not read yet.
-  Next — write the squad (and transfers) from the save once club-record.bin
-  shows the transfer list's whole shape. `FmSaveSlim --people` (the artifact's
+  0.37.2 (the user confirmed Kumar / Scherrer / Viher are loanees in — the list
+  leaves them out): the Tracker's squad is FILLED from the save's list
+  (`SaveSquad.Fill`, run on every read): a player of the list with an FM id and a
+  name the history gives that id (his matches, profile, former players, the save's
+  line-ups) who isn't in the stored squad is added — never one taken out, never one
+  away (`Squads.Away`); the app gets it through the squad sync. The records after
+  the list are NOT a transfer history: decoded from the 0.37.1 dump they are deals
+  with money still owed — 05 (26 bytes: FM id ×2, other club's row, kind, fee £) and
+  06 (FM id ×2, club, amount, u16 type, u16 n; some longer, with instalments) —
+  Jebara / Lillestrøm, Krupskyi / Kharkiv, Ardraa / Strømsgodset, Kasa → row 6808;
+  no date, no direction, most moves missing. Transfers keep coming from FM's
+  Transfer History screen. `FmSaveSlim --people` (the artifact's
   `people-research.bat`) searches every block, game_db included, for known
   players' FM ids (u32) and zips ±2 KB around each place + the small blocks
   whole (`injury_manager` …) as "<save> - people.zip" for the research.
