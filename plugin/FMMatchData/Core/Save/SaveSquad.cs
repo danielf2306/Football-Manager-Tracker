@@ -14,6 +14,8 @@ namespace FMMatchData.Core.Save
         /// <summary>Where the list starts in game_db (research), and the bytes around it.</summary>
         public long Offset = -1;
         public byte[]? Around;
+        /// <summary>Every list that qualified (game_db offset, count, players of ours) — the log names them.</summary>
+        public List<(long Offset, int Count, int Known)> Candidates = new();
     }
 
     /// <summary>
@@ -26,10 +28,14 @@ namespace FMMatchData.Core.Save
     /// id of a squad player who hasn't played yet. Right after the list sit records of the club's
     /// transfers with fees (05 / 06 + the player's FM id twice + the other club's row) — not read
     /// yet: they don't hold every move, so their meaning isn't known.
+    /// 0.37.1 (the user's club-record.bin): game_db also keeps a list of EVERY player under contract
+    /// at the club — 100 in the user's save, the youth teams included and the loanees in left out —
+    /// and it holds more of our players than the first team's, so it was taken. A first team has at
+    /// most MaxCount (60) players; the most players of ours wins, a smaller list on a tie.
     /// </summary>
     public static class SaveSquad
     {
-        public const int MinKnown = 8, MaxCount = 120, AroundBytes = 32 << 10;
+        public const int MinKnown = 8, MaxCount = 60, AroundBefore = 8 << 10, AroundAfter = 56 << 10;
 
         /// <summary>The best list at `i`'s neighbourhood: an anchor dref found at i, the count up to MaxCount entries before it.</summary>
         public static (int Start, int Count, int Known)? ListAround(byte[] b, int i, int limit, HashSet<uint> ours)
@@ -51,7 +57,7 @@ namespace FMMatchData.Core.Save
                     else if (ours.Contains(d)) known++;
                 }
                 if (!ok || known < MinKnown || known * 3 < c) continue;
-                if (best == null || known > best.Value.Item3) best = (p, (int)c, known);
+                if (best == null || known > best.Value.Item3 || known == best.Value.Item3 && c < best.Value.Item2) best = (p, (int)c, known);
             }
             return best;
         }
@@ -66,6 +72,7 @@ namespace FMMatchData.Core.Save
             var person = new byte[] { 0x00, 0x02, 0x40 };
             SaveSquadList? best = null;
             var fmIds = new Dictionary<uint, int>();
+            var candidates = new List<(long Offset, int Count, int Known)>();
             const int Chunk = 16 << 20, Keep = 1024;
             var buf = new byte[Chunk + Keep];
             int have = 0;
@@ -86,11 +93,14 @@ namespace FMMatchData.Core.Save
                         int i = buf.AsSpan(at, scanEnd - at).IndexOf(a);
                         if (i < 0) break;
                         i += at;
-                        if (ListAround(buf, i, have, set) is { } l && (best == null || l.Known > best.Known))
+                        var found = ListAround(buf, i, have, set);
+                        if (found is { } f && !candidates.Any(x => x.Offset == consumed + f.Start))
+                            candidates.Add((consumed + f.Start, f.Count, f.Known));
+                        if (found is { } l && (best == null || l.Known > best.Known || l.Known == best.Known && l.Count < best.Players.Count))
                         {
                             best = new SaveSquadList { Known = l.Known, Offset = consumed + l.Start };
                             for (int e = 0; e < l.Count; e++) best.Players.Add((BitConverter.ToUInt32(buf, l.Start + 4 + 4 * e), 0));
-                            int from = Math.Max(0, l.Start - AroundBytes / 2), to = Math.Min(have, l.Start + AroundBytes / 2);
+                            int from = Math.Max(0, l.Start - AroundBefore), to = Math.Min(have, l.Start + AroundAfter);
                             best.Around = buf.AsSpan(from, to - from).ToArray();
                         }
                         at = i + 1;
@@ -114,6 +124,7 @@ namespace FMMatchData.Core.Save
                 have = Keep;
             }
             if (best == null) return null;
+            best.Candidates = candidates;
             best.Players = best.Players.Select(p => (p.Dref, ours.TryGetValue(p.Dref, out var f) ? f : fmIds.TryGetValue(p.Dref, out var g) ? g : 0)).ToList();
             return best;
         }

@@ -883,6 +883,7 @@ namespace FMMatchData
             var (added, missing) = Core.Save.SaveSquad.Compare(r.Squad, stored);
             Plugin.Log.LogInfo($"[save] squad from the save: {r.Squad.Players.Count} players ({r.Squad.Known} played this season, {r.Squad.Players.Count(p => p.FmId == 0)} without an FM id) at game_db {r.Squad.Offset} — "
                 + $"{added.Count} not in the Tracker's squad ({string.Join(", ", added.Take(12))}), {missing.Count} of the Tracker's not in the save's ({string.Join(", ", missing.Take(12).Select(p => p.Name))})");
+            Plugin.Log.LogInfo("[save] squad lists in game_db (offset × players, ours): " + string.Join(", ", r.Squad.Candidates.Select(c => $"{c.Offset} × {c.Count} ({c.Known})")));
             try
             {
                 if (r.Squad.Around == null) return;
