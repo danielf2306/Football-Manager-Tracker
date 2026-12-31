@@ -252,6 +252,9 @@ namespace FMMatchData
             }) { IsBackground = true, Name = "FMMatchData pictures" }.Start();
         }
 
+        /// <summary>A player's picture by FM id — for a list that isn't the Tracker's page (the head-to-head panel).</summary>
+        public static string? FaceFile(long? fmId) => fmId is long id ? Images.Face(id) : null;
+
         /// <summary>The crest file of a club by the name the web app keeps it under (its learnt / known FM id first), or null.</summary>
         public static string? CrestFile(string club) => Images.Crest(club, IdOf(club));
 
@@ -1177,11 +1180,11 @@ namespace FMMatchData
             lock (Gate) return Fixtures.Next(History, save.Key, gameDate ?? LastGameDay);
         }
 
-        public static PanelPair BuildPanel(string club, string opponent, string? venue, string? gameDate)
+        public static PanelPair BuildPanel(string club, string opponent, string? venue, string? gameDate, string? competition = null)
         {
             // Before a new career's first match no save fits yet: this save's view is empty.
             var save = SaveFor(club, gameDate, create: false);
-            lock (Gate) return PanelBuilder.Build(History, Real, save?.Key ?? "", club, opponent, venue, gameDate);
+            lock (Gate) return PanelBuilder.Build(History, Real, save?.Key ?? "", club, opponent, venue, gameDate, competition);
         }
     }
 }

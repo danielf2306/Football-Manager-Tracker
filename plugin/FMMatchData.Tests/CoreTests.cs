@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using FMMatchData.Core;
+using FMMatchData.Core.Screens;
 using Xunit;
 
 public class ClubKeyTests
@@ -151,8 +152,10 @@ public class PanelTests
         var pair = PanelBuilder.Build(Sample(), real, "s27", "Maccabi Haifa", "Hapoel Haifa", "home", "2026-11-10");
 
         Assert.Equal("Maccabi Haifa vs Hapoel Haifa", pair.ThisSave.Title);
-        Assert.Equal("Head to head", pair.ThisSave.Sections[0].Title);
-        Assert.Equal("Played 1 · W1 D0 L0", pair.ThisSave.Sections[0].Rows[0].Text);
+        // This save, both clubs' form, the real record, the two win rates, the forecast — then the players.
+        Assert.Equal(new[] { "This save · 1 meeting", "Form · last five", "Real world · all-time", "Your win rate and the real one", "Forecast", "Your best vs Hapoel Haifa" },
+            pair.ThisSave.Sections.Select(s => s.Title));
+        Assert.Equal(new[] { "1", "0", "0", "1–0" }, pair.ThisSave.Sections[0].Tiles.Select(t => t.Value));
         Assert.NotNull(pair.ThisSave.Forecast);
         // 174 real + the 3 FM meetings across both saves.
         Assert.Equal(177, pair.ThisSave.Real!.Combined!.Played);
@@ -161,12 +164,12 @@ public class PanelTests
         var all = pair.AllSaves;
         Assert.Null(all.Forecast);
         Assert.Equal("Maccabi Haifa across 2 saves · FM Match Data", all.Subtitle);
-        Assert.Equal(new[] { "All saves", "Save by save", "Best and worst", "Your scorers vs Hapoel Haifa", "Their scorers vs you", "Latest meetings" },
+        Assert.Equal(new[] { "All saves", "Save by save", "Real world · all-time", "FM win rate and the real one", "Best and worst", "Your scorers vs Hapoel Haifa", "Their scorers vs you", "Latest meetings" },
             all.Sections.Select(s => s.Title));
         Assert.Equal("Played 3 · W2 D0 L1", all.Sections[0].Rows[0].Text);
         Assert.Equal("FM26 · Played 2 · W1 D0 L1", all.Sections[0].Rows[2].Text);
-        Assert.Equal("Ratner · in 2 saves", all.Sections[3].Rows[0].Text);
-        Assert.Equal("Hugi", all.Sections[4].Rows[0].Text);
+        Assert.Equal(("Ratner", "in 2 saves"), (all.Sections[5].Rows[0].Text, all.Sections[5].Rows[0].Sub));
+        Assert.Equal("Hugi", all.Sections[6].Rows[0].Text);
     }
 
     [Fact]
@@ -176,6 +179,96 @@ public class PanelTests
         Assert.Equal("First meeting with Hapoel Jerusalem in this save", pair.ThisSave.Sections[0].Rows[0].Text);
         Assert.Null(pair.ThisSave.Real);
         Assert.Equal("Maccabi Haifa has never played Hapoel Jerusalem in any save", pair.AllSaves.Sections[0].Rows[0].Text);
+
+        // Unknown is a dash and a sentence, never a zero.
+        var rates = pair.ThisSave.Sections.Single(s => s.Title == "Your win rate and the real one");
+        Assert.All(rates.Rows, r => Assert.Equal("—", r.Value));
+        Assert.Equal("No real-world record against Hapoel Jerusalem is stored", pair.ThisSave.Sections[2].Rows[0].Text);
+        Assert.Empty(pair.ThisSave.Sections[0].Tiles);
+        Assert.Empty(pair.ThisSave.Sections[2].Tiles);
+        Assert.Null(pair.ThisSave.Forecast);
+        Assert.StartsWith("None yet", pair.ThisSave.Sections[4].Rows[0].Text);
+    }
+
+    private static PanelSection Of(PanelModel m, string title) => m.Sections.Single(s => s.Title.StartsWith(title));
+
+    [Fact]
+    public void HeaderNamesTheFixtureFromTheScheduleHomeClubFirst()
+    {
+        var h = Sample();
+        h.Fixtures.Add(new StoredFixture { SaveKey = "s27", Date = "2026-11-14", Opponent = "Hapoel Haifa", Venue = "away", Competition = "Ligat Ha'Al", Kickoff = "20:00" });
+        PanelFixture F(string opp, string? venue, string? comp) => PanelBuilder.Build(h, new RealRecord[0], "s27", "Maccabi Haifa", opp, venue, "2026-11-10", comp).ThisSave.Fixture;
+
+        var f = F("Hapoel Haifa", "away", null);
+        Assert.Equal(("Hapoel Haifa", "Maccabi Haifa"), (f.Home, f.Away));
+        Assert.Equal(new[] { "Ligat Ha'Al", "14 Nov 2026 · 20:00", "Away" }, f.Meta);
+        // Another competition or venue is another match: its date isn't borrowed.
+        Assert.Equal(new[] { "State Cup", "Match date not read yet", "Away" }, F("Hapoel Haifa", "away", "State Cup").Meta);
+        Assert.Equal(new[] { "Competition not read yet", "Match date not read yet", "Home" }, F("Hapoel Haifa", "home", null).Meta);
+        // Nobody named yet.
+        f = F("", "", null);
+        Assert.Equal(("Maccabi Haifa", PanelBuilder.NoOpponent), (f.Home, f.Away));
+        Assert.Equal("Venue not read yet", f.Meta[2]);
+    }
+
+    [Fact]
+    public void FormSaysWhatIsKnownOfEachClub()
+    {
+        var h = Sample();
+        PanelSection Form(string opp) => Of(PanelBuilder.Build(h, new RealRecord[0], "s27", "Maccabi Haifa", opp, "away", "2026-11-10").ThisSave, "Form");
+        var form = Form("Hapoel Haifa");
+        // Away: them first. Their results are never read, so they are said to be missing.
+        Assert.Equal(new[] { "Hapoel Haifa", "Maccabi Haifa" }, form.Rows.Select(r => r.Text));
+        Assert.Equal(new[] { "", "WW" }, form.Rows.Select(r => r.Form));
+        Assert.Equal("not in a league table read this season · their last five results aren't read", form.Rows[0].Sub);
+        Assert.Equal("3.00 points per game over 2 matches, all competitions", form.Rows[1].Sub);
+        Assert.Equal("your 2 matches of 2 this season · to 20 Sep 2026", form.Source);
+
+        h.Tables.Add(new StoredTable
+        {
+            SaveKey = "s27", Season = "2026/27", Competition = "Ligat Ha'Al", Played = 9,
+            Rows = { new TableRowDto { Position = 2, Team = "Maccabi Haifa", Played = 9, Won = 6, Drawn = 1, Points = 19 }, new TableRowDto { Position = 4, Team = "Hapoel Haifa", Played = 9, Won = 5 } },
+        });
+        form = Form("Hapoel Haifa");
+        Assert.Equal("2nd in Ligat Ha'Al · 2.11 points per game over 9", form.Rows[1].Sub);
+        // Five wins and no points: the column wasn't read, which is not nought.
+        Assert.StartsWith("4th in Ligat Ha'Al · 9 played, points not read", form.Rows[0].Sub);
+    }
+
+    [Fact]
+    public void EachRecordKeepsItsOwnScope()
+    {
+        var real = new[] { new RealRecord { TeamName = "Maccabi Haifa", Opponent = "Hapoel Haifa", Wins = 84, Draws = 44, Losses = 46, GoalsFor = 270, GoalsAgainst = 188, Scope = "all competitions", AsOf = "2026-11-06", Confidence = "medium", SourceNote = "season pages" } };
+        var m = PanelBuilder.Build(Sample(), real, "s27", "Maccabi Haifa", "Hapoel Haifa", "home", "2026-11-10").ThisSave;
+
+        var world = Of(m, "Real world");
+        Assert.Equal(new[] { "174", "84", "44", "46" }, world.Tiles.Select(t => t.Value));
+        Assert.Equal(new[] { "All competitions · goals 270–188", "48%", "25%", "27%" }, world.Tiles.Select(t => t.Sub));
+        Assert.EndsWith("as of 6 Nov 2026", world.Source);
+        Assert.Equal("medium confidence · season pages", world.Note);
+        Assert.Equal("177 games (174 real, 3 in FM) · W86 D44 L47 · 276–190", world.Rows[0].Sub);
+
+        var rates = Of(m, "Your win rate");
+        Assert.Equal(new[] { ("100%", "this save, 1 meeting"), ("67%", "3 meetings in 2 saves"), ("48%", "all-time record · 174 meetings · as of 6 Nov 2026") }, rates.Rows.Select(r => (r.Value!, r.Sub!)));
+
+        // The forecast names what it was worked out from, and that the real record isn't in it.
+        var forecast = Of(m, "Forecast");
+        Assert.StartsWith("Based on: Our 2 matches this season", forecast.Note);
+        Assert.Contains("real-world record isn't part of it", forecast.Note);
+
+        var meeting = m.Sections[0].Rows[^1];
+        Assert.Equal(("Hapoel Haifa", "0–1", "Maccabi Haifa", "W", "Toto Cup · 10 Aug 2026"), (meeting.Home, meeting.Score, meeting.Away, meeting.Value, meeting.Sub));
+    }
+
+    [Fact]
+    public void AnUnnamedOpponentHidesNothingElse()
+    {
+        var m = PanelBuilder.Build(Sample(), new RealRecord[0], "s27", "Maccabi Haifa", "", "", "2026-11-10").ThisSave;
+        Assert.Contains("hasn't named the next opponent", m.Sections[0].Rows[0].Text);
+        Assert.Equal("WW", Of(m, "Form").Rows[0].Form);
+        Assert.Equal(PanelBuilder.NoOpponent, Of(m, "Form").Rows[1].Text);
+        Assert.Contains("until FM names the opponent", Of(m, "Real world").Rows[0].Text);
+        Assert.Null(Of(m, "Your win rate").Rows[0].Value);
     }
 
     [Fact]

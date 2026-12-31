@@ -2027,6 +2027,18 @@ insensitive key) — so the card, team page and report all find the meetings.
   one other club (`OnlyName`). Remembered names hold in every save, and say so.
   An empty section says what that means and how a row gets there. Checked offline
   only.
+- **The Head to Head panel's cards** (FM Match Data 0.38.2, drawing only):
+  `HeadToHead.cs` keeps the button, the screen checks and open / close;
+  `HeadToHeadView.cs` draws, in the Tracker's plum, one card per
+  `PanelSection` of `Core/Panel.cs` in the model's order: this save's meetings,
+  form, the real record, the win rates, the forecast, then the players. Every
+  card says what it counts (`Source` / `Note`); what isn't known is a sentence
+  or "—", never 0. The opponent's last five results are never read — only their
+  league row — and the card says so. The header's date comes only from the
+  stored fixture against that club, venue and competition (`FixtureOf`), and a
+  competition FM named for another opponent isn't shown (`_competitionOf`).
+  The forecast names its `Basis`; the real record isn't part of it. Checked
+  offline only.
 - **Linked club names in the panels** (FM Match Data 0.34.13 / Bridge 0.14.5):
   FM binds `Human/Team/Name` as `\u0001<blob>\u0002<name>\u0001`, and the
   head-to-head panel's title showed the whole blob ("¤BAAAA…=¤MACCABI HAIFA¤
