@@ -12,6 +12,8 @@ namespace FMMatchData.Core.Save
         public string Date = "";
         public string? Competition;
         public bool Friendly;
+        /// <summary>The stage FM names ("Semi Final"), or null (0.38.0).</summary>
+        public string? Stage;
     }
 
     /// <summary>A league table worked out from the save, or why it couldn't be.</summary>
@@ -44,7 +46,7 @@ namespace FMMatchData.Core.Save
                 var clubs = SaveMatchFrames.Clubs(f);
                 if (clubs.Count < 2) continue;
                 var brief = SaveMatchFrames.Brief(f, clubs);
-                list.Add(new SaveFrameHead { HomeRow = brief.HomeRow, AwayRow = brief.AwayRow, Date = brief.Date, Competition = brief.Competition, Friendly = brief.Friendly });
+                list.Add(new SaveFrameHead { HomeRow = brief.HomeRow, AwayRow = brief.AwayRow, Date = brief.Date, Competition = brief.Competition, Friendly = brief.Friendly, Stage = brief.Stage });
             }
             return list;
         }

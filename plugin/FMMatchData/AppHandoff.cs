@@ -123,7 +123,7 @@ namespace FMMatchData
         /// the save's matches: `{source: "save", matches: [], table}` (server: normalizeSaveTable →
         /// importTableScreen). The eventId is the table's content, so the same table goes once.
         /// </summary>
-        internal static bool PublishSaveTable(string competition, string? date, IReadOnlyList<Core.Screens.TableRowDto> rows)
+        internal static bool PublishSaveTable(string competition, string? date, IReadOnlyList<Core.Screens.TableRowDto> rows, string? group = null)
         {
             try
             {
@@ -133,11 +133,11 @@ namespace FMMatchData
                     ["position"] = r.Position, ["team"] = r.Team, ["played"] = r.Played, ["won"] = r.Won, ["drawn"] = r.Drawn,
                     ["lost"] = r.Lost, ["goalsFor"] = r.GoalsFor, ["goalsAgainst"] = r.GoalsAgainst, ["points"] = r.Points,
                 }).ToList();
-                var id = "save-table-" + Hash(rows.Select(r => $"{r.Position}|{r.Team}|{r.Played}|{r.GoalsFor}|{r.GoalsAgainst}|{r.Points}").Prepend(competition).ToList()).ToString("x16");
+                var id = "save-table-" + Hash(rows.Select(r => $"{r.Position}|{r.Team}|{r.Played}|{r.GoalsFor}|{r.GoalsAgainst}|{r.Points}").Prepend(group != null ? competition + "|" + group : competition).ToList()).ToString("x16");
                 q.Enqueue(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
                 {
                     ["eventId"] = id, ["source"] = "save", ["matches"] = new List<object>(),
-                    ["table"] = new Dictionary<string, object?> { ["competition"] = competition, ["date"] = date, ["rows"] = wireRows },
+                    ["table"] = new Dictionary<string, object?> { ["competition"] = competition, ["group"] = group, ["date"] = date, ["rows"] = wireRows },
                 }));
                 return true;
             }
@@ -155,6 +155,24 @@ namespace FMMatchData
                 q.Enqueue(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
                 {
                     ["eventId"] = id, ["source"] = "save", ["matches"] = new List<object>(), ["players"] = players,
+                }));
+                return true;
+            }
+            catch (Exception e) { Failed(e); return false; }
+        }
+
+        /// <summary>A cup's knockout round, from the save (0.38.0): {source: "save", knockout: {competition, stage, date, ties}}, taken as a round screen.</summary>
+        internal static bool PublishSaveRound(Core.Screens.KnockoutRound round, string? date)
+        {
+            try
+            {
+                if (AppDomain.CurrentDomain.GetData(SaveSlot) is not ConcurrentQueue<string> q) return false;
+                var id = "save-round-" + Hash(round.Ties.Select(t => $"{t.Home}|{t.Away}|{t.HomeScore}|{t.AwayScore}|{t.AggregateHome}|{t.AggregateAway}|{t.Winner}")
+                    .Prepend($"{round.Competition}|{round.Stage}|{Core.Store.SeasonOf(date)}").ToList()).ToString("x16");
+                q.Enqueue(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+                {
+                    ["eventId"] = id, ["source"] = "save", ["matches"] = new List<object>(),
+                    ["knockout"] = new Dictionary<string, object?> { ["competition"] = round.Competition, ["stage"] = round.Stage, ["date"] = date, ["ties"] = round.Ties },
                 }));
                 return true;
             }

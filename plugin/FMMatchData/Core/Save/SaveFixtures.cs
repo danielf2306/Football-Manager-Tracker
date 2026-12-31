@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace FMMatchData.Core.Save
 {
@@ -34,6 +35,8 @@ namespace FMMatchData.Core.Save
         public bool ExtraTime;
         public int? HomePens, AwayPens;
         public int? Attendance;
+        /// <summary>FM's id of the competition's stage (a cup round, a group stage, a league), 0 = not read (0.38.0).</summary>
+        public int StageId;
         public List<SaveGoal> Goals = new();
         public bool Played => HomeGoals != null && AwayGoals != null;
     }
@@ -44,7 +47,8 @@ namespace FMMatchData.Core.Save
     /// before them sit "01 1f &lt;4 bytes&gt;", the score (home: full time, after extra time, pens, ?;
     /// away the same; ff = none), the attendance, a second count, 4 bytes, the number of goal rows
     /// and 16 bytes per goal: scorer, assister (ffffffff = none), the clock (¼ s), side, kind,
-    /// minute, minutes added. Checked against the user's whole 2026/27 season (85 of 86 goals to the
+    /// minute, minutes added. The 12 bytes between the goals and the head hold "1f &lt;u32 stage id&gt;":
+    /// every fixture of one cup round, group stage or league carries the same one (0.38.0). Checked against the user's whole 2026/27 season (85 of 86 goals to the
     /// minute — FM's own report showed the 86th a minute later).
     /// </summary>
     public static class SaveFixtures
@@ -57,6 +61,37 @@ namespace FMMatchData.Core.Save
             var doy = dayWord & 0x1FF;
             if (year < 2000 || year > 2100 || doy < 1 || doy > 366) return null;
             return new DateTime(year, 1, 1).AddDays(doy - 1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
+
+        private static int StageOf(byte[] b, int head) =>
+            head >= RecordGap && b[head - RecordGap] == 0x1F && BitConverter.ToUInt32(b, head - RecordGap + 1) is > 0 and < 1_000_000 and var id ? (int)id : 0;
+
+        /// <summary>
+        /// Every fixture of these stages since a day, any club's (0.38.0 — whole cup rounds and groups).
+        /// One a pair of clubs has twice at the same ground (moved to another day) is kept once: the played
+        /// one, else the later.
+        /// </summary>
+        public static Dictionary<int, List<SaveFixture>> ByStage(byte[] b, ICollection<int> stages, string since)
+        {
+            var found = new Dictionary<(int, int, int), SaveFixture>();
+            if (stages.Count == 0) return new Dictionary<int, List<SaveFixture>>();
+            for (int at = RecordGap; at + 17 <= b.Length; at++)
+            {
+                if (b[at + 4] != 0xFF || b[at + 6] != 0 || b[at + 11] != 0xFF) continue;
+                var stage = StageOf(b, at);
+                if (stage == 0 || !stages.Contains(stage)) continue;
+                var date = Ymd(BitConverter.ToUInt16(b, at + 13), BitConverter.ToUInt16(b, at + 15));
+                if (date == null || string.CompareOrdinal(date, since) < 0) continue;
+                int home = (int)BitConverter.ToUInt32(b, at), away = (int)BitConverter.ToUInt32(b, at + 7);
+                if (home <= 0 || away <= 0 || home == away) continue;
+                var f = new SaveFixture { HomeRow = home, AwayRow = away, Date = date, StageId = stage };
+                ReadRecord(b, at, f);
+                var key = (stage, home, away);
+                if (found.TryGetValue(key, out var had) && (had.Played && !f.Played || had.Played == f.Played && string.CompareOrdinal(had.Date, f.Date) >= 0)) continue;
+                found[key] = f;
+            }
+            return found.Values.GroupBy(f => f.StageId)
+                .ToDictionary(g => g.Key, g => g.OrderBy(f => f.Date, StringComparer.Ordinal).ThenBy(f => f.HomeRow).ToList());
         }
 
         /// <summary>Every fixture of a club (its database row) in fix_man, in date order.</summary>
@@ -91,7 +126,7 @@ namespace FMMatchData.Core.Save
                 if (date == null) continue;
                 var key = ((int)BitConverter.ToUInt32(b, at), (int)BitConverter.ToUInt32(b, at + 7), date);
                 if (!wanted.Contains(key) || (found.TryGetValue(key, out var had) && had.Played)) continue;
-                var f = new SaveFixture { HomeRow = key.Item1, AwayRow = key.Item2, Date = date };
+                var f = new SaveFixture { HomeRow = key.Item1, AwayRow = key.Item2, Date = date, StageId = StageOf(b, at) };
                 ReadRecord(b, at, f);
                 found[key] = f;
             }
@@ -103,7 +138,7 @@ namespace FMMatchData.Core.Save
             if (found.ContainsKey(key) || head + 17 > b.Length) return;
             var date = Ymd(BitConverter.ToUInt16(b, head + 13), BitConverter.ToUInt16(b, head + 15));
             if (date == null) return;
-            var f = new SaveFixture { HomeRow = (int)BitConverter.ToUInt32(b, head), AwayRow = (int)BitConverter.ToUInt32(b, head + 7), Date = date };
+            var f = new SaveFixture { HomeRow = (int)BitConverter.ToUInt32(b, head), AwayRow = (int)BitConverter.ToUInt32(b, head + 7), Date = date, StageId = StageOf(b, head) };
             ReadRecord(b, head, f);
             found[key] = f;
         }

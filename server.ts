@@ -54,7 +54,7 @@ import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from '
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
 import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles, exportSquads } from './src/offlineExport.ts';
-import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveSchedule, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
+import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveSchedule, normalizeSaveRound, SAVE_OUR_GROUP, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
 import { COMPETITION_NAME_MAP, canonicalCompetition, isFriendlyCompetition } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
@@ -12193,6 +12193,20 @@ pluginRouter.post('/matches', async (req, res) => {
       const out = await importTableScreen({ ...target, seasonId }, got.table as any, String(req.body.eventId ?? ''));
       return res.json({ ...out, source: 'save' });
     }
+    // FM Match Data 0.38.0: a cup's knockout round, worked out from the save — taken as a
+    // round screen read, into the season its game date falls in.
+    if (req.body?.knockout && !(Array.isArray(req.body?.matches) && req.body.matches.length > 0)) {
+      const got = normalizeSaveRound(req.body.knockout);
+      if (!got) return res.status(400).json({ error: 'knockout: a competition, a stage and named ties are required' });
+      let seasonId = target.seasonId;
+      if (got.date) {
+        const pick = seasonForDate(got.date, await saveSeasonSpans(target.seasonId), target.seasonId);
+        if (pick.seasonId == null) return res.json({ kind: 'knockout', status: 'skipped', reason: `no season for ${got.date}` });
+        seasonId = pick.seasonId;
+      }
+      const out = await importKnockoutScreen({ ...target, seasonId }, got.round, String(req.body.eventId ?? ''));
+      return res.json({ ...out, source: 'save' });
+    }
     // FM Match Data 0.37.3: the club's next matches, read from the save — taken as a
     // schedule read, into the season of its game date.
     if (req.body?.schedule && !(Array.isArray(req.body?.matches) && req.body.matches.length > 0)) {
@@ -12643,6 +12657,16 @@ async function importCupGroupTable(target: PluginTarget, table: LeagueTable, com
     for (const o of old) {
       await tx.run('DELETE FROM league_table_entries WHERE snapshot_id = ?', o.id);
       await tx.run('DELETE FROM league_table_snapshots WHERE id = ?', o.id);
+    }
+    // The same clubs under "Our group" — the save's name for it until FM's screen gave this one.
+    if (group !== SAVE_OUR_GROUP) {
+      const clubs = new Set(table.rows.map((x) => normalizeClubName(x.team)));
+      for (const o of await tx.all('SELECT id FROM league_table_snapshots WHERE season_id = ? AND competition = ? AND label = ?', target.seasonId, competition, SAVE_OUR_GROUP) as any[]) {
+        const had = await tx.all('SELECT team_name FROM league_table_entries WHERE snapshot_id = ?', o.id) as any[];
+        if (had.length !== clubs.size || !had.every((x) => clubs.has(x.team_name))) continue;
+        await tx.run('DELETE FROM league_table_entries WHERE snapshot_id = ?', o.id);
+        await tx.run('DELETE FROM league_table_snapshots WHERE id = ?', o.id);
+      }
     }
     const r = await tx.run(
       'INSERT INTO league_table_snapshots (season_id, matches_played_at_upload, label, competition) VALUES (?, ?, ?, ?)',

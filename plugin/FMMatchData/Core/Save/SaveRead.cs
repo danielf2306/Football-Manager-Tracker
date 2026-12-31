@@ -74,6 +74,8 @@ namespace FMMatchData.Core.Save
         public string UpcomingNote = "";
         /// <summary>Our matchday players' own details (0.38.0): birth date, nations, height.</summary>
         public List<SavePlayerDetail> Details = new();
+        /// <summary>The cups and European competitions we play in (0.38.0), or null when they couldn't be read.</summary>
+        public SaveCupsRead? Cups;
         public string? Error;
         public long Millis;
         public bool Ok => Error == null;
@@ -110,12 +112,15 @@ namespace FMMatchData.Core.Save
                 var cfg = save.Has("match_stats_cfg") ? save.Read("match_stats_cfg") : null;
                 var frames = cfg != null ? SaveMatchFrames.Of(cfg, clubRow) : new List<SaveMatchFrame>();
                 if (cfg != null) r.League = LeagueOf(cfg, fixMan, clubRow, since, clubName);
+                var heads = new List<SaveFrameHead>();
                 try
                 {
-                    var heads = cfg != null ? SaveLeague.Heads(cfg) : new List<SaveFrameHead>();
+                    if (cfg != null) heads = SaveLeague.Heads(cfg);
                     r.Upcoming = SaveSchedule.Upcoming(SaveFixtures.Of(fixMan, clubRow), heads, clubRow, today, clubName, out r.UpcomingNote);
                 }
                 catch (Exception e) { r.UpcomingNote = "couldn't be read: " + (e.InnerException ?? e).Message; }
+                try { if (cfg != null) r.Cups = SaveCups.Read(heads, fixMan, clubRow, since, clubName); }
+                catch (Exception e) { r.Cups = new SaveCupsRead { Notes = { "couldn't be read: " + (e.InnerException ?? e).Message } }; }
                 if (save.Has("injury_manager")) InjuriesOf(r, save.Read("injury_manager"), frames, clubRow, today);
                 List<SaveTeamStatLine> stats = new();
                 if (teamStats && save.Has("game_db")) { using var s = save.Open("game_db"); stats = SaveTeamStats.Scan(s, clubRow, since); }
