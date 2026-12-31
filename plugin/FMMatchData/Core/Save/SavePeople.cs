@@ -38,9 +38,11 @@ namespace FMMatchData.Core.Save
                 bool zeros = true;
                 for (int z = 16; z < 22; z++) if (b[d + z] != 0) { zeros = false; break; }
                 if (!zeros) continue;
-                var date = SaveFixtures.Ymd(BitConverter.ToUInt16(b, d), BitConverter.ToUInt16(b, d + 2));
                 var year = BitConverter.ToUInt16(b, d + 2);
-                if (date == null || year < 1940 || year > 2030) continue;
+                var doy = BitConverter.ToUInt16(b, d) & 0x1FF;
+                // A birth year (SaveFixtures.Ymd only takes a fixture's, 2000 on).
+                if (year < 1940 || year > 2030 || doy < 1 || doy > (DateTime.IsLeapYear(year) ? 366 : 365)) continue;
+                var date = new DateTime(year, 1, 1).AddDays(doy - 1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
                 // The full name before it: "<u32: ffffffff, or a number> 00 <u32 n> <n bytes>".
                 string? full = null;
                 bool framed = false;
