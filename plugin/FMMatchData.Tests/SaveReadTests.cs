@@ -649,3 +649,65 @@ public class SaveShootoutAndScheduleTests
         Assert.Equal("Ligat Ha'Al", s.Fixtures[1].Competition);
     }
 }
+
+public class SavePeopleTests
+{
+    private static byte[] Window(string name) => File.ReadAllBytes(Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData.Tests", "fixtures", "save", name));
+
+    private static SavePersonDetails? Read(string file, int fmId)
+    {
+        var b = Window(file);
+        for (int i = 0; i + 20 < b.Length; i++)
+            if (SaveSquad.PersonAt(b, i, b.Length) is { } p && p.FmId == fmId) return SavePeople.DetailsBefore(b, i, 0);
+        return null;
+    }
+
+    [Fact]
+    public void BirthDateNationAndFullNameComeFromThePersonRecord()
+    {
+        var glazer = Read("person-glazer.bin", 42058059)!;
+        Assert.Equal("1996-03-11", glazer.BirthDate);
+        Assert.Null(glazer.FullName);
+        Assert.Equal(149, glazer.Nation);
+
+        var zemura = Read("person-zemura.bin", 29164969)!;
+        Assert.Equal("1999-11-14", zemura.BirthDate);
+        Assert.Equal("Jordan Bhekithemba Zemura", zemura.FullName);
+        Assert.Equal(50, zemura.Nation);
+
+        // Lavi's name frame starts with a number, not ffffffff.
+        var lavi = Read("person-lavi.bin", 42058467)!;
+        Assert.Equal("1996-08-25", lavi.BirthDate);
+        Assert.Equal(149, lavi.Nation);
+    }
+
+    [Fact]
+    public void ProfilesAreFilledOnlyWhereEmptyAndNationsAreNamedFromKnownProfiles()
+    {
+        var h = new History();
+        h.Players.Add(new PlayerProfile { Name = "Glazer", FmId = 42058059, Nation = "Israel" });
+        h.Players.Add(new PlayerProfile { Name = "Neta Lavi", FmId = 42058467, BirthDate = "1996-08-26" });
+        var m = new StoredMatch { SaveKey = "s", Date = "2027-08-20" };
+        m.Players.Add(new StoredPlayer { Name = "Zemura", FmId = 29164969 });
+        h.Matches.Add(m);
+        var people = new[]
+        {
+            new SavePersonDetails { FmId = 42058059, BirthDate = "1996-03-11", Nation = 149 },
+            new SavePersonDetails { FmId = 42058467, BirthDate = "1996-08-25", Nation = 149 },
+            new SavePersonDetails { FmId = 29164969, BirthDate = "1999-11-14", FullName = "Jordan Bhekithemba Zemura", Nation = 50 },
+            new SavePersonDetails { FmId = 2000999999, BirthDate = "2007-01-01", Nation = 149 },
+        };
+        var (r, changed) = SavePeople.Fill(h, "s", people, new Dictionary<int, string>());
+        Assert.Equal("done", r.Status);
+        Assert.Equal("1996-03-11", h.Players.Single(p => p.FmId == 42058059).BirthDate);
+        Assert.Equal("1996-08-26", h.Players.Single(p => p.FmId == 42058467).BirthDate);   // what was there stays
+        Assert.Equal("Israel", h.Players.Single(p => p.FmId == 42058467).Nation);         // row 149 = Israel, from Glazer
+        var z = h.Players.Single(p => p.FmId == 29164969);
+        Assert.Equal("Zemura", z.Name);
+        Assert.Equal("Jordan Bhekithemba Zemura", z.FullName);
+        Assert.Null(z.Nation);                                                            // row 50 isn't named yet
+        Assert.DoesNotContain(h.Players, p => p.FmId == 2000999999);                      // nobody names him
+        Assert.Contains("1 with no name yet", r.Log);
+        Assert.Equal("unchanged", SavePeople.Fill(h, "s", people, new Dictionary<int, string>()).Result.Status);
+    }
+}

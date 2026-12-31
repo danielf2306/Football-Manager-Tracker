@@ -1670,6 +1670,27 @@ insensitive key) — so the card, team page and report all find the meetings.
   `people-research.bat`) searches every block, game_db included, for known
   players' FM ids (u32) and zips ±2 KB around each place + the small blocks
   whole (`injury_manager` …) as "<save> - people.zip" for the research.
+  **Players' details from the save** (FM Match Data 0.37.4, `Core/Save/SavePeople`):
+  a person's record in game_db carries, 330–620 bytes before its player part
+  (`SaveSquad.PersonAt`), "<u32> 00 <u32 n> <n bytes: full name, UTF-8 — n is 0
+  when FM keeps none> <u16 day word> <u16 year> <5 bytes> 00 00 00 03 01 <u16
+  nation row> 00×6" (learnt on the user's 2027/28 save: 23 players, every birth
+  date equal to the app's; fixtures `fixtures/save/person-{glazer,zemura,lavi}.bin`).
+  `SaveSquad.Scan` keeps 2 KB more of each chunk and reads it for the squad list's
+  players and our match-frame players (`DetailsBefore`, the nearest such block
+  before the head). The nation's NAME isn't there: a row is named from the profiles
+  read on FM's screens (`NationNames` — one name among its players, else none).
+  `SavePeople.Fill` fills `history.players` FILL-ONLY (birth date, full name,
+  nation, FM id; a profile added for a player the history names by that id) and
+  `AppHandoff.PublishSavePlayers` hands `{source: "save", matches: [], players:
+  [{fmId, birthDate, fullName, nation}]}` to the app (no Bridge change) →
+  `normalizeSavePlayers` / `savePlayerFill` (src/trackerFixes.ts): the players row
+  with that FM id (or alias; two rows → none) gets only what it lacks, and the
+  missing-birth-date alert is swept (inbox kind `player_profile`, "Players' details
+  from the save"). Positions aren't read (no fixed place found).
+  The Dashboard's next-match card (0.37.4) draws its faint pitch by colour alpha,
+  not element opacity — in FM an opacity layer in the clipped, rounded card hid
+  everything after it (the card showed only its heading).
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)

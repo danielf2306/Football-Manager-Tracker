@@ -606,6 +606,7 @@ namespace FMMatchData
                     if (r.Ok && save != null) ApplySaveInjuries(r, save, today);
                     if (r.Ok && save != null) NoteSaveSquad(r, save, today);
                     if (r.Ok && save != null) ApplySaveSchedule(r, save);
+                    if (r.Ok && save != null) NoteSavePeople(r, save);
                     if (r.Ok)
                     {
                         Plugin.Log.LogInfo($"[save] {file}: {r.Matches.Count} matches of {club} since {since} read in {r.Millis} ms — {r.Matches.Count(m => m.Stats != null)} with team numbers, {r.Matches.Count(m => m.Players.Count > 0)} with line-ups");
@@ -870,6 +871,33 @@ namespace FMMatchData
             Persist();
             foreach (var (title, body, tone) in res.Toasts) Toasts.Show(title, body + " · from the save", tone);
             NoteActivity("Injuries from the save", res.Log, "neg", "save");
+        }
+
+        /// <summary>
+        /// Players' details from the save (0.37.4): birth date, full name, nation — fill-only into the
+        /// profiles, then handed to the app (every player read, so the app fills what IT lacks).
+        /// </summary>
+        private static void NoteSavePeople(Core.Save.SaveReadResult r, SaveInfo save)
+        {
+            var people = r.Squad?.Details.Values.ToList();
+            if (people == null || people.Count == 0) { Plugin.Log.LogInfo("[save] players' details from the save: none read"); return; }
+            var lineupNames = new Dictionary<int, string>();
+            foreach (var m in r.Matches)
+                foreach (var p in m.Players)
+                    if (p.FmId > 0 && p.Name.Length > 0 && !lineupNames.ContainsKey(p.FmId)) lineupNames[p.FmId] = p.Name;
+            (StandingsResult Result, List<PlayerProfile> Changed) fill;
+            Dictionary<int, string> nations;
+            lock (Gate)
+            {
+                fill = Core.Save.SavePeople.Fill(History, save.Key, people, lineupNames);
+                nations = Core.Save.SavePeople.NationNames(History, people);
+            }
+            var toApp = AppHandoff.PublishSavePlayers(people, nations);
+            Plugin.Log.LogInfo("[save] players' details from the save → " + fill.Result.Log + (toApp ? " · handed to FMTrackerBridge for the app" : ""));
+            if (fill.Result.Status != "done") return;
+            Persist();
+            foreach (var (title, body, tone) in fill.Result.Toasts) Toasts.Show(title, body, tone);
+            NoteActivity("Players' details from the save", fill.Result.Log, "pos", "save");
         }
 
         /// <summary>
