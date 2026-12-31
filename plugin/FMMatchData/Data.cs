@@ -605,6 +605,7 @@ namespace FMMatchData
                     if (r.Ok && save != null) ApplySaveLeague(r.League, save, club, today);
                     if (r.Ok && save != null) ApplySaveInjuries(r, save, today);
                     if (r.Ok && save != null) NoteSaveSquad(r, save, today);
+                    if (r.Ok && save != null) ApplySaveSchedule(r, save);
                     if (r.Ok)
                     {
                         Plugin.Log.LogInfo($"[save] {file}: {r.Matches.Count} matches of {club} since {since} read in {r.Millis} ms — {r.Matches.Count(m => m.Stats != null)} with team numbers, {r.Matches.Count(m => m.Players.Count > 0)} with line-ups");
@@ -869,6 +870,28 @@ namespace FMMatchData
             Persist();
             foreach (var (title, body, tone) in res.Toasts) Toasts.Show(title, body + " · from the save", tone);
             NoteActivity("Injuries from the save", res.Log, "neg", "save");
+        }
+
+        /// <summary>
+        /// The next matches from the save (0.37.3): stored as a schedule read (Fixtures.Apply — the
+        /// window it names is replaced, a new next match pops up), then handed to the app.
+        /// </summary>
+        private static void ApplySaveSchedule(Core.Save.SaveReadResult r, SaveInfo save)
+        {
+            if (r.Upcoming == null) { Plugin.Log.LogInfo("[save] next matches from the save: none" + (r.UpcomingNote.Length > 0 ? $" ({r.UpcomingNote})" : "")); return; }
+            StandingsResult res;
+            lock (Gate)
+            {
+                Core.Save.SaveSchedule.KeepStored(r.Upcoming, History.Fixtures.Where(f => f.SaveKey == save.Key));
+                res = Fixtures.Apply(History, save.Key, r.Upcoming);
+            }
+            var toApp = AppHandoff.PublishSaveSchedule(r.Upcoming);
+            Plugin.Log.LogInfo($"[save] next matches from the save: {string.Join(", ", r.Upcoming.Fixtures.Select(f => $"{f.Date} {f.Opponent} ({f.Venue[0]})"))}"
+                + (r.UpcomingNote.Length > 0 ? $" — {r.UpcomingNote}" : "") + $" → {res.Log}{(toApp ? " · handed to FMTrackerBridge for the app" : "")}");
+            if (res.Status != "done") return;
+            Persist();
+            foreach (var (title, body, tone) in res.Toasts) Toasts.Show(title, body + " · from the save", tone);
+            NoteActivity("Next matches from the save", res.Log, "pos", "save");
         }
 
         /// <summary>

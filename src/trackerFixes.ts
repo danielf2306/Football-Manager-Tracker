@@ -276,3 +276,30 @@ export function normalizeSaveTable(raw: any): { table: { kind: 'league_table'; c
   const date = typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : null;
   return { table: { kind: 'league_table', competition: str(raw.competition) ?? null, stage: null, rows }, date };
 }
+
+/** A fixture already stored for the season (upcoming_fixtures). */
+export interface StoredUpcoming { match_date: string; opponent: string; competition: string | null; kickoff: string | null }
+
+/**
+ * FM Match Data 0.37.3: the club's next matches worked out from the save (fix_man) —
+ * `{ gameDate, fixtures: [{ date, opponent, venue, competition? }] }` — as a schedule
+ * read (importScheduleScreen). The save names no kick-off and not always the competition:
+ * a fixture already stored for that day against that club keeps its own.
+ */
+export function normalizeSaveSchedule(raw: any, stored: StoredUpcoming[] = []): { kind: 'schedule'; gameDate: string | null; fixtures: Array<{ date: string; opponent: string; venue: 'home' | 'away' | 'neutral'; competition: string | null; kickoff: string | null; played: false; result: null }> } | null {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.fixtures)) return null;
+  const day = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+  const gameDate = day(raw.gameDate);
+  const fixtures = [];
+  for (const f of raw.fixtures.slice(0, 20)) {
+    const date = day(f?.date);
+    const opponent = str(f?.opponent);
+    if (!date || !opponent || /^club #\d+$/i.test(opponent)) continue;
+    if (gameDate && date < gameDate) continue;
+    const venue = f?.venue === 'away' ? 'away' : f?.venue === 'neutral' ? 'neutral' : 'home';
+    const had = stored.find((s) => s.match_date === date && normalizeClubKey(s.opponent) === normalizeClubKey(opponent));
+    fixtures.push({ date, opponent, venue, competition: str(f?.competition) ?? had?.competition ?? null, kickoff: had?.kickoff ?? null, played: false as const, result: null });
+  }
+  fixtures.sort((a, b) => a.date.localeCompare(b.date));
+  return fixtures.length ? { kind: 'schedule', gameDate, fixtures } : null;
+}

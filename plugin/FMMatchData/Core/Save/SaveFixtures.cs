@@ -16,7 +16,11 @@ namespace FMMatchData.Core.Save
         public int Kind;
         /// <summary>As FM shows it: the minute plus the minutes added (45+3 → 48).</summary>
         public int Minute;
-        public bool Counts => Kind != 3;
+        /// <summary>The clock (¼ s) — orders the rows.</summary>
+        public uint Clock;
+        /// <summary>A kick of the penalty shootout (0.37.3) — never a goal of the match.</summary>
+        public bool Shootout;
+        public bool Counts => Kind != 3 && !Shootout;
     }
 
     /// <summary>A fixture of the club in the save — teams by database row, the score, the goals.</summary>
@@ -142,9 +146,40 @@ namespace FMMatchData.Core.Save
                 {
                     Scorer = BitConverter.ToUInt32(b, p),
                     Assist = assist == uint.MaxValue ? null : assist,
+                    Clock = BitConverter.ToUInt32(b, p + 8),
                     Side = b[p + 12], Kind = b[p + 13], Minute = b[p + 14] + b[p + 15],
                 });
             }
+            MarkShootout(f);
+        }
+
+        /// <summary>
+        /// The shootout's kicks are goal rows too (0.37.3: Kiryat Shmona 1-1 read as 6-5). With pens on
+        /// the record, the LAST rows (by the clock) — kicks scored (0 / 2) or missed (3) — are the shootout,
+        /// taken from the end until each side's goals equal its score; it counts only when each side's
+        /// scored kicks then equal its pens. Anything else leaves every row as it was (the match then
+        /// reads "doesn't add up" and is left alone, as before).
+        /// </summary>
+        public static bool MarkShootout(SaveFixture f)
+        {
+            if (f.HomePens is not int hp || f.AwayPens is not int ap || f.HomeGoals is not int hg || f.AwayGoals is not int ag) return false;
+            int left0 = 0, left1 = 0;
+            foreach (var g in f.Goals) if (g.Counts) { if (g.Side == 0) left0++; else left1++; }
+            left0 -= hg; left1 -= ag;
+            if (left0 != hp || left1 != ap) return false;
+            var order = new List<SaveGoal>(f.Goals);
+            order.Sort((x, y) => x.Clock.CompareTo(y.Clock));
+            var marked = new List<SaveGoal>();
+            for (int k = order.Count - 1; k >= 0 && (left0 > 0 || left1 > 0); k--)
+            {
+                var g = order[k];
+                if (g.Kind != 0 && g.Kind != 2 && g.Kind != 3) break;
+                marked.Add(g);
+                if (g.Kind != 3) { if (g.Side == 0) left0--; else left1--; }
+            }
+            if (left0 != 0 || left1 != 0) return false;
+            foreach (var g in marked) g.Shootout = true;
+            return true;
         }
 
         /// <summary>"h ? ? ? a ? ? ?": each side's full-time goals a small number, the rest small or ff.</summary>
