@@ -856,7 +856,9 @@ namespace FMMatchData
                 GameUi.Border(card, 1, PlumLine);
                 GameUi.Enum(card, "overflow", "Overflow", 1); // Hidden
 
-                // A faint pitch behind the next match: the halfway line and the centre circle.
+                // A faint pitch behind the next match: the halfway line and the centre circle — faint by
+                // colour (alpha), never by element opacity: in FM's UI an opacity layer inside this clipped,
+                // rounded card hid everything drawn after it (0.37.4, the user's screenshot: an empty card).
                 if (c.Empty == null && c.Score == null)
                 {
                     foreach (var circle in new[] { false, true })
@@ -865,7 +867,6 @@ namespace FMMatchData
                         GameUi.Absolute(layer);
                         foreach (var side in new[] { "left", "top", "right", "bottom" }) GameUi.Px(layer, side, 0);
                         GameUi.Row(layer); GameUi.JustifyCenter(layer);
-                        GameUi.Opacity(layer, 0.07f);
                         GameUi.ClickThrough(layer);
                         var mark = GameUi.El();
                         if (circle)
@@ -873,9 +874,9 @@ namespace FMMatchData
                             GameUi.Center(layer);
                             GameUi.Px(mark, "width", 150); GameUi.Px(mark, "height", 150);
                             GameUi.Radius(mark, 75);
-                            GameUi.Border(mark, 2, Tones.Ink);
+                            GameUi.Border(mark, 2, Tones.Ink, 0.07f);
                         }
-                        else { GameUi.Px(mark, "width", 2); GameUi.Bg(mark, Tones.Ink); }
+                        else { GameUi.Px(mark, "width", 2); GameUi.Bg(mark, Tones.Ink, 0.07f); }
                         GameUi.ClickThrough(mark);
                         GameUi.Add(layer, mark);
                         GameUi.Add(card, layer);

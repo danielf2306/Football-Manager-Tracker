@@ -377,13 +377,13 @@ namespace FMMatchData
             catch { }
         }
 
-        public static void Border(object e, float width, uint rgb)
+        public static void Border(object e, float width, uint rgb, float a = 1)
         {
             var st = Style(e);
             foreach (var s in new[] { "Top", "Left", "Right", "Bottom" })
             {
                 Set(st, $"border{s}Width", StyleFloat(width));
-                Set(st, $"border{s}Color", StyleColor(rgb, 1));
+                Set(st, $"border{s}Color", StyleColor(rgb, a));
             }
         }
 

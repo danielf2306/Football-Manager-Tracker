@@ -303,3 +303,32 @@ export function normalizeSaveSchedule(raw: any, stored: StoredUpcoming[] = []): 
   fixtures.sort((a, b) => a.date.localeCompare(b.date));
   return fixtures.length ? { kind: 'schedule', gameDate, fixtures } : null;
 }
+
+/** One player's details as FM Match Data read them from the save (0.37.4). */
+export interface SavePlayerDetails { fmId: number; birthDate: string | null; fullName: string | null; nation: string | null }
+
+/** `{ players: [{ fmId, birthDate, fullName, nation }] }` from the save → clean rows (bad ones dropped). */
+export function normalizeSavePlayers(raw: any): SavePlayerDetails[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SavePlayerDetails[] = [];
+  const seen = new Set<number>();
+  for (const r of raw.slice(0, 400)) {
+    const fmId = int(r?.fmId, 1, 2_147_483_647);
+    if (fmId == null || seen.has(fmId)) continue;
+    const bd = typeof r?.birthDate === 'string' && /^(19[4-9]\d|20[0-2]\d)-\d{2}-\d{2}$/.test(r.birthDate) ? r.birthDate : null;
+    const row = { fmId, birthDate: bd, fullName: str(r?.fullName, 120) ?? null, nation: str(r?.nation, 60) ?? null };
+    if (!row.birthDate && !row.fullName && !row.nation) continue;
+    seen.add(fmId);
+    out.push(row);
+  }
+  return out;
+}
+
+/** What a stored players row lacks that the save gives — fill-only (null = nothing to set). */
+export function savePlayerFill(stored: { birth_date: string | null; full_name: string | null; nation: string | null }, got: SavePlayerDetails): Record<string, string> | null {
+  const set: Record<string, string> = {};
+  if (!stored.birth_date?.trim() && got.birthDate) set.birth_date = got.birthDate;
+  if (!stored.full_name?.trim() && got.fullName) set.full_name = got.fullName;
+  if (!stored.nation?.trim() && got.nation) set.nation = got.nation;
+  return Object.keys(set).length ? set : null;
+}

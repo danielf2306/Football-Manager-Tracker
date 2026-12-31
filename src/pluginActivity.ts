@@ -134,6 +134,12 @@ export function summarizeInboxItem(row: InboxRow): ActivityItem {
       break;
     }
     case 'player_profile': {
+      if (r.source === 'save') {
+        // FM Match Data 0.37.4: birth dates / full names / nations read from the save.
+        icon = '🪪'; title = "Players' details from the save";
+        if (row.status === 'done') detail = Array.isArray(r.changes) && r.changes.length ? r.changes.join(' · ') : 'Up to date';
+        break;
+      }
       icon = '🪪'; title = `Player profile${r.player ? ` · ${r.player}` : ''}`;
       if (row.status === 'done') detail = Array.isArray(r.changes) && r.changes.length ? r.changes.join(' · ') : r.created ? 'Added' : 'Up to date';
       if (row.status === 'done' && Array.isArray(r.similar) && r.similar.length) detail += ` — added as a new player; if he is ${r.similar.join(' / ')}, merge them in Settings → Data tools`;

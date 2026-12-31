@@ -144,6 +144,28 @@ namespace FMMatchData
             catch (Exception e) { Failed(e); return false; }
         }
 
+        /// <summary>Players' details, from the save (0.37.4): {source: "save", players: [{fmId, birthDate, fullName, nation}]} for the app.</summary>
+        internal static bool PublishSavePlayers(IReadOnlyList<Core.Save.SavePersonDetails> people, IReadOnlyDictionary<int, string> nations)
+        {
+            try
+            {
+                if (AppDomain.CurrentDomain.GetData(SaveSlot) is not ConcurrentQueue<string> q) return false;
+                var rows = people.Where(p => p.FmId > 0).OrderBy(p => p.FmId).Select(p => new Dictionary<string, object?>
+                {
+                    ["fmId"] = p.FmId, ["birthDate"] = p.BirthDate, ["fullName"] = p.FullName,
+                    ["nation"] = nations.TryGetValue(p.Nation, out var n) ? n : null,
+                }).ToList();
+                if (rows.Count == 0) return false;
+                var id = "save-players-" + Hash(rows.Select(r => $"{r["fmId"]}|{r["birthDate"]}|{r["fullName"]}|{r["nation"]}").ToList()).ToString("x16");
+                q.Enqueue(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+                {
+                    ["eventId"] = id, ["source"] = "save", ["matches"] = new List<object>(), ["players"] = rows,
+                }));
+                return true;
+            }
+            catch (Exception e) { Failed(e); return false; }
+        }
+
         /// <summary>The club's next matches, from the save (0.37.3): {source: "save", schedule: {gameDate, fixtures}} for the app.</summary>
         internal static bool PublishSaveSchedule(Core.Screens.Schedule schedule)
         {
