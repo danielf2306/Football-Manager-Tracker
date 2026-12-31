@@ -316,6 +316,28 @@ export function normalizeSaveCup(raw: any): {
   return null;
 }
 
+/** FM Match Data 0.38.0: the league's top scorers worked out from the save. */
+export interface SaveScorers { competition: string | null; date: string | null; games: number; rows: Array<{ name: string; fmId: number; club: string; goals: number; penalties: number; assists: number }> }
+
+export function normalizeSaveScorers(raw: any): SaveScorers | null {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.rows)) return null;
+  const rows = [];
+  for (const r of raw.rows.slice(0, 60)) {
+    const name = str(r?.name, 120), club = str(r?.club, 120);
+    const goals = int(r?.goals, 0, 200);
+    if (!name || !club || goals == null || /^club #\d+$/i.test(club)) continue;
+    rows.push({ name, fmId: int(r.fmId, 0, 2_000_000_000) ?? 0, club, goals, penalties: int(r.penalties, 0, 200) ?? 0, assists: int(r.assists, 0, 200) ?? 0 });
+  }
+  if (rows.length === 0) return null;
+  rows.sort((a, b) => b.goals - a.goals || b.assists - a.assists || a.name.localeCompare(b.name));
+  return {
+    competition: str(raw.competition) ?? null,
+    date: typeof raw.date === 'string' && DAY.test(raw.date) ? raw.date : null,
+    games: int(raw.games, 0, 2000) ?? 0,
+    rows,
+  };
+}
+
 /** A fixture already stored for the season (upcoming_fixtures). */
 export interface StoredUpcoming { match_date: string; opponent: string; competition: string | null; kickoff: string | null }
 

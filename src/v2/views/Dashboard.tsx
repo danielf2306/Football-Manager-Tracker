@@ -20,6 +20,7 @@ import {
 import { LEAGUE_FORMATS, LEAGUE_COMPETITIONS, CUP_COMPETITIONS } from '@/src/leagues';
 import { usePreferences } from '../hooks/PreferencesProvider';
 import { NextMatchesCards } from '../components/UpcomingFixturesSection';
+import { LeagueScorersCard } from '../components/LeagueScorersCard';
 import '../styles/home.css';
 import { resultLine } from '@/src/matchDecided';
 
@@ -491,6 +492,7 @@ export function Dashboard({
                 onDeleteSnapshot={onDeleteLeagueSnapshot}
                 onOpenKnockoutBracket={onOpenKnockoutBracket}
               />
+              <LeagueScorersCard seasonId={activeSeasonId} teamName={activeSave?.team_name ?? null} />
             </div>
             <aside className="hb-side">
               <StreaksGrid streaks={stats?.streaks} />
@@ -544,6 +546,8 @@ export function Dashboard({
             onDeleteSnapshot={onDeleteLeagueSnapshot}
             onOpenKnockoutBracket={onOpenKnockoutBracket}
           />
+
+          <LeagueScorersCard seasonId={activeSeasonId} teamName={activeSave?.team_name ?? null} />
 
           <StreaksStrip streaks={stats?.streaks} />
 

@@ -73,6 +73,8 @@ namespace FMMatchData.Core.Save
         /// <summary>Every fixture of the game world this season, with its stage (0.38.0, the cups), and the match frames' heads.</summary>
         public List<SaveFixture> SeasonFixtures = new();
         public List<SaveFrameHead> Heads = new();
+        /// <summary>Our league's top scorers this season (0.38.0), or null.</summary>
+        public SaveScorersResult? Scorers;
         public string? Error;
         public long Millis;
         public bool Ok => Error == null;
@@ -118,6 +120,12 @@ namespace FMMatchData.Core.Save
                     r.Upcoming = SaveSchedule.Upcoming(SaveFixtures.Of(fixMan, clubRow), heads, clubRow, today, clubName, out r.UpcomingNote);
                 }
                 catch (Exception e) { r.UpcomingNote = "couldn't be read: " + (e.InnerException ?? e).Message; }
+                try
+                {
+                    var league = cfg != null ? SaveLeague.OurLeague(r.Heads, clubRow, since) : null;
+                    if (league != null && r.SeasonFixtures.Count > 0) r.Scorers = SaveScorers.Build(r.SeasonFixtures, SaveMatchFrames.OfCompetition(cfg!, league), league);
+                }
+                catch (Exception) { }
                 if (save.Has("injury_manager")) InjuriesOf(r, save.Read("injury_manager"), frames, clubRow, today);
                 List<SaveTeamStatLine> stats = new();
                 if (teamStats && save.Has("game_db")) { using var s = save.Open("game_db"); stats = SaveTeamStats.Scan(s, clubRow, since); }

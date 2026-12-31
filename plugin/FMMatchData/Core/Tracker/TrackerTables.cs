@@ -56,9 +56,44 @@ namespace FMMatchData.Core.Tracker
                     // Ours first, then any other league table FM showed.
                     foreach (var t in leagues.OrderByDescending(t => t.Rows.Any(r => ClubKey.Same(r.Team, c.Club)))) page.Blocks.Add(TableBlock(t, c.Club));
                     LeaguePath(page, c, leagues.FirstOrDefault(t => t.Rows.Any(r => ClubKey.Same(r.Team, c.Club))));
+                    LeagueScorers(page, c);
                     return;
                 }
             }
+        }
+
+        /// <summary>The league's top scorers, from the save (0.38.0): the top 20, our players highlighted.</summary>
+        private static void LeagueScorers(TrackerPage page, Ctx c)
+        {
+            var s = c.H.LeagueScorers.FirstOrDefault(x => x.SaveKey == c.SaveKey && x.Season == c.Season);
+            if (s == null || s.Rows.Count == 0) return;
+            var b = new Block
+            {
+                Kind = "table",
+                Title = $"{s.Competition} — top scorers",
+                Columns =
+                {
+                    new Column { Title = "#", Width = 34, Numeric = true }, new Column { Title = "Player" }, new Column { Title = "Club" },
+                    new Column { Title = "G", Width = 44, Numeric = true }, new Column { Title = "Pen", Width = 44, Numeric = true },
+                    new Column { Title = "A", Width = 44, Numeric = true },
+                },
+                Note = $"From the save · {s.Games} league games{(s.Date != null ? " · " + s.Date : "")}",
+            };
+            int place = 0, shown = 0, last = -1;
+            foreach (var r in s.Rows.Where(r => r.Goals > 0).Take(20))
+            {
+                shown++;
+                if (r.Goals != last) { place = shown; last = r.Goals; }
+                var us = ClubKey.Same(r.Club, c.Club);
+                b.Rows.Add(new TableRowView
+                {
+                    Cells = { place.ToString(), r.Name, r.Club, r.Goals.ToString(), r.Penalties.ToString(), r.Assists.ToString() },
+                    Us = us,
+                    Club = r.Club,
+                    Open = us ? "player:" + r.Name : null,
+                });
+            }
+            if (b.Rows.Count > 0) page.Blocks.Add(b);
         }
 
         /// <summary>Our place each time the table was read this season.</summary>

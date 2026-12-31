@@ -70,6 +70,21 @@ namespace FMMatchData.Core.Save
             return list;
         }
 
+        /// <summary>Every frame of one competition (0.38.0, the league's top scorers), parsed.</summary>
+        public static List<SaveMatchFrame> OfCompetition(byte[] block, string competition)
+        {
+            var list = new List<SaveMatchFrame>();
+            foreach (var f in Frames(block))
+            {
+                var clubs = Clubs(f);
+                if (clubs.Count < 2) continue;
+                var brief = Brief(f, clubs);
+                if (brief.Friendly || !string.Equals(brief.Competition?.Trim(), competition, StringComparison.OrdinalIgnoreCase)) continue;
+                list.Add(Parse(f, clubs));
+            }
+            return list;
+        }
+
         public static IEnumerable<byte[]> Frames(byte[] block)
         {
             using var d = new Decompressor();

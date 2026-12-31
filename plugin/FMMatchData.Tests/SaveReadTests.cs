@@ -817,3 +817,54 @@ public class SaveCupsTests
         Assert.Null(level.Winner);   // 4-4 on aggregate, no shootout read
     }
 }
+
+/// <summary>League top scorers from the save (0.38.0).</summary>
+public class SaveScorersTests
+{
+    private static SaveMatchFrame Frame(int home, int away, string date, params (uint Dref, int Side, string Last)[] people)
+    {
+        var f = new SaveMatchFrame { HomeRow = home, AwayRow = away, Date = date, Competition = "Ligat ha'Al" };
+        foreach (var p in people)
+        {
+            f.People[p.Dref] = new SavePerson { Dref = p.Dref, FmId = (int)p.Dref + 1000, First = "A.", Last = p.Last };
+            f.Lineup.Add(new SaveLineupEntry { Dref = p.Dref, Side = p.Side, StartMask = 1 });
+        }
+        return f;
+    }
+
+    private static SaveFixture Fx(int stage, int home, int away, string date, int hg, int ag, params SaveGoal[] goals)
+    {
+        var f = new SaveFixture { Stage = stage, HomeRow = home, AwayRow = away, Date = date, HomeGoals = hg, AwayGoals = ag };
+        f.Goals.AddRange(goals);
+        return f;
+    }
+
+    [Fact]
+    public void GoalsCountForTheScorerButNotOwnGoalsOrMisses()
+    {
+        var frames = new List<SaveMatchFrame>
+        {
+            Frame(1, 2, "2026-08-22", (10, 0, "Mohamed"), (11, 0, "Kinda"), (20, 1, "Gomez")),
+            Frame(2, 1, "2026-08-29", (20, 0, "Gomez"), (10, 1, "Mohamed")),
+        };
+        var fixtures = new List<SaveFixture>
+        {
+            Fx(5, 1, 2, "2026-08-22", 3, 1,
+                new SaveGoal { Scorer = 10, Assist = 11, Side = 0, Kind = 0 },
+                new SaveGoal { Scorer = 10, Side = 0, Kind = 2 },
+                new SaveGoal { Scorer = 20, Side = 0, Kind = 0 },          // an own goal: Gomez plays for the away side
+                new SaveGoal { Scorer = 20, Side = 1, Kind = 0 },
+                new SaveGoal { Scorer = 20, Side = 1, Kind = 3 }),         // a missed penalty
+            Fx(5, 2, 1, "2026-08-29", 0, 1, new SaveGoal { Scorer = 10, Side = 1, Kind = 0 }),
+            Fx(5, 3, 4, "2026-08-29", 1, 0, new SaveGoal { Scorer = 99, Side = 0, Kind = 0 }),   // same stage, no frame
+            Fx(9, 1, 3, "2026-10-14", 5, 0, new SaveGoal { Scorer = 10, Side = 0, Kind = 0 }),   // a cup game
+        };
+        var r = SaveScorers.Build(fixtures, frames, "Ligat ha'Al");
+        Assert.Equal(3, r.Games);
+        Assert.Equal(1, r.Unnamed);
+        var top = r.Rows[0];
+        Assert.Equal(("A. Mohamed", 3, 1, 1), (top.Name, top.Goals, top.Penalties, top.ClubRow));
+        Assert.Equal(1, r.Rows.Single(x => x.Name == "A. Kinda").Assists);
+        Assert.Equal(1, r.Rows.Single(x => x.Name == "A. Gomez").Goals);
+    }
+}

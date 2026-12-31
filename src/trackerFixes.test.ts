@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveCup, normalizeSaveSchedule, normalizeSavePlayers, savePlayerFill } from './trackerFixes';
+import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveCup, normalizeSaveScorers, normalizeSaveSchedule, normalizeSavePlayers, savePlayerFill } from './trackerFixes';
 
 describe('normalizeTrackerFix', () => {
   it('takes a merge of two different names', () => {
@@ -176,5 +176,18 @@ describe('normalizeSaveCup (FM Match Data 0.38.0)', () => {
     expect(normalizeSaveCup({ round: { ties: [{ home: 'club #35317', away: 'Maccabi Haifa' }] } })).toBeNull();
     expect(normalizeSaveCup({ group: { group: 'A', rows: [{ position: 1, team: 'club #9', played: 1, goalsFor: 0, goalsAgainst: 0, points: 0 }] } })).toBeNull();
     expect(normalizeSaveCup(null)).toBeNull();
+  });
+});
+
+describe('normalizeSaveScorers (FM Match Data 0.38.0)', () => {
+  it('keeps named scorers, top first, and drops clubs not named yet', () => {
+    const got = normalizeSaveScorers({ competition: "Ligat ha'Al", date: '2027-04-10', games: 180, rows: [
+      { name: 'Dor Turgeman', fmId: 7, club: 'Maccabi Tel Aviv', goals: 14, penalties: 2, assists: 3 },
+      { name: 'Ali Mohamed', fmId: 8, club: 'Maccabi Haifa', goals: 19, penalties: 0, assists: 5 },
+      { name: 'X', fmId: 9, club: 'club #35317', goals: 30 },
+    ] });
+    expect(got?.rows.map((r) => r.name)).toEqual(['Ali Mohamed', 'Dor Turgeman']);
+    expect(got?.games).toBe(180);
+    expect(normalizeSaveScorers({ rows: [] })).toBeNull();
   });
 });
