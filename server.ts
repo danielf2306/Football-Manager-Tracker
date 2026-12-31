@@ -54,7 +54,7 @@ import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from '
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
 import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles, exportSquads } from './src/offlineExport.ts';
-import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveCup, normalizeSaveSchedule, normalizeSavePlayers as normalizeSavePeople, savePlayerFill, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
+import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveCup, normalizeSaveScorers, normalizeSaveSchedule, normalizeSavePlayers as normalizeSavePeople, savePlayerFill, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
 import { COMPETITION_NAME_MAP, canonicalCompetition, isFriendlyCompetition } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
@@ -12193,6 +12193,25 @@ pluginRouter.post('/matches', async (req, res) => {
       const out = await importTableScreen({ ...target, seasonId }, got.table as any, String(req.body.eventId ?? ''));
       return res.json({ ...out, source: 'save' });
     }
+    // FM Match Data 0.38.0: the league's top scorers worked out from the save — kept per season
+    // (app_config `save_league_scorers:<seasonId>`), shown on Home under the league table.
+    if (req.body?.scorers && !(Array.isArray(req.body?.matches) && req.body.matches.length > 0)) {
+      const got = normalizeSaveScorers(req.body.scorers);
+      if (!got) return res.json({ kind: 'league_scorers', status: 'skipped', reason: 'no scorers' });
+      let seasonId = target.seasonId;
+      if (got.date) {
+        const pick = seasonForDate(got.date, await saveSeasonSpans(target.seasonId), target.seasonId);
+        if (pick.seasonId == null) return res.json({ kind: 'league_scorers', status: 'skipped', reason: `no season for ${got.date}` });
+        seasonId = pick.seasonId;
+      }
+      const key = `save_league_scorers:${seasonId}`;
+      const value = JSON.stringify({ ...got, competition: got.competition ? normalizeCompetition(got.competition) : null });
+      const had = await db.get('SELECT value FROM app_config WHERE key = ?', key) as { value: string } | undefined;
+      if (had?.value === value) return res.json({ kind: 'league_scorers', status: 'unchanged', seasonId, source: 'save' });
+      if (had) await db.run('UPDATE app_config SET value = ? WHERE key = ?', value, key);
+      else await db.run('INSERT INTO app_config (key, value) VALUES (?, ?)', key, value);
+      return res.json({ kind: 'league_scorers', status: 'done', seasonId, scorers: got.rows.length, top: got.rows[0]?.name ?? null, source: 'save' });
+    }
     // FM Match Data 0.38.0: a cup worked out from the save — a knockout round (stored like a
     // knockout screen read) or one cup group's table, into the season of its game date.
     if (req.body?.cup && !(Array.isArray(req.body?.matches) && req.body.matches.length > 0)) {
@@ -13978,6 +13997,16 @@ app.get('/api/seasons/:id/trophies', async (req, res) => {
 
 // ─── League Table Snapshots ───────────────────────────────────────────────
 // List all snapshots for a season (Ligat Ha'Al only), with their entries
+// The league's top scorers, from FM Match Data's read of the save (0.38.0); null until one arrived.
+app.get('/api/seasons/:id/league-scorers', async (req, res) => {
+  try {
+    const row = await db.get('SELECT value FROM app_config WHERE key = ?', `save_league_scorers:${Number(req.params.id)}`) as { value: string } | undefined;
+    res.json(row?.value ? JSON.parse(row.value) : null);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/seasons/:id/league-tables', async (req, res) => {
   try {
     const seasonId = Number(req.params.id);

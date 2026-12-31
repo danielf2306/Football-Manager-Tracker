@@ -1561,10 +1561,11 @@ namespace FMMatchData
         }
 
         /// <summary>A player's picture when the PC has one, else his initials in a ring.</summary>
-        private static object Avatar(string? open, string name, float size)
+        private static object Avatar(string? open, string name, float size) => FaceOr(Data.Visual(open).Face, name, size);
+
+        private static object FaceOr(string? file, string name, float size)
         {
-            var v = Data.Visual(open);
-            if (v.Face != null && GameUi.Image(v.Face, size) is { } face) { GameUi.Shrink(face, 0); return face; }
+            if (file != null && GameUi.Image(file, size) is { } face) { GameUi.Shrink(face, 0); return face; }
             var ring = GameUi.El();
             GameUi.Row(ring); GameUi.Center(ring);
             GameUi.Enum(ring, "justifyContent", "Justify", 1); // Center
@@ -3708,11 +3709,14 @@ namespace FMMatchData
                 // The numbers all stay: their columns close up, the name takes what they leave.
                 cols = cols.Select(c => c.Width <= 0 ? c : new Column { Title = c.Title, Numeric = c.Numeric, Width = c.Width >= 100 ? c.Width - 38 : c.Width is >= 60 and < 80 ? 52 : c.Width is >= 40 and < 50 ? 30 : c.Width }).ToList();
             // A window so narrow that the picture would push the name itself off: the name alone.
+            var named = b.Rows.Any(r => r.FaceId != null);
             var marks = width <= 0 || width - 30 - Gap - cols.Where((_, i) => i != dropped).Sum(c => c.Width) >= 130;
             object Shown(object cell, Column c)
             {
                 // The name keeps off the chips beside it.
                 if (chips >= 0 && c.Width <= 0) GameUi.Px(cell, "marginRight", Gap);
+                // Nor does a long player's name run into his club's crest.
+                if (named && c.Title == "Player") GameUi.Px(cell, "marginRight", Gap);
                 // A column that closed up needs no gap of its own (Cell gives one to a narrow "#").
                 if (c.Width > 0 && c.Width < 40 && !b.Columns.Contains(c)) GameUi.Px(cell, "marginRight", 0);
                 return cell;
@@ -3755,13 +3759,15 @@ namespace FMMatchData
                 // column (not the date before it), else in the first text column.
                 var nameCol = b.Columns.FindIndex(c => c.Title is "Opponent" or "Club" or "Team");
                 if (nameCol < 0) nameCol = b.Columns.FindIndex(c => !c.Numeric);
+                // A row naming a player AND his club: each beside its own picture.
+                var manCol = r.FaceId != null ? b.Columns.FindIndex(c => c.Title == "Player") : -1;
                 for (var i = 0; i < cols.Count; i++)
                 {
                     if (i == dropped) continue;
                     if (i == chips && r.Ratings != null) { GameUi.Add(row, RatingChips(r.Ratings, cols[i].Width)); continue; }
                     var tone = i < r.Tones.Count ? r.Tones[i] : null;
-                    var badge = i != nameCol ? null : !marks ? null : people ? Avatar(r.Open, r.Cells[i], 24) : Badge(visual, visual.Face != null ? 24 : 20) ?? Dot(visual.Color);
-                    if (i == nameCol && marks && FlagEl(r.Flag, 12) is { } flag)
+                    var badge = i == manCol && marks ? FaceOr(Data.FaceFile(r.FaceId), r.Cells[i], 24) : i != nameCol ? null : !marks ? null : manCol >= 0 ? ClubMark(r.Club ?? r.Cells[i], 20) : people ? Avatar(r.Open, r.Cells[i], 24) : Badge(visual, visual.Face != null ? 24 : 20) ?? Dot(visual.Color);
+                    if (i == (manCol >= 0 ? manCol : nameCol) && marks && FlagEl(r.Flag, 12) is { } flag)
                     {
                         // Face, then flag, then the name.
                         var both = GameUi.El();

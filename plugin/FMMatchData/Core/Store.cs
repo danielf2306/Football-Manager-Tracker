@@ -230,6 +230,27 @@ namespace FMMatchData.Core
         [JsonPropertyName("zones")] public Dictionary<int, string>? Zones { get; set; }
     }
 
+    /// <summary>A league's top scorers of one season, worked out from the save (0.38.0).</summary>
+    public sealed class StoredScorers
+    {
+        [JsonPropertyName("saveKey")] public string SaveKey { get; set; } = "";
+        [JsonPropertyName("season")] public string? Season { get; set; }
+        [JsonPropertyName("competition")] public string Competition { get; set; } = "";
+        [JsonPropertyName("date")] public string? Date { get; set; }
+        [JsonPropertyName("games")] public int Games { get; set; }
+        [JsonPropertyName("rows")] public List<StoredScorer> Rows { get; set; } = new();
+    }
+
+    public sealed class StoredScorer
+    {
+        [JsonPropertyName("name")] public string Name { get; set; } = "";
+        [JsonPropertyName("fmId")] public int FmId { get; set; }
+        [JsonPropertyName("club")] public string Club { get; set; } = "";
+        [JsonPropertyName("goals")] public int Goals { get; set; }
+        [JsonPropertyName("penalties")] public int Penalties { get; set; }
+        [JsonPropertyName("assists")] public int Assists { get; set; }
+    }
+
     /// <summary>A knockout tree (UEFA, or a domestic cup from its 32-team round) of one season.</summary>
     public sealed class StoredBracket
     {
@@ -250,6 +271,8 @@ namespace FMMatchData.Core
         [JsonPropertyName("matches")] public List<StoredMatch> Matches { get; set; } = new();
         [JsonPropertyName("tables")] public List<StoredTable> Tables { get; set; } = new();
         [JsonPropertyName("brackets")] public List<StoredBracket> Brackets { get; set; } = new();
+        /// <summary>The league's top scorers per save and season, from the save (0.38.0).</summary>
+        [JsonPropertyName("leagueScorers")] public List<StoredScorers> LeagueScorers { get; set; } = new();
         /// <summary>From 0.5.0: each save's first team (Squad screen) and its transfers (Transfer History).</summary>
         [JsonPropertyName("squads")] public List<StoredSquad> Squads { get; set; } = new();
         [JsonPropertyName("transfers")] public List<StoredTransfer> Transfers { get; set; } = new();

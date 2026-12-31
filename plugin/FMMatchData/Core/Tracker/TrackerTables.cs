@@ -103,6 +103,7 @@ namespace FMMatchData.Core.Tracker
                     // Ours first, then any other league table FM showed.
                     foreach (var t in leagues.OrderByDescending(t => WithUs(t, c))) page.Blocks.Add(TableCard(t, c));
                     LeaguePath(page, c, leagues.FirstOrDefault(t => WithUs(t, c)));
+                    LeagueScorers(page, c);
                     ReadList(page, c);
                     return;
                 }
@@ -123,6 +124,43 @@ namespace FMMatchData.Core.Tracker
                 .Concat(missing.Select(t => new Line { Text = TableName(t), Sub = "not read this season — " + ScreenFor(t), Value = "—", Tone = "muted" }));
             var all = read.Count + missing.Count;
             page.Blocks.Add(new Block { Kind = "lines", Slot = "readlist", Title = "What was read this season", Source = $"{all} competition{(all == 1 ? "" : "s")}", Lines = lines.ToList() });
+        }
+
+        /// <summary>The league's top scorers, from the save (0.38.0): the top 20, our players highlighted.</summary>
+        private static void LeagueScorers(TrackerPage page, Ctx c)
+        {
+            var s = c.H.LeagueScorers.FirstOrDefault(x => x.SaveKey == c.SaveKey && x.Season == c.Season);
+            if (s == null || s.Rows.Count == 0) return;
+            var b = new Block
+            {
+                Kind = "table",
+                Slot = "tablecard",
+                Title = $"{s.Competition} — top scorers",
+                Source = $"from the save · {s.Games} league games{(s.Date != null ? " · " + ShortDate(s.Date) : "")}",
+                Columns =
+                {
+                    new Column { Title = "#", Width = 34, Numeric = true }, new Column { Title = "Player" }, new Column { Title = "Club" },
+                    new Column { Title = "G", Width = 44, Numeric = true }, new Column { Title = "Pen", Width = 44, Numeric = true },
+                    new Column { Title = "A", Width = 44, Numeric = true },
+                },
+            };
+            var known = Save.SaveFill.KnownNames(c.H.Matches.Where(m => m.SaveKey == c.SaveKey));
+            int place = 0, shown = 0, last = -1;
+            foreach (var r in s.Rows.Where(r => r.Goals > 0).Take(20))
+            {
+                shown++;
+                if (r.Goals != last) { place = shown; last = r.Goals; }
+                var us = ClubKey.Same(r.Club, c.Club);
+                b.Rows.Add(new TableRowView
+                {
+                    Cells = { place.ToString(), r.Name, r.Club, r.Goals.ToString(), r.Penalties.ToString(), r.Assists.ToString() },
+                    Us = us,
+                    Club = r.Club,
+                    FaceId = r.FmId > 0 ? r.FmId : null,
+                    Open = us ? "player:" + (known.TryGetValue(r.FmId, out var stored) ? stored : r.Name) : null,
+                });
+            }
+            if (b.Rows.Count > 0) page.Blocks.Add(b);
         }
 
         /// <summary>Our place each time the table was read this season.</summary>

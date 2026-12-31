@@ -231,6 +231,9 @@ namespace FMMatchData.Core.Tracker
         public List<double>? Ratings;
         /// <summary>The player the row's last cell names (a season's top scorer) — drawn beside his picture and flag.</summary>
         public Named? Player;
+        /// <summary>The FM id of the man in the "Player" column of a table that also names a club (the league's scorers,
+        /// any club's) — his picture stands beside his name, the crest beside the club's.</summary>
+        public long? FaceId;
     }
 
     /// <summary>

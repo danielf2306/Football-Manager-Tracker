@@ -161,6 +161,23 @@ namespace FMMatchData
             catch (Exception e) { Failed(e); return false; }
         }
 
+        /// <summary>The league's top scorers from the save (0.38.0): {source: "save", scorers: {competition, date, games, rows}}.</summary>
+        internal static bool PublishSaveScorers(string competition, string? date, int games, IReadOnlyList<Core.StoredScorer> rows)
+        {
+            try
+            {
+                if (AppDomain.CurrentDomain.GetData(SaveSlot) is not ConcurrentQueue<string> q) return false;
+                var id = "save-scorers-" + Hash(rows.Select(r => $"{r.FmId}|{r.Name}|{r.Club}|{r.Goals}|{r.Assists}").Prepend(competition).ToList()).ToString("x16");
+                q.Enqueue(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+                {
+                    ["eventId"] = id, ["source"] = "save", ["matches"] = new List<object>(),
+                    ["scorers"] = new Dictionary<string, object?> { ["competition"] = competition, ["date"] = date, ["games"] = games, ["rows"] = rows.Take(60).ToList() },
+                }));
+                return true;
+            }
+            catch (Exception e) { Failed(e); return false; }
+        }
+
         /// <summary>A cup from the save (0.38.0): {source: "save", cup: {round} | {group}, date} — the server stores it as a screen read.</summary>
         internal static bool PublishSaveCup(Core.Screens.KnockoutRound? round, Core.Screens.LeagueTable? group, string? date)
         {

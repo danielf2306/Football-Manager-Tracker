@@ -55,6 +55,20 @@ public class TrackerTablesTests
         TrackerBuilder.Build(h ?? Sample(), Save, Club, "2026/27", tab, open, "2026-10-01", view, Real);
 
     [Fact]
+    public void TheLeaguesScorersAreACardNamingEachMansPictureAndClub()
+    {
+        var h = Sample();
+        h.LeagueScorers.Add(new StoredScorers { SaveKey = Save, Season = "2026/27", Competition = "Ligat Ha'Al", Games = 63, Date = "2026-11-12",
+            Rows = { new StoredScorer { Name = "Ariel Kani", FmId = 1, Club = Club, Goals = 9 }, new StoredScorer { Name = "Zahi Ahmed", FmId = 7, Club = "Hapoel Be'er-Sheva", Goals = 9, Penalties = 2 } } });
+        var b = Page("tables", h: h).Blocks.Single(x => x.Title == "Ligat Ha'Al — top scorers");
+        Assert.Equal(("tablecard", "from the save · 63 league games · 12 Nov 26"), (b.Slot, b.Source));
+        Assert.Equal(new long?[] { 1, 7 }, b.Rows.Select(r => r.FaceId));
+        Assert.Equal(new[] { "1", "1" }, b.Rows.Select(r => r.Cells[0]));
+        Assert.Equal(new[] { "player:Kani", null }, b.Rows.Select(r => r.Open));   // ours opens under the name his matches keep
+        Assert.Equal(("Hapoel Be'er-Sheva", false), (b.Rows[1].Club, b.Rows[1].Us));
+    }
+
+    [Fact]
     public void LeagueTabShowsTheLatestTableAndOurPath()
     {
         var p = Page("tables");
