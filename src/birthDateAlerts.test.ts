@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
-import { awayWithoutPlaying, isDepartureType, missingBirthDateMessage, sweepResolvedBirthDatePushes } from './pushTriggers';
+import { awayWithoutPlaying, isDepartureType, missingBirthDateMessage, sweepResolvedBirthDatePushes, checkMissingBirthDateAndPush } from './pushTriggers';
 
 // A loaned-out player FM's squad list still shows, who never played here,
 // isn't someone to chase a birth date for.
@@ -72,5 +72,30 @@ describe('sweepResolvedBirthDatePushes', () => {
     alert([3, 4]);
     raw.prepare("UPDATE players SET birth_date = '2000-01-01' WHERE id IN (3, 4)").run();
     expect(await sweepResolvedBirthDatePushes(db)).toEqual({ resolved: 1 });
+  });
+});
+
+describe('an alert whose player list comes back to an earlier one (Arbel, Dec 27)', () => {
+  const keys = () => (raw.prepare('SELECT event_key, resolved_at FROM push_events ORDER BY id').all() as any[]);
+  it('the sweep takes the next free key instead of failing on the old one', async () => {
+    alert([4]);
+    raw.prepare('UPDATE push_events SET resolved_at = CURRENT_TIMESTAMP').run();
+    alert([3, 4]);
+    raw.prepare("UPDATE players SET birth_date = '2000-01-01' WHERE id = 3").run();
+    expect(await sweepResolvedBirthDatePushes(db)).toEqual({ resolved: 0 });
+    const k = keys();
+    expect(k[0].event_key).toBe('missing_birth_date:save:9:4');
+    expect(k[1]).toEqual({ event_key: 'missing_birth_date:save:9:4#2', resolved_at: null });
+  });
+  it('a new alert is raised even when an old, resolved one had the same players', async () => {
+    raw.exec(`CREATE TABLE IF NOT EXISTS push_preferences (category TEXT PRIMARY KEY, enabled INTEGER);
+              CREATE TABLE IF NOT EXISTS push_devices (device_token TEXT, enabled INTEGER)`);
+    raw.prepare("INSERT INTO push_preferences (category, enabled) VALUES ('missing_birth_date', 1)").run();
+    alert([4, 5]);
+    raw.prepare('UPDATE push_events SET resolved_at = CURRENT_TIMESTAMP').run();
+    alert([4]);
+    expect(await checkMissingBirthDateAndPush(db, 9, [4, 5])).toBe(2);
+    const k = keys();
+    expect(k.filter((r) => r.resolved_at == null).map((r) => r.event_key)).toEqual(['missing_birth_date:save:9:4,5#2']);
   });
 });

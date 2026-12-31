@@ -54,7 +54,7 @@ import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from '
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
 import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles, exportSquads } from './src/offlineExport.ts';
-import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveSchedule, normalizeSaveRound, SAVE_OUR_GROUP, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
+import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveSchedule, normalizeSaveRound, SAVE_OUR_GROUP, normalizeSavePlayers as normalizeSavePeople, savePlayerFill, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
 import { COMPETITION_NAME_MAP, canonicalCompetition, isFriendlyCompetition } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
@@ -12206,6 +12206,46 @@ pluginRouter.post('/matches', async (req, res) => {
       }
       const out = await importKnockoutScreen({ ...target, seasonId }, got.round, String(req.body.eventId ?? ''));
       return res.json({ ...out, source: 'save' });
+    }
+    // FM Match Data 0.37.4: players' birth dates / full names / nations, read from the save —
+    // filled into the players rows (by FM id, also an alias) only where empty.
+    if (Array.isArray(req.body?.players) && req.body.players.some((p: any) => p?.fmId != null) && !(Array.isArray(req.body?.matches) && req.body.matches.length > 0)) {
+      const rows = normalizeSavePeople(req.body.players);
+      if (rows.length === 0) return res.json({ kind: 'player_profile', status: 'skipped', reason: 'no players' });
+      const rec = await recordPluginEvent('player_profile', req.body, target);
+      if (rec.existing && rec.existing.status === 'done' && !stuckInboxRow(rec.existing)) {
+        return res.json({ status: 'done', inboxId: rec.id, duplicateEvent: true, ...(rec.existing.result ? JSON.parse(rec.existing.result) : {}) });
+      }
+      try {
+        const ids = rows.map((r) => r.fmId);
+        const ph = ids.map(() => '?').join(',');
+        const stored = await db.all(
+          `SELECT p.id, p.name, p.fm_id, p.birth_date, p.full_name, p.nation FROM players p WHERE p.fm_id IN (${ph})
+           UNION SELECT p.id, p.name, a.fm_id, p.birth_date, p.full_name, p.nation FROM players p JOIN player_fm_aliases a ON a.player_id = p.id WHERE a.fm_id IN (${ph})`,
+          ...ids, ...ids,
+        ) as any[];
+        const byFm = new Map<number, any[]>();
+        for (const s of stored) { const k = Number(s.fm_id); byFm.set(k, [...(byFm.get(k) ?? []).filter((x) => x.id !== s.id), s]); }
+        const changes: string[] = [];
+        let birthDates = 0;
+        for (const r of rows) {
+          const hits = byFm.get(r.fmId) ?? [];
+          if (hits.length !== 1) continue;   // unknown, or two rows carry the id: never a guess
+          const set = savePlayerFill(hits[0], r);
+          if (!set) continue;
+          const cols = Object.keys(set);
+          await db.run(`UPDATE players SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...cols.map((c) => set[c]), hits[0].id);
+          if (set.birth_date) birthDates++;
+          changes.push(`${hits[0].name}: ${cols.map((c) => c === 'birth_date' ? 'birth date' : c === 'full_name' ? 'full name' : 'nation').join(', ')}`);
+        }
+        if (birthDates > 0) await (await import("./src/pushTriggers.js")).sweepResolvedBirthDatePushes(db).catch(() => {});
+        const out = { kind: 'player_profile', source: 'save', status: 'done', players: rows.length, changes, birthDates };
+        await finishPluginEvent(rec.id, 'done', out, null);
+        return res.json({ inboxId: rec.id, ...out });
+      } catch (err: any) {
+        await finishPluginEvent(rec.id, 'failed', null, String(err?.message ?? err)).catch(() => {});
+        throw err;
+      }
     }
     // FM Match Data 0.37.3: the club's next matches, read from the save — taken as a
     // schedule read, into the season of its game date.

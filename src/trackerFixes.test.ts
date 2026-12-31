@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveSchedule, normalizeSaveRound } from './trackerFixes';
+import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveSchedule, normalizeSaveRound, normalizeSavePlayers, savePlayerFill } from './trackerFixes';
 import { knockoutScreenRound } from './knockoutScreen';
 
 describe('normalizeTrackerFix', () => {
@@ -159,5 +159,27 @@ describe('normalizeSaveSchedule', () => {
   it('refuses nothing to take', () => {
     expect(normalizeSaveSchedule({ fixtures: [] })).toBeNull();
     expect(normalizeSaveSchedule(null)).toBeNull();
+  });
+});
+
+describe('players from the save', () => {
+  it('keeps rows with an FM id and something to give', () => {
+    const got = normalizeSavePlayers([
+      { fmId: 42058059, birthDate: '1996-03-11', fullName: null, nation: 'Israel' },
+      { fmId: 42058059, birthDate: '1996-03-12' },
+      { fmId: 29164969, birthDate: 'soon', fullName: 'Jordan Bhekithemba Zemura' },
+      { fmId: 0, birthDate: '2000-01-01' },
+      { fmId: 5, birthDate: null },
+    ]);
+    expect(got).toEqual([
+      { fmId: 42058059, birthDate: '1996-03-11', fullName: null, nation: 'Israel' },
+      { fmId: 29164969, birthDate: null, fullName: 'Jordan Bhekithemba Zemura', nation: null },
+    ]);
+    expect(normalizeSavePlayers(null)).toEqual([]);
+  });
+  it('fills only what the row lacks', () => {
+    const got = { fmId: 1, birthDate: '1996-03-11', fullName: 'Omri Glazer', nation: 'Israel' };
+    expect(savePlayerFill({ birth_date: null, full_name: 'Omri Glazer', nation: '' }, got)).toEqual({ birth_date: '1996-03-11', nation: 'Israel' });
+    expect(savePlayerFill({ birth_date: '1996-03-12', full_name: 'X', nation: 'Israel' }, got)).toBeNull();
   });
 });

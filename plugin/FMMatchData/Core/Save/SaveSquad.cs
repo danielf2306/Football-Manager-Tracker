@@ -11,6 +11,8 @@ namespace FMMatchData.Core.Save
         public List<(uint Dref, int FmId)> Players = new();
         /// <summary>How many of them played in the season's match frames for us (what picked this list).</summary>
         public int Known;
+        /// <summary>Each player's own details from his person record (0.37.4): the list's and our match-frame players'.</summary>
+        public Dictionary<uint, SavePersonDetails> Details = new();
         /// <summary>Where the list starts in game_db (research), and the bytes around it.</summary>
         public long Offset = -1;
         public byte[]? Around;
@@ -78,9 +80,11 @@ namespace FMMatchData.Core.Save
             var fmIds = new Dictionary<uint, int>();
             var birthOf = new Dictionary<uint, (int FmId, uint Raw)>();
             var candidates = new List<(long Offset, int Count, int Known)>();
-            const int Chunk = 16 << 20, Keep = 1024;
-            var buf = new byte[Chunk + Keep];
-            int have = 0;
+            // 0.37.4: Back bytes before each scanned region stay in the buffer, so a person's details
+            // (up to SavePeople.LookBack before his head) are there even when the head opens a chunk.
+            const int Chunk = 16 << 20, Keep = 1024, Back = 2048;
+            var buf = new byte[Chunk + Keep + Back];
+            int have = 0, from0 = 0;
             long consumed = 0; // game_db offset of buf[0]
             while (true)
             {
@@ -93,7 +97,7 @@ namespace FMMatchData.Core.Save
                 }
                 int scanEnd = last ? have : have - Keep;
                 foreach (var a in anchors)
-                    for (int at = 0; at < scanEnd;)
+                    for (int at = from0; at < scanEnd;)
                     {
                         int i = buf.AsSpan(at, scanEnd - at).IndexOf(a);
                         if (i < 0) break;
@@ -112,27 +116,31 @@ namespace FMMatchData.Core.Save
                     }
                 if (best != null)
                 {
-                    var want = new HashSet<uint>(best.Players.Select(p => p.Dref).Where(d => !ours.ContainsKey(d) && !fmIds.ContainsKey(d)));
+                    var want = new HashSet<uint>(best.Players.Select(p => p.Dref).Concat(ours.Keys).Where(d => !best.Details.ContainsKey(d)));
                     var probe = born != null && birthOf.Count(kv => born.ContainsKey(kv.Key)) < ProbeEnough;
                     if (want.Count > 0 || probe)
-                        for (int at = 0; at < scanEnd;)
+                        for (int at = from0; at < scanEnd;)
                         {
                             int i = buf.AsSpan(at, scanEnd - at).IndexOf(person);
                             if (i < 0) break;
                             i += at;
                             if (PersonAt(buf, i, have) is { } pm)
                             {
-                                if (want.Contains(pm.Dref)) fmIds[pm.Dref] = pm.FmId;
-                                if ((want.Contains(pm.Dref) || born != null && born.ContainsKey(pm.Dref)) && i + 24 <= have)
+                                var wanted = want.Contains(pm.Dref);
+                                if (wanted && !ours.ContainsKey(pm.Dref)) fmIds[pm.Dref] = pm.FmId;
+                                if ((wanted && !ours.ContainsKey(pm.Dref) || born != null && born.ContainsKey(pm.Dref)) && i + 24 <= have)
                                     birthOf[pm.Dref] = (pm.FmId, BitConverter.ToUInt32(buf, i + 20));
+                                if (wanted && SavePeople.DetailsBefore(buf, i, 0) is { } det && det.FmId == pm.FmId) best.Details[pm.Dref] = det;
                             }
                             at = i + 1;
                         }
                 }
                 if (last) break;
-                Buffer.BlockCopy(buf, have - Keep, buf, 0, Keep);
-                consumed += have - Keep;
-                have = Keep;
+                int keep = Math.Min(have, Keep + Back);
+                Buffer.BlockCopy(buf, have - keep, buf, 0, keep);
+                consumed += have - keep;
+                from0 = keep - Keep;
+                have = keep;
             }
             if (best == null) return null;
             best.Candidates = candidates;

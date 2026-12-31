@@ -1669,6 +1669,20 @@ export function missingBirthDateMessage(m: { saveId: number; players: Array<{ id
   };
 }
 
+/** The alert's key, or the first `key#2`, `key#3`… no row holds yet. An
+ *  alert is keyed by its player ids, so a list that grows or shrinks back to
+ *  an earlier one names an old, resolved alert's key: event_key is unique,
+ *  so a rewrite onto it failed (logged in Postgres, Dec 27) and a new alert
+ *  under it counted as "already sent" and was never raised. */
+async function freeEventKey(db: Db, key: string, ownId?: number): Promise<string> {
+  for (let n = 1; n < 50; n++) {
+    const candidate = n === 1 ? key : `${key}#${n}`;
+    const row = await db.get('SELECT id FROM push_events WHERE event_key = ?', candidate) as { id: number } | undefined;
+    if (!row || (ownId != null && Number(row.id) === ownId)) return candidate;
+  }
+  return `${key}#${Date.now()}`;
+}
+
 const alertPlayerIds = (dataJson: string | null): number[] => {
   try {
     const d = JSON.parse(dataJson ?? '{}') as Record<string, string>;
@@ -1754,7 +1768,8 @@ export async function checkMissingBirthDateAndPush(db: Db, saveId: number, playe
     )) as Array<{ id: number; name: string }>;
     for (const o of open) await db.run('UPDATE push_events SET resolved_at = CURRENT_TIMESTAMP WHERE id = ?', o.id);
     if (stillMissing.length === 0) return 0;
-    await sendPush(db, missingBirthDateMessage({ saveId, players: stillMissing.map((p) => ({ id: Number(p.id), name: p.name })), teamColor }));
+    const msg = missingBirthDateMessage({ saveId, players: stillMissing.map((p) => ({ id: Number(p.id), name: p.name })), teamColor });
+    await sendPush(db, { ...msg, eventKey: await freeEventKey(db, msg.eventKey) });
     return stillMissing.length;
   } catch (err) {
     console.error('[pushTriggers] checkMissingBirthDateAndPush failed:', err);
@@ -1794,8 +1809,9 @@ export async function sweepResolvedBirthDatePushes(db: Db): Promise<{ resolved: 
         // alert, no new notification.
         const msg = missingBirthDateMessage({ saveId, players: left.map((p) => ({ id: Number(p.id), name: p.name })), teamColor: o.team_color });
         const data = JSON.stringify(msg.data ?? {});
-        await db.run('UPDATE push_events SET event_key = ?, title = ?, body = ?, data_json = ? WHERE id = ?', msg.eventKey, msg.title, msg.body, data, o.id)
-          // The shorter key can belong to an older (resolved) alert — keep ours, change the text.
+        // The shorter key can belong to an older (resolved) alert: take the next free one.
+        const key = await freeEventKey(db, msg.eventKey, o.id);
+        await db.run('UPDATE push_events SET event_key = ?, title = ?, body = ?, data_json = ? WHERE id = ?', key, msg.title, msg.body, data, o.id)
           .catch(() => db.run('UPDATE push_events SET title = ?, body = ?, data_json = ? WHERE id = ?', msg.title, msg.body, data, o.id));
       }
     }
