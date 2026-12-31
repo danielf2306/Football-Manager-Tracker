@@ -62,6 +62,10 @@ namespace FMMatchData.Core.Tracker
         public List<Named>? Clubs;
         /// <summary>The clubs Sub lists — each drawn beside its crest.</summary>
         public List<Named>? SubClubs;
+        /// <summary>Players named under Text (a country's most used) — each beside his picture and flag, looked up across every save; Sub follows them.</summary>
+        public List<Named>? SubPlayers;
+        /// <summary>A small mark after Text ("now playing", "closed") — in BadgeTone, muted when null.</summary>
+        public string? Badge, BadgeTone;
         /// <summary>Buttons at the end of the line (Same player / Different, Restore, Edit …).</summary>
         public List<ActionButton> Actions = new();
     }
@@ -87,6 +91,8 @@ namespace FMMatchData.Core.Tracker
         public string? Flag;
         /// <summary>The players Label names (assister, scorer) — each drawn beside his picture and flag.</summary>
         public List<Named>? Players;
+        /// <summary>The club the bar is about (a save's) — its crest is drawn before the label.</summary>
+        public string? Club;
     }
 
     /// <summary>
@@ -323,6 +329,9 @@ namespace FMMatchData.Core.Tracker
         /// it on a wide window) and "statwide" (under them, the page's full width); Source = the matches behind the card, Note = its caption.
         /// Records: "recordtiles" (Career's figures), "recordadd" (the Hall of Fame's Add line), then cards — "recordmain" and
         /// "recordside" beside it, "recordlist" (three to a row), "recordcard" (two to a row) and "recordwide" (the page's width).
+        /// All saves: "careertiles" (the figures), "careersearch" (the search form), "careerabout" (a player's facts), then cards — "careermain" and "careerside"
+        /// beside it, "careerlist" (side by side), "careermap" (the world map, beside "careerbars" — under them when narrow)
+        /// and "careerwide" (the page's width). Source = "every save", or the scope the card has instead.
         /// </summary>
         public string? Slot;
         public string? Source;

@@ -1937,6 +1937,19 @@ insensitive key) — so the card, team page and report all find the meetings.
   zero. A run opens its matches (`run:save/<kind>/longest`). Season against
   season is `SeasonGridCard`: its numbers never give way — narrow, the season
   and the top scorer share a line over them. Checked offline only.
+- **The Tracker's All saves cards** (drawing only, not released): All saves →
+  Career / Players / Nations, and what they open across saves (`allplayer:`,
+  `nation:`, `careerplayers:`), draw `TrackerWindow.CareerPage` (`_career` =
+  any block with a "career…" slot). Every card's head says "every save" or its
+  own scope; the pill is `TrackerPage.Scope` ("Every save · 2 saves" = the
+  saves with a match). `TrackerScope` hands the builder the save being played
+  and its game date (`Ctx.Playing` / `PlayingDay`) whichever save is shown:
+  its row is marked "now playing" (`Line.Badge`), a closed one "closed", and
+  Trophies (each save by Records → Career's own rule, `Trophies(Ctx)`) leaves
+  the season being played out — "—" when no save has a table or cup read. The
+  scorers stand on Career, all four leaderboards on Players. A country's top
+  players are `Line.SubPlayers`, a save's bar carries `Bar.Club`. `MapEl`
+  draws the map as wide as its card. Checked offline only.
 - **Linked club names in the panels** (FM Match Data 0.34.13 / Bridge 0.14.5):
   FM binds `Human/Team/Name` as `\u0001<blob>\u0002<name>\u0001`, and the
   head-to-head panel's title showed the whole blob ("¤BAAAA…=¤MACCABI HAIFA¤

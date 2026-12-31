@@ -19,6 +19,8 @@ namespace FMMatchData.Core.Tracker
         public List<StoredMatch> Ms = new();
         /// <summary>The real-world all-time records (built in + realworld.json).</summary>
         public IEnumerable<RealRecord> Real = Array.Empty<RealRecord>();
+        /// <summary>The save FM is playing and its game date, whichever save is shown — All saves marks the one and leaves its unfinished season out of the trophies.</summary>
+        public string? Playing, PlayingDay;
     }
 
     /// <summary>The Stats tab's ten sections (the app's Statistics screen).</summary>

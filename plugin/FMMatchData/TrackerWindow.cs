@@ -80,6 +80,8 @@ namespace FMMatchData
         private static bool _stats;
         /// <summary>The Records tab, every section: cards on the same plum, the whole save's.</summary>
         private static bool _records;
+        /// <summary>The All saves tab, and what it opens across saves (a player, a nation, a search).</summary>
+        private static bool _career;
         /// <summary>
         /// Back to the same place in All matches (in memory only). _origin: the list a report was opened
         /// from, while that report (or a page opened on top of it) is shown. _restore: the same, once
@@ -477,8 +479,9 @@ namespace FMMatchData
             _tables = !page.Detail && page.Tab == "tables";
             _stats = !page.Detail && page.Tab == "stats";
             _records = !page.Detail && page.Tab == "records";
+            _career = page.Blocks.Any(b => b.Slot?.StartsWith("career", StringComparison.Ordinal) == true);
             var run = page.Blocks.FirstOrDefault(b => b.Kind == "runlist");
-            _dash = _matchList || report || run != null || _roster || _profile || _tables || _stats || _records || (!page.Detail && page.Tab == "home" && page.View == Tabs.Views["home"][0].Id);
+            _dash = _matchList || report || run != null || _roster || _profile || _tables || _stats || _records || _career || (!page.Detail && page.Tab == "home" && page.View == Tabs.Views["home"][0].Id);
             if (page.Detail) _picker = null;
 
             // Header: the club's crest and name (or what the page opened), the Save and Season selectors, Back / Close.
@@ -499,8 +502,14 @@ namespace FMMatchData
             GameUi.Grow(lead, 1); GameUi.Shrink(lead, 1);
             GameUi.Px(lead, "flexBasis", 200);
             // A player's page: a narrow window puts Save / Back / Close on a line of their own under his name.
-            if (_profile) { GameUi.Enum(head, "flexWrap", "Wrap", 1); GameUi.Px(lead, "flexBasis", 260); GameUi.Px(lead, "minWidth", 0); }
-            if (_profile)
+            if (_profile || _career && open != null) { GameUi.Enum(head, "flexWrap", "Wrap", 1); GameUi.Px(lead, "flexBasis", 260); GameUi.Px(lead, "minWidth", 0); }
+            var nation = open != null && open.StartsWith("nation:", StringComparison.Ordinal) ? open.Substring(7) : null;
+            if (nation != null)
+            {
+                // A country's page carries its flag — never the club's crest beside a country's name.
+                if (FlagEl(nation, 30) is { } headFlag) { GameUi.Px(headFlag, "marginRight", 14); GameUi.Add(lead, headFlag); }
+            }
+            else if (_profile || open?.StartsWith("allplayer:", StringComparison.Ordinal) == true)
             {
                 // His picture when the PC has one, else his initials — never the club's crest in his place.
                 var who = Avatar(open, page.Title, 52);
@@ -628,8 +637,8 @@ namespace FMMatchData
                 GameUi.Enum(views, "flexWrap", "Wrap", 1); // Wrap
                 GameUi.Pad(views, 6, 18);
                 GameUi.Shrink(views, 0);
-                if (_matchList || _roster || _tables || _stats || _records) GameUi.Bg(views, Plum);
-                GameUi.BorderBottom(views, 1, (_matchList || _roster || _tables || _stats || _records) ? PlumLine : Panel);
+                if (_matchList || _roster || _tables || _stats || _records || _career) GameUi.Bg(views, Plum);
+                GameUi.BorderBottom(views, 1, (_matchList || _roster || _tables || _stats || _records || _career) ? PlumLine : Panel);
                 foreach (var (id, label) in page.Views)
                 {
                     var active = id == page.View;
@@ -639,8 +648,8 @@ namespace FMMatchData
                     GameUi.Px(chip, "marginRight", 6);
                     GameUi.Px(chip, "marginTop", 2);
                     GameUi.Px(chip, "marginBottom", 2);
-                    GameUi.Border(chip, 1, (_matchList || _roster || _tables || _stats || _records) ? (active ? PlumAccent : PlumLine) : active ? Tones.Accent : Panel);
-                    if (active) GameUi.Bg(chip, (_matchList || _roster || _tables || _stats || _records) ? PlumAccent : Tones.Accent, (_matchList || _roster || _tables || _stats || _records) ? 0.22f : 0.18f);
+                    GameUi.Border(chip, 1, (_matchList || _roster || _tables || _stats || _records || _career) ? (active ? PlumAccent : PlumLine) : active ? Tones.Accent : Panel);
+                    if (active) GameUi.Bg(chip, (_matchList || _roster || _tables || _stats || _records || _career) ? PlumAccent : Tones.Accent, (_matchList || _roster || _tables || _stats || _records || _career) ? 0.22f : 0.18f);
                     GameUi.Add(chip, Text(label, 12, active ? Tones.Ink : Tones.Muted, active, "sitext label-sm content-no-wrap"));
                     GameUi.Add(views, chip);
                 }
@@ -667,6 +676,7 @@ namespace FMMatchData
             else if (_tables) TablesPage(body, page);
             else if (_stats) StatsPage(body, page);
             else if (_records) RecordsPage(body, page);
+            else if (_career) CareerPage(body, page, open);
             else foreach (var b in page.Blocks) DrawBlock(body, b);
             // A return meant for another list (or a page without one) is dropped, never applied elsewhere.
             if (_restore != null && !_matchList && !_roster && run == null) { _restore = null; _returned = null; }
@@ -1587,8 +1597,9 @@ namespace FMMatchData
         /// <summary>
         /// Names in one line, each beside its own picture (players: with the flag; clubs: the crest, else the
         /// club's colour) — a name keeps its picture when the line wraps. between: the word between two of them.
+        /// scope: "player:" (the save on screen) or "allplayer:" (across saves) — where a player's picture is looked up.
         /// </summary>
-        private static object NamedRow(List<Named> names, bool players, float size, float font, uint colour, bool bold, string? between = null)
+        private static object NamedRow(List<Named> names, bool players, float size, float font, uint colour, bool bold, string? between = null, string scope = "player:")
         {
             var row = GameUi.El();
             GameUi.Row(row); GameUi.Center(row);
@@ -1607,7 +1618,7 @@ namespace FMMatchData
                 GameUi.Shrink(one, 1);
                 GameUi.Px(one, "minWidth", 0); GameUi.Px(one, "marginRight", 8);
                 GameUi.Px(one, "marginTop", 1); GameUi.Px(one, "marginBottom", 1);
-                if (players) GameUi.Add(one, PlayerMark("player:" + who.Name, who.Name, who.Flag, size));
+                if (players) GameUi.Add(one, PlayerMark(scope + who.Name, who.Name, who.Flag, size));
                 else
                 {
                     if (ClubMark(who.Name, size) is { } crest) { GameUi.Px(crest, "marginRight", 6); GameUi.Add(one, crest); }
@@ -1641,6 +1652,18 @@ namespace FMMatchData
                 GameUi.Add(head, from);
             }
             return head;
+        }
+
+        /// <summary>A small mark beside a name ("now playing", "closed").</summary>
+        private static object Mark(string text, uint colour)
+        {
+            var mark = GameUi.El();
+            GameUi.Pad(mark, 1, 7);
+            GameUi.Radius(mark, 7);
+            GameUi.Border(mark, 1, colour);
+            GameUi.Shrink(mark, 0);
+            GameUi.Add(mark, Text(text, 10, colour, true, "sitext label-sm content-no-wrap"));
+            return mark;
         }
 
         private static object Chevron() => Text("›", 16, PlumAccent, true, "sitext label-md content-no-wrap");
@@ -1954,12 +1977,26 @@ namespace FMMatchData
                     if (faces) GameUi.Add(row, PlayerMark(l.Open, l.Text, l.Flag, 24));
                     else if (l.Player != null) GameUi.Add(row, PlayerMark("player:" + l.Player.Name, l.Player.Text, l.Player.Flag, 24));
                     else if (l.Clubs?.Count == 1 && ClubMark(l.Clubs[0].Name, 24) is { } crest) { GameUi.Px(crest, "marginRight", 10); GameUi.Add(row, crest); }
+                    else if (l.SubPlayers != null && FlagEl(l.Flag, 18) is { } country) GameUi.Add(row, country);
                     var left = GameUi.El();
                     GameUi.Grow(left, 1); GameUi.Shrink(left, 1);
                     GameUi.Px(left, "flexBasis", 0);
-                    var name = Text(l.Text, 13, Tones.Ink, true, "sitext label-md");
-                    GameUi.Wrap(name);
+                    // A match between two named clubs: each beside its own crest.
+                    var name = l.Clubs?.Count > 1 ? NamedRow(l.Clubs, false, 20, 13, Tones.Ink, true) : Text(l.Text, 13, Tones.Ink, true, "sitext label-md");
+                    if (!(l.Clubs?.Count > 1)) GameUi.Wrap(name);
+                    if (l.Badge != null)
+                    {
+                        // The mark goes under the name when both don't fit.
+                        var named = GameUi.El();
+                        GameUi.Row(named); GameUi.Center(named);
+                        GameUi.Enum(named, "flexWrap", "Wrap", 1);
+                        GameUi.Shrink(name, 1); GameUi.Px(name, "marginRight", 8);
+                        GameUi.Add(named, name);
+                        GameUi.Add(named, Mark(l.Badge, l.BadgeTone != null ? Tones.Of(l.BadgeTone) : Tones.Muted));
+                        name = named;
+                    }
                     GameUi.Add(left, name);
+                    if (l.SubPlayers?.Count > 0) GameUi.Add(left, NamedRow(l.SubPlayers, true, 18, 12, Tones.Muted, false, null, "allplayer:"));
                     if (l.SubClubs?.Count > 0) GameUi.Add(left, NamedRow(l.SubClubs, false, 14, 12, Tones.Muted, false));
                     else if (!string.IsNullOrEmpty(l.Sub))
                     {
@@ -1986,8 +2023,8 @@ namespace FMMatchData
                 }
                 GameUi.Add(card, row);
             }
-            // The Stats and Records cards' own caption.
-            if ((b.Slot?.StartsWith("stat", StringComparison.Ordinal) == true || b.Slot?.StartsWith("record", StringComparison.Ordinal) == true) && b.Note.Length > 0)
+            // The Stats, Records and All saves cards' own caption.
+            if ((b.Slot?.StartsWith("stat", StringComparison.Ordinal) == true || b.Slot?.StartsWith("record", StringComparison.Ordinal) == true || b.Slot?.StartsWith("career", StringComparison.Ordinal) == true) && b.Note.Length > 0)
             {
                 var gap = GameUi.El();
                 GameUi.Px(gap, "height", 6);
@@ -2278,7 +2315,8 @@ namespace FMMatchData
         /// <summary>
         /// A card of bars: a label, how full, the value (our place at each read of the league table — gold
         /// while first —, the goals by band, the common scores). A bar with no tone takes <paramref name="fill"/>.
-        /// names: the labels are players — beside his picture and flag each wraps in the room it has, and a row opens its player.
+        /// names: the labels are players — beside his picture and flag each wraps in the room it has, and a row opens its player
+        /// (All saves: a save beside its club's crest, a country beside its flag).
         /// </summary>
         private static object BarsCard(Block b, uint fill, bool names = false)
         {
@@ -2301,7 +2339,9 @@ namespace FMMatchData
                     {
                         label = GameUi.El();
                         GameUi.Row(label); GameUi.Center(label);
-                        GameUi.Add(label, PlayerMark(bar.Open, bar.Label, bar.Flag, 20));
+                        if (bar.Club != null) { if (ClubMark(bar.Club, 20) is { } crest) { GameUi.Px(crest, "marginRight", 8); GameUi.Add(label, crest); } }
+                        else if (bar.Open?.StartsWith("nation:", StringComparison.Ordinal) == true) { if (FlagEl(bar.Flag, 14) is { } country) GameUi.Add(label, country); }
+                        else GameUi.Add(label, PlayerMark(bar.Open, bar.Label, bar.Flag, 20));
                         var name = Text(bar.Label, 13, Tones.Ink, false, "sitext label-md");
                         GameUi.Wrap(name);
                         GameUi.Shrink(name, 1);
@@ -2671,6 +2711,65 @@ namespace FMMatchData
             foreach (var b in page.Blocks.Where(b => b.Slot == null))
                 if (b.Kind == "note") { b.Source ??= "whole save"; GameUi.Add(body, MissingCard(b)); }
                 else DrawBlock(body, b);
+        }
+
+        // ── All saves: Career / Players / Nations, and a player, a nation or a search opened from them ──
+
+        /// <summary>The All saves tab: every save added up — the pill and each card's head say so, whatever save and season are selected.</summary>
+        private static void CareerPage(object body, TrackerPage page, string? open)
+        {
+            var kind = open != null ? open.Substring(0, Math.Max(0, open.IndexOf(':'))) : page.View;
+            PageHead(body, kind switch { "players" or "careerplayers" => "ALL SAVES / PLAYERS", "nations" => "ALL SAVES / NATIONS", "nation" => "ALL SAVES / NATION", "allplayer" => "ALL SAVES / PLAYER", _ => "ALL SAVES / EVERY SAVE" },
+                open != null && kind != "careerplayers" ? page.Title : "All saves",
+                kind switch
+                {
+                    "players" => "Everyone who played in any save. A player is one person across saves, matched by his FM id.",
+                    "careerplayers" => "The players whose name fits the search, from every save.",
+                    "nations" => "Where the players of every save come from, each counted once. A country is read from a player's profile in FM.",
+                    "nation" => "The players from one country, by first passport and by second, from every save.",
+                    "allplayer" => "One player added up across every save he played in, then save by save.",
+                    _ => "Every save on this PC added up: the record, the opponents and the players who carried across. A closed career keeps counting.",
+                },
+                page.Scope ?? "Every save");
+            var inner = _panelWidth - 44;
+            object Card(Block b) => b.Kind switch
+            {
+                "note" => MissingCard(b),
+                "bars" => BarsCard(b, PlumAccent, true),
+                _ => LinesCard(b, b.Title, b.Source, b.Slot == "careerabout", true, b.Lines.Any(l => l.Open?.StartsWith("allplayer:", StringComparison.Ordinal) == true)),
+            };
+            List<object> At(string slot) => page.Blocks.Where(b => b.Slot == slot).Select(Card).ToList();
+            foreach (var b in page.Blocks.Where(b => b.Slot == "careertiles")) TileStrip(body, b);
+            foreach (var b in page.Blocks.Where(b => b.Slot == "careersearch")) Edit(body, b);
+            Columns(body, At("careermain"), At("careerabout").Concat(At("careerside")));
+            var lists = At("careerlist");
+            Columns(body, lists, Enumerable.Empty<object>(), lists.Count == 3 ? 290 : 440);
+            // The world map beside the bars; once both don't fit, the bars and then the map.
+            var bars = At("careerbars");
+            var map = page.Blocks.FirstOrDefault(b => b.Slot == "careermap");
+            var wide = inner + 14 >= 838;
+            if (map != null && wide && bars.Count > 0) Columns(body, new[] { MapCard(map, 520 + (inner + 14 - 838) * 0.75f) }, bars);
+            else
+            {
+                foreach (var card in bars) GameUi.Add(body, card);
+                if (map != null) GameUi.Add(body, MapCard(map, inner));
+            }
+            foreach (var card in At("careerwide")) GameUi.Add(body, card);
+            foreach (var b in page.Blocks.Where(b => b.Slot == null)) DrawBlock(body, b);
+        }
+
+        /// <summary>The world map as a card, the map as wide as the card.</summary>
+        private static object MapCard(Block b, float width)
+        {
+            var card = PlumCardEl();
+            GameUi.Px(card, "marginTop", 10);
+            GameUi.Add(card, CardHead(b.Title, b.Source, true));
+            var map = MapEl(b, width - 30);
+            GameUi.Px(map, "marginLeft", 14); GameUi.Px(map, "marginTop", 12); GameUi.Px(map, "marginBottom", 10);
+            GameUi.Shrink(map, 0);
+            GameUi.Add(card, map);
+            Caption(card, b.Note);
+            return card;
         }
 
         /// <summary>
@@ -3178,7 +3277,7 @@ namespace FMMatchData
             var form = GameUi.El();
             GameUi.Pad(form, 10, 14);
             GameUi.Radius(form, 10);
-            GameUi.Bg(form, CardBg);
+            GameUi.Bg(form, _career ? PlumCard : CardBg);
             if (_dash) GameUi.Border(form, 1, PlumLine);
             foreach (var f in b.Fields)
             {
@@ -3280,13 +3379,28 @@ namespace FMMatchData
         private static void Map(object body, Block b)
         {
             Heading(body, b.Title);
-            const float W = 940;
+            GameUi.Add(body, MapEl(b, 940));
+            if (b.Note.Length > 0)
+            {
+                var note = Text(b.Note, 12, Tones.Muted);
+                GameUi.Wrap(note);
+                GameUi.Px(note, "marginTop", 6);
+                GameUi.Add(body, note);
+            }
+        }
+
+        /// <summary>The map itself, <paramref name="W"/> wide.</summary>
+        private static object MapEl(Block b, float W)
+        {
             var h = (float)(W / WorldMap.Aspect);
             var map = GameUi.El();
             GameUi.Px(map, "width", W); GameUi.Px(map, "height", h);
             GameUi.Radius(map, 10);
-            GameUi.Bg(map, TileBg);
+            GameUi.Bg(map, b.Slot != null ? Plum : TileBg);
             GameUi.Enum(map, "overflow", "Overflow", 1); // Hidden
+            // In a card the map takes the page's own accent, and its numbers shrink with it.
+            var accent = b.Slot != null ? PlumAccent : Tones.Accent;
+            var scale = Math.Max(0.76f, Math.Min(1, W / 940));
             void Layer(string resource, float x, float y, float w, float tall, uint? tint, float opacity)
             {
                 var tex = GameUi.EmbeddedTexture(resource);
@@ -3305,11 +3419,11 @@ namespace FMMatchData
             Layer("FMMatchData.worldmap.png", 0, 0, W, h, null, 0.2f);
             foreach (var d in b.Dots)
                 if (d.Iso != null)
-                    Layer($"FMMatchData.worldmap.{d.Iso}.png", (float)(d.Box.X * W), (float)(d.Box.Y * h), (float)(d.Box.W * W), (float)(d.Box.H * h), Tones.Accent, (float)d.Shade);
+                    Layer($"FMMatchData.worldmap.{d.Iso}.png", (float)(d.Box.X * W), (float)(d.Box.Y * h), (float)(d.Box.W * W), (float)(d.Box.H * h), accent, (float)d.Shade);
             // The numbers go on last, over every painted country.
             foreach (var d in b.Dots)
             {
-                var size = d.Value.Length > 1 ? 22f : 18f;
+                var size = (d.Value.Length > 1 ? 22f : 18f) * scale;
                 // A country smaller than its number (Israel) would hide under it — the number takes the colour.
                 var painted = d.Iso != null && d.Box.W * W > size * 1.4 && d.Box.H * h > size * 1.4;
                 Opener(d.Open, out var click);
@@ -3319,22 +3433,15 @@ namespace FMMatchData
                 GameUi.Px(dot, "width", size); GameUi.Px(dot, "height", size);
                 GameUi.Radius(dot, size / 2);
                 if (painted) GameUi.Bg(dot, Panel, 0.78f);
-                else { GameUi.Bg(dot, Tones.Accent, (float)Math.Max(d.Shade, 0.72)); GameUi.Border(dot, 1, Tones.Ink); }
+                else { GameUi.Bg(dot, accent, (float)Math.Max(d.Shade, 0.72)); GameUi.Border(dot, 1, Tones.Ink); }
                 GameUi.Center(dot); GameUi.JustifyCenter(dot);
                 try { GameUi.Set(dot, "tooltip", $"{d.Label} · {d.Value}"); } catch { }
-                var n = Text(d.Value, 11, Tones.Ink, true, "sitext label-sm content-no-wrap");
+                var n = Text(d.Value, scale < 1 ? 10 : 11, Tones.Ink, true, "sitext label-sm content-no-wrap");
                 GameUi.ClickThrough(n);
                 GameUi.Add(dot, n);
                 GameUi.Add(map, dot);
             }
-            GameUi.Add(body, map);
-            if (b.Note.Length > 0)
-            {
-                var note = Text(b.Note, 12, Tones.Muted);
-                GameUi.Wrap(note);
-                GameUi.Px(note, "marginTop", 6);
-                GameUi.Add(body, note);
-            }
+            return map;
         }
 
         private static void Bars(object body, Block b)

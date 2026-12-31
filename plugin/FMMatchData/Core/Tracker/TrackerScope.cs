@@ -43,7 +43,7 @@ namespace FMMatchData.Core.Tracker
             var save = q.SaveKey != null ? h.Saves.FirstOrDefault(x => x.Key == q.SaveKey) ?? playing : playing;
             var other = save != null && playing != null && save.Key != playing.Key;
             var club = other || q.Club.Length == 0 ? save?.Club ?? q.Club : q.Club;
-            var page = TrackerBuilder.Build(h, save?.Key ?? "", club, q.Season, q.Tab, q.Open, other ? null : q.Today ?? q.LastGameDay, q.View, real);
+            var page = TrackerBuilder.Build(h, save?.Key ?? "", club, q.Season, q.Tab, q.Open, other ? null : q.Today ?? q.LastGameDay, q.View, real, playing?.Key, q.Today ?? q.LastGameDay);
             page.SaveKey = save?.Key;
             // Players are shown as FM's squad list names them ("Omri Glazer"), not as a report does ("Glazer").
             DisplayNames.Apply(page, h, save?.Key, q.Open);

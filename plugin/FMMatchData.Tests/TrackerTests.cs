@@ -765,13 +765,68 @@ public class TrackerTests
     {
         var p = All("universe");
         var tiles = p.Blocks.First(b => b.Kind == "tiles").Tiles;
-        Assert.Equal(new[] { "2", "3", "7", "4", "1", "2", "15–5" }, tiles.Select(t => t.Value));   // saves, seasons, matches, W, D, L, goals
+        Assert.Equal(new[] { "7", "57%", "3", "1" }, tiles.Where(t => t.Label != "Trophies").Select(t => t.Value));   // matches, win rate, seasons, clubs
+        Assert.Equal(("15–5 goals", "W4 D1 L2"), (tiles[0].Sub, tiles[1].Sub));
+        Assert.Equal("Every save · 2 saves", p.Scope);
+        Assert.All(p.Blocks.Where(b => b.Kind != "tiles"), b => Assert.False(string.IsNullOrEmpty(b.Source)));   // each card names its scope
         var saves = p.Blocks.Single(b => b.Title == "Your saves").Lines;
         Assert.Equal(new[] { "Maccabi Rebuild", "First go" }, saves.Select(l => l.Text));
         var top = p.Blocks.Single(b => b.Title.StartsWith("Top scorers")).Lines[0];
         Assert.Equal(("Kani", "9", "allplayer:Kani"), (top.Text, top.Value, top.Open));   // 7 in one save + 2 in the other
-        Assert.Contains("2 saves", top.Sub);
+        Assert.EndsWith("in 2 saves", top.Sub);
         Assert.Equal("+5", p.Blocks.Single(b => b.Title == "Biggest wins").Lines[0].Value);
+    }
+
+    [Fact]
+    public void AllSavesMarksThePlayingAndTheClosedSave()
+    {
+        var h = TwoSaves();
+        var old = h.Saves.Single(s => s.Key == "old-save");
+        old.Closed = true; old.ClosedOn = "2026-06-03";
+        h.Saves.Add(new SaveInfo { Key = "idle", Name = "Not started", GameVersion = "FM27", Club = "FC Ashdod" });
+        // The closed save is the one on screen; the other is still the one marked as being played.
+        var p = TrackerScope.Page(h, new TrackerQuery { GameVersion = "FM27", Club = Club, PlayingKey = Save, SaveKey = "old-save", Today = "2026-09-12", Tab = "allsaves" });
+        var card = p.Blocks.Single(b => b.Title == "Your saves");
+        Assert.Equal(new[] { ("Maccabi Rebuild", "now playing"), ("First go", "closed") }, card.Lines.Select(l => (l.Text, l.Badge!)));
+        Assert.EndsWith("closed 3 Jun 26", card.Lines[1].Sub);
+        Assert.Contains("1 save with no match yet isn't listed.", card.Note);
+        Assert.Equal("Every save · 2 saves", p.Scope);
+        Assert.Equal(7.ToString(), p.Blocks.First(b => b.Kind == "tiles").Tiles[0].Value);   // the closed save still counts
+    }
+
+    [Fact]
+    public void AllSavesTrophiesLeaveOutTheSeasonBeingPlayed()
+    {
+        StoredTable First(string save, string season) => new() { SaveKey = save, Season = season, Competition = "Ligat Ha'Al", Played = 5, Rows = { new TableRowDto { Position = 1, Team = Club, Played = 5, Points = 15 } } };
+        Tile Trophies(History h, string shown) => TrackerScope.Page(h, new TrackerQuery { GameVersion = "FM27", Club = Club, PlayingKey = Save, SaveKey = shown, Today = "2026-09-12", Tab = "allsaves" })
+            .Blocks.First(b => b.Kind == "tiles").Tiles.Single(t => t.Label == "Trophies");
+        var h = TwoSaves();
+        h.Tables.Clear(); h.Brackets.Clear();
+        Assert.Equal(("—", "no table or cup read yet"), (Trophies(h, Save).Value, Trophies(h, Save).Sub));
+        h.Tables.Add(First("old-save", "2025/26"));
+        Assert.Equal(("1", "1 league · 0 cups · not known in 1 save"), (Trophies(h, Save).Value, Trophies(h, Save).Sub));
+        h.Tables.Add(First(Save, "2026/27"));   // top so far — not won, whichever save is on screen
+        Assert.Equal("1", Trophies(h, Save).Value);
+        Assert.Equal("1", Trophies(h, "old-save").Value);
+    }
+
+    [Fact]
+    public void AllSavesWithNoMatchKeepsItsNote()
+    {
+        foreach (var view in new[] { "universe", "players", "nations" })
+        {
+            var b = TrackerBuilder.Build(new History { Saves = { new SaveInfo { Key = Save, Club = Club } } }, Save, Club, null, "allsaves", null, "2026-09-12", view).Blocks.Single();
+            Assert.Equal(("note", "No matches in any save yet."), (b.Kind, b.Note));
+        }
+    }
+
+    [Fact]
+    public void AnAllSavesSearchWithNoResultSaysSo()
+    {
+        var p = All("players", "careerplayers:zidane");
+        Assert.Equal("Nobody called \"zidane\" played in any save.", p.Blocks.Single(b => b.Kind == "note").Note);
+        Assert.Equal("zidane", p.Blocks.Single(b => b.Kind == "edit").Fields.Single().Value);
+        Assert.Contains("Most assists — every save", All("players").Blocks.Select(b => b.Title));
     }
 
     [Fact]

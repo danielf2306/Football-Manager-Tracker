@@ -99,7 +99,7 @@ namespace FMMatchData.Core.Tracker
 
         // ── the page ────────────────────────────────────────────────────
 
-        public static TrackerPage Build(History h, string saveKey, string club, string? season, string tab, string? open, string? today, string? view = null, IEnumerable<RealRecord>? real = null)
+        public static TrackerPage Build(History h, string saveKey, string club, string? season, string tab, string? open, string? today, string? view = null, IEnumerable<RealRecord>? real = null, string? playing = null, string? playingDay = null)
         {
             var save = h.Saves.FirstOrDefault(s => s.Key == saveKey);
             var all = Chrono(h.Matches.Where(m => m.SaveKey == saveKey));
@@ -138,7 +138,7 @@ namespace FMMatchData.Core.Tracker
                 return page;
             }
 
-            var ctx = new Ctx { H = h, SaveKey = saveKey, Club = club, Season = season, All = all, Ms = inSeason, Today = today, Real = real ?? Array.Empty<RealRecord>() };
+            var ctx = new Ctx { H = h, SaveKey = saveKey, Club = club, Season = season, All = all, Ms = inSeason, Today = today, Real = real ?? Array.Empty<RealRecord>(), Playing = playing, PlayingDay = playingDay };
             // A player's age is his age "now" in the save shown: the game date, else the save's last match.
             ctx.AgeDay = today ?? all.Select(m => m.Date).Where(d => !string.IsNullOrEmpty(d)).OrderBy(d => d, StringComparer.Ordinal).LastOrDefault();
             if (open != null && OpenPage(page, ctx, open)) return page;
@@ -512,6 +512,7 @@ namespace FMMatchData.Core.Tracker
                 case "careerplayers":
                     page.Title = "Players";
                     page.Subtitle = "Every save";
+                    page.Scope = EverySave(ctx);
                     AllPlayersView(page, ctx, Chrono(ctx.H.Matches), arg);
                     return true;
                 case "stadium":

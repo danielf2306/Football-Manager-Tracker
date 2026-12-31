@@ -278,6 +278,14 @@ namespace FMMatchData.Core.Tracker
 
         // ── Records · Career ───────────────────────────────────────────
 
+        /// <summary>
+        /// The titles and cups of the context's save, the season being played left out. They are counted from
+        /// FM's tables and knockout trees: with none read, how many isn't known (Read = false).
+        /// </summary>
+        private static (List<Line> Won, bool Read) Trophies(Ctx c) =>
+            (Achievements(c).Where(l => l.Value is "1st" or "Cup" && !(l.Sub ?? "").Contains("so far")).ToList(),
+             c.H.Tables.Any(t => t.SaveKey == c.SaveKey) || c.H.Brackets.Any(b => b.SaveKey == c.SaveKey));
+
         private static void CareerView(TrackerPage page, Ctx c)
         {
             if (c.All.Count == 0) { RecordCard(page, Block.Note_("Career", "No matches yet."), "recordwide", "whole save"); return; }
@@ -285,9 +293,7 @@ namespace FMMatchData.Core.Tracker
             foreach (var m in c.All)
                 if (spells.Count == 0 || !ClubKey.Same(spells[^1].Club, m.Club)) spells.Add((m.Club, new List<StoredMatch> { m }));
                 else spells[^1].Ms.Add(m);
-            var trophies = Achievements(c).Where(l => l.Value is "1st" or "Cup" && !(l.Sub ?? "").Contains("so far")).ToList();
-            // Titles and cups are counted from FM's tables and knockout trees: with none read, how many isn't known.
-            var read = c.H.Tables.Any(t => t.SaveKey == c.SaveKey) || c.H.Brackets.Any(b => b.SaveKey == c.SaveKey);
+            var (trophies, read) = Trophies(c);
             page.Blocks.Add(new Block
             {
                 Kind = "tiles",
