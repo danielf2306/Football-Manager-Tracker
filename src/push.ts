@@ -254,7 +254,7 @@ export const PUSH_CATEGORIES = [
   {
     key: 'player_profile',
     label: 'Player details from the game',
-    description: 'A player\'s birth date, nation, positions or shirt number, whenever the FM plugin reads his profile screen.',
+    description: 'A player\'s birth date, nation, positions or shirt number, whenever the FM plugin reads his profile screen or fills them from the save.',
     defaultEnabled: true,
     severity: 'regular',
   },

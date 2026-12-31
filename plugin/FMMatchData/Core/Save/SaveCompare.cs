@@ -107,6 +107,7 @@ namespace FMMatchData.Core.Save
                 Num("possession", st.Possession, us, "possession");
             }
             if (s.Attendance == null && m.Attendance != null) c.WouldFill.Add("attendance");
+            if (m.OpponentManager != null && (string.IsNullOrWhiteSpace(s.OpponentManager) || s.ManagerInferred == true)) c.WouldFill.Add("their manager");
             if (c.Status != "unsure") c.Status = c.Differences.Count > 0 ? "differs" : "same";
             return c;
         }

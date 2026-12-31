@@ -16,6 +16,10 @@ namespace FMMatchData.Core.Save
         public byte[]? Around;
         /// <summary>Every list that qualified (game_db offset, count, players of ours) — the log names them.</summary>
         public List<(long Offset, int Count, int Known)> Candidates = new();
+        /// <summary>FM id → birth date from the person records (0.38.0) — empty unless the place they're read from
+        /// gave the right date for every player whose date the match frames name (BirthsChecked of them).</summary>
+        public Dictionary<int, string> Births = new();
+        public int BirthsChecked;
     }
 
     /// <summary>
@@ -63,7 +67,7 @@ namespace FMMatchData.Core.Save
         }
 
         /// <summary>One pass over game_db: the squad list, then the FM ids of its players.</summary>
-        public static SaveSquadList? Scan(Stream gameDb, IReadOnlyDictionary<uint, int> ours)
+        public static SaveSquadList? Scan(Stream gameDb, IReadOnlyDictionary<uint, int> ours, IReadOnlyDictionary<uint, string>? born = null)
         {
             if (ours.Count < MinKnown) return null;
             var set = new HashSet<uint>(ours.Keys);
@@ -72,6 +76,7 @@ namespace FMMatchData.Core.Save
             var person = new byte[] { 0x00, 0x02, 0x40 };
             SaveSquadList? best = null;
             var fmIds = new Dictionary<uint, int>();
+            var birthOf = new Dictionary<uint, (int FmId, uint Raw)>();
             var candidates = new List<(long Offset, int Count, int Known)>();
             const int Chunk = 16 << 20, Keep = 1024;
             var buf = new byte[Chunk + Keep];
@@ -108,13 +113,19 @@ namespace FMMatchData.Core.Save
                 if (best != null)
                 {
                     var want = new HashSet<uint>(best.Players.Select(p => p.Dref).Where(d => !ours.ContainsKey(d) && !fmIds.ContainsKey(d)));
-                    if (want.Count > 0)
+                    var probe = born != null && birthOf.Count(kv => born.ContainsKey(kv.Key)) < ProbeEnough;
+                    if (want.Count > 0 || probe)
                         for (int at = 0; at < scanEnd;)
                         {
                             int i = buf.AsSpan(at, scanEnd - at).IndexOf(person);
                             if (i < 0) break;
                             i += at;
-                            if (PersonAt(buf, i, have) is { } pm && want.Contains(pm.Dref)) fmIds[pm.Dref] = pm.FmId;
+                            if (PersonAt(buf, i, have) is { } pm)
+                            {
+                                if (want.Contains(pm.Dref)) fmIds[pm.Dref] = pm.FmId;
+                                if ((want.Contains(pm.Dref) || born != null && born.ContainsKey(pm.Dref)) && i + 24 <= have)
+                                    birthOf[pm.Dref] = (pm.FmId, BitConverter.ToUInt32(buf, i + 20));
+                            }
                             at = i + 1;
                         }
                 }
@@ -125,6 +136,7 @@ namespace FMMatchData.Core.Save
             }
             if (best == null) return null;
             best.Candidates = candidates;
+            if (born != null) Births(best, birthOf, born);
             best.Players = best.Players.Select(p => (p.Dref, ours.TryGetValue(p.Dref, out var f) ? f : fmIds.TryGetValue(p.Dref, out var g) ? g : 0)).ToList();
             return best;
         }
@@ -136,6 +148,25 @@ namespace FMMatchData.Core.Save
             var dref = BitConverter.ToUInt32(b, i + 8);
             var a = BitConverter.ToInt32(b, i + 12);
             return a > 0 && a == BitConverter.ToInt32(b, i + 16) ? (dref, a) : null;
+        }
+
+        /// <summary>Known dates that must agree before any is believed, and how many are looked for.</summary>
+        public const int ProbeMin = 8, ProbeEnough = 12;
+
+        /// <summary>
+        /// A squad player who was never in a matchday squad has no match frame. His person record in
+        /// game_db carries the FM id twice, and the frames' records hold the birth date right after the id
+        /// — so the same place is tried here, and believed only when it gives the frames' date for every
+        /// player known from them (8 at least). One wrong date and none is used (0.38.0).
+        /// </summary>
+        public static void Births(SaveSquadList list, IReadOnlyDictionary<uint, (int FmId, uint Raw)> read, IReadOnlyDictionary<uint, string> born)
+        {
+            var known = read.Where(kv => born.ContainsKey(kv.Key)).ToList();
+            var right = known.Count(kv => SaveMatchFrames.Day(kv.Value.Raw) == born[kv.Key]);
+            if (right < ProbeMin || right != known.Count) return;
+            list.BirthsChecked = right;
+            foreach (var kv in read)
+                if (SaveMatchFrames.Day(kv.Value.Raw) is { } d) list.Births[kv.Value.FmId] = d;
         }
 
         /// <summary>

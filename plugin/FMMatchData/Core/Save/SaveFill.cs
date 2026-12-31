@@ -176,6 +176,13 @@ namespace FMMatchData.Core.Save
             if (s.Attendance == null && m.Attendance is > 0) { s.Attendance = m.Attendance; filled.Add("attendance"); }
             if (string.IsNullOrWhiteSpace(s.Stadium) && !string.IsNullOrWhiteSpace(m.Stadium)) { s.Stadium = m.Stadium; filled.Add("ground"); }
             if (string.IsNullOrWhiteSpace(s.Competition) && !string.IsNullOrWhiteSpace(m.Competition)) { s.Competition = Competitions.Normalize(m.Competition!, m.Date); filled.Add("competition"); }
+            // Their manager (0.38.0): FM's own word, so it takes the place of one inferred from the other meetings.
+            if (!string.IsNullOrWhiteSpace(m.OpponentManager) && (string.IsNullOrWhiteSpace(s.OpponentManager) || s.ManagerInferred == true))
+            {
+                s.OpponentManager = m.OpponentManager;
+                s.ManagerInferred = null;
+                filled.Add("their manager");
+            }
             if (string.IsNullOrEmpty(s.Date)) { s.Date = m.Date; s.Season ??= Store.SeasonOf(m.Date); filled.Add("date"); }
             if (s.ExtraTime == null && m.ExtraTime) { s.ExtraTime = true; filled.Add("extra time"); }
             if (s.PensFor == null && s.PensAgainst == null && m.PensFor != null && m.PensAgainst != null) { s.PensFor = m.PensFor; s.PensAgainst = m.PensAgainst; filled.Add("penalties"); }
@@ -244,6 +251,7 @@ namespace FMMatchData.Core.Save
                 w["fm_match_id"] = sid.Substring(3);
             if (!string.IsNullOrWhiteSpace(m.Stadium)) w["stadium"] = m.Stadium;
             if (m.Attendance is > 0) w["attendance"] = m.Attendance;
+            if (!string.IsNullOrWhiteSpace(m.OpponentManager)) w["opponent_manager"] = m.OpponentManager;
             if (m.ExtraTime) w["extra_time"] = true;
             if (m.PensFor != null && m.PensAgainst != null) { w["pens_for"] = m.PensFor; w["pens_against"] = m.PensAgainst; }
             if (m.Stats is { } st)

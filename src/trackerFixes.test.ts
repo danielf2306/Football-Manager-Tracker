@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveSchedule } from './trackerFixes';
+import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveSchedule, normalizeSaveRound } from './trackerFixes';
+import { knockoutScreenRound } from './knockoutScreen';
 
 describe('normalizeTrackerFix', () => {
   it('takes a merge of two different names', () => {
@@ -112,6 +113,31 @@ describe('normalizeSaveTable', () => {
   it('refuses a table with too few rows', () => {
     expect(normalizeSaveTable({ rows: [row(1, 'A', 3)] })).toBeNull();
     expect(normalizeSaveTable(null)).toBeNull();
+  });
+  it('takes a cup group, whole or not at all', () => {
+    const rows = [row(1, 'Maccabi Haifa', 6), row(2, 'Hapoel Beer Sheva', 3), row(3, 'Beitar Jerusalem', 0)];
+    expect(normalizeSaveTable({ competition: 'Toto Cup Al', group: 'Our group', rows })!.table.group).toBe('Our group');
+    expect(normalizeSaveTable({ competition: 'Toto Cup Al', group: 'Our group', rows: [...rows, row(4, 'club #35317', 0)] })).toBeNull();
+    expect('group' in normalizeSaveTable({ rows: [...rows, row(4, 'Maccabi Netanya', 0)] })!.table).toBe(false);
+  });
+});
+
+describe('normalizeSaveRound', () => {
+  const tie = (home: string, away: string, over = {}) => ({ home, away, homeScore: 0, awayScore: 4, aggregateHome: null, aggregateAway: null, decidedOnPenalties: false, winner: 'away', ...over });
+  it('is a round screen the bracket import takes', () => {
+    const got = normalizeSaveRound({ competition: 'Gvia HaMedina', stage: 'Semi Final', date: '2027-04-08', ties: [tie('Hapoel Hadera', 'Maccabi Haifa'), tie('Hapoel Jerusalem', 'Hapoel Beer Sheva', { winner: 'x', homeScore: null })] })!;
+    expect(got.date).toBe('2027-04-08');
+    expect(got.round.ties[1]).toMatchObject({ homeScore: null, winner: null });
+    const screen = knockoutScreenRound(got.round, () => 'State Cup') as any;
+    expect(screen).toMatchObject({ competition: 'State Cup', key: 'sf' });
+    expect(screen.ties[0]).toMatchObject({ leg1_home_score: 0, leg1_away_score: 4, winner_team: 'Maccabi Haifa' });
+  });
+  it('refuses a round with an unnamed or repeated club', () => {
+    const base = { competition: 'Gvia HaMedina', stage: 'Semi Final' };
+    expect(normalizeSaveRound({ ...base, ties: [tie('A', 'B'), tie('club #7', 'C')] })).toBeNull();
+    expect(normalizeSaveRound({ ...base, ties: [tie('A', 'B'), tie('A', 'C')] })).toBeNull();
+    expect(normalizeSaveRound({ ...base, ties: [] })).toBeNull();
+    expect(normalizeSaveRound({ ties: [tie('A', 'B')] })).toBeNull();
   });
 });
 

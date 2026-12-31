@@ -324,6 +324,26 @@ export function playerProfileMessage(
   };
 }
 
+/** Players' details the save file filled in (src/savePlayers.ts): one push
+ *  for the read — a single player gets the profile screen's own message. */
+export function savePlayersMessage(
+  u: { saveId: number; players: Array<{ name: string; changes: string[] }> },
+  teamColor: string | null,
+): PushMessage | null {
+  const filled = u.players.filter((p) => p.changes.length > 0);
+  if (filled.length === 0) return null;
+  if (filled.length === 1) return playerProfileMessage({ saveId: u.saveId, ...filled[0] }, teamColor);
+  const shown = filled.slice(0, 4).map((p) => p.name).join(', ');
+  return {
+    eventKey: `profiles:${u.saveId}:${filled.map((p) => `${p.name}=${p.changes.join('|')}`).join(';')}`.slice(0, 900),
+    category: 'player_profile',
+    title: `🪪 ${filled.length} players — details filled in`,
+    body: `From the save: ${shown}${filled.length > 4 ? ` +${filled.length - 4}` : ''}.`,
+    data: { saveId: String(u.saveId) },
+    teamColor: teamColor ?? undefined,
+  };
+}
+
 /** Many transfers at once (a first read of a season's Transfer History):
  *  one summary instead of a push per player. */
 export function transfersSyncedMessage(

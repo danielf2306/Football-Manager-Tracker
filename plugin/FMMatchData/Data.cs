@@ -558,6 +558,8 @@ namespace FMMatchData
                 var names = History.Matches.Select(m => m.Opponent)
                     .Concat(History.Tables.SelectMany(t => t.Rows.Select(r => r.Team)))
                     .Concat(History.Fixtures.Select(f => f.Opponent))
+                    .Concat(History.Brackets.SelectMany(b => b.Ties.SelectMany(t => new[] { t.HomeTeam, t.AwayTeam ?? "" })))
+                    .Append(KnownClub)
                     .Where(n => !string.IsNullOrEmpty(n));
                 byRow = new Dictionary<int, string>();
                 foreach (var n in names)
@@ -599,13 +601,16 @@ namespace FMMatchData
                             LearnClubRow(name, clubRow);
                             Plugin.Log.LogInfo($"[save] club row {clubRow} is {name} (its match of the day is stored)");
                         }
+                        Plugin.Log.LogInfo("[save] opposing managers from the save: " + Core.Save.SaveManagers.Check(r.Matches, stored));
                     }
                     Core.Save.SaveReader.Last = r;
                     Core.Save.SaveReader.LastSaveKey = save?.Key;
                     if (r.Ok && save != null) ApplySaveLeague(r.League, save, club, today);
                     if (r.Ok && save != null) ApplySaveInjuries(r, save, today);
                     if (r.Ok && save != null) NoteSaveSquad(r, save, today);
+                    if (r.Ok && save != null) ApplySaveDetails(r, save);
                     if (r.Ok && save != null) ApplySaveSchedule(r, save);
+                    if (r.Ok && save != null) ApplySaveCups(r, save, club, row.Value, today);
                     if (r.Ok)
                     {
                         Plugin.Log.LogInfo($"[save] {file}: {r.Matches.Count} matches of {club} since {since} read in {r.Millis} ms — {r.Matches.Count(m => m.Stats != null)} with team numbers, {r.Matches.Count(m => m.Players.Count > 0)} with line-ups");
@@ -892,6 +897,61 @@ namespace FMMatchData
             Persist();
             foreach (var (title, body, tone) in res.Toasts) Toasts.Show(title, body + " · from the save", tone);
             NoteActivity("Next matches from the save", res.Log, "pos", "save");
+        }
+
+        private static string _detailDifferences = "";
+
+        /// <summary>
+        /// Our players' birth dates, nations and heights from the save (0.38.0): fill-only into their
+        /// profiles, then handed to the app. What differs is listed (log and Activity), never changed.
+        /// </summary>
+        private static void ApplySaveDetails(Core.Save.SaveReadResult r, SaveInfo save)
+        {
+            if (r.Details.Count == 0) { Plugin.Log.LogInfo("[save] players' details from the save: none"); return; }
+            Core.Save.SaveDetailsResult res;
+            List<Dictionary<string, object?>> wire;
+            lock (Gate)
+            {
+                res = Core.Save.SaveDetails.Apply(History, save.Key, r.Details);
+                wire = Core.Save.SaveDetails.Wire(History, r.Details);
+            }
+            var toApp = AppHandoff.PublishSavePlayers(wire);
+            var differs = string.Join("; ", res.Differences);
+            Plugin.Log.LogInfo($"[save] players' details from the save: {r.Details.Count} players ({r.Squad?.Births.Count ?? 0} birth dates from game_db, checked on {r.Squad?.BirthsChecked ?? 0}) → "
+                + $"{res.Filled.Count} filled{(res.Filled.Count > 0 ? " (" + string.Join("; ", res.Filled.Select(f => $"{f.Player}: {string.Join(", ", f.Added)}")) + ")" : "")}"
+                + (differs.Length > 0 ? $"; not like here, left alone: {differs}" : "") + (toApp ? " · handed to FMTrackerBridge for the app" : ""));
+            if (res.Filled.Count > 0)
+            {
+                Persist();
+                Toasts.Show("Player details", (res.Filled.Count == 1 ? res.Filled[0].Player : $"{res.Filled.Count} players") + " · from the save", "pos");
+                NoteActivity("Player details from the save", string.Join("; ", res.Filled.Take(4).Select(f => $"{f.Player}: {string.Join(", ", f.Added)}")) + (res.Filled.Count > 4 ? $" … {res.Filled.Count} players" : ""), "pos", "save");
+            }
+            // Told once for each new list of differences, not on every save.
+            if (differs.Length > 0 && differs != _detailDifferences) NoteActivity("The save says otherwise — nothing changed", differs, "muted", "save");
+            _detailDifferences = differs;
+        }
+
+        /// <summary>The cups and European competitions we play in, from the save (0.38.0): stored as table / round screens, then handed to the app.</summary>
+        private static void ApplySaveCups(Core.Save.SaveReadResult r, SaveInfo save, string club, int clubRow, string? today)
+        {
+            if (r.Cups == null) return;
+            foreach (var n in r.Cups.Notes) Plugin.Log.LogInfo("[save] cups from the save: " + n);
+            if (r.Cups.Stages.Count == 0) return;
+            List<Core.Save.SaveCupResult> results;
+            var us = club.Length > 0 ? club : save.Club;
+            lock (Gate) results = Core.Save.SaveCups.Apply(History, save.Key, us, clubRow, Store.SeasonOf(today), r.Cups, today);
+            foreach (var c in results)
+            {
+                var toApp = c.ForApp && (c.Stage.Table != null
+                    ? AppHandoff.PublishSaveTable(c.Stage.Table.Competition ?? c.Stage.Competition, today, c.Stage.Table.Rows, c.Stage.Table.IsGroup ? c.Stage.Table.Group : null)
+                    : AppHandoff.PublishSaveRound(c.Stage.Round!, today));
+                Plugin.Log.LogInfo($"[save] cups from the save: {c.Stage.Competition} {c.Stage.Table?.Group ?? c.Stage.Round?.Stage ?? "table"} ({c.Stage.Fixtures.Count} matches) → {c.Result.Log}{(toApp ? " · handed to FMTrackerBridge for the app" : "")}");
+            }
+            var done = results.Where(c => c.Result.Status == "done").ToList();
+            if (done.Count == 0) return;
+            Persist();
+            foreach (var (title, body, tone) in done.SelectMany(c => c.Result.Toasts).Take(3)) Toasts.Show(title, body + " · from the save", tone);
+            NoteActivity("Cups from the save", string.Join("; ", done.Select(c => c.Result.Log)), "pos", "save");
         }
 
         /// <summary>
