@@ -731,11 +731,12 @@ public class SaveCupsTests
     public void EachStateCupRoundHasItsOwnStage()
     {
         var all = SaveFixtures.Between(FixMan(), "2026-07-01", "2027-06-30");
-        // The user's State Cup: round of 32 on 4 Nov … the final against Hapoel Be'er Sheva (row 886) on 19 May, 3-2.
+        // The user's State Cup: round of 32 on 4 Nov … the final against Hapoel Be'er Sheva (row 886) on 19 May
+        // (not played yet in this slice — the save is from before 11 April).
         var final = all.Single(f => f.Date == "2027-05-19" && f.HomeRow == 893);
         Assert.Equal(0x17cd, final.Stage);
         Assert.Equal(886, final.AwayRow);
-        Assert.Equal((3, 2), (final.HomeGoals!.Value, final.AwayGoals!.Value));
+        Assert.False(final.Played);
         var stages = all.Where(f => f.HomeRow == 893 || f.AwayRow == 893).Where(f => f.Stage is >= 0x17c8 and <= 0x17cd).OrderBy(f => f.Date).Select(f => f.Stage).ToList();
         Assert.Equal(new List<int> { 0x17c8, 0x17c9, 0x17ca, 0x17cb, 0x17cc, 0x17cd }, stages);
         Assert.Equal(0x01d2, all.First(f => f.Date == "2026-08-29" && f.HomeRow == 893).Stage);   // a league game
