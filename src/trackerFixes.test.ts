@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveSchedule, normalizeSavePlayers, savePlayerFill } from './trackerFixes';
+import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveCup, normalizeSaveSchedule, normalizeSavePlayers, savePlayerFill } from './trackerFixes';
 
 describe('normalizeTrackerFix', () => {
   it('takes a merge of two different names', () => {
@@ -155,5 +155,26 @@ describe('players from the save', () => {
     const got = { fmId: 1, birthDate: '1996-03-11', fullName: 'Omri Glazer', nation: 'Israel' };
     expect(savePlayerFill({ birth_date: null, full_name: 'Omri Glazer', nation: '' }, got)).toEqual({ birth_date: '1996-03-11', nation: 'Israel' });
     expect(savePlayerFill({ birth_date: '1996-03-12', full_name: 'X', nation: 'Israel' }, got)).toBeNull();
+  });
+});
+
+describe('normalizeSaveCup (FM Match Data 0.38.0)', () => {
+  it('takes a knockout round and a cup group, never one with an unnamed club', () => {
+    const round = normalizeSaveCup({ date: '2027-05-19', round: { competition: 'Gvia HaMedina', stage: null, ties: [
+      { home: 'Maccabi Haifa', away: "Hapoel Be'er Sheva", homeScore: 3, awayScore: 2, aggregateHome: null, aggregateAway: null, decidedOnPenalties: false, winner: 'home' },
+    ] } });
+    expect(round?.date).toBe('2027-05-19');
+    expect(round?.round?.ties[0]).toMatchObject({ homeScore: 3, awayScore: 2, winner: 'home', aggregateHome: null });
+    const group = normalizeSaveCup({ date: '2026-08-09', group: { competition: 'Toto Cup', group: 'Group C', rows: [
+      { position: 1, team: 'Maccabi Haifa', played: 3, won: 3, drawn: 0, lost: 0, goalsFor: 11, goalsAgainst: 1, points: 9 },
+      { position: 2, team: 'Bnei Sakhnin', played: 3, won: 1, drawn: 1, lost: 1, goalsFor: 4, goalsAgainst: 5, points: 4 },
+      { position: 3, team: 'Ironi Tiberias', played: 3, won: 1, drawn: 0, lost: 2, goalsFor: 1, goalsAgainst: 7, points: 3 },
+      { position: 4, team: 'Hapoel Haifa', played: 3, won: 0, drawn: 1, lost: 2, goalsFor: 1, goalsAgainst: 4, points: 1 },
+    ] } });
+    expect(group?.group).toMatchObject({ group: 'Group C', competition: 'Toto Cup' });
+    expect(group?.group?.rows).toHaveLength(4);
+    expect(normalizeSaveCup({ round: { ties: [{ home: 'club #35317', away: 'Maccabi Haifa' }] } })).toBeNull();
+    expect(normalizeSaveCup({ group: { group: 'A', rows: [{ position: 1, team: 'club #9', played: 1, goalsFor: 0, goalsAgainst: 0, points: 0 }] } })).toBeNull();
+    expect(normalizeSaveCup(null)).toBeNull();
   });
 });

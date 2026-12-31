@@ -70,6 +70,9 @@ namespace FMMatchData.Core.Save
         /// <summary>The club's next matches from fix_man (0.37.3), or null; UpcomingNote says why it stopped / is empty.</summary>
         public Screens.Schedule? Upcoming;
         public string UpcomingNote = "";
+        /// <summary>Every fixture of the game world this season, with its stage (0.38.0, the cups), and the match frames' heads.</summary>
+        public List<SaveFixture> SeasonFixtures = new();
+        public List<SaveFrameHead> Heads = new();
         public string? Error;
         public long Millis;
         public bool Ok => Error == null;
@@ -109,6 +112,9 @@ namespace FMMatchData.Core.Save
                 try
                 {
                     var heads = cfg != null ? SaveLeague.Heads(cfg) : new List<SaveFrameHead>();
+                    r.Heads = heads;
+                    var until = DateTime.TryParseExact(since, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var s0) ? s0.AddYears(1).ToString("yyyy-MM-dd") : "2100-01-01";
+                    try { r.SeasonFixtures = SaveFixtures.Between(fixMan, since, until); } catch (Exception) { }
                     r.Upcoming = SaveSchedule.Upcoming(SaveFixtures.Of(fixMan, clubRow), heads, clubRow, today, clubName, out r.UpcomingNote);
                 }
                 catch (Exception e) { r.UpcomingNote = "couldn't be read: " + (e.InnerException ?? e).Message; }

@@ -1691,6 +1691,26 @@ insensitive key) — so the card, team page and report all find the meetings.
   The Dashboard's next-match card (0.37.4) draws its faint pitch by colour alpha,
   not element opacity — in FM an opacity layer in the clipped, rounded card hid
   everything after it (the card showed only its heading).
+  **Cups from the save** (FM Match Data 0.38.0, `Core/Save/SaveCups`): fix_man gives
+  every fixture of the game world a STAGE — a u16 in the 12 bytes before its head ("1f
+  <stage> 00 00 <ground> …", `SaveFixture.Stage` / `SaveFixtures.StageAt`; the user's
+  State Cup 0x17c8 … 0x17cd round by round, the league's season one id, each Toto Cup
+  group its own). `SaveFixtures.Between` reads the season's fixtures of every club; a stage
+  is named by its match frames (`SaveLeague.Heads`), else by our stored match that day;
+  only domestic cups and UEFA competitions. A stage where each club meets one opponent is
+  knockout — stages of one competition within 3 days are one round, a stage repeating the
+  last one's pairs within 3 weeks is its second leg; a domestic round keyed by its ties
+  (`CupRoundKey`), a UEFA one Feb–June only, both legs required, named by its ties
+  (`UefaStage`). Any other cup stage is groups: each set of clubs that play one another,
+  its table counted, labelled as a stored group with the same clubs, else "Group A" …
+  A round / group with a club not named yet ("club #N") or whose tie of ours isn't our
+  stored score is skipped (logged "[save] cups from the save: …"). Stored through
+  `Standings.ApplyKnockout` / `ApplyTable` like screen reads (`Data.ApplySaveCups`) and
+  handed to the app: `AppHandoff.PublishSaveCup` → `{source: "save", matches: [], cup:
+  {date, round | group}}` (no Bridge change) → `normalizeSaveCup` (src/trackerFixes.ts)
+  → `importKnockoutScreen` / `importTableScreen`, the season of its game date. Fixture
+  test: `SaveCupsTests`. Unverified on a full save: whether every club's cup fixtures sit
+  in fix_man (the test slice holds ours and a few others').
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)

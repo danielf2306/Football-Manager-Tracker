@@ -144,6 +144,27 @@ namespace FMMatchData
             catch (Exception e) { Failed(e); return false; }
         }
 
+        /// <summary>A cup from the save (0.38.0): {source: "save", cup: {round} | {group}, date} — the server stores it as a screen read.</summary>
+        internal static bool PublishSaveCup(Core.Screens.KnockoutRound? round, Core.Screens.LeagueTable? group, string? date)
+        {
+            try
+            {
+                if (AppDomain.CurrentDomain.GetData(SaveSlot) is not ConcurrentQueue<string> q) return false;
+                var body = round != null
+                    ? System.Text.Json.JsonSerializer.Serialize(round)
+                    : System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?> { ["competition"] = group!.Competition, ["group"] = group.Group, ["rows"] = group.Rows });
+                var id = "save-cup-" + Hash(new List<string> { body }).ToString("x16");
+                var cup = new Dictionary<string, object?> { ["date"] = date };
+                cup[round != null ? "round" : "group"] = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(body);
+                q.Enqueue(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+                {
+                    ["eventId"] = id, ["source"] = "save", ["matches"] = new List<object>(), ["cup"] = cup,
+                }));
+                return true;
+            }
+            catch (Exception e) { Failed(e); return false; }
+        }
+
         /// <summary>Players' details, from the save (0.37.4): {source: "save", players: [{fmId, birthDate, fullName, nation}]} for the app.</summary>
         internal static bool PublishSavePlayers(IReadOnlyList<Core.Save.SavePersonDetails> people, IReadOnlyDictionary<int, string> nations)
         {

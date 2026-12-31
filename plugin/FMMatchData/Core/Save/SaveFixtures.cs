@@ -35,6 +35,10 @@ namespace FMMatchData.Core.Save
         public int? HomePens, AwayPens;
         public int? Attendance;
         public List<SaveGoal> Goals = new();
+        /// <summary>The fixture's stage (0.38.0): a u16 in the 12 bytes before the head ("1f &lt;stage&gt; 00 00
+        /// &lt;ground&gt; …"). Every round of a cup has its own (the user's State Cup: 0x17c8 … 0x17cd, the
+        /// final last), a league season one for all its games, a cup's group stage one per group set. 0 = unknown.</summary>
+        public int Stage;
         public bool Played => HomeGoals != null && AwayGoals != null;
     }
 
@@ -91,11 +95,35 @@ namespace FMMatchData.Core.Save
                 if (date == null) continue;
                 var key = ((int)BitConverter.ToUInt32(b, at), (int)BitConverter.ToUInt32(b, at + 7), date);
                 if (!wanted.Contains(key) || (found.TryGetValue(key, out var had) && had.Played)) continue;
-                var f = new SaveFixture { HomeRow = key.Item1, AwayRow = key.Item2, Date = date };
+                var f = new SaveFixture { HomeRow = key.Item1, AwayRow = key.Item2, Date = date, Stage = StageAt(b, at) };
                 ReadRecord(b, at, f);
                 found[key] = f;
             }
             return found;
+        }
+
+        /// <summary>The stage before a head: "1f &lt;u16 stage&gt; 00 00" 12 bytes before it, else 0.</summary>
+        public static int StageAt(byte[] b, int head) =>
+            head >= 12 && b[head - 12] == 0x1F && b[head - 9] == 0 && b[head - 8] == 0 ? BitConverter.ToUInt16(b, head - 11) : 0;
+
+        /// <summary>Every fixture of the game world dated from `since` to `until` (0.38.0, the cups from the
+        /// save), each with its stage, score and goals. One pass over the block.</summary>
+        public static List<SaveFixture> Between(byte[] b, string since, string until)
+        {
+            var list = new List<SaveFixture>();
+            var seen = new HashSet<(int, int, string)>();
+            for (int at = 12; at + 17 <= b.Length; at++)
+            {
+                if (b[at + 4] != 0xFF || b[at + 6] != 0 || b[at + 11] != 0xFF || b[at - 12] != 0x1F) continue;
+                var date = Ymd(BitConverter.ToUInt16(b, at + 13), BitConverter.ToUInt16(b, at + 15));
+                if (date == null || string.CompareOrdinal(date, since) < 0 || string.CompareOrdinal(date, until) > 0) continue;
+                var f = new SaveFixture { HomeRow = (int)BitConverter.ToUInt32(b, at), AwayRow = (int)BitConverter.ToUInt32(b, at + 7), Date = date, Stage = StageAt(b, at) };
+                if (f.HomeRow == f.AwayRow || f.HomeRow <= 0 || f.AwayRow <= 0 || !seen.Add((f.HomeRow, f.AwayRow, date))) continue;
+                ReadRecord(b, at, f);
+                list.Add(f);
+            }
+            list.Sort((x, y) => string.CompareOrdinal(x.Date, y.Date));
+            return list;
         }
 
         private static void Add(byte[] b, int head, int key, SortedDictionary<int, SaveFixture> found)
@@ -103,7 +131,7 @@ namespace FMMatchData.Core.Save
             if (found.ContainsKey(key) || head + 17 > b.Length) return;
             var date = Ymd(BitConverter.ToUInt16(b, head + 13), BitConverter.ToUInt16(b, head + 15));
             if (date == null) return;
-            var f = new SaveFixture { HomeRow = (int)BitConverter.ToUInt32(b, head), AwayRow = (int)BitConverter.ToUInt32(b, head + 7), Date = date };
+            var f = new SaveFixture { HomeRow = (int)BitConverter.ToUInt32(b, head), AwayRow = (int)BitConverter.ToUInt32(b, head + 7), Date = date, Stage = StageAt(b, head) };
             ReadRecord(b, head, f);
             found[key] = f;
         }
