@@ -123,10 +123,77 @@ public class DataFixTests
         Assert.True(r.Changed);
         Assert.Equal("Omri Glazer", h.Matches[1].Players[0].Name);
         Assert.Equal("Omri Glazer", h.NameAliases["glazer"]);
-        Assert.Equal("No two names in this save look like one player.", TrackerBuilder.Build(h, Save, Club, null, "data", null, "2026-09-01", "names").Blocks.Single().Note);
+        Assert.StartsWith("No two names in this save look like one player.", TrackerBuilder.Build(h, Save, Club, null, "data", null, "2026-09-01", "names").Blocks.Single().Note);
 
         var mergeInto = TrackerBuilder.Build(h, Save, Club, null, "data", "mergeinto:Omri Glazer", "2026-09-01");
         Assert.True(mergeInto.Detail);
+    }
+
+    [Fact]
+    public void APairCarriesBothNamesTheReasonAndItsThreeButtons()
+    {
+        var h = new History();
+        h.Matches.Add(M("1", "2026-08-01", P("Omri Glazer", 3)));
+        h.Matches.Add(M("2", "2026-08-08", P("Glazer")));
+        h.Players.Add(new PlayerProfile { Name = "Omri Glazer", FmId = 3, Nation = "Israel" });
+        var page = TrackerBuilder.Build(h, Save, Club, null, "data", null, "2026-09-01", "names");
+        var card = page.Blocks.Single();
+        var pair = card.Lines.Single();
+        Assert.Equal(new[] { "Omri Glazer", "Glazer" }, pair.Players!.Select(p => p.Name));   // each beside his picture
+        Assert.Equal("same surname · 1 and 1 apps · never played in the same match", pair.Sub);
+        Assert.Equal(new[] { "Same — keep Omri Glazer", "keep Glazer", "Different" }, pair.Actions.Select(a => a.Label));
+        Assert.Contains("moves his matches, goals and transfers to the name kept, and the old name is remembered", card.Note);
+
+        Flags.Apply(page, h, Save);
+        Assert.Equal("Israel", pair.Players![0].Flag);
+    }
+
+    [Fact]
+    public void MergingPicksAPlayerThenWhoHeIs()
+    {
+        var h = new History();
+        h.Matches.Add(M("1", "2026-08-01", P("Omri Glazer", 3), P("Kani", 9)));
+        h.Matches.Add(M("2", "2026-08-08", P("Glazer")));
+        var pick = TrackerBuilder.Build(h, Save, Club, null, "data", null, "2026-09-01", "merge");
+        Assert.Equal(new[] { "mergeinto:Glazer", "mergeinto:Kani", "mergeinto:Omri Glazer" }, pick.Blocks.Last().Lines.Select(l => l.Open));
+        Assert.All(pick.Blocks.Last().Lines, l => Assert.Equal(l.Text, l.Player!.Name));
+
+        var into = TrackerBuilder.Build(h, Save, Club, null, "data", "mergeinto:Glazer", "2026-09-01", "merge");
+        var rows = into.Blocks.Last().Lines;
+        Assert.Equal(("Omri Glazer", "1 apps · FM id 3 · same surname", "merge:Omri Glazer|Glazer"), (rows[0].Text, rows[0].Sub, rows[0].Actions.Single().Action));
+        Assert.Equal("1 apps · FM id 9", rows[1].Sub);
+        Assert.StartsWith("His matches, goals and transfers move", into.Blocks[0].Note);
+        Assert.Equal("1 apps", into.Subtitle);
+
+        // Nobody else in the save: said, not an empty card.
+        var alone = new History();
+        alone.Matches.Add(M("1", "2026-08-01", P("Kani", 9)));
+        Assert.Contains("no other player", TrackerBuilder.Build(alone, Save, Club, null, "data", "mergeinto:Kani", "2026-09-01", "merge").Blocks.Last().Note);
+    }
+
+    [Fact]
+    public void ARememberedNameNamesThePlayerItMeans()
+    {
+        var h = new History();
+        h.NameAliases["glazer"] = "Omri Glazer";
+        h.Players.Add(new PlayerProfile { Name = "Omri Glazer", Nation = "Israel" });
+        var page = TrackerBuilder.Build(h, Save, Club, null, "data", null, "2026-09-01", "aliases");
+        var row = page.Blocks.Last().Lines.Single();
+        Assert.Equal(("glazer", "Omri Glazer", "saved under Omri Glazer"), (row.Text, row.SubPlayers!.Single().Name, row.SubPlayers!.Single().Text));
+        Assert.Equal("1 · every save", page.Blocks.Last().Source);     // a merge holds in every save, not only this one
+        Flags.Apply(page, h, Save);
+        Assert.Equal("Israel", row.SubPlayers!.Single().Flag);
+    }
+
+    [Theory]
+    [InlineData("missing"), InlineData("activity"), InlineData("names"), InlineData("merge"), InlineData("deleted"), InlineData("aliases")]
+    public void ADataSectionWithNothingToDoSaysWhyAndHow(string view)
+    {
+        var page = TrackerBuilder.Build(new History(), Save, Club, null, "data", null, "2026-09-01", view);
+        var b = page.Blocks.Single();
+        Assert.Equal(("note", "datawide"), (b.Kind, b.Slot));
+        Assert.True(b.Title.Length > 0 && b.Note.Length > 40, b.Note);
+        Assert.Equal("No save yet", page.Scope);
     }
 
     [Fact]

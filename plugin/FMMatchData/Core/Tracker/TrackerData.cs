@@ -15,14 +15,26 @@ namespace FMMatchData.Core.Tracker
 
         // ── Data → Missing data / Activity: the app's plugin screen ──────
 
+        /// <summary>A match as the Data lists name it — its score, the club beside its crest, competition and date; no value of its own.</summary>
+        private static Line DataMatch(StoredMatch m)
+        {
+            var l = MatchLine(m);
+            l.Text = $"{m.GoalsFor}–{m.GoalsAgainst} vs {m.Opponent} ({VenueLetter(m.Venue)})";
+            l.Clubs = ClubOf(m.Opponent, l.Text);
+            l.Value = null;
+            l.Tone = null;
+            return l;
+        }
+
         /// <summary>The season's matches that still lack in-game data, and the FM screens to open for each.</summary>
         private static void MissingView(TrackerPage page, Ctx c)
         {
-            if (c.Ms.Count == 0) { page.Blocks.Add(Block.Note_("Missing data", "No matches in this season yet.")); return; }
+            if (c.Season != null && c.H.Saves.Any(s => s.Key == c.SaveKey)) page.Scope += " · " + c.Season;
+            if (c.Ms.Count == 0) { DataCard(page, Block.Note_("Missing data", "No matches in this season yet. Once one is stored, it is listed here for as long as one of its FM screens hasn't been read."), "datawide", "no matches"); return; }
             var inUse = c.Ms.Any(Coverage.HasPlayerStats);
             var rows = c.Ms.Select(m => (m, gaps: Coverage.Of(m, inUse))).ToList();
             var open = rows.Where(r => r.gaps.Count > 0).ToList();
-            var tiles = new Block { Kind = "tiles" };
+            var tiles = new Block { Kind = "tiles", Note = "This season's matches. One match can be counted under more than one thing it lacks." };
             tiles.Tiles.Add(new Tile { Label = "Matches", Value = rows.Count.ToString(Inv) });
             tiles.Tiles.Add(new Tile { Label = "Complete", Value = (rows.Count - open.Count).ToString(Inv), Tone = "pos" });
             foreach (var g in Coverage.Gaps)
@@ -30,35 +42,72 @@ namespace FMMatchData.Core.Tracker
                 var n = rows.Count(r => r.gaps.Contains(g.Id));
                 if (n > 0) tiles.Tiles.Add(new Tile { Label = "No " + g.Label.ToLowerInvariant(), Value = n.ToString(Inv), Tone = "neg" });
             }
-            page.Blocks.Add(tiles);
-            if (open.Count == 0) { page.Blocks.Add(Block.Note_("", "Every match of the season has its ratings, minutes, team stats and advanced stats.")); return; }
-            page.Blocks.Add(Block.Note_("", "Open the match in FM and then the screens named on its row — each is read by itself (never while a match is being played)."));
-            page.Blocks.Add(Block.Lines_($"{open.Count} matches to complete", open.AsEnumerable().Reverse().Select(r =>
+            DataCard(page, tiles, "datatiles");
+            if (open.Count == 0) { DataCard(page, Block.Note_("Nothing to complete", "Every match of the season has its ratings, minutes, team stats and advanced stats. A new match is listed here until its screens are read."), "datawide", "every match complete"); return; }
+            var list = Block.Lines_($"{open.Count} matches to complete", open.AsEnumerable().Reverse().Select(r =>
             {
-                var l = MatchLine(r.m);
+                var l = DataMatch(r.m);
                 l.Sub = string.Join(" · ", new[] { l.Sub, "missing " + string.Join(", ", r.gaps.Select(g => Coverage.Label(g).ToLowerInvariant())) }.Where(x => !string.IsNullOrEmpty(x)));
                 l.Value = string.Join(" → ", Coverage.Screens(r.gaps));
+                l.WrapValue = true;
                 l.Tone = "muted";
                 return l;
-            })));
+            }));
+            list.Note = "Open the match in FM and then the screens named on its row — each is read by itself (never while a match is being played).";
+            DataCard(page, list, "datawide", "the screens to open in FM");
+        }
+
+        /// <summary>Whether <paramref name="name"/> stands in <paramref name="text"/> as a whole name, not inside a longer word.</summary>
+        private static bool Names(string text, string name)
+        {
+            for (var at = text.IndexOf(name, StringComparison.Ordinal); at >= 0; at = text.IndexOf(name, at + 1, StringComparison.Ordinal))
+                if ((at == 0 || !char.IsLetter(text[at - 1])) && (at + name.Length == text.Length || !char.IsLetter(text[at + name.Length]))) return true;
+            return false;
+        }
+
+        /// <summary>The one name of a list that a text carries (a shorter one inside it doesn't count); null when it carries none, or several.</summary>
+        private static string? OnlyName(string? text, List<string> names)
+        {
+            if (string.IsNullOrEmpty(text)) return null;
+            var found = names.Where(n => Names(text!, n)).ToList();
+            var whole = found.Where(n => !found.Any(o => o.Length > n.Length && Names(o, n))).ToList();
+            return whole.Count == 1 ? whole[0] : null;
         }
 
         /// <summary>What the plugin saved lately, newest first — this save's entries and the ones tied to no save.</summary>
         private static void ActivityView(TrackerPage page, Ctx c)
         {
             var mine = c.H.Activity.Where(a => a.SaveKey == null || a.SaveKey == c.SaveKey).Reverse().Take(80).ToList();
-            if (mine.Count == 0) { page.Blocks.Add(Block.Note_("Activity", "Nothing saved yet in this save. Every screen FM shows is read by itself; what it saves is listed here.")); return; }
+            if (mine.Count == 0) { DataCard(page, Block.Note_("Activity", "Nothing saved yet in this save. Every screen FM shows is read by itself; what it saves is listed here."), "datawide", "nothing yet"); return; }
+            // An entry is plain text: where it names one player, or one other club, his picture / its crest stands beside it.
+            var squad = c.H.Squads.FirstOrDefault(s => s.SaveKey == c.SaveKey);
+            var players = c.All.SelectMany(m => m.Players).Select(p => p.Name).Concat(squad?.Players.Select(p => p.Name) ?? Enumerable.Empty<string>())
+                .Concat(squad?.Former.Select(p => p.Name) ?? Enumerable.Empty<string>()).Where(n => n.Length > 2).Distinct().ToList();
+            var clubs = c.All.Select(m => m.Opponent).Where(n => n.Length > 2 && n != c.Club).Distinct().ToList();
             foreach (var day in mine.GroupBy(a => a.Day ?? "").Select(g => g.ToList()))
-                page.Blocks.Add(Block.Lines_(day[0].Day != null ? DayDate(day[0].Day) : "Before a date was known", day.Select(a => new Line
+                DataCard(page, Block.Lines_(day[0].Day != null ? DayDate(day[0].Day) : "Before a date was known", day.Select(a =>
                 {
-                    Text = a.Title, Sub = a.Detail,
-                    Value = a.How switch { "key" => "INS", "whistle" => "final whistle", "save" => "from the save", "sync" => "synced with the app", _ => "by itself" },
-                    Tone = a.Tone is "pos" or "neg" or "gold" ? a.Tone : "muted",
-                })));
+                    var who = OnlyName(a.Title, players) ?? OnlyName(a.Detail, players);
+                    var club = who == null ? OnlyName(a.Title, clubs) ?? OnlyName(a.Detail, clubs) : null;
+                    return new Line
+                    {
+                        Text = a.Title, Sub = a.Detail,
+                        Player = who != null ? new Named { Name = who, Text = who } : null,
+                        Clubs = club != null ? ClubOf(club, a.Title) : null,
+                        Value = a.How switch { "key" => "INS", "whistle" => "final whistle", "save" => "from the save", "sync" => "synced with the app", _ => "by itself" },
+                        Tone = a.Tone is "pos" or "neg" or "gold" ? a.Tone : "muted",
+                    };
+                })), "datawide", $"{day.Count} saved");
         }
+
+        /// <summary>What a merge does, wherever one is offered.</summary>
+        private const string MergeMoves = "His matches, goals and transfers move to the player you pick, and the name is remembered.";
+
+        private static string AppsOf(PlayerTotals t) => $"{t.Apps} apps{(t.FmId != null ? " · FM id " + t.FmId : "")}";
 
         private static void DataView(TrackerPage page, Ctx c, string view)
         {
+            page.Scope = DataScope(c);
             switch (view)
             {
                 case "fromsave": FromSaveView(page, c); return;
@@ -67,38 +116,43 @@ namespace FMMatchData.Core.Tracker
                 case "activity": ActivityView(page, c); return;
                 case "merge":
                     var players = Totals(c.All).OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
-                    if (players.Count == 0) { page.Blocks.Add(Block.Note_("Merge players", "No players in this save yet.")); return; }
-                    page.Blocks.Add(Block.Note_("", "Pick the player saved under a wrong name, then the one he really is."));
-                    page.Blocks.Add(Block.Lines_($"{players.Count} players in this save", players.Select(t => new Line
+                    if (players.Count == 0) { DataCard(page, Block.Note_("Merge players", "No players in this save yet. Everyone who plays in a stored match is listed here."), "datawide", "nobody yet"); return; }
+                    DataCard(page, Block.Note_("", "Pick the player saved under a wrong name, then the one he really is. " + MergeMoves), "datanote");
+                    DataCard(page, Block.Lines_($"{players.Count} players in this save", players.Select(t => new Line
                     {
-                        Text = t.Name, Sub = $"{t.Apps} apps{(t.FmId != null ? " · FM id " + t.FmId : "")}", Value = "Merge into…", Tone = "muted", Open = "mergeinto:" + t.Name,
-                    })));
+                        Text = t.Name, Sub = AppsOf(t), Value = "Merge into…", Tone = "muted", Open = "mergeinto:" + t.Name,
+                        Player = new Named { Name = t.Name, Text = t.Name },
+                    })), "datawide", "pick the wrong name");
                     return;
                 case "deleted":
                     var gone = c.H.Deleted.Where(m => m.SaveKey == c.SaveKey).ToList();
-                    if (gone.Count == 0) { page.Blocks.Add(Block.Note_("Deleted matches", "Nothing deleted. A match is deleted from its own page (open it, then Delete).")); return; }
-                    page.Blocks.Add(Block.Lines_("Deleted matches", gone.Select(m =>
+                    if (gone.Count == 0) { DataCard(page, Block.Note_("Deleted matches", "Nothing deleted. A match is deleted from its own page (open it, then Delete), and waits here so it can come back."), "datawide", "none"); return; }
+                    var bin = Block.Lines_("Deleted matches", gone.Select(m =>
                     {
-                        var l = MatchLine(m);
+                        var l = DataMatch(m);
                         l.Open = null;
                         l.Actions.Add(Act("Restore", "match.restore:" + m.Id, "pos"));
                         return l;
-                    })));
+                    }));
+                    bin.Note = "A deleted match counts nowhere. Restore puts it back as it was.";
+                    DataCard(page, bin, "datawide", $"{gone.Count} in this save");
                     return;
                 case "saves":
                     SavesView(page, c);
                     return;
                 case "aliases":
-                    if (c.H.NameAliases.Count == 0) { page.Blocks.Add(Block.Note_("Remembered names", "None yet — every merge is remembered here, so a later match under the old name lands on the right player.")); return; }
-                    page.Blocks.Add(Block.Lines_("A match under the name on the left is saved under the one on the right", c.H.NameAliases.OrderBy(kv => kv.Key, StringComparer.Ordinal)
-                        .Select(kv => new Line { Text = kv.Key, Value = kv.Value })));
+                    if (c.H.NameAliases.Count == 0) { DataCard(page, Block.Note_("Remembered names", "None yet — every merge is remembered here, so a later match under the old name lands on the right player."), "datawide", "none"); return; }
+                    DataCard(page, Block.Note_("", "A match under the name on top is saved under the one below it, in every save."), "datanote");
+                    DataCard(page, Block.Lines_("Remembered names", c.H.NameAliases.OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                        .Select(kv => new Line { Text = kv.Key, SubPlayers = new List<Named> { new() { Name = kv.Value, Text = "saved under " + kv.Value } } })), "datawide", $"{c.H.NameAliases.Count} · every save");
                     return;
                 default:
                     var pairs = DataFixes.SuspectedDuplicates(c.H, c.SaveKey);
-                    if (pairs.Count == 0) { page.Blocks.Add(Block.Note_("Check names", "No two names in this save look like one player.")); return; }
-                    page.Blocks.Add(Block.Lines_($"{pairs.Count} names that may be one player", pairs.Select(p => new Line
+                    if (pairs.Count == 0) { DataCard(page, Block.Note_("Check names", "No two names in this save look like one player. A pair is listed here when two names that never played in the same match share an FM id or a surname, or are spelled almost alike."), "datawide", "nothing to check"); return; }
+                    var check = Block.Lines_($"{pairs.Count} names that may be one player", pairs.Select(p => new Line
                     {
                         Text = $"{p.Keep}   /   {p.Merge}",
+                        Players = new List<Named> { new() { Name = p.Keep, Text = p.Keep }, new() { Name = p.Merge, Text = p.Merge } },
                         Sub = $"{p.Reason} · {p.KeepApps} and {p.MergeApps} apps · never played in the same match",
                         Tone = p.Sure ? "gold" : null,
                         Actions =
@@ -107,7 +161,9 @@ namespace FMMatchData.Core.Tracker
                             Act($"keep {p.Merge}", $"merge:{p.Merge}|{p.Keep}"),
                             Act("Different", $"notsame:{p.Keep}|{p.Merge}", "muted"),
                         },
-                    })));
+                    }));
+                    check.Note = "Merging moves his matches, goals and transfers to the name kept, and the old name is remembered for later matches. Different leaves them two players and takes the pair off this list.";
+                    DataCard(page, check, "datawide", "merge, or tell them apart");
                     return;
             }
         }
@@ -116,14 +172,19 @@ namespace FMMatchData.Core.Tracker
         {
             page.Detail = true;
             page.Title = $"Merge {name} into …";
-            page.Subtitle = "His matches, goals and transfers move to the player you pick, and the name is remembered.";
-            var others = Totals(c.All).Where(t => t.Name != name).OrderByDescending(t => DataFixes.SurnameMatch(t.Name, name)).ThenBy(t => t.Name, StringComparer.Ordinal).ToList();
-            page.Blocks.Add(Block.Lines_("Who he really is", others.Select(t => new Line
+            var totals = Totals(c.All);
+            page.Subtitle = totals.FirstOrDefault(t => t.Name == name) is { } him ? AppsOf(him) : "";
+            page.Scope = DataScope(c);
+            DataCard(page, Block.Note_("", MergeMoves), "datanote");
+            var others = totals.Where(t => t.Name != name).OrderByDescending(t => DataFixes.SurnameMatch(t.Name, name)).ThenBy(t => t.Name, StringComparer.Ordinal).ToList();
+            if (others.Count == 0) { DataCard(page, Block.Note_("Who he really is", "There is no other player in this save to merge him into."), "datawide", "nobody else"); return; }
+            DataCard(page, Block.Lines_("Who he really is", others.Select(t => new Line
             {
                 Text = t.Name,
-                Sub = $"{t.Apps} apps{(t.FmId != null ? " · FM id " + t.FmId : "")}{(DataFixes.SurnameMatch(t.Name, name) ? " · same surname" : "")}",
+                Sub = $"{AppsOf(t)}{(DataFixes.SurnameMatch(t.Name, name) ? " · same surname" : "")}",
+                Player = new Named { Name = t.Name, Text = t.Name },
                 Actions = { Act("Merge into this", $"merge:{t.Name}|{name}", "pos") },
-            })));
+            })), "datawide", $"{others.Count} others in this save");
         }
 
         // ── Saves: close a finished career, reopen it, rename ───────────
@@ -140,7 +201,7 @@ namespace FMMatchData.Core.Tracker
             }.Where(x => x != null));
         }
 
-        /// <summary>A card of the Saves / From the save / Sync pages: where it sits and what it covers.</summary>
+        /// <summary>A card of the Data pages: where it sits and what it covers.</summary>
         private static void DataCard(TrackerPage page, Block b, string slot, string? source = null) { b.Slot = slot; b.Source = source; page.Blocks.Add(b); }
 
         /// <summary>The save on screen, for the page's pill.</summary>

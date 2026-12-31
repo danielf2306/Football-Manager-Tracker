@@ -377,6 +377,43 @@ public class TrackerTests
         // m1 has possession + xG (the report), not the advanced ones.
         Assert.Contains("missing advanced stats", rows[3].Sub);
         Assert.DoesNotContain("team stats,", rows[3].Sub);
+        Assert.Equal("2–1 vs Hapoel Haifa (A)", rows[0].Text);
+        Assert.Equal("Hapoel Haifa", rows[0].Clubs!.Single().Name);           // beside its crest
+        Assert.All(rows, r => Assert.True(r.WrapValue && r.Sub!.Contains("missing ") && r.Actions.Count == 0));   // words only, never without what is missing
+    }
+
+    [Fact]
+    public void ASeasonWithEveryMatchCompleteSaysSo()
+    {
+        var h = Sample();
+        foreach (var m in h.Matches)
+        {
+            foreach (var p in m.Players) { p.Rating = 7; p.Minutes = 90; }
+            m.TeamStats = new TeamStatLines { Us = { ["passesAttempted"] = 400 }, Them = { ["passesAttempted"] = 300 } };
+        }
+        var page = TrackerBuilder.Build(h, Save, Club, null, "data", null, "2026-09-12", "missing");
+        Assert.Equal(new[] { ("Matches", "4"), ("Complete", "4") }, page.Blocks[0].Tiles.Select(t => (t.Label, t.Value)));
+        Assert.StartsWith("Every match of the season has its ratings", page.Blocks[1].Note);
+        Assert.Equal(2, page.Blocks.Count);
+    }
+
+    [Fact]
+    public void AnActivityRowShowsTheOnePlayerOrClubItNames()
+    {
+        var h = Sample();
+        h.Squads[0].Players.AddRange(new[] { new StoredSquadPlayer { FmId = 7, Name = "Levi" }, new StoredSquadPlayer { FmId = 8, Name = "Dor Levi" }, new StoredSquadPlayer { FmId = 9, Name = "Zahavi" } });
+        var t = new System.DateTime(2026, 11, 14, 10, 0, 0, System.DateTimeKind.Utc);
+        void Add(string title, string? detail) { t = t.AddMinutes(1); Activity.Add(h, Save, title, detail, "pos", "auto", "2026-09-11", t); }
+        Add("Match recorded", "Maccabi Haifa 2-1 Hapoel Haifa");
+        Add("Dor Levi joined", "from Hapoel Haifa");
+        Add("Injuries saved", "Levi, Zahavi");
+        Add("Table saved", "Levites and others");
+        var rows = TrackerBuilder.Build(h, Save, Club, null, "data", null, "2026-09-12", "activity").Blocks.Single().Lines;
+        Assert.Null(rows[0].Player);                                          // "Levi" inside a longer word is nobody
+        Assert.Null(rows[1].Player);                                          // two players: no one picture stands for both
+        Assert.Equal("Dor Levi", rows[2].Player!.Name);                       // not the shorter "Levi" inside it
+        Assert.Null(rows[2].Clubs);
+        Assert.Equal("Hapoel Haifa", rows[3].Clubs!.Single().Name);           // the other club, not ours
     }
 
     [Fact]

@@ -64,6 +64,10 @@ namespace FMMatchData.Core.Tracker
         public List<Named>? SubClubs;
         /// <summary>Players named under Text (a country's most used) — each beside his picture and flag, looked up across every save; Sub follows them.</summary>
         public List<Named>? SubPlayers;
+        /// <summary>The players Text names side by side (two names that may be one man) — each drawn beside his picture and flag, the buttons on a line of their own.</summary>
+        public List<Named>? Players;
+        /// <summary>Value is a sentence (the FM screens to open): it wraps, and goes under the words when the window is narrow.</summary>
+        public bool WrapValue;
         /// <summary>A small mark after Text ("now playing", "closed") — in BadgeTone, muted when null.</summary>
         public string? Badge, BadgeTone;
         /// <summary>Buttons at the end of the line (Same player / Different, Restore, Edit …).</summary>

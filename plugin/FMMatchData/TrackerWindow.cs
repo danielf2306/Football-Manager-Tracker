@@ -482,7 +482,7 @@ namespace FMMatchData
             _stats = !page.Detail && page.Tab == "stats";
             _records = !page.Detail && page.Tab == "records";
             _career = page.Blocks.Any(b => b.Slot?.StartsWith("career", StringComparison.Ordinal) == true);
-            _data = !page.Detail && page.Blocks.Any(b => b.Slot?.StartsWith("data", StringComparison.Ordinal) == true);
+            _data = page.Blocks.Any(b => b.Slot?.StartsWith("data", StringComparison.Ordinal) == true);
             var run = page.Blocks.FirstOrDefault(b => b.Kind == "runlist");
             _dash = _matchList || report || run != null || _roster || _profile || _tables || _stats || _records || _career || _data || (!page.Detail && page.Tab == "home" && page.View == Tabs.Views["home"][0].Id);
             if (page.Detail) _picker = null;
@@ -1958,12 +1958,14 @@ namespace FMMatchData
                 if (l.Us) { GameUi.Bg(row, PlumUs); GameUi.BorderLeft(row, 3, PlumAccent); GameUi.Px(row, "paddingLeft", 11); }
                 var tone = l.Tone != null ? Tones.Of(l.Tone) : Tones.Ink;
                 var into = row;
+                // Two names and three buttons that carry them: the buttons always take their own line.
+                var under = _panelWidth < 640 || l.Players != null;
                 if (_data && !facts && l.Actions.Count > 0)
                 {
                     // Words first, buttons after them — on a line of their own under them when the window is narrow.
                     into = GameUi.El();
                     GameUi.Row(into); GameUi.Center(into);
-                    if (_panelWidth < 640)
+                    if (under)
                     {
                         GameUi.Enum(row, "flexDirection", "FlexDirection", 0); // Column
                         GameUi.Enum(row, "alignItems", "Align", 4);            // Stretch
@@ -2000,8 +2002,8 @@ namespace FMMatchData
                     GameUi.Grow(left, 1); GameUi.Shrink(left, 1);
                     GameUi.Px(left, "flexBasis", 0);
                     // A match between two named clubs: each beside its own crest.
-                    var name = l.Clubs?.Count > 1 ? NamedRow(l.Clubs, false, 20, 13, Tones.Ink, true) : Text(l.Text, 13, Tones.Ink, true, "sitext label-md");
-                    if (!(l.Clubs?.Count > 1)) GameUi.Wrap(name);
+                    var name = l.Players != null ? NamedRow(l.Players, true, 24, 13, Tones.Ink, true, "/") : l.Clubs?.Count > 1 ? NamedRow(l.Clubs, false, 20, 13, Tones.Ink, true) : Text(l.Text, 13, Tones.Ink, true, "sitext label-md");
+                    if (l.Players == null && !(l.Clubs?.Count > 1)) GameUi.Wrap(name);
                     if (l.Badge != null)
                     {
                         // The mark goes under the name when both don't fit.
@@ -2018,12 +2020,27 @@ namespace FMMatchData
                     if (l.SubClubs?.Count > 0) GameUi.Add(left, NamedRow(l.SubClubs, false, 14, 12, Tones.Muted, false));
                     else if (!string.IsNullOrEmpty(l.Sub))
                     {
-                        var sub = Text(l.Sub!, 12, Tones.Muted, false, "sitext label-sm");
+                        // A pair FM's ids or spelling settle is gold, one to look at isn't.
+                        var sub = Text(l.Sub!, 12, l.Players != null && l.Tone != null ? tone : Tones.Muted, false, "sitext label-sm");
                         GameUi.Wrap(sub);
                         GameUi.Add(left, sub);
                     }
                     GameUi.Add(into, left);
-                    if (!string.IsNullOrEmpty(l.Value))
+                    if (l.WrapValue && !string.IsNullOrEmpty(l.Value))
+                    {
+                        var screens = Text(l.Value!, 12, Tones.Ink, true, "sitext label-sm");
+                        GameUi.Wrap(screens);
+                        if (_panelWidth < 640) { GameUi.Px(screens, "marginTop", 3); GameUi.Add(left, screens); }
+                        else
+                        {
+                            // Half the row at most, from its right edge.
+                            GameUi.Enum(screens, "unityTextAlign", "UnityEngine.TextAnchor", 5); // MiddleRight
+                            GameUi.Px(screens, "flexBasis", 0); GameUi.Grow(screens, 1); GameUi.Shrink(screens, 1);
+                            GameUi.Px(screens, "marginLeft", 14);
+                            GameUi.Add(into, screens);
+                        }
+                    }
+                    else if (!string.IsNullOrEmpty(l.Value))
                     {
                         var value = Text(l.Value!, 13, tone, l.Tone is "pos" or "neg" or "gold", "sitext label-md content-no-wrap");
                         GameUi.Px(value, "marginLeft", 10);
@@ -2036,9 +2053,16 @@ namespace FMMatchData
                     var buttons = GameUi.El();
                     GameUi.Row(buttons); GameUi.Center(buttons);
                     GameUi.Shrink(buttons, 0);
-                    if (_panelWidth < 640) { GameUi.Px(buttons, "marginLeft", -6); GameUi.Px(buttons, "marginTop", 8); GameUi.Px(buttons, "marginBottom", 2); }
+                    if (under) { GameUi.Px(buttons, "marginLeft", -6); GameUi.Px(buttons, "marginTop", 8); GameUi.Px(buttons, "marginBottom", 2); }
                     else GameUi.Px(buttons, "marginLeft", 4);
-                    foreach (var a in l.Actions) GameUi.Add(buttons, ActionButtonEl(a));
+                    if (l.Players != null) GameUi.Enum(buttons, "flexWrap", "Wrap", 1);
+                    foreach (var a in l.Actions)
+                    {
+                        var button = ActionButtonEl(a, l.Players != null);
+                        // Two merges and a "Different" beside each other: 10 px apart, across and down; a name longer than the row wraps in its button.
+                        if (l.Players != null) { GameUi.Px(button, "marginRight", 4); GameUi.Px(button, "marginBottom", 10); GameUi.Shrink(button, 1); }
+                        GameUi.Add(buttons, button);
+                    }
                     GameUi.Add(row, buttons);
                 }
                 else foreach (var a in l.Actions) { var button = ActionButtonEl(a); GameUi.Shrink(button, 0); GameUi.Add(row, button); }
@@ -2786,14 +2810,20 @@ namespace FMMatchData
             foreach (var b in page.Blocks.Where(b => b.Slot == null)) DrawBlock(body, b);
         }
 
-        // ── Data: Saves / From the save / Sync with the app ─────────────
+        // ── Data: every section, and the player a merge goes into ───────
 
-        /// <summary>Data → Saves, From the save and Sync with the app: the state and its buttons, the figures with the read they come from, then the lists.</summary>
+        /// <summary>The Data tab: the state and its buttons, the figures with the read they come from, then the lists.</summary>
         private static void DataPage(object body, TrackerPage page)
         {
-            PageHead(body, "DATA / THIS PC AND THE APP", "Data",
-                page.View switch
+            PageHead(body, page.View is "saves" or "fromsave" or "syncapp" && !page.Detail ? "DATA / THIS PC AND THE APP" : "DATA / THIS PC", page.Detail ? "Merge players" : "Data",
+                page.Detail ? page.Title + " Pick the player he really is." : page.View switch
                 {
+                    "missing" => "What this season's matches still lack, and the FM screen that fills each.",
+                    "activity" => "What was saved lately, by the day in the game, and how each came: by itself, by INS, at the final whistle or from the save.",
+                    "names" => "Two names that may be one player. You decide: the same man, or two.",
+                    "merge" => "One player saved under two names: fold the wrong one into the right one.",
+                    "deleted" => "Matches you deleted from this save. Each can come back.",
+                    "aliases" => "Names a merge folded away, and the player each one means.",
                     "fromsave" => "What FM's save file says about your season beside what the screens stored, and what it would add.",
                     "syncapp" => "What the two-way sync with the web app last did, what is waiting, and what stayed here and why. Handed over is not delivered.",
                     _ => "Every save on this PC. Open one to rename it; close a career that ended, reopen it any time.",
@@ -3294,7 +3324,7 @@ namespace FMMatchData
             }
         }
 
-        private static object ActionButtonEl(ActionButton a)
+        private static object ActionButtonEl(ActionButton a, bool wrap = false)
         {
             var b = Clickable(() => Run(a.Action));
             GameUi.Pad(b, 5, 12);
@@ -3303,7 +3333,9 @@ namespace FMMatchData
             var colour = a.Tone != null ? Tones.Of(a.Tone) : Tones.Accent;
             GameUi.Border(b, 1, colour);
             GameUi.Bg(b, colour, 0.12f);
-            GameUi.Add(b, Text(a.Label, 12, colour, true, "sitext label-sm content-no-wrap"));
+            var label = Text(a.Label, 12, colour, true, wrap ? "sitext label-sm" : "sitext label-sm content-no-wrap");
+            if (wrap) { GameUi.Wrap(label); GameUi.Shrink(label, 1); }
+            GameUi.Add(b, label);
             return b;
         }
 
