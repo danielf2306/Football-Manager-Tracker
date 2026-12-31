@@ -74,8 +74,9 @@ namespace FMMatchData.Core.Save
         public string UpcomingNote = "";
         /// <summary>Our matchday players' own details (0.38.0): birth date, nations, height.</summary>
         public List<SavePlayerDetail> Details = new();
-        /// <summary>The cups and European competitions we play in (0.38.0), or null when they couldn't be read.</summary>
-        public SaveCupsRead? Cups;
+        /// <summary>Every fixture of the game world this season, with its stage (0.38.0, the cups), and the match frames' heads.</summary>
+        public List<SaveFixture> SeasonFixtures = new();
+        public List<SaveFrameHead> Heads = new();
         public string? Error;
         public long Millis;
         public bool Ok => Error == null;
@@ -115,12 +116,12 @@ namespace FMMatchData.Core.Save
                 var heads = new List<SaveFrameHead>();
                 try
                 {
-                    if (cfg != null) heads = SaveLeague.Heads(cfg);
+                    if (cfg != null) r.Heads = heads = SaveLeague.Heads(cfg);
+                    var until = DateTime.TryParseExact(since, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var s0) ? s0.AddYears(1).ToString("yyyy-MM-dd") : "2100-01-01";
+                    try { r.SeasonFixtures = SaveFixtures.Between(fixMan, since, until); } catch (Exception) { }
                     r.Upcoming = SaveSchedule.Upcoming(SaveFixtures.Of(fixMan, clubRow), heads, clubRow, today, clubName, out r.UpcomingNote);
                 }
                 catch (Exception e) { r.UpcomingNote = "couldn't be read: " + (e.InnerException ?? e).Message; }
-                try { if (cfg != null) r.Cups = SaveCups.Read(heads, fixMan, clubRow, since, clubName); }
-                catch (Exception e) { r.Cups = new SaveCupsRead { Notes = { "couldn't be read: " + (e.InnerException ?? e).Message } }; }
                 if (save.Has("injury_manager")) InjuriesOf(r, save.Read("injury_manager"), frames, clubRow, today);
                 List<SaveTeamStatLine> stats = new();
                 if (teamStats && save.Has("game_db")) { using var s = save.Open("game_db"); stats = SaveTeamStats.Scan(s, clubRow, since); }

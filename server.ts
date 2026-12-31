@@ -54,7 +54,7 @@ import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from '
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
 import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles, exportSquads } from './src/offlineExport.ts';
-import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveSchedule, normalizeSaveRound, SAVE_OUR_GROUP, normalizeSavePlayers as normalizeSavePeople, savePlayerFill, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
+import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveCup, normalizeSaveSchedule, normalizeSavePlayers as normalizeSavePeople, savePlayerFill, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
 import { COMPETITION_NAME_MAP, canonicalCompetition, isFriendlyCompetition } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
@@ -12193,18 +12193,21 @@ pluginRouter.post('/matches', async (req, res) => {
       const out = await importTableScreen({ ...target, seasonId }, got.table as any, String(req.body.eventId ?? ''));
       return res.json({ ...out, source: 'save' });
     }
-    // FM Match Data 0.38.0: a cup's knockout round, worked out from the save — taken as a
-    // round screen read, into the season its game date falls in.
-    if (req.body?.knockout && !(Array.isArray(req.body?.matches) && req.body.matches.length > 0)) {
-      const got = normalizeSaveRound(req.body.knockout);
-      if (!got) return res.status(400).json({ error: 'knockout: a competition, a stage and named ties are required' });
+    // FM Match Data 0.38.0: a cup worked out from the save — a knockout round (stored like a
+    // knockout screen read) or one cup group's table, into the season of its game date.
+    if (req.body?.cup && !(Array.isArray(req.body?.matches) && req.body.matches.length > 0)) {
+      const got = normalizeSaveCup(req.body.cup);
+      if (!got) return res.json({ kind: 'cup', status: 'skipped', reason: 'no usable round or group (a club not named?)' });
       let seasonId = target.seasonId;
       if (got.date) {
         const pick = seasonForDate(got.date, await saveSeasonSpans(target.seasonId), target.seasonId);
-        if (pick.seasonId == null) return res.json({ kind: 'knockout', status: 'skipped', reason: `no season for ${got.date}` });
+        if (pick.seasonId == null) return res.json({ kind: 'cup', status: 'skipped', reason: `no season for ${got.date}` });
         seasonId = pick.seasonId;
       }
-      const out = await importKnockoutScreen({ ...target, seasonId }, got.round, String(req.body.eventId ?? ''));
+      const eventId = String(req.body.eventId ?? '');
+      const out = got.round
+        ? await importKnockoutScreen({ ...target, seasonId }, got.round as any, eventId)
+        : await importTableScreen({ ...target, seasonId }, got.group as any, eventId);
       return res.json({ ...out, source: 'save' });
     }
     // FM Match Data 0.37.4: players' birth dates / full names / nations, read from the save —
@@ -12698,15 +12701,13 @@ async function importCupGroupTable(target: PluginTarget, table: LeagueTable, com
       await tx.run('DELETE FROM league_table_entries WHERE snapshot_id = ?', o.id);
       await tx.run('DELETE FROM league_table_snapshots WHERE id = ?', o.id);
     }
-    // The same clubs under "Our group" — the save's name for it until FM's screen gave this one.
-    if (group !== SAVE_OUR_GROUP) {
-      const clubs = new Set(table.rows.map((x) => normalizeClubName(x.team)));
-      for (const o of await tx.all('SELECT id FROM league_table_snapshots WHERE season_id = ? AND competition = ? AND label = ?', target.seasonId, competition, SAVE_OUR_GROUP) as any[]) {
-        const had = await tx.all('SELECT team_name FROM league_table_entries WHERE snapshot_id = ?', o.id) as any[];
-        if (had.length !== clubs.size || !had.every((x) => clubs.has(x.team_name))) continue;
-        await tx.run('DELETE FROM league_table_entries WHERE snapshot_id = ?', o.id);
-        await tx.run('DELETE FROM league_table_snapshots WHERE id = ?', o.id);
-      }
+    // The same clubs under another letter: the save guessed it before FM's screen named the group.
+    const clubs = new Set(table.rows.map((x) => normalizeClubName(x.team)));
+    for (const o of await tx.all('SELECT id FROM league_table_snapshots WHERE season_id = ? AND competition = ? AND label <> ?', target.seasonId, competition, group) as any[]) {
+      const had = await tx.all('SELECT team_name FROM league_table_entries WHERE snapshot_id = ?', o.id) as any[];
+      if (had.length !== clubs.size || !had.every((x) => clubs.has(x.team_name))) continue;
+      await tx.run('DELETE FROM league_table_entries WHERE snapshot_id = ?', o.id);
+      await tx.run('DELETE FROM league_table_snapshots WHERE id = ?', o.id);
     }
     const r = await tx.run(
       'INSERT INTO league_table_snapshots (season_id, matches_played_at_upload, label, competition) VALUES (?, ?, ?, ?)',

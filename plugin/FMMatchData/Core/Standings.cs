@@ -77,8 +77,8 @@ namespace FMMatchData.Core
                 if (last != null && SameContent(last.Rows, t.Rows))
                     return new StandingsResult { Status = "unchanged", Log = $"{cup} · {group}: unchanged" };
                 foreach (var o in stored) h.Tables.Remove(o);
-                // Our group as the save gave it before FM named it (Save.SaveCups.OurGroup): this is its name.
-                h.Tables.RemoveAll(x => x.SaveKey == saveKey && x.Season == season && x.Competition == cup && x.Group == Save.SaveCups.OurGroup
+                // The same clubs under another letter: the save guessed it before FM's screen named the group (0.39.0).
+                h.Tables.RemoveAll(x => x.SaveKey == saveKey && x.Season == season && x.Competition == cup && x.Group != null && x.Group != group
                     && x.Rows.Count == t.Rows.Count && x.Rows.All(r => t.Rows.Any(o => ClubKey.Same(o.Team, r.Team))));
                 h.Tables.Add(new StoredTable { SaveKey = saveKey, Season = season, Competition = cup, Group = group, Played = played, Date = date, ReadAt = now, Rows = Copy(t.Rows) });
                 var res = new StandingsResult { Status = "done", Log = $"{cup} · {group} saved ({t.Rows.Count} rows, {played} games)" };

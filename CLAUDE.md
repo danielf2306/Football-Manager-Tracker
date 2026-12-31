@@ -1690,24 +1690,6 @@ insensitive key) — so the card, team page and report all find the meetings.
   `SaveManagers.Check` found him right on the stored reports (3+, 9 in 10),
   filled where empty or `manager_inferred`, and sent with the match
   (`opponent_manager`).
-  **Cups and Europe from the save** (0.38.0, `Core/Save/SaveCups`): the 12 bytes
-  before a fixture's head in fix_man hold `1f <u32 stage id>`, one id for every
-  match of a cup round / group stage / league (State Cup 2026/27: 4917 the
-  64-team round, 6088 … 6093 the 32-team round to the final). The frames name the
-  competition and the stage of the matches FM set up; joined through a match
-  they share, the id brings in the WHOLE round (`SaveFixtures.ByStage`). A stage
-  where a club meets two others is a table (UEFA league phase, or the group we
-  are in — "Our group", `SaveCups.OurGroup`, until a group screen names it: the
-  named one replaces it here and in `importCupGroupTable`), else a knockout
-  round. Only competitions we play in, never a qualifying round; left out with a
-  note in the log: a club FM hasn't named yet, one or two ties FM doesn't call
-  the final / semi-finals (a round goes by its number of ties), a round one of
-  our stored matches disagrees with. Stored through `Standings` as a screen
-  read, but never over a newer one, and an order read on screen stays (FM's
-  tie-breaks aren't in the save). To the app: the group / league phase as
-  `table` (with `group`, `normalizeSaveTable` → `importTableScreen`), a round as
-  `knockout` (`PublishSaveRound`, `normalizeSaveRound` → `importKnockoutScreen`).
-  Not run inside FM yet: checked on the user's State Cup 2026/27 rounds only.
   **Players' details from the save** (FM Match Data 0.37.4, `Core/Save/SavePeople`):
   a person's record in game_db carries, 330–620 bytes before its player part
   (`SaveSquad.PersonAt`), "<u32> 00 <u32 n> <n bytes: full name, UTF-8 — n is 0
@@ -1729,6 +1711,32 @@ insensitive key) — so the card, team page and report all find the meetings.
   The Dashboard's next-match card (0.37.4) draws its faint pitch by colour alpha,
   not element opacity — in FM an opacity layer in the clipped, rounded card hid
   everything after it (the card showed only its heading).
+  **Cups from the save** (FM Match Data 0.38.0, `Core/Save/SaveCups`): fix_man gives
+  every fixture of the game world a STAGE — a u16 in the 12 bytes before its head ("1f
+  <stage> 00 00 <ground> …", `SaveFixture.Stage` / `SaveFixtures.StageAt`; the user's
+  State Cup 0x17c8 … 0x17cd round by round, the league's season one id, each Toto Cup
+  group its own). `SaveFixtures.Between` reads the season's fixtures of every club; a stage
+  is named by its match frames (`SaveLeague.Heads`), else by our stored match that day;
+  only domestic cups and UEFA competitions. A stage where each club meets one opponent is
+  knockout — stages of one competition within 3 days are one round, a stage repeating the
+  last one's pairs within 3 weeks is its second leg; a domestic round keyed by its ties
+  (`CupRoundKey`), a UEFA one Feb–June only, both legs required, named by its ties
+  (`UefaStage`). Any other cup stage is groups: each set of clubs that play one another,
+  its table counted, labelled as a stored group with the same clubs, else "Group A" …
+  A round / group with a club not named yet ("club #N") or whose tie of ours isn't our
+  stored score is skipped (logged "[save] cups from the save: …"). Stored through
+  `Standings.ApplyKnockout` / `ApplyTable` like screen reads (`Data.ApplySaveCups`) and
+  handed to the app: `AppHandoff.PublishSaveCup` → `{source: "save", matches: [], cup:
+  {date, round | group}}` (no Bridge change) → `normalizeSaveCup` (src/trackerFixes.ts)
+  → `importKnockoutScreen` / `importTableScreen`, the season of its game date. Fixture
+  test: `SaveCupsTests`. Unverified on a full save: whether every club's cup fixtures sit
+  in fix_man (the test slice holds ours and a few others').
+  0.39.0 (`Core/Save/SaveCupsStore`): they are stored beside what the screens gave — a
+  round or table that says less than the stored one is left alone and not sent (an older
+  save), a stored spelling, order (FM's tie-breaks aren't in the save) and group name
+  stay, a guessed group letter never lands on another group, and a group screen replaces
+  the same clubs under another letter (here and in `importCupGroupTable`). Our European
+  league phase is a table too (`LeaguePhases`), sent as `table`.
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)
