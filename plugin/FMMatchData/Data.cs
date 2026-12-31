@@ -604,7 +604,8 @@ namespace FMMatchData
                     Core.Save.SaveReader.LastSaveKey = save?.Key;
                     if (r.Ok && save != null) ApplySaveLeague(r.League, save, club, today);
                     if (r.Ok && save != null) ApplySaveInjuries(r, save, today);
-                    if (r.Ok && save != null) NoteSaveSquad(r, save);
+                    if (r.Ok && save != null) NoteSaveSquad(r, save, today);
+                    if (r.Ok && save != null) ApplySaveSchedule(r, save);
                     if (r.Ok)
                     {
                         Plugin.Log.LogInfo($"[save] {file}: {r.Matches.Count} matches of {club} since {since} read in {r.Millis} ms — {r.Matches.Count(m => m.Stats != null)} with team numbers, {r.Matches.Count(m => m.Players.Count > 0)} with line-ups");
@@ -872,10 +873,32 @@ namespace FMMatchData
         }
 
         /// <summary>
+        /// The next matches from the save (0.37.3): stored as a schedule read (Fixtures.Apply — the
+        /// window it names is replaced, a new next match pops up), then handed to the app.
+        /// </summary>
+        private static void ApplySaveSchedule(Core.Save.SaveReadResult r, SaveInfo save)
+        {
+            if (r.Upcoming == null) { Plugin.Log.LogInfo("[save] next matches from the save: none" + (r.UpcomingNote.Length > 0 ? $" ({r.UpcomingNote})" : "")); return; }
+            StandingsResult res;
+            lock (Gate)
+            {
+                Core.Save.SaveSchedule.KeepStored(r.Upcoming, History.Fixtures.Where(f => f.SaveKey == save.Key));
+                res = Fixtures.Apply(History, save.Key, r.Upcoming);
+            }
+            var toApp = AppHandoff.PublishSaveSchedule(r.Upcoming);
+            Plugin.Log.LogInfo($"[save] next matches from the save: {string.Join(", ", r.Upcoming.Fixtures.Select(f => $"{f.Date} {f.Opponent} ({f.Venue[0]})"))}"
+                + (r.UpcomingNote.Length > 0 ? $" — {r.UpcomingNote}" : "") + $" → {res.Log}{(toApp ? " · handed to FMTrackerBridge for the app" : "")}");
+            if (res.Status != "done") return;
+            Persist();
+            foreach (var (title, body, tone) in res.Toasts) Toasts.Show(title, body + " · from the save", tone);
+            NoteActivity("Next matches from the save", res.Log, "pos", "save");
+        }
+
+        /// <summary>
         /// The squad in the save (0.37.0, phase A): compared with the Tracker's in the log, and the bytes
         /// around the club's record written to "save research\club-record.bin" for the transfers research.
         /// </summary>
-        private static void NoteSaveSquad(Core.Save.SaveReadResult r, SaveInfo save)
+        private static void NoteSaveSquad(Core.Save.SaveReadResult r, SaveInfo save, string? today)
         {
             if (r.Squad == null) { Plugin.Log.LogInfo("[save] squad from the save: no squad list found"); return; }
             StoredSquad? stored;
@@ -883,6 +906,20 @@ namespace FMMatchData
             var (added, missing) = Core.Save.SaveSquad.Compare(r.Squad, stored);
             Plugin.Log.LogInfo($"[save] squad from the save: {r.Squad.Players.Count} players ({r.Squad.Known} played this season, {r.Squad.Players.Count(p => p.FmId == 0)} without an FM id) at game_db {r.Squad.Offset} — "
                 + $"{added.Count} not in the Tracker's squad ({string.Join(", ", added.Take(12))}), {missing.Count} of the Tracker's not in the save's ({string.Join(", ", missing.Take(12).Select(p => p.Name))})");
+            Plugin.Log.LogInfo("[save] squad lists in game_db (offset × players, ours): " + string.Join(", ", r.Squad.Candidates.Select(c => $"{c.Offset} × {c.Count} ({c.Known})")));
+            // 0.37.2: fill-only — the save's players missing from the Tracker's squad are added (the
+            // app gets the squad with the next sync); nobody is taken out (loanees in aren't in the list).
+            var lineupNames = new Dictionary<int, string>();
+            foreach (var m in r.Matches) foreach (var p in m.Players) if (p.FmId > 0 && p.Name.Length > 0) lineupNames[p.FmId] = p.Name;
+            StandingsResult fill;
+            lock (Gate) fill = Core.Save.SaveSquad.Fill(History, save.Key, save.Club, r.Squad, lineupNames, today);
+            Plugin.Log.LogInfo("[save] squad from the save → " + fill.Log);
+            if (fill.Status == "done")
+            {
+                Persist();
+                foreach (var (title, body, tone) in fill.Toasts) Toasts.Show(title, body + " · from the save", tone);
+                NoteActivity("Squad from the save", fill.Log, "pos", "save");
+            }
             try
             {
                 if (r.Squad.Around == null) return;

@@ -494,6 +494,84 @@ public class SaveSquadTests
         Assert.DoesNotContain(42058059, added);
     }
 
+    // The list of every player under contract (the user's club-record.bin: 100 players, youth teams
+    // included, loanees in left out) holds more of ours than the first team's — it's never the squad.
+    private static readonly uint[] Contracted = { 106287, 299277, 300504, 300501, 300503, 300502, 299480, 21397, 298974, 45889, 299069, 299278, 299280, 299276, 299094, 57497, 57452, 148049, 94883, 36343, 57256, 54777, 218526, 57302, 20888, 57269, 218525, 299374, 207122, 223297, 299410, 299093, 299297, 35005, 106556, 35340, 299161, 137613, 148268, 77504, 299102, 299423, 57869, 57512, 57451, 89311, 77787, 112770, 48476, 106800, 299458, 299279, 299206, 65410, 299459, 126560, 299491, 54437, 72572, 58024, 177748, 57684, 123065, 95640, 327934, 57366, 299412, 166671, 299411, 299343, 57970, 103166, 299218, 299272, 299468, 299118, 299141, 178383, 189969, 300545, 234572, 299092, 299578, 299632, 301026, 301162, 301025, 301488, 151546, 301169, 300295, 300294, 300293, 300296, 300297, 57783, 301127, 300394, 300400, 31181 };
+
+    [Fact]
+    public void TheClubsWholeContractListIsNotTheSquad()
+    {
+        var ours = Ours();
+        int fake = 2001000000;
+        foreach (var d in Contracted.Where(d => !List.Contains(d)).Take(20)) ours[d] = fake++;
+        var b = new List<byte>(new byte[2000]);
+        U32(b, (uint)Contracted.Length); foreach (var d in Contracted) U32(b, d);
+        b.AddRange(new byte[3000]);
+        U32(b, (uint)List.Length); foreach (var d in List) U32(b, d);
+        b.AddRange(new byte[2000]);
+        var sq = SaveSquad.Scan(new MemoryStream(b.ToArray()), ours)!;
+        Assert.Equal(28, sq.Players.Count);
+        Assert.Contains(sq.Players, p => p.Dref == 175675); // in the first team, not on the contract list
+        Assert.Single(sq.Candidates); // 100 players is past MaxCount: never a candidate
+    }
+
+    [Fact]
+    public void TheSavesSquadOnlyAddsNamedPlayersAndNeverTakesOneOut()
+    {
+        var h = new History();
+        h.Matches.Add(new StoredMatch { SaveKey = "s", Date = "2027-08-01", Players = { new StoredPlayer { Name = "Glazer", FmId = 42058059 } } });
+        h.Players.Add(new PlayerProfile { Name = "Mordechai", FmId = 2000232394, Shirt = 41 });
+        h.Squads.Add(new StoredSquad
+        {
+            SaveKey = "s", Club = "Maccabi Haifa",
+            Players = { new StoredSquadPlayer { FmId = 2000365946, Name = "Raul Kumar" } }, // on loan here: not in the save's list
+        });
+        var list = new SaveSquadList { Players = { (57497u, 42058059), (1u, 2000232394), (2u, 2000308968), (3u, 2000999999), (4u, 0) } };
+        var lineups = new Dictionary<int, string> { [2000308968] = "Amir" };
+
+        var r = SaveSquad.Fill(h, "s", "Maccabi Haifa", list, lineups, "2027-09-13");
+        Assert.Equal("done", r.Status);
+        var sq = h.Squads.Single();
+        Assert.Equal(new[] { "Raul Kumar", "Glazer", "Mordechai", "Amir" }, sq.Players.Select(p => p.Name));
+        Assert.Equal(41, sq.Players.Single(p => p.Name == "Mordechai").Shirt);
+        Assert.Contains("1 with no name yet", r.Log); // 2000999999: no name anywhere — not added
+
+        Assert.Equal("unchanged", SaveSquad.Fill(h, "s", "Maccabi Haifa", list, lineups, "2027-09-14").Status);
+    }
+
+    [Fact]
+    public void APlayerMissingFromTheSavesListWhoHasntPlayedThisSeasonLeavesTheSquad()
+    {
+        var h = new History();
+        var listIds = Enumerable.Range(0, 16).Select(i => 2000100000 + i).ToList();
+        var m = new StoredMatch { SaveKey = "s", Date = "2027-08-20" };
+        m.Players.Add(new StoredPlayer { Name = "Raul Kumar", FmId = 2000365946 }); // a loanee in: played, not in the list
+        h.Matches.Add(m);
+        h.Matches.Add(new StoredMatch { SaveKey = "s", Date = "2027-03-01", Players = { new StoredPlayer { Name = "Dasa", FmId = 42017841 } } }); // last season only
+        var sq = new StoredSquad { SaveKey = "s", Club = "Maccabi Haifa" };
+        sq.Players.Add(new StoredSquadPlayer { FmId = 2000365946, Name = "Raul Kumar" });
+        sq.Players.Add(new StoredSquadPlayer { FmId = 42017841, Name = "Eli Dasa" });
+        sq.Players.Add(new StoredSquadPlayer { FmId = 0, Name = "No id" });
+        foreach (var id in listIds) sq.Players.Add(new StoredSquadPlayer { FmId = id, Name = "P" + id });
+        h.Squads.Add(sq);
+        var list = new SaveSquadList();
+        foreach (var id in listIds) list.Players.Add(((uint)id, id));
+
+        var r = SaveSquad.Fill(h, "s", "Maccabi Haifa", list, new Dictionary<int, string>(), "2027-09-13");
+        Assert.Equal("done", r.Status);
+        Assert.DoesNotContain(sq.Players, p => p.Name == "Eli Dasa");
+        Assert.Contains(sq.Players, p => p.Name == "Raul Kumar");
+        Assert.Contains(sq.Players, p => p.Name == "No id");
+        Assert.Equal("2027-09-13", sq.Former.Single(f => f.Name == "Eli Dasa").Until);
+
+        // A list with too few known ids never takes anyone out.
+        sq.Players.Add(new StoredSquadPlayer { FmId = 42017841, Name = "Eli Dasa" });
+        var small = new SaveSquadList();
+        foreach (var id in listIds.Take(5)) small.Players.Add(((uint)id, id));
+        SaveSquad.Fill(h, "s", "Maccabi Haifa", small, new Dictionary<int, string>(), "2027-09-13");
+        Assert.Contains(sq.Players, p => p.Name == "Eli Dasa");
+    }
+
     [Fact]
     public void NoListWithoutEnoughOfOurPlayers()
     {
@@ -501,5 +579,73 @@ public class SaveSquadTests
         U32(b, 6); foreach (var d in new uint[] { 57497, 57366, 57512, 94883, 7, 8 }) U32(b, d);
         b.AddRange(new byte[100]);
         Assert.Null(SaveSquad.Scan(new MemoryStream(b.ToArray()), Ours()));
+    }
+}
+
+public class SaveShootoutAndScheduleTests
+{
+    private static SaveGoal G(int side, int kind, uint clock, int minute) => new() { Side = side, Kind = kind, Clock = clock, Minute = minute, Scorer = 1 };
+
+    [Fact]
+    public void ShootoutKicksAreNotGoalsOfTheMatch()
+    {
+        // Kiryat Shmona 1-1, 5-4 on penalties: two match goals, then nine shootout kicks (one missed each way + an extra miss).
+        var f = new SaveFixture { HomeGoals = 1, AwayGoals = 1, HomePens = 5, AwayPens = 4 };
+        f.Goals.Add(G(0, 0, 1000, 12));
+        f.Goals.Add(G(1, 2, 20000, 70));
+        uint c = 30000;
+        foreach (var (side, kind) in new[] { (0, 2), (1, 2), (0, 2), (1, 3), (0, 2), (1, 2), (0, 3), (1, 2), (0, 2), (1, 2), (0, 2), (1, 3) })
+            f.Goals.Add(G(side, kind, c++, 120));
+        Assert.True(SaveFixtures.MarkShootout(f));
+        Assert.Equal(1, f.Goals.Count(g => g.Counts && g.Side == 0));
+        Assert.Equal(1, f.Goals.Count(g => g.Counts && g.Side == 1));
+        Assert.False(f.Goals[1].Shootout);   // the match penalty stays a goal
+    }
+
+    [Fact]
+    public void NoPensOrNumbersThatDontFitLeaveEveryRow()
+    {
+        var f = new SaveFixture { HomeGoals = 2, AwayGoals = 0 };
+        f.Goals.Add(G(0, 0, 1, 10));
+        f.Goals.Add(G(0, 2, 2, 50));
+        Assert.False(SaveFixtures.MarkShootout(f));
+        Assert.All(f.Goals, g => Assert.True(g.Counts));
+
+        var odd = new SaveFixture { HomeGoals = 1, AwayGoals = 1, HomePens = 4, AwayPens = 2 };
+        odd.Goals.Add(G(0, 0, 1, 10));
+        odd.Goals.Add(G(1, 0, 2, 50));
+        odd.Goals.Add(G(0, 2, 3, 120));
+        Assert.False(SaveFixtures.MarkShootout(odd));
+        Assert.All(odd.Goals, g => Assert.False(g.Shootout));
+    }
+
+    [Fact]
+    public void TheNextMatchesComeFromUnplayedFixturesAndStopAtAnUnnamedClub()
+    {
+        var fx = new List<SaveFixture>
+        {
+            new() { HomeRow = 893, AwayRow = 885, Date = "2027-09-10", HomeGoals = 2, AwayGoals = 0 },   // played
+            new() { HomeRow = 893, AwayRow = 885, Date = "2027-09-17" },
+            new() { HomeRow = 900, AwayRow = 893, Date = "2027-09-21" },
+            new() { HomeRow = 893, AwayRow = 950, Date = "2027-09-24" },                                 // a friendly
+            new() { HomeRow = 893, AwayRow = 999, Date = "2027-09-28" },                                 // unnamed
+            new() { HomeRow = 893, AwayRow = 885, Date = "2027-10-02" },
+        };
+        var heads = new List<SaveFrameHead>
+        {
+            new() { HomeRow = 893, AwayRow = 885, Date = "2027-09-17", Competition = "Ligat Ha'Al" },
+            new() { HomeRow = 893, AwayRow = 950, Date = "2027-09-24", Competition = "Friendly", Friendly = true },
+        };
+        var names = new Dictionary<int, string> { [885] = "Beitar Jerusalem", [900] = "Hapoel Beer Sheva", [950] = "Riga FC" };
+        var s = SaveSchedule.Upcoming(fx, heads, 893, "2027-09-13", r => names.TryGetValue(r, out var n) ? n : null, out var note)!;
+        Assert.Equal(new[] { "Beitar Jerusalem", "Hapoel Beer Sheva" }, s.Fixtures.Select(f => f.Opponent));
+        Assert.Equal("Ligat Ha'Al", s.Fixtures[0].Competition);
+        Assert.Equal("away", s.Fixtures[1].Venue);
+        Assert.Null(s.Fixtures[1].Competition);
+        Assert.Contains("club #999", note);
+
+        SaveSchedule.KeepStored(s, new[] { new StoredFixture { SaveKey = "s", Date = "2027-09-21", Opponent = "Hapoel Be'er-Sheva", Competition = "Ligat Ha'Al", Kickoff = "19:30" } });
+        Assert.Equal("19:30", s.Fixtures[1].Kickoff);
+        Assert.Equal("Ligat Ha'Al", s.Fixtures[1].Competition);
     }
 }

@@ -1618,14 +1618,55 @@ insensitive key) — so the card, team page and report all find the meetings.
   player who hasn't played (`PersonAt`). Data → From the save lists who is in
   the save's squad and not the Tracker's, and the other way round
   (`SaveSquad.Compare`, by FM id); the log says the same; the 32 KB around the
-  list are written to `Documents\FM Match Data\save research\club-record.bin`.
+  list are written to `Documents\FM Match Data\save research\club-record.bin`
+  (0.37.1: 8 KB before, 56 KB after).
+  0.37.1 (the user's club-record.bin): game_db also keeps a list of EVERY
+  player under contract (100 — youth teams in, loanees in out), which holds
+  more of our players and was taken. A squad list has at most 60
+  (`MaxCount`); most of ours wins, a smaller list on a tie; the log lists
+  every qualifying list ("[save] squad lists in game_db"). Beside the
+  contract list sit per-competition player rows: "01 00 01 <u32 n>" then n
+  43-byte records "01 <u16> 00 00 <dref> 0f 00 00 00 …" — not read.
   Right after the list sit records of transfers with fees — 05 / 06, the
   player's FM id twice, the other club's row, a kind byte, the fee in £
   (Løvik / Molde £5,168,214 = €6M; Zasano's sale to Maccabi Petah Tikva = row
   707) — but big moves (Querfeld, Scherrer, Duda's sale) aren't there, so they
   may be moves with payments still owed: not read yet.
-  Next — write the squad (and transfers) from the save once club-record.bin
-  shows the transfer list's whole shape. `FmSaveSlim --people` (the artifact's
+  0.37.2 (the user confirmed Kumar / Scherrer / Viher are loanees in — the list
+  leaves them out): the Tracker's squad is FILLED from the save's list
+  (`SaveSquad.Fill`, run on every read): a player of the list with an FM id and a
+  name the history gives that id (his matches, profile, former players, the save's
+  line-ups) who isn't in the stored squad is added — never one taken out, never one
+  away (`Squads.Away`); the app gets it through the squad sync. The records after
+  the list are NOT a transfer history: decoded from the 0.37.1 dump they are deals
+  with money still owed — 05 (26 bytes: FM id ×2, other club's row, kind, fee £) and
+  06 (FM id ×2, club, amount, u16 type, u16 n; some longer, with instalments) —
+  Jebara / Lillestrøm, Krupskyi / Kharkiv, Ardraa / Strømsgodset, Kasa → row 6808;
+  no date, no direction, most moves missing. Transfers keep coming from FM's
+  Transfer History screen.
+  0.37.3 (the user: most of "Not played yet" are loaned out, Dasa retired last
+  season): a stored squad player missing from the save's list AND with no match
+  for us this season (from 1 July of the game date's season) is taken out to
+  `former` (`SaveSquad.Fill`, only when 15+ of the list carry an FM id —
+  `MinNamedForPrune`); loanees in played, so they stay. The app's
+  `/api/saves/:id/squad-members` adds a birth-date alert's players only while no
+  squad read is stored, so a player the squad dropped isn't listed again.
+  **Shootouts** (0.37.3): fix_man keeps the shootout's kicks as goal rows (the
+  user's Kiryat Shmona 1-1 read 6-5). With pens on the record, the last rows by
+  the clock (`SaveGoal.Clock`) — scored 0 / 2, missed 3 — are taken from the end
+  until each side's goals equal its score, and marked `Shootout` (not `Counts`)
+  only when each side's scored kicks then equal its pens (`SaveFixtures.
+  MarkShootout`); else every row stays and the match is left alone as before.
+  **Next matches from the save** (0.37.3, `Core/Save/SaveSchedule`): fix_man's
+  fixtures of our club with no score yet, from the game date for 60 days (8 at
+  most), competition from the match frame when FM has set one up, friendlies out,
+  the list stopping at the first club with no learnt row name. A fixture already
+  stored that day against that club keeps its kick-off / competition / spelling
+  (`KeepStored`); stored as a schedule read (`Fixtures.Apply`, its "Next up"
+  pop-up), and handed to the app as `{source: "save", matches: [], schedule:
+  {gameDate, fixtures}}` (`AppHandoff.PublishSaveSchedule`, no Bridge change) →
+  `normalizeSaveSchedule` (src/trackerFixes.ts) → `importScheduleScreen`, the
+  season of its game date. `FmSaveSlim --people` (the artifact's
   `people-research.bat`) searches every block, game_db included, for known
   players' FM ids (u32) and zips ±2 KB around each place + the small blocks
   whole (`injury_manager` …) as "<save> - people.zip" for the research.
