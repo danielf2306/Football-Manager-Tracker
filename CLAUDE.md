@@ -1711,6 +1711,20 @@ insensitive key) — so the card, team page and report all find the meetings.
   → `importKnockoutScreen` / `importTableScreen`, the season of its game date. Fixture
   test: `SaveCupsTests`. Unverified on a full save: whether every club's cup fixtures sit
   in fix_man (the test slice holds ours and a few others').
+  **League top scorers from the save** (FM Match Data 0.38.1, `Core/Save/SaveScorers`):
+  the league's fixtures (those with a match frame of our league — `SaveMatchFrames.
+  OfCompetition` — plus the rest of their stages) give every goal row (scorer / assister
+  drefs, side, kind); a goal counts for its side's club and its scorer as the frames name
+  him (kinds 0 / 2; a scorer on the other side of the line-up = an own goal, never his;
+  missed pens / shootout kicks out; a scorer no frame names is counted as "no name").
+  Stored as `history.leagueScorers` (one per save + season) and drawn under the league
+  table on Tables → League ("<league> — top scorers", top 20, ours highlighted);
+  `AppHandoff.PublishSaveScorers` → `{source: "save", matches: [], scorers: {competition,
+  date, games, rows}}` → `normalizeSaveScorers` (src/trackerFixes.ts) → app_config
+  `save_league_scorers:<seasonId>`, read by `GET /api/seasons/:id/league-scorers` and drawn
+  on Home under the league table (`LeagueScorersCard`, hidden until one arrived).
+  Unverified on a full save: whether match_stats_cfg keeps a frame for every league match
+  (goals of a match with no frame count as unnamed).
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)

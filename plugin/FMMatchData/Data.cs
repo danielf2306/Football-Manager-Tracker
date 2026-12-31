@@ -608,6 +608,7 @@ namespace FMMatchData
                     if (r.Ok && save != null) ApplySaveSchedule(r, save);
                     if (r.Ok && save != null) NoteSavePeople(r, save);
                     if (r.Ok && save != null) ApplySaveCups(r, save, club, today, names);
+                    if (r.Ok && save != null) ApplySaveScorers(r, save, today, names);
                     if (r.Ok)
                     {
                         Plugin.Log.LogInfo($"[save] {file}: {r.Matches.Count} matches of {club} since {since} read in {r.Millis} ms — {r.Matches.Count(m => m.Stats != null)} with team numbers, {r.Matches.Count(m => m.Players.Count > 0)} with line-ups");
@@ -921,6 +922,38 @@ namespace FMMatchData
             Persist();
             foreach (var (title, body, tone) in res.Toasts) Toasts.Show(title, body + " · from the save", tone);
             NoteActivity("Next matches from the save", res.Log, "pos", "save");
+        }
+
+        /// <summary>The league's top scorers from the save (0.38.0): stored for the Tables tab and handed to the app.</summary>
+        private static void ApplySaveScorers(Core.Save.SaveReadResult r, SaveInfo save, string? today, Func<int, string?> names)
+        {
+            var sc = r.Scorers;
+            if (sc == null || sc.Competition == null || sc.Rows.Count == 0) { Plugin.Log.LogInfo("[save] league top scorers from the save: none read"); return; }
+            var unnamedClubs = sc.Rows.Where(x => string.IsNullOrWhiteSpace(names(x.ClubRow))).Select(x => x.ClubRow).Distinct().ToList();
+            var rows = sc.Rows.Where(x => !string.IsNullOrWhiteSpace(names(x.ClubRow)))
+                .Select(x => new StoredScorer { Name = x.Name, FmId = x.FmId, Club = names(x.ClubRow)!, Goals = x.Goals, Penalties = x.Penalties, Assists = x.Assists }).ToList();
+            var season = Store.SeasonOf(today);
+            var comp = Competitions.Normalize(sc.Competition);
+            bool changed;
+            lock (Gate)
+            {
+                var had = History.LeagueScorers.FirstOrDefault(x => x.SaveKey == save.Key && x.Season == season);
+                changed = had == null || System.Text.Json.JsonSerializer.Serialize(had.Rows) != System.Text.Json.JsonSerializer.Serialize(rows);
+                if (changed)
+                {
+                    if (had != null) History.LeagueScorers.Remove(had);
+                    History.LeagueScorers.Add(new StoredScorers { SaveKey = save.Key, Season = season, Competition = comp, Date = today, Games = sc.Games, Rows = rows });
+                }
+            }
+            var toApp = AppHandoff.PublishSaveScorers(comp, today, sc.Games, rows);
+            var top = rows.FirstOrDefault();
+            Plugin.Log.LogInfo($"[save] league top scorers from the save: {sc.Games} games, {sc.Goals} goals, {rows.Count} scorers"
+                + (top != null ? $" (top: {top.Name}, {top.Club}, {top.Goals})" : "") + (sc.Unnamed > 0 ? $", {sc.Unnamed} goals with no name" : "")
+                + (unnamedClubs.Count > 0 ? $", clubs not named yet: {string.Join(", ", unnamedClubs.Take(6))}" : "")
+                + $" → {(changed ? "saved" : "unchanged")}{(toApp ? " · handed to FMTrackerBridge for the app" : "")}");
+            if (!changed) return;
+            Persist();
+            NoteActivity($"{comp} top scorers from the save", top != null ? $"{top.Name} ({top.Club}) {top.Goals}" : "", "pos", "save");
         }
 
         /// <summary>
