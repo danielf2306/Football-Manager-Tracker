@@ -252,7 +252,7 @@ export function normalizeTrackerSquad(raw: any): { kind: 'squad'; team?: string;
  * shape of a table screen read (`LeagueTable`, src/pluginScreens.ts), so the app takes it through
  * `importTableScreen`. Rows missing a club or a number are dropped; null under 4 rows.
  */
-export function normalizeSaveTable(raw: any): { table: { kind: 'league_table'; competition: string | null; stage: null; rows: Array<{ position: number; team: string; played: number; won: number | null; drawn: number | null; lost: number | null; goalsFor: number; goalsAgainst: number; goalDifference: number; points: number }> }; date: string | null } | null {
+export function normalizeSaveTable(raw: any, minRows = 4): { table: { kind: 'league_table'; competition: string | null; stage: null; rows: Array<{ position: number; team: string; played: number; won: number | null; drawn: number | null; lost: number | null; goalsFor: number; goalsAgainst: number; goalDifference: number; points: number }> }; date: string | null } | null {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.rows)) return null;
   const rows = [];
   const seen = new Set<string>();
@@ -272,9 +272,48 @@ export function normalizeSaveTable(raw: any): { table: { kind: 'league_table'; c
       goalsFor, goalsAgainst, goalDifference: goalsFor - goalsAgainst, points,
     });
   }
-  if (rows.length < 4) return null;
+  if (rows.length < minRows) return null;
   const date = typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : null;
   return { table: { kind: 'league_table', competition: str(raw.competition) ?? null, stage: null, rows }, date };
+}
+
+/**
+ * FM Match Data 0.38.0: a cup worked out from the save — `{ round }` (a knockout round,
+ * as a knockout screen read) or `{ group }` (one cup group's table) plus the game date.
+ * Unnamed clubs ("club #N") make the whole round / group unusable.
+ */
+export function normalizeSaveCup(raw: any): {
+  round?: { kind: 'knockout'; competition: string | null; stage: string | null; ties: Array<{ home: string; away: string; homeScore: number | null; awayScore: number | null; aggregateHome: number | null; aggregateAway: number | null; decidedOnPenalties: boolean; winner: 'home' | 'away' | null }> };
+  group?: { kind: 'league_table'; competition: string | null; stage: null; group: string; rows: NonNullable<ReturnType<typeof normalizeSaveTable>>['table']['rows'] };
+  date: string | null;
+} | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const date = typeof raw.date === 'string' && DAY.test(raw.date) ? raw.date : null;
+  const score = (v: unknown) => int(v, 0, 99) ?? null;
+  const unnamed = (t: string) => /^club #\d+$/i.test(t);
+  if (raw.round && typeof raw.round === 'object' && Array.isArray(raw.round.ties)) {
+    const ties = [];
+    for (const t of raw.round.ties.slice(0, 64)) {
+      const home = str(t?.home, 120), away = str(t?.away, 120);
+      if (!home || !away || unnamed(home) || unnamed(away)) return null;
+      ties.push({
+        home, away, homeScore: score(t.homeScore), awayScore: score(t.awayScore),
+        aggregateHome: score(t.aggregateHome), aggregateAway: score(t.aggregateAway),
+        decidedOnPenalties: t.decidedOnPenalties === true,
+        winner: t.winner === 'home' || t.winner === 'away' ? t.winner : null,
+      });
+    }
+    if (ties.length === 0) return null;
+    return { round: { kind: 'knockout', competition: str(raw.round.competition) ?? null, stage: str(raw.round.stage) ?? null, ties }, date };
+  }
+  if (raw.group && typeof raw.group === 'object' && Array.isArray(raw.group.rows)) {
+    if (raw.group.rows.some((r: any) => typeof r?.team === 'string' && unnamed(r.team.trim()))) return null;
+    const t = normalizeSaveTable({ ...raw.group, rows: raw.group.rows }, 3);
+    const label = str(raw.group.group, 40);
+    if (!t || !label) return null;
+    return { group: { ...t.table, group: label }, date };
+  }
+  return null;
 }
 
 /** A fixture already stored for the season (upcoming_fixtures). */

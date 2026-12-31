@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -709,5 +710,109 @@ public class SavePeopleTests
         Assert.DoesNotContain(h.Players, p => p.FmId == 2000999999);                      // nobody names him
         Assert.Contains("1 with no name yet", r.Log);
         Assert.Equal("unchanged", SavePeople.Fill(h, "s", people, new Dictionary<int, string>()).Result.Status);
+    }
+}
+
+/// <summary>Cups from the save (0.38.0): fix_man's stage per fixture, and the rounds / groups SaveCups builds.</summary>
+public class SaveCupsTests
+{
+    public SaveCupsTests() => ScreenGoldenTests.LoadCompetitions();
+
+    private static byte[] FixMan()
+    {
+        var path = Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData.Tests", "fixtures", "save", "fix_man-maccabi-haifa-2026-27.bin.gz");
+        using var gz = new GZipStream(File.OpenRead(path), CompressionMode.Decompress);
+        using var ms = new MemoryStream();
+        gz.CopyTo(ms);
+        return ms.ToArray();
+    }
+
+    [Fact]
+    public void EachStateCupRoundHasItsOwnStage()
+    {
+        var all = SaveFixtures.Between(FixMan(), "2026-07-01", "2027-06-30");
+        // The user's State Cup: round of 32 on 4 Nov … the final against Hapoel Be'er Sheva (row 886) on 19 May, 3-2.
+        var final = all.Single(f => f.Date == "2027-05-19" && f.HomeRow == 893);
+        Assert.Equal(0x17cd, final.Stage);
+        Assert.Equal(886, final.AwayRow);
+        Assert.Equal((3, 2), (final.HomeGoals!.Value, final.AwayGoals!.Value));
+        var stages = all.Where(f => f.HomeRow == 893 || f.AwayRow == 893).Where(f => f.Stage is >= 0x17c8 and <= 0x17cd).OrderBy(f => f.Date).Select(f => f.Stage).ToList();
+        Assert.Equal(new List<int> { 0x17c8, 0x17c9, 0x17ca, 0x17cb, 0x17cc, 0x17cd }, stages);
+        Assert.Equal(0x01d2, all.First(f => f.Date == "2026-08-29" && f.HomeRow == 893).Stage);   // a league game
+    }
+
+    private static SaveFixture Fx(int stage, string date, int home, int away, int? hg, int? ag, int? hp = null, int? ap = null) =>
+        new() { Stage = stage, Date = date, HomeRow = home, AwayRow = away, HomeGoals = hg, AwayGoals = ag, HomePens = hp, AwayPens = ap };
+
+    private static string? Name(int row) => row switch { 1 => "Maccabi Haifa", 2 => "Hapoel Be'er Sheva", 3 => "Maccabi Tel Aviv", 4 => "Hapoel Tel Aviv", 5 => "Beitar Jerusalem", 6 => "Bnei Sakhnin", 7 => "Ironi Tiberias", 8 => "Hapoel Haifa", _ => null };
+
+    private static SaveCupsResult Build(IEnumerable<SaveFixture> fx, Func<string, (int, int)?>? score = null) =>
+        SaveCups.Build(fx, new List<SaveFrameHead>(), 1, Name, _ => "State Cup", score ?? (_ => null), (_, _) => null);
+
+    [Fact]
+    public void ACupSemiFinalAndFinalBecomeRounds()
+    {
+        var fx = new List<SaveFixture>
+        {
+            Fx(10, "2027-04-07", 1, 2, 2, 0), Fx(10, "2027-04-08", 3, 4, 1, 1, 4, 3),   // semi-finals: one stage (the user's 0x17cc), a day apart
+            Fx(12, "2027-05-19", 1, 3, 3, 2),
+        };
+        var r = Build(fx);
+        Assert.Equal(2, r.Rounds.Count);
+        Assert.Equal(2, r.Rounds[0].Ties.Count);
+        Assert.Equal("sf", Competitions.CupRoundKey(r.Rounds[0].Stage, r.Rounds[0].Ties.Count));
+        var pens = r.Rounds[0].Ties.Single(t => t.Home == "Maccabi Tel Aviv");
+        Assert.True(pens.DecidedOnPenalties);
+        Assert.Equal("home", pens.Winner);
+        Assert.Equal("final", Competitions.CupRoundKey(r.Rounds[1].Stage, r.Rounds[1].Ties.Count));
+        Assert.Equal((3, 2), (r.Rounds[1].Ties[0].HomeScore!.Value, r.Rounds[1].Ties[0].AwayScore!.Value));
+    }
+
+    [Fact]
+    public void ARoundWithAClubNotNamedOrNotOurScoreIsSkipped()
+    {
+        var r = Build(new List<SaveFixture> { Fx(10, "2027-04-07", 1, 2, 2, 0), Fx(10, "2027-04-07", 3, 99, 1, 0) });
+        Assert.Empty(r.Rounds);
+        Assert.Contains(r.Notes, n => n.Contains("not named"));
+        r = Build(new List<SaveFixture> { Fx(10, "2027-04-07", 1, 2, 2, 0), Fx(10, "2027-04-07", 3, 4, 1, 0) }, _ => (1, 0));
+        Assert.Empty(r.Rounds);
+        Assert.Contains(r.Notes, n => n.Contains("stored score"));
+    }
+
+    [Fact]
+    public void AGroupStageBecomesATable()
+    {
+        var fx = new List<SaveFixture>
+        {
+            Fx(20, "2026-07-25", 1, 7, 5, 0), Fx(20, "2026-07-25", 6, 8, 1, 1),
+            Fx(20, "2026-07-28", 7, 6, 0, 2), Fx(20, "2026-07-28", 8, 1, 0, 2),
+            Fx(20, "2026-08-06", 1, 6, 4, 1), Fx(20, "2026-08-06", 7, 8, 1, 0),
+        };
+        var r = SaveCups.Build(fx, new List<SaveFrameHead>(), 1, Name, _ => "Toto Cup", _ => null, (_, _) => "Group C");
+        Assert.Empty(r.Rounds);
+        var g = Assert.Single(r.Groups);
+        Assert.Equal("Group C", g.Group);
+        Assert.True(g.IsGroup);
+        Assert.Equal("Maccabi Haifa", g.Rows[0].Team);
+        Assert.Equal(9, g.Rows[0].Points);
+        Assert.Equal(4, g.Rows.Count);
+    }
+
+    [Fact]
+    public void UefaLegsKeptAsTwoStagesAreOneTie()
+    {
+        var fx = new List<SaveFixture>
+        {
+            Fx(30, "2027-03-02", 5, 1, 2, 1), Fx(30, "2027-03-03", 3, 4, 0, 0), Fx(30, "2027-03-03", 2, 6, 1, 0), Fx(30, "2027-03-02", 7, 8, 3, 3),
+            Fx(31, "2027-03-10", 1, 5, 4, 1), Fx(31, "2027-03-10", 4, 3, 1, 2), Fx(31, "2027-03-09", 6, 2, 2, 0), Fx(31, "2027-03-09", 8, 7, 1, 1),
+        };
+        var r = SaveCups.Build(fx, new List<SaveFrameHead>(), 1, Name, _ => "UEFA Champions League", _ => null, (_, _) => null);
+        var round = Assert.Single(r.Rounds);
+        Assert.Equal("Quarter-finals", round.Stage);
+        var ours = round.Ties.Single(t => t.Away == "Maccabi Haifa");
+        Assert.Equal((3, 5), (ours.AggregateHome!.Value, ours.AggregateAway!.Value));
+        Assert.Equal("away", ours.Winner);
+        var level = round.Ties.Single(t => t.Home == "Ironi Tiberias");
+        Assert.Null(level.Winner);   // 4-4 on aggregate, no shootout read
     }
 }

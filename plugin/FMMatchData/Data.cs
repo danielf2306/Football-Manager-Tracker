@@ -607,6 +607,7 @@ namespace FMMatchData
                     if (r.Ok && save != null) NoteSaveSquad(r, save, today);
                     if (r.Ok && save != null) ApplySaveSchedule(r, save);
                     if (r.Ok && save != null) NoteSavePeople(r, save);
+                    if (r.Ok && save != null) ApplySaveCups(r, save, club, today, names);
                     if (r.Ok)
                     {
                         Plugin.Log.LogInfo($"[save] {file}: {r.Matches.Count} matches of {club} since {since} read in {r.Millis} ms — {r.Matches.Count(m => m.Stats != null)} with team numbers, {r.Matches.Count(m => m.Players.Count > 0)} with line-ups");
@@ -920,6 +921,58 @@ namespace FMMatchData
             Persist();
             foreach (var (title, body, tone) in res.Toasts) Toasts.Show(title, body + " · from the save", tone);
             NoteActivity("Next matches from the save", res.Log, "pos", "save");
+        }
+
+        /// <summary>
+        /// The cups from the save (0.38.0): each knockout round and cup group worked out from fix_man's stages
+        /// (Core.Save.SaveCups) is stored as a screen read would be, then handed to the app.
+        /// </summary>
+        private static void ApplySaveCups(Core.Save.SaveReadResult r, SaveInfo save, string club, string? today, Func<int, string?> names)
+        {
+            if (r.SeasonFixtures.Count == 0) { Plugin.Log.LogInfo("[save] cups from the save: no fixtures read"); return; }
+            var us = club.Length > 0 ? club : save.Club;
+            var season = Store.SeasonOf(today);
+            List<StoredMatch> ours;
+            List<StoredTable> groups;
+            lock (Gate)
+            {
+                ours = History.Matches.Where(m => m.SaveKey == save.Key && !string.IsNullOrEmpty(m.Date) && Store.SeasonOf(m.Date) == season).ToList();
+                groups = History.Tables.Where(t => t.SaveKey == save.Key && t.Season == season && t.Group != null).ToList();
+            }
+            var cups = Core.Save.SaveCups.Build(r.SeasonFixtures, r.Heads, r.ClubRow, names,
+                day => ours.FirstOrDefault(m => m.Date == day)?.Competition,
+                day => ours.Where(m => m.Date == day).Select(m => ((int, int)?)(m.GoalsFor, m.GoalsAgainst)).FirstOrDefault(),
+                (comp, teams) =>
+                {
+                    var app = Competitions.Normalize(comp);
+                    return groups.FirstOrDefault(t => t.Competition == app && t.Rows.Count == teams.Count && t.Rows.All(row => teams.Any(n => ClubKey.Same(n, row.Team))))?.Group;
+                });
+            var saved = new List<string>();
+            var toasts = new List<(string, string, string)>();
+            var sent = 0;
+            lock (Gate)
+            {
+                foreach (var round in cups.Rounds)
+                {
+                    var res = Standings.ApplyKnockout(History, save.Key, us, season, round);
+                    if (res.Status is "done" or "unchanged" && AppHandoff.PublishSaveCup(round, null, today)) sent++;
+                    if (res.Status == "done") { saved.Add(res.Log); toasts.AddRange(res.Toasts); }
+                    else cups.Notes.Add(res.Log);
+                }
+                foreach (var g in cups.Groups)
+                {
+                    var res = Standings.ApplyTable(History, save.Key, us, season, g, today);
+                    if (res.Status is "done" or "unchanged" && AppHandoff.PublishSaveCup(null, g, today)) sent++;
+                    if (res.Status == "done") { saved.Add(res.Log); toasts.AddRange(res.Toasts); }
+                    else cups.Notes.Add(res.Log);
+                }
+            }
+            Plugin.Log.LogInfo($"[save] cups from the save: {cups.Rounds.Count} knockout round(s), {cups.Groups.Count} group(s) → {(saved.Count > 0 ? string.Join("; ", saved) : "nothing new")}"
+                + (cups.Notes.Count > 0 ? $" — {string.Join("; ", cups.Notes.Take(8))}" : "") + (sent > 0 ? $" · {sent} handed to FMTrackerBridge for the app" : ""));
+            if (saved.Count == 0) return;
+            Persist();
+            foreach (var (title, body, tone) in toasts.Take(3)) Toasts.Show(title, body + " · from the save", tone);
+            NoteActivity("Cups from the save", string.Join("; ", saved.Take(4)), "pos", "save");
         }
 
         /// <summary>
