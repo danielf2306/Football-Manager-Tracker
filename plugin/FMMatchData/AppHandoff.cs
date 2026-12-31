@@ -144,6 +144,23 @@ namespace FMMatchData
             catch (Exception e) { Failed(e); return false; }
         }
 
+        /// <summary>Our players' own details, from the save (0.38.0): {source: "save", players: [{fm_id, name, birth_date, nation, second_nation}]} — the app fills what it lacks.</summary>
+        internal static bool PublishSavePlayers(IReadOnlyList<Dictionary<string, object?>> players)
+        {
+            if (players.Count == 0) return false;
+            try
+            {
+                if (AppDomain.CurrentDomain.GetData(SaveSlot) is not ConcurrentQueue<string> q) return false;
+                var id = "save-players-" + Hash(players.Select(p => $"{p["fm_id"]}|{p["birth_date"]}|{p["nation"]}|{p["second_nation"]}").ToList()).ToString("x16");
+                q.Enqueue(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+                {
+                    ["eventId"] = id, ["source"] = "save", ["matches"] = new List<object>(), ["players"] = players,
+                }));
+                return true;
+            }
+            catch (Exception e) { Failed(e); return false; }
+        }
+
         /// <summary>The club's next matches, from the save (0.37.3): {source: "save", schedule: {gameDate, fixtures}} for the app.</summary>
         internal static bool PublishSaveSchedule(Core.Screens.Schedule schedule)
         {

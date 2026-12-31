@@ -1670,6 +1670,26 @@ insensitive key) — so the card, team page and report all find the meetings.
   `people-research.bat`) searches every block, game_db included, for known
   players' FM ids (u32) and zips ±2 KB around each place + the small blocks
   whole (`injury_manager` …) as "<save> - people.zip" for the research.
+  **Players' details and their manager** (FM Match Data 0.38.0, `Core/Save/
+  SaveDetails`): a match frame's person record carries his birth date (u32 =
+  minutes since 1 Jan 0001, right after the FM id); a full record also his
+  nation, second nation (FM ids) and height in metres — the three ids right after
+  the first birth date are where his NAMES come from, never his nationality. On
+  the user's frames 26 of 27 birth dates equal the app's (Yarin Levi: 2005-08-01
+  there, 2005-08-15 in the save). Everyone in our matchday squads → `Profiles`
+  (`SaveDetails.Apply`); squad players who haven't played get a birth date from
+  game_db only when every known one checked there agrees (`SaveSquad.Births`,
+  8+). FILL-ONLY both sides: a birth date or nation that differs stays and is
+  LISTED (log, Activity, the plugin screen) — the user's rule. Nation names:
+  `SaveNations.Known`, the rest learnt from two profiles that agree; an unnamed
+  id is left out. To the app as `{source: "save", matches: [], players}`
+  (`AppHandoff.PublishSavePlayers`, no Bridge change) → `src/savePlayers.ts`
+  (keep alike with Apply) → `importSavePlayers()` in server.ts: this save's
+  players only, nobody added. The opposing manager = the first full person
+  record after his side's line-up (`SaveMatchFrames.Managers`); used only once
+  `SaveManagers.Check` found him right on the stored reports (3+, 9 in 10),
+  filled where empty or `manager_inferred`, and sent with the match
+  (`opponent_manager`).
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)

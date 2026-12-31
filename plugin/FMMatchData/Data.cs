@@ -599,12 +599,14 @@ namespace FMMatchData
                             LearnClubRow(name, clubRow);
                             Plugin.Log.LogInfo($"[save] club row {clubRow} is {name} (its match of the day is stored)");
                         }
+                        Plugin.Log.LogInfo("[save] opposing managers from the save: " + Core.Save.SaveManagers.Check(r.Matches, stored));
                     }
                     Core.Save.SaveReader.Last = r;
                     Core.Save.SaveReader.LastSaveKey = save?.Key;
                     if (r.Ok && save != null) ApplySaveLeague(r.League, save, club, today);
                     if (r.Ok && save != null) ApplySaveInjuries(r, save, today);
                     if (r.Ok && save != null) NoteSaveSquad(r, save, today);
+                    if (r.Ok && save != null) ApplySaveDetails(r, save);
                     if (r.Ok && save != null) ApplySaveSchedule(r, save);
                     if (r.Ok)
                     {
@@ -892,6 +894,38 @@ namespace FMMatchData
             Persist();
             foreach (var (title, body, tone) in res.Toasts) Toasts.Show(title, body + " · from the save", tone);
             NoteActivity("Next matches from the save", res.Log, "pos", "save");
+        }
+
+        private static string _detailDifferences = "";
+
+        /// <summary>
+        /// Our players' birth dates, nations and heights from the save (0.38.0): fill-only into their
+        /// profiles, then handed to the app. What differs is listed (log and Activity), never changed.
+        /// </summary>
+        private static void ApplySaveDetails(Core.Save.SaveReadResult r, SaveInfo save)
+        {
+            if (r.Details.Count == 0) { Plugin.Log.LogInfo("[save] players' details from the save: none"); return; }
+            Core.Save.SaveDetailsResult res;
+            List<Dictionary<string, object?>> wire;
+            lock (Gate)
+            {
+                res = Core.Save.SaveDetails.Apply(History, save.Key, r.Details);
+                wire = Core.Save.SaveDetails.Wire(History, r.Details);
+            }
+            var toApp = AppHandoff.PublishSavePlayers(wire);
+            var differs = string.Join("; ", res.Differences);
+            Plugin.Log.LogInfo($"[save] players' details from the save: {r.Details.Count} players ({r.Squad?.Births.Count ?? 0} birth dates from game_db, checked on {r.Squad?.BirthsChecked ?? 0}) → "
+                + $"{res.Filled.Count} filled{(res.Filled.Count > 0 ? " (" + string.Join("; ", res.Filled.Select(f => $"{f.Player}: {string.Join(", ", f.Added)}")) + ")" : "")}"
+                + (differs.Length > 0 ? $"; not like here, left alone: {differs}" : "") + (toApp ? " · handed to FMTrackerBridge for the app" : ""));
+            if (res.Filled.Count > 0)
+            {
+                Persist();
+                Toasts.Show("Player details", (res.Filled.Count == 1 ? res.Filled[0].Player : $"{res.Filled.Count} players") + " · from the save", "pos");
+                NoteActivity("Player details from the save", string.Join("; ", res.Filled.Take(4).Select(f => $"{f.Player}: {string.Join(", ", f.Added)}")) + (res.Filled.Count > 4 ? $" … {res.Filled.Count} players" : ""), "pos", "save");
+            }
+            // Told once for each new list of differences, not on every save.
+            if (differs.Length > 0 && differs != _detailDifferences) NoteActivity("The save says otherwise — nothing changed", differs, "muted", "save");
+            _detailDifferences = differs;
         }
 
         /// <summary>

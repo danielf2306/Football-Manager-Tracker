@@ -134,6 +134,17 @@ export function summarizeInboxItem(row: InboxRow): ActivityItem {
       break;
     }
     case 'player_profile': {
+      if (r.source === 'save') {
+        // Our players' details read from the save file (src/savePlayers.ts).
+        const filled: Array<{ name: string; changes: string[] }> = Array.isArray(r.players) ? r.players : [];
+        const differs: string[] = Array.isArray(r.differences) ? r.differences : [];
+        icon = '🪪'; title = 'Player details from the save';
+        if (row.status === 'done') detail = [
+          filled.length ? filled.slice(0, 6).map((f) => `${f.name}: ${f.changes.join(', ')}`).join('; ') + (filled.length > 6 ? ` +${filled.length - 6}` : '') : null,
+          differs.length ? `the save says otherwise, nothing changed — ${differs.join('; ')}` : null,
+        ].filter(Boolean).join(' · ') || 'Up to date';
+        break;
+      }
       icon = '🪪'; title = `Player profile${r.player ? ` · ${r.player}` : ''}`;
       if (row.status === 'done') detail = Array.isArray(r.changes) && r.changes.length ? r.changes.join(' · ') : r.created ? 'Added' : 'Up to date';
       if (row.status === 'done' && Array.isArray(r.similar) && r.similar.length) detail += ` — added as a new player; if he is ${r.similar.join(' / ')}, merge them in Settings → Data tools`;

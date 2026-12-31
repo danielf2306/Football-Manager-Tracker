@@ -95,6 +95,7 @@ import { renderGoalCheckPage, type GoalCheckSave } from './src/goalCheckPage.ts'
 import { renderPicturesPage, type RecentPicture } from './src/picturesPage.ts';
 import { matchMotm } from './src/matchMotm.ts';
 import { parseScreenInjuries, screenGameDate, planInjuries, injuryRecovered, injuryMessages, currentInjuries, supersededInjuries, normalizeSaveInjuries, planSaveInjuries, type ScreenInjury, type StoredInjury } from './src/pluginInjuries.ts';
+import { normalizeSavePlayers, planSavePlayer } from './src/savePlayers.js';
 import { sameTableContent, type StoredEntry } from './src/tableSnapshot.ts';
 import { fetchStadiumImage, buildCredit } from './src/stadiumImageImport.ts';
 import { buildStadiumIndex, matchStadiumFile } from './src/stadiumNameMatch.ts';
@@ -12225,6 +12226,12 @@ pluginRouter.post('/matches', async (req, res) => {
         throw err;
       }
     }
+    // FM Match Data 0.38.0: our players' birth dates and nations, read from the save.
+    if (req.body?.players && !(Array.isArray(req.body?.matches) && req.body.matches.length > 0)) {
+      const got = normalizeSavePlayers(req.body.players);
+      if (!got) return res.status(400).json({ error: 'players: no player with an FM id and a detail' });
+      return res.json(await importSavePlayers(target, got, typeof req.body.eventId === 'string' ? req.body.eventId : undefined));
+    }
     // Fixes made in the in-game Tracker ride a batch of their own: applied once
     // each (tracker_fixes), so a resend just answers the stored outcomes.
     if (req.body?.source === 'tracker' && Array.isArray(req.body?.fixes) && !(Array.isArray(req.body?.matches) && req.body.matches.length > 0)) {
@@ -12906,6 +12913,61 @@ async function importProfileScreen(target: PluginTarget, profile: import('./src/
   const surname = (n: string) => n.trim().split(/\s+/).pop()!.toLowerCase();
   const similar = created ? known.filter((k) => k.playerId !== playerId && surname(k.name) === surname(row.name)).map((k) => k.name) : [];
   return { kind: 'player_profile', status: 'done', player: row.name, created, changes: plan.changes, ...(similar.length ? { similar } : {}) };
+}
+
+const SAVE_PLAYER_COLUMNS = new Set(['birth_date', 'nation', 'second_nation']);
+
+/** Our players' details from the save file → their cards, fill-only
+ *  (planSavePlayer): what a card says stays, and what the save says otherwise
+ *  is reported. Only players of this save — a newgen's FM id can be another
+ *  man's in another save — and nobody is added. */
+async function importSavePlayers(target: PluginTarget, players: import('./src/savePlayers.js').SavePlayer[], eventId?: string) {
+  const saveId = await saveIdOfSeason(target);
+  if (!saveId) return { kind: 'player_profile', status: 'skipped', reason: 'no save' };
+  const ids = new Set<number>((await saveKnownPlayers(target, saveId)).map((k) => k.playerId));
+  const squad = await db.get('SELECT value FROM app_config WHERE key = ?', `${SQUAD_KEY_PREFIX}${saveId}`) as any;
+  try { for (const id of JSON.parse(squad?.value ?? '{}').playerIds ?? []) if (Number(id) > 0) ids.add(Number(id)); } catch { /* no squad read */ }
+  const ph = players.map(() => '?').join(',');
+  const fmIds = players.map((p) => p.fmId);
+  const cols = 'p.id, p.name, p.birth_date, p.nation, p.second_nation';
+  const rows = [
+    ...await db.all(`SELECT ${cols}, a.fm_id FROM player_fm_aliases a JOIN players p ON p.id = a.player_id WHERE a.fm_id IN (${ph})`, ...fmIds) as any[],
+    ...await db.all(`SELECT ${cols}, p.fm_id FROM players p WHERE p.fm_id IN (${ph})`, ...fmIds) as any[],
+  ].filter((r) => ids.has(Number(r.id)));
+  const byFm = new Map<number, any>(rows.map((r) => [Number(r.fm_id), r]));
+  const filled: Array<{ name: string; changes: string[] }> = [];
+  const differences: string[] = [];
+  let bornFilled = false;
+  for (const p of players) {
+    const row = byFm.get(p.fmId);
+    if (!row) continue;
+    const plan = planSavePlayer(p, { birthDate: row.birth_date ?? null, nation: row.nation ?? null, secondNation: row.second_nation ?? null });
+    for (const d of plan.differences) differences.push(`${row.name}: ${d}`);
+    const set = Object.keys(plan.set).filter((c) => SAVE_PLAYER_COLUMNS.has(c));
+    if (set.length === 0) continue;
+    await db.run(`UPDATE players SET ${set.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...set.map((c) => plan.set[c]), row.id);
+    if (plan.set.birth_date) bornFilled = true;
+    filled.push({ name: row.name, changes: plan.changes });
+  }
+  const result = { kind: 'player_profile', status: 'done', source: 'save', known: byFm.size, players: filled, differences };
+  if (filled.length > 0) {
+    try {
+      if (bornFilled) {
+        const { sweepResolvedBirthDatePushes } = await import('./src/pushTriggers.js');
+        await sweepResolvedBirthDatePushes(db);
+      }
+      const { savePlayersMessage } = await import('./src/pluginPushes.js');
+      const { sendPush } = await import('./src/push.js');
+      const msg = savePlayersMessage({ saveId, players: filled }, (await ourSeasonTeam(target.seasonId))?.team_color ?? null);
+      if (msg) await sendPush(db, msg);
+    } catch (err: any) { console.warn('[plugin] save players push failed:', err.message); }
+  }
+  // The save is read every time FM writes it: only what filled something, or a
+  // new list of differences, gets a line on the plugin screen.
+  if (filled.length === 0 && differences.length === 0) return result;
+  const rec = await recordPluginEvent('player_profile', { eventId: eventId ? `${eventId}:${filled.length}:${differences.length}` : undefined, players }, target);
+  if (!rec.existing) await finishPluginEvent(rec.id, 'done', result, null);
+  return { ...result, inboxId: rec.id };
 }
 
 const PLAYER_SQUAD_COLUMNS = new Set(['fm_id', 'full_name', 'shirt_number', 'position', 'secondary_positions']);
