@@ -54,7 +54,7 @@ import { authRequired, createAuthRouter, isAuthEnabled, isAuthenticated } from '
 import { summarizeMinutes, per90 } from './src/minutesStats.ts';
 import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts';
 import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles, exportSquads } from './src/offlineExport.ts';
-import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
+import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveSchedule, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
 import { COMPETITION_NAME_MAP, canonicalCompetition, isFriendlyCompetition } from './src/competitionNames.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
@@ -12192,6 +12192,22 @@ pluginRouter.post('/matches', async (req, res) => {
       const out = await importTableScreen({ ...target, seasonId }, got.table as any, String(req.body.eventId ?? ''));
       return res.json({ ...out, source: 'save' });
     }
+    // FM Match Data 0.37.3: the club's next matches, read from the save — taken as a
+    // schedule read, into the season of its game date.
+    if (req.body?.schedule && !(Array.isArray(req.body?.matches) && req.body.matches.length > 0)) {
+      let seasonId = target.seasonId;
+      const gameDate = typeof req.body.schedule?.gameDate === 'string' ? req.body.schedule.gameDate : null;
+      if (gameDate) {
+        const pick = seasonForDate(gameDate, await saveSeasonSpans(target.seasonId), target.seasonId);
+        if (pick.seasonId == null) return res.json({ kind: 'schedule', status: 'skipped', reason: `no season for ${gameDate}` });
+        seasonId = pick.seasonId;
+      }
+      const stored = await db.all('SELECT match_date, opponent, competition, kickoff FROM upcoming_fixtures WHERE season_id = ?', seasonId) as any[];
+      const got = normalizeSaveSchedule(req.body.schedule, stored);
+      if (!got) return res.json({ kind: 'schedule', status: 'skipped', reason: 'no upcoming fixtures' });
+      const out = await importScheduleScreen({ ...target, seasonId }, got as any);
+      return res.json({ ...out, source: 'save' });
+    }
     // FM Match Data 0.36.0: who is out injured, read from the save.
     if (req.body?.injuries && !(Array.isArray(req.body?.matches) && req.body.matches.length > 0)) {
       const got = normalizeSaveInjuries(req.body.injuries);
@@ -12920,7 +12936,11 @@ app.get('/api/saves/:id/squad-members', async (req, res) => {
       `SELECT data_json FROM push_events WHERE category = 'missing_birth_date' AND resolved_at IS NULL AND event_key LIKE ?`,
       `missing_birth_date:save:${saveId}:%`,
     ).catch(() => []) as any[];
+    // An alert's players count only with no squad read yet: once there is one, a player
+    // it left out (loaned out, retired — FM Match Data 0.37.3 takes them out) isn't shown.
+    const haveSquad = ids.size > 0;
     for (const a of alerts) {
+      if (haveSquad) break;
       try { for (const id of String(JSON.parse(a.data_json ?? '{}').playerIds ?? '').split(',')) if (Number(id) > 0) ids.add(Number(id)); } catch { /* skip */ }
     }
     if (ids.size === 0) return res.json({ players: [], readAt: null });

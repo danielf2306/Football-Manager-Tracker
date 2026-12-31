@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable } from './trackerFixes';
+import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveSchedule } from './trackerFixes';
 
 describe('normalizeTrackerFix', () => {
   it('takes a merge of two different names', () => {
@@ -112,5 +112,26 @@ describe('normalizeSaveTable', () => {
   it('refuses a table with too few rows', () => {
     expect(normalizeSaveTable({ rows: [row(1, 'A', 3)] })).toBeNull();
     expect(normalizeSaveTable(null)).toBeNull();
+  });
+});
+
+describe('normalizeSaveSchedule', () => {
+  it('takes the next matches from the save, keeping a stored kick-off and competition', () => {
+    const got = normalizeSaveSchedule({
+      gameDate: '2027-09-13',
+      fixtures: [
+        { date: '2027-09-21', opponent: 'Hapoel Beer Sheva', venue: 'away' },
+        { date: '2027-09-17', opponent: 'Beitar Jerusalem', venue: 'home', competition: "Ligat Ha'Al" },
+        { date: '2027-09-25', opponent: 'club #35317', venue: 'home' },
+        { date: '2027-09-01', opponent: 'Old', venue: 'home' },
+      ],
+    }, [{ match_date: '2027-09-21', opponent: "Hapoel Be'er-Sheva", competition: "Ligat Ha'Al", kickoff: '19:30' }])!;
+    expect(got.fixtures.map((f) => f.opponent)).toEqual(['Beitar Jerusalem', 'Hapoel Beer Sheva']);
+    expect(got.fixtures[1]).toMatchObject({ venue: 'away', competition: "Ligat Ha'Al", kickoff: '19:30', played: false });
+    expect(got.fixtures[0].kickoff).toBeNull();
+  });
+  it('refuses nothing to take', () => {
+    expect(normalizeSaveSchedule({ fixtures: [] })).toBeNull();
+    expect(normalizeSaveSchedule(null)).toBeNull();
   });
 });

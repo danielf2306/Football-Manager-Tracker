@@ -144,6 +144,27 @@ namespace FMMatchData
             catch (Exception e) { Failed(e); return false; }
         }
 
+        /// <summary>The club's next matches, from the save (0.37.3): {source: "save", schedule: {gameDate, fixtures}} for the app.</summary>
+        internal static bool PublishSaveSchedule(Core.Screens.Schedule schedule)
+        {
+            try
+            {
+                if (AppDomain.CurrentDomain.GetData(SaveSlot) is not ConcurrentQueue<string> q) return false;
+                var rows = schedule.Fixtures.Select(f => new Dictionary<string, object?>
+                {
+                    ["date"] = f.Date, ["opponent"] = f.Opponent, ["venue"] = f.Venue, ["competition"] = f.Competition,
+                }).ToList();
+                var id = "save-schedule-" + Hash(schedule.Fixtures.Select(f => $"{f.Date}|{f.Opponent}|{f.Venue}|{f.Competition}").Prepend(schedule.GameDate ?? "").ToList()).ToString("x16");
+                q.Enqueue(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+                {
+                    ["eventId"] = id, ["source"] = "save", ["matches"] = new List<object>(),
+                    ["schedule"] = new Dictionary<string, object?> { ["gameDate"] = schedule.GameDate, ["fixtures"] = rows },
+                }));
+                return true;
+            }
+            catch (Exception e) { Failed(e); return false; }
+        }
+
         /// <summary>Our players out injured, from the save (0.36.0): {source: "save", injuries: {date, rows, known}} for the app.</summary>
         internal static bool PublishSaveInjuries(string? date, IReadOnlyList<Core.Save.SaveInjury> rows, IReadOnlyCollection<int> known)
         {

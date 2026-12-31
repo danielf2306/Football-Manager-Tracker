@@ -139,10 +139,10 @@ namespace FMMatchData.Core.Save
         }
 
         /// <summary>
-        /// Fills the Tracker's squad from the save's list (0.37.2, the user's call), FILL-ONLY: a
-        /// player in the save's list who isn't in the stored squad is added — never one taken out,
-        /// because the list leaves the loanees in out (the user's Kumar / Scherrer / Viher) and the
-        /// screens may know players it doesn't. Only players with an FM id and a name the history
+        /// Fills the Tracker's squad from the save's list (0.37.2, the user's call): a player in the
+        /// save's list who isn't in the stored squad is added. The list leaves the loanees in out
+        /// (the user's Kumar / Scherrer / Viher), so a player is taken out (0.37.3) only when he is
+        /// missing from the list AND hasn't played for us this season. Only players with an FM id and a name the history
         /// already gives that id (his matches, his profile, the former players, the save's line-ups);
         /// never one who is away (a loan out / sale of the running season — Squads.Away).
         /// </summary>
@@ -177,8 +177,44 @@ namespace FMMatchData.Core.Save
                 have.Add(fmId);
                 added.Add(name!);
             }
+            // 0.37.3 (the user: most of "Not played yet" are out on loan, Dasa retired last season):
+            // a stored player who is NOT in the save's list (the club's own first team) and hasn't
+            // played for us this season is gone — loaned out, sold, retired. Loanees in played, so
+            // they stay. Only when the list is trustworthy: 15+ of its players carry an FM id.
+            var removed = new List<string>();
+            var inList = new HashSet<long>(list.Players.Where(p => p.FmId > 0).Select(p => (long)p.FmId));
+            if (stored != null && inList.Count >= MinNamedForPrune)
+            {
+                var from = SeasonStart(today);
+                var playedIds = new HashSet<long>();
+                var playedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var m in h.Matches.Where(m => m.SaveKey == saveKey && from != null && string.CompareOrdinal(m.Date ?? "", from) >= 0))
+                    foreach (var p in m.Players)
+                    {
+                        if (p.FmId is int id && id > 0) playedIds.Add(id);
+                        playedNames.Add(p.Name);
+                    }
+                foreach (var p in stored.Players.ToList())
+                {
+                    if (p.FmId <= 0 || inList.Contains(p.FmId) || from == null) continue;
+                    if (playedIds.Contains(p.FmId) || playedNames.Contains(p.Name) || (p.FullName != null && playedNames.Contains(p.FullName))) continue;
+                    stored.Players.Remove(p);
+                    stored.Former.RemoveAll(f => f.FmId == p.FmId);
+                    stored.Former.Add(new StoredFormerPlayer { FmId = p.FmId, Name = p.Name, FullName = p.FullName, Shirt = p.Shirt, Since = p.Since, Until = today });
+                    removed.Add(p.Name);
+                }
+            }
             var skipped = (unnamed > 0 ? $", {unnamed} with no name yet" : "") + (away > 0 ? $", {away} away on loan / sold" : "");
-            if (added.Count == 0) { r.Log = $"squad: nothing to add{skipped}"; return r; }
+            if (removed.Count > 0) skipped = $", {removed.Count} out of the squad ({string.Join(", ", removed)})" + skipped;
+            if (added.Count == 0 && removed.Count == 0) { r.Log = $"squad: nothing to change{skipped}"; return r; }
+            if (added.Count == 0)
+            {
+                stored!.Date = today;
+                stored.ReadAt = DateTime.UtcNow.ToString("o");
+                r.Status = "done";
+                r.Log = "squad: nothing added" + skipped;
+                return r;
+            }
             stored!.Date = today;
             stored.ReadAt = DateTime.UtcNow.ToString("o");
             r.Status = "done";
@@ -186,6 +222,15 @@ namespace FMMatchData.Core.Save
             r.Toasts.Add((added.Count == 1 ? $"{added[0]} added to the squad" : $"{added.Count} players added to the squad",
                 added.Count <= 3 ? string.Join(", ", added) : string.Join(", ", added.Take(3)) + $" and {added.Count - 3} more", "pos"));
             return r;
+        }
+
+        public const int MinNamedForPrune = 15;
+
+        /// <summary>1 July of the season the day falls in ("2027-09-13" → "2027-07-01"), or null.</summary>
+        public static string? SeasonStart(string? day)
+        {
+            if (day == null || day.Length < 7 || !int.TryParse(day.Substring(0, 4), out var y) || !int.TryParse(day.Substring(5, 2), out var mo)) return null;
+            return $"{(mo >= 7 ? y : y - 1):0000}-07-01";
         }
 
         /// <summary>The save's squad beside the Tracker's: (in the save, not stored) and (stored, not in the save), by FM id.</summary>

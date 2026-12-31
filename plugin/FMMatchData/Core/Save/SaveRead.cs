@@ -67,6 +67,9 @@ namespace FMMatchData.Core.Save
         public HashSet<int> InjuryKnown = new();
         /// <summary>The club's squad list in game_db (0.37.0), or null when it wasn't found.</summary>
         public SaveSquadList? Squad;
+        /// <summary>The club's next matches from fix_man (0.37.3), or null; UpcomingNote says why it stopped / is empty.</summary>
+        public Screens.Schedule? Upcoming;
+        public string UpcomingNote = "";
         public string? Error;
         public long Millis;
         public bool Ok => Error == null;
@@ -103,6 +106,12 @@ namespace FMMatchData.Core.Save
                 var cfg = save.Has("match_stats_cfg") ? save.Read("match_stats_cfg") : null;
                 var frames = cfg != null ? SaveMatchFrames.Of(cfg, clubRow) : new List<SaveMatchFrame>();
                 if (cfg != null) r.League = LeagueOf(cfg, fixMan, clubRow, since, clubName);
+                try
+                {
+                    var heads = cfg != null ? SaveLeague.Heads(cfg) : new List<SaveFrameHead>();
+                    r.Upcoming = SaveSchedule.Upcoming(SaveFixtures.Of(fixMan, clubRow), heads, clubRow, today, clubName, out r.UpcomingNote);
+                }
+                catch (Exception e) { r.UpcomingNote = "couldn't be read: " + (e.InnerException ?? e).Message; }
                 if (save.Has("injury_manager")) InjuriesOf(r, save.Read("injury_manager"), frames, clubRow, today);
                 List<SaveTeamStatLine> stats = new();
                 if (teamStats && save.Has("game_db")) { using var s = save.Open("game_db"); stats = SaveTeamStats.Scan(s, clubRow, since); }
