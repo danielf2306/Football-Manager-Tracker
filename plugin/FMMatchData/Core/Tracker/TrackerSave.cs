@@ -22,6 +22,7 @@ namespace FMMatchData.Core.Tracker
         private static void FromSaveView(TrackerPage page, Ctx c)
         {
             var read = SaveReader.Last;
+            page.Scope = DataScope(c);
             var button = new Line
             {
                 Text = "Read your save",
@@ -30,15 +31,15 @@ namespace FMMatchData.Core.Tracker
             };
             if (SaveReader.Auto)
                 button.Sub = "Read by itself every time FM saves (autosave or by hand) and filled in — nothing to press. "
-                    + (SaveReader.AutoNote != null ? "Last: " + SaveReader.AutoNote : "No save written since FM started.")
+                    + (SaveReader.AutoNote != null ? "Last: " + SaveReader.AutoNote.TrimEnd('.') + "." : "No save written since FM started.")
                     + " The button reads the newest save now.";
-            page.Blocks.Add(Block.Lines_("From the save", new[] { button }));
+            DataCard(page, Block.Lines_("From the save", new[] { button }), "datawide", SaveReader.Auto ? "after every FM save" : "when you press");
             if (read == null) return;
-            if (!read.Ok) { page.Blocks.Add(Block.Note_("", "The save couldn't be read: " + read.Error)); return; }
+            if (!read.Ok) { DataCard(page, Block.Note_("The last read", "The save couldn't be read: " + read.Error), "datawide", "failed"); return; }
             // 0.35.0 — the league table worked out from the save, no screen needed.
             if (SaveReader.LeagueNote != null || read.League != null)
-                page.Blocks.Add(Block.Note_("League table from the save", SaveReader.LeagueNote
-                    ?? (read.League!.Problem ?? $"{read.League.Competition}: {read.League.Games} games, {read.League.Rows.Count} clubs")));
+                DataCard(page, Block.Note_("League table from the save", SaveReader.LeagueNote
+                    ?? (read.League!.Problem ?? $"{read.League.Competition}: {read.League.Games} games, {read.League.Rows.Count} clubs")), "dataside", "the last read");
 
             // 0.37.0 — the squad list in the save beside the Tracker's (read only).
             if (read.Squad != null)
@@ -48,10 +49,11 @@ namespace FMMatchData.Core.Tracker
                 string NameOf(int id) => c.H.Players.FirstOrDefault(p => p.FmId == id)?.Name
                     ?? c.All.SelectMany(m => m.Players).FirstOrDefault(p => p.FmId == id)?.Name
                     ?? c.H.Squads.SelectMany(q => q.Former).FirstOrDefault(p => p.FmId == id)?.Name ?? $"FM id {id}";
-                var lines = new List<Line> { new Line { Text = $"{read.Squad.Players.Count} players in the save's squad", Sub = $"{read.Squad.Known} of them played this season · {read.Squad.Players.Count(p => p.FmId == 0)} without an FM id · nothing is changed yet", Tone = "muted" } };
-                lines.AddRange(added.Select(id => new Line { Text = NameOf(id), Sub = "in the save's squad, not in the Tracker's", Tone = "gold" }));
-                lines.AddRange(missing.Select(p => new Line { Text = p.Name, Sub = "in the Tracker's squad, not in the save's", Tone = "neg" }));
-                page.Blocks.Add(Block.Lines_("Squad in the save", lines));
+                var lines = new List<Line> { new Line { Text = $"{read.Squad.Players.Count} players in the save's squad", Sub = $"{read.Squad.Known} of them played this season · {read.Squad.Players.Count(p => p.FmId == 0)} without an FM id", Tone = "muted" } };
+                Named? Man(string name) => name.StartsWith("FM id ", StringComparison.Ordinal) ? null : new Named { Name = name, Text = name };
+                lines.AddRange(added.Select(id => new Line { Text = NameOf(id), Player = Man(NameOf(id)), Sub = "in the save's squad, not in the Tracker's", Tone = "gold" }));
+                lines.AddRange(missing.Select(p => new Line { Text = p.Name, Player = Man(p.Name), Sub = "in the Tracker's squad, not in the save's", Tone = "neg" }));
+                DataCard(page, Block.Lines_("Squad in the save", lines), "dataside", "the last read");
             }
 
             var stored = c.All;
@@ -59,15 +61,15 @@ namespace FMMatchData.Core.Tracker
             var fillable = rows.Count(r => SaveFill.Usable(r.m) && (r.cmp.Stored == null
                 ? !r.m.Friendly && !string.IsNullOrWhiteSpace(r.m.Competition)
                 : r.cmp.WouldFill.Count > 0 && r.cmp.Stored.GoalsFor == r.m.GoalsFor && r.cmp.Stored.GoalsAgainst == r.m.GoalsAgainst));
-            page.Blocks.Add(Block.Lines_("", new[] { new Line
+            DataCard(page, Block.Lines_("What the save would add", new[] { new Line
             {
                 Text = fillable > 0 ? $"Fill in from the save — {fillable} match{(fillable == 1 ? "" : "es")}" : "Nothing to fill in",
                 Sub = "Only what's missing is added — a stored value is never changed. A missing match is added (friendlies aren't), "
                     + "and a match whose score or own numbers don't agree is left alone. The same goes to the web app through FMTrackerBridge.",
                 Tone = fillable > 0 ? "gold" : "muted",
                 Actions = { Act("Fill in from the save", "savefile.fill", fillable > 0 ? "pos" : "muted") },
-            } }));
-            var tiles = new Block { Kind = "tiles" };
+            } }), "datawide", "only what's missing");
+            var tiles = new Block { Kind = "tiles", Slot = "datatiles" };
             tiles.Tiles.Add(new Tile { Label = "Matches", Value = rows.Count.ToString(Ci) });
             foreach (var st in new[] { "same", "new", "friendly", "differs", "unsure" })
             {
@@ -75,9 +77,12 @@ namespace FMMatchData.Core.Tracker
                 if (n > 0 || st == "same") tiles.Tiles.Add(new Tile { Label = StatusLabel(st), Value = n.ToString(Ci), Tone = StatusTone(st) });
             }
             page.Blocks.Add(tiles);
-            page.Blocks.Add(Block.Note_("", $"{System.IO.Path.GetFileName(read.File)} · saved {read.FileTime:dd MMM HH:mm} · read {read.ReadAt:HH:mm} in {read.Millis / 1000.0:0.0} s · "
-                + $"{rows.Count(r => r.m.Players.Count > 0)} with line-ups, {rows.Count(r => r.m.Stats != null)} with team numbers"));
-            page.Blocks.Add(Block.Lines_("Matches", rows.AsEnumerable().Reverse().Select(r =>
+            tiles.Note = $"{System.IO.Path.GetFileName(read.File)} · saved {read.FileTime:dd MMM HH:mm} · read {read.ReadAt:HH:mm} in {read.Millis / 1000.0:0.0} s · "
+                + $"{rows.Count(r => r.m.Players.Count > 0)} with line-ups, {rows.Count(r => r.m.Stats != null)} with team numbers";
+            // The read stays when another save is picked in the header: say whose it is.
+            if (SaveReader.LastSaveKey != null && SaveReader.LastSaveKey != c.SaveKey && c.H.Saves.FirstOrDefault(s => s.Key == SaveReader.LastSaveKey) is { } whose)
+                tiles.Note += $" · read for {(whose.Name.Length > 0 ? whose.Name : whose.Club)}, not the save on screen";
+            DataCard(page, Block.Lines_("Matches", rows.AsEnumerable().Reverse().Select(r =>
             {
                 var m = r.m;
                 var gf = m.GoalsFor?.ToString(Ci) ?? "?"; var ga = m.GoalsAgainst?.ToString(Ci) ?? "?";
@@ -92,8 +97,9 @@ namespace FMMatchData.Core.Tracker
                     Value = StatusLabel(r.cmp.Status),
                     Tone = StatusTone(r.cmp.Status),
                     Open = "savematch:" + m.Date + "|" + m.OpponentRow.ToString(Ci),
+                    Clubs = ClubOf(m.Opponent, $"{gf}-{ga} vs {m.Opponent}"),
                 };
-            })));
+            })), "datamain", "the last read · newest first");
         }
 
         private static bool SaveMatchPage(TrackerPage page, Ctx c, string arg)

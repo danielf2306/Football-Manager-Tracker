@@ -332,6 +332,8 @@ namespace FMMatchData.Core.Tracker
         /// All saves: "careertiles" (the figures), "careersearch" (the search form), "careerabout" (a player's facts), then cards — "careermain" and "careerside"
         /// beside it, "careerlist" (side by side), "careermap" (the world map, beside "careerbars" — under them when narrow)
         /// and "careerwide" (the page's width). Source = "every save", or the scope the card has instead.
+        /// Data → Saves / From the save / Sync with the app: "datawide" (a card across the page — the state and its buttons, a failure),
+        /// "datatiles" (the figures; Note = the read or sync they come from), "datanote" (a sentence), then "datamain" and "dataside" beside it.
         /// </summary>
         public string? Slot;
         public string? Source;

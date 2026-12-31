@@ -1950,6 +1950,17 @@ insensitive key) — so the card, team page and report all find the meetings.
   scorers stand on Career, all four leaderboards on Players. A country's top
   players are `Line.SubPlayers`, a save's bar carries `Bar.Club`. `MapEl`
   draws the map as wide as its card. Checked offline only.
+- **The Tracker's Data cards** (drawing only, not released): Data → Saves /
+  From the save / Sync with the app draw `TrackerWindow.DataPage` (`_data` = any
+  block with a "data…" slot; the other Data sections are still drawn plain).
+  The sync's state is one row: the sentence, a word beside it (`Line.Badge` —
+  Syncing / No answer / Synced / Not handed over / Not saved here / Not synced)
+  and its two buttons. The tiles count EVERY save and name the sync they come
+  from (`Block.Note`), the match lists are the shown save's. Only the last sync
+  is kept, so there is no history card. In Saves, "now playing" is the save FM
+  plays (`Ctx.Playing`), not the one picked in the header. Buttons go under
+  their words below 640 px. The Nations map's caption says it counts second
+  passports too, the lists first ones only. Checked offline only.
 - **Linked club names in the panels** (FM Match Data 0.34.13 / Bridge 0.14.5):
   FM binds `Human/Team/Name` as `\u0001<blob>\u0002<name>\u0001`, and the
   head-to-head panel's title showed the whole blob ("¤BAAAA…=¤MACCABI HAIFA¤

@@ -65,6 +65,18 @@ public class SaveCloseTests
     }
 
     [Fact]
+    public void NowPlayingIsTheSaveFmPlaysNotTheOnePicked()
+    {
+        var h = Career();
+        h.Saves.Add(new SaveInfo { Key = "new", Name = "Second go", GameVersion = "FM27", Club = Club });
+        var p = TrackerBuilder.Build(h, "old", Club, null, "data", null, "2026-11-14", "saves", null, "new", "2026-11-14");
+        Assert.Equal("Save · Maccabi Rebuild", p.Scope);
+        var lines = p.Blocks.Single(b => b.Title == "Saves").Lines;
+        Assert.Equal(new[] { ("Second go", "now playing"), ("Maccabi Rebuild", null) }, lines.Select(l => (l.Text, l.Value)));
+        Assert.Equal(new[] { "save.play:old", "save.close:old" }, lines[1].Actions.Select(a => a.Action));
+    }
+
+    [Fact]
     public void ANewSaveStartedByHandIsPinnedUntilClosed()
     {
         var h = Career();

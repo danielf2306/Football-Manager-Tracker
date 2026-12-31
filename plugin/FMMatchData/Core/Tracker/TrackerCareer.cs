@@ -331,7 +331,8 @@ namespace FMMatchData.Core.Tracker
             {
                 Kind = "map", Slot = "careermap", Title = "Where your players come from", Source = "every save",
                 Note = $"{count.Count} countr{(count.Count == 1 ? "y" : "ies")} painted — the more players, the stronger the colour; click a number to open its country."
-                    + (off.Count > 0 ? $" Not on the map: {string.Join(", ", off)}." : ""),
+                    + (off.Count > 0 ? $" Not on the map: {string.Join(", ", off)}." : "")
+                    + " The map counts a second passport too, so a player with two is in both countries; the lists count each player's first passport only.",
             };
             foreach (var (iso, n) in count.OrderByDescending(x => x.Value).ThenBy(x => x.Key, StringComparer.Ordinal))
             {

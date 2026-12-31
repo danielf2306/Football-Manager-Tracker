@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using FMMatchData.Core;
@@ -234,6 +235,63 @@ public class AppSyncTests
         var page = FMMatchData.Core.Tracker.TrackerBuilder.Build(h, "fm27-haifa", "Maccabi Haifa", null, "data", null, "2026-10-02", "syncapp");
         Assert.Contains(page.Blocks, b => b.Title.StartsWith("The app lacks · 1"));
         Assert.Contains(page.Blocks.SelectMany(b => b.Lines), l => l.Actions.Any(a => a.Action == "appsync.now") && l.Actions.Any(a => a.Action == "appsync.refresh"));
+    }
+
+    private static History Synced(string? asked = null, Action<SyncReport>? change = null)
+    {
+        var a = M("fm-1", "fm27-haifa", "2026-10-01", "Hapoel Haifa", 1, 1);
+        var h = Ours(a);
+        var rep = new SyncReport { At = "2026-12-31T06:00:00Z", OurMatches = 1, AppMatches = 1, Paired = 1, Bridge = true };
+        rep.MissingInApp.Add(new SyncLine { MatchId = "fm-1", SaveKey = "fm27-haifa", Date = "2026-10-01", Opponent = "Hapoel Haifa", Score = "1-1", What = "minutes" });
+        rep.MissingInApp.Add(new SyncLine { MatchId = "x", SaveKey = "another", Date = "2026-10-02", Opponent = "Beitar Jerusalem", Score = "2-0", What = "minutes" });
+        change?.Invoke(rep);
+        h.AppSync.Last = rep; h.AppSync.RequestedAt = asked;
+        return h;
+    }
+
+    private static FMMatchData.Core.Tracker.TrackerPage SyncPageOf(History h) =>
+        FMMatchData.Core.Tracker.TrackerBuilder.Build(h, "fm27-haifa", "Maccabi Haifa", null, "data", null, "2026-12-05", "syncapp");
+
+    [Fact]
+    public void AStaleCountNamesTheSyncItCameFrom()
+    {
+        var p = SyncPageOf(Synced(asked: "2026-12-31T06:30:00Z"));
+        var state = p.Blocks.Single(b => b.Title == "Sync with the app").Lines.Single();
+        Assert.StartsWith("No answer yet (asked at ", state.Text);
+        Assert.Equal(("No answer", "gold"), (state.Badge, state.BadgeTone));
+        var tiles = p.Blocks.Single(b => b.Kind == "tiles");
+        Assert.Contains("not the one asked for at", tiles.Note);
+        Assert.DoesNotContain("asked for", SyncPageOf(Synced()).Blocks.Single(b => b.Kind == "tiles").Note);
+        // The tile counts every save, the list this one's — and says so.
+        Assert.Equal(("2", "1 in this save"), (tiles.Tiles[3].Value, tiles.Tiles[3].Sub));
+        var lacks = p.Blocks.Single(b => b.Title == "The app lacks · 1");
+        Assert.Equal(("match:fm-1", "Hapoel Haifa", "this save"), (lacks.Lines.Single().Open, lacks.Lines.Single().Clubs!.Single().Name, lacks.Source));
+        Assert.StartsWith("Save · ", p.Scope);
+    }
+
+    [Fact]
+    public void EachSyncStateHasItsOwnWord()
+    {
+        string? Badge(History h) => SyncPageOf(h).Blocks.Single(b => b.Title == "Sync with the app").Lines.Single().Badge;
+        Assert.Equal("Not synced", Badge(Ours()));
+        Assert.Equal("Synced", Badge(Synced()));
+        Assert.Equal("Syncing", Badge(Synced(asked: DateTime.UtcNow.ToString("o"))));
+        Assert.Equal("Not handed over", Badge(Synced(change: r => r.HandoffFailed = true)));
+        Assert.Equal("Not handed over", Badge(Synced(change: r => r.Bridge = false)));
+        var unsaved = Synced(change: r => r.LocalSaveError = "in use");
+        Assert.Equal("Not saved here", Badge(unsaved));
+        Assert.Contains(SyncPageOf(unsaved).Blocks, b => b.Title == "Not saved on this PC");
+        Assert.Single(SyncPageOf(Ours()).Blocks);   // never synced: the state alone, no made-up counts
+    }
+
+    [Fact]
+    public void HandedOverIsExplainedUnderTheListItIsAbout()
+    {
+        var p = SyncPageOf(Synced(change: r => r.Handed = 2));
+        Assert.StartsWith("Handed to FMTrackerBridge means its queue has it", p.Blocks.Single(b => b.Title.StartsWith("The app lacks")).Note);
+        // No match of this save among them: the sentence stands alone.
+        p = SyncPageOf(Synced(change: r => { r.Handed = 1; r.MissingInApp.RemoveAt(0); }));
+        Assert.Contains(p.Blocks, b => b.Slot == "datanote" && b.Note.StartsWith("Handed to FMTrackerBridge means"));
     }
 
     [Fact]

@@ -140,15 +140,29 @@ namespace FMMatchData.Core.Tracker
             }.Where(x => x != null));
         }
 
+        /// <summary>A card of the Saves / From the save / Sync pages: where it sits and what it covers.</summary>
+        private static void DataCard(TrackerPage page, Block b, string slot, string? source = null) { b.Slot = slot; b.Source = source; page.Blocks.Add(b); }
+
+        /// <summary>The save on screen, for the page's pill.</summary>
+        private static string DataScope(Ctx c) =>
+            c.H.Saves.FirstOrDefault(s => s.Key == c.SaveKey) is { } s ? "Save · " + (s.Name.Length > 0 ? s.Name : s.Club) : "No save yet";
+
+        /// <summary>The club a row names, for its crest; null when the row names none.</summary>
+        private static List<Named>? ClubOf(string club, string text) => club.Length > 0 ? new List<Named> { new() { Name = club, Text = text } } : null;
+
         private static void SavesView(TrackerPage page, Ctx c)
         {
-            page.Blocks.Add(Block.Note_("", "Starting a new career with a club you already have a save of? Close the old save first — the next match then starts a new one. A closed save stays here and in every \"All saves\" record; reopen it any time."));
-            var saves = c.H.Saves.OrderBy(s => s.Closed).ThenByDescending(s => s.Key == c.SaveKey).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            page.Scope = DataScope(c);
+            // The save FM is playing — not the one picked in the header, which may be another.
+            var now = c.Playing ?? c.SaveKey;
+            DataCard(page, Block.Note_("New career, same club", "Starting a new career with a club you already have a save of? Close the old save first — the next match then starts a new one. A closed save stays here and in every \"All saves\" record; reopen it any time."), "dataside", "close the old one first");
+            var saves = c.H.Saves.OrderBy(s => s.Closed).ThenByDescending(s => s.Key == now).ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
             // A new career by hand: for when FM hasn't told the plugin which club you manage yet.
             var lastClub = c.Club.Length > 0 ? c.Club : saves.LastOrDefault()?.Club ?? "";
             page.Blocks.Add(new Block
             {
                 Kind = "edit",
+                Slot = "dataside", Source = "by hand",
                 Title = "Start a new save",
                 Fields =
                 {
@@ -157,20 +171,21 @@ namespace FMMatchData.Core.Tracker
                 },
                 Actions = { Act("Start new save", "save.new:", "pos") },
             });
-            if (saves.Count == 0) { page.Blocks.Add(Block.Note_("Saves", "No saves yet — the first recorded match makes one.")); return; }
-            page.Blocks.Add(Block.Lines_("Saves", saves.Select(s => new Line
+            if (saves.Count == 0) { DataCard(page, Block.Note_("Saves", "No saves yet — the first recorded match makes one."), "datamain", "none yet"); return; }
+            DataCard(page, Block.Lines_("Saves", saves.Select(s => new Line
             {
                 Text = s.Name.Length > 0 ? s.Name : s.Club,
                 Sub = SaveSummary(c.H, s),
-                Tone = s.Closed ? "muted" : s.Key == c.SaveKey ? "gold" : null,
-                Value = s.Key == c.SaveKey && !s.Closed ? "now playing" : null,
+                Clubs = ClubOf(s.Club, s.Name.Length > 0 ? s.Name : s.Club),
+                Tone = s.Closed ? "muted" : s.Key == now ? "gold" : null,
+                Value = s.Key == now && !s.Closed ? "now playing" : null,
                 Open = "save:" + s.Key,
                 Actions = s.Closed
                     ? new List<ActionButton> { Act("Reopen", "save.reopen:" + s.Key, "pos") }
-                    : s.Key == c.SaveKey
+                    : s.Key == now
                         ? new List<ActionButton> { Act("Close", "save.close:" + s.Key, "neg") }
                         : new List<ActionButton> { Act("Play this save", "save.play:" + s.Key, "pos"), Act("Close", "save.close:" + s.Key, "neg") },
-            })));
+            })), "datamain", $"{saves.Count} on this PC");
         }
 
         private static void SavePage(TrackerPage page, Ctx c, string key)
