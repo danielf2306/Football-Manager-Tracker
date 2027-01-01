@@ -13,6 +13,7 @@ import { PlayerAvatar } from '../components/PlayerAvatar';
 import { getPlayerPhoto, usePlayerPhotoVersion } from '../lib/playerPhotos';
 import { playerDisplayName, usePlayerFullNameVersion } from '../lib/playerDisplay';
 import { useFetch } from '../hooks/useFetch';
+import { contractDate } from '@/src/saveContracts';
 import { CountUp } from '../components/motion';
 import { EditPlayerSheet, type EditablePlayer } from './EditPlayerSheet';
 import {
@@ -163,6 +164,8 @@ type PlayerSeasonsResponse = {
   fm_id?: number | null;
   nation?: string | null;
   second_nation?: string | null;
+  /** From the save (FM Match Data 0.40.0), this save only. */
+  contract?: { start: string | null; end: string; wage: string | null; asOf: string | null; expiringSoon: boolean } | null;
   debut?: MatchRef | null;
   lastMatch?: MatchRef | null;
   milestones?: Milestone[];
@@ -753,7 +756,8 @@ function Body({
   const chipsNode = (() => {
         const rw = data?.realWorld;
         const hasRw = rw && (rw.goals > 0 || rw.assists > 0 || rw.apps > 0);
-        if (!retired && !data?.is_youth && !data?.is_legend && secondaries.length === 0 && !hasRw && age == null)
+        const contract = data?.contract ?? null;
+        if (!retired && !data?.is_youth && !data?.is_legend && secondaries.length === 0 && !hasRw && age == null && !contract)
           return null;
         return (
           <div className="flex flex-wrap gap-1.5">
@@ -773,6 +777,13 @@ function Body({
             ))}
             {age != null && (
               <Chip className="bg-[color:var(--surface-2)] border-[color:var(--line-soft)] text-[color:var(--ink-2)]">Age {age}</Chip>
+            )}
+            {contract && (
+              <Chip className={contract.expiringSoon
+                ? 'bg-[color:var(--surface-2)] border-[color:var(--neg)] text-[color:var(--neg)]'
+                : 'bg-[color:var(--surface-2)] border-[color:var(--line-soft)] text-[color:var(--ink-2)]'}>
+                Contract to {contractDate(contract.end)}{contract.wage ? ` · ${contract.wage}` : ''}
+              </Chip>
             )}
             {hasRw && (
               <Chip className="bg-emerald-500/10 border-emerald-500/30 text-emerald-300">

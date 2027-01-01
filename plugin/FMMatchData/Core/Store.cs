@@ -185,6 +185,8 @@ namespace FMMatchData.Core
         /// <summary>"Right: Very Strong · Left: Reasonable".</summary>
         [JsonPropertyName("feet")] public string? Feet { get; set; }
         [JsonPropertyName("contractEnd")] public string? ContractEnd { get; set; }
+        /// <summary>"2026-06-08" — from the save (0.40.0).</summary>
+        [JsonPropertyName("contractStart")] public string? ContractStart { get; set; }
         [JsonPropertyName("wage")] public string? Wage { get; set; }
         [JsonPropertyName("value")] public string? Value { get; set; }
         [JsonPropertyName("caps")] public string? Caps { get; set; }

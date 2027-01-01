@@ -266,7 +266,8 @@ namespace FMMatchData.Core.Tracker
             if (v.Nation != null) facts.Add(new Line { Text = "Nation", Flag = v.Nation, Value = v.Nation + (v.SecondNation != null ? " / " + v.SecondNation : "") });
             if (v.Height != null) facts.Add(new Line { Text = "Height", Value = v.Height + " cm" });
             if (v.Feet != null) facts.Add(new Line { Text = "Feet", Value = v.Feet });
-            if (v.ContractEnd != null) facts.Add(new Line { Text = "Contract", Value = "until " + v.ContractEnd + (v.Wage != null ? " · " + v.Wage : "") });
+            if (v.ContractEnd != null) facts.Add(new Line { Text = "Contract", Value = "until " + v.ContractEnd + (v.Wage != null ? " · " + v.Wage : "")
+                + (Core.Save.SaveContracts.Shown(v.ContractStart) is { } since ? " · since " + since : "") });
             if (v.Value != null) facts.Add(new Line { Text = "Value", Value = v.Value });
             if (v.Caps != null) facts.Add(new Line { Text = "International", Value = v.Caps });
             if (v.FmId != null) facts.Add(new Line { Text = "FM id", Value = v.FmId.Value.ToString(Inv), Tone = "muted" });

@@ -121,7 +121,11 @@ namespace FMMatchData.Core.Save
                             if (PersonAt(buf, i, have) is { } pm && want.Contains(pm.Dref))
                             {
                                 if (!ours.ContainsKey(pm.Dref)) fmIds[pm.Dref] = pm.FmId;
-                                if (SavePeople.DetailsBefore(buf, i, 0) is { } det && det.FmId == pm.FmId) best.Details[pm.Dref] = det;
+                                var det = SavePeople.DetailsBefore(buf, i, 0);
+                                if (det != null && det.FmId != pm.FmId) det = null;
+                                var contract = SaveContracts.Before(buf, i, 0);
+                                if (det == null && contract != null) det = new SavePersonDetails { FmId = pm.FmId };
+                                if (det != null) { det.Contract = contract; best.Details[pm.Dref] = det; }
                             }
                             at = i + 1;
                         }

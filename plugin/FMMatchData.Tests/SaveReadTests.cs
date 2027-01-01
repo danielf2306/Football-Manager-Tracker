@@ -770,6 +770,25 @@ public class SaveCupsTests
     }
 
     [Fact]
+    public void SemiFinalsOnDifferentDaysAreOneRoundAndOtherCountriesCupsAreLeftOut()
+    {
+        var fx = new List<SaveFixture>
+        {
+            Fx(40, "2027-11-20", 1, 2, 2, 0), Fx(41, "2027-11-27", 3, 4, 1, 0),   // the Toto Cup's semis: a stage each, a week apart
+            Fx(42, "2027-12-08", 1, 3, 1, 0),
+            Fx(50, "2027-11-20", 5, 6, 1, 0), Fx(51, "2027-12-01", 5, 7, 2, 0),   // a cup the club isn't in
+        };
+        var r = SaveCups.Build(fx, new List<SaveFrameHead>(), 1, Name, _ => "Toto Cup", _ => null, (_, _) => null);
+        Assert.Equal(2, r.Rounds.Count);
+        Assert.Equal("sf", Competitions.CupRoundKey(r.Rounds[0].Stage, r.Rounds[0].Ties.Count));
+        Assert.Equal("final", Competitions.CupRoundKey(r.Rounds[1].Stage, r.Rounds[1].Ties.Count));
+        var heads = new List<SaveFrameHead> { new() { HomeRow = 5, AwayRow = 6, Date = "2027-11-20", Competition = "DFB-Pokal" }, new() { HomeRow = 5, AwayRow = 7, Date = "2027-12-01", Competition = "DFB-Pokal" } };
+        var other = SaveCups.Build(fx.Skip(3).ToList(), heads, 1, Name, _ => null, _ => null, (_, _) => null);
+        Assert.Empty(other.Rounds);
+        Assert.Empty(other.Notes);
+    }
+
+    [Fact]
     public void ARoundWithAClubNotNamedOrNotOurScoreIsSkipped()
     {
         var r = Build(new List<SaveFixture> { Fx(10, "2027-04-07", 1, 2, 2, 0), Fx(10, "2027-04-07", 3, 99, 1, 0) });
@@ -815,6 +834,31 @@ public class SaveCupsTests
         Assert.Equal("away", ours.Winner);
         var level = round.Ties.Single(t => t.Home == "Ironi Tiberias");
         Assert.Null(level.Winner);   // 4-4 on aggregate, no shootout read
+    }
+}
+
+/// <summary>Contracts from the save (0.40.0): the user's three players against FM's Contract screen.</summary>
+public class SaveContractsTests
+{
+    private static SaveContract? Read(string file)
+    {
+        var b = File.ReadAllBytes(Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData.Tests", "fixtures", "save", file));
+        return SaveContracts.Before(b, 2040, 0);   // the player part starts at 2040 in each slice
+    }
+
+    [Fact]
+    public void ContractDatesAndWageAgreeWithFmsScreen()
+    {
+        var glazer = Read("person-glazer.bin")!;
+        Assert.Equal(("2026-06-08", "2029-05-31", (int?)12017), (glazer.Start, glazer.End, glazer.WeeklyPounds));
+        var lavi = Read("person-lavi.bin")!;
+        Assert.Equal(("2026-06-11", "2029-05-31", (int?)24040), (lavi.Start, lavi.End, lavi.WeeklyPounds));
+        var zemura = Read("person-zemura.bin")!;
+        Assert.Equal(("2027-07-01", "2031-05-31", (int?)26703), (zemura.Start, zemura.End, zemura.WeeklyPounds));
+        Assert.Equal("€727K p/a", SaveContracts.WageText(12017, 1.1641));
+        Assert.Equal("€1.45M p/a", SaveContracts.WageText(24040, 1.164101));
+        Assert.Equal("€1.61M p/a", SaveContracts.WageText(26703, 1.164101));
+        Assert.Equal("31/5/2029", SaveContracts.Shown("2029-05-31"));
     }
 }
 

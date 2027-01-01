@@ -1,0 +1,87 @@
+using System;
+using System.Globalization;
+
+namespace FMMatchData.Core.Save
+{
+    /// <summary>A player's contract as the save keeps it (FM Match Data 0.40.0).</summary>
+    public sealed class SaveContract
+    {
+        /// <summary>"2026-06-08".</summary>
+        public string? Start;
+        /// <summary>"2029-05-31".</summary>
+        public string End = "";
+        /// <summary>The weekly wage in £ (FM holds money in pounds).</summary>
+        public int? WeeklyPounds;
+    }
+
+    /// <summary>
+    /// Contracts from game_db (0.40.0, learnt on the user's 2027/28 save against FM's Contract screen —
+    /// Glazer 8/6/2026–31/5/2029 €727K p/a, Lavi 11/6/2026–31/5/2029 €1.45M, Zemura 1/7/2027–31/5/2031
+    /// €1.61M). A person's record carries, 550–1050 bytes before its player part (SaveSquad.PersonAt):
+    /// "ff 03 04 00 00 00 00 00 00 00 &lt;u16&gt; 00 00 &lt;u32&gt; ff×8 &lt;end: u16 day word, u16 year&gt; &lt;start&gt;
+    /// 02 00 02 00 …" and, 55 bytes after the end date, past "7d 03 00 00 00 00 00 00", the weekly wage
+    /// in £ as a u32 (12017 × 52 × 1.1641 = €727K). The nearest such block before the head is taken.
+    /// </summary>
+    public static class SaveContracts
+    {
+        public const int LookBack = 1500;
+        private static readonly byte[] Anchor = { 0xFF, 0x03, 0x04, 0, 0, 0, 0, 0, 0, 0 };
+
+        public static SaveContract? Before(byte[] b, int head, int floor)
+        {
+            if (head < 0 || head > b.Length) return null;
+            for (int a = Math.Min(head, b.Length) - 90; a >= Math.Max(floor, head - LookBack); a--)
+            {
+                if (a < 0 || a + 90 > b.Length) continue;
+                bool hit = true;
+                for (int k = 0; k < Anchor.Length; k++) if (b[a + k] != Anchor[k]) { hit = false; break; }
+                if (!hit) continue;
+                for (int k = 18; k < 26; k++) if (b[a + k] != 0xFF) { hit = false; break; }
+                if (!hit || b[a + 34] != 2 || b[a + 35] != 0 || b[a + 36] != 2 || b[a + 37] != 0) continue;
+                var end = Date(b, a + 26);
+                if (end == null) continue;
+                var start = Date(b, a + 30);
+                int? wage = null;
+                int e = a + 26;
+                if (b[e + 47] == 0x7D && b[e + 48] == 0x03)
+                {
+                    var w = BitConverter.ToInt32(b, e + 55);
+                    if (w > 0 && w < 5_000_000) wage = w;
+                }
+                return new SaveContract { Start = start, End = end, WeeklyPounds = wage };
+            }
+            return null;
+        }
+
+        private static string? Date(byte[] b, int at)
+        {
+            var year = BitConverter.ToUInt16(b, at + 2);
+            var doy = BitConverter.ToUInt16(b, at) & 0x1FF;
+            if (year < 1990 || year > 2100 || doy < 1 || doy > (DateTime.IsLeapYear(year) ? 366 : 365)) return null;
+            return new DateTime(year, 1, 1).AddDays(doy - 1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// The wage as FM's Contract screen shows it: a year of it in the shown currency (× rate), cut —
+        /// not rounded — to three figures: "€727K p/a", "€1.45M p/a" (1,455,217), "€1.61M p/a" (1,616,420).
+        /// </summary>
+        public static string? WageText(int? weeklyPounds, double rate)
+        {
+            if (weeklyPounds is not int w || w <= 0) return null;
+            var a = w * 52.0 * (rate > 0 ? rate : 1);
+            var c = CultureInfo.InvariantCulture;
+            string v;
+            if (a >= 10_000_000) v = (Math.Floor(a / 100_000) / 10).ToString("0.#", c) + "M";
+            else if (a >= 1_000_000) v = (Math.Floor(a / 10_000) / 100).ToString("0.##", c) + "M";
+            else if (a >= 100_000) v = Math.Floor(a / 1_000).ToString("0", c) + "K";
+            else if (a >= 1_000) v = (Math.Floor(a / 100) / 10).ToString("0.#", c) + "K";
+            else v = Math.Floor(a).ToString("0", c);
+            return "€" + v + " p/a";
+        }
+
+        /// <summary>"2029-05-31" → "31/5/2029", as FM's screen writes a date.</summary>
+        public static string? Shown(string? ymd) =>
+            ymd != null && DateTime.TryParseExact(ymd, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+                ? d.ToString("d/M/yyyy", CultureInfo.InvariantCulture) : null;
+    }
+}
