@@ -120,11 +120,13 @@ public class TrackerTests
         var tiles = p.Blocks[0].Tiles;
         Assert.Equal(new[] { "5", "2", "2" }, tiles.Select(t => t.Value));   // Kani, Lavi, Glazer, Sub Guy + the reserve keeper; two nations; two unread
         Assert.Equal("Israel", p.Blocks.First(b => b.Kind == "bars").Bars[0].Label);
-        var israel = p.Blocks.First(b => b.Title == "Israel · 2");
+        var israel = p.Blocks.First(b => b.Title == "Israel" && b.Source == "2 players");
         Assert.Equal(new[] { "Lavi", "Glazer" }, israel.Lines.Select(l => l.Text));
         Assert.Contains("also Germany", israel.Lines[1].Sub);
         Assert.Equal("player:Lavi", israel.Lines[0].Open);
-        var unknown = p.Blocks.First(b => b.Title == "Nation not read yet · 2");
+        var unknown = p.Blocks.First(b => b.Title == "Nation not read yet");
+        Assert.Equal("2 players", unknown.Source);
+        Assert.Contains("profile in FM", unknown.Note);
         Assert.Contains(unknown.Lines, l => l.Text == "Reserve Keeper" && l.Value == "not played");
     }
 
@@ -324,7 +326,8 @@ public class TrackerTests
         h.Fixtures.Clear(); h.Tables.Clear();
         var p = TrackerBuilder.Build(h, Save, Club, null, "home", null, "2026-09-12");
         var next = p.Blocks[0].Cards[1];
-        Assert.Equal(("No upcoming fixture read yet.", "", "", (string?)null, (string?)null), (next.Empty, next.Home, next.Away, next.Score, next.Open));
+        Assert.StartsWith("No upcoming fixture read yet. It comes from FM's schedule", next.Empty);
+        Assert.Equal(("", "", (string?)null, (string?)null), ( next.Home, next.Away, next.Score, next.Open));
         var snap = p.Blocks.First(b => b.Kind == "snapshot");
         Assert.Equal(("", "WDLW"), (snap.Title, snap.Form));
         Assert.Empty(snap.Tiles);
@@ -334,7 +337,10 @@ public class TrackerTests
         fresh.Matches.Clear();
         p = TrackerBuilder.Build(fresh, Save, Club, null, "home", null, "2026-09-12");
         var last = p.Blocks[0].Cards[0];
-        Assert.Equal(("No match played yet this season.", (string?)null, (string?)null, (string?)null, (string?)null), (last.Empty, last.Score, last.Status, last.Open, last.Button));
+        Assert.StartsWith("No match played yet this season.", last.Empty);
+        // Nothing was played, so nothing reads 0 or 0–0: only the league place is left.
+        Assert.Equal(new[] { "1st" }, p.Blocks.Where(b => b.Kind == "tiles" && b.Title == "").SelectMany(b => b.Tiles).Select(t => t.Value));
+        Assert.Equal(((string?)null, (string?)null, (string?)null, (string?)null), (last.Score, last.Status, last.Open, last.Button));
         Assert.Equal("Hapoel Haifa", p.Blocks[0].Cards[1].Away);
         Assert.DoesNotContain(p.Blocks, b => b.Kind == "link");
         Assert.All(p.Blocks.Where(b => b.Kind == "snapshot"), b => Assert.Equal("", b.Form));
@@ -522,7 +528,7 @@ public class TrackerTests
         Assert.Equal(("note", "Medical Centre · current save"), (injured.Kind, injured.Source));
         Assert.DoesNotContain("fit", injured.Note);
         // The other Squad views carry no roster slots.
-        Assert.DoesNotContain(Page("squad", view: "nations").Blocks, b => b.Slot != null);
+        Assert.DoesNotContain(Page("squad", view: "nations").Blocks, b => b.Slot is "roster" or "injured" or "idle");
     }
 
     [Fact]
@@ -1010,11 +1016,11 @@ public class TrackerTests
         Assert.All(pairs, b => Assert.Equal(b.Label, string.Join(" ", b.Players!.Select(p => p.Text))));
         Assert.All(pairs.SelectMany(b => b.Players!), p => Assert.Equal(p.Name == "Kani" ? "England" : null, p.Flag));
         Assert.Contains(pairs.SelectMany(b => b.Players!), p => p.Flag == "England");
-        // A nation's own list is headed by the flag — its rows stay clean.
+        // Squad → By nation: the card is headed by the flag, and so is each name in it.
         var byNation = TrackerBuilder.Build(h, Save, Club, null, "squad", null, "2026-09-12", "nations");
         Flags.Apply(byNation, h, Save);
         var england = byNation.Blocks.Single(b => b.Flag == "England" && b.Lines.Count > 0);
-        Assert.All(england.Lines, l => Assert.Null(l.Flag));
+        Assert.All(england.Lines, l => Assert.Equal("England", l.Flag));
     }
 
     [Fact]
@@ -1189,21 +1195,84 @@ public class TrackerTests
     [Fact]
     public void ByMonthTransfersReview()
     {
-        var months = Page("matches", view: "months").Blocks.First().Rows;
-        Assert.Equal(new[] { "August 2026", "September 2026" }, months.Select(r => r.Cells[0]));
-        Assert.Equal(("W1 D1 L0", "Kani (3)"), (months[0].Cells[2], months[0].Cells[4]));
+        // Each month carries its own record and then its own matches, the oldest month first.
+        var byMonth = Page("matches", view: "months").Blocks;
+        var months = byMonth.Where(b => b.Kind == "month").ToList();
+        Assert.Equal(new[] { "August 2026", "September 2026" }, months.Select(b => b.Title));
+        Assert.StartsWith("2 matches · 1W 1D · ", months[0].Source);   // no "0L"
+        Assert.Equal(Page("matches").Blocks.Single().Matches.Select(r => r.Id).Reverse(), months.SelectMany(b => b.Matches).Select(r => r.Id));
+        Assert.All(months.SelectMany(b => b.Matches), r => Assert.Equal("match:" + r.Id, r.Open));
+        Assert.Matches("^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) [0-9]{1,2}$", months[0].Matches[0].Day);
+        var scorer = byMonth.Single(b => b.Title == "Top scorer of the month").Lines[0];
+        Assert.Equal(("Kani", "3 goals", "player:Kani"), (scorer.Text, scorer.Value, scorer.Open));
+        Assert.StartsWith("August 2026", scorer.Sub);
 
         var h = Sample();
         h.Transfers.Add(new StoredTransfer { SaveKey = Save, Season = "2026/27", Direction = "in", Name = "New Guy", Club = "Ajax", Fee = 2_500_000, Date = "2026-07-10" });
         h.Transfers.Add(new StoredTransfer { SaveKey = Save, Season = "2026/27", Direction = "out", Name = "Old Guy", Club = "Gent", Fee = 1_000_000 });
         var t = TrackerBuilder.Build(h, Save, Club, null, "squad", null, "2026-09-12", "transfers");
         Assert.Equal(new[] { "1", "1", "2.5M", "1.0M", "−1.5M" }, t.Blocks[0].Tiles.Select(x => x.Value));
-        Assert.Equal("from Ajax · 10 Jul 26", t.Blocks.Single(b => b.Title == "In").Lines[0].Sub);
+        var came = t.Blocks.Single(b => b.Title == "In").Lines[0];
+        Assert.Equal(("from Ajax · 10 Jul 26", "Ajax"), (came.Sub, came.SubClubs!.Single().Name));
+        Assert.Equal("to Gent", t.Blocks.Single(b => b.Title == "Out").Lines[0].Sub);
 
         var review = Page("home", view: "review");
         Assert.Equal("1st", review.Blocks[0].Tiles[2].Value);
         Assert.Equal("League now", review.Blocks[0].Tiles[2].Label);   // the season isn't over
-        Assert.Contains(review.Blocks.Single(b => b.Title == "The season's players").Lines, l => l.Text == "Top scorer" && l.Value == "Kani · 4");
+        Assert.Contains(review.Blocks.Single(b => b.Title == "The season's players").Lines, l => l.Text == "Kani" && l.Sub == "Top scorer" && l.Value == "4 goals");
+    }
+
+    [Fact]
+    public void EveryEmptyViewSaysWhyAndNeverDrawsAnEmptyBlock()
+    {
+        var bare = new History { Saves = { new SaveInfo { Key = Save, Name = "S", GameVersion = "FM27", Club = Club } } };
+        // A season with nothing in it, beside one that has matches; and a match that carries nothing but its score.
+        var season = Sample(); season.Matches.RemoveAll(m => m.Id != "old"); season.Tables.Clear(); season.Brackets.Clear();
+        var score = Sample(); score.Matches.RemoveAll(m => m.Id != "m1"); score.Tables.Clear(); score.Squads.Clear();
+        foreach (var m in score.Matches) { m.Players.Clear(); m.Goals = null; m.TheirGoals = null; m.TeamStats = null; m.OpponentManager = null; m.Stadium = null; }
+        var undated = Sample(); foreach (var m in undated.Matches) { m.Season = "2026/27"; m.Date = null; }
+        foreach (var h in new[] { bare, season, score, undated })
+            foreach (var (tab, views) in Tabs.Views)
+                foreach (var (view, _) in views)
+                {
+                    var p = TrackerBuilder.Build(h, Save, Club, "2026/27", tab, null, "2026-09-12", view);
+                    Assert.NotEmpty(p.Blocks);
+                    foreach (var b in p.Blocks)
+                    {
+                        var where = $"{tab}/{view}: {b.Title}";
+                        switch (b.Kind)
+                        {
+                            case "note": Assert.True(b.Note.Trim().Length > 0 || b.Slot == "tree", where); break;
+                            case "lines": Assert.True(b.Lines.Count > 0, where); break;
+                            case "table": Assert.True(b.Rows.Count > 0, where); break;
+                            case "bars": Assert.True(b.Bars.Count > 0, where); break;
+                            case "tiles": Assert.True(b.Tiles.Count > 0, where); break;
+                            case "month": case "matchlist": Assert.True(b.Matches.Count > 0, where); break;
+                        }
+                        Assert.Contains(b.State, new[] { null, "empty", "filter", "waiting", "failed" });
+                        // A state offers only what the plugin itself does — an FM screen is named in words.
+                        if (b.State == "empty") { Assert.Empty(b.Actions); Assert.Null(b.Open); }
+                    }
+                }
+        string State(History h, string tab, string view) => TrackerBuilder.Build(h, Save, Club, "2026/27", tab, null, "2026-09-12", view).Blocks.First(b => b.State != null).State!;
+        Assert.All(new[] { ("matches", "list"), ("matches", "months"), ("home", "review"), ("stats", "analysis"), ("squad", "transfers"), ("tables", "league") }, x => Assert.Equal("empty", State(season, x.Item1, x.Item2)));
+        // The same cause in the same words on every view, each with what fills it.
+        Assert.All(new[] { ("matches", "list"), ("matches", "months"), ("home", "review"), ("stats", "form") }, x =>
+        {
+            var b = TrackerBuilder.Build(season, Save, Club, "2026/27", x.Item1, null, "2026-09-12", x.Item2).Blocks.Single();
+            Assert.Equal("No matches this season yet.", b.Note);
+            Assert.Contains("final whistle", b.Fill);
+        });
+        // Matches with no date aren't "no matches": their months aren't known. One with a date: its month, and the rest counted.
+        Assert.Contains("its month isn't known", TrackerBuilder.Build(undated, Save, Club, "2026/27", "matches", null, "2026-09-12", "months").Blocks.Single().Note);
+        undated.Matches[0].Date = "2026-09-05";
+        var one = TrackerBuilder.Build(undated, Save, Club, "2026/27", "matches", null, "2026-09-12", "months").Blocks.Single(b => b.Kind == "month");
+        Assert.Single(one.Matches);
+        Assert.Contains($"{undated.Matches.Count - 1} matches with no date aren't listed", one.Note);
+        // A search that finds nobody is a filter, not an empty history.
+        Assert.Equal("filter", Page("allsaves", open: "careerplayers:zidane").Blocks.Single(b => b.Kind == "note").State);
+        // A page opened on nobody says so under its name.
+        Assert.All(new[] { "manager:Nobody", "stadium:Nowhere", "club:Real Nowhere" }, open => Assert.Equal("empty", Page("stats", open: open).Blocks.Single(b => b.State != null).State));
     }
 
     [Fact]

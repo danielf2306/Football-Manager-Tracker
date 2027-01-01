@@ -275,12 +275,12 @@ public class AppSyncTests
         string? Badge(History h) => SyncPageOf(h).Blocks.Single(b => b.Title == "Sync with the app").Lines.Single().Badge;
         Assert.Equal("Not synced", Badge(Ours()));
         Assert.Equal("Synced", Badge(Synced()));
-        Assert.Equal("Syncing", Badge(Synced(asked: DateTime.UtcNow.ToString("o"))));
+        Assert.Equal("Waiting", Badge(Synced(asked: DateTime.UtcNow.ToString("o"))));
         Assert.Equal("Not handed over", Badge(Synced(change: r => r.HandoffFailed = true)));
         Assert.Equal("Not handed over", Badge(Synced(change: r => r.Bridge = false)));
         var unsaved = Synced(change: r => r.LocalSaveError = "in use");
         Assert.Equal("Not saved here", Badge(unsaved));
-        Assert.Contains(SyncPageOf(unsaved).Blocks, b => b.Title == "Not saved on this PC");
+        Assert.Contains(SyncPageOf(unsaved).Blocks, b => b.Title == "Not saved on this PC" && b.State == "failed");
         Assert.Single(SyncPageOf(Ours()).Blocks);   // never synced: the state alone, no made-up counts
     }
 

@@ -69,9 +69,9 @@ namespace FMMatchData.Core.Tracker
         private static void MissingCards(TrackerPage page, Ctx c, Func<StoredTable, bool> keep, string title, string sentence)
         {
             var known = NotReadThisSeason(c, keep);
-            if (known.Count == 0) { page.Blocks.Add(new Block { Kind = "note", Slot = "tablemissing", Title = title, Note = sentence }); return; }
+            if (known.Count == 0) { page.Blocks.Add(new Block { Kind = "note", State = "empty", Slot = "tablemissing", Title = title, Note = sentence }); return; }
             foreach (var t in known)
-                page.Blocks.Add(new Block { Kind = "note", Slot = "tablemissing", Title = TableName(t), Note = $"No table read this season yet — {ScreenFor(t)}." });
+                page.Blocks.Add(new Block { Kind = "note", State = "empty", Slot = "tablemissing", Title = TableName(t), Note = $"No table read this season yet — {ScreenFor(t)}." });
         }
 
         private static void TablesView(TrackerPage page, Ctx c, string view)
@@ -192,7 +192,7 @@ namespace FMMatchData.Core.Tracker
         {
             var trees = c.H.Brackets.Where(b => b.SaveKey == c.SaveKey && b.Season == c.Season && b.Ties.Count > 0)
                 .OrderByDescending(b => b.Ties.Any(t => Ours(t, c.Club))).ThenBy(b => b.Competition, StringComparer.Ordinal).ToList();
-            if (trees.Count == 0) page.Blocks.Add(new Block { Kind = "note", Slot = "tablemissing", Title = "Knockouts", Note = "No cup round read this season yet — open a cup's or Europe's knockout round in FM." });
+            if (trees.Count == 0) page.Blocks.Add(new Block { Kind = "note", State = "empty", Slot = "tablemissing", Title = "Knockouts", Note = "No cup round read this season yet — open a cup's or Europe's knockout round in FM." });
             foreach (var b in trees)
             {
                 page.Blocks.Add(new Block { Kind = "note", Slot = "tree", Title = b.Competition, Note = CupRun(b, c.Club) ?? "", Source = TreeCovers(b) });

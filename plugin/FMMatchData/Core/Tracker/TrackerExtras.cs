@@ -19,50 +19,52 @@ namespace FMMatchData.Core.Tracker
             return r.Count > 0 ? r.Average() : null;
         }
 
-        private static string MonthName(string ym) =>
-            DateTime.TryParseExact(ym + "-01", "yyyy-MM-dd", Inv, DateTimeStyles.None, out var d) ? d.ToString("MMMM yyyy", Inv) : ym;
+        private static string MonthName(string ym, string format = "MMMM yyyy") =>
+            DateTime.TryParseExact(ym + "-01", "yyyy-MM-dd", Inv, DateTimeStyles.None, out var d) ? d.ToString(format, Inv) : ym;
 
         // ── Matches · By month ─────────────────────────────────────────
 
+        /// <summary>A month's own record, zeros left out: "3W 1D".</summary>
+        private static string ShortRecord(ICollection<StoredMatch> ms) => string.Join(" ", new[] { "W", "D", "L" }
+            .Select(r => (r, n: ms.Count(m => ResultOf(m) == r))).Where(x => x.n > 0).Select(x => $"{x.n}{x.r}"));
+
         private static void MonthsView(TrackerPage page, Ctx c)
         {
+            if (c.Ms.Count == 0) { page.Blocks.Add(NoSeasonMatches("By month")); return; }
             var dated = c.Ms.Where(m => m.Date != null && m.Date.Length >= 7).ToList();
-            if (dated.Count == 0) { page.Blocks.Add(Block.Note_("By month", "No dated matches this season yet.")); return; }
+            if (dated.Count == 0) { RecordCard(page, Block.Empty_("By month", "No match this season has its date, so its month isn't known.", DateFill), "secondwide", Matches(c.Ms.Count)); return; }
             var months = dated.GroupBy(m => m.Date!.Substring(0, 7)).OrderBy(g => g.Key, StringComparer.Ordinal).ToList();
-            var b = new Block
-            {
-                Kind = "table",
-                Title = "Month by month",
-                Columns =
-                {
-                    new Column { Title = "Month", Width = 150 }, new Column { Title = "P", Width = 40, Numeric = true }, new Column { Title = "Record", Width = 110, Numeric = true },
-                    new Column { Title = "Goals", Width = 65, Numeric = true }, new Column { Title = "Top scorer" }, new Column { Title = "Avg", Width = 55, Numeric = true },
-                },
-            };
             foreach (var g in months)
             {
                 var l = g.ToList();
-                var top = Totals(l).Where(t => t.Goals > 0).OrderByDescending(t => t.Goals).ThenByDescending(t => t.Assists).FirstOrDefault();
-                var avg = TeamAvgRating(l);
-                b.Rows.Add(new TableRowView
-                {
-                    Cells = { MonthName(g.Key), l.Count.ToString(Inv), Record(l), $"{l.Sum(m => m.GoalsFor)}–{l.Sum(m => m.GoalsAgainst)}", top != null ? $"{top.Name} ({top.Goals})" : "—", avg != null ? F2(avg.Value) : "—" },
-                    Tones = { null, null, null, null, top != null ? null : "muted", null },
-                });
+                RecordCard(page, new Block { Kind = "month", Title = MonthName(g.Key), Matches = l.Select(MatchRowOf).ToList() }, "secondmonth",
+                    $"{Matches(l.Count)} · {ShortRecord(l)} · {l.Sum(m => m.GoalsFor)}–{l.Sum(m => m.GoalsAgainst)}");
             }
-            page.Blocks.Add(b);
-            page.Blocks.Add(Block.Bars_("Points per game", months.Select(g =>
+            var undated = c.Ms.Count - dated.Count;
+            page.Blocks[^1].Note = Sentences("Score: your club first. A row opens its match report.", undated > 0 ? $"{Matches(undated)} with no date {(undated == 1 ? "isn't" : "aren't")} listed in any month." : "");
+            RecordCard(page, Block.Bars_("Points per game", months.Select(g =>
             {
                 var ppg = g.Sum(Points) / (double)g.Count();
-                return new Bar { Label = MonthName(g.Key), Value = F2(ppg), Fraction = ppg / 3, Tone = ppg >= 2 ? "pos" : ppg < 1 ? "neg" : null };
-            })));
+                return new Bar { Label = MonthName(g.Key, "MMM yyyy"), Value = F2(ppg), Fraction = ppg / 3, Tone = ppg >= 2 ? "pos" : ppg < 1 ? "neg" : null };
+            })), "secondside", "by month");
             // Player of each month: the best average rating with 2+ rated games that month.
             var potm = months.Select(g =>
             {
                 var best = Totals(g).Where(t => t.Rated >= 2).OrderByDescending(t => t.Avg).FirstOrDefault();
-                return best == null ? null : new Line { Text = MonthName(g.Key), Value = $"{best.Name} · {F2(best.Avg!.Value)}", Tone = "gold", Open = "player:" + best.Name };
+                return best == null ? null : new Line { Text = best.Name, Sub = MonthName(g.Key), Value = F2(best.Avg!.Value), Tone = "gold", Open = "player:" + best.Name };
             }).Where(x => x != null).Select(x => x!).ToList();
-            if (potm.Count > 0) page.Blocks.Add(Block.Lines_("Player of the month (best average rating, 2+ games)", potm));
+            if (potm.Count > 0) RecordCard(page, Block.Lines_("Player of the month", potm), "secondside", "best average rating · 2+ games");
+            // Each month's top scorer, and the team's average rating where the month has one.
+            var scorers = months.Select(g =>
+            {
+                var top = Totals(g).Where(t => t.Goals > 0).OrderByDescending(t => t.Goals).ThenByDescending(t => t.Assists).FirstOrDefault();
+                return top == null ? null : new Line
+                {
+                    Text = top.Name, Value = Goals(top.Goals), Tone = "pos", Open = "player:" + top.Name,
+                    Sub = MonthName(g.Key) + (TeamAvgRating(g) is double avg ? $" · team rating {F2(avg)}" : ""),
+                };
+            }).Where(x => x != null).Select(x => x!).ToList();
+            if (scorers.Count > 0) RecordCard(page, Block.Lines_("Top scorer of the month", scorers), "secondside", "goals");
         }
 
         // ── Squad · Transfers ──────────────────────────────────────────
@@ -70,7 +72,7 @@ namespace FMMatchData.Core.Tracker
         private static void TransfersView(TrackerPage page, Ctx c)
         {
             var moves = c.H.Transfers.Where(t => t.SaveKey == c.SaveKey && (c.Season == null || t.Season == c.Season)).ToList();
-            if (moves.Count == 0) { page.Blocks.Add(Block.Note_("Transfers", "No transfers saved for this season — open Transfers → Transfer History in FM.")); return; }
+            if (moves.Count == 0) { RecordCard(page, Block.Empty_("Transfers", "No transfers saved for this season — open Transfers → Transfer History in FM."), "secondwide", ""); return; }
             string Money(double v) => v >= 1_000_000 ? $"{F1(v / 1_000_000)}M" : v >= 1_000 ? $"{v / 1_000:0}K" : $"{v:0}";
             var ins = moves.Where(t => t.Direction == "in").OrderBy(t => t.Date ?? "").ToList();
             var outs = moves.Where(t => t.Direction != "in").OrderBy(t => t.Date ?? "").ToList();
@@ -79,6 +81,7 @@ namespace FMMatchData.Core.Tracker
             page.Blocks.Add(new Block
             {
                 Kind = "tiles",
+                Slot = "secondtiles",
                 Tiles =
                 {
                     new Tile { Label = "Signed", Value = ins.Count.ToString(Inv), Tone = "pos" },
@@ -88,16 +91,22 @@ namespace FMMatchData.Core.Tracker
                     new Tile { Label = "Net", Value = (got - spent >= 0 ? "+" : "−") + Money(Math.Abs(got - spent)), Tone = got - spent >= 0 ? "pos" : "neg" },
                 },
             });
+            string Where(StoredTransfer t, bool incoming) => string.Join(" · ", new[]
+            {
+                string.IsNullOrEmpty(t.Club) ? "club not named" : (incoming ? "from " : "to ") + t.Club, string.IsNullOrEmpty(t.Date) ? "" : ShortDate(t.Date),
+            }.Where(x => x.Length > 0));
             Line Move(StoredTransfer t, bool incoming) => new()
             {
                 Text = t.Name,
-                Sub = string.Join(" · ", new[] { (incoming ? "from " : "to ") + (t.Club ?? "?"), ShortDate(t.Date) }.Where(x => x.Length > 0)),
+                Sub = Where(t, incoming),
+                SubClubs = string.IsNullOrEmpty(t.Club) ? null : new List<Named> { new() { Name = t.Club!, Text = Where(t, incoming) } },
                 Value = t.Loan ? "loan" : t.FeeText ?? (t.Fee > 0 ? Money(t.Fee!.Value) : "free"),
                 Tone = t.Loan ? "muted" : null,
                 Open = "player:" + t.Name,
             };
-            if (ins.Count > 0) page.Blocks.Add(Block.Lines_("In", ins.Select(t => Move(t, true))));
-            if (outs.Count > 0) page.Blocks.Add(Block.Lines_("Out", outs.Select(t => Move(t, false))));
+            const string from = "From FM's Transfer History. A loan has no fee.";
+            if (ins.Count > 0) RecordCard(page, Block.Lines_("In", ins.Select(t => Move(t, true))), "secondlist", Players(ins.Count), from);
+            if (outs.Count > 0) RecordCard(page, Block.Lines_("Out", outs.Select(t => Move(t, false))), "secondlist", Players(outs.Count), from);
         }
 
         // ── Home · Season review ───────────────────────────────────────
@@ -118,13 +127,15 @@ namespace FMMatchData.Core.Tracker
         private static void ReviewView(TrackerPage page, Ctx c)
         {
             var ms = c.Ms;
-            if (ms.Count == 0) { page.Blocks.Add(Block.Note_("Season review", "No matches this season yet.")); return; }
+            if (ms.Count == 0) { page.Blocks.Add(NoSeasonMatches("Season review")); return; }
+            var season = Matches(ms.Count);
             var table = LeagueTable(c.H, c.SaveKey, c.Season, c.Club);
             var us = table?.Rows.FirstOrDefault(r => ClubKey.Same(r.Team, c.Club));
             var finished = c.Season != Store.SeasonOf(c.Today);
             page.Blocks.Add(new Block
             {
                 Kind = "tiles",
+                Slot = "secondtiles",
                 Tiles =
                 {
                     new Tile { Label = "Matches", Value = ms.Count.ToString(Inv), Sub = Record(ms) },
@@ -138,7 +149,7 @@ namespace FMMatchData.Core.Tracker
             comps.AddRange(cups.Select(x => new Line { Text = x.Competition, Value = x.run!, Tone = x.run == "Winners" ? "gold" : x.run!.StartsWith("Out") ? "neg" : null }));
             foreach (var g in ms.GroupBy(m => m.Competition ?? "Other").Where(g => comps.All(l => l.Text != g.Key)))
                 comps.Add(new Line { Text = g.Key, Value = $"{g.Count()} · {Record(g)}", Tone = "muted" });
-            page.Blocks.Add(Block.Lines_("Competitions", comps));
+            RecordCard(page, Block.Lines_("Competitions", comps), "secondmain", season, us != null || cups.Count > 0 ? "A league place is from FM's league table and a cup run from its knockout screens; the rest is the record of the matches." : "The record of each competition's matches.");
 
             var totals = Totals(ms);
             var top = totals.OrderByDescending(t => t.Goals).ThenByDescending(t => t.Assists).FirstOrDefault(t => t.Goals > 0);
@@ -147,21 +158,22 @@ namespace FMMatchData.Core.Tracker
             var best = totals.Where(t => t.Rated >= minRated).OrderByDescending(t => t.Avg).FirstOrDefault();
             var ever = totals.OrderByDescending(t => t.Apps).ThenByDescending(t => t.Minutes).FirstOrDefault();
             var awards = new List<Line>();
-            if (best != null) awards.Add(new Line { Text = "Player of the season", Sub = $"{best.Rated} rated games", Value = $"{best.Name} · {F2(best.Avg!.Value)}", Tone = "gold", Open = "player:" + best.Name });
-            if (top != null) awards.Add(new Line { Text = "Top scorer", Value = $"{top.Name} · {top.Goals}", Tone = "pos", Open = "player:" + top.Name });
-            if (creator != null) awards.Add(new Line { Text = "Most assists", Value = $"{creator.Name} · {creator.Assists}", Open = "player:" + creator.Name });
-            if (ever != null) awards.Add(new Line { Text = "Ever-present", Value = $"{ever.Name} · {ever.Apps} apps", Open = "player:" + ever.Name });
-            if (awards.Count > 0) page.Blocks.Add(Block.Lines_("The season's players", awards));
+            if (best != null) awards.Add(new Line { Text = best.Name, Sub = $"Player of the season · {best.Rated} rated games", Value = F2(best.Avg!.Value), Tone = "gold", Open = "player:" + best.Name });
+            if (top != null) awards.Add(new Line { Text = top.Name, Sub = "Top scorer", Value = Goals(top.Goals), Tone = "pos", Open = "player:" + top.Name });
+            if (creator != null) awards.Add(new Line { Text = creator.Name, Sub = "Most assists", Value = $"{creator.Assists} assist{(creator.Assists == 1 ? "" : "s")}", Open = "player:" + creator.Name });
+            if (ever != null) awards.Add(new Line { Text = ever.Name, Sub = "Ever-present", Value = $"{ever.Apps} app{(ever.Apps == 1 ? "" : "s")}", Open = "player:" + ever.Name });
+            RecordCard(page, awards.Count > 0 ? Block.Lines_("The season's players", awards) : Block.Empty_("The season's players", "No match this season has its players yet. They come with the match report."), "secondside", season);
 
             var moments = new List<Line>();
+            string At(StoredMatch m) => $"{m.Opponent} ({VenueLetter(m.Venue)}) · {ShortDate(m.Date)}";
             var win = ms.Where(m => ResultOf(m) == "W").OrderByDescending(m => m.GoalsFor - m.GoalsAgainst).ThenByDescending(m => m.GoalsFor).FirstOrDefault();
             var loss = ms.Where(m => ResultOf(m) == "L").OrderByDescending(m => m.GoalsAgainst - m.GoalsFor).ThenByDescending(m => m.GoalsAgainst).FirstOrDefault();
-            if (win != null) moments.Add(new Line { Text = "Best win", Sub = $"{win.Opponent} ({VenueLetter(win.Venue)}) · {ShortDate(win.Date)}", Value = $"{win.GoalsFor}-{win.GoalsAgainst}", Tone = "pos", Open = "match:" + win.Id });
-            if (loss != null) moments.Add(new Line { Text = "Worst defeat", Sub = $"{loss.Opponent} ({VenueLetter(loss.Venue)}) · {ShortDate(loss.Date)}", Value = $"{loss.GoalsFor}-{loss.GoalsAgainst}", Tone = "neg", Open = "match:" + loss.Id });
+            if (win != null) moments.Add(new Line { Text = "Best win", Sub = At(win), SubClubs = new List<Named> { new() { Name = win.Opponent, Text = At(win) } }, Value = $"{win.GoalsFor}–{win.GoalsAgainst}", Tone = "pos", Open = "match:" + win.Id });
+            if (loss != null) moments.Add(new Line { Text = "Worst defeat", Sub = At(loss), SubClubs = new List<Named> { new() { Name = loss.Opponent, Text = At(loss) } }, Value = $"{loss.GoalsFor}–{loss.GoalsAgainst}", Tone = "neg", Open = "match:" + loss.Id });
             var dated = ms.Where(m => m.Date != null).ToList();
             var unbeaten = Longest(dated, m => ResultOf(m) != "L");
-            if (unbeaten.Length >= 3) moments.Add(new Line { Text = "Longest unbeaten run", Sub = $"{ShortDate(unbeaten.From)} – {ShortDate(unbeaten.To)}", Value = unbeaten.Length.ToString(Inv), Tone = "pos" });
-            if (moments.Count > 0) page.Blocks.Add(Block.Lines_("Moments", moments));
+            if (unbeaten.Length >= 3) moments.Add(new Line { Text = "Longest unbeaten run", Sub = $"{ShortDate(unbeaten.From)} – {ShortDate(unbeaten.To)}", Value = unbeaten.Length.ToString(Inv), Tone = "pos", Open = "run:season/unbeaten/longest" });
+            if (moments.Count > 0) RecordCard(page, Block.Lines_("Moments", moments), "secondmain", season);
         }
 
         // ── Home · Achievements (the whole save) ───────────────────────
@@ -181,27 +193,29 @@ namespace FMMatchData.Core.Tracker
                     if (CupRun(b, club) == "Winners") list.Add(new Line { Text = $"{b.Competition} winners", Sub = season, Value = "Cup", Tone = "gold" });
             }
             foreach (var m in c.All.Where(m => m.GoalsFor - m.GoalsAgainst >= 5))
-                list.Add(new Line { Text = $"{m.GoalsFor}-{m.GoalsAgainst} vs {m.Opponent}", Sub = $"A win by five or more · {ShortDate(m.Date)}", Value = "Rout", Tone = "pos", Open = "match:" + m.Id });
+                list.Add(new Line { Text = $"{m.GoalsFor}-{m.GoalsAgainst} vs {m.Opponent}", Clubs = OneClub(m.Opponent), Sub = $"A win by five or more · {ShortDate(m.Date)}", Value = "Rout", Tone = "pos", Open = "match:" + m.Id });
             foreach (var (m, p) in c.All.SelectMany(m => m.Players.Where(p => p.Goals >= 3).Select(p => (m, p))))
-                list.Add(new Line { Text = $"{p.Name} — {p.Goals} goals", Sub = $"vs {m.Opponent} · {ShortDate(m.Date)}", Value = p.Goals >= 4 ? "Haul" : "Hat-trick", Tone = "gold", Open = "match:" + m.Id });
+                list.Add(new Line { Text = $"{p.Name} — {p.Goals} goals", Player = new Named { Name = p.Name, Text = p.Name }, Sub = $"vs {m.Opponent} · {ShortDate(m.Date)}", SubClubs = new List<Named> { new() { Name = m.Opponent, Text = $"vs {m.Opponent} · {ShortDate(m.Date)}" } }, Value = p.Goals >= 4 ? "Haul" : "Hat-trick", Tone = "gold", Open = "match:" + m.Id });
             var dated = c.All.Where(m => m.Date != null).ToList();
             var unbeaten = Longest(dated, m => ResultOf(m) != "L");
-            if (unbeaten.Length >= 10) list.Add(new Line { Text = $"{unbeaten.Length} games unbeaten", Sub = $"{ShortDate(unbeaten.From)} – {ShortDate(unbeaten.To)}", Value = "Run", Tone = "pos" });
+            if (unbeaten.Length >= 10) list.Add(new Line { Text = $"{unbeaten.Length} games unbeaten", Sub = $"{ShortDate(unbeaten.From)} – {ShortDate(unbeaten.To)}", Value = "Run", Tone = "pos", Open = "run:save/unbeaten/longest" });
             var wins = Longest(dated, m => ResultOf(m) == "W");
-            if (wins.Length >= 5) list.Add(new Line { Text = $"{wins.Length} wins in a row", Sub = $"{ShortDate(wins.From)} – {ShortDate(wins.To)}", Value = "Run", Tone = "pos" });
+            if (wins.Length >= 5) list.Add(new Line { Text = $"{wins.Length} wins in a row", Sub = $"{ShortDate(wins.From)} – {ShortDate(wins.To)}", Value = "Run", Tone = "pos", Open = "run:save/wins/longest" });
             var sheets = Longest(dated, m => m.GoalsAgainst == 0);
-            if (sheets.Length >= 4) list.Add(new Line { Text = $"{sheets.Length} clean sheets in a row", Sub = $"{ShortDate(sheets.From)} – {ShortDate(sheets.To)}", Value = "Run", Tone = "pos" });
+            if (sheets.Length >= 4) list.Add(new Line { Text = $"{sheets.Length} clean sheets in a row", Sub = $"{ShortDate(sheets.From)} – {ShortDate(sheets.To)}", Value = "Run", Tone = "pos", Open = "run:save/cleansheets/longest" });
             foreach (var t in Totals(c.All))
                 foreach (var mark in new[] { 50, 100, 150, 200 }.Where(x => t.Goals >= x))
-                    list.Add(new Line { Text = $"{t.Name} — {mark} goals", Sub = "for the club in this save", Value = "Milestone", Tone = "gold", Open = "player:" + t.Name });
+                    list.Add(new Line { Text = $"{t.Name} — {mark} goals", Player = new Named { Name = t.Name, Text = t.Name }, Sub = "for the club in this save", Value = "Milestone", Tone = "gold", Open = "player:" + t.Name });
             return list;
         }
 
         private static void AchievementsView(TrackerPage page, Ctx c)
         {
             var list = Achievements(c);
-            if (list.Count == 0) { page.Blocks.Add(Block.Note_("Achievements", "None yet — titles, cups, routs, hat-tricks and long runs show up here.")); return; }
-            page.Blocks.Add(Block.Lines_($"{list.Count} in this save", list));
+            var played = c.All.Select(SeasonOf).Where(x => x != null).Distinct().Count();
+            page.Scope = "Whole save" + (played == 0 ? "" : played == 1 ? " · 1 season" : $" · {played} seasons");
+            if (list.Count == 0) { RecordCard(page, Block.Empty_("Achievements", "None yet — titles, cups, routs, hat-tricks and long runs show up here."), "secondwide", ""); return; }
+            RecordCard(page, Block.Lines_($"{list.Count} in this save", list), "secondwide", "whole save", "A match, a run or a player opens from its row. Titles come from FM's league table, cups from its knockout screens.");
         }
 
         // ── Records · Compare seasons ──────────────────────────────────
@@ -212,7 +226,7 @@ namespace FMMatchData.Core.Tracker
         private static void CompareView(TrackerPage page, Ctx c)
         {
             var seasons = BySeason(c);
-            if (seasons.Count == 0) { RecordCard(page, Block.Note_("Season against season", "No match in this save has its date, so there is no season to compare."), "recordwide", "whole save"); return; }
+            if (seasons.Count == 0) { RecordCard(page, Block.Empty_("Season against season", "No match in this save has its date, so there is no season to compare.", DateFill), "recordwide", "whole save"); return; }
             var b = new Block
             {
                 Kind = "table",
@@ -250,13 +264,13 @@ namespace FMMatchData.Core.Tracker
         private static void TrendsView(TrackerPage page, Ctx c)
         {
             var seasons = BySeason(c);
-            if (seasons.Count == 0) { RecordCard(page, Block.Note_("Per season", "No match in this save has its date, so there is no season to show."), "recordwide", "whole save"); return; }
+            if (seasons.Count == 0) { RecordCard(page, Block.Empty_("Per season", "No match in this save has its date, so there is no season to show.", DateFill), "recordwide", "whole save"); return; }
             // needs: what a season must have for this number — said when a season (or every one) lacks it.
             void Chart(string title, Func<List<StoredMatch>, double?> value, Func<double, string> fmt, string? tone = null, string needs = "")
             {
                 var each = seasons.Select(s => (s.Season, v: value(s.Ms))).ToList();
                 var vals = each.Where(x => x.v != null).ToList();
-                if (vals.Count == 0) { RecordCard(page, Block.Note_(title, $"No match in this save has {needs}"), "recordcard", "whole save"); return; }
+                if (vals.Count == 0) { RecordCard(page, Block.Empty_(title, $"No match in this save has {needs}"), "recordcard", "whole save"); return; }
                 var max = vals.Max(x => x.v!.Value);
                 RecordCard(page, Block.Bars_(title, vals.Select(x => new Bar { Label = SeasonLabel(c, x.Season), Value = fmt(x.v!.Value), Fraction = max > 0 ? x.v!.Value / max : 0, Tone = tone })), "recordcard", "whole save",
                     vals.Count < each.Count ? $"Not shown: {string.Join(", ", each.Where(x => x.v == null).Select(x => x.Season))}, with no match that has {needs}" : "");
@@ -288,7 +302,7 @@ namespace FMMatchData.Core.Tracker
 
         private static void CareerView(TrackerPage page, Ctx c)
         {
-            if (c.All.Count == 0) { RecordCard(page, Block.Note_("Career", "No matches yet."), "recordwide", "whole save"); return; }
+            if (c.All.Count == 0) { RecordCard(page, Block.Empty_("Career", "No matches in this save yet.", "Play one: it's recorded at the final whistle."), "recordwide", "whole save"); return; }
             var spells = new List<(string Club, List<StoredMatch> Ms)>();
             foreach (var m in c.All)
                 if (spells.Count == 0 || !ClubKey.Same(spells[^1].Club, m.Club)) spells.Add((m.Club, new List<StoredMatch> { m }));
@@ -314,7 +328,7 @@ namespace FMMatchData.Core.Tracker
                 Value = $"{s.Ms.Count} · {Record(s.Ms)}",
             })), "recordmain", "whole save");
             const string from = "League titles are read from FM's league table once the season is over, cups from FM's knockout screens.";
-            RecordCard(page, trophies.Count > 0 ? Block.Lines_("Trophies", trophies) : Block.Note_("Trophies", (read ? "None counted in this save yet. " : "No league table or knockout screen was read in this save yet. ") + from), "recordside", "whole save", trophies.Count > 0 ? from : "");
+            RecordCard(page, trophies.Count > 0 ? Block.Lines_("Trophies", trophies) : Block.Empty_("Trophies", (read ? "None counted in this save yet. " : "No league table or knockout screen was read in this save yet. ") + from), "recordside", "whole save", trophies.Count > 0 ? from : "");
         }
 
         // ── opened: a manager, a stadium ───────────────────────────────
@@ -325,7 +339,7 @@ namespace FMMatchData.Core.Tracker
             page.Title = name;
             var met = all.Where(m => !string.IsNullOrEmpty(m.OpponentManager) && NormName(m.OpponentManager) == NormName(name)).ToList();
             page.Subtitle = met.Count > 0 ? $"{met.Count} meetings · {string.Join(", ", met.Select(m => m.Opponent).Distinct())}" : "Not met in this save";
-            if (met.Count == 0) return;
+            if (met.Count == 0) { page.Blocks.Add(Block.Empty_("Meetings", "No recorded match in this save names him as the opposing manager.", "A match's report in FM names its managers.")); return; }
             page.Blocks.Add(new Block
             {
                 Kind = "tiles",
@@ -346,7 +360,7 @@ namespace FMMatchData.Core.Tracker
             page.Title = stadium;
             var at = all.Where(m => m.Stadium != null && NormName(m.Stadium) == NormName(stadium)).ToList();
             page.Subtitle = at.Count > 0 ? $"{at.Count} matches in this save" : "No match here in this save";
-            if (at.Count == 0) return;
+            if (at.Count == 0) { page.Blocks.Add(Block.Empty_("Matches here", "No recorded match in this save names this ground.", "A match's ground comes from its Full-Time Report in FM.")); return; }
             page.Blocks.Add(new Block
             {
                 Kind = "tiles",

@@ -2050,6 +2050,24 @@ insensitive key) — so the card, team page and report all find the meetings.
   one other club (`OnlyName`). Remembered names hold in every save, and say so.
   An empty section says what that means and how a row gets there. Checked offline
   only.
+- **The Tracker's remaining views and its states** (FM Match Data 0.40.0, drawing
+  only): By month, By nation, Transfers, Season review and Achievements draw
+  `TrackerWindow.SecondPage` (`_second` = any block with a "second…" slot, or a
+  tab page that is only a state). By month is one card of "month" blocks — the
+  month with its own record ("4 matches · 3W 1D · 9–3", zeros left out), then its
+  matches, oldest first as before; Back from a report shows the same row. Runs in
+  Season review / Achievements open their matches.
+  **A note standing in for missing data is a state** (`Block.State`, made with
+  `Block.Empty_` / `Filtered_` / `Failed_`): four causes, each its own mark —
+  "empty" (nothing recorded or read yet), "filter" (nothing fits the filter or
+  search), "waiting" (on the app), "failed" (a read or write). `Note` = the cause,
+  `Fill` = what fills it; an FM screen is named there in words, never as a button,
+  and only an action the plugin already has goes in `Actions` (under the words,
+  `StateBody`). A new view uses these, never an empty table, a bare heading or a
+  0 / 0–0 for something that wasn't played
+  (`EveryEmptyViewSaysWhyAndNeverDrawsAnEmptyBlock` checks every section). The
+  opened club, manager, stadium, save and save-match pages still have the old
+  look. Checked offline only.
 - **The Head to Head panel's cards** (FM Match Data 0.38.2, drawing only):
   `HeadToHead.cs` keeps the button, the screen checks and open / close;
   `HeadToHeadView.cs` draws, in the Tracker's plum, one card per

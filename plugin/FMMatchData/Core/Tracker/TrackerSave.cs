@@ -27,15 +27,22 @@ namespace FMMatchData.Core.Tracker
             {
                 Text = "Read your save",
                 Sub = "The newest save in FM's games folder — your matches of the season, read in the background. Reading changes nothing: this page shows what the save holds beside what the screens stored.",
-                Actions = { Act(read == null ? "Read the save now" : "Read it again", "savefile.read", "pos") },
-            };
+                            };
+            // A read that failed: the button to try again stands under that sentence instead.
+            if (read == null || read.Ok) button.Actions.Add(Act(read == null ? "Read the save now" : "Read it again", "savefile.read", "pos"));
             if (SaveReader.Auto)
                 button.Sub = "Read by itself every time FM saves (autosave or by hand) and filled in — nothing to press. "
                     + (SaveReader.AutoNote != null ? "Last: " + SaveReader.AutoNote.TrimEnd('.') + "." : "No save written since FM started.")
                     + " The button reads the newest save now.";
             DataCard(page, Block.Lines_("From the save", new[] { button }), "datawide", SaveReader.Auto ? "after every FM save" : "when you press");
             if (read == null) return;
-            if (!read.Ok) { DataCard(page, Block.Note_("The last read", "The save couldn't be read: " + read.Error), "datawide", "failed"); return; }
+            if (!read.Ok)
+            {
+                var failed = Block.Failed_("The last read", "The save couldn't be read: " + (read.Error ?? "no reason given").TrimEnd('.') + ".", "Nothing was changed. What earlier reads filled in is still here.");
+                failed.Actions.Add(Act("Read it again", "savefile.read", "pos"));
+                DataCard(page, failed, "datawide", "");
+                return;
+            }
             // 0.35.0 — the league table worked out from the save, no screen needed.
             if (SaveReader.LeagueNote != null || read.League != null)
                 DataCard(page, Block.Note_("League table from the save", SaveReader.LeagueNote

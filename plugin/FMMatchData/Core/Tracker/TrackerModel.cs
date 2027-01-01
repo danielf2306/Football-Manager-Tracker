@@ -252,6 +252,8 @@ namespace FMMatchData.Core.Tracker
     public sealed class MatchRow
     {
         public string Id = "", Date = "", Opponent = "", Competition = "";
+        /// <summary>"Sat 28" — the date inside its month's own list (By month).</summary>
+        public string Day = "";
         /// <summary>"home", "away" or "neutral" — the stored venue (anything else is neutral, as VenueLetter reads it).</summary>
         public string Venue = "neutral";
         public string VenueLetter = "N";
@@ -340,6 +342,9 @@ namespace FMMatchData.Core.Tracker
         /// beside it, "careerlist" (side by side), "careermap" (the world map, beside "careerbars" — under them when narrow)
         /// and "careerwide" (the page's width). Source = "every save", or the scope the card has instead.
         /// Data → Saves / From the save / Sync with the app: "datawide" (a card across the page — the state and its buttons, a failure),
+        /// The remaining views — Matches → By month, Squad → By nation / Transfers, Home → Season review / Achievements: "secondtiles" (the
+        /// figures), "secondmonth" (Kind "month": Title = the month, Source = its own record, Matches = its matches — all months share one card),
+        /// then cards — "secondmain" with "secondside" beside it, "secondlist" (two to a row) and "secondwide" (the page's width).
         /// "datatiles" (the figures; Note = the read or sync they come from), "datanote" (a sentence), then "datamain" and "dataside" beside it.
         /// </summary>
         public string? Slot;
@@ -365,6 +370,21 @@ namespace FMMatchData.Core.Tracker
         public string Note = "";
 
         public static Block Lines_(string title, IEnumerable<Line> lines) => new() { Kind = "lines", Title = title, Lines = new List<Line>(lines) };
+        /// <summary>
+        /// A note standing in for something that isn't there — why: "empty" (nothing recorded or read yet), "filter" (nothing
+        /// fits the filter or the search), "waiting" (on the app) or "failed" (a read or a write). Drawn as a card with the
+        /// cause as a mark beside its title. null = a note that says something else.
+        /// </summary>
+        public string? State;
+        /// <summary>A state's second sentence: what fills it. An FM screen is named here in words — never something to press.</summary>
+        public string Fill = "";
+
+        /// <summary>Nothing recorded (or read) yet: the cause and, where the cause doesn't say it, what fills it.</summary>
+        public static Block Empty_(string title, string note, string fill = "") => new() { Kind = "note", State = "empty", Title = title, Note = note, Fill = fill };
+        /// <summary>Nothing that fits the filter or the search — other rows exist.</summary>
+        public static Block Filtered_(string title, string note, string fill = "") => new() { Kind = "note", State = "filter", Title = title, Note = note, Fill = fill };
+        /// <summary>A read or a write that failed; the one action that tries again, where the plugin has it.</summary>
+        public static Block Failed_(string title, string note, string fill = "") => new() { Kind = "note", State = "failed", Title = title, Note = note, Fill = fill };
         public static Block Note_(string title, string note) => new() { Kind = "note", Title = title, Note = note };
         public static Block Bars_(string title, IEnumerable<Bar> bars) => new() { Kind = "bars", Title = title, Bars = new List<Bar>(bars) };
     }

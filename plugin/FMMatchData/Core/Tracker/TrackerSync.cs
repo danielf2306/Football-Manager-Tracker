@@ -22,7 +22,7 @@ namespace FMMatchData.Core.Tracker
             // The state in a word beside the sentence that says it.
             var (badge, badgeTone) = pending switch
             {
-                "waiting" => ("Syncing", "muted"),
+                "waiting" => ("Waiting", "gold"),
                 "late" => ("No answer", "gold"),
                 _ => rep == null ? ("Not synced", "muted")
                     : rep.LocalSaveError != null ? ("Not saved here", "neg")
@@ -74,7 +74,7 @@ namespace FMMatchData.Core.Tracker
             if (idle) notes.Add("FMTrackerBridge 0.14.0+ isn't running — nothing was handed over for the app");
             if (rep.HandoffFailed) notes.Add("FMTrackerBridge didn't take what it was offered — it goes with the next sync");
             if (rep.LocalSaveError != null)
-                DataCard(page, Block.Note_("Not saved on this PC", "history.json couldn't be written (" + rep.LocalSaveError + ") — what this sync changed is in memory only until a later write works."), "datawide", "this sync");
+                DataCard(page, Block.Failed_("Not saved on this PC", "history.json couldn't be written (" + rep.LocalSaveError + ") — what this sync changed is in memory only until a later write works."), "datawide", "this sync");
             DataCard(page, Block.Note_("", notes.Count > 0 ? string.Join(" · ", notes) : "Nothing new either way."), "datanote");
             // Handed over is not delivered: only the app's next history shows what it took. Under the list it is about, when there is one.
             var handed = rep.Handed + rep.FixesHanded + rep.SquadsHanded > 0

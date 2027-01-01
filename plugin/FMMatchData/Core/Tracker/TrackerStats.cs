@@ -43,7 +43,7 @@ namespace FMMatchData.Core.Tracker
         {
             if (c.Ms.Count == 0 && view != "league" && view != "projections")
             {
-                var none = Block.Note_("Stats", "No matches this season yet.");
+                var none = NoSeasonMatches("Stats");
                 none.Slot = "statmain"; none.Source = "0 matches";
                 page.Blocks.Add(none);
                 return;
@@ -66,6 +66,7 @@ namespace FMMatchData.Core.Tracker
         // ── Match analysis ─────────────────────────────────────────────
 
         private static string Matches(int n) => $"{n} match{(n == 1 ? "" : "es")}";
+        private static string Players(int n) => $"{n} player{(n == 1 ? "" : "s")}";
         private static string Goals(int n) => $"{n} goal{(n == 1 ? "" : "s")}";
 
         /// <summary>The season's matches with FM's team stats, and those of them that carry a number (both sides' when asked).</summary>
@@ -141,7 +142,7 @@ namespace FMMatchData.Core.Tracker
                     true, all == n ? $"{Matches(n)} · every goal known" : $"every goal known in {all} of {Matches(n)}", "A bar's length is our goals in that band; the numbers read us – them.");
             }
             else
-                StatCard(page, Block.Note_("When the goals come (for – against)", ""), true, Matches(n), ms.Sum(m => m.GoalsFor + m.GoalsAgainst) == 0
+                StatCard(page, Block.Empty_("When the goals come (for – against)", ""), true, Matches(n), ms.Sum(m => m.GoalsFor + m.GoalsAgainst) == 0
                     ? "No goals in this season's matches yet." : "No goal is listed with its minute yet — they come from the recording at the whistle or each match's Full-Time Report.");
             string Rec(IEnumerable<StoredMatch> x)
             {
@@ -205,7 +206,7 @@ namespace FMMatchData.Core.Tracker
             var n = c.Ms.Count;
             if (withStats.Count == 0)
             {
-                StatCard(page, Block.Note_("Playing style", ""), true, $"0 of {Matches(n)}", "No match this season has FM's team stats yet — they come from each match's Full-Time Report.");
+                StatCard(page, Block.Empty_("Playing style", ""), true, $"0 of {Matches(n)}", "No match this season has FM's team stats yet — they come from each match's Full-Time Report.");
                 return;
             }
             var split = new Block { Kind = "split", Title = $"Per game, us – them ({Matches(withStats.Count)} with FM stats)" };
@@ -256,7 +257,8 @@ namespace FMMatchData.Core.Tracker
         private static void GoalsSection(TrackerPage page, Ctx c)
         {
             var totals = Totals(c.Ms).Where(t => t.Goals + t.Assists > 0).OrderByDescending(t => t.Goals).ThenByDescending(t => t.Assists).ToList();
-            if (totals.Count == 0) { StatCard(page, Block.Note_("Players · Goals", "Nobody has scored or set one up yet."), true, Matches(c.Ms.Count)); return; }
+            if (totals.Count == 0) { StatCard(page, c.Ms.Any(m => m.Players.Count > 0) ? Block.Empty_("Players · Goals", "Nobody has scored or set one up in this season's recorded matches yet.")
+                : Block.Empty_("Players · Goals", "No match this season has its players yet. They come with the match report."), true, Matches(c.Ms.Count)); return; }
             var pens = c.Ms.SelectMany(m => m.Goals ?? new List<StoredGoal>()).Where(g => g.Penalty && !g.Missed && !g.OwnGoal)
                 .GroupBy(g => NormName(g.Scorer)).ToDictionary(g => g.Key, g => g.Count());
             var b = new Block
@@ -305,7 +307,7 @@ namespace FMMatchData.Core.Tracker
                 var ratings = last5.Select(m => m.Players.FirstOrDefault(Mine)?.Rating).Where(r => r > 0).Select(r => r!.Value).ToList();
                 if (ratings.Count >= 3) rows.Add((t, ratings.Average(), ratings));
             }
-            if (rows.Count == 0) { StatCard(page, Block.Note_("Players · Form", "Form needs ratings in at least three of the last five matches."), true, Matches(c.Ms.Count)); return; }
+            if (rows.Count == 0) { StatCard(page, Block.Empty_("Players · Form", "Form needs ratings in at least three of the last five matches, and nobody has them yet.", "A match's ratings come with its report in FM."), true, Matches(c.Ms.Count)); return; }
             var b = new Block
             {
                 Kind = "table",
@@ -350,7 +352,7 @@ namespace FMMatchData.Core.Tracker
         private static void LeagueSection(TrackerPage page, Ctx c)
         {
             var tables = SeasonTables(c);
-            if (tables.Count == 0) { StatCard(page, Block.Note_("League analysis", "No league table read this season yet — open your league's table in FM."), true, "not read"); return; }
+            if (tables.Count == 0) { StatCard(page, Block.Empty_("League analysis", "No league table read this season yet — open your league's table in FM."), true, "not read"); return; }
             var last = tables[^1];
             var us = last.Rows.First(r => ClubKey.Same(r.Team, c.Club));
             var leader = last.Rows.OrderBy(r => r.Position).First();
@@ -389,7 +391,7 @@ namespace FMMatchData.Core.Tracker
                     return new Bar { Label = $"After {t.Played}", Value = $"{Standings.Ordinal(r.Position)} · {r.Points} pts", Fraction = (n - r.Position + 1) / (double)n, Tone = r.Position == 1 ? "gold" : null };
                 })), false, $"league table · {tables.Count} reads");
             }
-            else StatCard(page, Block.Note_("Our position through the season", "The league table was read once so far. The path shows from its second read — open the table in FM again later in the season."), false, "league table · 1 read");
+            else StatCard(page, Block.Empty_("Our position through the season", "The league table was read once so far. The path shows from its second read — open the table in FM again later in the season."), false, "league table · 1 read");
             page.Blocks.Add(WideTable(last, c));
         }
 
@@ -406,7 +408,7 @@ namespace FMMatchData.Core.Tracker
         private static void StreaksSection(TrackerPage page, Ctx c)
         {
             var ms = c.Ms.Where(m => m.Date != null).ToList();
-            if (ms.Count == 0) StatCard(page, Block.Note_("Streaks", "No match this season has its date, so its runs aren't known."), true, Matches(c.Ms.Count));
+            if (ms.Count == 0) StatCard(page, Block.Empty_("Streaks", "No match this season has its date, so its runs aren't known.", DateFill), true, Matches(c.Ms.Count));
             if (ms.Count > 0) StatCard(page, Block.Lines_("Going now", RunKinds.Select(k => (k, n: Current(ms, k.Keep))).Where(x => x.n > 0)
                 .Select(x => new Line { Text = x.k.Label, Value = x.n.ToString(Inv), Tone = x.k.Tone, Open = $"run:season/{x.k.Id}/now" })), true, ms[^1].Date is { } day ? "matches in a row, up to " + ShortDate(day) : null);
             if (ms.Count > 0) StatCard(page, Block.Lines_("Longest this season", RunKinds.Select(k => (k, r: Longest(ms, k.Keep))).Where(x => x.r.Length > 0)
@@ -429,7 +431,7 @@ namespace FMMatchData.Core.Tracker
         private static void ProjectionsSection(TrackerPage page, Ctx c)
         {
             var tables = SeasonTables(c);
-            if (tables.Count == 0) { StatCard(page, Block.Note_("Projections", "Projections need a league table — open your league's table in FM."), true, "not read"); return; }
+            if (tables.Count == 0) { StatCard(page, Block.Empty_("Projections", "Projections need a league table — open your league's table in FM."), true, "not read"); return; }
             var t = tables[^1];
             var games = SeasonGames(t);
             if (t.Played >= games) { StatCard(page, Block.Note_("Projections", "The league season is over — the table is final."), true, FromTable(t)); page.Blocks.Add(WideTable(t, c)); return; }
@@ -490,7 +492,7 @@ namespace FMMatchData.Core.Tracker
             var possible = c.Ms.Count * 90;
             if (minutes.Count > 0)
                 StatCard(page, Block.Bars_("Minutes played", minutes.Select(t => new Bar { Label = t.Name, Value = t.Minutes.ToString(Inv), Fraction = Math.Min(1, t.Minutes / (double)possible), Open = "player:" + t.Name })), false, $"full bar = {possible} min");
-            if (pairs.Count == 0 && starters.Count == 0) StatCard(page, Block.Note_("Lineup & partnerships", "Needs goals with assisters, or matches recorded at the whistle (who started)."), true, Matches(c.Ms.Count));
+            if (pairs.Count == 0 && starters.Count == 0) StatCard(page, Block.Empty_("Lineup & partnerships", "No goal this season names who set it up, and no match says who started.", "Both are kept when a match is recorded at the final whistle, or come from its report in FM."), true, Matches(c.Ms.Count));
         }
 
         // ── Rivals ─────────────────────────────────────────────────────
@@ -535,7 +537,7 @@ namespace FMMatchData.Core.Tracker
         private static void StadiumsSection(TrackerPage page, Ctx c)
         {
             var at = c.Ms.Where(m => !string.IsNullOrEmpty(m.Stadium)).ToList();
-            if (at.Count == 0) { StatCard(page, Block.Note_("Stadiums", "No stadium known yet — it comes from each match's Full-Time Report."), true, $"0 of {Matches(c.Ms.Count)}"); return; }
+            if (at.Count == 0) { StatCard(page, Block.Empty_("Stadiums", "No stadium known yet — it comes from each match's Full-Time Report."), true, $"0 of {Matches(c.Ms.Count)}"); return; }
             var b = new Block
             {
                 Kind = "table",

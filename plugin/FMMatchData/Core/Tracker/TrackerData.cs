@@ -30,7 +30,7 @@ namespace FMMatchData.Core.Tracker
         private static void MissingView(TrackerPage page, Ctx c)
         {
             if (c.Season != null && c.H.Saves.Any(s => s.Key == c.SaveKey)) page.Scope += " · " + c.Season;
-            if (c.Ms.Count == 0) { DataCard(page, Block.Note_("Missing data", "No matches in this season yet. Once one is stored, it is listed here for as long as one of its FM screens hasn't been read."), "datawide", "no matches"); return; }
+            if (c.Ms.Count == 0) { DataCard(page, Block.Empty_("Missing data", "No matches in this season yet. Once one is stored, it is listed here for as long as one of its FM screens hasn't been read."), "datawide", ""); return; }
             var inUse = c.Ms.Any(Coverage.HasPlayerStats);
             var rows = c.Ms.Select(m => (m, gaps: Coverage.Of(m, inUse))).ToList();
             var open = rows.Where(r => r.gaps.Count > 0).ToList();
@@ -78,7 +78,7 @@ namespace FMMatchData.Core.Tracker
         private static void ActivityView(TrackerPage page, Ctx c)
         {
             var mine = c.H.Activity.Where(a => a.SaveKey == null || a.SaveKey == c.SaveKey).Reverse().Take(80).ToList();
-            if (mine.Count == 0) { DataCard(page, Block.Note_("Activity", "Nothing saved yet in this save. Every screen FM shows is read by itself; what it saves is listed here."), "datawide", "nothing yet"); return; }
+            if (mine.Count == 0) { DataCard(page, Block.Empty_("Activity", "Nothing saved yet in this save. Every screen FM shows is read by itself; what it saves is listed here."), "datawide", ""); return; }
             // An entry is plain text: where it names one player, or one other club, his picture / its crest stands beside it.
             var squad = c.H.Squads.FirstOrDefault(s => s.SaveKey == c.SaveKey);
             var players = c.All.SelectMany(m => m.Players).Select(p => p.Name).Concat(squad?.Players.Select(p => p.Name) ?? Enumerable.Empty<string>())
@@ -116,7 +116,7 @@ namespace FMMatchData.Core.Tracker
                 case "activity": ActivityView(page, c); return;
                 case "merge":
                     var players = Totals(c.All).OrderBy(t => t.Name, StringComparer.Ordinal).ToList();
-                    if (players.Count == 0) { DataCard(page, Block.Note_("Merge players", "No players in this save yet. Everyone who plays in a stored match is listed here."), "datawide", "nobody yet"); return; }
+                    if (players.Count == 0) { DataCard(page, Block.Empty_("Merge players", "No players in this save yet. Everyone who plays in a stored match is listed here."), "datawide", ""); return; }
                     DataCard(page, Block.Note_("", "Pick the player saved under a wrong name, then the one he really is. " + MergeMoves), "datanote");
                     DataCard(page, Block.Lines_($"{players.Count} players in this save", players.Select(t => new Line
                     {
@@ -177,7 +177,7 @@ namespace FMMatchData.Core.Tracker
             page.Scope = DataScope(c);
             DataCard(page, Block.Note_("", MergeMoves), "datanote");
             var others = totals.Where(t => t.Name != name).OrderByDescending(t => DataFixes.SurnameMatch(t.Name, name)).ThenBy(t => t.Name, StringComparer.Ordinal).ToList();
-            if (others.Count == 0) { DataCard(page, Block.Note_("Who he really is", "There is no other player in this save to merge him into."), "datawide", "nobody else"); return; }
+            if (others.Count == 0) { DataCard(page, Block.Note_("Who he really is", "There is no other player in this save to merge him into. Everyone who plays in a stored match is listed here."), "datawide", "nobody else"); return; }
             DataCard(page, Block.Lines_("Who he really is", others.Select(t => new Line
             {
                 Text = t.Name,
@@ -232,7 +232,7 @@ namespace FMMatchData.Core.Tracker
                 },
                 Actions = { Act("Start new save", "save.new:", "pos") },
             });
-            if (saves.Count == 0) { DataCard(page, Block.Note_("Saves", "No saves yet — the first recorded match makes one."), "datamain", "none yet"); return; }
+            if (saves.Count == 0) { DataCard(page, Block.Empty_("Saves", "No saves yet — the first recorded match makes one."), "datamain", ""); return; }
             DataCard(page, Block.Lines_("Saves", saves.Select(s => new Line
             {
                 Text = s.Name.Length > 0 ? s.Name : s.Club,
@@ -253,7 +253,7 @@ namespace FMMatchData.Core.Tracker
         {
             page.Detail = true;
             var s = c.H.Saves.FirstOrDefault(x => x.Key == key);
-            if (s == null) { page.Title = "Save"; page.Blocks.Add(Block.Note_("", "That save is no longer there.")); return; }
+            if (s == null) { page.Title = "Save"; page.Blocks.Add(Block.Empty_("Save not found", "That save is no longer in the history.", "Data → Saves here lists the ones that are.")); return; }
             page.Title = s.Name.Length > 0 ? s.Name : s.Club;
             page.Subtitle = SaveSummary(c.H, s);
             page.Blocks.Add(new Block
@@ -300,7 +300,7 @@ namespace FMMatchData.Core.Tracker
             add.Slot = "recordadd";
             page.Blocks.Add(add);
             // The club's own, kept across its saves — so no card here says "whole save".
-            if (entries.Count == 0) { RecordCard(page, Block.Note_($"{c.Club} Hall of Fame", "Empty — the app's Hall of Fame comes across with import.json, or add entries here."), "recordwide", "no entries"); return; }
+            if (entries.Count == 0) { RecordCard(page, Block.Empty_($"{c.Club} Hall of Fame", "Empty — the app's Hall of Fame comes across with import.json, or add entries here."), "recordwide", ""); return; }
             foreach (var g in entries.GroupBy(e => e.Category).OrderBy(g => g.Min(e => e.Sort)))
                 RecordCard(page, Block.Lines_(g.Key, g.OrderBy(e => e.Sort).Select(e => new Line
                 {

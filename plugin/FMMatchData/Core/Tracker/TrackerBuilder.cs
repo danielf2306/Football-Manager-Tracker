@@ -134,7 +134,7 @@ namespace FMMatchData.Core.Tracker
             var needsMatches = !(hasScreens && (page.Tab is "squad" or "tables" or "home" && page.View is not ("review" or "achievements")));
             if (all.Count == 0 && open == null && needsMatches && page.Tab != "data" && page.Tab != "allsaves" && !(page.Tab == "records" && page.View == "hof"))
             {
-                page.Blocks.Add(Block.Note_("No matches yet", "Play a match — it's recorded at the final whistle. Your history from the app comes in once from import.json (see the plugin's README)."));
+                page.Blocks.Add(Block.Empty_("No matches yet", "Play a match — it's recorded at the final whistle. Your history from the app comes in once from import.json (see the plugin's README)."));
                 return page;
             }
 
@@ -152,9 +152,9 @@ namespace FMMatchData.Core.Tracker
                     // Two scopes on one page: injuries are the save's (now), the table the selected season's.
                     var injured = InjuredBlock(h, saveKey, today)
                         // No open injury on record says nothing about fitness: only that no list read shows one.
-                        ?? Block.Note_("Out injured", h.Injuries.Any(i => i.SaveKey == saveKey)
-                            ? "No open injury on record. This list only knows what FM's Medical Centre showed when it was last read."
-                            : "No injury information yet — it comes from FM's Medical Centre once that screen has been read.");
+                        ?? (h.Injuries.Any(i => i.SaveKey == saveKey)
+                            ? Block.Note_("Out injured", "No open injury on record. This list only knows what FM's Medical Centre showed when it was last read.")
+                            : Block.Empty_("Out injured", "No injury information yet — it comes from FM's Medical Centre once that screen has been read."));
                     injured.Slot = "injured";
                     injured.Source = "Medical Centre · current save";
                     page.Blocks.Add(injured);
@@ -215,9 +215,16 @@ namespace FMMatchData.Core.Tracker
 
         // ── Matches ─────────────────────────────────────────────────────
 
+        /// <summary>The selected season has no match: the same words on every view that needs one.</summary>
+        private static Block NoSeasonMatches(string title) => Block.Empty_(title, "No matches this season yet.",
+            "Play one: it's recorded at the final whistle. An older match comes in when its report is opened in FM.");
+
+        /// <summary>Matches without their date: where a date comes from.</summary>
+        private const string DateFill = "A match takes its date from its report in FM. You can also type it on the match's own page here.";
+
         private static void MatchesTab(TrackerPage page, List<StoredMatch> ms)
         {
-            if (ms.Count == 0) { page.Blocks.Add(Block.Note_("Matches", "No matches this season yet.")); return; }
+            if (ms.Count == 0) { page.Blocks.Add(NoSeasonMatches("Matches")); return; }
             int N(string r) => ms.Count(m => ResultOf(m) == r);
             var b = new Block
             {
@@ -241,7 +248,8 @@ namespace FMMatchData.Core.Tracker
             return new MatchRow
             {
                 Id = m.Id,
-                Date = m.Date != null && DateTime.TryParseExact(m.Date.Length >= 10 ? m.Date.Substring(0, 10) : m.Date, "yyyy-MM-dd", Inv, DateTimeStyles.None, out var d) ? d.ToString("d MMM", Inv) : "—",
+                Date = DateTime.TryParseExact(m.Date is { Length: >= 10 } full ? full.Substring(0, 10) : m.Date, "yyyy-MM-dd", Inv, DateTimeStyles.None, out var d) ? d.ToString("d MMM", Inv) : "—",
+                Day = d != default ? d.ToString("ddd d", Inv) : "—",
                 Opponent = m.Opponent ?? "",
                 Competition = m.Competition ?? "",
                 Venue = m.Venue is "home" or "away" ? m.Venue : "neutral",
@@ -305,7 +313,7 @@ namespace FMMatchData.Core.Tracker
             }
             if (totals.Count == 0)
             {
-                var none = Block.Note_("Squad", squad == null
+                var none = Block.Empty_("Squad", squad == null
                     ? "No players this season yet — they come in with the first match, or open Squad → First Team in FM."
                     : $"No recorded appearances{(page.Season != null ? " in " + page.Season : " this season")} yet — players are listed here once a match of the season is recorded.");
                 none.Slot = "roster";
@@ -411,7 +419,7 @@ namespace FMMatchData.Core.Tracker
             Result("Heaviest defeat", all.Where(m => m.GoalsFor < m.GoalsAgainst).OrderByDescending(m => m.GoalsAgainst - m.GoalsFor).ThenByDescending(m => m.GoalsAgainst).FirstOrDefault(), "neg", true, "No match lost yet, so there is no heaviest defeat.");
             Result("Most goals in a match", all.Where(m => m.GoalsFor + m.GoalsAgainst > 0).OrderByDescending(m => m.GoalsFor + m.GoalsAgainst).FirstOrDefault(), null, false, "No match with a goal yet.");
             if (lines.Count > 0) RecordCard(page, Block.Lines_("Results", lines), "recordmain", "whole save", Sentences(string.Join(" ", none), "Each record opens its match."));
-            else RecordCard(page, Block.Note_("Results", string.Join(" ", none)), "recordmain", "whole save");
+            else RecordCard(page, Block.Empty_("Results", string.Join(" ", none)), "recordmain", "whole save");
 
             string Span(Run r) => $"{ShortDate(r.From)} – {ShortDate(r.To)}";
             var dated = all.Where(m => m.Date != null).ToList();
@@ -421,7 +429,7 @@ namespace FMMatchData.Core.Tracker
                     ("scoring", "Scoring in a row", "a match we scored in"), ("winless", "Games without a win", "a match we didn't win"),
                 }.Select(x => { var kind = RunKinds.First(k => k.Id == x.Item1); return (Id: x.Item1, Label: x.Item2, Of: x.Item3, Run: Longest(dated, kind.Keep), kind.Tone); }).ToList();
             var missing = runs.Where(r => r.Run.Length == 0).Select(r => r.Of).ToList();
-            if (dated.Count == 0) RecordCard(page, Block.Note_("Runs", "No match in this save has its date, so its runs aren't known."), "recordside", "whole save");
+            if (dated.Count == 0) RecordCard(page, Block.Empty_("Runs", "No match in this save has its date, so its runs aren't known.", DateFill), "recordside", "whole save");
             else RecordCard(page, Block.Lines_("Runs", runs.Where(r => r.Run.Length > 0).Select(r => new Line { Text = r.Label, Sub = Span(r.Run), Value = r.Run.Length.ToString(Inv), Tone = r.Tone, Open = $"run:save/{r.Id}/longest" })), "recordside", "whole save · dated matches",
                 Sentences(missing.Count > 0 ? $"Not here yet: {string.Join(", ", missing)}." : "", "A run opens the matches it counts."));
 
@@ -429,7 +437,7 @@ namespace FMMatchData.Core.Tracker
             void Top(string title, Func<PlayerTotals, int> by, bool apps, string why)
             {
                 var best = totals.Where(t => by(t) > 0).OrderByDescending(by).ThenBy(t => t.Name, StringComparer.Ordinal).Take(8).ToList();
-                RecordCard(page, best.Count == 0 ? Block.Note_(title, totals.Count == 0 ? "No match in this save has its players yet. They come with the match report." : why)
+                RecordCard(page, best.Count == 0 ? Block.Empty_(title, totals.Count == 0 ? "No match in this save has its players yet. They come with the match report." : why)
                     : Block.Lines_(title, best.Select(t => new Line { Text = t.Name, Value = by(t).ToString(Inv), Sub = apps ? $"{t.Apps} apps" : null, Open = "player:" + t.Name })), "recordlist", "whole save");
             }
             Top("All-time top scorers", t => t.Goals, true, "No player has a goal recorded in this save yet.");
@@ -458,7 +466,7 @@ namespace FMMatchData.Core.Tracker
                     Us = InProgress(c, season),
                 });
             }
-            if (bySeason.Count == 0) RecordCard(page, Block.Note_("Season by season", "No match in this save has its date, so its season isn't known."), "recordwide", "whole save");
+            if (bySeason.Count == 0) RecordCard(page, Block.Empty_("Season by season", "No match in this save has its date, so its season isn't known.", DateFill), "recordwide", "whole save");
             else RecordCard(page, seasons, "recordwide", "whole save", Sentences(StillPlaying(c, bySeason.Select(x => x.Season)), NoPlace(seasons, 6)));
         }
 
@@ -671,7 +679,7 @@ namespace FMMatchData.Core.Tracker
             page.Subtitle = full != null && full != name ? full : "";
             if (games.Count == 0)
             {
-                var none = Block.Note_("No matches", "He hasn't played a recorded match in this save yet.");
+                var none = Block.Empty_("No matches", "He hasn't played a recorded match in this save yet.", "His numbers come in with the first recorded match he plays in.");
                 none.Slot = "nomatches";
                 page.Blocks.Add(none);
                 return;
@@ -728,7 +736,7 @@ namespace FMMatchData.Core.Tracker
             page.Title = club;
             var met = all.Where(m => ClubKey.Same(m.Opponent, club)).ToList();
             page.Subtitle = met.Count > 0 ? $"{met.Count} meetings in this save" : "Not met in this save yet";
-            if (met.Count == 0) return;
+            if (met.Count == 0) { page.Blocks.Add(Block.Empty_("Meetings", "No recorded match against this club in this save yet.", "It fills with the first match you play against them.")); return; }
             var tiles = new Block { Kind = "tiles" };
             tiles.Tiles.Add(new Tile { Label = "Won", Value = met.Count(m => ResultOf(m) == "W").ToString(Inv), Tone = "pos" });
             tiles.Tiles.Add(new Tile { Label = "Drawn", Value = met.Count(m => ResultOf(m) == "D").ToString(Inv), Tone = "muted" });

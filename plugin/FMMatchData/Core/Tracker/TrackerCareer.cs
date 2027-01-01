@@ -39,7 +39,7 @@ namespace FMMatchData.Core.Tracker
         {
             page.Scope = EverySave(c);
             var all = Chrono(c.H.Matches);
-            if (all.Count == 0) { CareerCard(page, Block.Note_("All saves", "No matches in any save yet."), "careerwide"); return; }
+            if (all.Count == 0) { CareerCard(page, Block.Empty_("All saves", "No matches in any save yet.", "Play one: it's recorded at the final whistle. Your history from the app comes in once from import.json (see the plugin's README)."), "careerwide"); return; }
             switch (view)
             {
                 case "players": AllPlayersView(page, c, all, null); break;
@@ -118,7 +118,7 @@ namespace FMMatchData.Core.Tracker
             var wins = all.Where(m => ResultOf(m) == "W").OrderByDescending(m => m.GoalsFor - m.GoalsAgainst).ThenByDescending(m => m.GoalsFor).Take(5).ToList();
             CareerCard(page, wins.Count > 0
                 ? Block.Lines_("Biggest wins", wins.Select(m => AcrossMatch(m, new[] { SaveName(c, m.SaveKey), m.Competition, ShortDate(m.Date) }, "+" + (m.GoalsFor - m.GoalsAgainst), "pos")))
-                : Block.Note_("Biggest wins", "No win in any save yet."), "careerside");
+                : Block.Empty_("Biggest wins", "No win in any save yet.", "The first recorded win is listed here."), "careerside");
         }
 
         private static string InSaves(int n) => $"in {n} save{(n == 1 ? "" : "s")}";
@@ -148,7 +148,7 @@ namespace FMMatchData.Core.Tracker
             void Board(string title, IEnumerable<PlayerTotals> rows, Func<PlayerTotals, string> value, Func<PlayerTotals, string> sub, string empty, string source = "every save")
             {
                 var lines = rows.Take(10).Select(t => new Line { Text = t.Name, Sub = $"{sub(t)} · {InSaves(SavesOf(all, t).Count)}", Value = value(t), Open = "allplayer:" + t.Name }).ToList();
-                CareerCard(page, lines.Count > 0 ? Block.Lines_(title, lines) : Block.Note_(title, totals.Count == 0 ? "No match in any save has its players yet. They come with the match report." : empty), scorersOnly ? "careermain" : "careerlist", source);
+                CareerCard(page, lines.Count > 0 ? Block.Lines_(title, lines) : Block.Empty_(title, totals.Count == 0 ? "No match in any save has its players yet. They come with the match report." : empty), scorersOnly ? "careermain" : "careerlist", source);
             }
             Board("Top scorers — every save", totals.Where(t => t.Goals > 0).OrderByDescending(t => t.Goals).ThenBy(t => t.Apps), t => t.Goals.ToString(Inv), t => $"{t.Apps} apps · {t.Assists} assists",
                 "No player has a goal in any save yet.", "one player across saves");
@@ -157,7 +157,7 @@ namespace FMMatchData.Core.Tracker
                 "No player has an assist in any save yet.", "one player across saves");
             Board("Most appearances — every save", totals.OrderByDescending(t => t.Apps).ThenByDescending(t => t.Goals), t => t.Apps.ToString(Inv), t => $"{t.Goals} goals · {t.Assists} assists", "", "one player across saves");
             Board("Best average rating — 10+ rated matches", totals.Where(t => t.Avg != null && t.Rated >= 10).OrderByDescending(t => t.Avg), t => F2(t.Avg!.Value), t => $"{t.Rated} rated matches",
-                "Nobody has 10 rated matches yet.");
+                "Nobody has 10 rated matches yet. A match's ratings come with its report in FM.");
         }
 
         /// <summary>The saves a merged player appeared in.</summary>
@@ -187,7 +187,7 @@ namespace FMMatchData.Core.Tracker
             if (found.Count == 0)
             {
                 // With no players at all the leaderboards already say so.
-                if (q.Length > 0) CareerCard(page, Block.Note_("No player found", $"Nobody called \"{query}\" played in any save."), "careerwide");
+                if (q.Length > 0) CareerCard(page, Block.Filtered_("No player found", $"Nobody called \"{query}\" played in any save.", $"{totals.Count} player{(totals.Count == 1 ? "" : "s")} did. Search another name, or an empty box for everyone."), "careerwide");
                 return;
             }
             const int Max = 200;
@@ -212,7 +212,7 @@ namespace FMMatchData.Core.Tracker
             page.Title = name;
             page.Subtitle = "Every save";
             page.Scope = EverySave(c);
-            if (t == null) { CareerCard(page, Block.Note_(name, "No matches for him in any save."), "careerwide"); return; }
+            if (t == null) { CareerCard(page, Block.Empty_(name, "No recorded match for him in any save.", "His numbers come in with the first recorded match he plays in."), "careerwide"); return; }
             page.Blocks.Add(new Block
             {
                 Kind = "tiles",
@@ -283,7 +283,7 @@ namespace FMMatchData.Core.Tracker
             });
             if (groups.Count == 0)
             {
-                CareerCard(page, Block.Note_("Nations", "No player has a country yet. It is read from a player's profile in FM — open it once — or typed on his page here."), "careerwide");
+                CareerCard(page, Block.Empty_("Nations", "No player has a country yet. It is read from a player's profile in FM — open it once — or typed on his page here."), "careerwide");
                 return;
             }
             AtlasMap(page, people);
@@ -299,7 +299,7 @@ namespace FMMatchData.Core.Tracker
                     Value = $"{g.Count()} · {g.Sum(x => x.t.Apps)} apps · {g.Sum(x => x.t.Goals)} G", Open = "nation:" + g.Key,
                 };
             })), "careerwide");
-            if (unknown > 0) CareerCard(page, Block.Note_("Country not known", $"{unknown} player(s) have no country yet — Squad → By nation lists them for the save on screen."), "careerwide");
+            if (unknown > 0) CareerCard(page, Block.Empty_("Country not known", $"{unknown} player(s) have no country yet — Squad → By nation lists them for the save on screen."), "careerwide");
         }
 
         /// <summary>
@@ -375,7 +375,7 @@ namespace FMMatchData.Core.Tracker
             });
             if (first.Count > 0) CareerCard(page, Block.Lines_($"{first.Count} player{(first.Count == 1 ? "" : "s")}", first.Select(Row)), "careermain", "first passport · every save");
             if (second.Count > 0) CareerCard(page, Block.Lines_($"Second passport · {second.Count}", second.Select(Row)), first.Count > 0 ? "careerside" : "careermain", "every save");
-            if (first.Count + second.Count == 0) CareerCard(page, Block.Note_(nation, "No players from there."), "careerwide");
+            if (first.Count + second.Count == 0) CareerCard(page, Block.Empty_(nation, "No player of any save is known to come from there.", "A player's country is read from his profile in FM: open it once."), "careerwide");
         }
     }
 }

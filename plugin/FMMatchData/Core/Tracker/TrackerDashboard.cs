@@ -54,13 +54,17 @@ namespace FMMatchData.Core.Tracker
             var played = ms.Where(m => !Competitions.IsFriendly(m.Competition)).ToList();
             int w = played.Count(m => ResultOf(m) == "W"), d = played.Count(m => ResultOf(m) == "D"), l = played.Count(m => ResultOf(m) == "L");
             var tiles = new Block { Kind = "tiles" };
-            tiles.Tiles.Add(new Tile { Label = "Played", Value = played.Count.ToString(Inv) });
-            tiles.Tiles.Add(new Tile { Label = "Won", Value = w.ToString(Inv), Tone = "pos" });
-            tiles.Tiles.Add(new Tile { Label = "Drawn", Value = d.ToString(Inv), Tone = "muted" });
-            tiles.Tiles.Add(new Tile { Label = "Lost", Value = l.ToString(Inv), Tone = "neg" });
-            tiles.Tiles.Add(new Tile { Label = "Goals", Value = $"{played.Sum(m => m.GoalsFor)}–{played.Sum(m => m.GoalsAgainst)}" });
+            // No match played: nothing was won, drawn or scored 0–0 — the last-match card says it in words.
+            if (played.Count > 0)
+            {
+                tiles.Tiles.Add(new Tile { Label = "Played", Value = played.Count.ToString(Inv) });
+                tiles.Tiles.Add(new Tile { Label = "Won", Value = w.ToString(Inv), Tone = "pos" });
+                tiles.Tiles.Add(new Tile { Label = "Drawn", Value = d.ToString(Inv), Tone = "muted" });
+                tiles.Tiles.Add(new Tile { Label = "Lost", Value = l.ToString(Inv), Tone = "neg" });
+                tiles.Tiles.Add(new Tile { Label = "Goals", Value = $"{played.Sum(m => m.GoalsFor)}–{played.Sum(m => m.GoalsAgainst)}" });
+            }
             if (us != null) tiles.Tiles.Add(new Tile { Label = table!.Competition, Value = Standings.Ordinal(us.Position), Sub = $"{us.Points} pts", Tone = "gold" });
-            page.Blocks.Add(tiles);
+            if (tiles.Tiles.Count > 0) page.Blocks.Add(tiles);
             // 0.34.15 — the app's "Season so far" points: the league's (3 / 1 / 0) and Europe's apart.
             var pts = SeasonPoints(played, table?.Competition, us?.Points);
             if (pts.League != null || pts.Euro != null)
@@ -153,7 +157,7 @@ namespace FMMatchData.Core.Tracker
         /// <summary>The Dashboard's left card: the season's last match as a scoreboard, home first.</summary>
         private static MatchCard LastCard(StoredMatch? m, string club)
         {
-            if (m == null) return new MatchCard { Heading = "Last match", Empty = "No match played yet this season." };
+            if (m == null) return new MatchCard { Heading = "Last match", Empty = "No match played yet this season. Each one is recorded at its final whistle." };
             var home = m.Venue != "away";
             var result = ResultOf(m);
             // A level score settled by a shootout with a winner: said from OUR side. The shootout is stored
@@ -357,7 +361,7 @@ namespace FMMatchData.Core.Tracker
         /// <summary>The right card: the first upcoming fixture — nothing it doesn't name is made up.</summary>
         private static MatchCard NextCard(StoredFixture? f, string club, List<StoredMatch> all, StoredTable? table)
         {
-            if (f == null) return new MatchCard { Heading = "Next match", Empty = "No upcoming fixture read yet." };
+            if (f == null) return new MatchCard { Heading = "Next match", Empty = "No upcoming fixture read yet. It comes from FM's schedule, on screen or in the save." };
             var away = f.Venue == "away";
             var card = new MatchCard
             {
@@ -403,7 +407,7 @@ namespace FMMatchData.Core.Tracker
                     var known = people.ContainsKey("id:" + p.FmId) || people.Values.Any(t => NormName(t.Name) == NormName(p.Name));
                     if (!known) people["id:" + p.FmId] = new PlayerTotals { Name = p.Name, FmId = p.FmId > 0 && p.FmId <= int.MaxValue ? (int)p.FmId : null };
                 }
-            if (people.Count == 0) { page.Blocks.Add(Block.Note_("By nation", "No players yet — open Squad in FM, or play a match.")); return; }
+            if (people.Count == 0) { RecordCard(page, Block.Empty_("By nation", "No players yet — open Squad in FM, or play a match."), "secondwide", ""); return; }
 
             var rows = people.Values.Select(t => (t, profile: Profiles.View(c.H, c.SaveKey, t.Name, t.FmId))).ToList();
             var groups = rows.Where(r => !string.IsNullOrWhiteSpace(r.profile.Nation)).GroupBy(r => r.profile.Nation!.Trim(), StringComparer.OrdinalIgnoreCase)
@@ -413,6 +417,7 @@ namespace FMMatchData.Core.Tracker
             page.Blocks.Add(new Block
             {
                 Kind = "tiles",
+                Slot = "secondtiles",
                 Tiles =
                 {
                     new Tile { Label = "Players", Value = rows.Count.ToString(Inv) },
@@ -421,7 +426,7 @@ namespace FMMatchData.Core.Tracker
                 },
             });
             if (groups.Count > 0)
-                page.Blocks.Add(Block.Bars_("Players per nation", groups.Select(g => new Bar { Label = g.Key, Flag = g.Key, Value = g.Count().ToString(Inv), Fraction = g.Count() / (double)groups[0].Count() })));
+                RecordCard(page, Block.Bars_("Players per nation", groups.Select(g => new Bar { Label = g.Key, Flag = g.Key, Value = g.Count().ToString(Inv), Fraction = g.Count() / (double)groups[0].Count() })), "secondwide", $"{rows.Count - unknown.Count} of {Players(rows.Count)}");
 
             Line Row((PlayerTotals t, PlayerProfile profile) r) => new Line
             {
@@ -429,15 +434,14 @@ namespace FMMatchData.Core.Tracker
                 Sub = string.Join(" · ", new[] { r.profile.Position, r.profile.Shirt is int s ? "#" + s : null, r.profile.SecondNation != null ? "also " + r.profile.SecondNation : null }.Where(x => !string.IsNullOrEmpty(x))),
                 Value = r.t.Apps > 0 ? $"{r.t.Apps} apps · {r.t.Goals} G · {r.t.Assists} A" : "not played",
                 Tone = r.t.Apps > 0 ? null : "muted",
+                Flag = r.profile.Nation,
                 Open = "player:" + r.t.Name,
             };
             foreach (var g in groups)
-                page.Blocks.Add(new Block { Title = $"{g.Key} · {g.Count()}", Flag = g.Key, Lines = g.OrderByDescending(r => r.t.Apps).ThenBy(r => r.t.Name, StringComparer.Ordinal).Select(Row).ToList() });
+                RecordCard(page, new Block { Title = g.Key, Flag = g.Key, Lines = g.OrderByDescending(r => r.t.Apps).ThenBy(r => r.t.Name, StringComparer.Ordinal).Select(Row).ToList() }, "secondlist", Players(g.Count()));
             if (unknown.Count > 0)
-            {
-                page.Blocks.Add(Block.Lines_($"Nation not read yet · {unknown.Count}", unknown.OrderByDescending(r => r.t.Apps).ThenBy(r => r.t.Name, StringComparer.Ordinal).Select(Row)));
-                page.Blocks.Add(Block.Note_("", "A player's nation is read from his profile in FM: open it once and it is saved by itself. You can also type it on his page here."));
-            }
+                RecordCard(page, Block.Lines_("Nation not read yet", unknown.OrderByDescending(r => r.t.Apps).ThenBy(r => r.t.Name, StringComparer.Ordinal).Select(Row)), "secondwide", Players(unknown.Count),
+                    "A player's nation is read from his profile in FM: open it once and it is saved by itself. You can also type it on his page here.");
         }
     }
 }
