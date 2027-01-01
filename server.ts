@@ -11212,6 +11212,11 @@ async function fillFormationsFromManagers(): Promise<number> {
     await db.run(
       `UPDATE matches SET opponent_formation = ? WHERE id = ? AND (opponent_formation IS NULL OR opponent_formation = '')`, p.formation, p.id);
   }
+  if (plan.length > 0) {
+    // Each filled match clears its "Missing opponent formation" alert now, not at the daily tick.
+    const { sweepResolvedFormationPushes } = await import('./src/pushTriggers.js');
+    await sweepResolvedFormationPushes(db).catch((e: any) => console.warn('[formation fill] sweep failed:', e?.message));
+  }
   return plan.length;
 }
 
@@ -12500,6 +12505,11 @@ pluginRouter.post('/screens', async (req, res) => {
         else results.push(await importPlayerStatsScreen(target, screen, eventId));
       }
       else results.push(await importKnockoutScreen(target, screen, eventId));
+    }
+    // A report can bring the opposing manager in — his usual formation with him.
+    if (screens.some((s) => s.kind === 'match_report')) {
+      await fillManagersFromMeetings().catch((e) => console.warn('[plugin/screens] fillManagersFromMeetings failed:', e.message));
+      await fillFormationsFromManagers().catch((e) => console.warn('[plugin/screens] fillFormationsFromManagers failed:', e.message));
     }
     // A profile read that changed nothing pushes nothing — say so in the game,
     // or the key seems dead.
@@ -24380,11 +24390,7 @@ async function startServer() {
     const filled = await fillManagersFromMeetings();
     if (filled > 0) startupLog(`[startup] Gave ${filled} match(es) their opposing manager from the season's other meetings with the club`);
     const shaped = await fillFormationsFromManagers();
-    if (shaped > 0) {
-      startupLog(`[startup] Gave ${shaped} match(es) the formation their opposing manager uses most`);
-      const { sweepResolvedFormationPushes } = await import('./src/pushTriggers.js');
-      await sweepResolvedFormationPushes(db);
-    }
+    if (shaped > 0) startupLog(`[startup] Gave ${shaped} match(es) the formation their opposing manager uses most`);
   } catch (err) {
     console.warn('[startup] unifyManagerNames failed:', (err as Error)?.message);
   }

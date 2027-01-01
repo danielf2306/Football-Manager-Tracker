@@ -367,7 +367,10 @@ manager but no formation takes the one he used most in his other matches
 (`managerKey`, the latest on a tie; never learnt from a `manager_inferred`
 name). Fill-only, whichever path brought the manager (a report back-filling
 a whistle match, the save, the Tracker, the other meetings) — only the
-upload path did this before. Boot, uploads, plugin batches, match edits.
+upload path did this before. Boot, uploads, plugin batches, report screens
+(`/screens`), match edits; a fill clears the formation alert at once. The
+match sheet shows what an edit wrote until the refetch lands (`saved` in
+`MatchDetailSheet`) — an Edit opened before it sent the old empty formation back.
 
 ### Goal Scorer & Assister Recognition (OCR)
 
