@@ -201,8 +201,8 @@ public class TrackerTablesTests
         Assert.Equal(new[] { "174", "84", "44", "46" }, p.Blocks[0].Tiles.Select(t => t.Value));
         var combined = p.Blocks[1].Lines[0];
         Assert.Equal(("Real + your FM saves", "177 · W85 D45 L47"), (combined.Text, combined.Value));
-        var every = p.Blocks.Single(b => b.Title.StartsWith("Every save"));
-        Assert.Equal("Every save · 3 meetings · W1 D1 L1", every.Title);
+        var every = p.Blocks.Single(b => b.Title == "Every save");
+        Assert.Equal("3 meetings · W1 D1 L1", every.Source);
         Assert.Equal(2, every.Lines.Count);
     }
 

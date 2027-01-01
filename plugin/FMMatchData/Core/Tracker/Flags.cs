@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using FMMatchData.Core.Screens;
 
 namespace FMMatchData.Core.Tracker
@@ -32,9 +33,9 @@ namespace FMMatchData.Core.Tracker
                 foreach (var l in b.Lines)
                 {
                     l.Flag ??= NationOf(l.Open);
-                    if (l.Player != null) l.Player.Flag ??= NationOf("player:" + l.Player.Name);
+                    if (l.Player is { NotOurs: false }) l.Player.Flag ??= NationOf("player:" + l.Player.Name);
                     if (l.Players != null) foreach (var p in l.Players) p.Flag ??= NationOf("player:" + p.Name);
-                    if (l.SubPlayers != null) foreach (var p in l.SubPlayers) p.Flag ??= NationOf("allplayer:" + p.Name);
+                    if (l.SubPlayers != null) foreach (var p in l.SubPlayers.Where(p => !p.NotOurs)) p.Flag ??= NationOf("allplayer:" + p.Name);
                 }
                 foreach (var r in b.Rows)
                 {

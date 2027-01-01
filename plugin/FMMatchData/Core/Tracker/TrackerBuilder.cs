@@ -53,6 +53,31 @@ namespace FMMatchData.Core.Tracker
             Open = "match:" + m.Id,
         };
 
+        /// <summary>A match on an opened page (a club's, a manager's, a ground's): the row, and the opponent's crest before it.</summary>
+        internal static Line OpenedMatch(StoredMatch m) { var l = MatchLine(m); l.Clubs = ClubOf(m.Opponent, l.Text); return l; }
+
+        /// <summary>A player who isn't ours (a scorer against us).</summary>
+        internal static Named NotOurs(string name) => new() { Name = name, Text = name, NotOurs = true };
+
+        /// <summary>The record over these matches, as an opened page's figures.</summary>
+        private static Block RecordTiles(string title, List<StoredMatch> ms) => new()
+        {
+            Kind = "tiles",
+            Title = title,
+            Tiles =
+            {
+                new Tile { Label = "Won", Value = ms.Count(m => ResultOf(m) == "W").ToString(Inv), Tone = "pos" },
+                new Tile { Label = "Drawn", Value = ms.Count(m => ResultOf(m) == "D").ToString(Inv), Tone = "muted" },
+                new Tile { Label = "Lost", Value = ms.Count(m => ResultOf(m) == "L").ToString(Inv), Tone = "neg" },
+                new Tile { Label = "Goals", Value = $"{ms.Sum(m => m.GoalsFor)}–{ms.Sum(m => m.GoalsAgainst)}" },
+            },
+        };
+
+        /// <summary>"1 meeting", "3 meetings".</summary>
+        private static string Count(int n, string one, string? many = null) => $"{n} {(n == 1 ? one : many ?? one + "s")}";
+
+        private const string OpenedScope = "Whole save · recorded matches", OpenedList = "Newest first · opens the match report";
+
         /// <summary>One player across matches — keyed by FM id when the rows carry one, else by name.</summary>
         public sealed class PlayerTotals
         {
@@ -573,13 +598,14 @@ namespace FMMatchData.Core.Tracker
                     Sub = g.Assist != null ? "assist: " + g.Assist : null,
                     Tone = g.Missed ? "muted" : "pos",
                     Open = g.OwnGoal ? null : "player:" + g.Scorer,
+                    Player = g.OwnGoal ? NotOurs(g.Scorer) : new Named { Name = g.Scorer, Text = g.Scorer },
                 }));
             foreach (var g in m.TheirGoals ?? new List<StoredTheirGoal>())
-                moments.Add((g.Minute, new Line { Text = $"{g.Minute}'  {g.Scorer}{(g.Penalty ? " (pen)" : "")}", Sub = m.Opponent, SubClubs = ClubOf(m.Opponent, m.Opponent), Tone = "neg" }));
+                moments.Add((g.Minute, new Line { Text = $"{g.Minute}'  {g.Scorer}{(g.Penalty ? " (pen)" : "")}", Sub = m.Opponent, SubClubs = ClubOf(m.Opponent, m.Opponent), Player = NotOurs(g.Scorer), Tone = "neg" }));
             foreach (var p in m.Players.Where(p => p.Red > 0))
-                moments.Add((p.RedMinute ?? 999, new Line { Text = $"{(p.RedMinute != null ? p.RedMinute + "'  " : "")}{p.Name} — sent off", Tone = "neg" }));
+                moments.Add((p.RedMinute ?? 999, new Line { Text = $"{(p.RedMinute != null ? p.RedMinute + "'  " : "")}{p.Name} — sent off", Player = new Named { Name = p.Name, Text = p.Name }, Tone = "neg" }));
             if (moments.Count > 0) page.Blocks.Add(Block.Lines_("Key moments", moments.OrderBy(x => x.Minute).Select(x => x.Line)));
-            else if (m.TheirScorers.Count > 0) page.Blocks.Add(Block.Lines_("Their scorers", m.TheirScorers.Select(s => new Line { Text = s, Tone = "neg" })));
+            else if (m.TheirScorers.Count > 0) page.Blocks.Add(Block.Lines_("Their scorers", m.TheirScorers.Select(s => new Line { Text = s, Player = NotOurs(s), Tone = "neg" })));
 
             if (m.Players.Count > 0)
             {
@@ -736,19 +762,14 @@ namespace FMMatchData.Core.Tracker
             page.Detail = true;
             page.Title = club;
             var met = all.Where(m => ClubKey.Same(m.Opponent, club)).ToList();
-            page.Subtitle = met.Count > 0 ? $"{met.Count} meetings in this save" : "Not met in this save yet";
-            if (met.Count == 0) { page.Blocks.Add(Block.Empty_("Meetings", "No recorded match against this club in this save yet.", "It fills with the first match you play against them.")); return; }
-            var tiles = new Block { Kind = "tiles" };
-            tiles.Tiles.Add(new Tile { Label = "Won", Value = met.Count(m => ResultOf(m) == "W").ToString(Inv), Tone = "pos" });
-            tiles.Tiles.Add(new Tile { Label = "Drawn", Value = met.Count(m => ResultOf(m) == "D").ToString(Inv), Tone = "muted" });
-            tiles.Tiles.Add(new Tile { Label = "Lost", Value = met.Count(m => ResultOf(m) == "L").ToString(Inv), Tone = "neg" });
-            tiles.Tiles.Add(new Tile { Label = "Goals", Value = $"{met.Sum(m => m.GoalsFor)}–{met.Sum(m => m.GoalsAgainst)}" });
-            page.Blocks.Add(tiles);
-            page.Blocks.Add(Block.Lines_("Meetings", met.AsEnumerable().Reverse().Select(MatchLine)));
+            page.Subtitle = met.Count > 0 ? $"{Count(met.Count, "meeting")} in this save" : "Not met in this save yet";
+            if (met.Count == 0) { RecordCard(page, Block.Empty_("Meetings", "No recorded match against this club in this save yet.", "It fills with the first match you play against them."), "openmain", "this save"); return; }
+            RecordCard(page, RecordTiles("In this save", met), "opentiles", OpenedScope);
+            RecordCard(page, Block.Lines_("Meetings", met.AsEnumerable().Reverse().Select(OpenedMatch)), "openmain", OpenedList);
             var their = Scorers.Against(met);
-            if (their.Count > 0) page.Blocks.Add(Block.Lines_("Their scorers against us", their.Take(6).Select(s => new Line { Text = s.Name, Value = s.Goals.ToString(Inv), Tone = "neg" })));
+            if (their.Count > 0) RecordCard(page, Block.Lines_("Their scorers against us", their.Take(6).Select(s => new Line { Text = s.Name, Player = NotOurs(s.Name), Value = s.Goals.ToString(Inv), Tone = "neg" })), "openside", "goals in this save");
             var ours = Totals(met).Where(t => t.Goals + t.Assists > 0).OrderByDescending(t => t.Goals).ThenByDescending(t => t.Assists).Take(6).ToList();
-            if (ours.Count > 0) page.Blocks.Add(Block.Lines_("Our best against them", ours.Select(t => new Line { Text = t.Name, Sub = $"{t.Apps} apps", Value = $"{t.Goals} G · {t.Assists} A", Open = "player:" + t.Name })));
+            if (ours.Count > 0) RecordCard(page, Block.Lines_("Our best against them", ours.Select(t => new Line { Text = t.Name, Player = new Named { Name = t.Name, Text = t.Name }, Sub = $"{t.Apps} apps", Value = $"{t.Goals} G · {t.Assists} A", Open = "player:" + t.Name })), "openside", "this save");
         }
     }
 }

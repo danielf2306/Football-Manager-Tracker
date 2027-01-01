@@ -220,6 +220,10 @@ public class TrackerSaveViewTests
             Assert.Contains(lines, l => l.Text.StartsWith("5-2 vs Hapoel Ironi Kiryat Shmona") && l.Value == "new to us");
             var detail = FMMatchData.Core.Tracker.TrackerBuilder.Build(h, "s1", "Maccabi Haifa", null, "data", "savematch:2027-04-03|895", "2027-04-08", "fromsave");
             Assert.Equal("2-1 vs Maccabi Netanya", detail.Title);
+            // The page is cards, and the score stands under the clubs' names, home side first.
+            Assert.All(detail.Blocks, b => Assert.StartsWith("open", b.Slot));
+            var board = detail.Blocks[0].Cards[0];
+            Assert.Equal(board.Home == "Maccabi Haifa" ? "2 – 1" : "1 – 2", board.Score);
         }
         finally { SaveReader.Last = null; }
     }

@@ -761,7 +761,7 @@ public class TrackerTests
         Assert.Equal(new[] { "5", "7", "1" }, kani.Blocks[0].Tiles.Take(3).Select(t => t.Value));
         Assert.Equal(new[] { "2026/27", "2025/26" }, kani.Blocks.Single(b => b.Title == "By season").Rows.Select(r => r.Cells[0]));
         var celtic = Page(open: "club:Celtic");
-        Assert.Equal("1 meetings in this save", celtic.Subtitle);
+        Assert.Equal("1 meeting in this save", celtic.Subtitle);
         Assert.Equal(("Høgh", "2"), (celtic.Blocks.Single(b => b.Title == "Their scorers against us").Lines[0].Text, celtic.Blocks.Single(b => b.Title == "Their scorers against us").Lines[0].Value));
     }
 
@@ -963,13 +963,41 @@ public class TrackerTests
         var mine = h.Matches.Where(m => m.SaveKey == Save).ToList();
         var theirs = Open("match:" + mine[0].Id).Blocks.Single(b => b.Title == "Key moments").Lines.Single(l => l.Text.EndsWith("Them"));
         Assert.Equal(mine[0].Opponent, Assert.Single(theirs.SubClubs!).Name);
+        Assert.True(theirs.Player!.NotOurs);
 
         // A manager's clubs stand beside their crests, not in one line of text; his own club heads his page.
         var manager = Open("manager:R. Levy");
         Assert.Equal($"{mine.Count} meetings", manager.Subtitle);
+        Assert.All(manager.Blocks.Single(b => b.Title == "Meetings").Lines, l => Assert.StartsWith(Assert.Single(l.Clubs!).Name + " (", l.Text));
         Assert.Equal(mine.Select(m => m.Opponent).ToHashSet(), manager.SubClubs!.Select(x => x.Name).ToHashSet());
         Assert.Equal(mine.OrderBy(m => m.Date, StringComparer.Ordinal).Last().Opponent, manager.HeadClub);
         Assert.Equal(h.Saves.Single(s => s.Key == Save).Club, Open("save:" + Save).HeadClub);
+    }
+
+    /// <summary>The pages opened from a row are cards too: every block has its place, and a card says what it counts.</summary>
+    [Fact]
+    public void OpenedPagesAreCardsThatSayWhatTheyCount()
+    {
+        var h = Sample();
+        foreach (var m in h.Matches) { m.OpponentManager = "R. Levy"; m.Stadium = "Sammy Ofer"; m.Attendance = 30000; }
+        // A scorer of theirs with the name of one of our players is not our player.
+        h.Players.Add(new PlayerProfile { Name = "Kani", FmId = 1, Nation = "Brazil" });
+        h.Matches[0].TheirScorers.Add("Kani");
+        foreach (var open in new[] { "manager:R. Levy", "stadium:Sammy Ofer", "club:" + h.Matches[0].Opponent, "save:" + Save, "manager:Nobody", "stadium:Nowhere", "club:Real Nowhere", "save:gone" })
+        {
+            var page = TrackerBuilder.Build(h, Save, Club, null, "stats", open, "2026-09-12");
+            Assert.NotEmpty(page.Blocks);
+            Assert.All(page.Blocks, b => { Assert.StartsWith("open", b.Slot); Assert.False(string.IsNullOrEmpty(b.Source), open + " / " + b.Title); });
+        }
+        var theirs = TrackerBuilder.Build(h, Save, Club, null, "stats", "club:" + h.Matches[0].Opponent, "2026-09-12").Blocks.Single(b => b.Title == "Their scorers against us").Lines.Single(l => l.Text == "Kani").Player!;
+        Assert.Equal((true, (string?)null), (theirs.NotOurs, theirs.Flag));
+        // What the save's line under its name used to say stands in its facts.
+        var s = h.Saves.Single(x => x.Key == Save);
+        s.Closed = true; s.ClosedOn = "2027-06-03";
+        var about = TrackerBuilder.Build(h, Save, Club, null, "data", "save:" + Save, "2026-09-12").Blocks.Single(b => b.Slot == "openabout").Lines;
+        Assert.Equal(h.Matches.Count(m => m.SaveKey == Save).ToString(), about.Single(l => l.Text == "Matches").Value);
+        Assert.Equal(s.Club, about.Single(l => l.Text == "Club").ValueClub);
+        Assert.Equal("Closed Thu 3 Jun 2027", about.Single(l => l.Text == "State").Value);
     }
 
     [Fact]

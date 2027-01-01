@@ -2083,15 +2083,21 @@ insensitive key) — so the card, team page and report all find the meetings.
   and only an action the plugin already has goes in `Actions` (under the words,
   `StateBody`). A new view uses these, never an empty table, a bare heading or a
   0 / 0–0 for something that wasn't played
-  (`EveryEmptyViewSaysWhyAndNeverDrawsAnEmptyBlock` checks every section). The
-  opened club, manager, stadium, save and save-match pages still have the old
-  look. Checked offline only.
+  (`EveryEmptyViewSaysWhyAndNeverDrawsAnEmptyBlock` checks every section).
+  Checked offline only.
   0.42.0: the opened pages (player, match, club, manager, stadium, save, save match) draw a
   crest — else the club's colour dot — beside every club they name: `Line.Clubs` / `SubClubs`,
   `Line.ValueClub` (before the value: "Signed from", whose goal), `Column.Club`,
   `TrackerPage.SubClubs` (a manager's clubs) and `HeadClub` (whose crest heads the page).
   Every amount the Tracker shows is in €: Transfers' Spent / Received / Net add up the amounts
   its rows show (`Squads.ShownFee`), never the £ FM holds.
+  0.43.0 (drawing only, checked offline only): the opened club, manager, stadium, save and
+  save-match pages draw `TrackerWindow.OpenedPage` (`_page` = any block with an "open…" slot):
+  each record under its own heading and scope, then cards. Meetings / Matches here are the player
+  page's Last matches card; a save match has the report's score board and team numbers
+  (`ScoreBoard`, `TeamNumbers`, shared with `Report`). `Named.NotOurs` = another club's player:
+  never looked up among ours (a namesake would lend him his face and flag), drawn by his
+  initials. The Hall of Fame entry's form is the one opened page left in the old look.
 - **The Head to Head panel's cards** (FM Match Data 0.38.2, drawing only):
   `HeadToHead.cs` keeps the button, the screen checks and open / close;
   `HeadToHeadView.cs` draws, in the Tracker's plum, one card per

@@ -253,11 +253,14 @@ namespace FMMatchData.Core.Tracker
         {
             page.Detail = true;
             var s = c.H.Saves.FirstOrDefault(x => x.Key == key);
-            if (s == null) { page.Title = "Save"; page.Blocks.Add(Block.Empty_("Save not found", "That save is no longer in the history.", "Data → Saves here lists the ones that are.")); return; }
+            if (s == null) { page.Title = "Save"; RecordCard(page, Block.Empty_("Save not found", "That save is no longer in the history.", "Data → Saves here lists the ones that are."), "openmain", "this PC"); return; }
             page.Title = s.Name.Length > 0 ? s.Name : s.Club;
             page.HeadClub = s.Club;
-            page.Subtitle = SaveSummary(c.H, s);
-            page.Blocks.Add(new Block
+            var ms = c.H.Matches.Where(m => m.SaveKey == s.Key).ToList();
+            var last = ms.Select(m => m.Date).Where(d => d != null).OrderByDescending(d => d, StringComparer.Ordinal).FirstOrDefault();
+            string Day(string d) => DayDate(d) + " " + d.Substring(0, 4);
+            page.Subtitle = string.Join(" · ", new[] { s.GameVersion, s.Club }.Where(x => x.Length > 0));
+            RecordCard(page, new Block
             {
                 Kind = "edit",
                 Title = "Rename",
@@ -267,7 +270,14 @@ namespace FMMatchData.Core.Tracker
                     Act("Save name", "save.rename:" + s.Key, "pos"),
                     s.Closed ? Act("Reopen this save", "save.reopen:" + s.Key, "pos") : Act("Close this save", "save.close:" + s.Key, "neg"),
                 },
-            });
+            }, "openmain", "on this PC");
+            var facts = new List<Line>();
+            if (s.GameVersion.Length > 0) facts.Add(new Line { Text = "Game", Value = s.GameVersion });
+            if (s.Club.Length > 0) facts.Add(new Line { Text = "Club", Value = s.Club, ValueClub = s.Club });
+            facts.Add(new Line { Text = "Matches", Value = ms.Count.ToString(Inv) });
+            facts.Add(last != null ? new Line { Text = "Last match", Value = Day(last) } : new Line { Text = "Last match", Value = "none yet", Tone = "muted" });
+            facts.Add(new Line { Text = "State", Value = s.Closed ? "Closed" + (s.ClosedOn != null ? " " + Day(s.ClosedOn) : "") : "Open" });
+            RecordCard(page, Block.Lines_("About this save", facts), "openabout", "this save");
         }
 
         /// <summary>The edit form under a match.</summary>

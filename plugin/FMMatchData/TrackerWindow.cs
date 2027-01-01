@@ -86,6 +86,8 @@ namespace FMMatchData
         private static bool _data;
         /// <summary>Is the page one of the remaining views — By month, By nation, Transfers, Season review, Achievements — or only a state?</summary>
         private static bool _second;
+        /// <summary>An opened club, manager, stadium, save or match of the save file — drawn on the cards too (OpenedPage).</summary>
+        private static bool _page;
         /// <summary>
         /// Back to the same place in All matches (in memory only). _origin: the list a report was opened
         /// from, while that report (or a page opened on top of it) is shown. _restore: the same, once
@@ -489,7 +491,8 @@ namespace FMMatchData
             _second = !page.Detail && !(_matchList || _roster || _tables || _stats || _records || _career || _data)
                 && (page.Blocks.Any(b => b.Slot?.StartsWith("second", StringComparison.Ordinal) == true) || page.Blocks.Count > 0 && page.Blocks.All(b => b.State != null));
             var run = page.Blocks.FirstOrDefault(b => b.Kind == "runlist");
-            _dash = _matchList || report || run != null || _roster || _profile || _tables || _stats || _records || _career || _data || _second || (!page.Detail && page.Tab == "home" && page.View == Tabs.Views["home"][0].Id);
+            _page = page.Detail && page.Blocks.Any(b => b.Slot?.StartsWith("open", StringComparison.Ordinal) == true);
+            _dash = _page || _matchList || report || run != null || _roster || _profile || _tables || _stats || _records || _career || _data || _second || (!page.Detail && page.Tab == "home" && page.View == Tabs.Views["home"][0].Id);
             if (page.Detail) _picker = null;
 
             // Header: the club's crest and name (or what the page opened), the Save and Season selectors, Back / Close.
@@ -510,7 +513,7 @@ namespace FMMatchData
             GameUi.Grow(lead, 1); GameUi.Shrink(lead, 1);
             GameUi.Px(lead, "flexBasis", 200);
             // A player's page: a narrow window puts Save / Back / Close on a line of their own under his name.
-            if (_profile || _career && open != null || page.HeadClub != null) { GameUi.Enum(head, "flexWrap", "Wrap", 1); GameUi.Px(lead, "flexBasis", 260); GameUi.Px(lead, "minWidth", 0); }
+            if (_profile || _page || _career && open != null || page.HeadClub != null) { GameUi.Enum(head, "flexWrap", "Wrap", 1); GameUi.Px(lead, "flexBasis", 260); GameUi.Px(lead, "minWidth", 0); }
             var nation = open != null && open.StartsWith("nation:", StringComparison.Ordinal) ? open.Substring(7) : null;
             if (nation != null)
             {
@@ -690,6 +693,7 @@ namespace FMMatchData
             else if (_career) CareerPage(body, page, open);
             else if (_data) DataPage(body, page);
             else if (_second) SecondPage(body, page);
+            else if (_page) OpenedPage(body, page);
             else foreach (var b in page.Blocks) DrawBlock(body, b);
             // A return meant for another list (or a page without one) is dropped, never applied elsewhere.
             if (_restore != null && !_matchList && !_roster && !_second && run == null) { _restore = null; _returned = null; }
@@ -1361,14 +1365,9 @@ namespace FMMatchData
             return col;
         }
 
-        /// <summary>
-        /// A match report: its score header, then one section at a time — Overview (key moments and
-        /// the team stats side by side, stacking when narrow, and the player of the match strip),
-        /// Players, Advanced stats, Match facts — and the edit form behind a quieter button.
-        /// </summary>
-        private static void Report(object body, TrackerPage page, string open)
+        /// <summary>A match's score as the report heads it: what and when, then the home club, the score and the away club, each under its crest.</summary>
+        private static void ScoreBoard(object body, MatchCard head)
         {
-            var head = page.Blocks.First(b => b.Kind == "reporthead").Cards[0];
             var board = PlumCardEl();
             GameUi.Pad(board, 12, 16);
             GameUi.Px(board, "marginTop", 4);
@@ -1401,6 +1400,46 @@ namespace FMMatchData
             GameUi.Add(line, ReportClub(head.Away));
             GameUi.Add(board, line);
             GameUi.Add(body, board);
+        }
+
+        /// <summary>Both teams' numbers, each club's name and crest over its own column, home side first like the score.</summary>
+        private static void TeamNumbers(object card, MatchCard c)
+        {
+            // Whose numbers are whose: each club's name over its own column, home side first like the score.
+            var names = GameUi.El();
+            GameUi.Row(names); GameUi.SpaceBetween(names);
+            GameUi.Px(names, "marginTop", 6); GameUi.Px(names, "marginBottom", 2);
+            object Name(string club, bool right)
+            {
+                var t = Text(club, 12, Tones.Muted, true, "sitext label-sm");
+                GameUi.Wrap(t);
+                GameUi.Shrink(t, 1);
+                GameUi.Px(t, "maxWidth", 180);
+                if (right) GameUi.Enum(t, "unityTextAlign", "UnityEngine.TextAnchor", 5);
+                if (club.Length == 0 || ClubMark(club, 18) is not { } crest) return t;
+                // The crest keeps to the card's edge, over its own column.
+                var named = GameUi.El();
+                GameUi.Row(named); GameUi.Center(named);
+                GameUi.Shrink(named, 1);
+                GameUi.Px(crest, right ? "marginLeft" : "marginRight", 6);
+                if (right) { GameUi.Add(named, t); GameUi.Add(named, crest); } else { GameUi.Add(named, crest); GameUi.Add(named, t); }
+                return named;
+            }
+            GameUi.Add(names, Name(c.Home, false));
+            GameUi.Add(names, Name(c.Away, true));
+            GameUi.Add(card, names);
+            foreach (var st in c.Stats) GameUi.Add(card, StatLine(st));
+        }
+
+        /// <summary>
+        /// A match report: its score header, then one section at a time — Overview (key moments and
+        /// the team stats side by side, stacking when narrow, and the player of the match strip),
+        /// Players, Advanced stats, Match facts — and the edit form behind a quieter button.
+        /// </summary>
+        private static void Report(object body, TrackerPage page, string open)
+        {
+            var head = page.Blocks.First(b => b.Kind == "reporthead").Cards[0];
+            ScoreBoard(body, head);
 
             // The sections that have something, and the one shown (a section that went away falls back to the first).
             var groups = page.Blocks.Where(b => b.Group != null).Select(b => b.Group!).Distinct().ToList();
@@ -1458,31 +1497,7 @@ namespace FMMatchData
                 GameUi.Add(card, Text(b.Title, 16, Tones.Ink, true, "sitext thematic-lg content-no-wrap"));
                 if (b.Kind == "teamstats")
                 {
-                    var c = b.Cards[0];
-                    // Whose numbers are whose: each club's name over its own column, home side first like the score.
-                    var names = GameUi.El();
-                    GameUi.Row(names); GameUi.SpaceBetween(names);
-                    GameUi.Px(names, "marginTop", 6); GameUi.Px(names, "marginBottom", 2);
-                    object Name(string club, bool right)
-                    {
-                        var t = Text(club, 12, Tones.Muted, true, "sitext label-sm");
-                        GameUi.Wrap(t);
-                        GameUi.Shrink(t, 1);
-                        GameUi.Px(t, "maxWidth", 180);
-                        if (right) GameUi.Enum(t, "unityTextAlign", "UnityEngine.TextAnchor", 5);
-                        if (club.Length == 0 || ClubMark(club, 18) is not { } crest) return t;
-                        // The crest keeps to the card's edge, over its own column.
-                        var named = GameUi.El();
-                        GameUi.Row(named); GameUi.Center(named);
-                        GameUi.Shrink(named, 1);
-                        GameUi.Px(crest, right ? "marginLeft" : "marginRight", 6);
-                        if (right) { GameUi.Add(named, t); GameUi.Add(named, crest); } else { GameUi.Add(named, crest); GameUi.Add(named, t); }
-                        return named;
-                    }
-                    GameUi.Add(names, Name(c.Home, false));
-                    GameUi.Add(names, Name(c.Away, true));
-                    GameUi.Add(card, names);
-                    foreach (var st in c.Stats) GameUi.Add(card, StatLine(st));
+                    TeamNumbers(card, b.Cards[0]);
                 }
                 else
                 {
@@ -1641,7 +1656,7 @@ namespace FMMatchData
                 GameUi.Shrink(one, 1);
                 GameUi.Px(one, "minWidth", 0); GameUi.Px(one, "marginRight", 8);
                 GameUi.Px(one, "marginTop", 1); GameUi.Px(one, "marginBottom", 1);
-                if (players) GameUi.Add(one, PlayerMark(scope + who.Name, who.Name, who.Flag, size));
+                if (players) GameUi.Add(one, PlayerMark(who.NotOurs ? null : scope + who.Name, who.Name, who.Flag, size));
                 else
                 {
                     if (ClubMark(who.Name, size) is { } crest) { GameUi.Px(crest, "marginRight", 6); GameUi.Add(one, crest); }
@@ -2064,7 +2079,7 @@ namespace FMMatchData
                 else
                 {
                     if (faces) GameUi.Add(into, PlayerMark(l.Open, l.Text, l.Flag, 24));
-                    else if (l.Player != null) GameUi.Add(into, PlayerMark("player:" + l.Player.Name, l.Player.Text, l.Player.Flag, 24));
+                    else if (l.Player != null) GameUi.Add(into, PlayerMark(l.Player.NotOurs ? null : "player:" + l.Player.Name, l.Player.Text, l.Player.Flag, 24));
                     else if (l.Clubs?.Count == 1 && ClubMark(l.Clubs[0].Name, 24) is { } crest) { GameUi.Px(crest, "marginRight", 10); GameUi.Add(into, crest); }
                     else if (l.SubPlayers != null && FlagEl(l.Flag, 18) is { } country) GameUi.Add(into, country);
                     var left = GameUi.El();
@@ -2114,6 +2129,12 @@ namespace FMMatchData
                         var value = Text(l.Value!, 13, tone, l.Tone is "pos" or "neg" or "gold", "sitext label-md content-no-wrap");
                         GameUi.Px(value, "marginLeft", 10);
                         GameUi.Shrink(value, 0);
+                        if (l.ValueClub != null && ClubMark(l.ValueClub, 20) is { } whose)
+                        {
+                            GameUi.Px(whose, "marginLeft", 10);
+                            GameUi.Px(value, "marginLeft", 8);
+                            GameUi.Add(into, whose);
+                        }
                         GameUi.Add(into, value);
                     }
                 }
@@ -2145,7 +2166,7 @@ namespace FMMatchData
                 GameUi.Add(card, row);
             }
             // The Stats, Records, All saves, Data and remaining views' cards carry their own caption.
-            if ((b.Slot?.StartsWith("stat", StringComparison.Ordinal) == true || b.Slot?.StartsWith("record", StringComparison.Ordinal) == true || b.Slot?.StartsWith("career", StringComparison.Ordinal) == true || b.Slot?.StartsWith("data", StringComparison.Ordinal) == true || b.Slot?.StartsWith("second", StringComparison.Ordinal) == true) && b.Note.Length > 0)
+            if ((b.Slot?.StartsWith("stat", StringComparison.Ordinal) == true || b.Slot?.StartsWith("record", StringComparison.Ordinal) == true || b.Slot?.StartsWith("career", StringComparison.Ordinal) == true || b.Slot?.StartsWith("data", StringComparison.Ordinal) == true || b.Slot?.StartsWith("second", StringComparison.Ordinal) == true || b.Slot?.StartsWith("open", StringComparison.Ordinal) == true) && b.Note.Length > 0)
             {
                 var gap = GameUi.El();
                 GameUi.Px(gap, "height", 6);
@@ -2199,7 +2220,7 @@ namespace FMMatchData
             var card = PlumCardEl();
             GameUi.Px(card, "marginTop", 10);
             GameUi.Enum(card, "overflow", "Overflow", 1);
-            GameUi.Add(card, CardHead(b.Title, "Newest first · opens the match report"));
+            GameUi.Add(card, CardHead(b.Title, b.Source ?? "Newest first · opens the match report", b.Source != null));
             for (var n = 0; n < b.Lines.Count; n++)
             {
                 var l = b.Lines[n];
@@ -2371,6 +2392,48 @@ namespace FMMatchData
             foreach (var b in page.Blocks.Where(b => b.Slot is null))
                 DrawBlock(body, b);
             if (edit != null) DrawBlock(body, edit);
+        }
+
+        // ── An opened club, manager, stadium, save, and a match of the save file ──
+
+        /// <summary>
+        /// The pages opened from a row, as the player's page and the match report are: a score board (a match), each record under its
+        /// own name and scope, then the lists as cards — the side ones beside the main one, under it when the window is narrow.
+        /// </summary>
+        private static void OpenedPage(object body, TrackerPage page)
+        {
+            object Card(Block b)
+            {
+                if (b.Kind == "note") return MissingCard(b);
+                if (b.Kind == "table") return TableCard(b, _panelWidth - 44);
+                if (b.Kind is "teamstats" or "edit")
+                {
+                    var card = PlumCardEl();
+                    GameUi.Px(card, "marginTop", 10);
+                    GameUi.Add(card, CardHead(b.Title, b.Source, true));
+                    if (b.Kind == "edit") { EditForm(card, b); return card; }
+                    var inner = GameUi.El();
+                    GameUi.Pad(inner, 6, 14);
+                    GameUi.Px(inner, "paddingBottom", 12);
+                    TeamNumbers(inner, b.Cards[0]);
+                    GameUi.Add(card, inner);
+                    return card;
+                }
+                return b.Lines.Count > 0 && b.Lines.All(l => l.Open?.StartsWith("match:", StringComparison.Ordinal) == true) ? LastMatchesCard(b) : LinesCard(b, b.Title, b.Source, b.Slot == "openabout", true);
+            }
+            List<object> At(params string[] slots) => page.Blocks.Where(b => slots.Contains(b.Slot)).Select(Card).ToList();
+            foreach (var b in page.Blocks.Where(b => b.Slot == "openboard")) ScoreBoard(body, b.Cards[0]);
+            foreach (var card in At("opennote")) GameUi.Add(body, card);
+            var top = 4f;
+            foreach (var b in page.Blocks.Where(b => b.Slot == "opentiles"))
+            {
+                SectionHead(body, b.Title, b.Source, top);
+                TileStrip(body, b);
+                top = 18;
+            }
+            Columns(body, At("openmain"), At("openside", "openabout"));
+            foreach (var card in At("openwide")) GameUi.Add(body, card);
+            foreach (var b in page.Blocks.Where(b => b.Slot == null)) DrawBlock(body, b);
         }
 
         // ── Tables: League / Cup groups / Europe / Knockouts ────────────
@@ -3480,8 +3543,9 @@ namespace FMMatchData
                 GameUi.Row(lead); GameUi.Center(lead);
                 GameUi.Shrink(lead, 1);
                 if (visual.Color != null) { GameUi.BorderLeft(row, 3, GameUi.Hex(visual.Color)); GameUi.Px(row, "paddingLeft", 8); }
-                if ((Badge(visual, visual.Face != null ? 30 : 24) ?? Dot(visual.Color)) is { } badge) { GameUi.Px(badge, "marginRight", 10); GameUi.Add(lead, badge); }
-                if (FlagEl(l.Flag) is { } flag) GameUi.Add(lead, flag);
+                if (_dash && l.Player != null) GameUi.Add(lead, PlayerMark(l.Player.NotOurs ? null : "player:" + l.Player.Name, l.Player.Text, l.Player.Flag, 30));
+                else if ((Badge(visual, visual.Face != null ? 30 : 24) ?? Dot(visual.Color)) is { } badge) { GameUi.Px(badge, "marginRight", 10); GameUi.Add(lead, badge); }
+                if (!(_dash && l.Player != null) && FlagEl(l.Flag) is { } flag) GameUi.Add(lead, flag);
                 var left = GameUi.El();
                 GameUi.Shrink(left, 1);
                 var text = Text(l.Text, 14, l.Value == null && l.Tone != null ? Tones.Of(l.Tone) : Tones.Ink);
@@ -3580,23 +3644,27 @@ namespace FMMatchData
             EditForm(body, b);
         }
 
-        /// <summary>The form itself. In a Data card: each label over its box, so both have the card's width.</summary>
+        /// <summary>The form itself. In a card (Data, an opened save): each label over its box, so both have the card's width.</summary>
         private static void EditForm(object body, Block b)
         {
+            var stacked = _data || _page;
             var form = GameUi.El();
             GameUi.Pad(form, 10, 14);
             GameUi.Radius(form, 10);
-            GameUi.Bg(form, _career || _data ? PlumCard : CardBg);
-            if (_dash && !_data) GameUi.Border(form, 1, PlumLine);
+            GameUi.Bg(form, _career || stacked ? PlumCard : CardBg);
+            if (_dash && !stacked) GameUi.Border(form, 1, PlumLine);
             foreach (var f in b.Fields)
             {
                 var row = GameUi.El();
-                if (!_data) { GameUi.Row(row); GameUi.Center(row); }
-                GameUi.Px(row, "marginBottom", _data ? 10 : 6);
+                if (!stacked) { GameUi.Row(row); GameUi.Center(row); }
+                GameUi.Px(row, "marginBottom", stacked ? 10 : 6);
                 var label = GameUi.El();
-                if (_data) GameUi.Px(label, "marginBottom", 4);
+                if (stacked) GameUi.Px(label, "marginBottom", 4);
                 else GameUi.Px(label, "width", 220);
+                // A player's "Position (GK / RB / …)" is longer than its column: it takes a second line.
+                if (_profile) { GameUi.Shrink(label, 0); GameUi.Px(label, "paddingRight", 10); }
                 var labelText = Text(f.Label + (f.Options != null ? $" ({string.Join(" / ", f.Options)})" : ""), 13, Tones.Muted);
+                if (_profile) GameUi.Wrap(labelText);
                 _fontLabel = labelText;
                 GameUi.Add(label, labelText);
                 GameUi.Add(row, label);
@@ -3614,7 +3682,7 @@ namespace FMMatchData
                     GameUi.Add(form, row);
                     continue;
                 }
-                if (!_data) GameUi.Grow(input, 1);
+                if (!stacked) GameUi.Grow(input, 1);
                 GameUi.Add(row, input);
                 _inputs[f.Key] = input;
                 _restyleFrames = 4;
@@ -3908,7 +3976,8 @@ namespace FMMatchData
                 // Nor does a long player's name run into his club's crest.
                 if (named && c.Title == "Player") GameUi.Px(cell, "marginRight", Gap);
                 // A column that closed up needs no gap of its own (Cell gives one to a narrow "#").
-                if (c.Width > 0 && c.Width < 40 && !b.Columns.Contains(c)) GameUi.Px(cell, "marginRight", 0);
+                // (A shirt number beside a name keeps it: the match of the save file.)
+                if (c.Width > 0 && c.Width < 40 && !_page && !b.Columns.Contains(c)) GameUi.Px(cell, "marginRight", 0);
                 return cell;
             }
             var header = GameUi.El();

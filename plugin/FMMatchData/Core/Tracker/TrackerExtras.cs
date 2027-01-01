@@ -339,23 +339,13 @@ namespace FMMatchData.Core.Tracker
             page.Detail = true;
             page.Title = name;
             var met = all.Where(m => !string.IsNullOrEmpty(m.OpponentManager) && NormName(m.OpponentManager) == NormName(name)).ToList();
-            page.Subtitle = met.Count > 0 ? $"{met.Count} meetings" : "Not met in this save";
+            page.Subtitle = met.Count > 0 ? Count(met.Count, "meeting") : "Not met in this save";
             // His latest club's crest heads the page — ours beside his name would say he is our manager.
             if (met.Count > 0) page.HeadClub = met[^1].Opponent;
             if (met.Count > 0) page.SubClubs = met.Select(m => m.Opponent).Where(x => x.Length > 0).Distinct().Select(x => new Named { Name = x, Text = x }).ToList();
-            if (met.Count == 0) { page.Blocks.Add(Block.Empty_("Meetings", "No recorded match in this save names him as the opposing manager.", "A match's report in FM names its managers.")); return; }
-            page.Blocks.Add(new Block
-            {
-                Kind = "tiles",
-                Tiles =
-                {
-                    new Tile { Label = "Won", Value = met.Count(m => ResultOf(m) == "W").ToString(Inv), Tone = "pos" },
-                    new Tile { Label = "Drawn", Value = met.Count(m => ResultOf(m) == "D").ToString(Inv), Tone = "muted" },
-                    new Tile { Label = "Lost", Value = met.Count(m => ResultOf(m) == "L").ToString(Inv), Tone = "neg" },
-                    new Tile { Label = "Goals", Value = $"{met.Sum(m => m.GoalsFor)}–{met.Sum(m => m.GoalsAgainst)}" },
-                },
-            });
-            page.Blocks.Add(Block.Lines_("Meetings", met.AsEnumerable().Reverse().Select(MatchLine)));
+            if (met.Count == 0) { RecordCard(page, Block.Empty_("Meetings", "No recorded match in this save names him as the opposing manager.", "A match's report in FM names its managers."), "openmain", "this save"); return; }
+            RecordCard(page, RecordTiles("Against this manager", met), "opentiles", OpenedScope);
+            RecordCard(page, Block.Lines_("Meetings", met.AsEnumerable().Reverse().Select(OpenedMatch)), "openmain", OpenedList);
         }
 
         private static void StadiumPage(TrackerPage page, List<StoredMatch> all, string stadium)
@@ -363,26 +353,16 @@ namespace FMMatchData.Core.Tracker
             page.Detail = true;
             page.Title = stadium;
             var at = all.Where(m => m.Stadium != null && NormName(m.Stadium) == NormName(stadium)).ToList();
-            page.Subtitle = at.Count > 0 ? $"{at.Count} matches in this save" : "No match here in this save";
-            if (at.Count == 0) { page.Blocks.Add(Block.Empty_("Matches here", "No recorded match in this save names this ground.", "A match's ground comes from its Full-Time Report in FM.")); return; }
-            page.Blocks.Add(new Block
-            {
-                Kind = "tiles",
-                Tiles =
-                {
-                    new Tile { Label = "Won", Value = at.Count(m => ResultOf(m) == "W").ToString(Inv), Tone = "pos" },
-                    new Tile { Label = "Drawn", Value = at.Count(m => ResultOf(m) == "D").ToString(Inv), Tone = "muted" },
-                    new Tile { Label = "Lost", Value = at.Count(m => ResultOf(m) == "L").ToString(Inv), Tone = "neg" },
-                    new Tile { Label = "Goals", Value = $"{at.Sum(m => m.GoalsFor)}–{at.Sum(m => m.GoalsAgainst)}" },
-                },
-            });
+            page.Subtitle = at.Count > 0 ? $"{Count(at.Count, "match", "matches")} in this save" : "No match here in this save";
+            if (at.Count == 0) { RecordCard(page, Block.Empty_("Matches here", "No recorded match in this save names this ground.", "A match's ground comes from its Full-Time Report in FM."), "openmain", "this save"); return; }
+            RecordCard(page, RecordTiles("At this ground", at), "opentiles", OpenedScope);
             var att = at.Where(m => m.Attendance != null).ToList();
-            if (att.Count > 0) page.Blocks.Add(Block.Lines_("Crowds", new[]
+            if (att.Count > 0) RecordCard(page, Block.Lines_("Crowds", new[]
             {
                 new Line { Text = "Average attendance", Value = att.Average(m => m.Attendance!.Value).ToString("N0", Inv) },
                 new Line { Text = "Biggest crowd", Value = att.Max(m => m.Attendance!.Value).ToString("N0", Inv) },
-            }));
-            page.Blocks.Add(Block.Lines_("Matches here", at.AsEnumerable().Reverse().Select(MatchLine)));
+            }), "openside", att.Count == at.Count ? "every match here" : $"{att.Count} of {at.Count} matches name it");
+            RecordCard(page, Block.Lines_("Matches here", at.AsEnumerable().Reverse().Select(OpenedMatch)), "openmain", OpenedList);
         }
     }
 }

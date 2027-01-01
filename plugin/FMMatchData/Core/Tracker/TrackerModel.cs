@@ -42,6 +42,8 @@ namespace FMMatchData.Core.Tracker
         public string Text = "";
         /// <summary>A player's nation — its flag is drawn before the name.</summary>
         public string? Flag;
+        /// <summary>Another club's player: never looked up among ours, where a namesake would lend him his face and flag — his initials stand for his picture.</summary>
+        public bool NotOurs;
     }
 
     public sealed class Line
@@ -349,6 +351,8 @@ namespace FMMatchData.Core.Tracker
         /// The remaining views — Matches → By month, Squad → By nation / Transfers, Home → Season review / Achievements: "secondtiles" (the
         /// figures), "secondmonth" (Kind "month": Title = the month, Source = its own record, Matches = its matches — all months share one card),
         /// then cards — "secondmain" with "secondside" beside it, "secondlist" (two to a row) and "secondwide" (the page's width).
+        /// An opened club, manager, stadium, save or match of the save file: "openboard" (the score), "opennote" (why nothing of it is used),
+        /// "opentiles" (a record: Title = whose, Source = what it counts), then cards — "openmain" with "openside" / "openabout" (facts) beside it and "openwide".
         /// "datatiles" (the figures; Note = the read or sync they come from), "datanote" (a sentence), then "datamain" and "dataside" beside it.
         /// </summary>
         public string? Slot;

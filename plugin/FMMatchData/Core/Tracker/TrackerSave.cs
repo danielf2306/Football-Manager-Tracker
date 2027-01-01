@@ -119,43 +119,65 @@ namespace FMMatchData.Core.Tracker
             page.Detail = true;
             page.Title = $"{m.GoalsFor}-{m.GoalsAgainst} vs {m.Opponent}";
             page.HeadClub = m.Opponent;
-            page.Subtitle = string.Join(" · ", new[] { DayDate(m.Date), m.Venue == "home" ? "home" : "away", m.Competition, m.Stadium,
-                m.Attendance != null ? $"{m.Attendance:N0} crowd" : null, m.ExtraTime ? "after extra time" : null, "from the save — " + StatusLabel(cmp.Status) }.Where(x => !string.IsNullOrEmpty(x)));
+            // The board under it carries the day, the competition and the ground.
+            page.Subtitle = "from the save — " + StatusLabel(cmp.Status);
+            var home = m.Venue != "away";
+            var head = new MatchCard
+            {
+                Home = home ? c.Club : m.Opponent, Away = home ? m.Opponent : c.Club,
+                Score = home ? $"{m.GoalsFor} – {m.GoalsAgainst}" : $"{m.GoalsAgainst} – {m.GoalsFor}",
+                Decided = m.ExtraTime ? "after extra time" : null,
+            };
+            foreach (var x in new[] { m.Competition, DayDate(m.Date), m.Venue == "home" ? "home" : "away", m.Stadium, m.Attendance != null ? $"{m.Attendance:N0} crowd" : null })
+                if (!string.IsNullOrEmpty(x)) head.Meta.Add(x!);
+            page.Blocks.Add(new Block { Kind = "scoreboard", Slot = "openboard", Cards = { head } });
+            if (m.Problems.Count > 0) RecordCard(page, Block.Note_("Unsure", "The save's own numbers don't add up here, so nothing of this match is filled in: " + string.Join("; ", m.Problems)), "opennote", "the save");
             if (cmp.Differences.Count > 0)
-                page.Blocks.Add(Block.Lines_("Not like the stored match", cmp.Differences.Select(d => new Line { Text = d, Tone = "neg" })));
+                RecordCard(page, Block.Lines_("Not like the stored match", cmp.Differences.Select(d => new Line { Text = d, Tone = "neg" })), "openmain", "the save beside what the screens stored");
             if (cmp.WouldFill.Count > 0)
-                page.Blocks.Add(Block.Lines_("The save has, the stored match doesn't (Fill in from the save adds it)", cmp.WouldFill.Select(d => new Line { Text = d, Tone = "gold" })));
+                RecordCard(page, Block.Lines_("Only in the save", cmp.WouldFill.Select(d => new Line { Text = d, Tone = "gold" })), "openmain", "the stored match doesn't have it", m.Problems.Count > 0 ? "" : "Fill in from the save adds it.");
             if (m.Goals.Count > 0)
-                page.Blocks.Add(Block.Lines_("Goals", m.Goals.Select(g => new Line
+                RecordCard(page, Block.Lines_("Goals", m.Goals.Select(g => new Line
                 {
-                    Text = $"{g.Minute}'  {g.Scorer}{(g.Penalty ? " (pen)" : "")}",
-                    Sub = g.Assist != null ? "assist " + g.Assist : null,
+                    Text = $"{g.Scorer}{(g.Penalty ? " (pen)" : "")}  {g.Minute}'",
+                    Player = g.Ours ? new Named { Name = g.Scorer, Text = g.Scorer } : NotOurs(g.Scorer),
+                    SubPlayers = g.Assist != null ? new List<Named> { new() { Name = g.Assist, Text = "assist " + g.Assist, NotOurs = !g.Ours } } : null,
                     Value = g.Ours ? "us" : m.Opponent,
                     ValueClub = g.Ours ? c.Club : m.Opponent,
                     Tone = g.Ours ? "pos" : "muted",
-                })));
+                })), "openmain", "the save · by minute");
             if (m.Stats is { } s)
             {
-                var b = new Block { Kind = "table", Title = "Team numbers (the save)", Columns = { new Column { Title = "" }, new Column { Title = "Us", Width = 110, Numeric = true, Club = c.Club }, new Column { Title = m.Opponent, Width = 160, Numeric = true, Club = m.Opponent } } };
-                b.Rows.Add(new TableRowView { Cells = { "Possession", s.Possession + "%", (100 - s.Possession) + "%" } });
-                b.Rows.Add(new TableRowView { Cells = { "Shots", s.Shots.ToString(Ci), s.TheirShots.ToString(Ci) } });
-                b.Rows.Add(new TableRowView { Cells = { "Passes", $"{s.PassesCompleted}/{s.PassesAttempted}", $"{s.TheirPassesCompleted}/{s.TheirPassesAttempted}" } });
-                page.Blocks.Add(b);
+                CardStat Row(string label, int us, int them, string unit = "") => new()
+                {
+                    Label = label, Home = (home ? us : them).ToString(Ci) + unit, Away = (home ? them : us).ToString(Ci) + unit,
+                    HomeShare = us + them > 0 ? (double)(home ? us : them) / (us + them) : null,
+                };
+                var numbers = new MatchCard { Home = head.Home, Away = head.Away };
+                numbers.Stats.Add(Row("Possession", s.Possession, 100 - s.Possession, "%"));
+                numbers.Stats.Add(Row("Shots", s.Shots, s.TheirShots));
+                numbers.Stats.Add(Row("Passes completed", s.PassesCompleted, s.TheirPassesCompleted));
+                numbers.Stats.Add(Row("Passes attempted", s.PassesAttempted, s.TheirPassesAttempted));
+                RecordCard(page, new Block { Kind = "teamstats", Title = "Team numbers", Cards = { numbers } }, "openside", "the save");
             }
             if (m.Players.Count > 0)
             {
-                var t = new Block { Kind = "table", Title = "Our players (the save)", Columns = { new Column { Title = "#", Width = 40, Numeric = true }, new Column { Title = "Player" }, new Column { Title = "", Width = 90 }, new Column { Title = "Min", Width = 110, Numeric = true }, new Column { Title = "Stored", Width = 80, Numeric = true } } };
+                var t = new Block { Kind = "table", Title = "Our players", Columns = { new Column { Title = "#", Width = 32, Numeric = true }, new Column { Title = "Player" }, new Column { Title = "On / off", Width = 80, Numeric = true }, new Column { Title = "Played", Width = 64, Numeric = true }, new Column { Title = "Stored", Width = 64, Numeric = true } } };
                 var storedMatch = cmp.Stored;
                 foreach (var p in m.Players.OrderByDescending(p => p.Started).ThenByDescending(p => p.Minutes))
                 {
                     // When he came on / went off, and the minutes the screens stored — so a "minutes" difference can be judged.
-                    var when = p.Started ? (p.SubOff != null ? $"off {p.SubOff}'" : "") : p.SubOn != null ? $"on {p.SubOn}'" : "sub";
+                    var when = p.Red ? "sent off" : p.Started ? (p.SubOff != null ? $"off {p.SubOff}'" : "") : p.SubOn != null ? $"on {p.SubOn}'" : "sub";
+                    if (p.Red && !p.Started && p.SubOn != null) when = $"on {p.SubOn}' · red";
                     var sp = storedMatch?.Players.FirstOrDefault(x => x.FmId == p.FmId && p.FmId > 0) ?? storedMatch?.Players.FirstOrDefault(x => x.FmId == null && SaveCompare.SameName(x.Name, p.Name));
-                    t.Rows.Add(new TableRowView { Cells = { p.Shirt > 0 ? p.Shirt.ToString(Ci) : "", p.Name, when, p.Minutes.ToString(Ci) + (p.Red ? " (sent off)" : ""), sp?.Minutes?.ToString(Ci) ?? "" } });
+                    t.Rows.Add(new TableRowView
+                    {
+                        Cells = { p.Shirt > 0 ? p.Shirt.ToString(Ci) : "", p.Name, when, p.Minutes.ToString(Ci), sp?.Minutes?.ToString(Ci) ?? "" },
+                        FaceId = p.FmId, Flag = Profiles.View(c.H, c.SaveKey, p.Name, p.FmId)?.Nation,
+                    });
                 }
-                page.Blocks.Add(t);
+                RecordCard(page, t, "openwide", "minutes played in the save · minutes the screens stored");
             }
-            if (m.Problems.Count > 0) page.Blocks.Add(Block.Note_("Unsure", "The save's own numbers don't add up here, so nothing of this match is filled in: " + string.Join("; ", m.Problems)));
             return true;
         }
     }

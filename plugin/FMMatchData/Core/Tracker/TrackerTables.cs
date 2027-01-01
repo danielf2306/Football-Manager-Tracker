@@ -294,7 +294,9 @@ namespace FMMatchData.Core.Tracker
                 var tiles = new Block
                 {
                     Kind = "tiles",
-                    Title = "All-time · real world" + (card.Scope != null ? " · " + card.Scope : ""),
+                    Slot = "opentiles",
+                    Title = "All-time · real world",
+                    Source = card.Scope ?? "Real matches",
                     Tiles =
                     {
                         new Tile { Label = "Meetings", Value = card.Played.ToString(Inv), Sub = card.Goals != null ? "goals " + card.Goals : null },
@@ -317,21 +319,23 @@ namespace FMMatchData.Core.Tracker
                 if (card.FmWinPct != null) lines.Add(new Line { Text = "Your FM win rate", Value = card.FmWinPct + "%", Tone = card.FmWinPct > card.RealWinPct ? "pos" : card.FmWinPct < card.RealWinPct ? "neg" : null });
                 var asOf = string.Join(" · ", new[] { card.AsOf != null ? "as of " + card.AsOf : null, card.Confidence == "user" ? "your figures" : card.Confidence != null ? card.Confidence + " confidence" : null }.Where(x => x != null));
                 if (asOf.Length > 0) lines.Add(new Line { Text = asOf, Sub = card.Note, Tone = "muted" });
-                page.Blocks.Insert(1, Block.Lines_("", lines));
+                var real = Block.Lines_(card.Combined != null ? "Real world and your saves" : "Real world", lines);
+                real.Slot = "openside"; real.Source = card.Combined != null ? "every save" : "real matches";
+                page.Blocks.Insert(1, real);
             }
 
             if (every.Count > 0 && saves.Count > 1)
             {
                 var bySave = every.GroupBy(m => m.SaveKey).Select(g => (Save: saves.FirstOrDefault(s => s.Key == g.Key), Rec: Rec.Of(g))).Where(x => x.Save != null)
                     .OrderByDescending(x => x.Rec.Played).ToList();
-                page.Blocks.Add(Block.Lines_($"Every save · {rec.Played} meetings · W{rec.Wins} D{rec.Draws} L{rec.Losses}", bySave.Select(x => new Line
+                RecordCard(page, Block.Lines_("Every save", bySave.Select(x => new Line
                 {
                     Text = x.Save!.Name.Length > 0 ? x.Save.Name : x.Save.Club,
                     Clubs = ClubOf(x.Save.Club, x.Save.Club),
                     Sub = x.Save.GameVersion,
                     Value = $"W{x.Rec.Wins} D{x.Rec.Draws} L{x.Rec.Losses} · {x.Rec.GoalsFor}–{x.Rec.GoalsAgainst}",
                     Tone = x.Save.Key == c.SaveKey ? "gold" : null,
-                })));
+                })), "openside", $"{Count(rec.Played, "meeting")} · W{rec.Wins} D{rec.Draws} L{rec.Losses}");
             }
         }
 
