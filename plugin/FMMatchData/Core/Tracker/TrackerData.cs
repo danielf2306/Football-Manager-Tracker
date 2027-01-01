@@ -330,8 +330,9 @@ namespace FMMatchData.Core.Tracker
             var e = id == "new" ? null : c.H.HallOfFame.FirstOrDefault(x => x.Id == id);
             page.Title = e == null ? $"New Hall of Fame entry · {c.Club}" : (e.Player ?? e.Value ?? "Entry");
             page.Subtitle = e?.Category ?? "";
+            if (!string.IsNullOrEmpty(e?.Player)) page.HeadPlayer = new Named { Name = e!.Player!, Text = e.Player! };
             var categories = c.H.HallOfFame.Where(x => ClubKey.Same(x.Club, c.Club)).Select(x => x.Category).Distinct().ToList();
-            page.Blocks.Add(new Block
+            RecordCard(page, new Block
             {
                 Kind = "edit",
                 Title = e == null ? "Add" : "Edit",
@@ -346,7 +347,7 @@ namespace FMMatchData.Core.Tracker
                 Actions = e == null
                     ? new List<ActionButton> { Act("Add", "hof.save:new", "pos") }
                     : new List<ActionButton> { Act("Save", "hof.save:" + e.Id, "pos"), Act("Delete", "hof.delete:" + e.Id, "neg") },
-            });
+            }, "openmain", "the club's own, kept across its saves");
         }
     }
 

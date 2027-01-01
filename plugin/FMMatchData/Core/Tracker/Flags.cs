@@ -27,6 +27,7 @@ namespace FMMatchData.Core.Tracker
                 var nation = (across ? Profiles.Find(h, name, id) : Profiles.View(h, saveKey ?? "", name, id))?.Nation;
                 return cache[open] = string.IsNullOrWhiteSpace(nation) ? null : nation!.Trim();
             }
+            if (page.HeadPlayer != null) page.HeadPlayer.Flag ??= NationOf("player:" + page.HeadPlayer.Name);
             foreach (var b in page.Blocks)
             {
                 if (b.Flag != null) continue;

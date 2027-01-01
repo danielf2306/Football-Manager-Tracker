@@ -2097,7 +2097,8 @@ insensitive key) — so the card, team page and report all find the meetings.
   page's Last matches card; a save match has the report's score board and team numbers
   (`ScoreBoard`, `TeamNumbers`, shared with `Report`). `Named.NotOurs` = another club's player:
   never looked up among ours (a namesake would lend him his face and flag), drawn by his
-  initials. The Hall of Fame entry's form is the one opened page left in the old look.
+  initials. 0.44.0: the Hall of Fame entry's form is drawn there too (`TrackerPage.HeadPlayer` =
+  the man it names heads the window), so no page is left in the old look.
 - **The Head to Head panel's cards** (FM Match Data 0.38.2, drawing only):
   `HeadToHead.cs` keeps the button, the screen checks and open / close;
   `HeadToHeadView.cs` draws, in the Tracker's plum, one card per

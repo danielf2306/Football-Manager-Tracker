@@ -983,7 +983,8 @@ public class TrackerTests
         // A scorer of theirs with the name of one of our players is not our player.
         h.Players.Add(new PlayerProfile { Name = "Kani", FmId = 1, Nation = "Brazil" });
         h.Matches[0].TheirScorers.Add("Kani");
-        foreach (var open in new[] { "manager:R. Levy", "stadium:Sammy Ofer", "club:" + h.Matches[0].Opponent, "save:" + Save, "manager:Nobody", "stadium:Nowhere", "club:Real Nowhere", "save:gone" })
+        h.HallOfFame.Add(new HofEntry { Id = "h1", Club = Club, Category = "Legends", Player = "Kani", Value = "2023–2027", Shirt = 10 });
+        foreach (var open in new[] { "manager:R. Levy", "stadium:Sammy Ofer", "club:" + h.Matches[0].Opponent, "save:" + Save, "hof:new", "hof:h1", "manager:Nobody", "stadium:Nowhere", "club:Real Nowhere", "save:gone" })
         {
             var page = TrackerBuilder.Build(h, Save, Club, null, "stats", open, "2026-09-12");
             Assert.NotEmpty(page.Blocks);
@@ -991,6 +992,13 @@ public class TrackerTests
         }
         var theirs = TrackerBuilder.Build(h, Save, Club, null, "stats", "club:" + h.Matches[0].Opponent, "2026-09-12").Blocks.Single(b => b.Title == "Their scorers against us").Lines.Single(l => l.Text == "Kani").Player!;
         Assert.Equal((true, (string?)null), (theirs.NotOurs, theirs.Flag));
+        // A Hall of Fame entry: the same fields and buttons, the man it names beside his flag.
+        var entry = TrackerBuilder.Build(h, Save, Club, null, "records", "hof:h1", "2026-09-12");
+        Flags.Apply(entry, h, Save);
+        Assert.Equal(("Kani", "Brazil"), (entry.HeadPlayer!.Name, entry.HeadPlayer.Flag));
+        var form = Assert.Single(entry.Blocks);
+        Assert.Equal(new[] { ("category", "Legends"), ("player", "Kani"), ("value", "2023–2027"), ("detail", ""), ("shirt", "10") }, form.Fields.Select(f => (f.Key, f.Value)));
+        Assert.Equal(new[] { "hof.save:h1", "hof.delete:h1" }, form.Actions.Select(a => a.Action));
         // What the save's line under its name used to say stands in its facts.
         var s = h.Saves.Single(x => x.Key == Save);
         s.Closed = true; s.ClosedOn = "2027-06-03";

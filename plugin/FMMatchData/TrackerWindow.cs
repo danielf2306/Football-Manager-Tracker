@@ -513,7 +513,7 @@ namespace FMMatchData
             GameUi.Grow(lead, 1); GameUi.Shrink(lead, 1);
             GameUi.Px(lead, "flexBasis", 200);
             // A player's page: a narrow window puts Save / Back / Close on a line of their own under his name.
-            if (_profile || _page || _career && open != null || page.HeadClub != null) { GameUi.Enum(head, "flexWrap", "Wrap", 1); GameUi.Px(lead, "flexBasis", 260); GameUi.Px(lead, "minWidth", 0); }
+            if (_profile || _page || _career && open != null || page.HeadClub != null || report && _panelWidth < 700) { GameUi.Enum(head, "flexWrap", "Wrap", 1); GameUi.Px(lead, "flexBasis", 260); GameUi.Px(lead, "minWidth", 0); }
             var nation = open != null && open.StartsWith("nation:", StringComparison.Ordinal) ? open.Substring(7) : null;
             if (nation != null)
             {
@@ -525,6 +525,12 @@ namespace FMMatchData
                 // His picture when the PC has one, else his initials — never the club's crest in his place.
                 var who = Avatar(open, page.Title, 52);
                 GameUi.Px(who, "marginRight", 14);
+                GameUi.Add(lead, who);
+            }
+            else if (page.HeadPlayer != null)
+            {
+                var who = PlayerMark("player:" + page.HeadPlayer.Name, page.HeadPlayer.Text, page.HeadPlayer.Flag, 52);
+                GameUi.Px(who, "marginRight", 6);
                 GameUi.Add(lead, who);
             }
             else if ((Badge(headVisual, 52) ?? (page.HeadClub != null ? Dot(headVisual.Color) : null)) is { } headBadge) { GameUi.Px(headBadge, "marginRight", 14); GameUi.Shrink(headBadge, 0); GameUi.Add(lead, headBadge); }
@@ -3664,7 +3670,7 @@ namespace FMMatchData
                 // A player's "Position (GK / RB / …)" is longer than its column: it takes a second line.
                 if (_profile) { GameUi.Shrink(label, 0); GameUi.Px(label, "paddingRight", 10); }
                 var labelText = Text(f.Label + (f.Options != null ? $" ({string.Join(" / ", f.Options)})" : ""), 13, Tones.Muted);
-                if (_profile) GameUi.Wrap(labelText);
+                if (_profile || _page) GameUi.Wrap(labelText);
                 _fontLabel = labelText;
                 GameUi.Add(label, labelText);
                 GameUi.Add(row, label);

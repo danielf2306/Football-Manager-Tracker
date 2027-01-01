@@ -409,6 +409,8 @@ namespace FMMatchData.Core.Tracker
         public string? Club;
         /// <summary>The club an opened page's title names when it isn't the page itself (a save's club, a save match's opponent) — its crest heads the window instead.</summary>
         public string? HeadClub;
+        /// <summary>The player an opened page's title names when the page isn't his own (a Hall of Fame entry) — his picture heads the window instead.</summary>
+        public Named? HeadPlayer;
         /// <summary>The clubs an opened page is about (a manager's) — listed under its subtitle, each beside its crest.</summary>
         public List<Named>? SubClubs;
         /// <summary>The save's seasons, newest first ("2026/27").</summary>
