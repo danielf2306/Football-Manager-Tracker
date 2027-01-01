@@ -85,6 +85,7 @@ import { mergePlayerStats, sanitizePlayerStats, seasonPlayerStats, statTotals, t
 import { matchGaps, screensFor } from './src/matchCoverage.ts';
 import { seasonForDate } from './src/seasonForDate.ts';
 import { managerKey, managerRenames, managerSpelling } from './src/managerNames.ts';
+import { formationFillPlan, type FormationFillRow } from './src/formationFill.ts';
 import { breakChangeFix } from './src/breakChanges.ts';
 import { managerFillPlan, type ManagerFillRow } from './src/managerFill.ts';
 import { goalListPlan, withoutGonePlayers, incomingGoalsFitScore, parseKeptMatches, GOAL_SYNC_KEEP_KEY, type GlMatch, type GlRow, type GlGoal } from './src/goalListFix.ts';
@@ -7978,6 +7979,7 @@ app.put('/api/matches/:id', async (req, res) => {
     // The goal list decides each player's goals where it adds up to the score.
     await syncGoalsFromGoalLists({ matchId }).catch((e) => console.warn('[match edit] syncGoalsFromGoalLists failed:', e.message));
     await fillShotConversions({ matchId }).catch((e) => console.warn('[match edit] fillShotConversions failed:', e.message));
+    await fillFormationsFromManagers().catch((e) => console.warn('[match edit] fillFormationsFromManagers failed:', e.message));
     // Fire hat-trick push if this edit added a 3rd goal to any player.
     // Dedupe by event_key means a re-save can't spam.
     try {
@@ -10592,6 +10594,7 @@ const uploadStatsHandler = async (req: express.Request, res: express.Response) =
     // Background: propagate opponent_manager and opponent_formation (fire-and-forget)
     (async () => {
       await fillManagersFromMeetings(seasonId).catch((e) => console.warn('[upload] fillManagersFromMeetings failed:', e.message));
+      await fillFormationsFromManagers().catch((e) => console.warn('[upload] fillFormationsFromManagers failed:', e.message));
       await syncGoalsFromGoalLists({ seasonId }).catch((e) => console.warn('[upload] syncGoalsFromGoalLists failed:', e.message));
       await fillShotConversions({ seasonId }).catch((e) => console.warn('[upload] fillShotConversions failed:', e.message));
       for (const { matchId: insertedMatchId, data } of insertedMatchData) {
@@ -11064,6 +11067,7 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
   if (pending.length === 0) {
     const result = { matchesInserted: 0, enriched, duplicateMatches: [], milestones: [], ...(skipped.length ? { skipped } : {}) };
     await fillManagersFromMeetings().catch((e) => console.warn('[plugin] fillManagersFromMeetings failed:', e.message));
+    await fillFormationsFromManagers().catch((e) => console.warn('[plugin] fillFormationsFromManagers failed:', e.message));
     await syncGoalsFromGoalLists().catch((e) => console.warn('[plugin] syncGoalsFromGoalLists failed:', e.message));
     await fillShotConversions().catch((e) => console.warn('[plugin] fillShotConversions failed:', e.message));
     await finishPluginEvent(inboxId, 'done', result, null);
@@ -11132,6 +11136,7 @@ async function processPluginMatches(inboxId: number, seasonId: number, payload: 
     ...(skipped.length ? { skipped } : {}),
   };
   await fillManagersFromMeetings().catch((e) => console.warn('[plugin] fillManagersFromMeetings failed:', e.message));
+  await fillFormationsFromManagers().catch((e) => console.warn('[plugin] fillFormationsFromManagers failed:', e.message));
   await syncGoalsFromGoalLists().catch((e) => console.warn('[plugin] syncGoalsFromGoalLists failed:', e.message));
   await fillShotConversions().catch((e) => console.warn('[plugin] fillShotConversions failed:', e.message));
   await finishPluginEvent(inboxId, 'done', result, null);
@@ -11187,6 +11192,25 @@ async function fillManagersFromMeetings(seasonId?: number): Promise<number> {
     await db.run(
       `UPDATE matches SET opponent_manager = ?, manager_inferred = 1
        WHERE id = ? AND (opponent_manager IS NULL OR opponent_manager = '' OR manager_inferred = 1)`, p.manager, p.id);
+  }
+  return plan.length;
+}
+
+/** A match naming the opposing manager but no formation takes the one he
+ *  used most in his other matches (formationFillPlan, src/formationFill.ts)
+ *  — whichever path brought the manager in (a report back-filling a
+ *  whistle match, the save, the Tracker, the other meetings). Fill-only; one
+ *  read, writes only the matches it fills. Boot, uploads, plugin batches,
+ *  match edits. */
+async function fillFormationsFromManagers(): Promise<number> {
+  const rows = await db.all(
+    `SELECT id, match_date, opponent_manager, opponent_formation, manager_inferred FROM matches
+      WHERE opponent_manager IS NOT NULL AND opponent_manager != ''`,
+  ) as FormationFillRow[];
+  const plan = formationFillPlan(rows);
+  for (const p of plan) {
+    await db.run(
+      `UPDATE matches SET opponent_formation = ? WHERE id = ? AND (opponent_formation IS NULL OR opponent_formation = '')`, p.formation, p.id);
   }
   return plan.length;
 }
@@ -24355,6 +24379,12 @@ async function startServer() {
     if (unified > 0) startupLog(`[startup] Folded ${unified} match(es) onto one spelling of their opposing manager`);
     const filled = await fillManagersFromMeetings();
     if (filled > 0) startupLog(`[startup] Gave ${filled} match(es) their opposing manager from the season's other meetings with the club`);
+    const shaped = await fillFormationsFromManagers();
+    if (shaped > 0) {
+      startupLog(`[startup] Gave ${shaped} match(es) the formation their opposing manager uses most`);
+      const { sweepResolvedFormationPushes } = await import('./src/pushTriggers.js');
+      await sweepResolvedFormationPushes(db);
+    }
   } catch (err) {
     console.warn('[startup] unifyManagerNames failed:', (err as Error)?.message);
   }

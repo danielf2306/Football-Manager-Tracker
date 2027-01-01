@@ -25,6 +25,8 @@ export const COMPETITION_NAME_MAP: Record<string, string> = {
   'Gvia HaMedina': 'State Cup',
   'Gvia Ha-Medina': 'State Cup',
   'Gvia Ha Medina': 'State Cup',
+  // FM27's (sponsored) name for the State Cup, like "Ligat TOTO Winner".
+  'Gvia HaMedina Winner': 'State Cup',
   'Israel Cup': 'State Cup',
   'Israeli State Cup': 'State Cup',
   'Ligat HaAl': "Ligat Ha'Al",
