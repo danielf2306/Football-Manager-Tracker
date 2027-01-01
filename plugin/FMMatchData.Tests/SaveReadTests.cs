@@ -913,3 +913,29 @@ public class SaveScorersTests
         Assert.Equal(1, r.Rows.Single(x => x.Name == "A. Gomez").Goals);
     }
 }
+
+public class SaveClubIdsTests
+{
+    private static byte[] Hex(string s) => System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(s.Split(' ', System.StringSplitOptions.RemoveEmptyEntries), h => System.Convert.ToByte(h, 16)));
+
+    [Fact]
+    public void GroundsGiveEachClubsRowAndId()
+    {
+        // As play_fixture_manager holds them (the user's 2027/28 save): Roazhon Park → Rennes and
+        // Rennes B, Haifa International Stadium → Maccabi Haifa and Hapoel Haifa, Rajko Mitić
+        // (a newer club's id, tag 0b), and one row read with two ids — left out.
+        var b = Hex(
+            "52 6f 61 7a 68 6f 6e 03 02 dd 02 00 00 02 74 03 00 00 00 00 01 2b 02 00 00 74 03 00 00 00 " +
+            "03 02 59 06 00 00 02 d5 07 00 00 00 00 01 92 05 00 00 d5 07 00 00 00 0b 02 77 01 01 00 02 fa 2a ec 02 " +
+            "53 74 61 64 69 75 6d 03 02 7d 03 00 00 02 45 04 00 00 00 00 01 cb 02 00 00 45 04 00 00 00 " +
+            "03 02 da 90 00 00 02 db 7a 41 77 0b 00 01 70 05 00 00 a3 07 00 00 00 " +
+            "03 02 10 00 00 00 02 20 00 00 00 00 00 01 03 02 10 00 00 00 02 21 00 00 00 00 00 01");
+        var map = SaveClubIds.Of(b);
+        Assert.Equal(884, map[733]);
+        Assert.Equal(2005, map[1625]);
+        Assert.Equal(1093, map[893]);
+        Assert.Equal(0x77417adbL, map[37082]);
+        Assert.False(map.ContainsKey(16));
+        Assert.Equal(4, map.Count);
+    }
+}
