@@ -361,6 +361,13 @@ in server.ts runs before every write (match create / edit, upload-stats,
 plugin enrichment) and folds the stored variants onto it;
 `unifyManagerNames()` does the whole table on boot and after save / CSV
 imports. Rival derbies compare by `managerKey` too.
+**A manager's usual formation** (`src/formationFill.ts`,
+`fillFormationsFromManagers()` in server.ts): a match naming the opposing
+manager but no formation takes the one he used most in his other matches
+(`managerKey`, the latest on a tie; never learnt from a `manager_inferred`
+name). Fill-only, whichever path brought the manager (a report back-filling
+a whistle match, the save, the Tracker, the other meetings) — only the
+upload path did this before. Boot, uploads, plugin batches, match edits.
 
 ### Goal Scorer & Assister Recognition (OCR)
 
@@ -1913,6 +1920,8 @@ insensitive key) — so the card, team page and report all find the meetings.
   `…/items<n>/<k>/Event/{EventType 1001 = match, MatchVenueShort,
   TeamOpponent/AbbreviatedName (tooltip = club), Competition/ShortName}`) is
   read by `parseSchedule` / `ScheduleParser` (no result, no kick-off).
+- FM27's State Cup "Gvia HaMedina Winner" is the State Cup (`COMPETITION_NAME_MAP`, folded at boot by
+  `relabelFmCompetitionNames`; FM Match Data 0.40.1 carries the alias).
 - **One competition, one spelling** (FM Match Data 0.33.5): a name that
   differs from a known one only in case / accents / punctuation ("Ligat
   ha'Al") is filed under the app's (`canonicalCompetition`,
