@@ -118,6 +118,7 @@ namespace FMMatchData.Core.Tracker
             var cmp = SaveCompare.Compare(m, SaveCompare.Find(c.All, m));
             page.Detail = true;
             page.Title = $"{m.GoalsFor}-{m.GoalsAgainst} vs {m.Opponent}";
+            page.HeadClub = m.Opponent;
             page.Subtitle = string.Join(" · ", new[] { DayDate(m.Date), m.Venue == "home" ? "home" : "away", m.Competition, m.Stadium,
                 m.Attendance != null ? $"{m.Attendance:N0} crowd" : null, m.ExtraTime ? "after extra time" : null, "from the save — " + StatusLabel(cmp.Status) }.Where(x => !string.IsNullOrEmpty(x)));
             if (cmp.Differences.Count > 0)
@@ -130,11 +131,12 @@ namespace FMMatchData.Core.Tracker
                     Text = $"{g.Minute}'  {g.Scorer}{(g.Penalty ? " (pen)" : "")}",
                     Sub = g.Assist != null ? "assist " + g.Assist : null,
                     Value = g.Ours ? "us" : m.Opponent,
+                    ValueClub = g.Ours ? c.Club : m.Opponent,
                     Tone = g.Ours ? "pos" : "muted",
                 })));
             if (m.Stats is { } s)
             {
-                var b = new Block { Kind = "table", Title = "Team numbers (the save)", Columns = { new Column { Title = "" }, new Column { Title = "Us", Width = 110, Numeric = true }, new Column { Title = m.Opponent, Width = 160, Numeric = true } } };
+                var b = new Block { Kind = "table", Title = "Team numbers (the save)", Columns = { new Column { Title = "" }, new Column { Title = "Us", Width = 110, Numeric = true, Club = c.Club }, new Column { Title = m.Opponent, Width = 160, Numeric = true, Club = m.Opponent } } };
                 b.Rows.Add(new TableRowView { Cells = { "Possession", s.Possession + "%", (100 - s.Possession) + "%" } });
                 b.Rows.Add(new TableRowView { Cells = { "Shots", s.Shots.ToString(Ci), s.TheirShots.ToString(Ci) } });
                 b.Rows.Add(new TableRowView { Cells = { "Passes", $"{s.PassesCompleted}/{s.PassesAttempted}", $"{s.TheirPassesCompleted}/{s.TheirPassesAttempted}" } });

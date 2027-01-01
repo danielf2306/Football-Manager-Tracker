@@ -503,14 +503,14 @@ namespace FMMatchData
             if (page.Club != null) GameUi.BorderBottom(head, 3, GameUi.Hex(ClubColors.Of(page.Club)));
             else GameUi.BorderBottom(head, 1, PlumLine);
             // A match report carries its own score header, so the window's header stays the club's.
-            var headVisual = open != null && !report ? Data.Visual(open) : default;
+            var headVisual = !string.IsNullOrEmpty(page.HeadClub) ? Data.Visual(null, page.HeadClub) : open != null && !report ? Data.Visual(open) : default;
             if (!headVisual.Any && page.Club != null) headVisual = Data.Visual(null, page.Club);
             var lead = GameUi.El();
             GameUi.Row(lead); GameUi.Center(lead);
             GameUi.Grow(lead, 1); GameUi.Shrink(lead, 1);
             GameUi.Px(lead, "flexBasis", 200);
             // A player's page: a narrow window puts Save / Back / Close on a line of their own under his name.
-            if (_profile || _career && open != null) { GameUi.Enum(head, "flexWrap", "Wrap", 1); GameUi.Px(lead, "flexBasis", 260); GameUi.Px(lead, "minWidth", 0); }
+            if (_profile || _career && open != null || page.HeadClub != null) { GameUi.Enum(head, "flexWrap", "Wrap", 1); GameUi.Px(lead, "flexBasis", 260); GameUi.Px(lead, "minWidth", 0); }
             var nation = open != null && open.StartsWith("nation:", StringComparison.Ordinal) ? open.Substring(7) : null;
             if (nation != null)
             {
@@ -524,7 +524,7 @@ namespace FMMatchData
                 GameUi.Px(who, "marginRight", 14);
                 GameUi.Add(lead, who);
             }
-            else if (Badge(headVisual, 52) is { } headBadge) { GameUi.Px(headBadge, "marginRight", 14); GameUi.Shrink(headBadge, 0); GameUi.Add(lead, headBadge); }
+            else if ((Badge(headVisual, 52) ?? (page.HeadClub != null ? Dot(headVisual.Color) : null)) is { } headBadge) { GameUi.Px(headBadge, "marginRight", 14); GameUi.Shrink(headBadge, 0); GameUi.Add(lead, headBadge); }
             var titles = GameUi.El();
             GameUi.Shrink(titles, 1);
             // A long club name wraps instead of pushing Back / Close out of the window.
@@ -538,6 +538,7 @@ namespace FMMatchData
                 GameUi.Add(titles, under);
             }
             else GameUi.Add(titles, Text(page.Detail && !report && page.Subtitle.Length > 0 ? page.Subtitle : "FMMatchData Tracker", 12, Tones.Muted));
+            if (page.SubClubs?.Count > 0) GameUi.Add(titles, NamedRow(page.SubClubs, false, 14, 12, Tones.Muted, false));
             GameUi.Add(lead, titles);
             GameUi.Add(head, lead);
 
@@ -1469,7 +1470,14 @@ namespace FMMatchData
                         GameUi.Shrink(t, 1);
                         GameUi.Px(t, "maxWidth", 180);
                         if (right) GameUi.Enum(t, "unityTextAlign", "UnityEngine.TextAnchor", 5);
-                        return t;
+                        if (club.Length == 0 || ClubMark(club, 18) is not { } crest) return t;
+                        // The crest keeps to the card's edge, over its own column.
+                        var named = GameUi.El();
+                        GameUi.Row(named); GameUi.Center(named);
+                        GameUi.Shrink(named, 1);
+                        GameUi.Px(crest, right ? "marginLeft" : "marginRight", 6);
+                        if (right) { GameUi.Add(named, t); GameUi.Add(named, crest); } else { GameUi.Add(named, crest); GameUi.Add(named, t); }
+                        return named;
                     }
                     GameUi.Add(names, Name(c.Home, false));
                     GameUi.Add(names, Name(c.Away, true));
@@ -2046,6 +2054,7 @@ namespace FMMatchData
                     GameUi.Grow(value, 1); GameUi.Shrink(value, 1);
                     GameUi.Px(value, "flexBasis", 0);
                     if (FlagEl(l.Flag, 12) is { } flag) GameUi.Add(value, flag);
+                    if (l.ValueClub != null && ClubMark(l.ValueClub, 20) is { } from) { GameUi.Px(from, "marginRight", 8); GameUi.Add(value, from); }
                     var text = Text(l.Value ?? "", 13, tone, l.Tone != "muted", "sitext label-md");
                     GameUi.Wrap(text);
                     GameUi.Shrink(text, 1);
@@ -2199,6 +2208,7 @@ namespace FMMatchData
                 GameUi.Row(row); GameUi.Center(row);
                 GameUi.Pad(row, 8, 14);
                 if (n < b.Lines.Count - 1) GameUi.BorderBottom(row, 1, PlumLine);
+                if (l.Clubs?.Count == 1 && ClubMark(l.Clubs[0].Name, 24) is { } crest) { GameUi.Px(crest, "marginRight", 10); GameUi.Add(row, crest); }
                 var left = GameUi.El();
                 GameUi.Grow(left, 1); GameUi.Shrink(left, 1);
                 GameUi.Px(left, "flexBasis", 0);
@@ -3465,26 +3475,34 @@ namespace FMMatchData
                 GameUi.Row(row); GameUi.Center(row); GameUi.SpaceBetween(row);
                 GameUi.Pad(row, 7, 4);
                 GameUi.BorderBottom(row, 1, Divider);
-                var visual = Data.Visual(l.Open);
+                var visual = l.Clubs?.Count == 1 ? Data.Visual(null, l.Clubs[0].Name) : Data.Visual(l.Open);
                 var lead = GameUi.El();
                 GameUi.Row(lead); GameUi.Center(lead);
                 GameUi.Shrink(lead, 1);
                 if (visual.Color != null) { GameUi.BorderLeft(row, 3, GameUi.Hex(visual.Color)); GameUi.Px(row, "paddingLeft", 8); }
-                if (Badge(visual, visual.Face != null ? 30 : 24) is { } badge) { GameUi.Px(badge, "marginRight", 10); GameUi.Add(lead, badge); }
+                if ((Badge(visual, visual.Face != null ? 30 : 24) ?? Dot(visual.Color)) is { } badge) { GameUi.Px(badge, "marginRight", 10); GameUi.Add(lead, badge); }
                 if (FlagEl(l.Flag) is { } flag) GameUi.Add(lead, flag);
                 var left = GameUi.El();
                 GameUi.Shrink(left, 1);
                 var text = Text(l.Text, 14, l.Value == null && l.Tone != null ? Tones.Of(l.Tone) : Tones.Ink);
                 GameUi.Wrap(text);
                 GameUi.Add(left, text);
-                if (l.Sub != null) GameUi.Add(left, Text(l.Sub, 12, Tones.Muted));
+                if (l.SubClubs?.Count > 0) GameUi.Add(left, NamedRow(l.SubClubs, false, 16, 12, Tones.Muted, false));
+                else if (l.Sub != null) GameUi.Add(left, Text(l.Sub, 12, Tones.Muted));
                 GameUi.Add(lead, left);
                 GameUi.Add(row, lead);
                 if (l.Value != null)
                 {
                     var v = Text(l.Value, 14, l.Tone != null ? Tones.Of(l.Tone) : Tones.Ink, true, "sitext label-md content-no-wrap");
-                    GameUi.Px(v, "marginLeft", 12);
-                    GameUi.Add(row, v);
+                    if (l.ValueClub != null && ClubMark(l.ValueClub, 20) is { } whose)
+                    {
+                        var end = GameUi.El();
+                        GameUi.Row(end); GameUi.Center(end);
+                        GameUi.Px(end, "marginLeft", 12); GameUi.Px(v, "marginLeft", 8);
+                        GameUi.Add(end, whose); GameUi.Add(end, v);
+                        GameUi.Add(row, end);
+                    }
+                    else { GameUi.Px(v, "marginLeft", 12); GameUi.Add(row, v); }
                 }
                 if (l.Actions.Count > 0)
                 {
@@ -3911,7 +3929,7 @@ namespace FMMatchData
                     GameUi.Add(header, label);
                     continue;
                 }
-                GameUi.Add(header, Shown(Cell(c.Title, c, Tones.Muted, true, null, card && c.Width <= 0), c));
+                GameUi.Add(header, Shown(Cell(c.Title, c, Tones.Muted, true, c.Club != null ? ClubMark(c.Club, 18) : null, card && c.Width <= 0), c));
             }
             GameUi.Add(body, header);
             foreach (var r in b.Rows)

@@ -255,6 +255,7 @@ namespace FMMatchData.Core.Tracker
             var s = c.H.Saves.FirstOrDefault(x => x.Key == key);
             if (s == null) { page.Title = "Save"; page.Blocks.Add(Block.Empty_("Save not found", "That save is no longer in the history.", "Data → Saves here lists the ones that are.")); return; }
             page.Title = s.Name.Length > 0 ? s.Name : s.Club;
+            page.HeadClub = s.Club;
             page.Subtitle = SaveSummary(c.H, s);
             page.Blocks.Add(new Block
             {

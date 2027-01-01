@@ -2086,6 +2086,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   (`EveryEmptyViewSaysWhyAndNeverDrawsAnEmptyBlock` checks every section). The
   opened club, manager, stadium, save and save-match pages still have the old
   look. Checked offline only.
+  0.42.0: the opened pages (player, match, club, manager, stadium, save, save match) draw a
+  crest — else the club's colour dot — beside every club they name: `Line.Clubs` / `SubClubs`,
+  `Line.ValueClub` (before the value: "Signed from", whose goal), `Column.Club`,
+  `TrackerPage.SubClubs` (a manager's clubs) and `HeadClub` (whose crest heads the page).
   Every amount the Tracker shows is in €: Transfers' Spent / Received / Net add up the amounts
   its rows show (`Squads.ShownFee`), never the £ FM holds.
 - **The Head to Head panel's cards** (FM Match Data 0.38.2, drawing only):

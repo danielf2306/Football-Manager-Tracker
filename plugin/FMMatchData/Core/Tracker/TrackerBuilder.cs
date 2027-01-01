@@ -575,7 +575,7 @@ namespace FMMatchData.Core.Tracker
                     Open = g.OwnGoal ? null : "player:" + g.Scorer,
                 }));
             foreach (var g in m.TheirGoals ?? new List<StoredTheirGoal>())
-                moments.Add((g.Minute, new Line { Text = $"{g.Minute}'  {g.Scorer}{(g.Penalty ? " (pen)" : "")}", Sub = m.Opponent, Tone = "neg" }));
+                moments.Add((g.Minute, new Line { Text = $"{g.Minute}'  {g.Scorer}{(g.Penalty ? " (pen)" : "")}", Sub = m.Opponent, SubClubs = ClubOf(m.Opponent, m.Opponent), Tone = "neg" }));
             foreach (var p in m.Players.Where(p => p.Red > 0))
                 moments.Add((p.RedMinute ?? 999, new Line { Text = $"{(p.RedMinute != null ? p.RedMinute + "'  " : "")}{p.Name} — sent off", Tone = "neg" }));
             if (moments.Count > 0) page.Blocks.Add(Block.Lines_("Key moments", moments.OrderBy(x => x.Minute).Select(x => x.Line)));
@@ -716,6 +716,7 @@ namespace FMMatchData.Core.Tracker
             {
                 var p = m.Players.First(Mine);
                 var line = MatchLine(m);
+                line.Clubs = ClubOf(m.Opponent, line.Text);
                 var bits = new List<string>();
                 if (p.Goals > 0) bits.Add($"{p.Goals} G");
                 if (p.Assists > 0) bits.Add($"{p.Assists} A");

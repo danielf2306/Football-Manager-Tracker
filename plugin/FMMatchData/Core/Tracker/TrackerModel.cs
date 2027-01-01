@@ -62,6 +62,8 @@ namespace FMMatchData.Core.Tracker
         public List<Named>? Clubs;
         /// <summary>The clubs Sub lists — each drawn beside its crest.</summary>
         public List<Named>? SubClubs;
+        /// <summary>The club Value names ("Signed from", whose goal it was) — its crest stands before the value.</summary>
+        public string? ValueClub;
         /// <summary>Players named under Text (a country's most used) — each beside his picture and flag, looked up across every save; Sub follows them.</summary>
         public List<Named>? SubPlayers;
         /// <summary>The players Text names side by side (two names that may be one man) — each drawn beside his picture and flag, the buttons on a line of their own.</summary>
@@ -81,6 +83,8 @@ namespace FMMatchData.Core.Tracker
         public float Width;
         /// <summary>Right-aligned (numbers).</summary>
         public bool Numeric;
+        /// <summary>The club Title names — its crest is drawn before it.</summary>
+        public string? Club;
     }
 
     /// <summary>One bar of a bar list: a label, its value as text, and how full (0–1).</summary>
@@ -399,6 +403,10 @@ namespace FMMatchData.Core.Tracker
         public string? SaveKey;
         /// <summary>The save's club — its crest and colours head the window.</summary>
         public string? Club;
+        /// <summary>The club an opened page's title names when it isn't the page itself (a save's club, a save match's opponent) — its crest heads the window instead.</summary>
+        public string? HeadClub;
+        /// <summary>The clubs an opened page is about (a manager's) — listed under its subtitle, each beside its crest.</summary>
+        public List<Named>? SubClubs;
         /// <summary>The save's seasons, newest first ("2026/27").</summary>
         public List<string> Seasons = new();
         public string? Season;

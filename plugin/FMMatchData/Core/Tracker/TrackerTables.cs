@@ -327,6 +327,7 @@ namespace FMMatchData.Core.Tracker
                 page.Blocks.Add(Block.Lines_($"Every save · {rec.Played} meetings · W{rec.Wins} D{rec.Draws} L{rec.Losses}", bySave.Select(x => new Line
                 {
                     Text = x.Save!.Name.Length > 0 ? x.Save.Name : x.Save.Club,
+                    Clubs = ClubOf(x.Save.Club, x.Save.Club),
                     Sub = x.Save.GameVersion,
                     Value = $"W{x.Rec.Wins} D{x.Rec.Draws} L{x.Rec.Losses} · {x.Rec.GoalsFor}–{x.Rec.GoalsAgainst}",
                     Tone = x.Save.Key == c.SaveKey ? "gold" : null,
@@ -391,7 +392,7 @@ namespace FMMatchData.Core.Tracker
             var moves = TransfersOf(c.H, c.SaveKey, name, v.FmId);
             var signed = moves.LastOrDefault(t => t.Direction == "in");
             if (signed != null)
-                facts.Add(new Line { Text = signed.Loan ? "On loan from" : "Signed from", Value = string.Join(" · ", new[] { signed.Club ?? "?", MoveFee(signed), signed.Season }.Where(x => !string.IsNullOrEmpty(x))) });
+                facts.Add(new Line { Text = signed.Loan ? "On loan from" : "Signed from", ValueClub = signed.Club, Value = string.Join(" · ", new[] { signed.Club ?? "?", MoveFee(signed), signed.Season }.Where(x => !string.IsNullOrEmpty(x))) });
             if (moves.Count > 0)
             {
                 var transfers = Block.Lines_("Transfers", moves.AsEnumerable().Reverse().Select(t => new Line
@@ -400,6 +401,7 @@ namespace FMMatchData.Core.Tracker
                     Sub = string.Join(" · ", new[] { t.Season, ShortDate(t.Date) }.Where(x => !string.IsNullOrEmpty(x))),
                     Value = MoveFee(t), Tone = t.Direction == "in" ? "pos" : "muted",
                     Open = t.Club != null ? "club:" + t.Club : null,
+                    Clubs = ClubOf(t.Club ?? "", t.Club ?? ""),
                 }));
                 transfers.Slot = "transfers"; transfers.Source = "Transfer History";
                 page.Blocks.Add(transfers);

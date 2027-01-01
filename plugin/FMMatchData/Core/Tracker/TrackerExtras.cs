@@ -339,7 +339,10 @@ namespace FMMatchData.Core.Tracker
             page.Detail = true;
             page.Title = name;
             var met = all.Where(m => !string.IsNullOrEmpty(m.OpponentManager) && NormName(m.OpponentManager) == NormName(name)).ToList();
-            page.Subtitle = met.Count > 0 ? $"{met.Count} meetings · {string.Join(", ", met.Select(m => m.Opponent).Distinct())}" : "Not met in this save";
+            page.Subtitle = met.Count > 0 ? $"{met.Count} meetings" : "Not met in this save";
+            // His latest club's crest heads the page — ours beside his name would say he is our manager.
+            if (met.Count > 0) page.HeadClub = met[^1].Opponent;
+            if (met.Count > 0) page.SubClubs = met.Select(m => m.Opponent).Where(x => x.Length > 0).Distinct().Select(x => new Named { Name = x, Text = x }).ToList();
             if (met.Count == 0) { page.Blocks.Add(Block.Empty_("Meetings", "No recorded match in this save names him as the opposing manager.", "A match's report in FM names its managers.")); return; }
             page.Blocks.Add(new Block
             {

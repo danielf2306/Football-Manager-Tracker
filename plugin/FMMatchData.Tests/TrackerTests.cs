@@ -945,6 +945,34 @@ public class TrackerTests
     }
 
     [Fact]
+    public void OpenedPagesCarryTheClubBehindEveryClubName()
+    {
+        var h = Sample();
+        h.Squads[0].Players.Add(new StoredSquadPlayer { FmId = 2, Name = "Dor Lavi", Shirt = 8 });
+        h.Transfers.Add(new StoredTransfer { SaveKey = Save, Season = "2026/27", Direction = "in", Date = "2026-07-02", Name = "Dor Lavi", Club = "Hapoel Tel-Aviv", FeeText = "€500K", Type = "Bought" });
+        foreach (var m in h.Matches) { m.OpponentManager = "R. Levy"; m.TheirGoals = new() { new StoredTheirGoal { Scorer = "Them", Minute = 5 } }; }
+        TrackerPage Open(string open) => TrackerBuilder.Build(h, Save, Club, null, "squad", open, "2026-09-12", null);
+
+        var player = Open("player:Lavi");
+        var last = player.Blocks.Single(b => b.Slot == "last").Lines;
+        Assert.NotEmpty(last);
+        Assert.All(last, l => Assert.StartsWith(Assert.Single(l.Clubs!).Name + " (", l.Text));
+        Assert.Equal("Hapoel Tel-Aviv", player.Blocks.Single(b => b.Slot == "about").Lines.Single(l => l.Text == "Signed from").ValueClub);
+        Assert.Equal("Hapoel Tel-Aviv", Assert.Single(player.Blocks.Single(b => b.Slot == "transfers").Lines.Single().Clubs!).Name);
+
+        var mine = h.Matches.Where(m => m.SaveKey == Save).ToList();
+        var theirs = Open("match:" + mine[0].Id).Blocks.Single(b => b.Title == "Key moments").Lines.Single(l => l.Text.EndsWith("Them"));
+        Assert.Equal(mine[0].Opponent, Assert.Single(theirs.SubClubs!).Name);
+
+        // A manager's clubs stand beside their crests, not in one line of text; his own club heads his page.
+        var manager = Open("manager:R. Levy");
+        Assert.Equal($"{mine.Count} meetings", manager.Subtitle);
+        Assert.Equal(mine.Select(m => m.Opponent).ToHashSet(), manager.SubClubs!.Select(x => x.Name).ToHashSet());
+        Assert.Equal(mine.OrderBy(m => m.Date, StringComparer.Ordinal).Last().Opponent, manager.HeadClub);
+        Assert.Equal(h.Saves.Single(s => s.Key == Save).Club, Open("save:" + Save).HeadClub);
+    }
+
+    [Fact]
     public void TransferTotalsAreInEurosAndAddUpToTheRows()
     {
         var h = Sample();
