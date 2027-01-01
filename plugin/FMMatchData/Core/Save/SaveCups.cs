@@ -21,7 +21,8 @@ namespace FMMatchData.Core.Save
     /// stage is named by the match frames of its fixtures (SaveLeague.Heads — the competition FM
     /// names), else by our own stored match that day. Per domestic cup / UEFA competition:
     ///  · knockout rounds — a stage where every club meets one opponent; stages of one competition
-    ///    within 3 days are one round (FM gives semi-finals played the same day stages of their own).
+    ///    with no club in common, within two weeks, are one round (FM gives each semi-final a stage).
+    ///    A domestic cup counts only when the club plays in it.
     ///    A domestic round is keyed by its number of ties (CupRoundKey: 16 → r32 … 1 → final); a UEFA
     ///    one is named by its place among the competition's spring rounds (Feb–June only).
     ///  · cup groups (domestic cups) — a stage where clubs meet several opponents: each set of clubs
@@ -57,6 +58,8 @@ namespace FMMatchData.Core.Save
             foreach (var byComp in stages.GroupBy(s => Competitions.Uefa(s.Comp) ?? Competitions.Normalize(s.Comp)))
             {
                 var uefa = Competitions.Uefa(byComp.First().Comp) != null;
+                // A domestic cup only when the club plays in it (0.40.0 — the log listed every country's cup).
+                if (!uefa && !byComp.Any(s => s.Fx.Any(f => f.HomeRow == clubRow || f.AwayRow == clubRow))) continue;
                 var fmName = byComp.GroupBy(s => s.Comp).OrderByDescending(x => x.Sum(s => s.Fx.Count)).First().Key;
                 var knockout = new List<List<SaveFixture>>();
                 var groupStages = new List<List<SaveFixture>>();
@@ -71,7 +74,9 @@ namespace FMMatchData.Core.Save
                 foreach (var st in knockout.OrderBy(x => x[0].Date, StringComparer.Ordinal))
                 {
                     var last = rounds.LastOrDefault();
-                    var near = last != null && Days(last[0].Date, st[0].Date) <= 3 && KnockoutShaped(last.Concat(st).ToList());
+                    // One round: stages with none of the last round's clubs, within two weeks of it (0.40.0 — the
+                    // Toto Cup's semi-finals were played days apart, two stages of one tie each, both kept as "the final").
+                    var near = last != null && Days(last[^1].Date, st[0].Date) <= 14 && !Clubs(last).Overlaps(Clubs(st)) && KnockoutShaped(last.Concat(st).ToList());
                     // Two legs FM keeps as two stages: the same pairs again, within three weeks.
                     var secondLeg = last != null && Days(last[^1].Date, st[0].Date) <= 21 && Pairs(last).SetEquals(Pairs(st)) && Pairs(last).Count == last.Count && KnockoutShaped(last.Concat(st).ToList());
                     if (near || secondLeg) last!.AddRange(st);
@@ -98,6 +103,8 @@ namespace FMMatchData.Core.Save
                     if (bad != null) { res.Notes.Add($"{fmName} round of {r[0].Date}: our tie isn't our stored score — skipped"); continue; }
                     built.Add((r, ties));
                 }
+                // A domestic cup has one final: of several one-tie rounds only the last is it.
+                if (!uefa) built = built.Where((b, i) => b.Ties.Count != 1 || !built.Skip(i + 1).Any(x => x.Ties.Count == 1)).ToList();
                 for (int i = 0; i < built.Count; i++)
                 {
                     var stage = uefa ? UefaStage(built[i].Ties.Count, built.Skip(i + 1).Any(b => b.Ties.Count == 8)) : null;
@@ -184,6 +191,8 @@ namespace FMMatchData.Core.Save
             1 => "Final",
             _ => null,
         };
+
+        private static HashSet<int> Clubs(List<SaveFixture> fx) => fx.SelectMany(f => new[] { f.HomeRow, f.AwayRow }).ToHashSet();
 
         private static HashSet<(int, int)> Pairs(List<SaveFixture> fx) =>
             fx.Select(f => (Math.Min(f.HomeRow, f.AwayRow), Math.Max(f.HomeRow, f.AwayRow))).ToHashSet();

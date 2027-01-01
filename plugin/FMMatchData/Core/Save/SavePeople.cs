@@ -14,6 +14,8 @@ namespace FMMatchData.Core.Save
         public string? BirthDate;
         /// <summary>The nation's database row (every Israeli 149 in the user's save), named from the profiles read on screen.</summary>
         public int Nation;
+        /// <summary>The contract (0.40.0, SaveContracts), when the record carries one.</summary>
+        public SaveContract? Contract;
     }
 
     /// <summary>
@@ -92,7 +94,7 @@ namespace FMMatchData.Core.Save
             var known = SaveFill.KnownNames(h.Matches.Where(m => m.SaveKey == saveKey));
             var squad = h.Squads.FirstOrDefault(q => q.SaveKey == saveKey);
             var changed = new List<PlayerProfile>();
-            int dates = 0, names = 0, nats = 0, unnamed = 0;
+            int dates = 0, names = 0, nats = 0, contracts = 0, unnamed = 0;
             foreach (var p in list)
             {
                 var prof = h.Players.FirstOrDefault(x => x.FmId == p.FmId);
@@ -110,12 +112,21 @@ namespace FMMatchData.Core.Save
                 if (string.IsNullOrEmpty(prof.BirthDate) && p.BirthDate != null) { prof.BirthDate = p.BirthDate; dates++; any = true; }
                 if (string.IsNullOrEmpty(prof.FullName) && p.FullName != null) { prof.FullName = p.FullName; names++; any = true; }
                 if (string.IsNullOrEmpty(prof.Nation) && nations.TryGetValue(p.Nation, out var nat)) { prof.Nation = nat; nats++; any = true; }
+                // The contract is the game's own, current state: the save's is written over an older one.
+                if (p.Contract != null)
+                {
+                    var end = SaveContracts.Shown(p.Contract.End);
+                    var wage = SaveContracts.WageText(p.Contract.WeeklyPounds, Squads.FeeRate);
+                    if (end != null && prof.ContractEnd != end) { prof.ContractEnd = end; contracts++; any = true; }
+                    if (wage != null && prof.Wage != wage) { prof.Wage = wage; any = true; }
+                    if (p.Contract.Start != null && prof.ContractStart != p.Contract.Start) { prof.ContractStart = p.Contract.Start; any = true; }
+                }
                 if (any) changed.Add(prof);
             }
             var tail = unnamed > 0 ? $", {unnamed} with no name yet" : "";
             if (changed.Count == 0) { r.Log = $"players: {list.Count} read from the save, nothing to fill{tail}"; return (r, changed); }
             r.Status = "done";
-            r.Log = $"players: {changed.Count} filled from the save ({dates} birth dates, {names} full names, {nats} nations){tail}";
+            r.Log = $"players: {changed.Count} filled from the save ({dates} birth dates, {names} full names, {nats} nations, {contracts} contracts){tail}";
             if (dates > 0)
             {
                 var title = dates == 1 ? "1 birth date from the save" : $"{dates} birth dates from the save";

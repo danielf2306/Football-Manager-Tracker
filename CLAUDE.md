@@ -1725,6 +1725,24 @@ insensitive key) — so the card, team page and report all find the meetings.
   on Home under the league table (`LeagueScorersCard`, hidden until one arrived).
   Unverified on a full save: whether match_stats_cfg keeps a frame for every league match
   (goals of a match with no frame count as unnamed).
+  **Contracts from the save** (FM Match Data 0.40.0, `Core/Save/SaveContracts`): a person's record in
+  game_db carries, 550–1050 bytes before its player part, "ff 03 04 00×7 <u16> 00 00 <u32> ff×8 <end: day
+  word + year> <start> 02 00 02 00 …" and, 55 bytes past the end date (after "7d 03 00×6"), the weekly wage
+  in £ as a u32 — checked on the user's Glazer / Lavi / Zemura against FM's Contract screen (fixtures
+  `person-*.bin`; the block whose u16 at +47 past the end date is our club row — a record can carry more; 12017 × 52 × 1.1641 = "€727K p/a"; FM CUTS the shown wage to three figures, "€1.45M" for
+  1,455,217 — `SaveContracts.WageText`). Read beside the players' details (`SavePersonDetails.Contract`);
+  `SavePeople.Fill` writes `ContractEnd` ("31/5/2029", as FM's screen), `Wage` and the new `ContractStart`
+  over older values (the game's own current state), shown on the Tracker's player page. To the app:
+  `AppHandoff.PublishSaveContracts` → `{source: "save", matches: [], contracts: {date, rows: [{fmId, start,
+  end, weeklyPounds, wage}]}}` (no Bridge change) → `normalizeSaveContracts` (`src/saveContracts.ts`) →
+  app_config `save_contracts:<saveId>`; the profile (`/api/players/:name/seasons?saveId=`) carries
+  `contract` (by FM id or alias, `playerContract()`), drawn as a chip ("Contract to 31 May 2029 · €1.45M
+  p/a", red in its last six months). A renewal (a later end) or a contract entering its last six months is
+  pushed, category `contract` (`contractChanges` / `contractMessages`; never on the first read).
+  Cups (0.40.0): knockout stages of one competition with no club in common within two weeks are one round
+  (the Toto Cup's semi-finals, a stage each days apart, were both stored as "the final"), a domestic cup
+  has one final (only the last one-tie round), and a domestic cup counts only when the club plays in it
+  (the log listed every country's cup).
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)

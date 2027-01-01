@@ -204,6 +204,30 @@ namespace FMMatchData
             catch (Exception e) { Failed(e); return false; }
         }
 
+        /// <summary>Players' contracts from the save (0.40.0): {source: "save", contracts: {date, rows}} for the app.</summary>
+        internal static bool PublishSaveContracts(IReadOnlyList<Core.Save.SavePersonDetails> people, string? date)
+        {
+            try
+            {
+                if (AppDomain.CurrentDomain.GetData(SaveSlot) is not ConcurrentQueue<string> q) return false;
+                var rows = people.Where(p => p.FmId > 0 && p.Contract != null).GroupBy(p => p.FmId).Select(g => g.First()).OrderBy(p => p.FmId)
+                    .Select(p => new Dictionary<string, object?>
+                    {
+                        ["fmId"] = p.FmId, ["start"] = p.Contract!.Start, ["end"] = p.Contract.End, ["weeklyPounds"] = p.Contract.WeeklyPounds,
+                        ["wage"] = Core.Save.SaveContracts.WageText(p.Contract.WeeklyPounds, Core.Squads.FeeRate),
+                    }).ToList();
+                if (rows.Count == 0) return false;
+                var id = "save-contracts-" + Hash(rows.Select(r => $"{r["fmId"]}|{r["start"]}|{r["end"]}|{r["weeklyPounds"]}").ToList()).ToString("x16");
+                q.Enqueue(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+                {
+                    ["eventId"] = id, ["source"] = "save", ["matches"] = new List<object>(),
+                    ["contracts"] = new Dictionary<string, object?> { ["date"] = date, ["rows"] = rows },
+                }));
+                return true;
+            }
+            catch (Exception e) { Failed(e); return false; }
+        }
+
         /// <summary>The club's next matches, from the save (0.37.3): {source: "save", schedule: {gameDate, fixtures}} for the app.</summary>
         internal static bool PublishSaveSchedule(Core.Screens.Schedule schedule)
         {
