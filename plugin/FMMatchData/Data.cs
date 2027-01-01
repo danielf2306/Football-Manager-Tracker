@@ -491,7 +491,39 @@ namespace FMMatchData
         /// from database rows (ClubIdGuess); in the user's game that drew other clubs' crests, so a club
         /// FM hasn't named has no crest until it does.
         /// </summary>
-        private static long? IdOf(string club) { lock (Gate) return History.ClubIds.TryGetValue(ClubKey.Of(club), out var id) ? id : KnownClubIds.Of(club); }
+        private static long? IdOf(string club)
+        {
+            lock (Gate)
+            {
+                var key = ClubKey.Of(club);
+                if (History.ClubIds.TryGetValue(key, out var id)) return id;
+                // 0.41.0: the save's row → id table, for any club whose row a screen's link gave.
+                if (History.ClubRows.TryGetValue($"{GameVersion}|{key}", out var row)
+                    && History.ClubRowIds.TryGetValue($"{GameVersion}|{row}", out var byRow)) return byRow;
+                return KnownClubIds.Of(club);
+            }
+        }
+
+        /// <summary>Keeps the save's row → FM id table (0.41.0) for this FM version.</summary>
+        private static void ApplySaveClubIds(Core.Save.SaveReadResult r)
+        {
+            if (r.ClubIds.Count == 0) { Plugin.Log.LogInfo("[save] club ids from the save: none found"); return; }
+            int added = 0, named = 0;
+            lock (Gate)
+            {
+                foreach (var (row, id) in r.ClubIds)
+                {
+                    var k = $"{GameVersion}|{row}";
+                    if (History.ClubRowIds.TryGetValue(k, out var had) && had == id) continue;
+                    History.ClubRowIds[k] = id;
+                    added++;
+                }
+                var prefix = GameVersion + "|";
+                named = History.ClubRows.Count(kv => kv.Key.StartsWith(prefix, StringComparison.Ordinal) && History.ClubRowIds.ContainsKey(prefix + kv.Value));
+            }
+            if (added > 0) _clubIdsDirty = true;
+            Plugin.Log.LogInfo($"[save] club ids from the save: {r.ClubIds.Count} clubs ({added} new) — {named} of the clubs seen on screens now have their id (crest)");
+        }
 
         /// <summary>The clubs whose database row AND id are both known, for the log: what the two have to do with each other.</summary>
         public static string KnownRowsAndIds()
@@ -608,6 +640,7 @@ namespace FMMatchData
                     }
                     Core.Save.SaveReader.Last = r;
                     Core.Save.SaveReader.LastSaveKey = save?.Key;
+                    if (r.Ok) ApplySaveClubIds(r);
                     if (r.Ok && save != null) ApplySaveLeague(r.League, save, club, today);
                     if (r.Ok && save != null) ApplySaveInjuries(r, save, today);
                     if (r.Ok && save != null) NoteSaveSquad(r, save, today);

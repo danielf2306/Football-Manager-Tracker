@@ -135,7 +135,7 @@ export type MatchDetailSheetProps = {
 };
 
 export function MatchDetailSheet({
-  match,
+  match: matchProp,
   clubName,
   shirtByName,
   positionByName,
@@ -148,6 +148,16 @@ export function MatchDetailSheet({
   onSelectTeam,
   onSelectManager,
 }: MatchDetailSheetProps) {
+  // What the last save wrote, shown until the refetched match arrives: an
+  // Edit opened before the list reloads would otherwise start from the old
+  // values and send them back (a formation just typed came back empty, and
+  // the server then filled in the manager's usual one).
+  const [saved, setSaved] = React.useState<Partial<FullMatch> | null>(null);
+  React.useEffect(() => { setSaved(null); }, [matchProp]);
+  const match = React.useMemo(
+    () => (matchProp && saved ? { ...matchProp, ...saved } as typeof matchProp : matchProp),
+    [matchProp, saved],
+  );
   const open = match !== null;
   const [editing, setEditing] = React.useState(false);
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
@@ -239,7 +249,8 @@ export function MatchDetailSheet({
         <EditMatchForm
           match={match}
           onCancel={() => setEditing(false)}
-          onSaved={() => {
+          onSaved={(written) => {
+            setSaved(written);
             setEditing(false);
             onMatchUpdated?.();
           }}
@@ -1330,7 +1341,8 @@ function EditMatchForm({
 }: {
   match: FullMatch;
   onCancel: () => void;
-  onSaved: () => void;
+  /** The match's fields as this save wrote them. */
+  onSaved: (written: Partial<FullMatch>) => void;
 }) {
   const [opponent, setOpponent] = React.useState(match.opponent);
   const [competition, setCompetition] = React.useState(match.competition);
@@ -1593,7 +1605,8 @@ function EditMatchForm({
           detail: { matchId: match.id },
         }));
       } catch { /* SSR — nothing to do */ }
-      onSaved();
+      const { goal_events: _g, player_stats: _p, ...written } = body;
+      onSaved(written as Partial<FullMatch>);
     } catch (e: any) {
       setError(e.message || 'Failed to save');
     } finally {

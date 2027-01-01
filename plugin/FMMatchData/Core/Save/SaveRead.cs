@@ -79,6 +79,8 @@ namespace FMMatchData.Core.Save
         public List<SaveFrameHead> Heads = new();
         /// <summary>Our league's top scorers this season (0.38.0), or null.</summary>
         public SaveScorersResult? Scorers;
+        /// <summary>Every club's FM id by its database row (0.41.0, SaveClubIds), or empty.</summary>
+        public Dictionary<int, long> ClubIds = new();
         public string? Error;
         public long Millis;
         public bool Ok => Error == null;
@@ -130,6 +132,7 @@ namespace FMMatchData.Core.Save
                     if (league != null && r.SeasonFixtures.Count > 0) r.Scorers = SaveScorers.Build(r.SeasonFixtures, SaveMatchFrames.OfCompetition(cfg!, league), league);
                 }
                 catch (Exception) { }
+                try { if (save.Has(SaveClubIds.Block)) r.ClubIds = SaveClubIds.Of(save.Read(SaveClubIds.Block)); } catch (Exception) { }
                 if (save.Has("injury_manager")) InjuriesOf(r, save.Read("injury_manager"), frames, clubRow, today);
                 List<SaveTeamStatLine> stats = new();
                 if (teamStats && save.Has("game_db")) { using var s = save.Open("game_db"); stats = SaveTeamStats.Scan(s, clubRow, since); }

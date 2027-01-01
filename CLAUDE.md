@@ -361,6 +361,16 @@ in server.ts runs before every write (match create / edit, upload-stats,
 plugin enrichment) and folds the stored variants onto it;
 `unifyManagerNames()` does the whole table on boot and after save / CSV
 imports. Rival derbies compare by `managerKey` too.
+**A manager's usual formation** (`src/formationFill.ts`,
+`fillFormationsFromManagers()` in server.ts): a match naming the opposing
+manager but no formation takes the one he used most in his other matches
+(`managerKey`, the latest on a tie; never learnt from a `manager_inferred`
+name). Fill-only, whichever path brought the manager (a report back-filling
+a whistle match, the save, the Tracker, the other meetings) — only the
+upload path did this before. Boot, uploads, plugin batches, report screens
+(`/screens`), match edits; a fill clears the formation alert at once. The
+match sheet shows what an edit wrote until the refetch lands (`saved` in
+`MatchDetailSheet`) — an Edit opened before it sent the old empty formation back.
 
 ### Goal Scorer & Assister Recognition (OCR)
 
@@ -1770,6 +1780,15 @@ insensitive key) — so the card, team page and report all find the meetings.
   (the Toto Cup's semi-finals, a stage each days apart, were both stored as "the final"), a domestic cup
   has one final (only the last one-tie round), and a domestic cup counts only when the club plays in it
   (the log listed every country's cup).
+  **Every club's crest from the save** (FM Match Data 0.41.0, `Core/Save/SaveClubIds`): FM binds a club's
+  id on screen only for ours and the next opponent, and logo packs name crests by id, so most clubs (a
+  UEFA table's) had none. `play_fixture_manager` keeps each ground with its clubs — "<name> 03 02 <u32 row>
+  02 <u32 FM id> <tag> 00 01 …" (the user's 2027/28 save: 1,180 clubs; every known pair agrees — Maccabi
+  Haifa 893 = 1093, Rennes 733 = 884, PSV 840 = 1028, Bournemouth 471 = 600 — and ids climb with rows).
+  Every read of the save keeps the table (`history.clubRowIds`, "FM27|893" → id; `Data.ApplySaveClubIds`,
+  logged "[save] club ids from the save: …"), and `Data.IdOf` takes a club's id from it by the row its
+  screen link gave (`history.clubRows`) when FM named none — the Tracker's rows and the crests the Bridge
+  uploads to the app (`Data.CrestFile`) alike.
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)
@@ -1940,6 +1959,8 @@ insensitive key) — so the card, team page and report all find the meetings.
   `…/items<n>/<k>/Event/{EventType 1001 = match, MatchVenueShort,
   TeamOpponent/AbbreviatedName (tooltip = club), Competition/ShortName}`) is
   read by `parseSchedule` / `ScheduleParser` (no result, no kick-off).
+- FM27's State Cup "Gvia HaMedina Winner" is the State Cup (`COMPETITION_NAME_MAP`, folded at boot by
+  `relabelFmCompetitionNames`; FM Match Data 0.40.1 carries the alias).
 - **One competition, one spelling** (FM Match Data 0.33.5): a name that
   differs from a known one only in case / accents / punctuation ("Ligat
   ha'Al") is filed under the app's (`canonicalCompetition`,
