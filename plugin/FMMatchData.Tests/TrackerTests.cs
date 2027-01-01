@@ -945,6 +945,32 @@ public class TrackerTests
     }
 
     [Fact]
+    public void TransferTotalsAreInEurosAndAddUpToTheRows()
+    {
+        var h = Sample();
+        void Move(string dir, string name, double? fee, string? text, bool loan = false) =>
+            h.Transfers.Add(new StoredTransfer { SaveKey = Save, Season = "2026/27", Direction = dir, Name = name, Club = "Ashdod", Fee = fee, FeeText = text, Loan = loan });
+        // FM holds £ (5,168,214); the rows show €, and so do the totals, whatever the rate is set to.
+        Move("in", "One", 5168214, "€6M"); Move("in", "Two", 429516, "€500K"); Move("in", "Three", 0, null); Move("in", "Four", 900000, "€1M", loan: true);
+        Move("out", "Five", 2000000, "€2.3M"); Move("out", "Six", 750, null);
+        string[] Money() => TrackerBuilder.Build(h, Save, Club, "2026/27", "squad", null, "2026-09-12", "transfers")
+            .Blocks.First(b => b.Slot == "secondtiles").Tiles.Skip(2).Select(t => t.Value).ToArray();
+        Assert.Equal(new[] { "€6.5M", "€2.3M", "−€4.2M" }, Money());
+        h.Transfers.RemoveAll(t => t.Direction == "in" && !t.Loan);
+        h.Transfers.RemoveAll(t => t.Direction == "out");
+        Assert.Equal(new[] { "€0", "€0", "€0" }, Money());
+        // A row with no stored text is written in euros too.
+        Move("in", "Seven", 257710, null);
+        Squads.FeeRate = 1.1641;
+        try
+        {
+            Assert.Equal(new[] { "€300K", "€0", "−€300K" }, Money());
+            Assert.Contains(TrackerBuilder.Build(h, Save, Club, "2026/27", "squad", null, "2026-09-12", "transfers").Blocks.SelectMany(b => b.Lines), l => l.Text == "Seven" && l.Value == "€300K");
+        }
+        finally { Squads.FeeRate = 1; }
+    }
+
+    [Fact]
     public void APlayersPageShowsHowHeCame()
     {
         var h = Sample();
@@ -1211,7 +1237,7 @@ public class TrackerTests
         h.Transfers.Add(new StoredTransfer { SaveKey = Save, Season = "2026/27", Direction = "in", Name = "New Guy", Club = "Ajax", Fee = 2_500_000, Date = "2026-07-10" });
         h.Transfers.Add(new StoredTransfer { SaveKey = Save, Season = "2026/27", Direction = "out", Name = "Old Guy", Club = "Gent", Fee = 1_000_000 });
         var t = TrackerBuilder.Build(h, Save, Club, null, "squad", null, "2026-09-12", "transfers");
-        Assert.Equal(new[] { "1", "1", "2.5M", "1.0M", "−1.5M" }, t.Blocks[0].Tiles.Select(x => x.Value));
+        Assert.Equal(new[] { "1", "1", "€2.5M", "€1M", "−€1.5M" }, t.Blocks[0].Tiles.Select(x => x.Value));
         var came = t.Blocks.Single(b => b.Title == "In").Lines[0];
         Assert.Equal(("from Ajax · 10 Jul 26", "Ajax"), (came.Sub, came.SubClubs!.Single().Name));
         Assert.Equal("to Gent", t.Blocks.Single(b => b.Title == "Out").Lines[0].Sub);

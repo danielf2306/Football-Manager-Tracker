@@ -301,6 +301,18 @@ namespace FMMatchData.Core
         }
 
         /// <summary>
+        /// The amount a move's row shows ("€2.3M" → 2,300,000), so a total adds up to the rows under it
+        /// whatever rate or rounding they were written with. 0 for a loan or a free move.
+        /// </summary>
+        public static double ShownFee(StoredTransfer t)
+        {
+            if (t.Loan) return 0;
+            var m = System.Text.RegularExpressions.Regex.Match(t.FeeText ?? FeeText(t.Fee) ?? "", @"^€([\d.]+)([KM]?)$");
+            if (!m.Success || !double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v)) return 0;
+            return v * (m.Groups[2].Value switch { "M" => 1_000_000, "K" => 1_000, _ => 1 });
+        }
+
+        /// <summary>
         /// Every kept fee written again from the amount FM holds — after the currency rate or the
         /// rounding changed, the stored texts would otherwise stay as they were first written.
         /// True when a text changed.

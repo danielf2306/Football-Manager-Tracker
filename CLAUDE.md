@@ -2086,6 +2086,8 @@ insensitive key) — so the card, team page and report all find the meetings.
   (`EveryEmptyViewSaysWhyAndNeverDrawsAnEmptyBlock` checks every section). The
   opened club, manager, stadium, save and save-match pages still have the old
   look. Checked offline only.
+  Every amount the Tracker shows is in €: Transfers' Spent / Received / Net add up the amounts
+  its rows show (`Squads.ShownFee`), never the £ FM holds.
 - **The Head to Head panel's cards** (FM Match Data 0.38.2, drawing only):
   `HeadToHead.cs` keeps the button, the screen checks and open / close;
   `HeadToHeadView.cs` draws, in the Tracker's plum, one card per

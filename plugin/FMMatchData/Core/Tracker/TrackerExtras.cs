@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using FMMatchData.Core.Screens;
 using static FMMatchData.Core.Screens.Bindings;
 
 namespace FMMatchData.Core.Tracker
@@ -73,11 +74,11 @@ namespace FMMatchData.Core.Tracker
         {
             var moves = c.H.Transfers.Where(t => t.SaveKey == c.SaveKey && (c.Season == null || t.Season == c.Season)).ToList();
             if (moves.Count == 0) { RecordCard(page, Block.Empty_("Transfers", "No transfers saved for this season — open Transfers → Transfer History in FM."), "secondwide", ""); return; }
-            string Money(double v) => v >= 1_000_000 ? $"{F1(v / 1_000_000)}M" : v >= 1_000 ? $"{v / 1_000:0}K" : $"{v:0}";
+            string Money(double v) => SquadParser.FormatFee(v) ?? "€0";
             var ins = moves.Where(t => t.Direction == "in").OrderBy(t => t.Date ?? "").ToList();
             var outs = moves.Where(t => t.Direction != "in").OrderBy(t => t.Date ?? "").ToList();
-            var spent = ins.Where(t => !t.Loan).Sum(t => t.Fee ?? 0) * Squads.FeeRate;
-            var got = outs.Where(t => !t.Loan).Sum(t => t.Fee ?? 0) * Squads.FeeRate;
+            var spent = ins.Sum(Squads.ShownFee);
+            var got = outs.Sum(Squads.ShownFee);
             page.Blocks.Add(new Block
             {
                 Kind = "tiles",
@@ -88,7 +89,7 @@ namespace FMMatchData.Core.Tracker
                     new Tile { Label = "Left", Value = outs.Count.ToString(Inv), Tone = "neg" },
                     new Tile { Label = "Spent", Value = Money(spent) },
                     new Tile { Label = "Received", Value = Money(got) },
-                    new Tile { Label = "Net", Value = (got - spent >= 0 ? "+" : "−") + Money(Math.Abs(got - spent)), Tone = got - spent >= 0 ? "pos" : "neg" },
+                    new Tile { Label = "Net", Value = (got > spent ? "+" : got < spent ? "−" : "") + Money(Math.Abs(got - spent)), Tone = got > spent ? "pos" : got < spent ? "neg" : null },
                 },
             });
             string Where(StoredTransfer t, bool incoming) => string.Join(" · ", new[]
@@ -100,7 +101,7 @@ namespace FMMatchData.Core.Tracker
                 Text = t.Name,
                 Sub = Where(t, incoming),
                 SubClubs = string.IsNullOrEmpty(t.Club) ? null : new List<Named> { new() { Name = t.Club!, Text = Where(t, incoming) } },
-                Value = t.Loan ? "loan" : t.FeeText ?? (t.Fee > 0 ? Money(t.Fee!.Value) : "free"),
+                Value = MoveFee(t),
                 Tone = t.Loan ? "muted" : null,
                 Open = "player:" + t.Name,
             };
