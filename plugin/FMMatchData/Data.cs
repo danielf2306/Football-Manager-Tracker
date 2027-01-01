@@ -613,7 +613,7 @@ namespace FMMatchData
                     if (r.Ok && save != null) NoteSaveSquad(r, save, today);
                     if (r.Ok && save != null) ApplySaveDetails(r, save);
                     if (r.Ok && save != null) ApplySaveSchedule(r, save);
-                    if (r.Ok && save != null) NoteSavePeople(r, save);
+                    if (r.Ok && save != null) NoteSavePeople(r, save, today);
                     if (r.Ok && save != null) ApplySaveCups(r, save, club, today, names);
                     if (r.Ok && save != null) ApplySaveScorers(r, save, today, names);
                     if (r.Ok)
@@ -886,7 +886,7 @@ namespace FMMatchData
         /// Players' details from the save (0.37.4): birth date, full name, nation — fill-only into the
         /// profiles, then handed to the app (every player read, so the app fills what IT lacks).
         /// </summary>
-        private static void NoteSavePeople(Core.Save.SaveReadResult r, SaveInfo save)
+        private static void NoteSavePeople(Core.Save.SaveReadResult r, SaveInfo save, string? today)
         {
             var people = r.Squad?.Details.Values.ToList();
             if (people == null || people.Count == 0) { Plugin.Log.LogInfo("[save] players' details from the save: none read"); return; }
@@ -903,6 +903,11 @@ namespace FMMatchData
             }
             var toApp = AppHandoff.PublishSavePlayers(people, nations);
             Plugin.Log.LogInfo("[save] players' details from the save → " + fill.Result.Log + (toApp ? " · handed to FMTrackerBridge for the app" : ""));
+            var withContract = people.Where(p => p.Contract != null).ToList();
+            var contractsToApp = AppHandoff.PublishSaveContracts(people, today);
+            Plugin.Log.LogInfo($"[save] contracts from the save: {withContract.Count} of {people.Count} players"
+                + (withContract.Count > 0 ? " (" + string.Join("; ", withContract.Take(4).Select(p => $"{lineupNames.GetValueOrDefault(p.FmId, p.FmId.ToString())}: {p.Contract!.Start}–{p.Contract.End}, £{p.Contract.WeeklyPounds}/wk")) + ")" : "")
+                + (contractsToApp ? " · handed to FMTrackerBridge for the app" : ""));
             if (fill.Result.Status != "done") return;
             Persist();
             foreach (var (title, body, tone) in fill.Result.Toasts) Toasts.Show(title, body, tone);

@@ -56,6 +56,7 @@ import { normalizePluginBracket, bracketChanges } from './src/knockoutBracket.ts
 import { exportPlayer, exportGoal, exportMatchExtras, exportTables, exportBrackets, exportHallOfFame, exportPlayerProfiles, exportSquads } from './src/offlineExport.ts';
 import { normalizeTrackerFix, findFixMatch, findPlayerByName, trackerFixesSummary, normalizeTrackerSquad, normalizeSaveTable, normalizeSaveCup, normalizeSaveScorers, normalizeSaveSchedule, normalizeSavePlayers as normalizeSavePeople, savePlayerFill, type TrackerFix, type FixOutcome } from './src/trackerFixes.ts';
 import { COMPETITION_NAME_MAP, canonicalCompetition, isFriendlyCompetition } from './src/competitionNames.ts';
+import { normalizeSaveContracts, contractChanges, contractMessages, contractExpiringSoon, type SaveContracts } from './src/saveContracts.ts';
 import { knockoutScreenRound } from './src/knockoutScreen.ts';
 import { parseBindingLines, filterScreenLines, parseScreen, mergeReportIntoMatch, reportToMatch, unknownEventCodes, penaltyXg, knockoutRoundKey, cupRoundKey, uefaCompetition, type MatchReport, type LeagueTable, type KnockoutRound, type Schedule, formatScreenFee, shownScreenFee, FM_FEE_RATE, type Squad, type TransferHistory, pickStatsMatch, statsScreenMinutes, appName, type PlayerMatchStatsScreen } from './src/pluginScreens.ts';
 import { seasonPlayerFinances, transferBelongsToSave, duplicateTransferIds, type SaveScope } from './src/transferFinances.ts';
@@ -12212,6 +12213,34 @@ pluginRouter.post('/matches', async (req, res) => {
       else await db.run('INSERT INTO app_config (key, value) VALUES (?, ?)', key, value);
       return res.json({ kind: 'league_scorers', status: 'done', seasonId, scorers: got.rows.length, top: got.rows[0]?.name ?? null, source: 'save' });
     }
+    // FM Match Data 0.40.0: players' contracts from the save (start, end, weekly wage in £) — kept per save
+    // (app_config `save_contracts:<saveId>`), shown on the player's profile; renewals / contracts entering
+    // their last six months are pushed (category `contract`).
+    if (req.body?.contracts && !(Array.isArray(req.body?.matches) && req.body.matches.length > 0)) {
+      const got = normalizeSaveContracts(req.body.contracts);
+      if (!got || target.saveId == null) return res.json({ kind: 'contracts', status: 'skipped', reason: 'no contracts' });
+      const key = `save_contracts:${target.saveId}`;
+      const value = JSON.stringify(got);
+      const had = await db.get('SELECT value FROM app_config WHERE key = ?', key) as { value: string } | undefined;
+      if (had?.value === value) return res.json({ kind: 'contracts', status: 'unchanged', players: got.rows.length, source: 'save' });
+      let prev: SaveContracts | null = null;
+      try { prev = had ? normalizeSaveContracts(JSON.parse(had.value)) : null; } catch { prev = null; }
+      if (had) await db.run('UPDATE app_config SET value = ? WHERE key = ?', value, key);
+      else await db.run('INSERT INTO app_config (key, value) VALUES (?, ?)', key, value);
+      const changes = contractChanges(prev, got);
+      if (changes.renewed.length + changes.expiring.length > 0) {
+        try {
+          const ids = [...changes.renewed, ...changes.expiring].map((r) => r.fmId);
+          const rows = await db.all(`SELECT p.name, p.fm_id FROM players p WHERE p.fm_id IN (${ids.map(() => '?').join(',')})
+            UNION SELECT p.name, a.fm_id FROM player_fm_aliases a JOIN players p ON p.id = a.player_id WHERE a.fm_id IN (${ids.map(() => '?').join(',')})`, ...ids, ...ids) as any[];
+          const names = new Map<number, string>(rows.map((r) => [Number(r.fm_id), String(r.name)]));
+          const season = await ourSeasonTeam(target.seasonId).catch(() => null);
+          const { sendPush } = await import('./src/push.js');
+          for (const m of contractMessages(target.saveId, changes, (id) => names.get(id) ?? null, season?.team_color ?? null)) await sendPush(db, m as any);
+        } catch (err: any) { console.warn('[plugin] contract push failed:', err.message); }
+      }
+      return res.json({ kind: 'contracts', status: 'done', players: got.rows.length, renewed: changes.renewed.length, expiring: changes.expiring.length, source: 'save' });
+    }
     // FM Match Data 0.38.0: a cup worked out from the save — a knockout round (stored like a
     // knockout screen read) or one cup group's table, into the season of its game date.
     if (req.body?.cup && !(Array.isArray(req.body?.matches) && req.body.matches.length > 0)) {
@@ -20626,6 +20655,22 @@ async function playerSaveScope(playerId: number, saveId: number): Promise<SaveSc
   return { saveId, seasonIds: new Set(seasons.map((s: any) => Number(s.id))), elsewhere: !!other };
 }
 
+/** A player's contract in one save, as the save read gave it (app_config `save_contracts:<saveId>`, by FM id or alias). */
+async function playerContract(saveId: number | null, playerId: number, fmId: number | null) {
+  if (saveId == null) return null;
+  try {
+    const row = await db.get('SELECT value FROM app_config WHERE key = ?', `save_contracts:${saveId}`) as { value: string } | undefined;
+    const got = row ? normalizeSaveContracts(JSON.parse(row.value)) : null;
+    if (!got) return null;
+    const ids = new Set<number>();
+    if (fmId != null) ids.add(Number(fmId));
+    for (const a of await db.all('SELECT fm_id FROM player_fm_aliases WHERE player_id = ?', playerId).catch(() => []) as any[]) ids.add(Number(a.fm_id));
+    const c = got.rows.find((r) => ids.has(r.fmId));
+    if (!c) return null;
+    return { start: c.start, end: c.end, wage: c.wage, asOf: got.date, expiringSoon: contractExpiringSoon(c.end, got.date) };
+  } catch { return null; }
+}
+
 app.get('/api/players/:name/seasons', async (req, res) => {
   const playerName = decodeURIComponent(req.params.name);
   const saveId = req.query.saveId ? Number(req.query.saveId) : null;
@@ -21271,6 +21316,7 @@ app.get('/api/players/:name/seasons', async (req, res) => {
       is_regen: Number(player.is_regen) > 0 ? 1 : 0,
       nation: player.nation ?? null,
       second_nation: player.second_nation ?? null,
+      contract: await playerContract(saveId, player.id, player.fm_id),
       debut,
       lastMatch,
       milestones,

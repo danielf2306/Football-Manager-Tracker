@@ -118,6 +118,13 @@ export const PUSH_CATEGORIES = [
     severity: 'regular',
   },
   {
+    key: 'contract',
+    label: 'Contracts',
+    description: "A player's contract renewed, or running out within six months — read from the save by the in-game plugin.",
+    defaultEnabled: true,
+    severity: 'regular',
+  },
+  {
     key: 'transfer',
     label: 'Transfers',
     description: 'A player joins or leaves the club — buy, sell, free, loan.',

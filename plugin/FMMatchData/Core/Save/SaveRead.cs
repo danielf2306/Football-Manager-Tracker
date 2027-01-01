@@ -177,7 +177,7 @@ namespace FMMatchData.Core.Save
                 var ours = new Dictionary<uint, int>();
                 foreach (var kv in count.OrderByDescending(kv => kv.Value.N)) ours[kv.Key] = kv.Value.FmId;
                 using var s = save.Open("game_db");
-                return SaveSquad.Scan(s, ours, SaveDetails.Births(frames));
+                return SaveSquad.Scan(s, ours, clubRow, SaveDetails.Births(frames));
             }
             catch { return null; }
         }
