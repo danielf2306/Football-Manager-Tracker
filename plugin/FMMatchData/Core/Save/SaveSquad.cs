@@ -65,7 +65,7 @@ namespace FMMatchData.Core.Save
         }
 
         /// <summary>One pass over game_db: the squad list, then the FM ids of its players.</summary>
-        public static SaveSquadList? Scan(Stream gameDb, IReadOnlyDictionary<uint, int> ours)
+        public static SaveSquadList? Scan(Stream gameDb, IReadOnlyDictionary<uint, int> ours, int clubRow = 0)
         {
             if (ours.Count < MinKnown) return null;
             var set = new HashSet<uint>(ours.Keys);
@@ -123,7 +123,7 @@ namespace FMMatchData.Core.Save
                                 if (!ours.ContainsKey(pm.Dref)) fmIds[pm.Dref] = pm.FmId;
                                 var det = SavePeople.DetailsBefore(buf, i, 0);
                                 if (det != null && det.FmId != pm.FmId) det = null;
-                                var contract = SaveContracts.Before(buf, i, 0);
+                                var contract = SaveContracts.Before(buf, i, 0, clubRow);
                                 if (det == null && contract != null) det = new SavePersonDetails { FmId = pm.FmId };
                                 if (det != null) { det.Contract = contract; best.Details[pm.Dref] = det; }
                             }

@@ -778,7 +778,8 @@ public class SaveCupsTests
             Fx(42, "2027-12-08", 1, 3, 1, 0),
             Fx(50, "2027-11-20", 5, 6, 1, 0), Fx(51, "2027-12-01", 5, 7, 2, 0),   // a cup the club isn't in
         };
-        var r = SaveCups.Build(fx, new List<SaveFrameHead>(), 1, Name, _ => "Toto Cup", _ => null, (_, _) => null);
+        var toto = new List<SaveFrameHead> { new() { HomeRow = 3, AwayRow = 4, Date = "2027-11-27", Competition = "Toto Cup" } };
+        var r = SaveCups.Build(fx, toto, 1, Name, _ => "Toto Cup", _ => null, (_, _) => null);
         Assert.Equal(2, r.Rounds.Count);
         Assert.Equal("sf", Competitions.CupRoundKey(r.Rounds[0].Stage, r.Rounds[0].Ties.Count));
         Assert.Equal("final", Competitions.CupRoundKey(r.Rounds[1].Stage, r.Rounds[1].Ties.Count));
@@ -843,7 +844,7 @@ public class SaveContractsTests
     private static SaveContract? Read(string file)
     {
         var b = File.ReadAllBytes(Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData.Tests", "fixtures", "save", file));
-        return SaveContracts.Before(b, 2040, 0);   // the player part starts at 2040 in each slice
+        return SaveContracts.Before(b, 2040, 0, 893);   // the player part starts at 2040 in each slice; 893 = Maccabi Haifa
     }
 
     [Fact]

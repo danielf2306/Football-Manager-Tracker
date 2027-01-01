@@ -20,14 +20,19 @@ namespace FMMatchData.Core.Save
     /// €1.61M). A person's record carries, 550–1050 bytes before its player part (SaveSquad.PersonAt):
     /// "ff 03 04 00 00 00 00 00 00 00 &lt;u16&gt; 00 00 &lt;u32&gt; ff×8 &lt;end: u16 day word, u16 year&gt; &lt;start&gt;
     /// 02 00 02 00 …" and, 55 bytes after the end date, past "7d 03 00 00 00 00 00 00", the weekly wage
-    /// in £ as a u32 (12017 × 52 × 1.1641 = €727K). The nearest such block before the head is taken.
+    /// in £ as a u32 (12017 × 52 × 1.1641 = €727K); the club's row is the u16 at 47 ("7d 03" = 893).
     /// </summary>
     public static class SaveContracts
     {
         public const int LookBack = 1500;
         private static readonly byte[] Anchor = { 0xFF, 0x03, 0x04, 0, 0, 0, 0, 0, 0, 0 };
 
-        public static SaveContract? Before(byte[] b, int head, int floor)
+        /// <summary>
+        /// The contract with <paramref name="clubRow"/>: a record can carry more blocks of this shape (Glazer
+        /// three — ends 31/5/2029, 31/12/2029, 30/6/2029); the club's row sits as a u16 47 bytes past the
+        /// end date (893 = Maccabi Haifa: "7d 03"). With no row given, the block that names any row before the wage.
+        /// </summary>
+        public static SaveContract? Before(byte[] b, int head, int floor, int clubRow = 0)
         {
             if (head < 0 || head > b.Length) return null;
             for (int a = Math.Min(head, b.Length) - 90; a >= Math.Max(floor, head - LookBack); a--)
@@ -40,15 +45,14 @@ namespace FMMatchData.Core.Save
                 if (!hit || b[a + 34] != 2 || b[a + 35] != 0 || b[a + 36] != 2 || b[a + 37] != 0) continue;
                 var end = Date(b, a + 26);
                 if (end == null) continue;
-                var start = Date(b, a + 30);
-                int? wage = null;
                 int e = a + 26;
-                if (b[e + 47] == 0x7D && b[e + 48] == 0x03)
-                {
-                    var w = BitConverter.ToInt32(b, e + 55);
-                    if (w > 0 && w < 5_000_000) wage = w;
-                }
-                return new SaveContract { Start = start, End = end, WeeklyPounds = wage };
+                var row = BitConverter.ToUInt16(b, e + 47);
+                if (clubRow > 0 ? row != clubRow : row == 0) continue;
+                bool zeros = true;
+                for (int z = 49; z < 55; z++) if (b[e + z] != 0) { zeros = false; break; }
+                if (!zeros) continue;
+                var w = BitConverter.ToInt32(b, e + 55);
+                return new SaveContract { Start = Date(b, a + 30), End = end, WeeklyPounds = w > 0 && w < 5_000_000 ? w : null };
             }
             return null;
         }
