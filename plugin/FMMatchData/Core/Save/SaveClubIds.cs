@@ -17,6 +17,74 @@ namespace FMMatchData.Core.Save
     {
         public const string Block = "play_fixture_manager";
 
+        /// <summary>
+        /// Every team of the world database (0.41.1): game_db keeps each team as "64 ff 24 &lt;u32 club&gt;
+        /// &lt;name&gt; &lt;short name&gt; &lt;u32 row&gt; &lt;u32 FM id&gt; &lt;u32 FM id&gt; 0a 00", each name "u32 length, text, one
+        /// byte" — a first team's are empty (its names are kept elsewhere), a B team's "FC Džiugas B".
+        /// Learnt from the user's clubs research (CSKA Sofia 14720 = 22069955, Riga 19256 = 47053664,
+        /// Bnei Sakhnin 10212 = 7860421; rows climb in file order).
+        /// </summary>
+        public static Dictionary<int, long> FromGameDb(System.IO.Stream s)
+        {
+            var map = new Dictionary<int, long>();
+            var bad = new HashSet<int>();
+            const int Chunk = 8 << 20, Keep = 256;
+            var buf = new byte[Chunk + Keep];
+            int have = 0;
+            while (true)
+            {
+                bool last = false;
+                while (have < buf.Length)
+                {
+                    int got = s.Read(buf, have, buf.Length - have);
+                    if (got <= 0) { last = true; break; }
+                    have += got;
+                }
+                if (have == 0) break;
+                int end = last ? have : have - Keep;
+                var span = new ReadOnlySpan<byte>(buf, 0, have);
+                for (int from = 0; from < end;)
+                {
+                    int i = span.Slice(from, end - from).IndexOf(Marker);
+                    if (i < 0) break;
+                    i += from;
+                    from = i + 1;
+                    if (TeamAt(buf, i + Marker.Length, have, out var row, out var id))
+                    {
+                        if (map.TryGetValue(row, out var had)) { if (had != id) bad.Add(row); }
+                        else map[row] = id;
+                    }
+                }
+                if (last) break;
+                Buffer.BlockCopy(buf, have - Keep, buf, 0, Keep);
+                have = Keep;
+            }
+            foreach (var r in bad) map.Remove(r);
+            return map;
+        }
+
+        private static readonly byte[] Marker = { 0x64, 0xFF, 0x24 };
+
+        /// <summary>The row and FM id of the team record whose club index starts at `p` (just past the marker).</summary>
+        public static bool TeamAt(byte[] b, int p, int len, out int row, out long id)
+        {
+            row = 0; id = 0;
+            int q = p + 4;
+            // Name and short name: "u32 length, text, one byte" each (a first team's are empty).
+            for (int n = 0; n < 2; n++)
+            {
+                if (q + 4 > len) return false;
+                uint l = BitConverter.ToUInt32(b, q);
+                if (l > 80) return false;
+                q += 4 + (int)l + 1;
+            }
+            if (q + 14 > len) return false;
+            uint r = BitConverter.ToUInt32(b, q), a = BitConverter.ToUInt32(b, q + 4), c = BitConverter.ToUInt32(b, q + 8);
+            if (a != c || a == 0 || a == uint.MaxValue || r == 0 || r >= 5_000_000 || b[q + 12] != 0x0A || b[q + 13] != 0x00) return false;
+            row = (int)r; id = a;
+            return true;
+        }
+
         /// <summary>Row → FM id; a row read with two different ids is left out.</summary>
         public static Dictionary<int, long> Of(byte[] b)
         {
