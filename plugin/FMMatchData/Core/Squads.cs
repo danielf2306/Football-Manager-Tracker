@@ -80,7 +80,7 @@ namespace FMMatchData.Core
     {
         private static string List(IReadOnlyList<string> xs) => xs.Count > 3 ? $"{string.Join(", ", xs.Take(3))} +{xs.Count - 3}" : string.Join(", ", xs);
 
-        private static bool SamePlayer(string name, string? full, string otherName, string? otherFull) =>
+        internal static bool SamePlayer(string name, string? full, string otherName, string? otherFull) =>
             Norm(name) == Norm(otherName) || (full != null && otherFull != null && Norm(full) == Norm(otherFull));
 
         /// <summary>

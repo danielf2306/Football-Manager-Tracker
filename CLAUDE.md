@@ -1642,8 +1642,8 @@ insensitive key) — so the card, team page and report all find the meetings.
   (Løvik / Molde £5,168,214 = €6M; Zasano's sale to Maccabi Petah Tikva = row
   707) — but big moves (Querfeld, Scherrer, Duda's sale) aren't there, so they
   may be moves with payments still owed: not read yet.
-  0.37.2 (the user confirmed Kumar / Scherrer / Viher are loanees in — the list
-  leaves them out): the Tracker's squad is FILLED from the save's list
+  0.37.2 (Kumar / Scherrer / Viher are missing from the list — taken for loanees
+  in then; 0.42.4: all three were BOUGHT this summer, so the list lacks new signings): the Tracker's squad is FILLED from the save's list
   (`SaveSquad.Fill`, run on every read): a player of the list with an FM id and a
   name the history gives that id (his matches, profile, former players, the save's
   line-ups) who isn't in the stored squad is added — never one taken out, never one
@@ -1753,6 +1753,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   00" (0, 2, 3, 4, 7) and the pair after the dates ("01 00 01 00", "03 00 03 00", "0d 00 0d 00" …, not only
   "02 00 02 00") — so the reader takes any "k 00 k" there; the club row and the six zeros still decide
   (fixtures `person-42082430.bin`, `person-2000248062.bin`; the research dump: 5 → 14 of the players in it).
+  0.42.4 (the user: Kumar isn't on loan): the save's squad list leaves out this summer's signings (Kumar /
+  Scherrer / Viher, all bought — their contracts with us are in the save), so `SaveSquad.Fill` never takes
+  out a player who arrived this season — a Transfer History arrival since 1 July, or one a later squad read
+  added (`Since` after the squad's `Started`) — even before his first match.
   Cups (0.40.0): knockout stages of one competition with no club in common within two weeks are one round
   (the Toto Cup's semi-finals, a stage each days apart, were both stored as "the final"), a domestic cup
   has one final (only the last one-tie round), and a domestic cup counts only when the club plays in it

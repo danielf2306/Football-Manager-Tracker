@@ -546,7 +546,7 @@ public class SaveSquadTests
         var h = new History();
         var listIds = Enumerable.Range(0, 16).Select(i => 2000100000 + i).ToList();
         var m = new StoredMatch { SaveKey = "s", Date = "2027-08-20" };
-        m.Players.Add(new StoredPlayer { Name = "Raul Kumar", FmId = 2000365946 }); // a loanee in: played, not in the list
+        m.Players.Add(new StoredPlayer { Name = "Raul Kumar", FmId = 2000365946 }); // bought this summer: played, not in the list
         h.Matches.Add(m);
         h.Matches.Add(new StoredMatch { SaveKey = "s", Date = "2027-03-01", Players = { new StoredPlayer { Name = "Dasa", FmId = 42017841 } } }); // last season only
         var sq = new StoredSquad { SaveKey = "s", Club = "Maccabi Haifa" };
@@ -571,6 +571,26 @@ public class SaveSquadTests
         foreach (var id in listIds.Take(5)) small.Players.Add(((uint)id, id));
         SaveSquad.Fill(h, "s", "Maccabi Haifa", small, new Dictionary<int, string>(), "2027-09-13");
         Assert.Contains(sq.Players, p => p.Name == "Eli Dasa");
+    }
+
+    /// <summary>0.42.4: the save's list leaves out this summer's signings — one who hasn't played yet stays.</summary>
+    [Fact]
+    public void ASummerSigningWhoHasntPlayedYetStays()
+    {
+        var h = new History();
+        var listIds = Enumerable.Range(0, 16).Select(i => 2000100000 + i).ToList();
+        var sq = new StoredSquad { SaveKey = "s", Club = "Maccabi Haifa", Started = "2027-07-02" };
+        sq.Players.Add(new StoredSquadPlayer { FmId = 2000414314, Name = "Nevio Scherrer", Since = "2027-07-02" });
+        sq.Players.Add(new StoredSquadPlayer { FmId = 2000999999, Name = "Late Signing", Since = "2027-08-30" });
+        foreach (var id in listIds) sq.Players.Add(new StoredSquadPlayer { FmId = id, Name = "P" + id, Since = "2027-07-02" });
+        h.Squads.Add(sq);
+        h.Transfers.Add(new StoredTransfer { SaveKey = "s", Direction = "in", Date = "2027-07-01", Name = "Nevio Scherrer", Club = "Nice", Type = "Bought" });
+        var list = new SaveSquadList();
+        foreach (var id in listIds) list.Players.Add(((uint)id, id));
+
+        SaveSquad.Fill(h, "s", "Maccabi Haifa", list, new Dictionary<int, string>(), "2027-09-13");
+        Assert.Contains(sq.Players, p => p.Name == "Nevio Scherrer");
+        Assert.Contains(sq.Players, p => p.Name == "Late Signing");
     }
 
     [Fact]
