@@ -51,6 +51,9 @@ namespace FMMatchData.Core
         public static string Of(string? name)
         {
             if (string.IsNullOrWhiteSpace(name)) return "";
+            // FM's link code left in front of a name ("\u0001BAAAACAx…=\u0002Celtic") is never part of its key.
+            name = LinkCode.Replace(name, "");
+            if (string.IsNullOrWhiteSpace(name)) return "";
             var decomposed = name.Normalize(NormalizationForm.FormD);
             var sb = new StringBuilder(decomposed.Length);
             foreach (var ch in decomposed)
@@ -61,11 +64,17 @@ namespace FMMatchData.Core
             // "S.C." / "F.C." read as one token before punctuation becomes spaces.
             s = Regex.Replace(s, @"\b([fs])\.\s?c\.", "$1c");
             s = NonWord.Replace(s, " ").Trim();
+            // FM's link code left in front of a name ("BAAAACAx…=Celtic") — never part of a club's key.
             var words = s.Split(' ').Where(w => w.Length > 0 && w != "fc" && w != "sc")
                 .Select(w => w == "petach" ? "petah" : w);
             var key = string.Join(" ", words);
             return SameClub.TryGetValue(key, out var same) ? same : key;
         }
+
+        private static readonly Regex LinkCode = new(@"^[\u0001\s]*BAAAA[A-Za-z0-9+/]{24,}={0,2}\u0002?", RegexOptions.Compiled);
+
+        /// <summary>A stored key made from a name with FM's link code in front (before 0.42.1): FM's blobs all begin "BAAAA".</summary>
+        public static bool HasLinkCode(string key) => key.Split(' ')[0] is var w && w.Length >= 24 && w.StartsWith("baaaa", System.StringComparison.Ordinal);
 
         public static bool Same(string? a, string? b) => Of(a) == Of(b);
     }

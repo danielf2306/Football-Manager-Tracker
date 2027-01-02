@@ -97,6 +97,14 @@ namespace FMMatchData
                 repaired = true;
                 if (dropped.Count > 0) Plugin.Log.LogInfo($"Crests: ids forgotten for {string.Join(", ", dropped)} (taken from the club played next)");
             }
+            if (!History.Repairs.Contains("link-club-keys"))
+            {
+                // Before 0.42.1 some clubs were learnt under a name with FM's link code in front.
+                var cleaned = ClubIdLearning.CleanLinkKeys(History);
+                History.Repairs.Add("link-club-keys");
+                repaired = true;
+                if (cleaned > 0) Plugin.Log.LogInfo($"Crests: {cleaned} club name(s) learnt with FM's link code cleaned");
+            }
             if (!History.Repairs.Contains("uefa-foreign"))
             {
                 // Before 0.34.14 a UEFA league phase was stored even when we weren't in it.
@@ -410,6 +418,7 @@ namespace FMMatchData
         /// </summary>
         public static bool LearnClubNamed(string club, long id)
         {
+            club = FMMatchData.Core.Screens.Bindings.PlainName(club);
             var key = ClubKey.Of(club);
             if (key.Length == 0 || id <= 0) return false;
             lock (Gate)
@@ -472,6 +481,7 @@ namespace FMMatchData
         /// <summary>Remembers a team's database row, as its link in FM's tree carries it (a league-table row, the next opponent).</summary>
         public static void LearnClubRow(string club, int? row)
         {
+            club = FMMatchData.Core.Screens.Bindings.PlainName(club);
             var key = ClubKey.Of(club);
             if (key.Length == 0 || row is not int r || r <= 0) return;
             lock (Gate)
