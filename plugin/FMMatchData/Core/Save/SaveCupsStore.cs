@@ -74,38 +74,5 @@ namespace FMMatchData.Core.Save
             }
             return Standings.ApplyTable(h, saveKey, club, season, t, today);
         }
-
-        /// <summary>
-        /// The league phase of the European competition we play in, a table like its screen: a stage of
-        /// ours where a club meets several others. Null with a note when it can't be trusted.
-        /// </summary>
-        public static List<LeagueTable> LeaguePhases(IEnumerable<SaveFixture> fixtures, IEnumerable<SaveFrameHead> heads, int clubRow,
-            Func<int, string?> clubName, Func<string, string?> ourCompetitionOn, Func<string, (int For, int Against)?> ourScoreOn, List<string> notes)
-        {
-            var tables = new List<LeagueTable>();
-            var named = new Dictionary<(int, int, string), string>();
-            foreach (var h in heads)
-                if (!h.Friendly && !string.IsNullOrWhiteSpace(h.Competition)) named[(h.HomeRow, h.AwayRow, h.Date)] = h.Competition!.Trim();
-            foreach (var stage in fixtures.Where(f => f.Stage > 0).GroupBy(f => f.Stage))
-            {
-                bool Ours(SaveFixture f) => f.HomeRow == clubRow || f.AwayRow == clubRow;
-                if (!stage.Any(Ours)) continue;
-                // A game moved to another day can stand twice: the played one counts, else the later.
-                var games = stage.GroupBy(f => (f.HomeRow, f.AwayRow)).Select(g => g.OrderBy(f => f.Played).ThenBy(f => f.Date, StringComparer.Ordinal).Last()).ToList();
-                if (SaveCups.KnockoutShaped(games)) continue;
-                var comp = games.Select(f => named.TryGetValue((f.HomeRow, f.AwayRow, f.Date), out var n) ? n : null).Where(n => n != null)
-                    .GroupBy(n => n!).OrderByDescending(x => x.Count()).Select(x => x.Key).FirstOrDefault()
-                    ?? games.Where(Ours).Select(f => ourCompetitionOn(f.Date)).FirstOrDefault(n => n != null);
-                if (comp == null || Competitions.Uefa(comp) == null) continue;
-                if (SaveCups.Components(games).Count > 1) { notes.Add($"{comp} league phase: not one table — skipped"); continue; }
-                var rows = games.SelectMany(f => new[] { f.HomeRow, f.AwayRow }).Distinct().ToList();
-                var unnamed = rows.Where(r => string.IsNullOrWhiteSpace(clubName(r))).ToList();
-                if (unnamed.Count > 0) { notes.Add($"{comp} league phase: {unnamed.Count} club(s) not named yet (rows {string.Join(", ", unnamed.Take(5))})"); continue; }
-                if (SaveCups.NotOurScore(games, clubRow, ourScoreOn) is { } bad) { notes.Add($"{comp} league phase: our match of {bad.Date} isn't our stored score — skipped"); continue; }
-                var table = SaveCups.GroupTable(games, rows, clubName);
-                if (table.Count > 0) tables.Add(new LeagueTable { Competition = comp, Rows = table });
-            }
-            return tables;
-        }
     }
 }

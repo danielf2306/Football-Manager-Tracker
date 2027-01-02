@@ -7,6 +7,9 @@
    Each row takes an image file (or a pasted image), shrinks it in the
    browser to 256 px and stores it through PUT /api/teams/:team/logo — the
    route the club page's own crest picker uses. Remove = DELETE.
+   "From FM" (one club, or every club at the top) asks for FM's own crest
+   again — POST /api/team-logos/from-fm; it replaces the app's crest on the
+   Bridge's next picture upload (every 10 minutes while FM runs).
 
    Its behaviour is a separate same-origin file (/api/team-logos/manage.js):
    the production CSP blocks inline scripts.
@@ -19,6 +22,8 @@ export interface LogoClub {
   matches: number;
   /** When the crest last changed; null = no crest. */
   updatedAt: string | null;
+  /** Asked for again from FM, still waiting for the Bridge's next upload (src/crestReplace.ts). */
+  fromFm?: boolean;
 }
 
 export function logoUrl(team: string, updatedAt: string | null): string {
@@ -36,11 +41,13 @@ export function orderLogoClubs(clubs: LogoClub[]): LogoClub[] {
 export function renderTeamLogosPage(clubs: LogoClub[]): string {
   const ordered = orderLogoClubs(clubs);
   const missing = ordered.filter((c) => !c.updatedAt).length;
+  const waiting = ordered.filter((c) => c.fromFm).length;
   const rows = ordered.map((c) => `
     <li class="row${c.updatedAt ? '' : ' none'}" data-team="${esc(c.team)}" data-key="${esc(c.team.toLowerCase())}">
       <div class="crest">${c.updatedAt ? `<img src="${esc(logoUrl(c.team, c.updatedAt))}" alt="">` : '<span>?</span>'}</div>
-      <div class="name"><b>${esc(c.team)}</b><small>${c.matches > 0 ? `${c.matches} match${c.matches === 1 ? '' : 'es'}` : 'no matches'}${c.updatedAt ? '' : ' · no crest'}</small></div>
+      <div class="name"><b>${esc(c.team)}</b><small>${c.matches > 0 ? `${c.matches} match${c.matches === 1 ? '' : 'es'}` : 'no matches'}${c.updatedAt ? '' : ' · no crest'}<span class="wait"${c.fromFm ? '' : ' hidden'}> · waiting for FM</span></small></div>
       <div class="acts"><label class="btn">Choose image<input type="file" accept="image/*" hidden></label>
+      <button class="btn fm" type="button" title="Take this club's crest again from FM's graphics">From FM</button>
       <button class="btn del" type="button"${c.updatedAt ? '' : ' hidden'}>Remove</button>
       <span class="msg"></span></div>
     </li>`).join('');
@@ -64,7 +71,8 @@ ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px
 @media (max-width:640px){.name{flex-basis:calc(100% - 60px)}.acts{width:100%;padding-left:54px}}.name small{color:var(--ink-3)}
 .btn{cursor:pointer;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:inherit;font-weight:600;white-space:nowrap}
 .btn.del{color:var(--neg)}.msg{font-size:12px;color:var(--ink-3);min-width:60px}.msg.ok{color:var(--pos)}.msg.err{color:var(--neg)}
-.hint{color:var(--ink-3);font-size:12px;margin-top:14px}
+.hint{color:var(--ink-3);font-size:12px;margin-top:14px}.wait{color:var(--gold)}
+.fmbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:10px;border-radius:11px;background:var(--surface);border:1px solid var(--line)}.fmbar span{color:var(--ink-3);font-size:12px;flex:1 1 220px}
 </style></head><body><main>
 <h1>Club crests</h1>
 <p class="sub">${ordered.length} clubs · ${missing} without a crest. Choose an image, drop one on a row, or click a row and paste (Ctrl+V).</p>
@@ -72,6 +80,11 @@ ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px
   <input type="search" id="q" placeholder="Search clubs…" autocomplete="off">
   <input type="text" id="newTeam" placeholder="Another club (exact name)…" autocomplete="off">
   <button class="btn" id="add" type="button">Add</button>
+</div>
+<div class="fmbar">
+  <button class="btn" id="allFm" type="button">Take every crest again from FM</button>
+  <button class="btn" id="cancelFm" type="button"${waiting ? '' : ' hidden'}>Cancel (${waiting} waiting)</button>
+  <span id="fmMsg">A crest taken from FM replaces the one here — your own uploads too. It comes in with FMTrackerBridge's next picture upload (every 10 minutes while FM runs).</span>
 </div>
 <ul id="list">${rows}</ul>
 <p class="hint">Images are shrunk to 256 px in the browser before they are saved. A crest is matched by the club's name as the app shows it.</p>
@@ -123,7 +136,20 @@ export const TEAM_LOGOS_PAGE_SCRIPT = String.raw`(function () {
       .then(function () { row.querySelector('.crest').innerHTML = '<span>?</span>'; row.classList.add('none'); row.querySelector('.del').hidden = true; say(row, 'Removed', 'ok'); })
       .catch(function (e) { say(row, e.message || 'Failed', 'err'); });
   }
+  function fromFm(body) {
+    return fetch('/api/team-logos/from-fm', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body)
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { if (!r.ok) throw new Error(b.error || ('HTTP ' + r.status)); return b; }); });
+  }
+  function waiting(n) { var c = document.getElementById('cancelFm'); c.hidden = !n; c.textContent = 'Cancel (' + n + ' waiting)'; }
+  function askFm(row) {
+    var team = row.getAttribute('data-team');
+    say(row, 'Asking…');
+    fromFm({ teams: [team] }).then(function (b) { row.querySelector('.wait').hidden = false; say(row, 'Waiting for FM', 'ok'); waiting(b.waiting); })
+      .catch(function (e) { say(row, e.message || 'Failed', 'err'); });
+  }
   function wire(row) {
+    row.querySelector('.fm').addEventListener('click', function (e) { e.stopPropagation(); askFm(row); });
     row.querySelector('input[type=file]').addEventListener('change', function (e) { upload(row, e.target.files[0]); e.target.value = ''; });
     row.querySelector('.del').addEventListener('click', function () { remove(row); });
     row.addEventListener('click', function () { selected = row; });
@@ -141,13 +167,29 @@ export const TEAM_LOGOS_PAGE_SCRIPT = String.raw`(function () {
     var q = e.target.value.trim().toLowerCase();
     Array.prototype.forEach.call(list.querySelectorAll('.row'), function (r) { r.hidden = q && r.getAttribute('data-key').indexOf(q) < 0; });
   });
+  document.getElementById('allFm').addEventListener('click', function () {
+    if (!confirm('Take every club\'s crest again from FM? Each replaces the crest here, your own uploads too.')) return;
+    var msg = document.getElementById('fmMsg');
+    msg.textContent = 'Asking…';
+    fromFm({ all: true }).then(function (b) {
+      Array.prototype.forEach.call(list.querySelectorAll('.wait'), function (w) { w.hidden = false; });
+      msg.textContent = b.waiting + ' clubs wait for FM — they come in with FMTrackerBridge\'s next picture upload.'; waiting(b.waiting);
+    }).catch(function (e) { msg.textContent = e.message || 'Failed'; });
+  });
+  document.getElementById('cancelFm').addEventListener('click', function () {
+    fetch('/api/team-logos/from-fm', { method: 'DELETE', credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); })
+      .then(function () { Array.prototype.forEach.call(list.querySelectorAll('.wait'), function (w) { w.hidden = true; }); waiting(0); document.getElementById('fmMsg').textContent = 'Cancelled.'; })
+      .catch(function (e) { document.getElementById('fmMsg').textContent = e.message || 'Failed'; });
+  });
   document.getElementById('add').addEventListener('click', function () {
     var input = document.getElementById('newTeam'), team = input.value.trim();
     if (!team) return;
     var li = document.createElement('li');
     li.className = 'row none'; li.setAttribute('data-team', team); li.setAttribute('data-key', team.toLowerCase());
     li.innerHTML = '<div class="crest"><span>?</span></div><div class="name"><b></b><small>new · no crest</small></div>'
-      + '<div class="acts"><label class="btn">Choose image<input type="file" accept="image/*" hidden></label><button class="btn del" type="button" hidden>Remove</button><span class="msg"></span></div>';
+      + '<div class="acts"><label class="btn">Choose image<input type="file" accept="image/*" hidden></label><button class="btn fm" type="button">From FM</button><button class="btn del" type="button" hidden>Remove</button><span class="msg"></span></div>';
+    li.querySelector('small').innerHTML = 'new · no crest<span class="wait" hidden> · waiting for FM</span>';
     li.querySelector('b').textContent = team;
     list.insertBefore(li, list.firstChild); wire(li); selected = li; input.value = '';
   });

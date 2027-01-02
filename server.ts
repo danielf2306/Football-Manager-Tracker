@@ -2,6 +2,7 @@ console.log('[boot] Process starting, PID=' + process.pid + ', PORT=' + process.
 process.on('uncaughtException', (err) => { console.error('[FATAL] Uncaught exception:', err); process.exit(1); });
 process.on('unhandledRejection', (err) => { console.error('[FATAL] Unhandled rejection:', err); });
 
+import { CREST_REPLACE_KEY, addReplaceRequests, crestTargets, dropReplaceRequests, parseReplaceRequests, type ReplaceRequests } from './src/crestReplace.ts';
 import dotenv from 'dotenv';
 import path_env from 'path';
 // In Electron production, APP_ROOT points to the app root; in dev, CWD is correct.
@@ -11975,8 +11976,14 @@ pluginRouter.get('/export', async (req, res) => {
  * the app still lacks — players with an FM id and no photo, clubs of the
  * app's matches / tables / spells with no crest. The Bridge looks each up
  * in FM's graphics folder (through FM Match Data's index) and POSTs the
- * files to /images. Fill-only: a picture the app has is never replaced.
+ * files to /images. Fill-only: a picture the app has is never replaced —
+ * unless the crests page asked for that club again (src/crestReplace.ts).
  */
+async function crestReplaceRequests(): Promise<ReplaceRequests> {
+  const row = await db.get('SELECT value FROM app_config WHERE key = ?', CREST_REPLACE_KEY) as any;
+  return parseReplaceRequests(row?.value ?? null);
+}
+
 pluginRouter.get('/image-targets', async (_req, res) => {
   try {
     const faces = await db.all(
@@ -11991,7 +11998,8 @@ pluginRouter.get('/image-targets', async (_req, res) => {
        ) x
        WHERE x.name IS NOT NULL AND x.name <> '' AND NOT EXISTS (SELECT 1 FROM team_logos tl WHERE tl.team_name = x.name)`,
     ) as any[];
-    res.json({ faces: faces.map((r) => Number(r.fm_id)).filter((n) => n > 0), crests: clubs.map((r) => String(r.name)) });
+    const { crests, replace } = crestTargets(clubs.map((r) => String(r.name)), await crestReplaceRequests());
+    res.json({ faces: faces.map((r) => Number(r.fm_id)).filter((n) => n > 0), crests, replace });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -12020,11 +12028,15 @@ pluginRouter.post('/images', async (req, res) => {
         faceNames.push(String(p.name));
       }
     }
+    const asked = await crestReplaceRequests();
+    const replaced: string[] = [];
     for (const c of crests.slice(0, 200)) {
       const club = typeof c?.club === 'string' ? c.club.trim() : '';
       if (!club || !okImage(c?.data_url)) { out.skipped++; continue; }
+      const again = Object.prototype.hasOwnProperty.call(asked, club);
       const existing = await db.get('SELECT 1 FROM team_logos WHERE team_name = ?', club);
-      if (existing) continue;
+      if (existing && !again) continue;
+      if (again) replaced.push(club);
       try {
         await saveTeamLogo(db, teamLogoStore, { teamName: club, dataUrl: c.data_url });
         out.crests++;
@@ -12033,6 +12045,9 @@ pluginRouter.post('/images', async (req, res) => {
         console.warn(`[plugin] /images crest for "${club}":`, e?.message ?? e);
         out.skipped++;
       }
+    }
+    if (replaced.length) {
+      await setAppConfigValue(CREST_REPLACE_KEY, JSON.stringify(dropReplaceRequests(asked, replaced)));
     }
     if (out.faces + out.crests > 0) {
       console.log(`[plugin] /images: ${out.faces} face(s), ${out.crests} crest(s) from FM`);
@@ -17349,13 +17364,49 @@ app.get('/api/team-logos/manage', async (req, res) => {
        ) x WHERE x.name IS NOT NULL AND x.name <> '' GROUP BY x.name`,
     ) as any[];
     const logos = new Map((await db.all('SELECT team_name, updated_at FROM team_logos') as any[]).map((r) => [String(r.team_name), r.updated_at ? String(r.updated_at) : 'set']));
-    const clubs: LogoClub[] = rows.map((r) => ({ team: String(r.team), matches: Number(r.matches) || 0, updatedAt: logos.get(String(r.team)) ?? null }));
+    const waiting = await crestReplaceRequests();
+    const clubs: LogoClub[] = rows.map((r) => ({ team: String(r.team), matches: Number(r.matches) || 0, updatedAt: logos.get(String(r.team)) ?? null, fromFm: Object.prototype.hasOwnProperty.call(waiting, String(r.team)) }));
     const forced = typeof req.query.format === 'string' ? req.query.format : null;
     const wantsHtml = forced === 'html' || (forced !== 'json' && req.accepts(['json', 'html']) === 'html');
     if (wantsHtml) return res.type('text/html; charset=utf-8').setHeader('Cache-Control', 'no-store').send(renderTeamLogosPage(clubs));
     res.json({ clubs });
   } catch (e: any) {
     console.error('team-logos manage:', e);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// "Take again from FM" (src/crestReplace.ts): the clubs wait until the
+// Bridge's next picture upload brings FM's crest, which then replaces the
+// app's. { teams: [...] } or { all: true } (every club the page lists);
+// DELETE cancels every request still waiting.
+app.post('/api/team-logos/from-fm', async (req, res) => {
+  try {
+    let teams: string[] = Array.isArray(req.body?.teams) ? req.body.teams.map((t: unknown) => String(t ?? '').trim()).filter(Boolean).slice(0, 2000) : [];
+    if (req.body?.all === true) {
+      const rows = await db.all(
+        `SELECT DISTINCT x.name FROM (
+           SELECT opponent AS name FROM matches
+           UNION SELECT team_name AS name FROM league_table_entries
+           UNION SELECT team_name AS name FROM tenures
+           UNION SELECT team_name AS name FROM team_logos
+         ) x WHERE x.name IS NOT NULL AND x.name <> ''`,
+      ) as any[];
+      teams = rows.map((r) => String(r.name));
+    }
+    if (!teams.length) return res.status(400).json({ error: 'teams or all required' });
+    const next = addReplaceRequests(await crestReplaceRequests(), teams);
+    await setAppConfigValue(CREST_REPLACE_KEY, JSON.stringify(next));
+    res.json({ waiting: Object.keys(next).length, added: teams.length });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+app.delete('/api/team-logos/from-fm', async (_req, res) => {
+  try {
+    await setAppConfigValue(CREST_REPLACE_KEY, '{}');
+    res.json({ waiting: 0 });
+  } catch (e: any) {
     res.status(500).json({ error: e.message });
   }
 });

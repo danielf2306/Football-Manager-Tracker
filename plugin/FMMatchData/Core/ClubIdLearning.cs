@@ -58,5 +58,19 @@ namespace FMMatchData.Core
             }
             return dropped;
         }
+    
+        /// <summary>
+        /// Before 0.42.1 a club's row / id could be learnt under a name with FM's link code still in
+        /// front ("baaaacax… psv"). The code can't be cut out of a stored key reliably (it splits at
+        /// "+" and "/"), so those entries are forgotten — learnt again from the next screen or from
+        /// the save's own row table. Returns how many were dropped.
+        /// </summary>
+        public static int CleanLinkKeys(History h)
+        {
+            var n = 0;
+            foreach (var k in h.ClubIds.Keys.Where(ClubKey.HasLinkCode).ToList()) { h.ClubIds.Remove(k); n++; }
+            foreach (var k in h.ClubRows.Keys.Where(k => ClubKey.HasLinkCode(k.Substring(k.IndexOf('|') + 1))).ToList()) { h.ClubRows.Remove(k); n++; }
+            return n;
+        }
     }
 }

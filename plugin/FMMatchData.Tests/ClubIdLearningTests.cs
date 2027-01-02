@@ -31,4 +31,28 @@ public class ClubIdLearningTests
         h.ClubIds[ClubKey.Of("Maccabi Bnei Reineh")] = 2;          // both known: nothing to forget
         Assert.Empty(ClubIdLearning.ForgetSlippedIds(h));
     }
+
+    private const string Blob = "BAAAACAxMTEBIgMgMDExHAAAAGRpdUFBUlsAZmVyZACFABhmdjFiAQMAWWNPTwEDAXRuaWgBGhQAAABDbGljayB0byB2aWV3IENlbHRpYw==";
+
+    [Fact]
+    public void FmsLinkCodeIsNoPartOfAClubsKey()
+    {
+        Assert.Equal("celtic", ClubKey.Of(Blob + "Celtic"));
+        Assert.Equal("celtic", ClubKey.Of("\u0001" + Blob + "\u0002Celtic\u0001"));
+        Assert.Equal("ironi kiryat shmona", ClubKey.Of(Blob + "Kiryat Shmona"));
+        Assert.Equal("maccabi haifa", ClubKey.Of("Maccabi Haifa"));
+    }
+
+    [Fact]
+    public void KeysLearntWithTheLinkCodeAreForgotten()
+    {
+        var h = new History();
+        h.ClubIds["baaaacaxmtebigmgmdexhaaaagrpdufbulsazmvyzacfabhmdjfiaqmawwnptwedaxruawgbghqaaabdbgljayb0byb2awv3ienlbhrpyw celtic"] = 1569;
+        h.ClubIds["celtic"] = 1569;
+        h.ClubRows["FM27|baaaacaxmtebigmgmdexhaaaagrpducgbjaazmvyzegdabhmdjfiaqmawwnptwedaxruawgbghsaaabdbgljayb0byb2awv3ifbtvibfaw5kag92zw4 psv"] = 840;
+        h.ClubRows["FM27|maccabi haifa"] = 893;
+        Assert.Equal(2, ClubIdLearning.CleanLinkKeys(h));
+        Assert.Equal(new[] { "celtic" }, h.ClubIds.Keys);
+        Assert.Equal(new[] { "FM27|maccabi haifa" }, h.ClubRows.Keys);
+    }
 }

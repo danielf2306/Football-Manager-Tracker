@@ -81,6 +81,8 @@ namespace FMMatchData.Core.Save
         public SaveScorersResult? Scorers;
         /// <summary>Every club's FM id by its database row (0.41.0, SaveClubIds), or empty.</summary>
         public Dictionary<int, long> ClubIds = new();
+        /// <summary>Every club's name by its database row (0.42.0, SaveClubIds.ScanGameDb), or empty.</summary>
+        public Dictionary<int, string> ClubNames = new();
         public string? Error;
         public long Millis;
         public bool Ok => Error == null;
@@ -113,6 +115,26 @@ namespace FMMatchData.Core.Save
                 using var save = new SaveFile(path);
                 if (!save.Has("fix_man")) { r.Error = "no fix_man block — not an FM save, or a format this version doesn't know"; return r; }
                 var fixMan = save.Read("fix_man");
+                try
+                {
+                    // 0.41.1: every team of the world database (the ground list holds only the clubs of fixtures
+                    // FM has set up); 0.42.0: and every club's name, so no club stays "club #N". Read first —
+                    // everything below names clubs.
+                    if (teamStats && save.Has("game_db"))
+                    {
+                        using var g = save.Open("game_db");
+                        var table = SaveClubIds.ScanGameDb(g);
+                        foreach (var (row, id) in table.Rows)
+                        {
+                            r.ClubIds[row] = id;
+                            var n = table.NameOf(row);
+                            if (n != null) r.ClubNames[row] = n;
+                        }
+                    }
+                }
+                catch (Exception) { }
+                var known = clubName;
+                clubName = x => known(x) ?? (r.ClubNames.TryGetValue(x, out var nm) ? nm : null);
                 var fixtures = SaveFixtures.Of(fixMan, clubRow).Where(f => string.CompareOrdinal(f.Date, since) >= 0 && f.Played).ToList();
                 var cfg = save.Has("match_stats_cfg") ? save.Read("match_stats_cfg") : null;
                 var frames = cfg != null ? SaveMatchFrames.Of(cfg, clubRow) : new List<SaveMatchFrame>();
@@ -132,15 +154,11 @@ namespace FMMatchData.Core.Save
                     if (league != null && r.SeasonFixtures.Count > 0) r.Scorers = SaveScorers.Build(r.SeasonFixtures, SaveMatchFrames.OfCompetition(cfg!, league), league);
                 }
                 catch (Exception) { }
-                try { if (save.Has(SaveClubIds.Block)) r.ClubIds = SaveClubIds.Of(save.Read(SaveClubIds.Block)); } catch (Exception) { }
                 try
                 {
-                    // 0.41.1: every team of the world database (the ground list holds only the clubs of fixtures FM has set up).
-                    if (teamStats && save.Has("game_db"))
-                    {
-                        using var g = save.Open("game_db");
-                        foreach (var (row, id) in SaveClubIds.FromGameDb(g)) r.ClubIds[row] = id;
-                    }
+                    if (save.Has(SaveClubIds.Block))
+                        foreach (var (row, id) in SaveClubIds.Of(save.Read(SaveClubIds.Block)))
+                            if (!r.ClubIds.ContainsKey(row)) r.ClubIds[row] = id;
                 }
                 catch (Exception) { }
                 if (save.Has("injury_manager")) InjuriesOf(r, save.Read("injury_manager"), frames, clubRow, today);

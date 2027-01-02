@@ -115,3 +115,4 @@ and without the server there's no model to write it. It stays in the web app.
 0.44.0: the Hall of Fame entry's form in the new look too, and a match report's header wraps in a narrow window instead of cutting the club's name (drawing only).
 0.45.0: the redesign joined with main's 0.40.1 and 0.41.0 (every club's crest from the FM ids in the save, "Gvia HaMedina Winner" filed as the State Cup) — no screen changed.
 0.46.0: the redesign joined with main's 0.41.1 (every team's FM id from game_db, so every club seen on a screen gets its crest) — no screen changed.
+0.47.0: the redesign joined with main's 0.42.0–0.42.2 (every club's name from the save, club keys without FM's link code, the UEFA league phase from every matchday) — no screen changed. Main's own 0.42.0–0.42.2 builds carry the old look; the redesign's 0.42.0 above is another build.

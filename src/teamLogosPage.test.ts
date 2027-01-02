@@ -19,4 +19,10 @@ describe('teamLogosPage', () => {
   it('links a crest by name and version', () => {
     expect(logoUrl("Hapoel Be'er-Sheva", 'v1')).toBe("/api/teams/Hapoel%20Be'er-Sheva/logo?v=v1");
   });
+  it('marks clubs waiting for FM and offers the From FM buttons', () => {
+    const html = renderTeamLogosPage([{ team: 'Riga FC', matches: 1, updatedAt: 'x', fromFm: true }, { team: 'PSV', matches: 0, updatedAt: null }]);
+    expect(html).toContain('<span class="wait"> · waiting for FM</span>');
+    expect(html).toContain('Cancel (1 waiting)');
+    expect(html.match(/class="btn fm"/g)).toHaveLength(2);
+  });
 });

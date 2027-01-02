@@ -1796,6 +1796,32 @@ insensitive key) — so the card, team page and report all find the meetings.
   <u32 row> <u32 FM id> <u32 FM id> 0a 00", each name "u32 length, text, one byte" (empty for a first
   team; "FC Džiugas B" for a B team) — CSKA Sofia 14720 = 22069955, Riga 19256 = 47053664, Bnei Sakhnin
   10212 = 7860421, rows climbing in file order.
+  **Every club's name from the save** (FM Match Data 0.42.0, `SaveClubIds.ScanGameDb`, same pass as the
+  team records): a club record in game_db STARTS with "<u32 len> name <u32 len> short name" and ENDS with
+  "<u32 club> <FM id> <FM id> 00 …" — the next record's names 35 bytes after the first id ("Riga FC" / "Riga"
+  … 47053664, then "FK Panevėžys"), so each names block found there starts a club and the next gives its
+  id; first team row → id → name (`SaveClubTable.NameOf`). Read FIRST in `SaveReader.Read`, so every
+  "club #N" (next matches, cup rounds, the league table, scorers) takes the save's name when the history
+  has none of its own; kept as `history.clubRowNames` ("FM27|row" → name, `RowNames` falls back to it) and
+  a club no screen linked gets its crest by that name (`Data.SaveNameRows`, a name two rows share left
+  out). The road map of what else the save gives is `plugin/FMMatchData/SAVE_ROADMAP.md`.
+  0.42.1: a club's row / id was sometimes learnt under its name with FM's link code still in front
+  (the log's "baaaacax… psv"), so that club never found its crest. `ClubKey.Of` drops a leading
+  "BAAAA…" code, `LearnClubRow` / `LearnClubNamed` take `Bindings.PlainName`, and such stored keys
+  are forgotten once (repair "link-club-keys", `ClubIdLearning.CleanLinkKeys`).
+  **Crests again from FM** (server, no plugin change): the picture upload is fill-only, so a wrong
+  crest stayed. The crests page (`/api/team-logos/manage`) has "From FM" per club and "Take every
+  crest again from FM" (`POST /api/team-logos/from-fm { teams | all }`, DELETE cancels); the names
+  wait in app_config `crest_replace_requests` (3 days at most, `src/crestReplace.ts`),
+  `/api/plugin/image-targets` lists them (+ `replace`) and `/api/plugin/images` overwrites those —
+  each leaves the list once its crest came in.
+  **The UEFA league phase from the save** (FM Match Data 0.42.2): only FM's table screen stored it, so the
+  Europa League table changed only when the user opened it. `SaveCups.LeaguePhase` builds it from every read
+  of the save: the UEFA competition's fixtures of September–January (every matchday's stage), 24+ clubs, ours
+  among them, every club named, our own games our stored scores (else a note in "[save] cups from the save").
+  Stored through `SaveCupsStore.Table` (never over a newer table) like a screen read and handed to the app as a save table
+  (`AppHandoff.PublishSaveTable` → `normalizeSaveTable` → `importTableScreen`'s UEFA path; no Bridge or server
+  change). Ties are ordered points → GD → GF → name (FM's later tie-breaks aren't in the save).
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)

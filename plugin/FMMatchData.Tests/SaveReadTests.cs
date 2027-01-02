@@ -840,6 +840,33 @@ public class SaveCupsTests
         var level = round.Ties.Single(t => t.Home == "Ironi Tiberias");
         Assert.Null(level.Winner);   // 4-4 on aggregate, no shootout read
     }
+
+    /// <summary>0.42.2: the Europa League league phase — 24+ clubs, every club against a few — becomes one table.</summary>
+    [Fact]
+    public void AUefaLeaguePhaseBecomesOneTable()
+    {
+        static string? Club(int row) => row switch { 1 => "Maccabi Haifa", <= 40 => "Club " + row, _ => null };
+        var fx = new List<SaveFixture>();
+        // Two matchdays of 36 clubs (rows 1–36), each a stage of its own; we beat row 2, then draw with row 3.
+        for (int k = 0; k < 18; k++) fx.Add(Fx(900, "2027-09-25", 1 + 2 * k, 2 + 2 * k, k == 0 ? 2 : 1, 0));
+        fx.Add(Fx(901, "2027-10-02", 1, 3, 1, 1));
+        fx.Add(Fx(901, "2027-10-02", 2, 4, 1, 0));
+        for (int k = 2; k < 18; k++) fx.Add(Fx(901, "2027-10-02", 1 + 2 * k, 2 + 2 * k, 1, 0));
+        var heads = fx.Select(f => new SaveFrameHead { HomeRow = f.HomeRow, AwayRow = f.AwayRow, Date = f.Date, Competition = "UEFA Europa League" }).ToList();
+        var res = SaveCups.Build(fx, heads, 1, Club, _ => null, d => d == "2027-09-25" ? (2, 0) : (1, 1), (_, _) => null);
+        var t = Assert.Single(res.LeaguePhases);
+        Assert.Equal("UEFA Europa League", t.Competition);
+        Assert.Equal(36, t.Rows.Count);
+        var us = t.Rows.Single(r => r.Team == "Maccabi Haifa");
+        Assert.Equal((2, 1, 1, 0, 3, 1, 4), (us.Played, us.Won, us.Drawn, us.Lost, us.GoalsFor, us.GoalsAgainst, us.Points));
+        Assert.Empty(res.Rounds);   // the matchdays look knockout-shaped, but they aren't spring rounds
+
+        // Not in it → no table; our score not the stored one → skipped with a note.
+        Assert.Empty(SaveCups.Build(fx, heads, 99, Club, _ => null, _ => null, (_, _) => null).LeaguePhases);
+        var wrong = SaveCups.Build(fx, heads, 1, Club, _ => null, _ => (0, 0), (_, _) => null);
+        Assert.Empty(wrong.LeaguePhases);
+        Assert.Contains(wrong.Notes, n => n.Contains("league phase"));
+    }
 }
 
 /// <summary>Contracts from the save (0.40.0): the user's three players against FM's Contract screen.</summary>
@@ -957,5 +984,36 @@ public class SaveClubIdsTests
         Assert.Equal(47053664, map[19256]);
         Assert.Equal(47056250, map[19261]);
         Assert.Equal(2, map.Count);
+    }
+
+    [Fact]
+    public void WorldDatabaseNamesEveryClub()
+    {
+        // A club record starts with its names and ends with "<club> <FM id> <FM id> 00 …", the next
+        // record's names 35 bytes after the first id (the user's clubs research: Riga FC's id
+        // 47053664 comes right before FK Panevėžys's names).
+        var s = new MemoryStream();
+        void U32(uint v) => s.Write(BitConverter.GetBytes(v));
+        void Names(string a, string b)
+        {
+            var x = System.Text.Encoding.UTF8.GetBytes(a); var y = System.Text.Encoding.UTF8.GetBytes(b);
+            U32((uint)x.Length); s.Write(x); U32((uint)y.Length); s.Write(y);
+        }
+        void End(uint id) { U32(0x4bb0); U32(id); U32(id); s.Write(new byte[27]); }
+        s.Write(new byte[40]);
+        End(47052704);                       // the club before — no names seen for it
+        Names("Riga FC", "Riga");
+        s.Write(new byte[120]);
+        End(47053664);
+        Names("FK Panevėžys", "Panevėžys");  // the next club: its id isn't in the slice
+        s.Write(new byte[60]);
+        // Riga's team record: row 19256 = 47053664.
+        s.Write(Hex("64 ff 24 b0 49 00 00 00 00 00 00 00 00 00 00 00 00 38 4b 00 00 60 fb cd 02 60 fb cd 02 0a 00"));
+        s.Write(new byte[300]);
+        var t = SaveClubIds.ScanGameDb(new MemoryStream(s.ToArray()));
+        Assert.Equal(("Riga FC", "Riga"), t.Names[47053664]);
+        Assert.Equal("Riga FC", t.NameOf(19256));
+        Assert.False(t.Names.ContainsKey(47052704));
+        Assert.Single(t.Names);
     }
 }

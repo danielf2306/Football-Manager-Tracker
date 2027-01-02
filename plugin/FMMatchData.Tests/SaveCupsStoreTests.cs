@@ -100,30 +100,44 @@ public class SaveCupsStoreTests
         Assert.Contains(h.Tables[1].Rows, r => r.Team == Club);
     }
 
-    private static List<LeagueTable> Phase(IEnumerable<SaveFixture> fx, List<string> notes, string comp = "UEFA Europa League", (int, int)? score = null) =>
-        SaveCupsStore.LeaguePhases(fx, new[] { H(893, 885, "2027-09-16", comp) }, Haifa, Name, _ => null, d => d == "2027-09-16" ? score : null, notes);
+    /// <summary>A Europa League phase of 24 clubs as fix_man keeps it: every matchday a stage of its own. Haifa beat row 2, then draw with row 3.</summary>
+    private static List<LeagueTable> Phase(int days, List<string>? notes = null, string comp = "UEFA Europa League", (int, int)? score = null, int unnamed = 0)
+    {
+        int Row(int k) => k == 1 ? Haifa : k;
+        var fx = new List<SaveFixture>();
+        for (int k = 1; k <= 24; k += 2) fx.Add(F(Row(k), k + 1, "2027-09-16", 2, 0, stage: 900));
+        fx.Add(F(3, Haifa, "2027-09-28", stage: 901));                       // moved to the 30th: the old day stays, unplayed
+        fx.Add(F(3, Haifa, "2027-09-30", days > 1 ? 1 : null, days > 1 ? 1 : null, stage: 901));
+        fx.Add(F(4, 2, "2027-09-30", days > 1 ? 1 : null, days > 1 ? 0 : null, stage: 901));
+        var res = SaveCups.Build(fx, new[] { H(Haifa, 2, "2027-09-16", comp), H(3, Haifa, "2027-09-30", comp) }, Haifa,
+            row => row == unnamed ? null : row == Haifa ? Club : "Club " + row, _ => null, d => d == "2027-09-16" ? score : null, (_, _) => null);
+        notes?.AddRange(res.Notes);
+        return res.LeaguePhases;
+    }
 
     [Fact]
-    public void TheEuropeanLeaguePhaseIsATable()
+    public void TheEuropeanLeaguePhaseIsStoredAsATable()
     {
-        var games = new[] { F(893, 885, "2027-09-16", 2, 0), F(897, 893, "2027-09-30", 1, 1), F(885, 897, "2027-10-21"), F(885, 897, "2027-10-22", 3, 0), F(886, 7062, "2027-09-16", 1, 0, stage: 10) };
-        var notes = new List<string>();
-        var t = Assert.Single(Phase(games, notes));
-        Assert.Empty(notes);
+        var t = Assert.Single(Phase(2));
         Assert.False(t.IsGroup);
-        Assert.Equal((Club, 2, 4), (t.Rows[0].Team, t.Rows[0].Played, t.Rows[0].Points));
-        Assert.Equal(3, t.Rows.Count);
-        Assert.Equal(2, t.Rows.Single(r => r.Team == "Beitar Jerusalem").Played);   // the moved game counted once
+        Assert.Equal(24, t.Rows.Count);
+        var us = t.Rows.Single(r => r.Team == Club);
+        Assert.Equal((2, 4), (us.Played, us.Points));   // the moved game counted once
         var h = new History();
         Assert.Equal("done", SaveCupsStore.Table(h, "s", Club, "2027/28", t, "2027-10-23").Status);
         Assert.Equal(("Europa League", (string?)null), (h.Tables.Single().Competition, h.Tables.Single().Group));
+        Assert.Equal("unchanged", SaveCupsStore.Table(h, "s", Club, "2027/28", Phase(2).Single(), "2027-10-23").Status);
+        // A save from before the second matchday takes nothing back.
+        Assert.Equal("older", SaveCupsStore.Table(h, "s", Club, "2027/28", Phase(1).Single(), "2027-09-20").Status);
+        Assert.Equal(2, h.Tables.Single().Rows.Single(r => r.Team == Club).Played);
 
-        Assert.Empty(Phase(games, notes, score: (1, 0)));
-        Assert.Contains("stored score", notes.Single());
-        Assert.Empty(Phase(games, notes, comp: "Toto Cup Al"));                             // a cup's groups are SaveCups'
+        var notes = new List<string>();
+        Assert.Empty(Phase(2, notes, score: (1, 0)));
+        Assert.Contains(notes, n => n.Contains("stored score"));
         notes.Clear();
-        Assert.Empty(Phase(games.Append(F(893, 99, "2027-11-04")), notes));
-        Assert.Contains("not named yet", notes.Single());
+        Assert.Empty(Phase(2, notes, unnamed: 7));
+        Assert.Contains(notes, n => n.Contains("not named yet"));
+        Assert.Empty(Phase(2, comp: "Toto Cup Al"));   // a domestic cup's groups are never a league phase
     }
 
     [Fact]
