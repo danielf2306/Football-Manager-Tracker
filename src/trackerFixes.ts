@@ -366,7 +366,7 @@ export function normalizeSaveSchedule(raw: any, stored: StoredUpcoming[] = []): 
 }
 
 /** One player's details as FM Match Data read them from the save (0.37.4). */
-export interface SavePlayerDetails { fmId: number; birthDate: string | null; fullName: string | null; nation: string | null }
+export interface SavePlayerDetails { fmId: number; birthDate: string | null; fullName: string | null; nation: string | null; retiredSince?: string | null }
 
 /** `{ players: [{ fmId, birthDate, fullName, nation }] }` from the save → clean rows (bad ones dropped). */
 export function normalizeSavePlayers(raw: any): SavePlayerDetails[] {
@@ -377,17 +377,21 @@ export function normalizeSavePlayers(raw: any): SavePlayerDetails[] {
     const fmId = int(r?.fmId, 1, 2_147_483_647);
     if (fmId == null || seen.has(fmId)) continue;
     const bd = typeof r?.birthDate === 'string' && /^(19[4-9]\d|20[0-2]\d)-\d{2}-\d{2}$/.test(r.birthDate) ? r.birthDate : null;
-    const row = { fmId, birthDate: bd, fullName: str(r?.fullName, 120) ?? null, nation: str(r?.nation, 60) ?? null };
-    if (!row.birthDate && !row.fullName && !row.nation) continue;
+    // FM Match Data 0.43.0: a former player who took a non-playing contract (retired) since this day.
+    const retiredSince = typeof r?.retiredSince === 'string' && /^20\d{2}-\d{2}-\d{2}$/.test(r.retiredSince) ? r.retiredSince : null;
+    const row: SavePlayerDetails = { fmId, birthDate: bd, fullName: str(r?.fullName, 120) ?? null, nation: str(r?.nation, 60) ?? null, ...(retiredSince ? { retiredSince } : {}) };
+    if (!row.birthDate && !row.fullName && !row.nation && !retiredSince) continue;
     seen.add(fmId);
     out.push(row);
   }
   return out;
 }
 
-/** What a stored players row lacks that the save gives — fill-only (null = nothing to set). */
-export function savePlayerFill(stored: { birth_date: string | null; full_name: string | null; nation: string | null }, got: SavePlayerDetails): Record<string, string> | null {
-  const set: Record<string, string> = {};
+/** What a stored players row lacks that the save gives — fill-only (null = nothing to set).
+ *  A retirement the save names marks the row retired (0.43.0) — never takes the mark off. */
+export function savePlayerFill(stored: { birth_date: string | null; full_name: string | null; nation: string | null; retired?: number | null }, got: SavePlayerDetails): Record<string, string | number> | null {
+  const set: Record<string, string | number> = {};
+  if (got.retiredSince && Number(stored.retired ?? 0) !== 1) set.retired = 1;
   if (!stored.birth_date?.trim() && got.birthDate) set.birth_date = got.birthDate;
   if (!stored.full_name?.trim() && got.fullName) set.full_name = got.fullName;
   if (!stored.nation?.trim() && got.nation) set.nation = got.nation;

@@ -16,6 +16,8 @@ namespace FMMatchData.Core.Save
         public int Nation;
         /// <summary>The contract (0.40.0, SaveContracts), when the record carries one.</summary>
         public SaveContract? Contract;
+        /// <summary>0.43.0: no longer a player since this day (SaveContracts.NonPlayingSince) — read for the save's former players only.</summary>
+        public string? RetiredSince;
     }
 
     /// <summary>
@@ -95,6 +97,7 @@ namespace FMMatchData.Core.Save
             var squad = h.Squads.FirstOrDefault(q => q.SaveKey == saveKey);
             var changed = new List<PlayerProfile>();
             int dates = 0, names = 0, nats = 0, contracts = 0, unnamed = 0;
+            var retiredNow = new List<string>();
             foreach (var p in list)
             {
                 var prof = h.Players.FirstOrDefault(x => x.FmId == p.FmId);
@@ -121,12 +124,19 @@ namespace FMMatchData.Core.Save
                     if (wage != null && prof.Wage != wage) { prof.Wage = wage; any = true; }
                     if (p.Contract.Start != null && prof.ContractStart != p.Contract.Start) { prof.ContractStart = p.Contract.Start; any = true; }
                 }
+                if (p.RetiredSince != null && prof.Retired != p.RetiredSince)
+                {
+                    if (prof.Retired == null) retiredNow.Add(prof.Name);
+                    prof.Retired = p.RetiredSince; any = true;
+                }
                 if (any) changed.Add(prof);
             }
             var tail = unnamed > 0 ? $", {unnamed} with no name yet" : "";
             if (changed.Count == 0) { r.Log = $"players: {list.Count} read from the save, nothing to fill{tail}"; return (r, changed); }
             r.Status = "done";
-            r.Log = $"players: {changed.Count} filled from the save ({dates} birth dates, {names} full names, {nats} nations, {contracts} contracts){tail}";
+            r.Log = $"players: {changed.Count} filled from the save ({dates} birth dates, {names} full names, {nats} nations, {contracts} contracts{(retiredNow.Count > 0 ? ", retired: " + string.Join(", ", retiredNow) : "")}){tail}";
+            if (retiredNow.Count > 0)
+                r.Toasts.Add((retiredNow.Count == 1 ? $"{retiredNow[0]} has retired" : $"{retiredNow.Count} former players have retired", retiredNow.Count == 1 ? "from the save" : string.Join(", ", retiredNow.Take(4)), "muted"));
             if (dates > 0)
             {
                 var title = dates == 1 ? "1 birth date from the save" : $"{dates} birth dates from the save";

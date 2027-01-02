@@ -65,13 +65,15 @@ namespace FMMatchData.Core.Save
         }
 
         /// <summary>One pass over game_db: the squad list, then the FM ids of its players.</summary>
-        public static SaveSquadList? Scan(Stream gameDb, IReadOnlyDictionary<uint, int> ours, int clubRow = 0)
+        public static SaveSquadList? Scan(Stream gameDb, IReadOnlyDictionary<uint, int> ours, int clubRow = 0, IReadOnlyCollection<int>? formerFmIds = null)
         {
             if (ours.Count < MinKnown) return null;
             var set = new HashSet<uint>(ours.Keys);
             // The players who played most often anchor the search (any of them is in the list).
             var anchors = ours.Keys.Take(4).Select(d => BitConverter.GetBytes(d)).ToList();
-            var person = new byte[] { 0x00, 0x02, 0x40 };
+            var persons = new[] { new byte[] { 0x00, 0x02, 0x40 }, new byte[] { 0x00, 0x22, 0x40 } };
+            var former = new HashSet<int>(formerFmIds ?? Array.Empty<int>());
+            var retired = new Dictionary<int, SavePersonDetails>();
             SaveSquadList? best = null;
             var fmIds = new Dictionary<uint, int>();
             var candidates = new List<(long Offset, int Count, int Known)>();
@@ -109,27 +111,37 @@ namespace FMMatchData.Core.Save
                         }
                         at = i + 1;
                     }
-                if (best != null)
-                {
-                    var want = new HashSet<uint>(best.Players.Select(p => p.Dref).Concat(ours.Keys).Where(d => !best.Details.ContainsKey(d)));
-                    if (want.Count > 0)
+                var want = best == null ? new HashSet<uint>() : new HashSet<uint>(best.Players.Select(p => p.Dref).Concat(ours.Keys).Where(d => !best.Details.ContainsKey(d)));
+                if (want.Count > 0 || former.Count > 0)
+                    foreach (var person in persons)
                         for (int at = from0; at < scanEnd;)
                         {
                             int i = buf.AsSpan(at, scanEnd - at).IndexOf(person);
                             if (i < 0) break;
                             i += at;
-                            if (PersonAt(buf, i, have) is { } pm && want.Contains(pm.Dref))
+                            if (PersonAt(buf, i, have) is { } pm)
                             {
-                                if (!ours.ContainsKey(pm.Dref)) fmIds[pm.Dref] = pm.FmId;
-                                var det = SavePeople.DetailsBefore(buf, i, 0);
-                                if (det != null && det.FmId != pm.FmId) det = null;
-                                var contract = SaveContracts.Before(buf, i, 0, clubRow);
-                                if (det == null && contract != null) det = new SavePersonDetails { FmId = pm.FmId };
-                                if (det != null) { det.Contract = contract; best.Details[pm.Dref] = det; }
+                                if (best != null && want.Contains(pm.Dref))
+                                {
+                                    if (!ours.ContainsKey(pm.Dref)) fmIds[pm.Dref] = pm.FmId;
+                                    var det = SavePeople.DetailsBefore(buf, i, 0);
+                                    if (det != null && det.FmId != pm.FmId) det = null;
+                                    var contract = SaveContracts.Before(buf, i, 0, clubRow);
+                                    if (det == null && contract != null) det = new SavePersonDetails { FmId = pm.FmId };
+                                    if (det != null) { det.Contract = contract; best.Details[pm.Dref] = det; }
+                                }
+                                else if (former.Contains(pm.FmId) && !ours.ContainsKey(pm.Dref) && !retired.ContainsKey(pm.FmId)
+                                    && SaveContracts.NonPlayingSince(buf, i, 0) is { } since)
+                                {
+                                    // 0.43.0: a former player of the save who took a non-playing contract — retired.
+                                    var det = SavePeople.DetailsBefore(buf, i, 0);
+                                    if (det == null || det.FmId != pm.FmId) det = new SavePersonDetails { FmId = pm.FmId };
+                                    det.RetiredSince = since;
+                                    retired[pm.FmId] = det;
+                                }
                             }
                             at = i + 1;
                         }
-                }
                 if (last) break;
                 int keep = Math.Min(have, Keep + Back);
                 Buffer.BlockCopy(buf, have - keep, buf, 0, keep);
@@ -138,6 +150,8 @@ namespace FMMatchData.Core.Save
                 have = keep;
             }
             if (best == null) return null;
+            foreach (var d in retired.Values)
+                if (!best.Details.Values.Any(x => x.FmId == d.FmId)) best.Details[(uint)(0x8000_0000u | (uint)d.FmId)] = d;
             best.Candidates = candidates;
             best.Players = best.Players.Select(p => (p.Dref, ours.TryGetValue(p.Dref, out var f) ? f : fmIds.TryGetValue(p.Dref, out var g) ? g : 0)).ToList();
             return best;
@@ -146,7 +160,9 @@ namespace FMMatchData.Core.Save
         /// <summary>A person record's head at `i` ("00 02 40 xx 04 00 00 00 dref fmid fmid"), or null.</summary>
         public static (uint Dref, int FmId)? PersonAt(byte[] b, int i, int limit)
         {
-            if (i + 20 > limit || b[i] != 0 || b[i + 1] != 2 || b[i + 2] != 0x40 || b[i + 4] != 4 || b[i + 5] != 0 || b[i + 6] != 0 || b[i + 7] != 0) return null;
+            // 0.43.0: the second byte can carry 0x20 (Saba, Dasa: "00 22 40 …") and the fifth be 5 (Shtaifman,
+            // Faingezicht: "… 05 00 00 00") — those records were never read (details, contracts).
+            if (i + 20 > limit || b[i] != 0 || (b[i + 1] & 0xDF) != 2 || b[i + 2] != 0x40 || (b[i + 4] != 4 && b[i + 4] != 5) || b[i + 5] != 0 || b[i + 6] != 0 || b[i + 7] != 0) return null;
             var dref = BitConverter.ToUInt32(b, i + 8);
             var a = BitConverter.ToInt32(b, i + 12);
             return a > 0 && a == BitConverter.ToInt32(b, i + 16) ? (dref, a) : null;

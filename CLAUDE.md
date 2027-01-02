@@ -1757,6 +1757,16 @@ insensitive key) — so the card, team page and report all find the meetings.
   Scherrer / Viher, all bought — their contracts with us are in the save), so `SaveSquad.Fill` never takes
   out a player who arrived this season — a Transfer History arrival since 1 July, or one a later squad read
   added (`Since` after the squad's `Started`) — even before his first match.
+  **Retired players from the save** (FM Match Data 0.43.0, the user's "- retire.zip"): `retirement_manager` doesn't
+  list a player who already retired (Dasa, retired end of 2026/27, isn't in it). His person record does: its contract
+  block reads "00 00 00 40" where a player's reads "k 00 k" (k ≠ 0) — a non-playing contract (Dasa from 29/5/2027;
+  fixture `person-dasa.bin`). `SaveContracts.NonPlayingSince` (newest such block, no playing contract started
+  later) is checked in `SaveSquad.Scan` for every FM id that played in the save or left its squad (`formerFmIds`,
+  from `Data.ReadSaveNow`) → `SavePersonDetails.RetiredSince` → `PlayerProfile.Retired` (player page "Retired",
+  a pop-up) and `retiredSince` in the save's players handoff → `savePlayerFill` sets `players.retired = 1` (never
+  clears it), push `player_retired` (`playersRetiredMessage`). Person heads now also read "00 22 40 …" (Saba, Dasa)
+  and "… 05 00 00 00" (Shtaifman, Faingezicht) — those players' details and contracts were never read.
+  Regens: not yet (none in the FM27 save's matches; FM ids don't tell them apart).
   Cups (0.40.0): knockout stages of one competition with no club in common within two weeks are one round
   (the Toto Cup's semi-finals, a stage each days apart, were both stored as "the final"), a domestic cup
   has one final (only the last one-tie round), and a domestic cup counts only when the club plays in it

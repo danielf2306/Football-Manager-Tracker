@@ -101,7 +101,7 @@ namespace FMMatchData.Core.Save
         /// <summary>What the last league table from the save came to (0.35.0), or null.</summary>
         public static volatile string? LeagueNote;
 
-        public static SaveReadResult Read(string path, int clubRow, string since, Func<int, string?> clubName, bool teamStats = true, string? today = null)
+        public static SaveReadResult Read(string path, int clubRow, string since, Func<int, string?> clubName, bool teamStats = true, string? today = null, IReadOnlyCollection<int>? formerFmIds = null)
         {
             var r = new SaveReadResult { File = path, ClubRow = clubRow, ReadAt = DateTime.Now };
             var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -160,7 +160,7 @@ namespace FMMatchData.Core.Save
                 if (save.Has("injury_manager")) InjuriesOf(r, save.Read("injury_manager"), frames, clubRow, today);
                 List<SaveTeamStatLine> stats = new();
                 if (teamStats && save.Has("game_db")) { using var s = save.Open("game_db"); stats = SaveTeamStats.Scan(s, clubRow, since); }
-                if (teamStats && save.Has("game_db")) r.Squad = SquadOf(save, frames, clubRow);
+                if (teamStats && save.Has("game_db")) r.Squad = SquadOf(save, frames, clubRow, formerFmIds);
                 foreach (var f in fixtures)
                 {
                     var frame = frames.FirstOrDefault(x => x.Date == f.Date && (x.HomeRow == f.HomeRow || x.AwayRow == f.AwayRow));
@@ -188,7 +188,7 @@ namespace FMMatchData.Core.Save
         }
 
         /// <summary>The squad list (0.37.0): our players of the season's frames, most appearances first, find it.</summary>
-        public static SaveSquadList? SquadOf(SaveFile save, List<SaveMatchFrame> frames, int clubRow)
+        public static SaveSquadList? SquadOf(SaveFile save, List<SaveMatchFrame> frames, int clubRow, IReadOnlyCollection<int>? formerFmIds = null)
         {
             try
             {
@@ -203,7 +203,7 @@ namespace FMMatchData.Core.Save
                 var ours = new Dictionary<uint, int>();
                 foreach (var kv in count.OrderByDescending(kv => kv.Value.N)) ours[kv.Key] = kv.Value.FmId;
                 using var s = save.Open("game_db");
-                return SaveSquad.Scan(s, ours, clubRow);
+                return SaveSquad.Scan(s, ours, clubRow, formerFmIds);
             }
             catch { return null; }
         }

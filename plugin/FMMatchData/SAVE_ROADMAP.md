@@ -18,7 +18,7 @@ Order = value first: an item that unblocks others goes before them.
 | 6 | **Awards** | `award_man`, `award_club_hist_ls`, `award_year_hist_ls` | player of the month, team of the season, club awards | research |
 | 7 | **Club records** | `tc_record_man` | biggest win, most goals in a season … as FM keeps them | research |
 | 8 | **Finances** | `finance_manager` (the Director: transfer budget, wage budget, wage bill) | a money card on Home | research |
-| 9 | **Retirements & regens** | `retirement_manager`, `regeneration_manager` | retired players marked by themselves (Dasa), regens never asked for a birth date | research — waits for `retire-research.bat` (Dasa's dref) |
+| 9 | **Retirements & regens** | `retirement_manager`, `regeneration_manager` | retired players marked by themselves (Dasa), regens never asked for a birth date | retirements built (0.43.0); regens: research |
 | 10 | **Injury history** | `injury_histories_ls` | every past injury of a player, not only the current ones | research |
 
 Not in the save (stays with the screens): exact match ratings and per-match
@@ -39,3 +39,9 @@ for `people-research.bat` / `clubs-research.bat` with the right ids.
 - `regeneration_manager` starts with per-nation tables of small numbers (generation settings), not persons:
   one of the 44 known drefs appears once. Regens are not yet identifiable: the FM27 save has none in a
   match, and FM ids don't tell them apart (FM26 regens sit at 2000.5M and 2002M, FM27 real players at 2000.5M).
+
+0.43.0 (the user's "- retire.zip"): Dasa is in neither list of `retirement_manager` (its first list, 38 dated
+October 2027 in the newer save, looks like retirements to come). His own person record tells it instead: its only
+contract block has "00 00 00 40" where a player's has "k 00 k" (k ≠ 0) — a non-playing contract from 29/5/2027
+(Eliyahu Balilti, no longer playing, the same). Built as `SaveContracts.NonPlayingSince`, checked for every former
+player of the save. The 0x20 bit in a head's second byte ("00 22 40") is NOT retirement: Saba carries it.

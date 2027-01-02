@@ -14,6 +14,7 @@ import {
   nextFixtureMessage,
   squadUpdateMessage,
   playerProfileMessage,
+  playersRetiredMessage,
   transfersSyncedMessage,
   repeatOppositionScorerMessage,
   type PushMatchContext,
@@ -249,5 +250,21 @@ describe('trackerSyncMessage', () => {
   });
   it('stays quiet when nothing changed', () => {
     expect(trackerSyncMessage(1, [], 0, null)).toBeNull();
+  });
+});
+
+describe('playersRetiredMessage', () => {
+  it('names one retired player and opens him', () => {
+    const m = playersRetiredMessage({ saveId: 9, names: ['Dasa'] });
+    expect(m.title).toBe('👋 Dasa has retired');
+    expect(m.category).toBe('player_retired');
+    expect(m.data).toEqual({ saveId: '9', playerName: 'Dasa' });
+    expect(m.eventKey).toBe('retired:9:Dasa');
+  });
+  it('sums up several, in a stable key', () => {
+    const m = playersRetiredMessage({ saveId: 9, names: ['B', 'A'] });
+    expect(m.title).toBe('👋 2 former players have retired');
+    expect(m.body).toBe('A, B — from the save.');
+    expect(m.eventKey).toBe('retired:9:A|B');
   });
 });

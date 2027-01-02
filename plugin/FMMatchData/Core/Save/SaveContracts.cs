@@ -61,6 +61,39 @@ namespace FMMatchData.Core.Save
             return null;
         }
 
+        /// <summary>
+        /// 0.43.0 — retired (the user's Dasa, who retired at the end of 2026/27): a person who stopped playing
+        /// carries a contract block of the same shape whose "k 00 k" pair is "00 00 00 40" (Dasa: 29/5/2027–
+        /// 31/5/2028, a new job's row, £196 a week; Eliyahu Balilti, no longer playing either, the same) — never
+        /// seen on a player's contract. The start of the newest such block, when no playing contract (k ≠ 0)
+        /// started later; else null.
+        /// </summary>
+        public static string? NonPlayingSince(byte[] b, int head, int floor)
+        {
+            if (head < 0 || head > b.Length) return null;
+            string? staff = null, playing = null;
+            for (int a = Math.Min(head, b.Length) - 90; a >= Math.Max(floor, head - LookBack); a--)
+            {
+                if (a < 0 || a + 90 > b.Length) continue;
+                bool hit = true;
+                for (int k = 0; k < Anchor.Length; k++) if (b[a + k] != Anchor[k]) { hit = false; break; }
+                if (!hit) continue;
+                for (int k = 18; k < 26; k++) if (b[a + k] != 0xFF) { hit = false; break; }
+                if (!hit || Date(b, a + 26) == null) continue;
+                int e = a + 26;
+                bool zeros = true;
+                for (int z = 49; z < 55; z++) if (b[e + z] != 0) { zeros = false; break; }
+                if (!zeros) continue;
+                var start = Date(b, a + 30);
+                if (start == null) continue;
+                bool isStaff = b[a + 34] == 0 && b[a + 35] == 0 && b[a + 36] == 0 && b[a + 37] == 0x40;
+                bool isPlaying = b[a + 34] != 0 && b[a + 35] == 0 && b[a + 36] == b[a + 34];
+                if (isStaff && (staff == null || string.CompareOrdinal(start, staff) > 0)) staff = start;
+                else if (isPlaying && (playing == null || string.CompareOrdinal(start, playing) > 0)) playing = start;
+            }
+            return staff != null && (playing == null || string.CompareOrdinal(staff, playing) > 0) ? staff : null;
+        }
+
         private static string? Date(byte[] b, int at)
         {
             var year = BitConverter.ToUInt16(b, at + 2);

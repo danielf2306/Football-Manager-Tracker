@@ -12314,14 +12314,15 @@ pluginRouter.post('/matches', async (req, res) => {
         const ids = rows.map((r) => r.fmId);
         const ph = ids.map(() => '?').join(',');
         const stored = await db.all(
-          `SELECT p.id, p.name, p.fm_id, p.birth_date, p.full_name, p.nation FROM players p WHERE p.fm_id IN (${ph})
-           UNION SELECT p.id, p.name, a.fm_id, p.birth_date, p.full_name, p.nation FROM players p JOIN player_fm_aliases a ON a.player_id = p.id WHERE a.fm_id IN (${ph})`,
+          `SELECT p.id, p.name, p.fm_id, p.birth_date, p.full_name, p.nation, p.retired FROM players p WHERE p.fm_id IN (${ph})
+           UNION SELECT p.id, p.name, a.fm_id, p.birth_date, p.full_name, p.nation, p.retired FROM players p JOIN player_fm_aliases a ON a.player_id = p.id WHERE a.fm_id IN (${ph})`,
           ...ids, ...ids,
         ) as any[];
         const byFm = new Map<number, any[]>();
         for (const s of stored) { const k = Number(s.fm_id); byFm.set(k, [...(byFm.get(k) ?? []).filter((x) => x.id !== s.id), s]); }
         const changes: string[] = [];
         let birthDates = 0;
+        const retiredNames: string[] = [];
         for (const r of rows) {
           const hits = byFm.get(r.fmId) ?? [];
           if (hits.length !== 1) continue;   // unknown, or two rows carry the id: never a guess
@@ -12330,10 +12331,16 @@ pluginRouter.post('/matches', async (req, res) => {
           const cols = Object.keys(set);
           await db.run(`UPDATE players SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...cols.map((c) => set[c]), hits[0].id);
           if (set.birth_date) birthDates++;
-          changes.push(`${hits[0].name}: ${cols.map((c) => c === 'birth_date' ? 'birth date' : c === 'full_name' ? 'full name' : 'nation').join(', ')}`);
+          if (set.retired) retiredNames.push(hits[0].name);
+          changes.push(`${hits[0].name}: ${cols.map((c) => c === 'birth_date' ? 'birth date' : c === 'full_name' ? 'full name' : c === 'retired' ? `retired (${r.retiredSince})` : 'nation').join(', ')}`);
         }
         if (birthDates > 0) await (await import("./src/pushTriggers.js")).sweepResolvedBirthDatePushes(db).catch(() => {});
-        const out = { kind: 'player_profile', source: 'save', status: 'done', players: rows.length, changes, birthDates };
+        if (retiredNames.length > 0 && target.saveId) {
+          const { playersRetiredMessage } = await import('./src/pluginPushes.js');
+          const { sendPush } = await import('./src/push.js');
+          await sendPush(db, playersRetiredMessage({ saveId: target.saveId, names: retiredNames })).catch(() => {});
+        }
+        const out = { kind: 'player_profile', source: 'save', status: 'done', players: rows.length, changes, birthDates, retired: retiredNames };
         await finishPluginEvent(rec.id, 'done', out, null);
         return res.json({ inboxId: rec.id, ...out });
       } catch (err: any) {

@@ -324,6 +324,18 @@ export function playerProfileMessage(
   };
 }
 
+/** Former players the save shows retired (FM Match Data 0.43.0): one push per read. */
+export function playersRetiredMessage(u: { saveId: number; names: string[] }): PushMessage {
+  const names = [...u.names].sort();
+  return {
+    eventKey: `retired:${u.saveId}:${names.join('|')}`,
+    category: 'player_retired',
+    title: names.length === 1 ? `👋 ${names[0]} has retired` : `👋 ${names.length} former players have retired`,
+    body: (names.length === 1 ? 'A former player of yours' : names.length > 4 ? `${names.slice(0, 4).join(', ')} +${names.length - 4}` : names.join(', ')) + ' — from the save.',
+    data: { saveId: String(u.saveId), ...(names.length === 1 ? { playerName: names[0] } : {}) },
+  };
+}
+
 /** Many transfers at once (a first read of a season's Transfer History):
  *  one summary instead of a push per player. */
 export function transfersSyncedMessage(
