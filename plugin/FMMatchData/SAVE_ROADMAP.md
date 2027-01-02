@@ -18,7 +18,7 @@ Order = value first: an item that unblocks others goes before them.
 | 6 | **Awards** | `award_man`, `award_club_hist_ls`, `award_year_hist_ls` | player of the month, team of the season, club awards | research |
 | 7 | **Club records** | `tc_record_man` | biggest win, most goals in a season … as FM keeps them | research |
 | 8 | **Finances** | `finance_manager` (the Director: transfer budget, wage budget, wage bill) | a money card on Home | research |
-| 9 | **Retirements & regens** | `retirement_manager`, `regeneration_manager` | retired players marked by themselves (Dasa), regens never asked for a birth date | research |
+| 9 | **Retirements & regens** | `retirement_manager`, `regeneration_manager` | retired players marked by themselves (Dasa), regens never asked for a birth date | research — waits for `retire-research.bat` (Dasa's dref) |
 | 10 | **Injury history** | `injury_histories_ls` | every past injury of a player, not only the current ones | research |
 
 Not in the save (stays with the screens): exact match ratings and per-match
@@ -27,3 +27,15 @@ Player Stats.
 Research material on hand: the user's "- people.zip" (players' ids, small
 blocks whole) and "- clubs.zip" (clubs' ids). A new item that needs more asks
 for `people-research.bat` / `clubs-research.bat` with the right ids.
+
+## Notes: retirements & regens (from the people.zip dump)
+
+- `retirement_manager` = "03 01 tad." + u32 at 6 (2) + u32 count at 12, then 10-byte records
+  `01 <u32 dref> <u16 day word> <u16 year> <flag>` (196 in the user's 2027/28 save, all dated
+  14 Apr – 11 Sep 2027, flag 0 / 1 — likely announced retirements), then a u32 count (1542) of 24-byte
+  records `02 <u32 dref> <u32 row or ffffffff> <3 × date> <3 bytes>`, then a third list (7436 …).
+  No person of the dump's 44 known drefs is in either list — Dasa's dref (from his game_db person record,
+  `retire-research.bat`) decides what the lists are.
+- `regeneration_manager` starts with per-nation tables of small numbers (generation settings), not persons:
+  one of the 44 known drefs appears once. Regens are not yet identifiable: the FM27 save has none in a
+  match, and FM ids don't tell them apart (FM26 regens sit at 2000.5M and 2002M, FM27 real players at 2000.5M).

@@ -80,7 +80,7 @@ jobs:
       - name: Build FmSaveSlim
         run: |
           dotnet publish plugin/FmSaveSlim/FmSaveSlim.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PublishTrimmed=true -p:EnableCompressionInSingleFile=true -o plugin/FmSaveSlim/pub
-          cp plugin/FmSaveSlim/people-research.bat plugin/FmSaveSlim/clubs-research.bat plugin/FmSaveSlim/pub/
+          cp plugin/FmSaveSlim/people-research.bat plugin/FmSaveSlim/clubs-research.bat plugin/FmSaveSlim/retire-research.bat plugin/FmSaveSlim/pub/
 
       - uses: actions/upload-artifact@v4
         with:
@@ -89,4 +89,5 @@ jobs:
             plugin/FmSaveSlim/pub/FmSaveSlim.exe
             plugin/FmSaveSlim/pub/people-research.bat
             plugin/FmSaveSlim/pub/clubs-research.bat
+            plugin/FmSaveSlim/pub/retire-research.bat
           if-no-files-found: error
