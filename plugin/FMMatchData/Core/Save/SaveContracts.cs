@@ -18,14 +18,16 @@ namespace FMMatchData.Core.Save
     /// Contracts from game_db (0.40.0, learnt on the user's 2027/28 save against FM's Contract screen —
     /// Glazer 8/6/2026–31/5/2029 €727K p/a, Lavi 11/6/2026–31/5/2029 €1.45M, Zemura 1/7/2027–31/5/2031
     /// €1.61M). A person's record carries, 550–1050 bytes before its player part (SaveSquad.PersonAt):
-    /// "ff 03 04 00 00 00 00 00 00 00 &lt;u16&gt; 00 00 &lt;u32&gt; ff×8 &lt;end: u16 day word, u16 year&gt; &lt;start&gt;
-    /// 02 00 02 00 …" and, 55 bytes after the end date, past "7d 03 00 00 00 00 00 00", the weekly wage
+    /// "ff 03 04 00 00 00 &lt;x&gt; 00 00 00 &lt;u16&gt; 00 00 &lt;u32&gt; ff×8 &lt;end: u16 day word, u16 year&gt; &lt;start&gt;
+    /// &lt;k&gt; 00 &lt;k&gt; …" (up to 1,400 bytes back when blocks of other clubs come first) and, 55 bytes after the end date, past "7d 03 00 00 00 00 00 00", the weekly wage
     /// in £ as a u32 (12017 × 52 × 1.1641 = €727K); the club's row is the u16 at 47 ("7d 03" = 893).
     /// </summary>
     public static class SaveContracts
     {
         public const int LookBack = 1500;
-        private static readonly byte[] Anchor = { 0xFF, 0x03, 0x04, 0, 0, 0, 0, 0, 0, 0 };
+        /// <summary>0.42.3: only "ff 03 04 00 00 00" — the byte after it varies (0, 2, 3, 4, 7 in the user's
+        /// save; it was required to be 0, so most players' contracts were missed: 5 of 34).</summary>
+        private static readonly byte[] Anchor = { 0xFF, 0x03, 0x04, 0, 0, 0 };
 
         /// <summary>
         /// The contract with <paramref name="clubRow"/>: a record can carry more blocks of this shape (Glazer
@@ -42,7 +44,9 @@ namespace FMMatchData.Core.Save
                 for (int k = 0; k < Anchor.Length; k++) if (b[a + k] != Anchor[k]) { hit = false; break; }
                 if (!hit) continue;
                 for (int k = 18; k < 26; k++) if (b[a + k] != 0xFF) { hit = false; break; }
-                if (!hit || b[a + 34] != 2 || b[a + 35] != 0 || b[a + 36] != 2 || b[a + 37] != 0) continue;
+                // "xx 00 xx" after the dates: 02 00 02 00 for Glazer / Lavi / Zemura, but 01 00 01 00, 03 00 03 00,
+                // 0d 00 0d 00, 10 00 10 00, 03 00 03 40 … for the rest (0.42.3 — only 02 was taken before).
+                if (!hit || b[a + 34] == 0 || b[a + 35] != 0 || b[a + 36] != b[a + 34]) continue;
                 var end = Date(b, a + 26);
                 if (end == null) continue;
                 int e = a + 26;

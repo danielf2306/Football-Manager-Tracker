@@ -1749,6 +1749,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   `contract` (by FM id or alias, `playerContract()`), drawn as a chip ("Contract to 31 May 2029 · €1.45M
   p/a", red in its last six months). A renewal (a later end) or a contract entering its last six months is
   pushed, category `contract` (`contractChanges` / `contractMessages`; never on the first read).
+  0.42.3 (the user's log: contracts for 5 of 34): two bytes of the block vary — the one after "ff 03 04 00 00
+  00" (0, 2, 3, 4, 7) and the pair after the dates ("01 00 01 00", "03 00 03 00", "0d 00 0d 00" …, not only
+  "02 00 02 00") — so the reader takes any "k 00 k" there; the club row and the six zeros still decide
+  (fixtures `person-42082430.bin`, `person-2000248062.bin`; the research dump: 5 → 14 of the players in it).
   Cups (0.40.0): knockout stages of one competition with no club in common within two weeks are one round
   (the Toto Cup's semi-finals, a stage each days apart, were both stored as "the final"), a domestic cup
   has one final (only the last one-tie round), and a domestic cup counts only when the club plays in it
