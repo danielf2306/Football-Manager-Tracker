@@ -977,7 +977,7 @@ public class SaveClubIdsTests
         Names("FK Panevėžys", "Panevėžys");  // the next club: its id isn't in the slice
         s.Write(new byte[60]);
         // Riga's team record: row 19256 = 47053664.
-        s.Write(Hex("64 ff 24 b0 49 00 00 00 00 00 00 00 00 00 00 00 00 00 38 4b 00 00 60 fb cd 02 60 fb cd 02 0a 00"));
+        s.Write(Hex("64 ff 24 b0 49 00 00 00 00 00 00 00 00 00 00 00 00 38 4b 00 00 60 fb cd 02 60 fb cd 02 0a 00"));
         s.Write(new byte[300]);
         var t = SaveClubIds.ScanGameDb(new MemoryStream(s.ToArray()));
         Assert.Equal(("Riga FC", "Riga"), t.Names[47053664]);

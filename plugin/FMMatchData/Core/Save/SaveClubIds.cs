@@ -50,7 +50,7 @@ namespace FMMatchData.Core.Save
             var bad = new HashSet<int>();
             const int Chunk = 8 << 20, Ahead = 256, Behind = 64, MaxRecord = 1 << 18;
             var buf = new byte[Chunk + Ahead + Behind];
-            int have = 0, from = 39;
+            int have = 0, from = 0;
             long baseOff = 0;
             (string Name, string Short)? cur = null;
             long curAt = 0;
@@ -74,7 +74,7 @@ namespace FMMatchData.Core.Save
                         else t.Rows[row] = id;
                     }
                     uint l = BitConverter.ToUInt32(buf, n);
-                    if (l == 0 || l > 80 || buf[n - 27] != 0) continue;
+                    if (n < 35 || l == 0 || l > 80 || buf[n - 27] != 0) continue;
                     uint a = BitConverter.ToUInt32(buf, n - 35);
                     if (a == 0 || a == uint.MaxValue || a != BitConverter.ToUInt32(buf, n - 31)) continue;
                     if (!NamesAt(buf, n, have, out var name, out var shortName)) continue;
