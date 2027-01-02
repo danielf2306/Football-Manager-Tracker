@@ -13,6 +13,16 @@ namespace FMMatchData.Core.Save
     /// Vitality Stadium → Bournemouth 471 = 600), and ids climb with rows throughout. The rows come
     /// from the screens' team links (history.clubRows), so a club seen in any table gets its crest.
     /// </summary>
+    /// <summary>What game_db says of every team: row → FM id, and each club's names by FM id.</summary>
+    public sealed class SaveClubTable
+    {
+        public Dictionary<int, long> Rows = new();
+        public Dictionary<long, (string Name, string Short)> Names = new();
+
+        /// <summary>The club's name by its row (a first team's row → its FM id → its club's names), or null.</summary>
+        public string? NameOf(int row) => Rows.TryGetValue(row, out var id) && Names.TryGetValue(id, out var n) ? n.Name : null;
+    }
+
     public static class SaveClubIds
     {
         public const string Block = "play_fixture_manager";
@@ -24,13 +34,26 @@ namespace FMMatchData.Core.Save
         /// Learnt from the user's clubs research (CSKA Sofia 14720 = 22069955, Riga 19256 = 47053664,
         /// Bnei Sakhnin 10212 = 7860421; rows climb in file order).
         /// </summary>
-        public static Dictionary<int, long> FromGameDb(System.IO.Stream s)
+        public static Dictionary<int, long> FromGameDb(System.IO.Stream s) => ScanGameDb(s).Rows;
+
+        /// <summary>
+        /// The team records (row → FM id) and, in the same pass, every club's name (0.42.0). A club
+        /// record STARTS with its names — "&lt;u32 len&gt; name &lt;u32 len&gt; short name" — and ENDS with
+        /// "&lt;u32 club&gt; &lt;FM id&gt; &lt;FM id&gt; 00 …", the next record's names 35 bytes after the first id
+        /// (the user's clubs research: "Riga FC" / "Riga" … 47053664, then "FK Panevėžys"; a big club's
+        /// record runs past 2 KB). So each names block found 35 bytes after an id pair starts a club,
+        /// and the next such block gives that club's id.
+        /// </summary>
+        public static SaveClubTable ScanGameDb(System.IO.Stream s)
         {
-            var map = new Dictionary<int, long>();
+            var t = new SaveClubTable();
             var bad = new HashSet<int>();
-            const int Chunk = 8 << 20, Keep = 256;
-            var buf = new byte[Chunk + Keep];
-            int have = 0;
+            const int Chunk = 8 << 20, Ahead = 256, Behind = 64, MaxRecord = 1 << 18;
+            var buf = new byte[Chunk + Ahead + Behind];
+            int have = 0, from = 0;
+            long baseOff = 0;
+            (string Name, string Short)? cur = null;
+            long curAt = 0;
             while (true)
             {
                 bool last = false;
@@ -40,27 +63,64 @@ namespace FMMatchData.Core.Save
                     if (got <= 0) { last = true; break; }
                     have += got;
                 }
-                if (have == 0) break;
-                int end = last ? have : have - Keep;
-                var span = new ReadOnlySpan<byte>(buf, 0, have);
-                for (int from = 0; from < end;)
+                if (have <= from) break;
+                int end = last ? have : have - Ahead;
+                for (int n = from; n < end; n++)
                 {
-                    int i = span.Slice(from, end - from).IndexOf(Marker);
-                    if (i < 0) break;
-                    i += from;
-                    from = i + 1;
-                    if (TeamAt(buf, i + Marker.Length, have, out var row, out var id))
+                    if (buf[n] == 0x64 && n + 2 < have && buf[n + 1] == 0xFF && buf[n + 2] == 0x24
+                        && TeamAt(buf, n + 3, have, out var row, out var id))
                     {
-                        if (map.TryGetValue(row, out var had)) { if (had != id) bad.Add(row); }
-                        else map[row] = id;
+                        if (t.Rows.TryGetValue(row, out var had)) { if (had != id) bad.Add(row); }
+                        else t.Rows[row] = id;
                     }
+                    uint l = BitConverter.ToUInt32(buf, n);
+                    if (n < 35 || l == 0 || l > 80 || buf[n - 27] != 0) continue;
+                    uint a = BitConverter.ToUInt32(buf, n - 35);
+                    if (a == 0 || a == uint.MaxValue || a != BitConverter.ToUInt32(buf, n - 31)) continue;
+                    if (!NamesAt(buf, n, have, out var name, out var shortName)) continue;
+                    long at = baseOff + n;
+                    if (cur != null && at - curAt <= MaxRecord && !t.Names.ContainsKey(a)) t.Names[a] = cur.Value;
+                    cur = (name, shortName);
+                    curAt = at;
                 }
                 if (last) break;
-                Buffer.BlockCopy(buf, have - Keep, buf, 0, Keep);
-                have = Keep;
+                int keepFrom = end - Behind;
+                Buffer.BlockCopy(buf, keepFrom, buf, 0, have - keepFrom);
+                baseOff += keepFrom;
+                have -= keepFrom;
+                from = Behind;
             }
-            foreach (var r in bad) map.Remove(r);
-            return map;
+            foreach (var r in bad) t.Rows.Remove(r);
+            return t;
+        }
+
+        /// <summary>A club's names at `p`: "u32 len, UTF-8 name, u32 len, UTF-8 short name", both printable.</summary>
+        public static bool NamesAt(byte[] b, int p, int len, out string name, out string shortName)
+        {
+            name = shortName = "";
+            if (p + 8 > len) return false;
+            int l1 = (int)BitConverter.ToUInt32(b, p);
+            if (l1 < 1 || l1 > 80 || p + 8 + l1 > len) return false;
+            int l2 = (int)BitConverter.ToUInt32(b, p + 4 + l1);
+            if (l2 < 1 || l2 > 80 || p + 8 + l1 + l2 > len) return false;
+            if (!Text(b, p + 4, l1, out name) || !Text(b, p + 8 + l1, l2, out shortName)) return false;
+            return true;
+        }
+
+        private static readonly System.Text.UTF8Encoding Strict = new(false, true);
+
+        private static bool Text(byte[] b, int at, int n, out string s)
+        {
+            s = "";
+            try { s = Strict.GetString(b, at, n); } catch (Exception) { return false; }
+            if (s.Length == 0 || !char.IsLetterOrDigit(s[0])) return false;
+            bool letter = false;
+            foreach (var c in s)
+            {
+                if (char.IsControl(c)) return false;
+                if (char.IsLetter(c)) letter = true;
+            }
+            return letter;
         }
 
         private static readonly byte[] Marker = { 0x64, 0xFF, 0x24 };

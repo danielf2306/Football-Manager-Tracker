@@ -1769,6 +1769,15 @@ insensitive key) — so the card, team page and report all find the meetings.
   <u32 row> <u32 FM id> <u32 FM id> 0a 00", each name "u32 length, text, one byte" (empty for a first
   team; "FC Džiugas B" for a B team) — CSKA Sofia 14720 = 22069955, Riga 19256 = 47053664, Bnei Sakhnin
   10212 = 7860421, rows climbing in file order.
+  **Every club's name from the save** (FM Match Data 0.42.0, `SaveClubIds.ScanGameDb`, same pass as the
+  team records): a club record in game_db STARTS with "<u32 len> name <u32 len> short name" and ENDS with
+  "<u32 club> <FM id> <FM id> 00 …" — the next record's names 35 bytes after the first id ("Riga FC" / "Riga"
+  … 47053664, then "FK Panevėžys"), so each names block found there starts a club and the next gives its
+  id; first team row → id → name (`SaveClubTable.NameOf`). Read FIRST in `SaveReader.Read`, so every
+  "club #N" (next matches, cup rounds, the league table, scorers) takes the save's name when the history
+  has none of its own; kept as `history.clubRowNames` ("FM27|row" → name, `RowNames` falls back to it) and
+  a club no screen linked gets its crest by that name (`Data.SaveNameRows`, a name two rows share left
+  out). The road map of what else the save gives is `plugin/FMMatchData/SAVE_ROADMAP.md`.
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)

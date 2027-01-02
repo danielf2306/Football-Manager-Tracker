@@ -497,17 +497,49 @@ namespace FMMatchData
                 // 0.41.0: the save's row → id table, for any club whose row a screen's link gave.
                 if (History.ClubRows.TryGetValue($"{GameVersion}|{key}", out var row)
                     && History.ClubRowIds.TryGetValue($"{GameVersion}|{row}", out var byRow)) return byRow;
+                // 0.42.0: a club no screen linked, by the name the save gives its row.
+                if (SaveNameRows().TryGetValue(key, out var named)
+                    && History.ClubRowIds.TryGetValue($"{GameVersion}|{named}", out var byName)) return byName;
                 return KnownClubIds.Of(club);
             }
         }
 
-        /// <summary>Keeps the save's row → FM id table (0.41.0) for this FM version.</summary>
+        private static Dictionary<string, int>? _saveNameRows;
+
+        /// <summary>ClubKey of a save-given name → its row (0.42.0); a name two rows share is left out. Call under Gate.</summary>
+        private static Dictionary<string, int> SaveNameRows()
+        {
+            if (_saveNameRows != null) return _saveNameRows;
+            var map = new Dictionary<string, int>();
+            var twice = new HashSet<string>();
+            var prefix = GameVersion + "|";
+            foreach (var kv in History.ClubRowNames)
+            {
+                if (!kv.Key.StartsWith(prefix, StringComparison.Ordinal)
+                    || !int.TryParse(kv.Key.Substring(prefix.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out var row)) continue;
+                var k = ClubKey.Of(kv.Value);
+                if (k.Length == 0) continue;
+                if (map.TryGetValue(k, out var had) && had != row) twice.Add(k); else map[k] = row;
+            }
+            foreach (var k in twice) map.Remove(k);
+            return _saveNameRows = map;
+        }
+
+        /// <summary>Keeps the save's row → FM id table (0.41.0) and row → name table (0.42.0) for this FM version.</summary>
         private static void ApplySaveClubIds(Core.Save.SaveReadResult r)
         {
             if (r.ClubIds.Count == 0) { Plugin.Log.LogInfo("[save] club ids from the save: none found"); return; }
-            int added = 0, named = 0;
+            int added = 0, named = 0, names = 0;
             lock (Gate)
             {
+                foreach (var (row, name) in r.ClubNames)
+                {
+                    var k = $"{GameVersion}|{row}";
+                    if (History.ClubRowNames.TryGetValue(k, out var had) && had == name) continue;
+                    History.ClubRowNames[k] = name;
+                    names++;
+                }
+                if (names > 0) _saveNameRows = null;
                 foreach (var (row, id) in r.ClubIds)
                 {
                     var k = $"{GameVersion}|{row}";
@@ -518,8 +550,8 @@ namespace FMMatchData
                 var prefix = GameVersion + "|";
                 named = History.ClubRows.Count(kv => kv.Key.StartsWith(prefix, StringComparison.Ordinal) && History.ClubRowIds.ContainsKey(prefix + kv.Value));
             }
-            if (added > 0) _clubIdsDirty = true;
-            Plugin.Log.LogInfo($"[save] club ids from the save: {r.ClubIds.Count} clubs ({added} new) — {named} of the clubs seen on screens now have their id (crest)");
+            if (added > 0 || names > 0) _clubIdsDirty = true;
+            Plugin.Log.LogInfo($"[save] club ids from the save: {r.ClubIds.Count} clubs ({added} new), {r.ClubNames.Count} named ({names} new) — {named} of the clubs seen on screens now have their id (crest)");
         }
 
         /// <summary>The clubs whose database row AND id are both known, for the log: what the two have to do with each other.</summary>
@@ -594,6 +626,11 @@ namespace FMMatchData
                 byRow = new Dictionary<int, string>();
                 foreach (var n in names)
                     if (keyToRow.TryGetValue(ClubKey.Of(n), out var row) && !byRow.ContainsKey(row)) byRow[row] = n;
+                // 0.42.0: the names the save gave, for every club the history has no name of its own for.
+                foreach (var kv in History.ClubRowNames)
+                    if (kv.Key.StartsWith(prefix, StringComparison.Ordinal)
+                        && int.TryParse(kv.Key.Substring(prefix.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out var row)
+                        && !byRow.ContainsKey(row)) byRow[row] = kv.Value;
             }
             return row => byRow.TryGetValue(row, out var n) ? n : null;
         }
@@ -620,6 +657,8 @@ namespace FMMatchData
                 try
                 {
                     var r = Core.Save.SaveReader.Read(path, row.Value, since, names, today: today);
+                    var saveNames = names;
+                    names = x => saveNames(x) ?? (r.ClubNames.TryGetValue(x, out var nm) ? nm : null);
                     if (r.Ok && save != null)
                     {
                         // "club #35317": a club the history couldn't name, whose match is stored that

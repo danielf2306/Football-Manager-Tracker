@@ -954,4 +954,35 @@ public class SaveClubIdsTests
         Assert.Equal(47056250, map[19261]);
         Assert.Equal(2, map.Count);
     }
+
+    [Fact]
+    public void WorldDatabaseNamesEveryClub()
+    {
+        // A club record starts with its names and ends with "<club> <FM id> <FM id> 00 …", the next
+        // record's names 35 bytes after the first id (the user's clubs research: Riga FC's id
+        // 47053664 comes right before FK Panevėžys's names).
+        var s = new MemoryStream();
+        void U32(uint v) => s.Write(BitConverter.GetBytes(v));
+        void Names(string a, string b)
+        {
+            var x = System.Text.Encoding.UTF8.GetBytes(a); var y = System.Text.Encoding.UTF8.GetBytes(b);
+            U32((uint)x.Length); s.Write(x); U32((uint)y.Length); s.Write(y);
+        }
+        void End(uint id) { U32(0x4bb0); U32(id); U32(id); s.Write(new byte[27]); }
+        s.Write(new byte[40]);
+        End(47052704);                       // the club before — no names seen for it
+        Names("Riga FC", "Riga");
+        s.Write(new byte[120]);
+        End(47053664);
+        Names("FK Panevėžys", "Panevėžys");  // the next club: its id isn't in the slice
+        s.Write(new byte[60]);
+        // Riga's team record: row 19256 = 47053664.
+        s.Write(Hex("64 ff 24 b0 49 00 00 00 00 00 00 00 00 00 00 00 00 38 4b 00 00 60 fb cd 02 60 fb cd 02 0a 00"));
+        s.Write(new byte[300]);
+        var t = SaveClubIds.ScanGameDb(new MemoryStream(s.ToArray()));
+        Assert.Equal(("Riga FC", "Riga"), t.Names[47053664]);
+        Assert.Equal("Riga FC", t.NameOf(19256));
+        Assert.False(t.Names.ContainsKey(47052704));
+        Assert.Single(t.Names);
+    }
 }
