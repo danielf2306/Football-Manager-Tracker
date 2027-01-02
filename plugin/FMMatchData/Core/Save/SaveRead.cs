@@ -129,6 +129,16 @@ namespace FMMatchData.Core.Save
                 }
                 catch (Exception) { }
                 try { if (save.Has(SaveClubIds.Block)) r.ClubIds = SaveClubIds.Of(save.Read(SaveClubIds.Block)); } catch (Exception) { }
+                try
+                {
+                    // 0.41.1: every team of the world database (the ground list holds only the clubs of fixtures FM has set up).
+                    if (teamStats && save.Has("game_db"))
+                    {
+                        using var g = save.Open("game_db");
+                        foreach (var (row, id) in SaveClubIds.FromGameDb(g)) r.ClubIds[row] = id;
+                    }
+                }
+                catch (Exception) { }
                 if (save.Has("injury_manager")) InjuriesOf(r, save.Read("injury_manager"), frames, clubRow, today);
                 List<SaveTeamStatLine> stats = new();
                 if (teamStats && save.Has("game_db")) { using var s = save.Open("game_db"); stats = SaveTeamStats.Scan(s, clubRow, since); }
