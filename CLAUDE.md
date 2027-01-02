@@ -1788,6 +1788,13 @@ insensitive key) — so the card, team page and report all find the meetings.
   wait in app_config `crest_replace_requests` (3 days at most, `src/crestReplace.ts`),
   `/api/plugin/image-targets` lists them (+ `replace`) and `/api/plugin/images` overwrites those —
   each leaves the list once its crest came in.
+  **The UEFA league phase from the save** (FM Match Data 0.42.2): only FM's table screen stored it, so the
+  Europa League table changed only when the user opened it. `SaveCups.LeaguePhase` builds it from every read
+  of the save: the UEFA competition's fixtures of September–January (every matchday's stage), 24+ clubs, ours
+  among them, every club named, our own games our stored scores (else a note in "[save] cups from the save").
+  Stored through `Standings.ApplyTable` like a screen read and handed to the app as a save table
+  (`AppHandoff.PublishSaveTable` → `normalizeSaveTable` → `importTableScreen`'s UEFA path; no Bridge or server
+  change). Ties are ordered points → GD → GF → name (FM's later tie-breaks aren't in the save).
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)

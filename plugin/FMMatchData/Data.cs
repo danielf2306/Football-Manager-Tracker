@@ -1087,7 +1087,18 @@ namespace FMMatchData
                     else cups.Notes.Add(res.Log);
                 }
             }
-            Plugin.Log.LogInfo($"[save] cups from the save: {cups.Rounds.Count} knockout round(s), {cups.Groups.Count} group(s) → {(saved.Count > 0 ? string.Join("; ", saved) : "nothing new")}"
+            // 0.42.2: the UEFA league phase we play in, as a table read on screen (to the app as a save table).
+            lock (Gate)
+            {
+                foreach (var t in cups.LeaguePhases)
+                {
+                    var res = Standings.ApplyTable(History, save.Key, us, season, t, today);
+                    if (res.Status is "done" or "unchanged" && AppHandoff.PublishSaveTable(t.Competition ?? "", today, t.Rows)) sent++;
+                    if (res.Status == "done") { saved.Add(res.Log); toasts.AddRange(res.Toasts); }
+                    else cups.Notes.Add(res.Log);
+                }
+            }
+            Plugin.Log.LogInfo($"[save] cups from the save: {cups.Rounds.Count} knockout round(s), {cups.Groups.Count} group(s), {cups.LeaguePhases.Count} UEFA league phase(s) → {(saved.Count > 0 ? string.Join("; ", saved) : "nothing new")}"
                 + (cups.Notes.Count > 0 ? $" — {string.Join("; ", cups.Notes.Take(8))}" : "") + (sent > 0 ? $" · {sent} handed to FMTrackerBridge for the app" : ""));
             if (saved.Count == 0) return;
             Persist();
