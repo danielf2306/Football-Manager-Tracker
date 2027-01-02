@@ -303,6 +303,8 @@ namespace FMMatchData.Core
         [JsonPropertyName("clubRows")] public Dictionary<string, int> ClubRows { get; set; } = new();
         /// <summary>0.41.0: "FM27|893" → that row's FM id, read from the save (Save/SaveClubIds) — a crest for every club with a learnt row.</summary>
         [JsonPropertyName("clubRowIds")] public Dictionary<string, long> ClubRowIds { get; set; } = new();
+        /// <summary>Every club's name by its database row, from the save (0.42.0): "FM27|893" → "Maccabi Haifa".</summary>
+        [JsonPropertyName("clubRowNames")] public Dictionary<string, string> ClubRowNames { get; set; } = new();
         /// <summary>From 0.12.0: injuries read from the Medical Centre.</summary>
         [JsonPropertyName("injuries")] public List<StoredInjury> Injuries { get; set; } = new();
         /// <summary>The two-way sync with the app (0.30.0, Sync/AppSync.cs): its last report and what went to the app.</summary>
