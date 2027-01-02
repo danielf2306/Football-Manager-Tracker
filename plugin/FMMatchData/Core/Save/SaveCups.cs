@@ -11,6 +11,8 @@ namespace FMMatchData.Core.Save
     {
         public List<KnockoutRound> Rounds = new();
         public List<LeagueTable> Groups = new();
+        /// <summary>A UEFA competition's league phase we play in (0.42.2): one table of every club, as a table read on screen.</summary>
+        public List<LeagueTable> LeaguePhases = new();
         /// <summary>What was skipped and why (unnamed clubs, a round that doesn't add up …).</summary>
         public List<string> Notes = new();
     }
@@ -84,6 +86,15 @@ namespace FMMatchData.Core.Save
                 }
                 if (uefa) rounds = rounds.Where(r => Month(r[0].Date) is >= 2 and <= 6).ToList();
 
+                // 0.42.2: a UEFA league phase (September to January) — one table of all its clubs, only
+                // with us in it (the user's rule, 0.34.14). It used to come only from FM's table screen.
+                if (uefa)
+                {
+                    var phase = byComp.SelectMany(st => st.Fx).Where(f => Month(f.Date) is >= 9 or 1).ToList();
+                    var phaseTable = LeaguePhase(phase, clubRow, clubName, ourScoreOn, fmName, res.Notes);
+                    if (phaseTable != null) res.LeaguePhases.Add(new LeagueTable { Competition = fmName, Rows = phaseTable });
+                }
+
                 var built = new List<(List<SaveFixture> Fx, List<KnockoutTie> Ties)>();
                 foreach (var r in rounds)
                 {
@@ -131,6 +142,35 @@ namespace FMMatchData.Core.Save
                 }
             }
             return res;
+        }
+
+        /// <summary>
+        /// A UEFA league phase's table from its fixtures: null when we're not in it, it's too small to be
+        /// one (under 24 clubs), no game is played yet, a club isn't named, or our own games aren't our
+        /// stored scores (each note says which).
+        /// </summary>
+        public static List<TableRowDto>? LeaguePhase(List<SaveFixture> fx, int clubRow, Func<int, string?> clubName,
+            Func<string, (int For, int Against)?> ourScoreOn, string fmName, List<string> notes)
+        {
+            if (fx.Count == 0) return null;
+            var rows = Clubs(fx).ToList();
+            if (!rows.Contains(clubRow)) return null;
+            if (rows.Count < 24) return null;
+            if (!fx.Any(f => f.Played)) return null;
+            var unnamed = rows.Where(r => string.IsNullOrWhiteSpace(clubName(r))).ToList();
+            if (unnamed.Count > 0) { notes.Add($"{fmName} league phase: {unnamed.Count} club(s) not named yet (rows {string.Join(", ", unnamed.Take(5))})"); return null; }
+            var bad = fx.Where(f => f.Played && (f.HomeRow == clubRow || f.AwayRow == clubRow)).FirstOrDefault(f =>
+            {
+                var stored = ourScoreOn(f.Date);
+                if (stored == null) return false;
+                var (gf, ga) = f.HomeRow == clubRow ? (f.HomeGoals!.Value, f.AwayGoals!.Value) : (f.AwayGoals!.Value, f.HomeGoals!.Value);
+                return stored.Value.For != gf || stored.Value.Against != ga;
+            });
+            if (bad != null) { notes.Add($"{fmName} league phase: our game of {bad.Date} isn't our stored score — skipped"); return null; }
+            var seen = new HashSet<(int, int, string)>();
+            var once = fx.Where(f => seen.Add((f.HomeRow, f.AwayRow, f.Date))).ToList();
+            var table = GroupTable(once, rows, clubName);
+            return table.Count == 0 ? null : table;
         }
 
         /// <summary>Every club of the stage meets one opponent (once, or home and away).</summary>
