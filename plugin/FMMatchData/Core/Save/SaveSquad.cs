@@ -193,8 +193,9 @@ namespace FMMatchData.Core.Save
             }
             // 0.37.3 (the user: most of "Not played yet" are out on loan, Dasa retired last season):
             // a stored player who is NOT in the save's list (the club's own first team) and hasn't
-            // played for us this season is gone — loaned out, sold, retired. Loanees in played, so
-            // they stay. Only when the list is trustworthy: 15+ of its players carry an FM id.
+            // played for us this season is gone — loaned out, sold, retired. The list also leaves out
+            // this summer's signings (the user's Kumar / Scherrer / Viher), so players who played, or
+            // arrived this season, stay. Only when the list is trustworthy: 15+ of its players carry an FM id.
             var removed = new List<string>();
             var inList = new HashSet<long>(list.Players.Where(p => p.FmId > 0).Select(p => (long)p.FmId));
             if (stored != null && inList.Count >= MinNamedForPrune)
@@ -212,6 +213,12 @@ namespace FMMatchData.Core.Save
                 {
                     if (p.FmId <= 0 || inList.Contains(p.FmId) || from == null) continue;
                     if (playedIds.Contains(p.FmId) || playedNames.Contains(p.Name) || (p.FullName != null && playedNames.Contains(p.FullName))) continue;
+                    // 0.42.4 (the user: Kumar isn't on loan — he, Scherrer and Viher were bought this summer
+                    // and the save's list leaves all three out): a player who arrived this season — a
+                    // Transfer History arrival since 1 July, or one a later squad read added — stays.
+                    if (h.Transfers.Any(t => t.SaveKey == saveKey && t.Direction == "in" && t.Date != null && string.CompareOrdinal(t.Date, from!) >= 0
+                            && Squads.SamePlayer(t.Name, t.FullName, p.Name, p.FullName))) continue;
+                    if (p.Since != null && string.CompareOrdinal(p.Since, from!) >= 0 && stored.Started != null && string.CompareOrdinal(p.Since, stored.Started) > 0) continue;
                     stored.Players.Remove(p);
                     stored.Former.RemoveAll(f => f.FmId == p.FmId);
                     stored.Former.Add(new StoredFormerPlayer { FmId = p.FmId, Name = p.Name, FullName = p.FullName, Shirt = p.Shirt, Since = p.Since, Until = today });
