@@ -114,3 +114,4 @@ and without the server there's no model to write it. It stays in the web app.
 0.43.0: the opened club, manager, stadium, save and save-match pages in the new look — records with their own scope, lists as cards, a save match under a score board; a scorer against us stands beside his initials, and Key moments too draws initials where there is no picture (drawing only).
 0.44.0: the Hall of Fame entry's form in the new look too, and a match report's header wraps in a narrow window instead of cutting the club's name (drawing only).
 0.45.0: the redesign joined with main's 0.40.1 and 0.41.0 (every club's crest from the FM ids in the save, "Gvia HaMedina Winner" filed as the State Cup) — no screen changed.
+0.46.0: the redesign joined with main's 0.41.1 (every team's FM id from game_db, so every club seen on a screen gets its crest) — no screen changed.

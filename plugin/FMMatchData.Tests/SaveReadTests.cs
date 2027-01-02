@@ -942,4 +942,20 @@ public class SaveClubIdsTests
         Assert.False(map.ContainsKey(16));
         Assert.Equal(4, map.Count);
     }
+
+    [Fact]
+    public void WorldDatabaseGivesEveryTeamsRowAndId()
+    {
+        // game_db's team records as the user's clubs research found them: Riga (a first team — empty
+        // names), FC Džiugas B (named B team), and a look-alike whose ids differ — not a team.
+        var b = Hex(
+            "00 64 ff 24 b0 49 00 00 00 00 00 00 00 00 00 00 00 00 38 4b 00 00 60 fb cd 02 60 fb cd 02 0a 00 05 e0 " +
+            "64 ff 24 9c 1a 00 00 0d 00 00 00 46 43 20 44 c5 be 69 75 67 61 73 20 42 00 0a 00 00 00 44 c5 be 69 75 67 61 73 20 42 00 " +
+            "3d 4b 00 00 7a 05 ce 02 7a 05 ce 02 0a 00 00 2e " +
+            "64 ff 24 01 00 00 00 00 00 00 00 00 00 00 00 00 00 05 00 00 00 07 00 00 00 08 00 00 00 0a 00 00 00");
+        var map = SaveClubIds.FromGameDb(new MemoryStream(b));
+        Assert.Equal(47053664, map[19256]);
+        Assert.Equal(47056250, map[19261]);
+        Assert.Equal(2, map.Count);
+    }
 }

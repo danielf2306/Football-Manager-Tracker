@@ -165,7 +165,9 @@ if (args.Any(a => a == "--people" || a.StartsWith("--people=")))
         42103931, 2000520154, 19249709, 2000015129, 2000512640, 2000360197, 2000308968, 2000347640, 2000574623, 2000332868,
     };
     var probes = ids.Select(BitConverter.GetBytes).ToArray();
-    var outPath = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + " - people.zip");
+    // --name=clubs → "<save> - clubs.zip" (clubs-research.bat: the same search for clubs' FM ids).
+    var zipName = args.FirstOrDefault(a => a.StartsWith("--name="))?[7..] is { Length: > 0 } nm ? nm : "people";
+    var outPath = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + " - " + zipName + ".zip");
     if (File.Exists(outPath)) File.Delete(outPath);
     var report = new StringBuilder("block\toffset\tfm_id\n");
     var perId = new Dictionary<(string, uint), int>();
