@@ -868,10 +868,21 @@ public class SaveCupsTests
 /// <summary>Contracts from the save (0.40.0): the user's three players against FM's Contract screen.</summary>
 public class SaveContractsTests
 {
-    private static SaveContract? Read(string file)
+    private static SaveContract? Read(string file, int head = 2040)
     {
         var b = File.ReadAllBytes(Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData.Tests", "fixtures", "save", file));
-        return SaveContracts.Before(b, 2040, 0, 893);   // the player part starts at 2040 in each slice; 893 = Maccabi Haifa
+        return SaveContracts.Before(b, head, 0, 893);   // the player part starts at 2040 in each slice; 893 = Maccabi Haifa
+    }
+
+    /// <summary>0.42.3: most of the squad's blocks carry "01 00 01 00" (not 02) after the dates, or a
+    /// non-zero byte after "ff 03 04 00 00 00" — only 5 of 34 contracts were read before.</summary>
+    [Fact]
+    public void ContractsWithOtherMarkersAreReadToo()
+    {
+        var a = Read("person-42082430.bin", 2036)!;      // 01 00 01 00
+        Assert.Equal(("2027-06-11", "2030-05-31", (int?)27438), (a.Start, a.End, a.WeeklyPounds));
+        var b = Read("person-2000248062.bin", 2036)!;    // "ff 03 04 00 00 00 02 …", 03 00 03 00
+        Assert.Equal(("2027-06-01", "2032-05-31", (int?)6838), (b.Start, b.End, b.WeeklyPounds));
     }
 
     [Fact]
