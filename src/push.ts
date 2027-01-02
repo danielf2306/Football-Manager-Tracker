@@ -266,6 +266,13 @@ export const PUSH_CATEGORIES = [
     severity: 'regular',
   },
   {
+    key: 'player_retired',
+    label: 'Former players retiring',
+    description: 'When a player who played for you in a save retires — read from the save file by FM Match Data.',
+    defaultEnabled: true,
+    severity: 'regular',
+  },
+  {
     key: 'european_knockouts',
     label: 'European knockouts',
     description: 'Your draw, your progress or exit in a UEFA knockout round — and who wins the final.',

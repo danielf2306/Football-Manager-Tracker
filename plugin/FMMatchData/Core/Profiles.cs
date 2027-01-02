@@ -136,7 +136,7 @@ namespace FMMatchData.Core
             {
                 Name = name, FullName = p?.FullName, FmId = p?.FmId ?? fmId, BirthDate = p?.BirthDate, Position = p?.Position,
                 SecondaryPositions = p?.SecondaryPositions, Shirt = p?.Shirt, Nation = p?.Nation, SecondNation = p?.SecondNation,
-                Height = p?.Height, Feet = p?.Feet, ContractEnd = p?.ContractEnd, ContractStart = p?.ContractStart, Wage = p?.Wage, Value = p?.Value, Caps = p?.Caps, ReadOn = p?.ReadOn,
+                Height = p?.Height, Feet = p?.Feet, ContractEnd = p?.ContractEnd, ContractStart = p?.ContractStart, Wage = p?.Wage, Retired = p?.Retired, Value = p?.Value, Caps = p?.Caps, ReadOn = p?.ReadOn,
             };
             var squad = h.Squads.FirstOrDefault(s => s.SaveKey == saveKey);
             var sp = squad?.Players.FirstOrDefault(x => (v.FmId != null && x.FmId == v.FmId) || Key(x.Name) == Key(name) || (x.FullName != null && Key(x.FullName) == Key(name)));

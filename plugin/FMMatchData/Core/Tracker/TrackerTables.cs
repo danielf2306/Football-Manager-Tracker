@@ -268,6 +268,7 @@ namespace FMMatchData.Core.Tracker
             if (v.Feet != null) facts.Add(new Line { Text = "Feet", Value = v.Feet });
             if (v.ContractEnd != null) facts.Add(new Line { Text = "Contract", Value = "until " + v.ContractEnd + (v.Wage != null ? " · " + v.Wage : "")
                 + (Core.Save.SaveContracts.Shown(v.ContractStart) is { } since ? " · since " + since : "") });
+            if (v.Retired != null) facts.Add(new Line { Text = "Retired", Value = DateTime.TryParseExact(v.Retired, "yyyy-MM-dd", Inv, System.Globalization.DateTimeStyles.None, out var rt) ? rt.ToString("d MMM yyyy", Inv) : v.Retired, Tone = "muted" });
             if (v.Value != null) facts.Add(new Line { Text = "Value", Value = v.Value });
             if (v.Caps != null) facts.Add(new Line { Text = "International", Value = v.Caps });
             if (v.FmId != null) facts.Add(new Line { Text = "FM id", Value = v.FmId.Value.ToString(Inv), Tone = "muted" });

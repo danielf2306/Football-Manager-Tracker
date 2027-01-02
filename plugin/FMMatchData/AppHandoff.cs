@@ -192,9 +192,10 @@ namespace FMMatchData
                 {
                     ["fmId"] = p.FmId, ["birthDate"] = p.BirthDate, ["fullName"] = p.FullName,
                     ["nation"] = nations.TryGetValue(p.Nation, out var n) ? n : null,
+                    ["retiredSince"] = p.RetiredSince,
                 }).ToList();
                 if (rows.Count == 0) return false;
-                var id = "save-players-" + Hash(rows.Select(r => $"{r["fmId"]}|{r["birthDate"]}|{r["fullName"]}|{r["nation"]}").ToList()).ToString("x16");
+                var id = "save-players-" + Hash(rows.Select(r => $"{r["fmId"]}|{r["birthDate"]}|{r["fullName"]}|{r["nation"]}|{r["retiredSince"]}").ToList()).ToString("x16");
                 q.Enqueue(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
                 {
                     ["eventId"] = id, ["source"] = "save", ["matches"] = new List<object>(), ["players"] = rows,

@@ -660,13 +660,22 @@ namespace FMMatchData
             if (path == null) return new Core.Tracker.ActionResult { Message = $"No save found in {SavesFolder}", Tone = "neg" };
             var since = Core.Save.SaveReader.SeasonStart(today ?? LastGameDay ?? DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             var names = RowNames();
+            // 0.43.0: everyone who played in this save or left its squad, for the retirement check.
+            var former = new HashSet<int>();
+            if (save != null)
+                lock (Gate)
+                {
+                    foreach (var sm in History.Matches.Where(x => x.SaveKey == save.Key))
+                        foreach (var sp in sm.Players) if (sp.FmId is int spId && spId > 0) former.Add(spId);
+                    foreach (var sf in History.Squads.Where(q => q.SaveKey == save.Key).SelectMany(q => q.Former)) if (sf.FmId > 0 && sf.FmId < int.MaxValue) former.Add((int)sf.FmId);
+                }
             _saveReading = true;
             var file = Path.GetFileName(path);
             new System.Threading.Thread(() =>
             {
                 try
                 {
-                    var r = Core.Save.SaveReader.Read(path, row.Value, since, names, today: today);
+                    var r = Core.Save.SaveReader.Read(path, row.Value, since, names, today: today, formerFmIds: former);
                     var saveNames = names;
                     names = x => saveNames(x) ?? (r.ClubNames.TryGetValue(x, out var nm) ? nm : null);
                     if (r.Ok && save != null)

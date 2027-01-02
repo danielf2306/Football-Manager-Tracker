@@ -188,6 +188,8 @@ namespace FMMatchData.Core
         /// <summary>"2026-06-08" — from the save (0.40.0).</summary>
         [JsonPropertyName("contractStart")] public string? ContractStart { get; set; }
         [JsonPropertyName("wage")] public string? Wage { get; set; }
+        /// <summary>"2027-05-29" — retired (no longer a player) since, from the save (0.43.0).</summary>
+        [JsonPropertyName("retired")] public string? Retired { get; set; }
         [JsonPropertyName("value")] public string? Value { get; set; }
         [JsonPropertyName("caps")] public string? Caps { get; set; }
         /// <summary>The in-game date FM's profile screen was last read.</summary>

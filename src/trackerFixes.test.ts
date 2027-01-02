@@ -156,6 +156,14 @@ describe('players from the save', () => {
     expect(savePlayerFill({ birth_date: null, full_name: 'Omri Glazer', nation: '' }, got)).toEqual({ birth_date: '1996-03-11', nation: 'Israel' });
     expect(savePlayerFill({ birth_date: '1996-03-12', full_name: 'X', nation: 'Israel' }, got)).toBeNull();
   });
+  it('marks a retirement the save names (0.43.0), never the other way', () => {
+    const rows = normalizeSavePlayers([{ fmId: 42017841, retiredSince: '2027-05-29' }, { fmId: 7, retiredSince: 'x' }]);
+    expect(rows).toEqual([{ fmId: 42017841, birthDate: null, fullName: null, nation: null, retiredSince: '2027-05-29' }]);
+    const blank = { birth_date: '1992-12-03', full_name: 'Elazar Dasa', nation: 'Israel' };
+    expect(savePlayerFill({ ...blank, retired: 0 }, rows[0])).toEqual({ retired: 1 });
+    expect(savePlayerFill({ ...blank, retired: 1 }, rows[0])).toBeNull();
+    expect(savePlayerFill({ ...blank, retired: 1 }, { fmId: 1, birthDate: null, fullName: null, nation: null })).toBeNull();
+  });
 });
 
 describe('normalizeSaveCup (FM Match Data 0.38.0)', () => {

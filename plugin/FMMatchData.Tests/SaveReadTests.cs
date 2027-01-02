@@ -905,6 +905,30 @@ public class SaveContractsTests
         Assert.Equal(("2027-06-01", "2032-05-31", (int?)6838), (b.Start, b.End, b.WeeklyPounds));
     }
 
+    /// <summary>0.43.0: Dasa retired at the end of 2026/27 — his record's only contract block is the
+    /// non-playing one ("00 00 00 40" after the dates, 29/5/2027–31/5/2028); a player has none.</summary>
+    [Fact]
+    public void ARetiredPlayersNonPlayingContractIsFound()
+    {
+        var dir = Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData.Tests", "fixtures", "save");
+        var dasa = File.ReadAllBytes(Path.Combine(dir, "person-dasa.bin"));
+        Assert.Equal(((uint, int)?)(57256u, 42017841), SaveSquad.PersonAt(dasa, 2036, dasa.Length));   // "00 22 40 18 04 …"
+        Assert.Equal("2027-05-29", SaveContracts.NonPlayingSince(dasa, 2036, 0));
+        Assert.Null(SaveContracts.Before(dasa, 2036, 0, 893));
+        foreach (var (file, head) in new[] { ("person-42082430.bin", 2036), ("person-glazer.bin", 2040), ("person-shtaifman.bin", 2036) })
+            Assert.Null(SaveContracts.NonPlayingSince(File.ReadAllBytes(Path.Combine(dir, file)), head, 0));
+    }
+
+    /// <summary>0.43.0: a head ending "05 00 00 00" (Shtaifman) is a person too — his details and contract were never read.</summary>
+    [Fact]
+    public void AHeadWithFiveIsAPersonToo()
+    {
+        var b = File.ReadAllBytes(Path.Combine(ScreenGoldenTests.RepoRoot(), "plugin", "FMMatchData.Tests", "fixtures", "save", "person-shtaifman.bin"));
+        Assert.Equal(((uint, int)?)(218525u, 2000515602), SaveSquad.PersonAt(b, 2036, b.Length));
+        var c = Read("person-shtaifman.bin", 2036)!;
+        Assert.Equal(("2016-07-01", "2031-05-31", (int?)206), (c.Start, c.End, c.WeeklyPounds));
+    }
+
     [Fact]
     public void ContractDatesAndWageAgreeWithFmsScreen()
     {
