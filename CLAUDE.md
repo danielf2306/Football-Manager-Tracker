@@ -1778,6 +1778,16 @@ insensitive key) — so the card, team page and report all find the meetings.
   has none of its own; kept as `history.clubRowNames` ("FM27|row" → name, `RowNames` falls back to it) and
   a club no screen linked gets its crest by that name (`Data.SaveNameRows`, a name two rows share left
   out). The road map of what else the save gives is `plugin/FMMatchData/SAVE_ROADMAP.md`.
+  0.42.1: a club's row / id was sometimes learnt under its name with FM's link code still in front
+  (the log's "baaaacax… psv"), so that club never found its crest. `ClubKey.Of` drops a leading
+  "BAAAA…" code, `LearnClubRow` / `LearnClubNamed` take `Bindings.PlainName`, and such stored keys
+  are forgotten once (repair "link-club-keys", `ClubIdLearning.CleanLinkKeys`).
+  **Crests again from FM** (server, no plugin change): the picture upload is fill-only, so a wrong
+  crest stayed. The crests page (`/api/team-logos/manage`) has "From FM" per club and "Take every
+  crest again from FM" (`POST /api/team-logos/from-fm { teams | all }`, DELETE cancels); the names
+  wait in app_config `crest_replace_requests` (3 days at most, `src/crestReplace.ts`),
+  `/api/plugin/image-targets` lists them (+ `replace`) and `/api/plugin/images` overwrites those —
+  each leaves the list once its crest came in.
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)
