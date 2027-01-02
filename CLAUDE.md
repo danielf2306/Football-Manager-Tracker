@@ -1762,6 +1762,10 @@ insensitive key) — so the card, team page and report all find the meetings.
   logged "[save] club ids from the save: …"), and `Data.IdOf` takes a club's id from it by the row its
   screen link gave (`history.clubRows`) when FM named none — the Tracker's rows and the crests the Bridge
   uploads to the app (`Data.CrestFile`) alike.
+  In the user's current save that block held only 34 clubs (the research save: 1,180) — it seems to keep
+  only the grounds of fixtures FM has set up, so the table grows read by read. To find every club's id,
+  `clubs-research.bat` (FmSaveSlim `--name=clubs --people=<club ids>`) searches every block, game_db
+  included, for known clubs' FM ids and zips the places as "<save> - clubs.zip".
 - **Two-way sync with the app** (Bridge 0.14.0 / FM Match Data 0.30.0): the
   two stores were fed by separate reads, so the in-game Tracker held much the
   app never got (and the other way round). Every `[Sync] Minutes` (5; 0 = off)
